@@ -27,7 +27,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
 4. **Both directions, both languages, every time.** Every UI test that asserts layout runs in `ar` (RTL) and `en`
    (LTR).
 5. **Egyptian time is a test fixture.** All tests run with an injected clock and `Africa/Cairo` zone (with DST),
-   the D-097 default week (all seven days are workdays, 09:00–21:00; the Saturday week start of D-036) plus a configured Sun–Thu week for the work-week-sensitive tests, and prayer times for a fixed city; "now" is never the wall clock.
+   the D-097 default week (all seven days are workdays, 09:00–21:00; the Saturday week start of D-036) plus a configured Sunday-to-Thursday `work_days` override (Friday and Saturday derived as days off) for the work-week-sensitive tests, and prayer times for a fixed city; "now" is never the wall clock.
 6. **Acceptance criteria are traceable and milestone-tagged.** Every feature acceptance criterion maps to at least
    one test whose title carries the tag `[F2.4-AC3]`, or to a manual checklist item when automation is impossible
    (§10). Every AC ends with the milestone that delivers it: `(M0)`, `(M1)` … `(M7)` (F7.3's `(M3, v1)` /
@@ -62,7 +62,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
 | Native extensions | XCUITest (iOS widgets/share extension/watch where possible), Android instrumented tests for widgets (verify per SPIKE-12), manual checklists | Nightly / release | Widgets, watch, share sheet, Live Activities, CarPlay-free car mode | Release gate |
 | On-device core parity | A dev-build-only screen that runs the `core` table tests (date resolver, prayer, Hijri, numerals, ICU plurals) inside Hermes and posts results; driven by Maestro | Nightly | Differences between Node and Hermes `Intl` (SPIKE-09) | Nightly; failure opens an issue |
 | Eval | `tools/evals` runner (03-ai §6; the single home per 02-architecture §1, no `packages/ai-evals`) | See §3 | Model and prompt quality on the Egyptian-Arabic golden set | See §3 |
-| Performance | Size-limit, Lighthouse CI, k6, Android startup measurement, latency scripts per capture surface, production latency probe | PR (size, Lighthouse) + nightly (k6 and device harness on the ephemeral stack, §2.7) + latency probe on production (§2.7: ≤ 10 runs/night routinely, 120-run sign-off campaigns only) | Budgets in §5 | §5 |
+| Performance | Size-limit, Lighthouse CI, k6, Android startup measurement, latency scripts per capture surface, production latency probe | PR (size, Lighthouse) + nightly (k6 and device harness on the ephemeral stack, §2.7) + latency probe on production (§2.7: ≈ 20 runs/night in total routinely, 120-run sign-off campaigns only) | Budgets in §5 | §5 |
 | Chaos / durability | Scripts in `tools/scripts/chaos/`, **only against the ephemeral CI Compose stack** (§2.7), never against a host that runs production | Nightly (from M1, `T0.6-14`) + before each milestone exit from M1 | 3-day offline backlog drain, upload kill/resume, duplicate webhook delivery, worker crash mid-stage, Postgres restart, object store outage | Milestone gate **from M1** (no chaos suite exists in M0; M0's durability evidence is the restore and rollback drills, §10.3) |
 | Ops | `docker compose config` on the Coolify resource definitions, Compose up smoke on the runner, restore drill on a tiny dataset (from the Backblaze B2 copy, D-019) | Every PR touching `infra/**`; restore drill monthly in prod, **run by the owner** (~15 min, interactive escrowed keys, never stored on the server, D-112; CI keeps only the tiny-dataset drill) | Infra correctness, backups actually restore | Required / monthly |
 | Post-deploy smoke | Playwright + API probes | After every production and staging deploy (staging from M0, D-023) | Sign-in, sync token issuance, health; a synthetic text capture through the real pipeline on the synthetic tenant (production) or the fake pipeline (staging); authenticated with the probe credential (§2.7.1) | Auto-rollback on failure |
@@ -73,7 +73,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
   Arabic/Franco names, items with Egyptian date phrases (F0.1).
 - **Factories** in `packages/testing` for every table, tenant-scoped by construction (a factory cannot create a
   row without `tenant_id`).
-- **Fake clock** with presets: a normal Sunday, a Friday and a Saturday (both ordinary workdays under D-097), a Thursday before a holiday, a configured Sun–Thu week with a Fri/Sat weekend (a per-tenant override, not the default), the week boundary for "الأسبوع الجاي" (resolves to Friday of next week, D-098), 07:59 vs 08:00 ritual times against the 09:00–22:00 nudge window (D-099), the 00:30 "النهارده" case before Fajr (end of the running user-day, D-114), Ramadan day 10, Eid eve, the Egyptian
+- **Fake clock** with presets: a normal Sunday, a Friday and a Saturday (both ordinary workdays under D-097), a Thursday before a holiday, a configured Sunday-to-Thursday `work_days` week with Friday and Saturday as derived days off (a per-tenant or per-workspace override read through `effectiveWorkWeek`, not the default; `weekend_days` is never written), the week boundary for "الأسبوع الجاي" (resolves to Friday of next week, D-098), 07:59 vs 08:00 ritual times against the 09:00–22:00 nudge window (D-099), the 00:30 "النهارده" case before Fajr (end of the running user-day, D-114), Ramadan day 10, Eid eve, the Egyptian
   DST switch nights (spring forward/fall back), 23:59 vs after-Fajr rollover.
 - **Fake AI** keyed by input hash with Arabic fixtures; unknown inputs fail loudly in CI (no silent default output).
   Fixture updates come only from recorded runs (`pnpm fixtures:record`, maintainer-only, needs a key).
@@ -93,7 +93,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
 ### 2.3 Mobile E2E runner: Maestro (chosen)
 
 **Decision (engineering):** Maestro for iOS and Android E2E; Detox is not used. The E0/E1 specs already assume
-Maestro; this section records why. **Tablets (D-100):** the same flows run on an iPad simulator (11″ and 13″) and an Android 10″ tablet emulator, portrait and landscape, in `ar` and `en`; layout assertions use the width classes of `T0.2-16` (sidebar from 768 dp, two-pane from 1024 dp) and screenshot baselines are kept per device class, so a stretched phone tab bar fails the matrix.
+Maestro; this section records why. **Tablets (D-100):** the same flows run on an iPad simulator (11″ and 13″) and an Android 10″ tablet emulator, portrait and landscape, in `ar` and `en`; layout assertions use the width classes (`compact`/`medium`/`expanded`) of `T0.2-16` (`useWindowClass()`: navigation rail from 600 dp, sidebar and split pane from 1024 dp, 02 §1) and screenshot baselines are kept per device class, so a stretched phone tab bar fails the matrix.
 
 | Criterion | Maestro | Detox |
 |---|---|---|
@@ -189,14 +189,14 @@ the 03-ai §8.5 prices (STT ≈ $0.004, cleanup ≈ $0.001, extract ≈ $0.008),
 
 | Mode | Runs | When | Spend |
 |---|---|---|---|
-| **Routine** | ≤ 10 per night (every 20 min from 01:00) | Every night from `T0.8-14` (M1) | ≈ 300 runs ≈ $4/month |
+| **Routine** | ≈ 20 per night in total across all ops probes (pipeline probe from `T0.8-14`, M1, plus from M2 up to 5 agent/TTS probe turns of `T0.8-17`; spaced from 01:00) | Every night from `T0.8-14` (M1) | ≈ 600 runs ≈ $7.8/month |
 | **Sign-off campaign** | Every 2 min (≈ 120 per night), at most 3 consecutive nights, then back to routine automatically | M1 exit 1; after any default-model or chain change for `stt.transcribe`, `text.cleanup` or `extract.items` (03-ai §6.6); manually when the pipeline-p95 alert fired twice in a week | ≈ $1.5 per night, ≤ $4.6 per campaign |
 
 The campaign is started by a dispatch with a reason and an end date (never an open-ended switch); the routine
 series is the latency trend on the pipeline dashboard.
 
-**Campaign-month rule (fits the single $10 cap, D-084).** Routine probing (≈ $4), one sign-off campaign (≈ $4.6),
-post-deploy smoke and drills (≈ $0.5) and staging probes and demos (≈ $1–3) add up to $10.1–12.1, above the cap, and
+**Campaign-month rule (fits the single $10 cap, D-084, D-113).** Routine probing (≈ $7.8), one sign-off campaign (≈ $4.6),
+post-deploy smoke and drills (≈ $0.5) and staging probes and demos (≈ $1–3) add up to $13.9–15.9, above the cap, and
 the probe stops at 100 %, which would cut the campaign short of the ≥ 100 runs that M1 exit 1 needs. So, in a month
 that carries the **pipeline** sign-off campaign: (1) **routine probing is suspended** (campaign only); (2) **staging
 probe and other staging AI use is suspended** (the staging smoke already uses the fake pipeline), **except the milestone-demo
@@ -205,7 +205,7 @@ can be re-run inside the same month; (4) the pipeline campaign and the M2 agent 
 different months (03-ai §8.5); (5) the campaign needs the remaining ops budget to cover **≈ $5.6** (≈ $4.6 campaign +
 ≈ $0.5 smoke and drills + the ≈ $0.5 milestone-demo allowance; ≈ $1.7 for the agent campaign), and the dispatch in `T0.8-18` **refuses to start** a campaign
 when the remaining budget of the ops row is below that amount, printing the remainder and the first day of next month.
-Outside campaign months the routine plan holds (≈ $4 probe + ≈ $0.6 agent probe from M2 + ≈ $0.5 smoke and drills + ≈ $1–3 staging, which includes the demo allowance ≈ $6–8).
+Outside campaign months the routine plan holds: ≈ $7.8 probes (the ≈ 20 runs/night already include the agent/TTS probe turns from M2) + ≈ $0.5 smoke and drills + ≈ $1–1.7 staging, which includes the demo allowance (≈ $9.3–10). The cap wins over the run count (D-113): the budget row throttles probes at 80 % and stops them at 100 %, so ≈ 20 is a target, not a guarantee. A campaign month stays inside the cap: ≈ $5.6 (pipeline campaign) or ≈ $1.7 (agent campaign, ≈ 60 turns/night of `T0.8-17`, ≈ $0.7).
 
 **Milestone-demo allowance (ring-fenced, outside the campaign-month suspension).** Every milestone ends with a demo run with
 real models on staging through the ops key (05-roadmap principle 3, DoD §10.2 #11, §10.3), and the M1 demo falls in the same
@@ -258,9 +258,9 @@ tenants from usage queries). It is capped separately so it can never consume the
    month-to-date, read from the synthetic tenants' `scope='ops'` rows and `ai_usage` through the `dawwen_reporting`
    views (§8.1), never through the owner tenant; 03-ai §8.5 lists it as spend outside tenant caps.
 4. **Amount (D-084).** One separate cap of **$10/month** covers production probes, post-deploy smoke, rollback
-   drills and staging demos, including the ring-fenced **$0.5 milestone-demo allowance** of §2.7 (03-ai §8.5 lists the line); the owner sized it at about 30 probe runs a night. At
-   ≈ $0.013 a run, 30 runs a night alone would be ≈ $11.7/month, so the cap, not the run count, is the binding limit (D-113: the cap wins over the run count, and the 30-a-night figure is a ceiling the cap does not let us reach):
-   routine probing stays at ≤ 10 runs/night (≈ $4), one sign-off campaign (≈ $4.6) counts against the same $10 under
+   drills and staging demos, including the ring-fenced **$0.5 milestone-demo allowance** of §2.7 (03-ai §8.5 lists the line); the owner's original sizing of about 30 probe runs a night is superseded by D-113. At
+   ≈ $0.013 a run, a 30-run nightly cadence alone would be ≈ $11.7/month, so the cap, not the run count, is the binding limit (D-113: the cap wins over the run count):
+   routine probing runs ≈ 20 runs/night in total (≈ $7.8/month; 03-ai §8.5), one sign-off campaign (≈ $4.6) counts against the same $10 under
    the campaign-month rule (§2.7: routine probing and staging AI use pause that month, the dispatch pre-checks the
    remaining budget, now ≈ $5.6 with the demo allowance), and the rest is smoke and demos. At 80/100 % the alert fires and probes and smoke AI calls stop
    (item 1). Task `T0.8-18`.
@@ -292,7 +292,7 @@ ids are the places that already carry the task.
 
 | Decision | Required tests | Layer |
 |---|---|---|
-| D-097, D-098 | Default settings: seven work days and 09:00–21:00 on a fresh tenant; per-workspace override; "الأسبوع الجاي" resolves to Friday of next week with the Saturday week start; a configured Sun–Thu week still resolves "آخر الأسبوع" to its last workday | Unit (`core/time`), fixtures, E2E first run |
+| D-097, D-098 | Default settings: seven work days and 09:00–21:00 on a fresh tenant; per-workspace override; "الأسبوع الجاي" resolves to Friday of next week with the Saturday week start; a configured Sunday-to-Thursday week still resolves "آخر الأسبوع" to its last workday | Unit (`core/time`), fixtures, E2E first run |
 | D-099 | Morning brief (08:00), close-the-day and weekly review fire at their own times outside the 09:00–22:00 window, while nudges at 07:30 and 22:30 are held; ritual reservation unchanged (D-077) | Unit + integration (F3.7, F4.3) |
 | D-100 | Tablet screenshot and flow matrix (§2.3); `supportsTablet=true` config assertion; split-screen and orientation change keep navigation state | E2E mobile, native config check |
 | D-101 | `address_gender` unset renders neutral phrasing, `m`/`f` render the gendered forms in ar fixtures; field present in export and removed by erasure | Unit, golden-set prompt cases, export/deletion suites |
@@ -586,7 +586,7 @@ every merged PR, and `main` is protected by required checks. So:
   rollback to the previous group (`T0.7-08`). Percentage rollout returns with SaaS-scale device counts.
 - Native changes (permissions, widgets, watch targets, share extension, Live Activities) always ship through store
   builds.
-- **Build time and EAS quota (verify; Q-03, `T0.7-03`).** Under D-108 the runners are the default and EAS builds are the exception, so the quota matters only when EAS builds are used (Free EAS plans limit builds per month and queue priority; verify the current limits for the plan in use). Q-03 and `T0.7-03` record **runner build time, EAS builds per month and EAS queue time** against the plan limits next to run time and flakiness. **Trigger for paying:** the owner buys EAS build capacity only if measured build times block a milestone; until then the fallback of the D-074 cadence is the local runner build, with EAS kept for credentials, store submits and updates.
+- **Build time and EAS quota (verify; Q-03, `T0.7-03`).** Under D-108 the runners are the default and EAS builds are the exception, so the quota matters only when EAS builds are used (Free EAS plans limit builds per month and queue priority; verify the current limits for the plan in use). Q-03 and `T0.7-03` record **runner build minutes, queue time and cache hit rate** next to run time and flakiness, and keep the EAS build quota (builds per month against the plan limits) only as the trigger input for paying. **Trigger for paying:** the owner buys EAS build capacity only if measured build times block a milestone; until then the fallback of the D-074 cadence is the local runner build, with EAS kept for credentials, store submits and updates.
 
 #### 6.2.1 OTA authenticity (normative; `T0.7-08`; hardening list next to 02 §9.7)
 
@@ -883,7 +883,7 @@ linked from the release notes.
 |---|---|---|---|
 | Q-01 | Footprint of Grafana + Prometheus + Loki + Tempo + collector, GlitchTip, and capped staging on the owner's Coolify server alongside production (RAM/disk at our volumes; record the server's size); compare OpenObserve | S | M0 (`T0.8-04`, D-013, D-022, D-023) |
 | Q-02 | Tauri E2E: `@wdio/tauri-service` embedded provider on macOS, Windows, Linux in GitHub Actions; feature-gating the WebDriver plugin out of release builds; Playwright over CDP for WebView2 as an alternative; **backend reachability for the Windows and macOS jobs** (Linux containers cannot run there, verify): whether the tunnel to a Linux-job stack of §2.7 works for sign-in and sync, and the go/no-go for the launch-and-render fallback; result recorded in `docs/qa/ci-topology.md` | S | M0 (desktop shell smoke, D-013) |
-| Q-03 | Maestro on EAS `development`/`preview` builds in CI (Android emulator on Linux runners, iOS simulator on macOS runners), with the D-074 fingerprint cache: run time, flakiness, artifact capture, **EAS builds per month and queue time against the current plan limits (verify)**, and the local-build fallback on GitHub runners (§6.2); iOS offline via the debug network deep link; **backend reachability for the iOS job** (a macOS runner cannot run the Linux stack: tunnel per §2.7 or the manual-checklist fallback, with the tunnel-failure rate over 10 nights) | S | M1 (`T0.7-03`) |
+| Q-03 | Maestro on EAS `development`/`preview` builds in CI (Android emulator on Linux runners, iOS simulator on macOS runners), with the D-074 fingerprint cache: run time, flakiness, artifact capture, **runner build minutes, queue time and cache hit rate (EAS quota only as the trigger input for paying, verify)**, and the local-build fallback on GitHub runners (§6.2); iOS offline via the debug network deep link; **backend reachability for the iOS job** (a macOS runner cannot run the Linux stack: tunnel per §2.7 or the manual-checklist fallback, with the tunnel-failure rate over 10 nights) | S | M1 (`T0.7-03`) |
 | Q-04 | Device performance harness on the owner's iPhone and Android phone (D-017): cold-start and frame metrics collection (e.g. Flashlight for Android (verify)), record-button and locked-phone→recording latency scripts (`T0.7-22`, `T1.4-14`; timing starts at the gesture on the locked phone and includes any Face ID / fingerprint prompt the OS requires, per 05-roadmap M1 exit 2) | M | M1 (checkpoint (a) shortcut latency; exit 1 NFR) |
 | Q-05 | expo-updates code signing (§6.2.1): current API and certificate format, `runtimeVersion` and channel interaction, the "unsigned update is rejected" CI test, publish-scoped EAS token, `ota-*` reviewer gate in the `production` environment (all verify); result in `docs/spikes/Q-05.md`. Run task: an E0 F0.7 task before `T0.7-08` (E0 owner assigns the id) | S | M1 (before `T0.7-08`) |
 

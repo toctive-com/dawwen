@@ -11,7 +11,7 @@ Cross-cutting rules for every feature in this epic:
 
 - **Periods and days** use `core/time/period.ts` (T6.1-02): user zone (`user_settings.timezone`, default
   `Africa/Cairo`), `time_prefs.week_start` (Saturday, **D-036**), `time_prefs.day_rollover` (Fajr, **D-037**),
-  `time_prefs.work_days` (default all 7 days, work hours 09:00–21:00, per-workspace overrides allowed, **D-097**;
+  `time_prefs.work_days` (default all 7 days, work hours 09:00–21:00, stored; days off derived as its complement, `weekend_days` never written; per-workspace overrides via `core/settings.effectiveWorkWeek(user, workspace)`, **D-097**;
   02-architecture §2.14.2), and days off from `calendar_overrides` (02 §2.2; behavior in
   F7.2), which holds the built-in maintained Egyptian holiday list and Hijri-computed Islamic holidays, with decree
   moves confirmed by the owner (**D-041**).
@@ -850,9 +850,9 @@ D-048 (email and WhatsApp-to-self, opt-in).
 | T7.5-06 | Delivery screen: playback, transcript, then-vs-now, reply / make-goal actions | M | T7.5-05 | M6 |
 | T7.5-07 | Open-early, delete and pin/unpin flows with confirmations; pre-purge notice 30 days before; honest privacy note | S | T7.5-04, T7.5-01 | M6 |
 | T7.5-08 | Offline delivery fallback: local notification on the device holding un-uploaded audio | S | T7.5-04, F1.2 | M6 |
-| T7.5-09 | Off-app delivery at `deliver_at` through T6.4-17 (D-048): email and/or WhatsApp-to-self with deep link only, never audio/transcript, never while sealed | S | T7.5-05, T6.4-17 | M6 |
+| T7.5-09 | Off-app delivery at `deliver_at` through T6.4-17 (D-048, link-only per D-103): email and/or WhatsApp-to-self with deep link only, never audio/transcript, never while sealed | S | T7.5-05, T6.4-17 | M6 |
 | T7.5-10 | i18n ar/en, RTL snapshots, a11y | S | T7.5-06, F0.3 | M6 |
-| T7.5-11 | Unit + integration tests (presets, exclusion, retention + pin per D-046, off-app delivery content, delivery timing, Ramadan re-pin) | M | T7.5-05, T7.5-07, T7.5-09 | M6 |
+| T7.5-11 | Unit + integration tests (presets, exclusion, retention + pin per D-046, off-app delivery content incl. a payload-shape assertion that only the deep link is sent, with no text, audio or transcript (D-103), delivery timing, Ramadan re-pin) | M | T7.5-05, T7.5-07, T7.5-09 | M6 |
 | T7.5-12 | E2E: offline record → upload → sealed → test-clock delivery (web + mobile); Tauri smoke | M | T7.5-06, T7.5-08 | M6 |
 | T7.5-13 | Docs: help "Letter to your future self" (ar/en) incl. privacy statement | S | T7.5-06 | M6 |
 | T7.5-14 | Native iPad / Android-tablet adaptive layout for future-letter recording/list/delivery screens + tablet E2E/screenshot tests (D-100, AC 8) | S | T7.5-06, T7.1-18 | M6 |
@@ -994,7 +994,7 @@ by D-038; off-app delivery by D-048.
 | T7.6-16 | E2E: playback, narration, share export with redaction (web + mobile + Tauri) | M | T7.6-12 | M6 |
 | T7.6-17 | Eval: `wrapped.yearly` set (≥ 6 synthetic years) + rubric + auto number check; 1 rep via Batch, PR smoke subset, full run before release / on model change, not in the same month as the `review.season` full run (D-029) | M | T7.6-04, T7.6-13, T2.3-91 | M6 |
 | T7.6-18 | Docs: help "Dawwen Wrapped" (ar/en) incl. what is shared; dev doc on card catalog and placeholders | S | T7.6-06 | M6 |
-| T7.6-19 | Off-app `wrapped_ready` notice through T6.4-17 (D-048): email / WhatsApp-to-self with the deep link only, never images or card text | S | T7.6-05, T6.4-17 | M6 |
+| T7.6-19 | Off-app `wrapped_ready` notice through T6.4-17 (D-048, link-only per D-103): email / WhatsApp-to-self with the deep link only, never images or card text; payload-shape unit test asserts no text, image or audio in any adapter payload | S | T7.6-05, T6.4-17 | M6 |
 | T7.6-20 | Native iPad / Android-tablet player layout (card + side list) and share-card export check on tablets, with tablet E2E/screenshot tests (D-100, AC 10) | S | T7.6-06, T7.6-12 | M6 |
 
 ---

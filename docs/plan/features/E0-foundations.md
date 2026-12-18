@@ -224,7 +224,7 @@ desktop.
   Chip, Badge, Avatar (Arabic initials take the first letter of the first two words, e.g. "حسن علي" → "ح ع"),
   ListItem (swipe actions mirrored in RTL), Skeleton, EmptyState, Tabs, SegmentedControl, Menu, DateTimePicker
   (Gregorian primary with Hijri secondary label, week starting on `time_prefs.week_start`, default Saturday for every
-  locale (D-036, not taken from CLDR), weekend days shaded from `time_prefs.weekend_days`), WorkspacePill, PriorityIcon (1–4), StatusIcon,
+  locale (D-036, not taken from CLDR), days off (derived `weekend_days`, empty by default) shaded, WorkspacePill, PriorityIcon (1–4), StatusIcon,
   ProgressRing, and capture primitives (RecordButton, Waveform, RecordingTimer, CaptureStatusBadge) used by E1.
   Default component labels follow the D-061 tone (light Egyptian for conversational microcopy, clear MSA for precise
   labels and settings).
@@ -244,14 +244,14 @@ desktop.
   wrap (not truncate) key text; visible focus ring on web/desktop; full keyboard navigation on web/desktop;
   reduced motion respected.
 - **Platform fit.** Same components on all platforms (react-native-web on web/desktop). Desktop/web get hover
-  states, right-click menus where the Menu component exists, and wider two-pane layouts via a breakpoint hook.
+  states, right-click menus where the Menu component exists, and wider two-pane layouts via the `useWindowClass()` hook.
 - **Tablet layouts (D-100).** Native iPad and Android-tablet layouts are first-class platform scope next to the phone,
-  web and desktop shells (D-013). `packages/ui` exposes `useLayoutClass()` returning `compact` (phone, < 600 dp wide),
-  `medium` (600-839 dp) or `expanded` (>= 840 dp) from the **window** size, not the device type (Material window size
+  web and desktop shells (D-013). `packages/ui` exposes `useWindowClass()` (02 §1 Layout classes) returning `compact` (phone, < 600 dp wide),
+  `medium` (600-1023 dp) or `expanded` (>= 1024 dp) from the **window** size, not the device type (Material window size
   classes; verify the thresholds), so iPad Split View / Slide Over, Android multi-window and resizable web/desktop
-  windows re-layout live. A `TwoPane` primitive (list pane + detail pane, mirrored in RTL: the list sits at the start
+  windows re-layout live. `ListDetail`/`Pane` primitives (list pane + detail pane, mirrored in RTL: the list sits at the start
   edge) is the one adaptive layout every feature uses; `compact` stacks it as a push navigation. The tab bar becomes a
-  sidebar from `medium` up. Tablets keep the same components and tokens, support both orientations (rotation keeps the
+  navigation rail from `medium` and a persistent sidebar from `expanded` (02 §1). Tablets keep the same components and tokens, support both orientations (rotation keeps the
   route, selection and any in-progress recording), enable the iOS `supportsTablet` setting and the Android large-screen
   resizability flags (verify) and honor the same a11y rules (hit targets, 200 % dynamic type). Screens are specified by
   the owning features (F4.7 shell, F0.9 settings, F1.x capture, F2.x Today/Inbox); this feature provides the primitives
@@ -265,9 +265,9 @@ desktop.
   checks (`T0.2-15`).
 
 **Data.** `user_settings.numerals` (scalar, default `latn`, D-062), `user_settings.theme` (scalar, default
-`system`), `user_settings.time_prefs.week_start` (default 6 = Saturday, D-036) and `time_prefs.weekend_days` (02
-§2.14.2; merged, no longer proposed; it only drives calendar shading and weekend phrases, never availability: every
-day is a workday by default, D-097). `workspaces.color`, `workspaces.icon` constrained to token names.
+`system`), `user_settings.time_prefs.week_start` (default 6 = Saturday, D-036) and `time_prefs.work_days` (02
+§2.14.2, stored; default all 7, D-097; `weekend_days` is derived as `{0..6} − work_days`, never written, and only drives
+calendar shading and days-off phrases, never availability). `workspaces.color`, `workspaces.icon` constrained to token names.
 
 **AI.** None.
 
@@ -301,7 +301,7 @@ day is a workday by default, D-097). `workspaces.color`, `workspaces.icon` const
    chevron fully visible and tappable (visual snapshot per locale); the toast stays 8 s, pauses while touched, does not
    auto-dismiss with a screen reader on, and the replaced captures are listed in "اتسجّل مؤخراً".
 9. (M1) Given an iPad simulator and an Android tablet emulator (portrait and landscape) in ar and en, when the list +
-   detail `TwoPane` story and the settings shell render, then both panes show side by side from the `medium` class
+   detail `ListDetail` story and the settings shell render, then both panes show side by side from the `medium` class
    with the list at the start edge (right in Arabic), rotation keeps the selection, and a window resized from
    `expanded` to `compact` collapses to stacked navigation without losing state; the toast and the FAB inset rules
    of AC 8 still hold (D-100).
@@ -336,8 +336,9 @@ stories. Eval: none.
 | T0.2-13 | Native screenshot tests (Maestro) of key screens in RTL and LTR on iOS and Android | S | T0.2-12, T0.7-03 | M1 |
 | T0.2-14 | `docs/design-system.md`: RTL rules, bidi handling, icon mirroring table, typography rules, accent usage | S | T0.2-07 | M0 |
 | T0.2-15 | Key-matching helper for the F4.7 shortcut registry: `KeyboardEvent.code` matching under Arabic/English layouts, platform scope (web/desktop), browser-reserved combination list + unit tests (verify reserved list per browser) | S | T0.2-11 | M0 |
-| T0.2-16 | Adaptive layout primitives (D-100): `useLayoutClass` (compact/medium/expanded from window size), `TwoPane` (RTL-mirrored, stacked fallback, state kept across class changes), sidebar-vs-tab-bar switch hook, iOS `supportsTablet` + Android large-screen config in the app config, Storybook viewport presets | M | T0.2-07 | M0 |
+| T0.2-16 | Adaptive layout primitives (D-100): `useWindowClass()` (compact/medium/expanded from window size, 600/1024), `ListDetail`/`Pane` (RTL-mirrored, stacked fallback, state kept across class changes), sidebar-vs-tab-bar switch hook, iOS `supportsTablet` + Android large-screen config in the app config, Storybook viewport presets | M | T0.2-07, T0.2-18 | M0 |
 | T0.2-17 | Tablet test coverage (D-100): Playwright layout-class snapshots, Maestro on an iPad simulator and an Android tablet emulator (portrait/landscape, ar/en, Split View resize), AC 9; added to the nightly device matrix | S | T0.2-16, T0.2-13 | M1 |
+| T0.2-18 | **Run SPIKE-16** (02 §10.1, D-100; runs before T0.2-16): Expo config keys for iPad multitasking and Android multi-window/foldable resize, the `useWindowClass()` breakpoints in react-native-web and the Tauri webview, selection/draft preservation across rotation and resize, RTL mirroring of the two-pane layout, Maestro device-size support on an iPad simulator and Android tablet emulator (verify each); note in `research/` | S | — | M0 |
 
 ---
 
@@ -384,7 +385,7 @@ error is localized on client and server, switchable at runtime, with Egyptian co
   "عاملة إيه؟", "تحب أناديك بإيه؟" / "تحبي…"). Every Arabic catalog message that addresses the user in the second
   person takes a `gender` argument and uses ICU `select` with the branches `m`, `f` and `other`; `other` is a
   **neutral rephrasing** that avoids gendered verbs and pronouns (e.g. "إزّي يومك؟", "الاسم اللي تحب نناديك بيه")
-  and is used when the setting is unset. The value comes from `user_settings.address_gender` (F0.9; proposed to 02
+  and is used when the setting is unset. The value comes from `user_settings.address_gender` (F0.9; optional, never seeded, unset by default (D-101); proposed to 02
   §2.14.2). English messages accept the argument and ignore it. Catalog keys carry a `second_person: true` marker in
   their metadata; the CI validator (`T0.3-03`) fails a marked Arabic message without all three `select` branches and
   an Arabic message containing a second-person pattern list (إنت/إنتي/عندك/تحب/عامل…) that is not marked.
@@ -428,7 +429,7 @@ error is localized on client and server, switchable at runtime, with Egyptian co
    (D-037).
 8. Given an Arabic catalog message marked `second_person` without an `f` or `other` branch, or an unmarked Arabic
    message containing "عامل إيه", when CI runs, then the catalog validator fails naming the key; given
-   `address_gender` `m`, `f` and unset, then the check-in greeting renders the masculine, feminine and neutral
+   `address_gender` `male`, `female` and unset, then the check-in greeting renders the masculine, feminine and neutral
    variants respectively.
 
 **Tests.** Unit: formatter table tests (≥ 100 cases ar/en: dates, relative days, durations, currency, plurals with
@@ -527,7 +528,7 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   E_DEVICE_RESTRICTED`, a distinct code from step-up) **account export, account deletion and WhatsApp credential
   changes** (Cloud API token, bridge pairing); the app shows what is locked and a one-tap "approve from another device /
   use passkey" action. The owner's first-ever device (bootstrap) and a device that signs in with a passkey are never
-  restricted. A security setting (`security_prefs.require_passkey_or_approval`, default off) removes the 24 h path:
+  restricted. A security setting (`security_prefs.new_device_strong_factor`, default off) removes the 24 h path:
   new devices stay restricted until a passkey or approval. Restriction expiry and every refusal are written to
   `security_events`.
 - **OAuth account linking.** An OAuth identity is linked to an existing user only (a) from an already
@@ -651,7 +652,7 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
 14. (M1) Given a device that signed in with an email magic link only, when it requests an account export download,
     account deletion or a WhatsApp credential change within 24 h, then it is refused with `E_DEVICE_RESTRICTED` while
     capture and sync work; given a passkey assertion or an approval from another `full` device, or the 24 h elapsing,
-    then the same calls pass their normal step-up checks; given `security_prefs.require_passkey_or_approval=true`, then
+    then the same calls pass their normal step-up checks; given `security_prefs.new_device_strong_factor=true`, then
     the restriction does not expire by time; given a device that signed in with a passkey, then it is never restricted
     (D-109).
 
@@ -673,23 +674,23 @@ restriction by D-109.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.4-01 | Run SPIKE-03 (Better Auth with tenant-scoped users, passkeys iOS/Android/web, magic link, OAuth system browser + Tauri deep link); go/no-go note | M | T0.1-04 | M0 |
-| T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. proposed `theme`, `week_start`), system tenant row | M | T0.1-04, T0.1-13 | M0 |
+| T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. proposed `theme`, `week_start`), `devices.form_factor` (`phone`/`tablet`/`desktop`/`web`, D-100) and `devices.restricted_until` (D-109), `workspaces.work_days smallint[] NULL` and `workspaces.work_hours jsonb NULL` (per-workspace work-week override, D-097), system tenant row | M | T0.1-04, T0.1-13 | M0 |
 | T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 (RLS performance with Drizzle) run inside this task | M | T0.4-02, SPIKE-13 | M0 |
 | T0.4-04 | Auth API: magic link + 6-digit code (15 min TTL, single use, hashed code, 5-attempt consume, per-email failure limits 10/h and 20/24 h with a 24 h code lock that leaves the link working, request-nonce binding of code entry, lock and request-burst `security_events` + owner alert, one active row), non-consuming magic-link landing with the explicit-tap `POST /v1/auth/magic-link/verify` and nonce binding on the requesting device (bare GET leaves the row unconsumed, AC 12), production transport via Resend (D-020; mail catcher in dev/CI), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection (session family revoked, `E_SESSION_REVOKED` with `wipe:false`, no `disabled_at`, AC 2) and grace, logout, device registration | L | T0.4-01, T0.4-03, T0.4-15 | M0 |
 | T0.4-05 | Passkeys register/authenticate with RP ID `dawwen.toctive.com` (D-014); AASA + `assetlinks.json` served by the `web` container | M | T0.4-04, T0.6-03 | M0 |
 | T0.4-06 | OAuth Google (client in testing mode, owner as test user, D-068) + Apple (Toctive account, D-015), linking rules (authenticated session or `email_verified`), desktop system-browser PKCE flow and `dawwen://auth/callback` handling in Tauri | M | T0.4-04 | M1 |
-| T0.4-07 | Owner bootstrap CLI (`--email`, `--locale`, `--timezone`, `--address-gender m`) and `DAWWEN_SIGNUP_MODE` gate (closed/invite/open) without account enumeration | S | T0.4-04 | M0 |
+| T0.4-07 | Owner bootstrap CLI (`--email`, `--locale`, `--timezone`; no address-gender flag, D-101) and `DAWWEN_SIGNUP_MODE` gate (closed/invite/open) without account enumeration | S | T0.4-04 | M0 |
 | T0.4-08 | Client auth (mobile/web/desktop): sign-in screens ar/en, token storage (secure-store, HttpOnly cookie, OS keychain on desktop (verify plugin)), offline-tolerant auth state machine (a `wipe:false` `E_SESSION_REVOKED` goes to re-sign-in with local data, queue and audio intact; the wipe itself is `T0.4-09`) | L | T0.4-04, T0.2-06 | M0 |
 | T0.4-09 | Devices screen: list, current-device badge, revoke; owner-revoke propagation (`disabled_at`, sync-token refusal) and client remote wipe only when `E_SESSION_REVOKED` carries `wipe:true` (owner revoke, sign out everywhere, account deletion: DB, SQLCipher key, audio, drafts, widget snapshot, capture credentials); `wipe:false` (refresh reuse) wipes nothing and routes to re-sign-in with the queue intact; tests: reuse causes no wipe and pending captures upload after re-sign-in (AC 11) | M | T0.4-08 | M1 |
 | T0.4-10 | Envelope encryption service for `tenant_secrets` (per-row DEK, `DAWWEN_MASTER_KEY`, `key_version` rotation command) | M | T0.4-03 | M0 |
-| T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits incl. the 20/24 h code lock, nonce-less code refusal and burst alert (AC 7), refresh reuse (AC 2: `wipe:false`, no `disabled_at`; reuse then re-sign-in uploads the pending captures with no wipe, AC 11), bare-GET magic link leaves the row unconsumed (AC 12), step-up Level 1 and Level 2 (an email code is refused on every Level 2 route, push-approve number match, 5-min expiry, Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists, new-device tripwire push; 02 §4.2, AC 13), audience separation (AC 10: `aud=powersync` on every `/v1/*` route → 401, `aud=api` refused by PowerSync) | M | T0.4-04, T0.4-17 | M0 |
+| T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits incl. the 20/24 h code lock, nonce-less code refusal and burst alert (AC 7), refresh reuse (AC 2: `wipe:false`, no `disabled_at`; reuse then re-sign-in uploads the pending captures with no wipe, AC 11), bare-GET magic link leaves the row unconsumed (AC 12), step-up Level 1 and Level 2 (an email code is refused on every Level 2 route, push-approve number match, 5-min expiry, Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists, new-device tripwire push; 02 §4.2, AC 13), audience separation (AC 10: `aud=powersync` on every `/v1/*` route → 401, `aud=api` refused by PowerSync), `E_DEVICE_RESTRICTED` gate tests (02's change table assigns them here; the full restriction flow, release paths and AC 14 stay with `T0.4-18`) | M | T0.4-04, T0.4-17 | M0 |
 | T0.4-12 | App lock on by default (D-045): biometrics/passcode after 5 min in background (setting), on iOS/Android/desktop; capture surfaces record without unlock and show no data | M | T0.4-08 | M1 |
 | T0.4-13 | Docs: `docs/auth.md` (architecture, tokens, RLS rules for new tables) + owner bootstrap runbook | S | T0.4-07 | M0 |
 | T0.4-14 | Synthetic tenant: `tenants.synthetic` column (proposed to 02 §2.2), seed/demo synthetic tenant, usage/cost/budget queries exclude synthetic tenants, `fixtures:record` guard reads the flag (06-quality §2.2) | S | T0.4-02 | M0 |
 | T0.4-15 | Run SPIKE-14 (02 §10.1, D-020): Resend sending domain on `dawwen.toctive.com` (SPF/DKIM/DMARC records, deliverability of an Arabic magic-link mail to Gmail/Outlook), Cloudflare routing for `in.dawwen.toctive.com` (the `toctive.com` zone is already on Cloudflare DNS, D-092; subdomain catch-all/subaddressing, Email Worker raw-MIME access, size limit, exposed SPF/DKIM/DMARC verdicts, `setReject` semantics (understood to be permanent) and the encrypted R2 buffer + cron retry that keeps mail from bouncing while the webhook is down, 02 §4.4) (verify each); note in `research/` | M | — | M0 |
 | T0.4-16 | Probe machine credential (06-quality §2.7.1; was proposed in 04 as "T0.4-15", renumbered because `T0.4-15` is SPIKE-14): `devices.scope='probe'` (02 §2.2 value to merge) opaque hashed token bound to the synthetic tenant and user, route allow-list (health, sync token, capture create/upload/status, agent turn), 90-day rotation, GitHub environment secret + Coolify env, `security_events` on issue/use/rotate; refusal test for any `synthetic=false` tenant; joins the cross-tenant fuzz suite | S | T0.4-02, T0.4-04, T0.4-14 | M0 |
 | T0.4-17 | Step-up re-authentication middleware (02 §4.2): `stepUp: true` flag in the command registry and on settings routes, Level 1 (passkey/biometric; email code on web/desktop) and Level 2 (no email code: passkey, device-bound biometric or push-approve with number match on another `full` device; Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists), 5-min freshness, `403 E_STEP_UP_REQUIRED`, out-of-band notice (Resend email + push through the notification interface, push delivery arrives with F4.3), `auth.step_up_*` and `auth.new_device_sign_in` `security_events`, new-device tripwire with one-tap revoke | M | T0.4-04, T0.5-03 | M0 |
-| T0.4-18 | New-device restriction (D-109): `devices.restricted_until` (proposed to 02), `E_DEVICE_RESTRICTED` gate on account export download, account deletion and WhatsApp credential routes, release on passkey/approval or after 24 h, `security_prefs.require_passkey_or_approval` setting, locked-state UI with the one-tap approve action, `security_events`, tests for AC 14 | M | T0.4-17, T0.4-09 | M1 |
+| T0.4-18 | New-device restriction (D-109): `devices.restricted_until` (proposed to 02), `E_DEVICE_RESTRICTED` gate on account export download, account deletion and WhatsApp credential routes, release on passkey/approval or after 24 h, `security_prefs.new_device_strong_factor` setting, locked-state UI with the one-tap approve action, `security_events`, tests for AC 14 | M | T0.4-17, T0.4-09 | M1 |
 
 ---
 
@@ -884,13 +885,14 @@ iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; 
 | T0.5-14 | Sync telemetry: rejection/conflict counters, initial-sync duration, pending-ops gauge (client events → F0.8) | S | T0.5-06, T0.8-03 | M1 |
 | T0.5-15 | Docs: `docs/sync.md` (command write path, the 14 rules, "how to add a synced table / a command", fallback plan) | S | T0.5-06 | M0 |
 | T0.5-16 | Desktop SQLCipher with the key in the OS keychain (verify Tauri + PowerSync support; desktop leg of SPIKE-01) | M | T0.5-12, T0.5-01 | M1 |
-| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (`m`/`f`/NULL) and the groups (`time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
+| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (stored `m`/`f`/NULL, API values `male`/`female`/unset; never seeded, D-101) and the groups (`time_prefs` incl. stored `work_days` default all 7 and `work_hours`, with `weekend_days` derived and never written (D-097); `security_prefs` incl. `new_device_strong_factor`; `notify_prefs` incl. `monthly_letter_include_text`; `planning_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …; `devices.form_factor` enum) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
 | T0.5-18 | Per-tenant feature-flag helper (06-quality §7): flags in a `user_settings` group, read through `core`, default-off for unfinished features, test override | S | T0.5-17 | M0 |
 | T0.5-19 | Delete forever + audio-only purge (F0.5, M1): `item.purge`/`capture.purge`/`capture.purge_audio` commands (full session, re-auth not required, confirmation with counts), immediate `retention.purge` path (primary object all versions + B2 replica via the purge helper, local file removal through synced `audio_deleted_at`), bilingual confirmation copy with the backup-lag statement, ledger rows (`owner_request`), "فضّي الكل", ACs 10–11; capture-detail entry is `T1.1-13` | M | T0.5-11, T0.10-19, T0.6-06 | M1 |
 | T0.5-23 | **Conditional** (starts only on a SPIKE-01 web/Tauri no-go; 02 §3.3): checkpointed delta endpoint `GET /v1/sync/pull` on `apps/api` (checkpoint format, bucket/window/projection rules generated from the registry, `withTenant` RLS, write-checkpoint that covers uploaded commands) and tests against the generated rules | L | T0.5-04, T0.5-06, T0.5-01 | M0 |
 | T0.5-24 | **Conditional** (same trigger): wa-sqlite `SqlDriver` (OPFS/IndexedDB, encryption path of 02 §9.1 where feasible) under the same client `Repo`, pull applier that replaces optimistic rows when the covering checkpoint arrives, local FTS and local-only tables, the `core` contract suite and the §3.4 conflict matrix run on this driver (AC 14) | L | T0.5-23, T0.5-07 | M0 |
 | T0.5-25 | Command envelope and compatibility (02 §3.4 rule 15, ADR-19): `v` and `build_id` on `client_commands`/`sync_commands`, `upcast` chain in the command registry, `MIN_CLIENT_BUILD_*` gate (`426 E_CLIENT_TOO_OLD` before any command runs, also on the sync-token response), `E_UNKNOWN_COMMAND`/`E_INVALID_ARGS`, local-only `local_rejected_commands` with replay after an update, the "update required" banner and "N تعديلات مستنية تحديث" row, fixtures; AC 12 | M | T0.5-03, T0.5-04 | M0 |
 | T0.5-26 | Schema proposal merge pass (02 §2.14.4): resolve every remaining 'Proposed' marker in 02, 03-ai and E0-E9 (about 68 at review r2): already merged → replace by the §2.14.3 link; new → the 02 owner merges into §2.2-§2.13 first; or retire with a 'Cite instead' row; the `plan-lint` marker count (`T0.1-19`) must report 0; one checklist line per epic owner in 04 § Consistency (C-30) | M | — | M0 |
+| T0.5-27 | `core/settings.effectiveWorkWeek(user, workspace)` (02 §2.14.2): returns the workspace override (`workspaces.work_days`/`work_hours`) or the user-level `time_prefs.work_days`/`work_hours`; `weekend_days` helper = `{0..6} − work_days` (derived, never written, writes rejected by the zod schema); `week_end_convention` helper (last `work_days` day of the Sat-Fri week, Friday by default, D-098); unit tests for default all 7, a per-workspace override and a days-off configuration; consumed by the planner, capacity (F5.1, F6.2) and F3.7. The first-run step 7 UI is `T4.7-12` | S | T0.5-17 | M0 |
 
 ---
 
@@ -1337,6 +1339,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against the previous release tag; removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
 | T0.7-32 | Sandbox CI tests (02 §8.1.2 item 8): crafted ffmpeg inputs with `http://`, `concat:`, `subfile:` (no network attempt), non-allow-listed container, over-cap image, short-lane duration-cap refusal, download-header test (`Content-Disposition: attachment`, `nosniff`), worker-image content check (no ffmpeg, decoder or MIME parser) (AC 19) | S | T0.6-18, T0.7-04, T0.7-02 | M0 |
 | T0.7-33 | Old-client compatibility, build leg: the previous store build (iOS/Android) and the previous desktop build run against the new API/sync schema in nightly | S | T0.7-23, T0.7-03, T0.7-10 | M1 |
+| T0.7-34 | Tablet build and test targets (D-100): `supportsTablet=true` for iOS, Android tablet and large-screen manifest settings, an iPad simulator and an Android tablet emulator in the nightly Maestro/screenshot matrix (per-PR stays phone-only), tablet entries in the device-test list (06-quality §2.3) | S | T0.7-03, T0.2-16 | M0 |
 
 ---
 
@@ -1479,7 +1482,7 @@ rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then t
 | T0.8-10 | Free external uptime checker (D-022) for prod + staging `/healthz` + backup/cron heartbeats (verify service and free-tier limits) | S | T0.6-06 | M0 |
 | T0.8-11 | Scrub tests: logs/spans/crash reports never contain transcript text or PII (Arabic, Franco, phone, email, national ID fixtures) | S | T0.8-01 | M0 |
 | T0.8-12 | Docs: `docs/ops/observability.md` (dashboards, alert meanings, GlitchTip projects, runbook links) | S | T0.8-05 | M0 |
-| T0.8-14 | Production latency probe (06-quality §2.7), routine ≤ 10 runs/night (sized with the other ops probes to fit the D-084 $10 cap, ~20 runs/night in total, D-113); campaign by dispatch (reason + end date) ≤ 3 nights: worker cron 01:00–05:00 Cairo on the synthetic tenant with the probe credential (`T0.4-16`) and on the ops key only (`T0.8-18`), 60 s synthetic Egyptian-Arabic note through the real pipeline, discards runs overlapping deploys or real captures, nightly report; excluded from owner usage | M | T0.4-14, T0.4-16, T0.8-03, T0.8-18, T2.1-06 | M1 |
+| T0.8-14 | Production latency probe (06-quality §2.7), routine ≤ 10 runs/night of its own (all ops probes together ~20 runs/night, sized to fit the D-084 $10 cap, which wins over the run count, D-113); campaign by dispatch (reason + end date) ≤ 3 nights: worker cron 01:00–05:00 Cairo on the synthetic tenant with the probe credential (`T0.4-16`) and on the ops key only (`T0.8-18`), 60 s synthetic Egyptian-Arabic note through the real pipeline, discards runs overlapping deploys or real captures, nightly report; excluded from owner usage | M | T0.4-14, T0.4-16, T0.8-03, T0.8-18, T2.1-06 | M1 |
 | T0.8-15 | `dawwen_reporting` role + `security_barrier` views for dashboards, CI test asserting `permission denied` on base tables | S | T0.6-04 | M0 |
 | T0.8-16 | GlitchTip as a separate Coolify resource (D-022) on `errors.dawwen.toctive.com` (own Postgres, verify current requirements), projects per app × environment, Sentry SDK + PII `beforeSend` scrubbing in api/worker/web, source maps uploaded in CI | M | T0.6-02, T0.8-01 | M0 |
 | T0.8-17 | Agent + TTS latency probe on the production synthetic tenant (06-quality §2.7): ≤ 5 scripted `agent.chat` turns per night in the routine slots (one spoken), TTFT and TTS first-audio in `ai_usage`, ≤ 3-night sign-off campaign (≈ 60 turns/night) by dispatch for 05 M2 exit 2; probe credential and ops key only | S | T0.8-14, T3.1-01, T3.3-01 | M2 |
@@ -1507,7 +1510,7 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   دوّن · أنا, D-063) and the sidebar on web/desktop. First-run setup is owned by **F4.7** (D-064: a < 2-min quick start,
   progressive "كمّل الإعداد" setup cards, and later a guided voice interview); every setup step writes through the
   same `settings.update` commands and deep-links into the section below, so a skipped step is finished here.
-- **Information architecture** (two-pane on tablet/web/desktop via `TwoPane`, D-100; stacked on phone; searchable): Account, devices &
+- **Information architecture** (two-pane on tablet/web/desktop via `ListDetail`/`Pane`, D-100; stacked on phone; searchable): Account, devices &
   app lock (F0.4) · Language & region · Time & prayer · Workday & energy · Notifications (owned by F4.3/F3.7; linked;
   **the single home of quiet hours**) · Workspaces (owned by F4.1; linked) · Capture (F1.x options: auto-stop, local
   audio keep-days, car mode, widget privacy, hotkeys on desktop, email-in addresses, meeting-recording notice F8.4) ·
@@ -1532,7 +1535,7 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
 - **Workday & energy (D-097):** `time_prefs.work_days` (**default all 7 days**, multi-select) and work hours per
   weekday (**default 09:00-21:00**, editable here and in onboarding), with **per-workspace overrides** (a workspace
   may use its own days/hours, e.g. a restaurant's opening hours); future tenants pick their own week in onboarding
-  (F4.7). Replaces the former Sun-Thu 09:00-17:00 engineering default. Energy profile per hour (high/med/low) used by
+  (F4.7). Replaces the former five-day 09:00-17:00 engineering default. Energy profile per hour (high/med/low) used by
   F5.5.
 - **Notifications (summary; owned by F4.3/F3.7):** push previews **full content by default** with a switch to minimal
   (D-043); volume **moderate** — up to ~12 pushes/day, one confirmation push per capture to the capturing device only (none for WhatsApp captures,
@@ -1560,9 +1563,8 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   off) because it stays in his own data. Free text from the owner is added in either case. No telemetry is sent
   silently.
 - **Agent (المساعد):** form of address for «دوّن» (default informal «إنت», D-034), **grammatical gender of address**
-  (`user_settings.address_gender`: `m` / `f` / unset, optional, D-101; scalar next to `locale`, because UI catalogs
-  need it as much as the agent), reply voice and speed (`ai_prefs`, owned by F3.3; linked). The owner's
-  tenant is seeded `m` by the bootstrap CLI (`T0.4-07`); the field is **asked once in onboarding** (F4.7 `T4.7-11`,
+  (`user_settings.address_gender`: `male` / `female` / unset, optional, D-101; scalar next to `locale`, because UI catalogs
+  need it as much as the agent), reply voice and speed (`ai_prefs`, owned by F3.3; linked). The field is **never seeded** (not for the owner either; the bootstrap CLI has no flag for it) and is **asked once in onboarding** (F4.7 `T4.7-11`,
   next to the name, skippable) and stays editable here; unset selects the neutral rephrasings of F0.3. It is part of
   the account export and is erased with the account (D-101). It drives every gendered
   second-person string: F0.3 catalog `select`, server-rendered pushes/emails, and the agent and other generative
@@ -1598,7 +1600,7 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   or Ramadan mode emits a `settings.changed` event that recomputes `scheduled_runs` (02-architecture §7.2).
 
 **Data.** `user_settings` scalars (`locale`, `timezone`, `numerals`, `theme`, `religious_features_enabled`, and
-**proposed** `address_gender` `m`/`f`/NULL) and groups
+**proposed** `address_gender`, stored `m`/`f`/NULL and exposed as `male`/`female`/unset) and groups
 `time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, `security_prefs` (02 §2.14.2, written
 only by `settings.update {group, patch}`), `ai_task_config`, `ai_budgets`,
 `tenant_secrets`, `retention_policies` (link), `scheduled_runs` (recompute), `action_groups`/`action_log`, and
@@ -1620,8 +1622,9 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
 - Owner turns the religious master switch off: prayer anchors, Jumu'ah block, Ramadan mode, religious habit
   templates and Ramadan stats stop affecting plans and nudges immediately; per-feature values are kept for when it is
   turned on again (D-038).
-- Weekend days changed (e.g. Fri only): only shading and "آخر الأسبوع" phrasing follow; planning availability follows
-  `work_days` (D-097); past plans unchanged.
+- Days off changed (e.g. `work_days` without Friday, so Friday is derived as a day off): shading and day-off phrasing follow;
+  planning availability follows `work_days` via `effectiveWorkWeek(user, workspace)` (D-097); "آخر الأسبوع" stays the last
+  day of the Sat-Fri week (Friday, D-098); past plans unchanged.
 - Settings edited on two devices offline: field-level LWW (F0.5).
 
 **Acceptance criteria.**
@@ -1636,7 +1639,7 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
    offers a deep link; no tool exists to do it.
 6. Given the UI in Arabic, all settings screens pass RTL visual tests and axe checks.
 7. Given a fresh owner tenant, then `numerals='latn'`, `week_start=6` (Saturday), `day_rollover='fajr'`,
-   `religious_features_enabled=true` with every religious feature on, `address_gender='m'`, `work_days` = all 7 with
+   `religious_features_enabled=true` with every religious feature on, `address_gender` unset (never seeded, D-101), `work_days` = all 7 with
    work hours 09:00–21:00 (D-097), nudge window 09:00–22:00, app lock on at 5 min, AI cap $50, WhatsApp cap
    $10, push previews full, audio retention 30 days, agent history 365 days and agent-history Q&A opt-in off
    (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062, D-079, D-097).
@@ -1692,7 +1695,7 @@ D-101, D-103.
 | T0.9-12 | Docs: user help "اختيار الموديلات" / "Choosing models" and developer guide "adding a task key to Settings" | S | T0.9-07 | M1 |
 | T0.9-13 | Religious features section (D-038): master switch (on for the owner tenant) + per-feature toggles (prayer anchors, Jumu'ah block, Ramadan mode, religious habit templates, Ramadan stats) in `religious_prefs`; F4.7 onboarding choice writes the same fields | S | T0.9-03, T0.5-17 | M1 |
 | T0.9-14 | Accessibility & feedback section: text scale, reduced motion, haptics, earcons, spoken confirmations, high contrast (device-local vs synced split) | S | T0.9-01, T0.2-11 | M1 |
-| T0.9-15 | Agent section (المساعد): form of address (default «إنت», D-034), address gender (`m`/`f`/unset → neutral; owner seeded `m`) + links to reply voice/speed (F3.3); the field itself, its zod schema and the bootstrap seed land in M0 with `T0.5-17`/`T0.4-07` so F0.3 catalogs and F4.7 step 1 can use it from M1 | S | T0.9-01 | M2 |
+| T0.9-15 | Agent section (المساعد): form of address (default «إنت», D-034), address gender (`male`/`female`/unset → neutral; never seeded, asked once in F4.7) + links to reply voice/speed (F3.3); the field itself, its zod schema lands in M0 with `T0.5-17` so F0.3 catalogs and F4.7 step 1 can use it from M1 | S | T0.9-01 | M2 |
 | T0.9-16 | «بلّغ عن مشكلة» sheet (capture detail + Settings → About): ids-only GitHub issue draft via `dogfood-capture` issue template (added to `T0.1-09` templates; no content, public repo) and private in-app note tagged `dogfood-capture` with optional transcript tick; AC 10 | S | T0.9-01, T0.1-09 | M1 |
 | T0.9-17 | Sensitive-facts AI switch (D-102): per-fact "AI may use this" list in Privacy & data (default off, audited), the AI-context exclusion filter shared by extraction/agent/planning/brief/Q&A (context-capture test, AC 13), ZDR-only routing for opted-in facts; the fact-side column is the F3.6 migration (02 owner) | M | T0.9-10, T0.5-17 | M2 |
 

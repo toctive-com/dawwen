@@ -26,7 +26,8 @@ Cross-cutting rules for every feature in this epic:
   channel and recipient (format in F9.4 "Button payloads"); inbound payloads are verified *after* sender
   classification and rejected on any mismatch.
 - **Egyptian etiquette.** Outbound text uses polite Egyptian register with titles (أستاذ، مدام، باشمهندس، حج);
-  sends respect the owner's workday set (`user_settings` work-week setting, `weekend_days` in 02 §2.14.2; **every day
+  sends respect the owner's workday set (stored `time_prefs.work_days` read via `core/settings.effectiveWorkWeek`,
+  02 §2.14.2; days off are derived, never stored; **every day
   is a workday by default, D-097**, with days off from `core/calendar/daysOff.ts`, T7.2-02, when the owner sets
   them), never Friday before 14:00 (Jumu'ah), never within 15 min after adhan, Ramadan windows, and the recipient's
   local night (default 21:00–09:00, the D-097 default work hours 09:00–21:00).
@@ -988,8 +989,10 @@ replies need no AI; free-text replies go through `intent.whatsapp` (F9.4 → F8.
 2. Given the recipient's last inbound is > 24 h old on Cloud, the message is sent as an approved template; given it
    is < 24 h, free-form is used. (M4)
 3. Given confirmation at 22:30 with the default workweek (every day a workday, D-097), the message is sent at 09:00
-   the next morning Africa/Cairo (unless "send now"), and the preview stated that time; with Fri/Sat marked as days
-   off, a confirmation at 22:30 on Thursday is sent at 09:00 on Sunday. (M4)
+   the next morning Africa/Cairo (unless "send now"), and the preview stated that time. Given a confirmation at
+   22:30 where the next allowed slot is more than 24 h away (consecutive days off, or a Jumu'ah/Ramadan window), and
+   the recipient's last inbound is > 24 h old, the message is sent at that slot as an approved template (AC2), and
+   the preview states the exact send time. (M4)
 4. Given the recipient taps "خلصت", the delegation shows a done-claimed suggestion to the owner. Given the same
    payload sent from a different number, or with an altered delegation id, nothing changes and the rejection is
    logged. (M4)

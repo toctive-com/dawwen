@@ -151,9 +151,12 @@ def main() -> int:
     epics = parse()
     status = load_status()
     errors = check(epics, status)
-    n_tasks = sum(len(f["tasks"]) for e in epics for f in e["features"])
+    all_tasks = [t for e in epics for f in e["features"] for t in f["tasks"]]
+    live = [t for t in all_tasks if not t["retired"]]
+    points = sum(SIZE_POINTS.get(t["size"], 0) for t in live)
     n_feat = sum(len(e["features"]) for e in epics)
-    print(f"{len(epics)} epics, {n_feat} features, {n_tasks} tasks, {len(status['tasks'])} status entries")
+    print(f"{len(epics)} epics, {n_feat} features, {len(live)} live tasks ({points} pts) + "
+          f"{len(all_tasks) - len(live)} retired, {len(status['tasks'])} status entries")
     for err in errors:
         print("ERROR:", html.unescape(err), file=sys.stderr)
     if "--check" in sys.argv:

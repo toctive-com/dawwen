@@ -1266,9 +1266,12 @@ what's open between us, when we last interacted and the facts I asked it to reme
    **excluded from every AI context by default**: `people.get` returns only a count ("فيه معلومة حساسة مخزّنة — شوفها
    في صفحة الشخص") instead of the text, the agent system context, briefs, the pre-meeting brief (Behavior 7) and
    `extract.items` context packs never include it, and the F3.5 Q&A corpus skips it. Each sensitive fact carries a
-   per-fact **"AI may use this"** toggle on the person page (off by default; field defined by the 02 owner). When it is
-   on, that fact may enter agent and brief contexts, and every request whose context contains it is routed **only to ZDR
-   providers** (D-027 machinery); turning the toggle off removes it from the next request. The toggle is the owner's
+   per-fact **"AI may use this"** toggle on the person page, stored as `memory_facts.ai_use_allowed` (boolean, default false,
+   02 §2.14 migration) and written only by the command `memory.setAiUse`. When it is on, that fact may enter agent and
+   brief contexts, but only by **direct subject lookup** (the person or topic is the subject of the request), never via
+   broad retrieval; the context is marked `zdr_required` and the request is routed **only to ZDR providers** (D-027
+   machinery). If no ZDR chain exists for the task, the **fact is dropped from the context, not the turn** (the turn
+   proceeds without it); turning the toggle off removes it from the next request. The toggle is the owner's
    explicit act (a tap, never settable by the agent or on a tainted turn) and the state is part of export and erasure.
 5. **Interaction tracking.** `people.last_interaction_at` updated by a worker hook on item creation with the person,
    meeting attendance, outbound/inbound WhatsApp (E9), calendar events with the person (F4.6).
@@ -1334,7 +1337,10 @@ about someone not in people ("وعدت مين في البنك؟") → search by 
 11. Given a sensitive fact without the "AI may use this" opt-in, then `people.get`, the agent context, the morning
     brief, the pre-meeting brief and a Q&A over the person return no fact text (only the hidden-count marker); given
     the opt-in turned on by a tap, then the fact may appear and every `ai_usage` row for that request has a ZDR
-    endpoint; given the agent asked to turn the opt-in on, or a tainted turn, then nothing changes (D-102).
+    endpoint; given the agent asked to turn the opt-in on, or a tainted turn, then nothing changes (D-102): `memory.setAiUse`
+    is not in the agent tool registry and rejects tainted callers. Given an opted-in fact and a chain with no ZDR entry, then the
+    context is built without that fact and the turn still answers. Given an opted-in fact that is not the direct subject of the
+    request (a broad Q&A retrieval), then it is not added. Eval case `ctx.sensitive_optin` (03-ai §9) covers these paths.
 12. Given the person page on an iPad and an Android tablet, then the memory sections (Facts with the opt-in toggle,
     Timeline) render in the tablet layout and the toggle works (D-100).
 
@@ -1362,7 +1368,7 @@ always confirmed by D-050).
 | T3.6-05 | Add memory sections to the F4.4 person page (all clients): Facts section (add/edit/delete, sensitivity, expiry), Timeline section, "اسأل عن …" header action, overdue-first ordering + workspace badges in F4.4's promise/waiting sections; registered via F4.4 section slots | M | T3.6-01, T4.4-05 | M2 |
 | T3.6-06 | Agent prompt/eval cases for people questions incl. disambiguation and Egyptian phrasings | S | T3.1-02, T3.2-12 | M2 |
 | T3.6-13 | Sensitivity check (Behavior 4a): lexicon layer in `packages/i18n` + `facts[].sensitivity`/`categories` in the `extract.items` facts contract + the small `facts.sensitivity` structured call (new task key, registered by 03-ai), stricter-of combiner, fail-closed rules, person-page auto-mark; eval slice **≥ 60 Egyptian euphemism/paraphrase cases** (health/religion/politics, Franco and MSA mixes, plus ≥ 30 non-sensitive look-alikes to bound over-blocking, report-only), each missed sensitive case a blocking failure; AC6/AC10 tests; the `extract.items` `facts[]` suggestion-path part lands with T3.6-90 (M3), the `facts.sensitivity` call and lexicon are M2 | M | T3.2-03 | M2 |
-| T3.6-14 | Sensitive facts out of AI context (Behavior 4b, D-102): `people.get` count-only projection, exclusion in agent/brief/pre-meeting/Q&A context builders, per-fact "AI may use this" toggle on the person page (owner tap only; never agent-settable; export/erasure include the state), ZDR-only routing when opted in; unit + integration tests for AC11 | M | T3.6-03, T3.6-13, T3.6-05 | M2 |
+| T3.6-14 | Sensitive facts out of AI context (Behavior 4b, D-102): `people.get` count-only projection, exclusion in agent/brief/pre-meeting/Q&A context builders, per-fact "AI may use this" toggle on the person page = `memory_facts.ai_use_allowed` via command `memory.setAiUse` (owner tap only; never agent-settable; export/erasure include the state), direct-subject-lookup-only inclusion with `zdr_required` context mark and drop-the-fact when no ZDR chain; context-builder unit tests, integration tests and eval case `ctx.sensitive_optin` for AC11 | M | T3.6-03, T3.6-13, T3.6-05 | M2 |
 | T3.6-15 | Tablet adaptation and E2E for the F3.6 person-page sections (D-100): Facts (incl. opt-in toggle) and Timeline in the F4.4 tablet layout on iPad and Android tablet simulators (AC12) | S | T3.6-05, T3.6-10 | M2 |
 | T3.6-07 | Suggested facts (D-052): `status='suggested'` writer consuming the `extract.items` `facts` field (T3.6-90, flag `extract.facts`) with health/religion/political drop (Behavior 4a stricter-of check: 03-ai §5.3 rule 8 lexicon + model `sensitivity`, via T3.6-13; + 02 CHECK), no suggestions from external captures or `role='external'` parts, Needs review cards احفظ/لأ, expiry; accepted-only use in prompts/Q&A | M | T3.6-03, T2.9-05, T3.6-90 | M3 |
 | T3.6-08 | Pre-meeting person brief (calendar-triggered, F3.7 policy, `agent.tool_use`) | M | F4.6, T3.7-03 | M3 |
@@ -1416,8 +1422,9 @@ features are on (D-038), never during prayer or iftar — at a moderate daily vo
      reminders count toward it but are never dropped or held for volume (F4.3 Behavior 6).
    - **Capture confirmations** (kind `capture_result`, class 4, `notify_prefs.capture_confirm_push` = true):
      **every capture gets a confirmation** (D-044) — any surface, including in-app captures — except **WhatsApp
-     captures, which get no push at all (D-076; the in-chat "saved" reply with Undo is that channel's confirmation, F9.4)**
-     and car-mode captures whose result was spoken. **Delivery cadence (D-077):** the first
+     captures, which get no push while the in-chat ack works (D-076; the in-chat "saved" reply with Undo is that channel's confirmation, F9.4)**
+     and car-mode captures whose result was spoken. **D-115 fallback:** when the WhatsApp ack is off or fails, the capture
+     gets the normal confirmation push described here (capturing device only), so a WhatsApp capture is never left unconfirmed. **Delivery cadence (D-077):** the first
      `notify_prefs.capture_confirm_individual_max` (3, 02 §2.14.2) captures of the user-day each get an individual
      confirmation push (results within 10 min still update one notification in place silently: "سجلت 7 حاجات من 3
      تسجيلات · 2 محتاجين تأكيد"; per-capture Undo stays in the expanded card). From the next capture on, confirmations
@@ -1544,7 +1551,7 @@ and the iftar rule still applies.
     weekly-review push is delivered too.
 2e. **Devices (D-078, D-076).** Given two signed-in phones, then a capture confirmation reaches only the capturing
     phone, while a reminder, a nudge and the morning brief reach both and dismissing on one clears the other; given a
-    WhatsApp-sourced capture, then no push exists for it; given a WhatsApp opt-out received on the bridge, then no
+    WhatsApp-sourced capture with a successful in-chat ack, then no push exists for it; given one whose ack is off or failed, then the D-044 confirmation push is sent to the capturing device (D-115); given a WhatsApp opt-out received on the bridge, then no
     WhatsApp-to-self nudge is sent on the Cloud API channel either (D-088).
 2b. Every notification kind used by any feature is mapped to exactly one class (registry CI test).
 3. Given "وقف النوع ده", no further nudges of that kind are sent until re-enabled, and the setting reflects it on all

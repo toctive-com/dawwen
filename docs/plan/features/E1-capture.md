@@ -164,7 +164,7 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
   the toast shows no titles and "احذف التسجيل" works only on that capture; Recently deleted and anything else asks
   for unlock.
 - **Offline / multi-device:** fully offline; captures from all devices converge via sync.
-- **Tablets (D-100).** On iPad and Android tablets (`medium`/`expanded` window classes, F0.2 `useLayoutClass`) the
+- **Tablets (D-100).** On iPad and Android tablets (`medium`/`expanded` window classes, F0.2 `useWindowClass()`) the
   record button follows the F4.7 tablet shell (sidebar record button like web/desktop, or the FAB inside the content
   pane); the hold gestures and the 40 % cancel track are computed from the **button's position to the centre line of
   the window it sits in** (clamped to 48-160 dp so the cancel and lock paths stay reachable one-handed and never leave

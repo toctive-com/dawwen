@@ -14,17 +14,18 @@ Epic-wide rules (apply to every feature below):
   by deterministic `core/planning` code; a deterministic fallback exists for every AI step, so the day still works
   offline or when the AI budget is capped (03-ai §8.2).
 - **Time is Egyptian by default.** User zone `Africa/Cairo` with DST, work week `time_prefs.work_days` (D-097: default **all
-  seven days are workdays**; stored as the complement `weekend_days`, default empty; a tenant or workspace may mark
-  days off), week start Saturday (D-036), "بكرة" rolling over at Fajr (D-037), confirmed public holidays from the
+  seven days are workdays**; `work_days` is the stored field and days off = `{0..6}` minus `work_days`, derived by
+  `core/settings` (`weekend_days` is never written, empty by default); a tenant or workspace may mark days off, and
+  planner and capacity read `effectiveWorkWeek(user, workspace)` so a workspace override on `workspaces.work_days`/`work_hours` applies), week start Saturday (D-036), "بكرة" rolling over at Fajr (D-037), confirmed public holidays from the
   built-in Egyptian list with decree moves confirmed by the owner (D-041; `core/calendar/daysOff.ts`, T7.2-02, from
   M3), prayer times from `core/time/prayer.ts` (adhan, Egyptian General Authority of Survey method), Ramadan mode
   from F7.2 (`religious_prefs.ramadan_mode` + active `seasons.kind='ramadan'`). "Next workday" everywhere in E5 skips
-  weekend days and, once T7.2-02 lands, confirmed holidays.
-  `work_days` and `work_hours` are asked in the F4.7 work-week step (step 4b: days off from M1, hours from M2;
+  days off (days not in `work_days`, via `effectiveWorkWeek`) and, once T7.2-02 lands, confirmed holidays.
+  `work_days` and `work_hours` are asked in the F4.7 work-week step (step 4b in F4.7 numbering; 02 §2.14.2 calls it "first-run step 7": days off from M1, hours from M2;
   D-097 defaults when skipped: all 7 days are workdays, 09:00–21:00 every day, with per-workspace overrides), so an
   owner who takes a day off or works a split day is not planned against the wrong capacity; E5 only reads them and
   never assumes the defaults without the setting. With the all-days default "next workday" is simply tomorrow, and
-  `plan_weekends` / weekend skipping apply only to days the owner has marked off.
+  `plan_weekends` / days-off skipping apply only to days the owner has marked off (i.e. absent from `work_days`).
 - **Religious features (D-038).** One onboarding choice (F4.7 step 5) switches them all: prayer anchors/chips,
   planner prayer blocks, the Jumu'ah block, Ramadan mode, religious habit templates (F7.3) and Ramadan stats (F7.6).
   It is **on for the owner** and editable per feature in Settings; other (future) tenants choose for themselves.
@@ -50,7 +51,7 @@ Epic-wide rules (apply to every feature below):
 - **Platforms (D-013, D-100).** Every E5 screen (Today plan timeline, brief player, close-the-day ritual, police sheet,
   focus screen, prayer settings) ships on phone, **iPad and Android-tablet (adaptive two-pane)**, web and desktop. On
   tablets Today shows the timeline beside the entry/rationale detail pane, and the focus screen and brief player
-  use the readable-width centered layout (F4.7 Behavior 1 `useLayoutClass()`); no E5 logic differs by platform.
+  use the readable-width centered layout (F4.7 Behavior 1 `useWindowClass()`); no E5 logic differs by platform.
 - **AI budget (D-026).** $50/month per tenant with alerts at 50/80/100 %; `degraded` switches E5 tasks to their
   cheaper chain (03-ai §8.2), `capped` to their deterministic fallbacks (greedy plan, template brief, text-only
   brief, tap-only close-day, template nudges). E5 never blocks capture.
@@ -166,11 +167,11 @@ businesses — what to do, in what order, roughly when — that fits real capaci
    (F7.3) and delegation follow-ups due today (F8.3). Score = weighted sum (deadline proximity, priority, goal link,
    postponement count (`item_postponements` rows), age, theme-day match F6.3, workspace capacity share F6.2) — weights in code, unit-tested. Top 60
    go to the model; the rest are counted in "مش داخلين النهارده".
-3. **Capacity (code, `core/planning/capacity.ts`).** Available minutes = `work_hours` window for today (Ramadan:
+3. **Capacity (code, `core/planning/capacity.ts`).** Available minutes = `work_hours` window for today, read per workspace through `effectiveWorkWeek(user, workspace)` (02 §2.14.2; a workspace override on `workspaces.work_days`/`work_hours` wins over the user-level value, and the portfolio total is the sum of the per-workspace results) (Ramadan:
    `ramadan_profile.work_hours`, scaled by `ramadan_profile.capacity_factor` for lighter plans, D-040) − busy
    intervals − prayer blocks (F5.6 `prayerBlocks`, only when the religious master switch and
    `religious_prefs.features.prayer_anchors` are on: per-prayer buffer, iftar block in Ramadan; the Jumu'ah block on
-   Friday additionally needs `features.jumuah_block`) − `slack_pct`. Days off (weekend, confirmed
+   Friday additionally needs `features.jumuah_block`) − `slack_pct`. Days off (days not in `work_days`, confirmed
    holidays, D-041) are not planned except per `plan_weekends`. **Busy intervals come through a `core` interface,
    not from F4.6 directly:** `CalendarBusySource.busy(range) → Interval[]` (`core/planning/busy.ts`, T5.1-17) whose
    default implementation returns only expanded Dawwen events (F4.3 series); F4.6 plugs its `calendar.busy` read
@@ -313,6 +314,7 @@ event to `external` (F4.6 Behavior 5).
 14. Given an iPad or Android tablet in expanded width (D-100), then Today shows the timeline beside the selected
     entry's rationale/detail pane, editing in either pane updates the other, and rotating or resizing to compact
     keeps the selection and any unsaved draft edit (ar and en screenshot baselines).
+15. Given user-level `work_hours` 09:00–21:00 and a workspace override of 10:00–14:00 on Saturday only (`workspaces.work_days`/`work_hours`), then the Saturday capacity for that workspace's budget is 240 min minus busy/prayer/slack, the other workspaces still use 09:00–21:00, the portfolio total is their sum, and a day absent from the override's `work_days` gets zero capacity for that workspace; the planner and F6.2 read the same `effectiveWorkWeek` result (unit test on `capacity.ts`).
 9. Given the brief is playing and the owner replies "تمام ماشي", then the plan is committed in that turn
    (`commit_mode='manual'`) and the reply confirms it in one sentence.
 
@@ -340,7 +342,7 @@ registry).
 |---|---|---|---|---|
 | T5.1-01 | `core/planning/prefs.ts` readers over the 02 groups (`planning_prefs`, `religious_prefs` incl. `features.prayer_anchors`/`features.jumuah_block`, scalar `religious_features_enabled`, `location_city`) — no E5-specific religious fields; migration for `plans.energy_checkin`/`committed_at`/`commit_mode` per 02 §2.7; `planning_prefs.plan_auto_commit` is already merged in 02 §2.14.2 | S | F0.5 | M2 |
 | T5.1-02 | `core/planning/candidates.ts`: selection + scoring weights with unit tests | M | T4.2-02, T4.3-02 | M2 |
-| T5.1-03 | `core/planning/capacity.ts`: work hours (Ramadan profile + capacity factor), busy merge via `CalendarBusySource`, prayer/Jumu'ah/iftar blocks, days off, slack, per-workspace budgets | M | T5.6-01, T5.1-17 | M2 |
+| T5.1-03 | `core/planning/capacity.ts`: work hours (Ramadan profile + capacity factor), busy merge via `CalendarBusySource`, prayer/Jumu'ah/iftar blocks, days off, slack, per-workspace budgets; work hours and days read via `core/settings` `effectiveWorkWeek(user, workspace)` (workspace override applies; AC 15) | M | T5.6-01, T5.1-17 | M2 |
 | T5.1-04 | `DailyPlan` schema + validator/repair (`core/planning/validate.ts`) | M | T5.1-03 | M2 |
 | T5.1-05 | Deterministic greedy planner (`core/planning/greedy.ts`) usable on device and server | M | T5.1-02, T5.1-04 | M2 |
 | T5.1-06 | `plan.daily` prompt v1 + context builder with I/H/L/W/G handle renderer and persisted `plans.summary.handle_map` (03-ai §5.3 rule 1; AC 13) + TaskDef wiring (schema, budget 25k/4k) | M | T0.9-92, T5.1-04 | M2 |
@@ -355,7 +357,7 @@ registry).
 | T5.1-15 | `plan_auto_commit`: ignored-draft counter + one-time offer card, first-work-block auto-commit job (`scheduled_runs`), quiet inbox entry with undo, settings toggle | S | T5.1-08, T4.3-06 | M2 |
 | T5.1-17 | `CalendarBusySource` interface in `core/planning/busy.ts` + default implementation (Dawwen events only) + test fake; F4.6 `T4.6-08` registers the real source later; "no calendar connected" Today note; AC 10 | S | T4.3-04 | M2 |
 | T5.1-16 | Clock-advance scheduler harness scenarios for `plan_daily` (60 days incl. DST nights, Ramadan, weekends, outages in/out of grace) — AC 7 | S | T5.1-07, T0.1-06 | M2 |
-| T5.1-18 | Tablet Today (D-100): timeline + entry/rationale detail two-pane on iPad and Android tablets via `useLayoutClass()` (F4.7 `T4.7-18`), drag/resize and accessibility actions unchanged, rotation keeps selection and an open draft; simulator/emulator screenshot baselines ar/en | M | T5.1-09, T4.7-18 | M2 |
+| T5.1-18 | Tablet Today (D-100): timeline + entry/rationale detail two-pane on iPad and Android tablets via `useWindowClass()` and the `ListDetail`/`Pane` primitives (F4.7 `T4.7-18`), drag/resize and accessibility actions unchanged, rotation keeps selection and an open draft; simulator/emulator screenshot baselines ar/en | M | T5.1-09, T4.7-18 | M2 |
 
 ---
 
@@ -552,7 +554,7 @@ head into a capture, and see an honest one-line summary of the day.
    5. **Summary card:** done / moved / dropped counts, time per business when F6.5 data exists, one insight from
       `close.day` (e.g. "أغلب المتأجل النهارده كان مكالمات") — omitted when there is nothing meaningful.
 3. **Effects.** `plan_entries.outcome` set (`done`/`moved`/`dropped`); `plans.status='closed'`, `closed_at`; moves use
-   the shared `postponeItem` command (sets `scheduled_for` to the target workday, skipping `weekend_days` and, from
+   the shared `postponeItem` command (sets `scheduled_for` to the target workday, skipping days off (days not in `effectiveWorkWeek(...).work_days`) and, from
    M3, confirmed holidays (D-041), and inserts one `item_postponements` row with `source='close_day'` **only when the
    F5.4 counting rule says the item was a commitment**: plan `commit_mode` `manual`/`edited`, or a locked
    `scheduled_for` (`'scheduled_for' ∈ lockedFields(item)`, `item_field_locks`); pushing a due date later always

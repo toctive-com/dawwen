@@ -12,8 +12,8 @@ Cross-cutting rules for every feature in this epic:
   field shared with E0/E2; default Saturday = `6`, weekday numbering 0 = Sunday;
   **D-036**, a setting). The owner works flexibly every day: default `time_prefs.work_days` = all 7 days, default
   work hours 09:00–21:00 (editable in onboarding; per-workspace overrides allowed; future tenants pick their own week
-  in onboarding, **D-097**). Days off are the complement of `work_days` (`weekend_days`, empty by default) plus
-  `calendar_overrides`. The default week is Sat–Fri and "الأسبوع الجاي" means "due by Friday, the end of next week"
+  in onboarding, **D-097**). Days off are derived as the complement of `work_days` (`weekend_days` is computed, never stored or written; empty by default) plus
+  `calendar_overrides`. Planner and capacity read the effective week through `core/settings.effectiveWorkWeek(user, workspace)`. The default week is Sat–Fri and "الأسبوع الجاي" means "due by Friday, the end of next week"
   (**D-098**, amending D-036's Thursday rule; resolved by F2.4). All period
   boundaries are computed in the user's IANA zone (default `Africa/Cairo`, DST-aware) by
   `packages/core/src/time/period.ts`.
@@ -65,7 +65,7 @@ Cross-cutting rules for every feature in this epic:
   E6: `time_prefs.{week_start, day_rollover, work_days, work_hours, prayer_method}`,
   `planning_prefs.{weekly_review_slot, default_estimate_min, focus_pause_at_prayer}`,
   `religious_prefs.{prayer_buffer_min, ramadan_mode, ramadan_profile, features}`, `notify_prefs.quiet_hours`, and
-  `notify_prefs.long_content_channels` (02 §8 email row, D-048, D-103; plus `letter_include_text`), and the scalar `user_settings.address_gender` (D-101). A missing field
+  `notify_prefs.long_content_channels` (02 §8 email row, D-048, D-103; plus `monthly_letter_include_text`), and the scalar `user_settings.address_gender` (D-101). A missing field
   is added to the group schema (`v` bump, upgrade-on-read) through 02 §2.14.3/§2.14.4, not by a migration.
 - **Prayer deductions follow the religious switches (D-038).** Capacity prayer deductions (F6.2), the review's prayer
   pause (F6.1) and timer prayer pauses (F6.5) apply only when `religious_features_enabled` **and**
@@ -81,7 +81,7 @@ E6 entry). The table cites the 02 owner of each, so E6 tasks only implement agai
 | Table / group | What E6 relies on (02 section) | Used by |
 |---|---|---|
 | `user_settings` groups (02 §2.14.2; no columns) | `planning_prefs.weekly_review_slot` (`{weekday, anchor: 'time'\|'dhuhr'\|'asr'\|'maghrib'\|'isha', offset_min, time?, fallback_time}`, incl. the `dhuhr` anchor and `fallback_time` that implement the D-039 default "Friday after Jumu'ah"), `planning_prefs.default_estimate_min` (30, the E5 field). E6's former `prayer_break_min` is retired in favour of `religious_prefs.prayer_buffer_min {fajr…isha}` (15 each), shared with the planner. | F6.1, F6.2, F6.5 |
-| `notify_prefs.long_content_channels` (02 §2.14.2, Email/WhatsApp rows of §8) | set of `email`/`whatsapp_self`, default empty: opt-in off-app delivery of long personal content (monthly letter, future letters, Wrapped), **D-048**, link-only (**D-103**); plus bool `letter_include_text` (default off) that lets the monthly letter alone include its text. | F6.4, F7.5, F7.6 |
+| `notify_prefs.long_content_channels` (02 §2.14.2, Email/WhatsApp rows of §8) | set of `email`/`whatsapp_self`, default empty: opt-in off-app delivery of long personal content (monthly letter, future letters, Wrapped), **D-048**, link-only (**D-103**); plus bool `monthly_letter_include_text` (default off) that lets the monthly letter alone include its text. | F6.4, F7.5, F7.6 |
 | `theme_days` (02 §2.7, deterministic id) | `date date NULL` (one-off override for a specific date; NULL = recurring weekday rule), `part` enum `day`/`am`/`pm` DEFAULT `day`, `deleted_at` | F6.3 |
 | `time_entries` (02 §2.7) | Immutable rows with set-once `confirmed_at`/`deleted_at`; `ended_at` NOT NULL; `plan_entry_id`, `calendar_link_id`, `focus_session_id`, `voids_entry_id` (edit/trim = insert a replacement that voids the old row). The running timer is **not** a time entry: it is a `focus_sessions` row with `mode='timer'` (02 §2.7, T5.7-01). | F6.5 |
 | `reviews` (02 §2.7, kinds/status created in M0 by T0.5-17) | `content` jsonb typed per `kind` by zod in `core`; period kinds (`weekly`, `monthly_letter`, `yearly_wrapped`, `season_*`) have id = UUIDv5 of (tenant, user, kind, `period_start`), merge policy `deterministic_id`, so an offline checklist review and the server-prepared review are one row | F6.1, F6.4 |
@@ -104,7 +104,7 @@ synthetic or paraphrased third-party text only (**D-028**).
 | Slice | N | Milestone | Owner task | Rough cost per full run (3 reps) | 03 §6.2 status |
 |---|---|---|---|---|---|
 | `review.weekly` (simulated multi-turn) | ≥ 20 seeded weeks | M3 | T6.1-19 | already inside the 03 §6.5 generative line | listed (owner "F6.1 owner" → T6.1-19) |
-| `letter.monthly` | ≥ 12 seeded months | M6 | T6.4-15 | ≈ $4 (`anthropic/claude-sonnet-5.5`, `MonthPack` ≤ 40k in / ≈ 3k out), ≈ $2 via Batch | **add** |
+| `letter.monthly` | ≥ 12 synthetic months | M6 | T6.4-15 | ≈ $4 (`anthropic/claude-sonnet-5.5`, `MonthPack` ≤ 40k in / ≈ 3k out), ≈ $2 via Batch | **add** |
 | Agent tool-suite cases: capacity (T6.2-14, ≥ 8), themes (T6.3-10, ≥ 8), time phrases (T6.5-05, ≥ 15) | ≥ 31 | M3 | T6.2-14, T6.3-10, T6.5-05 | ≈ $1.5 (inside the agent suite) | **add** to the agent-suite count (T3.4-91) |
 
 ---
@@ -423,8 +423,8 @@ actual time side by side so over- and under-investment is visible before it hurt
    `features.prayer_anchors` are on, D-038) − fixed personal blocks marked `busy` on calendars without a workspace),
    counting only days in `time_prefs.work_days` (default all 7, D-097; the work window defaults to 09:00–21:00) and excluding days off in `calendar_overrides` (curated national holidays and computed
    Islamic holidays count as off unless the owner moved or removed them, D-041); multiplied by the Ramadan capacity factor on
-   Ramadan days (F7.2). Computed by `core/capacity/available.ts`; deterministic and offline. Per-workspace work-hour overrides (D-097) apply
-   when scheduling that workspace's items; `H` is always computed from the user-level `work_days`/`work_hours`.
+   Ramadan days (F7.2). Computed by `core/capacity/available.ts`; deterministic and offline. `H` for a workspace is computed from `core/settings.effectiveWorkWeek(user, workspace)`, i.e. the user-level `time_prefs.work_days`/`work_hours`
+   overridden by `workspaces.work_days`/`work_hours` when set (D-097); the portfolio `H` is the sum of the per-workspace values over each workspace's own effective week.
 2. **Shares.** `workspaces.capacity_share_pct` is the standing share. Shares across non-archived workspaces must sum to
    ≤ 100 %; the remainder is shown as "unallocated / buffer" (recommended 10–20 %). Editing UI: one slider per
    workspace with a live sum; voice: "خلي المصنع ٤٠٪".
@@ -480,9 +480,9 @@ is `bulk`). `review.weekly` narrates plan-vs-actual using `WeekPack` metrics.
 1. (M3) Given the defaults (`work_days` = all 7, work hours 09:00–21:00, D-097), `religious_features_enabled=true` (the
    owner's default, D-038), `prayer_buffer_min` 15 for each prayer, Dhuhr, Asr and Maghrib inside work hours (Isha outside),
    and no holidays, then `H(week)` = 7 × (12 h − 45 min) = 78.75 h; with `religious_features_enabled=false` or
-   `features.prayer_anchors=false`, `H(week)` = 84 h. Given a configured fixture week (`work_days` Sun–Thu, 09:00–17:00,
+   `features.prayer_anchors=false`, `H(week)` = 84 h. Given a configured fixture week (`work_days` = Sun, Mon, Tue, Wed, Thu, 09:00–17:00,
    Dhuhr and Asr inside), `H(week)` = 5 × (8 h − 30 min) = 37.5 h (40 h without prayer deductions).
-2. (M3) Given the Sun–Thu 09:00–17:00 fixture and a confirmed Eid holiday on Sunday–Tuesday in that week, then
+2. (M3) Given that five-day 09:00–17:00 fixture and a confirmed Eid holiday on Sunday–Tuesday in that week, then
    `H(week)` = 2 × 7.5 h = 15 h; under the defaults the same holiday gives 4 × 11.25 h = 45 h.
 3. (M3) Given shares 40/30/20 and no override row, then the restaurant's weekly budget = 0.30 × H.
 4. (M3) Given an override row of 10 h for the restaurant this week, then the budget is 10 h and other weeks are unaffected.
@@ -490,6 +490,7 @@ is `bulk`). `review.weekly` narrates plan-vs-actual using `WeekPack` metrics.
    "3 unestimated".
 6. (M3) Given Tuesday 12:30 and restaurant actual 9 h vs a prorated budget of 6 h, then one `capacity_drift` notification is
    created and no second one that week.
+7a. (M3) Given a workspace override `workspaces.work_days` = Sat–Wed and `work_hours` 10:00–14:00 for the restaurant only, then the restaurant's `H(week)` uses `effectiveWorkWeek(user, restaurant)` (5 × its window less prayer deductions), the other workspaces use the user-level week, and the portfolio `H` equals the sum of the per-workspace values.
 7. (M3) Given an edit that would make shares sum to 110 %, then the local command fails with error code
    `E_CAPACITY_SHARE_OVER_100` and nothing syncs. Given two offline edits that are valid alone but sum to 110 % after
    sync, then the later command is `reconciled` to 100 % total and a conflict note is shown.
@@ -671,14 +672,14 @@ concrete suggestion.
    D-044 budget); the push carries the first line of the letter unless the minimal-content setting is on (D-043).
    **Off-app copies (D-048), both opt-in, default off, link-only (D-103)** (`notify_prefs.long_content_channels`): the
    message carries a generic line ("جواب الشهر وصل") and a deep link, never the letter text, by default. The monthly
-   letter alone has a further opt-in `notify_prefs.letter_include_text` (default off): when on, the rendered letter
+   letter alone has a further opt-in `notify_prefs.monthly_letter_include_text` (default off): when on, the rendered letter
    text is included as described below. No audio is ever attached (D-103).
    - **Email** via Resend (D-020) from `dawwen.toctive.com` (D-014): the deep link plus the generic line (HTML + plain
-     text, the owner's locale, no remote images, no audio); with `letter_include_text` the rendered letter is included
+     text, the owner's locale, no remote images, no audio); with `monthly_letter_include_text` the rendered letter is included
      too. Sent to the account's verified email only.
    - **WhatsApp-to-self** through the F9.5 outbound adapter / WhatsApp-to-self channel (T4.3-13, T3.7-08), recipient locked
      to the owner's verified number. Link-only by default on both adapters (bridge self-chat, D-058; Cloud API, D-056:
-     an approved utility template with a short line and the deep link). With `letter_include_text`, the bridge sends the
+     an approved utility template with a short line and the deep link). With `monthly_letter_include_text`, the bridge sends the
      letter text in full (split at paragraph boundaries) and the Cloud API sends it only inside an open
      customer-service window (verify template rules, T6.4-17). Counts against the WhatsApp cap (D-059); when the cap is reached, WhatsApp delivery is skipped with a
      note in the Letters screen. An owner opt-out ("وقف") on any Dawwen WhatsApp channel applies to every channel of the
@@ -743,11 +744,11 @@ not re-derived on device.
 7. (M6) Letter renders correctly in ar (RTL, Western digits by default, Arabic-Indic if set) and en on all four client
    families.
 8. (M6) Given `long_content_channels` empty (default), then no email or WhatsApp message is sent for the letter. Given it
-   includes `email` (and `letter_include_text` off), then exactly one Resend email with the generic line and the deep
+   includes `email` (and `monthly_letter_include_text` off), then exactly one Resend email with the generic line and the deep
    link, and no letter text, is sent to the verified address. Given it includes `whatsapp_self`, then on the bridge one
    self-chat message with the deep link only, and on the Cloud API one template message with the deep link, is sent
-   (cost in the WhatsApp spend, D-059). Given `letter_include_text` on, then the email contains the rendered letter and
-   the bridge self-chat contains the full text. No delivery ever carries audio (D-103).
+   (cost in the WhatsApp spend, D-059). Given `monthly_letter_include_text` on, then the email contains the rendered letter and
+   the bridge self-chat contains the full text. No delivery ever carries audio (D-103); T6.4-17's payload-shape test asserts this on every adapter.
 9. (M6) Given a `MonthPack` with forwarded-WhatsApp item titles, then the `letter.monthly` call is routed to a ZDR
    provider or the titles are absent from the request (asserted on the recorded request).
 
@@ -759,7 +760,7 @@ not re-derived on device.
 - Integration (delivery): fake Resend and fake WhatsApp adapter (bridge + Cloud API modes) for opt-in on/off,
   template path, cap reached, failure retry; ZDR routing assertion.
 - E2E: web, mobile and tablet (iPad / Android tablet, D-100: letters list beside the letter) open letter from push deep link, listen (fake TTS), make task, RTL snapshot; Tauri smoke.
-- Eval: `letter.monthly` set ≥ 12 seeded months; auto metrics (placeholder validity, no invented numbers, length);
+- Eval: `letter.monthly` set ≥ 12 synthetic months; auto metrics (placeholder validity, no invented numbers, length);
   LLM-judge rubric (accuracy, Egyptian naturalness, pattern usefulness); 10 % owner-rated monthly (03-ai §6.3).
   Cadence per D-029: PR smoke subset, full set (1 rep, Batch) before release / on model change.
 
@@ -790,7 +791,7 @@ stats by D-038 (on for the owner, editable per feature).
 | T6.4-14 | E2E (Playwright, mobile runner, Tauri smoke) | S | T6.4-08 | M6 |
 | T6.4-15 | Eval set `letter.monthly` (≥ 12 months) + rubric + auto checks; PR smoke subset + full run (1 rep, Batch) before release / on model change (D-029), not nightly | M | T6.4-04, T2.3-91 | M6 |
 | T6.4-16 | Docs: help "Monthly letter" (ar/en) incl. what leaves the app when email/WhatsApp delivery is on; dev doc on MonthPack and batch fallback (links 03-ai §8.4 for timing) | S | T6.4-06 | M6 |
-| T6.4-17 | Shared off-app delivery for long personal content (D-048), used by F6.4, F7.5 (T7.5-09) and F7.6 (T7.6-19): `notify_prefs.long_content_channels` (`email`/`whatsapp_self`, default empty) and the monthly-letter-only `notify_prefs.letter_include_text` (default off); link-only by default, never audio (D-103); added to the 02 §2.14.2 group schema via §2.14.3 if not yet there) + Settings toggles with a plain statement of what leaves the app; `delivery.letter` service with Resend email template (ar/en, RTL, no remote images) and WhatsApp-to-self sender (link-only on both adapters; text only for the monthly letter with `letter_include_text`: bridge full text / Cloud API in-window; Cloud API utility template + deep link; template approval and service-window rules verified here (verify)); D-059 cap check; retry once; delivery log in `notifications` | M | T6.4-02, T4.3-13, T3.7-08, F9.5 | M6 |
+| T6.4-17 | Shared off-app delivery for long personal content (D-048), used by F6.4, F7.5 (T7.5-09) and F7.6 (T7.6-19): `notify_prefs.long_content_channels` (`email`/`whatsapp_self`, default empty) and the monthly-letter-only `notify_prefs.monthly_letter_include_text` (default off); link-only by default, never audio (D-103); added to the 02 §2.14.2 group schema via §2.14.3 if not yet there) + Settings toggles with a plain statement of what leaves the app; `delivery.letter` service with Resend email template (ar/en, RTL, no remote images) and WhatsApp-to-self sender (link-only on both adapters; text only for the monthly letter with `monthly_letter_include_text`: bridge full text / Cloud API in-window; Cloud API utility template + deep link; template approval and service-window rules verified here (verify)); D-059 cap check; retry once; delivery log in `notifications`; **payload-shape unit test** (D-103): every adapter's outbound payload for letter/future-letter/Wrapped contains only the deep link and the generic line (plus rendered letter text only for the monthly letter with `monthly_letter_include_text`), and never audio, audio URLs, transcript, card text or images | M | T6.4-02, T4.3-13, T3.7-08, F9.5 | M6 |
 | T6.4-19 | Tablet adaptive two-pane layout for Letters (list beside letter; rotation/split-view) + tablet E2E/screenshot tests (D-100) | S | T6.4-06 | M6 |
 | T6.4-18 | ZDR routing for packs with third-party titles (D-027): provenance scan of `MonthPack`, ZDR-only route selection (Batch only if ZDR), title-drop fallback; recorded-request test (AC 9) | S | T6.4-03, T0.9-92 | M6 |
 

@@ -13,10 +13,12 @@ Cross-cutting rules for every feature in this epic:
   windows, capacity weeks) comes from `core/time/period.ts` (T6.1-02) using `time_prefs.week_start` (02 §2.14.2;
   default `6` = Saturday, D-036; a setting) in the user's zone (default `Africa/Cairo`). The weekly review defaults to
   Friday (D-039), the last day of a Saturday-start week.
-  Workdays come from the `time_prefs` work-week setting (`weekend_days` in 02 §2.14.2) plus `calendar_overrides` via
-  `core/calendar/daysOff.ts` (T7.2-02). **Every day is a workday by default (D-097):** the default days-off set is
-  empty, default work hours are 09:00-21:00, both editable in onboarding, and a workspace may override them;
-  future tenants pick their own week in onboarding. **First workday** = the first day of the week not in the
+  Workdays come from the stored `time_prefs.work_days` (default all 7; per-workspace overrides in
+  `workspaces.work_days`/`work_hours`), read through `core/settings.effectiveWorkWeek(user, workspace)`, plus
+  `calendar_overrides` via `core/calendar/daysOff.ts` (T7.2-02). The days-off set is **derived** (days not in
+  `work_days`; `time_prefs.weekend_days` is never written). **Every day is a workday by default (D-097):** the
+  default days-off set is empty, default work hours are 09:00-21:00, both editable in onboarding, and a workspace may override them;
+  future tenants pick their own week in onboarding. **First workday** (per `effectiveWorkWeek`) = the first day of the week not in the
   days-off set (Saturday with the defaults; Sunday for someone who takes Fri/Sat off). E8 never hard-codes Saturday,
   Sunday or Friday; examples below use the defaults and name the days-off case explicitly. A workspace with its own `workspaces.timezone` is compared in UTC
   instants, displayed in the user's zone. Work hours are `time_prefs.work_hours` and the default task estimate is
@@ -909,7 +911,7 @@ UI shows metric tiles + rule reasons rendered from i18n templates. Budget degrad
    or falls back to templates (T6.1-08 free-digit check). (M3)
 3. Given the eve of the first workday per the days-off set at the configured time (default Friday 20:00
    Africa/Cairo, with no days off, D-097), then one pulse per enabled workspace exists for the just-ended week, with
-   metrics available even if the narrative is pending. With a Fri/Sat weekend (`{5,6}`) the same run fires Saturday
+   metrics available even if the narrative is pending. With a Fri/Sat weekend (`work_days` excludes Fri and Sat; days off `{5,6}` derived) the same run fires Saturday
    20:00. (M3)
 4. Given the device is offline, stored pulses and sparklines render. (M3)
 5. Tapping a metric tile opens the filtered list whose count equals the tile value. (M3)
@@ -961,7 +963,7 @@ F5.4, F3.1, F0.8 (budget degrade). **Needs from E6 (not owned here):** F6.1 `Wee
 | O-E8-02 | D-070 | Pulse uses Dawwen data first; manual KPIs later (T8.5-13); integrations out of scope (F8.5). |
 | (review r2) | D-089 | Meeting audio cannot be pinned; it follows the 30-day audio rule; transcript, decisions and action items are kept (F8.4 "Audio retention", T8.4-18). |
 | (review r2) | D-077, D-078, D-079 | Push budget on heavy days, all-device nudges, default nudge window 09:00–22:00 (E8 cross-cutting "Notifications", F8.2, F8.3, F8.4 ready push). |
-| (review r3) | D-097, D-098, D-099 | Every day a workday (09:00-21:00 default, per-workspace overrides) replaces the Sun-Thu default; "الأسبوع الجاي" is due Friday; rituals are not gated by the nudge window (cross-cutting "Egyptian calendar" and "Notifications", F8.1 scope, F8.3 `expected_by`, F8.5 schedule). |
+| (review r3) | D-097, D-098, D-099 | Every day a workday (09:00-21:00 default, per-workspace overrides) replaces the earlier five-day default; "الأسبوع الجاي" is due Friday; rituals are not gated by the nudge window (cross-cutting "Egyptian calendar" and "Notifications", F8.1 scope, F8.3 `expected_by`, F8.5 schedule). |
 | (review r3) | D-100 | Native tablet layouts: T8.1-07/12, T8.2-08, T8.3-09, T8.4-22, T8.5-06. |
 | (review r3) | D-101, D-102, D-104 | Address gender in owner-facing copy, sensitive facts excluded from AI context, no trust button (cross-cutting "Sensitive facts and address form", "Trust"). |
 | (review r3) | D-110 | Failed/stuck meeting audio purged 30 days after failure (F8.4 "Audio retention", T8.4-18). |

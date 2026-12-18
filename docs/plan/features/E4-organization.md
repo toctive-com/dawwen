@@ -258,9 +258,9 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 8. **Item detail screen (`dawwen://i/:itemId`, the most-used surface; single owner F4.2).** One screen for every item
    type; no other feature builds its own detail layout, it registers a **section** instead.
    - **Container.** Phone: a full-height sheet over the current route (drag handle, swipe-down or back closes, the
-     list behind keeps its scroll position); a cold deep link opens it over Today. Web/desktop ≥ 1024 px: the
+     list behind keeps its scroll position); a cold deep link opens it over Today. Web/desktop ≥ 1024 px (`expanded`): the
      inline-end **side panel** of the F4.5 split pane (stays open while `j/k` moves the selection, `Esc` closes);
-     768–1023 px: the same panel as an overlay 420 px wide; < 768 px: the phone sheet. Back returns along the path
+     600–1023 px (`medium`): the same panel as an overlay 420 px wide; < 600 px (`compact`): the phone sheet. Back returns along the path
      taken (F4.7 Behavior 2); a deleted item shows "اتمسحت" with the Recently deleted link.
    - **Section registry.** `registerItemDetailSection({id, owner, order, types, milestone, visible(item, ctx),
      collapsedByDefault, render})` (`T4.2-16`, same pattern as `registerTodayCard`). Order is fixed by `order` (a CI
@@ -485,7 +485,7 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
      planner, F5.4 counting and `plan_entries` only ever see materialized rows). For events, an occurrence is
      materialized only when the user attaches Dawwen data to it (notes, people, meeting mode F8.4, tasks). Completed
      occurrences stay as history.
-   - Presets: "كل يوم", "كل يوم شغل" (all days except the owner's marked days off, `time_prefs.weekend_days`; **default none**, i.e. every day, D-097), "كل أسبوع يوم …",
+   - Presets: "كل يوم", "كل يوم شغل" (all days in `time_prefs.work_days` via `effectiveWorkWeek`; days off are the derived complement; **default none**, i.e. every day, D-097), "كل أسبوع يوم …",
      "أول كل شهر", "آخر كل شهر", "كل سنة", custom. RRULE library: `rrule` (JS) with tz support (verify DST correctness
      for Africa/Cairo, covered by T4.3-04 tests); prayer-anchored recurrence ("كل يوم بعد الفجر") is a daily rule plus
      a `prayer_anchor` reminder.
@@ -605,7 +605,7 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
 `series_id`, `original_start`, `original_date` — 02 §2.4), `item_occurrence_overrides` (02 §2.14.3), `reminders`,
 `scheduled_runs`, `notifications`, `notification_deliveries` (`device_id` per send, Behavior 6a), `devices` (push
 tokens, Web Push subscriptions, `last_seen_at`, `paired_from_device_id`), `captures.device_id` (confirmation target), `user_settings`
-(`timezone`, `quiet_hours`, `weekend_days`, `brief_time`, `numerals`).
+(`timezone`, `quiet_hours`, `time_prefs.work_days` (days off derived), `brief_time`, `numerals`).
 
 **AI.** None owned. Expressions ("بعد المغرب", "آخر الأسبوع", "كل يوم شغل") are parsed by F2.4 (`extract.datetime` /
 `extract.items` `WhenSpec`) and computed deterministically in `core`. Reminder intent ("فكرني …") must be emitted by
@@ -641,7 +641,7 @@ F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 ow
 2. Given the API and worker restart during a reminder's fire minute, then exactly one notification is delivered
    (verified via `notification_deliveries`).
 3. Given "كل يوم شغل 9 الصبح" with the owner's days off set to {Fri, Sat}, then over a 14-day window occurrences fall
-   only on Sun–Thu at 09:00 local, including across a DST change; given the D-097 default (no days off), occurrences
+   only on the five remaining workdays (Sunday to Thursday) at 09:00 local, including across a DST change; given the D-097 default (no days off), occurrences
    fall on all 14 days.
 4. Given a notification action "بعد الصلاة الجاية" at 13:10 on a day when Asr is 15:20, then the reminder is
    re-fired at Asr + 10 min (default offset).
@@ -952,7 +952,7 @@ fast on a mid-range Android phone, and save the views he uses daily.
    Dawwen events; hidden on notes, ideas and decisions.
    - **Target day.** "Today" is `userDay(now)` (`time_prefs.day_rollover` in `user_settings.timezone`, F2.4 helper
      `T2.4-02`, the same rule as E5; Fajr rollover by default, D-037). **Next workday** = the first day after today
-     that is not in `time_prefs.weekend_days` (D-097: default **empty**, every day is a workday; 02 §2.14.2) and, from M3, not a confirmed public
+     that is in `effectiveWorkWeek(user, workspace).work_days` (D-097: default all seven, so days off are empty; 02 §2.14.2) and, from M3, not a confirmed public
      holiday (`core/calendar/daysOff.ts`, T7.2-02, D-041): on a Thursday it is Friday by default (Sunday if the owner
      marked Fri+Sat off); at 01:00 on Friday under `day_rollover='fajr'` "today" is still Thursday, so it is Friday too
      (Sunday with Fri+Sat off). A date-only "النهارده" said or chosen between midnight and Fajr resolves to the end of the running user-day, i.e.
@@ -966,7 +966,7 @@ fast on a mid-range Android phone, and save the views he uses daily.
      - **كمان شوية / Later today** — only for items with an exact time (`due_at`, event `start_at` or a reminder):
        +3 h, capped at 23:59 of today; hidden otherwise;
      - **بكرة / Tomorrow** — the next calendar day even if it is a weekend day (the chip then reads "بكرة — أجازة");
-     - **بعد الأجازة / After the weekend** — the first workday after the next run of `weekend_days`; shown only when
+     - **بعد الأجازة / After the weekend** — the first workday after the next run of days off (days not in `work_days`); shown only when
        the owner has days off set (hidden under the D-097 default);
      - **أول الأسبوع الجاي / Start of next week** — the first workday of the next week per `time_prefs.week_start`
        (Saturday by default, D-036), i.e. Saturday under the D-097 default or Sunday with Fri+Sat off; same wording as F2.4
@@ -1004,7 +1004,7 @@ fast on a mid-range Android phone, and save the views he uses daily.
    the visible range by `core/time/recurrence.ts`, F4.3), imported external events from `calendar_events`
    (F4.6, 02 §2.14.3; deduped by iCal UID + instance, promoted ones shown once as their item),
    tasks with `scheduled_for` or `plan_entries` slots, exact-time deadlines, prayer-time markers (F5.6, toggle),
-   weekend days shaded (`weekend_days`), confirmed public holidays marked (from M3, D-041), today line. Week start
+   days off shaded (days not in `work_days`, derived), confirmed public holidays marked (from M3, D-041), today line. Week start
    setting, default Saturday (D-036; changeable to Sunday/Monday). In Arabic the week runs right→left. Hijri date under the Gregorian day
    when enabled; Ramadan days tinted when Ramadan mode is active (F7.2). Drag/resize: event → `start_at`/`end_at`;
    task → `scheduled_for` (and plan slot if a plan exists for that day). Component choice from spike T4.5-07.
@@ -1025,7 +1025,7 @@ fast on a mid-range Android phone, and save the views he uses daily.
 
 **Data.** `items` (+ `item_tags`, `item_people`, `item_postponements` (insert via `postponeItem`, counted for
 filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.14.3), `projects`, `project_groups`, `tags`, `people`, `plans`,
-`plan_entries`, `workspaces`, `user_settings` (`numerals`; `time_prefs.weekend_days`, `time_prefs.week_start`
+`plan_entries`, `workspaces`, `user_settings` (`numerals`; `time_prefs.work_days` (days off derived), `time_prefs.week_start`
 (default 6 = Saturday), `time_prefs.day_rollover` — 02 §2.14.2), `saved_views` (02 §2.14.3).
 
 **AI.** None owned. `agent.chat` uses `views.open` / `items.list`.
@@ -1108,10 +1108,10 @@ filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.1
 | T4.5-11 | Agent tool `views.open` (`client_action: open_view`) sharing the grammar with `items.list` | S | T4.5-01, F3.2 | M2 |
 | T4.5-12 | Accessibility pass: a11y labels ar/en, WCAG 2.5.7 alternatives, axe on web, VoiceOver/TalkBack smoke | M | T4.5-08, T4.5-09 | M2 |
 | T4.5-13 | Performance harness: 10k-item fixture, filter/scroll benchmarks on the reference devices (owner's Android and iPhone, D-017), regression budget in CI | M | T4.5-02 | M2 |
-| T4.5-14 | Tests: E2E per view on iOS/Android/web/desktop, RTL/LTR screenshot baselines (tablet baselines and flows are `T4.5-17`/`T4.7-18`) | M | T4.5-08, T4.5-09 | M2 |
+| T4.5-14 | Tests: E2E per view on iOS/Android/web/desktop, RTL/LTR screenshot baselines (tablet baselines and flows are `T4.5-17`/`T4.7-19`) | M | T4.5-08, T4.5-09 | M2 |
 | T4.5-15 | Docs: help "Views & filters" (ar/en); developer doc for `ViewQuery` grammar | S | T4.5-11 | M2 |
 | T4.5-16 | Postpone picker (long swipe / long-press on the action; later today, tomorrow, after the weekend, next week, pick a date), `z`/`Shift+Z` in the F4.7 shortcut registry, right-click and screen-reader actions, bulk postpone; unit table for targets (AC 8–11) | S | T4.5-02, T4.7-15 | M1 |
-| T4.5-17 | Tablet adaptive two-pane for the views (D-100): iPad and Android-tablet width classes (`useLayoutClass()`, F4.7), list + detail split pane reusing `T4.5-04`, calendar week + detail, board with wider columns, selection and scroll kept across rotation, hardware-keyboard shortcuts; AC 12 | M | T4.5-04, T4.5-09, T4.7-18 | M2 |
+| T4.5-17 | Tablet adaptive two-pane for the views (D-100): iPad and Android-tablet width classes (`useWindowClass()` and `ListDetail`/`Pane`, F4.7), list + detail split pane reusing `T4.5-04`, calendar week + detail, board with wider columns, selection and scroll kept across rotation, hardware-keyboard shortcuts; AC 12 | M | T4.5-04, T4.5-09, T4.7-18 | M2 |
 
 ---
 
@@ -1464,19 +1464,20 @@ businesses, a working microphone and (from M1) reminders on day one.
    - **Tablets (D-100: native iPad and Android-tablet layouts are in scope, added to the D-013 platform set).** The iOS
      build sets `supportsTablet=true` and Android tablets (and unfolded foldables) get a tablet layout rather than a
      stretched phone UI or a size-compat window. Width classes in dp: **compact < 600** (phone tab bar, as above);
-     **medium 600–839** (a navigation rail on the start edge replaces the tab bar: same destinations, same order,
-     record button at the rail's head; list/detail split in landscape); **expanded ≥ 840** (the web/desktop sidebar
-     with a split pane). Web and desktop keep their px breakpoints (sidebar from 768 px, split pane from 1024 px).
+     **medium 600–1023** (a navigation rail on the start edge replaces the tab bar: same destinations, same order,
+     record button at the rail's head; two panes where a list has a detail); **expanded ≥ 1024** (the persistent
+     sidebar with a split pane). Web and desktop use the same px breakpoints (02 §1 layout classes: rail from 600 px,
+     sidebar and split pane from 1024 px).
      Tablets are **adaptive two-pane**: list + detail, Today timeline + plan/detail (F5.1), calendar week + event
      detail, Inbox segment + item detail, the person page beside the People list; a single-pane destination fills the
      width up to a readable maximum (≈ 720 dp) and centers. Rotation, iPad multitasking and Android split-screen
      resizes re-flow live without losing selection, scroll position or an open recording overlay; the record button
      keeps the bottom-end corner (or the rail's head) and push-to-talk. A hardware keyboard on a tablet uses the
      web/desktop shortcut registry (`T4.7-15`). The route registry is unchanged; only the frame differs, chosen by a
-     `useLayoutClass()` hook (`compact | medium | expanded`) in `packages/ui` that every feature reads instead of
-     testing platforms. The screenshot matrix (`T4.7-02`, `T4.7-07`, `T4.7-18`) is: phone 390×844 (ar, en), iPad 11"
-     portrait and landscape and a 10" Android tablet portrait and landscape (ar, en), web 767 px (tab bar), 768 px
-     (sidebar) and 1280 px (split pane). The owner has no tablet device (D-017), so tablet checks run on
+     `useWindowClass()` hook (`compact | medium | expanded`, 02 §1) in `packages/ui`, with the `ListDetail`/`Pane`
+     primitives (T0.2-16), that every feature reads instead of testing platforms. The screenshot matrix (`T4.7-02`, `T4.7-07`, `T4.7-18`) is: phone 390×844 (ar, en), iPad 11"
+     portrait and landscape and a 10" Android tablet portrait and landscape (ar, en), web 599 px (tab bar), 800 px
+     (rail) and 1280 px (sidebar and split pane). The owner has no tablet device (D-017), so tablet checks run on
      simulators/emulators and the CI device farm and are recorded as such.
    - **Web/desktop (Tauri).** Start-side sidebar (right in Arabic) with the record button at the top, the search
      field under it, then the destinations in route-map order and Settings at the bottom; the content area is a
@@ -1608,8 +1609,8 @@ businesses, a working microphone and (from M1) reminders on day one.
      first open of a reminder, not only at reminder creation (on a second phone the reminders already exist).
    - **Steps:** M1 quick-start steps 1 name, language/numerals and form of address (the optional **"أخاطبك إزاي؟ /
    How should I address you?"** control with م / ف / عادي, D-101, asked once and editable later; default unset, which selects the neutral rephrasings of
-   F0.3/F0.9; the owner's tenant is seeded `m` and the control shows the current value; it writes
-   `user_settings.address_gender` `m`/`f`/NULL (included in export and erased with the account) next to `addressed_name`, locale and numerals), 2 businesses (شخصي auto-created; 0 businesses
+   F0.3/F0.9; no tenant, including the owner's, is seeded with a value, and this control is the only way it gets set; it writes
+   `user_settings.address_gender` (male/female/unset, stored `m`/`f`/NULL; included in export and erased with the account) next to `addressed_name`, locale and numerals), 2 businesses (شخصي auto-created; 0 businesses
    valid), 3 mic priming + a **non-filing test capture** (below); M1 setup-card steps 4 city (F5.6 picker; device GPS only
    suggests a city on device, only the city is stored, D-042), 4b **work week** (M1 days off, M2 hours; D-097; below), 5 **religious features — one choice (D-038)** covering
    prayer display (next-prayer chip, markers, table), prayer anchors and planner prayer blocks, Jumu'ah block,
@@ -1635,15 +1636,15 @@ businesses, a working microphone and (from M1) reminders on day one.
    cost-per-capture KPI (their STT cost still counts toward the D-026 cap and shows under the "onboarding"
    task key). With no network, the step runs only a local mic-level check ("الميكروفون شغال") and stores no
    capture; the "الجهاز ده" setup on a second device also uses the level check only, never a second test capture.
-   **Step 4b — work week ("أيام وساعات الشغل").** Registered right after step 4 (city), because plans, capacity and
+   **Step 4b — work week ("أيام وساعات الشغل"; 02 §2.14.2 refers to this step as "first-run step 7", the same step: E4 keeps its own numbering where 7 is notification priming).** Registered right after step 4 (city), because plans, capacity and
    recurrence depend on it. D-097: the owner works flexibly every day, so the default week is **all seven days are workdays**; a future
-   tenant picks their own week here. It asks (a) **days off** — a seven-day multi-select, default none (02 §2.14.2
-   `time_prefs.weekend_days` `{}`, i.e. `work_days` = all 7) — and, from M2, (b) **work hours** — a start/end window,
+   tenant picks their own week here. It asks (a) **days off** — a seven-day multi-select, default none (stored as `time_prefs.work_days` = all 7, 02 §2.14.2;
+   `weekend_days` is only the derived complement and is never written) — and, from M2, (b) **work hours** — a start/end window,
    default **09:00–21:00** on every workday, with "+ فترة تانية" for one split-day second block (e.g. 09:00–14:00 and
    17:00–21:00) and a link to Settings → Workday for per-day hours and for **per-workspace overrides** (a workspace
    may carry its own days and hours, e.g. a shop open Sat–Thu; Workspace settings → Workday). The default is shown as
    pre-selected text ("كل الأيام شغل، من 9 الصبح لـ9 بالليل"), so an owner who takes Fridays off can change it in two
-   taps. It writes `time_prefs.weekend_days` (M1) and `time_prefs.work_hours` (M2) in one command; the copy says these drive plans, capacity, "النهارده
+   taps. It writes `time_prefs.work_days` (M1) and `time_prefs.work_hours` (M2) in one command (per-workspace overrides write `workspaces.work_days`/`work_hours`; everything reads them through `core/settings` `effectiveWorkWeek(user, workspace)`); the copy says these drive plans, capacity, "النهارده
    أجازة", the personal-hiding filter, "كل يوم شغل" recurrence and postpone-to-next-workday, and that notification
    windows are a separate setting (D-079, step 7). Skipped: the defaults apply and the card keeps the entry. The M1
    build shows part (a) only (hours are first consumed in M2); the week start stays D-036 and is not asked here. The
@@ -1664,7 +1665,7 @@ businesses, a working microphone and (from M1) reminders on day one.
 **Data.** No new synced tables. Reads `items` (`status`, `filing_state`, `due_*`, `workspace_id`), `captures`
 (`processing_state`, `intent`), local-only `local_uploads`, `notifications` (`read_at`), `extraction_items` /
 clarifications (via the F2.9 list), `workspaces`. `user_settings.shell_prefs` {`onboarding` (account steps only),
-`today_dismissals`, `addressed_name`} (merged, 02 §2.14.2); writes `user_settings.address_gender` (step 1), `time_prefs.weekend_days`/`work_hours` (step 4b; per-workspace overrides live in `workspaces` settings, 02 owner) and creates `captures.source='onboarding_test'` rows (step 3, purged ≤ 24 h). Device-local key-value store (`sync/client`, not
+`today_dismissals`, `addressed_name`} (merged, 02 §2.14.2); writes `user_settings.address_gender` (step 1), `time_prefs.work_days`/`work_hours` (step 4b; `weekend_days` is derived and never written; per-workspace overrides live in `workspaces` settings, 02 owner) and creates `captures.source='onboarding_test'` rows (step 3, purged ≤ 24 h). Device-local key-value store (`sync/client`, not
 synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_setup` (device steps, Behavior 8),
 `record_button_corner` (`start`/`end`, Behavior 3).
 
@@ -1681,7 +1682,7 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
 - Language switch while the Inbox is open on Unfiled: stays on Unfiled; tab bar re-mirrors without reloading data.
 - 99+ in a badge: shows "99+" by default, "٩٩+" with Arabic-Indic numerals (numerals per `user_settings.numerals`).
 - Two devices with different `activeScope`: Inbox is portfolio-wide on both, so counts match across devices.
-- Web window < 768 px: sidebar collapses to the phone tab bar layout; ≥ 768 px sidebar.
+- Web window < 600 px: collapses to the phone tab bar layout; 600–1023 px rail; ≥ 1024 px sidebar.
 - App killed during first run on step 2: reopened on step 2 with entered names kept.
 - Sign-in on a second phone after onboarding on the first: account steps are skipped (synced `shell_prefs.onboarding`),
   the "الجهاز ده" device setup runs (mic, notifications, reminders reliability, app lock, shortcut hint), then Today.
@@ -1724,8 +1725,8 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
    fixture containing `onboarding_test` captures, then none of them is counted (metric-exclusion test), and the
    D-096 gate result is identical with and without them. (M1)
 6d. Given step 1, then "أخاطبك إزاي؟" offers م / ف / عادي; choosing م or ف writes `user_settings.address_gender` `m`
-   / `f` and the next check-in greeting (F0.3) renders masculine or feminine; skipping on a non-owner tenant leaves it
-   NULL and the neutral rephrasing renders; the owner's tenant shows `m` pre-selected; the value is in the data export
+   / `f` and the next check-in greeting (F0.3) renders masculine or feminine; skipping (any tenant, owner included) leaves it
+   NULL (unset) and the neutral rephrasing renders; nothing is pre-selected or seeded; the value is in the data export
    and removed by account erasure (D-101). (M1)
 6a. Given a fresh install with no network, then the sign-in screen shows "محتاج نت أول مرة بس عشان تدخل" with a
    retry button (no spinner without text, no crash), and when connectivity returns sign-in proceeds without restarting
@@ -1746,7 +1747,7 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
    "كمّل الإعداد" card and the app still opens on Today; for the owner's tenant the religious-features step shows
    "on" (D-038), and for a new non-owner tenant it shows no preselection and "بعدين" leaves every religious feature
    off; the work-week step shows the D-097 default (all seven days are workdays, 09:00–21:00); marking Friday as a day off
-   writes `time_prefs.weekend_days={5}` (M2: and a 10:00–19:00 window writes `work_hours`), after which the F4.5 "next
+   writes `time_prefs.work_days={0,1,2,3,4,6}` (Friday removed; `weekend_days` derives to `{5}`, M2: and a 10:00–19:00 window writes `work_hours`), after which the F4.5 "next
    workday" after Thursday is Saturday and the F5.1 day-off plan is not offered on a Friday; "بعدين" leaves all seven days
    as workdays and 09:00–21:00 untouched; given a per-workspace override (e.g. a workspace open Sat–Thu), that
    workspace's items and capacity use its own days and hours while the others keep the default.
@@ -1766,9 +1767,9 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
 14. Given the route registry of any build, then every registered destination has an `emptyState` with ar and en copy
     and a primary action (CI registry test), and each shell-owned destination (Inbox segments, Today, Workspaces with
     only شخصي, offline first launch) renders its empty state in ar and en (snapshot). (M1; rows added per milestone)
-15. Given the iOS build config, then `supportsTablet=true`; given the web build at 767, 768 and 1280 px in ar and
-    en, then the tab bar, the sidebar and the split pane render respectively; given an iPad (portrait and landscape)
-    and an Android tablet (compact < 600, medium 600–839, expanded ≥ 840 dp), then the same destinations render in
+15. Given the iOS build config, then `supportsTablet=true`; given the web build at 599, 800 and 1280 px in ar and
+    en, then the tab bar, the rail and the sidebar with split pane render respectively; given an iPad (portrait and landscape)
+    and an Android tablet (compact < 600, medium 600–1023, expanded ≥ 1024 dp), then the same destinations render in
     the same order as a bottom tab bar, a navigation rail and a sidebar respectively with the record button reachable
     in every frame; all match the approved screenshot baselines (phone 390×844 included). (M1)
 16. Given a tablet in expanded layout with an item open in the detail pane, when the device rotates or the window is
@@ -1818,18 +1819,19 @@ Inbox counts, first-run steps 1–7, shortcut registry and sheet. M2: دوّن t
 | T4.7-04 | Today launch screen on the card registry: due/overdue list (`ViewQuery` presets), Inbox counts row, search field; launch routing (Today / first run / deep link) | M | T4.7-14, T4.5-01 | M1 |
 | ~~T4.7-05~~ | ~~Command palette~~ — retired (cycle 2): duplicate of `T3.5-14` (F3.5 is the single palette owner, M2); the shell only mounts it and feeds "go to" commands from the route map (part of `T4.7-01`/`T4.7-08`) | — | — | — |
 | T4.7-06 | Empty states (ar/en): empty Inbox per segment, empty Today, no businesses besides شخصي, offline first launch; each teaches the next action ("سجّل أول فكرة") | S | T4.7-03, T4.7-04 | M1 |
-| T4.7-07 | Tests: Playwright navigation ar/en, Maestro tab flows ar/en on Android and iOS (D-013), table-driven deep-link resolution over the registry, capture-shortcut return, launch-screen snapshots, Today ordering/dismiss, `inboxCounts()` parity property test, cold-start p75 run, phone/tablet/width screenshot matrix and `supportsTablet=true` config check (AC 1–5, 7, 15, 16) | M | T4.7-03, T4.7-04 | M1 |
+| T4.7-07 | Tests: Playwright navigation ar/en, Maestro tab flows ar/en on Android and iOS (D-013), table-driven deep-link resolution over the registry, capture-shortcut return, launch-screen snapshots, Today ordering/dismiss, `inboxCounts()` parity property test, cold-start p75 run, phone and web-width screenshot matrix (tablet matrix and flows are `T4.7-19`) and `supportsTablet=true` config check (AC 1–5, 7, 15) | M | T4.7-03, T4.7-04 | M1 |
 | T4.7-08 | دوّن tab registration (D-063) with `g d`, "اسأل دوّن" chip action wiring to F3.1, and the brief/plan/overload/check-in cards registered on Today; palette mount point and "go to" commands for `T3.5-14` | S | T4.7-04, T3.1-10, T5.1-09, T3.5-14 | M2 |
 | T4.7-09 | Mount **Needs review** (`T2.9-05`) and **Notifications** (`T4.3-09`) segments in the Inbox registry; switch Unfiled to exclude `needs_review`; badge sums all four; E2E ar/en (AC 8) | S | T4.7-03, T2.9-05, T4.3-09 | M1 |
 | T4.7-10 | First-run engine: `registerSetupStep`, `user_settings.shell_prefs.onboarding` (merged, 02 §2.14.2; synced, account steps only, resume on any device) plus the device-local `device_setup` store and the "الجهاز ده" setup (AC 6b), routes `dawwen://setup/:step`, "كمّل الإعداد" Today card, later-added steps as card entries | M | T4.7-01, T4.7-14, T0.9-01 | M1 |
-| T4.7-11 | First-run quick-start steps 1–3 (ar/en, voice or text input): name, language/numerals and the optional form-of-address control (`user_settings.address_gender`, `m`/`f`/NULL, F0.9), businesses (شخصي auto-created), mic priming + **non-filing test capture** (`captures.source='onboarding_test'`: transcript-only card with تمام / امسحها دلوقتي, purge ≤ 24 h, pipeline stops after STT, no push, excluded from `T2.8-06`, review-burden and push metrics; offline and second-device = local mic-level check only; AC 6c, 6d) | M | T4.7-10, T4.1-04, T1.1-04 | M1 |
-| T4.7-12 | First-run steps for M1: offline city picker (`T5.6-02`; GPS suggestion on device, city only stored, D-042), **work-week step 4b** (days-off multi-select, default none = all seven days are workdays per D-097, writes `time_prefs.weekend_days`; M2 adds the work-hours window (default 09:00–21:00), split block and per-workspace overrides writing `time_prefs.work_hours`), religious-features choice (D-038: owner tenant seeded on, others no preselection), key people + STT vocabulary seeding (`T4.4-03`, F2.1 keyterms), notification priming (D-043/D-044) + app-lock explanation (D-045); E2E for these steps (AC 9) | M | T4.7-10, T5.6-02, T4.4-03 | M1 |
+| T4.7-11 | First-run quick-start steps 1–3 (ar/en, voice or text input): name, language/numerals and the optional form-of-address control (`user_settings.address_gender`, male/female/unset stored `m`/`f`/NULL, never seeded, F0.9), businesses (شخصي auto-created), mic priming + **non-filing test capture** (`captures.source='onboarding_test'`: transcript-only card with تمام / امسحها دلوقتي, purge ≤ 24 h, pipeline stops after STT, no push, excluded from `T2.8-06`, review-burden and push metrics; offline and second-device = local mic-level check only; AC 6c, 6d) | M | T4.7-10, T4.1-04, T1.1-04 | M1 |
+| T4.7-12 | First-run steps for M1: offline city picker (`T5.6-02`; GPS suggestion on device, city only stored, D-042), **work-week step 4b** (days-off multi-select, default none = all seven days are workdays per D-097, writes `time_prefs.work_days`; M2 adds the work-hours window (default 09:00–21:00), split block and per-workspace overrides writing `time_prefs.work_hours`), religious-features choice (D-038: owner tenant seeded on, others no preselection), key people + STT vocabulary seeding (`T4.4-03`, F2.1 keyterms), notification priming (D-043/D-044) + app-lock explanation (D-045); E2E for these steps (AC 9) | M | T4.7-10, T5.6-02, T4.4-03 | M1 |
 | T4.7-13 | First-run tests: Playwright ar/en (full path, skip-all, resume after reload), Maestro Android and iOS (permission allow/deny, kill mid-flow → resume, ≤ 2 min median over 5 runs; test-capture purge and metric-exclusion test; address-gender and work-week steps) (AC 6, 6c, 6d, 9) | M | T4.7-11, T4.7-12 | M1 |
 | T4.7-14 | Today composition registry `registerTodayCard` (contract moved from 04 verbatim): zones, priority bands, daypart rules, above-the-fold limit, per-day and permanent dismissal (undoable, `shell_prefs.today_dismissals`), workspace filter incl. "كل الشركات" | M | T4.7-01 | M1 |
 | T4.7-15 | Keyboard shortcut registry `core/shell/shortcuts` (`registerShortcut`), input-focus guard, CI conflict test, `?` shortcuts sheet (ar/en), `g`-navigation; adopt existing shortcuts (F1.1, F4.1, F4.2, F4.5, F3.4) (AC 10) | S | T4.7-01 | M1 |
 | T4.7-17 | Guided voice interview (D-064): release flag tied to the M1 filing-quality gate + `extract.items` eval threshold, one-time "كمّل الإعداد" entry + Settings entry, agent-driven question script (businesses, projects, people, routines, work hours), answers → one previewed undoable action group, people via the D-050 card; ar/en; AC 13 | M | T4.7-10, T3.1-10, T4.4-04 | M2 |
 | T4.7-16 | Docs: help "Getting around Dawwen" / "التنقل في دوّن" (ar/en: tabs, Inbox segments, record button, shortcuts, first run); developer note on the route, segment, Today-card, setup-step and shortcut registries | S | T4.7-07, T4.7-15 | M1 |
-| T4.7-18 | Tablet frames (D-100): `useLayoutClass()` (`compact`/`medium`/`expanded`) in `packages/ui`, `supportsTablet=true` + Android tablet/foldable config, navigation rail (medium) and sidebar (expanded) generated from the route registry, adaptive two-pane scaffold (list + detail, readable max width), orientation/resize state retention, hardware-keyboard shortcuts; iPad/Android-tablet simulator screenshot matrix ar/en and Maestro tablet flows; AC 15–16 | L | T4.7-01, T4.7-02, T4.7-15 | M1 |
+| T4.7-18 | Tablet frames (D-100): consume `useWindowClass()` (`compact`/`medium`/`expanded`, `packages/ui`) and the `ListDetail`/`Pane` primitives from `T0.2-16`; `supportsTablet=true` + Android tablet/foldable config, navigation rail (medium) and sidebar (expanded) generated from the route registry, adaptive two-pane scaffold (list + detail, readable max width), orientation/resize state retention, hardware-keyboard shortcuts; AC 15–16 | M | T4.7-01, T4.7-02, T4.7-15, T0.2-16 | M1 |
+| T4.7-19 | Tablet tests (D-100): screenshot matrix iPad 11″/13″ and Android 10″ tablet in ar and en, portrait and landscape, split-screen; Maestro tab/rail/sidebar flows on both tablet targets (via `T0.7-34`); replaces the `supportsTablet=false` check of `T4.7-07`; AC 15–16 | M | T4.7-18, T0.7-34, T4.7-07 | M1 |
 
 ---
 

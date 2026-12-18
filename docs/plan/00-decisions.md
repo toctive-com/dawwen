@@ -164,17 +164,17 @@ must never resolve an Open item on their own; they add it to the Open list with 
 
 | ID | Decision | Replaces |
 |---|---|---|
-| D-097 | **Owner works flexibly every day.** Default `work_days` = all 7 days; default work hours 09:00–21:00 (editable in onboarding); per-workspace overrides allowed. Future tenants pick their week in onboarding. Supersedes the Sun–Thu 09:00–17:00 engineering default. | review-r1 (work week) |
+| D-097 | **Owner works flexibly every day.** Default `work_days` = all 7 days; default work hours 09:00–21:00 (editable in onboarding); per-workspace overrides allowed. Future tenants pick their week in onboarding. Supersedes the Sun–Thu 09:00–17:00 engineering default. `time_prefs.work_days` is stored; `weekend_days` is derived (empty by default); the Jumu'ah block comes from D-038, not from the weekend. | review-r1 (work week) |
 | D-098 | **"الأسبوع الجاي" is due at the end of next week = Friday** (Sat–Fri week, D-036). Amends D-036's "Thursday" rule. | review-r1 (work week) |
-| D-099 | **Rituals (morning brief 08:00, close-the-day, weekly review) fire at their own times**; the D-079 window limits nudges only. | review-r2 (rituals vs window) |
+| D-099 | **Rituals (morning brief 08:00, close-the-day, weekly review) fire at their own times**; the D-079 window limits nudges only. | O-E5-07, review-r2 (rituals vs window) |
 | D-100 | **Tablet layouts in scope:** native iPad and Android-tablet layouts (adaptive two-pane), added to the D-013 platform set and tested. | review-r1 (tablets) |
 | D-101 | **Optional grammatical gender** (`address_gender`: male/female/unset) asked once in onboarding, editable; unset → neutral phrasing; included in export and erasure. | review-r1 (address form) |
 | D-102 | **Sensitive facts (D-090) are excluded from AI context by default**, with a per-fact "AI may use this" opt-in (ZDR providers only when opted in). | O-A13 |
-| D-103 | **Off-app delivery (D-048) is link-only**; the monthly letter can optionally include its text. Future letters and Wrapped are always link-only; no audio attachments. | review-r2 (off-app content) |
+| D-103 | **Off-app delivery (D-048) is link-only**; the monthly letter can optionally include its text. Future letters and Wrapped are always link-only; no audio attachments. | O-E9-07, review-r2 (off-app content) |
 | D-104 | **No "trust this" button at launch:** external-derived items become trusted only by a hand edit; revisit if audit data shows frequent retyping. | O-AI-13 |
 | D-105 | **TTS cost rule:** use an in-envelope voice everywhere; upgrade the morning-brief voice to premium only when a named cost lever pays for it. Never silently exceed D-026. | O-AI-12 |
-| D-106 | **AI floor waivers:** the owner may waive **statistical** floors in writing with a follow-up task; **safety floors** (must-confirm, injection resistance, hallucinated reference = 0) are never waivable. | review (AI floors) |
-| D-107 | **Interim personal Apple Developer account** only if the Toctive organization enrollment is still pending at M0 exit. | review-r2 (Apple interim) |
+| D-106 | **AI floor waivers:** the owner may waive **statistical** floors in writing with a follow-up task; **safety floors** (must-confirm, injection resistance, hallucinated reference = 0) are never waivable. | O-Q04, review (AI floors) |
+| D-107 | **Interim personal Apple Developer account** only if the Toctive organization enrollment is still pending at M0 exit. | O-R04, review-r2 (Apple interim) |
 | D-108 | **Mobile builds:** native builds on free GitHub runners first; EAS for credentials, Submit and Updates; pay for EAS only if measured build times block a milestone. | review-r1 (EAS) |
 | D-109 | **New-device restriction:** a device signed in by email magic link alone is restricted for 24 h or until a passkey/approval (no account export, deletion or WhatsApp credentials); a setting can require passkey/approval outright. | review-r2 (new device) |
 | D-110 | **Failed/stuck captures:** the owner's own audio is kept until processed or discarded by the owner; third-party audio is purged after 30 days. | review-r2 (failed retention) |

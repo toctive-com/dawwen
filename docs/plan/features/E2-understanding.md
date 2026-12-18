@@ -1164,6 +1164,9 @@ sees it.
    - **Every capture gets a confirmation push** (D-044), whatever its surface and outcome (filed, needs review,
      query, failed), except WhatsApp captures, which are confirmed inside WhatsApp by F9.4 (the reply in the same
      chat with Undo is the confirmation; no extra push, D-076), and car-mode captures whose result car mode already spoke.
+     **D-115 fallback:** if the WhatsApp in-chat ack is switched off or fails (F9.4 reports the send as failed or
+     undeliverable), the capture is no longer excepted: the notify stage sends the normal D-044 confirmation push
+     (capturing device only, same content, batching and heavy-day rules) so no capture goes unconfirmed.
    - **Content:** full by default — workspace and item titles in the body (D-043); with `notify_prefs.push_previews =
      'minimal'` (02 §2.14.2) the body is "سجلت 3 حاجات" and details load on open. **Bidi isolation (server-rendered
      text):** the payload builder wraps **every interpolated variable** (workspace and item titles, person names,
@@ -1280,7 +1283,8 @@ synced row has no effect: neither the client nor the server executes it.
     notification exists, created by the first and updated in place by the next two, its body naming the workspaces
     and item titles (D-043 full content); given the app in the foreground, then the toast is shown, no OS banner
     appears, and the entry is in the notification list; given `push_previews='minimal'`, then the body has counts
-    only. Given 1 WhatsApp capture, then no push exists (F9.4 replies in WhatsApp).
+    only. Given 1 WhatsApp capture whose in-chat ack was sent, then no push exists (F9.4 replies in WhatsApp). Given 1 WhatsApp
+    capture whose in-chat ack is off or fails, then the D-044 confirmation push is sent as for an app capture (D-115).
 2b. Given `religious_features_enabled=true` and a `widget` capture filed 5 min after Dhuhr, then its confirmation
     push is delivered immediately and silently (passive, no sound); given the switch off, it is delivered with the
     normal sound; given quiet hours, it is delivered silently. In no case is a confirmation push held or dropped.
@@ -1330,7 +1334,7 @@ segment, T4.7-03), F0.5 (Recently deleted, T0.5-11), SPIKE-10.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T2.7-01 | Explanation composer (`core/explain`): structured signals → ICU templates ar/en; stored at filing | M | T2.6-04, T2.4-07 | M1 |
-| T2.7-02 | `notify` stage (FSI/PDI isolation of every interpolated variable in push title/body + snapshot test on mixed Arabic/Latin strings): per-capture confirmation push for every capture (D-044; WhatsApp and spoken car-mode results excepted), full content by default with `push_previews='minimal'` honoured (D-043), foreground → toast, 10-min silent in-place batching, D-077 heavy-day collapse into one "N more saved" notification after `capture_confirm_individual_max` via the F3.7 policy function (reminders and rituals always reserved), capturing-device-only delivery (D-078), never held: silent delivery in quiet hours and in prayer windows only when `religious_features_enabled` (D-038), outside `system_push_max_per_day`, off when `capture_confirm_push=false`; Undo (discard) / Review actions | M | T2.3-06, F4.3 | M1 |
+| T2.7-02 | `notify` stage (FSI/PDI isolation of every interpolated variable in push title/body + snapshot test on mixed Arabic/Latin strings): per-capture confirmation push for every capture (D-044; WhatsApp captures excepted only while the in-chat ack succeeds, with the D-115 fallback to the normal confirmation push when the ack is off or fails; spoken car-mode results excepted), full content by default with `push_previews='minimal'` honoured (D-043), foreground → toast, 10-min silent in-place batching, D-077 heavy-day collapse into one "N more saved" notification after `capture_confirm_individual_max` via the F3.7 policy function (reminders and rituals always reserved), capturing-device-only delivery (D-078), never held: silent delivery in quiet hours and in prayer windows only when `religious_features_enabled` (D-038), outside `system_push_max_per_day`, off when `capture_confirm_push=false`; Undo (discard) / Review actions | M | T2.3-06, F4.3 | M1 |
 | T2.7-03 | Per-item undo via `actions.undo {group_id, entity_ids}` (02 §3.4 rule 13, merged): client command, optimistic local derive for the listed entities only, result-card/"ليه؟"/"اتسجّل مؤخراً" per-item تراجع | S | T3.4-01 | M1 |
 | T2.7-04 | "ليه؟" sheet + inline quick fixes (all clients), accessibility labels | M | T2.7-01, F0.2 | M1 |
 | T2.7-05 | Notification action Undo on iOS/Android: `actions.undo` via `POST /v1/commands` from a headless task, or open-to-confirm per SPIKE-10 | M | T2.7-02, SPIKE-10 | M1 |
