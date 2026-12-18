@@ -8,7 +8,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 
 | ID | Decision | Date | Notes |
 |---|---|---|---|
-| D-001 | Product name: **Dawwen (دوّن)**, "write it down". | 2026-12-18 | Chosen after a web check; Hader/Mofakra/Fakkarni had conflicts. Trademark/domain checks still to do (see O-list). |
+| D-001 | Product name: **Dawwen (دوّن)**, "write it down". | 2026-12-18 | Chosen after a web check; Hader/Mofakra/Fakkarni had conflicts. Trademark check still to do; domain decided in D-014. |
 | D-002 | Audience: **owner first, SaaS later.** Single user at launch, but the data model, auth and APIs are multi-tenant from day one. No billing in scope. | 2026-12-18 | Every table carries `tenant_id`; no global singletons. |
 | D-003 | App stack: **TypeScript monorepo** (pnpm + Turborepo). **Expo / React Native** for iOS, Android and web. **Tauri** wraps the web build for Windows, macOS and Linux. | 2026-12-18 | Matches owner's other projects (cartsync, aether-council). |
 | D-004 | Backend: **self-hosted**. Hono API on Node, **Postgres + Drizzle**, a **local-first sync engine** (engine choice is an engineering decision, see 02-architecture), **S3-compatible object storage** for audio. | 2026-12-18 | |
@@ -16,8 +16,122 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-006 | Repository: **public**, `github.com/toctive-com/dawwen`, license **AGPL-3.0-only**. | 2026-12-18 | No secrets in the repo, ever. |
 | D-007 | UI languages: **Arabic (RTL) + English (LTR)**, switchable at runtime, both first-class from day one. Voice input is Egyptian Arabic, with code-switching (English words) and Franco-Arabic understood. | 2026-12-18 | |
 | D-008 | WhatsApp: **both adapters, configurable.** Official **WhatsApp Business Cloud API** is the default; an optional **unofficial bridge (Baileys-style)** adapter exists for personal self-hosting, off by default, with a clear terms-of-service warning. | 2026-12-18 | |
-| D-009 | Hosting: **one VPS running Docker Compose**, Caddy for TLS. Designed so services can be split later. | 2026-12-18 | |
+| D-009 | Hosting: **the owner's existing Coolify server** (self-hosted PaaS). Services are defined in a Docker Compose file deployed as a Coolify resource; Coolify's proxy handles TLS. Designed so services can be split later. | 2026-12-18 | Amended 2026-12-18 (was: plain VPS + Docker Compose + Caddy). Coolify API credentials are secrets: never in the repo, docs or CI logs. |
 | D-010 | Scope: **all features** from the ideas list are in the plan (see 04-features). Delivery is phased by milestones. | 2026-12-18 | |
+
+### Delivery & scope (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-011 | **Builders: the owner supervising AI coding agents.** Human-day estimates are kept only as relative sizing; calendar dates are re-forecast from measured velocity after M0. | O-R01 |
+| D-012 | **Milestones are scope-boxed: dates flex.** A milestone ships when its scope and exit criteria are met. Only the M1 filing-quality gate is a hard dogfood gate; later dogfood/adoption gates are advisory metrics. | O-R01, review-c2 Q87 |
+| D-013 | **All platforms from the start.** The thin-slice re-baseline (O-R02) is **rejected**: M0 delivers iOS, Android, web and desktop (Windows/macOS/Linux) shells plus the full observability stack. The owner dogfoods on **both iPhone and Android**. | O-R02, review-c1 Q55/56/65 |
+| D-014 | **Domains:** production on **`dawwen.toctive.com`** (passkey RP ID, app links, OAuth redirects, email-in). `dawwen.medisync-solutions.com` redirects to it (and may host staging). | O-E0-07 |
+| D-015 | **App store accounts:** Apple Developer Program and Google Play Console as the **Toctive organization**; start D-U-N-S/verification now. | O-E0-02 |
+| D-016 | **Desktop builds ship unsigned for now** (CI artifacts / GitHub Releases). Code signing is revisited before any public desktop release. | O-E0-03 |
+| D-017 | **Reference devices:** the owner's own iPhone and Android phone; no device purchase now. | O-Q02 |
+
+### Infrastructure & vendors (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-018 | **File/audio storage self-hosted on the server** (S3-compatible: Garage or MinIO, engineering choice). | O-A01 |
+| D-019 | **Off-site encrypted backups to Backblaze B2** (Postgres PITR + object storage copies). | O-A02 |
+| D-020 | **Email: Resend for sending, Cloudflare Email Routing for receiving** (email-in capture via a routing Worker/webhook). | O-A03 |
+| D-021 | **Sync engine: PowerSync Open Edition (FSL) accepted**, run as a separate service; revisit before SaaS. | O-A06 |
+| D-022 | **Monitoring: self-hosted GlitchTip** (Sentry SDK) for errors/crashes + a **free external uptime checker**. Combined with D-013, the full metrics/logs/traces stack is also in M0. | O-E0-08, O-Q01 |
+| D-023 | **Staging** runs as a separate Coolify project on the same server (on `dawwen.medisync-solutions.com` or a subdomain); load and chaos tests run only on ephemeral CI stacks, never on the production host. | O-A08, review Q66/89 |
+
+### AI (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-024 | **Dedicated paid STT providers allowed**; an Egyptian-Arabic bake-off (OpenRouter audio models vs. ElevenLabs Scribe, Azure ar-EG, Soniox, etc.) picks the default. All stay configurable. | O-AI Q1 |
+| D-025 | **TTS bake-off: Azure + ElevenLabs + OpenRouter audio models**; pick the best Egyptian voice within budget. | O-AI Q2 |
+| D-026 | **Monthly AI cap: $50 per tenant** (alerts at 50/80/100 %), then degrade to cheaper models; **capture never stops**. The seed estimate (~$96–107/mo) is over this cap, so 03-ai must re-pick defaults/caching/batching to fit ~$50 for one heavy user. | O-AI Q3, Q72 |
+| D-027 | **AI data policy:** never use providers that train on prompts; **third-party content** (forwarded WhatsApp/email, meeting audio of others) goes only to **zero-data-retention** providers. | O-AI Q4, review-c1 Q58 |
+| D-028 | **Eval set:** owner's sanitized voice notes + 4+ consenting volunteer speakers; stored privately and encrypted, never in the public repo. Third-party text enters only **paraphrased**; third-party audio only from consenting speakers. | O-AI Q5, Q85, Q91 |
+| D-029 | **CI eval budget: $15/month.** Smoke eval on PRs; full eval manual/before releases (and on model-default changes). | O-AI Q8 |
+| D-030 | **Prompt/response body logging off by default**; owner opt-in, encrypted, purged after 7 days. Metadata always. | O-AI Q7 |
+| D-031 | **Image understanding (vision) in scope**, gated by eval and the monthly cap. | O-E1-04 |
+
+### Agent behavior (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-032 | **Filing autonomy:** cautious for the first ~2 weeks / 100 captures, then one suggestion to switch to balanced. | O-E2-04 |
+| D-033 | **External sends always need confirmation** (tap; in voice-only contexts a read-back + explicit verb + 5 s cancel, never on tainted runs). No whitelists at launch; revisit with audit data. From the WhatsApp channel itself, bulk (undoable) actions may be confirmed there, external sends may not. | O-E3-01, Q12/63/74 |
+| D-034 | **Persona:** the agent is named **«دوّن»** and uses informal **«إنت»** by default (form of address is a setting); voice gender chosen in the TTS bake-off. | O-E3-03 |
+| D-035 | **Main mic button always saves a capture first**; if it sounds like a question/command, show a one-tap "ask دوّن" chip. | review-c2 Q80 |
+
+### Time & culture (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-036 | **Week starts Saturday** by default (setting). "الأسبوع الجاي" tasks are due by the last workday (Thursday) of next week. | O-E2-02, Q67 |
+| D-037 | **"بكرة" day boundary rolls over at Fajr** by default (setting), and the explanation shows it. | O-E2-03 |
+| D-038 | **Religious features:** one onboarding choice, **on for the owner**, editable per feature; future users choose for themselves. Includes prayer anchors, Jumu'ah block, Ramadan mode, religious habit templates and Ramadan stats. | O-E5-01, O-E7-02, Q59 |
+| D-039 | **Weekly review default: Friday.** | O-E6-01 |
+| D-040 | **Ramadan lite** (shifted hours, iftar/suhoor anchors, lighter plans) ships in whichever milestone is live before **Ramadan 1449 (~28 Jan 2028, verify)**; full mode stays in M6. | O-E7-01, Q68 |
+| D-041 | **Egyptian holidays:** built-in maintained list; Islamic holidays from the Hijri calendar; the owner confirms decree moves. | O-E6-02 |
+| D-042 | **Weather in the morning brief: opt-in; city derived from device GPS** (coarse location, converted to a city on device; only the city is stored/sent). | O-E5-02 |
+
+### Notifications & privacy (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-043 | **Push notifications show full content** by default (setting to switch to minimal). | O-A05 |
+| D-044 | **Notification volume: moderate** — up to ~12 pushes/day, every capture gets a confirmation push, nudges only in user windows. | O-E3-04, Q60, Q78 |
+| D-045 | **App lock (biometric/passcode) on by default**, after 5 min in background; capture without unlock stays possible and shows no data. | review-c1 Q64 |
+| D-046 | **Raw audio retention: 30 days** after successful processing (per-workspace setting). **Future-letter audio** is kept until delivery + 1 year unless pinned. | O-A04, O-E7-03 |
+| D-047 | **Agent conversations kept 1 year** (setting); excluded from Q&A corpus unless the owner opts in. | O-E3-05 |
+| D-048 | **Long personal content (monthly letter, Wrapped, future letters) may be delivered by email and by WhatsApp-to-self**, both opt-in. | O-E6-03 |
+| D-049 | **Wrapped cards are shared as images rendered on device** via the OS share sheet; nothing goes through Dawwen's servers. | O-E7-04 |
+
+### People & third parties (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-050 | **New people are always confirmed** (one tap: create or merge). | Q69 |
+| D-051 | **Contacts: system contact picker only**, one person at a time; never read the whole address book. | O-E4-02 |
+| D-052 | **Facts about people: suggestions the owner accepts**; health/religion/political facts are never suggested; all included in export and deletion. | O-E3-02, Q84 |
+| D-053 | **Erasing a person** removes their profile, contact info, facts and their audio/messages; the owner's own items that mention them are kept with the name redacted. Full purge on request. | Q86 |
+| D-054 | **Meeting recording consent is the owner's responsibility:** a one-time warning in settings (with the legal note), no per-meeting step. | O-E8-01, Q81, Q93 |
+| D-055 | **No legal review** is budgeted; the plan's privacy design is relied on. (Risk recorded in 05-roadmap.) | O-R03, Q62, Q90 |
+
+### WhatsApp (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-056 | **Cloud API number: an existing business number** of the owner (which one is chosen at setup; it moves off the WhatsApp app). | O-E9-01, Q95 |
+| D-057 | **Agent chat over the official Cloud API is off** until a terms review confirms an owner-only business assistant is allowed; agent chat remains available via the opt-in unofficial bridge. | O-E9-02, Q82, Q96 |
+| D-058 | **Unofficial bridge reads only self-chat + replies from people Dawwen messaged** on the owner's behalf; everything else is dropped in memory, never stored. | O-E9-03, Q83, Q97 |
+| D-059 | **WhatsApp spend: separate $10/month cap**, shown on the cost dashboard; final value after checking current Egypt prices. | O-E9-04, Q98 |
+
+### Product & UX (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-060 | **Fonts: IBM Plex Sans Arabic + IBM Plex Sans.** | O-E0-04 |
+| D-061 | **Arabic copy tone: light Egyptian** for conversational text, clear MSA for precise labels/settings. | O-E0-05 |
+| D-062 | **Western digits (0–9) by default** in the Arabic UI; Arabic-Indic in settings. | O-E0-06 |
+| D-063 | **Phone tabs: Today · Inbox · Workspaces · دوّن (agent chat) · أنا.** | O-E4-04 |
+| D-064 | **Onboarding: both** — a <2-min quick start + progressive setup cards, and a guided voice interview offered once extraction is reliable. | Q79 |
+| D-065 | **Franco-Arabic input is filed with an Arabic-script title**, the original shown below. | O-E2-01 |
+| D-066 | **Car mode:** in-app car screen + Siri/Google Assistant shortcuts; CarPlay/Android Auto only after a spike shows a realistic approval path. | O-E1-01 |
+| D-067 | **Lock-screen recording without unlock allowed** (recording only; captures land in Inbox). Minimal out-of-app capture (quick actions, shortcuts, deep links) moves early, not M5. | O-E1-02, Q61 |
+| D-068 | **External calendars:** read for conflicts; plan blocks are written only to a **separate "Dawwen" calendar**. Google OAuth stays in testing mode for the owner; verification starts before SaaS. | O-E4-01, O-E4-03 |
+| D-069 | **Import: Dawwen's own export format plus importers for common apps** (Todoist, Google Keep, Notion). | O-E0-01 |
+| D-070 | **Business health pulse uses Dawwen data first** (overdue, waiting-for age, goal progress, time vs. budget, trend); manual KPIs later. | O-E8-02, Q94 |
+| D-071 | **Progress tracker:** `docs/plan/progress.html` is generated from the plan files + a tracked status file; tasks can be ticked in the page (saved in the browser) and exported back to the status file; coding agents update the status file as they finish tasks. | — |
+
+### Engineering defaults accepted from reviews (owner may override)
+
+| ID | Decision | Source |
+|---|---|---|
+| D-072 | Sync uploads are **commands re-executed by core on the server** (not raw row CRUD). | review-c1 Q57 |
+| D-073 | **Taint rule:** content from external channels taints a run only where its text enters a prompt; owner's own calendar events don't taint planning runs. | review-c1 Q70 |
+| D-074 | **Mobile E2E builds:** fingerprint-cached hybrid (EAS for native shells, JS-only rebuilds on runners), measured and revisited. | review-c2 Q88 |
 
 ## Open (needs the owner)
 
