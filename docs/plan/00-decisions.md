@@ -11,7 +11,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-001 | Product name: **Dawwen (دوّن)**, "write it down". | 2026-12-18 | Chosen after a web check; Hader/Mofakra/Fakkarni had conflicts. Trademark check still to do; domain decided in D-014. |
 | D-002 | Audience: **owner first, SaaS later.** Single user at launch, but the data model, auth and APIs are multi-tenant from day one. No billing in scope. | 2026-12-18 | Every table carries `tenant_id`; no global singletons. |
 | D-003 | App stack: **TypeScript monorepo** (pnpm + Turborepo). **Expo / React Native** for iOS, Android and web. **Tauri** wraps the web build for Windows, macOS and Linux. | 2026-12-18 | Matches owner's other projects (cartsync, aether-council). |
-| D-004 | Backend: **self-hosted**. Hono API on Node, **Postgres + Drizzle**, a **local-first sync engine** (engine choice is an engineering decision, see 02-architecture), **S3-compatible object storage** for audio. | 2026-12-18 | |
+| D-004 | Backend: **self-hosted**. API on Node (framework: **NestJS on Fastify**, D-120; was Hono), **Postgres + Drizzle**, a **local-first sync engine** (engine choice is an engineering decision, see 02-architecture), **S3-compatible object storage** for audio. | 2026-12-18 | |
 | D-005 | AI: **OpenRouter** for all LLM / agent tasks, with a **per-task, configurable model registry**. Speech-to-text and text-to-speech go through a **pluggable provider interface**: OpenRouter audio-capable models where good enough, dedicated speech providers as configurable alternatives. Defaults are picked by an Egyptian-Arabic eval set, not by guesswork. | 2026-12-18 | |
 | D-006 | Repository: **public**, `github.com/toctive-com/dawwen`, license **AGPL-3.0-only**. | 2026-12-18 | No secrets in the repo, ever. |
 | D-007 | UI languages: **Arabic (RTL) + English (LTR)**, switchable at runtime, both first-class from day one. Voice input is Egyptian Arabic, with code-switching (English words) and Franco-Arabic understood. | 2026-12-18 | |
@@ -192,6 +192,12 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-117 | Future-letter statuses are merged into `reviews.status` (02 owner). | propagate-E6-E7 |
 | D-118 | If SPIKE-15 finds Coolify API tokens are team-wide: put Dawwen in its own Coolify team (or a separate scoped token per environment if supported); production deploys stay behind the GitHub environment approval gate. | review-r1 (Coolify tokens) |
 | D-119 | Latency/STT ceilings (O-AI-14, O-AI-15): decide only after the T2.3-92/T2.3-97 and T2.1-90 measurements; prefer output-token cuts and the fused STT+extract variant; never silently trade a hard floor for speed or cost — escalate to the owner. | O-AI-14, O-AI-15 |
+
+### Round 4 decisions (2026-12-18)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-120 | **API framework: NestJS on the Fastify adapter** (replaces Hono in D-004). Validation with **zod DTOs via `nestjs-zod`** (zod stays the single schema source shared with `core` and agent tools); the **OpenAPI document is generated** from the zod DTOs and the typed **`packages/api-client` is generated from it in CI** (drift check). The **worker is a NestJS standalone application context** (`NestFactory.createApplicationContext`) reusing the same modules/providers as the API; it serves no public HTTP. | D-004 (Hono) |
 
 ## Open (needs the owner)
 
