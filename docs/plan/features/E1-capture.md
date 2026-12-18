@@ -18,7 +18,12 @@ D-035 (the main mic always saves a capture first), D-043/D-044/D-076/D-077/D-078
 on; capture without unlock), D-046 (server audio retention 30 days), D-050 (new people always confirmed), D-063
 (tabs), D-064 (mic priming lives in the F4.7 first run), D-065 (Franco filed with an Arabic-script title), D-066 (car
 mode), D-067 (lock-screen recording allowed; minimal out-of-app capture early), D-072 (commands, not row CRUD),
-D-073 (taint only where text enters a prompt), D-075 (hold = push-to-talk; secondary button for text/meeting/car), D-087 (car mode + app lock), D-093 (stable self-signed identity if unsigned macOS updates lose grants), D-095 (early pulls kept: F1.4 lite in M1, car-mode lite in M2). NFRs: record button responsive < 150 ms; capture saved locally
+D-073 (taint only where text enters a prompt), D-075 (hold = push-to-talk; secondary button for text/meeting/car), D-087 (car mode + app lock), D-093 (stable self-signed identity if unsigned macOS updates lose grants), D-095 (early pulls kept: F1.4 lite in M1, car-mode lite in M2).
+Round-3 decisions applied here: D-100 (native iPad and Android-tablet layouts are in scope and tested: capture
+surfaces adapt to the `compact`/`medium`/`expanded` window classes of F0.2), D-105 (TTS cost rule for car-mode spoken
+summaries), D-108 (mobile native builds on GitHub runners first; EAS for credentials, Submit and Updates), D-110 (failed
+or stuck captures keep the owner's own audio until processed or discarded; third-party audio is purged after 30 days).
+D-097, D-098, D-099, D-101..D-104, D-106, D-107 and D-109 do not change E1 behavior. NFRs: record button responsive < 150 ms; capture saved locally
 before any network call; 60 s note → filed items p50 < 10 s, p95 < 25 s online. Latency ACs are measured on the
 reference devices (D-017); emulator runs only guard against regressions from a stored emulator baseline.
 
@@ -159,6 +164,16 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
   the toast shows no titles and "احذف التسجيل" works only on that capture; Recently deleted and anything else asks
   for unlock.
 - **Offline / multi-device:** fully offline; captures from all devices converge via sync.
+- **Tablets (D-100).** On iPad and Android tablets (`medium`/`expanded` window classes, F0.2 `useLayoutClass`) the
+  record button follows the F4.7 tablet shell (sidebar record button like web/desktop, or the FAB inside the content
+  pane); the hold gestures and the 40 % cancel track are computed from the **button's position to the centre line of
+  the window it sits in** (clamped to 48-160 dp so the cancel and lock paths stay reachable one-handed and never leave
+  the screen), the capture-menu chevron and Toast placement rules of F0.2 apply unchanged, and the hands-free
+  controls and recording overlay are width-capped (max 480 dp, centred) instead of stretching across the screen.
+  Rotation, iPad Split View / Slide Over / Stage Manager and Android multi-window resizing **never interrupt a
+  recording**: the recorder lives outside the view tree (audio session and foreground service are unaffected) and the
+  UI re-lays out live. Pointer and hardware-keyboard use on tablets gets the web/desktop shortcut (`Mod+Shift+R`,
+  F4.7 registry) in addition to touch.
 
 **Data.** `captures` via `capture.create` (client-set fields: `source='app_voice'`, `kind='audio'`, `recorded_at`,
 `duration_ms`, `audio_mime`, `audio_sha256`, `workspace_hint_id`, `locale_hint='ar-EG'` or `en` from settings,
@@ -225,11 +240,16 @@ use OS on-device recognizers, not a registry task.
 14. (M1) Given a live capture with audio on the capture detail screen, when the owner taps «امسح الصوت دلوقتي» and
     confirms, then the audio is purged at once on all devices and on the server (`T0.5-19`, F0.5 AC 11) and the
     transcript remains; given «بلّغ عن مشكلة», then the F0.9 sheet opens with this capture's id (F0.9 AC 10).
+15. (M1) Given an iPad simulator and an Android tablet emulator, in portrait and landscape and in ar and en, when the
+    owner holds the record button and rotates the device or resizes the window (Split View / multi-window) mid-recording,
+    then the recording continues uninterrupted and the saved duration matches the wall-clock time ± 1 s; the cancel and
+    lock gestures work with the button in each position the tablet shell offers (track within 48-160 dp); the overlay
+    is width-capped and mirrored correctly in RTL (Maestro + screenshots, D-100).
 
 **Tests.** Unit: recorder state machine (hold/tap/lock/cancel/pause/interruption) with fake clock; gesture
 direction relative to the FAB corner (both corner settings × ar/en, threshold reachability on a 360 dp screen). Integration: file-before-network ordering; crash recovery with truncated files; segment
 concatenation (if used) in the sandbox (`audio.normalize`, 02 §8.1.2). E2E: Maestro on iOS/Android (record in airplane mode → online → `stored`),
-Playwright web with Chromium fake media stream, desktop smoke with WebdriverIO + `@wdio/tauri-service`
+Playwright web with Chromium fake media stream (also at tablet viewport widths), Maestro on an iPad simulator and an Android tablet emulator for AC 15 (D-100), desktop smoke with WebdriverIO + `@wdio/tauri-service`
 (06-quality runner, `T0.7-21`) and the AC 12 desktop microphone checklist per OS (`T1.1-12`); soft-delete → restore →
 reprocess integration test (AC 11); latency benchmark on the reference devices (`T0.7-22`) with an emulator regression
 baseline in CI; autostart-origin tests. Eval:
@@ -257,6 +277,7 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
 | T1.1-09 | Accessibility & keyboard: screen-reader toggle semantics and announcements, haptic patterns, `Mod+Shift+R` registered in the F4.7 registry (web fallback `Alt+Shift+R` if not interceptable) | S | T1.1-04, T4.7-15 | M1 |
 | T1.1-10 | Tests: recorder state-machine unit tests, file-before-network integration, Maestro + Playwright (fake media) E2E, WebdriverIO desktop smoke, latency benchmark on the reference devices (D-017) with emulator regression baseline in CI | M | T1.1-06, T0.7-22 | M1 |
 | T1.1-11 | Help docs ar/en: "تسجيل فكرة بصوتك" / "Recording a voice note" (gestures, limits, offline) | S | T1.1-04 | M1 |
+| T1.1-14 | Tablet recording adaptation (D-100): gesture geometry from the button position to the window centre line (clamped 48-160 dp), width-capped overlay and hands-free controls, recorder decoupled from the view tree so rotation and Split View/multi-window resize never interrupt a recording, hardware-keyboard shortcut on tablets; AC 15 on an iPad simulator and an Android tablet emulator | M | T1.1-04, T0.2-16 | M1 |
 | T1.1-12 | Desktop microphone spike + wiring (split from the M5 `T1.8-01`): `getUserMedia` and `MediaRecorder` output format (Opus/WebM vs `audio/mp4`) in WKWebView, WebView2 and WebKitGTK; wry/Tauri media-permission handlers allowing only the app origin; GStreamer plugin dependencies in the Linux packages (with `T0.7-26`); macOS `NSMicrophoneUsageDescription`; TCC grant persistence across unsigned updates (D-016) with lost-grant detection; note in `research/` (verify each); AC 12 | S | T0.7-26, T1.1-01 | M1 |
 | T1.1-13 | Capture detail actions: «امسح الصوت دلوقتي» (confirmation with the B2 backup-lag copy, `capture.purge_audio` from `T0.5-19`) and «بلّغ عن مشكلة» (opens the `T0.9-16` sheet with the capture id); ar/en, desktop/web/mobile; AC 14 | S | T1.1-08, T0.5-19, T0.9-16 | M1 |
 
@@ -320,13 +341,19 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
   WhatsApp/email audio, meeting audio, shared images and media; app recordings are produced by our recorder and pass
   the allow-list) can be refused: unsupported container, over the duration or size cap, corrupt, or a decoder
   time-out. The capture ends `processing_state='failed'` with `failure_code='E_MEDIA_REJECTED'`; the original audio is
-  kept (subject to retention) and the chip reads "الملف ده مش مدعوم أو مش سليم — الأصل لسه محفوظ" with the reason class
+  kept (failed-capture rule below, D-110) and the chip reads "الملف ده مش مدعوم أو مش سليم — الأصل لسه محفوظ" with the reason class
   (unsupported format / too long / damaged) from the content-free failure detail. Retry is offered, but a
   deterministic refusal fails again; after the second identical refusal the detail screen says so and the capture
   stays in Inbox → Processing (failed count) until the owner deletes it. An attachment of a shared or emailed capture
   that is refused shows a file chip with the same reason and does not fail the capture's text.
-- **Server-side retention:** raw audio on the server is deleted 30 days after successful processing (D-046,
+- **Server-side retention:** raw audio on the server is deleted 30 days after **successful** processing (D-046,
   per-workspace setting, F0.10); the local keep-days below are independent.
+- **Failed or stuck captures (D-110).** The 30-day clock never starts for a capture that is `failed` or stuck (never
+  `filed`/`needs_review`): **the owner's own audio is kept until it is processed or the owner discards it** (Retry,
+  Re-transcribe or «امسح الصوت دلوقتي»), listed under Inbox → Processing with its age so it cannot sit forgotten.
+  **Third-party audio** (forwarded WhatsApp/email audio, meeting audio of others, `provenance='external'`) is
+  purged **30 days after receipt** even if it never processed; the capture keeps its failed state and chip without the
+  audio. Both rules run in the F0.10 `retention.apply` job (`T0.10-21`) and write the erasure ledger.
 - **Web:** request persistent storage; warn Safari users about storage eviction (F0.5); `beforeunload` warning while
   an upload is in flight.
 - **Telemetry:** queue length, oldest pending age and upload failure counts are reported as client metrics (no
@@ -347,6 +374,9 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
   then marks failed and keeps the file.
 - Presigned URL expired mid-upload (slow 3G): request a fresh URL and resume the part.
 - Object storage full/unavailable: confirm fails with 503; client backs off; nothing deleted.
+- A capture of the owner's own audio fails every retry for months (e.g. `E_MEDIA_REJECTED`, provider outage): its audio
+  stays and the Processing list keeps it until the owner discards it; a forwarded third-party voice note in the same
+  state loses its audio at day 30 (D-110).
 - App reinstalled (native): local files are gone by OS design; captures already uploaded are safe; un-uploaded ones
   are unrecoverable — the onboarding of a reinstall shows nothing misleading (rows with missing files become
   `E_AUDIO_MISSING` on the old device only if it still exists).
@@ -390,6 +420,10 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
     original audio is kept and Retry is offered, and the failed count in Inbox → Processing and the app badge includes
     it; given a refused image attachment on an otherwise valid shared text, then only the attachment shows the file
     chip.
+11. (M1) Given an owner-voice capture `failed` for 45 days and a forwarded third-party voice note `failed` for 31 days,
+    when `retention.apply` runs, then the owner's audio is still stored and listed in Inbox → Processing, the
+    third-party audio is gone (the capture keeps its failed chip), and discarding the owner's capture purges its audio at
+    once on all devices and on the server (D-110, F0.10 AC 16).
 
 **Tests.** Unit: uploader state machine (backoff, part bookkeeping, policy for cellular), reconciler rules,
 deletion policy. Integration: upload routes with object store (presign, multipart, checksum, idempotency,
@@ -403,7 +437,8 @@ stack). Eval: none.
 
 **Milestone.** M1
 
-**Open questions.** None. Server audio retention decided by D-046 (30 days), object storage by D-018 (self-hosted).
+**Open questions.** None. Server audio retention decided by D-046 (30 days), failed-capture retention by D-110, object
+storage by D-018 (self-hosted).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -421,6 +456,7 @@ stack). Eval: none.
 | T1.2-11 | Client queue telemetry (length, oldest age, failures) to F0.8 + alert on > 24 h pending while online | S | T1.2-04, T0.8-03 | M1 |
 | T1.2-12 | Tests: uploader/reconciler unit suites, upload-route integration with object store, Maestro/Playwright offline and kill-mid-upload E2E, 3-day backlog chaos script, refresh-reuse re-sign-in and `E_MEDIA_REJECTED` flows (AC 9-10) | L | T1.2-05, T1.2-09 | M1 |
 | T1.2-13 | Help docs ar/en: "إيه اللي بيحصل لما مفيش نت" / "Capturing offline" | S | T1.2-08 | M1 |
+| T1.2-14 | Failed/stuck-capture audio rules (D-110) in the Processing list and capture detail: age display for failed captures, "keep until processed or discarded" copy for the owner's audio, third-party-audio 30-day notice, Discard action (`capture.purge_audio` from `T0.5-19`); server side is `T0.10-21`; AC 11 | S | T1.2-08, T0.10-21 | M1 |
 
 ---
 
@@ -444,7 +480,9 @@ with optional explicit tags/people/priority that the AI must respect.
   long-press. Fields: a multi-line text area with
   per-paragraph auto-direction (F0.2), a workspace pill (defaults to the current workspace), a mode toggle
   **"افهمها" (AI, default) / "ملاحظة بس" (plain note)**, and an "external content" toggle ("ده كلام حد تاني").
-  Save: button on mobile, `Mod+Enter` on web/desktop (Enter = new line).
+  Save: button on mobile, `Mod+Enter` on web/desktop (Enter = new line). On tablets (D-100) the sheet is presented as
+  a centred, width-capped modal (max 560 dp) instead of a full-width bottom sheet, keeps its draft across rotation and
+  window resize, and accepts `Mod+Enter` from a hardware keyboard.
 - **Attach a photo or file (D-031; M1 attach-only, M2 understanding).** The sheet has «صوّر / ارفق صورة» (camera
   and gallery picker) and «ارفق ملف» (document picker; types and limits as F1.6: images jpg/png/heic/webp, PDFs and
   office docs, ≤ 25 MB each, ≤ 10 per capture), and the same two rows appear in the capture-menu chevron and the
@@ -538,7 +576,7 @@ with optional explicit tags/people/priority that the AI must respect.
 **Tests.** Unit: `parseInlineTokens` table tests (≥ 60 cases: Arabic/Latin/Franco tokens, punctuation، emails,
 numbers, emoji), WhatsApp header detector (ar/en export formats), normalized matcher. Integration: text capture →
 `capture.create` handler enqueue → pipeline (fake AI) honoring `item_field_locks`; tag `upsert_remap`. E2E: Playwright and Maestro: quick capture in AI and
-plain modes, offline then sync, `Mod+Enter`; visual RTL/LTR test of the sheet. Eval: 03-ai Franco text slice
+plain modes, offline then sync, `Mod+Enter`; visual RTL/LTR test of the sheet at phone and tablet widths (D-100). Eval: 03-ai Franco text slice
 covers understanding quality; add 20 token-constrained samples to the extraction slice (with F2.3).
 
 **Dependencies.** F0.2, F0.3, F0.5, F1.2 (state chips); F4.2 (tags), F4.4 (people) for autocomplete data;
@@ -596,6 +634,10 @@ and the full widget set in M5.
   are the Android paths and the gap is reported to the owner). The iOS Live Activity / `AudioRecordingIntent` path
   comes with the widgets in M5. Gate: locked phone → recording started ≤ 3 s p50 over 20 tries on each reference
   device (D-017), measured by `T1.4-14`.
+- **Tablets (D-100).** iPad home-screen widgets (small/medium/large; extra-large where WidgetKit offers it on iPad,
+  verify) and Android tablet widgets (resizable Glance list) reuse the phone snapshot and layouts; the widget set is
+  checked on an iPad simulator and an Android tablet emulator (`T1.4-10`), RTL included. The F1.4 lite quick actions
+  and shortcuts work unchanged on tablets.
 - **iOS (WidgetKit + App Intents, Swift in `apps/mobile/targets/`):**
   - Home: *small* — big record button; *medium* — record + type buttons + Inbox count; *large* — top 3 tasks for
     today (title, workspace color, due time) + record. Interactive buttons (iOS 17+) run App Intents.
@@ -674,7 +716,7 @@ Robolectric tests for snapshot parsing and RTL layout. Integration: native modul
 on Android (add widget via adb, tap record → capture exists); iOS widget interaction is not automatable in all
 cases (verify XCUITest support) → scripted manual checklist per release. Eval: none.
 
-**Dependencies.** F1.1, F1.2, F1.3; F0.4 (app lock), F0.7 (native builds via EAS); F4.7 (capture-shortcut return,
+**Dependencies.** F1.1, F1.2, F1.3; F0.4 (app lock), F0.7 (native builds on GitHub runners, EAS for credentials/Submit/Updates, D-108); F4.7 (capture-shortcut return,
 routes); SPIKE-12 (part A in `T1.4-13`, M1; rest in `T1.4-01`, M4); F5.1 (today plan order; until M2, today = due
 today sorted by priority); F5.2 (brief playback).
 
@@ -695,7 +737,7 @@ shortcut); M4 widget spike (`T1.4-01`); M5 widgets, Control Center, Live Activit
 | T1.4-07 | Android Quick Settings tile + minimal recording activity (`showWhenLocked` record-only mode, D-067) via an Expo config plugin; moved to M1 (no widget needed) | M | T1.4-02, T1.2-01 | M1 |
 | T1.4-08 | Widget complete-task action: queued command applied by the app, optimistic widget state | S | T1.4-04, T1.4-06 | M5 |
 | T1.4-09 | Widget privacy setting (home vs lock screen titles) in Capture settings | S | T0.9-01 | M5 |
-| T1.4-10 | Tests: TS snapshot unit tests, XCTest + Robolectric, Maestro Android widget E2E, iOS manual checklist | M | T1.4-05, T1.4-07 | M5 |
+| T1.4-10 | Tests: TS snapshot unit tests, XCTest + Robolectric, Maestro Android widget E2E, iOS manual checklist, iPad and Android-tablet widget checks (D-100) | M | T1.4-05, T1.4-07 | M5 |
 | T1.4-11 | Help docs ar/en with screenshots: adding widgets, Control Center, Action button | S | T1.4-05, T1.4-06 | M5 |
 | T1.4-12 | App-icon quick actions (iOS/Android, e.g. `expo-quick-actions` (verify)) + Android static launcher shortcut, opening `dawwen://capture/voice?autostart=1` through the trusted handler | S | T1.4-02 | M1 |
 | T1.4-13 | iOS App Shortcut / App Intent "سجّل فكرة" that the Action button and Siri can bind to, via an Expo config plugin (SPIKE-12 part A, verify) | M | T1.4-02 | M1 |
@@ -1199,7 +1241,8 @@ Google Assistant shortcuts**; CarPlay / Android Auto only after a spike shows a 
   unlock at entry ("افتح القفل عشان دوّن يقدر يرد عليك"), which the owner does before driving. That unlock lasts for the
   car-mode session (until exit or the 30-min idle auto-exit) and is not re-asked mid-drive. Locked sessions hide the
   "اسأل دوّن" button and skip summaries ("اتسجّل، هتلاقيه في الإنبوكس").
-- **Screen:** full-screen, high contrast, giant tap target (entire screen = record/stop), large state text
+- **Screen:** full-screen (also on tablets, D-100: the whole window is the tap target; the layout is not two-pane),
+  high contrast, giant tap target (entire screen = record/stop), large state text
   ("بسجّل…", "اتسجّل ✓", "مستني النت"), screen kept awake, portrait/landscape both supported, no lists or long text.
   Exit button in a fixed corner (start-top) requiring a long-press (prevents accidental exits).
 - **Recording:** hands-free mode of F1.1 with **auto-stop on 2 s of silence** (configurable 1.5–4 s), max 3 min per
@@ -1247,6 +1290,9 @@ car/AC-noise commands, and the owner's in-car recordings (D-028) are added to it
 - Owner speaks Franco/English mix: no special handling (STT handles code-switching).
 - Car mode left on after driving: auto-exit after 30 min of no interaction with a spoken notice.
 - TTS budget capped (03-ai §8.2): spoken summaries off; local confirmations continue.
+- TTS cost rule (D-105): car-mode summaries and ask-Dawwen replies use the **in-envelope voice** (the one chosen in the
+  TTS bake-off to fit D-026); a premium voice is never used here, and a premium voice anywhere is adopted only when a
+  named cost lever pays for it, never by silently exceeding the cap.
 
 **Acceptance criteria.**
 1. (M2) Given car mode, when the owner taps anywhere and speaks for 8 s then stays silent for 2 s, then recording

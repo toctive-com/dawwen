@@ -26,14 +26,17 @@ Cross-cutting rules for every feature in this epic:
   channel and recipient (format in F9.4 "Button payloads"); inbound payloads are verified *after* sender
   classification and rejected on any mismatch.
 - **Egyptian etiquette.** Outbound text uses polite Egyptian register with titles (أستاذ، مدام، باشمهندس، حج);
-  sends respect workdays per `user_settings.weekend_days` (Sun–Thu with the default Fri/Sat weekend; days off from
-  `core/calendar/daysOff.ts`, T7.2-02), never Friday before 14:00 (Jumu'ah), never within 15 min after adhan,
-  Ramadan windows, and the recipient's local night (default 21:00–09:00).
+  sends respect the owner's workday set (`user_settings` work-week setting, `weekend_days` in 02 §2.14.2; **every day
+  is a workday by default, D-097**, with days off from `core/calendar/daysOff.ts`, T7.2-02, when the owner sets
+  them), never Friday before 14:00 (Jumu'ah), never within 15 min after adhan, Ramadan windows, and the recipient's
+  local night (default 21:00–09:00, the D-097 default work hours 09:00–21:00).
 - **Privacy.** `whatsapp_messages.raw` retained 30 days (`retention_policies.whatsapp_raw_days`) for messages from
   allowed senders; messages from senders not allowed by `capture_allowlist_mode` keep metadata only (F9.4 "Non-allowed
   senders"). Media goes to object storage under `t/{tenant_id}/attachments/…` (self-hosted S3-compatible store,
   D-018). Voice-note audio follows the raw-audio rule: deleted 30 days after successful processing (per-workspace
-  setting, D-046). Text inputs of downstream LLM tasks are redacted per 03-ai §7.4; voice notes and `text.cleanup`
+  setting, D-046). **Failed or stuck captures (D-110):** the owner's own voice note is kept until it is processed or
+  the owner discards it; forwarded and other people's audio (third-party) that failed or is stuck is purged 30 days
+  after it arrived or last failed. Text inputs of downstream LLM tasks are redacted per 03-ai §7.4; voice notes and `text.cleanup`
   input reach the configured providers unredacted (disclosed on the privacy page). **Third-party content** —
   anything forwarded (even by the owner) and every message from another person — is processed only by providers
   that never train on prompts and only on **zero-data-retention** endpoints (D-027, per-call ZDR routing 03-ai §7.5),
@@ -50,8 +53,24 @@ Cross-cutting rules for every feature in this epic:
   supplier messages to the migrated number get an owner-written auto-reply plus a sender-only owner notification;
   their content is not stored or sent to AI), D-088 (opt-outs and erasures apply across all of the tenant's Dawwen
   WhatsApp channels). Pushes follow D-077 (ritual pushes reserved, batching on heavy days), D-078 (reminders, nudges
-  and rituals reach all the owner's devices; capture confirmations only the capturing device) and D-079 (default
-  nudge window 09:00–22:00). No open owner questions remain in this file.
+  and rituals reach all the owner's devices; capture confirmations only the capturing device), D-079 (default
+  nudge window 09:00–22:00, limiting nudges only) and D-099 (rituals fire at their own times, not gated by that
+  window). Round 3 (D-097..D-119) adds: D-097 (every day a workday), D-100 (native tablet layouts for the E9
+  settings/wizard screens), D-101 (optional `address_gender` in replies), D-102 (sensitive facts out of AI context
+  unless opted in), D-103 (off-app delivery is link-only), D-104 (no "trust this" button), D-105 (TTS cost rule),
+  D-109 (new-device restriction on WhatsApp credentials), D-110 (failed-capture retention), D-115 (ack fallback
+  to the D-044 push). No open owner questions remain in this file.
+- **Cross-cutting round-3 rules (apply to every feature below).** (a) *Sensitive facts (D-090/D-102):* facts marked
+  sensitive are never placed in an E9 prompt (`intent.whatsapp`, `extract.items`, agent turns, outbound drafts)
+  unless that fact carries the owner's "AI may use this" opt-in, and then only on ZDR providers. (b) *Address form
+  (D-101):* Dawwen's own replies, acks and templates to the owner use `user_settings.address_gender`
+  (male/female/unset) for grammatical gender and neutral phrasing when unset; messages the owner sends to other
+  people are his drafts and never take gender from this setting. (c) *No trust shortcut (D-104):* content derived
+  from forwarded or third-party messages gets no "trust this" action; it becomes trusted only by a hand edit.
+  (d) *New devices (D-109):* a device signed in only by email magic link is restricted for 24 h or until a
+  passkey/approval: it cannot enter or rotate WhatsApp credentials (Cloud token), start bridge pairing, or change
+  `capture_allowlist_mode`; a setting can require passkey/approval outright. (e) *Tablets (D-100):* the F9.1, F9.2,
+  F9.3, F9.5 and F9.6 screens have native iPad/Android-tablet adaptive layouts (T9.1-13).
 
 External facts below are marked **(verify)** and are covered by T9.2-12 / T9.3-11 / SPIKE-11 (the earlier
 `-90` ids are retired: that range is reserved for 03-ai cross-cutting tasks).
@@ -194,6 +213,9 @@ Merged in 02 §2.10 / §2.14.3 (including the tenant-wide `whatsapp_suppressions
    `whatsapp_contacts` opt-in on the new channel (owner attestation included) lifts it (D-088). (M4)
 10. Given a person is erased (D-053) and has `whatsapp_messages`/`whatsapp_contacts` rows on both a Cloud channel and a
    bridge channel of the tenant, then no message, media or contact row of theirs remains on either channel (D-088). (M4)
+11. Given an iPad and an Android tablet (portrait, landscape, narrow split-screen), the Settings → WhatsApp screen and
+    the setup card use the native adaptive layout (list + detail two-pane at wide widths, single pane at compact),
+    RTL mirrors in Arabic, and every action available on the phone is available (D-100). (M4)
 
 **Tests.** Unit: event normalization per adapter, phone normalization, capability-driven branching. Contract suite
 (`packages/testing/whatsapp-contract`) run in CI for all three adapters. Integration: inbound/outbound jobs with
@@ -222,6 +244,7 @@ M4 starts; 04-features C-2).
 | T9.1-09 | Settings → WhatsApp screen (iOS/Android/web/desktop): adapter, health, capture mode, spend vs cap (D-059), activity log; "connect WhatsApp" setup card (D-064) | M | T9.1-06, F0.9 | M4 |
 | T9.1-10 | i18n/RTL for settings and error codes (`E_WA_*`) ar/en; LTR isolation for phone numbers in RTL text | S | T9.1-09 | M4 |
 | T9.1-11 | Tests: unit + job integration + settings E2E (web, mobile) | M | T9.1-07, T9.1-09 | M4 |
+| T9.1-13 | Tablet layouts (D-100): adaptive two-pane for Settings → WhatsApp, the F9.2 wizard, the F9.3 pairing/warning screens and the F9.5 preview/confirm sheet on iPad and Android tablet (portrait/landscape/split-screen); tablet E2E + RTL snapshots (F9.1 AC11) | M | T9.1-09, T9.2-07, T9.3-06 | M4 |
 | T9.1-12 | Docs: adapter contract (developer), env vars in `.env.example` (`WA_FAKE`, bridge URL/secret), channel model | S | T9.1-06 | M4 |
 
 ---
@@ -326,6 +349,11 @@ delivery status and account health.
 7. A correctly signed payload for channel A (A's `phone_number_id`/`waba_id`) posted to channel B's URL creates no
    row, job or capture in B (or A), returns 200 and increments the mismatch metric. This case is part of the
    cross-tenant fuzz suite (06-quality §2.1 Security row) with A and B in different tenants. (M4)
+8. Given a device signed in only by email magic link less than 24 h ago and without a passkey/approval (D-109), when it
+   tries to enter or rotate the Cloud API access token or other `whatsapp_token` secret, the server rejects it
+   (`E_DEVICE_RESTRICTED`) and the wizard shows "الجهاز ده جديد — أكّد بالـ passkey الأول"; after a passkey/approval,
+   or after 24 h with the strict setting off, the same call succeeds. With the "require passkey/approval" setting on, the
+   24 h expiry does not lift the restriction. (M4)
 
 **Tests.** Unit: signature verification (fixtures), channel-binding check (matching, mismatched `phone_number_id`,
 mismatched `entry.id`, mixed-channel body), payload parsing (sanitized real payloads from SPIKE-11 for every
@@ -359,6 +387,7 @@ D-059 (replaces O-E9-04), inbound customer messages on the migrated number D-082
 | T9.2-07 | Onboarding wizard UI (iOS/Android/web/desktop): ids, token, verify-token display, test message, alternative-contact text for the unknown-sender auto-reply + notify switch (D-082, wired by T9.4-14) | M | T9.1-09 | M4 |
 | T9.2-08 | Graph API version pin + CI deprecation reminder; token rotation flow | S | T9.2-02 | M4 |
 | T9.2-09 | i18n/RTL for wizard and health/error messages ar/en | S | T9.2-07 | M4 |
+| T9.2-15 | New-device restriction (D-109) on WhatsApp credentials: server-side check on `whatsapp_token` create/rotate and channel enable (reject on a restricted device, `E_DEVICE_RESTRICTED`), wizard message + "approve with passkey" path, tests for restricted/approved/strict-setting cases (restriction state owned by F0.4 auth; dependency not owned here) | S | T9.2-07, F0.4 | M4 |
 | T9.2-10 | Tests: unit (signature, channel binding, parsing, errors), cross-tenant webhook replay case added to the fuzz suite, Compose integration via the Coolify proxy type, release checklist with a Meta test number on staging (D-023) | M | T9.2-04 | M4 |
 | T9.2-11 | Docs: ops guide "Connect WhatsApp Cloud API" (Meta setup steps, number migration per D-056 linking T9.2-14, webhook URL on `dawwen.toctive.com`, screenshots placeholders, troubleshooting) + privacy note | S | T9.2-07, T9.2-14 | M4 |
 
@@ -510,6 +539,9 @@ acceptance.
 13. Given a monthly letter (or agent reply) delivered to the self-chat that quotes a forwarded item's title or a
     delegate's reply, when it is echoed back, then it is not processed at all; in particular no T1 write executes and
     no T3 send becomes eligible from it. (M4)
+14. Given a device under the D-109 new-device restriction (magic link only, < 24 h, no passkey/approval), when it asks to
+    enable the bridge, start pairing, or view the QR, the server refuses (`E_DEVICE_RESTRICTED`); pairing works from an
+    unrestricted device. (M4)
 
 **Tests.** Unit: scope filter (table of chat types, incl. rows: self-chat event with a sent id → drop; self-chat
 event with an unknown id → owner input; sent id echoed before `send()` returns → drop; after restart before
@@ -539,6 +571,7 @@ F8.3 (open-delegation list), D-008.
 | T9.3-06 | Pairing relay: API ↔ bridge ↔ app (SSE), QR/pairing-code rendering in app (iOS/Android/web/desktop) | M | T9.3-02, T9.1-09 | M4 |
 | T9.3-07 | Risk warning + typed acknowledgement screen, kill switch, health notifications | S | T9.3-06 | M4 |
 | T9.3-08 | i18n/RTL for warning, pairing and health strings ar/en (legal wording reviewed) | S | T9.3-07 | M4 |
+| T9.3-13 | New-device restriction (D-109) on bridge enablement and pairing (server guard + app message, F9.3 AC14), shares the T9.2-15 guard | S | T9.3-06, T9.2-15 | M4 |
 | T9.3-09 | Tests: scope-filter unit table, protocol unit, contract suite with mock socket, Compose integration, log-leak scan | M | T9.3-05 | M4 |
 | T9.3-10 | Docs: self-host guide "WhatsApp bridge (unofficial)" with risks, enable/disable, recovery, Docker secret setup and restore-runbook note | S | T9.3-07 | M4 |
 | T9.3-12 | Hardening: single-tenant gate (`DAWWEN_SIGNUP_MODE=closed` + exactly one non-system tenant with `tenants.synthetic=false`; no `whatsapp_channels` row on a synthetic tenant; synthetic tenants not creatable via signup; boot + hourly check), exact-version pin with integrity check in CI, Renovate no-automerge rule, container egress restriction | S | T9.3-01, T0.4-07, T0.4-14 | M4 |
@@ -683,9 +716,9 @@ and one-tap undo back in WhatsApp.
   `needs_review` items say so ("محتاجة مراجعة"). Failures say "مقدرتش أفهم التسجيل — هتلاقيه في الوارد" and keep the
   audio. Ack verbosity setting: `full` / `short` (reaction only) / `off`. With `short`, there are no buttons; quoting
   the reaction-marked message with "رجّع" reverts that capture.
-- **Confirmation (D-076, D-044).** WhatsApp captures get **no extra push**: the in-chat "saved" reply with
+- **Confirmation (D-076, D-044, D-115).** WhatsApp captures get **no extra push**: the in-chat "saved" reply with
   **تراجع** (Undo) is the confirmation for this channel. The F2.7 `notify` stage therefore skips its capture-confirmation
-  push for a WhatsApp capture whose ack was delivered. Fallback so no capture goes unconfirmed (D-044): when the
+  push for a WhatsApp capture whose ack was delivered. Fallback so no capture goes unconfirmed (D-115, D-044): when the
   ack is `off` (verbosity) or cannot be sent (send failed, window closed and the owner template disabled), one push
   per burst is sent instead, with the same Undo-all action as the ack's **تراجع**; both paths run the same idempotent
   F2.7 discard, so using one makes the other a no-op "اتعملت خلاص". Needs the matching skip/fallback rule in F2.7 /
@@ -734,7 +767,9 @@ is filed with an Arabic-script title (D-065) by the standard pipeline. Failure o
 **Edge cases.**
 - Owner forwards his *own* old voice note → flagged `forwarded` → external provenance (conservative; acceptable).
 - Very long voice note (> 15 min) → chunked like meetings (02 §6.2); ack waits for completion with a "شغال عليه" message.
-- Media download fails/expired → capture `failed` with "ابعته تاني" in the ack.
+- Media download fails/expired → capture `failed` with "ابعته تاني" in the ack. A failed or stuck capture of the
+  owner's own voice note keeps its audio until processed or discarded by the owner; third-party/forwarded audio is
+  purged 30 days after it arrived or last failed (D-110).
 - Same voice note forwarded twice → second capture detected by `audio_sha256` within 24 h → ack "ده اتسجل قبل كده" and
   no duplicate items.
 - Message in Franco ("e3mel meeting m3 7assan bokra") → text pipeline handles Franco (F2.2).
@@ -848,9 +883,10 @@ previewed, always confirmed, polite, well-timed, and compliant with the Cloud AP
 - As the owner, after delegating a task to Hassan I see the exact message ("أستاذ حسن، صباح الخير 🌷 محتاجين عرض
   السعر لشركة النور قبل الأربعاء. تمام؟") and send it with one tap.
 - As the owner, Hassan can reply with buttons "تمام" / "محتاج وقت" / "خلصت" and Dawwen understands.
-- As the owner, a follow-up I approve at 11 pm on the last workday is held until 9 am on the next first workday
-  (Sunday with the default Fri/Sat weekend) instead of waking anyone on the weekend.
-- As the owner, I can receive my own reminders and morning brief on WhatsApp if I prefer.
+- As the owner, a follow-up I approve at 11 pm is held until 9 am the next morning (or the next workday, when I have
+  marked days off, e.g. Sunday after a Fri/Sat weekend) instead of waking anyone.
+- As the owner, I can receive my own reminders and morning brief on WhatsApp if I prefer; the brief arrives at its
+  own time (08:00 by default), not held by the nudge window (D-099).
 - As the owner, I can opt in to be told on WhatsApp-to-self when my monthly letter, Wrapped or a future letter is
   ready, with only as much content as the 02 §7.1 off-app table allows (D-048).
 
@@ -877,8 +913,8 @@ previewed, always confirmed, polite, well-timed, and compliant with the Cloud AP
   spend cap not reached for billable sends (below). **Bridge:** number not in `whatsapp_suppressions` (same
   tenant-wide check), existing chat with the contact required; pacing limits.
 - **Send-time policy** (`core/whatsapp/sendWindow`): recipient's zone (default `Africa/Cairo`), workdays from
-  `weekend_days` + `calendar_overrides` (T7.2-02; Sun–Thu with the defaults) 09:00–21:00, Friday after 14:00 only if
-  urgent, not within 15 min after adhan, Ramadan windows 11:00–15:00 and 21:00–23:00 (settings). "Ramadan" on a
+  the owner's days-off set + `calendar_overrides` (T7.2-02; **no days off by default, D-097**) 09:00–21:00, Friday
+  after 14:00 only if urgent, not within 15 min after adhan, Ramadan windows 11:00–15:00 and 21:00–23:00 (settings). "Ramadan" on a
   date is the 02 §2.7 `core/calendar` predicate (`religious_features_enabled` ∧ `religious_prefs.ramadan_mode ≠ off`
   ∧ (`on` ∨ a `ramadan` `calendar_overrides` row covers the date)); `seasons` are never read for Ramadan. In M4 it
   uses the default windows; per-profile windows come from
@@ -902,15 +938,16 @@ previewed, always confirmed, polite, well-timed, and compliant with the Cloud AP
   sees "فاضل 3 رسايل النهارده" before confirming.
 - **Owner channel** (`packages/notify` WhatsApp channel): reminders / brief link / alerts to the owner's own verified
   number via `dawwen_owner_update` outside the window; opt-in per notification kind; rate-limited (02 §7.1). Owner
-  pushes over WhatsApp count toward the D-044 volume (~12/day) together with app pushes, honour the nudge window
-  (default 09:00–22:00, D-079) and the ritual reservation / heavy-day batching (D-077).
+  pushes over WhatsApp count toward the D-044 volume (~12/day) together with app pushes. Nudges honour the nudge
+  window (default 09:00–22:00, D-079); rituals (morning brief, close-the-day, weekly review) are sent at their own
+  times and are not gated by it (D-099); the ritual reservation / heavy-day batching (D-077) applies.
 - **Long personal content to self (D-048, opt-in per kind, default off).** What each kind may carry off-app is
   defined **once**, in the 02 §7.1 off-app table, and cited by E6 F6.4, E7 F7.5/F7.6 and this file; this file does
-  not define it. Pending the owner's answer on that table (returned with this review round), E9 assumes the
-  recommended default: **future letters (F7.5) and Wrapped (F7.6) are link-only** (a short notice plus the deep
-  link; no text, no transcript, no audio, no card images, D-049); the **monthly letter (F6.4)** is link-only unless
-  the owner ticks a separate "include the text" option, in which case full text may be sent; **audio never leaves the
-  app** (no voice notes of future letters). Cloud: outside the window a `dawwen_owner_update` template says the item
+  not define it. Decided by **D-103: off-app delivery is link-only**; **future letters (F7.5) and Wrapped (F7.6) are
+  always link-only** (a short notice plus the deep link; no text, no transcript, no audio, no card images, D-049);
+  the **monthly letter (F6.4)** is link-only unless the owner ticks a separate "include the text" option, in which
+  case its full text may be sent; **audio never leaves the app** (no audio attachments, no voice notes of future
+  letters). Cloud: outside the window a `dawwen_owner_update` template says the item
   is ready with a quick-reply **ابعتها هنا**; tapping it opens the window and Dawwen sends what the table permits for
   that kind (free-form text split at paragraph boundaries by the F9.6 formatter when text is allowed, else the deep
   link). Bridge: the same content, sent straight to the self-chat. Delivery content is the owner's own; it is never
@@ -950,9 +987,9 @@ replies need no AI; free-text replies go through `intent.whatsapp` (F9.4 → F8.
    text and recipient (audit test over all code paths). (M4)
 2. Given the recipient's last inbound is > 24 h old on Cloud, the message is sent as an approved template; given it
    is < 24 h, free-form is used. (M4)
-3. Given confirmation at 22:30 on the last workday (Thursday with the defaults), the message is sent at 09:00 on the
-   next first workday (Sunday with the defaults; Saturday when `weekend_days={5}`) Africa/Cairo (unless "send now"),
-   and the preview stated that time. (M4)
+3. Given confirmation at 22:30 with the default workweek (every day a workday, D-097), the message is sent at 09:00
+   the next morning Africa/Cairo (unless "send now"), and the preview stated that time; with Fri/Sat marked as days
+   off, a confirmation at 22:30 on Thursday is sent at 09:00 on Sunday. (M4)
 4. Given the recipient taps "خلصت", the delegation shows a done-claimed suggestion to the owner. Given the same
    payload sent from a different number, or with an altered delegation id, nothing changes and the rejection is
    logged. (M4)
@@ -974,7 +1011,7 @@ replies need no AI; free-text replies go through `intent.whatsapp` (F9.4 → F8.
     no control confirms more than one row, editing a checked row unchecks it, and exactly the checked rows produce
     `whatsapp.outbound` jobs, each referencing its own confirmed tool call. (M4)
 
-**Tests.** Unit: send-window policy (default and non-default `weekend_days`, Jumu'ah, adhan offset, Ramadan via the
+**Tests.** Unit: send-window policy (default every-day workweek per D-097 and non-default days-off sets, Jumu'ah, adhan offset, Ramadan via the
 `core/calendar` predicate — `ramadan_mode` `auto` with a `ramadan` override, `on`, `off`, master switch off —, tz; Ramadan-profile windows after T9.5-15), eligibility matrix (window,
 opt-in, adapter), template rendering ar/en, dedupe. Integration: request → confirm → queue → fake send → status →
 delegation update; held-message cancellation; opt-out. Audit test: static + runtime check that every
@@ -1079,7 +1116,11 @@ a deep link (F9.4, D-035 analogue).
   only in the unlocked app (D-033, D-045 app lock), no T4 tools, "pause WhatsApp agent" in the app and by sending
   "وقّف الإيجنت" — after which only captures are accepted until re-enabled in the app.
 - **Persona & retention.** Replies speak as «دوّن» with the configured form of address (informal «إنت» by default,
-  D-034) in light Egyptian (D-061); voice replies use the voice chosen in the TTS bake-off (D-025). WhatsApp
+  D-034) in light Egyptian (D-061), using `address_gender` when set and neutral phrasing when unset (D-101); voice
+  replies use the voice chosen in the TTS bake-off (D-025) under the D-105 cost rule: the in-envelope voice is used
+  for WhatsApp voice replies, and the premium voice only where a named cost lever pays for it (03-ai), so voice
+  replies never silently push spend past the D-026 cap. Agent turns on WhatsApp never receive sensitive facts unless
+  individually opted in (D-102). WhatsApp
   conversations follow the agent-conversation rule: kept 1 year (setting), excluded from the Q&A corpus unless the
   owner opts in (D-047).
 
@@ -1175,5 +1216,10 @@ after the terms review. Confirmation channel: D-033.
 | O-E9-06 | D-076 | WhatsApp captures get no extra push; the in-chat ack with Undo is the confirmation; fallback push only when the ack is off or undeliverable (F9.4, T9.4-06). |
 | (review r2) | D-088 | Opt-outs and erasures apply across all of the tenant's Dawwen WhatsApp channels (F9.1, F9.5, AC F9.1-9/10). |
 | (review r2) | D-077, D-078, D-079 | Push budget, all-device nudges, default nudge window 09:00–22:00 for owner-channel messages (F9.5 owner channel). |
+| (review r3) | D-097, D-099 | Every day a workday (recipient send window, F9.5 send-time policy and AC3, Egyptian etiquette); rituals on the owner channel not gated by the nudge window (F9.5 owner channel). |
+| (review r3) | D-100, D-109 | Native tablet layouts (T9.1-13); new-device restriction on WhatsApp credentials and bridge pairing (F9.2 AC8, F9.3 AC14, T9.2-15, T9.3-13). |
+| (review r3) | D-101, D-102, D-104, D-105 | Address gender, sensitive facts out of AI context, no trust button, TTS cost rule (E9 intro cross-cutting rules, F9.6 persona). |
+| (review r3) | D-103 | Off-app delivery is link-only (F9.5 "Long personal content to self", AC10, T9.5-16); replaces the earlier "assumed recommended default" wording. |
+| (review r3) | D-110, D-115 | Failed/stuck capture retention (intro Privacy, F9.4 edge cases); WhatsApp ack-failure fallback to the D-044 push (F9.4 Confirmation). |
 
 No open questions remain in E9.

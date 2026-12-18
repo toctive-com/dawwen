@@ -28,6 +28,15 @@ D-086 (hotfix gate rule), D-088/D-089/D-090 (opt-outs across WhatsApp channels, 
 facts only by explicit act), D-091 (staging on demand if headroom is short), D-092 (`toctive.com` already on Cloudflare
 DNS), D-093 (stable self-signed macOS identity if unsigned updates lose grants), D-094 (OS full-disk encryption
 fallback if desktop SQLCipher is not feasible), D-096 (M1 filing gate definition).
+Round-3 decisions applied here: D-097 (every day is a workday: default `work_days` all 7, 09:00-21:00, per-workspace
+overrides), D-099 (rituals fire at their own times; the nudge window limits nudges only), D-100 (native iPad and
+Android-tablet layouts in scope), D-101 (optional `address_gender`, in export and erasure), D-102 (sensitive facts out of
+AI context unless opted in per fact), D-103 (off-app delivery is link-only), D-105 (TTS cost rule), D-107 (interim
+personal Apple account only if the organization enrollment is pending at M0 exit), D-108 (native builds on free GitHub
+runners first; EAS for credentials, Submit and Updates), D-109 (new-device restriction), D-110 (failed-capture audio
+retention), D-111 (backup outage: availability first), D-112 (owner-run monthly restore drill), D-113 (ops probes fit
+the $10 cap), D-116 (account deletion completes when a provider is down). D-098 (Friday "next week"), D-104 and D-106
+do not touch E0 behavior.
 Engineering decisions already made in [02-architecture](../02-architecture.md) (ADR-01…ADR-15) are not re-opened
 here; these specs turn them into buildable work. Where 02-architecture and [03-ai](../03-ai.md) disagree on a
 name, 02-architecture wins (03-ai §0 note) and the mismatch is called out.
@@ -36,7 +45,7 @@ Epic exit (M0, D-013): a signed-in owner can create a row offline on iOS, Androi
 Linux dev/unsigned builds), see it sync to Postgres and back to another device, with RLS enforced, traces, metrics,
 logs and error reports visible in the self-hosted stack (D-022), production and staging deployed as Coolify
 projects (D-023), backups to B2 running (D-019), and every screen rendering correctly in Arabic (RTL) and English
-(LTR).
+(LTR), on phone and on tablet layouts (iPad and Android tablets, D-100).
 
 First run (onboarding) is owned by **F4.7** (D-064); E0 features register their settings steps there
 (`registerSetupStep`) and never build their own onboarding screens.
@@ -236,6 +245,17 @@ desktop.
   reduced motion respected.
 - **Platform fit.** Same components on all platforms (react-native-web on web/desktop). Desktop/web get hover
   states, right-click menus where the Menu component exists, and wider two-pane layouts via a breakpoint hook.
+- **Tablet layouts (D-100).** Native iPad and Android-tablet layouts are first-class platform scope next to the phone,
+  web and desktop shells (D-013). `packages/ui` exposes `useLayoutClass()` returning `compact` (phone, < 600 dp wide),
+  `medium` (600-839 dp) or `expanded` (>= 840 dp) from the **window** size, not the device type (Material window size
+  classes; verify the thresholds), so iPad Split View / Slide Over, Android multi-window and resizable web/desktop
+  windows re-layout live. A `TwoPane` primitive (list pane + detail pane, mirrored in RTL: the list sits at the start
+  edge) is the one adaptive layout every feature uses; `compact` stacks it as a push navigation. The tab bar becomes a
+  sidebar from `medium` up. Tablets keep the same components and tokens, support both orientations (rotation keeps the
+  route, selection and any in-progress recording), enable the iOS `supportsTablet` setting and the Android large-screen
+  resizability flags (verify) and honor the same a11y rules (hit targets, 200 % dynamic type). Screens are specified by
+  the owning features (F4.7 shell, F0.9 settings, F1.x capture, F2.x Today/Inbox); this feature provides the primitives
+  and the test harness.
 - **Keyboard shortcuts** are declared only through the F4.7 registry (`core/shell/shortcuts`, `T4.7-15`); no
   component binds keys itself. `packages/ui` provides the key-matching helper the registry uses: bindings match
   `KeyboardEvent.code` (physical key), not `key`, so letter shortcuts work with the Arabic layout active, and each
@@ -246,7 +266,8 @@ desktop.
 
 **Data.** `user_settings.numerals` (scalar, default `latn`, D-062), `user_settings.theme` (scalar, default
 `system`), `user_settings.time_prefs.week_start` (default 6 = Saturday, D-036) and `time_prefs.weekend_days` (02
-§2.14.2; merged, no longer proposed). `workspaces.color`, `workspaces.icon` constrained to token names.
+§2.14.2; merged, no longer proposed; it only drives calendar shading and weekend phrases, never availability: every
+day is a workday by default, D-097). `workspaces.color`, `workspaces.icon` constrained to token names.
 
 **AI.** None.
 
@@ -258,6 +279,8 @@ desktop.
   is active; the user sees "هيتطبّق بعد ما التسجيل يخلص".
 - Right-to-left swipe gestures: "swipe to complete" in LTR is "swipe from start edge"; same semantics, mirrored.
 - Emoji and Arabic in one line on Android older WebView-less text engines — test on the lowest supported Android.
+- Tablet: window resized across a layout-class boundary during a recording or a form edit (Split View, foldable,
+  desktop window drag): the layout switches without remounting the recording or losing the draft (D-100).
 
 **Acceptance criteria.**
 1. Given the UI in Arabic, when any Storybook story renders, then its visual snapshot matches the RTL baseline and
@@ -277,10 +300,16 @@ desktop.
    then exactly one toast is visible at any time, the newest one, positioned above the FAB inset with the FAB and its
    chevron fully visible and tappable (visual snapshot per locale); the toast stays 8 s, pauses while touched, does not
    auto-dismiss with a screen reader on, and the replaced captures are listed in "اتسجّل مؤخراً".
+9. (M1) Given an iPad simulator and an Android tablet emulator (portrait and landscape) in ar and en, when the list +
+   detail `TwoPane` story and the settings shell render, then both panes show side by side from the `medium` class
+   with the list at the start edge (right in Arabic), rotation keeps the selection, and a window resized from
+   `expanded` to `compact` collapses to stacked navigation without losing state; the toast and the FAB inset rules
+   of AC 8 still hold (D-100).
 
 **Tests.** Unit: bidi helper (first-strong detection, isolate wrapping), mirror table, contrast calculator, token
 export. Integration: Storybook interaction tests. E2E: Playwright visual regression for every story × {ar, en} ×
-{light, dark}; Maestro screenshots of 5 key screens on iOS and Android in both directions; axe checks on web
+{light, dark} and at the three layout classes (viewport widths 390 / 720 / 1024); Maestro screenshots of 5 key screens on
+iOS and Android phones **and on an iPad simulator and an Android tablet emulator** in both directions (D-100); axe checks on web
 stories. Eval: none.
 
 **Dependencies.** F0.1, F0.3 (strings, numerals formatter).
@@ -299,7 +328,7 @@ stories. Eval: none.
 | T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction, icon mirror map, lint rule banning physical styles | M | T0.2-01 | M0 |
 | T0.2-06 | Components batch 1: Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, Toast (Toast rules: 8 s with pause and screen-reader no-auto-dismiss, one-at-a-time queue where newer replaces older, placement above the FAB inset; AC 8 snapshot with 3 rapid captures in ar/en), Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
 | T0.2-07 | Components batch 2: Tabs, SegmentedControl, Menu, WorkspacePill, PriorityIcon, StatusIcon, ProgressRing | M | T0.2-06 | M0 |
-| T0.2-08 | DateTimePicker: Gregorian + Hijri secondary label, configurable week start (Sat default for ar-EG), weekend shading, 12 h with ص/م | M | T0.2-06, T0.3-05 | M1 |
+| T0.2-08 | DateTimePicker: Gregorian + Hijri secondary label, configurable week start (Sat default for ar-EG), weekend shading (display only, D-097), 12 h with ص/م | M | T0.2-06, T0.3-05 | M1 |
 | T0.2-09 | Capture primitives: RecordButton (hold/toggle/locked states, < 150 ms press feedback, haptics), Waveform (live level), RecordingTimer, CaptureStatusBadge | M | T0.2-06 | M1 |
 | T0.2-10 | Theme runtime (light/dark/system), workspace accent context, persistence in `user_settings.theme` (migration with T0.4-02) | S | T0.2-04, T0.4-02 | M0 |
 | T0.2-11 | Accessibility layer: required a11y props in component types, dynamic type with wrap-not-truncate layouts, focus rings, keyboard nav on web/desktop, reduced motion | M | T0.2-06 | M0 |
@@ -307,6 +336,8 @@ stories. Eval: none.
 | T0.2-13 | Native screenshot tests (Maestro) of key screens in RTL and LTR on iOS and Android | S | T0.2-12, T0.7-03 | M1 |
 | T0.2-14 | `docs/design-system.md`: RTL rules, bidi handling, icon mirroring table, typography rules, accent usage | S | T0.2-07 | M0 |
 | T0.2-15 | Key-matching helper for the F4.7 shortcut registry: `KeyboardEvent.code` matching under Arabic/English layouts, platform scope (web/desktop), browser-reserved combination list + unit tests (verify reserved list per browser) | S | T0.2-11 | M0 |
+| T0.2-16 | Adaptive layout primitives (D-100): `useLayoutClass` (compact/medium/expanded from window size), `TwoPane` (RTL-mirrored, stacked fallback, state kept across class changes), sidebar-vs-tab-bar switch hook, iOS `supportsTablet` + Android large-screen config in the app config, Storybook viewport presets | M | T0.2-07 | M0 |
+| T0.2-17 | Tablet test coverage (D-100): Playwright layout-class snapshots, Maestro on an iPad simulator and an Android tablet emulator (portrait/landscape, ar/en, Split View resize), AC 9; added to the nightly device matrix | S | T0.2-16, T0.2-13 | M1 |
 
 ---
 
@@ -489,6 +520,16 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   ones and, when the account has a passkey or a second `full` device, for account-scope export download, account
   deletion and `security_prefs`; each covered change writes `security_events` and sends an out-of-band notice; a
   sign-in on a new device by an email-only method pushes a "not you? revoke" alert to every existing `full` device.
+- **New-device restriction (D-109).** A device signed in by **email magic link or code alone** (no passkey assertion,
+  no push-approve from another `full` device) is registered as `restricted` for **24 h** or until it completes a
+  passkey assertion or an approval from an existing `full` device, whichever comes first (`devices.restricted_until`,
+  proposed to 02 §2 devices). While restricted it can capture, sync and read, but the server refuses (`403
+  E_DEVICE_RESTRICTED`, a distinct code from step-up) **account export, account deletion and WhatsApp credential
+  changes** (Cloud API token, bridge pairing); the app shows what is locked and a one-tap "approve from another device /
+  use passkey" action. The owner's first-ever device (bootstrap) and a device that signs in with a passkey are never
+  restricted. A security setting (`security_prefs.require_passkey_or_approval`, default off) removes the 24 h path:
+  new devices stay restricted until a passkey or approval. Restriction expiry and every refusal are written to
+  `security_events`.
 - **OAuth account linking.** An OAuth identity is linked to an existing user only (a) from an already
   authenticated session ("ربط حساب جوجل"), or (b) at sign-in when the provider asserts `email_verified=true` for the
   user's verified email. No user is ever auto-created by OAuth while the sign-up mode is `closed`.
@@ -607,6 +648,12 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
     then it returns `403 E_STEP_UP_REQUIRED`; given a Level 2 action (e.g. enabling the WhatsApp bridge) with only an
     email code, then it is refused; given a passkey assertion or a push-approve with the right number on another `full`
     device, then it succeeds, `auth.step_up_verified` is written and the out-of-band notice is sent.
+14. (M1) Given a device that signed in with an email magic link only, when it requests an account export download,
+    account deletion or a WhatsApp credential change within 24 h, then it is refused with `E_DEVICE_RESTRICTED` while
+    capture and sync work; given a passkey assertion or an approval from another `full` device, or the 24 h elapsing,
+    then the same calls pass their normal step-up checks; given `security_prefs.require_passkey_or_approval=true`, then
+    the restriction does not expire by time; given a device that signed in with a passkey, then it is never restricted
+    (D-109).
 
 **Tests.** Unit: token issuing/validation, rotation/reuse logic with fake clock, rate limiter. Integration: RLS
 tests per table with two tenants on Testcontainers, cross-tenant fuzz across all routes, Better Auth adapter mapping.
@@ -619,7 +666,8 @@ DNS (already confirmed on 2026-12-18, D-092; the spike re-checks the `in.` subdo
 
 **Milestone.** M0 (OAuth, devices screen and app lock M1).
 
-**Open questions.** None. Email provider decided by D-020, domain by D-014, app-lock default by D-045.
+**Open questions.** None. Email provider decided by D-020, domain by D-014, app-lock default by D-045, new-device
+restriction by D-109.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -641,6 +689,7 @@ DNS (already confirmed on 2026-12-18, D-092; the spike re-checks the `in.` subdo
 | T0.4-15 | Run SPIKE-14 (02 §10.1, D-020): Resend sending domain on `dawwen.toctive.com` (SPF/DKIM/DMARC records, deliverability of an Arabic magic-link mail to Gmail/Outlook), Cloudflare routing for `in.dawwen.toctive.com` (the `toctive.com` zone is already on Cloudflare DNS, D-092; subdomain catch-all/subaddressing, Email Worker raw-MIME access, size limit, exposed SPF/DKIM/DMARC verdicts, `setReject` semantics (understood to be permanent) and the encrypted R2 buffer + cron retry that keeps mail from bouncing while the webhook is down, 02 §4.4) (verify each); note in `research/` | M | — | M0 |
 | T0.4-16 | Probe machine credential (06-quality §2.7.1; was proposed in 04 as "T0.4-15", renumbered because `T0.4-15` is SPIKE-14): `devices.scope='probe'` (02 §2.2 value to merge) opaque hashed token bound to the synthetic tenant and user, route allow-list (health, sync token, capture create/upload/status, agent turn), 90-day rotation, GitHub environment secret + Coolify env, `security_events` on issue/use/rotate; refusal test for any `synthetic=false` tenant; joins the cross-tenant fuzz suite | S | T0.4-02, T0.4-04, T0.4-14 | M0 |
 | T0.4-17 | Step-up re-authentication middleware (02 §4.2): `stepUp: true` flag in the command registry and on settings routes, Level 1 (passkey/biometric; email code on web/desktop) and Level 2 (no email code: passkey, device-bound biometric or push-approve with number match on another `full` device; Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists), 5-min freshness, `403 E_STEP_UP_REQUIRED`, out-of-band notice (Resend email + push through the notification interface, push delivery arrives with F4.3), `auth.step_up_*` and `auth.new_device_sign_in` `security_events`, new-device tripwire with one-tap revoke | M | T0.4-04, T0.5-03 | M0 |
+| T0.4-18 | New-device restriction (D-109): `devices.restricted_until` (proposed to 02), `E_DEVICE_RESTRICTED` gate on account export download, account deletion and WhatsApp credential routes, release on passkey/approval or after 24 h, `security_prefs.require_passkey_or_approval` setting, locked-state UI with the one-tap approve action, `security_events`, tests for AC 14 | M | T0.4-17, T0.4-09 | M1 |
 
 ---
 
@@ -915,11 +964,13 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   noncurrent-version expiry; `retention.apply`, `deletion.execute` and `person.erase` also purge all versions of a
   key and enqueue a replica purge (02 §8.2). RPO ≤ 5 min, RTO ≤ 2 h. **Archive-failure policy (02 §8.2,
   `T0.6-04`/`T0.6-06`):** `archive-async=y`, a quota'd 10 GB spool and `archive-push-queue-max=8GB`; when B2 is down the
-  queue is dropped at its maximum (the PITR chain breaks at the gap, Postgres and capture keep running), alerts fire
-  at 25 % and 50 % of the queue, and the runbook forces a new full backup once the cause is fixed.
+  queue is dropped at its maximum, i.e. **availability first (D-111)**: the WAL backlog is bounded, then archiving is
+  **paused** with a high-severity alert (the PITR chain breaks at the gap, Postgres and capture keep running and never
+  block on B2), alerts fire at 25 % and 50 % of the queue, and the runbook takes a **fresh full backup as soon as B2
+  returns** (forced by the archive-recovery check, then confirmed by the next `pgbackrest check`).
   **Monthly restore drill with production data** (`tools/scripts/restore-drill.sh --prod`) runs **only in a scratch
   container on the Coolify host** (capped at 1 GB RAM / 1 CPU, `nice`, off-peak, never during a deploy, removed with
-  its tmpfs afterwards), started by the owner; a scheduled Coolify job on the host may only remind him and check the
+  its tmpfs afterwards), **owner-run monthly, about 15 minutes, with interactively entered escrowed keys (D-112)**; a scheduled Coolify job on the host may only remind him and check the
   heartbeat. The escrowed keys (`DAWWEN_MASTER_KEY`, pgBackRest passphrase, `OBJECT_REPLICA_KEY`, B2 read credentials)
   are entered interactively or read from a tmpfs from the password manager; they are **never** GitHub secrets and never
   on a GitHub-hosted runner or the shared staging resource, because the drill pulls production rows, third-party
@@ -959,7 +1010,9 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   alerts; the owner unlocks per runbook (`T0.6-12`).
 - Disk full from audio: alerts at 80 %; uploads fail gracefully (clients keep files and retry, F1.2).
 - ACME failure (DNS mistake): Coolify's proxy keeps the current cert; alert at 14 days before expiry.
-- B2 unreachable: WAL archive queue grows; alert when archive lag > 15 min.
+- B2 unreachable (D-111, availability first): WAL archive queue grows (bounded); alert when archive lag > 15 min; at
+  the bound archiving pauses with a high-severity alert, capture and Postgres never stop, and a fresh full backup runs
+  once B2 is back.
 - Another workload on the shared host spikes CPU/RAM: Dawwen containers keep their reserved limits; the alert on
   host free RAM < 10 % fires (F0.8).
 - A Coolify upgrade changes proxy or API behaviour: deploys go through the T0.7-05 health gate and auto-rollback;
@@ -1075,11 +1128,16 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   never builds images, runs the 3-OS Tauri matrix or redeploys staging; `ci.yml` still runs `plan-lint` for changes
   under `docs/plan/**`. `ac-coverage` becomes a **required** check only after the six AC tag passes `T0.1-13`…
   `T0.1-18` have landed (06-quality §1.6), so enabling it never turns every PR red.
-- **Mobile E2E builds (D-074): fingerprint-cached hybrid.** The native shell (dev/preview build) is built on EAS only
-  when the Expo native fingerprint changes and cached by fingerprint (GitHub cache/artifact); JS-only PRs embed the
-  PR's JS bundle into the cached shell on the runner (`expo export:embed` or equivalent, verify). Budget: Android PR
-  smoke ≤ 20 min p90 on a standard Linux runner with KVM (verify); measured by Q-03 (run time, flakiness, **EAS builds per month and queue time** against the plan limits) and revisited; if the budget fails,
-  PRs run a smoke subset and the full suite stays nightly.
+- **Mobile E2E builds (D-074, D-108): fingerprint-cached hybrid, native builds on free GitHub runners first.** The
+  native shell (dev/preview build) is built **on GitHub-hosted runners** (Linux for Android, macOS for the iOS
+  simulator build; free for the public repo, verify minutes and macOS availability) only when the Expo native
+  fingerprint changes and cached by fingerprint (GitHub cache/artifact); JS-only PRs embed the PR's JS bundle into the
+  cached shell on the runner (`expo export:embed` or equivalent, verify). **EAS is used for credentials, Submit and
+  Updates only; paid EAS Build is adopted only if measured runner build times block a milestone (D-108).** Budget:
+  Android PR smoke ≤ 20 min p90 on a standard Linux runner with KVM (verify); measured by Q-03 (run time, flakiness,
+  **runner build minutes per month, queue time and cache hit rate**) and revisited; if the budget fails, PRs run a
+  smoke subset and the full suite stays nightly. The nightly device matrix includes an iPad simulator and an Android
+  tablet emulator (D-100, `T0.2-17`).
 - **Server images:** multi-stage Dockerfiles for `api`, `worker` (no ffmpeg, image decoder or MIME parser), `sandbox`
   (ffmpeg, image libraries and the MIME parser; built from `apps/sandbox`, one image for both lanes), `web`,
   `whatsapp-bridge`; tagged with the git sha; SBOM (syft) + vulnerability scan (grype/trivy) — high-severity findings fail the build unless waived in
@@ -1106,13 +1164,19 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   without an approved `contract` label. Sync schema compatibility is part of the check.
 - **Mobile dev builds in M0 (D-013, D-017).** The iOS and Android shells run on the owner's phones from M0, before
   the Toctive store accounts (D-015) are active: `expo prebuild` + a development client. Android: a debug/preview APK
-  built locally or on EAS (no store credentials) and sideloaded. iOS: the simulator build on EAS or locally, and a
-  device build from Xcode signed with a free **personal team** (provisioning profile expires after ~7 days, limited
-  app ids and no push/App Groups entitlements, verify) until the Toctive Apple account is active, then the same build
-  with the organization team. No store submission, no OTA in M0. The `T0.7-25` checklist proves M0 exit 2 (offline
+  built locally or on a GitHub runner (no store credentials, D-108) and sideloaded. iOS: the simulator build on a
+  runner or locally, and a device build from Xcode signed with a free **personal team** (provisioning profile expires
+  after ~7 days, limited app ids and no push/App Groups entitlements, verify) until the Toctive Apple account is
+  active, then the same build with the organization team. **Interim account rule (D-107):** a paid *personal* Apple
+  Developer account is enrolled only if the Toctive organization enrollment is still pending at **M0 exit**; it
+  exists solely to unblock device builds with push/App Groups and TestFlight, is never used for the production bundle
+  id's store listing, and is dropped (apps transferred or rebuilt under the organization team) once the organization
+  account is active. No store submission, no OTA in M0. The `T0.7-25` checklist proves M0 exit 2 (offline
   create → reconnect → sync) on both phones.
-- **Mobile (EAS):** three variants (`com.toctive.dawwen`, `.preview`, `.dev`) per 02-architecture §8.5; EAS Build
-  profiles; EAS Submit to TestFlight and Play internal testing on the **Toctive organization** Apple Developer and
+- **Mobile (EAS for credentials, Submit and Updates, D-108):** three variants (`com.toctive.dawwen`, `.preview`,
+  `.dev`) per 02-architecture §8.5; build profiles and credentials managed in EAS, with the binaries built on GitHub
+  runners first (EAS Build only if measured runner times block a milestone); iPhone, iPad (`supportsTablet`) and
+  Android phone/tablet are one binary per store (D-100); EAS Submit to TestFlight and Play internal testing on the **Toctive organization** Apple Developer and
   Google Play Console accounts (D-015; D-U-N-S/verification started now, verify lead time). The owner dogfoods on
   both iPhone and Android (D-013), so iOS and Android builds ship together. **EAS Update** for JS-only
   changes with `runtimeVersion` from the native fingerprint, staged rollout (10 % → 100 %), and one-click rollback.
@@ -1178,7 +1242,7 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
 5. Given an unsigned desktop beta release (D-016), when an installed beta app checks for updates, then it installs
    the update whose Tauri updater signature is valid and refuses one with an invalid signature.
 6. Given a JS-only PR, when the Android Maestro smoke runs, then it reuses the cached native shell for the unchanged
-   fingerprint (no EAS build is queued) and finishes within the D-074 budget (measured over 20 PRs).
+   fingerprint (no native rebuild is queued on the runner) and finishes within the D-074 budget (measured over 20 PRs).
 7. Given a `main` merge, when the staging deploy runs through the Coolify API, then the CI log contains no Coolify
    token (masked) and the staging health gate passes or the previous sha is redeployed.
 8. Given an AC without a milestone tag, or an AC tagged ≤ the milestone being closed without a linked test or
@@ -1234,18 +1298,19 @@ dev-client builds on the owner's phones; unsigned desktop artifacts with checksu
 mobile E2E, desktop updater and channels, latency probe); M7 (public store listings, compliance forms, desktop code
 signing).
 
-**Open questions.** None. Store accounts decided by D-015, unsigned desktop by D-016, E2E build strategy by D-074.
+**Open questions.** None. Store accounts decided by D-015 (interim account rule D-107), unsigned desktop by D-016, E2E
+build strategy by D-074, runner-first mobile builds by D-108.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.7-01 | GitHub Actions CI: pnpm cache, turbo affected lint/typecheck/unit, Testcontainers integration, coverage, required checks, fork-PR no-secrets policy | M | T0.1-06 | M0 |
 | T0.7-02 | Web E2E job: Playwright on Compose stack with `AI_FAKE=1`, ar + en, three browser engines | M | T0.7-01, T0.6-02 | M0 |
-| T0.7-03 | Mobile E2E job (D-074): native shell built on EAS only on fingerprint change and cached by fingerprint, JS-only PRs embed the bundle on the runner; Maestro Android smoke per PR (≤ 20 min p90 budget), Android + iOS full nightly; iOS offline via `dawwen://debug/network` (dev/preview builds only); artifacts (screenshots/video); Q-03 measurements incl. EAS builds per month and queue time against the plan limits, with the smoke-subset fallback when the budget fails. Uses the store-credential-free simulator/emulator profiles of `T0.7-25`, so it never waits for the D-015 account lead time | M | T0.7-01, T0.7-25 | M1 |
+| T0.7-03 | Mobile E2E job (D-074, D-108): native shell built on GitHub runners (Linux Android, macOS iOS simulator) only on fingerprint change and cached by fingerprint, JS-only PRs embed the bundle on the runner; Maestro Android smoke per PR (≤ 20 min p90 budget), Android + iOS full nightly incl. an iPad simulator and Android tablet emulator (D-100); iOS offline via `dawwen://debug/network` (dev/preview builds only); artifacts (screenshots/video); Q-03 measurements incl. runner build minutes per month, queue time and cache hit rate, with the smoke-subset fallback when the budget fails and the paid-EAS-Build trigger criterion of D-108. Uses the store-credential-free simulator/emulator profiles of `T0.7-25`, so it never waits for the D-015 account lead time | M | T0.7-01, T0.7-25 | M1 |
 | T0.7-04 | Server images (`images.yml`, docs-only `paths-ignore`): multi-stage Dockerfiles for api, worker (no ffmpeg/decoders/MIME parser), `sandbox` (ffmpeg, image libraries, MIME parser), web and whatsapp-bridge, GHCR push by sha, SBOM + vulnerability scan gate (AC 19) | M | T0.1-04 | M0 |
 | T0.7-05 | Deploy workflow via the Coolify API (D-009): auto-staging on `main` (docs-only `paths-ignore`, tracker `[skip ci]`; AC 15), tagged prod with approval, `hotfix-vX.Y.Z` tags matched next to `vX.Y.Z` with the gated-path diff check against the eval-trigger globs of `T0.7-16` (no gated path → eval gates skipped, gated → smoke eval, D-086; AC 16), set image tag + trigger + poll (the `migrate` service writes the deploy restore point and aborts the deploy on a 120 s archive timeout, 02 §8.2; AC 14), staged health gate on the synthetic tenant with the probe credential (M0: `/healthz`, sync token, sync-upload round trip, object PUT/GET, no AI; M1 stages added by `T1.2-03` and by `T0.8-18` + `T2.3-02`, see Behavior), redeploy-previous on failure, alert; token only as a masked environment secret | L | T0.7-04, T0.6-02, T0.6-09, T0.6-15, T0.4-14, T0.4-16, T0.7-16 | M0 |
 | T0.7-06 | Migration safety: expand/contract checker with `contract` label, sync-schema compatibility check | M | T0.5-04 | M0 |
-| T0.7-07 | EAS setup on the Toctive organization accounts (D-015): variants and bundle ids, build profiles, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android; blocked until `T0.7-29` reports the organization accounts active | M | T0.1-04, T0.7-29 | M1 |
+| T0.7-07 | EAS setup on the Toctive organization accounts (D-015, D-108): variants and bundle ids, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android; blocked until `T0.7-29` reports the organization accounts active | M | T0.1-04, T0.7-29 | M1 |
 | T0.7-08 | EAS Update: channels, fingerprint `runtimeVersion`, staged rollout, rollback procedure | S | T0.7-07 | M1 |
 | T0.7-09 | Web release: static export baked into the `web` image per sha, deployed with the stack, rollback by sha, SW update prompt (deferred while recording) | S | T0.7-05, T0.6-03 | M0 |
 | T0.7-10 | Desktop updater and channels (D-016; the unsigned build-and-publish part moved to `T0.7-26`, M0): Tauri updater key (GitHub environment `desktop-release`), signed `latest.json` manifest on the `web` container, `beta`/`stable` channels, updater-signature test (AC 5) | M | T0.7-26 | M1 |
@@ -1263,11 +1328,11 @@ signing).
 | T0.7-22 | Device harness (Q-04) on the reference devices (D-017: owner's iPhone + Android phone): cold start, frame metrics, record-button and locked-phone → recording latency scripts, on-device core-parity screen, a11y "record 5 s fixture" action; emulator runs only as regression baseline | M | T0.7-03 | M1 |
 | T0.7-23 | Old-client compatibility, command leg (02 §3.4 rule 15, from M0): a recorded command-fixture set from the previous release tag replayed against the new API/sync schema in nightly and on `main` (no store build needed); the previous store-build and desktop-build legs are `T0.7-33` | S | T0.7-18, T0.7-06, T0.5-25 | M0 |
 | T0.7-24 | `docs/qa/checklists/` (manual release checks: widgets, watch, in-car, desktop per OS) + template; first entry `F0.5-offline-devbuild.md` (M0 exit 2 on the iOS and Android dev builds: airplane-mode create, reconnect, row on the other clients < 5 s, language switch) | S | T0.7-14 | M0 |
-| T0.7-25 | Mobile dev builds without store credentials (D-013, D-015, D-017): `expo prebuild`, EAS project with `development`/`preview` profiles for iOS simulator and Android emulator/APK, Android debug APK sideloaded on the owner's phone, iOS device build via Xcode with a free personal team until the Toctive Apple account is active (verify personal-team limits: ~7-day profiles, entitlements), dev-build runbook in `docs/dev-setup.md`; acceptance = `F0.5-offline-devbuild` checklist passed on both phones | M | T0.1-04, T0.7-24 | M0 |
+| T0.7-25 | Mobile dev builds without store credentials (D-013, D-015, D-017, D-108): `expo prebuild`, GitHub-runner build workflows (EAS profiles kept only for credentials) with `development`/`preview` variants for iOS simulator and Android emulator/APK, tablet-capable app config (`supportsTablet`, D-100), Android debug APK sideloaded on the owner's phone, iOS device build via Xcode with a free personal team until the Toctive Apple account is active (verify personal-team limits: ~7-day profiles, entitlements), dev-build runbook in `docs/dev-setup.md`; acceptance = `F0.5-offline-devbuild` checklist passed on both phones | M | T0.1-04, T0.7-24 | M0 |
 | T0.7-26 | Desktop build-and-publish, unsigned (D-013, D-016): `desktop.yml` with the `tauri-action` matrix (macOS universal, Windows NSIS/MSI, Linux AppImage/deb/rpm) on push to `main` → CI artifacts + `SHA256SUMS`; docs-only `paths-ignore` (AC 15); tag `desktop-vX.Y.Z` → GitHub Release; install help for the Gatekeeper/SmartScreen step (verify current OS behaviour) | M | T0.7-01, T0.1-04 | M0 |
 | T0.7-27 | Desktop shell hardening per 02 §9.7 (D-013: shells ship from M0): per-window capability files (main window only), no shell plugin, opener restricted to `https:`/`mailto:`, FS scope = app data dir, CSP from `infra/web/csp.json` injected at build (same directives, incl. wasm/worker/blob; Tauri origins checked), off-origin navigation rejected, deep-link zod parsing; `security.yml` check against wildcard permissions and plugins outside the allow-list (fixture that must fail) | S | T0.7-26, T0.1-04, T0.7-15 | M0 |
 | T0.7-28 | CSP conformance check: Playwright job (`ci.yml`, production web build with the real `infra/web/csp.json`) opens the PowerSync database (wasm + workers), syncs an offline-written row, fails on any CSP violation in the console; from M1 also plays a recorded capture's audio; same check in the desktop launch smoke (`T0.7-21`); records the SPIKE-02 transport in the CSP file | M | T0.7-02, T0.6-03, T0.5-02 | M0 |
-| T0.7-29 | Human ops (D-015): start Apple Developer Program, Google Play Console and D-U-N-S enrollment for the Toctive organization now (lead time unknown, verify); record status, dates and blockers in `docs/ops/store-accounts.md` (no credentials); until active, M0 iOS device builds use the free personal-team path (T0.7-25; M0 exit 2 is proven that way, 7-day profile, no push/App Groups) | S | — | M0 |
+| T0.7-29 | Human ops (D-015): start Apple Developer Program, Google Play Console and D-U-N-S enrollment for the Toctive organization now (lead time unknown, verify); record status, dates and blockers in `docs/ops/store-accounts.md` (no credentials); until active, M0 iOS device builds use the free personal-team path (T0.7-25; M0 exit 2 is proven that way, 7-day profile, no push/App Groups); if the organization enrollment is still pending at M0 exit, enroll the interim paid personal Apple Developer account per D-107 and record the switch-back plan | S | — | M0 |
 | T0.7-30 | Human ops (D-001): trademark/name check for "Dawwen"/"دوّن" (Egypt and EUIPO/USPTO databases, app-store name availability, `dawwen.toctive.com` already decided by D-014); record result and any rename risk in `docs/ops/trademark-check.md` | S | — | M0 |
 | T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against the previous release tag; removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
 | T0.7-32 | Sandbox CI tests (02 §8.1.2 item 8): crafted ffmpeg inputs with `http://`, `concat:`, `subfile:` (no network attempt), non-allow-listed container, over-cap image, short-lane duration-cap refusal, download-header test (`Content-Disposition: attachment`, `nosniff`), worker-image content check (no ffmpeg, decoder or MIME parser) (AC 19) | S | T0.6-18, T0.7-04, T0.7-02 | M0 |
@@ -1321,7 +1386,7 @@ and AI spend is visible per task and capped by the monthly budget.
   resource on `errors.dawwen.toctive.com` with one project per app per environment; iOS, Android, web, desktop, api
   and worker report to it with source maps/dSYMs uploaded in CI (auth token as a GitHub environment secret) and the
   same PII scrubbing (`beforeSend` redactor). Server and web report from M0; native mobile with dSYMs from the first
-  EAS builds (M1).
+  store-bound mobile builds (M1).
 - **External heartbeat (D-022):** a **free external uptime checker** (verify the service and its free-tier limits;
   it receives only URLs and timings) polls `/healthz` of prod and staging, and backup/cron jobs ping it as
   heartbeats, so a dead server still alerts.
@@ -1334,8 +1399,7 @@ and AI spend is visible per task and capped by the monthly budget.
   this feature provides rollups, alerts and the UI. Synthetic tenants (`T0.4-14`) are excluded from rollups and
   views.
 - **Ops spend (06-quality §2.7.1, `T0.8-18`, M1).** Real-model traffic on the production synthetic tenant (latency
-  probes, the M1 health-gate stage, rollback drills) runs on a dedicated **ops** OpenRouter key and staging demos on the same ops allowance, with a key-level limit of **$10/month** (D-084; about 30 probe runs a night
-  fit) and its own `ai_budgets` row, shown as the "ops" line on the cost dashboard, so it can never consume the prod
+  probes, the M1 health-gate stage, rollback drills) runs on a dedicated **ops** OpenRouter key and staging demos on the same ops allowance, with a key-level limit of **$10/month** (D-084; probes are sized to fit the cap, about 20 runs a night in total, and the cap wins over the run count, D-113) and its own `ai_budgets` row, shown as the "ops" line on the cost dashboard, so it can never consume the prod
   key's $75 backstop (03-ai §8.2, R-24). The probe (`T0.8-14`) cannot go live before this isolation exists.
 - **WhatsApp spend (D-059):** a separate **$10/month** cap (final value set after checking current Egypt prices,
   verify), tracked from the WhatsApp adapter's per-message cost and shown as its own line on the Usage screen; it
@@ -1408,14 +1472,14 @@ rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then t
 | T0.8-03 | Metrics: HTTP RED, queue depth/age, stage latency histograms, STT seconds, sync rejections, client upload-queue gauge | M | T0.8-01 | M0 |
 | T0.8-04 | Deploy the self-hosted telemetry stack per 06-quality §8.1 inside the 02 §8.1.1 budget (Q-01 footprint check) + dashboards (pipeline, API, sync, queues, AI cost, host headroom); authenticated access only | M | T0.8-03, T0.6-02 | M0 |
 | T0.8-05 | Alert rules in `infra/alerts/*.yaml` (every F0.8 rule incl. archive queue 25/50 %, `failed_count`, B2 key expiry, PowerSync slot WAL, container OOM and Postgres restart, connections > 70 %, host memory < 1.5 GB / swap-in, certificate, budgets, probe-credential misuse) + the security alert class (worker rule over `security_events`, always email plus push, dedupe per kind and device for 1 h) + owner delivery (push/email) with rate limiting, dedupe and a runbook link per alert | L | T0.8-04 | M0 |
-| T0.8-06 | Native crash/error reporting to GlitchTip (D-022) on iOS/Android/desktop with scrubbing; dSYM/source-map upload in EAS/desktop CI | M | T0.8-16, T0.7-07 | M1 |
+| T0.8-06 | Native crash/error reporting to GlitchTip (D-022) on iOS/Android/desktop with scrubbing; dSYM/source-map upload in mobile (runner)/desktop CI | M | T0.8-16, T0.7-07 | M1 |
 | T0.8-07 | `ai_usage` write path in `packages/ai` (with proposed `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` columns); late usage fetch for cancelled streams | S | T0.9-92 | M0 |
 | T0.8-08 | Daily cost rollups per task/day/workspace (Cairo days) + reconciliation against OpenRouter activity | M | T0.8-07 | M1 |
 | T0.8-09 | Usage UI (mobile/web/desktop): MTD vs the $50 cap (D-026), per-task table, per-day chart, top captures, optional EGP display rate; WhatsApp spend line vs $10 cap (D-059) shown once E9 records costs; ar/en | M | T0.8-08, T0.9-01 | M1 |
 | T0.8-10 | Free external uptime checker (D-022) for prod + staging `/healthz` + backup/cron heartbeats (verify service and free-tier limits) | S | T0.6-06 | M0 |
 | T0.8-11 | Scrub tests: logs/spans/crash reports never contain transcript text or PII (Arabic, Franco, phone, email, national ID fixtures) | S | T0.8-01 | M0 |
 | T0.8-12 | Docs: `docs/ops/observability.md` (dashboards, alert meanings, GlitchTip projects, runbook links) | S | T0.8-05 | M0 |
-| T0.8-14 | Production latency probe (06-quality §2.7), routine ≤ 10 runs/night; campaign by dispatch (reason + end date) ≤ 3 nights: worker cron 01:00–05:00 Cairo on the synthetic tenant with the probe credential (`T0.4-16`) and on the ops key only (`T0.8-18`), 60 s synthetic Egyptian-Arabic note through the real pipeline, discards runs overlapping deploys or real captures, nightly report; excluded from owner usage | M | T0.4-14, T0.4-16, T0.8-03, T0.8-18, T2.1-06 | M1 |
+| T0.8-14 | Production latency probe (06-quality §2.7), routine ≤ 10 runs/night (sized with the other ops probes to fit the D-084 $10 cap, ~20 runs/night in total, D-113); campaign by dispatch (reason + end date) ≤ 3 nights: worker cron 01:00–05:00 Cairo on the synthetic tenant with the probe credential (`T0.4-16`) and on the ops key only (`T0.8-18`), 60 s synthetic Egyptian-Arabic note through the real pipeline, discards runs overlapping deploys or real captures, nightly report; excluded from owner usage | M | T0.4-14, T0.4-16, T0.8-03, T0.8-18, T2.1-06 | M1 |
 | T0.8-15 | `dawwen_reporting` role + `security_barrier` views for dashboards, CI test asserting `permission denied` on base tables | S | T0.6-04 | M0 |
 | T0.8-16 | GlitchTip as a separate Coolify resource (D-022) on `errors.dawwen.toctive.com` (own Postgres, verify current requirements), projects per app × environment, Sentry SDK + PII `beforeSend` scrubbing in api/worker/web, source maps uploaded in CI | M | T0.6-02, T0.8-01 | M0 |
 | T0.8-17 | Agent + TTS latency probe on the production synthetic tenant (06-quality §2.7): ≤ 5 scripted `agent.chat` turns per night in the routine slots (one spoken), TTFT and TTS first-audio in `ai_usage`, ≤ 3-night sign-off campaign (≈ 60 turns/night) by dispatch for 05 M2 exit 2; probe credential and ops key only | S | T0.8-14, T3.1-01, T3.3-01 | M2 |
@@ -1431,8 +1495,8 @@ rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then t
 per AI task — which model/provider runs it, with prices and eval scores in view (D-005).
 
 **User stories.**
-- As the owner, I set my city once and Dawwen knows prayer times, my Fri/Sat weekend and Ramadan, so that plans and
-  date phrases fit my real week.
+- As the owner, I set my city once and Dawwen knows prayer times, my work days and hours (every day by default) and
+  Ramadan, so that plans and date phrases fit my real week.
 - As the owner, I switch the model behind "extract items" to a cheaper one and see its eval score and cost before
   saving, so that I control quality and spend.
 - As the owner, I paste a speech-provider key once and it is stored encrypted and never shown again, so that keys
@@ -1443,7 +1507,7 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   دوّن · أنا, D-063) and the sidebar on web/desktop. First-run setup is owned by **F4.7** (D-064: a < 2-min quick start,
   progressive "كمّل الإعداد" setup cards, and later a guided voice interview); every setup step writes through the
   same `settings.update` commands and deep-links into the section below, so a skipped step is finished here.
-- **Information architecture** (two-pane on tablet/web/desktop, stacked on phone, searchable): Account, devices &
+- **Information architecture** (two-pane on tablet/web/desktop via `TwoPane`, D-100; stacked on phone; searchable): Account, devices &
   app lock (F0.4) · Language & region · Time & prayer · Workday & energy · Notifications (owned by F4.3/F3.7; linked;
   **the single home of quiet hours**) · Workspaces (owned by F4.1; linked) · Capture (F1.x options: auto-stop, local
   audio keep-days, car mode, widget privacy, hotkeys on desktop, email-in addresses, meeting-recording notice F8.4) ·
@@ -1457,7 +1521,7 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   (coarse, opt-in) **converted to a city on the device; only the city is stored or sent** (D-042) — the same city
   feeds prayer times and the opt-in brief weather; prayer method (default Egyptian General Authority of Survey), Asr
   juristic method (Shafi default), live preview of today's five prayer times from `core/time/prayer`; weekend days
-  (default Fri+Sat, multi-select); Egyptian holidays (built-in list, Hijri-computed Islamic holidays, pending decree
+  (default Fri+Sat, multi-select; display and phrase-only, never limits availability or planning, D-097); Egyptian holidays (built-in list, Hijri-computed Islamic holidays, pending decree
   moves to confirm, D-041; owned by F2.4/F7.2, shown here); brief time; close-day time; weekly review slot (default
   **Friday**, D-039; owned by F6.1, linked). Quiet hours are a link to Notifications.
 - **Religious features (D-038):** one master switch `religious_features_enabled`, **on for the owner's tenant** (set
@@ -1465,14 +1529,21 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   `religious_prefs.features`: prayer anchors (F5.6), Jumu'ah block, Ramadan mode `auto`/`on`/`off` (F7.2; Ramadan lite
   per D-040), religious habit templates (F7.3) and Ramadan stats (F7.6). Turning the master switch off hides all of
   them without deleting their settings.
-- **Workday & energy:** work hours per weekday, energy profile per hour (high/med/low) used by F5.5.
+- **Workday & energy (D-097):** `time_prefs.work_days` (**default all 7 days**, multi-select) and work hours per
+  weekday (**default 09:00-21:00**, editable here and in onboarding), with **per-workspace overrides** (a workspace
+  may use its own days/hours, e.g. a restaurant's opening hours); future tenants pick their own week in onboarding
+  (F4.7). Replaces the former Sun-Thu 09:00-17:00 engineering default. Energy profile per hour (high/med/low) used by
+  F5.5.
 - **Notifications (summary; owned by F4.3/F3.7):** push previews **full content by default** with a switch to minimal
   (D-043); volume **moderate** — up to ~12 pushes/day, one confirmation push per capture to the capturing device only (none for WhatsApp captures,
   whose in-chat reply is the confirmation, D-076), nudges only in the owner's window (default **09:00–22:00 every day**,
-  editable here and in onboarding, D-079); reminders, nudges and rituals go to **all** the owner's devices and dismissing
+  editable here and in onboarding, D-079; **rituals are not gated by this window: the morning brief (08:00), close-the-day
+  and weekly review fire at their own configured times, D-099**); reminders, nudges and rituals go to **all** the owner's devices and dismissing
   on one clears the others (D-078); ritual pushes (morning brief, close the day, weekly review) are always reserved and
   heavy days batch the remaining confirmations into one "N more saved" push (D-077) (D-044); long personal content (monthly letter, Wrapped, future letters) by email and/or WhatsApp-to-self,
-  both opt-in (D-048). The summary also says why some confirmations look different (F4.3 Behavior and AC 12–14):
+  both opt-in (D-048) and **link-only (D-103)**: the message carries a link into the app, never the content; the
+  monthly letter has one extra opt-in to include its text; future letters and Wrapped are always link-only; no audio
+  attachments. The summary also says why some confirmations look different (F4.3 Behavior and AC 12–14):
   past the daily budget they update one collapsed notification ("اتسجّل 7 حاجات") instead of adding new ones, and
   during focus, quiet hours, the post-adhan window or a close-day brain dump they arrive silently, collapsed per
   session; the line links to F4.3's help page.
@@ -1489,10 +1560,11 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   off) because it stays in his own data. Free text from the owner is added in either case. No telemetry is sent
   silently.
 - **Agent (المساعد):** form of address for «دوّن» (default informal «إنت», D-034), **grammatical gender of address**
-  (`user_settings.address_gender`: `m` / `f` / unset; proposed to 02 §2.14.2 as a scalar next to `locale`, because UI
-  catalogs need it as much as the agent), reply voice and speed (`ai_prefs`, owned by F3.3; linked). The owner's
-  tenant is seeded `m` by the bootstrap CLI (`T0.4-07`); future users set it in first-run step 1 next to the name
-  (F4.7 `T4.7-11`) or leave it unset, which selects the neutral rephrasings of F0.3. It drives every gendered
+  (`user_settings.address_gender`: `m` / `f` / unset, optional, D-101; scalar next to `locale`, because UI catalogs
+  need it as much as the agent), reply voice and speed (`ai_prefs`, owned by F3.3; linked). The owner's
+  tenant is seeded `m` by the bootstrap CLI (`T0.4-07`); the field is **asked once in onboarding** (F4.7 `T4.7-11`,
+  next to the name, skippable) and stays editable here; unset selects the neutral rephrasings of F0.3. It is part of
+  the account export and is erased with the account (D-101). It drives every gendered
   second-person string: F0.3 catalog `select`, server-rendered pushes/emails, and the agent and other generative
   prompts' verb/pronoun agreement (E3 F3.1 Behavior 4, `T3.1-20`, 03-ai §5.3 read this field).
 - **AI models** (03-ai §1.7): one row per task key with a bilingual label and purpose; current chain with a badge
@@ -1512,13 +1584,17 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   spend cap (default **$10**, D-059); debug body logging opt-in, encrypted, 7-day purge (D-030); agent conversation
   history kept **1 year** (setting) and **excluded from Q&A search unless the owner opts in** (D-047); raw audio
   retention (default 30 days per workspace, D-046; F0.10).
+  **Sensitive facts (D-102):** a list of the owner's sensitive facts (D-090) with a per-fact switch «دوّن يقدر يستخدمها»
+  / "AI may use this" (**off by default**); sensitive facts are excluded from every AI context (extraction, agent,
+  planning, brief, Q&A) unless the switch is on, and a fact with the switch on is sent **only to ZDR providers**
+  (D-027). Turning it on shows what it will be used for and is audited; turning it off takes effect on the next run.
 - **App lock (D-045):** on by default, after 5 min in the background; capture without unlock stays possible (F0.4).
   The section edits the synced default (`security_prefs`) and offers "على الجهاز ده بس" for a device-local override
   (F0.4).
 - **Permissions:** AI config, keys, budget and privacy are owner-role only and **never exposed as agent tools**
   (03-ai §7.1 tier T4); all changes are written to `action_groups` with `source='ui'`.
 - **Sync & side effects:** `user_settings` is synced and edited offline; AI config is server-only and requires a
-  connection ("الإعدادات دي محتاجة إنترنت"). Changing timezone, location, weekend, prayer method, brief/close times
+  connection ("الإعدادات دي محتاجة إنترنت"). Changing timezone, location, weekend, work days/hours, prayer method, brief/close times
   or Ramadan mode emits a `settings.changed` event that recomputes `scheduled_runs` (02-architecture §7.2).
 
 **Data.** `user_settings` scalars (`locale`, `timezone`, `numerals`, `theme`, `religious_features_enabled`, and
@@ -1544,8 +1620,8 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
 - Owner turns the religious master switch off: prayer anchors, Jumu'ah block, Ramadan mode, religious habit
   templates and Ramadan stats stop affecting plans and nudges immediately; per-feature values are kept for when it is
   turned on again (D-038).
-- Weekend changed to Fri only (some businesses work Saturday): all "آخر الأسبوع"/planning logic follows; past plans
-  unchanged.
+- Weekend days changed (e.g. Fri only): only shading and "آخر الأسبوع" phrasing follow; planning availability follows
+  `work_days` (D-097); past plans unchanged.
 - Settings edited on two devices offline: field-level LWW (F0.5).
 
 **Acceptance criteria.**
@@ -1560,9 +1636,10 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
    offers a deep link; no tool exists to do it.
 6. Given the UI in Arabic, all settings screens pass RTL visual tests and axe checks.
 7. Given a fresh owner tenant, then `numerals='latn'`, `week_start=6` (Saturday), `day_rollover='fajr'`,
-   `religious_features_enabled=true` with every religious feature on, `address_gender='m'`, nudge window 09:00–22:00, app lock on at 5 min, AI cap $50, WhatsApp cap
+   `religious_features_enabled=true` with every religious feature on, `address_gender='m'`, `work_days` = all 7 with
+   work hours 09:00–21:00 (D-097), nudge window 09:00–22:00, app lock on at 5 min, AI cap $50, WhatsApp cap
    $10, push previews full, audio retention 30 days, agent history 365 days and agent-history Q&A opt-in off
-   (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062, D-079).
+   (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062, D-079, D-097).
 8. Given the model picker for a task that processes third-party content (e.g. `parse.email`, extraction in
    quarantine mode), then only ZDR providers are listed and the API rejects a crafted non-ZDR choice with
    `E_MODEL_POLICY`; given any task, a provider flagged as training on prompts is never listed (D-027).
@@ -1573,6 +1650,16 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
     version, device and pipeline state and **no transcript or text of the capture**, even if the transcript tick is on
     for the private-note destination; given the private note, then an item tagged `dogfood-capture` exists with the
     ids and, only when ticked, the transcript.
+11. (M2) Given a fresh owner tenant, then Workday & energy shows all 7 days at 09:00-21:00; given a workspace override
+    (Sun-Thu 10:00-18:00), then planning and nudges for that workspace's items follow the override while other
+    workspaces keep the default; given an onboarding for a future tenant, then the week is chosen explicitly (D-097).
+12. (M1) Given a ritual time (morning brief 08:00) outside the 09:00-22:00 nudge window, then the brief still fires at
+    08:00 and a nudge scheduled at 08:30 does not (D-099).
+13. (M2) Given a sensitive fact with "AI may use this" off, when extraction, the agent, planning and Q&A run, then the
+    fact appears in none of their prompts (context-capture assertion); given the switch on, then it appears only in a
+    ZDR-routed call; given the switch turned off again, then the next run excludes it (D-102).
+14. (M1) Given `address_gender` unset, then every gendered string renders its neutral form, and given an export of the
+    account, then the field is present; given account deletion, then it is erased (D-101).
 
 **Tests.** Unit: settings zod schemas, config merge/validation, scheduled-run recompute trigger. Integration: `GET/PUT
 /v1/ai/config` validation (catalog, capabilities, owner-only), secrets write-only, "Try this model" with fake
@@ -1584,8 +1671,9 @@ language/time sections. Eval: agent suite case asserting no T4 tool (03-ai §6.2
 **Milestone.** M1 (Language/region, Time & prayer incl. religious toggles, Accessibility & feedback, Privacy &
 budget, AI models); M2 (Workday & energy); later sections are added by their features.
 
-**Open questions.** None. Paid speech providers allowed (D-024, D-025); AI data policy D-027; defaults per D-026,
-D-030, D-034, D-036…D-039, D-042…D-047, D-059, D-062.
+**Open questions.** None. Paid speech providers allowed (D-024, D-025; TTS cost rule D-105); AI data policy D-027
+(sensitive facts D-102); defaults per D-026, D-030, D-034, D-036…D-039, D-042…D-047, D-059, D-062, D-097, D-099,
+D-101, D-103.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -1593,12 +1681,12 @@ D-030, D-034, D-036…D-039, D-042…D-047, D-059, D-062.
 | T0.9-01 | Settings shell: IA, two-pane/stacked layouts, settings search, deep links (`dawwen://settings/<section>`), ar/en | M | T0.2-07, T0.3-02 | M1 |
 | T0.9-02 | Language & region section: language, numerals (`latn` default, D-062), theme, timezone with travel prompt, week start (Saturday, D-036), day boundary (Fajr, D-037) | S | T0.9-01, T0.3-04 | M1 |
 | T0.9-03 | Time & prayer section: offline Egyptian city list, on-device location → city (only the city stored/sent, D-042), prayer method/Asr, live prayer preview, weekend days, holidays view (D-041), brief/close times, weekly-review slot link (Friday, D-039), quiet-hours link to Notifications | M | T0.9-01 | M1 |
-| T0.9-04 | Workday & energy section: work hours per weekday, hourly energy profile editor | S | T0.9-01 | M2 |
+| T0.9-04 | Workday & energy section (D-097): `time_prefs.work_days` (default all 7) + work hours per weekday (default 09:00-21:00), per-workspace overrides, hourly energy profile editor; AC 11 | M | T0.9-01 | M2 |
 | T0.9-05 | `settings.changed` event → `scheduled_runs` recompute hook (worker), with tests across DST change dates for Africa/Cairo | S | T0.5-06 | M1 |
 | T0.9-06 | AI config API: `GET /v1/ai/models` (catalog filtered by capability; proposed route), `GET/PUT /v1/ai/config` with validation, eval-score join, owner-only, audit | M | T0.9-91, T0.9-90 | M1 |
 | T0.9-07 | AI models UI: task list, chain badges, capability-filtered picker with price/context/ZDR/batch/eval score, fallback reorder, params, reset, unevaluated-save confirm | L | T0.9-06, T0.9-01 | M1 |
 | T0.9-08 | "Try this model" on stored synthetic samples: server run with per-request override, side-by-side output, cost/latency | M | T0.9-06, T0.9-92 | M1 |
-| T0.9-09 | Speech providers section: enable toggles, write-only keys into `tenant_secrets`, connection test with a 3 s Arabic sample | M | T0.4-10, T0.9-06 | M1 |
+| T0.9-09 | Speech providers section: enable toggles, write-only keys into `tenant_secrets`, connection test with a 3 s Arabic sample; picker notes the TTS cost rule (D-105: in-envelope voice everywhere, premium morning-brief voice only when a named cost lever pays for it, never silently above the D-026 cap) | M | T0.4-10, T0.9-06 | M1 |
 | T0.9-10 | Privacy & budget section: AI data policy display (D-027: no training providers; third-party content ZDR-only) + optional strict-ZDR toggle with conflict report, $50 cap/thresholds (D-026), $10 WhatsApp cap (D-059), debug-logging opt-in (D-030), agent history retention + Q&A opt-in (D-047), app-lock summary (D-045); server-side `E_MODEL_POLICY` check in the config API | M | T0.8-92, T0.9-01, T0.9-06 | M1 |
 | T0.9-11 | Tests: Playwright + Maestro settings flows ar/en; integration for owner-only and secret handling; agent-tool catalog excludes T4 | M | T0.9-07 | M1 |
 | T0.9-12 | Docs: user help "اختيار الموديلات" / "Choosing models" and developer guide "adding a task key to Settings" | S | T0.9-07 | M1 |
@@ -1606,6 +1694,7 @@ D-030, D-034, D-036…D-039, D-042…D-047, D-059, D-062.
 | T0.9-14 | Accessibility & feedback section: text scale, reduced motion, haptics, earcons, spoken confirmations, high contrast (device-local vs synced split) | S | T0.9-01, T0.2-11 | M1 |
 | T0.9-15 | Agent section (المساعد): form of address (default «إنت», D-034), address gender (`m`/`f`/unset → neutral; owner seeded `m`) + links to reply voice/speed (F3.3); the field itself, its zod schema and the bootstrap seed land in M0 with `T0.5-17`/`T0.4-07` so F0.3 catalogs and F4.7 step 1 can use it from M1 | S | T0.9-01 | M2 |
 | T0.9-16 | «بلّغ عن مشكلة» sheet (capture detail + Settings → About): ids-only GitHub issue draft via `dogfood-capture` issue template (added to `T0.1-09` templates; no content, public repo) and private in-app note tagged `dogfood-capture` with optional transcript tick; AC 10 | S | T0.9-01, T0.1-09 | M1 |
+| T0.9-17 | Sensitive-facts AI switch (D-102): per-fact "AI may use this" list in Privacy & data (default off, audited), the AI-context exclusion filter shared by extraction/agent/planning/brief/Q&A (context-capture test, AC 13), ZDR-only routing for opted-in facts; the fact-side column is the F3.6 migration (02 owner) | M | T0.9-10, T0.5-17 | M2 |
 
 ---
 
@@ -1638,7 +1727,7 @@ delete a person, a workspace or the whole account completely.
   export UI and archive packaging.
 - **Export** (02-architecture §9.4): worker job `export.build` produces `t/{tenant_id}/exports/{id}.zip` with
   `manifest.json` (format version, created_at, tenant, sha256 per file), `data/<table>.jsonl` for every
-  user-data table (synced and server-only content tables incl. `memory_facts` and people, D-052, with sensitive facts marked, D-090; never secrets,
+  user-data table (synced and server-only content tables incl. `memory_facts` and people, D-052, with sensitive facts marked with their per-fact AI-use flag, D-090/D-102; `address_gender` included, D-101; never secrets,
   sessions or `ai_usage` raw provider ids), `markdown/<workspace>/<project>/<item>.md` (human-readable, Arabic file
   names transliterated-safe and kept UTF-8), `audio/<capture_id>.<ext>`, `attachments/…`. Scope: whole tenant or one
   workspace. Large exports stream (multipart) to avoid worker memory spikes.
@@ -1676,7 +1765,11 @@ delete a person, a workspace or the whole account completely.
   Dawwen 1…4; dates map to Africa/Cairo; unknown fields go into the item body.
 - **Retention:** `retention_policies` per tenant and per workspace per 02 §9.4.1: `audio_days` (**default 30, D-046**),
   `transcript_days` (until deleted), `agent_message_days` (**365, D-047**), `whatsapp_raw_days` (30),
-  `email_raw_days` (30). Future-letter audio is kept until delivery + 1 year unless pinned (D-046); **meeting audio cannot be pinned** and follows
+  `email_raw_days` (30). **Failed or stuck captures (D-110):** the owner's own audio of a capture that is `failed` or
+  stuck is **kept until it is processed or the owner discards it** (the 30-day clock starts only after successful
+  processing, D-046), shown in a "تسجيلات محتاجة تتعالج" list with Retry and Discard; **third-party audio** (meeting
+  audio of others, forwarded voice notes) is purged **30 days after receipt** even if unprocessed, and the capture
+  keeps its failed state without audio. Future-letter audio is kept until delivery + 1 year unless pinned (D-046); **meeting audio cannot be pinned** and follows
   the 30-day audio rule, while its transcript, decisions and action items are kept (D-089). Daily
   `retention.apply` deletes object-store audio (all versions, plus a replica purge, 02 §8.2) and sets
   `captures.audio_deleted_at` so the UI says "الصوت اتمسح بعد 30 يوم حسب إعداداتك". Audio is never deleted before
@@ -1696,7 +1789,7 @@ delete a person, a workspace or the whole account completely.
   table, the JSONL line shape or the reader diverge (`T0.10-19`).
 - **Person erasure (D-053):** scope, steps, grace period and placeholder are defined only in **02 §9.6(c)**
   (`T0.10-13`); sensitive facts stored by the owner's explicit act (D-090) are included in export and erasure like any
-  other fact, and a WhatsApp opt-out or erasure applies across all of the tenant's Dawwen WhatsApp channels (D-088);
+  other fact (their AI-use flags go with them, D-102; `address_gender` is erased with the account, D-101), and a WhatsApp opt-out or erasure applies across all of the tenant's Dawwen WhatsApp channels (D-088);
   E0 adds only the ledger write: one `person_erase` row, plus one `item_purge` row per item removed
   by a `full` purge, to `ops.erasure_log`.
 - **Provider teardown (before any hard delete; `T0.10-20`).** Deleting `tenant_secrets` removes Dawwen's ability to
@@ -1712,8 +1805,8 @@ delete a person, a workspace or the whole account completely.
   for `in.dawwen…` and any grant that could not be revoked. Each handler retries with backoff for up to 6 h before the
   hard delete starts; the result per provider (`revoked` / `failed` with an error class / `owner_action_required`) goes
   into the content-free completion record. A provider that is still down after the retry budget does not block the
-  deletion (engineering default: the privacy promise outranks a third party's outage; the owner can override): it is
-  recorded `failed` and listed as "revoke it yourself", because the only copy of the credential is destroyed with the
+  deletion (D-116: the privacy promise outranks a third party's outage): it is recorded `failed` and the owner is told
+  what to revoke by hand, listed as "revoke it yourself", because the only copy of the credential is destroyed with the
   account.
 - **Account deletion:** requires recent re-authentication; creates `deletion_requests` (scope `account`,
   `execute_after` = +7 days), signs out other devices, emails and pushes a cancel deep link; reminder at T−24 h; then
@@ -1760,7 +1853,8 @@ sample manifests.
   refused with a clear message.
 - Deletion requested while a device is offline: on next contact it receives revocation and wipes local data after
   showing a notice (F0.4 remote wipe).
-- Retention set shorter than an audio file's pending processing: deletion waits until processed.
+- Retention set shorter than an audio file's pending processing: deletion waits until processed. A failed capture of
+  the owner's own audio is never auto-deleted (D-110); third-party audio is purged at 30 days regardless.
 - Arabic/emoji in Markdown file names: sanitize to safe characters, keep the original title inside the file.
 - A backup restored after an account deletion: the erasure-ledger replay deletes the tenant again before the API
   opens; the same holds for a person erased or audio purged after the restore point.
@@ -1808,8 +1902,12 @@ sample manifests.
     webhook arrives), the bridge session is logged out and wiped and the webhook subscription is deleted; the completion
     record lists each provider as `revoked`, `failed` or `owner_action_required` (CalDAV app password, Meta token), and
     the deletion email lists the owner-only items. Given one provider is down, then the deletion still completes after
-    the retry budget with that provider recorded `failed`. Workspace deletion and calendar disconnect run the same
+    the retry budget with that provider recorded `failed` (D-116). Workspace deletion and calendar disconnect run the same
     handlers for their own providers.
+16. (M1) Given a capture of the owner's own audio stuck `failed` for 45 days, when `retention.apply` runs, then the
+    audio is still there and the Retry/Discard list shows it; given a forwarded third-party voice note stuck unprocessed
+    for 31 days, then its audio is purged and the capture shows the failed state without audio; given the owner taps
+    Discard, then the audio is purged at once with a ledger row (D-110).
 
 **Tests.** Unit: manifest builder/validator, archive limits and path sanitiser, Markdown renderer (RTL text,
 front-matter), retention date math in Cairo days, importer mappers (Todoist, Keep, Notion fixtures), id-remap
@@ -1853,3 +1951,4 @@ D-053.
 | T0.10-18 | Account deletion on the erasure ledger: `deletion.execute` writes `tenant_delete` (and the workspace path `workspace_delete`), replay handler for whole-tenant and workspace entries, drill case for AC 7 (the generic ledger is `T0.10-19`) | S | T0.10-05, T0.10-19 | M7 |
 | T0.10-19 | Erasure ledger per 02 §2.1.1 (schema, columns, kinds and grants are defined there only; E0 adds `item_purge` as a requested kind), shared zod schema for writer/JSONL/replay reader and a schema-parity CI test (table ↔ JSONL ↔ reader), append to an off-database versioned B2 copy (verify object lock), `ops:erasure-replay` (idempotent, union of table and B2 copy, entries newer than the restore point) wired into the restore runbook and drill (`T0.6-07`, `T0.6-12`; F0.6 AC 8) with a retention-purge case | S | T0.5-17, T0.6-06, T0.6-07 | M1 |
 | T0.10-20 | Provider teardown runner for `deletion.execute`, workspace deletion and the calendar/bridge disconnect actions: idempotent per-provider handler interface with retry/backoff (≤ 6 h), result per provider (`revoked`/`failed`/`owner_action_required`) in the completion record, owner-only list (CalDAV app password, Meta system-user token, Cloudflare Email Routing address) in the deletion email and completion screen; handlers for Google/Microsoft OAuth tokens, Google watch channels, Graph subscriptions, Sign in with Apple, Cloud API webhook subscription and the bridge session registered by F4.6, F9.2 and F9.3 (their tasks cite this interface); fake-provider tests (AC 15) | M | T0.10-19, T0.4-10 | M7 |
+| T0.10-21 | Failed/stuck-capture audio retention (D-110): `retention.apply` rule (own audio kept until processed or discarded; third-party audio 30 days from receipt), "تسجيلات محتاجة تتعالج" list with Retry/Discard in Privacy & data, ledger rows, AC 16 | S | T0.10-01 | M1 |

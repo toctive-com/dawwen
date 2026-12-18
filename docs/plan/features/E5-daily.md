@@ -13,15 +13,18 @@ Epic-wide rules (apply to every feature below):
 - **Code enforces hard constraints, models suggest.** Every LLM output (plan, close-day moves) is validated and repaired
   by deterministic `core/planning` code; a deterministic fallback exists for every AI step, so the day still works
   offline or when the AI budget is capped (03-ai §8.2).
-- **Time is Egyptian by default.** User zone `Africa/Cairo` with DST, weekend `time_prefs.weekend_days` (default
-  Fri+Sat), week start Saturday (D-036), "بكرة" rolling over at Fajr (D-037), confirmed public holidays from the
+- **Time is Egyptian by default.** User zone `Africa/Cairo` with DST, work week `time_prefs.work_days` (D-097: default **all
+  seven days are workdays**; stored as the complement `weekend_days`, default empty; a tenant or workspace may mark
+  days off), week start Saturday (D-036), "بكرة" rolling over at Fajr (D-037), confirmed public holidays from the
   built-in Egyptian list with decree moves confirmed by the owner (D-041; `core/calendar/daysOff.ts`, T7.2-02, from
   M3), prayer times from `core/time/prayer.ts` (adhan, Egyptian General Authority of Survey method), Ramadan mode
   from F7.2 (`religious_prefs.ramadan_mode` + active `seasons.kind='ramadan'`). "Next workday" everywhere in E5 skips
   weekend days and, once T7.2-02 lands, confirmed holidays.
-  `weekend_days` and `work_hours` are asked in the F4.7 work-week step (step 4b: weekend days from M1, hours from M2;
-  defaults Fri+Sat and Sun–Thu 09:00–17:00 when skipped), so a Saturday-working or split-day owner is not planned
-  against the wrong capacity; E5 only reads them and never assumes the defaults without the setting.
+  `work_days` and `work_hours` are asked in the F4.7 work-week step (step 4b: days off from M1, hours from M2;
+  D-097 defaults when skipped: all 7 days are workdays, 09:00–21:00 every day, with per-workspace overrides), so an
+  owner who takes a day off or works a split day is not planned against the wrong capacity; E5 only reads them and
+  never assumes the defaults without the setting. With the all-days default "next workday" is simply tomorrow, and
+  `plan_weekends` / weekend skipping apply only to days the owner has marked off.
 - **Religious features (D-038).** One onboarding choice (F4.7 step 5) switches them all: prayer anchors/chips,
   planner prayer blocks, the Jumu'ah block, Ramadan mode, religious habit templates (F7.3) and Ramadan stats (F7.6).
   It is **on for the owner** and editable per feature in Settings; other (future) tenants choose for themselves.
@@ -40,15 +43,26 @@ Epic-wide rules (apply to every feature below):
   05-roadmap decides which milestone carries it.
 - **Persona and copy (D-034, D-061, D-062).** Spoken and conversational text (brief, close-day prompts, police sheet,
   nudges) is light Egyptian, from «دوّن», addressing the owner with informal «إنت» by default (form-of-address
-  setting); settings and precise labels are clear MSA; digits are Western (0–9) by default, Arabic-Indic as a
+  setting). Grammatical gender follows the optional `user_settings.address_gender` (D-101: `m`/`f`/unset, asked once in
+  F4.7 step 1, editable, in export and erasure): unset → neutral phrasing (the F0.3/F0.9 rephrasings) in every
+  generated text, brief script and TTS line, never a guessed gender; settings and precise labels are clear MSA; digits are Western (0–9) by default, Arabic-Indic as a
   setting. Examples below use the defaults.
+- **Platforms (D-013, D-100).** Every E5 screen (Today plan timeline, brief player, close-the-day ritual, police sheet,
+  focus screen, prayer settings) ships on phone, **iPad and Android-tablet (adaptive two-pane)**, web and desktop. On
+  tablets Today shows the timeline beside the entry/rationale detail pane, and the focus screen and brief player
+  use the readable-width centered layout (F4.7 Behavior 1 `useLayoutClass()`); no E5 logic differs by platform.
 - **AI budget (D-026).** $50/month per tenant with alerts at 50/80/100 %; `degraded` switches E5 tasks to their
   cheaper chain (03-ai §8.2), `capped` to their deterministic fallbacks (greedy plan, template brief, text-only
   brief, tap-only close-day, template nudges). E5 never blocks capture.
 - **Evals (D-028, D-029).** E5 eval fixtures are synthetic or derived from the owner's sanitized data; anything
   derived from real speech or third-party text is stored privately and encrypted, never in the public repo
   (third-party text only paraphrased). Smoke subsets run on PRs, full sets manually/before releases, within the
-  $15/month CI eval budget.
+  $15/month CI eval budget. Statistical eval floors named in E5 may be waived by the owner only in writing with a
+  follow-up task (D-106); safety floors (must-confirm, injection resistance, hallucinated-reference rate = 0) are
+  never waivable.
+- **Sensitive facts (D-102).** Facts marked sensitive (D-090) never enter any E5 prompt (plan, brief, close-day,
+  nudges) unless the owner opted that fact in ("AI may use this", F4.4), and then only on a zero-data-retention route;
+  E5 context builders take person data only through the shared people slot, which enforces this in code.
 - **Honest, not naggy** (principle 7). Every prompt in E5 is dismissible, rate-limited by `nudge_rules`, never shames
   ("ما فيش مشكلة، نشوف نعمل فيها إيه" — not "إنت أجلتها تاني!").
 - **Bilingual, RTL, offline** as in E4: ar/en strings in `packages/i18n`, mirrored timelines, all reading/editing of
@@ -83,7 +97,7 @@ E5 settings live in the `user_settings` groups of 02 §2.14.2 (zod in `core/sett
   default_estimate_min: number,      // default 30 — single source; E6 F6.2 reads this
   plan_auto_commit: 'off' | 'offer' | 'on',  // default 'offer' (F5.1 Behavior 7); merged in 02 §2.14.2
   plan_weekends: 'off' | 'personal_only' | 'full',   // default 'personal_only'
-  brief_days: number[],              // default = workdays (complement of weekend_days)
+  brief_days: number[],              // default = workdays (D-097: all 7 days unless days off are set)
   brief_weather: boolean,            // default false — opt-in (D-042)
   postpone_threshold: number,        // default 3
   postpone_police: boolean,          // default true
@@ -252,7 +266,7 @@ event to `external` (F4.6 Behavior 5).
   asked explicitly).
 - Owner edits the draft while a regeneration is running: regeneration result is offered as a diff, not applied.
 - Day spanning DST change: slots computed in local time and stored as instants; validator uses instants.
-- Weekend with `plan_weekends='off'`: no scheduled run; manual request still works with a "النهارده أجازة" note.
+- Owner-marked day off (not a default; D-097 makes every day a workday) with `plan_weekends='off'`: no scheduled run; manual request still works with a "النهارده أجازة" note.
 - Ramadan: iftar block at Maghrib (default 45 min, hard), no slots between Maghrib and iftar end; Fajr-time work
   allowed only if `ramadan_profile.work_hours` includes it.
 - Religious features off (master switch or `features.prayer_anchors`): no prayer blocks in capacity (with only
@@ -296,6 +310,9 @@ event to `external` (F4.6 Behavior 5).
     36-character id, then the entry is dropped by validation, the hallucinated-reference count in the plan metadata
     is 1, and no UUID appears in any rendered `plan.daily` prompt (snapshot test); the eval requires
     hallucinated-reference rate = 0 (exact, 03-ai §6.4).
+14. Given an iPad or Android tablet in expanded width (D-100), then Today shows the timeline beside the selected
+    entry's rationale/detail pane, editing in either pane updates the other, and rotating or resizing to compact
+    keeps the selection and any unsaved draft edit (ar and en screenshot baselines).
 9. Given the brief is playing and the owner replies "تمام ماشي", then the plan is committed in that turn
    (`commit_mode='manual'`) and the reply confirms it in one sentence.
 
@@ -305,7 +322,8 @@ event to `external` (F4.6 Behavior 5).
   no overlaps, capacity respected).
 - Integration: `plan.generate` job with fake AI provider (valid, invalid, timeout), unique constraint/concurrency,
   scheduled run timing over the clock-advance harness (DST nights, Ramadan, grace window; AC 7), auto-commit job.
-- E2E: Today screen generate → edit → accept → undo (iOS, Android, web, desktop); offline greedy.
+- E2E: Today screen generate → edit → accept → undo (iOS, Android, web, desktop; the tablet two-pane flow on an iPad
+  simulator and an Android tablet emulator, AC 14); offline greedy.
 - Eval: 40 synthetic Egyptian day scenarios (multi-business overload, Ramadan day, Friday with Jumu'ah, heavy-meeting
   day, deadline cluster before Eid) scored on: 0 hard violations after validation, due-today coverage, top-3
   agreement with owner labels, LLM-judge rubric (03-ai §6).
@@ -337,6 +355,7 @@ registry).
 | T5.1-15 | `plan_auto_commit`: ignored-draft counter + one-time offer card, first-work-block auto-commit job (`scheduled_runs`), quiet inbox entry with undo, settings toggle | S | T5.1-08, T4.3-06 | M2 |
 | T5.1-17 | `CalendarBusySource` interface in `core/planning/busy.ts` + default implementation (Dawwen events only) + test fake; F4.6 `T4.6-08` registers the real source later; "no calendar connected" Today note; AC 10 | S | T4.3-04 | M2 |
 | T5.1-16 | Clock-advance scheduler harness scenarios for `plan_daily` (60 days incl. DST nights, Ramadan, weekends, outages in/out of grace) — AC 7 | S | T5.1-07, T0.1-06 | M2 |
+| T5.1-18 | Tablet Today (D-100): timeline + entry/rationale detail two-pane on iPad and Android tablets via `useLayoutClass()` (F4.7 `T4.7-18`), drag/resize and accessibility actions unchanged, rotation keeps selection and an open draft; simulator/emulator screenshot baselines ar/en | M | T5.1-09, T4.7-18 | M2 |
 
 ---
 
@@ -388,7 +407,7 @@ screen.
    full content by default ("صباح الخير — البريف جاهز (2 دقيقة): 3 حاجات مهمة النهارده"), minimal per the setting
    (D-043). The brief is a **ritual push**: always reserved against the day's push budget (D-077, F4.3), sent to **all
    of the owner's devices**, and dismissing or opening it on one clears it from the others (D-078); it is not
-   a nudge, so the nudge window (D-079) does not gate it — its time is `brief_time`.
+   a nudge, so the nudge window (D-079) does not gate it — its time is `brief_time` (D-099).
 6. **Player.** Section chapters with live transcript highlight, speed 1×/1.25×/1.5×, skip section, background playback
    with lock-screen/notification controls (iOS/Android via `expo-audio` background mode (verify); web Media Session
    API; desktop via webview audio), resume position, "رد" mic button opening an agent conversation seeded with the
@@ -421,7 +440,10 @@ storage `t/{tenant_id}/tts/`, `ai_usage`.
 run (D-073); failure → repair → chain → template brief; budget `degraded` → cheaper chain, `capped` → template brief
 (D-026). `tts.speak` (L2 for the brief): seed `openai/gpt-audio-mini`, replaced by the winner of the T3.3-90 TTS
 bake-off (Azure, ElevenLabs and OpenRouter audio models, best Egyptian voice within budget; voice gender chosen
-there, D-025/D-034); failure or `capped` → text-only.
+there, D-025/D-034); failure or `capped` → text-only. **Cost rule (D-105):** the brief uses an in-envelope voice (one
+that fits the D-026 cap together with every other task); it moves to a premium voice only when a named cost lever
+(caching, batching, shorter scripts, a cheaper chain elsewhere) pays for the difference, recorded in 03-ai, and
+never silently exceeds D-026.
 
 **Edge cases.**
 - No plan yet (generation failed): brief uses the greedy plan (F5.1 fallback).
@@ -491,6 +513,7 @@ O-E5-02; provider is an engineering default, verified in T5.2-11); TTS providers
 | T5.2-11 | Weather section (D-042): opt-in toggle (default off), on-device GPS → city from the F5.6 dataset (coarse location permission, no network geocoder), only the city stored (`user_settings.location_city`) and sent; `WeatherProvider` interface + Open-Meteo adapter (verify terms, rate limits) + fake; omitted on failure; AC 8 | S | T5.2-02, T5.6-02 | M3 |
 | T5.2-12 | Widget / watch "play brief" entry points | S | F1.4, F1.5 | M5 |
 | T5.2-16 | Car-mode lite "شغّل البريف" entry + Siri / Google Assistant shortcut opening `dawwen://brief/today?autoplay=1` (D-066; verify App Intents / App Actions from Expo); listen-only car playback that skips the closing question and plays the bundled "رد لما توصل" clip (clip owned by `T1.9-03`; M5 enables the reply turn); AC 9 | S | T5.2-07, F1.9 | M2 |
+| T5.2-17 | Tablet brief player and Today brief card (D-100): readable-width player, transcript beside controls in expanded width, background playback unchanged; tablet screenshots ar/en; gender-neutral script check when `address_gender` is unset (D-101) | S | T5.2-07, T4.7-18 | M2 |
 | T5.2-13 | Eval: 30 brief fixtures + judge rubric + duration checks | M | T2.3-91, T5.2-03 | M2 |
 | T5.2-14 | Tests: unit (assembler, validator, template), integration (pipeline, cache, capped), E2E (push → offline play → reply) on iOS/Android/web/desktop | M | T5.2-07 | M2 |
 | T5.2-15 | Docs: help "Morning brief" (ar/en); ops note on brief timing metrics | S | T5.2-14 | M2 |
@@ -510,7 +533,7 @@ head into a capture, and see an honest one-line summary of the day.
 
 **Behavior.**
 1. **Trigger.** `nudge_rules.kind='day_close'` at `planning_prefs.close_day_time` (default 21:30) on days with a
-   committed or draft plan; manual from Today ("اقفل اليوم") or by voice. Skipped on weekend days without a plan.
+   committed or draft plan; manual from Today ("اقفل اليوم") or by voice. Skipped on owner-marked days off without a plan.
 2. **Steps.**
    1. **Wins:** items completed today (`userDay(completed_at)` = the plan's day, from any source) listed first
       ("خلصت 6 حاجات النهارده").
@@ -558,6 +581,8 @@ counted (hallucinated-reference rate = 0 in the eval, 03-ai §6.4); unparseable 
 needs no AI.
 
 **Edge cases.**
+- A date-only "النهارده" said after midnight and before Fajr (e.g. in the close-day voice answer or a check-in) resolves
+  to the end of the running user-day (the next Fajr), not to the new calendar date (D-114, consistent with D-037).
 - Owner closes the day at 01:00 (after midnight): the ritual closes the plan whose `period_start` =
   `userDay(now)`; under `day_rollover='fajr'` 01:00 still belongs to the previous day, so that plan is closed. Under
   `midnight`, if today's plan does not exist yet and yesterday's is still open, yesterday's is closed. No fixed
@@ -572,8 +597,8 @@ needs no AI.
 - Plan has zero unfinished entries: ritual shows wins + brain dump only.
 
 **Acceptance criteria.**
-1. Given 5 unfinished entries of a plan the owner accepted and "الباقي كله بكرة" on a Thursday with weekend
-   {Fri, Sat}, then all 5 have
+1. Given 5 unfinished entries of a plan the owner accepted and "الباقي كله بكرة" on a Thursday with the owner
+   having set days off {Fri, Sat} (under the D-097 all-days default the target is Friday), then all 5 have
    `scheduled_for` = Sunday, each has exactly one new `item_postponements` row (`source='close_day'`), no command
    wrote `postponed_count`, and one undo reverts all (the rows tombstoned, the count back to its old value).
 2. Given the voice answer "التقرير خلص والباقي على الحد ما عدا مكالمة البنك الغيها", then the preview shows: report →
@@ -1039,17 +1064,15 @@ desktop tray, watch.
 | T5.7-09 | Desktop: tray timer + global shortcut start/stop (Tauri) | S | T5.7-04, F1.8 | M5 |
 | T5.7-10 | Tests: unit (state machine, pauses), integration (sync conflict, suppression), E2E on iOS/Android/web/desktop | M | T5.7-06 | M2 |
 | T5.7-11 | Docs: help "Focus mode" (ar/en) | S | T5.7-10 | M2 |
+| T5.7-12 | Tablet focus screen and ritual/police sheets (D-100): centered readable-width layouts, sheets as popovers/dialogs on medium/expanded widths; tablet screenshots ar/en for close-the-day, police sheet and focus | S | T5.7-04, T5.3-05, T5.4-04, T4.7-18 | M2 |
 
 ---
 
 ## Open questions
 
 None open. Decided and removed: O-E5-01 → D-038 (religious features: one onboarding choice, on for the owner,
-editable per feature); O-E5-02 → D-042 (weather opt-in, city from device GPS, only the city stored/sent). Ritual
-pushes: the morning brief's default 08:00 lies outside the D-079 nudge window (09:00–22:00). Interim reading used in
-this file: the three rituals are not nudges, are reserved by D-077 and are scheduled at their own times
-(`brief_time`, `close_day_time`, weekly slot), so the nudge window does not gate them. Not yet an Open item in
-00-decisions.md: the question "are rituals outside the D-079 nudge window?" was returned to the plan owner for
-addition there (options: rituals are never gated by the window, recommended; or the 08:00 default moves inside it).
-Until the owner answers, this interim reading stands and F4.3 and F3.7 cite it, so all three docs agree that rituals
-are not gated by the nudge window.
+editable per feature); O-E5-02 → D-042 (weather opt-in, city from device GPS, only the city stored/sent). Rituals
+and the nudge window: **D-099** — the three rituals (morning brief 08:00, close-the-day, weekly review) fire at their
+own times (`brief_time`, `close_day_time`, weekly slot) and are never gated by the D-079 nudge window, which limits
+nudges only; they stay reserved against the push budget (D-077). Work week: **D-097** (all seven days are workdays,
+09:00–21:00 default, per-workspace overrides).

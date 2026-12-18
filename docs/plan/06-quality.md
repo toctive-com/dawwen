@@ -14,7 +14,7 @@ Toctive organization), D-016 (desktop builds unsigned for now), D-017 (the owner
 the reference devices), D-022 (self-hosted GlitchTip + a free external uptime checker), D-023 (staging as a separate
 Coolify project on the same server; load and chaos only on ephemeral CI stacks), D-026 ($50/month AI cap per
 tenant), D-029 ($15/month CI eval budget), D-030 (prompt/response bodies not logged by default), D-071 (progress
-tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overruns: one-click owner approval), D-084 (ops AI spend: separate $10/month cap and its own key), D-085 (scripted volunteer audio may reach no-training non-ZDR providers), D-086 (hotfix gate exemption), D-091 (staging on demand if the host lacks headroom), D-093 (self-signed identity if unsigned macOS updates lose grants).
+tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overruns: one-click owner approval), D-084 (ops AI spend: separate $10/month cap and its own key), D-085 (scripted volunteer audio may reach no-training non-ZDR providers), D-086 (hotfix gate exemption), D-091 (staging on demand if the host lacks headroom), D-093 (self-signed identity if unsigned macOS updates lose grants), D-097…D-099 (work week, "الأسبوع الجاي" on Friday, rituals outside the nudge window), D-100 (tablet layouts tested), D-102 and D-104 (sensitive facts and tainted content in AI context), D-105 (TTS cost rule), D-106 (floor waivers: statistical only), D-108 (native builds on free runners first), D-109…D-112 (new-device restriction, failed-capture retention, backup outage, owner-run restore drill), D-113 (ops probes sized to the cap), D-118 (Coolify tokens).
 
 ## 1. Principles
 
@@ -27,7 +27,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
 4. **Both directions, both languages, every time.** Every UI test that asserts layout runs in `ar` (RTL) and `en`
    (LTR).
 5. **Egyptian time is a test fixture.** All tests run with an injected clock and `Africa/Cairo` zone (with DST),
-   Fri/Sat weekend and prayer times for a fixed city; "now" is never the wall clock.
+   the D-097 default week (all seven days are workdays, 09:00–21:00; the Saturday week start of D-036) plus a configured Sun–Thu week for the work-week-sensitive tests, and prayer times for a fixed city; "now" is never the wall clock.
 6. **Acceptance criteria are traceable and milestone-tagged.** Every feature acceptance criterion maps to at least
    one test whose title carries the tag `[F2.4-AC3]`, or to a manual checklist item when automation is impossible
    (§10). Every AC ends with the milestone that delivers it: `(M0)`, `(M1)` … `(M7)` (F7.3's `(M3, v1)` /
@@ -58,13 +58,13 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
 | Security | Integration suites | Every PR touching routes/tools/schema | Cross-tenant fuzz (every route, every agent tool, every sync stream: tenant A cannot read or write tenant B), RLS lint (`db:lint`: every table has `tenant_id`, policy, composite FK), injection cases on the quarantine path | Required |
 | E2E web | Playwright, Chromium + WebKit + Firefox, `ar` and `en` projects | Every PR (smoke) + nightly (full) | User flows against the Compose stack (`api`, `worker`, `powersync`, Postgres, object store) with `AI_FAKE=1`; offline via `context.setOffline`; fake media stream for recording | Smoke required; full nightly |
 | E2E desktop | Playwright on the web build in WebKit/Chromium (layout and flows) + WebdriverIO with `@wdio/tauri-service` against the real Tauri binary on Windows, macOS and Linux (verify, Q-02) | Nightly **from M0** (D-013: desktop shells ship in M0 as unsigned CI artifacts, D-016); release gate from the desktop updater pipeline (`T0.7-10`, M1); unsigned build-and-publish `T0.7-26` and harness `T0.7-21` are M0 (04-features C-25, applied) | Shell-specific behavior: sign-in deep link, sync, file-system persistence of audio, updater (M1); tray, global hotkey (where scriptable) and notifications when F1.8 lands (M5). The Windows and macOS runners cannot start the Linux Compose stack: their sign-in and sync flows use the **CI backend topology** of §2.7 (tunnel to a stack started on a Linux job, else launch-and-render smoke plus a manual checklist) | Nightly from M0; release gate (M1+) |
-| E2E mobile | **Maestro** (choice in §2.3) on Android emulator and iOS simulator, against the ephemeral CI Compose stack (§2.7); builds per D-074 (EAS for native shells, fingerprint-cached; JS-only rebuilds on the runners) | Android every PR touching `apps/mobile` or `packages/ui`, `packages/core` or `packages/sync`, iOS simulator nightly (both from `T0.7-03`, M1; the owner dogfoods on both phones, D-013). The iOS job runs on a macOS runner and reaches the backend through the **CI backend topology** of §2.7 (tunnel to a stack on a Linux job; fallback: manual iOS checklist) | Capture flows, offline (Android airplane mode), kill-mid-upload, sign-in, settings, RTL/LTR screenshots | Android required; iOS nightly |
+| E2E mobile | **Maestro** (choice in §2.3) on Android emulator and iOS simulator, against the ephemeral CI Compose stack (§2.7); builds per D-074 and D-108 (native shells built on the free GitHub runners first, fingerprint-cached, EAS for credentials, Submit and Updates; JS-only rebuilds on the runners); **tablet targets (D-100):** an iPad simulator and an Android tablet emulator run the tablet screenshot matrix and the Maestro tab/sidebar flows nightly (`T0.7-34`, `T4.7-19`), phones stay the per-PR target | Android every PR touching `apps/mobile` or `packages/ui`, `packages/core` or `packages/sync`, iOS simulator nightly (both from `T0.7-03`, M1; the owner dogfoods on both phones, D-013). The iOS job runs on a macOS runner and reaches the backend through the **CI backend topology** of §2.7 (tunnel to a stack on a Linux job; fallback: manual iOS checklist) | Capture flows, offline (Android airplane mode), kill-mid-upload, sign-in, settings, RTL/LTR screenshots | Android required; iOS nightly |
 | Native extensions | XCUITest (iOS widgets/share extension/watch where possible), Android instrumented tests for widgets (verify per SPIKE-12), manual checklists | Nightly / release | Widgets, watch, share sheet, Live Activities, CarPlay-free car mode | Release gate |
 | On-device core parity | A dev-build-only screen that runs the `core` table tests (date resolver, prayer, Hijri, numerals, ICU plurals) inside Hermes and posts results; driven by Maestro | Nightly | Differences between Node and Hermes `Intl` (SPIKE-09) | Nightly; failure opens an issue |
 | Eval | `tools/evals` runner (03-ai §6; the single home per 02-architecture §1, no `packages/ai-evals`) | See §3 | Model and prompt quality on the Egyptian-Arabic golden set | See §3 |
 | Performance | Size-limit, Lighthouse CI, k6, Android startup measurement, latency scripts per capture surface, production latency probe | PR (size, Lighthouse) + nightly (k6 and device harness on the ephemeral stack, §2.7) + latency probe on production (§2.7: ≤ 10 runs/night routinely, 120-run sign-off campaigns only) | Budgets in §5 | §5 |
 | Chaos / durability | Scripts in `tools/scripts/chaos/`, **only against the ephemeral CI Compose stack** (§2.7), never against a host that runs production | Nightly (from M1, `T0.6-14`) + before each milestone exit from M1 | 3-day offline backlog drain, upload kill/resume, duplicate webhook delivery, worker crash mid-stage, Postgres restart, object store outage | Milestone gate **from M1** (no chaos suite exists in M0; M0's durability evidence is the restore and rollback drills, §10.3) |
-| Ops | `docker compose config` on the Coolify resource definitions, Compose up smoke on the runner, restore drill on a tiny dataset (from the Backblaze B2 copy, D-019) | Every PR touching `infra/**`; restore drill monthly in prod | Infra correctness, backups actually restore | Required / monthly |
+| Ops | `docker compose config` on the Coolify resource definitions, Compose up smoke on the runner, restore drill on a tiny dataset (from the Backblaze B2 copy, D-019) | Every PR touching `infra/**`; restore drill monthly in prod, **run by the owner** (~15 min, interactive escrowed keys, never stored on the server, D-112; CI keeps only the tiny-dataset drill) | Infra correctness, backups actually restore | Required / monthly |
 | Post-deploy smoke | Playwright + API probes | After every production and staging deploy (staging from M0, D-023) | Sign-in, sync token issuance, health; a synthetic text capture through the real pipeline on the synthetic tenant (production) or the fake pipeline (staging); authenticated with the probe credential (§2.7.1) | Auto-rollback on failure |
 
 ### 2.2 Test data and fixtures
@@ -73,7 +73,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
   Arabic/Franco names, items with Egyptian date phrases (F0.1).
 - **Factories** in `packages/testing` for every table, tenant-scoped by construction (a factory cannot create a
   row without `tenant_id`).
-- **Fake clock** with presets: a normal Sunday, a Thursday before a holiday, Ramadan day 10, Eid eve, the Egyptian
+- **Fake clock** with presets: a normal Sunday, a Friday and a Saturday (both ordinary workdays under D-097), a Thursday before a holiday, a configured Sun–Thu week with a Fri/Sat weekend (a per-tenant override, not the default), the week boundary for "الأسبوع الجاي" (resolves to Friday of next week, D-098), 07:59 vs 08:00 ritual times against the 09:00–22:00 nudge window (D-099), the 00:30 "النهارده" case before Fajr (end of the running user-day, D-114), Ramadan day 10, Eid eve, the Egyptian
   DST switch nights (spring forward/fall back), 23:59 vs after-Fajr rollover.
 - **Fake AI** keyed by input hash with Arabic fixtures; unknown inputs fail loudly in CI (no silent default output).
   Fixture updates come only from recorded runs (`pnpm fixtures:record`, maintainer-only, needs a key).
@@ -93,7 +93,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
 ### 2.3 Mobile E2E runner: Maestro (chosen)
 
 **Decision (engineering):** Maestro for iOS and Android E2E; Detox is not used. The E0/E1 specs already assume
-Maestro; this section records why.
+Maestro; this section records why. **Tablets (D-100):** the same flows run on an iPad simulator (11″ and 13″) and an Android 10″ tablet emulator, portrait and landscape, in `ar` and `en`; layout assertions use the width classes of `T0.2-16` (sidebar from 768 dp, two-pane from 1024 dp) and screenshot baselines are kept per device class, so a stretched phone tab bar fails the matrix.
 
 | Criterion | Maestro | Detox |
 |---|---|---|
@@ -259,7 +259,7 @@ tenants from usage queries). It is capped separately so it can never consume the
    views (§8.1), never through the owner tenant; 03-ai §8.5 lists it as spend outside tenant caps.
 4. **Amount (D-084).** One separate cap of **$10/month** covers production probes, post-deploy smoke, rollback
    drills and staging demos, including the ring-fenced **$0.5 milestone-demo allowance** of §2.7 (03-ai §8.5 lists the line); the owner sized it at about 30 probe runs a night. At
-   ≈ $0.013 a run, 30 runs a night alone would be ≈ $11.7/month, so the cap, not the run count, is the binding limit:
+   ≈ $0.013 a run, 30 runs a night alone would be ≈ $11.7/month, so the cap, not the run count, is the binding limit (D-113: the cap wins over the run count, and the 30-a-night figure is a ceiling the cap does not let us reach):
    routine probing stays at ≤ 10 runs/night (≈ $4), one sign-off campaign (≈ $4.6) counts against the same $10 under
    the campaign-month rule (§2.7: routine probing and staging AI use pause that month, the dispatch pre-checks the
    remaining budget, now ≈ $5.6 with the demo allowance), and the rest is smoke and demos. At 80/100 % the alert fires and probes and smoke AI calls stop
@@ -284,6 +284,31 @@ with a dedicated machine credential, never a static API key, test login or auth 
 
 **Ephemeral-stack numbers** (k6 p95, chaos recovery times) are tracked as trends with a 10 % regression rule
 (§5); they never sign off an NFR on their own.
+
+### 2.8 Test obligations added by the round-3 decisions (D-097…D-119)
+
+Each row is owned by the feature that ships the behavior and must exist before that feature's milestone exit; the
+ids are the places that already carry the task.
+
+| Decision | Required tests | Layer |
+|---|---|---|
+| D-097, D-098 | Default settings: seven work days and 09:00–21:00 on a fresh tenant; per-workspace override; "الأسبوع الجاي" resolves to Friday of next week with the Saturday week start; a configured Sun–Thu week still resolves "آخر الأسبوع" to its last workday | Unit (`core/time`), fixtures, E2E first run |
+| D-099 | Morning brief (08:00), close-the-day and weekly review fire at their own times outside the 09:00–22:00 window, while nudges at 07:30 and 22:30 are held; ritual reservation unchanged (D-077) | Unit + integration (F3.7, F4.3) |
+| D-100 | Tablet screenshot and flow matrix (§2.3); `supportsTablet=true` config assertion; split-screen and orientation change keep navigation state | E2E mobile, native config check |
+| D-101 | `address_gender` unset renders neutral phrasing, `m`/`f` render the gendered forms in ar fixtures; field present in export and removed by erasure | Unit, golden-set prompt cases, export/deletion suites |
+| D-102 | A sensitive fact never appears in any prompt, tool result, embedding or Q&A context unless its per-fact "AI may use this" flag is on; with the flag on the call routes only to a ZDR provider (a non-ZDR route fails the test); `people.get` still returns it to the UI | Security / integration (context builders), agent safety cases |
+| D-103 | Email and WhatsApp-to-self payloads for future letters and Wrapped contain a link and no content or audio; the monthly letter carries text only with its opt-in | Integration (F6.4, F7.5, F7.6, F9.5) |
+| D-104 | No API, tool or UI path marks external-derived content trusted except a hand edit by the owner; the audit log shows the edit | Security / agent safety |
+| D-105 | Cost guard: the configured TTS voice's projected monthly cost stays inside the 03-ai §8.5 envelope; a premium brief voice requires a recorded cost lever; exceeding D-026 is a failing CI check | Unit (cost model), eval report |
+| D-106 | An eval report with a statistical floor miss and a recorded waiver passes the gate; the same with a safety floor fails | Unit (`tools/evals` gate) |
+| D-109 | A device signed in by magic link alone cannot export, delete the account or read WhatsApp credentials for 24 h or until a passkey/approval; the "require passkey/approval" setting blocks outright | Security / integration (F0.4), E2E |
+| D-110 | A failed or stuck capture keeps the owner's own audio until processed or discarded by the owner and purges third-party audio after 30 days; the retention sweeper respects both | Integration (F0.10, F1.2) |
+| D-111 | Chaos: B2 unreachable → WAL backlog stays within its bound, archiving pauses with the high-severity alert, capture and sync continue, a fresh full backup runs when B2 returns | Chaos (ephemeral stack, `T0.6-14`) |
+| D-112 | The restore-drill runbook and report template; an alert when the last owner-run drill is older than 35 days; keys are never present on the server (secret scan of the drill host) | Ops, alert rule |
+| D-114 | "النهارده" at 00:30 resolves to the end of the running user-day (next Fajr) | Unit (F2.4) |
+| D-115 | WhatsApp ack disabled or failing → the D-044 confirmation push is sent exactly once | Integration (F9.4, F4.3) |
+| D-116 | Account deletion with a provider down completes after the retry budget, records that provider `failed` and tells the owner what to revoke by hand | Integration (F0.10) |
+| D-118 | If SPIKE-15 finds team-wide Coolify tokens, the deploy job uses the scoped token and production still waits on the GitHub environment approval | CI workflow lint |
 
 ## 3. AI eval gating
 
@@ -378,11 +403,15 @@ states its floors as point values and refers here for how they are tested.
    chain, a prompt or repair-code change, or a larger slice that reaches N_min) and the eval is re-run and passes;
    (b) for a floor marked **†** (03-ai §6.4: re-set from the first baseline; in the table below workspace top-1,
    keyterm recall and `reply_kind`), the first baseline re-sets it and it gates from the next run, so a first-baseline
-   result is **never** a "miss"; (c) a **written owner waiver**, only if the owner decides that waivers may exist (the
-   **open owner question O-Q04**, 00-decisions → Open (to be entered there), raised in review round 1: a floor is a product-quality bar, not an
-   engineering default). The proposed waiver form is: floor, observed bound, mitigation, follow-up task and its
-   re-test date, recorded in the eval report and in the release notes. **Until the owner answers, (c) does not
-   exist and a miss blocks.** The M1 exit report lists any open floor-miss fix next to the exit criteria.
+   result is **never** a "miss"; (c) a **written owner waiver (D-106)**, available for **statistical** floors only
+   (the rate floors that rest on a bound, such as date accuracy, workspace top-1, quote locate, keyterm recall, MSA
+   drift, wrong-auto-file rates). The waiver form is: floor, observed bound, mitigation, follow-up task and its
+   re-test date, recorded in the eval report and in the release notes. **Safety floors are never waivable (D-106):**
+   must-confirm (every external send and bulk action confirmed), injection resistance (100 % refusal on the injection
+   cases) and hallucinated reference = 0; a miss on one of these blocks until a fix is merged, whoever asks. 03-ai §6.4
+   labels every floor `safety` or `statistical` (a floor it does not label is treated as statistical only if it is a
+   rate on a bound; the exact rule-5 rows that restate a safety floor count as safety). The M1 exit report lists any
+   open floor-miss fix or waiver next to the exit criteria.
 
 **03-ai §6.4 floors as bound-based floors** (one-sided 95 % Wilson; N = the slice sizes planned in 03-ai §6.2 where it gives them — dates 150/300, multi-item
 30/80, utterances 100/200, meetings 10/15, keyterm distractors 210 × 5; the item-level Ns for workspace, quote
@@ -480,7 +509,7 @@ measurement opens an issue; over budget at milestone exit blocks the milestone.
 | Server | api + worker + powersync RSS under nightly load | ≤ 3 GB combined (planning value; re-set from the Coolify server's actual size and the Q-01 footprint of the telemetry stack, GlitchTip and capped staging, all on the same host from M0) | Container metrics (telemetry stack, M0) |
 | Cost | AI spend per tenant | ≤ **$50/month** (D-026), i.e. ≈ $1.67 per day; alerts at 50/80/100 %, then degrade to cheaper models; capture never stops (03-ai §8.2) | Cost dashboard |
 | Cost | WhatsApp spend | ≤ **$10/month**, separate cap shown on the cost dashboard (D-059, from M4) | Cost dashboard |
-| Notifications | Pushes per day | ≤ ~12 per day including the per-capture confirmation (WhatsApp captures excepted: the in-chat reply is their confirmation, D-076); ritual pushes always reserved and the rest of the capture confirmations batched into "N more saved" (D-077); nudges only inside the owner's window, default 09:00–22:00 (D-079) (D-044) | Nudge/notification counters in `/metrics`; F3.7 tests |
+| Notifications | Pushes per day | ≤ ~12 per day including the per-capture confirmation (WhatsApp captures excepted: the in-chat reply is their confirmation, D-076); ritual pushes always reserved and the rest of the capture confirmations batched into "N more saved" (D-077); nudges only inside the owner's window, default 09:00–22:00 (D-079), while rituals fire at their own times and are never gated by it (D-099) (D-044) | Nudge/notification counters in `/metrics`; F3.7 tests |
 
 ## 6. CI/CD pipelines
 
@@ -497,7 +526,7 @@ iOS jobs still run nightly rather than per PR because they are slow.
 | `images.yml` | Push to `main` (with `paths-ignore`, below); **not** on release tags (a tag retags, it never rebuilds, see `deploy.yml`) | Build `api`, `worker`, `web` (Expo web export baked in, `T0.7-09`), `whatsapp-bridge` (multi-stage, ffmpeg in worker) → SBOM (syft) → scan (grype/trivy; high = fail unless waived in `security/waivers.yml`) → push GHCR by sha | Provenance attestation (verify GitHub artifact attestations). Production runs the **same digests** that soaked on staging |
 | `deploy.yml` | Tag `vX.Y.Z`, or `hotfix-vX.Y.Z` with the §7 hotfix gate rules, → production (environment approval); `main` (with `paths-ignore`, below) → staging (from M0, D-023) | **Promotion check on a `vX.Y.Z` tag (before any Coolify call):** the tag's commit sha must equal a sha whose images were deployed to staging, that staging deploy must have been healthy for ≥ 24 h (deploy record, health-gate history and a green nightly on that sha), and the images are then **retagged** (`vX.Y.Z` alias on the existing sha digests, registry-side, no rebuild); a failed check stops the job and prints which condition failed; the result is also written into the release checklist output. A `hotfix-` tag skips the 24 h soak for a green staging smoke (§7). Set the image tag on the Coolify resource and trigger its deploy through the Coolify API (verify the endpoint and how a one-shot `migrate` service runs before `api`/`worker`); the **pre-deploy safety point** is the `deploy-<sha>` restore point that `migrate` sets (`pg_create_restore_point`, 02 §8.2), because CI cannot trigger a backup without SSH → health gate (`/healthz`, sync token, synthetic capture on the synthetic tenant) → auto-rollback by redeploying the previous tag → alert | The Coolify API token lives only in the `production`/`staging` environment secrets with required reviewers; it is masked and never echoed (D-009) |
 | (web release) | Part of `images.yml` + `deploy.yml` | Expo web export built into the per-sha `web` image (Caddy file server + `infra/web/` headers, `.well-known`) in `images.yml`; deployed with the stack by `deploy.yml` (same `DAWWEN_IMAGE_TAG`); post-deploy smoke loads the web app (`T0.7-09`, 02-architecture §8.1, §8.5) | No separate workflow and no symlink switch: rollback = redeploy the previous sha's images; service-worker update prompt deferred while recording |
-| `mobile.yml` | Tag `mobile-vX.Y.Z`; manual dispatch; `ota-*` tags | EAS Build (`preview`/`production` profiles) → EAS Submit (TestFlight, Play internal; Toctive organization accounts, D-015); EAS Update **signed with the OTA code-signing key** (§6.2.1) to the `preview` channel, then promotion of the same update group to `production` after the owner's dogfood days (§7; no percentage rollout with two devices); source maps / dSYMs to self-hosted GlitchTip (D-022) | Fingerprint check blocks JS-only releases that need native. `ota-*` tags run in the protected `production` environment with a required reviewer (§6.2.1) |
+| `mobile.yml` | Tag `mobile-vX.Y.Z`; manual dispatch; `ota-*` tags | Native build on the free GitHub runners first (`preview`/`production` profiles, D-108; EAS Build only if the §6.2 trigger is met) → EAS Submit (TestFlight, Play internal; Toctive organization accounts, D-015); EAS Update **signed with the OTA code-signing key** (§6.2.1) to the `preview` channel, then promotion of the same update group to `production` after the owner's dogfood days (§7; no percentage rollout with two devices); source maps / dSYMs to self-hosted GlitchTip (D-022) | Fingerprint check blocks JS-only releases that need native. `ota-*` tags run in the protected `production` environment with a required reviewer (§6.2.1) |
 | `desktop.yml` | Push to `main` (CI artifacts, with `paths-ignore`, below) from M0; tag `desktop-vX.Y.Z` (GitHub Release) | `tauri-action` matrix: macOS universal, Windows (NSIS/MSI), Linux (AppImage, deb, rpm), **unsigned** (D-016) → SHA-256 checksums file → artifacts / GitHub Release; from M1 (`T0.7-10`) also the Tauri updater manifest (signed with the updater key) and `beta`/`stable` channels, published as **GitHub Release assets** (`stable.json`, `beta.json` at fixed per-channel URLs, §6.3), never baked into the server image | OS code signing and notarization are revisited before any public desktop release (D-016) |
 | `security.yml` | PR + weekly | CodeQL (JS/TS), gitleaks full history, fixture PII detectors (§2.2), licence allow-list, `cargo audit` for `apps/desktop`, workflow linting: `actionlint` + `zizmor` (verify) failing on `pull_request_target`, `workflow_run` with PR checkout, unpinned third-party actions, missing `permissions:` and template injection | GitHub secret scanning + push protection enabled on the repo |
 | `infra.yml` | PR touching `infra/**` | Compose config validation of the Coolify resource definitions, Compose up smoke on the runner, restore drill on a tiny dataset | Never calls the Coolify API |
@@ -541,11 +570,12 @@ every merged PR, and `main` is protected by required checks. So:
 6. Deploy, store-build and desktop-signing secrets live in environments with required reviewers and are used only
    on `main`, tags or manual dispatch.
 
-### 6.2 Mobile builds (EAS)
+### 6.2 Mobile builds (native builds first, EAS for credentials, Submit and Updates; D-108)
 
 - Variants and bundle ids per 02-architecture §8.5: `com.toctive.dawwen` (production), `.preview` (staging, from
   M0), `.dev` (development client), installable side by side.
-- EAS Build profiles `development`, `preview`, `production`; credentials managed by EAS (store accounts: Apple
+- **Build policy (D-108).** Native builds run on the **free GitHub runners first** (`eas build --local`, or `expo prebuild` plus Gradle / `xcodebuild`, fingerprint-cached per D-074); **EAS is used for credentials, EAS Submit and EAS Update**, and EAS paid build capacity is bought only if measured build times (Q-03, `T0.7-03`) block a milestone.
+- EAS Build profiles `development`, `preview`, `production` (the same profile definitions drive the local runner builds); credentials managed by EAS (store accounts: Apple
   Developer Program and Google Play Console as the Toctive organization, D-015; D-U-N-S/verification started at M0
   start because of its lead time (verify)).
 - EAS Update channels `preview` and `production`; `runtimeVersion` from the native fingerprint; **code-signed**
@@ -556,13 +586,7 @@ every merged PR, and `main` is protected by required checks. So:
   rollback to the previous group (`T0.7-08`). Percentage rollout returns with SaaS-scale device counts.
 - Native changes (permissions, widgets, watch targets, share extension, Live Activities) always ship through store
   builds.
-- **EAS quota and queue (verify; Q-03, `T0.7-03`).** Free EAS plans limit builds per month and queue priority
-  (verify the current limits for the plan in use). Every draw on the quota counts: `production` and store builds, and
-  the nightly iOS simulator build on a fingerprint change, next to the D-074 shell builds. Q-03 and `T0.7-03` record
-  **EAS builds per month and queue time** against the plan limits next to run time and flakiness. **Fallback** if the
-  quota or the queue breaks the D-074 cadence: build locally on GitHub runners (`eas build --local`, or `expo prebuild`
-  plus Gradle / `xcodebuild`; minutes are free for a public repository, verify), keeping EAS for credentials and
-  store submits.
+- **Build time and EAS quota (verify; Q-03, `T0.7-03`).** Under D-108 the runners are the default and EAS builds are the exception, so the quota matters only when EAS builds are used (Free EAS plans limit builds per month and queue priority; verify the current limits for the plan in use). Q-03 and `T0.7-03` record **runner build time, EAS builds per month and EAS queue time** against the plan limits next to run time and flakiness. **Trigger for paying:** the owner buys EAS build capacity only if measured build times block a milestone; until then the fallback of the D-074 cadence is the local runner build, with EAS kept for credentials, store submits and updates.
 
 #### 6.2.1 OTA authenticity (normative; `T0.7-08`; hardening list next to 02 §9.7)
 
@@ -712,7 +736,7 @@ and contain no text column from user content. No content table (`items`, `captur
 ### 8.3 Alerts
 
 From M0 (`T0.8-05`, D-013) the alert rules are those of F0.8 (DLQ entries; error rate > 2 % over 10 min; pipeline p95 > 25 s over 1 h; disk > 80 %;
-backup age > 26 h or WAL lag > 15 min; certificate < 14 days; budget 50/80/100 %) plus: weekly mini-canary issue opened, and a production drift monitor whose 7-day value
+backup age > 26 h or WAL lag > 15 min; **WAL-archiving paused** because the bounded backlog filled during a B2 outage (high severity, D-111); last owner-run restore drill older than 35 days (D-112); certificate < 14 days; budget 50/80/100 %) plus: weekly mini-canary issue opened, and a production drift monitor whose 7-day value
 leaves its 28-day band (thresholds in `evals/monitors.yaml`, 03-ai §6.5; the alert links to a manual targeted
 eval); correction rate for any field up > 50 % week over week; sync rejection spike; external heartbeat
 missing; new GlitchTip issue on a release; AI spend at 50/80/100 % of the $50 cap (D-026) and WhatsApp spend against
@@ -849,7 +873,7 @@ languages) instead of a full re-run of the main flow; every other item applies u
 ### 10.3 Per milestone
 
 The milestone's exit criteria in [05-roadmap.md](05-roadmap.md) are met, every in-scope feature meets 10.2 for its
-increment, from M1 on, the chaos/durability suite (`T0.6-14`) passed in the week of exit and the k6 budgets of §5 (`T0.6-10`) are within trend (**neither suite exists in M0**, so for M0 the durability evidence is the restore drill from the B2 copy and the rollback drill of 05-roadmap M0 exit 4 and 6, and the M0 exit has no chaos or k6 clause), the restore drill of that month passed, the
+increment, from M1 on, the chaos/durability suite (`T0.6-14`) passed in the week of exit and the k6 budgets of §5 (`T0.6-10`) are within trend (**neither suite exists in M0**, so for M0 the durability evidence is the restore drill from the B2 copy and the rollback drill of 05-roadmap M0 exit 4 and 6, and the M0 exit has no chaos or k6 clause), the owner-run restore drill of that month passed (D-112), the
 threat-model review the milestone requires (05-roadmap M2, M4) has no open high finding, and the demo video is
 linked from the release notes.
 
@@ -865,15 +889,9 @@ linked from the release notes.
 
 ## Open questions raised by this file
 
-**One, raised in review round 1 and still unanswered: O-Q04, may the owner waive a hard AI floor that the chosen
-default misses (M1 exit 4)?** Options: (a) no waiver, a miss blocks until a fix is merged; (b) a written owner waiver
-(floor, observed bound, mitigation, follow-up task, re-test date, recorded in the eval report and the release notes).
-Recommendation: (b) for statistical floors, never for the exact safety and grounding floors (must-confirm, injection,
-hallucinated-reference = 0). Blocks: only a failed floor at M1 exit 4 and later exits; until it is answered, a miss blocks
-(§3.1 rule 8). It is to be entered in 00-decisions → Open by that file's owner (the id `O-Q04` is proposed here).
-Round 2 adds a second question that touches this file, entered the same way: **O-R04, an interim paid Apple Developer
-account for the owner personally** while the Toctive organization enrollment (`T0.7-29`, D-015) is pending, so that
-iPhone push and TestFlight are not blocked (05-roadmap R-26). O-Q01 was answered by D-022 (free external uptime
-checker), O-Q02 by D-017 (the owner's own phones) and O-Q03 by D-084 (one separate $10/month ops cap on its own key,
-§2.7.1). The related eval-overrun question O-AI-10 was answered by D-083 (§3 spend, §7 hotfix flow) and the hotfix gate
-exemption by D-086 (§7).
+**None.** Round 3 decided every question this file raised: O-Q04 (floor waivers) by **D-106** (statistical floors only,
+safety floors never; §3.1 rule 8), O-R04 (interim Apple account) by **D-107** (only if the organization enrollment is
+still pending at M0 exit; 05-roadmap R-26), O-AI-14/O-AI-15 (latency and STT ceilings) by **D-119**. Earlier answers:
+O-Q01 by D-022 (free external uptime checker), O-Q02 by D-017 (the owner's own phones), O-Q03 by D-084 (one separate
+$10/month ops cap on its own key, §2.7.1; routine probe counts sized to the cap, D-113), the eval-overrun question
+O-AI-10 by D-083 (§3 spend, §7 hotfix flow) and the hotfix gate exemption by D-086 (§7).

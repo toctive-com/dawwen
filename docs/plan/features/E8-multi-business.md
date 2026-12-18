@@ -13,10 +13,12 @@ Cross-cutting rules for every feature in this epic:
   windows, capacity weeks) comes from `core/time/period.ts` (T6.1-02) using `time_prefs.week_start` (02 §2.14.2;
   default `6` = Saturday, D-036; a setting) in the user's zone (default `Africa/Cairo`). The weekly review defaults to
   Friday (D-039), the last day of a Saturday-start week.
-  Workdays come from `time_prefs.weekend_days` (default `{5,6}` = Fri/Sat) plus `calendar_overrides` via
-  `core/calendar/daysOff.ts` (T7.2-02). **First workday** = the first day of the week not in `weekend_days` (Sunday
-  with the defaults; Saturday for a business that works Saturdays). E8 never hard-codes Saturday, Sunday or
-  Friday; examples below use the defaults. A workspace with its own `workspaces.timezone` is compared in UTC
+  Workdays come from the `time_prefs` work-week setting (`weekend_days` in 02 §2.14.2) plus `calendar_overrides` via
+  `core/calendar/daysOff.ts` (T7.2-02). **Every day is a workday by default (D-097):** the default days-off set is
+  empty, default work hours are 09:00-21:00, both editable in onboarding, and a workspace may override them;
+  future tenants pick their own week in onboarding. **First workday** = the first day of the week not in the
+  days-off set (Saturday with the defaults; Sunday for someone who takes Fri/Sat off). E8 never hard-codes Saturday,
+  Sunday or Friday; examples below use the defaults and name the days-off case explicitly. A workspace with its own `workspaces.timezone` is compared in UTC
   instants, displayed in the user's zone. Work hours are `time_prefs.work_hours` and the default task estimate is
   `planning_prefs.default_estimate_min` (02 §2.14.2, E5); E8 defines no settings of its own except
   `portfolio_prefs`.
@@ -36,11 +38,24 @@ Cross-cutting rules for every feature in this epic:
   one person at a time (D-051). Erasing a person (D-053) is honoured by every E8 table (see the edge cases of F8.3
   and F8.4).
 - **Notifications.** E8 pushes count toward the moderate volume (≤ ~12 pushes/day, D-044), nudges fire only inside
-  the owner's nudge windows (default 09:00–22:00 every day, editable, D-079), and pushes show full content unless
+  the owner's nudge windows (default 09:00–22:00 every day, editable, D-079; rituals fire at their own times and
+  are not gated by the window, D-099), and pushes show full content unless
   the owner switched to minimal (D-043). Reminders, nudges and rituals (conflict and overdue-delegation nudges
   included) go to **all** the owner's devices and dismissing one clears the others; capture confirmations (the
   meeting "ready" push) go only to the capturing device (D-078). On heavy days ritual pushes stay reserved and
   other pushes may be batched into one "N more" push or shown silently in-app (D-077; rule owned by F3.7).
+- **Sensitive facts and address form.** Sensitive person facts (health/religion/politics, D-090) are excluded from every
+  E8 prompt (`detect.conflicts`, `pulse.business`, `summarize.meeting` context, follow-up drafts) unless the owner
+  opted that specific fact in ("AI may use this", ZDR providers only; D-102); E8 context builders read people through
+  the shared AI-context filter, never the raw facts table. Owner-facing copy (nudges, summaries, pulse bullets) uses
+  `user_settings.address_gender` when set and gender-neutral phrasing when unset (D-101, 03-ai prompt rule); it is
+  part of export and erasure.
+- **Trust.** Items derived from external content (meeting audio, delegate replies) are never trusted through a
+  "trust this" button: there is none at launch (D-104). They become trusted only by a hand edit of the item; E8
+  adds no shortcut.
+- **Tablets are first-class (D-100).** Native iPad and Android-tablet layouts (adaptive two-pane) are part of the
+  platform set (D-013); every E8 screen has a tablet layout and tablet E2E/visual coverage (T8.1-07, T8.1-12,
+  T8.2-08, T8.3-09, T8.4-22, T8.5-06).
 - **Model outputs never carry raw ids or offsets (03-ai §5.3).** Every E8 prompt lists entities as per-request
   handles (`W<n>` workspace, `P<n>` person, `G<n>` goal, `I<n>` item, `D<n>` delegation, plus the task-specific
   handles defined in F8.2/F8.4); code maps handles to UUIDs and drops unknown ones. Quotes are verbatim `source_quote`
@@ -92,13 +107,15 @@ below are a reading aid and 02 is authoritative. No pending schema proposals rem
   ("حسن بقاله 4 أيام"); tapping opens `dawwen://people?filter=waiting` filtered to that workspace.
 - **Time split** strip: horizontal stacked bar of this week's `time_entries` by workspace vs target shares; in
   Arabic the bar fills from the right.
-- **Upcoming deadlines** (next 14 days) timeline across workspaces; days off (`weekend_days` + overrides) shaded;
+- **Upcoming deadlines** (next 14 days) timeline across workspaces; days off (the days-off set + overrides; none by
+  default, D-097) shaded;
   Ramadan days marked where the 02 §2.7 `core/calendar` predicate says Ramadan mode is active on that date
   (`religious_features_enabled` ∧ `religious_prefs.ramadan_mode ≠ off` ∧ (`on` ∨ a `ramadan` `calendar_overrides`
   row covers the date)); `seasons` are never read for Ramadan. Before T7.2-01 (M3) the predicate uses the
   computed-only stub provider (T2.4-05).
 - **Filters:** include/exclude workspaces (persisted in `user_settings.portfolio_prefs`, 02 §2.14.2), "hide
-  Personal during work hours" (uses `time_prefs.work_hours` and the workdays from `time_prefs.weekend_days`),
+  Personal during work hours" (uses `time_prefs.work_hours`, default 09:00-21:00 every day, and the workdays from the
+  days-off set; D-097),
   priority ≥ P2 only. The workspace predicate lives in `core/portfolio/scope.ts` so Today at scope "كل الشركات" can
   apply the same `hidden_workspace_ids` / hide-Personal rule (F4.7 must call it — not owned here); F8.1 never
   filters Today itself.
@@ -106,7 +123,8 @@ below are a reading aid and 02 is authoritative. No pending schema proposals rem
 - **Offline:** every number is computed locally from synced tables (`sync/client` SQL); no server call. Pulse
   narratives and conflict explanations show the last synced version with a timestamp.
 - **Layouts:** phone = the "النهارده لكل الشركات" row, then a vertical card list + segmented tabs (Cards /
-  Deadlines); tablet/web/desktop ≥ 1024 px = card grid (2–3 columns) beside the deadlines timeline and time split;
+  Deadlines); native tablet (iPad, Android tablet, both orientations and split-screen widths), web and desktop ≥ 1024 px
+  = card grid (2–3 columns) beside the deadlines timeline and time split as an adaptive two-pane (D-100);
   desktop tray menu shows the overdue total (M5, with F1.8).
 - Empty state for a single workspace: explains the view and offers "add another business" (F4.1).
 - Performance: first render < 300 ms with 5 workspaces × 2,000 open items on a mid-range Android device.
@@ -144,8 +162,9 @@ when the user asked by voice.
 4. Given the UI language is Arabic, the card grid flows right-to-left, the time bar fills from the right, and
    numerals follow the numerals setting: Western digits with the default (D-062), Arabic-Indic after switching. (M3)
 5. Given "hide Personal during work hours" is on and now is inside `time_prefs.work_hours` on a workday, the
-   Personal card and its deadline rows are hidden and `core/portfolio/scope.ts` excludes Personal; on a day in
-   `time_prefs.weekend_days` (Friday with the defaults) they are shown. (M3)
+   Personal card and its deadline rows are hidden and `core/portfolio/scope.ts` excludes Personal; with the defaults
+   (every day a workday, 09:00-21:00, D-097) that includes Friday, and on a day the owner marked as a day off, or
+   outside the work hours, they are shown. (M3)
 6. When the agent is asked "إيه الوضع في كل الشركات؟", it calls `portfolio.summary` once and its answer mentions
    every non-hidden workspace by name. Verified two ways: (a) deterministic integration test with a scripted fake
    LLM (asserts exactly one `portfolio.summary` call and that the tool result carries every non-hidden workspace);
@@ -155,15 +174,18 @@ when the user asked by voice.
 8. Given a phone, when the owner opens the **Workspaces** tab, then "كل الشركات" is its first entry and opens
    `dawwen://w/all` (D-063). (M3)
 9. When the agent answers on WhatsApp (F9.6) with a link to the portfolio, the link is `dawwen://w/all`. (M4)
+10. Given an iPad and an Android tablet (portrait, landscape, and a narrow split-screen width), when the owner opens
+    the portfolio, then the native adaptive two-pane layout shows the card grid beside the deadlines timeline and time
+    split (single pane at compact widths), RTL mirrors in Arabic, and the same actions work as on the phone. (M3)
 
 **Tests.** Unit: `core/portfolio` aggregations (week boundaries for `week_start` ∈ {Saturday, Sunday}, default
-Fri/Sat weekend and a Friday-only weekend, DST transition week, workspace timezone override, archived exclusion).
-Unit: `core/portfolio/scope.ts` (hidden workspaces, hide-Personal inside/outside `work_hours`, day off). Integration:
+no-days-off default (D-097), a Fri/Sat weekend and a Friday-only weekend, DST transition week, workspace timezone override, archived exclusion).
+Unit: `core/portfolio/scope.ts` (hidden workspaces, hide-Personal inside/outside `work_hours`, default every-day workweek, day off). Integration:
 `portfolio.summary` tool against Postgres fixture = same numbers as client SQLite (contract test both `Repo`s); AC6
 fake-LLM test. Eval: AC6 case in the 03-ai agent tool-call suite. E2E: web (Playwright) and mobile (per 06-quality
 runner) open portfolio via `dawwen://w/all` and the `/portfolio` alias (phone: from the Workspaces tab), tap
 "النهارده لكل الشركات" → Today at scope All, complete, undo → card counts update, filter, RTL snapshot ar/en with
-both numeral settings. Perf: render benchmark on fixture.
+both numeral settings; tablet E2E + visual snapshots on an iPad and an Android tablet (AC10, T8.1-12). Perf: render benchmark on fixture.
 Accessibility: screen-reader labels per card in ar/en.
 
 **Dependencies.** F4.1, F4.2, F4.5, F0.2, F0.3, F0.5, F6.2, F6.5, F7.1, F3.2 (tool layer, `workspaces.switch`/`views.open`),
@@ -177,17 +199,18 @@ T8.1-11).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T8.1-01 | `core/portfolio`: pure aggregations (card metrics, waiting-on, deadlines window, time split) using `core/time/period.ts` (`time_prefs.week_start`) + days-off resolver (`time_prefs.weekend_days`) and workspace tz; `core/portfolio/scope.ts` workspace predicate (hidden workspaces, hide-Personal in `time_prefs.work_hours`) exported for F4.7 Today | M | F4.1, F6.2, T6.1-02, T7.2-02 | M3 |
+| T8.1-01 | `core/portfolio`: pure aggregations (card metrics, waiting-on, deadlines window, time split) using `core/time/period.ts` (`time_prefs.week_start`) + days-off resolver (`time_prefs` days-off set, default none, D-097) and workspace tz; `core/portfolio/scope.ts` workspace predicate (hidden workspaces, hide-Personal in `time_prefs.work_hours`) exported for F4.7 Today | M | F4.1, F6.2, T6.1-02, T7.2-02 | M3 |
 | T8.1-02 | `portfolio_prefs` group (merged in 02 §2.14.2, created by T0.5-17): confirm zod schema/defaults, client-writable fields, sync; no new column | S | F0.5, T0.5-17 | M3 |
 | T8.1-03 | `sync/client` portfolio queries (SQLite) + reactive hooks `usePortfolio()`; indexes check on `items(tenant_id, workspace_id, status, due_date)` | M | T8.1-01 | M3 |
 | T8.1-04 | Agent read tool `portfolio.summary` (server `Repo`, compact projection, token cap) + ar/en tool description | S | T8.1-01, F3.2 | M3 |
 | T8.1-05 | UI (apps/mobile → iOS/Android/web): workspace cards, "النهارده لكل الشركات" row (sets scope, opens Today), segmented tabs (Cards / Deadlines), waiting-on strip, time split bar, deadlines timeline | L | T8.1-03, F0.2 | M3 |
 | T8.1-06 | Switcher entry "كل الشركات" (i18n key `portfolio.label`) + first entry of the phone **Workspaces** tab (D-063), `views.open` `portfolio` view id + `workspaces.switch` portfolio scope handling, route `portfolio` = `dawwen://w/all` registered in the F4.7 route map with `/portfolio` + `dawwen://portfolio` redirect aliases, filters sheet | S | T8.1-05, F4.1, T4.7-01 | M3 |
-| T8.1-07 | Wide layout (tablet/web/desktop ≥ 1024 px grid), in-app desktop shortcut Ctrl/Cmd+0 (no F1.8 dependency; tray part split to T8.1-11, C-1) | M | T8.1-05 | M3 |
+| T8.1-07 | Wide layout: native iPad/Android-tablet adaptive two-pane (D-100) + web/desktop ≥ 1024 px grid, in-app desktop shortcut Ctrl/Cmd+0 (no F1.8 dependency; tray part split to T8.1-11, C-1) | M | T8.1-05 | M3 |
 | T8.1-08 | i18n/RTL: ar/en strings (ICU plurals for counts and "من 5 أيام"), mirrored charts, numerals (Western default, Arabic-Indic setting, D-062), a11y labels | S | T8.1-05, F0.3 | M3 |
 | T8.1-09 | Tests: unit (week/tz/DST), Repo contract test, web E2E + mobile E2E flows, RTL visual snapshots, render perf benchmark | M | T8.1-05 | M3 |
 | T8.1-10 | Docs: user help "Portfolio view" (ar/en) + architecture note on `core/portfolio` and the tool | S | T8.1-05 | M3 |
 | T8.1-11 | Desktop tray overdue count (Tauri tray menu from F1.8) | S | T8.1-07, T1.8-05 | M5 |
+| T8.1-12 | Tablet verification (D-100): E2E on an iPad and an Android tablet simulator/emulator (portrait, landscape, split-screen widths), RTL visual snapshots ar/en for the portfolio two-pane, AC10 | S | T8.1-07, T8.1-09 | M3 |
 
 ---
 
@@ -213,7 +236,7 @@ in one sentence, and offer one-tap resolutions.
     tasks scheduled on a day exceeds available minutes (`time_prefs.work_hours` − events − prayer anchors (F5.6)) by
     > 15 %. Available minutes come from the E5 capacity function (`core/planning/capacity.ts`), not a second copy.
   - **H3 deadline cluster:** ≥ 3 P1/P2 deadlines from ≥ 2 workspaces on one workday, or any P1 deadline on a day off
-    (`weekend_days` + overrides) or on a Ramadan-mode day after Maghrib (iftar window) — flagged as "warning".
+    (the owner's days-off set + overrides; empty by default, D-097) or on a Ramadan-mode day after Maghrib (iftar window) — flagged as "warning".
     "Ramadan-mode day" = the 02 §2.7 `core/calendar` predicate for that date (master switch ∧ `ramadan_mode ≠ off` ∧
     (`on` ∨ a `ramadan` `calendar_overrides` row covers it); never `seasons`), with Maghrib from F5.6; in M3 the
     predicate is backed by `calendar_overrides` (T7.2-01) or, before that, the computed-only stub provider (T2.4-05);
@@ -325,8 +348,8 @@ skipped, hard rules continue.
 10. Given the religious features are off (master switch, or the Jumu'ah switch for Friday), then H5 raises no
     conflict for an event overlapping Friday Dhuhr. (M3)
 
-**Tests.** Unit: each rule H1–H7 with table-driven fixtures (default Fri/Sat weekend and a non-default
-`weekend_days`, Jumu'ah, religious features on/off, DST, tz override, recurring events, all-day); resolution
+**Tests.** Unit: each rule H1–H7 with table-driven fixtures (default every-day workweek, a Fri/Sat weekend and a non-default
+days-off set, D-097; Jumu'ah, religious features on/off, DST, tz override, recurring events, all-day); resolution
 suggestions never target an external calendar event (AC9). Property test: scan is idempotent (same input
 → same fingerprints). Integration: `conflicts.scan` job with Postgres + fake AI provider; debounce; expiry on
 completion. Eval: 40-case `detect.conflicts` set (Arabic explanations, hallucinated-reference rate = 0 exact, false-positive rate) in
@@ -356,7 +379,7 @@ T8.2-16; Ramadan-profile hours: with T7.2-06 — M6 for now, earlier if the Rama
 | T8.2-05 | Resolution commands/tools: move-to-slot (free-slot finder in `core`; Dawwen items and Dawwen-calendar plan blocks only, D-068), "open in calendar" deep link for external events, split, accept/dismiss/snooze; agent tools `conflicts.list`, `conflicts.resolve` with risk levels | M | T8.2-02, F3.2 | M3 |
 | T8.2-06 | Client instant checks (H1/H2/H4) in the scheduling flows, offline inline warning component | M | T8.2-02 | M3 |
 | T8.2-07 | UI (iOS/Android/web): plan banner, conflicts list + detail with suggestions, portfolio badge, nudge deep link | M | T8.2-05, T8.1-05 | M3 |
-| T8.2-08 | Desktop/web wide two-pane conflicts screen (no F1.8 dependency; Tauri notification + tray badge split to T8.2-16, C-1) | S | T8.2-07 | M3 |
+| T8.2-08 | Native tablet (iPad/Android, D-100) + desktop/web wide two-pane conflicts screen, tablet cases in the T8.2-11 E2E (no F1.8 dependency; Tauri notification + tray badge split to T8.2-16, C-1) | S | T8.2-07 | M3 |
 | T8.2-09 | "Renegotiate deadline" action → F9.5 draft with external confirmation | S | T8.2-05, T9.5-05 | M4 |
 | T8.2-10 | i18n/RTL: ar/en explanation templates (Egyptian register), times with numerals setting, mirrored timeline | S | T8.2-02 | M3 |
 | T8.2-11 | Tests: rule unit tables, idempotency property test, job integration, web + mobile E2E | M | T8.2-07 | M3 |
@@ -394,9 +417,10 @@ date, follow-ups and a clear "who owes me what" view.
   (and `assignee` when work is handed over). Pure waiting-for (no handover, e.g. government paperwork, a client's
   answer) uses `channel='in_person'` and never sends anything.
 - `expected_by` comes from F2.4 resolution ("قبل الخميس" → Wednesday 23:59 local; "الخميس" → Thursday end of
-  workday per `time_prefs.work_hours`; "الأسبوع الجاي" → end of the last workday of next week, Thursday with
-  the defaults, D-036). If none is given, default = +2 workdays (setting),
-  skipping days off (`weekend_days` + `calendar_overrides`, T7.2-02).
+  workday per `time_prefs.work_hours`, default 21:00; "الأسبوع الجاي" → end of the last workday of next week,
+  **Friday** with the defaults (Sat–Fri week, every day a workday; D-098, which amends D-036's Thursday; if the owner
+  marks Friday a day off it is the last workday before it). If none is given, default = +2 workdays (setting),
+  skipping days off (the days-off set + `calendar_overrides`, T7.2-02; none by default, D-097).
 - **State machine:** `pending → acknowledged → done`; `pending|acknowledged → overdue` (set by scheduler at
   `expected_by`); any → `cancelled`. `done` completes the item (status `done`) after owner confirmation when the
   signal came from the delegate; when the owner marks it done himself, it is immediate.
@@ -409,8 +433,8 @@ date, follow-ups and a clear "who owes me what" view.
   clears the others, D-078); outside the window it waits for the next window. **`auto_follow_up` is not available at launch**
   (D-033: external sends always need confirmation, no whitelists; revisited with audit data later). The enum value
   stays reserved in the schema; the UI does not offer it and the server rejects it.
-- Follow-up timing respects the recipient (`core/whatsapp/sendWindow`, T9.5-03): workdays per `weekend_days`
-  (Sun–Thu with the defaults), 09:00–21:00 local by default, never Friday before 14:00
+- Follow-up timing respects the recipient (`core/whatsapp/sendWindow`, T9.5-03): the owner's workday set (every day
+  by default, D-097; no per-recipient work week is stored), 09:00–21:00 local by default, never Friday before 14:00
   (Jumu'ah), never within 15 min after adhan, Ramadan: 11:00–15:00 and 21:00–23:00 (setting).
 - **Signals from replies** (E9, F9.4): a WhatsApp reply to an outbound delegation message (reply context, button
   payload, or same 1:1 thread within 72 h) is classified by `intent.whatsapp` (03-ai §5.7 `IntentResult`:
@@ -462,6 +486,9 @@ reply snippet run on zero-data-retention endpoints only (D-027).
 **Acceptance criteria.**
 1. Given the capture "خلي حسن يجهز عرض السعر قبل الخميس" on a Sunday, then one task exists with assignee Hassan,
    `status='waiting'`, a `pending` delegation with `expected_by` = Wednesday 23:59 Africa/Cairo. (M4)
+1b. Given "خلي حسن يبعت الفاتورة الأسبوع الجاي" captured on a Tuesday with the default settings, then `expected_by` is
+   the Friday of the next Saturday-start week at 21:00 Africa/Cairo (D-098, D-097); with Friday marked a day off it is
+   Thursday 21:00. (M4)
 2. Given "مستني رد مدام سارة على العقد", then a waiting-for item with `channel='in_person'` exists and no outbound
    message is created. (M4)
 3. Given a pending delegation reaches `expected_by`, then the status becomes `overdue` and exactly one owner nudge
@@ -479,7 +506,7 @@ reply snippet run on zero-data-retention endpoints only (D-027).
 10. Given a delegate is erased, then no message text, reply snippet or contact row of theirs remains, and the
     owner's items that mentioned them show the redaction marker (D-053). (M4)
 
-**Tests.** Unit: state machine, default `expected_by` (workdays from `weekend_days`, default and non-default), recipient-hours window (Jumu'ah,
+**Tests.** Unit: state machine, default `expected_by` (workdays from the days-off set, default every-day and non-default; "الأسبوع الجاي" → Friday, D-098), recipient-hours window (Jumu'ah,
 Ramadan), reply-matching heuristics. Integration: scheduler overdue transition, nudge dedupe, reply → intent →
 status (fake adapter), offline template follow-up queue. Eval: delegation phrases in the extraction golden set
 (≥ 40 Egyptian/Franco samples) and `intent.whatsapp` delegation-reply set (≥ 60 replies incl. "ماشي"، "إن شاء الله"
@@ -505,7 +532,7 @@ WhatsApp tasks; desktop Tauri notifications M5, T8.3-14).
 | T8.3-06 | Follow-up composer: i18n templates (offline) + `agent.tool_use` draft (online) + preview/confirm sheet; hand-off to F9.5 | M | T8.3-04, T9.5-05 | M4 |
 | T8.3-07 | Reply handling: consume F9.4 delegation-reply events → ack/done_claimed/needs_time/question; ambiguity picker | M | T9.4-05, T8.3-01 | M4 |
 | T8.3-08 | UI (iOS/Android/web): Delegate action + person picker, waiting-for view (3 groupings), person page "عليه ليا / عليا له", reply suggestions | L | T8.3-04 | M4 |
-| T8.3-09 | Desktop/web: waiting-for in wide layout (no F1.8 dependency; Tauri notification split to T8.3-14, C-1) | S | T8.3-08 | M4 |
+| T8.3-09 | Native tablet (D-100) + desktop/web: waiting-for in wide layout, tablet case in the T8.3-11 E2E (no F1.8 dependency; Tauri notification split to T8.3-14, C-1) | S | T8.3-08 | M4 |
 | T8.3-10 | i18n/RTL: Egyptian polite templates (أستاذ/مدام), day counts ("بقاله 3 أيام"), plural rules | S | T8.3-08 | M4 |
 | T8.3-11 | Tests: unit + integration (scheduler, fake adapter replies, offline queue) + web/mobile E2E | M | T8.3-07, T8.3-08 | M4 |
 | T8.3-12 | Evals: delegation phrases in extraction golden set; `intent.whatsapp` delegation-reply cases | M | T2.3-91 | M4 |
@@ -626,6 +653,10 @@ person filed into the right workspace, optionally sent to each attendee.
   capture pin (the only pin is `reviews.pinned_at`, future letters, D-046), and meeting audio follows the 30-day
   rule. Transcript, decisions and action items are kept. The per-workspace `audio_days` setting is the only way to
   keep meeting audio longer.
+  **Failed or stuck meetings (D-110).** Meeting audio holds other people's voices, so it is third-party audio: a
+  meeting in `failed` (or stuck in `processing`) keeps its audio for Retry, but the audio is purged 30 days after the
+  meeting entered that state unless the owner discards it earlier; the owner's own audio-only dictation is not affected
+  (it follows the capture rule, kept until processed or discarded by the owner).
 
 **Data.** `meetings` (status flow `recording → processing → ready`), `meeting_people`, `captures`
 (`source='meeting'`), `transcripts` (segments with speaker labels), `extractions`/`extraction_items`
@@ -727,7 +758,8 @@ per-call cap from 03-ai §5.5 (120k in); meetings > cap are summarized per chunk
     afterwards. A hands-free start before any acknowledgement records nothing, and `meeting.start` sent by a client
     without an acknowledgement is rejected by the server. (M4)
 11. Given a meeting reached `ready` more than 30 days ago (default retention), its audio objects
-    are deleted while transcript, summary and items remain, and quote rows show the "audio deleted" state (D-046). (M4)
+    are deleted while transcript, summary and items remain, and quote rows show the "audio deleted" state (D-046).
+    Given a meeting that has been `failed` for more than 30 days, its audio is deleted too (D-110). (M4)
 12. Every `stt.diarize` and `summarize.meeting` call for a meeting (and `text.cleanup`, only if the T8.4-13 eval
     variant is ever adopted) is sent with ZDR routing, and the default pipeline makes no `text.cleanup` LLM call; a test
     with a non-ZDR model configured for `summarize.meeting` fails closed (meeting `failed` with a configuration
@@ -794,8 +826,9 @@ processor list, T0.10-01 (`retention.apply`, raw-audio rule D-046).
 | T8.4-19 | Meeting eval set, M5 slice: +5 meetings (15 total) + **floor gate** on the one-sided pessimistic bound for decision recall and attribution (active once each reaches N ≥ 50; DER stays report-only), per 03-ai §6.2/§6.4 | M | T8.4-13 | M5 |
 | T8.4-14 | Docs: user help "Meeting mode" (ar/en, incl. the owner's consent responsibility per D-054, the legal note from T0.10-10, audio retention) and pipeline/architecture note | S | T8.4-08, T0.10-10 | M4 |
 | T8.4-17 | Spike: confirm ZDR / no-retention / no-training terms for every diarization and STT candidate and for the `summarize.meeting` model chain (OpenRouter `has_zdr`, dedicated STT providers' terms) (verify); output: allowed-provider list for meeting tasks (D-027) | S | T2.1-93 | M3 |
-| T8.4-18 | Meeting audio retention: 30-day post-`ready` deletion via `retention.apply` (T0.10-01, audio tombstone; no pin for meeting audio, D-089), "audio deleted" quote state (D-046) | S | T8.4-06, T0.10-01 | M4 |
+| T8.4-18 | Meeting audio retention: 30-day post-`ready` deletion (and 30 days after `failed`/stuck, D-110) via `retention.apply` (T0.10-01, audio tombstone; no pin for meeting audio, D-089), "audio deleted" quote state (D-046) | S | T8.4-06, T0.10-01 | M4 |
 | T8.4-20 | Share as text for the meeting summary (page header menu): renderer (plain text, ar/en, FSI/PDI isolation, per-person grouping, optional quotes), editable preview, OS share sheet / clipboard / Web Share, no server call, tests for AC15/AC16 | S | T8.4-08 | M4 |
+| T8.4-22 | Tablet layouts (D-100): meeting list + review/speaker-mapping adaptive two-pane on iPad and Android tablet, recording UI on tablets, tablet cases in the T8.4-12 E2E | M | T8.4-08 | M4 |
 | T8.4-21 | Share as text for decision, action-item and follow-up rows (row menu) reusing the T8.4-20 renderer; "مقترح" marker for `needs_review` rows; fallback entry in the send-to-attendees offer when no channel is connected | S | T8.4-20 | M4 |
 
 ---
@@ -806,7 +839,7 @@ processor list, T0.10-01 (`retention.apply`, raw-audio rule D-046).
 goals, so the owner notices a slipping business before it becomes a crisis.
 
 **User stories.**
-- As the owner, on the eve of my first workday (Saturday evening with the default Fri/Sat weekend) I see each
+- As the owner, on the eve of my first workday (Friday evening with the defaults, every day a workday, D-097) I see each
   business's pulse on the portfolio, so that I plan the week with the right priorities.
 - As the owner, my weekly review uses this week's pulse, not last week's.
 - As the owner, I open a business's pulse and see why it is amber ("المتأخرات زادت من 3 لـ 9، وحسن متأخر في 2").
@@ -874,9 +907,10 @@ UI shows metric tiles + rule reasons rendered from i18n templates. Budget degrad
    rules and `reasons` contains the overdue rule id. (M3)
 2. Given the narrative mentions a number not present in the metrics input, the narrative is rejected and repaired
    or falls back to templates (T6.1-08 free-digit check). (M3)
-3. Given the eve of the first workday per `weekend_days` at the configured time (default Saturday 20:00
-   Africa/Cairo), then one pulse per enabled workspace exists for the just-ended week, with metrics available even if
-   the narrative is pending. With `weekend_days={5}` (Friday only) the same run fires Friday 20:00. (M3)
+3. Given the eve of the first workday per the days-off set at the configured time (default Friday 20:00
+   Africa/Cairo, with no days off, D-097), then one pulse per enabled workspace exists for the just-ended week, with
+   metrics available even if the narrative is pending. With a Fri/Sat weekend (`{5,6}`) the same run fires Saturday
+   20:00. (M3)
 4. Given the device is offline, stored pulses and sparklines render. (M3)
 5. Tapping a metric tile opens the filtered list whose count equals the tile value. (M3)
 6. "اتكلم عنها" opens an agent conversation with `workspace_id` set and the pulse in the first context message. (M3)
@@ -886,7 +920,7 @@ UI shows metric tiles + rule reasons rendered from i18n templates. Budget degrad
    absent from the `pulse.business` request body (D-027), and no metric reads data outside Dawwen (D-070). (M3)
 
 **Tests.** Unit: metric computations and threshold rules (holiday/Ramadan scaling, new workspace); schedule
-computation for default and non-default `weekend_days`/`week_start`. Integration: both scheduled runs (review-prepare
+computation for the default every-day workweek, a Fri/Sat weekend and non-default `week_start`. Integration: both scheduled runs (review-prepare
 hook populates `WeekPack.pulses[]`; week-close refresh updates the same row), batch submit/poll with fake provider,
 placeholder renderer + free-digit check (T6.1-08). Eval: 20 pulse fixtures
 rated for specificity/tone (Egyptian register) and numeric grounding = 100 %. E2E: web + mobile portfolio chip →
@@ -905,10 +939,10 @@ F5.4, F3.1, F0.8 (budget degrade). **Needs from E6 (not owned here):** F6.1 `Wee
 |---|---|---|---|---|
 | T8.5-01 | `workspace_pulses` table + `workspaces.pulse_enabled`: migration, RLS, sync (26 weeks) | S | F0.5 | M3 |
 | T8.5-02 | `core/pulse`: metric computations over `period.ts` weeks, threshold rules, holiday/Ramadan scaling, versioned metrics schema | M | F6.2, F7.1, T6.1-02 | M3 |
-| T8.5-03 | Worker: review run hooked into `review.weekly.prepare` (fills `WeekPack.pulses[]`), week-close refresh on the eve of the first workday (from `weekend_days`), on-demand refresh with rate limit | M | T8.5-01, T8.5-02, T6.1-05, T7.2-02 | M3 |
+| T8.5-03 | Worker: review run hooked into `review.weekly.prepare` (fills `WeekPack.pulses[]`), week-close refresh on the eve of the first workday (from the days-off set, default none, D-097), on-demand refresh with rate limit | M | T8.5-01, T8.5-02, T6.1-05, T7.2-02 | M3 |
 | T8.5-04 | `pulse.business` integration: prompt v1 with `{{metric_key}}` placeholders, non-batch path for the review run + Batch submit/poll (per T0.8-91) for the refresh, shared renderer/free-digit check (T6.1-08), template fallback | M | T8.5-03, T0.8-91, T6.1-08 | M3 |
 | T8.5-05 | UI (iOS/Android/web): status chip on portfolio card, pulse screen with tiles + 12-week sparklines + drill-down + agent hand-off | M | T8.5-03, T8.1-05 | M3 |
-| T8.5-06 | Desktop/web wide layout for pulse screen (Tauri notification split to T8.5-12) | S | T8.5-05 | M3 |
+| T8.5-06 | Native tablet (D-100) + desktop/web wide layout for pulse screen, tablet case in the T8.5-09 E2E (Tauri notification split to T8.5-12) | S | T8.5-05 | M3 |
 | T8.5-07 | Add delegation metrics (overdue waiting-for, median response time) once F8.3 lands | S | T8.3-01, T8.5-02 | M4 |
 | T8.5-08 | i18n/RTL: rule-reason templates ar/en, sparkline mirroring, status labels (تمام / خلي بالك / محتاج تدخل) | S | T8.5-05 | M3 |
 | T8.5-09 | Tests: unit rules, integration generation + batch + validator, web/mobile E2E | M | T8.5-05 | M3 |
@@ -925,9 +959,12 @@ F5.4, F3.1, F0.8 (budget degrade). **Needs from E6 (not owned here):** F6.1 `Wee
 |---|---|---|
 | O-E8-01 | D-054 | Recording consent is the owner's responsibility: one-time warning with the legal note (Settings → Meetings, shown once at first meeting start), no per-meeting consent step; the acknowledgement is `capture_prefs.meeting_recording_notice {acknowledged_at, notice_version}` and `meetings.notice_version` is the server-written audit copy of the notice version in force (02 §2.10/§2.14.2; F8.4, T8.4-01/02/07/14). |
 | O-E8-02 | D-070 | Pulse uses Dawwen data first; manual KPIs later (T8.5-13); integrations out of scope (F8.5). |
-
 | (review r2) | D-089 | Meeting audio cannot be pinned; it follows the 30-day audio rule; transcript, decisions and action items are kept (F8.4 "Audio retention", T8.4-18). |
 | (review r2) | D-077, D-078, D-079 | Push budget on heavy days, all-device nudges, default nudge window 09:00–22:00 (E8 cross-cutting "Notifications", F8.2, F8.3, F8.4 ready push). |
+| (review r3) | D-097, D-098, D-099 | Every day a workday (09:00-21:00 default, per-workspace overrides) replaces the Sun-Thu default; "الأسبوع الجاي" is due Friday; rituals are not gated by the nudge window (cross-cutting "Egyptian calendar" and "Notifications", F8.1 scope, F8.3 `expected_by`, F8.5 schedule). |
+| (review r3) | D-100 | Native tablet layouts: T8.1-07/12, T8.2-08, T8.3-09, T8.4-22, T8.5-06. |
+| (review r3) | D-101, D-102, D-104 | Address gender in owner-facing copy, sensitive facts excluded from AI context, no trust button (cross-cutting "Sensitive facts and address form", "Trust"). |
+| (review r3) | D-110 | Failed/stuck meeting audio purged 30 days after failure (F8.4 "Audio retention", T8.4-18). |
 | (review r2) | D-081 | Per-calendar write opt-in for external calendars: conflict `move` for those events only (F8.2, T8.2-17). |
 
 No open questions remain in E8.

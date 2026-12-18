@@ -27,7 +27,7 @@ using the 03-ai task keys `stt.transcribe`, `stt.utterance` (agent voice turns o
   and disambiguate (ADR-10).
 - **Versioned, idempotent stages.** Every stage writes a new version and is re-runnable (02-architecture §6.3).
 - **Egyptian-first.** Dialect, code-switching (English business words in Latin script), Franco-Arabic text,
-  Fri/Sat weekend, prayer-anchored times, Ramadan and the `Africa/Cairo` zone (with Egyptian DST) are first-class.
+  every day a workday by default (D-097), prayer-anchored times, Ramadan and the `Africa/Cairo` zone (with Egyptian DST) are first-class.
   Understanding prayer-anchored and Ramadan expressions is language and is **not** gated by
   `religious_features_enabled` (02-architecture §2.2); only notification and planning behaviour is.
 - **Multi-workspace.** The capture's `workspace_hint_id` (active workspace, widget preset, WhatsApp channel, email
@@ -42,9 +42,8 @@ using the 03-ai task keys `stt.transcribe`, `stt.utterance` (agent voice turns o
 `user_settings` groups of §2.14.2; task keys and AI contracts follow 03-ai. This file keeps no reconciliation list of
 its own.
 
-**Owner decisions applied (00-decisions, 2026-12-18).** All former E2 open questions are decided except one new question,
-**O-E2-06** (F2.4, date-only "النهارده" after midnight), which is returned to the orchestrator for 00-decisions → Open;
-R01 as written applies until it is answered. This file cites the D-ids where behavior changes.
+**Owner decisions applied (00-decisions, 2026-12-18).** All former E2 open questions are decided (the last one,
+O-E2-06, is D-114). This file cites the D-ids where behavior changes.
 
 | Decision | Effect in E2 | Where |
 |---|---|---|
@@ -54,7 +53,7 @@ R01 as written applies until it is answered. This file cites the D-ids where beh
 | D-030 | Prompt/response bodies are not logged by default (metadata only); owner opt-in is encrypted and purged after 7 days | F2.1 AC7, F2.3 |
 | D-032 (was O-E2-04) | `filing_autonomy` starts `cautious`; after ~2 weeks / 100 captures Dawwen suggests `balanced` once | F2.9 Behaviors 2, 9a |
 | D-035 | The main record button always saves a capture first; a question-like capture gets a one-tap "اسأل دوّن" chip, never a mode switch | F2.2 Behavior 5a, F2.5 Behavior 6 |
-| D-036 (was O-E2-02) | Week starts Saturday (setting); "الأسبوع الجاي" for a task = due by the last workday (Thursday) of next week | F2.4 R08 |
+| D-036 (was O-E2-02), amended by D-098 | Week starts Saturday (setting); "الأسبوع الجاي" for a task = due at the end of next week = **Friday** (D-098; D-036's "Thursday" rule is superseded) | F2.4 R08 |
 | D-037 (was O-E2-03) | "بكرة" rolls over at Fajr (setting); the explanation says so | F2.4 R01 |
 | D-038 | Religious features are on for the owner (one onboarding choice). Understanding of prayer/Ramadan phrases is never gated; prayer-window push handling is | F2.4, F2.7 Behavior 3 |
 | D-041 | Egyptian public holidays come from a maintained built-in list; Islamic holidays from the Hijri calendar; the owner confirms decree moves | F2.4 R21 |
@@ -65,6 +64,15 @@ R01 as written applies until it is answered. This file cites the D-ids where beh
 | D-080 | The autonomy suggestion appears at the D-032 point (~100 captures); fields not yet calibrated (~300 labels) stay cautious and the suggestion says so | F2.9 Behavior 9a |
 | D-083, D-086 | CI eval overruns need the owner's one-click approval (else defer or reduced eval); hotfixes skip AI eval gates only when they touch no prompts, models, schemas or AI context | F2.1 Tests |
 | D-089 | Meeting audio cannot be pinned; it follows the 30-day audio rule; transcripts, decisions and action items stay | F2.1 Behavior 8a |
+| D-097 | Every day is a workday by default: `time_prefs.work_days` = all 7 days, work hours 09:00–21:00 (editable in onboarding, per-workspace overrides allowed); supersedes the Sun–Thu 09:00–17:00 default. "آخر الأسبوع" = Friday, "أول الأسبوع الجاي" = Saturday; there is no default weekend | F2.4 R05/R08/R09/R10, Behavior 4, F2.8 Behavior 7a |
+| D-099 | Rituals (morning brief 08:00, close-the-day, weekly review) fire at their own times; the D-079 window limits nudges only | F2.7 Behavior 3 |
+| D-100 | Native iPad and Android-tablet layouts (adaptive two-pane) are part of the platform set and tested | F2.1 Behavior 10, F2.5 Behavior 6, F2.7 Behavior 2, F2.9 Behavior 5, tablet tasks T2.1-19, T2.4-15, T2.5-11, T2.6-16, T2.7-13, T2.8-13, T2.9-15 |
+| D-101 | Optional `address_gender` (male/female/unset): second-person Arabic copy that depends on it (explanations, toasts, questions, push text) uses the gendered form when set and neutral phrasing when unset | F2.4 Behavior 6, F2.7, F2.9 (T2.4-07, T2.7-08) |
+| D-102 | Sensitive facts (D-090) never enter an AI context pack unless the fact carries the per-fact "AI may use this" opt-in (ZDR providers only) | F2.3 Behavior 1, F2.6, T2.3-16 |
+| D-104 | No "trust this" button at launch: external-derived items and titles become trusted only by a hand edit | F2.3 Behavior 1, AC10 |
+| D-106 | Statistical floors (e.g. date accuracy, STT CER) may be waived by the owner in writing with a follow-up task; safety floors (must-confirm, injection resistance, hallucinated reference = 0, ZDR routing of third-party content) never | F2.1 AC6/AC8, F2.3 AC10, F2.4 AC6 |
+| D-110 | Failed/stuck captures: the owner's own audio is kept until processed or discarded by the owner; third-party audio is purged after 30 days | F2.1 Behavior 8a, Edge cases, T2.1-20 |
+| D-114 (was O-E2-06) | A date-only "النهارده" said after midnight and before Fajr resolves to the end of the running user-day (next Fajr); no setting is added | F2.4 R01 |
 | D-096 | The M1 hard filing gate is measured as in 05-roadmap M1 exit 10 | F2.8 Behavior 7a |
 | D-046 | Raw audio is deleted 30 days after processing (per-workspace setting); transcripts and items stay | F2.1 Behavior 8a, F2.3 Behavior 9, F2.7 |
 | D-050, D-051 | New people are always confirmed (create or merge); contacts only through the system picker, one at a time | F2.6 Behavior 3 |
@@ -178,13 +186,19 @@ words kept in Latin script, within the latency NFR, through a configurable cross
    workspace) after the capture reached `filed`/`needs_review` (02 §9.4); `captures.audio_deleted_at` is then set.
    Transcripts and items stay. From that point re-transcribe and `capture.reprocess {from_stage:'stt'}` are disabled
    ("الصوت اتمسح بعد 30 يوم — النص لسه موجود"); reprocess from `cleanup`/`extract` still works on the stored
-   transcript. The transcript view hides the player and keeps the text. Pinning (F7.5 future letters) is the only
+   transcript. The transcript view hides the player and keeps the text. **Failed or stuck captures (D-110):** the
+   30-day clock never runs on a capture that has not reached `filed`/`needs_review`; the owner's own audio is kept
+   until it is processed or the owner discards it, while audio from third parties (`provenance ∈ {external, mixed}`,
+   `source='meeting'` recordings of others) that is still unprocessed is purged 30 days after capture, leaving the
+   failed capture row with `audio_deleted_at` set and Retry disabled for the stt stage. Pinning (F7.5 future letters) is the only
    retention exception and is not an E2 concern; **meeting audio (`source='meeting'`) cannot be pinned** and always
    follows the audio rule (D-089), while its transcript, decisions and action items stay.
 9. **Live captions (display only).** iOS `SFSpeechRecognizer` / Android `SpeechRecognizer` with `ar-EG` when
    available on-device (T2.1-94 verifies); never stored, replaced by the server transcript. Web and desktop show a
    waveform only.
-10. **Client transcript view** (one Expo UI for iOS/Android/web; same in Tauri): current `text_clean` by default,
+10. **Client transcript view** (one Expo UI for iOS/Android/web; same in Tauri; adaptive on native iPad and Android
+    tablets, D-100: a two-pane layout with the capture list/timeline on the leading side and the transcript with the
+    player on the trailing side, RTL-mirrored; phones keep the single-pane push navigation): current `text_clean` by default,
     toggle "النص الأصلي" for `text_raw`; segments are tappable and seek audio playback when timing exists
     (word-accurate for `timing ∈ {adapter_words, aligned}`, segment-accurate for `adapter_segments`; with `none` the
     player starts at 0:00 and says "مفيش توقيت دقيق للتسجيل ده"); low-confidence words (< 0.6) are dotted-underlined
@@ -217,8 +231,9 @@ permanent (unsupported audio, refusal, chain exhausted) → `failed` + Retry (03
   and "جزء من التسجيل ماتحوّلش لنص" + Retry for that chunk.
 - Forwarded WhatsApp voice note while the only ZDR-capable STT entry is down → `failed` with `E_NO_ZDR_PROVIDER`,
   audio kept, Retry; never routed to a non-ZDR adapter (D-027).
-- A capture whose audio is still unprocessed after 30 days (e.g. a long failure) keeps its audio: the retention clock
-  starts only after `filed`/`needs_review` (02 §9.4).
+- A capture whose audio is still unprocessed after 30 days (e.g. a long failure) keeps its audio when it is the owner's
+  own: the retention clock starts only after `filed`/`needs_review` (02 §9.4, D-110). Unprocessed **third-party** audio
+  (forwarded WhatsApp/email, meeting audio of others) is purged after 30 days regardless (D-110).
 - Owner opens a 40-day-old capture: transcript and items shown, no player, re-transcribe disabled (Behavior 8a).
 
 **Acceptance criteria.**
@@ -237,20 +252,27 @@ permanent (unsupported audio, refusal, chain exhausted) → `failed` + Retry (03
 5b. Given an `agent_voice` capture, then `ai_usage.task_key='stt.utterance'` and no `text.cleanup` or
    `extract.items` call is made.
 6. On the M1 golden set, the default chain meets the 03-ai hard floors (CER, keyterm recall, hallucination
-   ≤ 0.2/min).
+   ≤ 0.2/min). These are statistical floors: the owner may waive one in writing with a follow-up task (D-106).
 7. No transcript text appears in logs or traces (log-scrub test); with body logging off (the default, D-030) no
    prompt or response body is stored for any STT call.
 8. Given a capture with `provenance='external'` and a chain whose primary entry is not ZDR-capable, then the primary
    is never called, the first ZDR entry transcribes it, and every `ai_usage` row for the capture has a ZDR endpoint;
-   given no ZDR entry, then `failure_code='E_NO_ZDR_PROVIDER'` and the audio is kept.
+   given no ZDR entry, then `failure_code='E_NO_ZDR_PROVIDER'` and the audio is kept. (Safety floor, never waivable,
+   D-106.)
 9. Given a capture with `audio_deleted_at` set, then re-transcribe is disabled with the retention message, reprocess
    from `extract` still works, and the transcript view shows no player.
+10. Given an owner-recorded capture stuck in `failed` for 45 days, then its audio is still present and Retry works;
+    given a `provenance='external'` capture unprocessed for 31 days, then its audio is purged, `audio_deleted_at` is
+    set and the capture row stays (D-110).
+11. Given the transcript view on an iPad and on an Android tablet (landscape and portrait, ar and en), then the
+    two-pane layout shows list and transcript side by side, selection survives rotation, and bidi order is correct
+    (D-100; visual snapshots).
 
 **Tests.** Unit: keyterm builder ranking and PII exclusion; hallucination filter incl. the timing-gated VAD rule;
 confidence-gated underline; stage state machine transitions.
 Integration: full orchestrator with fake STT provider (`packages/testing`) incl. fallback, chunk failure/resume,
 idempotent re-delivery, budget-capped path; Testcontainers Postgres + local object store. E2E: injected fixture
-audio → transcript visible on iOS, Android (06-quality mobile harness), web and Tauri desktop. Eval: `stt.transcribe`
+audio → transcript visible on iOS, Android (06-quality mobile harness), iPad and Android tablet (D-100), web and Tauri desktop. Eval: `stt.transcribe`
 PR smoke + weekly mini canary + pre-release full slice (03-ai §6.5, D-029; overruns of the $15 budget need the owner's one-click approval, D-083).
 
 **Dependencies.** F0.5, F0.6, F0.8, F0.9, F1.1, F1.2, T0.9-92, T0.9-94 (deadlines, retry, hedging), T2.1-91,
@@ -260,7 +282,7 @@ in the task table below.
 
 **Milestone.** M1 (live captions M2).
 
-**Open questions.** None (paid dedicated STT providers decided by D-024; ZDR rule D-027; audio retention D-046).
+**Open questions.** None (paid dedicated STT providers decided by D-024; ZDR rule D-027; audio retention D-046; failed-capture retention D-110).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -278,11 +300,13 @@ in the task table below.
 | T2.1-11 | Live captions on iOS/Android via on-device `ar-EG` recognizer (display only), waveform fallback on web/desktop | M | T2.1-94, F1.1 | M2 |
 | T2.1-12 | i18n: ar/en strings for processing states, failure codes (`E_EMPTY_AUDIO`, `E_STT_FAILED`, …), transcript screen; RTL review | S | F0.3 | M1 |
 | T2.1-13 | Integration tests: orchestrator + fake providers (fallback, chunk resume, duplicate delivery, capped budget), log-scrub test | M | T2.1-06, T2.1-07 | M1 |
-| T2.1-14 | E2E: fixture audio → transcript on iOS, Android, web, Tauri desktop; visual bidi snapshots | M | T2.1-09, F0.7 | M1 |
+| T2.1-14 | E2E: fixture audio → transcript on iOS, Android, iPad, Android tablet (D-100), web, Tauri desktop; visual bidi snapshots | M | T2.1-09, T2.1-19, F0.7 | M1 |
 | T2.1-15 | Eval wiring: `stt.transcribe` floors and smoke subset in CI for pipeline prompt/adapter changes | S | T2.3-91 | M1 |
 | T2.1-16 | Docs: developer doc (pipeline stages, adding an STT adapter) + user help page "إزاي دوّن بيسمعك" (ar/en) | S | T2.1-06 | M1 |
 | T2.1-17 | ZDR routing for third-party audio (D-027): chain filter by `provenance`/`source='meeting'`, `provider.zdr: true` on OpenRouter calls, adapter `zdr` flag, `E_NO_ZDR_PROVIDER` failure + i18n, same filter on the budget-fallback path; integration test with a non-ZDR primary | S | T2.1-06, T3.4-90 | M1 |
 | T2.1-18 | Audio-retention states (D-046) in the transcript view, timeline and reprocess menu: hide player, disable `from_stage:'stt'` when `audio_deleted_at` is set, retention message ar/en; E2E with a fixture capture past retention | S | T2.1-09, T2.1-08 | M1 |
+| T2.1-19 | Tablet layout for the transcript view and processing timeline (D-100): adaptive two-pane (capture list/timeline + transcript/player) on iPad and Android tablets, RTL-mirrored, rotation-safe selection; AC11 visual snapshots | M | T2.1-09, T2.1-10, F0.2 | M1 |
+| T2.1-20 | Failed/stuck capture audio retention (D-110): the retention clock starts only at `filed`/`needs_review`; owner-own audio kept until processed or owner-discarded ("احذف التسجيل" action on a failed capture); worker purge of unprocessed third-party audio 30 days after capture (`provenance ∈ {external, mixed}`, others' meeting audio) setting `audio_deleted_at`; unit + integration tests for AC10 | S | T2.1-01, T2.1-18 | M1 |
 
 ---
 
@@ -526,10 +550,11 @@ them through `core` commands.
 1. **Context pack** (03-ai §5.5, stable → volatile for cache hits). The context builder assigns per-request
    **handles** and keeps the handle → UUID map in code; UUIDs are never shown to the model: workspaces `W<n>` (name,
    `name_alt`, top aliases, vocab), active projects `J<n>` **≤ 20** and goals `G<n>` **≤ 10**, people `P<n>` **≤ 30**
-   (names/nicknames/relationship/workspaces, **no phone/email**), recent captures `C<n>` ≤ 5 from the last 24 h
+   (names/nicknames/relationship/workspaces, **no phone/email and no facts**; a sensitive fact, D-090, never enters any
+   context pack unless that fact carries the per-fact "AI may use this" opt-in, and then only on ZDR providers, D-102), recent captures `C<n>` ≤ 5 from the last 24 h
    (owner-provenance: first 120 chars + filed titles; external-provenance: metadata and counts only, rendered
    `C<n>|time|external|N items`, **never raw text and never item titles**; the titles stay in `tainted_fields` and an owner
-   Accept does not lift them, only a hand edit does (02 §9.3 rule 2a), so a title appears only after a hand edit has
+   Accept does not lift them, only a hand edit does (02 §9.3 rule 2a; there is no "trust this" button at launch, D-104), so a title appears only after a hand edit has
    cleared `tainted_fields` on that item, 03-ai §5.5), few-shots **k ≤ 3** (F2.8 Behavior 3; corrections whose source capture or item has
    `provenance ∈ {external, mixed}` excluded), aliases/vocabulary (unconfirmed pipeline aliases learned from external
    content excluded, F2.6 Behavior 5), time context (now in user zone, weekday, today's prayer times, Hijri date,
@@ -686,7 +711,7 @@ calibration. Failure handling per Behavior 8.
     without editing**; a title appears only after a hand edit clears `tainted_fields`), and no
     field of the later item is taken from the external text (M1: integration test with recorded fixtures in T2.3-01;
     the same 5 cases are the 03-ai §6.2 eval row owned by T3.4-93 (M1); from M2 they also cover T2.8-90 few-shot
-    retrieval).
+    retrieval). This is a safety floor (injection resistance) and is never waivable (D-106).
 11. Given typed Franco "lazem ab3at el invoice l 7assan" whose extractor output title is "lazem ab3at el invoice",
     then one repair retry runs; given the retry also returns a Latin Franco title, then the title becomes the Arabic
     rendering of the `source_quote`; given an English title "Send the B2B invoice to Hassan" (no Franco span), then it
@@ -695,13 +720,16 @@ calibration. Failure handling per Behavior 8.
     `reminders` row for tomorrow after Dhuhr exists in the filing group, fires on time with the «لسه ما اتأكدتش»
     marker and a **راجع** action, and is removed if the item is rejected; given "فكرني الخميس الجاي" said on a
     Wednesday (ambiguous), then the row is at the earliest candidate and the notification asks which Thursday.
+13. Given a person with a sensitive fact (D-090) and no "AI may use this" opt-in, then no context pack for any task
+    contains the fact text; given the opt-in is on, then the fact may appear and the request is routed only to a ZDR
+    endpoint (D-102).
 
 **Tests.** Unit: context builder (budgets, ordering, handle map, PII exclusion, provenance-aware recent-capture
 slot), schema conversion (T2.3-90 lint), output post-validation (unknown handles), Franco title script check
 (Behavior 8a), role/priority/status_hint application, `remind` → `reminders` rule mapping (incl. reminders of
 `needs_review` items, AC12). Integration: extract + file stages with recorded model fixtures;
 idempotent re-run; locked fields via `item_field_locks`; reminders in the filing group. E2E: voice fixture → filed
-task visible on all four clients with correct workspace/due/reminder chips. Eval: `extract.items` field F1,
+task visible on all clients (phones, tablets, web, desktop) with correct workspace/due/reminder chips. Eval: `extract.items` field F1,
 workspace accuracy, quote locate-rate, requester/attendee and `remind` cases (03-ai §6.2), injection cases, the 5
 stored-injection cases (AC10).
 
@@ -712,7 +740,7 @@ T2.3-01 calls them), T3.4-92 (M2, brief/nudge output validators; not a dependenc
 
 **Milestone.** M1 (goal linking M3).
 
-**Open questions.** None.
+**Open questions.** None (sensitive facts in AI context D-102; no trust button D-104).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -731,6 +759,7 @@ T2.3-01 calls them), T3.4-92 (M2, brief/nudge output validators; not a dependenc
 | T2.3-12 | Eval: extraction metrics + composite + quote locate-rate + injection subset wired into CI gates | S | T2.3-91 | M1 |
 | T2.3-13 | Docs: extraction schema reference and "how Dawwen decides" user help (ar/en) | S | T2.3-06 | M1 |
 | T2.3-15 | Tests for Behaviors 6 and 8a: integration (reminder exists and is cancelled with a rejected `needs_review` item; ambiguous time → earliest candidate + clarification), unit (Franco title check chain, guard pass-through of `B2B`), E2E (reminder fires with the «لسه ما اتأكدتش» marker and Review action on iOS/Android; payload from F4.3) | M | T2.3-06, T4.3-03 | M1 |
+| T2.3-16 | Sensitive-fact exclusion in the context-pack builder (D-102): facts with the D-090 `sensitive` flag are dropped before any pack is assembled unless the per-fact "AI may use this" opt-in is set (field defined by the 02 owner) (then ZDR-only routing for that request); unit test "no sensitive fact string in any slot" incl. a fixture with the opt-in on and off; integration check that an opted-in fact forces `provider.zdr: true` | S | T2.3-01, T2.6-02 | M1 |
 | T2.3-14 | Extractor tags notes with `kind_hint` (`time_log`, `habit_checkin`) so they can be found and converted later (F6.5 backfill `T6.5-20`); needs 03-ai to add `kind_hint` to `ExtractResult` (schema bump via T2.3-92; not in v2 yet) | S | T2.3-02, T2.3-92 | M1 |
 
 ---
@@ -742,8 +771,8 @@ recurrence in the user's zone — deterministically, offline, and with honest pr
 
 **User stories.**
 - As the owner, "بعد الضهر" means after today's Dhuhr in Cairo, not 12:00.
-- As the owner, "آخر الأسبوع" means Thursday (our last workday), and "بعد العيد" means after the Eid I will see in
-  my calendar.
+- As the owner, I work every day, so "آخر الأسبوع" means Friday (the last day of my Saturday-start week, D-097), and
+  "بعد العيد" means after the Eid I will see in my calendar.
 - As the owner, when I say "الخميس الجاي" on a Wednesday, Dawwen asks which Thursday instead of guessing silently.
 - As the owner, at 1 a.m. "بكرة" means the day I wake up into.
 
@@ -755,7 +784,7 @@ recurrence in the user's zone — deterministically, offline, and with honest pr
    item's `source_quote` outside every `when.raw`/`remind.at.raw` (a missed date); (c) the resolver computes an
    ambiguity the model did not flag, or the reverse. Self-reported `confidence.when` never triggers it (kept for
    calibration only). Then `core/time/resolveEgyptianExpression(spec, ctx)` computes the result.
-   `ctx = {now, zone, time_prefs (weekend_days, week_start, work_hours, day_rollover, bare_hour_policy,
+   `ctx = {now, zone, time_prefs (work_days, week_start, work_hours, day_rollover, bare_hour_policy,
    week_end_convention, month_end_convention), prayer_times(date), hijri, calendar}` where `calendar` is the
    `core/calendar` provider over `calendar_overrides` (02 §2.7: Ramadan/Eid dates; computed-only stub until T7.2-01).
    Pure, clock injected, no network — also used on the client (quick capture preview, F1.3) and by agent tools.
@@ -768,16 +797,16 @@ recurrence in the user's zone — deterministically, offline, and with honest pr
 
 | ID | Expression | Resolution |
 |---|---|---|
-| R01 | النهارده / بكرة / بعد بكرة | today / +1 / +2 days. Before `day_rollover` (default **Fajr**, D-037; setting `midnight`/`fajr`) "بكرة" = the coming day after sleep (same calendar date), and the explanation always says so ("بكرة = الخميس عشان لسه قبل الفجر"). **"النهارده" before the rollover** = the user-day that is still running (the previous calendar date): a time-bearing phrase ("النهارده الساعة 11") resolves to the next occurrence of that time, and a **date-only deadline** ("لازم أخلص ده النهارده" said Wed 01:30, Fajr 04:50) resolves to `due_at` = the **end of the current user-day = the next rollover instant** (Wed 04:50 with `fajr`; with `midnight` the user-day is already Wed, so `due_date` = Wed), precision `day`, never to an instant already past (Tue 23:59); `rollover_applied: true` and the explanation says so ("النهارده = لحد الفجر عشان لسه ماطلعش النهار"). Fixture `R01-today-deadline-before-rollover` (T2.4-90 gates it). |
+| R01 | النهارده / بكرة / بعد بكرة | today / +1 / +2 days. Before `day_rollover` (default **Fajr**, D-037; setting `midnight`/`fajr`) "بكرة" = the coming day after sleep (same calendar date), and the explanation always says so ("بكرة = الخميس عشان لسه قبل الفجر"). **"النهارده" before the rollover (D-114)** = the user-day that is still running (the previous calendar date): a time-bearing phrase ("النهارده الساعة 11") resolves to the next occurrence of that time, and a **date-only deadline** ("لازم أخلص ده النهارده" said Wed 01:30, Fajr 04:50) resolves to `due_at` = the **end of the current user-day = the next rollover instant** (Wed 04:50 with `fajr`; with `midnight` the user-day is already Wed, so `due_date` = Wed), precision `day`, never to an instant already past (Tue 23:59); `rollover_applied: true` and the explanation says so ("النهارده = لحد الفجر عشان لسه ماطلعش النهار"). Fixture `R01-today-deadline-before-rollover` (T2.4-90 gates it). |
 | R02 | الصبح بدري · الصبح · الضهر · بعد الضهر · العصر · بعد العصر · المغرب · بعد المغرب · العشا · بالليل · آخر الليل · نص الليل | Fajr→07:30 · 09:00 · Dhuhr · Dhuhr+30 min (window to Asr) · Asr · Asr+30 · Maghrib · Maghrib+30 · Isha · 21:00 · 23:30 · 00:00 next date. Prayer times from `adhan` Egyptian method for the user's location (§7.3 of 02-architecture). Precision `exact` for anchors, window stored in explanation. |
 | R03 | الساعة 5 (bare hour; Eastern-digit input ٥ resolves identically) | [`waking_window`] 1–6 → PM (13:00–18:00); 12 → noon; 7–11 → the next upcoming of h:00 / (h+12):00 that falls inside 07:00–23:00; if both fall within the next 18 h → nearer one with `ambiguity` (confidence 0.6). Qualifiers win: "الصبح", "بالليل", "بعد الضهر". [`ask`] always `ambiguity` for 7–11. |
 | R04 | كمان ساعتين / بعد نص ساعة / كمان ربع ساعة | now + duration, precision `exact`. |
-| R05 | آخر النهار | end of `work_hours` today (default 17:00). |
+| R05 | آخر النهار | end of `work_hours` today (default 21:00, D-097; a workspace override wins for items filed in it). |
 | R06 | الخميس / يوم الخميس / الخميس ده | next occurrence (today if today and time not past). |
 | R07 | الخميس الجاي / الخميس اللي جاي | if target weekday is ≥ 3 days ahead: that date; if within 2 days: `ambiguity` [this one, the one after], default to the later (+7) with confidence 0.5. |
-| R08 | الأسبوع ده / الأسبوع الجاي | week by `week_start` (default **Saturday**, D-036; setting); a task "الأسبوع الجاي" → `due_date` = last workday of next week (Thursday with the Fri/Sat weekend, D-036), precision `week`; `scheduled_for` unset. |
-| R09 | آخر الأسبوع | [`last_workday`] last non-weekend day of the current week (Thursday with Fri/Sat). If said on Thu after work hours or on Fri/Sat → next week's Thursday. |
-| R10 | أول الأسبوع الجاي | first workday of next week (Sunday). |
+| R08 | الأسبوع ده / الأسبوع الجاي | week by `week_start` (default **Saturday**, D-036; setting); a task "الأسبوع الجاي" → `due_date` = the end of next week = **Friday** (D-098, amending D-036's Thursday; with the default Saturday week start and all seven days as workdays, D-097), precision `week`; `scheduled_for` unset. |
+| R09 | آخر الأسبوع | [`last_workday`] last workday of the current week per the effective `work_days` (Friday by default, D-097). If said on that day after work hours → next week's last workday. |
+| R10 | أول الأسبوع الجاي | first workday of next week per the effective `work_days` (Saturday by default, D-097). |
 | R11 | آخر الشهر / أول الشهر الجاي / نص الشهر | last calendar day [`month_end_convention`] / 1st of next month / 15th; precision `day`. Gregorian unless the phrase names a Hijri month. |
 | R12 | قبل الخميس | `due_date` = Wednesday (end of day), explanation "قبل الخميس = لحد الأربع". |
 | R13 | لحد الخميس / يوم الخميس بالكتير | Thursday inclusive. |
@@ -790,21 +819,26 @@ recurrence in the user's zone — deterministically, offline, and with honest pr
 | R20 | "في أقرب وقت" / "قريب" / "الفترة الجاية" | precision `fuzzy`; no due date; priority unaffected; F5 planner may schedule. |
 | R21 | بعد شم النسيم / قبل إجازة 6 أكتوبر / بعد الإجازة / يوم الإجازة | Egyptian public holidays from `calendar_overrides` kind `public_holiday` (D-041): the built-in maintained list (curated rows under the system tenant, 02 §2.7), Islamic holidays derived from the Hijri calendar (R16 rows), owner-confirmed decree moves (`source='user'` rows win). Named holiday → its date (precision `day`); "بعد الإجازة" → first workday after the next holiday block; "الإجازة" without a name → the next holiday, `ambiguity` if two start within 14 days. Holiday dates not yet confirmed → explanation "حسب القايمة — ممكن تتغيّر بقرار". |
 
-4. **Weekend handling.** Due dates that fall on a weekend day are **not** silently moved; the explanation shows
-   "ده يوم جمعة" and F2.9 asks only if the workspace is configured as weekday-only.
+4. **Non-work days (D-097).** By default every day is a workday, so no date is special. Only if the owner (or a
+   workspace override) removes days from `work_days`, a due date on such a day is **not** silently moved; the
+   explanation names the day ("ده يوم جمعة") and F2.9 asks only if the workspace is configured weekday-only.
+   Work hours default 09:00–21:00, set in onboarding and overridable per workspace; future tenants pick their own
+   week in onboarding.
 5. **Time zones.** All instants stored UTC; computed in `workspaces.timezone` override or `user_settings.timezone`
    (default `Africa/Cairo`) using IANA tzdata — Egypt's DST (reinstated 2023, summer period late April–late October,
    verify current law) handled by the tz library; never fixed offsets. A non-existent local time (spring-forward)
    shifts to the next valid minute; an ambiguous one (fall-back) takes the first occurrence.
-6. **Display.** Date chips show both relative and absolute ("الخميس 19 ديسمبر · آخر الأسبوع"), weekday names and
-   numerals per locale/setting (Western digits by default, D-062), optional Hijri secondary line (setting). Editing opens a date-time picker that is
+6. **Display.** Date chips show both relative and absolute ("الجمعة 25 ديسمبر · آخر الأسبوع"), weekday names and
+   numerals per locale/setting (Western digits by default, D-062), optional Hijri secondary line (setting); copy that
+   addresses the owner uses the gendered form from `address_gender` and neutral phrasing when unset (D-101). Editing
+   opens a date-time picker (a popover on native tablets, D-100) that is
    RTL-mirrored in Arabic with week starting on `week_start`, plus quick chips ("بعد الضهر", "آخر الأسبوع",
    "بعد العيد").
 7. **Agent use.** Agent tools accept `WhenSpec` or a raw phrase and call the same resolver (F3.2).
 
 **Data.** `items.due_at`, `due_date`, `due_precision`, `start_at`, `end_at`, `all_day`, `rrule`; `reminders.rule`,
 `anchor`, `offset_min`; `user_settings` scalar `timezone`, `location_lat`/`location_lng` and group `time_prefs`
-(`weekend_days`, `week_start`, `day_rollover`, `work_hours`, `prayer_method`, `bare_hour_policy`,
+(`work_days` [replaces `weekend_days`, D-097], `week_start`, `day_rollover`, `work_hours`, `prayer_method`, `bare_hour_policy`,
 `week_end_convention`, `month_end_convention`; 02 §2.14.2); `calendar_overrides` (Ramadan/Eid dates, 02 §2.7);
 `extraction_items.proposed.when`.
 
@@ -822,7 +856,8 @@ next Friday Dhuhr+45. Hours spoken as "ستة إلا ربع" / "اتنين ون�
 **Acceptance criteria.**
 1. ≥ 300 table tests in `core/time` covering every row above, each with fixed `now`, location and settings, pass on
    Node and on Hermes (mobile test runner).
-2. Given "آخر الأسبوع" said Sunday 10:00 with Fri/Sat weekend, then `due_date` = that Thursday, precision `week`.
+2. Given "آخر الأسبوع" said Sunday 10:00 with default settings (all seven days workdays), then `due_date` = that
+   Friday, precision `week`; given a workspace override of `work_days` excluding Friday, then the last included day.
 3. Given "الخميس الجاي" said on Wednesday, then the item has an `ambiguity` with two options and appears in the
    Inbox › Needs review at every `filing_autonomy` level (F2.9 Behavior 4: date ambiguity always asks).
 4. Given "بعد الضهر" on a date where Dhuhr is 11:58 in Cairo, then `due_at` is 12:28 local (±0) and the chip shows
@@ -832,7 +867,7 @@ next Friday Dhuhr+45. Hours spoken as "ستة إلا ربع" / "اتنين ون�
 5a. Given "لازم أخلص ده النهارده" recorded Wed 01:30 with Fajr at 04:50 and `day_rollover='fajr'`, then `due_at` is
    Wed 04:50 local (not Tue 23:59, not in the past), precision `day`, `rollover_applied=true` and the explanation
    names the rollover; with `day_rollover='midnight'`, `due_date` is Wed.
-6. `floor (M1)` — date accuracy ≥ 0.90 on the pessimistic one-sided 95 % bound (06 §3.1) on the **≥ 150-phrase text
+6. `floor (M1, statistical, waivable per D-106)` — date accuracy ≥ 0.90 on the pessimistic one-sided 95 % bound (06 §3.1) on the **≥ 150-phrase text
    date slice**, end to end text → `extract.items` → `extract.datetime` triggers → resolver (03-ai §6.2 "Dates, text",
    T2.4-13). The 40-sample audio date slice is **reported** alongside at M1 (report-only, N too small to gate); from M3
    the same floor also gates on the ≥ 100-sample audio date slice (03-ai §6.4).
@@ -845,13 +880,18 @@ next Friday Dhuhr+45. Hours spoken as "ستة إلا ربع" / "اتنين ون�
    then "أول يوم رمضان" resolves to the shifted date, with `religious_features_enabled` both true and false.
 10. Every rule row `R01…R21` has a fixture in `f2_4_rows.json` (T2.4-90 doc-lint green).
 11. Given default settings on a fresh tenant, then `time_prefs.week_start` is Saturday and `day_rollover` is `fajr`
-    (D-036, D-037); "الأسبوع الجاي" said on a Tuesday yields next week's Thursday.
+    (D-036, D-037), `work_days` is all seven days and `work_hours` is 09:00–21:00 (D-097); "الأسبوع الجاي" said on a
+    Tuesday yields next week's Friday (D-098); R05 "آخر النهار" resolves to 21:00.
 12. Given a curated `public_holiday` row for "شم النسيم" and an owner-confirmed move of another holiday by decree,
     then "بعد شم النسيم" resolves to the next day and the moved holiday resolves to its confirmed date (D-041).
+13. Given a workspace whose `work_hours` override is 10:00–18:00, then R05 for items filed there resolves to 18:00
+    while the tenant default stays 21:00 (D-097).
+14. Given the date picker on an iPad and an Android tablet, then it opens as an RTL-mirrored popover with quick chips
+    and the week starting on `week_start` (D-100).
 
 **Tests.** Unit: table tests (> 300), property tests (DST, month ends, Hijri), lexicon coverage; Hermes run of the
 same suite. Integration: extract → resolve → file with recorded fixtures. E2E: date chip display/edit in ar/en on all
-clients (RTL picker). Eval: dates slice incl. "asked a clarifying question when expected".
+clients incl. iPad and Android tablet (RTL picker, D-100). Eval: dates slice incl. "asked a clarifying question when expected".
 
 **Dependencies.** F0.3, F2.2, F5.6 (prayer settings UI), F7.2 (`calendar_overrides` confirmation, T7.2-01),
 `core/calendar` stub provider (02 §2.7), SPIKE-09, T2.1-95, T2.4-90 (WhenSpec contract, fixtures, doc-lint,
@@ -861,18 +901,15 @@ deterministic triggers; owned by 03-ai §9).
 T7.2-01 and the resolver alignment T7.2-07, both M1). The T2.4-05 stub provider covers only the gap inside M1 until
 T7.2-01 lands.
 
-**Open questions.** Week start and "الأسبوع الجاي" decided by D-036; Fajr rollover by D-037; holidays by D-041.
-**O-E2-06** (to be registered in 00-decisions → Open; 04-features and 05-roadmap cite it until answered): a date-only
-"النهارده" deadline said after midnight and before the rollover. R01 resolves it to the end of the running user-day (the
-next Fajr, consistent with D-037); the alternative is a `time_prefs` setting that resolves it to the end of work hours
-of the coming calendar day (needs a 02 §2.14.2 field). Until answered, R01 as written applies and no setting is
-added. Blocks only the optional setting; nothing else in F2.4.
+**Open questions.** None. Week start decided by D-036; "الأسبوع الجاي" = Friday by D-098; every day a workday and the
+09:00–21:00 default by D-097; Fajr rollover by D-037; date-only "النهارده" after midnight by D-114 (formerly O-E2-06);
+holidays by D-041.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T2.4-01 | `WhenSpec` zod type in `core` + resolver skeleton with injected clock/context and tz library choice (verify Hermes `Intl`/tz support) | M | SPIKE-09 | M1 |
-| T2.4-02 | Relative day/week/month rules (rollover, week_start, last workday, before/until, ranges) | M | T2.4-01 | M1 |
+| T2.4-02 | Relative day/week/month rules (rollover, week_start, last workday per effective `work_days`, "الأسبوع الجاي" = Friday D-098, before/until, ranges) | M | T2.4-01 | M1 |
 | T2.4-03 | Prayer-anchored parts of day via `core/time/prayer.ts` (`adhan` Egyptian method), Ramadan-specific phrases | M | T2.4-01, SPIKE-09 | M1 |
 | T2.4-04 | Bare-hour and spoken-time parsing ("ستة إلا ربع", "اتنين ونص"), waking-window policy, ambiguity output | S | T2.4-01 | M1 |
 | T2.4-05 | Hijri events (Eids, Ramadan, العشر الأواخر) and Egyptian public holidays (R21, D-041: curated `public_holiday` rows, owner-confirmed decree moves win) read through `core/calendar` from `calendar_overrides` (computed-only stub + curated list until T7.2-01; owner-shifted rows win) | M | T2.4-01, SPIKE-09 | M1 |
@@ -880,11 +917,13 @@ added. Blocks only the optional setting; nothing else in F2.4.
 | T2.4-07 | Egyptian date lexicon in `packages/i18n` (Arabic, code-switched, Franco forms) + explanation templates ar/en | S | T2.4-01 | M1 |
 | T2.4-08 | Table tests (≥ 300, each tagged with its rule id `R01…R21`) + DST/Hijri property tests; run on Node and Hermes in CI | M | T2.4-02…T2.4-06 | M1 |
 | T2.4-09 | `extract.datetime` prompt v1 + re-parse path in the extract stage, invoked by the T2.4-90 deterministic triggers (never by `confidence.when`) | S | T2.3-04, T2.4-90 | M1 |
-| T2.4-10 | Settings UI (all clients) for the F2.4 fields of the `time_prefs` group (02 §2.14.2), written with `settings.update {group:'time_prefs', patch}`; no new columns; defaults `week_start` Saturday (D-036) and `day_rollover` `fajr` (D-037); MSA labels (D-061) | S | F0.9, T0.5-17 | M1 |
+| T2.4-10 | Settings UI (all clients) for the F2.4 fields of the `time_prefs` group (02 §2.14.2), written with `settings.update {group:'time_prefs', patch}`; no new columns; defaults `week_start` Saturday (D-036), `day_rollover` `fajr` (D-037), `work_days` all seven days and `work_hours` 09:00–21:00 with per-workspace overrides (D-097; the onboarding step that asks for them is owned by E0/E4, this task provides the shared control); MSA labels (D-061) | S | F0.9, T0.5-17 | M1 |
 | T2.4-11 | Date chip + RTL date-time picker with Egyptian quick chips and Hijri secondary line (all clients) | M | F0.2, F0.3 | M1 |
 | T2.4-12 | E2E: date chip display/edit ar/en on iOS, Android, web, desktop | S | T2.4-11 | M1 |
 | T2.4-13 | Eval: dates-text slice (≥ 150 phrases from the §5.4.2 fixtures, resolved-instant accuracy on the pessimistic bound, clarification-when-expected) gating AC6 at M1; audio date slice (T2.1-95) reported, gating from M3 at N ≥ 100 | S | T2.3-91 | M1 |
 | T2.4-14 | Docs: "Egyptian time expressions" reference table (dev + user help, ar/en) | S | T2.4-08 | M1 |
+| T2.4-15 | Tablet adaptation of the date chip editor and picker (D-100): popover on iPad/Android tablets, RTL mirror, quick chips; E2E on iPad and Android tablet simulators (extends T2.4-12) | S | T2.4-11, T2.4-12 | M1 |
+| T2.4-16 | Fixtures for the D-097/D-098 work-week model: update `f2_4_rows.json` rows R05, R08, R09, R10 and AC2/AC11/AC13 cases to all-days `work_days`, Friday end-of-week and 09:00–21:00; add per-workspace override cases and a `work_days`-with-gaps case; retire the Thursday/Sun–Thu expectations | S | T2.4-02, T2.4-08 | M1 |
 
 ---
 
@@ -917,7 +956,8 @@ with context carried across them and duplicates of existing items detected.
    same workspace with trigram title similarity ≥ 0.6 or embedding cosine ≥ 0.88 (thresholds tuned on eval);
    match → `decision='merged'` proposal (link `duplicate_of`, append new info to the existing item's body) shown in
    the Needs review card; never silently merged.
-6. **Capture result card** (all clients; also the post-filing notification target and the row format of the
+6. **Capture result card** (all clients, incl. native tablets where it opens as a trailing-side panel next to the
+   Inbox/Today list instead of a bottom sheet, D-100; also the post-filing notification target and the row format of the
    F2.7 "اتسجّل مؤخراً" list): "سجلت 4 حاجات" with each item's type icon, workspace color, title, due chip; per
    item: edit, move, remove, "ده نفس…" (merge), تراجع (per-item undo, F2.7); card-level: **تراجع** (whole capture,
    F2.7), "اقسم دي" (split an item by selecting a span), "ادمجهم" (merge selected) and, from M2, an **اسأل دوّن** chip
@@ -946,9 +986,11 @@ Embeddings lag (not yet computed) → trigram only.
    proposal is shown and no second open item exists unless the user rejects the merge.
 4. Given a topic header for workspace A followed by 3 items, then all 3 are proposed in A.
 5. Split/merge actions on the result card each create one undoable action group.
+6. Given an iPad and an Android tablet, then the result card renders as a side panel with the same actions, RTL-mirrored,
+   and split/merge/undo work identically (D-100).
 
 **Tests.** Unit: duplicate matcher thresholds, segmenter, overlap trim/flag on located quote offsets. Integration: multi-item
-fixtures through extract/route/file. E2E: capture result card split/merge/remove on iOS, Android, web, desktop.
+fixtures through extract/route/file. E2E: capture result card split/merge/remove on iOS, Android, iPad, Android tablet, web, desktop.
 Eval: splitting metrics (item-count, over/under-split).
 
 **Dependencies.** F2.3, F2.6, F3.5 (embeddings job), F0.5.
@@ -967,9 +1009,10 @@ Eval: splitting metrics (item-count, over/under-split).
 | T2.5-05 | Capture result card UI (all clients): per-item edit/move/remove/undo, split-by-span, merge, workspace colors, RTL; query-intent variant (افتح البحث / مش سؤال — سجّلها); conditional اسأل دوّن chip (question/command captures only) and overflow "اسأل عن ده" from M2 via T3.1-10 | L | T2.3-06, F0.2 | M1 |
 | T2.5-06 | `core` commands `splitItem`, `mergeItems` with inverses (undoable) + Repo contract tests | M | F0.5 | M1 |
 | T2.5-07 | i18n strings and accessibility labels for the result card (ar/en, screen reader order) | S | T2.5-05 | M1 |
-| T2.5-08 | Integration + E2E tests (multi-item fixtures; card actions on four clients) | M | T2.5-05, T2.5-06 | M1 |
+| T2.5-08 | Integration + E2E tests (multi-item fixtures; card actions on phones, web and desktop; tablets in T2.5-11) | M | T2.5-05, T2.5-06 | M1 |
 | T2.5-09 | Eval: splitting metrics in harness and CI | S | T2.3-91 | M1 |
 | T2.5-10 | Docs: splitting rules (dev) + "one note, many items" help (user) | S | T2.5-05 | M1 |
+| T2.5-11 | Tablet layout for the capture result card (D-100): side-panel presentation on iPad/Android tablets, RTL mirror; E2E (split/merge/remove/undo) on iPad and Android tablet simulators | S | T2.5-05, T2.5-08 | M1 |
 
 ---
 
@@ -1056,7 +1099,7 @@ generation and keyterms, so the person is not re-learned from old text.
 
 **Tests.** Unit: scorer (table tests), title/prefix normalization, transliteration variant generator, tie logic.
 Integration: route stage on seeded tenant fixture with 4 workspaces and 2 "Hassan"s; LLM tie-break with recorded
-fixtures. E2E: vocabulary editor + routed result on all clients. Eval: routing slice (workspace/project accuracy,
+fixtures. E2E: vocabulary editor + routed result on all clients incl. iPad and Android tablet (D-100). Eval: routing slice (workspace/project accuracy,
 abstain correctness).
 
 **Dependencies.** F2.3, F4.1, F4.2, F4.4, F7.1, F3.5 (embeddings), SPIKE-08.
@@ -1083,6 +1126,7 @@ abstain correctness).
 | T2.6-13 | Docs: routing signals reference (dev) + "teach Dawwen your businesses" help (user) | S | T2.6-04 | M1 |
 | T2.6-14 | New-person confirmation card (D-050: create / merge with top-3 similar, all autonomy levels) + "من الأسماء" single-contact picker hand-off (D-051, uses the F4.4 picker) | S | T2.6-05, T2.9-05, F4.4 | M1 |
 | T2.6-15 | Person-erasure hooks (D-053, 02 §9.6(c)): drop keyterm entries and correction-sourced aliases of the erased person; the 02 §9.6(c) placeholder token excluded from alias generation/keyterms; integration test with the `person.erase` job (T0.10-13) | S | T2.6-02, T2.8-02, T0.10-13 | M4 |
+| T2.6-16 | Tablet layout for the vocabulary/alias editor (D-100): two-pane (workspace list + terms) on iPad/Android tablets; E2E extends T2.6-11 on tablet simulators | S | T2.6-08, T2.6-11 | M1 |
 
 ---
 
@@ -1094,7 +1138,7 @@ sees it.
 
 **User stories.**
 - As the owner, I tap "ليه؟" on an item and read "حطيتها في «مطعم زايد» عشان قلت «المنيو» و«الشيف حسن» من فريق المطعم.
-  الميعاد: «آخر الأسبوع» = الخميس 19".
+  الميعاد: «آخر الأسبوع» = الجمعة 25".
 - As the owner, I tap "تراجع" on the "سجلت 3 حاجات" notification after a pocket recording and all three disappear
   without landing in Inbox › Needs review (still recoverable from Recently deleted, and the capture itself is kept).
 - As the owner, I tap "تراجع وأعيد التصنيف" when the filing was wrong, and the capture comes back to Inbox › Needs review to file
@@ -1108,7 +1152,8 @@ sees it.
    (F2.4), type/priority cues (quoted from the item's located `source_quote`, F2.3 Behavior 9), and confidence band.
    The model's `reason` is used only as a fallback sentence when no structured signal exists. Stored per item in
    `extraction_items.explanation` (ar and en) and rendered in the user's UI language.
-2. **Surfaces** (all clients): item detail "ليه؟" sheet; capture result card (F2.5 Behavior 6); post-filing
+2. **Surfaces** (all clients; on native tablets the "ليه؟" sheet and the "اتسجّل مؤخراً" detail open as a trailing
+   side panel rather than a full-height sheet, D-100): item detail "ليه؟" sheet; capture result card (F2.5 Behavior 6); post-filing
    notification expanded view; the "اتسجّل مؤخراً" list (Behavior 3a); Inbox › Needs review card; agent replies referencing
    filed items (F3.1). Each explanation sentence has inline "غيّر" quick fixes (workspace, project, date, people,
    type) that write the correction (F2.8).
@@ -1137,7 +1182,7 @@ sees it.
      confirmations collapse into **one** "N more saved" notification updated in place (one alert when it is first
      created), or appear silently in-app only when the day's alerting budget has no room left (F4.3 Behavior 6 volume
      rule) — each capture is still confirmed and listed. Owner-set reminders and scheduled rituals (brief, close-the-day, weekly review) are
-     **always reserved**: the F3.7 accounting holds back their slots, so confirmations can never starve them (D-077;
+     **always reserved** (rituals fire at their own times, never gated by the nudge window, D-099): the F3.7 accounting holds back their slots, so confirmations can never starve them (D-077;
      F3.7 Behavior 2a). T2.7-02 consumes that policy function and keeps no counters of its own.
    - **Device scope (D-078).** A capture confirmation goes only to the **capturing device** (the device whose
      `captures.device_id` recorded it); the owner's other devices get it only in the in-app Notifications list, no
@@ -1279,7 +1324,7 @@ segment, T4.7-03), F0.5 (Recently deleted, T0.5-11), SPIKE-10.
 
 **Milestone.** M1 (desktop notification Undo M5, T2.7-06; activity-log links M2).
 
-**Open questions.** None (push content D-043; confirmation-push volume D-044, D-077; device scope D-078; WhatsApp D-076).
+**Open questions.** None (explanation/toast copy honors `address_gender`, D-101; push content D-043; confirmation-push volume D-044, D-077; device scope D-078; WhatsApp D-076).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -1291,11 +1336,12 @@ segment, T4.7-03), F0.5 (Recently deleted, T0.5-11), SPIKE-10.
 | T2.7-05 | Notification action Undo on iOS/Android: `actions.undo` via `POST /v1/commands` from a headless task, or open-to-confirm per SPIKE-10 | M | T2.7-02, SPIKE-10 | M1 |
 | T2.7-06 | Desktop (Tauri) notification Undo / click-through | S | T2.7-02, F1.8 | M5 |
 | T2.7-07 | Whole-capture undo outcomes on the client: discard = `actions.undo {group_id}` (items → Recently deleted, capture kept as "اترجعت", redo), re-file = `capture.returnToReview {capture_id}` (→ `needs_review`, re-file from Inbox › Needs review); optimistic local undo from `local_action_log` deriving inverses from `before/after` only | M | T2.7-03, T2.9-05, T0.5-11, T3.4-01 | M1 |
-| T2.7-08 | i18n/RTL review of explanation templates (plurals, numerals, bidi of quoted English terms) | S | T2.7-01 | M1 |
+| T2.7-08 | i18n/RTL review of explanation templates (plurals, numerals, bidi of quoted English terms; gendered second-person forms from `address_gender` with neutral fallback when unset, D-101) | S | T2.7-01 | M1 |
 | T2.7-09 | Integration + E2E tests (notification undo mobile, offline undo uploads only the intent, partial undo, concurrent undo, tampered inverse, confirmation push per capture incl. foreground/minimal/silent-window cases) | M | T2.7-05, T2.7-07 | M1 |
 | T2.7-10 | Docs: explain/undo behaviour and "where did my note go?" (user help ar/en) + explanation signal schema (dev) | S | T2.7-04 | M1 |
 | T2.7-11 | "اتسجّل مؤخراً" list in the Inbox Processing segment (24 h, all outcomes, per-item destination with move/undo, whole-capture undo/redo/re-file, activity-log link from M2; offline from synced rows) + in-app result toast (8 s, pause on hover/focus/touch, no auto-dismiss with a screen reader, polite announcement, "فين؟" link) on all clients | M | T2.5-05, T2.7-07, T4.7-03 | M1 |
 | T2.7-12 | Confirmation badge rule (Behavior 3c): `capture_result` excluded from `inboxCounts()` badge sum, auto-read on toast shown / push tapped or actioned / row opened (synced `read_at`); unit + E2E (AC 5a) | S | T2.7-02, T4.7-09 | M1 |
+| T2.7-13 | Tablet layouts for the "ليه؟" sheet and the "اتسجّل مؤخراً" list (D-100): trailing side panel/two-pane on iPad and Android tablets; E2E (explain, per-item undo, whole-capture undo) on tablet simulators | S | T2.7-04, T2.7-11 | M1 |
 
 ---
 
@@ -1339,7 +1385,7 @@ erase what was learned.
    understanding KPI (report-only).
 7a. **M1 filing-quality gate metric (D-012, the only hard dogfood gate; measured as in 05-roadmap M1 exit 10, D-096; that exit is normative).**
    T2.8-06 computes, as a SQL view plus a daily job, exactly:
-   - **Working day:** a Cairo calendar day not in `time_prefs.weekend_days` and not a day off per the M1 days-off
+   - **Working day:** a Cairo calendar day in `time_prefs.work_days` (all seven days by default, D-097) and not a day off per the M1 days-off
      resolver (`core/calendar/daysOff`, T7.2-02: curated holidays, owner-confirmed moves, company/personal days off);
      the day boundary follows `time_prefs.day_rollover` (D-037).
    - **Denominator (day d):** distinct items of the owner's tenant with `items.filing_state='auto_filed'` filed on
@@ -1377,8 +1423,8 @@ Person erased (D-053) → corrections whose `ai_value`/`user_value` is that pers
 4. Given "forget this workspace's learning", then corrections and correction-sourced aliases for that workspace
    are gone and routing falls back to baseline, and the action is undoable.
 5. Corrections-per-100-items metric is visible on the observability dashboard.
-6. `(M1, gate)` Given the gate fixture — 12 working days plus a Fri/Sat weekend and one curated holiday inside the
-   window, a working day with zero auto-filed items (denominator 0), an item with 3 corrected fields (workspace,
+6. `(M1, gate)` Given the gate fixture — 12 working days plus one non-work day (fixture overrides `work_days` to
+   exclude it, since every day is a workday by default, D-097) and one curated holiday inside the window, a working day with zero auto-filed items (denominator 0), an item with 3 corrected fields (workspace,
    type, date), a correction at 49 h (excluded), a title-only correction (excluded), a Needs-review item (excluded)
    and an item in a synthetic tenant (excluded) — when the gate is computed, then the per-day denominators,
    numerators and ratios and the 10-day mean equal the expected table in
@@ -1396,7 +1442,7 @@ T7.2-02, `tenants.synthetic` (T0.4-02).
 
 **Milestone.** M1 (correction capture + alias reinforcement), M2 (few-shots, proposals, learned screen).
 
-**Open questions.** None (eval use of real data decided by D-028; person erasure by D-053).
+**Open questions.** None (the gate's working-day calendar follows D-097; eval use of real data decided by D-028; person erasure by D-053).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -1406,13 +1452,14 @@ T7.2-02, `tenants.synthetic` (T0.4-02).
 | T2.8-03 | Review-inbox rejections and undo-then-refile emit corrections | S | T2.8-01, T2.9-05 | M1 |
 | T2.8-04 | Rule-proposal notification + accept/ignore flow (consumes T2.8-90 miner output) | S | T2.8-90 | M2 |
 | T2.8-05 | "What Dawwen learned" screen (all clients): list, delete one, forget-workspace (undoable) | M | T2.8-02, F0.9 | M2 |
-| T2.8-06 | M1 filing-quality gate metric per 05-roadmap M1 exit 10 (Behavior 7a): SQL view over `items.filing_state='auto_filed'` (pipeline-filed, non-synthetic tenants) + owner `corrections` on workspace/project/type/when/person within 48 h, counted once per item; working-day calendar from `time_prefs.weekend_days` + the M1 days-off resolver + `day_rollover`; daily ratio, zero-denominator skip, 10-day mean evaluated 48 h after day 10, pass/fail; gate panel (06-quality §8.2) + export; AC6 fixture test. Also the report-only per-field corrections-per-100 KPI (Behavior 7) | M | T2.8-01, T0.8-04, T7.2-02 | M1 |
+| T2.8-06 | M1 filing-quality gate metric per 05-roadmap M1 exit 10 (Behavior 7a): SQL view over `items.filing_state='auto_filed'` (pipeline-filed, non-synthetic tenants) + owner `corrections` on workspace/project/type/when/person within 48 h, counted once per item; working-day calendar from `time_prefs.work_days` (D-097) + the M1 days-off resolver + `day_rollover`; daily ratio, zero-denominator skip, 10-day mean evaluated 48 h after day 10, pass/fail; gate panel (06-quality §8.2) + export; AC6 fixture test. Also the report-only per-field corrections-per-100 KPI (Behavior 7) | M | T2.8-01, T0.8-04, T7.2-02 | M1 |
 | T2.8-07 | i18n strings for proposals and learned screen (ar/en, RTL) | S | T2.8-05 | M2 |
 | T2.8-08 | Integration + E2E tests (offline correction, routing improves, forget flow on all clients) | M | T2.8-02, T2.8-05 | M2 |
 | T2.8-09 | Eval: replayed correction stream A/B on the routing slice | S | T2.3-91, T2.8-90 | M2 |
 | T2.8-10 | Docs: learning model and privacy controls (user help ar/en; dev reference) | S | T2.8-05 | M2 |
 | T2.8-11 | Migration: `corrections` columns `capture_id`, `embedding_id`, `action_group_id` (02 §2.6, §2.14.3 "T2.8 migration") + registry entry | S | T0.5-17 | M1 |
 | T2.8-12 | Eval-promotion export (D-028): owner opt-in, sanitizer, paraphrase step for third-party text, encrypted private queue, erasure-aware (D-053) removal | S | T2.8-01, T2.3-94 | M2 |
+| T2.8-13 | Tablet layout for "What Dawwen learned" (D-100): two-pane list/detail on iPad and Android tablets; E2E on tablet simulators (extends T2.8-08) | S | T2.8-05, T2.8-08 | M2 |
 
 ---
 
@@ -1478,7 +1525,9 @@ confidence plus deterministic signals — and make asking fast (one tap or one w
 5. **Inbox › Needs review (محتاج مراجعة)** — the F2.9 segment of the unified Inbox (F4.7, `dawwen://inbox?segment=review`; there is no separate "Review inbox" screen (C-15); the Inbox tab badge counts its rows): cards grouped by capture; each shows transcript span, proposal,
    explanation and **specific questions** as option chips (`extraction_items.proposed.clarifications[]`), plus
    Accept / Edit / Reject; swipe gestures on mobile mirrored in RTL (accept = swipe toward reading-end); "Accept
-   all" per capture; keyboard shortcuts on web/desktop (A/E/R, J/K). Every decision is the intent command
+   all" per capture; keyboard shortcuts on web/desktop (A/E/R, J/K); on native iPad and Android tablets the segment is a two-pane
+   master-detail (card list + focused card with the transcript span), swipes stay available, and an external keyboard
+   gets the same A/E/R, J/K shortcuts (D-100). Every decision is the intent command
    `review.decide {extraction_item_id, decision: 'accept'|'reject'|'edit'|'answer', edited_payload?, option_id?}`
    (02 §3.4 rule 12): applied optimistically to local SQLite, uploaded through `client_commands` (or
    `POST /v1/commands` online), recorded by the server in `extraction_reviews`, which then sets the server-owned
@@ -1530,7 +1579,8 @@ weekly review (F6.1) surfaces them. Calibration curve not yet fitted (M1 start) 
    than on `balanced` and the wrong-auto-file rate is ≤ 2 %. (Under the launch fallback every uncalibrated field uses
    the `cautious` row on both levels, so the two levels coincide by design; that regime is AC8.)
 5. On `balanced`, wrong auto-file rate (auto-filed with a key field wrong) ≤ 5 % and ask rate ≤ 25 % on the golden set.
-6. Inbox › Needs review works offline (accept/edit/reject locally, synced later).
+6. Inbox › Needs review works offline (accept/edit/reject locally, synced later), including on iPad and Android
+   tablets in the two-pane layout (D-100).
 7. Settings preview numbers match a recomputation over the last 50 captures.
 8. **Launch regime (all four key fields < 300 labels).** Given a pool of items whose model self-confidences are
    clustered at 0.90–0.99 (fixture) with a known share of wrong fields, then the combiner does not auto-file an item
@@ -1567,8 +1617,9 @@ appears at the D-032 point, fields not yet calibrated stay cautious, and the sug
 | T2.9-07 | Calibration job (weekly): pooled Platt/histogram fit (03-ai §6.3) from eval + `extraction_reviews`/corrections; per-field label counts and 300-label switch; ECE to F0.8 | M | T2.3-91, T2.8-01 | M2 |
 | T2.9-08 | Voice answers to the focused review card via the agent (intent "answer clarification") | S | T3.1-07, T2.9-04 | M2 |
 | T2.9-09 | i18n/accessibility for the Needs review segment («محتاج مراجعة»; ar/en, screen reader order, swipe alternatives) | S | T2.9-05 | M1 |
-| T2.9-10 | Integration + E2E tests (levels, always-ask, offline review, swipes/shortcuts on four clients) | M | T2.9-05 | M1 |
+| T2.9-10 | Integration + E2E tests (levels, always-ask, offline review, swipes/shortcuts on phones, web and desktop; tablets in T2.9-15) | M | T2.9-05 | M1 |
 | T2.9-11 | Eval: policy simulation report (auto/ask/wrong rates per level) in the harness, **run under the exact launch fallback (all key fields < 300 labels, conservative combiner) and under the calibrated mapping**; the real auto-file rate of the fallback is published to the M1 report | S | T2.3-91, T2.9-02 | M1 |
 | T2.9-12 | Docs: confidence policy (dev) + "when Dawwen asks you" help (user, ar/en) | S | T2.9-06 | M1 |
 | T2.9-13 | Migration: `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` (02 §2.5, §2.14.3 "E2 F2.9 migration task"); registry entries (sync scope, merge policy, retention) | S | T0.5-17 | M1 |
 | T2.9-14 | D-032 autonomy default and one-time suggestion: `filing_autonomy` default `cautious`, `ai_prefs.autonomy_suggested_at`, daily worker check (≥ 14 days and ≥ 100 filed captures), Today card + `system` notification with the `balanced` preview and fallback-field list, accept/decline/dismiss via `settings.update`; unit + integration tests with a fake clock | S | T2.9-06, T4.7-04, T0.5-17 | M1 |
+| T2.9-15 | Tablet master-detail layout for Inbox › Needs review (D-100): two-pane list + focused card on iPad/Android tablets, rotation-safe focus, RTL swipes, hardware-keyboard shortcuts; E2E (accept/edit/reject, offline review) on tablet simulators | M | T2.9-05, T2.9-10 | M1 |

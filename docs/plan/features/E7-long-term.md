@@ -11,15 +11,16 @@ Cross-cutting rules for every feature in this epic:
 
 - **Periods and days** use `core/time/period.ts` (T6.1-02): user zone (`user_settings.timezone`, default
   `Africa/Cairo`), `time_prefs.week_start` (Saturday, **D-036**), `time_prefs.day_rollover` (Fajr, **D-037**),
-  `time_prefs.weekend_days` (02-architecture §2.14.2), and days off from `calendar_overrides` (02 §2.2; behavior in
+  `time_prefs.work_days` (default all 7 days, work hours 09:00–21:00, per-workspace overrides allowed, **D-097**;
+  02-architecture §2.14.2), and days off from `calendar_overrides` (02 §2.2; behavior in
   F7.2), which holds the built-in maintained Egyptian holiday list and Hijri-computed Islamic holidays, with decree
   moves confirmed by the owner (**D-041**).
 - **Settings live in typed groups.** Every `user_settings` field this epic reads or proposes is either a 02 §2.2
   scalar or a field of a 02 §2.14.2 group (zod schema in `core/settings/<group>.ts`, written only via
   `settings.update {group, patch}`); never a new column. Scalars used here: `timezone`, `location_lat`, `location_lng`, `numerals`, `religious_features_enabled` (master
-  switch). Group fields: `time_prefs.{week_start, day_rollover, weekend_days, work_hours, prayer_method}`,
+  switch). Group fields: `time_prefs.{week_start, day_rollover, work_days, work_hours, prayer_method}`,
   `planning_prefs.{brief_time, close_day_time, energy_profile}`, `religious_prefs.{ramadan_mode, ramadan_profile,
-  prayer_buffer_min, features}`, `notify_prefs.{quiet_hours, nudge_level, long_content_channels}`. A new field is added to the group's zod schema (`v` bump, upgrade-on-read) through 02
+  prayer_buffer_min, features}`, `notify_prefs.{quiet_hours, nudge_level, long_content_channels}`, and the scalar `address_gender` (**D-101**: where set, addressed copy such as nudges and letters uses the matching grammatical form; unset → neutral). A new field is added to the group's zod schema (`v` bump, upgrade-on-read) through 02
   §2.14.3/§2.14.4, not by a migration.
 - **Hijri dates** come from `Intl.DateTimeFormat` `islamic-umalqura` (Hermes support: SPIKE-09 (verify)); any Hijri
   event that drives behavior (Ramadan, Eid) is **computed, then confirmed by the user** because the official Egyptian
@@ -34,18 +35,23 @@ Cross-cutting rules for every feature in this epic:
 - **Numerals, fonts, copy.** Digits follow `numerals` (Western 0–9 by default, **D-062**); IBM Plex Sans Arabic + IBM
   Plex Sans (**D-060**, also in rendered share images); conversational copy light Egyptian, labels/settings clear MSA
   (**D-061**); the agent is «دوّن» with «إنت» (**D-034**).
+- **Tablets (D-100).** Every E7 screen (goal tree and board, season, habits, orphans/starving, letters, Wrapped) has a native iPad /
+  Android-tablet adaptive two-pane layout (tree/list beside detail) and tablet E2E/screenshot coverage (tasks below).
 - **Navigation (D-063).** Goals, habits and seasons live under أنا → **تخطيط**; letters and Wrapped under أنا →
   **تأمل** (04-features F4.7 route map: `goals`, `season`, `habits`, `letters`, `wrapped`).
 - **Notifications.** E7 pushes count toward the moderate budget (~12/day, nudges only in user windows, **D-044**) and
   show full content by default with the minimal setting honoured (**D-043**); sealed future letters never reveal
-  content in any push. The default nudge window is 09:00–22:00 every day, editable (**D-079**). E7 pushes are not
+  content in any push. The default nudge window is 09:00–22:00 every day, editable (**D-079**); it limits nudges only,
+  rituals fire at their own times (**D-099**). E7 pushes are nudges, not
   ritual pushes: on heavy days, after the capture confirmations have used their share, non-urgent E7 nudges batch or
   show silently in-app (Today card) instead of pushing (**D-077**); a future-letter delivery is also a Today card, so a
   deferred push never loses the letter. Reminders and nudges (habit check-ins, starving goal, Ramadan confirm, letter
   delivery, Wrapped ready) go to **all the owner's devices** and acting on or dismissing one clears the others
   (**D-078**).
 - **AI data policy (D-027).** Packs with third-party text (`provenance` `external`/`mixed` titles) go only to
-  zero-data-retention providers; otherwise those titles are dropped and only counts remain.
+  zero-data-retention providers; otherwise those titles are dropped and only counts remain. Sensitive facts (D-090)
+  are excluded from every E7 AI input unless the owner opted that fact in (**D-102**; then ZDR routes only). There is
+  no "trust this" button: external-derived items become trusted only by a hand edit (**D-104**).
 - **ar/en + RTL** in `apps/mobile` for iOS, Android, web and desktop (Tauri); trees indent from the right in `ar`,
   progress bars fill right-to-left, swipe directions mirror.
 - **Multi-business.** Goals and habits are per workspace or portfolio-wide (`workspace_id` NULL).
@@ -66,7 +72,7 @@ re-proposed; enum values were created in M0 by T0.5-17.
 | `reviews` (merged) | kinds `season_kickoff`, `season_close`, `future_letter`; `deliver_at`; `pinned_at` (future letters, D-046) | F7.2, F7.5 |
 | `captures.source` (merged, 02 §2.5) | `future_letter`; pipeline routes it to normalize-only (no STT/extract until delivery) | F7.5 |
 | `nudge_rules.kind` (merged) | `habit_checkin`, `season_review`, `ramadan_confirm`, `future_letter_delivery`, `wrapped_ready` (`starving_goal`, `orphan_tasks` already exist) | F7.2–F7.6 |
-| `notify_prefs.long_content_channels` (merged, 02 §2.14.2 `notify_prefs`) | set of `email`/`whatsapp_self`, default empty (D-048) | F7.5, F7.6 |
+| `notify_prefs.long_content_channels` (merged, 02 §2.14.2 `notify_prefs`) | set of `email`/`whatsapp_self`, default empty (D-048); link-only (D-103) | F7.5, F7.6 |
 
 **Resolved conflict.** The earlier `seasons` vs Ramadan-dates conflict is closed: 02 §2.7 now makes
 `calendar_overrides` the single source of Ramadan/Eid dates and days off, and `seasons.kind='ramadan'` only means "a
@@ -186,14 +192,15 @@ every task shows its "why" chain and every goal shows honest progress and pace.
 6. (M3) Given a drop of a goal with 3 children and "keep children", then children are re-parented to the grandparent in
    one action group, and undo restores the original structure.
 7. (M3) Tree, board and detail are usable with VoiceOver/TalkBack and keyboard (web/desktop), in ar (RTL) and en.
+8. (M3) Given an iPad and an Android tablet (D-100), then the goal tree, season board and goal detail use the adaptive two-pane layout (list/tree beside detail, adaptive on rotation and split-view, RTL mirrored in `ar`).
 
 **Tests.**
-- Unit: level/period/workspace invariants; progress for each metric kind; pace with weekends/holidays; breadcrumb
+- Unit: level/period/workspace invariants; progress for each metric kind; pace with days off/holidays (all-7-day default and a configured work week); breadcrumb
   builder; maintenance goal creation on workspace create.
 - Integration: the server re-executes goal commands and enforces invariants against current state (D-072, 02 §3.4
   rule 4); nightly recompute converges with client values; `goals.*` tools with
   risk levels and undo; cross-tenant fuzz on goal ids.
-- E2E: web drag re-parent, mobile picker re-parent, create by voice (fixture), breadcrumb on task detail; RTL
+- E2E: web + tablet (iPad / Android tablet, D-100) drag re-parent, mobile picker re-parent, create by voice (fixture), breadcrumb on task detail; RTL
   snapshots of tree and board; Tauri smoke.
 - Eval: agent tool suite ≥ 20 goal cases (create, link, ambiguity → question, bulk confirm, Franco/code-switch).
 
@@ -223,6 +230,7 @@ every task shows its "why" chain and every goal shows honest progress and pace.
 | T7.1-15 | E2E: web drag, mobile picker, voice create, breadcrumb; Tauri smoke | M | T7.1-10, T7.1-11 | M3 |
 | T7.1-16 | Agent eval cases for goals (≥ 20) | S | T7.1-07, T2.3-91 | M3 |
 | T7.1-17 | Docs: help "Goal Tree" (ar/en); dev doc on invariants and progress math | S | T7.1-09 | M3 |
+| T7.1-18 | Native iPad / Android-tablet adaptive two-pane layout for the Goal Tree, season board and goal detail, plus tablet E2E/screenshot tests (D-100, AC 8) | M | T7.1-09, T7.1-10 | M3 |
 
 ---
 
@@ -376,6 +384,7 @@ holiday rows under the system tenant), `user_settings`
 12. (M1) (Lite, T7.2-02/-21) Given the curated holiday rows are seeded and the owner has confirmed a decree move of one
    holiday, then the days-off resolver returns that holiday on its confirmed date, Eid al-Fitr days are days off, and
    F2.4 R21 "بعد الإجازة" resolves against these rows (shared fixture with E2 AC 12).
+13. (M6) Given an iPad and an Android tablet (D-100), then the season kickoff/close screens and the Ramadan setup screen use the adaptive two-pane layout (list/tree beside detail, adaptive on rotation and split-view, RTL mirrored in `ar`).
 
 **Tests.**
 - Unit: season length/alignment; Hijri→Gregorian Ramadan/Eid computation (≥ 10 years table; parity between `Intl` and
@@ -385,7 +394,7 @@ holiday rows under the system tenant), `user_settings`
   and commit/undo; notification suppression in windows.
 - E2E (lite): mobile + web Ramadan setup card, confirm prompt, shifted brief/close time, quiet-window suppression on
   the 06-quality "Ramadan day 10" fake-clock preset.
-- E2E (full): web + mobile full Ramadan setup flow, Today countdown, kickoff conversation with fake AI; RTL
+- E2E (full): web + mobile + tablet (D-100) full Ramadan setup flow, Today countdown, kickoff conversation with fake AI; RTL
   snapshots; Tauri smoke.
 - Eval: `review.season` set ≥ 10 seeded seasons (no-invented-numbers, tool-call
   correctness at commit); `plan.daily` eval fixtures for Ramadan days (no slots in quiet windows, checked in code).
@@ -418,7 +427,7 @@ live; F5.1 is needed only by T7.2-26.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T7.2-01 | Migration: `calendar_overrides` table (RLS variant `system_readable`, sync stream), `seasons` CHECK/status/review_id (kinds/status enums already from T0.5-17). Settings: **extend the `religious_prefs` zod schema** (`core/settings/religious_prefs.ts`) with the full `ramadan_profile` field set, defaults and validation (`v` bump + upgrade-on-read if the M0 shape from T0.5-17 differs); `features` flags per D-038; no `user_settings` column migration (master switch from T0.4-02, seeded on for the owner). Moved M3 → M1 for Ramadan lite (D-040); still to update to M1 elsewhere: 02 §2.7 "Until T7.2-01 lands (M3)", the 02 §2.14.3 register row, 04 forward-reference rows (F6.2/F7.1), E2 header/F2.4 Milestone/T2.4-05 stub end date, E8 and E9 dependency notes | M | F0.5, T0.4-02, T0.5-17 | M1 |
-| T7.2-02 | `core/calendar/daysOff.ts`: pure workdays/days-off resolver over `weekend_days` + `calendar_overrides` (computed, curated, owner-confirmed rows; `user` rows win); used by F2.4 R21 "بعد الإجازة", the `postponeItem` holiday skip (T5.3-01) and later F6.2 capacity and E8/E9. Moved M3 → M1 (Ramadan lite, D-041); depends on the F2.4 rollover/week helpers (T2.4-02), not on `period.ts` (T6.1-02 now consumes it) | S | T7.2-01, T2.4-02 | M1 |
+| T7.2-02 | `core/calendar/daysOff.ts`: pure workdays/days-off resolver over `work_days` (D-097; default all 7) + `calendar_overrides` (computed, curated, owner-confirmed rows; `user` rows win); used by F2.4 R21 "بعد الإجازة", the `postponeItem` holiday skip (T5.3-01) and later F6.2 capacity and E8/E9. Moved M3 → M1 (Ramadan lite, D-041); depends on the F2.4 rollover/week helpers (T2.4-02), not on `period.ts` (T6.1-02 now consumes it) | S | T7.2-01, T2.4-02 | M1 |
 | T7.2-03 | Extend `core/calendar/hijri.ts` (built once by T2.4-05 in M1, C-5): Ramadan/Eid table for N years via `Intl` `islamic-umalqura` + fallback library; parity tests (SPIKE-09 result) (lite) | S | T7.2-01, T2.4-05 | M1 |
 | T7.2-04 | Worker job `calendar.hijri.seed`: create/refresh `computed` rows for current + next Hijri year; ±1-day shift command propagating to `scheduled_runs` and (when F5.1 exists) draft plans (lite) | M | T7.2-03 | M1 |
 | T7.2-05 | `ramadan_confirm` prompts (D − 30, 29 Sha'ban evening) via F4.3 notifications + local-notification fallback; moves onto the F3.7 nudge rule when F3.7 is live (lite) | S | T7.2-04, F4.3 | M1 |
@@ -443,6 +452,7 @@ live; F5.1 is needed only by T7.2-26.
 | T7.2-24 | Ramadan lite setup: "كمّل الإعداد" Today card 45 days before computed Ramadan (D-064, `registerSetupStep`), screen for Ramadan work hours, brief/close times, iftar quiet and taraweeh duration with labelled suggestions; settings rows; ar/en RTL | M | T7.2-22, F4.7 | M1 |
 | T7.2-25 | Ramadan lite tests + dogfood: unit (activation, windows, anchors, days off), integration (confirm/shift propagation, decree move), E2E on the "Ramadan day 10" fake-clock preset (AC 4(a), 10 first part, 12), owner dogfood checklist signed before 2027-12-29 (AC 11); includes T7.2-26's checks only if the 2027-11-15 readiness review found F5.1 in the live build | M | T7.2-02, T7.2-05, T7.2-07, T7.2-21, T7.2-23, T7.2-24 | M1 |
 | T7.2-26 | Ramadan lighter plans (D-040 lite part tied to F5.1): `plan.daily`/greedy planner input `ramadan {active, anchors, quiet_windows, capacity_factor}` from `core/ramadan/profile.ts`, quiet-window rule in the code validator, Ramadan `plan.daily` eval fixtures (≥ 10 days, with T7.2-19's lite part); AC 4(b), AC 10 second part | S | T7.2-22, T5.1-03, T5.1-04, T5.1-05, T5.1-06 | M2 |
+| T7.2-27 | Native iPad / Android-tablet adaptive two-pane layouts for season kickoff/close and Ramadan setup screens + tablet E2E/screenshot tests (D-100, AC 13) | S | T7.2-04, T7.1-18 | M6 |
 
 ---
 
@@ -477,7 +487,7 @@ streaks.
 4. Code validation before preview: milestone periods within the parent; levels lower than the parent; estimated
    weekly task load (plus habit load from M6) ≤ the workspace's weekly budget × 0.5 (else warning + "خففها"
    regenerate with a lower load). v2 only (M6): habit RRULEs valid (RFC 5545) and evaluated in the user zone; no
-   business habits on weekend days unless the workspace is Personal; Ramadan behavior set for habits crossing
+   business habits on days off (none by default since every day is a workday, D-097) unless the workspace is Personal; Ramadan behavior set for habits crossing
    Ramadan.
 
 *Habit tracking*
@@ -534,7 +544,7 @@ streaks.
 - Duplicate check-in from notification and widget: both rows kept for `count/minutes` (sum) — for `check`, a second
   log the same day is ignored by streak math and shown once.
 - Anchor at Fajr while traveling across zones: anchor recomputed for the current location setting.
-- RRULE with BYDAY on a weekend day for a business habit: allowed after warning.
+- RRULE with BYDAY on a day off (only if the owner has set one, D-097) for a business habit: allowed after warning.
 - Breakdown proposes a milestone that duplicates an existing child: flagged "similar to existing" with merge option.
 - Goal dropped: linked habits prompt "pause habits too?".
 
@@ -557,14 +567,15 @@ streaks.
    `source='notification'` is written without unlocking and no other data is shown.
 8. (M6) Habit list, number pad and heatmap work with screen readers in ar/en and mirror in RTL.
 10. (M6) Given two owner devices, when a habit check-in notification is acted on ("تم") on one, then the notification is cleared on the other and exactly one `habit_logs` row exists (D-078). Explicit habit reminders the owner set fire at their anchor; only system-composed nudges are held to the nudge window (D-079).
+11. (M6) Given an iPad and an Android tablet (D-100), then the habits list, habit detail and breakdown preview use the adaptive two-pane layout (list/tree beside detail, adaptive on rotation and split-view, RTL mirrored in `ar`).
 
 **Tests.**
-- Unit: breakdown validator v1 (periods, levels, task load cap) and v2 (+ RRULE, habit load, weekend/Ramadan); a v1
+- Unit: breakdown validator v1 (periods, levels, task load cap) and v2 (+ RRULE, habit load, days off/Ramadan); a v1
   output containing a `habits` key fails strict parsing; streak math (grace, days off, pause,
   only, day boundary, DST), proration, check duplicates.
 - Integration: breakdown commit/undo as one group; notification action → log via API without app open; reminder
   scheduling from anchors; agent `habits.*` tools.
-- E2E: web + mobile breakdown preview edit/accept; habit log from Today, notification action (mobile), voice fixture;
+- E2E: web + mobile + tablet (D-100) breakdown preview edit/accept; habit log from Today, notification action (mobile), voice fixture;
   widget + watch logging (M5); RTL snapshots.
 - Eval (M3, T7.3-18a, required for the v1 DoD per 06 §3): `goal.breakdown` v1 set ≥ 15 goals across workspaces
   (validator pass rate, load-cap compliance, LLM-judge for usefulness and Egyptian phrasing) + committed baseline.
@@ -602,8 +613,9 @@ habits engine, habit tracking and habit proposals in breakdown (v2, T7.3-20); fe
 | T7.3-18a | Eval (M3): `goal.breakdown` v1 set (≥ 15 goals across workspaces; validator pass rate, load-cap compliance, judge rubric) + committed baseline + recorded fake fixtures; registered in 03-ai §6.2 | M | T7.3-02, T2.3-91 | M3 |
 | T7.3-18b | Eval (M6): habit-logging agent cases (≥ 15, Franco/code-switch) + `goal.breakdown` v2 cases (≥ 15, habit rules) + baseline update for prompt v2 | M | T7.3-18a, T7.3-10, T7.3-20 | M6 |
 | T7.3-19 | Docs: help "Breaking down goals" (M3) and "Habits" (ar/en); dev doc on streak rules | S | T7.3-03, T7.3-08 | M6 |
-| T7.3-20 | Breakdown v2: `GoalBreakdown` v2 schema with `habits[]`, prompt `goal.breakdown` v2, validator habit rules (RRULE, habit load, weekend, Ramadan), habit preview rows, commit via `habits.create` in the same action group; eval set v2 in T7.3-18b | M | T7.3-03, T7.3-06, T7.3-12, T7.3-18a | M6 |
+| T7.3-20 | Breakdown v2: `GoalBreakdown` v2 schema with `habits[]`, prompt `goal.breakdown` v2, validator habit rules (RRULE, habit load, days off, Ramadan), habit preview rows, commit via `habits.create` in the same action group; eval set v2 in T7.3-18b | M | T7.3-03, T7.3-06, T7.3-12, T7.3-18a | M6 |
 | T7.3-21 | Habits backfill (04-features `kind_hint` row): one-time review of past notes tagged `kind_hint='habit_log'` ("لقيت 9 ملاحظات شكلها تسجيل عادة — أحولها؟"), each conversion undoable | S | T7.3-10, T2.3-14 | M6 |
+| T7.3-22 | Native iPad / Android-tablet adaptive two-pane layout for habits and breakdown preview + tablet E2E/screenshot tests (D-100, AC 11) | S | T7.3-20, T7.1-18 | M6 |
 
 ---
 
@@ -634,7 +646,7 @@ fix instead of guilt.
 5. **Starving goal** = active `yearly`/`season`/`monthly` goal (not maintenance, not paused, period started) with no
    *activity* in its window — no effective-linked item completed, no `time_entries` on linked items/projects, no
    `habit_logs` of linked habits — where window = 7 workdays (monthly), 14 workdays (season), 30 workdays (yearly);
-   **or** `pace_gap` > 0.30 with ≥ 25 % of the period elapsed. Weekend days and days off don't count toward windows.
+   **or** `pace_gap` > 0.30 with ≥ 25 % of the period elapsed. Days off (the complement of `work_days`, none by default, D-097) and holidays don't count toward windows.
 6. **Starving alert** (`nudge_rules.kind='starving_goal'`): ≤ 1 per day, ≤ 3 per week, never the same goal twice in
    7 days; respects quiet hours, prayer windows, Ramadan quiet windows, `nudge_level` and the D-044 daily push budget
    (nudges only inside user windows). Content from `nudge.compose`
@@ -678,20 +690,21 @@ fix instead of guilt.
 2. (M3) Given 6 orphans of 10 open tasks in a workspace older than 14 days, then one `orphan_tasks` notification is created
    that week and no second.
 3. (M3) Given batch linking 6 orphans, then one action group sets all `goal_id`s and undo reverts them.
-4. (M3) Given a season goal with no linked completions, time or habit logs for 14 workdays (Fri/Sat excluded), then one
+4. (M3) Given a season goal with no linked completions, time or habit logs for 14 workdays (every day counts by default, D-097), then one
    `starving_goal` notification is created; the same goal is not alerted again within 7 days.
 5. (M3) Given "حط حاجة بكرة", then exactly one linked task gets `scheduled_for` = next workday and the change is undoable.
 6. (M3) Given an Eid week marked as days off, then that week doesn't count toward starvation windows.
 7. (M3) No alert text contains a number not present in the detector's metrics (auto-check).
 8. (M3) Given 40 tasks imported into a workspace from Todoist (D-069), then no `orphan_tasks` notification is created for
    that workspace in the next 14 days, while the Orphans filter shows them.
+9. (M3) Given an iPad and an Android tablet (D-100), then the orphans list and batch-link sheet use the adaptive two-pane layout (list/tree beside detail, adaptive on rotation and split-view, RTL mirrored in `ar`).
 
 **Tests.**
 - Unit: orphan predicate; window computation over workdays/days off; pace rule; suppression rules; suggestion
   thresholding.
 - Integration: `goals.health` job idempotency per user/day; rate limits across days; action buttons via API; embedding
   fallback chain; cross-tenant isolation.
-- E2E: web + mobile Orphans filter, batch link sheet, starving card actions; notification deep link; RTL snapshots.
+- E2E: web + mobile + tablet (D-100) Orphans filter, batch link sheet, starving card actions; notification deep link; RTL snapshots.
 - Eval: suggestion accuracy on a seeded set (≥ 100 items × goals; top-1 accuracy and abstain correctness);
   `nudge.compose` rubric cases for starving alerts.
 
@@ -718,6 +731,7 @@ fix instead of guilt.
 | T7.4-12 | E2E: filter, batch link, starving card actions (web + mobile) | S | T7.4-07, T7.4-08 | M3 |
 | T7.4-13 | Eval: orphan→goal suggestion set (≥ 100) + starving nudge rubric cases | M | T7.4-03, T2.3-91 | M3 |
 | T7.4-14 | Docs: help "Orphan tasks & starving goals" (ar/en); dev doc on detection rules | S | T7.4-07 | M3 |
+| T7.4-15 | Native iPad / Android-tablet adaptive layout for the Orphans filter, batch-link sheet and starving-goal cards + tablet E2E/screenshot tests (D-100, AC 9) | S | T7.4-07, T7.1-18 | M3 |
 
 ---
 
@@ -762,7 +776,7 @@ goals at the time of writing so the owner can compare then vs now.
 6. **Reply**: "سجّل رد" creates a new future letter (chain via `content.reply_to`), or "اعملها هدف" opens goal creation.
 7. **Off-app copy** (D-048, opt-in via `notify_prefs.long_content_channels`, default off; shared service T6.4-17):
    at delivery only (never while sealed), an email via Resend and/or a WhatsApp-to-self message carrying a short line
-   and the deep link `https://dawwen.toctive.com/letters/:id` (D-014). Never the audio and never the transcript: the
+   and the deep link `https://dawwen.toctive.com/letters/:id` (D-014); future letters are always link-only (D-103). Never the audio and never the transcript: the
    letter is opened in the app (behind the D-045 app lock). WhatsApp counts against the D-059 cap, and an owner opt-out ("وقف") on any Dawwen WhatsApp channel stops this
    delivery on every channel of the tenant (D-088); the in-app delivery is unaffected.
 8. **Retention (D-046)**: future-letter audio (the `future_letter` capture and `reviews.audio_object_key`) is exempt
@@ -809,12 +823,13 @@ delivery − 24 h), `goals` (snapshot), `calendar_overrides`, `scheduled_runs`, 
 6. (M6) Recording and delivery screens are accessible and correct in ar/en RTL on all four client families.
 7. (M6) Given `long_content_channels` includes `email`, then at delivery exactly one email with the deep link (no audio, no
    transcript) is sent; nothing is sent while the letter is sealed; with the default (empty), nothing leaves the app.
+8. (M6) Given an iPad and an Android tablet (D-100), then the recording and delivery screens (audio, transcript, then-vs-now) use the adaptive two-pane layout (list/tree beside detail, adaptive on rotation and split-view, RTL mirrored in `ar`).
 
 **Tests.**
 - Unit: preset date resolution (season end, next Ramadan, +1 year with Feb 29), min/max bounds, snapshot diff.
 - Integration: pipeline routes `future_letter` to normalize-only; exclusion from search/embeddings/agent context;
   retention exemption; deliver job timing and STT failure path; re-pin on Ramadan confirmation.
-- E2E: record offline → upload → sealed list; time-travel test clock → delivery screen (web + mobile); Tauri smoke.
+- E2E: record offline → upload → sealed list; time-travel test clock → delivery screen (web + mobile + tablet, D-100); Tauri smoke.
 - Eval: none (no LLM); STT quality covered by `stt.transcribe` eval.
 
 **Dependencies.** F1.1, F1.2, F2.1, F2.4, F3.5, F3.7, F7.1, F7.2, F0.10, F0.6.
@@ -840,6 +855,7 @@ D-048 (email and WhatsApp-to-self, opt-in).
 | T7.5-11 | Unit + integration tests (presets, exclusion, retention + pin per D-046, off-app delivery content, delivery timing, Ramadan re-pin) | M | T7.5-05, T7.5-07, T7.5-09 | M6 |
 | T7.5-12 | E2E: offline record → upload → sealed → test-clock delivery (web + mobile); Tauri smoke | M | T7.5-06, T7.5-08 | M6 |
 | T7.5-13 | Docs: help "Letter to your future self" (ar/en) incl. privacy statement | S | T7.5-06 | M6 |
+| T7.5-14 | Native iPad / Android-tablet adaptive layout for future-letter recording/list/delivery screens + tablet E2E/screenshot tests (D-100, AC 8) | S | T7.5-06, T7.1-18 | M6 |
 
 ---
 
@@ -876,7 +892,7 @@ numbers, narrated in Egyptian Arabic, optionally spoken, and shareable as privac
    which kinds are eligible from the pack; the model orders and words them). All numbers via placeholders.
 5. **Player**: full-screen story cards with auto-advance (pause on hold), swipe direction mirrored in RTL, progress
    segments, workspace colors; reduced-motion and a static list view (accessibility); optional per-card narration via
-   `tts.speak` (generated on first play, cached). Works on iOS, Android, web, desktop.
+   `tts.speak` with the in-envelope voice (D-105; generated on first play, cached; never silently exceeds D-026). Works on iOS, Android, web, desktop.
 6. **Share**: per-card "share" renders a 1080×1920 PNG from the card view (client-side capture; RN library and Tauri
    path to verify, T7.6-11), **rendered on device** with the bundled IBM Plex Sans Arabic / IBM Plex Sans fonts
    (D-060). **Redaction on by default**: business names → "شركة 1/2" (digits per `numerals`), people → hidden, item
@@ -888,7 +904,7 @@ numbers, narrated in Egyptian Arabic, optionally spoken, and shareable as privac
 8. **Archive**: past Wrappeds under أنا → تأمل → الرسائل (pinned; route `wrapped`, `dawwen://letters/wrapped/:year`,
    D-063) with a Today card in its week; stored in `reviews` (`kind='yearly_wrapped'`); included in export.
 9. **Off-app notice (D-048)**: if `notify_prefs.long_content_channels` includes `email` or `whatsapp_self`, the
-   `wrapped_ready` event also sends a short message with the deep link through T6.4-17. Cards and images are never
+   `wrapped_ready` event also sends a short message with the deep link through T6.4-17; Wrapped is always link-only (D-103), with no card text or audio. Cards and images are never
    attached or sent by Dawwen (D-049); they exist only on the device that renders them.
 10. **Budget**: `wrapped.yearly` up to $2.00 per call (03-ai §5.5); at `capped`, mini Wrapped (no narrative) is shown
    with "full story when budget allows". The call counts toward the $50/month tenant cap (D-026); the Jan 1 run is
@@ -939,12 +955,13 @@ numbers, narrated in Egyptian Arabic, optionally spoken, and shareable as privac
 5. (M6) Given 30 active days, then a 5-card mini Wrapped is shown and no `wrapped.yearly` call is made.
 6. (M6) Story player works with reduced motion and a screen-reader list view; swipe direction is mirrored in ar.
 7. (M6) The last card's CTAs open the yearly-goal flow and the future-letter recorder with the +1 year preset.
+10. (M6) Given an iPad and an Android tablet (D-100), then the Wrapped story player scales cards to the tablet (full-screen card with a side list view) and share-card export still renders the 1080×1920 PNG on device.
 
 **Tests.**
 - Unit: `WrappedPack` builder over a synthetic year (5 workspaces, Ramadan, DST); top-words extraction with Arabic
   normalization and stopwords; eligibility rules; redaction transformer; templated fallback.
 - Integration: aggregate + batch + fallback timing; idempotency; budget capped path; export inclusion.
-- E2E: web + mobile story playback, narration (fake TTS), share-card export with redaction and no server upload
+- E2E: web + mobile + tablet (D-100) story playback, narration (fake TTS), share-card export with redaction and no server upload
   (network capture); Tauri save dialog; RTL; Plex Arabic glyph shaping snapshot of the PNG.
 - Eval: `wrapped.yearly` set ≥ 6 synthetic years (no invented numbers, card-kind validity, LLM-judge for fun +
   Egyptian naturalness), owner-rated; 1 rep via Batch, before release / on model change only (D-029).
@@ -978,6 +995,7 @@ by D-038; off-app delivery by D-048.
 | T7.6-17 | Eval: `wrapped.yearly` set (≥ 6 synthetic years) + rubric + auto number check; 1 rep via Batch, PR smoke subset, full run before release / on model change, not in the same month as the `review.season` full run (D-029) | M | T7.6-04, T7.6-13, T2.3-91 | M6 |
 | T7.6-18 | Docs: help "Dawwen Wrapped" (ar/en) incl. what is shared; dev doc on card catalog and placeholders | S | T7.6-06 | M6 |
 | T7.6-19 | Off-app `wrapped_ready` notice through T6.4-17 (D-048): email / WhatsApp-to-self with the deep link only, never images or card text | S | T7.6-05, T6.4-17 | M6 |
+| T7.6-20 | Native iPad / Android-tablet player layout (card + side list) and share-card export check on tablets, with tablet E2E/screenshot tests (D-100, AC 10) | S | T7.6-06, T7.6-12 | M6 |
 
 ---
 
@@ -991,5 +1009,6 @@ All E7 questions were answered by the owner on 2026-12-18; none are open.
 | O-E7-02 (religious features) | **D-038**: one onboarding choice, on for the owner, editable per feature (`religious_prefs.features`) | Header, F7.2, F7.3, F7.6; E6 F6.2/F6.4 |
 | O-E7-03 (future-letter audio) | **D-046**: kept until delivery + 1 year unless pinned | F7.5 Behavior 8, AC 5, T7.5-01, T7.5-07 |
 | O-E7-04 (sharing Wrapped) | **D-049**: images rendered on device, shared via the OS share sheet; nothing through Dawwen's servers | F7.6 Behavior 6, AC 8, T7.6-11/12 |
-| O-E6-02, O-E6-03 (used here) | **D-041** holiday list; **D-048** email/WhatsApp-to-self opt-in | F7.2, T7.2-21; F7.5, F7.6 |
+| O-E6-02, O-E6-03 (used here) | **D-041** holiday list; **D-048** email/WhatsApp-to-self opt-in, link-only per **D-103** | F7.2, T7.2-21; F7.5, F7.6 |
+| D-097, D-099, D-100, D-101, D-102, D-103, D-104, D-105 (round 3, used here) | All 7 days workdays (09:00–21:00 default); rituals not gated by the nudge window; native tablet layouts; optional `address_gender`; sensitive facts excluded from AI unless per-fact opt-in; off-app delivery link-only; no trust button; TTS in-envelope voice | Header, F7.1 pace/AC, F7.2, F7.3, F7.4, F7.5 Behavior 7, F7.6 Behavior 5 and 9, T7.1-18, T7.2-27, T7.3-22, T7.4-15, T7.5-14, T7.6-20 |
 | D-075, D-077, D-078, D-079, D-088, D-090 (round 2, used here) | Hold = push-to-talk (letters recorded hands-free from the capture menu); push budget with ritual reservation; all-device reminders with cross-device clearing; nudge window 09:00–22:00; WhatsApp opt-out applies tenant-wide; sensitive facts only by explicit owner act | Header (Notifications), F7.3 Behavior 12 + AC 10, F7.5 Behavior 1 and 7, F7.6 Behavior 3, T7.3-07 |

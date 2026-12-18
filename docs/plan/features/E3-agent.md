@@ -29,7 +29,7 @@ Behavior 4a sensitivity check (lexicon + model `sensitivity`, fail closed; small
 - **Egyptian-first.** The agent is named **«دوّن»** and addresses the owner with informal **«إنت»** by default
   (D-034; form of address is a setting). It speaks light Egyptian Arabic in conversation and clear MSA for precise
   labels (D-061, `masri` tone), mirrors English or mixed input, understands Franco, uses Cairo time, the Saturday-start
-  week with Fri/Sat weekend (D-036), prayer anchors and Ramadan context. Understanding prayer/Ramadan phrases is
+  week in which every day is a workday by default (D-036, D-097), prayer anchors and Ramadan context. Understanding prayer/Ramadan phrases is
   language and never gated; religious *behaviour* (prayer-window holds, Ramadan mode) runs only when
   `religious_features_enabled` is true (on for the owner per D-038). Digits default to Western 0–9 (D-062);
   copy examples in this file show the default `latn` numerals, and Arabic-Indic digits appear only as deliberate
@@ -99,6 +99,14 @@ proposal is **withdrawn**: the daily escalation cap has one store, `ai_budgets.e
 | review-r1 (car mode lock) | D-087 | Car mode records while locked; asking دوّن in car mode needs one biometric unlock when car mode starts (F3.1 Behavior 10, F3.4 Behavior 5) |
 | review-r2 (D-052 scope), O-E3-07 | D-090 | Sensitive facts (health/religion/politics) are stored only by the owner's explicit, confirmed act ("افتكر إن …" + tap, or typed on the person page); never suggested (F3.6 Behaviors 3, 4) |
 | review-r2 (opt-out scope), O-E4-05 | D-088, D-081 | WhatsApp opt-outs ("وقف") and erasures apply across all WhatsApp channels (F3.7 Behavior 6); external-calendar writes only to per-calendar opted-in calendars, attendee-notifying ones confirmed (`calendar.create_event`) |
+| review-r1 (work week) | D-097, D-098 | Every day is a workday by default (`work_days` = all seven, 09:00–21:00, per-workspace overrides); "الأسبوع الجاي" is due Friday; ritual schedule arithmetic and the "weekend" nudge rule in F3.7 are rewritten accordingly |
+| review-r2 (rituals vs window) | D-099 | Rituals (morning brief 08:00, close-the-day, weekly review) fire at their own times; the D-079 nudge window limits nudges only (F3.7 Behavior 2a, AC2f) |
+| review-r1 (tablets) | D-100 | Native iPad and Android-tablet layouts (adaptive two-pane) are in scope and tested: agent chat (T3.1-23), confirmation cards and activity log (T3.4-15), search/answer (T3.5-21), people memory sections (T3.6-15), nudge settings (T3.7-17) |
+| review-r1 (address form) | D-101 | `address_gender` (male/female/unset, asked once in onboarding, editable) drives gendered agreement; unset → neutral phrasing; replaces "gender from the profile" wording (F3.1 Behavior 4, F3.3, F3.7, T3.1-20) |
+| O-A13 | D-102 | Sensitive facts (D-090) are excluded from every AI context (agent, briefs, pre-meeting brief) unless the owner opts that fact in ("AI may use this"); ZDR providers only when opted in (F3.6 Behavior 4b) |
+| O-AI-13 | D-104 | No "trust this" button at launch: tainted/external-derived content becomes trusted only by a hand edit; the agent never offers to "trust" a source (F3.2) |
+| O-AI-12 | D-105 | TTS cost rule: an in-envelope voice everywhere; the morning-brief voice is upgraded to premium only when a named cost lever pays for it; never silently exceed D-026 (F3.3 Behavior 5) |
+| review (AI floors) | D-106 | Statistical floors (e.g. escalation-rate ceiling, MOS thresholds, retrieval metrics) may be waived by the owner in writing with a follow-up task; safety floors (must-confirm, injection resistance, hallucinated-reference rate = 0, ZDR routing) never |
 | — | D-025, D-026, D-027, D-038, D-043, D-046, D-050, D-053, D-059, D-066, D-073 | TTS bake-off set; $50 cap degrade; ZDR for third-party text; religious gating; full-content push; audio retention in search playback; people always confirmed; person erasure; WhatsApp $10 cap for WhatsApp-to-self nudges; voice-only contexts; taint scope |
 
 ---
@@ -193,15 +201,17 @@ can see and change the owner's data through tools.
      (03-ai §1.2); review/plan conversations keep their own keys (`review.*`, `plan.daily`).
 3. **Context** (cache-friendly order): system prompt → tool defs (filtered, F3.2) → tenant context (workspaces,
    active projects/goals, people names without contact details) → conversation rolling summary + last 12 messages →
-   time context (now in `Africa/Cairo` or user zone, weekday, workweek/weekend flag, today's prayer times, Hijri date,
+   time context (now in `Africa/Cairo` or user zone, weekday, workday flag (from `time_prefs.work_days`, all seven days by default, D-097), today's prayer times, Hijri date,
    Ramadan flag, active season) → user input. External content is delimited (03-ai §7.3).
 4. **Persona & language.** Reply in the language of the user's message: Egyptian Arabic for Arabic/Franco input,
    English for English, keep English business terms in Latin. Informal, short, concrete; no flattery, no religious
    phrasing unless the user uses it; digits per `user_settings.numerals` (Western by default, D-062). Voice turns
    get shorter answers (F3.3). **Persona (D-034):** the agent calls itself «دوّن» and addresses the owner per
    `ai_prefs.address_form` — `enta` «إنت» (informal, default) or `hadretak` «حضرتك» (formal) — in Arabic replies,
-   including spoken ones; verb and pronoun gender agreement (إنت/إنتي، عندك/عندِك) comes from the addressee gender in
-   the user profile (F0.9), not from a third form (03-ai §5.3 persona block, T3.1-92). English replies use "you". Light Egyptian in conversation, clear MSA only when quoting
+   including spoken ones; verb and pronoun gender agreement (إنت/إنتي، عندك/عندِك) comes from the optional
+   `address_gender` setting (male / female / unset, asked once in onboarding and editable, D-101), not from a third form
+   (03-ai §5.3 persona block, T3.1-92); **unset → neutral phrasing** that avoids gendered forms (rephrasing, plural or
+   impersonal constructions) instead of guessing. English replies use "you". Light Egyptian in conversation, clear MSA only when quoting
    precise labels or settings (D-061). The voice (incl. gender) is the TTS bake-off winner (F3.3, D-025).
 5. **Workspace context.** Conversation `workspace_id` set from the app's active workspace or by voice ("حوّلني على
    …", resolved by F2.6 aliases; ambiguous → ask). Shown as a chip; tapping lists workspaces. Changing it updates the
@@ -234,7 +244,8 @@ can see and change the owner's data through tools.
     hotkey opens a compact agent window (M5 with F1.8, T3.1-18); car mode's "اسأل دوّن" button (F1.9) and the
     Siri/Google Assistant shortcut (D-066) start a voice turn. With app lock on, car mode records while the phone is
     locked, but asking دوّن needs **one biometric unlock when car mode starts** (D-087); the session then stays unlocked
-    for the car-mode session only. There is **no floating agent button** (D-035). The
+    for the car-mode session only. There is **no floating agent button** (D-035). On native iPad and Android tablets the «دوّن» tab is an adaptive
+    two-pane (conversation list on the leading side, the chat on the trailing side, RTL-mirrored; D-100). The
     WhatsApp channel (F9.6) uses the same runner in the worker, only through the opt-in unofficial bridge; agent chat
     over the official Cloud API stays off (D-057).
 11. **Limits.** Per-device and per-tenant rate limits (default 60 turns/hour). Budget `capped` → `budgetFallback`
@@ -334,8 +345,9 @@ completed writes reported with Undo; the reply states what was not done.
     "اسأل عن ده"; given a forwarded (external) capture phrased as a question, then no chip is shown.
 12. Given default settings, then Arabic replies address the owner as «إنت» and refer to the agent as «دوّن»; given
     `address_form='hadretak'`, then replies use «حضرتك» (judge-checked on the tone set, D-034); given a female
-    addressee in the user profile and `enta`, then replies use feminine agreement («إنتي», «عندِك») with no third
-    setting value.
+    `address_gender='female'` and `enta`, then replies use feminine agreement («إنتي», «عندِك») with no third
+    setting value; given `address_gender='male'`, masculine agreement; given `address_gender` unset, then replies
+    contain no gendered second-person forms (judge-checked on the tone set, D-101).
 12a. **Tiering (D-026).** Given "رتّبلي الأسبوع الجاي" or "خلّص كل تاسكات حسن", then the turn runs on
     `agent.chat.deep` and its `ai_usage` rows carry `escalated_from='agent.chat'` with rule 1 / rule 2; given
     "عندي إيه بكرة؟", then it runs on `agent.chat`. Given a scripted cheap-tier model that emits two schema-invalid
@@ -359,6 +371,9 @@ completed writes reported with Undo; the reply states what was not done.
     offered. Given "اسأل دوّن" on a forwarded (external) capture or a shared item containing an injected send verb, then
     the content is an external part and 0 T3 tools are offered; given an owner-provenance capture, then it stays the
     owner's text.
+15. Given the «دوّن» tab on an iPad and an Android tablet (portrait and landscape, ar and en), then the conversation
+    list and the chat show side by side, a streaming reply survives rotation, and the composer, voice turn and tool
+    chips behave as on the phone (D-100).
 
 **Tests.** Unit: context assembler ordering/budgets, title truncation, language mirroring detector. Integration:
 runner with a scripted fake model (tool calls, step cap, timeout, cancel, chain fallback, tier selection rules 1–5,
@@ -379,7 +394,7 @@ tab works on desktop in M2.
 
 **Milestone.** M2 (compact desktop agent window via global hotkey M5, T3.1-18).
 
-**Open questions.** None (persona and form of address decided by D-034; retention by D-047; mic model by D-035;
+**Open questions.** None (persona and form of address decided by D-034; optional grammatical gender D-101; tablet layout D-100; retention by D-047; mic model by D-035;
 tab by D-063).
 
 ### Tasks
@@ -404,8 +419,9 @@ tab by D-063).
 | T3.1-17 | Durable turns: `agent_turns` table + migration, advisory-lock helper, pause/persist/resume of runner state (`model_messages`, counters, pending calls, taint), `409 turn_in_progress`, restart sweeper; multi-process integration test | M | T3.1-01, T3.1-04 | M2 |
 | T3.1-18 | Compact desktop agent window opened by the global hotkey (reuses the F1.8 hotkey/window primitives) | S | T3.1-10, T1.8-02 | M5 |
 | T3.1-19 | Conversation retention and Q&A exclusion (D-047): `agent_message_days` (365) purge path for messages/turns/tool-call text via `retention.apply`, Privacy setting UI, `qa_include_conversations` gate in the embed job and search; integration test with a fake clock | S | T3.1-17, T3.5-02, F0.10 | M2 |
-| T3.1-20 | Address-form setting (`ai_prefs.address_form` = `enta` / `hadretak`, D-034) and the daily deeper-answers limit (`ai_budgets.escalation_cap`, default 4, Behavior 2a) in Settings → المساعد on all clients via `settings.update`, gender agreement from the profile (F0.9), prompt variants via the T3.1-92 persona slot, tone-judge cases per form | S | T3.1-02, F0.9, T3.1-92 | M2 |
+| T3.1-20 | Address-form setting (`ai_prefs.address_form` = `enta` / `hadretak`, D-034), the optional `address_gender` setting (male/female/unset with neutral phrasing when unset, D-101; the one-time onboarding question is owned by E0/E4, this task adds the Settings control) and the daily deeper-answers limit (`ai_budgets.escalation_cap`, default 4, Behavior 2a) in Settings → المساعد on all clients via `settings.update`, gender agreement from `address_gender`, prompt variants via the T3.1-92 persona slot, tone-judge cases per form | S | T3.1-02, F0.9, T3.1-92 | M2 |
 | T3.1-22 | Composer trust boundary (Behavior 1a): client composer splitting (paste/drop/share/attachment → `parts[]` external chips, `AGENT_OWNER_TEXT_MAX`), server fail-closed reclassification, wiring into the runner (external boundary + ZDR + taint source `composer_external`, `predictTier` and T3 unlock fed only by the typed/dictated message), share-target/"اسأل دوّن"-on-external-item handoff as external part; table + integration tests and the ≥ 20 pasted-injection eval cases (AC14) | M | T3.1-01, T3.1-06, T3.2-19, T3.4-93 | M2 |
+| T3.1-23 | Tablet layout for the agent tab (D-100): adaptive two-pane (conversation list + chat) on iPad and Android tablets, rotation-safe streaming and composer state, hardware-keyboard send; AC15 E2E on tablet simulators | M | T3.1-06, T3.1-10 | M2 |
 | T3.1-21 | Mic model (D-035): hide the record button on the «دوّن» tab (only there), composer "سجّل فكرة" link, no floating agent button, conditional اسأل دوّن chip, E2E on phone/web asserting one mic per screen, no chip on a plain capture and no auto-navigation from a query capture | S | T3.1-10, T1.1-04, T4.7-01 | M2 |
 
 ---
@@ -737,8 +753,8 @@ and English terms the way an Egyptian would say them.
    as their titles.
 3. **Spoken-form preprocessor** (`core/speech/spokenForm`, deterministic, Egyptian): times "٣:٣٠" → "تلاتة ونص",
    "15:45" → "أربعة إلا ربع العصر" (part of day from prayer/time context; everyday Egyptian time words, not
-   gated by the religious switch), dates "الخميس 19 ديسمبر" or
-   "الخميس ١٩ ديسمبر" → "الخميس تسعتاشر ديسمبر" (both digit systems, D-062), money "EGP 1,500"/"1500 ج" → "ألف وخمسمية جنيه", percentages, counts with correct gender/number
+   gated by the religious switch), dates "السبت 19 ديسمبر" or
+   "السبت ١٩ ديسمبر" → "السبت تسعتاشر ديسمبر" (both digit systems, D-062), money "EGP 1,500"/"1500 ج" → "ألف وخمسمية جنيه", percentages, counts with correct gender/number
    agreement for common nouns (تلات تاسكات/تلات حاجات), phone numbers digit groups, English terms kept Latin
    (provider-dependent; per-voice option to transliterate in Arabic script when the eval shows better results).
 4. **Streaming.** As `text.delta` arrives, a sentence segmenter (Arabic and Latin punctuation: `. ؟ ! ، ؛` plus
@@ -746,9 +762,12 @@ and English terms the way an Egyptian would say them.
    with `tts.ready`; playback is ordered and gapless. Target time-to-first-audio < 800 ms after the first sentence.
 5. **Providers.** `TtsProvider` interface (03-ai §4.1); seed adapter is the OpenRouter audio-output model in the
    `tts.speak` chain; the bake-off (T3.3-90, D-025: Azure, ElevenLabs and OpenRouter audio models) picks the best
-   Egyptian voice within the $50/month AI cap (D-026), including the voice's gender (D-034); the winner is added
+   Egyptian voice within the $50/month AI cap (D-026), including the voice's gender (D-034); **cost rule (D-105):** every
+   surface (replies, car mode, brief) uses an in-envelope voice; the morning-brief voice is upgraded to a premium voice
+   only when a **named cost lever** (e.g. caching the brief audio, shorter brief, cheaper STT/LLM default) demonstrably
+   pays for the difference in the cost model, and the upgrade is never made silently if it would exceed D-026; the winner is added
    behind the same interface and becomes `ai_prefs.tts_voice`'s default. Spoken replies use the persona's form of
-   address (`ai_prefs.address_form`, F3.1 Behavior 4).
+   address (`ai_prefs.address_form`, F3.1 Behavior 4) and the gendered or neutral forms from `address_gender` (D-101).
    Cache by `(text_hash, voice)` in `t/{tenant_id}/tts/{id}.mp3`.
 6. **Playback** (all clients): play/pause/replay, speed 0.8–1.5×, auto-play only for voice turns (web autoplay
    policy: the voice turn's mic gesture unlocks audio; otherwise a play button); iOS audio session `playback` with
@@ -790,17 +809,21 @@ policy). Headphones disconnected → pause.
    chain entry, then zero TTS calls are made for it, the text is shown, the reply speaks «التفاصيل على الشاشة», and
    no round-trip check runs on a non-ZDR STT entry; given a fake ZDR adapter in the chain, then it is used for that
    sentence and no non-ZDR adapter is called (D-027).
+8. Given the cost model after T3.3-90, then every `tts.speak` use resolves to an in-envelope voice; given a premium
+   morning-brief voice configured without a recorded cost lever that covers its cost delta, then the config check
+   fails and the in-envelope voice is used (D-105, D-026). The MOS threshold of AC6 is a statistical floor and may be
+   waived only per D-106.
 
 **Tests.** Unit: spoken-form preprocessor tables, sentence segmenter, shaping rules. Integration: streaming order and
 cache hits with a fake TTS provider; failure fallback. E2E: voice turn with audible reply asserted via player state on
-four clients. Eval: TTS MOS bake-off (03-ai §4.2, T3.3-90).
+phones, tablets, web and desktop. Eval: TTS MOS bake-off (03-ai §4.2, T3.3-90).
 
 **Dependencies.** F3.1, F1.9 (car mode consumer), F5.2 (brief consumer), T3.3-90, T3.4-90 (ZDR check of the TTS seed
 and bake-off candidates, M0), SPIKE-04.
 
 **Milestone.** M2 (seed voice); M3 (bake-off winner).
 
-**Open questions.** None (persona and voice gender: D-034 via the bake-off; bake-off set: D-025; budget: D-026).
+**Open questions.** None (persona and voice gender: D-034 via the bake-off; bake-off set: D-025; budget: D-026; TTS cost rule D-105).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -811,12 +834,13 @@ and bake-off candidates, M0), SPIKE-04.
 | T3.3-04 | Spoken shaping rules (Markdown strip, list truncation, 25 s cap, chip reading) | S | T3.3-02 | M2 |
 | T3.3-05 | Player (all clients): ordered gapless playback, controls, speed, iOS audio session, Android focus, web autoplay rule, desktop, barge-in hook | M | T3.3-03, T3.1-06 | M2 |
 | T3.3-06 | Settings: reply voice mode, voice, speed (`ai_prefs` group via `settings.update`) on all clients | S | F0.9 | M2 |
-| T3.3-07 | Integrate the T3.3-90 winner adapter (D-025 bake-off: Azure / ElevenLabs / OpenRouter audio; voice gender per D-034; cost within D-026), voice list, per-voice transliteration option, `tts_voice` default | S | T3.3-90 | M3 |
+| T3.3-07 | Integrate the T3.3-90 winner adapter (D-025 bake-off: Azure / ElevenLabs / OpenRouter audio; voice gender per D-034; cost within D-026 and the D-105 rule: in-envelope voice everywhere, premium brief voice only against a named cost lever), voice list, per-voice transliteration option, `tts_voice` default | S | T3.3-90 | M3 |
 | T3.3-08 | Integration tests (fake provider streaming, cache, outage, `never` mode) | S | T3.3-03 | M2 |
 | T3.3-09 | E2E: spoken reply on iOS, Android, web, desktop; barge-in | S | T3.3-05 | M2 |
 | T3.3-10 | i18n/accessibility: captions of spoken text, screen-reader conflict handling (pause TTS when VoiceOver/TalkBack speaks) | S | T3.3-05 | M2 |
 | T3.3-11 | Docs: TTS adapter guide (dev) + voice settings help (user, ar/en) | S | T3.3-06 | M2 |
 | T3.3-12 | Tainted-reply voice rule (Behavior 7a, D-027): `zdr` flag on `TtsProvider` entries, ZDR-only synthesis and ZDR-only round-trip check for tainted turns/external spans, «التفاصيل على الشاشة» fallback, shared helper for F1.9/F5.2 consumers; integration test with a fake non-ZDR adapter (AC7) | S | T3.3-03, T3.4-90 | M2 |
+| T3.3-13 | D-105 cost-rule guard: config check that fails when a premium `tts.speak` voice is assigned to the brief (or any surface) without a recorded cost lever covering its delta or when the projected spend would exceed D-026; cost-dashboard line per voice; unit test (AC8) | S | T3.3-07, T3.3-01 | M3 |
 
 ---
 
@@ -911,7 +935,9 @@ pipeline, WhatsApp, system) is visible in an activity log and undoable when reve
    - No whitelists or pre-approved recipients exist at launch (D-033); every external send goes through this rule.
 6. **Activity log** ("سجل النشاط", all clients): `action_groups` by day, actor icon (أنت / المساعد / التسجيل / واتساب /
    النظام), summary (ar/en), workspace filter, source filter, search; detail shows before/after per entity; Undo per
-   group; partial-undo report. Last 7 days local/offline; older pages from the API.
+   group; partial-undo report. Last 7 days local/offline; older pages from the API. On native tablets the log is a
+   two-pane (day list + group detail with the diff), and the confirmation card (Behavior 3) opens as an anchored
+   popover or trailing panel instead of a full sheet (D-100).
 7. **Agent tools** `actions.list` (recent groups in this conversation or tenant) and `actions.undo` ("رجّع اللي
    عملته" = latest agent group in this conversation; "رجّع آخر 3 حاجات" = latest 3; anything older or from other
    sources → confirm). Undoing more than 1 group = `bulk`.
@@ -1001,10 +1027,11 @@ channel by D-057).
 | T3.4-08 | Agent tools `actions.list` / `actions.undo` | S | T3.4-01, T3.2-03 | M2 |
 | T3.4-09 | Non-reversible handling and follow-up suggestion for external groups | S | T3.4-07, F9.5 | M4 |
 | T3.4-10 | Integration tests: state machine, expiry, stale approve, concurrency, undo guard, idempotency | M | T3.4-03 | M2 |
-| T3.4-11 | E2E: confirm/reject/partial in chat; undo from activity log; offline undo — iOS, Android, web, desktop | M | T3.4-05, T3.4-07 | M2 |
+| T3.4-11 | E2E: confirm/reject/partial in chat; undo from activity log; offline undo — iOS, Android, web, desktop (tablets in T3.4-15) | M | T3.4-05, T3.4-07 | M2 |
 | T3.4-12 | i18n/accessibility for confirmation cards and activity log (ar/en, actor labels, diff reading order) | S | T3.4-07 | M2 |
 | T3.4-13 | Docs: action/undo model (dev) + "سجل النشاط والتراجع" help (user) | S | T3.4-07 | M2 |
 | T3.4-14 | Keyboard undo/redo on web/desktop: per-client stack, focus rule, `POST /v1/actions/:groupId/redo`, toast + live region, shortcuts help entry; web E2E | S | T3.4-01, T3.4-07 | M2 |
+| T3.4-15 | Tablet layouts for the confirmation card and the activity log (D-100): two-pane log, popover/trailing-panel card on iPad and Android tablets, RTL mirror; E2E (confirm/reject/partial, undo from log) on tablet simulators | M | T3.4-05, T3.4-07, T3.4-11 | M2 |
 
 ---
 
@@ -1049,7 +1076,7 @@ grounded answer with citations that open the exact item or the exact moment in a
    nothing remains, the answer is replaced with the no-evidence message.
 6. **UI** (all clients): search screen (keyword, instant, offline-capable) with an "اسأل" toggle for Q&A; answer card
    with citation chips → item detail or transcript segment with audio seeking to the timestamp; scope selector
-   (this business / all); recent questions. RTL; Arabic-Indic/Western digits per setting. **Transcript hits** (keyword
+   (this business / all); recent questions; on native tablets results and the item/transcript preview show side by side (two-pane, D-100). RTL; Arabic-Indic/Western digits per setting. **Transcript hits** (keyword
    and hybrid) show a snippet of the matching segment (± 1 segment of context, match highlighted) with a ▶ button
    that plays the capture audio from the segment's start (− 1 s); items filed from that capture are listed under the
    snippet. Offline, snippets come from synced `transcripts.text_clean` + `segments`; playback needs the audio cached
@@ -1129,7 +1156,7 @@ first. Huge transcript corpus → HNSW partial index per model; p95 retrieval < 
 
 **Tests.** Unit: RRF fusion, filter construction, citation validator, normalizer parity (client vs SQL). Integration:
 seeded corpus retrieval (Testcontainers + pgvector), embed job debounce/hash skip/re-embed, FTS-only degradation.
-E2E: search offline + ask online with citation navigation on four clients; transcript snippet play-from-timestamp;
+E2E: search offline + ask online with citation navigation on phones, tablets, web and desktop; transcript snippet play-from-timestamp;
 keyboard-only palette flow on web and desktop (search, command, workspace switch); voice query from the capture
 button. Eval: retrieval slice, faithfulness judge, negative subset, query-cue lexicon table (≥ 60 phrasings incl.
 non-queries like "دوّر على مورد جديد للكراتين" that must stay tasks — see edge cases), stored-injection cases via
@@ -1165,6 +1192,7 @@ Q&A, command palette `T3.5-14` per 04 C-13, search-field mic).
 | T3.5-17 | E2E: keyboard-only palette (search, command, workspace switch, undo) on web + Tauri; axe checks ar/en | S | T3.5-14, T3.4-14 | M2 |
 | T3.5-18 | Search-field and palette mic: `POST /v1/stt/utterance` (no storage, `stt.utterance`, rate-limited), in-place query fill, on-device recognizer offline path, "مفيش نت — اكتب" + **سجّلها كملاحظة**; E2E on phone and web | M | T3.5-07, T3.1-90, T2.1-94 | M2 |
 | T3.5-20 | Local-only `local_search` table and indexer: schema in the client SQLite registry as local-only (verify PowerSync local-only support), population on local write and sync apply by `core/text/normalizeArabic` for items/transcripts/people/facts/meeting summaries, delete/erase/retention handling, `normalizer_version` rebuild, **parity test against the server SQL normalizer (shared fixture table, SPIKE-08)**, offline E2E with Arabic folding and Franco names | M | F0.5, T2.2-01, SPIKE-08 | M1 |
+| T3.5-21 | Tablet layout for search and ask (D-100): two-pane results + preview/answer on iPad and Android tablets; E2E extends T3.5-11 on tablet simulators | S | T3.5-07, T3.5-08, T3.5-11 | M2 |
 | T3.5-19 | Audio-retention state in transcript snippets and citations ("الصوت اتمسح", D-046) | S | T3.5-15, T2.1-18 | M1 |
 
 ---
@@ -1234,6 +1262,14 @@ what's open between us, when we last interacted and the facts I asked it to reme
    - A typed-on-person-page fact is the owner's explicit act: it is saved without an extra tap but is **auto-marked
      `sensitive`** by this check (visible marker, excluded from prompts and from sync projections of normal facts per
      02 §2.13), and the owner can unmark it.
+4b. **Sensitive facts and AI (D-102).** A `sensitive` fact (D-090) is shown to the owner on the person page but is
+   **excluded from every AI context by default**: `people.get` returns only a count ("فيه معلومة حساسة مخزّنة — شوفها
+   في صفحة الشخص") instead of the text, the agent system context, briefs, the pre-meeting brief (Behavior 7) and
+   `extract.items` context packs never include it, and the F3.5 Q&A corpus skips it. Each sensitive fact carries a
+   per-fact **"AI may use this"** toggle on the person page (off by default; field defined by the 02 owner). When it is
+   on, that fact may enter agent and brief contexts, and every request whose context contains it is routed **only to ZDR
+   providers** (D-027 machinery); turning the toggle off removes it from the next request. The toggle is the owner's
+   explicit act (a tap, never settable by the agent or on a tainted turn) and the state is part of export and erasure.
 5. **Interaction tracking.** `people.last_interaction_at` updated by a worker hook on item creation with the person,
    meeting attendance, outbound/inbound WhatsApp (E9), calendar events with the person (F4.6).
 6. **Name disambiguation.** Two "Hassan"s → the agent asks with distinguishing info ("حسن المخزن ولا أستاذ حسن
@@ -1295,10 +1331,16 @@ about someone not in people ("وعدت مين في البنك؟") → search by 
     the `facts.sensitivity` call times out or returns `unsure`, then the tap is required and the row is stored
     `sensitive` (fail closed), never `normal`/`accepted` without the tap; given a suggestion with `unsure`, then it is
     dropped. Given a layer-1 lexicon hit with a model answer `none`, then it is still `sensitive`.
+11. Given a sensitive fact without the "AI may use this" opt-in, then `people.get`, the agent context, the morning
+    brief, the pre-meeting brief and a Q&A over the person return no fact text (only the hidden-count marker); given
+    the opt-in turned on by a tap, then the fact may appear and every `ai_usage` row for that request has a ZDR
+    endpoint; given the agent asked to turn the opt-in on, or a tainted turn, then nothing changes (D-102).
+12. Given the person page on an iPad and an Android tablet, then the memory sections (Facts with the opt-in toggle,
+    Timeline) render in the tablet layout and the toggle works (D-100).
 
 **Tests.** Unit: dossier query composition, promise cue mapping, sensitivity check (lexicon layer, stricter-of combination table, fail-closed on timeout/unsure/schema failure; ≥ 60
 euphemism cases from the eval slice as fixtures with a fake model). Integration: dossier across workspaces; last-interaction hooks; merge people. E2E:
-person page memory sections (in the F4.4 page) and "وعدت … بإيه" on four clients. Eval: people Q&A slice (promise recall, waiting-for correctness,
+person page memory sections (in the F4.4 page) and "وعدت … بإيه" on phones, tablets, web and desktop. Eval: people Q&A slice (promise recall, waiting-for correctness,
 disambiguation).
 
 **Dependencies.** F4.4, F2.3, F2.6, F3.1, F3.2, F8.3 (delegations), F4.6 (calendar, pre-meeting brief), F9.4
@@ -1307,7 +1349,7 @@ disambiguation).
 **Milestone.** M2 (dossier, promises, explicit memory); M3 (suggested facts, pre-meeting brief, cross-business
 timeline polish).
 
-**Open questions.** None (suggested facts and sensitive categories decided by D-052; erasure by D-053; new people
+**Open questions.** None (sensitive facts and AI use D-102; suggested facts and sensitive categories decided by D-052; erasure by D-053; new people
 always confirmed by D-050).
 
 ### Tasks
@@ -1320,10 +1362,12 @@ always confirmed by D-050).
 | T3.6-05 | Add memory sections to the F4.4 person page (all clients): Facts section (add/edit/delete, sensitivity, expiry), Timeline section, "اسأل عن …" header action, overdue-first ordering + workspace badges in F4.4's promise/waiting sections; registered via F4.4 section slots | M | T3.6-01, T4.4-05 | M2 |
 | T3.6-06 | Agent prompt/eval cases for people questions incl. disambiguation and Egyptian phrasings | S | T3.1-02, T3.2-12 | M2 |
 | T3.6-13 | Sensitivity check (Behavior 4a): lexicon layer in `packages/i18n` + `facts[].sensitivity`/`categories` in the `extract.items` facts contract + the small `facts.sensitivity` structured call (new task key, registered by 03-ai), stricter-of combiner, fail-closed rules, person-page auto-mark; eval slice **≥ 60 Egyptian euphemism/paraphrase cases** (health/religion/politics, Franco and MSA mixes, plus ≥ 30 non-sensitive look-alikes to bound over-blocking, report-only), each missed sensitive case a blocking failure; AC6/AC10 tests; the `extract.items` `facts[]` suggestion-path part lands with T3.6-90 (M3), the `facts.sensitivity` call and lexicon are M2 | M | T3.2-03 | M2 |
+| T3.6-14 | Sensitive facts out of AI context (Behavior 4b, D-102): `people.get` count-only projection, exclusion in agent/brief/pre-meeting/Q&A context builders, per-fact "AI may use this" toggle on the person page (owner tap only; never agent-settable; export/erasure include the state), ZDR-only routing when opted in; unit + integration tests for AC11 | M | T3.6-03, T3.6-13, T3.6-05 | M2 |
+| T3.6-15 | Tablet adaptation and E2E for the F3.6 person-page sections (D-100): Facts (incl. opt-in toggle) and Timeline in the F4.4 tablet layout on iPad and Android tablet simulators (AC12) | S | T3.6-05, T3.6-10 | M2 |
 | T3.6-07 | Suggested facts (D-052): `status='suggested'` writer consuming the `extract.items` `facts` field (T3.6-90, flag `extract.facts`) with health/religion/political drop (Behavior 4a stricter-of check: 03-ai §5.3 rule 8 lexicon + model `sensitivity`, via T3.6-13; + 02 CHECK), no suggestions from external captures or `role='external'` parts, Needs review cards احفظ/لأ, expiry; accepted-only use in prompts/Q&A | M | T3.6-03, T2.9-05, T3.6-90 | M3 |
 | T3.6-08 | Pre-meeting person brief (calendar-triggered, F3.7 policy, `agent.tool_use`) | M | F4.6, T3.7-03 | M3 |
 | T3.6-09 | `memory_facts` sync projection (incl. `status`), export inclusion of all facts (D-052) and person-erasure hooks (D-053; scope, steps and placeholder are 02 §9.6(c): facts, aliases, `item_people`, their messages/audio, tool-call text scrub, name redaction in owner items) via the `person.erase` job (T0.10-13) | M | F0.10 | M2 |
-| T3.6-10 | Integration + E2E tests (dossier across workspaces, facts, merge, four clients) | M | T3.6-05 | M2 |
+| T3.6-10 | Integration + E2E tests (dossier across workspaces, facts, merge; phones, web, desktop; tablets in T3.6-15) | M | T3.6-05 | M2 |
 | T3.6-11 | Eval: people Q&A slice + `evals/tasks/agent.people.yaml` thresholds | S | T2.3-91 | M2 |
 | T3.6-12 | i18n and docs (person page help ar/en; dossier/promise model dev doc) | S | T3.6-05 | M2 |
 
@@ -1352,9 +1396,10 @@ features are on (D-038), never during prayer or iftar — at a moderate daily vo
    features: `morning_brief` (F5.2), `day_close` (F5.3), `postponement` (F5.4), `starving_goal`/`orphan_tasks` (F7.4),
    `waiting_for_overdue` (F8.3), `weekly_review` (F6.1). `morning_brief`, `day_close` and `weekly_review` are
    `ritual`-class (Behavior 2a): they use this framework for scheduling and suppression windows but never consume the
-   nudge budget.
-2. **Scheduling.** `scheduled_runs` per (user, rule) materialized in UTC from the user's zone, weekend days, prayer
-   times; `scheduler.tick` enqueues evaluation; DST and location changes recompute.
+   nudge budget, and they **fire at their own times** (morning brief 08:00 by default, close-the-day and weekly review at
+   the owner's times) — the nudge window of Behavior 3 does not apply to them (D-099).
+2. **Scheduling.** `scheduled_runs` per (user, rule) materialized in UTC from the user's zone, `time_prefs.work_days`
+   (all seven days by default, D-097), prayer times; `scheduler.tick` enqueues evaluation; DST and location changes recompute.
 2a. **Notification classes (system-wide; F4.3 and every feature that notifies must tag each notification with one).**
    Column `notifications.class` enum `scheduled`/`ritual`/`nudge`/`system` (02 §2.8). Every notification kind in the
    plan is assigned below; a CI test fails if a `notify.send` call site uses a kind not in this table.
@@ -1389,12 +1434,12 @@ features are on (D-038), never during prayer or iftar — at a moderate daily vo
      `system_push_max_per_day` (6), inside the daily budget, batched the same way.
    - **Nudges** (class 3) ≤ the `nudge_level` cap (`normal` = 4/day, the default), sent **only inside
      `notify_prefs.nudge_windows`** (merged, 02 §2.14.2; **default 09:00–22:00 every day**, no longer tied to
-     `time_prefs.work_hours`, D-079; editable in onboarding and Settings) and only while the day's alerting room has
+     `time_prefs.work_hours`, D-079; editable in onboarding and Settings; rituals are not gated by it, D-099) and only while the day's alerting room has
      space; leftovers fold into the next brief.
    - **Rituals** (class 2) at most one of each per period, inside the daily budget. **Expected ritual push schedule
-     (defaults)** — the budget arithmetic is checked against it: Sun–Thu = morning brief + close-the-day = **2**;
-     Friday = brief (if `brief_days` includes Friday) + close-the-day (if enabled) + weekly review (D-039) = **≤ 3**;
-     Saturday = brief + close-the-day only if enabled for the weekend; the monthly letter, season review, pulse digest,
+     (defaults)** — the budget arithmetic is checked against it: every day is a workday (D-097), so Saturday–Thursday =
+     morning brief + close-the-day = **2**; Friday = brief + close-the-day + weekly review (D-039) = **≤ 3** (a day
+     the owner removes from `work_days` or from `brief_days` drops the matching rituals); the monthly letter, season review, pulse digest,
      future-letter delivery and Wrapped add **≤ 1** on their day. Worst case **4** ritual pushes in a day; no ritual
      push before the brief (the plan prompt and energy check-in add none).
    - **Reserved sends: rituals and owner reminders are never starved by confirmations (D-077).** Time order cannot
@@ -1424,8 +1469,9 @@ features are on (D-038), never during prayer or iftar — at a moderate daily vo
      that date per 02 §2.7, `features.ramadan_mode`): Maghrib−20 → Maghrib+60 (iftar) and Isha → Isha+90 (taraweeh)
      suppressed, morning nudges shifted later by 2 h. With the switch off, none of these windows exists and no
      prayer time is computed for policy purposes. These Ramadan windows are part of Ramadan lite (D-040).
-   - Weekend (Fri/Sat by default): work-workspace nudges off unless the workspace is marked weekend-active;
-     Personal nudges allowed.
+   - Non-work days: there is no default weekend (D-097). Only for a day the owner (or a workspace override) removes
+     from `time_prefs.work_days`: work-workspace nudges are off on that day unless the workspace is marked
+     weekend-active (`workspaces.weekend_active`); Personal nudges allowed.
    - Per-subject cooldown (default 72 h); dedupe by `notifications.dedupe_key`.
    - Ranking when candidates exceed the budget: score × priority weight × recency; leftovers collapse into the next
      brief (F5.2) instead of being sent.
@@ -1448,17 +1494,19 @@ features are on (D-038), never during prayer or iftar — at a moderate daily vo
    nudge is sent on either until re-enabled in Settings.
 7. **Settings UI** (all clients, MSA labels per D-061): level, per-kind toggles and max/day, nudge windows, daily
    push budget, capture confirmations on/off, push previews full/minimal (D-043), quiet hours, prayer window minutes
-   and Ramadan behaviour (shown only when religious features are on), weekend behaviour per workspace, channels;
+   and Ramadan behaviour (shown only when religious features are on), non-work-day behaviour per workspace, channels
+   (on native tablets the settings are a two-pane list/detail, D-100);
    "نبّهات النهارده" log showing sent and suppressed nudges with reason ("اتأجلت عشان صلاة العصر", "برّه مواعيد
    التنبيهات").
 
 **Data.** `nudge_rules`, `scheduled_runs`, `notifications` (`feedback`, `class`; 02 §2.8), `notification_deliveries`,
 `user_settings` (`religious_features_enabled`; `notify_prefs.nudge_level`/`quiet_hours`/`push_max_per_day`/
 `capture_confirm_push`/`capture_confirm_individual_max`/`push_previews`/`system_push_max_per_day`/`nudge_windows` (default 09:00–22:00, D-079); `religious_prefs.features`/
-`prayer_quiet_min`/`jumuah_block_min`/`ramadan_mode`; `time_prefs.weekend_days`/`work_hours`; 02 §2.14.2),
+`prayer_quiet_min`/`jumuah_block_min`/`ramadan_mode`; `time_prefs.work_days`/`work_hours` (D-097); `ai_prefs.address_gender` for push/nudge copy (D-101); 02 §2.14.2),
 `workspaces.weekend_active`, `calendar_overrides` (Ramadan dates), `ai_budgets` (WhatsApp scope), `items`, `ai_usage`.
 
-**AI.** `nudge.compose` (`{trigger, item, history}` → `{title, body, cta}`). Failure → template. Triggers themselves
+**AI.** `nudge.compose` (`{trigger, item, history}` → `{title, body, cta}`; second-person Arabic copy follows
+`address_gender`, neutral phrasing when unset, D-101). Failure → template. Triggers themselves
 are deterministic code.
 
 **Edge cases.** Religious features off → no prayer, Friday or Ramadan window, and prayer times are not computed for
@@ -1471,7 +1519,7 @@ and the iftar rule still applies.
 
 **Acceptance criteria.**
 1. Policy table tests (≥ 120, rows in the F4.3 suite) covering prayer windows for each prayer, Friday, Ramadan
-   iftar/taraweeh, quiet hours, nudge windows, weekend, DST transitions in `Africa/Cairo`, each religious row run with
+   iftar/taraweeh, quiet hours, nudge windows, non-work days (D-097), rituals outside the nudge window (D-099), DST transitions in `Africa/Cairo`, each religious row run with
    the master switch on and off.
 1a. Given `religious_features_enabled=false`, when a nudge candidate is due 5 min after Dhuhr on a Friday in
     Ramadan, then it is sent immediately (if inside a nudge window and the budgets allow) — no prayer, Jumu'ah or
@@ -1489,7 +1537,7 @@ and the iftar rule still applies.
 2c. Given a nudge candidate at 22:30 with the default nudge window (09:00–22:00 every day), then it is deferred to
     09:00 the next day and re-evaluated there; given one at 21:30, then it may be sent (D-044, D-079).
 2d. **Capture-heavy morning (D-044).** Given 15 `app_voice` captures between 08:00 and 13:00 (app in background),
-    default rituals on a Sunday and 6 nudge candidates inside the windows, then: the morning brief and the
+    default rituals on an ordinary day (every day is a workday, D-097) and 6 nudge candidates inside the windows, then: the morning brief and the
     close-the-day push are both delivered at their scheduled times, every capture appears in a confirmation
     notification, and alerting pushes for the day ≤ 12 (plus reminders beyond it). The first 3 captures get individual
     confirmation pushes and the remaining 12 collapse into one "N more saved" notification. On a Friday the
@@ -1507,6 +1555,15 @@ and the iftar rule still applies.
     WhatsApp-to-self payloads every interpolated variable is wrapped in FSI…PDI (snapshot, template and model-composed
     paths).
 6. Nudge composition judge: specificity and non-nagging rubric ≥ 0.85 on the nudge eval set.
+2f. **Rituals vs nudge window (D-099).** Given the default nudge window 09:00–22:00 and an owner-set close-the-day at
+    22:15, then the close-the-day push fires at 22:15 (subject to quiet hours and, when on, prayer windows, never to
+    the nudge window), while a nudge candidate at 22:15 is deferred to 09:00; given the 08:00 morning brief, then it is
+    delivered although 08:00 is before the nudge window opens.
+2g. **Work week (D-097).** Given a fresh tenant, then `work_days` is all seven days and the expected ritual
+    schedule is 2 on Saturday–Thursday and ≤ 3 on Friday; given the owner removes Friday from `work_days`, then
+    work-workspace nudges are off that Friday unless the workspace is `weekend_active`.
+2h. **Tablet settings (D-100).** Given the nudge settings on an iPad and an Android tablet, then they render as a
+    two-pane list/detail and every setting writes through `settings.update`.
 
 **Tests.** Unit: policy engine tables, ranking, cooldown/dedupe, template fallback, Ramadan/prayer windows via the
 `core` prayer wrapper with fixed dates. Integration: scheduler → trigger → policy → notify on Testcontainers with a
@@ -1518,14 +1575,14 @@ F7.2 (Ramadan mode), F4.7 (onboarding religious choice, D-038), F0.9, SPIKE-10, 
 
 **Milestone.** M2 (framework, push/in-app, two triggers); M4 (WhatsApp channel).
 
-**Open questions.** None (volume D-044; heavy-day reservation and batching D-077; device scope D-078; nudge window
+**Open questions.** None (every day a workday D-097; rituals not gated by the nudge window D-099; volume D-044; heavy-day reservation and batching D-077; device scope D-078; nudge window
 D-079; WhatsApp captures D-076 and opt-out scope D-088; religious gating D-038; push content D-043; WhatsApp cap D-059).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T3.7-01 | Trigger interface + registry + evaluation job in the worker | M | F0.6 | M2 |
-| T3.7-02 | `scheduled_runs` materialization for nudge rules (zone, weekend, prayer, DST/location recompute) | M | T3.7-01, F5.6 | M2 |
+| T3.7-02 | `scheduled_runs` materialization for nudge rules (zone, `work_days`, prayer, DST/location recompute) | M | T3.7-01, F5.6 | M2 |
 | T3.7-03 | Nudge extension of the F4.3 policy engine (`packages/notify/policy`, owner T4.3-06): levels, caps, quiet hours, prayer/Friday/Ramadan windows **gated on `religious_features_enabled` + `religious_prefs.features`** (D-038), weekend, cooldown, ranking, deferral | L | T3.7-01, T4.3-06 | M2 |
 | T3.7-04 | Composer: `nudge.compose` prompt v1 + deterministic templates (ar/en) + budget switch + FSI/PDI isolation of every interpolated variable and Latin/digit run, with a snapshot test on mixed Arabic/Latin push and WhatsApp strings | S | T0.9-92 | M2 |
 | T3.7-05 | Triggers `deadline_risk` and `review_inbox` | S | T3.7-01, T2.9-02 | M2 |
@@ -1533,10 +1590,11 @@ D-079; WhatsApp captures D-076 and opt-out scope D-088; religious gating D-038; 
 | T3.7-07 | Settings UI + "today's nudges" log with suppression reasons (all clients): `notify_prefs` and `religious_prefs` groups via `settings.update`; religious rows hidden when the switch is off | M | T3.7-03, F0.9 | M2 |
 | T3.7-08 | WhatsApp-to-self channel integration for nudges, counted against the WhatsApp spend cap (D-059) with push fallback | S | F9.5, T3.7-03 | M4 |
 | T3.7-09 | Policy table tests (≥ 120, in the F4.3 suite; every religious row with the master switch on and off, nudge-window rows) + month-simulation property test with fake clock | M | T3.7-03 | M2 |
-| T3.7-10 | Integration + E2E tests (scheduler→notify, deferral, feedback, settings on four clients) | M | T3.7-06, T3.7-07 | M2 |
+| T3.7-10 | Integration + E2E tests (scheduler→notify, deferral, feedback, settings on phones, web and desktop; tablets in T3.7-17) | M | T3.7-06, T3.7-07 | M2 |
 | T3.7-11 | Eval: nudge composition judge rubric and set (Egyptian tone, specificity, no nagging) | S | T2.3-91 | M2 |
 | T3.7-12 | i18n strings (ar/en) for actions, reasons, settings; accessibility of notification actions | S | T3.7-07 | M2 |
 | T3.7-13 | Docs: "adding a nudge trigger" (dev) + "control your nudges" help (user, ar/en) | S | T3.7-07 | M2 |
 | T3.7-14 | Notification class registry (`notifications.class`, kind → class map, CI test on `notify.send` call sites), class-aware policy (nudge budget for class 3 only, capture-confirmation rule, other system pushes ≤ `system_push_max_per_day`, 10-min in-place batching) | M | T3.7-03, F4.3 | M2 |
 | T3.7-15 | Fatigue fixture-day simulation test (40 captures, reminders, rituals, 15 nudge candidates) with fake clock, D-044 expectations | S | T3.7-14, T2.7-02 | M2 |
 | T3.7-16 | D-044 volume model: `push_max_per_day` (12) accounting across classes behind one policy function (D-077: reserved ritual and owner-reminder slots, `capture_confirm_individual_max` = 3 individual confirmations then one "N more saved" notification, silent in-app when no alerting room), capturing-device-only confirmations and all-device reminders/nudges/rituals with cross-device dismissal (D-078), no push for WhatsApp captures (D-076), `nudge_windows` setting (default 09:00–22:00, D-079; merged in 02) with deferral to window start, expected ritual schedule fixture; D-043 `push_previews` honoured by the composer; AC 2d test | M | T3.7-14, T4.3-06 | M2 |
+| T3.7-17 | Tablet layout and E2E for nudge/notification settings (D-100, AC2h) and the D-097/D-099 policy rows: policy table rows for all-days `work_days`, non-work-day removal, ritual-outside-nudge-window (AC2f, AC2g) | S | T3.7-07, T3.7-09 | M2 |
