@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dawwen plan tracker</title>
+<meta name="claude:search" content="Progress tracker for the Dawwen plan. Shows how many tasks are done per milestone and epic as coloured bars, then every feature with its tasks, where each task's status can be changed and exported as a JSON status file. Dark navy dashboard, like a project burn-up board or roadmap checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d45;--line:#24306a;--ink:#eef1ff;--mute:#a3acd6;--todo:#2c3a7a;--doing:#f7e463;--blocked:#e8452c;--done:#4fc1c6;--accent:#3b4fd8}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display","Red Hat Text",system-ui,sans-serif;margin:0}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:800;max-width:20ch}
+h2{font-size:24px;font-weight:800;margin-bottom:16px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.kick{color:var(--mute);margin:0 0 10px;font-weight:500}
+.lede{color:var(--mute);max-width:68ch;margin:14px 0 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:28px}
+.fig{border-top:3px solid var(--c,var(--line));padding-top:10px}
+.fig b{display:block;font:800 34px/1.1 "Red Hat Display",system-ui,sans-serif}
+.fig span{color:var(--mute);font-size:14px}
+.rows{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 7.5em;gap:14px;align-items:center}
+.row .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.row .pc{text-align:end;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.row .pc b{color:var(--ink);font-size:17px}
+.bar{display:flex;height:22px;border-radius:4px;overflow:hidden;background:var(--todo)}
+.bar.big{height:34px}
+.bar i{display:block;height:100%}
+.bar .done{background:var(--done)}.bar .doing{background:var(--doing)}.bar .blocked{background:var(--blocked)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:14px;margin-top:18px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-inline-end:6px;vertical-align:-1px}
+.alt{background:var(--panel)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px}
+input[type=search]{flex:1 1 220px}
+button{cursor:pointer;background:var(--accent);border-color:var(--accent);font-weight:700}
+button.ghost{background:transparent;border-color:var(--line)}
+:focus-visible{outline:3px solid var(--doing);outline-offset:2px}
+.note{color:var(--mute);font-size:14px;margin:-6px 0 18px}
+.note b{color:var(--doing)}
+details{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,180px) 5.5em;gap:14px;align-items:center;padding:12px 0;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary .t{font-weight:700}
+summary .t small{color:var(--mute);font-weight:400;margin-inline-start:8px}
+summary .bar{height:10px}
+.feat-pc{text-align:end;color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;padding-bottom:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:start;color:var(--mute);font-weight:500;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td select{min-height:40px;padding:0 8px;width:8.2em}
+td.id{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+tr.retired td{text-decoration:line-through;opacity:.5}
+tr.ready td.id::after{content:" ready";color:var(--done);font-size:12px}
+tr.local td.id{color:var(--doing)}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--todo);padding:0 4px;border-radius:3px;overflow-wrap:anywhere}
+.deps{color:var(--mute);font-size:13px}
+.empty{color:var(--mute);padding:20px 0}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:600px){
+ .row{grid-template-columns:minmax(0,1fr) 6em}.row .bar{grid-column:1/-1;order:3}
+ summary{grid-template-columns:minmax(0,1fr) 4.5em}summary .bar{grid-column:1/-1;order:3}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}.stack td:empty{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <p class="kick">Dawwen · دوّن — plan tracker</p>
+  <h1 id="headline">Plan progress</h1>
+  <p class="lede">Generated from <code>docs/plan/features/*.md</code> and <code>docs/plan/status.json</code>. Bars are weighted by effort (S = 1, M = 3, L = 7). Changes you make below stay in this browser until you export them.</p>
+  <div class="figs" id="figs"></div>
+ </div>
+</header>
+
+<section class="band alt">
+ <div class="wrap">
+  <h2>By milestone</h2>
+  <div class="rows" id="ms"></div>
+  <div class="key"><span style="--c:var(--done)">Done</span><span style="--c:var(--doing)">In progress</span><span style="--c:var(--blocked)">Blocked</span><span style="--c:var(--todo)">To do</span></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>By epic</h2>
+  <div class="rows" id="ep"></div>
+ </div>
+</section>
+
+<section class="band alt" id="tasks">
+ <div class="wrap">
+  <h2>Features and tasks</h2>
+  <div class="tools">
+   <input type="search" id="q" placeholder="Search tasks, IDs, features" aria-label="Search">
+   <select id="fm" aria-label="Milestone"><option value="">All milestones</option></select>
+   <select id="fe" aria-label="Epic"><option value="">All epics</option></select>
+   <select id="fs" aria-label="Status">
+    <option value="">Any status</option><option value="ready">Ready to start</option><option value="todo">To do</option><option value="doing">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option><option value="local">Changed here</option>
+   </select>
+   <button id="exp">Export status.json</button>
+   <button class="ghost" id="rst">Discard local changes</button>
+  </div>
+  <p class="note" id="localNote"></p>
+  <div id="list"></div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">Rebuild with <code>python3 -I docs/plan/tools/build_progress.py</code>. To save ticks permanently, export, replace <code>docs/plan/status.json</code>, rebuild and commit.</div></footer>
+
+<script type="application/json" id="data">/*__DATA__*/{}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const KEY = 'dawwen-progress-v1';
+const LABEL = {todo: 'To do', doing: 'In progress', blocked: 'Blocked', done: 'Done'};
+let local = {};
+try { local = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { local = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(local)); } catch (e) {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+const tasks = [];
+for (const e of D.epics) for (const f of e.features) for (const t of f.tasks) { t.epic = e.id; t.feature = f.id; t.fname = f.name; tasks.push(t); }
+const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+const st = t => (local[t.id] && local[t.id].status) || (D.status[t.id] && D.status[t.id].status) || 'todo';
+const pts = t => D.sizePoints[t.size] || 1;
+const live = list => list.filter(t => !t.retired);
+const ready = t => st(t) === 'todo' && t.deps.every(d => byId[d] && (byId[d].retired || st(byId[d]) === 'done'));
+
+function sums(list) {
+  const s = {todo: 0, doing: 0, blocked: 0, done: 0, all: 0, n: 0, nd: 0};
+  for (const t of live(list)) { const p = pts(t); s[st(t)] += p; s.all += p; s.n++; if (st(t) === 'done') s.nd++; }
+  return s;
+}
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+const bar = (s, cls = '') => `<div class="bar ${cls}">${['done', 'doing', 'blocked'].map(k => `<i class="${k}" style="width:${s.all ? 100 * s[k] / s.all : 0}%"></i>`).join('')}</div>`;
+const row = (name, sub, s) => `<div class="row"><div class="nm">${esc(name)}<small>${esc(sub)}</small></div>${bar(s, 'big')}<div class="pc"><b>${pct(s.done, s.all)}%</b><br>${s.nd}/${s.n} tasks</div></div>`;
+
+const msOrder = [...new Set(tasks.map(t => t.milestone).filter(Boolean))].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)) || a.localeCompare(b));
+
+function overview() {
+  const s = sums(tasks);
+  const ms = msOrder.map(m => [m, sums(tasks.filter(t => t.milestone === m))]);
+  const current = ms.find(([, x]) => x.done < x.all);
+  document.getElementById('headline').textContent = s.done === 0
+    ? `Planning done: ${s.n} tasks across ${msOrder.length} milestones, none started yet`
+    : `${pct(s.done, s.all)}% of the plan is done${current ? `, working on ${current[0]}` : ''}`;
+  const figs = [
+    ['Tasks done', `${s.nd}`, `of ${s.n}`, 'var(--done)'],
+    ['In progress', `${live(tasks).filter(t => st(t) === 'doing').length}`, 'tasks', 'var(--doing)'],
+    ['Blocked', `${live(tasks).filter(t => st(t) === 'blocked').length}`, 'tasks', 'var(--blocked)'],
+    ['Ready to start', `${live(tasks).filter(ready).length}`, 'dependencies met', 'var(--accent)'],
+    ['Effort done', `${pct(s.done, s.all)}%`, `${s.done} of ${s.all} points`, 'var(--done)'],
+  ];
+  document.getElementById('figs').innerHTML = figs.map(([l, v, u, c]) => `<div class="fig" style="--c:${c}"><b>${esc(v)}</b><span>${esc(l)} · ${esc(u)}</span></div>`).join('');
+  document.getElementById('ms').innerHTML = ms.map(([m, x]) => row(m, `${x.all} effort points`, x)).join('');
+  document.getElementById('ep').innerHTML = D.epics.map(e => row(`${e.id} ${e.name}`, `${e.features.length} features`, sums(e.features.flatMap(f => f.tasks)))).join('');
+  const n = Object.keys(local).length;
+  document.getElementById('localNote').innerHTML = n ? `<b>${n} local change${n > 1 ? 's' : ''}</b> not yet in status.json. Export and commit to keep them.` : 'No local changes.';
+}
+
+const fm = document.getElementById('fm'), fe = document.getElementById('fe'), fs = document.getElementById('fs'), q = document.getElementById('q');
+fm.innerHTML += msOrder.map(m => `<option>${esc(m)}</option>`).join('');
+fe.innerHTML += D.epics.map(e => `<option value="${esc(e.id)}">${esc(e.id)} ${esc(e.name)}</option>`).join('');
+try { const f = JSON.parse(localStorage.getItem(KEY + ':filters') || '{}'); q.value = f.q || ''; fm.value = f.m || ''; fe.value = f.e || ''; fs.value = f.s || ''; } catch (e) {}
+
+function match(t) {
+  if (fm.value && t.milestone !== fm.value) return false;
+  if (fe.value && t.epic !== fe.value) return false;
+  if (fs.value === 'ready' && !ready(t)) return false;
+  if (fs.value === 'local' && !local[t.id]) return false;
+  if (fs.value && !['ready', 'local'].includes(fs.value) && st(t) !== fs.value) return false;
+  const s = q.value.trim().toLowerCase();
+  return !s || `${t.id} ${t.title} ${t.feature} ${t.fname}`.toLowerCase().includes(s);
+}
+
+function list() {
+  const open = new Set([...document.querySelectorAll('#list details[open]')].map(d => d.dataset.f));
+  const filtered = !!(q.value || fm.value || fe.value || fs.value);
+  const html = D.epics.flatMap(e => e.features.map(f => {
+    const ts = f.tasks.filter(match);
+    if (!ts.length) return '';
+    const s = sums(f.tasks);
+    const rows = ts.map(t => `<tr class="${t.retired ? 'retired' : ''} ${ready(t) ? 'ready' : ''} ${local[t.id] ? 'local' : ''}">
+      <td data-l="Status">${t.retired ? 'Retired' : `<select data-t="${esc(t.id)}" id="s-${esc(t.id)}" aria-label="Status of ${esc(t.id)}">${Object.entries(LABEL).map(([k, v]) => `<option value="${k}" ${st(t) === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</td>
+      <td class="id" data-l="ID">${esc(t.id)}</td><td data-l="Task">${md(t.title)}</td><td data-l="Size">${esc(t.size)}</td><td data-l="Milestone">${esc(t.milestone)}</td><td class="deps" data-l="Depends on">${esc(t.depsText)}</td></tr>`).join('');
+    return `<details data-f="${esc(f.id)}" ${open.has(f.id) || (filtered && ts.length <= 12) ? 'open' : ''}>
+      <summary><span class="t">${esc(f.id)} ${esc(f.name)}<small>${esc(f.milestone)}</small></span>${bar(s)}<span class="feat-pc">${pct(s.done, s.all)}% · ${s.nd}/${s.n}</span></summary>
+      <div class="scroll"><table class="stack"><thead><tr><th>Status</th><th>ID</th><th>Task</th><th>Size</th><th>Milestone</th><th>Depends on</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  })).join('');
+  document.getElementById('list').innerHTML = html || '<p class="empty">No tasks match these filters.</p>';
+  try { localStorage.setItem(KEY + ':filters', JSON.stringify({q: q.value, m: fm.value, e: fe.value, s: fs.value})); } catch (e) {}
+}
+
+document.getElementById('list').addEventListener('change', e => {
+  const id = e.target.dataset.t; if (!id) return;
+  const fileStatus = (D.status[id] && D.status[id].status) || 'todo';
+  if (e.target.value === fileStatus) delete local[id]; else local[id] = {status: e.target.value, updated: today()};
+  save(); overview(); list();
+});
+[q, fm, fe, fs].forEach(el => el.addEventListener('input', list));
+document.getElementById('rst').addEventListener('click', () => { if (confirm('Discard all status changes made in this browser?')) { local = {}; save(); overview(); list(); } });
+document.getElementById('exp').addEventListener('click', () => {
+  const out = {tasks: {...D.status}};
+  for (const [id, v] of Object.entries(local)) { if (v.status === 'todo') delete out.tasks[id]; else out.tasks[id] = {...(D.status[id] || {}), ...v}; }
+  const sorted = {tasks: Object.fromEntries(Object.entries(out.tasks).sort(([a], [b]) => a.localeCompare(b, 'en', {numeric: true})))};
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(sorted, null, 2) + '\n'], {type: 'application/json'}));
+  a.download = 'status.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+addEventListener('claude:export', e => e.detail.setRows('#list', tasks.map(t => ({ID: t.id, Feature: `${t.feature} ${t.fname}`, Task: t.title, Size: t.size, Milestone: t.milestone, Status: t.retired ? 'Retired' : LABEL[st(t)], 'Depends on': t.depsText}))));
+overview(); list();
+}
+</script>
+</body>
+</html>
