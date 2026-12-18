@@ -62,7 +62,7 @@ def parse() -> list[dict]:
                 feature["milestone"] = m[1].strip()
                 continue
             if m := ROW_RE.match(line):
-                cells = [clean(c) for c in m[4].split("|")]
+                cells = [clean(c) for c in re.split(r"(?<!\\)\|", m[4])]
                 if len(cells) < 4:
                     continue
                 title, size, deps, milestone = cells[0], cells[1], cells[2], cells[3]
@@ -85,7 +85,7 @@ def parse() -> list[dict]:
             m = ROW_RE.match(line)
             if not m or m[2] in known:
                 continue
-            cells = [clean(c) for c in m[4].split("|")]
+            cells = [clean(c) for c in re.split(r"(?<!\\)\|", m[4])]
             fid = "F" + m[2][1:].split("-")[0]
             if len(cells) < 4 or fid not in features:
                 continue
