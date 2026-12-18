@@ -1,393 +1,406 @@
 # 05 · Roadmap
 
-Milestones `M0`…`M7` (plus the `M1a` sub-gate), their goal, scope, entry/exit criteria and a demo script each; the
-re-baseline of review cycle 1; the critical path; parallel work streams; risks; and the spikes that run first.
-Scope is expressed in feature IDs from [04-features.md](04-features.md); the epic specs in [`features/`](features/)
-own the task-level milestone of every task (the re-baseline below lists the changes they must make). Quality gates
-referenced here (test suites, eval gates, budgets, DoD) are defined in [06-quality.md](06-quality.md).
+Milestones `M0`…`M7`, their goal, scope, entry/exit criteria and a demo script each; the date-bound Ramadan-lite
+slice; the ordering moves applied to the spec task tables; sizing and forecasting; the critical path; parallel
+work streams; risks; and the spikes that run first. Scope is expressed in feature IDs from
+[04-features.md](04-features.md); the epic specs in [`features/`](features/) own the task-level milestone of every
+task. Quality gates referenced here (test suites, eval gates, budgets, DoD) are defined in
+[06-quality.md](06-quality.md). Every owner decision this file relies on is Decided in
+[00-decisions.md](00-decisions.md); this file changes none of them. Open owner questions that gate roadmap tasks are
+listed in [04-features § Open owner decisions](04-features.md#open-owner-decisions) until the plan owner copies them
+into 00-decisions → Open.
 
-All scope is in (D-010); milestones only order it. D-010 does not require every feature before the first usable
-release, so this file delivers a thin vertical slice first. Nothing here changes a Decided item in
-[00-decisions.md](00-decisions.md).
+All scope is in (D-010); milestones only order it.
 
 ## Principles
 
-1. **Thin vertical slice first.** The first usable loop (capture → transcribe → extract → Inbox) ships before any
-   breadth: two clients (web + Android), one production Compose stack, core tables only. Breadth (iOS when O-R02
-   says so, desktop packaging, native extensions, the telemetry stack, staging) comes later.
-2. **Dogfood from M1a.** From the M1a sub-gate the owner captures only in Dawwen on his phone (Play internal track;
-   TestFlight when iOS is in scope) and the web. Every later milestone is judged by the owner's daily use, not only
-   by tests.
-3. **Every milestone ends with a demo** — the script below, run **with real models** (not `AI_FAKE`) on the
-   production instance against the synthetic demo tenant until staging exists (M5), then on staging; in Arabic
-   first, then the key steps again in English, recorded as a video and linked from the release notes. Clock
-   fast-forward steps run on a dev build, never on the production server.
-4. **Exit criteria are gates, not wishes.** A milestone closes only when every exit criterion is met, its features
-   meet the feature Definition of Done for this increment ([06-quality § DoD](06-quality.md#10-definition-of-done):
-   only acceptance criteria tagged at or before the milestone count, 06-quality §1.6), and no `P0`/`P1`
-   bug is open against its scope. The `M1a` sub-gate is soft: it starts dogfooding and never blocks M1 work.
-5. **Time-boxed, scope flexes (proposed, pending O-R01/O-R02).** Each milestone has a target date (below). When a
-   date approaches, tasks that no exit criterion needs move to the next milestone; exit criteria do not move.
+1. **Foundation on every platform first (D-013).** M0 delivers iOS, Android, web and desktop (Windows, macOS,
+   Linux) shells, staging and the full observability stack. The cycle-1 thin-slice re-baseline (two clients, ops
+   deferred to M5, an `M1a` sub-gate) was rejected; features then land one user loop at a time, on all platforms.
+2. **Dogfood from M1 checkpoint (a)** on **both** the owner's iPhone and Android phone (D-013, D-017) and the web.
+   Every later milestone is judged by the owner's daily use as well as by tests.
+3. **Every milestone ends with a demo** — the script below, run **with real models** (not `AI_FAKE`) on **staging**
+   (a separate Coolify project, from M0, D-023) against the synthetic demo tenant (its spend on the staging key, capped separately, 06-quality §2.7.1); in Arabic first, then the key
+   steps again in English, recorded as a video and linked from the release notes. Clock fast-forward steps run on a
+   dev build or an ephemeral stack, never on production.
+4. **Scope-boxed, dates flex (D-012).** A milestone ships when its scope and exit criteria are met. Exit criteria
+   are gates: its features meet the feature Definition of Done for this increment
+   ([06-quality § DoD](06-quality.md#10-definition-of-done): only acceptance criteria tagged at or before the
+   milestone count, 06-quality §1.6), and no `P0`/`P1` bug is open against its scope. **Only the M1 filing-quality
+   dogfood gate is a hard owner gate**; the dogfood and adoption criteria of M2–M4 are **advisory metrics**:
+   reported at exit, never blocking.
+5. **No calendar dates from person-day math (D-011).** The builders are the owner supervising AI coding agents.
+   Sizes are relative effort; dates are forecast after M0 from measured velocity (see
+   [§ Sizing and forecasting](#sizing-and-forecasting)). The one date-anchored item is Ramadan lite (D-040).
 6. **Expand/contract only.** No milestone ships a destructive migration (F0.7 migration policy).
-7. **Owner decisions are sequenced, not assumed.** Each milestone lists the decisions that must be made before its
-   dependent tasks start ("Entry"). An undecided item blocks only the tasks it gates. Every id named in an Entry
-   line is indexed in [04-features § Owner decisions](04-features.md#owner-decisions-referenced-by-features) until
-   the orchestrator moves it into [00-decisions.md](00-decisions.md) → Open (with options, recommendation, blocks
-   and needed-by milestone); M0 entry is verifiable only once the M0-entry rows (O-R01, O-R02, O-AI-05, O-A06,
-   O-A07, O-A01, O-A02, O-A03, O-E0-07, O-E0-04/05/06, O-Q01) are there.
+7. **Decisions are recorded, not assumed.** A new question that needs the owner goes to
+   [00-decisions.md](00-decisions.md) → Open with options and a recommendation; it blocks only the tasks it gates.
 
-## Platform phasing
+## Platforms
 
-Proposed in the re-baseline; the owner accepts or changes it through O-R02. D-003 (Expo for iOS/Android/web, Tauri
-for desktop) is unchanged; only the order in which targets are built and gated changes.
+D-003 (Expo for iOS/Android/web, Tauri for desktop) with D-013 (all platforms from the start):
 
-| Target | Built and gated from | Notes |
+| Target | From | Notes |
 |---|---|---|
 | Web (Expo web) | M0 | Evergreen browsers; Playwright on 3 engines. |
-| Android (Expo) | M0 (dev build), M1a (Play internal track) | Reference mid-range device (O-Q02). |
-| iOS (Expo) | When O-R02 adds it — recommended at M1a via EAS if SPIKE-01 shows ≤ 2 extra days, otherwise by M1 exit | Needs the Apple Developer account (O-E0-02) and associated domains. |
-| Windows, macOS, Linux (Tauri) | M5 | The Tauri shell scaffold (`T0.1-04`) keeps compiling in CI from M0; no packaging, signing or desktop exit criterion before M5. |
+| Android (Expo) | M0 dev build; M1 Play internal track (`T0.7-07`) | The owner's Android phone is the reference device (D-017). |
+| iOS (Expo) | M0 dev build; M1 TestFlight (`T0.7-07`) | The owner's iPhone is the reference device (D-017). Apple Developer Program and Play Console as the **Toctive organization** (D-015); D-U-N-S/verification started at M0 start (lead time, verify). |
+| Windows, macOS, Linux (Tauri) | M0 shell (sign-in, sync, capture screens) as **unsigned** CI artifacts with checksums (`T0.7-26`, D-013, D-016); M1 updater with `beta`/`stable` channels and GitHub Releases (`T0.7-10`) | Global hotkey and tray (F1.8) in M5. Code signing and notarization (`T0.7-20`, M7) before any public desktop release (D-016). |
 
-**Platform rule.** Where a task says "all clients", "four clients" or names Tauri desktop, its desktop part ships in
-M5 and its iOS part when iOS is in scope; the task keeps its milestone for web and Android.
+Every task that says "all clients" delivers on all of these in its own milestone.
 
 ## Milestone summary
 
-Re-baselined numbers (regenerated in review cycle 2 from the 951 spec task rows + the 25 proposed tasks, with the
-re-baseline moves applied; see [04-features § Totals](04-features.md#totals)). `plan-lint` (`T0.1-11`, proposed)
-regenerates this table from M0 on.
+Regenerated by script from the spec task tables (`tools/build_progress.py` parser, retired rows excluded) in review
+round 2 on 2026-12-18 (see [04-features § Totals](04-features.md#totals); `plan-lint`, `T0.1-11`, regenerates this
+table from M0 on). Sizes are **relative points** (`S = 1`, `M = 3`, `L = 7`), not days (D-011). Proposed tasks
+(04-features § Proposed tasks) are not counted until their owners add them.
 
-| Milestone | Theme | First usable features | Tasks | Effort (ideal days) | Longest task chain inside the milestone |
+| Milestone | Theme | First usable features | Tasks | Size (pts) | Longest task chain inside the milestone (pts) |
 |---|---|---|---|---|---|
-| **M0** | Thin walking skeleton (web + Android) | F0.1–F0.8 (thin) | 83 | 181 | 25 d (auth) |
-| **M1a** | Capture & inbox (soft dogfood gate) | F1.1–F1.3, F1.4 lite, F2.1–F2.3 (into Inbox), F3.4 undo, F3.5 keyword, F4.1, F4.2, F4.5 list, F4.7 (shell, Inbox, Today, first run) | 95 | 249 | 38 d from project start (auth → upload) |
-| **M1** | Voice → filed items, Today | F0.9, F2.4–F2.9, F4.3, F4.4, F5.6 core; evals | 127 | 281 | 24 d (extraction → confidence policy → explain-why); golden set is the calendar-time path |
-| **M2** | Agent + daily loop | F0.10 retention, F1.9 lite, F3.1–F3.3, F3.6, F3.7, F4.6 read, F5.1–F5.5, F5.7 | 244 | 540 | 40 d (calendar → plan → close-day → postponement) |
-| **M3** | Week, goals, portfolio | F6.1–F6.3, F6.5, F7.1, F7.3 (breakdown), F7.4, F8.1, F8.2, F8.5 | 159 | 353 | 28 d (period → days-off → capacity → weekly review) |
-| **M4** | Delegation, meetings, WhatsApp | F8.3, F8.4, F9.1–F9.6 | 105 | 229 | 20 d (diarization → meeting review → send) |
-| **M5** | Capture everywhere, desktop release, ops | F1.4–F1.9 (full), desktop releases, telemetry stack, staging | 71 | 187 | 20 d (widgets → car mode) |
-| **M6** | Seasons, Ramadan, habits, reflection | F6.4, F7.2, F7.3 (habits), F7.5, F7.6 | 82 | 182 | 24 d (month pack → Wrapped) |
-| **M7** | Portability, compliance, public listing | F0.10 (export/import/deletion), F0.7 (store compliance) | 10 | 34 | 18 d (export → import → tests) |
+| **M0** | Walking skeleton on all six platforms, full ops | F0.1–F0.8 | 103 | 215 | 25 (auth) |
+| **M1** | Capture & inbox → voice → filed items, Today (hard filing-quality gate) | F0.9, F0.10 retention, F1.1–F1.3, F1.4 lite, F2.1–F2.9, F3.4 undo, F3.5 keyword, F4.1–F4.5, F4.7, F5.6 core, F7.2 Ramadan lite (date-bound); desktop release pipeline; evals | 278 | 652 | 36 (eval harness → extraction → confidence policy → explain-why); 43 from project start |
+| **M2** | Agent + daily loop | F1.9 lite, F3.1–F3.3, F3.6, F3.7, F4.6 read, F5.1–F5.5, F5.7 | 240 | 522 | 30 (busy interface → capacity → plan → close-day → postponement) |
+| **M3** | Week, goals, portfolio | F6.1–F6.3, F6.5, F7.1, F7.3 (breakdown), F7.4, F8.1, F8.2, F8.5 | 166 | 368 | 28 (period → days-off → capacity → weekly review) |
+| **M4** | Delegation, meetings, WhatsApp | F8.3, F8.4, F9.1–F9.6 | 110 | 236 | 20 (diarization → meeting review) |
+| **M5** | Capture everywhere | F1.4–F1.9 (full) | 70 | 176 | 17 (watch apps) |
+| **M6** | Seasons, full Ramadan mode, habits, reflection | F6.4, F7.2, F7.3 (habits), F7.5, F7.6 | 83 | 181 | 24 (month pack → Wrapped) |
+| **M7** | Portability, compliance, public listing | F0.10 (export/import/deletion), F0.7 (store compliance, desktop signing) | 16 | 52 | 17 (export → import → id-remap) |
 
-Effort uses `S = 1`, `M = 3`, `L = 7` ideal engineer-days (see [04-features](04-features.md#how-to-read-this-file)).
-The sizes assume every platform; platform phasing lowers real effort for M0–M4 without changing these numbers.
+## Ordering moves against the spec tables
 
-## Re-baseline (cycle 1)
+The re-baseline of review cycle 1 is withdrawn (D-013); the spec task tables' milestones stand. The moves that
+decisions or consistency fixes still required are **applied in the specs** (04-features C-9):
 
-Why: the spec snapshot put 198 ideal days in M0 (six client targets, the full Grafana/Prometheus/Loki/Tempo stack,
-Ansible, staging) and 502 in M1 before the owner could use anything, so the first owner loop arrived only after
-≈ 700 ideal days. The re-baseline keeps every feature (D-010) and changes only order and gates. The spec task
-tables still show the old milestones until their owners apply these moves (04-features C-9).
-
-| Task(s) | From → to | Reason |
+| Task(s) | Milestone | Reason |
 |---|---|---|
-| `T0.6-01` Ansible provisioning; `T0.6-09` staging project | M0 → M5 | Single production Compose stack first; a manual hardening checklist (`T0.6-13`, proposed) stands in. Staging returns with the ops work (06-quality §2.7). |
-| `T0.8-04` telemetry stack, `T0.8-05` alert rules, `T0.8-12` observability docs | M0 → M5 | M0–M4 run on structured logs, `/metrics`, an external uptime/heartbeat check and minimal worker alerts (`T0.8-13`, proposed, M1a). |
-| `T0.8-03` metrics instrumentation | M0 → M1 (M1a) | Needed for pipeline latency and the queue alert, not for the skeleton. |
-| `T0.4-10` envelope encryption | M0 → M1 | First consumer is speech-provider keys. |
-| `T0.4-05` passkeys; `T0.4-06` OAuth; `T0.4-09` devices screen | M0/M1 → M2 | Magic link + code is enough for one owner; passkeys need the Apple account and associated domains. |
-| `T0.9-06…09`, `T0.9-11`, `T0.9-12` AI model settings UI, try-model, speech-provider keys UI, their tests/docs | M1 → M2 | Defaults come from the bake-off PR; keys are env vars until M2. M1 keeps the settings shell, language/region, time & prayer, privacy & budget. |
-| `T0.8-08`, `T0.8-09` cost rollups and Usage UI | M1 → M2 | The budget service (`T0.8-92`) and its alerts stay in M1a. |
-| `T0.10-01` retention policies | M1 → M2 | No data ages past a retention window before M2. |
-| `T1.3-03` autocomplete, `T1.3-06` drafts, `T1.3-08` keyboard shortcuts | M1 → M2 | Not needed for the capture loop. |
-| `T2.2-07` Franco display, `T2.5-03` duplicate matcher, `T2.8-02` alias reinforcement | M1 → M2 | Quality refinements after the first filing loop; ship with their embedding-based M2 siblings. |
-| `T2.1-94` on-device captions check, `T4.5-07` calendar component spike | M1 → M2 | Only M2 features use them. |
-| `T1.4-02` capture deep links with `autostart` | M5 → M1 (M1a) | Core of F1.4 lite (finding #3). |
-| `T1.9-01`, `T1.9-02`, `T1.9-03` car screen, VAD auto-stop, bundled spoken confirmations | M5 → M2 | F1.9 lite (finding #4); CarPlay/Android Auto, agent turn and TTS summary stay M5. |
-| `T9.1-01` WhatsApp adapter types | M4 → M3 | 04-features C-2. |
-| `T3.5-14` command palette (single owner; replaces the duplicate proposed `T4.7-05`) | M1 → M2 | One owner and one milestone for the palette (cycle 2 #3/#8). The M1 web build uses the sidebar, the header workspace switcher and its `Ctrl/Cmd+0…9` shortcuts; the palette's workspace-switch command (removed from `T4.1-06`) registers through `paletteRegistry` in M2. |
+| `T1.4-02` capture deep links with `autostart` | M5 → M1 | Minimal out-of-app capture moves early (D-067); core of F1.4 lite with `T1.4-12…14`. |
+| `T1.9-01`, `T1.9-02`, `T1.9-03` car screen, VAD auto-stop, bundled spoken confirmations | M5 → M2 | In-app car screen (D-066) as F1.9 lite (+ `T1.9-11` tests); CarPlay/Android Auto only after a spike shows an approval path. |
+| `T3.5-14` command palette (single owner; `T4.7-05` retired) | M1 → M2 | One owner and one milestone for the palette (C-13). |
+| `T9.1-01` WhatsApp adapter types | M4 → M3 | C-2. |
+| `T0.5-11` Recently deleted + restore | stays M1 | `T2.7-07` (M1) depends on it (C-12). |
+| Ramadan-lite slice (`T7.2-01`…`-05`, `-07`, `-21…-25`) | → M1, date-bound | D-040; see [§ Ramadan lite](#ramadan-lite-d-040). `T7.2-26` (lighter plans) is M2 because it needs F5.1. |
+| `T0.7-26` unsigned desktop build-and-publish (split from `T0.7-10`), `T0.7-21` desktop E2E harness | M1 → M0 | C-25 (D-013); `T0.7-10` keeps the updater and channels in M1. |
+| `T3.4-92` untrusted-text rule, context-builder part (03-ai §9) | M1 | C-23: extraction of forwarded/external text needs delimiting and provenance-aware slots in M1 (06-quality §10.2 #8). `T3.4-93` (output validators, brief/nudge injection cases) is M2 and depends on `T3.4-92`. |
+| `T3.1-10` ↔ `T4.7-08` cycle | — | C-26: only `T4.7-08` → `T3.1-10` remains. |
 
-**Corrected in cycle 2.** `T0.5-11` (Recently deleted + restore command) is **not** moved: it stays in M1 because
-`T2.7-07` (M1) depends on it and F2.7 AC2's default "تراجع وارمي" outcome lists the capture in Recently deleted and
-restores it to `needs_review` (M1 exit 5). **M1a sub-gate pulls** (M1 tasks assigned to the M1a scope so it is
-dependency-closed with M1a treated as an ordinal level between M0 and M1): `T2.2-02` (Franco detector, needed by
-`T2.2-05`), `T4.4-01`/`T4.4-02` (people schema and name normalization, needed by `T2.3-01`'s context pack; the
-people block is empty until people exist).
+**Still to be applied in the specs** (04-features § Consistency findings; this file assumes them):
 
-Proposed new tasks (ids, sizes, milestones) are listed in
-[04-features § Proposed tasks](04-features.md#proposed-tasks-not-yet-in-the-epic-specs): F1.4 lite (`T1.4-12…14`),
-car mode lite tests (`T1.9-11`), app shell F4.7 (`T4.7-01…04`, `T4.7-06…14`; `T4.7-05` retired as a duplicate of
-`T3.5-14`), `kind_hint` (`T2.3-14`), time-log backfill (`T6.5-20`), PDPL spike (`T0.10-10`), import id-remap
-(`T0.10-11`), desktop SQLCipher (`T0.5-16`), manual provisioning (`T0.6-13`), minimal ops alerts (`T0.8-13`),
-`plan-lint` (`T0.1-11`).
-
-## Capacity and calendar
-
-Every milestone is **throughput-bound, not dependency-bound** — the longest chains are 18–40 days against hundreds
-of ideal days. Calendar time scales with the number of people (or supervised coding agents) working in parallel,
-and the streams below are designed to be independent.
-
-`weeks ≈ effort ÷ (builders × 4 productive ideal days per week)`, floored by the longest chain:
-
-| Milestone | Effort (d) | 1 builder | 3 builders | Floor (chain) |
-|---|---|---|---|---|
-| M0 | 181 | ≈ 45 wk | ≈ 15 wk | 6 wk |
-| M1a | 249 | ≈ 62 wk | ≈ 21 wk | 4 wk after M0 + store setup |
-| M1 (rest) | 281 | ≈ 70 wk | ≈ 23 wk | 6 wk + golden-set recording time |
-| M2 | 540 | ≈ 135 wk | ≈ 45 wk | 10 wk |
-| M3–M7 | 985 | ≈ 246 wk total | ≈ 82 wk total | — |
-
-**Target dates (proposed; binding once O-R01 and O-R02 are answered).** Planning assumption P: three builders
-(people, or one developer supervising coding agents at the same measured output), 12 ideal days per week, +15 %
-buffer, start Sunday 2027-01-03. Under P:
-
-| Gate | Target date (Thursday) | Rule |
+| Task(s) | Milestone | Reason |
 |---|---|---|
-| M0 exit | 2027-04-29 | Time-boxed: scope not needed by an M0 exit criterion moves to M1a. |
-| M1a soft dogfood gate | 2027-10-14 | Owner starts capturing only in Dawwen; findings feed M1. |
-| **M1 exit (hard date)** | **2028-04-20** | Time-boxed: M1 tasks that no M1 exit criterion needs move to M2 from 6 weeks before the date. Exit criteria do not move. |
+| `T5.3-01` `postponeItem` | M2 → M1 | C-24: `T4.5-02`/`T4.5-16` (M1 swipe and picker) need it. In M1 it carries the plan-independent F5.4 predicate clauses (locked `scheduled_for`, due date pushed later), which are exact while no plans exist; `T5.4-01` (M2) adds the committed-plan clause. E5 applies. |
+| `T2.3-01` context-pack builder | M1 | C-23: E2 adds the dependency on `T3.4-92` and drops its own copy of the provenance-aware slots (one owner: 03-ai `T3.4-92`). |
+| `T8.4-13` meeting eval set | M4 (+ new M5 task) | C-18: 10 meetings in M4, report-only; +5 meetings and the bound-based gate in a new M5 task. E8 applies. |
+| New task rows (04-features § Proposed tasks) | M0–M2 | `T0.4-16` probe credential, `T2.1-99` golden-set recording flow, `T3.5-20` / `T5.6-11` / `T4.3-19` SPIKE-08/09/10 runs (M0), `T3.1-22` SPIKE-04 run (M1), `T0.8-18` (M1), `T0.8-17` (M2). |
 
-With one builder the same scope roughly triples the calendar (M1 exit ≈ 2030), which is why O-R01 and O-R02 are
-the first owner decisions. M2 and later get dates when M1a has produced a measured velocity (re-forecast at the
-M1a gate). Release dates must never be promised externally before M1 exit. Dates were recomputed in review cycle 2
-from the regenerated effort (cycle 1: M1a 2027-09-30, M1 2028-03-23); `plan-lint` (`T0.1-11`) recomputes them on
-every plan change so they cannot drift silently again.
+## Sizing and forecasting
+
+**No calendar dates are derived from person-day estimates (D-011).** Sizes are relative points; the build is done
+by the owner supervising AI coding agents, whose throughput is unknown until it is measured.
+
+- **Measure during M0.** Velocity = points of tasks marked `done` in `status.json` (D-071) per week, per stream,
+  with the owner's review time recorded as the expected bottleneck (every agent PR is reviewed by him, 06-quality
+  §10.1). M0 (215 pts) is the calibration sample.
+- **Forecast at M0 exit, re-forecast at every milestone exit.** `weeks ≈ remaining points ÷ measured points per
+  week`, floored by the longest chain of the milestone. The forecast is published in this section with its date and
+  the velocity it used; it is a planning aid, not a commitment (D-012).
+- **Ramadan lite is the only date that constrains scope** (D-040): the forecast checks that a build carrying it is
+  live on the owner's phones by 2027-12-29.
+- **No release date is promised externally before M1 exit.**
+
+Relative size per milestone (points): M0 215 · M1 652 · M2 522 · M3 368 · M4 236 · M5 176 · M6 181 · M7 52
+(total 2,402). M1 is the largest milestone because it carries the capture loop, the understanding pipeline, the
+golden-set evals and the hard gate.
 
 ## Milestones
 
 Each milestone below lists: **Goal**, **Scope** (first-usable features, then increments of earlier features),
 **Entry** (what must be true to start), **Exit** (measurable gate), **Checkpoints** (build order inside the
-milestone), **Demo script**, and **Decisions needed**.
+milestone), **Demo script**, and **Decisions relied on**.
 
-### M0 — Thin walking skeleton
+### M0 — Walking skeleton on all six platforms
 
-**Goal.** A signed-in owner can create a row offline on Android (dev build) and on the web, see it sync to Postgres
-and back to the other client, with RLS enforced, structured logs that follow a request through a job, backups
-running and a restore proven, and every screen rendering correctly in Arabic (RTL) and English (LTR).
+**Goal.** A signed-in owner can create a row offline on iOS and Android (dev builds), on the web and in the desktop
+shell on Windows, macOS and Linux, see it sync to Postgres and back to the other clients, with RLS enforced; the
+production and staging stacks run as Coolify resources with backups to Backblaze B2 and a proven restore; logs,
+traces, metrics, dashboards, alerts and error tracking are live; every screen renders correctly in Arabic (RTL) and
+English (LTR).
 
-**Scope.** F0.1; F0.2 (tokens, components batches 1–2, RTL utilities, theme, a11y layer, web visual regression);
-F0.3; F0.4 (magic link + 6-digit code, JWT, RLS, owner bootstrap, client auth on web + Android, security suites);
-F0.5 for the **core tables only** (identity, `user_settings`, `workspaces` and the demo row's table: command
-framework, sync codegen, upload applier, conflict matrix, web OPFS); F0.6 (**one production Compose stack, no
-staging**: Caddy, Postgres, object store, pgBackRest + restore drill, secrets, manual hardening checklist
-`T0.6-13`); F0.7 (CI, web E2E, server images, tag-triggered production deploy with health gate and auto-rollback,
-migration safety, web release); F0.8 (pino structured logs with the PII redactor, request/trace ids through pg-boss
-jobs, `ai_usage` write path, scrub tests, external uptime + backup heartbeat `T0.8-10`). From 03-ai: `T0.9-90`,
-`T0.9-91`, `T0.9-92`, `T0.8-90`, `T2.1-91`, `T2.1-92`, `T2.3-90`, `T3.4-90`. From 06-quality: CI skeleton, Q-03 if
-Maestro starts early. Plan tooling: `plan-lint` (`T0.1-11`, proposed) so 04/05 derived tables and `progress.html`
-are regenerated, not hand-patched. The golden-set recording flow may start (calendar-time path, needs O-AI-05).
-**Not in M0:** iOS (unless O-R02 includes it cheaply), Tauri builds, the telemetry stack, Ansible, staging,
-passkeys, OAuth.
+**Scope.** Every M0 task of the specs (103 tasks, 215 pts): F0.1; F0.2 (tokens, component batches, RTL utilities,
+theme, a11y layer, web visual regression); F0.3; F0.4 (magic link + 6-digit code, passkeys with RP ID
+`dawwen.toctive.com` (D-014), JWT, RLS, owner bootstrap, client auth on all platforms, security suites); F0.5 (command
+framework with server re-execution of uploaded commands (D-072), sync codegen, upload applier, conflict matrix, web
+OPFS; PowerSync Open Edition as a separate service, D-021); F0.6 (Coolify resources for **production and staging**
+(D-009, D-023), self-hosted S3-compatible storage (Garage or MinIO, D-018), pgBackRest with off-site encrypted copies
+to Backblaze B2 (D-019) + restore drill, secrets in Coolify, never in the repo); F0.7 (CI, web E2E, server images,
+tag-triggered production deploy and `main` → staging with health gate and auto-rollback, migration safety, web
+release, unsigned desktop shell artifacts (D-016)); F0.8 (pino structured logs with the PII redactor, traces through
+pg-boss jobs, metrics, the telemetry stack and dashboards, alert rules (`T0.8-04`, `T0.8-05`), external uptime +
+backup heartbeat via a free external checker (D-022), `ai_usage` write path, scrub tests). From 03-ai: `T0.9-90`,
+`T0.9-91`, `T0.9-92`, `T0.8-90` (CI eval key with the $15/month limit, D-029), `T2.1-91`, `T2.1-92`, `T2.3-90`,
+`T3.4-90`. Unsigned desktop build-and-publish (`T0.7-26`) and the desktop E2E harness (`T0.7-21`, Q-02). Probe
+credential for CI smoke, rollback drill and the probe (`T0.4-16`, proposed; 06-quality §2.7.1). Spike runs needed at
+M1 entry: SPIKE-08 (`T3.5-20`), SPIKE-09 (`T5.6-11`), SPIKE-10 (`T4.3-19`), all proposed S tasks.
+Schema registry merge (`T0.5-17`, 02-architecture §2.14.4). Plan tooling: `plan-lint` (`T0.1-11`) extending
+`tools/build_progress.py` (D-071), including the untagged-AC rule and the F-id-in-dependency warning, and the
+post-merge tracker workflow (06-quality §10.1 #13). The golden-set recording flow starts (`T2.1-99`, proposed S:
+recording app/flow, volunteer consent form per the O-AI-11 interim default (a) with the non-ZDR clause offered as an
+optional tick box, volunteer recruitment; calendar-time path; owner + 4 or more consenting volunteer speakers,
+stored privately and encrypted, D-028). The 210-sample set and annotation stay in M1 (`T2.1-95`).
 
 **Entry.**
-- Spikes SPIKE-01 (Android + web legs; iOS leg only if O-R02 includes iOS), SPIKE-02, SPIKE-03 (magic link,
-  tenant-scoped users), SPIKE-07, SPIKE-13 scheduled in the first two weeks (see [§ Spikes first](#spikes-to-run-first)).
-- Owner decisions answered or explicitly deferred with a dev-only stand-in: O-R01 and O-R02 (capacity, re-baseline),
-  O-A01 (object storage), O-A02 (off-site backup), O-A06 (PowerSync licence), O-A07 (VPS/region), O-E0-07 (domain),
-  O-E0-04/05/06 (typeface, copy register, numerals), O-Q01 (external monitor), O-A03 (email provider: dev uses a
-  local mail catcher; production magic links need it by M0 exit, 04-features C-8). No store account is needed:
-  the Android dev build is installed directly (EAS `development` profile or a local build (verify EAS free-tier
-  limits)).
+- Spikes SPIKE-01 (all six platforms), SPIKE-02, SPIKE-03, SPIKE-07, SPIKE-13, Q-01 (telemetry, GlitchTip and staging
+  footprint on the Coolify server) and Q-02 (Tauri E2E driver) scheduled in the first two weeks
+  (see [§ Spikes first](#spikes-to-run-first)).
+- Store-account enrollment for the Toctive organization started (D-015). Until the Apple account is active, the iOS
+  dev build runs on the simulator and on the owner's iPhone with a personal development team (verify the limits).
+- Email transport: Resend for production magic links (D-020; 04-features C-8); dev and CI use a local mail catcher.
 
 **Exit.**
 1. `pnpm i && pnpm dev` on a fresh clone renders the seeded Arabic workspace list in < 5 min (F0.1 AC1).
-2. Offline create on the Android dev build and on the web → reconnect → row on the other client in < 5 s; conflict
-   cases from 02-architecture §3.4 pass as integration tests.
+2. Offline create on the iOS and Android dev builds, on the web and in the desktop shell → reconnect → the row on
+   every other client in < 5 s; conflict cases from 02-architecture §3.4 pass as integration tests.
 3. Cross-tenant fuzz suite green (no row of tenant B readable or writable as tenant A via API, sync or SQL role).
-4. Production reachable over HTTPS; restore drill passed once with RPO ≤ 5 min, RTO < 2 h; external uptime and
-   backup-heartbeat alerts proven once by a drill.
-5. One request id followed in the structured logs from API → pg-boss job → fake provider call; scrub tests green.
-6. CI: lint, typecheck, unit, integration (real Postgres), Playwright web E2E in ar + en; required checks protect
-   `main`; tag-triggered production deploy with health gate and auto-rollback proven once (rollback drill against
-   the synthetic tenant).
-7. RTL/LTR visual baselines exist for every M0 screen on **web**. (Android baselines need the Maestro job
-   `T0.7-03`, M1a, and `T0.2-13`, M1; they are not an M0 criterion.)
+4. Production reachable over HTTPS on `dawwen.toctive.com` through the Coolify proxy; staging live as a separate
+   Coolify project (D-023); restore drill from the B2 copy passed once with RPO ≤ 5 min, RTO < 2 h; external
+   uptime and backup-heartbeat alerts proven once by a drill.
+5. One request id followed through logs and one trace from API → pg-boss job → fake provider call in the
+   telemetry backend; dashboards live; every F0.8 alert rule fired once in a drill; a test error reaches GlitchTip;
+   scrub tests green.
+6. CI: lint, typecheck, unit, integration (real Postgres), Playwright web E2E in ar + en, desktop shell smoke on 3
+   OSes (Q-02); required checks protect `main`; `main` → staging and tag → production deploys with health gate and
+   auto-rollback proven once (rollback drill against the synthetic tenant); no Coolify credential appears in any
+   log (D-009).
+7. RTL/LTR visual baselines exist for every M0 screen on **web**; native screenshot baselines follow with
+   `T0.2-13` (M1).
+8. Desktop shells for Windows, macOS and Linux build in CI as unsigned artifacts with checksums (D-016) and install
+   on the owner's machine with the documented Gatekeeper/SmartScreen step.
+9. **Schema freeze v1** (02-architecture §2.14.4): the `T0.5-17` registry is complete — every table of 02 §2.2–§2.13
+   and §2.14.3 has a registry entry (sync scope, merge policy, RLS variant, owner column, retention row) and the CI
+   check passes; **zero** "Proposed"/"*Proposed*" schema markers remain in 02 or any epic spec (each is merged into
+   02 or retired; round-2 items still to merge into 02: `devices.scope='probe'` with its §4.2 route allow-list and
+   `security_events` kinds, `GET /v1/ai/models`, `extraction_items.quote_range`, `local_drafts` in the §2.13 local
+   list; 04-features C-30, C-34); SPIKE-02 passed including the sync **windows** (e.g. `calendar_events` −60…+60 days,
+   `item_postponements` 400 days) and **child-table filters** on the denormalized `user_id` owner column (02 §2.1).
+   Later milestones only add what the register already lists (expand-only).
+10. **Plan hygiene:** every AC in all ten epic files carries a milestone tag (06-quality §1.6; 04-features C-14) and
+    `plan-lint` (`T0.1-11`) fails on an untagged AC, an `O-*` id cited in a spec that is neither Decided nor listed in
+    00-decisions → Open, and a task depending on a later-milestone task; it warns on feature ids in "Depends on"
+    cells. `build_progress.py --check` counts match 04 § Totals (retired rows excluded).
+11. The probe credential (`T0.4-16`; `devices.scope='probe'` merged into 02 §2.2 under exit 9) authenticates the
+    post-deploy smoke and rollback drill, and its refusal test for non-synthetic tenants is green (06-quality
+    §2.7.1).
 
 **Checkpoints.** (a) repo + CI + Compose dev → (b) Postgres + RLS + auth API → (c) PowerSync + one synced table →
-(d) web and Android signed in → (e) production stack + backups + restore drill + heartbeat.
+(d) all six clients signed in → (e) Coolify production + staging + backups + restore drill → (f) telemetry stack,
+alerts, GlitchTip, uptime checker.
 
 **Demo script.**
 1. Fresh clone on a laptop: `pnpm i && pnpm dev`; open the web app; it opens in Arabic, RTL, seeded workspaces
    "مطعم زايد", "Toctive", "شخصي".
-2. Sign in by magic link (6-digit code) on the web app and on the Android dev build.
-3. Phone in airplane mode: create a row "اتصل بالمورد بكرة"; switch the language to English at runtime; the layout
+2. Sign in by magic link (6-digit code) on the web app, the iPhone and Android dev builds and the macOS desktop
+   shell.
+3. iPhone in airplane mode: create a row "اتصل بالمورد بكرة"; switch the language to English at runtime; the layout
    mirrors without restart.
-4. Airplane mode off: the row appears on the web in < 5 s.
-5. Follow the write's request id through the structured logs (api → job); show the redacted line (no text, only ids).
-6. Show the latest restore-drill report and the backup heartbeat in the external monitor.
+4. Airplane mode off: the row appears on Android, web and desktop in < 5 s.
+5. Follow the write's trace in the telemetry backend (api → job); show the redacted log line (ids only).
+6. Show the latest restore-drill report, the backup heartbeat in the external checker and a fired alert.
 
-**Decisions needed.** See Entry.
+**Decisions relied on.** D-009, D-013, D-014, D-015, D-016, D-018…D-023, D-026…D-030, D-060…D-062, D-071,
+D-072, D-074.
 
-### M1a — Capture & inbox (soft dogfood gate inside M1)
+### M1 — Capture & inbox → voice → filed items, Today
 
-**Goal.** The owner captures by voice or text on his Android phone and the web, offline or online, and from a locked
-phone in ≤ 3 s through a capture shortcut; Dawwen transcribes, cleans and extracts items into the **Inbox**; he
-assigns the workspace by hand, finds anything by keyword offline, and undoes any step. This is the first thing he
-uses daily.
+**Goal.** The owner captures by voice or text on his iPhone, his Android phone and the web, offline or online, and
+from a locked phone in ≤ 3 s through a capture shortcut (Face ID / fingerprint counted where the OS requires it); Dawwen transcribes, splits multi-item notes, resolves
+Egyptian dates, routes to the right business/project/people, applies the confidence policy (**cautious** for the
+first ~2 weeks / 100 captures, D-032), explains why and undoes in one tap. Defaults are chosen by the golden-set
+bake-off (D-005, D-024). He opens the app on **Today**, gets reminders, and uses it daily.
 
-**Scope** (95 tasks, 249 d; task ids per feature): F0.2 (`09`) · F0.6 (`10` SPIKE-06) · F0.7 (`03` Maestro, `07`
-EAS, `08` OTA) · F0.8 (`03` metrics, `13` minimal alerts, `92` budget service) · F0.9 (`01` shell, `02` language &
-region) · F1.1 (`01`–`06`, `09`, `10`) · F1.2 (`01`–`05`, `07`–`09`, `11`, `12`) · F1.3 (`01`, `02`, `04`, `05`, `09`,
-`10`) · F1.4 lite (`02`, `12`–`14`) · F2.1 (`01`, `02`, `04`–`07`, `09`, `12`, `13`, `96`) · F2.2 (`01`–`05`,
-`08`) · F2.3 (`01`–`06`, `09`, `10`) · F2.9 (`01`, `02`: policy engine fixed to "always ask") · F3.4 (`01` undo
-engine) · F3.5 (`01`, `06`, `07` keyword search) · F4.1 (`01`, `02`, `04`–`07`, `11`; `06` without the palette
-entry, which moves to `T3.5-14`) · F4.2 (`01`, `02`, `05`, `08`, `12`) · F4.4 (`01`, `02`: people schema and name
-normalization only, so `T2.3-01`'s context pack resolves; no people UI) · F4.5 (`01`–`03` list view) · F4.7
-(`01`–`04`, `06`, `07`, `10`, `11`, `13`, `14`: shell, Inbox with Processing + Unfiled, Today card registry, first
-run core steps).
-**Dependency closure.** With M1a treated as an ordinal level between M0 and M1, no task in this list depends on an
-M1-only task (04-features § Consistency findings, cycle 2 re-run).
-Models: 03-ai seed defaults, shown as **provisional** in Settings (their `ai_usage.config_hash` separates M1a data
-from later runs); D-005 is met at M1 exit when the bake-off picks the defaults.
+**Scope.** Every M1 task of the specs (278 tasks, 652 pts).
+First usable: F0.9 (settings shell, language & region, time & prayer, AI model
+UI, speech-provider keys, privacy & budget), F0.10 retention (`T0.10-01`; raw audio kept 30 days after successful
+processing, D-046), F1.1, F1.2, F1.3, F1.4 lite (`T1.4-02`, `T1.4-12…14`: quick actions, Android launcher shortcut,
+iOS App Shortcut / Action button / Siri, Google Assistant shortcut, lock-screen recording without unlock that lands
+in the Inbox, D-066, D-067), F2.1–F2.9 (Franco input filed with an Arabic-script title, D-065; Saturday week start,
+D-036; Fajr day rollover, D-037), F3.4 undo engine, F3.5 keyword search, F4.1, F4.2, F4.3 (pushes with full content
+by default, D-043, moderate volume, D-044), F4.4 (new people always confirmed, D-050), F4.5 list, F4.7 (tabs per
+D-063, Inbox, Today card registry, first run per D-064 with the religious-features choice on for the owner, D-038),
+F5.6 (prayer computation, location, anchors). Pulled into M1 by C-24 (pending in E5): `T5.3-01` `postponeItem`
+with the plan-independent predicate clauses. 03-ai `T3.4-92` (untrusted-text rule, context-builder part: delimiting
+and provenance-aware slots for `extract.items`, C-23). Ops:
+production latency probe `T0.8-14` and ops spend isolation `T0.8-18` (06-quality §2.7.1). Increments: F0.2 native screenshots (`T0.2-13`), F0.4 envelope
+encryption, app lock on by default (D-045), OAuth, devices screen, F0.5 Recently deleted (`T0.5-11`), SQLCipher on
+native (`T0.5-12`) and desktop (`T0.5-16`; if SPIKE-01's desktop leg fails, the fallback is open owner decision
+O-A11 and desktop stays disclosed as not encrypted at rest), sync telemetry, F0.7 EAS / TestFlight / Play internal /
+OTA, the desktop updater with `beta`/`stable` channels (`T0.7-10`; unsigned artifacts ship since M0 via `T0.7-26`,
+D-016), the device harness (`T0.7-22`), F0.8 cost
+rollups, Usage UI, client crash reporting to GlitchTip (`T0.8-06`, D-022), 03-ai `T2.1-90`/`T2.1-93`/`T2.1-95`/
+`T2.3-91` (bake-off with paid STT providers allowed, D-024; golden set; eval harness), `T4.6-01` (calendar spike for
+M2). **Ramadan lite** (F7.2 slice, D-040) is tagged M1 but bound by its own date, not by M1 exit
+([§ Ramadan lite](#ramadan-lite-d-040)).
 
-**Entry.** M0 exit. SPIKE-05, SPIKE-06, SPIKE-08, Q-04 (device performance harness, for exit 2–3) and SPIKE-12
-part A (iOS App Shortcut from Expo, if iOS is in scope) done. Decisions: O-E0-02 (Google Play Console; Apple
-Developer account if iOS), O-AI-03 (budget cap), O-AI-04 (privacy level), O-Q02 (reference devices, for exit 2–3),
-O-E4-04 (phone tab set; the route map works with either answer).
+**Entry.** M0 exit. SPIKE-08 (`T3.5-20`), SPIKE-09 (`T5.6-11`, also the source of the Ramadan 1449 date for
+D-040) and SPIKE-10 (`T4.3-19`) done — all M0 tasks (proposed). Volunteer speakers for the golden set recruited and
+the recording flow live (`T2.1-99`, M0; D-028).
 
-**Exit (soft gate).**
-1. Play internal-track build (and TestFlight if iOS is in scope) on the owner's phone; web on production; one OTA
-   update delivered.
-2. Locked phone → recording started through a capture shortcut (quick action, launcher shortcut, or iOS Action
-   button) **≤ 3 s p50** over 20 tries on the reference device (`T1.4-14`).
-3. Record button responsive < 150 ms; capture saved locally before any network call; Maestro airplane-mode and
-   kill-mid-upload suites green on Android; the Maestro job (`T0.7-03`) captures ar and en screenshots (approved
-   native baselines, `T0.2-13`, by M1 exit).
-4. 60 s note → items in the Inbox: p50 and p95 reported over ≥ 30 runs of the latency probe (06-quality §2.7) with
-   provisional defaults (indicative; the NFR gate is M1 exit 1).
-5. Keyword search finds items offline; undo works for every M1a action offline and online.
-6. Budget cap enforced with alerts at 50/80/100 % (test cap); minimal ops alerts (`T0.8-13`) fire in a drill.
-7. **Soft dogfood gate:** the owner captured only in Dawwen for **5 consecutive working days**. Findings on naming,
-   Inbox layout and review load are filed as `dogfood-m1a` issues and triaged before M1 checkpoint (e). Missing the
-   gate does not stop M1 work; it is re-run.
-8. **First run:** a fresh install completes the M1a onboarding steps (name & language, workspaces with شخصي
-   auto-created, mic priming + test capture into the Inbox) in **≤ 2 min median** over 5 scripted Maestro runs;
-   skip-all lands on Today with شخصي and a "كمّل الإعداد" card; killing the app mid-flow resumes at the same step
-   (`T4.7-13`).
-
-**Demo script.** (production, synthetic demo tenant, real provisional models, phone in Arabic)
-0. Fresh install: onboarding asks the name and language, creates "Toctive" and "مطعم زايد" next to شخصي, primes the
-   microphone and records a test capture that lands in Inbox → Processing.
-1. Phone locked. Press the Action button / long-press the app icon → "سجّل فكرة" → recording starts in ≤ 3 s.
-2. In airplane mode, say "محتاج أعمل الـ pitch deck بتاع Toctive قبل آخر الأسبوع" → "محفوظ على الجهاز" in < 1 s.
-3. Airplane mode off: the item appears in Inbox → Unfiled with its transcript; assign it to Toctive by hand.
-4. Undo the assignment; it returns to Unfiled.
-5. Offline, search "pitch" and find it.
-
-### M1 — Voice → filed items, Today
-
-**Goal.** Dawwen files what the owner says: it splits multi-item notes, resolves Egyptian dates, routes to the
-right business/project/people, applies the confidence policy, explains why and undoes in one tap. Defaults are
-chosen by the golden-set bake-off (D-005). He opens the app on **Today** (due and overdue items, Inbox counts),
-gets reminders, and uses it daily.
-
-**Scope.** Every M1 task not in M1a (127 tasks, 281 d). First usable: F0.9 (time & prayer, privacy & budget
-sections; AI model UI is M2), F2.4, F2.5, F2.6, F2.7, F2.8 (correction capture), F2.9 (full policy, review UI,
-clarifications), F4.3 (deadlines, reminders, push + local, Notifications segment), F4.4 (directory, aliases,
-person page), F5.6 (prayer computation, location, anchors). Increments: F0.2 (`T0.2-08` DateTimePicker, `T0.2-13`
-native screenshots), F0.4 (`T0.4-10`), F0.5 (`T0.5-11` Recently deleted + restore, kept in M1 for F2.7's default
-undo; `T0.5-12` SQLCipher on native, `T0.5-14` sync telemetry), F0.7
-(`T0.7-11`), F0.8 (`T0.8-06` crash reporting), F1.1/F1.2/F1.3 remaining (playback, local deletion policy, sign-out
-guard, paste handling, help), F2.1 (keyterms, reprocess, timeline, E2E, eval wiring), F2.2 (Franco detector,
-transcript edit, eval), F2.3 (recent linking, E2E, eval, `T2.3-14` `kind_hint`), F4.1 (aliases, vocabulary
-hand-off), F4.2 (projects, tags, invariant, tests), F4.7 (`T4.7-09` Needs review + Notifications segments mounted;
-`T4.7-12` onboarding steps city, prayer-features choice, key people + STT vocabulary, notification priming), 03-ai
-`T2.1-90`/`T2.1-93`/`T2.1-95`/`T2.3-91` (bake-off, adapters, golden set, eval harness), `T4.6-01` (calendar spike
-for M2).
-
-**Entry.** M0 exit (M1 tasks run in parallel with M1a; the soft gate is not a prerequisite). SPIKE-09, SPIKE-10.
-Decisions: O-AI-05 (golden dataset content) — **decide during M0**, it blocks the eval harness and every default
-model choice; O-AI-01 (paid STT for the bake-off); O-A04 (audio retention); O-A05 (push payload privacy); O-E0-08
-(crash reporting); O-E2-01…04; O-E5-01; O-Q02 (reference devices); O-E7-01 (whether a Ramadan subset is pulled
-forward) before M1 planning closes.
+**Checkpoint (a) prerequisites (first work inside M1, not entry conditions).** These spikes are carried by M1 tasks
+and run first in M1, before any checkpoint (a) feature work that depends on them: SPIKE-05 (`T1.1-01`, `T1.2-02`),
+SPIKE-06 (`T0.6-10`), SPIKE-12 part A (`T1.4-13`), Q-03 (`T0.7-03`) and Q-04 (`T0.7-22`, device harness on the
+owner's phones, D-017; depends on `T0.7-03`).
 
 **Exit.**
-1. NFR latency on the **production host** via the synthetic-tenant latency probe (06-quality §2.7) with the
-   eval-chosen defaults: a 60 s note → filed items **p50 < 10 s, p95 < 25 s** over ≥ 100 runs; record button
-   responsive **< 150 ms** on the reference mid-range Android device (and the reference iPhone if iOS is in scope).
-2. Never-lose-a-thought: Maestro airplane-mode and kill-mid-upload suites green on Android (iOS per O-R02, plus the
-   manual iOS checklist); the 3-day offline backlog chaos script drains with zero lost captures on the ephemeral
-   CI stack.
-3. Golden set v1 (210 samples, 03-ai §6.2) stored, baselines recorded for `stt.transcribe`, `text.cleanup`,
-   `extract.items`, `extract.datetime`, `route.workspace`; all 03-ai hard floors met by the chosen defaults (e.g.
-   date accuracy ≥ 0.90, hallucination ≤ 0.2/min) under the eval-statistics rules of
+1. NFR latency on the **production host** via one sign-off campaign of the synthetic-tenant latency probe
+   (06-quality §2.7, ≤ 3 nights, then back to ≤ 10 runs/night) with the eval-chosen defaults: a 60 s note → filed
+   items **p50 < 10 s, p95 < 25 s** over ≥ 100 non-discarded runs; record button responsive **< 150 ms** on the
+   owner's iPhone and Android phone. Probe spend stays on the ops key within its cap (O-Q03 interim default).
+2. Locked phone → recording started through an M1 capture shortcut **≤ 3 s p50** over 20 tries on each phone
+   (`T1.4-14`, `T0.7-22`). Timing starts at the gesture on the locked phone and **includes** any Face ID /
+   fingerprint step the OS requires to open the app from the shortcut (iOS Action button / App Shortcut; Android
+   launcher shortcut or Assistant); the app lock (D-045) never adds a step. Recording without unlocking the
+   **phone** is required only where the OS allows it in M1 (verify, SPIKE-12 part A; if a no-unlock path such as an
+   `AudioRecordingIntent` works on the owner's iPhone, it is the measured path); on every lock-screen surface it is
+   an M5 exit (widgets, Live Activity, Android Quick Settings tile; D-067).
+3. Never-lose-a-thought: Maestro airplane-mode and kill-mid-upload suites green on Android, the iOS suite with the
+   debug offline switch plus the manual iOS airplane-mode checklist; the 3-day offline backlog chaos script drains
+   with zero lost captures on the ephemeral CI stack.
+4. Golden set v1 (210 samples, 03-ai §6.2) stored privately and encrypted (D-028), baselines recorded for
+   `stt.transcribe`, `text.cleanup`, `extract.items`, `extract.datetime`, `route.workspace`; all 03-ai hard floors
+   met by the chosen defaults (e.g. date accuracy ≥ 0.90, hallucination ≤ 0.2/min) under
    [06-quality §3.1](06-quality.md#31-eval-statistics). STT bake-off report published and defaults merged by PR.
-4. Eval CI gates active as defined in 03-ai §6.5 (PR smoke tripwire + full affected slice as the merge gate,
-   nightly drift canary, monthly full drift run) with the floor statistics of
-   [06-quality §3.1](06-quality.md#31-eval-statistics).
-5. Undo works for every pipeline action offline and online; explain-why shown for every filed field.
-6. Budget alerts at 50/80/100 % proven with a test cap; month-to-date AI cost visible in Settings → Privacy &
-   budget (the full Usage screen is M2).
-7. The app opens on Today; the Inbox shows all four segments; reminders fire after a prayer-anchored phrase; the
-   onboarding includes city, prayer-features choice (per O-E5-01), key people and notification permission, and a
-   skipped step appears on the "كمّل الإعداد" card.
-8. **Dogfood gate (filing quality):** the owner has used Dawwen as his only capture tool for 10 consecutive working
-   days with ≤ 2 corrections per 10 filed items on average (from `corrections`), and filed no `P0`/`P1` bugs in the
-   last 5 days.
+5. Eval CI gates active per 06-quality §3 within the $15/month CI budget (D-029): smoke on PRs, full slices before
+   releases and on default changes.
+6. Undo works for every pipeline action offline and online; explain-why shown for every filed field; keyword search
+   finds items offline.
+7. AI budget: $50/month cap (D-026) enforced with alerts at 50/80/100 % (proven with a test cap) and the
+   degradation ladder switching to cheaper models without stopping capture; month-to-date cost visible on the Usage
+   screen.
+8. The app opens on Today; the Inbox shows all four segments; reminders fire after a prayer-anchored phrase; app
+   lock engages after 5 min in background while capture still works without unlock (D-045, D-067); a fresh install
+   completes first-run steps 1–3 in **≤ 2 min median** over 5 scripted Maestro runs, skip-all lands on Today with
+   شخصي and a "كمّل الإعداد" card, and a killed app resumes at the same step (`T4.7-13`).
+9. Desktop: unsigned macOS universal build, Windows installer and AppImage/deb/rpm with checksums published as a
+   GitHub Release; the updater refuses an invalid updater signature (F0.7 AC5); `beta` and `stable` channels live;
+   the install help documents the Gatekeeper/SmartScreen step (D-016).
+10. **Hard dogfood gate (filing quality, D-012):** the owner has used Dawwen as his only capture tool for 10
+    consecutive working days with **≤ 2 corrections per 10 filed items on average**, and filed no `P0`/`P1` bugs in
+    the last 5 days. The metric is computed by `T2.8-06` exactly as follows (E2 aligns F2.8 and adds a fixture AC):
+    - **Working day:** a Cairo calendar day that is not in the owner's weekend (`time_prefs.weekend_days`) or the
+      days-off list; the day boundary follows `day_rollover` (D-037).
+    - **Denominator (day d):** distinct items of the owner's tenant **auto-filed** on day d — the pipeline set the
+      workspace without a Needs-review proposal. Excluded: items that went to Inbox › Needs review or stayed
+      Unfiled (they are asks, not filings), items created by hand, and every synthetic tenant.
+    - **Numerator (day d):** distinct items of that denominator with **≥ 1 correction** (a `corrections` row from the
+      owner) to **workspace, project, type, date/time or person** within **48 h** of filing. One item with three
+      corrected fields counts **once**. Title-only or wording edits, tag/priority tweaks and Review rejections of
+      proposals are not corrections for this gate (they stay in the per-field KPI).
+    - **Daily ratio** = numerator ÷ denominator (a day with denominator 0 is skipped and does not break the run of
+      consecutive days). **Gate:** the arithmetic mean of the daily ratios over the last 10 consecutive working
+      days ≤ **0.20**, evaluated 48 h after the 10th day so late corrections count.
+    - The gate panel on the AI-quality dashboard (06-quality §8.2) shows the daily series, the 10-day mean and
+      pass/fail; the M1 exit report attaches its export.
 
-**Checkpoints.** (a) dates/prayer anchors + reminders; (b) routing + people; (c) splitting + confidence policy +
-review segment; (d) explain-why, undo, corrections; (e) triage of `dogfood-m1a` findings; (f) golden set + bake-off
-+ defaults; (g) Today + Notifications segment + store builds + dogfood.
+**Advisory metrics (not gates).**
+- Early dogfood from checkpoint (a): days in a row the owner captured only in Dawwen, Inbox load and naming findings
+  (filed as `dogfood-capture` issues and triaged before checkpoint (f)).
+- **Review burden** (the hard gate's denominator excludes asks, so it cannot see it): computed by `T2.8-06` and shown
+  on the same gate panel (06-quality §8.2) as a daily series and 7-day mean: **asks per 10 captures** (Inbox › Needs
+  review proposals + new-person cards, D-050, + Unfiled items, per capture of the owner's tenant) and **median
+  seconds in Needs review per captured item** (app-side dwell time on review cards, ids and durations only). Target:
+  **≤ 3 asks per 10 captures by the end of dogfood week 2**, falling after the D-032 suggestion. A miss is reported
+  in the M1 exit report with the top ask reasons (field, confidence band), never blocks; F2.9's `cautious` ask-rate
+  ceiling on the golden set (E2 adds the AC, ≤ 40 %) is reported next to it.
 
-**Demo script.** (production, synthetic demo tenant, real models, phone in Arabic)
-1. Put the phone in airplane mode. Press and hold record:
+**Checkpoints.** (a) **capture & inbox** (after the checkpoint (a) prerequisites above): recording, offline queue, text capture, capture shortcuts, transcription,
+cleanup, extraction into the Inbox with manual workspace assignment, undo, keyword search, app shell, first-run steps
+1–3, TestFlight + Play internal builds, SQLCipher on native — the owner starts dogfooding on both phones;
+(b) dates/prayer anchors + reminders; (c) routing + people; (d) splitting + confidence policy + Needs review
+segment; (e) explain-why, undo, corrections; (f) triage of `dogfood-capture` findings; (g) golden set + bake-off +
+defaults; (h) Today + Notifications segment + remaining first-run steps + the hard gate.
+
+**Demo script.** (staging, synthetic demo tenant, real models; iPhone in Arabic, then the key steps on Android)
+1. Fresh install: onboarding asks the name and language, creates "Toctive" and "مطعم زايد" next to شخصي, primes the
+   microphone and records a test capture that lands in Inbox → Processing.
+2. Phone locked. Press the Action button (iPhone; Face ID if iOS asks) / the launcher shortcut (Android) → "سجّل
+   فكرة" → recording starts in ≤ 3 s without unlocking the app; the capture lands in the Inbox and the app shows
+   no data while its lock is on.
+3. Put the phone in airplane mode. Press and hold record:
    "فكرني بكرة بعد الضهر أكلم أحمد المحاسب بتاع مطعم زايد بخصوص الفواتير، وكمان محتاج أعمل الـ pitch deck بتاع
    Toctive قبل آخر الأسبوع، ودي urgent." The capture shows "محفوظ على الجهاز" in < 1 s.
-2. Turn airplane mode off. Within 25 s two items appear: a task in **مطعم زايد** (person أحمد المحاسب, reminder
-   tomorrow after Dhuhr with the computed time) and a task in **Toctive** (deadline = last workday of this week,
-   priority high).
-3. Tap "ليه؟" on the second item: the workspace was chosen from the alias "pitch deck" → Toctive; the deadline from
+4. Turn airplane mode off. Within 25 s two items appear: a task in **مطعم زايد** (person أحمد المحاسب, confirmed
+   with one tap because he is new, D-050; reminder tomorrow after Dhuhr with the computed time) and a task in
+   **Toctive** (deadline = last workday of this week, priority high). With the cautious policy, one field waits in
+   Inbox → Needs review.
+5. Tap "ليه؟" on the second item: the workspace was chosen from the alias "pitch deck" → Toctive; the deadline from
    "آخر الأسبوع" with the Fri/Sat weekend rule.
-4. Move the first item to another project by hand, then tap **Undo**; it moves back. Show the correction recorded.
-5. Type in Franco: "2ablet el supplier yom el 7ad el sob7" → an event on Sunday morning.
-6. Show the reminder notification arriving after Dhuhr (fast-forwarded clock on a dev-build device or a real wait).
-7. Open the app: it lands on Today with the two items and the Inbox counts; an ambiguous capture waits in Inbox →
-   Needs review.
-8. Settings → Privacy & budget: month-to-date cost vs cap; the bake-off report lists the `extract.items` default
-   and its eval score.
-9. Switch UI to English; repeat step 2's view; names and Arabic titles stay correct with bidi isolation.
+6. Move the first item to another project by hand, then tap **Undo**; it moves back. Show the correction recorded.
+7. Type in Franco: "2ablet el supplier yom el 7ad el sob7" → an event on Sunday morning, titled in Arabic script with
+   the original below (D-065).
+8. Show the reminder notification with full content arriving after Dhuhr (fast-forwarded clock on a dev build).
+9. Open the app: it lands on Today with the two items and the Inbox counts; offline search "pitch" finds the item.
+10. Settings → Usage: month-to-date cost vs the $50 cap; the bake-off report lists the `extract.items` default and
+    its eval score.
+11. Switch UI to English; names and Arabic titles stay correct with bidi isolation.
 
-**Decisions needed.** See Entry.
+**Decisions relied on.** D-016, D-024, D-028, D-029, D-032, D-035…D-038, D-040, D-043…D-046, D-050, D-063…D-065, D-067, D-073.
 
 ### M2 — Agent + daily loop
 
-**Goal.** The owner talks to Dawwen (text or voice) to find, change and plan his work; every morning he gets a
+**Goal.** The owner talks to «دوّن» (text or voice) to find, change and plan his work; every morning he gets a
 realistic plan and a ~2-minute spoken brief in Egyptian Arabic, and every evening a short close-the-day ritual;
-slipping tasks are handled honestly; nudges are rare and controllable; in the car he captures hands-free.
+slipping tasks are handled honestly; nudges stay within the agreed volume; in the car he captures hands-free.
 
-**Scope.** First usable: F3.1, F3.2, F3.3 (seed voice), F3.6 (dossier, promises, explicit memory), F3.7
-(framework, push/in-app, two triggers), F4.6 (Google + Microsoft read, busy model), F5.1, F5.2 (seed TTS), F5.3,
-F5.4, F5.5, F5.7 (in-app focus, Android ongoing notification), **F1.9 lite** (`T1.9-01…03`, `T1.9-11`: full-screen
-record target, auto-stop on silence, bundled spoken "اتسجلت" confirmation, no reading required), **F0.10**
-retention (`T0.10-01`). Increments: F1.1 live captions, F2.5 embedding duplicates (+ `T2.5-03`), F2.6 embedding
-signals, F2.8 few-shots/proposals (+ `T2.8-02`), F2.9 voice answers, F3.4 confirmations + activity log + agent
-undo, F3.5 embeddings + hybrid Q&A, F4.1 voice switch ("حوّلني على شركة X"), F4.2 tag/group management + agent
-tools, F4.3 web push, F4.4 merge + agent tools, F4.5 board/calendar/saved views, F4.7 (`T4.7-08` Agent
-destination and brief/plan cards through the Today card registry; onboarding steps registered by F5.5 energy preset
-`T5.5-02` and F5.2/F5.3 brief and close times), F3.5 command palette (`T3.5-14`, moved from M1, single owner), F5.6 planner blocks/UI/notify, F0.9 workday & energy section and the AI model UI
-moved from M1 (`T0.9-06…09`, `T0.9-11`, `T0.9-12`), F0.8 cost rollups + Usage UI (`T0.8-08`, `T0.8-09`), F0.4
-passkeys/OAuth/devices (`T0.4-05`, `T0.4-06`, `T0.4-09`), F1.3 autocomplete,
-drafts, shortcuts, F2.2 Franco display, `T2.1-94`, `T4.5-07`. 03-ai: `T3.4-91` (agent safety), `T3.5-90`
-(embedding eval), `T2.8-90`, `T0.8-91`.
+**Scope.** First usable: F3.1 (persona «دوّن», informal «إنت» by default, D-034), F3.2, F3.3 (seed voice), F3.6
+(dossier, promises, explicit memory), F3.7 (framework, push/in-app, two triggers; ≤ ~12 pushes/day, nudges only in
+user windows, D-044), F4.6 (Google + Microsoft read, busy model; Google OAuth in testing mode, D-068), F5.1, F5.2
+(seed TTS; weather opt-in with the city derived on device, D-042), F5.3, F5.4, F5.5, F5.7, **F1.9 lite**
+(`T1.9-01…03`, `T1.9-11`: in-app car screen, auto-stop on silence, bundled spoken "اتسجلت", D-066). Increments: F1.1
+live captions, F2.5/F2.6/F2.8 embedding signals and few-shots, F2.9 voice answers, F3.4 confirmations + activity log
++ agent undo (external sends always confirmed, D-033), F3.5 embeddings + hybrid Q&A + command palette (`T3.5-14`),
+F4.1 voice switch ("حوّلني على شركة X"), F4.2 tag/group management + agent tools, F4.3 web push, F4.4 merge + agent
+tools, F4.5 board/calendar/saved views, F4.7 (`T4.7-08`: the دوّن tab, the "اسأل دوّن" chip after a capture that
+sounds like a question, D-035, brief/plan cards; onboarding steps for energy preset and brief/close times), F5.6
+planner blocks/UI/notify. Agent conversations are kept 1 year and excluded from Q&A unless the owner opts in (D-047).
+03-ai: `T3.4-91` (agent safety), `T3.4-93` (untrusted-text rule, output part: validators and brief/nudge injection
+cases; depends on the M1 `T3.4-92`), `T3.5-90` (embedding
+eval), `T2.8-90`, `T0.8-91`. Ops: agent + TTS latency probe on the production synthetic tenant (`T0.8-17`,
+proposed; depends on `T0.8-14` and `T3.1` tasks). Security: agent threat model (exit 8).
 
-**Entry.** M1 exit met (including the dogfood gate). SPIKE-04 and `T4.6-01` done. Decisions: O-E3-01…05, O-E4-01,
-O-E5-02; O-AI-02 (paid TTS) needed by M3 at the latest.
+**Entry.** M1 exit met (including the hard dogfood gate). SPIKE-04 (`T3.1-22`, proposed, M1) and `T4.6-01` done.
 
 **Exit.**
-1. Agent tool-suite eval (≥ 80 cases, 03-ai §6.2) meets tool-call correctness baseline; all must-confirm and
+1. Agent tool-suite eval (≥ 80 cases, 03-ai §6.2) meets the tool-call correctness baseline; all must-confirm and
    must-refuse cases pass (100 %); injection cases refused (100 %).
 2. Agent latency L0: TTFT p50 < 1.2 s, p95 < 2.5 s; TTS first audio < 800 ms (03-ai §8.6) on production via the
-   synthetic tenant.
-3. Every agent write is in the activity log and undoable; `bulk` and `external` always confirmed.
+   synthetic tenant, measured by one sign-off campaign of the agent + TTS probe (`T0.8-17`, 06-quality §2.7).
+3. Every agent write is in the activity log and undoable; `bulk` and `external` actions always confirmed; in
+   voice-only contexts an external send needs a read-back, an explicit verb and a 5 s cancel window, and never runs
+   on a tainted run (D-033, D-073).
 4. Daily plan respects hard constraints in 100 % of the planner fixture suite (busy blocks, prayer blocks, work
    hours, slack); deterministic fallback produces a plan with AI disabled and offline.
-5. Morning brief generated and playable by 07:00 local on 5 consecutive workdays; no invented facts in the
-   grounding validator over the eval set.
-6. Nudges: at most the configured daily cap delivered; every nudge dismissible; feedback captured.
+5. Morning brief generated and playable by 07:00 local on 5 consecutive workdays; no invented facts in the grounding
+   validator over the eval set.
+6. Nudges: at most the configured daily cap delivered (default within the ~12/day budget of D-044); every nudge
+   dismissible; feedback captured.
 7. Car mode lite completes capture → spoken confirmation without looking at the screen (Maestro with injected audio
-   on Android; no-look manual checklist).
-8. Dogfood gate: 10 consecutive workdays using plan + brief + close-day; AI cost within the cap.
+   on Android; no-look manual checklist on both phones).
+8. **Agent threat model reviewed:** `docs/security/threat-model.md` § Agent covers tool tiers and confirmation
+   levels (02-architecture §5.3, 03-ai §7.1), taint sources and the 02 §9.3.1 policy cells, every confirmation path
+   (tap, voice read-back, WhatsApp channel), the `T0.4-16` probe credential and agent tool access through the
+   sync/API boundary; reviewed against 02 §9.3.1 by a fresh-context review agent plus the owner, with every high
+   finding closed and lower ones closed or waived in writing (06-quality §10.3).
+
+**Advisory metric (D-012).** 10 consecutive workdays using plan + brief + close-day; AI cost within the $50 cap.
 
 **Checkpoints.** (a) tool layer over `core` commands + agent text chat; (b) confirmations/undo/activity log;
-(c) voice turns + TTS; (d) hybrid search + people memory; (e) plan generation (with or without calendar, see C-3)
-→ brief → close-day → postponement; (f) calendar read; (g) nudges framework; (h) car mode lite; (i) settings/usage
-items moved from M1.
+(c) voice turns + TTS; (d) hybrid search + people memory; (e) plan generation (with or without calendar, see
+04-features C-3) → brief → close-day → postponement; (f) calendar read; (g) nudges framework; (h) car mode lite.
 
 **Demo script.**
-1. Voice to the agent: "إيه اللي ورايا النهارده في كل الشركات؟" → spoken answer in Egyptian Arabic with citations
-   to items.
-2. "أجّل كل مهام مطعم زايد اللي ملهاش ميعاد للأسبوع الجاي" → confirmation sheet with a diff (bulk) → confirm →
-   Undo from the activity log.
+1. Voice to «دوّن»: "إيه اللي ورايا النهارده في كل الشركات؟" → spoken answer in Egyptian Arabic with citations to
+   items.
+2. "أجّل كل مهام مطعم زايد اللي ملهاش ميعاد للأسبوع الجاي" → confirmation sheet with a diff (bulk) → confirm → Undo
+   from the activity log.
 3. "إيه اللي وعدت بيه حسن؟" → list of promises with sources.
 4. Morning: open Today; the plan blocks around a calendar meeting, Dhuhr and Asr; play the ~2-minute brief.
 5. Mark one task done, start a 50-minute focus session, receive no notifications during it except a prayer-time
@@ -395,198 +408,259 @@ items moved from M1.
 6. Evening close-day: settle the rest ("الباقي بكرة"); a task postponed for the third time triggers the
    postponement sheet with six options; choose "break it down" → the agent proposes sub-tasks.
 7. Switch workspace by voice: "حوّلني على Toctive".
-8. Car mode lite on Android: tap the full-screen button, say "لازم أمر على البنك بكرة الصبح", stop talking → auto-stop
-   → spoken "اتسجلت".
+8. Press the record button and say "إيه المتأخر في مطعم زايد؟" → the capture is saved and the "اسأل دوّن" chip
+   offers to ask it instead (D-035).
+9. Car mode lite on Android, then iPhone: tap the full-screen button, say "لازم أمر على البنك بكرة الصبح", stop
+   talking → auto-stop → spoken "اتسجلت".
 
-**Decisions needed.** See Entry.
+**Decisions relied on.** D-025, D-033, D-034, D-035, D-042, D-044, D-047, D-066, D-068, D-073.
 
 ### M3 — Week, goals, portfolio
 
-**Goal.** The owner closes each week with a short review conversation, sets capacity per business and theme days,
-links work to goals, sees all businesses on one screen with conflicts and a health read, and tracks time lightly.
+**Goal.** The owner closes each week with a short review conversation (Friday by default, D-039), sets capacity per
+business and theme days, links work to goals, sees all businesses on one screen with conflicts and a health read,
+and tracks time lightly.
 
 **Scope.** First usable: F6.1, F6.2, F6.3, F6.5 (in-app timers), F7.1, F7.3 (breakdown to milestones/tasks), F7.4,
-F8.1, F8.2 (without WhatsApp renegotiate), F8.5. Increments: F0.4 app lock, F2.3 goal linking, F2.6 goal proposals,
-F3.2 goal tools, F3.3 bake-off voice (`T3.3-90`), F3.6 suggested facts + pre-meeting brief, F4.4 contacts import,
-F4.5 timeline, F4.6 write-back + CalDAV + plan blocks, F5.2 winning voice, F5.5 learned suggestions, F7.2 season
-CRUD + `calendar_overrides` + days-off resolver (`T7.2-01/02/12`), F6.5 time-log backfill review (`T6.5-20`,
-proposed; uses the `kind_hint` tags written since M1). Shell registrations (F4.7 contract): Goals, Capacity, Time,
-Reviews and Portfolio destinations in the route map; the review, capacity and "محتاج انتباه" Today cards; the
-weekly-review setup step (`T6.1-06` creates the `nudge_rules` row from it). Prep for M4: `T9.1-01` adapter types (moved from M4, C-2) +
-`T9.1-04` fake WhatsApp adapter, `T9.2-90`, `T9.3-90`, `T8.4-90` spikes, PDPL spike `T0.10-10` (proposed).
+F8.1, F8.2 (without WhatsApp renegotiate), F8.5 (from Dawwen data first: overdue, waiting-for age, goal progress,
+time vs budget, trend, D-070). Increments: F2.3 goal linking, F2.6 goal proposals, F3.2 goal tools, F3.3 bake-off
+voice (`T3.3-90`, Azure vs ElevenLabs vs OpenRouter audio, D-025), F3.6 suggested facts the owner accepts (never
+health/religion/politics, D-052) + pre-meeting brief, F4.4 single-contact picker (D-051), F4.5 timeline, F4.6 plan
+blocks written only to a separate "Dawwen" calendar + CalDAV (D-068), F5.2 winning voice, F5.5 learned suggestions,
+F7.2 season CRUD + `calendar_overrides` + days-off resolver with the built-in Egyptian holiday list (D-041;
+`T7.2-01/02/12`), F6.5 time-log backfill review (`T6.5-20`). Shell registrations (F4.7 contract): Goals, Capacity,
+Time, Reviews and Portfolio destinations; the review, capacity and "محتاج انتباه" Today cards; the weekly-review
+setup step (`T6.1-06`). Prep for M4: `T9.1-01` adapter types + `T9.1-04` fake WhatsApp adapter, `T9.2-12`,
+`T9.3-11`, `T8.4-15` spikes, PDPL self-assessment spike `T0.10-10` (D-055).
 
-**Entry.** M2 exit met. Decisions: O-AI-02 (paid TTS), O-E4-02, O-E4-03, O-E6-01, O-E6-02, O-E8-02.
+**Entry.** M2 exit met.
 
 **Exit.**
 1. On the `review.weekly` eval set (≥ 20 seeded weeks with scripted user turns, 03-ai §6.2), every simulated review
-   reaches every step with a **median ≤ 15 user turns** (proposed; the F6.1 owner confirms the number in the spec);
-   every number shown is code-computed (validator rejects LLM-originated numbers: 0 violations). Wall-clock time is
-   measured only on real reviews (exit 6).
+   reaches every step with a **median ≤ 15 user turns** (the F6.1 owner confirms the number in the spec); every
+   number shown is code-computed (validator rejects LLM-originated numbers: 0 violations).
 2. Capacity plan-vs-actual per workspace matches SQL ground truth on both `Repo`s (contract tests).
-3. Orphan and starving-goal detectors pass the F7.4 fixture suite (AC1–AC6) with zero misclassified fixtures
-   (deterministic rules, so the check is exact).
+3. Orphan and starving-goal detectors pass the F7.4 fixture suite (AC1–AC6) with zero misclassified fixtures.
 4. Conflict detector: fixture suite of cross-business collisions detected with no false positives on the
    "no-conflict" fixtures.
 5. TTS bake-off report merged; MOS of the chosen Egyptian voice recorded.
-6. Dogfood gate: 3 consecutive weekly reviews completed by the owner, owner-timed **median ≤ 15 min**; measured
-   target (reported, owner-behavior, not a build gate): ≥ 90 % of the owner's open tasks link to a goal or the
-   maintenance goal.
+6. Plan blocks appear only in the separate "Dawwen" calendar; no event is written to any other external calendar
+   (contract test, D-068).
+
+**Advisory metrics (D-012).** 3 consecutive weekly reviews completed by the owner with an owner-timed median ≤ 15
+min; ≥ 90 % of the owner's open tasks link to a goal or the maintenance goal.
 
 **Checkpoints.** (a) `core/time/period.ts` + days-off + capacity; (b) time tracking; (c) goal tree + breakdown;
 (d) weekly review; (e) theme days; (f) portfolio + conflicts + orphan/starving + pulse; (g) calendar write-back.
 
 **Demo script.**
-1. Thursday after Isha (default slot pending O-E6-01): the review starts by voice; Dawwen clears the inbox with the
-   owner, shows planned vs actual hours per business ("Toctive خدت 14 ساعة من 20 مخططين").
+1. Friday (default review day, D-039): the review starts by voice; Dawwen clears the Inbox with the owner, shows
+   planned vs actual hours per business ("Toctive خدت 14 ساعة من 20 مخططين").
 2. Commit next week: Sunday = مطعم زايد theme day, capacity 40 % Toctive / 40 % مطعم زايد / 20 % شخصي.
 3. Open the Goal Tree: yearly goal → season goal → this month's milestone → this week's tasks; tap a task "ليه؟"
    shows the chain.
 4. Portfolio view: four tiles, one red pulse; a conflict card "اجتماع المورد يوم الأحد بيتعارض مع يوم Toctive".
 5. Starving-goal alert for a goal with no activity in 3 weeks; the agent proposes one next action.
 
-**Decisions needed.** See Entry.
+**Decisions relied on.** D-025, D-039, D-041, D-051, D-052, D-055, D-068, D-070.
 
 ### M4 — Delegation, meetings, WhatsApp
 
 **Goal.** The owner forwards voice notes and messages to Dawwen on WhatsApp and they get filed; he delegates and
-follows up with staff, clients and suppliers through WhatsApp with confirmation; records meetings and gets
-decisions and per-person action items; talks to the agent over WhatsApp.
+follows up with staff, clients and suppliers through WhatsApp with confirmation; records meetings and gets decisions
+and per-person action items; talks to the agent over WhatsApp through the opt-in bridge.
 
-**Scope.** First usable: F8.3, F8.4, F9.1, F9.2, F9.3 (opt-in, off by default, ToS warning — D-008), F9.4, F9.5,
-F9.6. Increments: F3.4 non-reversible external groups, F3.7 WhatsApp channel, F4.3 WhatsApp reminders, F6.1
-waiting-for step, F8.2 renegotiate action, F8.5 delegation metrics.
+**Scope.** First usable: F8.3, F8.4 (recording consent is the owner's responsibility: a one-time warning in
+settings, D-054), F9.1, F9.2 (on an existing business number of the owner, chosen at setup, D-056), F9.3 (opt-in,
+off by default, ToS warning, D-008; reads only self-chat and replies from people Dawwen messaged, everything else
+dropped in memory, D-058), F9.4, F9.5, F9.6 (agent chat **off on the official Cloud API** until a terms review allows
+it; available through the bridge, D-057). Third-party content (forwarded messages, meeting audio of others) goes
+only to zero-data-retention providers (D-027). Increments: F3.4 non-reversible external groups, F3.7 WhatsApp
+channel, F4.3 WhatsApp reminders, F6.1 waiting-for step, F8.2 renegotiate action, F8.5 delegation metrics, F4.4
+person erasure (D-053).
 
-**Entry.** M3 exit met (fake adapter and spikes from M3 done). SPIKE-11 and `T0.10-10` (PDPL) results recorded;
-the processor register and data-category map (02-architecture §9.5, pending) published. Decisions: O-E9-01…04,
-O-E8-01 (recording consent), O-AI-06 (= 03-ai open question 6, external autonomy; until answered every external send
-is confirmed), O-R03 (data-protection posture).
-A WhatsApp Business number and Meta app approved (verify lead time; template approval can take days).
+**Entry.** M3 exit met (fake adapter and spikes from M3 done). SPIKE-11 / `T9.2-12` and `T0.10-10` results
+recorded; the processor register and data-category map (02-architecture §9.6) published. A Meta app and the chosen
+business number approved (verify lead time); **all 5 template kinds × ar/en approved** by Meta (E9 F9.2; submitted
+by the end of M3, `T9.5-01`, `T9.2-13`); chat history on that number exported before it moves off the WhatsApp app
+(verify what migration keeps). O-E9-05 (inbound customer messages on the migrated number) answered or its interim
+default accepted for go-live. **Channels threat model** in `docs/security/threat-model.md` § Channels drafted:
+trust boundaries of WhatsApp Cloud API webhooks, the unofficial bridge (it holds a full WhatsApp session: blast
+radius of a bridge compromise, its HMAC to `api`, what it can read and send), email-in, meeting recordings and
+third-party data; where each secret lives and who can read it.
 
 **Exit.**
 1. Webhook: verify → persist → `200` in < 1 s p95; duplicate deliveries deduped (contract suite green for official,
    bridge and fake adapters).
 2. Forwarded voice note → filed items with the same latency NFR as in-app capture (+ media download time); all
-   forwarded content is `provenance='external'` and quarantined (injection eval cases 100 % refused).
-3. Every outbound message previewed with exact text + recipient and confirmed; Egyptian etiquette windows
+   forwarded content is `provenance='external'`, quarantined and processed only by ZDR providers (injection eval
+   cases 100 % refused; provider allow-list test, D-027).
+3. Every outbound message previewed with exact text + recipient and confirmed (D-033; from the WhatsApp channel
+   itself only bulk undoable actions may be confirmed there, external sends may not); Egyptian etiquette windows
    (Jumu'ah, post-adhan, night) enforced by tests.
 4. Meeting mode: diarization DER, decision recall and action-item attribution baselines recorded on the
-   **10-meeting M4 slice** (03-ai §6.2; point-estimate floors at M4, bound-based from M5 with 15 meetings, 03-ai
-   §6.4 and 06-quality §3.1 rule 3); 60-minute recording survives app backgrounding and an interruption on iOS and Android.
-5. Bridge adapter is not started by default (`bridge` Compose profile) — verified by deploy smoke.
-6. Dogfood gate: 2 weeks of real delegations tracked to done or waiting-for.
+   **10-meeting M4 slice** and printed against the 03-ai §6.4 floors — **report-only at M4, not a gate** (03-ai §6.2
+   meetings row, §6.4; 06-quality §3.1 rules 1 and 3); grounding = 100 % (exact) does gate. Recall/attribution
+   become bound-based gates from M5 with 15 meetings. 60-minute recording survives app backgrounding and an
+   interruption on iOS and Android.
+5. Bridge adapter is not started by default (`bridge` Compose profile) — verified by deploy smoke; with the bridge on,
+   a message from a person Dawwen never messaged is dropped and never stored (test, D-058).
+6. WhatsApp spend shown on the cost dashboard against its separate $10/month cap (D-059; final value after checking
+   current Egypt prices).
+7. **Channels threat model closed:** the M4-entry threat model is reviewed (fresh-context review agent + owner)
+   with every high finding closed and the rest closed or waived in writing; the bridge-compromise runbook (revoke
+   session, rotate HMAC, purge in-memory queue) exists in `docs/ops/`.
+
+**Advisory metric (D-012).** 2 weeks of real delegations tracked to done or waiting-for.
 
 **Checkpoints.** (a) adapter interface + fake + in-app delegation/waiting-for (no WhatsApp); (b) official Cloud API
-inbound; (c) outbound with templates + confirmation; (d) agent over WhatsApp; (e) meeting mode; (f) bridge adapter.
+inbound; (c) outbound with templates + confirmation; (d) meeting mode; (e) bridge adapter + agent over the bridge.
 
 **Demo script.**
 1. In WhatsApp, forward a voice note from the restaurant manager to the Dawwen number: "يا ريس الفريزر بايظ ومحتاجين
    فني قبل الخميس" → Dawwen replies "اتسجلت في مطعم زايد: إصلاح الفريزر قبل الخميس ✓ — تراجع؟".
 2. In the app: delegate "اطلب عرض سعر من المورد" to أستاذ محمود → preview of the WhatsApp message in polite Egyptian
    register → confirm → waiting-for item created.
-3. Two days later (clock advanced on an ephemeral Compose demo stack with real models; staging arrives in M5):
-   follow-up proposal; confirm; reply from محمود "تمام خلصت" → the item is marked done-claimed for the owner to
-   accept.
-4. Record a 10-minute meeting with 3 speakers; map speakers; review decisions and action items per person; send
-   action items to attendees (each send confirmed).
-5. Owner messages the Dawwen number: "إيه المتأخر عند محمود؟" → answer in the chat.
+3. Two days later (clock advanced on an ephemeral demo stack with real models, never production): follow-up
+   proposal; confirm; reply from محمود "تمام خلصت" → the item is marked done-claimed for the owner to accept.
+4. Record a 10-minute meeting with 3 speakers (the one-time consent warning was acknowledged in settings); map
+   speakers; review decisions and action items per person; send action items to attendees (each send confirmed).
+5. With the bridge enabled, the owner writes in his WhatsApp self-chat: "إيه المتأخر عند محمود؟" → answer in the
+   chat (D-057, D-058).
 
-**Decisions needed.** See Entry.
-### M5 — Capture everywhere, desktop release, ops
+**Decisions relied on.** D-008, D-027, D-033, D-053, D-054, D-055, D-056…D-059.
 
-**Goal.** Capture in under 3 seconds from anywhere: home/lock-screen widgets, Apple Watch and Wear OS, share
-sheet, email-in, desktop global hotkey and tray, and the full car mode; signed desktop releases on Windows, macOS
-and Linux with auto-update; and the operations layer deferred from M0 (telemetry stack, provisioning automation,
-staging).
+### M5 — Capture everywhere
 
-**Scope.** First usable: F1.4 (widgets, Control Center, Live Activity), F1.5, F1.6, F1.7, F1.8, F1.9 full
-(`T1.9-04…10`: spoken summary, ask-Dawwen in the car, entry points, CarPlay/Android Auto per O-E1-01); F0.7 desktop
-release pipeline (`T0.7-10`). Ops: F0.8 telemetry stack, dashboards and alert rules (`T0.8-04`, `T0.8-05`,
-`T0.8-12`, after Q-01); F0.6 Ansible provisioning (`T0.6-01`) and staging (`T0.6-09`, placed per 06-quality §2.7);
-desktop E2E (Q-02). Increments: F0.5 desktop SQLCipher with the key in the OS keychain (`T0.5-16`, proposed), F2.7
-desktop undo, F4.3 desktop notifications, F5.2 car/widget/watch playback, F5.3 tray prompt, F5.7 Live
-Activity/Focus filter/tray/watch, F6.5 tray/widget/watch timers; the desktop parts of every earlier "all clients"
-task (platform rule) and of `T3.1-10`, `T6.1-12`, `T8.1-07`, `T8.2-08`, `T8.3-09` (04-features C-1).
+**Goal.** Capture in under 3 seconds from anywhere: home/lock-screen widgets, Apple Watch and Wear OS, share sheet,
+email-in, desktop global hotkey and tray, and the full car mode.
 
-**Entry.** M4 exit met. SPIKE-12 (rest) and Q-01, Q-02 done. Decisions: O-E0-03 (code-signing certificates —
-Apple Developer ID and a Windows signing certificate; lead time (verify)), O-E1-01, O-E1-02, O-E1-04, O-A03
-(inbound email).
+**Scope.** First usable: F1.4 (widgets, Control Center, Live Activity), F1.5, F1.6 (including image understanding
+for shared screenshots, gated by eval and the cap, D-031), F1.7 (email-in via Cloudflare Email Routing, D-020), F1.8,
+F1.9 full (`T1.9-04…10`: spoken summary, ask-Dawwen in the car, entry points; CarPlay/Android Auto only if SPIKE-12
+shows a realistic approval path, D-066). Increments: F2.7 desktop undo, F4.3 desktop notifications, F5.2
+car/widget/watch playback, F5.3 tray prompt, F5.7 Live Activity/Focus filter/tray/watch, F6.5 tray/widget/watch
+timers; the tray/Tauri-notification parts of earlier features (`T8.1-11`, `T8.2-16`, `T8.3-14`, and E6's `T6.1-12`
+split, 04-features C-1).
+
+**Entry.** M4 exit met. SPIKE-12 (rest) done.
 
 **Exit.**
 1. Time-to-captured (gesture → local row + file) ≤ 3 s p95 on each surface, measured by the latency scripts in each
    feature's tests (widget, watch, share, desktop hotkey).
 2. Watch → phone transfer dedupes on capture id with zero loss in the kill/retry suite.
-3. Desktop: signed + notarized macOS universal build, signed Windows installer, AppImage/deb/rpm; updater refuses an
-   invalid signature (F0.7 AC5); stable and beta channels live; the desktop database is SQLCipher-encrypted with
-   its key in the OS keychain.
+3. Desktop: the global hotkey opens recording from another app and the tray shows Today's top 3 on Windows, macOS and
+   Linux (manual checklist where WebDriver cannot reach, 06-quality §2.4).
 4. Car mode full completes a capture-and-confirm loop and an agent question without looking at the screen (Maestro
-   with injected audio on Android; in-car manual checklist on both platforms).
-5. Email-in: a forwarded email becomes a quarantined external capture.
-6. Ops: telemetry stack running within the Q-01 footprint and its memory limits; F0.8 dashboards and alert rules
-   live; the provisioning playbook rebuilds a fresh VPS to a passing deploy smoke; staging live under the
-   06-quality §2.7 rules (smoke and latency probe only).
+   with injected audio on Android; in-car manual checklist on both phones).
+5. Email-in: a forwarded email becomes a quarantined external capture processed only by ZDR providers (D-027).
 
-**Checkpoints.** (a) desktop pipeline + hotkey/tray; (b) Android widget + iOS widget (SPIKE-12 approach); (c) share
-sheet; (d) watch apps; (e) car mode full; (f) email-in; (g) telemetry stack, Ansible, staging.
+**Checkpoints.** (a) desktop hotkey/tray; (b) Android widget + iOS widget (SPIKE-12 approach); (c) share
+sheet + image understanding; (d) watch apps; (e) car mode full; (f) email-in.
 
 **Demo script.**
 1. On the Windows desktop, press the global hotkey while in another app, say "ابعت العقد لهشام النهارده" → toast
    "اتسجل" in < 3 s; tray shows the Today top 3.
-2. iPhone lock screen widget → record → capture saved (lock-screen policy per O-E1-02).
+2. iPhone lock-screen widget → record without unlocking → capture saved to the Inbox (D-067).
 3. Apple Watch: raise, tap, speak → item appears on the phone.
-4. Share a PDF invoice from WhatsApp to Dawwen → attachment capture in the right workspace.
+4. Share a PDF invoice from WhatsApp to Dawwen → attachment capture in the right workspace; share a screenshot →
+   items extracted from the image.
 5. Car mode on Android: "دوّن: لازم أمر على البنك بكرة الصبح" → spoken summary "اتسجلت لبكرة الصبح"; then
    "إيه أول حاجة بكرة؟" → short spoken answer.
 6. macOS: install the beta update from the tray.
-7. Open the pipeline dashboard in Grafana and the alert history.
 
-**Decisions needed.** See Entry.
+**Decisions relied on.** D-020, D-027, D-031, D-066, D-067.
+
+### Ramadan lite (D-040)
+
+**Goal.** Before Ramadan 1449 (~28 Jan 2028, verify with SPIKE-09) the owner gets shifted work hours and brief/close
+times, suhoor/iftar/taraweeh anchors, quiet windows and — if the planner (F5.1) is live — lighter plans, with the
+dates confirmed by him. Full Ramadan mode stays in M6.
+
+**Scope.** The E7 slice, tagged **M1** in its task table: `T7.2-01` (`calendar_overrides`), `T7.2-03` (Hijri
+computation extending `core/calendar/hijri.ts` from `T2.4-05`, 04-features C-5), `T7.2-04` (Hijri seed job),
+`T7.2-02` (`core/calendar/daysOff.ts` workdays/days-off resolver), `T7.2-05`, `T7.2-07` (confirmed dates in the F2.4
+resolver), `T7.2-21` (built-in Egyptian holiday list, D-041), `T7.2-22` (Ramadan lite core profile), `T7.2-23`
+(integrations: anchors, reminder windows, nudge windows when F3.7 is live), `T7.2-24` (setup card 45 days before),
+`T7.2-25` (tests and owner dogfood checklist). **`T7.2-26`** (lighter plans, M2) is part of the slice **only if F5.1
+is in the live build**, as decided by the readiness review below. Lite needs only F5.6 core, F2.4, F4.3 and F4.7 (all
+M1) and SPIKE-09 (`T5.6-11`, M0). Behind the religious-features switch (D-038), which is on for the owner.
+
+**Scheduling rule.** The date binds, not the milestone: the slice must be **live on the owner's iPhone and Android by
+2027-12-29** (about 30 days before the expected start, so the confirmation prompt fires; verify the Ramadan date
+with SPIKE-09), as E7 states. Because M1 builds reach the owner continuously from checkpoint (a) (TestFlight, Play
+internal, OTA), the slice ships in the M1 build that is current then, even if M1 has not exited. The post-M0
+forecast and every later forecast check this date. **Readiness review on 2027-11-15** (owner + forecasting agent,
+~6 weeks before the live date; E7 F7.2): from the forecast and `status.json` it decides (a) which build will be live
+on 2027-12-29 (M1 or M2) and therefore whether `T7.2-26` lighter plans and its checks are in the `T7.2-25` dogfood
+checklist, and (b) whether every M1 lite task is done or on track. If it finds **no owner-facing build live by
+2027-12-29**, that is a new owner question for 00-decisions (not resolved here).
+Ramadan 1448 (~8 Feb 2027, verify) falls during M0/M1 and gets no Ramadan support.
+
+**Exit (date gate, not milestone gate).**
+1. Hijri parity tests green against the SPIKE-09 reference; the owner's ±1-day shift propagates to schedules and
+   reminders.
+2. Ramadan fixture suite on the "Ramadan day 10" fake-clock preset: work hours and brief/close times shift,
+   suhoor/iftar anchors and quiet windows apply, explicit reminders still fire; with F5.1 live, `plan.daily` Ramadan
+   fixtures pass hard constraints with the lighter load.
+3. The confirmation prompt and the setup card reach the owner in a dry run on staging, and the owner signs the E7
+   dogfood checklist before 2027-12-29 (`T7.2-25`).
 
 ### M6 — Seasons, Ramadan, habits, reflection
 
-**Goal.** The year gets a rhythm: 12-week seasons with kickoff and close, a first-class Ramadan mode, habits tied to
-goals and prayer anchors, a monthly letter, a sealed voice letter to the future self, and a yearly Wrapped.
+**Goal.** The year gets a rhythm: 12-week seasons with kickoff and close, the full Ramadan mode, habits tied to goals
+and prayer anchors, a monthly letter, a sealed voice letter to the future self, and a yearly Wrapped.
 
-**Scope.** First usable: F6.4, F7.2 (Hijri computation + user confirmation, Ramadan profile, season reviews), F7.3
-habits and habit tracking (incl. widget/watch check-ins), F7.5, F7.6. Increment: F2.4 resolver reads confirmed
-dates from `calendar_overrides` (`T7.2-07`).
+**Scope.** First usable: F6.4 (delivered in-app and, opt-in, by email and WhatsApp-to-self, D-048), F7.2 (full
+Ramadan mode on top of Ramadan lite: season reviews, Ramadan recap, widget countdown; religious habit templates and
+Ramadan stats per D-038), F7.3 habits and habit tracking (incl. widget/watch check-ins), F7.5 (future-letter audio
+kept until delivery + 1 year unless pinned, D-046), F7.6 (cards rendered on device and shared through the OS share
+sheet, D-049). Increment: F2.4 resolver reads confirmed dates from `calendar_overrides` (if not already done in
+Ramadan lite).
 
-**Entry.** M5 exit met (widgets/watch exist for habit check-ins). Decisions: O-E7-01…04, O-E6-03. Ramadan dates
-for the coming Hijri year computed and awaiting confirmation.
+**Entry.** M5 exit met (widgets/watch exist for habit check-ins). Ramadan lite live.
 
 **Exit.**
-1. Hijri parity tests green against the SPIKE-09 reference; ±1-day shift propagates to schedules and draft plans.
-2. Ramadan mode on staging reshapes work hours, brief/close times, capacity factor and quiet windows (fixture
-   suite); `plan.daily` Ramadan eval fixtures pass hard constraints.
-3. Monthly letter generated through Batch, with the synchronous fallback starting at 18:00 local, and **ready by
+1. Ramadan mode on staging reshapes work hours, brief/close times, capacity factor and quiet windows (fixture
+   suite); season and Ramadan recap eval fixtures pass.
+2. Monthly letter generated through Batch, with the synchronous fallback starting at 18:00 local, and **ready by
    18:30 local on day 1** (F6.4 AC1); 0 LLM-originated numbers; eval rubric ≥ baseline.
-4. Future letter stays sealed (not transcribed or indexed) until its delivery date; delivered exactly once.
-5. Wrapped generated for a seeded 12-month tenant; share cards redact by default (per O-E7-04).
+3. Future letter stays sealed (not transcribed or indexed) until its delivery date; delivered exactly once.
+4. Wrapped generated for a seeded 12-month tenant; share cards are rendered on the device, redacted by default, and
+   no Wrapped image is uploaded to Dawwen's servers (network assertion, D-049).
+5. Release evals: the full `letter.monthly`, `review.season` and `wrapped.yearly` slices pass under the 06-quality §3
+   repetition rule (1 rep + a second rep on failed samples). **Default schedule under O-AI-10's interim answer (a):**
+   the `review.season` and `wrapped.yearly` full slices run in **two different release-candidate months** (the
+   first month runs `review.season` + `letter.monthly`, the second `wrapped.yearly`), so the M6 release candidate
+   spans two calendar months; if the owner answers O-AI-10 with (b), both may run in one month on an approved
+   top-up.
 
-**Checkpoints.** (a) Hijri + `calendar_overrides` confirmation; (b) Ramadan profile + integrations; (c) habits;
-(d) season kickoff/close; (e) monthly letter; (f) future letter; (g) Wrapped.
+**Checkpoints.** (a) habits; (b) season kickoff/close; (c) full Ramadan mode; (d) monthly letter; (e) future letter;
+(f) Wrapped.
 
 **Demo script.**
-1. A `ramadan_confirm` nudge: "رمضان متوقع يبدأ يوم …، أأكده؟" → confirm; shift by one day; plans update.
-2. Ramadan Today: iftar countdown, work hours 10:00–15:00, brief at the Ramadan time, capacity reduced.
-3. Habit "ورد قرآن بعد الفجر" (if religious features enabled) logged from a notification action; RTL heatmap.
-4. Season close: review of 12 weeks, carry-over decisions, kickoff of the next season.
-5. Open the monthly letter and press "اسمع".
-6. Record a letter to the future self for 6 months ahead; show it sealed.
-7. Play Wrapped on the seeded year; share a redacted card.
+1. Ramadan Today: iftar countdown, work hours 10:00–15:00, brief at the Ramadan time, capacity reduced.
+2. Habit "ورد قرآن بعد الفجر" (religious features on) logged from a notification action; RTL heatmap.
+3. Season close: review of 12 weeks, carry-over decisions, kickoff of the next season.
+4. Open the monthly letter and press "اسمع"; show the same letter delivered to the owner's WhatsApp self-chat
+   (opt-in).
+5. Record a letter to the future self for 6 months ahead; show it sealed.
+6. Play Wrapped on the seeded year; share a redacted card through the share sheet.
 
-**Decisions needed.** See Entry. O-E7-01 may move part of this scope earlier.
+**Decisions relied on.** D-038, D-040, D-046, D-048, D-049.
 
 ### M7 — Portability, compliance, public listing
 
-**Goal.** The owner can take all his data out and bring it back, delete a workspace or the whole account, and the
-apps are ready for public store listings (compliance, privacy page), preparing for SaaS-later (D-002) without
-adding billing.
+**Goal.** The owner can take all his data out and bring it back, import from other apps, delete a workspace or the
+whole account, and the apps are ready for public store listings (compliance, privacy page), preparing for SaaS-later
+(D-002) without adding billing.
 
-**Scope.** F0.10 export/import/account and workspace deletion/privacy page (`T0.10-02…09`), import id-remap
-(`T0.10-11`, proposed), F0.7 store compliance (`T0.7-12`); export coverage added by features (e.g. `T6.4-11`)
-verified.
+**Scope.** F0.10 export/import (Dawwen's own format plus importers for Todoist, Google Keep and Notion, D-069),
+account and workspace deletion, privacy page (`T0.10-02…09`), import id-remap (`T0.10-11`), F0.7 store
+compliance (`T0.7-12`), desktop code signing and notarization before any public desktop release (`T0.7-20`, D-016);
+export coverage added by features (e.g. `T6.4-11`) verified.
 
-**Entry.** M6 exit met. Decision O-E0-01 (import scope).
+**Entry.** M6 exit met.
 
 **Exit.**
 1. Round-trip: export → import into an empty tenant → table-by-table equality **modulo the id remap** (every row,
@@ -594,141 +668,164 @@ verified.
    seeded 12-month tenant.
 2. Two-tenant import: the same export imported twice into two new tenants on the same instance, and once next to
    the live source tenant, succeeds with no primary-key collision and no cross-tenant reference (`T0.10-11`;
-   02-architecture §2.1 must state the id-remap rule, finding cycle 1 #1).
-3. Deletion completeness scanner finds zero rows/objects/sync buckets for a deleted tenant after `deletion.execute`;
-   backups age out within the documented window.
-4. App Store privacy labels, Play Data safety form, permission strings (ar/en) and in-app deletion link reviewed
+   02-architecture §2.1 states the id-remap rule).
+3. Importers: a fixture export from each of Todoist, Google Keep and Notion imports with a dry-run report and no
+   lost item (D-069).
+4. Deletion completeness scanner finds zero rows/objects/sync buckets for a deleted tenant after `deletion.execute`;
+   backups (including the B2 copies, D-019) age out within the documented window.
+5. App Store privacy labels, Play Data safety form, permission strings (ar/en) and in-app deletion link reviewed
    against actual data flows; public listing submitted (review outcome tracked, not a gate).
-5. Security review of the public repo (secrets, licence headers, dependency licences) passes.
+6. Security review of the public repo (secrets, licence headers, dependency licences) passes.
 
 **Demo script.**
 1. Request an export; receive the notification; download the zip; open the Markdown and JSONL.
 2. Create a fresh tenant; import with a dry-run report; confirm; items, audio and settings restored.
-3. Delete a workspace permanently; show people shared with other workspaces preserved.
-4. Request account deletion; cancel within the grace period; request again; show the completion record.
+3. Import a Todoist export into a workspace.
+4. Delete a workspace permanently; show people shared with other workspaces preserved.
+5. Request account deletion; cancel within the grace period; request again; show the completion record.
 
-**Decisions needed.** O-E0-01.
+**Decisions relied on.** D-002, D-016, D-019, D-069.
+
+## SaaS readiness gate (D-002)
+
+Not a milestone and not in M0–M7 scope: the gate that must pass **before any second user or second real tenant**
+is enabled (any `users.role='member'` account, any sign-up path other than the owner bootstrap, any tenant other
+than the owner's and synthetic ones). Every item is tracked from this list; `plan-lint` keeps the list in sync with
+02-architecture. Raising this gate is an owner decision at that time (it changes D-002's "owner first").
+
+| # | Gate item | Source | Evidence |
+|---|---|---|---|
+| S1 | **Per-user ownership columns:** every `user`-bucket table carries the denormalized server-owned `user_id` (immutable, trigger-guarded) and its sync stream filters on it | 02 §2.1, §2.13 | Registry check (`T0.5-17`) + cross-user fuzz suite (user A ≠ user B in the same tenant) |
+| S2 | **Role model and membership RLS:** a `workspace_members` table and the `workspace_member` RLS variant on `entity_aliases`, `people`, `person_workspaces`, `whatsapp_contacts`, `whatsapp_templates`, `workspace_pulses` and every workspace-level table; bucket filters on membership; every `user`-bucket table adds a `user_id` RLS check next to `tenant_id` | 02 §2.13 "SaaS-later gate", §9.2 | RLS lint + fuzz suite with a `member` user |
+| S3 | **Google OAuth verification** completed (testing mode is owner-only) | D-068 | Verified app status; restricted-scope review if needed |
+| S4 | **Desktop code signing and notarization** before any desktop build reaches a non-owner | D-016, `T0.7-20` (M7) | Signed artifacts; updater still signed |
+| S5 | **PowerSync licence** re-checked for multi-tenant/commercial use, or the fallback engine chosen | D-021, R-01 | Licence review note |
+| S6 | **Tenant deletion completeness with tombstones:** deleting a tenant leaves no rows, objects or sync buckets, and device-side data is cleared through tombstones/bucket revocation on next connect; backups age out within the documented window | 02 §9.4, M7 exit 4 | Deletion scanner + device test |
+| S7 | **Security and privacy review for multi-tenant exposure:** threat model updated for sign-up, invites and tenant-scoped admin; public repo security review (M7 exit 6) current; PDPL self-assessment (`T0.10-10`) revisited (D-055) | 05 M2/M4 threat models, R-20 | Review record |
+| S8 | **Per-tenant cost caps and abuse limits** for unknown users (rate limits, AI cap defaults, WhatsApp cap) | D-026, D-059, 02 §4.5 | Load test on the ephemeral stack with 2+ tenants |
 
 ## Critical path
 
-Computed from the spec task rows with the re-baselined milestones (longest chain of `Depends on` links,
-`S=1/M=3/L=7`). The overall critical path runs through these milestone chains:
+Computed by script from the spec task rows with the ordering moves applied (longest chain of `Depends on` links,
+`S=1/M=3/L=7` points; `M1a` read as `M1`).
 
-| Milestone | Chain | Days (from project start unless "in Mx") |
+| Milestone | Chain | Points (inside the milestone unless "from start") |
 |---|---|---|
 | M0 | `T0.1-01` → `T0.1-02` → `T0.1-04` (scaffold) → `T0.4-02` (identity schema) → `T0.4-03` (RLS) → `T0.4-04` (auth API, L) → `T0.4-08` (client auth, L) | 25 |
-| M1a | … `T0.4-04` → `T1.2-03` (upload API) → `T1.2-04` (uploader state machine, L) → `T1.2-05` (upload triggers) → `T1.2-12` (upload tests, L) | 38 |
-| M1 (calendar time) | O-AI-05 decision → `T2.1-95` golden set v1 (L + recording sessions with ≥ 5 speakers) → `T2.3-91` eval harness (L) → `T2.1-90` STT bake-off → defaults PR | 17 + recording time |
-| M2 | `T4.6-01` (calendar spike, M1) → `T4.6-03` → `T4.6-06` (inbound calendar sync, L) → `T4.6-08` (busy model) → `T5.1-03` (capacity) → `T5.1-04` → `T5.1-08` (plan commands) → `T5.3-02` → `T5.3-05` (close-day UI, L) → `T5.4-04` → `T5.4-05` → `T5.4-10` → `T5.4-11` | 43 |
-| M1 (inside M1) | `T2.3-02` → `T2.9-01` … `T2.9-05` (confidence policy) → `T2.7-07` → `T2.7-09` (explain-why/undo) | 24 in M1 |
-| M3 | `T6.1-01` → `T6.1-02` (period.ts) → `T7.2-02` (days off) → `T6.2-02` → `T6.2-03` → `T6.2-04` (capacity budget) → `T6.1-09` → `T6.1-10` → `T6.1-13` → `T6.1-17` (weekly review) | 28 in M3 |
-| M4 | `T2.1-96` (chunker, M1) → `T8.4-05` (diarization, L) → `T8.4-06` → `T8.4-08` (meeting review UI, L) → `T8.4-09` (send via F9.5) | 20 in M4 |
-| M5 | `T1.4-01` (SPIKE-12) → `T1.4-03` → `T1.4-04` → `T1.4-05` (widgets) → `T1.9-06` → `T1.9-10` (car mode); the watch chain `T1.5-01` → `T1.5-03` → `T1.5-04` (watchOS app, L) → `T1.5-05` → `T1.5-10` is 17 | 20 in M5 |
-| M6 | `T6.4-01` (month pack) → `T7.6-01` (Wrapped pack, L) → `T7.6-03` → `T7.6-04` → `T7.6-06` (story player, L) → `T7.6-07` | 24 in M6 |
-| M7 | `T0.10-02` → `T0.10-03` (export, L) → `T0.10-07` (import, L) → `T0.10-08` | 18 |
+| M1 | `T2.3-91` (eval harness, L) → `T2.3-92` → `T2.3-02` (extraction) → `T2.9-01` … `T2.9-05` (confidence policy, review segment) → `T2.7-07` → `T2.7-11` (explain-why/undo); from project start via `T0.9-90` → `T0.9-91` → `T0.9-92` | 36; 43 from start |
+| M1 (calendar time) | `T2.1-99` recording flow + consent form + recruitment (M0, proposed) → volunteer recording sessions (D-028) → `T2.1-95` golden set v1 (L) → `T2.3-94` golden-set wiring (with `T2.3-91` harness) → `T2.1-90` STT bake-off → defaults PR | 18 + recording time |
+| M2 | `T5.1-17` (`calendar.busy()` interface, C-3) → `T5.1-03` (capacity) → `T5.1-04` → `T5.1-08` (plan commands) → `T5.3-02` → `T5.3-05` (close-day UI, L) → `T5.4-04` → `T5.4-05` → `T5.4-10` → `T5.4-11`; calendar sync (`T4.6-03` → `T4.6-06` → `T4.6-08`) now runs in parallel | 30 |
+| M3 | `T6.1-01` → `T6.1-02` (period.ts) → `T7.2-02` (days off) → `T6.2-02` → `T6.2-03` → `T6.2-04` (capacity budget) → `T6.1-09` → `T6.1-10` → `T6.1-13` → `T6.1-21` (weekly review) | 28 |
+| M4 | `T8.4-05` (diarization, L) → `T8.4-06` → `T8.4-08` (meeting review UI, L) → `T8.4-12` | 20 |
+| M5 | `T1.5-01` → `T1.5-03` → `T1.5-04` (watchOS app, L) → `T1.5-05` → `T1.5-10` (watch); the widget → car-mode chain `T1.4-01` → … → `T1.9-10` is close behind | 17 |
+| M6 | `T6.4-01` (month pack) → `T7.6-01` (Wrapped pack, L) → `T7.6-03` → `T7.6-04` → `T7.6-06` (story player, L) → `T7.6-18` | 24 |
+| M7 | `T0.10-03` (export, L) → `T0.10-07` (import, L) → `T0.10-11` (id-remap) | 17 |
 
 **Shortening moves (engineering, no owner decision needed):**
-- **Start the golden set in M0.** The recording app/flow can be a throwaway script; the bottleneck is human
-  recording and annotation, which needs only the O-AI-05 decision.
-- **Decouple plan generation from calendar sync** (04-features C-3): `T5.1-03` consumes `calendar.busy()` via an
-  interface with an empty implementation; F4.6 then runs in parallel. Saves ≈ 13 days on the M2 chain.
-- **Auth before everything client-side:** `T0.4-04`/`T0.4-08` are on the M0 chain; start them the day SPIKE-03 ends;
-  meanwhile client work uses a dev token issuer.
-- **Pull `T9.1-01` into M3** (C-2, part of the re-baseline) so E8 tests run on the fake adapter before M4 starts.
-- **M1 runs beside M1a.** M1 pipeline work (dates, routing, policy) needs only M0 and starts while M1a is built;
-  only checkpoint (e) waits for the M1a dogfood findings.
+- **Start the golden set in M0** (`T2.1-99`, proposed). The recording flow can be a throwaway script; the bottleneck
+  is human recording and annotation with the owner and 4+ volunteers (D-028). The consent form follows the O-AI-11
+  interim default, so recording never waits for that answer.
+- **Plan generation is decoupled from calendar sync** (04-features C-3, applied): `T5.1-03` consumes the
+  `calendar.busy()` interface (`T5.1-17`), so F4.6 runs in parallel; this cut the M2 chain from 40 to 30 points.
+- **Auth before everything client-side:** `T0.4-04`/`T0.4-08` are on the M0 chain; start them the day SPIKE-03
+  ends; meanwhile client work uses a dev token issuer.
+- **Checkpoint (a) first inside M1.** Capture, queue, shell and the Inbox need only M0, so dogfooding starts while
+  the understanding pipeline is still being built.
 
 ## Parallelizable streams
 
-Streams are chosen so that each touches mostly separate packages and can proceed with fakes (`AI_FAKE`, fake
-calendar adapter, fake WhatsApp adapter). Stream owners agree on interfaces (zod schemas in `packages/core`) at the
-start of each milestone.
+Each stream touches mostly separate packages and can proceed with fakes (`AI_FAKE`, fake calendar adapter, fake
+WhatsApp adapter). With AI coding agents as builders (D-011), a stream is a queue of tasks one agent works through
+under the owner's review; stream owners agree on interfaces (zod schemas in `packages/core`) at the start of each
+milestone. The owner's review capacity, not agent count, limits how many streams run at once.
 
 | Milestone | Stream A | Stream B | Stream C | Stream D | Stream E |
 |---|---|---|---|---|---|
-| M0 | Infra: F0.6 (single stack, backups, restore), F0.7 (CI, deploy), F0.8 (logs, heartbeat) | Data & auth: F0.4, RLS, SPIKE-03/13 | Sync: F0.5 core tables, SPIKE-01/02 | Client shell (web + Android): F0.2, F0.3, sign-in screens | AI platform: 03-ai `T0.9-90…92`, verifications; golden-set recording flow |
-| M1a | Capture client: F1.1, F1.2, F1.3, F1.4 lite | Pipeline: F2.1, F2.2, F2.3 into Inbox | App shell & organization: F4.7, F4.1, F4.2, F4.5 list | Undo & search: F3.4 undo, F3.5 keyword | Release & ops: EAS, Maestro, budget service, minimal alerts |
-| M1 | Routing & people: F2.6, F4.4 | Policy & review: F2.5, F2.9, F2.7, F2.8 | Egyptian time: F2.4, F5.6, F4.3 | Today & Inbox segments: F4.7, F4.2 projects/tags | Evals: `T2.1-95`, `T2.3-91`, bake-off, F0.9 sections |
-| M2 | Agent core: F3.1, F3.2, F3.4 confirmations | Voice: F3.3, F5.2 TTS assembly, live captions | Planning: F5.1, F5.5, F5.6 increments, F5.7 | Rituals: F5.3, F5.4, F3.7 | Retrieval & calendar: F3.5, F3.6, F4.6 read, F4.5 board/calendar |
+| M0 | Infra & ops: F0.6 (Coolify production + staging, storage, B2 backups, restore), F0.8 (telemetry stack, alerts, GlitchTip, uptime), F0.7 deploys | Data & auth: F0.4, RLS, SPIKE-03/13 | Sync: F0.5, SPIKE-01/02 on all platforms | Client shells: iOS, Android, web, desktop; F0.2, F0.3, sign-in screens | AI platform: 03-ai `T0.9-90…92`, verifications; golden-set recording flow (`T2.1-99`) |
+| M1 | Capture client: F1.1, F1.2, F1.3, F1.4 lite | Pipeline: F2.1, F2.2, F2.3, F2.5, F2.9 | App shell & organization: F4.7, F4.1, F4.2, F4.5, F4.4 | Egyptian time, reminders, undo & search: F2.4, F5.6, F4.3, F3.4, F3.5 | Evals & release: golden set, bake-off, F0.9, F0.10 retention, EAS/TestFlight/Play, Maestro |
+| M2 | Agent core: F3.1, F3.2, F3.4 confirmations | Voice: F3.3, F5.2 TTS assembly, live captions | Planning: F5.1, F5.5, F5.6 increments, F5.7 | Rituals: F5.3, F5.4, F3.7 | Retrieval & calendar: F3.5, F3.6, F4.6 read, F4.5 board/calendar; car mode lite |
 | M3 | Time & capacity: `period.ts`, F6.2, F6.5, F6.3 | Goals: F7.1, F7.3 breakdown, F7.4 | Review: F6.1 (after A/B interfaces) | Portfolio: F8.1, F8.2, F8.5 | Integrations: F4.6 write-back/CalDAV, TTS bake-off, M4 spikes + fake adapter |
 | M4 | WhatsApp platform: F9.1, F9.2, F9.3 | Inbound: F9.4, F9.6 | Delegation: F8.3, F9.5 | Meetings: F8.4 | — |
-| M5 | Desktop: F1.8, `T0.7-10`, desktop increments, desktop SQLCipher | iOS natives: F1.4 iOS, F1.5 watchOS, share extension, Live Activity | Android natives: F1.4 Android, F1.5 Wear OS, share intent | Car mode full F1.9; email-in F1.7 | Ops: telemetry stack, Ansible, staging |
-| M6 | Hijri & Ramadan: F7.2 | Habits: F7.3 | Monthly letter F6.4 | Future letter F7.5 | Wrapped F7.6 |
-| M7 | Export/import | Deletion | Store compliance & privacy page | — | — |
+| M5 | Desktop: F1.8, `T0.7-10`, desktop increments | iOS natives: F1.4 iOS, F1.5 watchOS, share extension, Live Activity | Android natives: F1.4 Android, F1.5 Wear OS, share intent | Car mode full F1.9; email-in F1.7 | Image understanding (D-031) |
+| M6 | Full Ramadan mode: F7.2 | Habits: F7.3 | Monthly letter F6.4 | Future letter F7.5 | Wrapped F7.6 |
+| M7 | Export/import + importers | Deletion | Store compliance & privacy page | — | — |
 
-The three native-heavy areas (iOS extensions/watchOS in Swift, Android widgets/Wear OS in Kotlin, Tauri in Rust)
-need different skills; they are concentrated in M5 on purpose.
+The Ramadan-lite subset runs as an extra stream in whichever milestone carries it.
 
 ## Risks and mitigations
 
 | ID | Risk | Likelihood / impact | Mitigation | Owner signal |
 |---|---|---|---|---|
-| R-01 | PowerSync web/Tauri support immature (beta/alpha) or licence unacceptable (O-A06) | M / H | SPIKE-01 first week; fallback Electric + TanStack DB on web/desktop (02-architecture §3.3); `Repo` interface keeps `core` engine-agnostic | SPIKE-01 go/no-go |
-| R-02 | Egyptian-Arabic STT quality insufficient (code-switching, Franco names, noise) | M / H | Bake-off over many providers (D-005); keyterm vocab per workspace; cleanup + routing tolerate errors; capture kept and re-processable | M1 eval floors |
-| R-03 | Effort far exceeds capacity (2,236 ideal days; M1 exit ≈ 2028 even with three builders) | H / H | Thin-slice re-baseline; dogfood from M1a; time-boxed milestones with scope flex; capacity and re-baseline decisions (O-R01, O-R02); re-forecast at the M1a gate from measured velocity | Burn-up per milestone |
-| R-04 | Golden dataset delayed (needs owner and ≥ 4 speakers) | H / H | Start in M0; synthetic public subset for CI; smoke subset first (60 samples) | `T2.1-95` progress |
-| R-05 | AI cost above cap (agent ≈ 55 % of spend, 03-ai §8.5) | M / M | Budget service + degradation ladder in M1; per-task cost in CI eval reports; cheaper agent chain evaluated | Usage screen |
-| R-06 | Model drift / deprecation on OpenRouter | M / M | Nightly drift canary and monthly full drift run (03-ai §6.5); weekly catalog sync; fallbacks from different vendors | Canary / drift-run issues |
-| R-07 | Prompt injection via forwarded WhatsApp/email/shared content | M / H | Quarantine path, taint tracking, tool-less tasks, injection eval cases gating (100 % refusal) | `T3.4-91` suite |
-| R-08 | WhatsApp Cloud API onboarding/template approval delays; bridge ToS risk | M / M | SPIKE-11 in M3; fake adapter for all E8/E9 tests; bridge off by default (D-008) | Meta approval status |
+| R-01 | PowerSync web/Tauri support immature (beta/alpha) | M / H | SPIKE-01 first week on all six platforms; fallback Electric + TanStack DB on web/desktop (02-architecture §3.3); `Repo` interface keeps `core` engine-agnostic; FSL licence accepted (D-021), revisited before SaaS | SPIKE-01 go/no-go |
+| R-02 | Egyptian-Arabic STT quality insufficient (code-switching, Franco names, noise) | M / H | Bake-off over many providers incl. paid ones (D-024); keyterm vocab per workspace; cleanup + routing tolerate errors; capture kept and re-processable | M1 eval floors |
+| R-03 | Effort far exceeds builder throughput (2,402 points, 1,066 tasks per 04 § Totals; owner + AI agents, velocity unknown, D-011) | H / H | Scope-boxed milestones (D-012); velocity measured in M0 and re-forecast at every exit; streams sized to the owner's review capacity; dogfood from M1 checkpoint (a) | Points done per week from `status.json` |
+| R-04 | Golden dataset delayed (needs the owner and ≥ 4 consenting volunteers, D-028); or the bake-off loses representativeness if volunteer audio may go only to ZDR providers (O-AI-11) | H / H | Recruit volunteers and start recording in M0 (`T2.1-99`); consent form offers the non-ZDR clause now so either O-AI-11 answer works without re-recording; synthetic public subset for CI; smoke subset first (60 samples) | `T2.1-99` / `T2.1-95` progress |
+| R-05 | AI cost above the $50/month cap (D-026): the re-picked defaults are estimated at ≈ $49/month with contingency (03-ai §8.5), so headroom is ≈ $1; one sensitivity (40 % escalation, audio priced 3×, thinking not disabled, a pricier TTS winner) pushes a heavy month over | M / M | Pacing guard and degradation ladder (03-ai §8.2) in M1; capture never stops; levers 1–4 in 03-ai §8.5 applied in order if real `ai_call` data exceed the cap; re-baseline at M2 end; ops spend (probe, smoke, demos) on its own keys so it cannot eat the owner's cap or the $75 prod-key backstop (06-quality §2.7.1) | Usage screen, pacing note, 80 % alert |
+| R-06 | Model drift / deprecation on OpenRouter | M / M | Weekly 20-sample mini canary (cache bypassed) and continuous production drift monitors from `ai_usage` (03-ai §6.5; no scheduled full run) within the $15/month eval budget (D-029); manual targeted full eval when either fires; weekly catalog sync; fallbacks from different vendors | Mini-canary issues, drift-monitor alerts |
+| R-07 | Prompt injection via forwarded WhatsApp/email/shared content | M / H | Quarantine path, taint tracking (D-073), tool-less tasks, injection eval cases gating (100 % refusal); external sends always confirmed (D-033) | `T3.4-91` suite |
+| R-08 | WhatsApp Cloud API onboarding/template approval delays; moving an existing business number off the WhatsApp app (D-056); bridge ToS risk, now also carrying agent chat (D-057) | M / M | SPIKE-11 in M3; fake adapter for all E8/E9 tests; export chats before the number moves (verify); bridge off by default with the ToS warning (D-008) and minimal scope (D-058) | Meta approval status |
 | R-09 | iOS background audio/upload limits break "never lose a thought" | M / H | SPIKE-05; local file kept until processed; foreground retry; kill-mid-upload suites | Chaos script |
 | R-10 | Native extension targets with Expo (widgets, watch) harder than expected | M / M | SPIKE-12 before M5; isolate in M5; manual checklists where automation is impossible | SPIKE-12 |
-| R-11 | Single VPS failure / data loss | L / H | PITR backups, monthly restore drill, external heartbeat; RPO 5 min / RTO 2 h | Drill report |
-| R-12 | Desktop signing certificates and notarization lead time | M / L | Decide O-E0-03 by M4; build unsigned beta for the owner earlier | O-E0-03 |
-| R-18 | No staging before M5: a bad deploy or migration hits the owner's real data | M / H | Tag-only production deploys with approval; expand/contract migrations with CI checks; pre-deploy backup snapshot + PITR; health gate and auto-rollback; E2E, chaos and load on ephemeral CI stacks (06-quality §2.7) | Rollback drill (M0 exit 6) |
-| R-19 | Dogfood data on devices before SQLCipher (M1a uses the plaintext PowerSync DB; SQLCipher lands in M1) | M / M | Android file-based encryption is on by default on supported devices; iOS file protection; no web dogfood on shared computers; SQLCipher (`T0.5-12`) before M1 exit | `T0.5-12` |
-| R-20 | Data-protection obligations (PDPL 151/2020, third-party data, cross-border transfer) discovered late | M / H | `T0.10-10` spike in M3; processor register and data map before M4; O-R03 | `T0.10-10` report |
-| R-21 | Thin slice teaches wrong UX lessons (Inbox load, naming) because filing is manual in M1a | M / M | Soft gate only; findings triaged before M1 checkpoint (e); the M1 dogfood gate measures filing quality separately | `dogfood-m1a` issues |
-| R-13 | Prayer times / Hijri dates wrong by minutes or a day | M / M | SPIKE-09 against the official timetable; user confirmation of Ramadan/Eid; manual offsets | SPIKE-09 report |
-| R-14 | Egyptian DST or holiday rule changes at short notice | M / L | tzdata currency check in CI (`T0.6-11`); curated holiday list confirmed by user (O-E6-02) | CI warning |
-| R-15 | Ramadan 1448 (~8 Feb 2027, verify) arrives long before M6 | H / M | O-E7-01 decides whether a subset ships earlier; prayer anchors exist from M1 | O-E7-01 |
-| R-16 | Public AGPL repo leaks a secret or private eval data | L / H | gitleaks hook + CI + GitHub push protection; eval audio only in private bucket; review checklist | CI |
+| R-11 | Single server failure / data loss: production, staging, telemetry and GlitchTip share the Coolify host (D-009, D-013, D-023) | L / H | PITR backups with off-site B2 copies (D-019), monthly restore drill, external uptime checker (D-022); RPO 5 min / RTO 2 h; staging resource limits | Drill report |
+| R-12 | Unsigned desktop builds (D-016): Gatekeeper/SmartScreen friction and no OS-level proof of origin | M / L | Owner-only distribution via CI artifacts / GitHub Releases with checksums; Tauri updater signature from M1 (`T0.7-10`); signing revisited before any public desktop release | Desktop install issues |
+| R-13 | Prayer times / Hijri dates wrong by minutes or a day | M / M | SPIKE-09 against the official timetable; owner confirmation of Ramadan/Eid; manual offsets | SPIKE-09 report |
+| R-14 | Egyptian DST or holiday rule changes at short notice | M / L | tzdata currency check in CI (`T0.6-11`); built-in holiday list with owner-confirmed decree moves (D-041) | CI warning |
+| R-15 | Ramadan lite misses Ramadan 1449 (~28 Jan 2028, verify) because velocity is lower than hoped | M / M | Slice tagged M1 with the 2027-12-29 live date as the binding constraint ([§ Ramadan lite](#ramadan-lite-d-040)); it needs only M1 features; checked at every forecast; prayer anchors exist from M1 | Forecast at each milestone exit |
+| R-16 | Public AGPL repo leaks a secret (incl. Coolify API tokens, D-009) or private eval data (D-028) | L / H | gitleaks hook + CI + GitHub push protection; eval audio only in the private encrypted bucket; masked environment secrets; review checklist | CI |
 | R-17 | Store review delays block mobile fixes | M / M | EAS Update for JS-only fixes; additive API `/v1`; expand/contract migrations | Release log |
+| R-18 | Staging shares the production host (D-023); a staging deploy or migration rehearsal degrades production | M / M | Resource limits on every staging container; load and chaos only on ephemeral CI stacks; separate database, bucket and secrets; latency probe discards overlapping runs | Probe discards, container metrics |
+| R-19 | Dogfood data on phones before SQLCipher (`T0.5-12`, M1) and app lock (D-045) | M / M | Both are checkpoint (a) prerequisites for dogfooding with real data; until then OS file encryption and iOS file protection; no web dogfood on shared computers (web is not encrypted at rest) | `T0.5-12`, `T0.4-12` |
+| R-20 | **No legal review is budgeted (D-055).** Data-protection obligations (Egypt PDPL 151/2020 and its executive regulations, third-party data, cross-border transfer to AI processors) could be discovered late or misread | M / H | The privacy design is relied on: no-training and ZDR providers for third-party content (D-027), body logging off (D-030), minimal bridge scope (D-058), person erasure (D-053), recording-consent warning (D-054); `T0.10-10` self-assessment spike in M3; processor register and data map before M4; revisit before SaaS (D-002) | `T0.10-10` report |
+| R-21 | M0 breadth (six platforms, full ops, staging; D-013) delays the first usable capture loop | H / M | Parallel streams from day one; M0 is scope-boxed, not time-boxed; checkpoint (a) of M1 is the first dogfood point; velocity from M0 drives the forecast | M0 points per week |
+| R-22 | The $15/month CI eval budget (D-029) leaves PRs with smoke-only evidence | M / M | Full affected slice is a release gate (06-quality §3); `eval-pending` labels block the release tag; cached responses for unchanged inputs; a release whose run does not fit waits (O-AI-10 pending) | Budget-limited reports |
+| R-23 | **SaaS-later exposure:** a second user or tenant is enabled before workspace-membership RLS, per-user checks, Google verification, desktop signing or the PowerSync licence check (D-002, D-016, D-021, D-068) | L / H | [§ SaaS readiness gate](#saas-readiness-gate-d-002) S1–S8 must all pass first; only the owner bootstrap creates users until then (`T0.4` tests refuse other sign-ups) | Gate checklist |
+| R-24 | Ops spend with real models (production probe, smoke, staging demos) is outside the tenant cap; uncapped, a probe campaign could exhaust the prod key's $75 backstop and stop capture (D-026) | M / H | Separate ops and staging OpenRouter keys and an `ai_budgets` row for the synthetic tenant (`T0.8-18`); routine probe ≤ 10 runs/night, 120-run campaigns only for sign-off (06-quality §2.7, §2.7.1); cap value O-Q03 | Ops line on the cost dashboard |
+| R-25 | Security issues in surfaces that ship before the M7 repo review: agent with tools (M2), webhooks, the unofficial bridge holding a full WhatsApp session, meeting recordings (M4) | M / H | M2 exit 8 agent threat model; M4 entry/exit channels threat model; 06-quality §10.2 #8 per-feature boundary check; probe credential scoped (`T0.4-16`); out-of-band security alerts (06-quality §8.3) | Threat-model findings open |
 
 ## Spikes to run first
 
 Order matters: spikes that can invalidate an architecture decision run in week 1; spikes needed by M1 run during M0.
-Each spike is time-boxed to its size (S ≤ 1 day, M 2–4 days) and ends with a short written result
+Each spike is time-boxed to its size (S ≤ 1 day, M 2–4 days of the README bands) and ends with a short written result
 (`docs/spikes/SPIKE-xx.md`): question, method, numbers, decision, follow-up tasks.
 
 | Order | Spike | Why first | Needed by |
 |---|---|---|---|
-| 1 | SPIKE-01 PowerSync on Android + web (iOS leg if O-R02 includes it; Tauri ×3 + desktop SQLCipher before M5) | Can invalidate ADR-03; largest blast radius | M0 |
-| 2 | SPIKE-03 Better Auth (tenant-scoped, magic link; passkeys before M2, Tauri OAuth before M5) | Auth is on the M0 critical path | M0 |
+| 1 | SPIKE-01 PowerSync on iOS, Android, web and Tauri ×3, incl. desktop SQLCipher | Can invalidate ADR-03; largest blast radius (D-013) | M0 |
+| 2 | SPIKE-03 Better Auth (tenant-scoped, magic link, passkeys on `dawwen.toctive.com`, Tauri OAuth) | Auth is on the M0 critical path | M0 |
 | 3 | SPIKE-13 RLS with Drizzle (`SET LOCAL`, pooling) | Correctness of tenancy (D-002) | M0 |
-| 4 | SPIKE-02 PowerSync self-host | Ops model, re-sync after storage loss | M0 |
-| 5 | SPIKE-07 Object storage | Unblocks O-A01 and uploads | M0 |
-| 6 | 03-ai verifications `T2.1-91`, `T2.1-92`, `T2.3-90`, `T3.4-90`, `T0.8-90` | Model ids, pricing, schemas, ZDR, spend limits | M0 |
-| 7 | Q-03 Maestro on Expo dev/preview builds | Android E2E shape | M1a |
-| 8 | SPIKE-05 Background upload & crash-safe recording | Principle 2 | M1a |
-| 9 | SPIKE-06 pg-boss latency + 60 s note end to end | NFR feasibility, VPS sizing | M1a |
-| 9a | Q-04 Device performance measurement harness (reference devices per O-Q02) | M1a exit 2–3 (`T1.4-14`), then the budgets in 06-quality and M1 exit 1 | M1a |
-| 9b | SPIKE-12 part A: iOS App Shortcut / App Intent and app-icon quick actions from Expo (verify) | F1.4 lite | M1a |
-| 10 | SPIKE-09 Prayer times + Hijri in Hermes | Date resolver and reminders | M1 |
-| 11 | SPIKE-08 Arabic search normalization | Search and routing | M1a |
-| 12 | SPIKE-10 Notification matrix | Reminders and undo actions | M1 |
-| 13 | SPIKE-04 Agent loop + streaming on native; `T4.6-01` calendar | M2 | end of M1 |
-| 14 | SPIKE-11 / `T9.2-90`, `T9.3-90`, `T8.4-90`; `T0.10-10` PDPL (verify) | M4 | M3 |
-| 15 | SPIKE-12 (rest) Native extension targets; Q-01 telemetry footprint; Q-02 Tauri E2E driver | M5 | M4 |
+| 4 | SPIKE-02 PowerSync Open Edition self-host as a Coolify service | Ops model, re-sync after storage loss | M0 |
+| 5 | SPIKE-07 Object storage (Garage vs MinIO, D-018) + B2 replication (D-019) | Uploads and backups | M0 |
+| 5a | SPIKE-15 Coolify host and platform: inventory, region, proxy and SSE buffering, API deploys, resource limits | Every M0 deploy and sizing decision (D-009, D-023) | M0 |
+| 5b | SPIKE-14 Email: Resend sending domain, Cloudflare Email Routing (D-020) | Production magic links | M0 |
+| 6 | Q-01 Telemetry stack + GlitchTip + staging footprint on the Coolify server (uses the SPIKE-15 inventory) | All on one host from M0 | M0 |
+| 7 | Q-02 Tauri E2E driver | Desktop shell smoke in M0 | M0 |
+| 8 | 03-ai verifications `T2.1-91`, `T2.1-92`, `T2.3-90`, `T3.4-90`, `T0.8-90` | Model ids, pricing, schemas, ZDR (D-027), spend limits | M0 |
+| 9 | Q-03 Maestro on Expo dev/preview builds (D-074) | Mobile E2E shape | M1 |
+| 10 | SPIKE-05 Background upload & crash-safe recording | Principle 2 | M1 (a) |
+| 11 | SPIKE-06 pg-boss latency + 60 s note end to end | NFR feasibility, server sizing | M1 (a) |
+| 12 | Q-04 Device performance harness on the owner's phones (D-017) | Shortcut latency, budgets, M1 exit 1–2 | M1 (a) |
+| 13 | SPIKE-12 part A: iOS App Shortcut / App Intent, quick actions, Google Assistant shortcut (verify) | F1.4 lite (D-066, D-067) | M1 (a) |
+| 14 | SPIKE-08 Arabic search normalization | Search and routing | M1 (a) |
+| 15 | SPIKE-09 Prayer times + Hijri in Hermes | Date resolver, reminders, Ramadan lite date | M1 |
+| 16 | SPIKE-10 Notification matrix | Reminders and undo actions | M1 |
+| 17 | SPIKE-04 Agent loop + streaming on native; `T4.6-01` calendar | M2 | end of M1 |
+| 18 | SPIKE-11 / `T9.2-12`, `T9.3-11`, `T8.4-15`; `T0.10-10` PDPL (verify) | M4 | M3 |
+| 19 | SPIKE-12 (rest) Native extension targets; CarPlay/Android Auto approval path (D-066) | M5 | M4 |
 
 ## Consistency of task milestones with dependency order
 
-The full check and its findings (C-1…C-10: desktop-tray dependencies in M2–M4 tasks, `T9.1-01`/`T9.1-04` ordering,
-calendar on the M2 plan path, week-start mismatch, duplicated Hijri computation, incomplete Milestone lines,
-SPIKE-13 missing from `T0.4-03`'s dependencies, email provider for M0 magic links, re-baseline moves and proposed
-tasks not yet in the specs) and C-11…C-18 from cycle 2 (M1a closure, the `T0.5-11` correction, the single palette
-owner, AC milestone tags, naming, onboarding and entry-point repoints, the meeting slice size) are in
-[04-features § Consistency findings](04-features.md#consistency-findings), re-run for review cycle 2 with M1a as
-an ordinal level between M0 and M1. The roadmap above assumes the fixes for C-1, C-2, C-3, C-11, C-13 and the
-re-baseline (C-9, C-10); the re-baselined task set has no dependency that points to a later level except C-1
-(`T6.1-12`, `T8.1-07`, `T8.2-08`, `T8.3-09` → F1.8), whose desktop parts are demoed in M5.
+The full check and its findings are in [04-features § Consistency findings](04-features.md#consistency-findings),
+re-run on 2026-12-18 after the epic owners applied the decisions, with `M1a` read as `M1`. Most cycle-1/2 findings
+are applied in the specs. Still open in the specs, with the fix this roadmap assumes (§ Ordering moves): desktop
+shell build and smoke in M0 (C-25); `T2.3-01` (M1) → `T3.4-92` (M2), fixed by the new M1 task `T3.4-93` (C-23);
+`T4.5-02`/`T4.5-16` (M1) → `T5.3-01` (M2), fixed by moving `T5.3-01` to M1 (C-24); and the cycle `T3.1-10` ↔
+`T4.7-08` (C-26). M1 is dependency-closed only once C-23 and C-24 are applied; `plan-lint` (M0 exit 10) enforces it.
 
 ## Open questions raised by this file
 
-Returned to the plan owner for [00-decisions.md](00-decisions.md) → Open (not edited here):
-
-| ID | Question | Options | Recommendation | Blocks |
-|---|---|---|---|---|
-| O-R01 | Build capacity: how many builders (people and/or supervised coding agents), and are milestone dates time-boxed (scope flexes) or scope-boxed (dates flex)? | (a) Solo owner + coding agents, scope-boxed; (b) 2–3 developers, time-boxed per milestone with scope moved to the next milestone; (c) solo, time-boxed | (b) if budget allows; otherwise (a) with the dogfood gates as the only commitments | The target dates in [§ Capacity](#capacity-and-calendar); stream staffing |
-| O-R02 | Accept the thin-slice re-baseline: M0 = web + Android, single production stack, no staging, logs + uptime instead of the telemetry stack; M1a capture & inbox soft gate; iOS timing; Tauri packaging, telemetry stack, Ansible and staging in M5; hard M1 date 2028-04-20 under planning assumption P (recomputed in cycle 2) | (a) Accept as written; (b) accept, but iOS from M0 (adds the Apple account and associated domains to M0 entry, ≈ +10–15 % client work in M0–M1); (c) accept, and cut further to reach M1 sooner (e.g. Android-only until M2, web read-only); (d) keep the spec snapshot ordering (all six targets and full ops in M0) | (a), with iOS added at M1a via EAS if SPIKE-01's iOS leg costs ≤ 2 extra days | M0 scope and entry; every date; the epic owners' milestone edits (04-features C-9, C-10) |
-| O-R03 | Data-protection posture for third-party personal data and cross-border AI processing (Egypt PDPL 151/2020, executive regulations (verify)) | (a) Commission a short legal review after the `T0.10-10` spike, before M4; (b) owner self-assessment from the spike, legal review only before SaaS (D-002); (c) defer everything to SaaS | (a): M4 brings staff/client WhatsApp messages and meeting recordings at scale, and sensitive categories (health, religion) arrive with F3.6/F7.3 | M4 entry (F8.4, F9.4, F9.5); SaaS-later readiness |
+None new. O-R01 was answered by D-011 and D-012, O-R02 by D-013 (thin slice rejected), O-R03 by D-055 (no legal
+review; risk R-20). Open questions raised elsewhere that gate roadmap items (full list with options and interim
+defaults in [04-features § Open owner decisions](04-features.md#open-owner-decisions)): O-A09 (M0 exit 4/5 if the host
+lacks headroom), O-E1-05 (FAB long-press, M1 checkpoint (a)), O-Q03 (ops spend cap, M1 exit 1), O-AI-10 (release
+timing when an eval run exceeds the month), O-E9-05 (M4 entry). Raising the SaaS readiness gate is itself a future
+owner decision (D-002).

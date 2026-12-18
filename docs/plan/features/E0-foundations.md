@@ -1,23 +1,42 @@
 # E0 Foundations
 
 Everything the product features stand on: the monorepo, the design system with first-class RTL, Arabic/English
-i18n, multi-tenant auth, local-first sync, the single-VPS infrastructure, CI/CD and releases for six platforms,
-observability with AI cost tracking, the settings and model-configuration UI, and data export/deletion.
+i18n, multi-tenant auth, local-first sync, the infrastructure on the owner's Coolify server, CI/CD and releases
+for six platforms, observability with AI cost tracking, the settings and model-configuration UI, and data
+export/import/deletion.
 
 Binding inputs: D-002 (multi-tenant from day one, single user), D-003 (pnpm + Turborepo, Expo for iOS/Android/web,
 Tauri for desktop), D-004 (Hono + Postgres + Drizzle + local-first sync + S3 audio), D-005 (OpenRouter + per-task
-registry), D-006 (public AGPL repo, no secrets), D-007 (ar/en, RTL, runtime switch), D-009 (one VPS, Compose, Caddy).
-Engineering decisions already made in [02-architecture](../02-architecture.md) (ADR-01…ADR-14) are not re-opened
+registry), D-006 (public AGPL repo, no secrets), D-007 (ar/en, RTL, runtime switch), D-009 (owner's existing
+**Coolify** server; services in one Docker Compose file deployed as a Coolify resource; Coolify's proxy terminates
+TLS; Coolify API credentials are secrets and never appear in the repo, docs or CI logs). Owner decisions of
+2026-12-18 applied in this file: D-011 (owner + AI coding agents build; sizes are relative), D-012 (scope-boxed
+milestones), **D-013 (all platforms and the full observability stack from M0; the cycle-1 thin-slice re-baseline
+is rejected, so E0 keeps its spec milestones)**, D-014 (domain `dawwen.toctive.com`), D-015 (store accounts as the
+Toctive organization), D-016 (desktop builds unsigned for now), D-017 (owner's iPhone and Android phone are the
+reference devices), D-018 (self-hosted S3-compatible storage), D-019 (Backblaze B2 off-site backups), D-020 (Resend
+out, Cloudflare Email Routing in), D-021 (PowerSync Open Edition), D-022 (self-hosted GlitchTip + external uptime),
+D-023 (staging = separate Coolify project on the same server; load/chaos only on ephemeral CI stacks), D-026 ($50
+monthly AI cap), D-027 (no-training providers; third-party content only to ZDR providers), D-030 (body logging
+off by default), D-036…D-038 (Saturday week start, Fajr day rollover, religious features on for the owner),
+D-043…D-047 (notification content and volume, app lock on, retention defaults), D-052/D-053 (people facts and
+erasure), D-055 (no legal review), D-060…D-062 (fonts, tone, Western digits), D-064 (onboarding owned by F4.7),
+D-069 (import formats), D-071 (progress tracker), D-072 (sync uploads are commands), D-074 (mobile E2E builds).
+Engineering decisions already made in [02-architecture](../02-architecture.md) (ADR-01…ADR-15) are not re-opened
 here; these specs turn them into buildable work. Where 02-architecture and [03-ai](../03-ai.md) disagree on a
 name, 02-architecture wins (03-ai §0 note) and the mismatch is called out.
 
-Epic exit (M0): a signed-in owner can create a row offline on iOS, Android, web and desktop (dev build), see it
-sync to Postgres and back to another device, with RLS enforced, traces visible, backups running, and every screen
-rendering correctly in Arabic (RTL) and English (LTR).
+Epic exit (M0, D-013): a signed-in owner can create a row offline on iOS, Android, web and desktop (Windows, macOS,
+Linux dev/unsigned builds), see it sync to Postgres and back to another device, with RLS enforced, traces, metrics,
+logs and error reports visible in the self-hosted stack (D-022), production and staging deployed as Coolify
+projects (D-023), backups to B2 running (D-019), and every screen rendering correctly in Arabic (RTL) and English
+(LTR).
 
-Task-ID note: suffixes `-90`…`-99` are reserved for 03-ai (e.g. `T0.9-90`); this file uses `-01`…`-89`.
-Provisional open-question IDs `O-E0-xx` are returned to the plan owner for `00-decisions.md`; `O-A0x` are the
-items proposed in 02-architecture §11; "03-ai Q<n>" refers to 03-ai §10.
+First run (onboarding) is owned by **F4.7** (D-064); E0 features register their settings steps there
+(`registerSetupStep`) and never build their own onboarding screens.
+
+Task-ID note: suffixes `-90`…`-99` are reserved for 03-ai (e.g. `T0.9-90`); this file uses `-01`…`-89`. Former
+provisional ids (`O-E0-xx`, `O-A0x`, "03-ai Q<n>") are now answered; each is cited by its `D-xxx` id below.
 
 ---
 
@@ -46,12 +65,19 @@ one-command dev environment, ready for public AGPL contribution.
   vars. `.env.example` files are generated from the schemas; CI fails on drift. No real values ever.
 - Every source file carries `SPDX-License-Identifier: AGPL-3.0-only`; CI checks headers. Dependency licences are
   checked against an allow-list compatible with AGPL-3.0 (MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, AGPL, GPL-3.0,
-  OFL for fonts); PowerSync's service is a separate container, not a linked dependency (O-A06); its client SDK
-  licence is checked like any other (verify).
+  OFL for fonts); PowerSync Open Edition (FSL, accepted by D-021) runs as a separate container, not a linked
+  dependency; its client SDK licence is checked like any other (verify).
 - `AI_FAKE=1` (default in dev and CI) swaps OpenRouter/STT/TTS with deterministic fakes from `packages/testing`
   that return fixture outputs keyed by input hash, including Arabic fixtures.
 - Seed: `pnpm db:seed` creates one tenant, the owner, three workspaces ("مطعم زايد", "Toctive", "شخصي"), people
-  with Arabic/Franco names, and items with Egyptian date phrases, so every screen has realistic RTL content.
+  with Arabic/Franco names, and items with Egyptian date phrases, so every screen has realistic RTL content. The
+  seed tenant and the demo tenant are flagged `tenants.synthetic=true` (`T0.4-14`).
+- **Built by the owner with AI coding agents (D-011).** The repo carries an `AGENTS.md` (conventions, boundaries,
+  test commands, "never commit secrets", how to tick tasks) and the plan's task IDs are used in branch names and PR
+  titles. Progress is tracked per D-071: `docs/plan/status.json` (tracked) holds task statuses, `progress.html` is
+  generated from the plan files + `status.json` by `docs/plan/tools/build_progress.py`, and coding agents set a
+  task to `done` in `status.json` in the same PR that finishes it. CI runs the generator's `--check` mode and
+  `plan-lint` (`T0.1-11`).
 
 **Data.** None beyond tooling; seeds write `tenants`, `users`, `user_settings`, `workspaces`, `people`,
 `person_workspaces`, `projects`, `items`.
@@ -73,6 +99,8 @@ one-command dev environment, ready for public AGPL contribution.
    it, and CI's gitleaks job also fails if the hook was skipped.
 4. Given a missing required env var, when `apps/api` boots, then it exits non-zero listing the var name.
 5. Given a new dependency with a licence outside the allow-list, when CI runs, then the licence job fails.
+6. Given a PR that marks a task `done` in `status.json` with an id that no task table defines, when CI runs, then the
+   progress check fails naming the id; given a valid change, `progress.html` regenerates without drift (D-071).
 
 **Tests.** Unit: env schema parsing, licence/header checkers. Integration: boundary-rule fixtures (expected
 failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. Eval: none.
@@ -96,6 +124,8 @@ failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. 
 | T0.1-08 | `pnpm dev` orchestration (Compose dev profile + turbo dev), `pnpm db:seed` with Egyptian/Arabic seed data, `docs/dev-setup.md` | M | T0.1-06, T0.6-02 | M0 |
 | T0.1-09 | Community files: CONTRIBUTING, SECURITY.md (disclosure address), CODE_OF_CONDUCT, issue/PR templates, CODEOWNERS | S | T0.1-01 | M0 |
 | T0.1-10 | Renovate config (grouping, patch automerge for devDeps) and AGPL-compatible licence allow-list job | S | T0.1-01 | M0 |
+| T0.1-11 | `plan-lint` (04-features § Proposed tasks): parse every task table (features/*.md + 03-ai §9), check ids (unique, retired rows ignored), size bands, unresolved deps, cycles and cross-milestone dependencies; regenerate the 04 totals, 05 milestone summary and `progress.html`; CI fails on drift for changes under `docs/plan/**` | S | T0.1-01 | M0 |
+| T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md` rule "set the task to `done` in `status.json` in the finishing PR", PR-template task-id field | S | T0.1-11, T0.1-09 | M0 |
 
 ---
 
@@ -127,11 +157,13 @@ desktop.
   undo/redo arrows, reply, list indent, "send"); non-directional never mirror (play/pause, check, clock, mic,
   search, media timeline, brand logos). Progress bars and sliders fill from the start edge, except media/audio
   timelines which stay LTR (platform convention for time).
-- **Typography.** One Arabic and one Latin family with matching x-height/weights (choice: O-E0-04), loaded with
-  `expo-font`, subset and `font-display: swap` on web. Arabic text styles use +15–25 % line height vs Latin, no
+- **Typography (D-060).** **IBM Plex Sans Arabic** for Arabic and **IBM Plex Sans** for Latin (both OFL), loaded
+  with `expo-font`, subset and `font-display: swap` on web, with a system fallback stack (`system-ui`, `Segoe UI`,
+  `Noto Sans Arabic`) so text renders before the fonts arrive. Weights shipped: 400, 500, 600, 700. Arabic text styles use +15–25 % line height vs Latin, no
   letter-spacing (breaks joining), no synthetic italic for Arabic (emphasis = weight or color), minimum 15 pt body
   for Arabic. Harakat (تشكيل) must not clip (line-height tests). Numerals follow `user_settings.numerals`
-  (`arab` → ٠١٢٣, `latn` → 0123) via the i18n formatter, never hard-coded.
+  (default **`latn` → 0123 in the Arabic UI too, D-062**; `arab` → ٠١٢٣ is the opt-in) via the i18n formatter, never
+  hard-coded.
 - **Tokens.** Semantic color tokens (surface, text, muted, border, accent, danger, warning, success, focus) for
   light, dark and high-contrast; spacing 4-pt scale; radii; elevation; motion durations with reduced-motion
   variants. Exported as TS objects for RN and CSS variables for web.
@@ -140,22 +172,42 @@ desktop.
   an icon or label (color-blind safety). Workspace `icon` from a curated icon set.
 - **Theme.** Light / dark / system, persisted per user (proposed column `user_settings.theme`, see Data).
 - **Components** (all RTL-aware, ar/en labels, accessibility props mandatory): Text, Button, IconButton, TextField,
-  TextArea (auto-direction per paragraph), Sheet, Dialog, Toast (with an optional **Undo** action, 6 s default),
+  TextArea (auto-direction per paragraph), Sheet, Dialog, Toast (with optional actions, see **Toast rules** below),
   Chip, Badge, Avatar (Arabic initials take the first letter of the first two words, e.g. "حسن علي" → "ح ع"),
   ListItem (swipe actions mirrored in RTL), Skeleton, EmptyState, Tabs, SegmentedControl, Menu, DateTimePicker
-  (Gregorian primary with Hijri secondary label, week starting Saturday for `ar-EG` (verify CLDR) and configurable,
-  weekend days shaded from `user_settings.weekend_days`), WorkspacePill, PriorityIcon (1–4), StatusIcon,
+  (Gregorian primary with Hijri secondary label, week starting on `time_prefs.week_start`, default Saturday for every
+  locale (D-036, not taken from CLDR), weekend days shaded from `time_prefs.weekend_days`), WorkspacePill, PriorityIcon (1–4), StatusIcon,
   ProgressRing, and capture primitives (RecordButton, Waveform, RecordingTimer, CaptureStatusBadge) used by E1.
+  Default component labels follow the D-061 tone (light Egyptian for conversational microcopy, clear MSA for precise
+  labels and settings).
+- **Toast rules (one implementation for every feature; F1.1 save toast, F2.7 result toast, undo toasts).**
+  (1) *Timing:* visible **8 s** by default (same as F2.7 Behavior 3b); the timer pauses while the toast is hovered,
+  focused or touched and restarts on leave; with VoiceOver/TalkBack or a desktop screen reader active it does not
+  auto-dismiss (closed by its close button, Esc or navigation; WCAG 2.2.1); announced once as a polite live region,
+  never steals focus. (2) *Queue:* one toast at a time, per window; a newer toast replaces the visible one at once
+  (no stacking, no backlog replay). Replaced or expired capture toasts stay reachable through "اتسجّل مؤخراً"
+  (F2.7 Behavior 3a), so a replaced action is never lost. (3) *Placement:* bottom, above the tab bar, and offset
+  above the FAB inset that the F4.7 shell exposes (`T4.7-02`) so a toast never covers the record button or its capture-menu
+  chevron; mirrored in RTL; on web/desktop bottom-end of the content pane, clear of the sidebar record button.
+  (4) *Labels:* an action label says what it does; a destructive action is never labelled "تراجع / Undo" (F1.1
+  uses "احذف التسجيل / Delete recording"; "تراجع" is reserved for non-destructive reversal).
 - **Accessibility (NFR WCAG 2.2 AA).** Hit targets ≥ 44×44 pt (iOS) / 48×48 dp (Android) / 24×24 CSS px minimum
   with spacing on web; `accessibilityLabel` required by component types; dynamic type up to 200 % with layouts that
   wrap (not truncate) key text; visible focus ring on web/desktop; full keyboard navigation on web/desktop;
   reduced motion respected.
 - **Platform fit.** Same components on all platforms (react-native-web on web/desktop). Desktop/web get hover
   states, right-click menus where the Menu component exists, and wider two-pane layouts via a breakpoint hook.
+- **Keyboard shortcuts** are declared only through the F4.7 registry (`core/shell/shortcuts`, `T4.7-15`); no
+  component binds keys itself. `packages/ui` provides the key-matching helper the registry uses: bindings match
+  `KeyboardEvent.code` (physical key), not `key`, so letter shortcuts work with the Arabic layout active, and each
+  binding declares its platform scope (`web` / `desktop`). Web bindings must avoid browser-reserved combinations
+  (e.g. `Ctrl+Shift+N` new incognito window, `Ctrl+Shift+R` hard reload, `Ctrl+1…9` tab switching in Chromium and
+  Firefox (verify which can be intercepted)); the helper ships the reserved list that the registry's CI conflict test
+  checks (`T0.2-15`).
 
-**Data.** `user_settings.numerals` (read). **Proposed addition to 02-architecture §2.2:** `user_settings.theme`
-(`light`/`dark`/`system`, default `system`) and `user_settings.week_start` (smallint, default 6 = Saturday).
-`workspaces.color`, `workspaces.icon` constrained to token names.
+**Data.** `user_settings.numerals` (scalar, default `latn`, D-062), `user_settings.theme` (scalar, default
+`system`), `user_settings.time_prefs.week_start` (default 6 = Saturday, D-036) and `time_prefs.weekend_days` (02
+§2.14.2; merged, no longer proposed). `workspaces.color`, `workspaces.icon` constrained to token names.
 
 **AI.** None.
 
@@ -176,10 +228,16 @@ desktop.
 3. Given a mixed string "اجتماع مع Ahmed الساعة 3:30", when rendered, then the time and the Latin name appear in
    logical order (verified by an automated text-order assertion on web and a snapshot on native).
 4. Given each of the 12 workspace accents in light and dark, when the contrast checker runs, then all pass AA.
-5. Given the OS text size at 200 %, when Home, Inbox and capture screens render, then no primary text is truncated
+5. Given the OS text size at 200 %, when Today, Inbox and capture screens render, then no primary text is truncated
    and no control overlaps (visual test).
 6. Given the language is switched from English to Arabic, then direction, fonts and numerals update and the current
    route is restored after reload in < 2 s.
+7. Given a fresh install with the UI in Arabic, when a date and an amount render, then they use Western digits
+   (0–9) and IBM Plex Sans Arabic; after switching `numerals` to `arab` they render ٠–٩ (D-060, D-062).
+8. (M1) Given three captures saved within 3 s (save toast, then a result toast arriving between them), in ar and in en,
+   then exactly one toast is visible at any time, the newest one, positioned above the FAB inset with the FAB and its
+   chevron fully visible and tappable (visual snapshot per locale); the toast stays 8 s, pauses while touched, does not
+   auto-dismiss with a screen reader on, and the replaced captures are listed in "اتسجّل مؤخراً".
 
 **Tests.** Unit: bidi helper (first-strong detection, isolate wrapping), mirror table, contrast calculator, token
 export. Integration: Storybook interaction tests. E2E: Playwright visual regression for every story × {ar, en} ×
@@ -190,17 +248,17 @@ stories. Eval: none.
 
 **Milestone.** M0 (capture primitives and DateTimePicker M1).
 
-**Open questions.** O-E0-04 (typeface). O-E0-05 (UI copy register) affects component default labels.
+**Open questions.** None. Typeface decided by D-060, copy tone by D-061, numerals by D-062.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.2-01 | Spike: runtime RTL switching on iOS/Android (`forceRTL` + reload vs per-root `direction`), Expo web and Tauri; navigation, gestures, lists, inputs; note in `research/` | S | T0.1-04 | M0 |
-| T0.2-02 | Typeface test page: candidates from O-E0-04 with dialect text, harakat, numerals, mixed bidi; line-height calibration; OFL check; font loading + subsetting | S | T0.1-04 | M0 |
+| T0.2-02 | IBM Plex Sans Arabic + IBM Plex Sans integration (D-060): test page with dialect text, harakat, both digit sets, mixed bidi; line-height calibration; OFL notice; font loading, subsetting and fallback stack | S | T0.1-04 | M0 |
 | T0.2-03 | Design tokens (semantic colors light/dark/high-contrast, spacing, radii, per-script type scale, motion, elevation) exported to TS and CSS variables | M | T0.2-02 | M0 |
 | T0.2-04 | 12 workspace accent tokens with automated AA contrast checks and text-on-accent selection; curated workspace icon set | S | T0.2-03 | M0 |
 | T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction, icon mirror map, lint rule banning physical styles | M | T0.2-01 | M0 |
-| T0.2-06 | Components batch 1: Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, Toast with Undo, Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
+| T0.2-06 | Components batch 1: Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, Toast (Toast rules: 8 s with pause and screen-reader no-auto-dismiss, one-at-a-time queue where newer replaces older, placement above the FAB inset; AC 8 snapshot with 3 rapid captures in ar/en), Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
 | T0.2-07 | Components batch 2: Tabs, SegmentedControl, Menu, WorkspacePill, PriorityIcon, StatusIcon, ProgressRing | M | T0.2-06 | M0 |
 | T0.2-08 | DateTimePicker: Gregorian + Hijri secondary label, configurable week start (Sat default for ar-EG), weekend shading, 12 h with ص/م | M | T0.2-06, T0.3-05 | M1 |
 | T0.2-09 | Capture primitives: RecordButton (hold/toggle/locked states, < 150 ms press feedback, haptics), Waveform (live level), RecordingTimer, CaptureStatusBadge | M | T0.2-06 | M1 |
@@ -209,6 +267,7 @@ stories. Eval: none.
 | T0.2-12 | Storybook for `packages/ui` (web) with ar/en × light/dark toolbar; Playwright visual regression + axe in CI | M | T0.2-06, T0.7-01 | M0 |
 | T0.2-13 | Native screenshot tests (Maestro) of key screens in RTL and LTR on iOS and Android | S | T0.2-12, T0.7-03 | M1 |
 | T0.2-14 | `docs/design-system.md`: RTL rules, bidi handling, icon mirroring table, typography rules, accent usage | S | T0.2-07 | M0 |
+| T0.2-15 | Key-matching helper for the F4.7 shortcut registry: `KeyboardEvent.code` matching under Arabic/English layouts, platform scope (web/desktop), browser-reserved combination list + unit tests (verify reserved list per browser) | S | T0.2-11 | M0 |
 
 ---
 
@@ -220,7 +279,7 @@ error is localized on client and server, switchable at runtime, with Egyptian co
 **User stories.**
 - As the owner, I switch between Arabic and English at any time and everything, including notifications and
   emails, follows, so that I can use whichever language fits the moment.
-- As the owner, dates read the way Egyptians say them ("بكرة الساعة ٣ العصر", "الخميس ١٩ ديسمبر") and amounts show
+- As the owner, dates read the way Egyptians say them ("بكرة الساعة 3 العصر", "الخميس 19 ديسمبر") and amounts show
   in جنيه, so that nothing feels foreign.
 
 **Behavior.**
@@ -230,20 +289,36 @@ error is localized on client and server, switchable at runtime, with Egyptian co
   by FormatJS polyfills loaded only when feature detection fails (verify Hermes coverage; shares SPIKE-09).
 - **Catalogs.** `packages/i18n/catalogs/{ar,en}/<namespace>.json`; namespaces per feature area. Keys are typed
   (generated `.d.ts`), so `t('capture.saved')` with a wrong key fails typecheck. Arabic plurals must define
-  `zero, one, two, few, many, other` (e.g. "مفيش حاجات", "حاجة واحدة", "حاجتين", "٣ حاجات", "١١ حاجة", "١٠٠ حاجة").
+  `zero, one, two, few, many, other` (e.g. "مفيش حاجات", "حاجة واحدة", "حاجتين", "3 حاجات", "11 حاجة", "100 حاجة").
 - **Locale resolution.** First run: device locale `ar-*` → `ar`, else `en`; the choice is stored in
   `user_settings.locale` (synced) and `devices.locale` (for server-side sends to that device). Formatting locale is
-  `ar-EG` / `en-EG` (Egyptian region: EGP, Africa/Cairo, Sat week start) unless the user changes timezone/region.
+  `ar-EG` / `en-EG` (Egyptian region: EGP, Africa/Cairo, Saturday week start per D-036) unless the user changes
+  timezone/region. Digits default to Western (`numerals='latn'`) in both languages (D-062); FormatJS is always
+  called with an explicit `numberingSystem` so `ar-EG`'s CLDR default (Arabic-Indic) never leaks through.
 - **Formatting module** (`packages/i18n/format`): dates with Egyptian month names (يناير…ديسمبر, as `ar-EG`
   produces), optional Hijri secondary date, 12 h time with ص/م by default (24 h toggle), relative day words
   ("النهارده", "بكرة", "بعد بكرة", "امبارح", "أول امبارح"), durations ("ساعة ونص", "ربع ساعة"), lists
-  ("حسن ومحمد وسارة"), currency (`EGP` → "١٬٥٠٠ ج.م" or "EGP 1,500"), numerals per `user_settings.numerals`.
+  ("حسن ومحمد وسارة"), currency (`EGP` → "1,500 ج.م", or "١٬٥٠٠ ج.م" with `arab`, or "EGP 1,500"), numerals per
+  `user_settings.numerals`. Relative day words use the same logical-day boundary as parsing
+  (`time_prefs.day_rollover`, default **Fajr**, D-037, computed by `core/time`): between midnight and Fajr, a task due
+  on the coming calendar day still reads "بكرة", matching what the owner meant when saying "بكرة" at that hour.
   Parsing of spoken expressions is F2.4, not this module; this module only formats.
 - **Server-side.** Push titles/bodies, emails (magic links, export ready), WhatsApp template variables and agent
   tool previews are rendered with the recipient user's locale. API errors are RFC 9457 with a stable `code`;
   clients translate `code` (catalog `errors`), never display server English.
-- **Copy register.** Arabic UI copy follows the tone guide (O-E0-05; recommended: light Egyptian colloquial for
-  conversational microcopy — "اتسجلت ✓", "مفيش حاجة هنا لسه" — and neutral standard Arabic for settings/legal).
+- **Copy register (D-061).** Arabic UI copy is light Egyptian for conversational text ("اتسجلت ✓", "مفيش حاجة هنا
+  لسه") and clear MSA for precise labels, settings and legal text. The agent persona is «دوّن» and addresses the owner
+  with informal «إنت» by default (D-034); server-rendered agent text reads the form-of-address setting
+  (`ai_prefs.address_form`, F0.9) instead of hard-coding it.
+- **Grammatical gender of the addressee.** Egyptian second-person copy is gendered ("عامل إيه النهارده؟" /
+  "عاملة إيه؟", "تحب أناديك بإيه؟" / "تحبي…"). Every Arabic catalog message that addresses the user in the second
+  person takes a `gender` argument and uses ICU `select` with the branches `m`, `f` and `other`; `other` is a
+  **neutral rephrasing** that avoids gendered verbs and pronouns (e.g. "إزّي يومك؟", "الاسم اللي تحب نناديك بيه")
+  and is used when the setting is unset. The value comes from `user_settings.address_gender` (F0.9; proposed to 02
+  §2.14.2). English messages accept the argument and ignore it. Catalog keys carry a `second_person: true` marker in
+  their metadata; the CI validator (`T0.3-03`) fails a marked Arabic message without all three `select` branches and
+  an Arabic message containing a second-person pattern list (إنت/إنتي/عندك/تحب/عامل…) that is not marked.
+  Server-rendered text (push, email, agent tool previews) passes the recipient's value the same way.
 - **Guards.** Lint rule: no raw string literals in JSX in `apps/mobile` and `packages/ui` (allow-list for
   symbols). Pseudo-locales in dev: `en-XA` (accented, +40 % length) and `ar-XB` (mirrored Latin) to catch
   hard-coded strings and LTR assumptions.
@@ -251,8 +326,9 @@ error is localized on client and server, switchable at runtime, with Egyptian co
   الأحد), time-of-day words, Franco digit map (2→ء/أ, 3→ع, 5→خ, 7→ح, 8→ق/غ, 9→ق/ص), prayer names. Consumed by
   `core/time` (F2.4) and `core/text/normalizeArabic` (SPIKE-08).
 
-**Data.** `user_settings.locale`, `user_settings.numerals`, `user_settings.timezone`, `users.locale`,
-`devices.locale`, `tenants.default_locale`.
+**Data.** `user_settings.locale`, `user_settings.numerals` (default `latn`), `user_settings.timezone`,
+`user_settings.address_gender` (read; proposed, F0.9), `user_settings.time_prefs.day_rollover` (read),
+`users.locale`, `devices.locale`, `tenants.default_locale`.
 
 **AI.** None. (AI outputs carry their own language rules in 03-ai §5.3.)
 
@@ -270,13 +346,20 @@ error is localized on client and server, switchable at runtime, with Egyptian co
 **Acceptance criteria.**
 1. Given a catalog key exists only in `en`, when CI runs, then the parity check fails naming the key.
 2. Given an Arabic plural message missing the `two` category, when CI runs, then validation fails.
-3. Given `numerals='arab'`, when 1500 EGP is formatted in Arabic, then the output is "١٬٥٠٠ ج.م" (exact separator
-   per CLDR, verify); with `latn` it is "1,500 ج.م".
-4. Given locale `ar` and the date 2026-12-19T15:30 Africa/Cairo viewed on 2026-12-18, when formatted relatively,
-   then it reads "بكرة ٣:٣٠ م".
+3. Given default settings (`numerals='latn'`, D-062), when 1500 EGP is formatted in Arabic, then the output is
+   "1,500 ج.م"; with `numerals='arab'` it is "١٬٥٠٠ ج.م" (exact separator per CLDR, verify).
+4. Given locale `ar`, default numerals and the date 2026-12-19T15:30 Africa/Cairo viewed on 2026-12-18, when
+   formatted relatively, then it reads "بكرة 3:30 م".
 5. Given the user switches language, when a server push is sent afterwards, then its title is in the new language.
-6. Given the pseudo-locale `ar-XB`, when the Home screen renders, then no untranslated string or LTR-only layout is
+6. Given the pseudo-locale `ar-XB`, when the Today screen renders, then no untranslated string or LTR-only layout is
    found by the screenshot diff.
+7. Given `day_rollover='fajr'` and the time 2026-12-19T01:30 Africa/Cairo (before Fajr), when an item due
+   2026-12-19 is formatted relatively, then it reads "بكرة"; with `day_rollover='midnight'` it reads "النهارده"
+   (D-037).
+8. Given an Arabic catalog message marked `second_person` without an `f` or `other` branch, or an unmarked Arabic
+   message containing "عامل إيه", when CI runs, then the catalog validator fails naming the key; given
+   `address_gender` `m`, `f` and unset, then the check-in greeting renders the masculine, feminine and neutral
+   variants respectively.
 
 **Tests.** Unit: formatter table tests (≥ 100 cases ar/en: dates, relative days, durations, currency, plurals with
 0/1/2/3/11/100), catalog validators. Integration: server-rendered notification in both locales. E2E: Playwright
@@ -286,21 +369,21 @@ language switch flow; Maestro switch on iOS/Android. Eval: none.
 
 **Milestone.** M0
 
-**Open questions.** O-E0-05 (UI copy register), O-E0-06 (default numerals).
+**Open questions.** None. Copy register decided by D-061, default numerals by D-062, day boundary by D-037.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.3-01 | Set up FormatJS in `packages/i18n` for client and server; Hermes `Intl` feature detection + conditional polyfills (PluralRules ar, DateTimeFormat islamic-umalqura, numberingSystem) | M | T0.1-04 | M0 |
 | T0.3-02 | Catalog structure, namespaces, typed key generation, `t()` API for RN and server, dev missing-key warnings | M | T0.3-01 | M0 |
-| T0.3-03 | CI validators: key parity, ICU syntax, placeholder parity, required Arabic plural categories, unused keys | S | T0.3-02 | M0 |
+| T0.3-03 | CI validators: key parity, ICU syntax, placeholder parity, required Arabic plural categories, unused keys, second-person gender rule (marked Arabic messages need `select` on `gender` with `m`/`f`/`other`; unmarked messages matching the second-person pattern list fail; AC 8) | S | T0.3-02 | M0 |
 | T0.3-04 | Runtime language switch (persist to `user_settings.locale` + `devices.locale`, direction change per T0.2-01, route restore, deferral during recording) | M | T0.3-02, T0.2-01 | M0 |
-| T0.3-05 | Formatting module: Egyptian dates, Hijri secondary, 12 h ص/م, relative day words, durations, lists, EGP currency, numerals setting | M | T0.3-01 | M0 |
+| T0.3-05 | Formatting module: Egyptian dates, Hijri secondary, 12 h ص/م, relative day words on the `day_rollover` boundary (D-037), durations, lists, EGP currency, numerals setting with `latn` default and explicit `numberingSystem` (D-062) | M | T0.3-01 | M0 |
 | T0.3-06 | Server-side i18n: locale-aware rendering for push/email/templates/tool previews, `errors` catalog for RFC 9457 codes | S | T0.3-02 | M0 |
 | T0.3-07 | Pseudo-locales `en-XA` and `ar-XB` + dev toggle | S | T0.3-02 | M0 |
 | T0.3-08 | Lint rule: no raw JSX strings in `apps/mobile` and `packages/ui` | S | T0.1-02 | M0 |
 | T0.3-09 | Egyptian lexicon data scaffold (weekday colloquialisms, time-of-day words, prayer names, Franco digit map) with schema and tests | S | T0.3-01 | M0 |
-| T0.3-10 | Arabic tone guide + glossary (e.g. مهمة vs تاسك, ورشة/مشروع), translation review checklist in `docs/i18n.md` | S | O-E0-05 | M0 |
+| T0.3-10 | Arabic tone guide per D-061 (light Egyptian conversational, MSA for labels/settings/legal; «دوّن» persona and «إنت» default per D-034) + glossary (e.g. مهمة vs تاسك, ورشة/مشروع), translation review checklist in `docs/i18n.md` | S | T0.3-02 | M0 |
 
 ---
 
@@ -320,7 +403,10 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
 - Methods, library, tokens and storage exactly as 02-architecture §4.2: passkeys primary (iOS/Android/web), email
   magic link fallback and desktop, OAuth Google + Apple (Microsoft later); Better Auth if SPIKE-03 passes, else
   `@simplewebauthn/server` + own session module. Desktop signs in via the system browser + PKCE + deep link
-  `dawwen://auth/callback`.
+  `dawwen://auth/callback`. Passkey RP ID, universal/app links and OAuth redirect URIs use the production domain
+  **`dawwen.toctive.com`** (D-014); `dawwen.medisync-solutions.com` only redirects and never serves auth. The Google
+  OAuth client stays in **testing mode** with the owner as the only test user; Google verification starts before
+  SaaS (D-068). Apple sign-in uses the Toctive organization's Apple Developer account (D-015).
 - Access token: 10-min RS256 JWT (`sub`, `tenant_id`, `device_id`, `aud` includes `powersync`), JWKS at
   `/.well-known/jwks.json`, signing keys rotated quarterly with overlap. Refresh: opaque, 60-day sliding, rotated on
   use, reuse → revoke the device's session family.
@@ -328,24 +414,70 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   offline; uploads and sync pause; on reconnect the app refreshes silently. Only an explicit sign-out or a
   server-side revoke ends local access, and sign-out with pending uploads requires confirmation (F1.2). The app
   never wipes local data because a refresh failed for network reasons.
+- **Magic link and code rules.** Production mail is sent through **Resend** (D-020) with the API key in the Coolify
+  environment; dev and CI use a local mail catcher. A link and its 6-digit code share one `auth_verifications` row:
+  TTL **15 min**, single use, code stored only as a hash (like the link token) and compared in constant time; **5
+  wrong codes consume the row** whatever the source IP; at most one active row per email (a new request invalidates
+  the previous one); a per-email limit of 10 failed verifications per hour applies independently of IP.
+  **Code-guessing ceiling.** Hourly limits alone allow ~87,600 guesses a year against a 10^6 code space (≈ 8 %
+  takeover chance per year for an attacker who knows the owner's email), so: (1) **daily cap** — after **20 failed
+  code verifications per email in a rolling 24 h**, code entry for that email is locked for 24 h (the emailed
+  **link** keeps working, because it carries a 256-bit token); the locked response is identical to a wrong code (no
+  oracle). (2) **Request binding** — the request sets an HttpOnly, `SameSite=Strict` pre-auth nonce cookie (native
+  apps and desktop keep the nonce in memory for the sign-in screen); `auth_verifications` stores its hash, and a code
+  is accepted only together with the matching nonce, so a code can only be typed on the browser/device that asked for
+  it (the link is not bound). (3) **Alerts** — the lock, and bursts of magic-link requests (≥ 5 per email in 1 h, the
+  request limit) raise `security_events` (`auth.magic_link_verify_failed`, `rate_limit.exceeded`) and an owner alert by
+  email and push (F0.8), content-free ("حد بيحاول يدخل حسابك بكود — الكود اتقفل 24 ساعة").
+- **OAuth account linking.** An OAuth identity is linked to an existing user only (a) from an already
+  authenticated session ("ربط حساب جوجل"), or (b) at sign-in when the provider asserts `email_verified=true` for the
+  user's verified email. No user is ever auto-created by OAuth while the sign-up mode is `closed`.
 - **Sign-up gate.** `DAWWEN_SIGNUP_MODE=closed|invite|open` (default `closed`). The owner's tenant is created by a
-  CLI (`pnpm dawwen admin:bootstrap --email … --locale ar --timezone Africa/Cairo`); `invite` and `open` exist for
+  CLI (`pnpm dawwen admin:bootstrap --email … --locale ar --timezone Africa/Cairo --address-gender m`); `invite` and `open` exist for
   SaaS-later and are covered by tests but disabled in prod.
 - **Tenancy.** Tables per 02-architecture §2.2; tenant-scoped identity (ADR-06); reserved system tenant for
   pre-resolution magic links. `withTenant(tenantId, fn)` sets `app.tenant_id`/`app.user_id` with `SET LOCAL`; app
   role `dawwen_app` is `NOBYPASSRLS`; a migration helper generates RLS policies and composite FKs; `db:lint` fails CI
   for any table missing `tenant_id`, RLS, or tenant-composite FKs. Workers reject jobs without `tenant_id`.
 - **Associated domains.** Passkeys and universal/app links need `apple-app-site-association` and `assetlinks.json`
-  served by Caddy on the production domain (O-E0-07).
+  under `https://dawwen.toctive.com/.well-known/` (D-014), served by the in-stack `web` container behind the Coolify
+  proxy (F0.6) with `Content-Type: application/json` and no redirect.
 - **Devices.** Each login registers/updates a `devices` row (platform, app_version, locale, push token later). The
-  Devices screen lists them with last-seen time in Cairo time; revoke ends the session family and disables push.
-- **App lock (optional, M3).** Biometric/device-passcode lock with a timeout (immediately / 1 min / 5 min / 15 min);
-  off by default. Capture surfaces (widget, watch, share, hotkey) still save captures while locked but show no data.
-- Rate limits: magic-link requests 5/hour per email and 20/hour per IP; verify endpoints 10/min per IP.
+  Devices screen lists them with last-seen time in Cairo time; revoke ends the session family, sets
+  `devices.disabled_at` and disables push.
+- **Revoke = remote wipe.** A revoked device's next request returns 401 `E_SESSION_REVOKED` with `wipe: true`. The
+  client then deletes the local database, its SQLCipher key, local audio and drafts, the widget/app-group snapshot
+  and any paired watch/share capture credential, and shows "الجهاز ده اتفصل من حسابك". Pending uploads are **not**
+  offered for export on a revoke (the revoker may be the owner reporting theft); they are offered only on a normal
+  sign-out or an expired session (F1.2). `/v1/sync/token` refuses a device with `disabled_at` set, so PowerSync stops
+  streaming within one access-token lifetime (≤ 10 min); whether PowerSync can also close an open stream at once is
+  checked in SPIKE-02 (verify).
+- **App lock (on by default, D-045).** Biometric/device-passcode lock, **on by default**, triggered after **5 min**
+  in the background (choices: immediately / 1 / 5 / 15 min / off). Capture without unlocking stays possible (record
+  button overlay, capture shortcuts, widgets, watch, share, hotkey, car mode) and shows no data: no Inbox, no titles,
+  no agent replies until unlock. Web has no app lock (no OS biometric API); it relies on the session and the
+  browser profile, stated on the privacy page. **Where the setting lives:** the synced default is
+  `user_settings.security_prefs.app_lock` / `app_lock_after_min` (02 §2.14.2; D-045 defaults `true` / 5); a device may
+  override the timeout in a device-local preference ("على الجهاز ده بس"), because a desk-bound desktop and a phone
+  legitimately differ. Effective value = device override ?? synced default; turning the lock **off** on one device is
+  always device-local and never propagates.
+- Rate limits: magic-link requests 5/hour per email and 20/hour per IP; verify endpoints 10/min per IP; failed code
+  verifications 10/hour and 20/24 h per email (code-guessing ceiling above).
+- **Probe machine credential (`T0.4-16`, M0; normative text 06-quality §2.7.1).** CI's post-deploy smoke, the
+  rollback drill and the in-worker latency probes authenticate as the synthetic tenant (`T0.4-14`) with an opaque
+  hashed token on a `devices` row with `scope='probe'`, bound to the synthetic tenant and user; route allow-list
+  (health, sync-token issuance, capture create/upload/status, agent turn for `T0.8-17`), 90-day rotation, stored only
+  as a GitHub `production`/`staging` environment secret and in Coolify's env; issue/use/rotate write
+  `security_events`; refused for any `synthetic=false` tenant. Never a static API key, test login or auth bypass.
 - Emails (magic link) are bilingual by user locale; the link opens the app (universal link) or web.
 
-**Data.** `tenants`, `users`, `auth_sessions`, `auth_passkeys`, `auth_identities`, `auth_verifications`,
-`devices`, `user_settings`, `idempotency_keys`, `tenant_secrets` (02-architecture §2.2).
+**Data.** `tenants` (+ **proposed** `synthetic boolean default false`, `T0.4-14`; 06-quality §2.2 and 01 glossary
+rely on it), `users`, `auth_sessions`, `auth_passkeys`, `auth_identities`, `auth_verifications` (+ **proposed**
+`code_hash`, `attempts smallint`, `consumed_at`, `request_nonce_hash` for the code rules above; 02 §2.2 owner to
+merge), a per-email code-lock counter (rate-limiter state, 24 h window), `devices` (`disabled_at`; + **proposed**
+`scope='probe'` for the synthetic-tenant machine credential, `T0.4-16`, 06-quality §2.7.1), `user_settings.security_prefs` (`app_lock`, `app_lock_after_min`: synced defaults, 02 §2.14.2)
+plus a device-local override of the timeout/off switch (not synced), `idempotency_keys`, `tenant_secrets`
+(02-architecture §2.2).
 
 **AI.** None.
 
@@ -371,42 +503,61 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
 5. Given `DAWWEN_SIGNUP_MODE=closed`, when an unknown email requests a magic link, then no email is sent and the
    response is indistinguishable from success (no account enumeration).
 6. Given the owner revokes a device in the Devices screen, when that device next contacts the API, then it is
-   signed out and its push token is disabled.
+   signed out, its push token is disabled, and its local database, audio files, drafts and widget snapshot are gone
+   within that one request cycle; `/v1/sync/token` refuses it (PowerSync stops streaming ≤ 10 min).
+7. Given a magic-link row, when 5 wrong codes are submitted from 5 different IPs, then the row is consumed and the
+   correct code no longer works; a code older than 15 min is refused. Given 20 failed code verifications for one
+   email within 24 h (spread over new rows, under the hourly limits), then the next correct code is refused with the
+   same response as a wrong one for 24 h while that row's link still signs in, a `security_events` row is written
+   and the owner gets one email and one push alert. Given a correct code submitted without the request's nonce
+   (another browser or device), then it is refused. Given 5 magic-link requests for the owner's email within 1 h,
+   then one burst alert is delivered.
+8. Given the signup mode is `closed` and a Google sign-in for an unknown email, then no user is created; given a
+   Google identity whose `email_verified=false` matches the owner's email, then it is not linked.
+9. Given a fresh install on iOS or Android, when the app has been in the background for 5 min, then reopening it asks
+   for biometrics/passcode, while the record button overlay and capture shortcuts still record without unlocking and
+   show no data (D-045).
 
 **Tests.** Unit: token issuing/validation, rotation/reuse logic with fake clock, rate limiter. Integration: RLS
 tests per table with two tenants on Testcontainers, cross-tenant fuzz across all routes, Better Auth adapter mapping.
 E2E: Playwright magic-link sign-in (mail catcher), passkey with virtual authenticator (Chromium CDP), Maestro sign-in
 on iOS/Android; manual desktop deep-link check on 3 OSes. Eval: none.
 
-**Dependencies.** F0.1, F0.3, F0.6 (Postgres, Caddy, domain). Email provider O-A03 for production magic links.
+**Dependencies.** F0.1, F0.3, F0.6 (Postgres, Coolify proxy, `web` container, domain per D-014). Resend (D-020)
+for production magic links, after SPIKE-14 (`T0.4-15`, M0), which also checks whether `toctive.com` is on Cloudflare
+DNS so the O-A10 trigger (02 §11) surfaces in M0, not in M5.
 
-**Milestone.** M0 (app lock M3).
+**Milestone.** M0 (OAuth, devices screen and app lock M1).
 
-**Open questions.** O-A03 (email provider), O-E0-07 (domain, for passkeys/universal links).
+**Open questions.** None. Email provider decided by D-020, domain by D-014, app-lock default by D-045.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.4-01 | Run SPIKE-03 (Better Auth with tenant-scoped users, passkeys iOS/Android/web, magic link, OAuth system browser + Tauri deep link); go/no-go note | M | T0.1-04 | M0 |
 | T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. proposed `theme`, `week_start`), system tenant row | M | T0.1-04 | M0 |
-| T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 checks folded in | M | T0.4-02 | M0 |
-| T0.4-04 | Auth API: magic link (+6-digit code), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection and grace, logout, device registration | L | T0.4-01, T0.4-03 | M0 |
-| T0.4-05 | Passkeys register/authenticate; AASA + `assetlinks.json` served by Caddy | M | T0.4-04, T0.6-03 | M0 |
-| T0.4-06 | OAuth Google + Apple, including desktop system-browser PKCE flow and `dawwen://auth/callback` handling in Tauri | M | T0.4-04 | M1 |
-| T0.4-07 | Owner bootstrap CLI and `DAWWEN_SIGNUP_MODE` gate (closed/invite/open) without account enumeration | S | T0.4-04 | M0 |
+| T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 (RLS performance with Drizzle) run inside this task | M | T0.4-02, SPIKE-13 | M0 |
+| T0.4-04 | Auth API: magic link + 6-digit code (15 min TTL, single use, hashed code, 5-attempt consume, per-email failure limits 10/h and 20/24 h with a 24 h code lock that leaves the link working, request-nonce binding of code entry, lock and request-burst `security_events` + owner alert, one active row), production transport via Resend (D-020; mail catcher in dev/CI), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection and grace, logout, device registration | L | T0.4-01, T0.4-03, T0.4-15 | M0 |
+| T0.4-05 | Passkeys register/authenticate with RP ID `dawwen.toctive.com` (D-014); AASA + `assetlinks.json` served by the `web` container | M | T0.4-04, T0.6-03 | M0 |
+| T0.4-06 | OAuth Google (client in testing mode, owner as test user, D-068) + Apple (Toctive account, D-015), linking rules (authenticated session or `email_verified`), desktop system-browser PKCE flow and `dawwen://auth/callback` handling in Tauri | M | T0.4-04 | M1 |
+| T0.4-07 | Owner bootstrap CLI (`--email`, `--locale`, `--timezone`, `--address-gender m`) and `DAWWEN_SIGNUP_MODE` gate (closed/invite/open) without account enumeration | S | T0.4-04 | M0 |
 | T0.4-08 | Client auth (mobile/web/desktop): sign-in screens ar/en, token storage (secure-store, HttpOnly cookie, OS keychain on desktop (verify plugin)), offline-tolerant auth state machine | L | T0.4-04, T0.2-06 | M0 |
-| T0.4-09 | Devices screen: list, current-device badge, revoke; server revoke propagation | S | T0.4-08 | M1 |
+| T0.4-09 | Devices screen: list, current-device badge, revoke; server revoke propagation (`disabled_at`, sync-token refusal) and client remote wipe on `E_SESSION_REVOKED` + `wipe` (DB, SQLCipher key, audio, drafts, widget snapshot, capture credentials) | M | T0.4-08 | M1 |
 | T0.4-10 | Envelope encryption service for `tenant_secrets` (per-row DEK, `DAWWEN_MASTER_KEY`, `key_version` rotation command) | M | T0.4-03 | M0 |
-| T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits, refresh reuse | M | T0.4-04 | M0 |
-| T0.4-12 | Optional app lock (biometrics/passcode, timeout) on iOS/Android/desktop; capture surfaces stay usable | S | T0.4-08 | M3 |
+| T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits incl. the 20/24 h code lock, nonce-less code refusal and burst alert (AC 7), refresh reuse | M | T0.4-04 | M0 |
+| T0.4-12 | App lock on by default (D-045): biometrics/passcode after 5 min in background (setting), on iOS/Android/desktop; capture surfaces record without unlock and show no data | M | T0.4-08 | M1 |
 | T0.4-13 | Docs: `docs/auth.md` (architecture, tokens, RLS rules for new tables) + owner bootstrap runbook | S | T0.4-07 | M0 |
+| T0.4-14 | Synthetic tenant: `tenants.synthetic` column (proposed to 02 §2.2), seed/demo synthetic tenant, usage/cost/budget queries exclude synthetic tenants, `fixtures:record` guard reads the flag (06-quality §2.2) | S | T0.4-02 | M0 |
+| T0.4-15 | Run SPIKE-14 (02 §10.1, D-020): Resend sending domain on `dawwen.toctive.com` (SPF/DKIM/DMARC records, deliverability of an Arabic magic-link mail to Gmail/Outlook), Cloudflare zone check for `toctive.com` (O-A10 trigger) and `in.dawwen.toctive.com` (subdomain catch-all/subaddressing, Email Worker raw-MIME access, size limit, exposed SPF/DKIM/DMARC verdicts, temp-fail semantics when the webhook is down) (verify each); note in `research/` | S | — | M0 |
+| T0.4-16 | Probe machine credential (06-quality §2.7.1; was proposed in 04 as "T0.4-15", renumbered because `T0.4-15` is SPIKE-14): `devices.scope='probe'` (02 §2.2 value to merge) opaque hashed token bound to the synthetic tenant and user, route allow-list (health, sync token, capture create/upload/status, agent turn), 90-day rotation, GitHub environment secret + Coolify env, `security_events` on issue/use/rotate; refusal test for any `synthetic=false` tenant; joins the cross-tenant fuzz suite | S | T0.4-02, T0.4-04, T0.4-14 | M0 |
 
 ---
 
 ## F0.5 Local-first sync
 
 **Goal.** Every read and write works offline on iOS, Android, web and desktop, and converges deterministically with
-Postgres through PowerSync (ADR-03), with all writes validated by our own API and `core` commands.
+Postgres through PowerSync Open Edition (ADR-03, D-021), with every client write uploaded as a `core` command that
+the server re-executes (ADR-15, D-072).
 
 **User stories.**
 - As the owner in a basement parking garage with no signal, I complete tasks and edit notes, and they sync later
@@ -415,27 +566,48 @@ Postgres through PowerSync (ADR-03), with all writes validated by our own API an
   trust the app with my work.
 
 **Behavior.**
-- Shape, write path and the 10 conflict rules are 02-architecture §3.3–§3.4; this feature implements them.
+- Shape, write path and the **14 rules** are 02-architecture §3.3–§3.4 (ADR-15, D-072: clients upload commands, not
+  row CRUD); this feature implements them.
 - **Commands.** All client writes go through `core` commands executed against a `Repo` (PowerSync SQLite on clients,
-  Drizzle on the server; ADR-02). Each command writes its rows **and** one `action_groups` row + N `action_log` rows
-  with `before/after/inverse`, so undo works offline. Clock and id generator (UUIDv7) are injected.
+  Drizzle on the server; ADR-02). On the client a command applies its optimistic row changes **and** inserts one row
+  into the upload-only table `client_commands(id, name, args, client_seq, issued_at, device_id)` in the same local
+  transaction. For offline undo the client keeps its own copy of what it changed in the local-only
+  `local_action_log`; it never writes `action_groups`/`action_log` (rule 13). Clock and id generator (UUIDv7) are
+  injected; every entity a command creates gets its client-generated id, so later commands can reference it.
+- **Command registry = allow-list.** Commands live in `core` with a zod args schema, the tables/columns they may
+  touch and a `clientCallable` flag. Server-owned columns (02 §2.13, e.g. `captures.upload_state`,
+  `captures.processing_state`) are never settable from args. Natural-key tables declare their merge policy in
+  `packages/db/registry.ts` (`deterministic_id` / `upsert_remap` / `reject`, rule 11).
 - **Codegen.** Drizzle tables carry a `synced` annotation (columns, stream, retention window from §2.13);
-  `tools/scripts/codegen-sync` generates the PowerSync client schema, the sync-stream config, the publication SQL
-  and the upload applier's column allow-lists. CI fails on drift; a synced table without a stream entry cannot exist.
-- **Upload applier** (`POST /v1/sync/upload`): one transaction per batch inside `withTenant`; PUT→upsert,
-  PATCH→changed columns only, DELETE→soft delete; allow-list violations dropped and logged; invariant violations
-  rejected per op (batch continues) and the authoritative row flows back; `user_locked_fields` maintained when the
-  user edits pipeline/agent-set fields; replay-safe by client op id.
-- **Local-only tables** (never synced): `local_uploads` (F1.2), `local_drafts` (F1.3), UI state. Implemented with
-  PowerSync local-only tables (verify) or a separate SQLite file.
+  `tools/scripts/codegen-sync` generates the PowerSync client schema (incl. the upload-only `client_commands` table
+  and local-only tables), the sync-stream config and the publication SQL. CI fails on drift; a synced table without
+  a stream entry or registry entry cannot exist.
+- **Command executor** (`POST /v1/sync/upload`, `sync/server/apply.ts`): the connector sends only the
+  `client_commands` op of each local transaction (batches ≤ 50, in `client_seq` order) and discards the row ops,
+  which were the optimistic local effect. The server runs the batch in one transaction inside `withTenant`, each
+  command in its own **savepoint**: it checks `clientCallable` and the args schema, re-executes the same `core`
+  command against Postgres, runs invariants on current state, applies `item_field_locks` (rule 6) and writes
+  `action_groups`/`action_log` itself (`source='ui'`, user and device from the session). Each command gets a
+  `sync_commands` outcome — `applied`, `reconciled` or `rejected` with an `error_code` — plus an `id_remap` for
+  `upsert_remap` merges; later commands in the batch are rewritten through the remap. A command that references an
+  id created by a rejected command is rejected with `E_DEPENDENCY_REJECTED` (rule 14). Replay of a command id returns
+  the stored outcome (rule 10). Outcomes sync down; the client rewrites pending commands and local references from
+  `id_remap` and rolls back optimistic state of rejected commands.
+- **Local-only tables** (never synced): `local_uploads` (F1.2), `local_drafts` (F1.3), `local_action_log`, UI
+  state. Implemented with PowerSync local-only tables (verify) or a separate SQLite file.
 - **Sync status UX.** A small status indicator: synced ✓ / syncing / offline (with count of pending changes) /
   error. Tapping opens details: last successful sync (Cairo time), pending ops, pending uploads (F1.2), "sync now".
   Never blocks interaction. A `sync_rejected` notification is raised only if user-visible data was lost (rule 4).
-- **Recently deleted.** Soft-deleted items/projects/people within 30 days are listed and restorable (restore is a
-  `core` command, undoable); `retention.purge` hard-deletes after 30 days.
+- **Recently deleted.** Soft-deleted items/projects/people **and captures** within 30 days are listed and
+  restorable (restore is a `core` command, undoable); `retention.purge` hard-deletes after 30 days and writes an
+  `item_purge` row to the erasure ledger (F0.10). A deleted capture (F1.1 "احذف التسجيل", `capture.delete`,
+  proposed to 02 §2.5 with `captures.deleted_at`) keeps its audio (local file and server object) until that purge;
+  `capture.restore` brings it back and re-enqueues processing from the first unfinished stage (F1.1 AC 11).
 - **On-device protection.** SQLCipher on iOS/Android if SPIKE-01 confirms PowerSync support (verify); key in
-  `expo-secure-store`. Web: OPFS (not encrypted; stated in privacy docs); `navigator.storage.persist()` requested.
-  Desktop: app data dir with OS file permissions.
+  `expo-secure-store`. Desktop (shipped from M0 per D-013): SQLCipher with the key in the OS keychain (`T0.5-16`,
+  verify Tauri + PowerSync support in SPIKE-01). Web: OPFS (not encrypted; stated in privacy docs);
+  `navigator.storage.persist()` requested. Together with the app lock on by default (D-045) this protects a lost
+  device; a revoked device wipes itself (F0.4).
 - **Multi-workspace.** Streams are per user (all workspaces); workspace filtering is a local query concern, so
   switching business is instant and offline.
 - **Web specifics.** Multiple tabs share one database via PowerSync's web worker setup (verify); Safari may evict
@@ -444,15 +616,22 @@ Postgres through PowerSync (ADR-03), with all writes validated by our own API an
 - **Fallback.** `sync/client` exposes only `useQuery`, `db.write(command)`, `status$` so the engine can be swapped
   to Electric + TanStack DB if SPIKE-01 fails on web/Tauri (02-architecture §3.3).
 
-**Data.** All tables listed as synced in 02-architecture §2.13; `action_groups`, `action_log` (last 7 days synced);
-`capture_events` (rejections logged). Server-side publication `powersync`, storage DB `powersync_storage`.
+**Data.** All tables listed as synced in 02-architecture §2.13; upload-only `client_commands`; `sync_commands`
+(outcomes, `id_remap`, `offline_delay_ms`; synced down to the issuing device); `action_groups`, `action_log`
+(server-written only; last 7 days synced down read-only); local-only `local_action_log`; `item_field_locks`;
+`packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention per table, `T0.5-17`). Server-side
+publication `powersync`, storage DB `powersync_storage`.
 
 **AI.** None.
 
 **Edge cases.**
 - Same item edited on phone (title) and desktop (priority) offline: both changes survive (field-level LWW).
-- Same field edited on both: server arrival order wins; the loser's value stays in `action_log.before` and is
-  recoverable from item history.
+- Same field edited on both: server arrival order wins; the loser's value stays in the server's
+  `action_log.before` and is recoverable from item history.
+- Client creates tag "مورّدين" offline on two devices: the second `tags.create` meets the natural key, the server
+  keeps the first row and returns `id_remap`; the second device rewrites its local references (rule 11).
+- A command uploaded with args setting a server-owned column (old or tampered client): rejected as a whole with
+  `E_SERVER_OWNED`, nothing written; the authoritative row flows back.
 - Delete on one device vs edit on another: delete wins; item restorable from Recently deleted with the edit.
 - Client app version older than the server schema (store review lag): additive migrations only within a release
   window (F0.7); unknown columns are ignored by old clients; removed columns go through expand/contract.
@@ -466,140 +645,215 @@ Postgres through PowerSync (ADR-03), with all writes validated by our own API an
 **Acceptance criteria.**
 1. Given two clients offline, when client A edits `title` and client B edits `priority` of the same item and both
    reconnect, then the server row has both changes and both clients converge within 10 s.
-2. Given a client uploads a PATCH to `captures.processing_state`, then the op is dropped, logged, and the client's
-   value is overwritten by the server's.
-3. Given an op violating a goal-level invariant, then only that op is rejected, the rest of the batch commits.
-4. Given the same upload batch is replayed after a simulated crash between commit and ack, then no duplicate rows or
-   double effects exist.
+2. Given a client uploads a command `captures.setProcessingState` (not `clientCallable`), or a `clientCallable`
+   command whose args set the server-owned `captures.processing_state`, then the command is `rejected`
+   (`E_NOT_CLIENT_CALLABLE` / `E_SERVER_OWNED`), nothing is written, the outcome is in `sync_commands` and the
+   client's optimistic value is replaced by the server's.
+3. Given a batch of 5 commands where the 2nd violates a goal-level invariant and the 4th updates the entity the 2nd
+   created, then the 2nd is rolled back to its savepoint (`rejected`), the 4th is `rejected` with
+   `E_DEPENDENCY_REJECTED`, the 1st, 3rd and 5th commit, and the UI groups the cascade under the root rejection.
+4. Given the same upload batch is replayed after a simulated crash between commit and ack, then every command id
+   returns its stored `sync_commands` outcome and no duplicate rows or double effects exist.
 5. Given a second tenant's rows exist, when the first user's device syncs, then none appear in its local DB (CI).
 6. Given a table is added to Drizzle with `synced` but codegen was not run, when CI runs, then the drift check fails.
 7. Given an item deleted 29 days ago, when the user restores it from Recently deleted, then it returns with its
    tags, people and links, and the restore is undoable.
+8. Given two offline devices each create tag "مورّدين" in the same workspace and then tag an item with it, when both
+   sync, then one tag row exists, the second device's command outcome carries `id_remap`, and both items reference
+   the surviving tag.
+9. Given a client, then no code path inserts into `action_groups`/`action_log` locally (static check + test), and
+   every server `action_groups` row for an uploaded command has `source='ui'` and the session's user and device.
 
-**Tests.** Unit: command framework (action log, inverse generation), applier allow-lists and invariants. Integration:
-`core` command contract suite run against both Repo implementations; conflict matrix (rules 1–10) with two simulated
-clients + a server writer; tenant isolation of sync streams; replay safety. E2E: Maestro airplane-mode edit → sync on
-iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; desktop smoke via tauri-driver on
-Linux/Windows. Performance: 50k-row initial sync benchmark. Eval: none.
+**Tests.** Unit: command framework (registry, args schemas, server-owned column guard, `local_action_log`), merge
+policies, id-remap rewriting of pending commands. Integration: `core` command contract suite run against both Repo
+implementations; conflict matrix (rules 1–14, incl. savepoint isolation, dependent cascade, `upsert_remap`,
+`deterministic_id` and replay) with two simulated clients + a server writer; tenant isolation of sync streams;
+security fuzz over every `clientCallable` command (06-quality §2.1). E2E: Maestro airplane-mode edit → sync on
+iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; desktop smoke with WebdriverIO +
+`@wdio/tauri-service` (06-quality runner, `T0.7-21`). Performance: 50k-row initial sync benchmark. Eval: none.
 
 **Dependencies.** F0.1, F0.4 (JWT/JWKS, RLS), F0.6 (Postgres logical replication, PowerSync service).
 
-**Milestone.** M0
+**Milestone.** M0 (Recently deleted, on-device SQLCipher incl. desktop, sync telemetry M1).
 
-**Open questions.** O-A06 (accept FSL-licensed PowerSync service).
+**Open questions.** None. PowerSync Open Edition accepted by D-021; command uploads by D-072.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.5-01 | Run SPIKE-01 (PowerSync on Expo iOS/Android/web and Tauri macOS/Windows/Linux, offline writes, conflict cases, SQLCipher, 50k-row initial sync) | M | T0.1-04, T0.6-02 | M0 |
 | T0.5-02 | Run SPIKE-02 (self-host config, Postgres bucket storage, sync streams keyed on JWT claims, JWKS, re-sync after storage loss, licence review) | S | T0.6-04 | M0 |
-| T0.5-03 | `core` command framework: injected clock + UUIDv7, `defineCommand` writing `action_groups`/`action_log` with inverse, `Repo` interface, error codes | M | T0.1-04 | M0 |
-| T0.5-04 | Sync codegen: Drizzle `synced` annotations → client schema, sync-stream config, publication SQL, applier allow-lists; CI drift check | M | T0.5-02, T0.4-02 | M0 |
+| T0.5-03 | `core` command framework: injected clock + UUIDv7, `defineCommand` (zod args, declared tables/columns, `clientCallable`), client `client_commands` insert + local-only `local_action_log`, server-side `action_groups`/`action_log` writer (only on the server), `Repo` interface, error codes | M | T0.1-04 | M0 |
+| T0.5-04 | Command registry + sync codegen: Drizzle `synced` annotations → client schema (incl. upload-only `client_commands` and local-only tables), sync-stream config, publication SQL; server-owned column list; CI drift check | M | T0.5-02, T0.4-02 | M0 |
 | T0.5-05 | PowerSync service in Compose: replication role, publication, storage DB, JWKS wiring | S | T0.5-02, T0.6-04 | M0 |
-| T0.5-06 | Upload applier `POST /v1/sync/upload`: per-batch txn with RLS, PUT/PATCH/DELETE semantics, allow-lists, `core` invariants, per-op rejection, `user_locked_fields`, replay safety | L | T0.5-03, T0.5-04, T0.4-03 | M0 |
+| T0.5-06 | Command executor `POST /v1/sync/upload`: per-batch txn with RLS, savepoint per command, `clientCallable` + args check, server-owned column guard, `core` invariants on current state, `item_field_locks`, `sync_commands` outcomes, merge policies + `id_remap`, `E_DEPENDENCY_REJECTED` cascade, replay safety; client side: id-remap rewrite and rollback of rejected optimistic state | L | T0.5-03, T0.5-04, T0.4-03 | M0 |
 | T0.5-07 | `sync/client`: connector (token fetch, upload), `useQuery`, `db.write(command)`, `status$`, Repo implementation on PowerSync SQLite, local-only tables | M | T0.5-03, T0.5-05 | M0 |
 | T0.5-08 | Drizzle Repo implementation + shared command contract test suite against both Repos | M | T0.5-03 | M0 |
-| T0.5-09 | Conflict matrix integration tests (rules 1–10 of 02-architecture §3.4) with two simulated clients and a server writer | M | T0.5-06, T0.5-07 | M0 |
+| T0.5-09 | Conflict matrix integration tests (rules 1–14 of 02-architecture §3.4, incl. id remap and dependent cascade) with two simulated clients and a server writer; security fuzz over every `clientCallable` command | M | T0.5-06, T0.5-07 | M0 |
 | T0.5-10 | Sync status indicator + details sheet (pending ops, last sync, sync now) and `sync_rejected` notification, ar/en | S | T0.5-07, T0.2-06 | M0 |
-| T0.5-11 | Recently deleted screen (restore command, undoable) + `retention.purge` job (30 days) | M | T0.5-07 | M1 |
+| T0.5-11 | Recently deleted screen (items, projects, people and captures; restore command, undoable; capture restore re-enqueues processing with its kept audio) + `retention.purge` job (30 days; deletes capture audio objects and local files, writes `item_purge` ledger rows via `T0.10-19`) | M | T0.5-07, T0.10-19 | M1 |
 | T0.5-12 | On-device protection: SQLCipher on native (per SPIKE-01), key in secure store; `navigator.storage.persist()` + Safari eviction warning on web | M | T0.5-01 | M1 |
 | T0.5-13 | Web/Tauri persistence: OPFS VFS, multi-tab coordination, desktop app-data location | M | T0.5-01, T0.5-07 | M0 |
 | T0.5-14 | Sync telemetry: rejection/conflict counters, initial-sync duration, pending-ops gauge (client events → F0.8) | S | T0.5-06, T0.8-03 | M1 |
-| T0.5-15 | Docs: `docs/sync.md` (write path, conflict rules, "how to add a synced table", fallback plan) | S | T0.5-06 | M0 |
+| T0.5-15 | Docs: `docs/sync.md` (command write path, the 14 rules, "how to add a synced table / a command", fallback plan) | S | T0.5-06 | M0 |
+| T0.5-16 | Desktop SQLCipher with the key in the OS keychain (verify Tauri + PowerSync support; desktop leg of SPIKE-01) | M | T0.5-12, T0.5-01 | M1 |
+| T0.5-17 | Schema registry merge (02 §2.14.4): `packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention row per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (`m`/`f`/NULL) and the groups (`time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …) with D-036/D-037/D-038/D-062 defaults, full enum sets, CI check that every Drizzle table has a registry entry | S | T0.4-02 | M0 |
+| T0.5-18 | Per-tenant feature-flag helper (06-quality §7): flags in a `user_settings` group, read through `core`, default-off for unfinished features, test override | S | T0.5-17 | M0 |
 
 ---
 
-## F0.6 Infra (Docker Compose, Caddy, backups)
+## F0.6 Infra (Coolify, Docker Compose, backups)
 
-**Goal.** One hardened VPS runs prod and staging with Docker Compose behind Caddy (D-009), with point-in-time
-recoverable Postgres, off-site encrypted backups, and restore drills that actually run.
+**Goal.** The owner's existing Coolify server runs production and staging as separate Coolify projects, each one
+Docker Compose resource behind Coolify's proxy (D-009, D-023), with point-in-time recoverable Postgres, encrypted
+off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
 
 **User stories.**
-- As the owner, if the VPS dies I can restore everything (notes, audio, settings) to a new server within 2 hours
+- As the owner, if the server dies I can restore everything (notes, audio, settings) to a new server within 2 hours
   losing at most 5 minutes, so that my second brain is safe.
 - As the developer, deploying is one CI job and staging mirrors prod, so that releases are boring.
 
 **Behavior.**
-- Services, networks, hostnames and sizing per 02-architecture §8.1; environments per §8.5. Provisioning by an
-  Ansible playbook in `infra/ansible/` (SSH keys only, root login off, `ufw` 22/80/443 only, `unattended-upgrades`,
-  `fail2ban`, Docker, chrony, swap, LUKS data volume for Postgres and object store, log rotation).
-- **Caddy:** automatic TLS, HSTS, CSP (no inline scripts except hashed), `X-Content-Type-Options`, Referrer-Policy,
-  `flush_interval -1` on SSE routes, request body limits (API 2 MB; uploads go directly to object storage),
-  immutable caching for hashed web assets and no-cache for `index.html`, `/.well-known/` files for passkeys and
-  app links, `api.`/`sync.`/`app.`/`s3.` hostnames on the production domain (O-E0-07).
+- **Host (D-009).** No provisioning of a new VPS: the stack runs on the owner's existing Coolify server. The former
+  Ansible playbook (`T0.6-01`) is retired. `T0.6-13` audits the host once and records the result in `docs/ops/host.md`
+  (no secrets): Coolify version, proxy type (Traefik or Caddy, verify), CPU/RAM/disk and other workloads already
+  there, SSH key-only login, firewall exposing only 22/80/443, unattended security upgrades, time sync, swap, and the
+  free-RAM headroom required by 02 §8.1.1 (≈ 11 GB for prod + GlitchTip + staging + Coolify + OS, verify). Coolify
+  behaviour this plan relies on (Compose `depends_on` conditions, per-service domains, env injection, API endpoints,
+  token scopes, RBAC) is checked in **SPIKE-15** (02 §8). If the headroom is short, staging runs on demand first; if
+  prod + GlitchTip still do not fit, that is owner decision O-A09 (raised in 02 §11).
+- **Services, networks, hostnames and limits** per 02-architecture §8.1/§8.1.1: one Compose file
+  `infra/compose/docker-compose.yml`, deployed as a Coolify Docker Compose resource per environment; every container
+  has a hard `mem_limit` and `cpu_shares`; only `web`, `api`, `powersync` and `objectstore` get a Coolify domain;
+  Postgres, worker and the ops stack stay on the internal network with no published port.
+- **Edge (Coolify proxy + `web` container).** Coolify's proxy terminates TLS (Let's Encrypt), sets HSTS and routes
+  the hostnames of D-014: `dawwen.toctive.com` (web), `api.`, `sync.`, `s3.dawwen.toctive.com`; staging on
+  `staging.dawwen.medisync-solutions.com` and its `api.`/`sync.`/`s3.` subdomains (02 §8.1);
+  `dawwen.medisync-solutions.com` itself permanently redirects to `https://dawwen.toctive.com`. The in-stack `web`
+  container (Caddy in file-server mode, no TLS) serves the static Expo web export with the CSP and security headers
+  from `infra/web/csp.json` (no inline scripts except hashed), `X-Content-Type-Options`, Referrer-Policy, immutable
+  caching for hashed assets and no-cache for `index.html`, and `/.well-known/apple-app-site-association` +
+  `assetlinks.json`. The API sets its own headers (Hono `secureHeaders`) and body limits (2 MB; uploads go straight
+  to object storage). SSE and PowerSync streams must pass the proxy unbuffered: SPIKE-15 measures first-byte and
+  per-event latency through it (verify). App-host DNS records are DNS-only (not CDN-proxied).
 - **Postgres:** `pgvector/pgvector:pg17` (verify tag) with `vector`, `pg_trgm`, `citext`, `pgcrypto`; roles
-  `dawwen_owner` (migrations), `dawwen_app` (NOBYPASSRLS), `powersync_repl`; `wal_level=logical`; config tuned for
-  8 GB RAM; never exposed outside the `internal` network.
-- **Object storage:** per O-A01 / SPIKE-07; bucket per env; versioning on; lifecycle (exports 7 days); CORS allows
-  presigned `PUT` from the app/desktop origins (`app.<domain>`, `tauri://localhost`/`http://tauri.localhost`
+  `dawwen_owner` (migrations), `dawwen_app` (NOBYPASSRLS), `powersync_repl`, `dawwen_reporting` (dashboard views,
+  06-quality §8); `wal_level=logical`; tuned to its 2.5 GB limit (02 §8.1.1); never exposed outside the internal
+  network.
+- **Encrypted data volume.** The host disk is not assumed encrypted: Postgres, object store, pgBackRest spool and
+  PowerSync storage live on a dedicated LUKS volume at `/srv/dawwen/<env>` (attached block volume, else a LUKS file
+  container; verify provider options and Coolify bind mounts in SPIKE-15). A start guard refuses to start stateful
+  services if the path is not on the unlocked mapper device (02 §9.1).
+- **Object storage (D-018):** self-hosted **Garage or MinIO** in the stack, chosen by SPIKE-07 (Garage is the leading
+  candidate; MinIO community distribution changes verified there). Bucket per environment; versioning where the
+  store supports it (verify for Garage) with a lifecycle rule that expires noncurrent versions and delete markers
+  after 14 days; lifecycle for exports (7 days) and TTS cache (30 days); CORS allows presigned `PUT` from the app and
+  desktop origins (`https://dawwen.toctive.com`, Tauri origins `tauri://localhost` / `http://tauri.localhost`
   (verify Tauri v2 origins)).
-- **Backups:** pgBackRest WAL archiving (`archive_timeout=300`) + weekly full / daily diff to an off-site bucket in
-  a different provider (O-A02), encrypted with a key kept off the VPS; object-store nightly replication. RPO ≤ 5 min,
-  RTO ≤ 2 h. Monthly restore drill (`tools/scripts/restore-drill.sh`) into a scratch container, checking row
-  counts and checksums; result posted as an alert/report. Backup heartbeat monitored externally (F0.8).
+- **Backups (D-019):** pgBackRest WAL archiving (`archive_timeout=300`) + weekly full / daily diff to a Backblaze B2
+  bucket per environment, repo-encrypted with a key held off the server; nightly **delete-propagating**, client-side
+  encrypted replication of `t/` to a second B2 bucket (e.g. `rclone sync` + `crypt` (verify)), with the same 14-day
+  noncurrent-version expiry; `retention.apply`, `deletion.execute` and `person.erase` also purge all versions of a
+  key and enqueue a replica purge (02 §8.2). RPO ≤ 5 min, RTO ≤ 2 h. Monthly restore drill
+  (`tools/scripts/restore-drill.sh`) in a scratch container on the CI runner or staging (never inside prod), using
+  keys fetched from escrow: row counts and checksums, one `tenant_secrets` row per `key_version`, one object from the
+  B2 replica; result posted as an alert/report. **Erasure replay after any restore:** a PITR or object restore would
+  bring back erased or purged data, so the restore runbook replays the content-free **erasure ledger** (`ops.erasure_log`,
+  F0.10, `T0.10-19`, from M1) before the restored API, worker or PowerSync accept traffic. Because a PITR also rolls
+  the ledger table back, replay reads the union of the restored table and its append-only off-database copy in B2
+  (written at each erasure). Until `T0.10-19` lands the runbook step is a documented no-op; the drill asserts it ran.
+  Backup heartbeat monitored externally (F0.8). Coolify's own instance backups (which contain env values) go to a
+  separate encrypted B2 bucket and are never the restore path for Dawwen data.
 - **Time:** containers run in UTC; images carry current `tzdata` and Node ICU tz data so Egypt DST rule changes
   (Egypt re-introduced DST in 2023 and has changed rules at short notice before) are picked up; a CI check compares
   the bundled tz data version to the latest IANA release and warns when behind.
-- **Staging** runs on the same VPS as a separate Compose project with its own DB, bucket, hostnames and CPU/RAM
-  limits so it cannot starve prod.
-- **Secrets** per 02-architecture §8.4: `/etc/dawwen/<env>.env` (root, 0600); a runbook for generation and rotation
-  (`DAWWEN_MASTER_KEY`, JWT signing keys, OpenRouter keys, storage keys).
+- **Staging (D-023)** is a separate Coolify project `dawwen-staging` on the same server from **M0**, using the same
+  Compose file with its own Postgres, buckets (object store and B2), secrets, GlitchTip projects and hostnames,
+  under a 1.5 GB / 1 CPU hard cap. Always-on if the host headroom allows, otherwise started and stopped by CI through
+  the Coolify API. Used for deploy rehearsal, smoke tests, manual checks against real external services, demos and a
+  low-rate latency probe. **Never** used for E2E, load or chaos: those run only on ephemeral CI Compose stacks
+  (06-quality §2.7).
+- **Secrets (02 §8.4):** prod/staging secrets are Coolify environment variables on the resource (marked secret,
+  verify), listed by name only in `infra/coolify/env.schema`; each service fails fast on a missing variable. The
+  canonical copy lives in the owner's password manager; `DAWWEN_MASTER_KEY`, the pgBackRest passphrase and the
+  replica key are escrowed in two off-server places. **Coolify API tokens** (one per environment, narrowest scope)
+  live only as GitHub environment secrets and are never written to the repo, plan docs, workflow files or logs
+  (D-009). CI never logs into the host by SSH.
 
 **Data.** Infra only. Restore drill reads every table count; `retention.*`, `export.*` jobs depend on buckets.
 
 **AI.** None.
 
 **Edge cases.**
-- VPS reboot with a LUKS volume: Postgres must not start on an empty mountpoint; a systemd guard blocks Compose
-  until unlock; runbook covers unlock via provider console (verify provider support, O-A07).
+- Host reboot with the LUKS volume locked: stateful services stay down (start guard); the external uptime check
+  alerts; the owner unlocks per runbook (`T0.6-12`).
 - Disk full from audio: alerts at 80 %; uploads fail gracefully (clients keep files and retry, F1.2).
-- ACME failure (DNS mistake): Caddy keeps the current cert; alert at 14 days before expiry.
-- Off-site bucket unreachable: WAL archive queue grows; alert when archive lag > 15 min.
-- Restore to a new VPS: PowerSync bucket storage is rebuilt from Postgres; clients re-sync (verify, SPIKE-02).
+- ACME failure (DNS mistake): Coolify's proxy keeps the current cert; alert at 14 days before expiry.
+- B2 unreachable: WAL archive queue grows; alert when archive lag > 15 min.
+- Another workload on the shared host spikes CPU/RAM: Dawwen containers keep their reserved limits; the alert on
+  host free RAM < 10 % fires (F0.8).
+- A Coolify upgrade changes proxy or API behaviour: deploys go through the T0.7-05 health gate and auto-rollback;
+  SPIKE-15 notes are re-checked after each Coolify major upgrade.
+- Restore to a new server: install Coolify, recreate the projects from `infra/` and the env schema, restore from B2;
+  PowerSync bucket storage is rebuilt from Postgres; clients re-sync (verify, SPIKE-02).
 
 **Acceptance criteria.**
-1. Given a fresh VPS, when the Ansible playbook and the deploy job run, then prod is reachable over HTTPS with an
-   A+ grade on a TLS scanner (verify tool) and only ports 22/80/443 are open.
-2. Given the restore drill runs, then a scratch instance restored to a point 10 minutes ago has matching row counts
-   and the drill report is stored; RTO measured < 2 h.
-3. Given an SSE agent route, when streamed through Caddy, then the first event reaches the client < 300 ms after
-   the API emits it.
-4. Given the staging stack under load, then prod p95 API latency is unaffected beyond 10 % (resource limits).
+1. Given the production Coolify project deployed, then `https://dawwen.toctive.com` and the `api.`/`sync.`/`s3.`
+   hosts answer over HTTPS with HSTS and an A grade or better on a TLS scanner (verify tool), only ports 22/80/443 are
+   open on the host, and `dawwen.medisync-solutions.com` answers with a permanent redirect to `dawwen.toctive.com`.
+2. Given the restore drill runs, then a scratch instance restored to a point 10 minutes ago has matching row counts,
+   decrypts one `tenant_secrets` row per key version with escrowed keys, and the drill report is stored; RTO measured
+   < 2 h.
+3. Given an SSE agent route, when streamed through the Coolify proxy, then the first event reaches the client
+   < 300 ms after the API emits it.
+4. Given the staging project running at its resource cap while a deploy rehearsal runs, then production p95 API
+   latency over the same 15 min is within 10 % of the previous day's same-hour p95 (no load tests on the host, D-023).
 5. Given Postgres, then no port is published on the host and the `dawwen_app` role cannot bypass RLS.
+6. Given a stateful service is started while `/srv/dawwen/<env>` is not on the unlocked LUKS mapper, then it refuses
+   to start.
+7. Given the repo, plan docs and the last 30 days of CI logs, then a scan finds no Coolify API token or other secret
+   (gitleaks + log-masking check).
+8. (M1) Given a restore drill to a point before a `retention.apply` purge (and, from M3, a `person.erase`), when the
+   restore completes, then the erasure-ledger replay has re-applied every entry newer than the restore point,
+   including entries present only in the off-database B2 copy, before the restored API answers its first request
+   (F0.10 AC 7, AC 11).
 
-**Tests.** Unit: none. Integration: Compose up in CI (smoke + healthchecks), Caddy config validation
-(`caddy validate`), restore drill script tested on CI with a tiny dataset, Ansible lint + Molecule/container test
-(verify tooling). E2E: post-deploy smoke (sign-in, sync, upload) on staging. Load: SPIKE-06 numbers recorded.
+**Tests.** Unit: none. Integration: Compose up in CI (smoke + healthchecks), `caddy validate` for the `web`
+container config, restore drill script tested on CI with a tiny dataset, start-guard test, env-schema drift check.
+E2E: post-deploy smoke (sign-in, sync, upload) on staging and, against the synthetic tenant, on production. Load:
+SPIKE-06 numbers recorded on the ephemeral CI stack and a one-off low-rate run on staging (never prod).
 
-**Dependencies.** F0.1. Owner decisions O-A01, O-A02, O-A07, O-E0-07.
+**Dependencies.** F0.1. Decisions D-009, D-014, D-018, D-019, D-023; SPIKE-07, SPIKE-15.
 
-**Milestone.** M0
+**Milestone.** M0 (SPIKE-06 sizing run M1).
 
-**Open questions.** O-A01 (object storage), O-A02 (off-site backup), O-A07 (VPS provider/region), O-E0-07
-(production domain).
+**Open questions.** None new. Host headroom shortfall is O-A09 (raised by 02 §11).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T0.6-01 | Ansible provisioning: users/SSH hardening, ufw, unattended-upgrades, fail2ban, Docker, chrony, swap, LUKS data volume with start guard | M | O-A07 | M0 |
-| T0.6-02 | Compose files (base + dev/staging/prod overrides): networks, healthchecks, restart policies, resource limits, one-shot `migrate`, `bridge` profile | M | T0.1-04 | M0 |
-| T0.6-03 | Caddyfile: TLS, hostnames, security headers/CSP, SSE flush, body limits, static web caching rules, `/.well-known/*` | M | T0.6-02, O-E0-07 | M0 |
-| T0.6-04 | Postgres image/config: extensions, roles, `wal_level=logical`, tuning for 8 GB, init SQL | S | T0.6-02 | M0 |
-| T0.6-05 | Run SPIKE-07 and deploy the chosen object store (O-A01): buckets per env, versioning, lifecycle, CORS for app/Tauri origins | M | T0.6-02, O-A01 | M0 |
-| T0.6-06 | pgBackRest (WAL archive, full/diff schedules, encryption, off-site repo per O-A02) + object-store nightly replication | M | T0.6-04, O-A02 | M0 |
-| T0.6-07 | Restore drill script + monthly scheduled run with stored report; measured RPO/RTO | M | T0.6-06 | M0 |
-| T0.6-08 | Secrets layout `/etc/dawwen/<env>.env`, generation and rotation runbook | S | T0.6-02 | M0 |
-| T0.6-09 | Staging Compose project with isolated DB/bucket/hostnames and resource caps | S | T0.6-02 | M0 |
-| T0.6-10 | Run SPIKE-06 on the target VPS (pg-boss latency, 60 s note end-to-end with fake + real AI); confirm sizing | S | T0.6-02 | M1 |
+| ~~T0.6-01~~ | ~~Ansible provisioning~~ — retired by D-009 (existing Coolify server, no new VPS); host checks moved to `T0.6-13` | — | — | — |
+| T0.6-02 | Compose file `infra/compose/docker-compose.yml` (+ dev override): services per 02 §8.1, internal network, healthchecks, restart policies, `mem_limit`/`cpu_shares`, one-shot `migrate` with `depends_on` condition, `bridge` profile; Coolify resource definitions for `dawwen-prod` and `dawwen-staging` | M | T0.1-04, T0.6-15 | M0 |
+| T0.6-03 | Edge config: Coolify domains/proxy settings per service (D-014 hostnames, HSTS, redirect from `dawwen.medisync-solutions.com`), `web` container (Caddy file-server) with CSP/security headers, cache rules and `/.well-known/*`; SSE/stream pass-through verified | M | T0.6-02, T0.6-15 | M0 |
+| T0.6-04 | Postgres image/config: extensions, roles (incl. `dawwen_reporting`), `wal_level=logical`, tuning to the 2.5 GB limit, init SQL | S | T0.6-02 | M0 |
+| T0.6-05 | Run SPIKE-07 and deploy the chosen self-hosted object store (Garage or MinIO, D-018): buckets per env, versioning + 14-day noncurrent/delete-marker expiry (where supported), exports/TTS lifecycle, CORS for app/Tauri origins | M | T0.6-02 | M0 |
+| T0.6-06 | Backups to Backblaze B2 (D-019): pgBackRest (WAL archive, full/diff schedules, repo encryption, per-env bucket and scoped keys) + nightly delete-propagating client-side-encrypted object replica + version-aware purge helper | M | T0.6-04, T0.6-05 | M0 |
+| T0.6-07 | Restore drill script + monthly scheduled run (CI runner or staging) with escrowed keys, per-`key_version` decrypt and replica object check; stored report; measured RPO/RTO | M | T0.6-06 | M0 |
+| T0.6-08 | Secrets: `infra/coolify/env.schema`, Coolify env setup per environment, key escrow (two off-server copies), generation/rotation runbook incl. Coolify API token rotation; CI check that no workflow echoes secrets | S | T0.6-02 | M0 |
+| T0.6-09 | Staging Coolify project `dawwen-staging` (D-023): same Compose file, isolated DB/buckets/secrets/hostnames, 1.5 GB / 1 CPU cap, on-demand start/stop via Coolify API if headroom is short | S | T0.6-02, T0.6-13 | M0 |
+| T0.6-10 | Run SPIKE-06 on the ephemeral CI stack and a one-off low-rate check on staging (pg-boss latency, 60 s note end-to-end with fake + real AI); confirm per-service limits | S | T0.6-02 | M1 |
 | T0.6-11 | tz-data currency: base images with current tzdata/ICU, CI check against latest IANA release | S | T0.7-04 | M0 |
-| T0.6-12 | Runbooks: deploy, rollback, restore, disk full, cert failure, LUKS unlock after reboot (`docs/ops/`) | S | T0.6-07 | M0 |
+| T0.6-12 | Runbooks (`docs/ops/`): deploy/rollback via Coolify API, restore, disk full, cert failure, LUKS unlock after reboot, Coolify upgrade checklist, erasure-ledger replay step after any restore (no-op until `T0.10-19`, M1; the restored API stays closed until it has run) | S | T0.6-07 | M0 |
+| T0.6-13 | Host audit of the existing Coolify server (replaces Ansible): inventory (CPU/RAM/disk, other workloads, Coolify version, proxy), SSH/firewall/upgrades/time-sync checklist, headroom vs 02 §8.1.1, LUKS data volume + start guard; `docs/ops/host.md` without secrets | S | T0.6-15 | M0 |
+| T0.6-14 | Chaos script suite in `tools/scripts/chaos/` (Postgres restart, object-store outage, worker crash mid-stage, duplicate webhook delivery, network flapping) against the ephemeral CI stack only; wired into `nightly.yml` (`T0.7-18`) and the milestone-exit checklist | M | T0.7-18 | M1 |
+| T0.6-15 | Run SPIKE-15 (Coolify): proxy type and SSE/stream buffering, Compose `depends_on` conditions, per-service domains, env/secret handling, API deploy/status endpoints and token scopes, RBAC, bind mounts for the LUKS volume, instance-backup encryption (verify each) | S | — | M0 |
 
 ---
 
 ## F0.7 CI/CD & releases (web, stores, desktop)
 
 **Goal.** Every change is verified automatically and shipped through repeatable pipelines to the server, the web,
-the App Store, Google Play and signed desktop installers, without secrets in the public repo.
+the App Store, Google Play and desktop installers (unsigned for now, D-016), without secrets in the public repo.
 
 **User stories.**
 - As the developer, a merged PR is on staging within 20 minutes and production is one approved click, so that I
@@ -608,35 +862,91 @@ the App Store, Google Play and signed desktop installers, without secrets in the
   latest version without hunting for installers.
 
 **Behavior.**
-- **CI (GitHub Actions):** install with pnpm cache; `turbo run lint typecheck test --affected`; integration tests
-  with Testcontainers; web E2E (Playwright, ar + en, Chromium/WebKit/Firefox) against the Compose stack with
-  `AI_FAKE=1`; mobile E2E (Maestro) on Android emulator per PR and on iOS simulator nightly (macOS runner cost;
-  verify); eval gating jobs owned by 03-ai §6.5. Fork PRs run without secrets; evals and deploys need a maintainer
-  label/approval. Required checks protect `main`.
+- **CI (GitHub Actions), workflows per 06-quality §6.1:** `ci.yml` — install with pnpm cache; `turbo run lint
+  typecheck test --affected`; integration tests with Testcontainers; security suites; web E2E (Playwright, ar + en,
+  Chromium/WebKit/Firefox) against the ephemeral Compose stack with `AI_FAKE=1`; Android Maestro smoke when mobile
+  paths change; size-limit + Lighthouse CI on the web build; the `ac-coverage` report. `desktop.yml` (from **M0**,
+  `T0.7-26`) — unsigned 3-OS desktop artifacts with a checksums file and the desktop launch-and-render smoke
+  (`T0.7-21`). `nightly.yml` (from **M0**, `T0.7-18`) — full web E2E, desktop E2E with WebdriverIO +
+  `@wdio/tauri-service` on Windows/Linux (macOS per Q-02, verify), pseudo-locale screenshots and dependency audit,
+  on the ephemeral stack only (D-023); jobs join it as their tasks land: Android and iOS Maestro (iOS on macOS
+  runners) with `T0.7-03` (M1), k6 with `T0.6-10` (M1), chaos with `T0.6-14` (M1), on-device core parity with
+  `T0.7-22` (M1). In M0 the mobile shells are covered by the dev-build checklist (`T0.7-25`), not by Maestro. `security.yml` — CodeQL, gitleaks full
+  history, fixture PII detectors, licence allow-list, `cargo audit`, workflow linting. `evals.yml` — owned by 03-ai
+  §6.5, within the **$15/month CI eval budget** (D-029: smoke eval on PRs, full eval manual/before releases and on
+  model-default changes). Fork PRs run without secrets; evals and deploys need maintainer approval. Required checks
+  protect `main`.
+- **Mobile E2E builds (D-074): fingerprint-cached hybrid.** The native shell (dev/preview build) is built on EAS only
+  when the Expo native fingerprint changes and cached by fingerprint (GitHub cache/artifact); JS-only PRs embed the
+  PR's JS bundle into the cached shell on the runner (`expo export:embed` or equivalent, verify). Budget: Android PR
+  smoke ≤ 20 min p90 on a standard Linux runner with KVM (verify); measured by Q-03 and revisited; if the budget fails,
+  PRs run a smoke subset and the full suite stays nightly.
 - **Server images:** multi-stage Dockerfiles for `api`, `worker` (with ffmpeg), `whatsapp-bridge`; tagged with the
   git sha; SBOM (syft) + vulnerability scan (grype/trivy) — high-severity findings fail the build unless waived in
   a tracked file.
-- **Deploy:** `main` → staging automatically; tag `vX.Y.Z` → production after environment approval; steps:
-  `docker compose pull` → one-shot `migrate` → `up -d` → health gate (`/healthz`, sync token issuance, a synthetic
-  text capture through the fake pipeline on staging) → auto-rollback to the previous tag on failure.
+- **Deploy (D-009, D-023):** `main` → staging automatically (from M0); tag `vX.Y.Z` → production after GitHub
+  `production` environment approval. Steps through the **Coolify API** (02 §8.5; endpoints verified in SPIKE-15):
+  pre-deploy pgBackRest `diff` backup (prod) → set `DAWWEN_IMAGE_TAG` on the resource → trigger deploy (the one-shot
+  `migrate` service runs before `api`/`worker`) → poll deployment status → health gate → on failure, redeploy the
+  previous sha and alert. The **health gate is staged** by what exists, always on the synthetic tenant (`T0.4-14`)
+  and authenticated with the probe credential (`T0.4-16`): **M0** — `/healthz`, sync-token issuance, one
+  `POST /v1/sync/upload` command round trip (create + read back the outcome) and a presigned PUT/GET of a test object;
+  no AI. **From M1, stage 1** (after `T1.2-03`) — adds a synthetic text capture through create/upload/status, still
+  with no AI call. **From M1, stage 2** (after `T0.8-18` ops spend isolation and `T2.3-02`) — the synthetic capture
+  runs through the real pipeline on the production synthetic tenant on the **ops key**; staging always uses the fake
+  pipeline. The Coolify API token is a GitHub environment secret,
+  passed only via an env var, never echoed; CI never logs into the host by SSH.
 - **Migrations policy:** expand/contract; a release may only add columns/tables or relax constraints; removals
   happen ≥ 2 mobile releases later because store-installed clients lag. CI check flags destructive migrations
   without an approved `contract` label. Sync schema compatibility is part of the check.
+- **Mobile dev builds in M0 (D-013, D-017).** The iOS and Android shells run on the owner's phones from M0, before
+  the Toctive store accounts (D-015) are active: `expo prebuild` + a development client. Android: a debug/preview APK
+  built locally or on EAS (no store credentials) and sideloaded. iOS: the simulator build on EAS or locally, and a
+  device build from Xcode signed with a free **personal team** (provisioning profile expires after ~7 days, limited
+  app ids and no push/App Groups entitlements, verify) until the Toctive Apple account is active, then the same build
+  with the organization team. No store submission, no OTA in M0. The `T0.7-25` checklist proves M0 exit 2 (offline
+  create → reconnect → sync) on both phones.
 - **Mobile (EAS):** three variants (`com.toctive.dawwen`, `.preview`, `.dev`) per 02-architecture §8.5; EAS Build
-  profiles; EAS Submit to TestFlight and Play internal testing (accounts: O-E0-02). **EAS Update** for JS-only
+  profiles; EAS Submit to TestFlight and Play internal testing on the **Toctive organization** Apple Developer and
+  Google Play Console accounts (D-015; D-U-N-S/verification started now, verify lead time). The owner dogfoods on
+  both iPhone and Android (D-013), so iOS and Android builds ship together. **EAS Update** for JS-only
   changes with `runtimeVersion` from the native fingerprint, staged rollout (10 % → 100 %), and one-click rollback.
   Native changes (new permissions, widgets, watch targets) always go through store builds.
-- **Web:** static Expo web export built in CI, uploaded to a versioned directory on the VPS, switched atomically
-  (symlink), old version kept for rollback; service worker shows "نسخة جديدة متاحة — حدّث" instead of force reload
-  while the user is recording.
-- **Desktop (Tauri):** `tauri-action` matrix: macOS universal (Developer ID signed + notarized), Windows (signed
-  NSIS/MSI), Linux (AppImage, `.deb`, `.rpm`); Tauri updater with its own signing key, update manifest served by
-  Caddy; `stable` and `beta` channels. Signing certificates per O-E0-03. Desktop releases start in M5.
+- **Web:** static Expo web export built in CI into the `web` container image (tagged with the git sha) and deployed
+  with the rest of the stack; rollback = previous sha. The service worker shows "نسخة جديدة متاحة — حدّث" instead of
+  force reload while the user is recording.
+- **Desktop (Tauri), unsigned for now (D-016):** `tauri-action` matrix: macOS universal, Windows (NSIS/MSI), Linux
+  (AppImage, `.deb`, `.rpm`), published as CI artifacts and GitHub Releases **without OS code signing or
+  notarization**. Consequences documented in the install help: macOS Gatekeeper requires right-click → Open (or
+  `xattr` removal) and Windows SmartScreen shows "unknown publisher" (verify current OS behaviour). The Tauri updater
+  still verifies its own update signature (Tauri updater key, not an OS certificate), with the manifest served by
+  the `web` container; `stable` and `beta` channels. Code signing and notarization are revisited before any public
+  desktop release (`T0.7-20`, M7). **Split by milestone (D-013):** from **M0**, every push to `main` builds the
+  unsigned matrix as CI artifacts with a SHA-256 checksums file and a tag `desktop-vX.Y.Z` publishes a GitHub Release
+  (`T0.7-26`), and a launch-and-render smoke runs on the built binaries (`T0.7-21`); from **M1**, the Tauri updater
+  key, manifest and `beta`/`stable` channels (`T0.7-10`).
+- **Desktop shell hardening (02 §9.7, from M0, `T0.7-27`).** The desktop shells hold the full synced database and
+  the refresh token from M0 (D-013), so least privilege ships with the first build, not with the M5 desktop
+  features: per-window capability files in `apps/desktop/src-tauri/capabilities/` (main window: only the plugins it
+  uses); **no shell plugin**; opener (if used) limited to `https:`/`mailto:`; file-system scope = the app data
+  directory only; the CSP injected into `tauri.conf.json` at build from `infra/web/csp.json`; navigation handler
+  rejecting any origin other than the bundled one; deep links parsed by the `core` zod schema. A CI check in
+  `security.yml` fails on wildcard permissions or a plugin outside the allow-list. The quick-capture window's own
+  capability file is added with it in M5 (E1 `T1.8-02`).
 - **Versioning & notes:** semver per app; bilingual release notes (ar/en) generated from Conventional Commits and
   edited by hand; store listing text ar/en kept in `apps/mobile/store/`.
 - **Store compliance:** privacy labels (App Store) and Data safety form (Play) prepared from the actual data flows;
-  microphone, notifications, location (prayer times) permission strings in ar and en; in-app account deletion
-  (Apple requirement for apps with account creation (verify)) linked to F0.10 before any public listing.
+  microphone, notifications, location (coarse, converted to a city on device for prayer times and opt-in weather,
+  D-042) permission strings in ar and en; in-app account deletion (Apple requirement for apps with account creation
+  (verify)) linked to F0.10 before any public listing.
+- **Quality infrastructure (06-quality, owned here):** `ac-coverage` job (parses AC milestone tags `(M0)`…`(M7)` and
+  `[F…-AC…]` test tags, plus `docs/qa/checklists/`, per-milestone report; PR-template checkbox "fixture inputs are
+  synthetic"), fixture PII detectors (Egyptian phones `+20`/`01x`, 14-digit national IDs, emails) in `security.yml`,
+  `evals-paths-selftest`, flaky-test quarantine (auto-label after 3 flaky runs in 7 days, issue opened, quarantine
+  list reviewed weekly), old-client compatibility tests (previous store build against the new API/sync schema), a
+  rollback drill against the synthetic tenant, the production latency probe (`T0.8-14`), the device performance
+  harness (Q-04) on the owner's iPhone and Android phone as reference devices (D-017), and `docs/qa/checklists/` for
+  manual release checks.
 
 **Data.** None (release metadata only).
 
@@ -647,7 +957,8 @@ the App Store, Google Play and signed desktop installers, without secrets in the
 - A production deploy whose migration succeeded but app health failed: rollback the app image only; migrations are
   backward compatible by policy, so the previous image runs on the new schema.
 - Apple review delays (days): server must keep supporting the previous app version (API `/v1` stable, additive).
-- macOS notarization outages: desktop release job retries and can be re-run without rebuilding.
+- GitHub Release upload failure for a `desktop-v*` tag: the publish step can be re-run from the stored CI artifacts
+  without rebuilding (no notarization step exists until `T0.7-20`, M7, D-016).
 
 **Acceptance criteria.**
 1. Given a PR touching only `packages/ui`, when CI runs, then only affected packages' jobs run and the PR gets a
@@ -657,36 +968,74 @@ the App Store, Google Play and signed desktop installers, without secrets in the
 3. Given a migration that drops a column without the `contract` label, then CI fails.
 4. Given a JS-only fix, when published via EAS Update to `production` at 10 %, then only matching-runtime binaries
    receive it and rollback restores the previous bundle.
-5. Given a desktop beta release, when an installed beta app checks for updates, then it installs the signed update
-   and refuses an update with an invalid signature.
+5. Given an unsigned desktop beta release (D-016), when an installed beta app checks for updates, then it installs
+   the update whose Tauri updater signature is valid and refuses one with an invalid signature.
+6. Given a JS-only PR, when the Android Maestro smoke runs, then it reuses the cached native shell for the unchanged
+   fingerprint (no EAS build is queued) and finishes within the D-074 budget (measured over 20 PRs).
+7. Given a `main` merge, when the staging deploy runs through the Coolify API, then the CI log contains no Coolify
+   token (masked) and the staging health gate passes or the previous sha is redeployed.
+8. Given an AC without a milestone tag, or an AC tagged ≤ the milestone being closed without a linked test or
+   checklist entry, when `ac-coverage` runs for that milestone, then it fails naming the AC.
+9. (M0) Given a push to `main`, when `desktop.yml` runs, then unsigned macOS universal, Windows NSIS/MSI and Linux
+   AppImage/deb/rpm artifacts and a `SHA256SUMS` file are attached to the run, and the smoke launches each Windows
+   and Linux binary (macOS per Q-02, else a checklist entry) and finds the sign-in screen rendered in Arabic RTL.
+10. (M0) Given the dev-client builds on the owner's iPhone and Android phone (D-017), when the
+    `F0.5-offline-devbuild` checklist runs, then a row created offline on each phone reaches the other clients
+    within 5 s of reconnecting (05 M0 exit 2).
+11. (M0) Given a capability file with a wildcard permission or a plugin outside the allow-list (e.g. `shell`), when
+    `security.yml` runs, then it fails naming the file; given the built desktop app, then navigating the webview to
+    another origin is refused and reading a file outside the app data directory through any exposed command fails
+    (02 §9.7).
+12. (M0) Given a production deploy in M0, when the health gate runs, then it authenticates with the probe credential,
+    makes no AI call, and fails the deploy (redeploying the previous sha) if the sync-upload round trip or the object
+    PUT/GET fails.
 
-**Tests.** Unit: migration-safety checker, release-notes generator. Integration: workflow dry-runs (`act` where
-practical), deploy script against staging. E2E: post-deploy smoke on staging; updater test with a dummy signed
-release. Eval: hosts 03-ai gates.
+**Tests.** Unit: migration-safety checker, release-notes generator, `ac-coverage` parser, PII detectors. Integration:
+workflow dry-runs (`act` where practical), deploy script against staging (Coolify API), `actionlint`/`zizmor`.
+E2E: post-deploy smoke on staging and on the production synthetic tenant; updater test with a dummy release signed
+by the Tauri updater key. Eval: hosts 03-ai gates.
 
-**Dependencies.** F0.1, F0.6. Owner decisions O-E0-02, O-E0-03.
+**Dependencies.** F0.1, F0.6, F0.4 (`T0.4-14` synthetic tenant, `T0.4-16` probe credential); F0.8 `T0.8-18` and F2.3 `T2.3-02` for the M1 real-pipeline health-gate stage. Decisions D-009, D-013, D-015, D-016, D-017, D-023,
+D-029, D-074.
 
-**Milestone.** M0 (CI, images, server deploy, web); M1 (EAS builds, TestFlight/Play internal, OTA); M5 (desktop
-releases); M7 (public store listings, compliance forms).
+**Milestone.** M0 (CI, security and coverage jobs, images, Coolify deploys to staging and prod, web; iOS/Android
+dev-client builds on the owner's phones; unsigned desktop artifacts with checksums, desktop shell hardening and the 3-OS desktop smoke;
+`nightly.yml` with web and desktop suites); M1 (EAS store-account builds, TestFlight/Play internal, OTA, Maestro
+mobile E2E, desktop updater and channels, latency probe); M7 (public store listings, compliance forms, desktop code
+signing).
 
-**Open questions.** O-E0-02 (store developer accounts), O-E0-03 (desktop code-signing certificates).
+**Open questions.** None. Store accounts decided by D-015, unsigned desktop by D-016, E2E build strategy by D-074.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.7-01 | GitHub Actions CI: pnpm cache, turbo affected lint/typecheck/unit, Testcontainers integration, coverage, required checks, fork-PR no-secrets policy | M | T0.1-06 | M0 |
 | T0.7-02 | Web E2E job: Playwright on Compose stack with `AI_FAKE=1`, ar + en, three browser engines | M | T0.7-01, T0.6-02 | M0 |
-| T0.7-03 | Mobile E2E job: Maestro on Android emulator per PR, iOS simulator nightly; artifacts (screenshots/video) | M | T0.7-01 | M1 |
+| T0.7-03 | Mobile E2E job (D-074): native shell built on EAS only on fingerprint change and cached by fingerprint, JS-only PRs embed the bundle on the runner; Maestro Android smoke per PR (≤ 20 min p90 budget), Android + iOS full nightly; iOS offline via `dawwen://debug/network` (dev/preview builds only); artifacts (screenshots/video); Q-03 measurements. Uses the store-credential-free simulator/emulator profiles of `T0.7-25`, so it never waits for the D-015 account lead time | M | T0.7-01, T0.7-25 | M1 |
 | T0.7-04 | Server images: multi-stage Dockerfiles (api, worker with ffmpeg), GHCR push by sha, SBOM + vulnerability scan gate | M | T0.1-04 | M0 |
-| T0.7-05 | Deploy workflow: auto-staging on `main`, tagged prod with approval, migrate one-shot, health gate, auto-rollback, alert | M | T0.7-04, T0.6-02 | M0 |
+| T0.7-05 | Deploy workflow via the Coolify API (D-009): auto-staging on `main`, tagged prod with approval, pre-deploy backup, set image tag + trigger + poll, staged health gate on the synthetic tenant with the probe credential (M0: `/healthz`, sync token, sync-upload round trip, object PUT/GET, no AI; M1 stages added by `T1.2-03` and by `T0.8-18` + `T2.3-02`, see Behavior), redeploy-previous on failure, alert; token only as a masked environment secret | M | T0.7-04, T0.6-02, T0.6-09, T0.6-15, T0.4-14, T0.4-16 | M0 |
 | T0.7-06 | Migration safety: expand/contract checker with `contract` label, sync-schema compatibility check | M | T0.5-04 | M0 |
-| T0.7-07 | EAS setup: variants and bundle ids, build profiles, credentials, EAS Submit to TestFlight + Play internal track | M | O-E0-02, T0.1-04 | M1 |
+| T0.7-07 | EAS setup on the Toctive organization accounts (D-015): variants and bundle ids, build profiles, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android | M | T0.1-04 | M1 |
 | T0.7-08 | EAS Update: channels, fingerprint `runtimeVersion`, staged rollout, rollback procedure | S | T0.7-07 | M1 |
-| T0.7-09 | Web release: static export build, versioned upload, atomic symlink switch, SW update prompt (deferred while recording) | S | T0.7-05 | M0 |
-| T0.7-10 | Desktop release pipeline: tauri-action matrix, macOS sign + notarize, Windows signing, Linux packages, updater keys + manifest, stable/beta channels | L | O-E0-03, T0.7-01 | M5 |
+| T0.7-09 | Web release: static export baked into the `web` image per sha, deployed with the stack, rollback by sha, SW update prompt (deferred while recording) | S | T0.7-05, T0.6-03 | M0 |
+| T0.7-10 | Desktop updater and channels (D-016; the unsigned build-and-publish part moved to `T0.7-26`, M0): Tauri updater key (GitHub environment `desktop-release`), signed `latest.json` manifest on the `web` container, `beta`/`stable` channels, updater-signature test (AC 5) | M | T0.7-26 | M1 |
 | T0.7-11 | Versioning + bilingual release-notes generation; store listing texts ar/en | S | T0.7-01 | M1 |
 | T0.7-12 | Store compliance: App Store privacy labels, Play Data safety, permission strings ar/en, in-app account deletion link (F0.10) | S | T0.10-05 | M7 |
-| T0.7-13 | Docs: `docs/release.md` (OTA vs store rules, deploy/rollback, desktop channels) | S | T0.7-05 | M0 |
+| T0.7-13 | Docs: `docs/release.md` (OTA vs store rules, Coolify deploy/rollback, desktop channels, unsigned install steps) | S | T0.7-05 | M0 |
+| T0.7-14 | `ac-coverage` job: AC milestone tags + `[F…-AC…]` test tags + `docs/qa/checklists/`, per-feature-per-milestone report, PR-template "synthetic fixtures" checkbox gate | M | T0.7-01 | M0 |
+| T0.7-15 | `security.yml`: CodeQL, gitleaks full history, fixture PII detectors (Egyptian phones, 14-digit IDs, emails), licence job, `cargo audit`, `actionlint` + `zizmor` (verify) | S | T0.7-01 | M0 |
+| T0.7-16 | `evals-paths-selftest`: the eval-trigger path globs match the files 03-ai §6.5 lists (fails on drift) | S | T0.7-01 | M0 |
+| T0.7-17 | Rollback drill script against the production synthetic tenant (deploy previous sha via Coolify API, health gate with the probe credential, report); run once for M0 exit | S | T0.7-05, T0.4-16 | M0 |
+| T0.7-18 | `nightly.yml` on the ephemeral CI stack only (D-023), M0 content: full web E2E, desktop smoke/E2E on 3 OSes (`T0.7-21`), pseudo-locale screenshots, dependency audit; one issue per failing area; flaky-test quarantine automation. Later jobs plug in when their tasks land: Maestro Android + iOS (`T0.7-03`), k6 load 10× single user (`T0.6-10`), chaos (`T0.6-14`), on-device core parity (`T0.7-22`), all M1 | M | T0.7-02, T0.7-21 | M0 |
+| T0.7-19 | Web performance budgets: size-limit on the Expo web export and Lighthouse CI (06-quality §5) in `ci.yml` | S | T0.7-02 | M1 |
+| T0.7-20 | Desktop code signing + notarization (Developer ID, Windows certificate) before any public desktop release (D-016 revisit) | M | T0.7-10 | M7 |
+| T0.7-21 | Run Q-02 and build the desktop E2E harness: WebdriverIO + `@wdio/tauri-service` (verify macOS; else a `docs/qa/checklists/` entry), WebDriver plugin compiled only into `e2e` builds; launch-and-render smoke (sign-in screen, ar RTL) in `desktop.yml` on every `main` build and the fuller desktop suite in `nightly.yml` | M | T0.7-26 | M0 |
+| T0.7-22 | Device harness (Q-04) on the reference devices (D-017: owner's iPhone + Android phone): cold start, frame metrics, record-button and locked-phone → recording latency scripts, on-device core-parity screen, a11y "record 5 s fixture" action; emulator runs only as regression baseline | M | T0.7-03 | M1 |
+| T0.7-23 | Old-client compatibility + upgrade tests: previous store build and previous desktop build against the new API/sync schema in nightly | S | T0.7-18, T0.7-06 | M1 |
+| T0.7-24 | `docs/qa/checklists/` (manual release checks: widgets, watch, in-car, desktop per OS) + template; first entry `F0.5-offline-devbuild.md` (M0 exit 2 on the iOS and Android dev builds: airplane-mode create, reconnect, row on the other clients < 5 s, language switch) | S | T0.7-14 | M0 |
+| T0.7-25 | Mobile dev builds without store credentials (D-013, D-015, D-017): `expo prebuild`, EAS project with `development`/`preview` profiles for iOS simulator and Android emulator/APK, Android debug APK sideloaded on the owner's phone, iOS device build via Xcode with a free personal team until the Toctive Apple account is active (verify personal-team limits: ~7-day profiles, entitlements), dev-build runbook in `docs/dev-setup.md`; acceptance = `F0.5-offline-devbuild` checklist passed on both phones | M | T0.1-04, T0.7-24 | M0 |
+| T0.7-26 | Desktop build-and-publish, unsigned (D-013, D-016): `desktop.yml` with the `tauri-action` matrix (macOS universal, Windows NSIS/MSI, Linux AppImage/deb/rpm) on push to `main` → CI artifacts + `SHA256SUMS`; tag `desktop-vX.Y.Z` → GitHub Release; install help for the Gatekeeper/SmartScreen step (verify current OS behaviour) | M | T0.7-01, T0.1-04 | M0 |
+| T0.7-27 | Desktop shell hardening per 02 §9.7 (D-013: shells ship from M0): per-window capability files (main window only), no shell plugin, opener restricted to `https:`/`mailto:`, FS scope = app data dir, CSP from `infra/web/csp.json` injected at build, off-origin navigation rejected, deep-link zod parsing; `security.yml` check against wildcard permissions and plugins outside the allow-list (fixture that must fail) | S | T0.7-26, T0.1-04, T0.7-15 | M0 |
 
 ---
 
@@ -709,27 +1058,50 @@ and AI spend is visible per task and capped by the monthly budget.
   stage and per provider call with attributes `task_key`, `model_id`, `attempt`, `fallback_depth`.
 - **Metrics:** HTTP RED metrics; queue depth and oldest-job age per queue; stage latency histograms (NFR p50/p95 for
   a 60 s note); STT audio seconds; sync upload rejections; client-reported upload queue length (F1.2); cost per day.
-- **Backend:** chosen in 06-quality (Compose reserves `otel-collector`); dashboards: capture pipeline, API, sync,
-  queues, AI cost.
-- **Alerts** to the owner (push + email, WhatsApp later): DLQ entries, error rate > 2 % over 10 min, pipeline p95 >
-  25 s over 1 h, disk > 80 %, backup age > 26 h or WAL archive lag > 15 min, certificate expiry < 14 days, budget
-  thresholds (50/80/100 %). Alerts are rate-limited and deduped.
-- **Client errors/crashes** on iOS, Android, web and desktop via the service in O-E0-08 with source maps/dSYMs
-  uploaded in CI and the same PII scrubbing.
-- **External heartbeat:** uptime and backup/cron heartbeats checked from outside the VPS (so a dead VPS still
-  alerts).
+- **Backend (D-013, D-022): the full self-hosted metrics/logs/traces stack ships in M0**, inside the prod Coolify
+  resource on the internal network (`otel-collector` + the stack chosen in 06-quality §8.1, within the ≤ 1.0 GB
+  budget of 02 §8.1.1; Q-01 measures the footprint and applies the 02 fallback ladder if it does not fit).
+  Dashboards (capture pipeline, API, sync, queues, AI cost, host headroom) are reachable only through an
+  authenticated proxied host or an SSH tunnel; AI-cost panels read Postgres through the `dawwen_reporting` role
+  (`T0.8-15`).
+- **Alerts** to the owner (email via Resend, D-020, and push; WhatsApp-to-self later): DLQ entries, error rate > 2 %
+  over 10 min, pipeline p95 > 25 s over 1 h, disk > 80 %, host free RAM < 10 %, backup age > 26 h or WAL archive
+  lag > 15 min, certificate expiry < 14 days, a magic-link code lock or request burst for an email (from
+  `auth.magic_link_verify_failed` / `rate_limit.exceeded` security events, F0.4; content-free), AI budget thresholds
+  (50/80/100 % of the cap, D-026), ops spend thresholds (80/100 % of the ops and staging keys, `T0.8-18`), WhatsApp
+  spend thresholds (D-059). Alerts are rate-limited and deduped; ops alerts are system notifications and count against
+  the push limits of D-044 like any other class (02 §7.1), so repeats collapse into one push and the rest go by email.
+- **Client errors/crashes (D-022):** a self-hosted **GlitchTip** (Sentry SDK compatible) runs as a separate Coolify
+  resource on `errors.dawwen.toctive.com` with one project per app per environment; iOS, Android, web, desktop, api
+  and worker report to it with source maps/dSYMs uploaded in CI (auth token as a GitHub environment secret) and the
+  same PII scrubbing (`beforeSend` redactor). Server and web report from M0; native mobile with dSYMs from the first
+  EAS builds (M1).
+- **External heartbeat (D-022):** a **free external uptime checker** (verify the service and its free-tier limits;
+  it receives only URLs and timings) polls `/healthz` of prod and staging, and backup/cron jobs ping it as
+  heartbeats, so a dead server still alerts.
 - **AI usage:** every `packages/ai` call writes one `ai_usage` row (02-architecture §2.11; 03-ai's `ai_call` field
   list — `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` — is merged into
   `ai_usage` as **proposed added columns**; 02-architecture is authoritative on the table name). Cost from
   OpenRouter `usage.cost` (`cost_source='provider_reported'`), else estimated from catalog prices.
-- **Budget:** `ai_budgets` enforcement and the degradation ladder are built in T0.8-92 (03-ai §8.2); this feature
-  provides rollups, alerts and the UI. Capture is never stopped by the budget (principle 2).
-- **Cost UI** (Settings → AI → Usage): month-to-date vs cap (USD, with optional EGP display using a manually set
-  rate — no FX API), per-task table (calls, cost, p50/p95, error and fallback rates), per-day chart, top captures by
-  cost; capture detail shows its own cost. ar/en, RTL charts (time axis stays LTR).
+- **Budget (D-026):** default monthly cap **$50 per tenant**, alerts at 50/80/100 %, then degrade to cheaper models
+  per the 03-ai §8.2 ladder; **capture never stops** (principle 2). `ai_budgets` enforcement is built in T0.8-92;
+  this feature provides rollups, alerts and the UI. Synthetic tenants (`T0.4-14`) are excluded from rollups and
+  views.
+- **Ops spend (06-quality §2.7.1, `T0.8-18`, M1).** Real-model traffic on the production synthetic tenant (latency
+  probes, the M1 health-gate stage, rollback drills) runs on a dedicated **ops** OpenRouter key and staging on a
+  **staging** key, each with a key-level limit and its own `ai_budgets` row, so it can never consume the prod key's
+  $75 backstop (03-ai §8.2, R-24). The probe (`T0.8-14`) cannot go live before this isolation exists.
+- **WhatsApp spend (D-059):** a separate **$10/month** cap (final value set after checking current Egypt prices,
+  verify), tracked from the WhatsApp adapter's per-message cost and shown as its own line on the Usage screen; it
+  never shares the AI cap.
+- **Cost UI** (Settings → AI → Usage, reached from أنا → النظام per D-063): month-to-date vs the $50 cap (USD, with
+  optional EGP display using a manually set rate — no FX API), WhatsApp spend vs its $10 cap, per-task table (calls,
+  cost, p50/p95, error and fallback rates), per-day chart, top captures by cost; capture detail shows its own cost.
+  ar/en, RTL charts (time axis stays LTR), Western digits by default (D-062).
 
-**Data.** `ai_usage` (+ proposed columns above), `ai_budgets`, `capture_events`, `notifications` (alerts to owner),
-`notification_deliveries`.
+**Data.** `ai_usage` (+ proposed columns above), `ai_budgets` (default cap 50 USD), WhatsApp spend from
+`whatsapp_messages` cost fields (F9.x), `capture_events`, `notifications` (alerts to owner),
+`notification_deliveries`, `tenants.synthetic` (exclusion).
 
 **AI.** None as consumer; instruments all task keys (03-ai §1.2).
 
@@ -738,8 +1110,8 @@ and AI spend is visible per task and capped by the monthly budget.
 - OpenRouter does not report cost for a call: estimated cost flagged in UI with "≈".
 - Clock/timezone in charts: days are Africa/Cairo calendar days (user zone), not UTC.
 - Telemetry backend down: app keeps working; collector buffers then drops (never blocks requests).
-- Debug body logging (03-ai Q7) is off by default; if enabled, bodies go encrypted to the DB with 7-day purge, never
-  to logs.
+- Debug body logging is off by default (D-030); if the owner opts in, bodies go encrypted to the DB with a 7-day
+  purge, never to logs or GlitchTip; metadata is always recorded.
 
 **Acceptance criteria.**
 1. Given a voice capture processed end to end, when its trace is opened, then upload confirm, each stage job and
@@ -748,19 +1120,28 @@ and AI spend is visible per task and capped by the monthly budget.
    transcript text or the phone number (automated scrub test).
 3. Given 10 AI calls with provider-reported cost, then the Usage screen's month-to-date equals the sum of
    `ai_usage.cost_usd` and the daily reconciliation job reports < 1 % drift from OpenRouter activity (verify API).
-4. Given spend crosses 80 % of the cap, then exactly one alert is delivered per channel and the Usage screen shows
-   the degraded state.
-5. Given the VPS is unreachable for 5 min, then the external heartbeat alerts the owner.
+4. Given the default $50 cap and spend crossing $40 (80 %), then exactly one alert is delivered per channel; at
+   100 % the Usage screen shows the degraded state and a voice capture recorded afterwards is still saved,
+   uploaded and transcribed with the degraded model chain (D-026).
+5. Given the server is unreachable for 5 min, then the external uptime checker alerts the owner.
+6. Given an unhandled exception in the web app with an Arabic transcript in scope, then a GlitchTip event arrives in
+   the web project with a resolved stack trace and without the transcript text (D-022).
+7. Given WhatsApp sends costing $8 this month, then the Usage screen shows the WhatsApp line at 80 % of its $10 cap,
+   separate from the AI total (D-059).
+8. Given the production latency probe ran overnight, then its runs are recorded on the synthetic tenant and are
+   absent from the owner's Usage screen and cost rollups.
 
 **Tests.** Unit: redactor (Arabic/English/Franco samples, phone/email/national-ID patterns), rollup math, alert
 dedupe. Integration: trace propagation through pg-boss, `ai_usage` write on fake provider calls, reconciliation with
 a mocked OpenRouter activity API. E2E: Usage screen in ar/en (Playwright). Eval: none.
 
-**Dependencies.** F0.1, F0.6; T0.9-92 (OpenRouter client) for usage capture; 06-quality for backend choice.
+**Dependencies.** F0.1, F0.6; T0.9-92 (OpenRouter client) for usage capture; 06-quality §8 for the stack choice.
 
-**Milestone.** M0 (logs, traces, metrics, alerts); M1 (cost rollups, Usage UI, client crash reporting).
+**Milestone.** M0 (logs, traces, metrics, dashboards, alerts, GlitchTip for server/web, external uptime); M1 (cost
+rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then the latency probe `T0.8-14`); M2 (agent
++ TTS probe `T0.8-17`); M4 (WhatsApp spend line, with E9).
 
-**Open questions.** O-E0-08 (client crash reporting service); 03-ai Q3 (monthly cap); 03-ai Q7 (debug body logging).
+**Open questions.** None. Crash reporting decided by D-022, cap by D-026, body logging by D-030, WhatsApp cap by D-059.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -768,15 +1149,20 @@ a mocked OpenRouter activity API. E2E: Usage screen in ar/en (Playwright). Eval:
 | T0.8-01 | `packages/observability`: pino with PII redactor, request ids, OTel SDK setup for api/worker | M | T0.1-04 | M0 |
 | T0.8-02 | Trace propagation through pg-boss jobs and provider calls; span attribute conventions doc | S | T0.8-01 | M0 |
 | T0.8-03 | Metrics: HTTP RED, queue depth/age, stage latency histograms, STT seconds, sync rejections, client upload-queue gauge | M | T0.8-01 | M0 |
-| T0.8-04 | Deploy telemetry backend per 06-quality + dashboards (pipeline, API, sync, queues, AI cost) | M | T0.8-03, T0.6-02 | M0 |
+| T0.8-04 | Deploy the self-hosted telemetry stack per 06-quality §8.1 inside the 02 §8.1.1 budget (Q-01 footprint check) + dashboards (pipeline, API, sync, queues, AI cost, host headroom); authenticated access only | M | T0.8-03, T0.6-02 | M0 |
 | T0.8-05 | Alert rules + owner delivery (push/email) with rate limiting and dedupe | M | T0.8-04 | M0 |
-| T0.8-06 | Client crash/error reporting (O-E0-08) on iOS/Android/web/desktop with scrubbing; source maps/dSYMs upload in CI | M | O-E0-08, T0.7-07 | M1 |
+| T0.8-06 | Native crash/error reporting to GlitchTip (D-022) on iOS/Android/desktop with scrubbing; dSYM/source-map upload in EAS/desktop CI | M | T0.8-16, T0.7-07 | M1 |
 | T0.8-07 | `ai_usage` write path in `packages/ai` (with proposed `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` columns); late usage fetch for cancelled streams | S | T0.9-92 | M0 |
 | T0.8-08 | Daily cost rollups per task/day/workspace (Cairo days) + reconciliation against OpenRouter activity | M | T0.8-07 | M1 |
-| T0.8-09 | Usage UI (mobile/web/desktop): MTD vs cap, per-task table, per-day chart, top captures, optional EGP display rate; ar/en | M | T0.8-08, T0.9-01 | M1 |
-| T0.8-10 | External uptime + backup/cron heartbeat monitoring | S | T0.6-06 | M0 |
+| T0.8-09 | Usage UI (mobile/web/desktop): MTD vs the $50 cap (D-026), per-task table, per-day chart, top captures, optional EGP display rate; WhatsApp spend line vs $10 cap (D-059) shown once E9 records costs; ar/en | M | T0.8-08, T0.9-01 | M1 |
+| T0.8-10 | Free external uptime checker (D-022) for prod + staging `/healthz` + backup/cron heartbeats (verify service and free-tier limits) | S | T0.6-06 | M0 |
 | T0.8-11 | Scrub tests: logs/spans/crash reports never contain transcript text or PII (Arabic, Franco, phone, email, national ID fixtures) | S | T0.8-01 | M0 |
-| T0.8-12 | Docs: `docs/ops/observability.md` (dashboards, alert meanings, runbook links) | S | T0.8-05 | M0 |
+| T0.8-12 | Docs: `docs/ops/observability.md` (dashboards, alert meanings, GlitchTip projects, runbook links) | S | T0.8-05 | M0 |
+| T0.8-14 | Production latency probe (06-quality §2.7), routine ≤ 10 runs/night; campaign by dispatch (reason + end date) ≤ 3 nights: worker cron 01:00–05:00 Cairo on the synthetic tenant with the probe credential (`T0.4-16`) and on the ops key only (`T0.8-18`), 60 s synthetic Egyptian-Arabic note through the real pipeline, discards runs overlapping deploys or real captures, nightly report; excluded from owner usage | M | T0.4-14, T0.4-16, T0.8-03, T0.8-18, T2.1-06 | M1 |
+| T0.8-15 | `dawwen_reporting` role + `security_barrier` views for dashboards, CI test asserting `permission denied` on base tables | S | T0.6-04 | M0 |
+| T0.8-16 | GlitchTip as a separate Coolify resource (D-022) on `errors.dawwen.toctive.com` (own Postgres, verify current requirements), projects per app × environment, Sentry SDK + PII `beforeSend` scrubbing in api/worker/web, source maps uploaded in CI | M | T0.6-02, T0.8-01 | M0 |
+| T0.8-17 | Agent + TTS latency probe on the production synthetic tenant (06-quality §2.7): ≤ 5 scripted `agent.chat` turns per night in the routine slots (one spoken), TTFT and TTS first-audio in `ai_usage`, ≤ 3-night sign-off campaign (≈ 60 turns/night) by dispatch for 05 M2 exit 2; probe credential and ops key only | S | T0.8-14, T3.1-01, T3.3-01 | M2 |
+| T0.8-18 | Ops spend isolation (06-quality §2.7.1, R-24): `ai_budgets` row for the production synthetic tenant with a hard cap (at 100 % probes/smoke skip AI and alert; never budget fallbacks), dedicated ops OpenRouter key selected by `tenants.synthetic` and a staging key, each with a key-level limit (cap values per 06 O-Q03, interim $10 ops / $5 staging), key-selection unit test (owner tenant never on the ops key, synthetic tenant never on the prod key), routine vs campaign mode switch (dispatch with reason and end date, auto-return to routine), "ops" line on the cost dashboard, 80/100 % alerts | S | T0.4-14, T0.8-92 | M1 |
 
 ---
 
@@ -794,18 +1180,50 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   can't leak from my phone.
 
 **Behavior.**
-- **Information architecture** (two-pane on tablet/web/desktop, stacked on phone, searchable): Account & devices
-  (F0.4) · Language & region · Time & prayer · Workday & energy · Notifications (owned by F4.3/F3.7; linked) ·
-  Workspaces (owned by F4.1; linked) · Capture (F1.x options: auto-stop, local audio retention days, car mode,
-  widgets privacy, hotkeys on desktop, email-in addresses) · Privacy & data (strict ZDR, retention, export,
-  deletion — F0.10) · AI models · AI usage & budget (F0.8) · About (version, licence AGPL, source link).
-- **Language & region:** UI language (F0.3), numerals (`arab`/`latn`), theme, timezone (default `Africa/Cairo`;
-  device-zone change prompts "إنت مسافر؟ نغيّر التوقيت؟" instead of silently switching), week start.
-- **Time & prayer:** location by Egyptian governorate/city picker (offline list with coordinates) or GPS (opt-in,
-  coarse); prayer method (default Egyptian General Authority of Survey), Asr juristic method (Shafi default),
-  live preview of today's five prayer times from `core/time/prayer`; weekend days (default Fri+Sat, multi-select);
-  Ramadan mode `auto`/`on`/`off`; quiet hours; brief time; close-day time.
+- **Entry and first run.** Settings is reached from the أنا tab → النظام (phone tabs Today · Inbox · Workspaces ·
+  دوّن · أنا, D-063) and the sidebar on web/desktop. First-run setup is owned by **F4.7** (D-064: a < 2-min quick start,
+  progressive "كمّل الإعداد" setup cards, and later a guided voice interview); every setup step writes through the
+  same `settings.update` commands and deep-links into the section below, so a skipped step is finished here.
+- **Information architecture** (two-pane on tablet/web/desktop, stacked on phone, searchable): Account, devices &
+  app lock (F0.4) · Language & region · Time & prayer · Workday & energy · Notifications (owned by F4.3/F3.7; linked;
+  **the single home of quiet hours**) · Workspaces (owned by F4.1; linked) · Capture (F1.x options: auto-stop, local
+  audio keep-days, car mode, widget privacy, hotkeys on desktop, email-in addresses, meeting-recording notice F8.4) ·
+  Accessibility & feedback · Privacy & data (AI data policy, retention, agent history, export, deletion — F0.10) ·
+  Agent (persona form of address) · AI models · AI usage & budget (F0.8) · About (version, licence AGPL, source link).
+- **Language & region:** UI language (F0.3), numerals (default **Western `latn`**, Arabic-Indic as the option,
+  D-062), theme, timezone (default `Africa/Cairo`; device-zone change prompts "إنت مسافر؟ نغيّر التوقيت؟" instead of
+  silently switching), week start (default **Saturday**, D-036), day boundary for "بكرة" (default **Fajr**, option
+  midnight, D-037; the explanation chip in F2.4 states which rule applied).
+- **Time & prayer:** city from the offline Egyptian governorate/city picker, or derived from device location
+  (coarse, opt-in) **converted to a city on the device; only the city is stored or sent** (D-042) — the same city
+  feeds prayer times and the opt-in brief weather; prayer method (default Egyptian General Authority of Survey), Asr
+  juristic method (Shafi default), live preview of today's five prayer times from `core/time/prayer`; weekend days
+  (default Fri+Sat, multi-select); Egyptian holidays (built-in list, Hijri-computed Islamic holidays, pending decree
+  moves to confirm, D-041; owned by F2.4/F7.2, shown here); brief time; close-day time; weekly review slot (default
+  **Friday**, D-039; owned by F6.1, linked). Quiet hours are a link to Notifications.
+- **Religious features (D-038):** one master switch `religious_features_enabled`, **on for the owner's tenant** (set
+  by the single F4.7 onboarding choice for future users, who choose for themselves), plus per-feature toggles in
+  `religious_prefs.features`: prayer anchors (F5.6), Jumu'ah block, Ramadan mode `auto`/`on`/`off` (F7.2; Ramadan lite
+  per D-040), religious habit templates (F7.3) and Ramadan stats (F7.6). Turning the master switch off hides all of
+  them without deleting their settings.
 - **Workday & energy:** work hours per weekday, energy profile per hour (high/med/low) used by F5.5.
+- **Notifications (summary; owned by F4.3/F3.7):** push previews **full content by default** with a switch to minimal
+  (D-043); volume **moderate** — up to ~12 pushes/day, one confirmation push per capture, nudges only in the owner's
+  windows (D-044); long personal content (monthly letter, Wrapped, future letters) by email and/or WhatsApp-to-self,
+  both opt-in (D-048). The summary also says why some confirmations look different (F4.3 Behavior and AC 12–14):
+  past the daily budget they update one collapsed notification ("اتسجّل 7 حاجات") instead of adding new ones, and
+  during focus, quiet hours, the post-adhan window or a close-day brain dump they arrive silently, collapsed per
+  session; the line links to F4.3's help page.
+- **Accessibility & feedback:** in-app text scale (on top of OS dynamic type), reduced motion (default: follow OS),
+  haptics on/off, earcons for record start/stop/saved, spoken confirmations ("تمام، اتسجّلت") outside car mode,
+  high-contrast theme. Stored in a device-local preference (per device), except spoken confirmations, which sync.
+- **Agent (المساعد):** form of address for «دوّن» (default informal «إنت», D-034), **grammatical gender of address**
+  (`user_settings.address_gender`: `m` / `f` / unset; proposed to 02 §2.14.2 as a scalar next to `locale`, because UI
+  catalogs need it as much as the agent), reply voice and speed (`ai_prefs`, owned by F3.3; linked). The owner's
+  tenant is seeded `m` by the bootstrap CLI (`T0.4-07`); future users set it in first-run step 1 next to the name
+  (F4.7 `T4.7-11`) or leave it unset, which selects the neutral rephrasings of F0.3. It drives every gendered
+  second-person string: F0.3 catalog `select`, server-rendered pushes/emails, and the agent and other generative
+  prompts' verb/pronoun agreement (E3 F3.1 Behavior 4, `T3.1-20`, 03-ai §5.3 read this field).
 - **AI models** (03-ai §1.7): one row per task key with a bilingual label and purpose; current chain with a badge
   per layer (code default / env / tenant override); model picker filtered by required capabilities, showing price,
   context length, ZDR/batch flags and the **last eval score for this task** or a "not evaluated" warning; drag to
@@ -815,20 +1233,32 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   confirmation. Speech tasks show provider-qualified ids (`openrouter:…`, `elevenlabs:…`).
 - **Speech providers:** enable/disable dedicated providers; key fields are write-only (masked, "replace key"),
   stored in `tenant_secrets`, never synced; "Test connection" runs a 3-second Arabic sample.
-- **Privacy & budget:** strict privacy (ZDR) toggle with a clear list of consequences (fewer models, no batch
-  discount); monthly cap, alert thresholds, degrade policy summary; debug body logging opt-in (03-ai Q7).
+- **Privacy & budget:** the AI data policy (D-027) is shown, not optional: providers that train on prompts are never
+  offered for any task, and third-party content (forwarded WhatsApp/email, shared files, meeting audio of others)
+  always goes to zero-data-retention providers only. An optional "strict privacy" toggle extends ZDR-only routing to
+  the owner's own content too, with a clear list of consequences (fewer models, no batch discount). Monthly cap
+  (default **$50**, D-026), alert thresholds 50/80/100 %, degrade policy summary ("التسجيل عمره ما يقف"); WhatsApp
+  spend cap (default **$10**, D-059); debug body logging opt-in, encrypted, 7-day purge (D-030); agent conversation
+  history kept **1 year** (setting) and **excluded from Q&A search unless the owner opts in** (D-047); raw audio
+  retention (default 30 days per workspace, D-046; F0.10).
+- **App lock (D-045):** on by default, after 5 min in the background; capture without unlock stays possible (F0.4).
+  The section edits the synced default (`security_prefs`) and offers "على الجهاز ده بس" for a device-local override
+  (F0.4).
 - **Permissions:** AI config, keys, budget and privacy are owner-role only and **never exposed as agent tools**
   (03-ai §7.1 tier T4); all changes are written to `action_groups` with `source='ui'`.
 - **Sync & side effects:** `user_settings` is synced and edited offline; AI config is server-only and requires a
   connection ("الإعدادات دي محتاجة إنترنت"). Changing timezone, location, weekend, prayer method, brief/close times
   or Ramadan mode emits a `settings.changed` event that recomputes `scheduled_runs` (02-architecture §7.2).
 
-**Data.** `user_settings` (all columns incl. proposed `theme`, `week_start`), `ai_task_config`, `ai_budgets`,
-`tenant_secrets`, `retention_policies` (link), `scheduled_runs` (recompute), `action_groups`/`action_log`.
-**Proposed addition to 02-architecture §2.11:** `ai_model_catalog` (from 03-ai §1.4; global public reference data,
-the one non-tenant table, justified as non-user data like the system tenant) — or, if D-002's "no global
-singletons" is read strictly, a per-deployment JSON cache file refreshed by `ai.catalog.sync`; 02-architecture owner
-to choose (engineering, not owner, decision).
+**Data.** `user_settings` scalars (`locale`, `timezone`, `numerals`, `theme`, `religious_features_enabled`, and
+**proposed** `address_gender` `m`/`f`/NULL) and groups
+`time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, `security_prefs` (02 §2.14.2, written
+only by `settings.update {group, patch}`), `ai_task_config`, `ai_budgets`,
+`tenant_secrets`, `retention_policies` (link), `scheduled_runs` (recompute), `action_groups`/`action_log`, and
+`ai_model_catalog` (02 §2.11, ADR-16: reference data under the system tenant with RLS variant `system_readable`;
+columns `model_id`, `kind`, `capabilities`, `price`, `context_length`, `has_batch`, `has_zdr`, `first_seen`,
+`last_seen`, `deprecated_at`; written only by the `ai.catalog.sync` job), read by the model picker and by the
+`GET /v1/ai/models` filter.
 
 **AI.** Reads the registry (`packages/ai` `resolveTask`) for all task keys; "Try this model" runs the selected task
 with a per-request override (`override_source='settings_try'`, owner only). No new task keys.
@@ -838,7 +1268,11 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
   already falls back (03-ai §1.3 step 2).
 - Owner picks a non-ZDR model while strict privacy is on: picker hides it; if strict mode is turned on later,
   conflicting overrides are listed for fixing.
-- GPS denied: city picker is mandatory once (default Cairo 30.0444, 31.2357 until chosen).
+- Location denied: the city picker is shown once (default Cairo 30.0444, 31.2357 until chosen); coordinates from the
+  device are never stored or sent, only the chosen/derived city (D-042).
+- Owner turns the religious master switch off: prayer anchors, Jumu'ah block, Ramadan mode, religious habit
+  templates and Ramadan stats stop affecting plans and nudges immediately; per-feature values are kept for when it is
+  turned on again (D-038).
 - Weekend changed to Fri only (some businesses work Saturday): all "آخر الأسبوع"/planning logic follows; past plans
   unchanged.
 - Settings edited on two devices offline: field-level LWW (F0.5).
@@ -854,6 +1288,15 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
 5. Given the agent is asked "غيّر الموديل بتاع الاستخراج", then it explains this can only be done in Settings and
    offers a deep link; no tool exists to do it.
 6. Given the UI in Arabic, all settings screens pass RTL visual tests and axe checks.
+7. Given a fresh owner tenant, then `numerals='latn'`, `week_start=6` (Saturday), `day_rollover='fajr'`,
+   `religious_features_enabled=true` with every religious feature on, `address_gender='m'`, app lock on at 5 min, AI cap $50, WhatsApp cap
+   $10, push previews full, audio retention 30 days, agent history 365 days and agent-history Q&A opt-in off
+   (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062).
+8. Given the model picker for a task that processes third-party content (e.g. `parse.email`, extraction in
+   quarantine mode), then only ZDR providers are listed and the API rejects a crafted non-ZDR choice with
+   `E_MODEL_POLICY`; given any task, a provider flagged as training on prompts is never listed (D-027).
+9. Given device location allowed, when the city is derived, then the request log and synced `user_settings` contain
+   only the city id/name, never coordinates finer than the city (D-042).
 
 **Tests.** Unit: settings zod schemas, config merge/validation, scheduled-run recompute trigger. Integration: `GET/PUT
 /v1/ai/config` validation (catalog, capabilities, owner-only), secrets write-only, "Try this model" with fake
@@ -862,114 +1305,247 @@ language/time sections. Eval: agent suite case asserting no T4 tool (03-ai §6.2
 
 **Dependencies.** F0.2, F0.3, F0.4, F0.5, F0.8; T0.9-91 and T0.9-92 (registry, client); T0.9-90 (catalog).
 
-**Milestone.** M1 (Language/region, Time & prayer, AI models, budget); later sections are added by their features.
+**Milestone.** M1 (Language/region, Time & prayer incl. religious toggles, Accessibility & feedback, Privacy &
+budget, AI models); M2 (Workday & energy); later sections are added by their features.
 
-**Open questions.** 03-ai Q1/Q2 (paid speech providers) affect which provider sections ship; 03-ai Q4 (privacy
-default).
+**Open questions.** None. Paid speech providers allowed (D-024, D-025); AI data policy D-027; defaults per D-026,
+D-030, D-034, D-036…D-039, D-042…D-047, D-059, D-062.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.9-01 | Settings shell: IA, two-pane/stacked layouts, settings search, deep links (`dawwen://settings/<section>`), ar/en | M | T0.2-07, T0.3-02 | M1 |
-| T0.9-02 | Language & region section: language, numerals, theme, timezone with travel prompt, week start | S | T0.9-01, T0.3-04 | M1 |
-| T0.9-03 | Time & prayer section: Egyptian city list with coordinates (offline), opt-in GPS, prayer method/Asr, live prayer preview, weekend days, Ramadan mode, quiet hours, brief/close times | M | T0.9-01 | M1 |
+| T0.9-02 | Language & region section: language, numerals (`latn` default, D-062), theme, timezone with travel prompt, week start (Saturday, D-036), day boundary (Fajr, D-037) | S | T0.9-01, T0.3-04 | M1 |
+| T0.9-03 | Time & prayer section: offline Egyptian city list, on-device location → city (only the city stored/sent, D-042), prayer method/Asr, live prayer preview, weekend days, holidays view (D-041), brief/close times, weekly-review slot link (Friday, D-039), quiet-hours link to Notifications | M | T0.9-01 | M1 |
 | T0.9-04 | Workday & energy section: work hours per weekday, hourly energy profile editor | S | T0.9-01 | M2 |
 | T0.9-05 | `settings.changed` event → `scheduled_runs` recompute hook (worker), with tests across DST change dates for Africa/Cairo | S | T0.5-06 | M1 |
 | T0.9-06 | AI config API: `GET /v1/ai/models` (catalog filtered by capability; proposed route), `GET/PUT /v1/ai/config` with validation, eval-score join, owner-only, audit | M | T0.9-91, T0.9-90 | M1 |
 | T0.9-07 | AI models UI: task list, chain badges, capability-filtered picker with price/context/ZDR/batch/eval score, fallback reorder, params, reset, unevaluated-save confirm | L | T0.9-06, T0.9-01 | M1 |
 | T0.9-08 | "Try this model" on stored synthetic samples: server run with per-request override, side-by-side output, cost/latency | M | T0.9-06, T0.9-92 | M1 |
 | T0.9-09 | Speech providers section: enable toggles, write-only keys into `tenant_secrets`, connection test with a 3 s Arabic sample | M | T0.4-10, T0.9-06 | M1 |
-| T0.9-10 | Privacy & budget section: strict ZDR toggle with consequence list and conflict report, cap/thresholds, debug-logging opt-in | S | T0.8-92, T0.9-01 | M1 |
+| T0.9-10 | Privacy & budget section: AI data policy display (D-027: no training providers; third-party content ZDR-only) + optional strict-ZDR toggle with conflict report, $50 cap/thresholds (D-026), $10 WhatsApp cap (D-059), debug-logging opt-in (D-030), agent history retention + Q&A opt-in (D-047), app-lock summary (D-045); server-side `E_MODEL_POLICY` check in the config API | M | T0.8-92, T0.9-01, T0.9-06 | M1 |
 | T0.9-11 | Tests: Playwright + Maestro settings flows ar/en; integration for owner-only and secret handling; agent-tool catalog excludes T4 | M | T0.9-07 | M1 |
 | T0.9-12 | Docs: user help "اختيار الموديلات" / "Choosing models" and developer guide "adding a task key to Settings" | S | T0.9-07 | M1 |
+| T0.9-13 | Religious features section (D-038): master switch (on for the owner tenant) + per-feature toggles (prayer anchors, Jumu'ah block, Ramadan mode, religious habit templates, Ramadan stats) in `religious_prefs`; F4.7 onboarding choice writes the same fields | S | T0.9-03, T0.5-17 | M1 |
+| T0.9-14 | Accessibility & feedback section: text scale, reduced motion, haptics, earcons, spoken confirmations, high contrast (device-local vs synced split) | S | T0.9-01, T0.2-11 | M1 |
+| T0.9-15 | Agent section (المساعد): form of address (default «إنت», D-034), address gender (`m`/`f`/unset → neutral; owner seeded `m`) + links to reply voice/speed (F3.3); the field itself, its zod schema and the bootstrap seed land in M0 with `T0.5-17`/`T0.4-07` so F0.3 catalogs and F4.7 step 1 can use it from M1 | S | T0.9-01 | M2 |
 
 ---
 
 ## F0.10 Data export/import & account deletion
 
-**Goal.** The owner can take all data out in an open format, bring it back into a fresh instance, control how long
-audio and transcripts are kept, and delete a workspace or the whole account completely.
+**Goal.** The owner can take all data out in an open format, bring it back into a fresh instance or import from
+Todoist, Google Keep and Notion (D-069), control how long audio, transcripts and agent conversations are kept, and
+delete a person, a workspace or the whole account completely.
 
 **User stories.**
-- As the owner, I download everything (items, transcripts, audio, attachments) as a zip I can read without Dawwen,
-  so that I'm never locked in.
-- As the owner, I decide that raw audio is deleted 30 days after it was understood, so that I keep only what I need.
+- As the owner, I download everything (items, transcripts, audio, attachments, people facts) as a zip I can read
+  without Dawwen, so that I'm never locked in.
+- As the owner, I bring my old Todoist tasks, Google Keep notes and Notion pages into Dawwen, so that I can start
+  with what I already have.
+- As the owner, raw audio is deleted 30 days after it was understood unless I change it per business, so that I keep
+  only what I need.
 - As the owner, when I delete my account it's really gone (after a grace period I can cancel), so that I can trust
   a privacy promise.
 
 **Behavior.**
+- **Export coverage from M1 (DoD §10.2 #7).** Every table's registry entry (`packages/db/registry.ts`, `T0.5-17`)
+  carries its export mapping (JSONL file, Markdown renderer if any, object-key columns) from the milestone the table
+  ships in. `T0.10-14` (M1) builds the export **serializer** (`packages/db/export`, the library the M7 job reuses)
+  and an executable coverage harness that runs in CI on whatever tables exist: (1) a registry check fails if a
+  user-data table has no export mapping; (2) the seeded tenant is exported and every JSONL file is validated against
+  the JSON Schema generated from the registry; (3) per-table row counts and a content hash match the source tenant;
+  (4) a **test-only restore** (`packages/testing`) loads the export into an empty database with the **same ids** (no
+  remap) and the compare passes. Features prove "included in export" by passing this harness. The production importer
+  with id remap (`T0.10-07`, `T0.10-11`) and the full remapped round trip (`T0.10-08`) are M7, together with the
+  export UI and archive packaging.
 - **Export** (02-architecture §9.4): worker job `export.build` produces `t/{tenant_id}/exports/{id}.zip` with
   `manifest.json` (format version, created_at, tenant, sha256 per file), `data/<table>.jsonl` for every
-  user-data table (synced and server-only content tables; never secrets, sessions or `ai_usage` raw provider ids),
-  `markdown/<workspace>/<project>/<item>.md` (human-readable, Arabic file names transliterated-safe and kept UTF-8),
-  `audio/<capture_id>.<ext>`, `attachments/…`. Scope: whole tenant or one workspace. Link valid 7 days; push +
-  email when ready. Large exports stream (multipart) to avoid worker memory spikes.
-- **Import** (scope per O-E0-01; recommended: Dawwen export format only, into an **empty** tenant): validate
-  manifest and checksums, dry-run report (counts per table, conflicts), then import preserving ids (UUIDv7 are
-  globally unique) inside one job with resumable checkpoints; audio re-uploaded to object storage; embeddings and
-  aliases rebuilt by jobs; no AI reprocessing unless requested.
-- **Retention:** `retention_policies` per tenant and per workspace: `audio_days` (default per O-A04), `transcript_days`,
-  `agent_message_days`, `whatsapp_raw_days` (30). Daily `retention.apply` deletes object-store audio and marks
-  `captures.audio_object_key` null with a tombstone flag so the UI says "الصوت اتمسح بعد ٣٠ يوم حسب إعداداتك".
-  Audio is never deleted before `processing_state ∈ {filed, needs_review}` (principle 2).
+  user-data table (synced and server-only content tables incl. `memory_facts` and people, D-052; never secrets,
+  sessions or `ai_usage` raw provider ids), `markdown/<workspace>/<project>/<item>.md` (human-readable, Arabic file
+  names transliterated-safe and kept UTF-8), `audio/<capture_id>.<ext>`, `attachments/…`. Scope: whole tenant or one
+  workspace. Large exports stream (multipart) to avoid worker memory spikes.
+- **Export download.** The **archive** lives 7 days (object lifecycle); there is no 7-day link. Download goes through
+  `GET /v1/exports/:id/download`, which requires a signed-in session plus recent re-authentication (≤ 10 min) for
+  account-scope exports, and returns a single-use presigned URL valid ≤ 15 min (02 §8.3). The push and the email
+  (Resend, D-020) contain only a deep link to the Export screen, never the object URL. Each download is recorded in
+  `data_exports` (count, `device_id`, at) and shown in the activity log. (02 §9.4 "link valid 7 days" to be reworded
+  by the 02 owner.)
+- **Import of Dawwen's format** (D-069) into an **empty** tenant. The archive is untrusted input even when it is the
+  owner's own export. **Archive hardening before any write:** entries with absolute paths, `..` segments, symlinks or
+  names outside the manifest are rejected (zip-slip); limits per archive (tunable server-side): ≤ 20 GB uncompressed,
+  ≤ 100:1 compression ratio per entry, ≤ 200,000 entries, ≤ 2 GB per entry, per-table row limits from the registry;
+  the manifest and every sha256 are verified first. Then a dry-run report (counts per table, conflicts), then import
+  with **every id remapped** to a new UUIDv7 through `T0.10-11` (FKs, object keys, embeddings rewritten), inside one
+  job with resumable checkpoints. **Live rows are created only through `core` commands** executed server-side
+  (`source='system'`, actor = the importing user), so args schemas, invariants and server-owned column rules apply as
+  for any write; `created_by` is forced to the importing user with a `ref` to the import job. The archive's
+  `action_groups`/`action_log` are **not** replayed: they go to a read-only `imported_history` table shown in item
+  history and never used by undo (02 §3.4 rule 13 stays intact). Audio is re-uploaded to object storage; embeddings
+  and aliases are rebuilt by jobs; no AI reprocessing unless requested.
+- **Importers for common apps (D-069):** Todoist (export/API backup format: projects, sections, tasks with due
+  dates, priorities, labels, comments), Google Keep (Google Takeout JSON: notes, checklists, labels, attachments) and
+  Notion (Markdown/CSV export: pages → notes, database rows → items when a status/date column is mapped) (verify each
+  format at build time). Imports run into an existing tenant: the owner maps each source project/label/page tree to a
+  workspace (or "شخصي"), sees a dry-run preview, and the import creates items through `core` commands in one
+  undoable action group per import, with the source traced through `import_jobs`. **Trust:** imported text was
+  written in another app, possibly by other people (shared Notion pages, Todoist comments). Provenance uses the 02
+  §2.4 enum: by default items are created with `provenance='external'` and `tainted_fields={title, body}`, so they
+  taint per 02 §9.3 rule 2 / §9.3.1 and any model call on them is ZDR-only (D-027). On the preview the owner may tick
+  "دي ملاحظاتي أنا" per source; that source's items are created with `provenance='import'` (02 §2.4: the owner's own
+  data from another app, trusted like `user`; used **only** for owner-attested sources), no tainted fields, and
+  normal routing. The choice is stored per source in `import_jobs` and shown in item history. Nothing is sent to AI
+  unless the owner taps "فهّمهم" afterwards (then normal extraction with budget; ZDR-only for `external` rows). Priorities map Todoist p1…p4 →
+  Dawwen 1…4; dates map to Africa/Cairo; unknown fields go into the item body.
+- **Retention:** `retention_policies` per tenant and per workspace per 02 §9.4.1: `audio_days` (**default 30, D-046**),
+  `transcript_days` (until deleted), `agent_message_days` (**365, D-047**), `whatsapp_raw_days` (30),
+  `email_raw_days` (30). Future-letter audio is kept until delivery + 1 year unless pinned (D-046). Daily
+  `retention.apply` deletes object-store audio (all versions, plus a replica purge, 02 §8.2) and sets
+  `captures.audio_deleted_at` so the UI says "الصوت اتمسح بعد 30 يوم حسب إعداداتك". Audio is never deleted before
+  `processing_state ∈ {filed, needs_review}` (principle 2). Every purge also writes an `ops.erasure_log` entry (below).
+- **Erasure ledger (`ops.erasure_log`, from M1, `T0.10-19`).** A restore must never bring erased or purged data back
+  (D-053, D-046). It replaces the whole-tenant-only `ops.deleted_tenants` of 02 §2.1.1 (one ledger for every erasing
+  path). Every erasing path appends one content-free row per erased entity: `(id, tenant_id, kind, subject_type,
+  subject_id, executed_at, execution_ref, reason)` with `kind ∈ {tenant_delete, workspace_delete, person_erase,
+  retention_purge, item_purge}` (`item_purge` = the 30-day Recently-deleted purge and items removed by a person
+  full purge), `execution_ref` the job or `deletion_requests` id, and `reason` a code (e.g. `audio_days`,
+  `owner_request`), never names or text. Writers: `retention.apply` and `retention.purge` (M1), `person.erase` (M3),
+  workspace and account deletion (M7). The table lives in schema `ops`, outside tenant RLS; only `dawwen_ops` has
+  `INSERT`/`SELECT` (no grant to `dawwen_app`, no `UPDATE`/`DELETE`), and it is **not** removed by
+  `deletion.execute`. Each
+  write is also appended to an off-database copy (JSONL objects in a separate B2 bucket per environment, versioned,
+  object lock where B2 supports it (verify)), because a PITR rolls the table back too. After any PITR or object
+  restore, `ops:erasure-replay` re-applies every entry newer than the restore point from the union of both copies,
+  idempotently, before the API opens (F0.6, `T0.6-12`).
+- **Person erasure (D-053):** scope, steps, grace period and placeholder are defined only in **02 §9.6(c)**
+  (`T0.10-13`); E0 adds only the ledger write: one `person_erase` row, plus one `item_purge` row per item removed
+  by a `full` purge, to `ops.erasure_log`.
 - **Account deletion:** requires recent re-authentication; creates `deletion_requests` (scope `account`,
-  `execute_after` = +7 days), signs out other devices, emails and pushes a cancel link; reminder at T−24 h; then
+  `execute_after` = +7 days), signs out other devices, emails and pushes a cancel deep link; reminder at T−24 h; then
   `deletion.execute` hard-deletes all rows by `tenant_id` in dependency order, deletes the object prefix
-  `t/{tenant_id}/`, triggers PowerSync storage cleanup, revokes devices and push tokens, and writes a content-free
-  completion record (id, timestamps, row counts) kept for audit. Backups age out within the PITR window (≤ 6 months
-  for monthly fulls); the privacy page says so.
+  `t/{tenant_id}/` **including noncurrent versions** and the B2 replica copies, triggers PowerSync storage cleanup,
+  revokes devices and push tokens, removes the tenant's samples from the private eval bucket `dawwen-evals` (by the
+  sample manifest's `tenant_id`), optionally deletes the Dawwen-created external calendar events (the separate
+  "Dawwen" calendar, D-068) when the owner ticks that box, and writes a content-free completion record (id,
+  timestamps, row counts) kept for audit. A `tenant_delete` row goes into `ops.erasure_log`; the restore runbook replays
+  the ledger after any PITR or object restore so a restored backup never brings a deleted tenant back. Backups age out within the PITR window (≤ 6 months for monthly fulls); the privacy page says so and
+  lists processors and their retention (OpenRouter and its upstream providers, STT/TTS vendors, Meta WhatsApp, Expo
+  push/APNs/FCM, Resend, Cloudflare Email Routing, Backblaze B2, GlitchTip self-hosted; 02 §9.6).
 - **Workspace deletion:** archive is the default action (F4.1); "Delete permanently" creates a `scope='workspace'`
   request with the same 7-day grace and deletes that workspace's items, projects, captures, audio, aliases and
-  embeddings; tenant-level people linked to other workspaces are kept.
-- Export, import and deletion are UI-only actions (03-ai tier T4) available on mobile, web and desktop.
+  embeddings; tenant-level people linked to other workspaces are kept. Writes a `workspace_delete` row to
+  `ops.erasure_log`.
+- **Data protection (D-055: no legal review budgeted).** The PDPL 151/2020 spike (`T0.10-10`) is desk research
+  recorded with "(verify)" marks, not legal advice; the processor register and data-category map (`T0.10-12`) are
+  built from it before M4.
+- Export, import, erasure and deletion are UI-only actions (03-ai tier T4) available on mobile, web and desktop.
 
-**Data.** `data_exports`, `deletion_requests`, `retention_policies`, `captures` (audio tombstone: **proposed column**
-`captures.audio_deleted_at`), every tenant table (export/delete), object storage prefixes (02-architecture §8.3).
+**Data.** `data_exports` (+ download log), `deletion_requests`, `retention_policies`, `captures.audio_deleted_at`
+(merged in 02 §2.5), `ops.erasure_log` (02 §2.1.1, replacing `ops.deleted_tenants`; shape above; `dawwen_ops`
+INSERT/SELECT only, §9.2 grants; register row `T0.10-19`, M1; plus its off-database B2 copy; the 02 merge is
+requested by review r2 #13), `imported_history` (read-only per-tenant copy of an imported archive's audit rows,
+never used by undo; 02 §2.12 merge requested by review r2 #13), `import_jobs` (02 §2.12; each `mapping` entry also
+carries the source's trust choice `external`/`import`), `items.provenance` (`import`/`external` for app imports,
+02 §2.4), `captures.deleted_at` (**proposed** to 02 §2.5, F0.5 Recently deleted),
+every tenant table (export/delete via the registry), object storage prefixes (02-architecture §8.3), eval bucket
+sample manifests.
 
-**AI.** None.
+**AI.** None for export/deletion. App imports call no AI unless the owner asks for understanding afterwards (normal
+`extract.items` path, budget applies).
 
 **Edge cases.**
 - Export requested while captures are still uploading: manifest lists them as `pending_upload` (audio remains on the
   device); UI warns.
-- Import into a non-empty tenant: refused with `E_IMPORT_TENANT_NOT_EMPTY` (v1).
+- Import of a Dawwen export into a non-empty tenant: refused with `E_IMPORT_TENANT_NOT_EMPTY` (v1); app importers
+  always target an existing tenant.
+- The same Dawwen export imported twice into two tenants on one instance: no primary-key collision (id remap).
+- Re-running a Todoist import: items already imported (matched by the source id kept in `import_jobs.source_ids`)
+  are skipped, not duplicated.
 - Export format version older than the importer: migrations of the format are versioned; unknown newer versions are
   refused with a clear message.
 - Deletion requested while a device is offline: on next contact it receives revocation and wipes local data after
-  showing a notice.
+  showing a notice (F0.4 remote wipe).
 - Retention set shorter than an audio file's pending processing: deletion waits until processed.
 - Arabic/emoji in Markdown file names: sanitize to safe characters, keep the original title inside the file.
+- A backup restored after an account deletion: the erasure-ledger replay deletes the tenant again before the API
+  opens; the same holds for a person erased or audio purged after the restore point.
+- A Dawwen archive edited by hand to carry `action_log` rows or server-owned values (e.g. `processing_state='filed'`
+  for a capture without a transcript): audit rows land only in `imported_history`; live rows pass the `core` command
+  checks or the import stops with a per-row error report.
 
 **Acceptance criteria.**
-1. Given a seeded tenant, when exported and imported into an empty instance, then all items, people, goals,
-   transcripts and audio checksums match (round-trip test), and Markdown files open with correct Arabic text.
-2. Given `audio_days=30`, when `retention.apply` runs on day 31 after filing, then the audio object is gone, the
-   transcript remains, and the capture shows the retention notice.
+1. Given a seeded tenant, when exported and imported into an empty instance, then all items, people, facts, goals,
+   transcripts and audio checksums match **modulo the id remap**, and Markdown files open with correct Arabic text.
+2. Given `audio_days=30` (default, D-046), when `retention.apply` runs on day 31 after filing, then the audio object
+   and its noncurrent versions are gone, the transcript remains, and the capture shows the retention notice.
 3. Given an account deletion request, when cancelled on day 3, then nothing is deleted and devices can sign in again.
 4. Given an account deletion executes, then a completeness check finds zero rows with that `tenant_id` in every
-   table and zero objects under `t/{tenant_id}/`.
-5. Given the agent is asked to export or delete data, then no tool is available and it points to Settings.
+   table, zero objects or object versions under `t/{tenant_id}/`, zero replica objects, and zero eval samples with
+   that tenant id.
+5. Given the agent is asked to export, import, erase a person or delete data, then no tool is available and it points
+   to Settings.
+6. Given an export is ready, then the email and push contain no object URL; a download without recent
+   re-authentication is refused; the presigned URL expires ≤ 15 min after issue and works once.
+7. Given a restore drill from a backup taken before an account deletion, when the erasure-ledger replay runs, then
+   the tenant is removed again before the restored API accepts traffic.
+8. Given a Todoist export with 3 projects and 50 tasks (p1…p4, due dates, labels), when imported with a project →
+   workspace mapping, then 50 items exist with mapped priorities, Cairo-dated due dates and tags, all in one undoable
+   action group, and no AI call was made; re-running the import creates no duplicates.
+9. Given a person with facts, WhatsApp messages and mentions in 4 owner items, when `person.erase` runs, then the
+   profile, contacts, facts and messages are gone and the 4 items remain with the name redacted (D-053).
+10. Given a feature table added in M2 without an export mapping, when CI runs, then the registry export check fails.
+11. (M3) Given `person.erase` ran after the last backup, when a drill restores that backup and the `ops.erasure_log`
+    table row was lost with the PITR, then replay finds the entry in the off-database copy and the person's profile,
+    facts and messages are gone again before the API opens (D-053).
+12. (M7) Given a Dawwen archive containing a `../../etc/x` entry, a symlink, or an entry with a 1,000:1 compression
+    ratio, then the import is refused before any write, naming the rule.
+13. (M1) Given the seeded tenant, when the `T0.10-14` harness runs, then every user-data table's JSONL validates
+    against its schema, row counts and content hashes match the source, and the test-only restore into an empty
+    database compares equal.
+14. (M7) Given a Todoist import with two sources, one ticked "دي ملاحظاتي أنا" and one not, then the ticked source's
+    items have `provenance='import'` and no `tainted_fields`, and a later "فهّمهم" extraction on them is routed by the
+    normal (non-ZDR-forced) chain; the unticked source's items have `provenance='external'`,
+    `tainted_fields={title, body}`, their extraction goes only to ZDR providers, and an agent run that reads them is
+    tainted (02 §9.3.1).
 
-**Tests.** Unit: manifest builder/validator, Markdown renderer (RTL text, front-matter), retention date math in
-Cairo days. Integration: export→import round trip on Testcontainers + object store; deletion completeness scanner over
-all tables; retention job; workspace-scope deletion keeps shared people. E2E: Playwright request export → download
-link; request deletion → cancel. Eval: none.
+**Tests.** Unit: manifest builder/validator, archive limits and path sanitiser, Markdown renderer (RTL text,
+front-matter), retention date math in Cairo days, importer mappers (Todoist, Keep, Notion fixtures), id-remap
+rewriter. Integration: export-coverage harness (schema validation, row-count/hash parity, test-only same-id restore)
+on Testcontainers + object store from M1; full export → remapped import round trip from M7 (`T0.10-08`); deletion
+completeness scanner over all tables, object versions, replica and eval bucket; erasure-ledger replay after restore
+(table and off-database copy); retention job; workspace-scope deletion keeps shared people; `person.erase`. E2E: Playwright request export → download via re-auth; request deletion →
+cancel; Todoist import preview → import → undo. Eval: none.
 
-**Dependencies.** F0.4, F0.5, F0.6 (object storage, worker), F0.9 (settings UI). Owner decisions O-A04, O-E0-01.
+**Dependencies.** F0.4, F0.5 (registry, commands), F0.6 (object storage, backups, worker), F0.9 (settings UI); F4.4
+(person page) for erasure UI; F4.6 for Dawwen-calendar cleanup. Decisions D-046, D-047, D-052, D-053, D-055, D-068,
+D-069.
 
-**Milestone.** M1 (retention policies + `retention.apply`); M7 (export, import, account/workspace deletion, privacy
-page).
+**Milestone.** M1 (retention policies + `retention.apply`, erasure ledger, export registry + coverage harness); M3
+(PDPL spike, processor register, person erasure — before M4); M7 (export UI, imports with id remap and full round
+trip, account/workspace deletion, privacy page).
 
-**Open questions.** O-E0-01 (import scope), O-A04 (default audio retention).
+**Open questions.** None. Import scope decided by D-069, audio retention by D-046, agent history by D-047, erasure by
+D-053.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T0.10-01 | Retention: `retention_policies` UI (tenant + per workspace), `retention.apply` daily job, audio tombstone (`captures.audio_deleted_at` proposal), never-before-processed guard | M | T0.9-01, T0.6-05 | M1 |
-| T0.10-02 | Export format spec v1 (`docs/export-format.md`): manifest, JSONL per table, Markdown layout, audio/attachments, versioning | S | T0.5-04 | M7 |
-| T0.10-03 | Export job + `POST /v1/exports` / `GET /v1/exports/:id`: streaming zip to object storage, tenant/workspace scope, notification + email, 7-day link | L | T0.10-02 | M7 |
-| T0.10-04 | Export UI on mobile/web/desktop (request, progress, download, pending-upload warning) ar/en | S | T0.10-03 | M7 |
-| T0.10-05 | Account deletion: re-auth, `deletion_requests` with 7-day grace, cancel, T−24 h reminder, `deletion.execute` across tables/objects/PowerSync/devices, completion record | L | T0.4-04, T0.6-05 | M7 |
+| T0.10-01 | Retention: `retention_policies` UI (tenant + per workspace; defaults audio 30 d, agent messages 365 d, future-letter audio delivery + 1 y unless pinned), `retention.apply` daily job over the 02 §9.4.1 matrix (all object versions + replica purge), `captures.audio_deleted_at`, never-before-processed guard, one `ops.erasure_log` row per purge | M | T0.9-01, T0.6-05, T0.10-19 | M1 |
+| T0.10-02 | Export format spec v1 (`docs/export-format.md`): manifest, JSONL per table, Markdown layout, audio/attachments, versioning, id-remap rules | S | T0.5-04 | M1 |
+| T0.10-03 | Export job + `POST /v1/exports` / `GET /v1/exports/:id` / `GET /v1/exports/:id/download` (session + recent re-auth, single-use ≤ 15 min presigned URL, download log): streaming zip to object storage, tenant/workspace scope, 7-day archive lifecycle, push + email with deep link only | L | T0.10-02, T0.10-14 | M7 |
+| T0.10-04 | Export UI on mobile/web/desktop (request, progress, re-auth, download, pending-upload warning, download history) ar/en | S | T0.10-03 | M7 |
+| T0.10-05 | Account deletion: re-auth, `deletion_requests` with 7-day grace, cancel, T−24 h reminder, `deletion.execute` across tables/objects (incl. noncurrent versions and B2 replica)/PowerSync/devices/eval bucket samples, optional Dawwen-calendar cleanup, completion record | L | T0.4-04, T0.6-05 | M7 |
 | T0.10-06 | Workspace permanent deletion (scope `workspace`, shared-people preservation) | M | T0.10-05 | M7 |
-| T0.10-07 | Import of Dawwen export into an empty tenant: validator, dry-run report, resumable importer, audio re-upload, rebuild jobs | L | T0.10-03, O-E0-01 | M7 |
-| T0.10-08 | Tests: round-trip export/import, deletion completeness scanner, retention edge cases, E2E flows | M | T0.10-05, T0.10-07 | M7 |
-| T0.10-09 | Privacy page + help (ar/en): what is stored, retention, no E2EE, backups age-out window, how to export/delete | S | T0.10-05 | M7 |
+| T0.10-07 | Import of a Dawwen export into an empty tenant: archive hardening (zip-slip/symlink/absolute-path rejection, uncompressed-size, ratio, entry-count and per-table row limits), manifest + checksum validator, dry-run report, resumable importer writing live rows only through server-side `core` commands, archive audit rows into read-only `imported_history`, audio re-upload, rebuild jobs | L | T0.10-03 | M7 |
+| T0.10-08 | Tests: full export → remapped import round trip (compare modulo the id remap, AC 1), deletion completeness scanner (tables, object versions, replica, eval bucket), archive-hardening cases (AC 12), retention edge cases, E2E flows | M | T0.10-05, T0.10-07, T0.10-11 | M7 |
+| T0.10-09 | Privacy page + help (ar/en): what is stored, retention defaults, no E2EE, web not encrypted at rest, backups age-out window, processor list with retention windows, how to export/import/erase/delete | S | T0.10-05, T0.10-12 | M7 |
+| T0.10-10 | Spike: PDPL 151/2020 + executive regulations applicability, cross-border transfer requirements, third-party data-subject rights; desk research only, no legal review (D-055) (verify) | S | — | M3 |
+| T0.10-11 | Import id-remap: new UUIDv7 per row, remap table, rewrite FKs, object keys, embeddings and the ids inside `imported_history`; test imports the same export twice into two tenants on one instance | M | T0.10-07 | M7 |
+| T0.10-12 | Processor register + data-category map + registry data-subject fields and CI check (02 §9.6) | S | T0.5-17, T0.10-10 | M3 |
+| T0.10-13 | `person.erase` command exactly as 02 §9.6(c) (scope, steps, 7-day grace, «[محذوف]»/"[removed]" placeholder; standard and full modes), `ops.erasure_log` rows (`person_erase`, `item_purge` per fully purged item), UI on the person page, canary-scanner coverage, restore-replay test (AC 11) | M | T0.10-01, T0.10-12, T0.10-19 | M3 |
+| T0.10-14 | Export coverage (M1): per-table export mapping in `packages/db/registry.ts` + CI check that every user-data table has one; export serializer `packages/db/export` (JSONL per registry mapping, reused by `T0.10-03`); JSON Schemas generated from the registry; harness = export seeded tenant → schema validation → per-table row-count and content-hash parity → test-only same-id restore into an empty database (`packages/testing`, no remap) → compare (AC 13). The remapped round trip is `T0.10-08` (M7) | M | T0.5-17, T0.10-02 | M1 |
+| T0.10-15 | App-import framework: `import_jobs`, source → workspace mapping UI with the per-source "دي ملاحظاتي أنا" trust tick (`provenance='import'` when ticked, else `external` + `tainted_fields`; AC 14), dry-run preview, `core` command writes in one undoable action group, source-id dedupe, optional "فهّمهم" hand-off to extraction | M | T0.5-06, T0.9-01 | M7 |
+| T0.10-16 | Todoist importer (export/backup format: projects, sections, tasks, priorities, due dates, labels, comments) with fixtures (verify format) | M | T0.10-15 | M7 |
+| T0.10-17 | Google Keep (Takeout JSON: notes, checklists, labels, attachments) and Notion (Markdown/CSV export: pages, database rows with status/date mapping) importers with fixtures (verify formats) | M | T0.10-15 | M7 |
+| T0.10-18 | Account deletion on the erasure ledger: `deletion.execute` writes `tenant_delete` (and the workspace path `workspace_delete`), replay handler for whole-tenant and workspace entries, drill case for AC 7 (the generic ledger is `T0.10-19`) | S | T0.10-05, T0.10-19 | M7 |
+| T0.10-19 | Erasure ledger: `ops.erasure_log` (schema `ops`, replaces `ops.deleted_tenants` per 02 §2.1.1; content-free columns; kinds `tenant_delete`/`workspace_delete`/`person_erase`/`retention_purge`/`item_purge`; `dawwen_ops` INSERT/SELECT only), append to an off-database versioned B2 copy (verify object lock), `ops:erasure-replay` (idempotent, union of table and B2 copy, entries newer than the restore point) wired into the restore runbook and drill (`T0.6-07`, `T0.6-12`; F0.6 AC 8) with a retention-purge case | S | T0.5-17, T0.6-06, T0.6-07 | M1 |

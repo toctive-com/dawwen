@@ -13,56 +13,107 @@ Epic-wide rules (apply to every feature below):
 - **Code enforces hard constraints, models suggest.** Every LLM output (plan, close-day moves) is validated and repaired
   by deterministic `core/planning` code; a deterministic fallback exists for every AI step, so the day still works
   offline or when the AI budget is capped (03-ai §8.2).
-- **Time is Egyptian by default.** User zone `Africa/Cairo` with DST, weekend `user_settings.weekend_days` (default
-  Fri+Sat), prayer times from `core/time/prayer.ts` (adhan, Egyptian General Authority of Survey method), Ramadan mode
-  from F7.2 (`user_settings.ramadan_mode` + active `seasons.kind='ramadan'`).
+- **Time is Egyptian by default.** User zone `Africa/Cairo` with DST, weekend `time_prefs.weekend_days` (default
+  Fri+Sat), week start Saturday (D-036), "بكرة" rolling over at Fajr (D-037), confirmed public holidays from the
+  built-in Egyptian list with decree moves confirmed by the owner (D-041; `core/calendar/daysOff.ts`, T7.2-02, from
+  M3), prayer times from `core/time/prayer.ts` (adhan, Egyptian General Authority of Survey method), Ramadan mode
+  from F7.2 (`religious_prefs.ramadan_mode` + active `seasons.kind='ramadan'`). "Next workday" everywhere in E5 skips
+  weekend days and, once T7.2-02 lands, confirmed holidays.
+- **Religious features (D-038).** One onboarding choice (F4.7 step 5) switches them all: prayer anchors/chips,
+  planner prayer blocks, the Jumu'ah block, Ramadan mode, religious habit templates (F7.3) and Ramadan stats (F7.6).
+  It is **on for the owner** and editable per feature in Settings; other (future) tenants choose for themselves.
+  Stored as the scalar `user_settings.religious_features_enabled` (master switch, 02 §2.2) plus the per-feature
+  switches `religious_prefs.features.{prayer_anchors, jumuah_block, ramadan_mode, habit_templates, ramadan_stats}`
+  (02 §2.14.2; the same set F0.9 `T0.9-13` shows). A feature is active only when the master switch **and** its own
+  flag are on. E5 reads two of them: `features.prayer_anchors` gates prayer chips, calendar markers, the prayer
+  table, planner prayer blocks and the post-adhan window; `features.jumuah_block` gates the Friday Jumu'ah block.
+  E5 defines no religious toggles of its own.
+- **Ramadan lite (D-040).** Ramadan lite (shifted hours, iftar/suhoor anchors, lighter plans) ships in whichever
+  milestone is live before **Ramadan 1449 (~28 Jan 2028, verify)**; full mode stays in M6. E5's share is whatever of
+  it exists in that milestone: in M1, iftar (Maghrib) and suhoor (imsak/Fajr) anchors and Ramadan prayer times
+  (F5.6, T5.6-01); in M2, the planner's Ramadan work hours, iftar block and capacity factor, the Ramadan brief time,
+  energy profile and close-day time. The F7.2 lite slice (season detection, `ramadan_mode`) is the switch these read;
+  05-roadmap decides which milestone carries it.
+- **Persona and copy (D-034, D-061, D-062).** Spoken and conversational text (brief, close-day prompts, police sheet,
+  nudges) is light Egyptian, from «دوّن», addressing the owner with informal «إنت» by default (form-of-address
+  setting); settings and precise labels are clear MSA; digits are Western (0–9) by default, Arabic-Indic as a
+  setting. Examples below use the defaults.
+- **AI budget (D-026).** $50/month per tenant with alerts at 50/80/100 %; `degraded` switches E5 tasks to their
+  cheaper chain (03-ai §8.2), `capped` to their deterministic fallbacks (greedy plan, template brief, text-only
+  brief, tap-only close-day, template nudges). E5 never blocks capture.
+- **Evals (D-028, D-029).** E5 eval fixtures are synthetic or derived from the owner's sanitized data; anything
+  derived from real speech or third-party text is stored privately and encrypted, never in the public repo
+  (third-party text only paraphrased). Smoke subsets run on PRs, full sets manually/before releases, within the
+  $15/month CI eval budget.
 - **Honest, not naggy** (principle 7). Every prompt in E5 is dismissible, rate-limited by `nudge_rules`, never shames
   ("ما فيش مشكلة، نشوف نعمل فيها إيه" — not "إنت أجلتها تاني!").
 - **Bilingual, RTL, offline** as in E4: ar/en strings in `packages/i18n`, mirrored timelines, all reading/editing of
   plans works offline.
 - **The user's day.** There is no fixed 04:00 boundary in E5. "Which day is it" is always
-  `user_settings.day_rollover` (F2.4: `midnight`/`fajr`, default `fajr`) in `user_settings.timezone` (E4 F4.1
+  `time_prefs.day_rollover` (F2.4: `midnight`/`fajr`, default `fajr`, D-037) in `user_settings.timezone` (E4 F4.1
   time-zone rule), computed by the F2.4 rollover helper in `core/time` (T2.4-02) that `core/time/period.ts`
   (T6.1-02) re-exports — referred to below as `userDay(instant)`. E5 tests use the shared table fixture
   `packages/testing/fixtures/time/user-day.ts` (T5.3-14: e.g. 03:30 and 05:10 on a day with Fajr 04:52 → previous /
   current day under `fajr`; both current day under `midnight`; DST and Ramadan rows), which E2, E6 and E8 unit tests
   reuse.
-- **Commitment.** A plan counts as the owner's commitment only when `plans.committed_at` is set (*Proposed*, with
-  `plans.commit_mode` `manual`/`edited`/`auto`, F5.1 Behavior 7). Postponement accounting (F5.4) depends on it.
-- **Proposed schema additions** (not yet in 02-architecture; the 02 owner must accept or rename):
-  `briefs` (F5.2), `focus_sessions` (F5.7), `user_settings.planning_prefs jsonb` (this epic's settings, below),
-  `plans.energy_checkin` (F5.5), `plans.committed_at` + `plans.commit_mode` (F5.1). Marked *Proposed* where used.
+- **Commitment.** A plan counts as the owner's commitment only when `plans.committed_at` is set (with
+  `plans.commit_mode` `manual`/`edited`/`auto`, F5.1 Behavior 7; accepted in 02 §2.14.3). Postponement accounting (F5.4) depends on it.
+- **Postponements are rows, not counters.** Every postpone that counts inserts an append-only `item_postponements`
+  row (`source` `close_day`/`plan`/`ui`/`agent`, `from_date`, `to_date`; 02 §2.4, §3.4 rule 7); `items.postponed_count`
+  is a server-maintained cache that no E5 command writes. Reads use the cache on the server and the count of local
+  `item_postponements` rows on the device. Human-set fields are locked through `item_field_locks`
+  (`lockedFields(item)` in `core`); there is no `items.user_locked_fields` column.
+- **Schema.** All E5 tables and columns are in 02: `briefs`, `focus_sessions`, `plans.energy_checkin`,
+  `plans.committed_at`, `plans.commit_mode` (02 §2.7, sync scope §2.13, accepted-additions register §2.14.3);
+  `planning_prefs` and `religious_prefs` (02 §2.14.2). E5 cites 02 and does not restate column lists. The only
+  remaining *Proposed* addition is `planning_prefs.plan_auto_commit` (F5.1 Behavior 7; 02 owner to add to
+  §2.14.2 via §2.14.4).
 
-`user_settings.planning_prefs` (*Proposed*, zod-validated in `core/planning/prefs.ts`):
+E5 settings live in the `user_settings` groups of 02 §2.14.2 (zod in `core/settings/*`; E5 readers in
+`core/planning/prefs.ts`):
 
 ```ts
+// planning_prefs (merged in 02)
 {
   slack_pct: number,                 // default 20 — capacity kept free
-  default_estimate_min: number,      // default 30 — single source; E6 F6.2 should read this, not a separate column
-  plan_auto_commit: 'off' | 'offer' | 'on',  // default 'offer' (F5.1 Behavior 7)
+  default_estimate_min: number,      // default 30 — single source; E6 F6.2 reads this
+  plan_auto_commit: 'off' | 'offer' | 'on',  // default 'offer' (F5.1 Behavior 7) — Proposed addition to the 02 group
   plan_weekends: 'off' | 'personal_only' | 'full',   // default 'personal_only'
   brief_days: number[],              // default = workdays (complement of weekend_days)
-  brief_weather: boolean,            // default false (pending O-E5-02)
+  brief_weather: boolean,            // default false — opt-in (D-042)
   postpone_threshold: number,        // default 3
   postpone_police: boolean,          // default true
-  prayer_features: boolean,          // default per O-E5-01
-  prayer_buffer_min: { fajr, dhuhr, asr, maghrib, isha },   // default 15 each — THE prayer-buffer setting, owned by
-                                     // F5.6; E6 capacity (F6.2/F6.5) and E8 available minutes read it (no
-                                     // separate prayer_break_min). Post-adhan nudge silence is a different
-                                     // setting: prayer_quiet_min, owned by F3.7.
-  jumuah_block_min: number | null,   // default 60 (null = no block)
-  taraweeh_block_min: number | null, // Ramadan only, default null
-  ramadan_work_hours: WorkHours | null,
-  ramadan_energy_profile: EnergyProfile | null,
   focus_default_min: number,         // default 50
-  focus_pause_at_prayer: boolean,    // default true when prayer_features
+  focus_pause_at_prayer: boolean,    // default true; effective only when master switch ∧ features.prayer_anchors
+  energy_profile, brief_time /* 08:00 */, close_day_time /* 21:30 */, weekly_review_slot /* Friday, D-039 (E6) */
+}
+// scalar columns: religious_features_enabled — master switch (D-038; on for the owner's tenant);
+//                 location_city (+ location_lat/lng = city centroid, D-042) — the one city setting (02 §2.2)
+// religious_prefs (02 §2.14.2; E5 reads, F0.9 T0.9-13 edits)
+{
+  features: { prayer_anchors, jumuah_block, ramadan_mode, habit_templates, ramadan_stats },  // all true;
+                                     // E5 reads prayer_anchors (chips, markers, table, planner blocks, post-adhan
+                                     // window) and jumuah_block (Friday block)
+  prayer_buffer_min: { fajr, dhuhr, asr, maghrib, isha },   // default 15 each — THE prayer-buffer setting, read by
+                                     // F5.1, E6 capacity/time tracking and E8 available minutes
+  prayer_quiet_min: number,          // default 15 — post-adhan nudge silence, owned by F3.7
+  jumuah_block_min: number,          // default 60 (block on/off is features.jumuah_block)
+  ramadan_mode: 'auto' | 'on' | 'off',   // default 'auto' (F7.2)
+  ramadan_profile: {                 // F7.2 structure; E5 reads work_hours, energy_profile, brief_time (10:00),
+    ...                              // close_day_time (after Taraweeh / 23:30), taraweeh, capacity_factor
+  },
 }
 ```
+
+Former E5 names map as follows: `prayer_features` → `religious_features_enabled`; `prayer_display` and
+`prayer_blocks` (retired E5 proposals) → `religious_prefs.features.prayer_anchors`; `jumuah_block_min = null` →
+`features.jumuah_block = false`; `time_prefs.city_id` (retired) → `user_settings.location_city`;
+`taraweeh_block_min`/`ramadan_work_hours`/`ramadan_energy_profile` → `religious_prefs.ramadan_profile`.
 
 | Feature | Milestone (first usable) | Later increments |
 |---|---|---|
 | F5.1 Daily plan generation | M2 | M3 theme days/capacity shares (via F6.2/F6.3) |
-| F5.2 Voice morning brief | M2 (seed TTS) | M3 bake-off voice, M5 car/widget/watch playback |
+| F5.2 Voice morning brief | M2 (seed TTS, car-mode lite entry) | M3 bake-off voice + weather, M5 widget/watch playback |
 | F5.3 Close-the-day ritual | M2 | M5 desktop tray prompt |
 | F5.4 Postponement police | M2 | — |
 | F5.5 Energy-aware scheduling | M2 | M3 learned profile suggestions |
@@ -86,18 +137,28 @@ businesses — what to do, in what order, roughly when — that fits real capaci
 **Behavior.**
 1. **When.** (a) Scheduled: `scheduled_runs` kind `plan_daily` at `brief_time − 30 min` on days in `brief_days`
    (weekend handling per `plan_weekends`: `personal_only` plans only Personal-workspace items and habits); (b) on
-   demand from the Today screen, by voice ("خطط لي يومي", "رتّب لي باقي اليوم") or agent tool `plan.propose` (F3.2
-   catalog name; it enqueues the `plan.generate` worker job);
+   demand from the Today screen, or by voice to the agent ("خطط لي يومي", "رتّب لي باقي اليوم" — in the دوّن tab, or
+   from the main record button, which saves a capture first and offers the "اسأل دوّن" chip, D-035) via agent tool
+   `plan.generate` (F3.2 canonical name; it enqueues the `plan.generate` worker job);
    (c) "replan the rest of the day" keeps done entries and past slots, replans from now.
 2. **Candidate selection (code, `core/planning/candidates.ts`).** Open tasks/follow-ups (`todo`, `in_progress`,
    `waiting` with a follow-up due) that are: overdue, due within 7 days, `scheduled_for ≤ today`, priority 1–2,
    carried over (yesterday `outcome='moved'`), or linked to an active weekly focus goal (F7.1); plus habits due today
    (F7.3) and delegation follow-ups due today (F8.3). Score = weighted sum (deadline proximity, priority, goal link,
-   `postponed_count`, age, theme-day match F6.3, workspace capacity share F6.2) — weights in code, unit-tested. Top 60
+   postponement count (`item_postponements` rows), age, theme-day match F6.3, workspace capacity share F6.2) — weights in code, unit-tested. Top 60
    go to the model; the rest are counted in "مش داخلين النهارده".
 3. **Capacity (code, `core/planning/capacity.ts`).** Available minutes = `work_hours` window for today (Ramadan:
-   `ramadan_work_hours`) − busy intervals (`calendar.busy`, F4.6, plus Dawwen events) − prayer blocks (F5.6:
-   per-prayer buffer, Jumu'ah block on Friday, iftar block in Ramadan) − `slack_pct`. Tasks without
+   `ramadan_profile.work_hours`, scaled by `ramadan_profile.capacity_factor` for lighter plans, D-040) − busy
+   intervals − prayer blocks (F5.6 `prayerBlocks`, only when the religious master switch and
+   `religious_prefs.features.prayer_anchors` are on: per-prayer buffer, iftar block in Ramadan; the Jumu'ah block on
+   Friday additionally needs `features.jumuah_block`) − `slack_pct`. Days off (weekend, confirmed
+   holidays, D-041) are not planned except per `plan_weekends`. **Busy intervals come through a `core` interface,
+   not from F4.6 directly:** `CalendarBusySource.busy(range) → Interval[]` (`core/planning/busy.ts`, T5.1-17) whose
+   default implementation returns only expanded Dawwen events (F4.3 series); F4.6 plugs its `calendar.busy` read
+   model in when an account is connected (T4.6-08). With no calendar connected, plans use work hours, Dawwen events
+   and prayer blocks only, and Today shows "مفيش كالندر متوصل — الخطة مش شايفة اجتماعاتك" with a link to Settings ›
+   Calendars. External calendars are read for conflicts only (D-068); the planner never writes to them (opt-in plan
+   blocks go to the separate "Dawwen" calendar, F4.6 T4.6-12). Tasks without
    `estimate_min` use `default_estimate_min`. Per-workspace budget from `capacity_budgets` (F6.2) when present.
 4. **Generation (AI).** `plan.daily` receives candidates (ids, titles, estimates, energy, due, priority, workspace,
    goal), fixed blocks, energy profile (F5.5), theme day, capacity, now; returns `DailyPlan` (schema below). The
@@ -113,9 +174,9 @@ businesses — what to do, in what order, roughly when — that fits real capaci
    `summary`) + `plan_entries` (`item_id`/`habit_id`, `workspace_id`, `slot_start`/`slot_end` or NULL for
    unslotted-but-ordered, `anchor`, `energy`, `sort_key`). One action group (source `agent` or `system`).
 7. **Review & commit.** Today screen shows the timeline (fixed blocks, prayer markers, planned slots), the top 3, an
-   overload banner ("الخطة فيها ٩ ساعات وإنت عندك ٦ — شلت ٤ حاجات"), deferred list with reasons, per-entry rationale.
+   overload banner ("الخطة فيها 9 ساعات وإنت عندك 6 — شلت 4 حاجات"), deferred list with reasons, per-entry rationale.
    Edits: drag reorder/resize, remove, add from candidates, "خفّفها" (drop lowest-scored until ≤ 80 % capacity).
-   **Accept** ("تمام" button or saying "ماشي") sets `status='committed'`, *Proposed* `committed_at=now`,
+   **Accept** ("تمام" button or saying "ماشي") sets `status='committed'`, `committed_at=now`,
    `commit_mode='manual'` (`'edited'` if the owner changed any entry before accepting) and writes
    `items.scheduled_for=today` for entries. An uncommitted draft is still shown and used by the brief; it never
    changes items. **One-turn accept from the brief:** replying "تمام ماشي" / "ماشي كده" to the brief's closing
@@ -152,15 +213,18 @@ const DailyPlan = z.object({
 ```
 
 **Data.** `plans`, `plan_entries`, `items` (`status`, `priority`, `due_*`, `scheduled_for`, `estimate_min`, `energy`,
-`postponed_count`, `goal_id`, `workspace_id`), `habits`, `delegations`, `theme_days`, `capacity_budgets`,
-`user_settings` (`work_hours`, `energy_profile`, `weekend_days`, `brief_time`, `ramadan_mode`, *Proposed*
-`planning_prefs`), `scheduled_runs`, `action_groups`/`action_log`, `ai_usage`.
+`goal_id`, `workspace_id`), `item_postponements` (read: count), `habits`, `delegations`, `theme_days`,
+`capacity_budgets`, `calendar_overrides` (days off, read), `user_settings` (`time_prefs`, `planning_prefs`,
+`religious_features_enabled`, `religious_prefs`), `scheduled_runs`, `action_groups`/`action_log`, `ai_usage`.
 
 **AI.** `plan.daily` (L2, structured output). Input: `{tasks[], calendar[], capacity, anchors, prefs}` (03-ai §1.2),
-≤ 25k tokens, PII-redacted (no phone/email). Output: `DailyPlan`. Failure handling: schema-invalid → one repair retry →
-model chain → greedy fallback; budget `capped` → greedy only; every call logged in `ai_usage`. `agent.chat` exposes
-`plan.get` (read), `plan.propose` (write on draft, `bulk` when overwriting a committed plan), `plan.apply` (bulk;
-also the one-turn "تمام ماشي" accept).
+≤ 25k tokens, PII-redacted (no phone/email). Calendar input is titles and times only (no descriptions or attendee
+lists); per D-073 the owner's own calendar events do **not** taint a planning run. Output: `DailyPlan`. Failure
+handling: schema-invalid → one repair retry → model chain → greedy fallback; budget `degraded` → cheaper chain,
+`capped` → greedy only (D-026); every call logged in `ai_usage`. `agent.chat` exposes `plan.get` (read),
+`plan.generate` (write on draft, `bulk` when overwriting a committed plan), `plan.apply` (bulk; also the one-turn
+"تمام ماشي" accept). Replanning that would move a meeting with attendees in a writable calendar escalates that
+event to `external` (F4.6 Behavior 5).
 
 **Edge cases.**
 - No candidates (empty backlog): plan with habits/events only and a note "يومك فاضي — تحب تراجع أهدافك؟".
@@ -172,7 +236,13 @@ also the one-turn "تمام ماشي" accept).
 - Day spanning DST change: slots computed in local time and stored as instants; validator uses instants.
 - Weekend with `plan_weekends='off'`: no scheduled run; manual request still works with a "النهارده أجازة" note.
 - Ramadan: iftar block at Maghrib (default 45 min, hard), no slots between Maghrib and iftar end; Fajr-time work
-  allowed only if `ramadan_work_hours` includes it.
+  allowed only if `ramadan_profile.work_hours` includes it.
+- Religious features off (master switch or `features.prayer_anchors`): no prayer blocks in capacity (with only
+  `features.jumuah_block` off, prayer blocks stay and Friday Dhuhr gets its normal buffer); anchored entries still
+  resolve to computed prayer times (F5.6 Behavior 7).
+- Calendar account connected but token expired (Google testing mode, D-068): busy source returns the last synced
+  intervals flagged stale; the plan shows "الكالندر مش متحدث" in the overload banner area.
+- Confirmed public holiday on a workday (D-041, from M3): treated like a weekend day per `plan_weekends`.
 - Items in archived workspaces or paused projects: excluded from candidates.
 
 **Acceptance criteria.**
@@ -184,7 +254,7 @@ also the one-turn "تمام ماشي" accept).
 4. Given a draft plan, then no `items.scheduled_for` changes until the user accepts; after accepting, all entries'
    items have `scheduled_for = today`, and one undo reverts the commit.
 5. Given a committed plan and "خطط لي يومي" again, then the agent shows a diff and waits for confirmation.
-6. Given airplane mode, "خطط لي يومي" from the Today screen produces a greedy plan on-device.
+6. Given airplane mode, the "خطط لي يومي" button on Today produces a greedy plan on-device.
 7. Scheduler timing (integration test with the fake clock / clock-advance harness, fake AI): for a simulated
    60-day run that includes both Egyptian DST switch nights, a Ramadan period with its own brief time, a Friday with
    `plan_weekends='personal_only'`, a 3-hour worker outage inside the 2 h grace window and one outside it, the
@@ -193,13 +263,20 @@ also the one-turn "تمام ماشي" accept).
    target ("plan ready by `brief_time − 15 min`") is an SLO monitor in 06-quality §8.4, checked after release — not a
    feature-DoD criterion.
 8. Given `plan_auto_commit='on'` and a draft at the start of the first work block, then the plan is committed with
-   `commit_mode='auto'`, one undo reverts it, and an auto-close of that plan does not increment any
-   `postponed_count`.
+   `commit_mode='auto'`, one undo reverts it, and an auto-close of that plan inserts no `item_postponements` row.
+10. Given no calendar account is connected, then plans are generated with only work-hour, Dawwen-event and prayer
+    blocks, no F4.6 code path is called (fake `CalendarBusySource` assertion), and Today says no calendar is
+    connected; connecting an account later adds its busy intervals without code changes in F5.1.
+11. Given the owner's tenant with religious features on, then Friday plans have the Jumu'ah block and every prayer
+    block; given `religious_prefs.features.jumuah_block=false`, Friday has the normal Dhuhr buffer instead of the
+    Jumu'ah block; given `religious_features_enabled=false` or `features.prayer_anchors=false`, no prayer blocks
+    appear (D-038).
 9. Given the brief is playing and the owner replies "تمام ماشي", then the plan is committed in that turn
    (`commit_mode='manual'`) and the reply confirms it in one sentence.
 
 **Tests.**
-- Unit/property: candidate scoring, capacity math (Ramadan, Jumu'ah, DST), validator/repair, greedy planner (fast-check:
+- Unit/property: candidate scoring, capacity math (Ramadan profile + capacity factor, Jumu'ah, DST, religious
+  features off, holidays, no-calendar fake busy source), validator/repair, greedy planner (fast-check:
   no overlaps, capacity respected).
 - Integration: `plan.generate` job with fake AI provider (valid, invalid, timeout), unique constraint/concurrency,
   scheduled run timing over the clock-advance harness (DST nights, Ramadan, grace window; AC 7), auto-commit job.
@@ -208,7 +285,7 @@ also the one-turn "تمام ماشي" accept).
   day, deadline cluster before Eid) scored on: 0 hard violations after validation, due-today coverage, top-3
   agreement with owner labels, LLM-judge rubric (03-ai §6).
 
-**Dependencies.** F4.2, F4.3, F4.5, F4.6 (busy), F5.5, F5.6, F6.2, F6.3, F7.1, F7.2, F7.3, F8.3, F3.2, F0.9 (AI
+**Dependencies.** F4.2, F4.3, F4.5, F4.6 (busy; optional, through `CalendarBusySource`), F5.5, F5.6, F6.2, F6.3, F7.1, F7.2, F7.3, F8.3, F3.2, F0.9 (AI
 registry).
 
 **Milestone.** M2.
@@ -218,9 +295,9 @@ registry).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T5.1-01 | Propose `user_settings.planning_prefs` (+ zod `core/planning/prefs.ts`, defaults) and `plans.committed_at`/`commit_mode` to 02 owner; migration | S | F0.5 | M2 |
+| T5.1-01 | `core/planning/prefs.ts` readers over the 02 groups (`planning_prefs`, `religious_prefs` incl. `features.prayer_anchors`/`features.jumuah_block`, scalar `religious_features_enabled`, `location_city`) — no E5-specific religious fields; migration for `plans.energy_checkin`/`committed_at`/`commit_mode` per 02 §2.7; propose `planning_prefs.plan_auto_commit` via 02 §2.14.4 | S | F0.5 | M2 |
 | T5.1-02 | `core/planning/candidates.ts`: selection + scoring weights with unit tests | M | T4.2-02, T4.3-02 | M2 |
-| T5.1-03 | `core/planning/capacity.ts`: work hours, busy merge, prayer/Jumu'ah/iftar blocks, slack, per-workspace budgets | M | T5.6-01, T4.6-08 | M2 |
+| T5.1-03 | `core/planning/capacity.ts`: work hours (Ramadan profile + capacity factor), busy merge via `CalendarBusySource`, prayer/Jumu'ah/iftar blocks, days off, slack, per-workspace budgets | M | T5.6-01, T5.1-17 | M2 |
 | T5.1-04 | `DailyPlan` schema + validator/repair (`core/planning/validate.ts`) | M | T5.1-03 | M2 |
 | T5.1-05 | Deterministic greedy planner (`core/planning/greedy.ts`) usable on device and server | M | T5.1-02, T5.1-04 | M2 |
 | T5.1-06 | `plan.daily` prompt v1 + context builder + TaskDef wiring (schema, budget 25k/4k) | M | T0.9-92, T5.1-04 | M2 |
@@ -228,11 +305,12 @@ registry).
 | T5.1-08 | `core` commands `commitPlan` (sets `committed_at`/`commit_mode`), `editPlanEntry` (add/remove/reorder/resize), `lightenPlan`, `regeneratePlan` (bulk when committed) | M | T5.1-04 | M2 |
 | T5.1-09 | Today screen: timeline with fixed blocks + prayer markers, top 3, overload banner, deferred list, rationale popovers; mirrored timeline in ar | L | T5.1-08, F0.2 | M2 |
 | T5.1-10 | Plan editing interactions: drag reorder/resize (gesture-handler), add-from-candidates sheet, keyboard/menu alternatives on web/desktop | M | T5.1-09 | M2 |
-| T5.1-11 | Agent tools `plan.get`, `plan.propose`, `plan.apply` (F3.2 names) with ar/en diff previews; one-turn "تمام ماشي" accept after the brief | S | T5.1-07, F3.2 | M2 |
+| T5.1-11 | Agent tools `plan.get`, `plan.generate`, `plan.apply` (F3.2 canonical names) with ar/en diff previews; one-turn "تمام ماشي" accept after the brief | S | T5.1-07, F3.2 | M2 |
 | T5.1-12 | Eval set: 40 Egyptian day scenarios + metrics + LLM-judge rubric hookup | M | T2.3-91, T5.1-06 | M2 |
 | T5.1-13 | Tests: property suites (validator, greedy), job integration with fake AI, E2E generate→edit→accept→undo on iOS/Android/web/desktop, offline greedy | M | T5.1-09 | M2 |
 | T5.1-14 | Docs: help "Your daily plan" (ar/en); developer doc on planning pipeline and constraint rules | S | T5.1-13 | M2 |
 | T5.1-15 | `plan_auto_commit`: ignored-draft counter + one-time offer card, first-work-block auto-commit job (`scheduled_runs`), quiet inbox entry with undo, settings toggle | S | T5.1-08, T4.3-06 | M2 |
+| T5.1-17 | `CalendarBusySource` interface in `core/planning/busy.ts` + default implementation (Dawwen events only) + test fake; F4.6 `T4.6-08` registers the real source later; "no calendar connected" Today note; AC 10 | S | T4.3-04 | M2 |
 | T5.1-16 | Clock-advance scheduler harness scenarios for `plan_daily` (60 days incl. DST nights, Ramadan, weekends, outages in/out of grace) — AC 7 | S | T5.1-07, T0.1-06 | M2 |
 
 ---
@@ -244,21 +322,28 @@ today's plan, fixed points, deadlines, who he's waiting on and one risk — play
 screen.
 
 **User stories.**
-- As the owner, I tap the notification "صباح الخير — البريف جاهز (٢ دقيقة)" and listen while getting ready.
+- As the owner, I tap the notification "صباح الخير — البريف جاهز (2 دقيقة)" and listen while getting ready.
 - As the owner, I hear it in a warm Egyptian voice that pronounces English business words correctly.
 - As the owner, I reply by voice right after the brief ("أجّل اجتماع المورد لبكرة") and the agent acts.
 - As the owner, I read the brief as text when I can't listen.
 
 **Behavior.**
-1. **Schedule.** `nudge_rules.kind='morning_brief'` at `user_settings.brief_time` (default 08:00) on `brief_days`.
-   Pipeline: plan at T−30 (F5.1) → script + TTS at T−15 (02 §7.1) → push at T. Ramadan: separate default time 10:00
-   (setting in `planning_prefs`), suhoor-aware (never before Fajr + 2 h unless set). Missed runs within the 2 h grace
+1. **Schedule.** `nudge_rules.kind='morning_brief'` at `planning_prefs.brief_time` (default 08:00) on `brief_days`.
+   Pipeline: plan at T−30 (F5.1) → script + TTS at T−15 (02 §7.1) → push at T. Ramadan (part of Ramadan lite,
+   D-040): separate default time 10:00 (`religious_prefs.ramadan_profile.brief_time`), suhoor-aware (never before Fajr + 2 h unless set). Missed runs within the 2 h grace
    window generate late; beyond it, the brief is generated on first app open.
 2. **Content** (assembled in code, `worker/brief/assemble.ts`; written by the model), ≤ 1,900 chars ≈ 2 min:
-   1. Greeting with weekday, Gregorian + Hijri date ("صباح الخير يا [اسم]، النهارده الحد ١٢ يناير، ٢٣ رجب"),
-      optional weather (pending O-E5-02).
+   1. Greeting from «دوّن» with weekday, Gregorian + Hijri date ("صباح الخير يا [اسم]، النهارده الحد 12 يناير،
+      23 رجب"; name from `shell_prefs.addressed_name`, informal «إنت» unless the form-of-address setting says
+      otherwise, D-034), optional weather (opt-in, D-042): one sentence ("الجو النهارده 31 وشمس في القاهرة") for
+      the owner's **city**. The city is derived on device from coarse GPS (matched against the bundled city list of
+      F5.6, no network geocoder), and only the city is stored (`user_settings.location_city` + its centroid in
+      `location_lat/lng`, 02 §2.2) and sent to the server and the
+      weather provider — never device coordinates. Provider: Open-Meteo forecast API by default (free, no key; verify
+      terms — non-commercial for the owner, commercial plan or a swap behind the `WeatherProvider` interface before
+      SaaS), queried with the city's dataset coordinates; failure → section omitted.
    2. Top 3 with the "why" (goal link).
-   3. Fixed points: meetings and anchored blocks in time order ("عندك اجتماع ١١، وبعد الضهر المورد").
+   3. Fixed points: meetings and anchored blocks in time order ("عندك اجتماع 11، وبعد الضهر المورد").
    4. Deadlines today and overdue count.
    5. Waiting-for due today (F8.3): "مستني من حسن عرض السعر من امبارح".
    6. One risk: most-postponed item (F5.4), cross-business conflict (F8.2) or overload.
@@ -270,37 +355,44 @@ screen.
    times/numbers not present in the input (number/time extraction check); one repair retry, then a **template brief**
    (deterministic ar/en sentences from the same data) is used.
 4. **Speech.** `tts.speak` per section in parallel; pre-processing in code (numbers, times, currency to Egyptian
-   spoken form: "٣:٣٠" → "تلاتة ونص", "EGP 1,500" → "ألف وخمسمية جنيه"; 03-ai §4.1); sections concatenated (ffmpeg),
+   spoken form: "3:30" → "تلاتة ونص", "EGP 1,500" → "ألف وخمسمية جنيه"; 03-ai §4.1); sections concatenated (ffmpeg),
    stored at `t/{tenant_id}/tts/{brief_id}.mp3`, cached by `(script_hash, voice)`. TTS failure or budget `capped` →
    text-only brief (status `text_only`) + push says "البريف مكتوب النهارده".
 5. **Delivery.** Push with deep link `dawwen://brief/<id>`; `briefs` row syncs; the app prefetches audio via presigned
-   URL as soon as the row arrives (mobile: on any network; desktop: always) so playback works offline.
+   URL as soon as the row arrives (mobile: on any network; desktop: always) so playback works offline. The push shows
+   full content by default ("صباح الخير — البريف جاهز (2 دقيقة): 3 حاجات مهمة النهارده"), minimal per the setting
+   (D-043); it is part of the day's moderate push budget (D-044, F4.3).
 6. **Player.** Section chapters with live transcript highlight, speed 1×/1.25×/1.5×, skip section, background playback
    with lock-screen/notification controls (iOS/Android via `expo-audio` background mode (verify); web Media Session
    API; desktop via webview audio), resume position, "رد" mic button opening an agent conversation seeded with the
    brief context (`agent_conversations.channel='voice'`).
 7. **Language.** `ar` (Egyptian, default) or `en` per `user_settings.locale`; tone setting `masri`/`fusha_light`
    (03-ai §5.3).
-8. **Car/widget/watch** (M5): car mode (F1.9) offers "شغّل البريف" first; home-screen widget (F1.4) has a play
-   button; watch (F1.5) plays through the phone.
+8. **Car mode** (M2, with F1.9 car mode lite, D-066): the in-app car screen offers "شغّل البريف" first, and a
+   Siri / Google Assistant shortcut ("شغّل البريف" / "Play my Dawwen brief"; App Intent on iOS, App Actions or a
+   launcher shortcut on Android (verify)) opens `dawwen://brief/today?autoplay=1`; replies from the car follow the
+   voice-only confirmation rule (D-033). CarPlay/Android Auto playback only after the F1.9 spike (D-066).
+   **Widget/watch** (M5): home-screen widget (F1.4) has a play button; watch (F1.5) plays through the phone.
 
-*Proposed table* `briefs`: `id, tenant_id, user_id, plan_id NULL, date, locale, script jsonb (sections + refs),
-script_hash, voice, audio_object_key NULL, duration_ms, status ('scheduled'|'scripting'|'synthesizing'|'ready'|
-'text_only'|'failed'), played_at NULL, listened_ms, created_at, updated_at`. Synced (last 30 days). Unique
-`(tenant_id, user_id, date)`.
+Table `briefs`: columns, unique key, write rules (server-written except `played_at`/`listened_ms` via
+`brief.markPlayed`) per 02 §2.7; sync scope (down, last 30 days) per 02 §2.13; retention per 02 §9.4.1.
 
-**Data.** *Proposed* `briefs`, `plans`/`plan_entries`, `items`, `delegations`, `nudge_rules`, `scheduled_runs`,
-`notifications`, `user_settings` (`brief_time`, `locale`, `ramadan_mode`, *Proposed* `planning_prefs`), object
+**Data.** `briefs` (02 §2.7), `plans`/`plan_entries`, `items`, `delegations`, `nudge_rules`, `scheduled_runs`,
+`notifications`, `user_settings` (`locale`, `location_city` + `location_lat/lng` for weather, `planning_prefs`,
+`religious_prefs` (`ramadan_mode`, `ramadan_profile`)), object
 storage `t/{tenant_id}/tts/`, `ai_usage`.
 
-**AI.** `brief.morning.script` (L2): input `{plan, waiting_for[], risks[], weather?, tone}` → `{script, sections[]}`
-(≤ 1,900 chars), PII-redacted; failure → repair → chain → template brief. `tts.speak` (L2 for the brief): seed
-`openai/gpt-audio-mini`, replaced by the T3.3-90 bake-off winner; failure → text-only.
+**AI.** `brief.morning.script` (L2): input `{plan, waiting_for[], risks[], weather?, tone, form_of_address}` →
+`{script, sections[]}` (≤ 1,900 chars), PII-redacted; the owner's calendar event titles in the plan do not taint the
+run (D-073); failure → repair → chain → template brief; budget `degraded` → cheaper chain, `capped` → template brief
+(D-026). `tts.speak` (L2 for the brief): seed `openai/gpt-audio-mini`, replaced by the winner of the T3.3-90 TTS
+bake-off (Azure, ElevenLabs and OpenRouter audio models, best Egyptian voice within budget; voice gender chosen
+there, D-025/D-034); failure or `capped` → text-only.
 
 **Edge cases.**
 - No plan yet (generation failed): brief uses the greedy plan (F5.1 fallback).
 - Nothing scheduled and nothing due: 30-second brief with goals reminder; never padded to 2 min.
-- Owner opens the app before the brief time: Today shows "البريف هيكون جاهز ٨:٠٠" with "اعمله دلوقتي" button.
+- Owner opens the app before the brief time: Today shows "البريف هيكون جاهز 8:00" with "اعمله دلوقتي" button.
 - English UI user with Arabic content titles: script in English, titles kept as written; TTS voice must handle
   mixed script (measured in T3.3-90).
 - Brief exceeds 2:15 after synthesis: next day's prompt gets a shorter target; validator warns at > 2,000 chars.
@@ -322,6 +414,11 @@ storage `t/{tenant_id}/tts/`, `ai_usage`.
 6. "رد" after the brief opens an agent turn whose context includes the brief's plan id; replying "تمام ماشي" to a
    draft plan commits it in that turn (F5.1 AC 9).
 7. When AI budget is `capped`, a text-only brief is delivered and no TTS call is made.
+8. Given weather is enabled, then the brief contains one weather sentence for the owner's city, and request captures
+   show that only the city (id/name and its dataset coordinates) left the device — no device coordinates (D-042);
+   given it is disabled (default), no weather request is made.
+9. Given car mode lite (M2), then "شغّل البريف" on the car screen and the assistant shortcut start playback of
+   today's brief without further taps (D-066).
 
 **Tests.**
 - Unit: assembler (sections from fixtures), grounding validator, number/time spoken-form expansion (shared with F3.3),
@@ -335,15 +432,15 @@ storage `t/{tenant_id}/tts/`, `ai_usage`.
 **Dependencies.** F5.1, F3.3 (TTS provider + text pre-processing), F3.1 (reply), F8.3, F5.4, F8.2, F7.2, F1.4, F1.5,
 F1.9, F4.3 (push).
 
-**Milestone.** M2 (seed TTS); M3 winning voice; M5 car/widget/watch playback.
+**Milestone.** M2 (seed TTS, car-mode lite entry); M3 winning voice, weather; M5 widget/watch playback.
 
-**Open questions.** O-E5-02 (weather source) — proposed, see end of file. Depends on 03-ai open question 2 (paid
-TTS provider).
+**Open questions.** None. Weather decided by D-042 (opt-in, city from device GPS, only the city stored/sent; was
+O-E5-02; provider is an engineering default, verified in T5.2-11); TTS providers by D-025.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T5.2-01 | Propose `briefs` table to 02 owner; migration, RLS, sync stream (30 days) | S | F0.5 | M2 |
+| T5.2-01 | `briefs` migration + RLS + sync per 02 §2.7/§2.13 (down, 30 days; `brief.markPlayed` command) | S | F0.5 | M2 |
 | T5.2-02 | Brief assembler: plan, fixed points, deadlines, waiting-for, one risk, Hijri date, greeting name | M | T5.1-07 | M2 |
 | T5.2-03 | `brief.morning.script` prompt v1 + sections/refs schema + grounding validator + template brief (ar/en) | M | T0.9-92, T5.2-02 | M2 |
 | T5.2-04 | TTS assembly: per-section synthesis via `TtsProvider`, ffmpeg concat, upload, `(script_hash, voice)` cache, text-only fallback | M | F3.3, T5.2-03 | M2 |
@@ -353,8 +450,9 @@ TTS provider).
 | T5.2-08 | Offline prefetch of brief audio on mobile/desktop + 7-day local cleanup | S | T5.2-06 | M2 |
 | T5.2-09 | "Reply to brief": seed agent conversation with brief/plan context | S | T5.2-06, F3.1 | M2 |
 | T5.2-10 | Switch to bake-off TTS voice + voice picker in settings | S | T3.3-90, T5.2-04 | M3 |
-| T5.2-11 | Weather section (provider per O-E5-02, city-level location only) | S | T5.2-02 | M3 |
-| T5.2-12 | Car mode / widget / watch "play brief" entry points | S | F1.9, F1.4, F1.5 | M5 |
+| T5.2-11 | Weather section (D-042): opt-in toggle (default off), on-device GPS → city from the F5.6 dataset (coarse location permission, no network geocoder), only the city stored (`user_settings.location_city`) and sent; `WeatherProvider` interface + Open-Meteo adapter (verify terms, rate limits) + fake; omitted on failure; AC 8 | S | T5.2-02, T5.6-02 | M3 |
+| T5.2-12 | Widget / watch "play brief" entry points | S | F1.4, F1.5 | M5 |
+| T5.2-16 | Car-mode lite "شغّل البريف" entry + Siri / Google Assistant shortcut opening `dawwen://brief/today?autoplay=1` (D-066; verify App Intents / App Actions from Expo); AC 9 | S | T5.2-07, F1.9 | M2 |
 | T5.2-13 | Eval: 30 brief fixtures + judge rubric + duration checks | M | T2.3-91, T5.2-03 | M2 |
 | T5.2-14 | Tests: unit (assembler, validator, template), integration (pipeline, cache, capped), E2E (push → offline play → reply) on iOS/Android/web/desktop | M | T5.2-07 | M2 |
 | T5.2-15 | Docs: help "Morning brief" (ar/en); ops note on brief timing metrics | S | T5.2-14 | M2 |
@@ -373,11 +471,11 @@ head into a capture, and see an honest one-line summary of the day.
 - As the owner, I see what I actually did today per business, without guilt trips.
 
 **Behavior.**
-1. **Trigger.** `nudge_rules.kind='day_close'` at `user_settings.close_day_time` (default 21:30) on days with a
+1. **Trigger.** `nudge_rules.kind='day_close'` at `planning_prefs.close_day_time` (default 21:30) on days with a
    committed or draft plan; manual from Today ("اقفل اليوم") or by voice. Skipped on weekend days without a plan.
 2. **Steps.**
    1. **Wins:** items completed today (`userDay(completed_at)` = the plan's day, from any source) listed first
-      ("خلصت ٦ حاجات النهارده").
+      ("خلصت 6 حاجات النهارده").
    2. **Settle:** each unfinished plan entry with quick actions — خلصت (done) · بكرة (next workday) · يوم تاني
       (date picker) · مش هعملها (cancel or someday) · أديها لحد (F8.3 delegation). Swipe gestures mirror F4.5.
       "الباقي كله بكرة" bulk button.
@@ -385,27 +483,33 @@ head into a capture, and see an honest one-line summary of the day.
       referencing plan-entry ids; dates are `WhenSpec` resolved in code (F2.4). A diff preview is shown; applying is
       one action group (bulk confirm when > 5 moves, 02 §5.3).
    4. **Brain dump:** "في حاجة في دماغك؟" opens a normal capture (`captures.source='app_voice'`), processed by the
-      standard pipeline; notifications from it are deferred to the next morning.
+      standard pipeline. Capture confirmations (D-044) are **not deferred**: per the F4.3 `capture_confirmation`
+      policy row they are delivered silently (no sound/vibration) as soon as processing finishes, collapsed into one
+      notification per dump keyed by the day-close `reviews.id` ("اتسجّل 7 حاجات"), and the open ritual screen shows
+      them as an in-app toast. Needs-review proposals from the dump wait in Inbox › محتاج مراجعة without a push;
+      reminders the owner set in the dump follow normal F4.3 reminder rules (quiet hours included).
    5. **Summary card:** done / moved / dropped counts, time per business when F6.5 data exists, one insight from
       `close.day` (e.g. "أغلب المتأجل النهارده كان مكالمات") — omitted when there is nothing meaningful.
 3. **Effects.** `plan_entries.outcome` set (`done`/`moved`/`dropped`); `plans.status='closed'`, `closed_at`; moves use
-   the shared `postponeItem` command (sets `scheduled_for` to the target workday, skipping `weekend_days`, sets
-   `last_postponed_at`, and increments `postponed_count` **only when the F5.4 counting rule says the item was a
-   commitment**: plan `commit_mode` `manual`/`edited`, or `scheduled_for` in `items.user_locked_fields`; pushing a
-   due date later always counts); a `reviews` row `kind='day_close'` with `content` (counts, moves, insight,
-   `mode: 'manual'|'voice'|'auto'`).
+   the shared `postponeItem` command (sets `scheduled_for` to the target workday, skipping `weekend_days` and, from
+   M3, confirmed holidays (D-041), and inserts one `item_postponements` row with `source='close_day'` **only when the
+   F5.4 counting rule says the item was a commitment**: plan `commit_mode` `manual`/`edited`, or a locked
+   `scheduled_for` (`'scheduled_for' ∈ lockedFields(item)`, `item_field_locks`); pushing a due date later always
+   counts; it never writes `postponed_count` or `last_postponed_at` — both are server-maintained from the rows); a
+   `reviews` row `kind='day_close'` with `content` (counts, moves, insight, `mode: 'manual'|'voice'|'auto'`).
 4. **Auto-close.** If not closed before the next day's plan generation, a job closes it with `mode='auto'`: completed
    entries `done`; unfinished ones `moved` and carried as candidates. Counting depends on the plan:
-   - **Committed by the owner** (`commit_mode` `manual`/`edited`): carried items count as postponed (the brief
-     mentions it neutrally).
+   - **Committed by the owner** (`commit_mode` `manual`/`edited`): carried items count as postponed — one
+     `item_postponements` row each, `source='close_day'` (the brief mentions it neutrally).
    - **Draft never accepted, or `commit_mode='auto'`:** entries are **released** — `outcome='moved'` for history,
-     items carried as candidates, `scheduled_for` cleared if only the plan commit had set it (not when it is in
-     `user_locked_fields` — those items are commitments and count), and `postponed_count` is **not** incremented
+     items carried as candidates, `scheduled_for` cleared if only the plan commit had set it (not when it is locked
+     in `item_field_locks` — those items are commitments and count), and **no** `item_postponements` row is inserted
      for the released ones (the owner never committed to them).
 5. **Tone.** No streaks, no red counters; copy reviewed against the principle-7 checklist (T5.3-09).
 
 **Data.** `plans` (`status`, `closed_at`), `plan_entries.outcome`, `items` (`status`, `scheduled_for`,
-`postponed_count`, `last_postponed_at`, `completed_at`), `reviews` (`kind='day_close'`), `captures`, `delegations`,
+`completed_at`; `postponed_count`/`last_postponed_at` read-only caches), `item_postponements` (insert),
+`item_field_locks` (read), `reviews` (`kind='day_close'`), `captures`, `delegations`,
 `time_entries` (read), `nudge_rules`, `notifications`, `action_groups`/`action_log`.
 
 **AI.** `close.day` (L1): input `{day_log, user_answers}` → `{summary, moves[{plan_entry_id, action: 'done'|'move'|
@@ -418,7 +522,8 @@ needs no AI.
   `userDay(now)`; under `day_rollover='fajr'` 01:00 still belongs to the previous day, so that plan is closed. Under
   `midnight`, if today's plan does not exist yet and yesterday's is still open, yesterday's is closed. No fixed
   04:00 boundary.
-- Ramadan: default `close_day_time` shifts to after Taraweeh/23:30 (setting).
+- Ramadan (Ramadan lite, D-040): default `close_day_time` shifts to after Taraweeh/23:30
+  (`religious_prefs.ramadan_profile.close_day_time`).
 - Voice answer mentions an item not in the plan ("وكمان الفاتورة خلصت"): matched against today's open items by
   title similarity; shown as an extra move needing confirmation.
 - Item completed on another device during the ritual: entry turns to done live (sync); its pending move is discarded.
@@ -429,7 +534,8 @@ needs no AI.
 **Acceptance criteria.**
 1. Given 5 unfinished entries of a plan the owner accepted and "الباقي كله بكرة" on a Thursday with weekend
    {Fri, Sat}, then all 5 have
-   `scheduled_for` = Sunday, `postponed_count` +1, and one undo reverts all.
+   `scheduled_for` = Sunday, each has exactly one new `item_postponements` row (`source='close_day'`), no command
+   wrote `postponed_count`, and one undo reverts all (the rows tombstoned, the count back to its old value).
 2. Given the voice answer "التقرير خلص والباقي على الحد ما عدا مكالمة البنك الغيها", then the preview shows: report →
    done, bank call → cancelled, others → Sunday; nothing changes before the user confirms.
 3. Given no close by the next plan generation, then the previous plan is `closed` with `mode='auto'` and its unfinished
@@ -437,13 +543,17 @@ needs no AI.
 4. Closing the day works fully offline via tap flow; voice flow shows "محتاج نت" offline.
 5. The flow takes ≤ 3 taps for a day where everything planned is done (wins → summary → close).
 6. Given a draft plan the owner never opened or accepted, with 4 unfinished entries, when the next day's generation
-   auto-closes it, then all 4 are carried as candidates, their `postponed_count` is unchanged, and none appears as a
+   auto-closes it, then all 4 are carried as candidates, no `item_postponements` row is inserted, and none appears as a
    postponement offender or in the F8.5 postponement rate because of that day.
 7. Given `day_rollover='fajr'` and Fajr at 04:52, closing at 03:30 closes the previous day's plan and closing at 05:10
    closes today's (rows from the shared `user-day` fixture).
+8. Given a brain dump at 22:40 that yields 7 items, then exactly one silent collapsed confirmation reading "اتسجّل 7
+   حاجات" is delivered within 10 minutes of processing finishing, no confirmation is sent the next morning, and the
+   dump counts once against the D-044 push budget (F4.3 AC 14).
 
 **Tests.**
-- Unit: `postponeItem` weekend skipping and counters (commitment rule per F5.4), closeDay outcomes, auto-close for
+- Unit: `postponeItem` weekend/holiday skipping and `item_postponements` insertion (commitment rule per F5.4; two
+  offline devices → two rows), closeDay outcomes, auto-close for
   manual/edited/auto/draft plans, `userDay` cases from the shared `user-day` fixture.
 - Integration: voice answer → STT (fake) → `close.day` (fake) → preview → apply; scheduler rule.
 - E2E: close the day via taps and via voice on iOS/Android; keyboard flow on web/desktop.
@@ -459,14 +569,14 @@ needs no AI.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T5.3-01 | `core` `postponeItem` command (target workday, weekend skip, counters, inverse) — shared with F5.4/F4.5 swipe | S | T4.2-02 | M2 |
+| T5.3-01 | `core` `postponeItem` command (target workday, weekend skip + holiday skip via `daysOff` once T7.2-02 exists, `item_postponements` insert per the F5.4 predicate with `source`, inverse tombstones the row; never writes `postponed_count`) — shared with F5.4/F4.5 swipe | S | T4.2-02 | M2 |
 | T5.3-02 | `core` `closeDay` command (outcomes, plan closed, `reviews` day_close row) using `userDay()` (F2.4 rollover helper) | M | T5.1-08, T5.3-01, T2.4-02 | M2 |
 | T5.3-03 | Auto-close job before next plan generation: count only for `manual`/`edited` plans, release draft/auto-committed entries without incrementing | S | T5.3-02, T5.1-07 | M2 |
 | T5.3-04 | `close.day` prompt v1 + output schema + validation (unknown ids, WhenSpec resolution in code) | M | T0.9-92, F2.4 | M2 |
 | T5.3-05 | Close-the-day UI flow: wins, settle list with quick actions/swipes, bulk "الباقي بكرة", summary card — ar/en, RTL | L | T5.3-02 | M2 |
 | T5.3-06 | Voice answer path: record → STT → `close.day` → diff preview → apply | M | T5.3-04, T5.3-05, F2.1 | M2 |
-| T5.3-07 | Brain-dump capture step with deferred notifications | S | T5.3-05, F1.1 | M2 |
-| T5.3-08 | `day_close` nudge rule + notification with deep link + Ramadan default time | S | T4.3-06 | M2 |
+| T5.3-07 | Brain-dump capture step: silent collapsed capture confirmations per dump (rows in the F4.3 policy table suite, key = day-close `reviews.id`), in-app toast while the ritual is open, no deferral; AC 8 | S | T5.3-05, F1.1, T4.3-18 | M2 |
+| T5.3-08 | `day_close` nudge rule + notification with deep link (full content by default, D-043; counted in the D-044 budget) + Ramadan default time | S | T4.3-06 | M2 |
 | T5.3-09 | Tone/copy checklist (principle 7) applied to all E5 strings; reviewed by owner | S | T5.3-05 | M2 |
 | T5.3-10 | Desktop tray "close the day" prompt and keyboard flow | S | T5.3-05, F1.8 | M5 |
 | T5.3-11 | Eval: 30 free-form close answers + metrics | S | T2.3-91, T5.3-04 | M2 |
@@ -490,23 +600,26 @@ split it, delegate it, pin it to a time, or let it go — without nagging.
 **Behavior.**
 1. **Counting — only commitments are postponed.** An item is a *commitment for day D* when any of: (a) it is an
    entry of D's plan with `plans.committed_at` set and `commit_mode` `manual` or `edited`; (b) its `scheduled_for = D`
-   is in `items.user_locked_fields` (the owner or an agent acting on his explicit request set the day — "اعملها
-   الحد", calendar drag). `postponed_count` increments (and `last_postponed_at` is set) when a
-   commitment is moved later: `postponeItem` from close-day moves, swipe postpone, agent `items.postpone`
-   ("أجّلها"), or an auto-close carry of a commitment; and on any user/agent change that pushes `due_date`/`due_at`
+   is locked (`'scheduled_for' ∈ lockedFields(item)`, an `item_field_locks` row: the owner or an agent acting on his
+   explicit request set the day — "اعملها الحد", calendar drag). One `item_postponements` row is inserted
+   (`source` `close_day`/`plan`/`ui`/`agent`, `from_date`, `to_date`; the server then refreshes the
+   `postponed_count`/`last_postponed_at` caches) when a commitment is moved later: `postponeItem` from close-day
+   moves, swipe postpone, agent `items.postpone` ("أجّلها"), or an auto-close carry of a commitment; and on any user/agent change that pushes `due_date`/`due_at`
    later (a due date is the owner's own commitment, whatever the plan state). **Not counted:** entries of drafts the
    owner never accepted, entries of `commit_mode='auto'` plans not covered by (b), and moving an uncommitted item
-   (it just gets a day). Moving earlier never counts. Completing resets nothing (history); a new recurring occurrence starts at 0 (F4.3 materialization). The same rule feeds the
-   F8.5 postponement rate (one shared `core/planning/postponement.ts` predicate).
-2. **Offender rule.** `postponed_count ≥ postpone_threshold` (default 3) **or** an entry of **committed**
+   (it just gets a day). Moving earlier never counts. Completing resets nothing (history); a new recurring
+   occurrence has no rows, so it starts at 0 (F4.3 materialization). No E5 command writes `postponed_count`; offline
+   postpones on two devices produce two rows, never an LWW conflict. The same rule feeds the F8.5 postponement rate
+   (one shared `core/planning/postponement.ts` predicate).
+2. **Offender rule.** postponement count (rows; the cache on the server) `≥ postpone_threshold` (default 3) **or** an entry of **committed**
    (`manual`/`edited`) plans on ≥ 3 distinct days without status change, and not `someday`/`waiting`, and not
    intervened on in the last 7 days. Draft and auto-committed plans never contribute.
 3. **Where it appears.** (a) Inline in close-the-day (F5.3) on the entry being moved again — highest priority surface;
    (b) the daily planner marks offenders with a badge and may put one in the brief's "risk" section; (c) a nudge
-   (`nudge_rules.kind='postponement'`, `max_per_day` default 1, quiet hours and post-adhan window respected) only when
-   neither (a) nor (b) happened that day. Dedupe key `postpone:<item_id>:<iso_week>`.
-4. **Intervention sheet** (same on all surfaces): "الحاجة دي اتأجلت ٤ مرات — نعمل فيها إيه؟"
-   - **اعمل أول خطوة دلوقتي (٥ دقايق)** → starts F5.7 focus for 5 min on the item, with "إيه أول خطوة؟" field.
+   (`nudge_rules.kind='postponement'`, `max_per_day` default 1, only inside the owner's nudge windows (D-044), quiet
+   hours and post-adhan window respected) only when neither (a) nor (b) happened that day. Dedupe key `postpone:<item_id>:<iso_week>`.
+4. **Intervention sheet** (same on all surfaces): "الحاجة دي اتأجلت 4 مرات — نعمل فيها إيه؟"
+   - **اعمل أول خطوة دلوقتي (5 دقايق)** → starts F5.7 focus for 5 min on the item, with "إيه أول خطوة؟" field.
    - **قسّمها** → opens an agent turn seeded with the item ("قسّم المهمة دي لخطوات صغيرة"); the agent proposes 2–4
      subtasks via `items.create` (write, undoable).
    - **أديها لحد** → F8.3 delegation flow.
@@ -514,10 +627,12 @@ split it, delegate it, pin it to a time, or let it go — without nagging.
      (planner must keep it).
    - **سيبها لبعدين / الغيها** → `someday` or `cancelled`, with "تمام، شلناها من دماغك" confirmation.
    - **سيبني** → snooze the police for this item for 7 days.
-5. **Badges.** Items with `postponed_count ≥ 2` show "اتأجلت ×n" in lists (filterable, F4.5).
+5. **Badges.** Items with a postponement count ≥ 2 show "اتأجلت ×n" in lists (filterable, F4.5; device counts local
+   `item_postponements` rows).
 6. **Weekly hand-off.** Top postponed items of the week are passed to F6.1 weekly review.
 
-**Data.** `items` (`postponed_count`, `last_postponed_at`, `status`, `parent_item_id`), `plan_entries` (history),
+**Data.** `item_postponements` (insert, count), `item_field_locks` (read), `items` (`status`, `parent_item_id`;
+`postponed_count`/`last_postponed_at` read-only caches), `plan_entries` (history),
 `nudge_rules`, `notifications` (`dedupe_key`), `reminders`, `delegations`, `action_groups`/`action_log`.
 Police snooze is recorded as a `notifications` row with `kind='postponement_snooze'` and `dedupe_key` for 7 days (no
 new column).
@@ -541,12 +656,15 @@ standard tool tiers.
 2. Given 5 offenders, then at most `max_per_day` postponement nudges are sent per day.
 3. Choosing "سيبني" suppresses police for that item for 7 days (no sheet, nudge or brief risk mention).
 4. "قسّمها" produces 2–4 subtasks under the item, undoable as one group.
-5. Moving a due date earlier never increments `postponed_count`.
+5. Moving a due date earlier never inserts an `item_postponements` row.
 6. All police copy passes the tone checklist (T5.3-09) and the eval rubric for non-shaming tone.
 7. Given an item that sat in 5 consecutive auto-closed drafts the owner never accepted (no due date, no locked
-   `scheduled_for`), then its `postponed_count` is 0, it is never an offender, no police sheet/nudge/brief risk
+   `scheduled_for`), then it has no `item_postponements` rows, it is never an offender, no police sheet/nudge/brief risk
    mentions it, and it does not raise the F8.5 postponement rate.
-8. Given the same item in a plan the owner accepted, then the auto-close carry increments `postponed_count` by 1.
+8. Given the same item in a plan the owner accepted, then the auto-close carry inserts exactly one
+   `item_postponements` row (`source='close_day'`).
+9. Given the same committed item postponed offline on two devices, then after sync it has two rows and a count of 2
+   (no LWW loss), and no client ever uploaded a `postponed_count` write (sync command audit).
 
 **Tests.**
 - Unit: counting rules (each path × plan `commit_mode` manual/edited/auto/draft × locked `scheduled_for` × due
@@ -564,12 +682,12 @@ standard tool tiers.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T5.4-01 | Commitment predicate `core/planning/postponement.ts` (shared with F8.5) + postponement accounting on all paths (postponeItem, due pushes later, auto-close carry, agent) with the commit-mode test matrix | S | T5.3-01, T5.1-08 | M2 |
+| T5.4-01 | Commitment predicate `core/planning/postponement.ts` (shared with F8.5; locks via `lockedFields(item)`) + `item_postponements` insertion on all paths (postponeItem, due pushes later, auto-close carry, agent `items.postpone`) with `source`, the commit-mode test matrix and the two-device offline test (AC 9) | S | T5.3-01, T5.1-08 | M2 |
 | T5.4-02 | Offender detector (daily job + inline check API for close-day/planner) and snooze/dedupe handling | M | T5.4-01 | M2 |
 | T5.4-03 | `nudge.compose` postponement variant (prompt trigger kind) + ar/en template fallbacks | S | T0.9-92, F3.7 | M2 |
 | T5.4-04 | Intervention sheet UI (6 options) on mobile/web/desktop + inline embedding in close-the-day | M | T5.4-02, T5.3-05 | M2 |
 | T5.4-05 | Option wiring: 5-min focus (F5.7), agent break-down seed, delegation hand-off (F8.3), pinned slot + reminder, someday/cancel | M | T5.4-04, T5.7-02, T4.3-03 | M2 |
-| T5.4-06 | "اتأجلت ×n" badges + `postponed_count` filter preset in views | S | T4.5-03 | M2 |
+| T5.4-06 | "اتأجلت ×n" badges + postponement-count filter preset in views (row count on device, cache on server, F4.5 parity) | S | T4.5-03 | M2 |
 | T5.4-07 | Settings: police on/off, threshold, max per day, hide badges | S | T5.1-01 | M2 |
 | T5.4-08 | Planner/brief integration: offender badge + risk candidate | S | T5.4-02, T5.2-02 | M2 |
 | T5.4-09 | Eval: 20 tone fixtures | S | T2.3-91, T5.4-03 | M2 |
@@ -591,10 +709,11 @@ things done.
 - As the owner, Dawwen suggests "إنت بتخلّص الحاجات التقيلة بالليل أكتر — نعدل البروفايل؟" and I decide.
 
 **Behavior.**
-1. **Profile** (`user_settings.energy_profile`): per hour 0–23 a level `high`/`medium`/`low`/`off`. Onboarding presets:
+1. **Profile** (`planning_prefs.energy_profile`): per hour 0–23 a level `high`/`medium`/`low`/`off`. Onboarding presets:
    "صباحي" (high 08–12, medium 12–14, low 14–16, medium 16–19, low 19–22), "بالليل" (low 09–12, medium 12–17, high
    20–24), "عادي" (high 10–13, low 14–16, medium otherwise in work hours), or custom grid. Ramadan variant in
-   `planning_prefs.ramadan_energy_profile` (preset: medium 10–13, low 13–Maghrib, off iftar, medium after Taraweeh).
+   `religious_prefs.ramadan_profile.energy_profile` (preset: medium 10–13, low 13–Maghrib, off iftar, medium after
+   Taraweeh); part of Ramadan lite (D-040), used only when Ramadan mode is active.
 2. **Task energy** (`items.energy`): set by the user (chip) or by voice in capture ("دي محتاجة تركيز" → high,
    "مكالمة سريعة" → low — emitted by F2.3 when present; coordination item for the F2.3 schema). When NULL, the
    planner estimates it per entry and stores the guess only in `plan_entries.energy` (never on the item, human beats
@@ -602,15 +721,15 @@ things done.
    model guess second.
 3. **Fit scoring.** In greedy and validator: penalty when entry energy > slot energy; `high` entries never placed in
    `low`/`off` slots unless nothing else fits (then flagged "مش أحسن وقت"). The LLM receives the profile and fit rules.
-4. **Morning check-in** (*Proposed* `plans.energy_checkin` enum `low`/`ok`/`high` NULL): optional one-tap card on
+4. **Morning check-in** (`plans.energy_checkin`, 02 §2.7, enum `low`/`ok`/`high` NULL): optional one-tap card on
    Today or a voice phrase ("أنا تعبان النهارده"); `low` downgrades today's profile by one level and re-packs the plan
    (draft: silently; committed: as a suggested diff); `high` upgrades medium → high.
 5. **Learning (suggestions only).** Weekly job computes completion-by-hour for items by energy using `completed_at` and
    `time_entries` (F6.5, focus sessions F5.7); if a pattern differs from the profile with enough data (≥ 30
    completions, ≥ 2 weeks), propose a specific profile edit in the weekly review (F6.1) or settings; never auto-apply.
 
-**Data.** `user_settings.energy_profile`, *Proposed* `planning_prefs` (Ramadan profile), `items.energy`,
-`items.estimate_min`, `plan_entries.energy`, *Proposed* `plans.energy_checkin`, `time_entries`, `items.completed_at`.
+**Data.** `planning_prefs.energy_profile`, `religious_prefs.ramadan_profile.energy_profile`, `items.energy`,
+`items.estimate_min`, `plan_entries.energy`, `plans.energy_checkin`, `time_entries`, `items.completed_at`.
 
 **AI.** Inside `plan.daily` (energy per entry in `DailyPlan`). No separate task key. Check-in by voice is handled by
 `agent.chat` with tool `plan.energy_checkin` (write).
@@ -669,39 +788,53 @@ things done.
 - As the owner, my plan leaves room for prayers and for Friday prayer.
 - As the owner, Dawwen never buzzes me with a nudge right after the adhan.
 - As the owner, in Ramadan the plan knows iftar is at Maghrib.
-- As the owner (or a SaaS user who doesn't want it), I can turn prayer features off entirely.
+- As the owner (or a SaaS user who doesn't want it), I can turn prayer features off entirely, or only some of them.
 
 **Behavior.**
 1. **Computation** (`core/time/prayer.ts`, wraps `adhan`): method Egyptian General Authority of Survey (Fajr 19.5°,
    Isha 17.5° (verify, SPIKE-09)), Shafi Asr, high-latitude rule irrelevant for Egypt but defaulted; returns Fajr,
    Sunrise, Dhuhr, Asr, Maghrib, Isha instants for a date + location; per-date memo cache. Runs identically on device
    and server (no network).
-2. **Location.** City picker with Egypt's governorate capitals (27 entries, coordinates in `packages/i18n` data) plus a
-   world-city fallback list; default Cairo (30.0444, 31.2357). Optional device location (`expo-location`, foreground
-   only, coarse) to suggest a city change when > 50 km away; stored rounded to 0.01° in
-   `user_settings.location_lat/lng` (server needs it for scheduling).
+2. **Location — city only (D-042).** City picker with Egypt's governorate capitals (27 entries, coordinates in
+   `packages/i18n` data) plus a world-city fallback list; default Cairo (30.0444, 31.2357). Optional device location
+   (`expo-location`, foreground only, coarse) is used **on device only** to pick the nearest city from that dataset and
+   suggest a change when > 50 km away; raw device coordinates are never stored or sent. Settings store the chosen
+   city: `user_settings.location_lat/lng` hold **the city's dataset coordinates** (the server needs them for
+   scheduling prayer-anchored runs) and `user_settings.location_city` (02 §2.2, the single city setting) names the
+   city for display and for the brief's weather (F5.2). Prayer-time accuracy at city level is within the AC 1 tolerance for Egyptian governorates
+   (verify for large governorates in SPIKE-09).
 3. **Anchors.** `AnchorSpec = {prayer, relation: 'after'|'before', offset_min}`; `anchorToInstant(date, spec)`.
    Used by: `reminders.rule='prayer_anchor'` (F4.3), `plan_entries.anchor`, `habits.anchor` (F7.3), F2.4 resolver
    for part-of-day phrases (`after_dhuhr`, `before_maghrib`, …). Default offsets: "بعد X" = X + buffer; "قبل X" =
    X − 30 min.
-4. **Planner blocks.** F5.6 owns the single prayer-buffer setting `planning_prefs.prayer_buffer_min` (per prayer);
+4. **Planner blocks.** F5.6 owns the single prayer-buffer setting `religious_prefs.prayer_buffer_min` (per prayer);
    F5.1 capacity, E6 capacity/time tracking (instead of a separate `prayer_break_min`) and E8 available minutes all
-   read it through `core/time/prayer.ts` `prayerBlocks(date, prefs)`. With `prayer_features` on: a block of
-   `prayer_buffer_min[prayer]` (default 15) at each prayer within work hours; Friday Dhuhr replaced by a Jumu'ah block of `jumuah_block_min` (default 60, starting 15 min
-   before Dhuhr); Ramadan: Maghrib → iftar block (default 45 min, hard), optional Taraweeh block after Isha. Blocks
+   read it through `core/time/prayer.ts` `prayerBlocks(date, prefs)`. With `religious_features_enabled` and
+   `religious_prefs.features.prayer_anchors` on: a block of `prayer_buffer_min[prayer]` (default 15) at each prayer
+   within work hours; with `features.jumuah_block` also on, Friday Dhuhr is replaced by a Jumu'ah block of
+   `jumuah_block_min` (default 60, starting 15 min before Dhuhr); Ramadan: Maghrib → iftar block (default 45 min, hard), optional Taraweeh block after Isha. Blocks
    are "soft" for meetings imported from calendars (shown as overlap warning, not moved) and "hard" for task slots.
-5. **Notifications.** `packages/notify/policy` (owned by F4.3) suppresses nudges (not user reminders) from adhan
-   time to + `prayer_quiet_min` (F3.7 setting, default 15) (02 §7.1); this feature supplies the prayer instants via
+5. **Notifications.** When the master switch and `features.prayer_anchors` are on, `packages/notify/policy` (owned
+   by F4.3) suppresses nudges (not user reminders, and never capture confirmations, which are sent silently per the
+   F4.3 `capture_confirmation` row) from adhan time to + `prayer_quiet_min` (F3.7 setting, default 15) (02 §7.1); this feature supplies the prayer instants via
    `core/time/prayer.ts` and adds its rows to the shared policy table suite.
 6. **Display.** Today header: next prayer + countdown chip; calendar markers (F4.5); settings page shows today's
    table, method name, location. Dawwen does **not** play adhan sounds or act as a prayer app.
-7. **Off switch.** `prayer_features=false` hides chips/markers/blocks and suppression; anchors and dialect phrases
-   ("بعد الضهر") still resolve using computed times, because they are time-of-day expressions.
+7. **Defaults and switches (D-038).** Religious features are one onboarding choice (F4.7 step 5), **on for the
+   owner's tenant**; other tenants choose for themselves (no preselection; skipped = off until chosen). Per feature,
+   the switches are exactly the 02 §2.14.2 set `religious_prefs.features.{prayer_anchors, jumuah_block, ramadan_mode,
+   habit_templates, ramadan_stats}`, edited in F0.9's religious section (`T0.9-13`); this feature's Settings page
+   (الصلاة والمواسم) links there and adds only its values: `prayer_buffer_min`, `jumuah_block_min`, `prayer_quiet_min`
+   (F3.7; 0 = off), city, method. `features.prayer_anchors` gates prayer chips, calendar markers, the prayer table,
+   planner prayer blocks and the post-adhan window; `features.jumuah_block` gates the Jumu'ah block. The master switch
+   `religious_features_enabled=false` turns all of them off; anchors and dialect phrases ("بعد الضهر") still resolve
+   using computed times, because they are time-of-day expressions.
 8. **Hijri.** `Intl` `islamic-umalqura` (verify Hermes support, SPIKE-09) for display; Ramadan season dates come from
    F7.2 (user-confirmed).
 
-**Data.** `user_settings` (`location_lat`, `location_lng`, `prayer_method`, *Proposed* `planning_prefs`
-prayer fields), `reminders` (`rule`, `anchor`, `offset_min`), `plan_entries.anchor`, `habits.anchor`,
+**Data.** `user_settings` (`location_city`, `location_lat`/`location_lng` = city centroid (02 §2.2),
+`time_prefs.prayer_method`, `religious_features_enabled`, `religious_prefs` (`features.prayer_anchors`,
+`features.jumuah_block`, `prayer_buffer_min`, `prayer_quiet_min`, `jumuah_block_min`)), `reminders` (`rule`, `anchor`, `offset_min`), `plan_entries.anchor`, `habits.anchor`,
 `scheduled_runs` (recomputed on location change).
 
 **AI.** None (deterministic, ADR-14). LLMs only emit part-of-day spans (F2.4); times are computed here.
@@ -721,9 +854,16 @@ prayer fields), `reminders` (`rule`, `anchor`, `offset_min`), `plan_entries.anch
 2. Times compute offline on iOS, Android, web and desktop with identical results to the server for the same inputs.
 3. Given a reminder "بعد العصر" today, it fires at Asr + buffer (default 15 min) ± 1 min.
 4. Given Friday with Jumu'ah block 60 min, no task slot overlaps Dhuhr − 15 … Dhuhr + 45.
-5. Given `prayer_features=false`, no prayer chips, markers, blocks or suppression appear, and "بعد الضهر" still
-   resolves.
+5. Given `religious_features_enabled=false`, or the master switch on and `features.prayer_anchors=false`, no prayer
+   chips, markers, blocks or post-adhan suppression appear, and "بعد الضهر" still resolves; given only
+   `features.jumuah_block=false`, all of those show but Friday has the normal Dhuhr buffer instead of the Jumu'ah
+   block (D-038). A `settings.update` from E5 code with any field outside the 02 §2.14.2 `religious_prefs` schema is
+   rejected (zod allow-list test).
 6. Nudges scheduled within 15 min after any adhan are delayed to the end of the window; user reminders are not.
+7. Given the owner's tenant after onboarding, then all religious features are on; given a new non-owner tenant that
+   skipped step 5, then all are off and the "كمّل الإعداد" card still offers the choice (D-038).
+8. Given device location is used to suggest a city, then the only location values in `user_settings`, sync payloads
+   and server logs are `location_city` and the city's centroid in `location_lat/lng` (payload-capture test, D-042).
 
 **Tests.**
 - Unit: golden comparison vs official timetable fixtures; ordering property (Fajr < Sunrise < Dhuhr < Asr < Maghrib <
@@ -736,16 +876,18 @@ prayer fields), `reminders` (`rule`, `anchor`, `offset_min`), `plan_entries.anch
 
 **Milestone.** M1 (core computation, location, anchors — needed by F2.4 and F4.3); M2 planner blocks, UI, notify.
 
-**Open questions.** O-E5-01 (prayer features default) — proposed, see end of file.
+**Open questions.** None. Defaults decided by D-038 (one onboarding choice, on for the owner, editable per feature;
+was O-E5-01); location storage follows D-042 (city only).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T5.6-01 | `core/time/prayer.ts`: adhan wrapper (Egyptian method, Shafi Asr), memo cache, Ramadan iftar/imsak helpers; incorporate SPIKE-09 results | M | SPIKE-09 | M1 |
-| T5.6-02 | Location: governorate/city dataset in `packages/i18n`, city picker, optional coarse device location with 0.01° rounding | S | T5.6-01 | M1 |
+| T5.6-02 | Location (D-042): governorate/city dataset in `packages/i18n`, city picker, optional coarse device location used on device only to suggest the nearest city; store `user_settings.location_city` + city centroid in `location_lat/lng`, never device coordinates; AC 8 | S | T5.6-01 | M1 |
 | T5.6-03 | `AnchorSpec` + `anchorToInstant` helpers used by reminders, plan entries, habits and the F2.4 resolver | S | T5.6-01 | M1 |
 | T5.6-04 | `prayerBlocks(date, prefs)` (single source for F5.1, E6 and E8 capacity): per-prayer buffers, Jumu'ah, iftar, optional Taraweeh, soft vs hard handling | S | T5.1-03 | M2 |
-| T5.6-05 | UI: next-prayer chip + countdown, prayer settings page (on/off, buffers, Jumu'ah, location, today's table), calendar markers hook | M | T5.6-02 | M2 |
+| T5.6-05 | UI: next-prayer chip + countdown and calendar markers (gated by `features.prayer_anchors`), "الصلاة والمواسم" settings page (buffers, Jumu'ah minutes, post-adhan minutes, city, method, today's table; links to the F0.9 `T0.9-13` religious switches instead of duplicating them) | M | T5.6-02 | M2 |
+| T5.6-10 | Religious-features consumers (D-038): E5 readers gate on `religious_features_enabled` ∧ `religious_prefs.features.prayer_anchors` / `.jumuah_block` (02 §2.14.2; switches and seeding owned by F0.9 `T0.9-13`, onboarding step 5 by F4.7 `T4.7-12`); no E5-specific religious fields; zod allow-list test; AC 5, 7 | S | T4.7-10, T0.9-13 | M1 |
 | T5.6-06 | Post-adhan nudge suppression inputs for the F4.3-owned `packages/notify/policy` (server-side prayer instants per user) + rows in the shared policy table suite | S | T4.3-06, T5.6-01 | M2 |
 | T5.6-07 | Recompute pipeline on location/method change (reminders, `scheduled_runs`) | S | T5.6-03, T4.3-05 | M2 |
 | T5.6-08 | Tests: timetable golden fixtures (Cairo/Alexandria/Aswan), ordering property, DST days, anchors; cross-platform parity test (Hermes vs Node vs webview) | M | T5.6-01 | M1 |
@@ -766,36 +908,40 @@ leaving, and record the time spent.
 
 **Behavior.**
 1. **Start.** From an item row/plan entry ("ركّز"), the Today top-3, postponement police (5-min first step), or voice
-   via agent tool `focus.start` (write). Durations: 25 / 50 / 90 min presets, custom, or "open-ended"; default
+   to the agent via tool `focus.start` (write; from the دوّن tab or the "اسأل دوّن" chip on a saved capture, D-035). Durations: 25 / 50 / 90 min presets, custom, or "open-ended"; default
    `planning_prefs.focus_default_min`.
 2. **Screen.** Task title, "next step" line (editable), timer (count-down or count-up), subtask checklist, quick capture
-   button (voice/text → normal capture with `workspace_hint_id` = task's workspace; processing notifications deferred).
+   button (voice/text → normal capture with `workspace_hint_id` = task's workspace; its confirmation is shown as a
+   silent in-app toast, never held — Behavior 3).
    Keep-awake optional. The progress ring runs clockwise in both languages (clocks are not mirrored); only the
    layout mirrors in RTL.
 3. **Interruptions.** While a session is active, `packages/notify/policy` (F4.3-owned; this feature adds a `focus`
-   input and table rows) holds Dawwen nudges and non-urgent reminders
-   (priority ≥ 2) and delivers them as one summary at session end; priority-1 reminders and explicit user-set
-   "exact" reminders still fire. Server knows the session from the synced *Proposed* `focus_sessions` row.
+   input and table rows) holds Dawwen nudges and non-urgent reminders (priority ≥ 2) and delivers them as one
+   summary at session end; priority-1 reminders and explicit user-set "exact" reminders still fire. **Capture
+   confirmations (D-044) are not held:** per the F4.3 `capture_confirmation` row they are delivered silently as soon
+   as processing finishes (in-app toast on the focus screen; on other devices one silent notification per session
+   keyed by `focus_sessions.id`, updated in place: "اتسجّل 3 حاجات"). Server knows the session from the synced
+   `focus_sessions` row (02 §2.7).
 4. **OS integration (best effort).** Android: ongoing notification with timer and Stop; optional DND toggle if the user
    grants notification-policy access (verify permission flow and Play policy). iOS: no programmatic Focus control;
    offer a Shortcuts/Focus Filter integration (verify feasibility in Expo, M5) and a Live Activity timer (verify, M5).
    Desktop: tray timer + global shortcut to start/stop (M5). Web: timer in tab title.
-5. **Prayer during focus.** If a prayer time falls inside the session and `focus_pause_at_prayer`, a gentle banner
+5. **Prayer during focus.** If a prayer time falls inside the session, the master switch and `features.prayer_anchors` are on (D-038) and
+   `focus_pause_at_prayer`, a gentle banner
    at adhan offers "وقف مؤقت للصلاة"; paused time is excluded from the logged duration.
-6. **End.** Dialog: خلصت (completes item) · كمّل ١٥ دقيقة · وقف (partial; optional note "وقفت عند…" appended to the
+6. **End.** Dialog: خلصت (completes item) · كمّل 15 دقيقة · وقف (partial; optional note "وقفت عند…" appended to the
    item body). Writes `time_entries` (`source='focus'`, `workspace_id`, `item_id`, `started_at`, `ended_at` excluding
    pauses as separate entries) and closes the session.
 7. **One active session per user.** Starting on another device shows "فيه focus شغال على الكمبيوتر — أكمله هنا؟";
    moving it ends the old one and starts a continuation (same session id chain).
 
-*Proposed table* `focus_sessions`: `id, tenant_id, user_id, item_id NULL, workspace_id, device_id, started_at,
-planned_end_at NULL, ended_at NULL, paused_ms, state ('active'|'paused'|'ended'), outcome ('done'|'partial'|
-'abandoned'|NULL), next_step text NULL, continued_from_id NULL, created_at, updated_at`. Synced. Partial unique
-index: one `state IN ('active','paused')` row per `(tenant_id, user_id)`. `time_entries` stays insert-only (02 §3.4
-rule 7) — the open session lives here, not in `time_entries`.
+Table `focus_sessions`: columns (incl. `mode` `focus`/`timer` shared with F6.5, `state`, `outcome`,
+`continued_from_id`), the one-open-session rule (`timer.start` ends any open session; partial unique index as DB
+backstop) and sync scope per 02 §2.7 and §2.13; this feature writes `mode='focus'`. `time_entries` stays
+insert-only (02 §3.4 rule 7) — the open session lives in `focus_sessions`, not in `time_entries`.
 
-**Data.** *Proposed* `focus_sessions`, `time_entries`, `items` (`status`, `body`, `completed_at`), `captures`,
-`notifications`, `reminders`, `user_settings` (*Proposed* `planning_prefs`).
+**Data.** `focus_sessions` (02 §2.7), `time_entries`, `items` (`status`, `body`, `completed_at`), `captures`,
+`notifications`, `reminders`, `user_settings` (`planning_prefs`).
 
 **AI.** None for the session itself. `agent.chat` exposes `focus.start` / `focus.stop` (write).
 
@@ -803,8 +949,9 @@ rule 7) — the open session lives here, not in `time_entries`.
 - App killed or phone restarted mid-session: the session survives (synced row); on reopen the timer resumes from
   `started_at`; if past `planned_end_at` by > 2 h, it is auto-ended as `abandoned` and time is logged only up to
   `planned_end_at` (`time_entries.confidence` = 0.5).
-- Two devices start a session offline simultaneously: on sync, the partial unique index rejects the later one; that
-  device shows the conflict and offers to merge time into the surviving session.
+- Two devices start a session offline simultaneously: on sync, the server re-executes the later `timer.start`
+  against current state (02 §2.7), which ends the earlier session at the later start time in the same action group;
+  both devices show the result and the ended session's time is kept in `time_entries`.
 - Focus started on an item that gets completed elsewhere: session prompts "اتعلمت خلصت — تقفل الـ focus؟".
 - Open-ended session forgotten overnight: auto-end when `userDay()` rolls over (`day_rollover`, default Fajr),
   logging up to the last interaction.
@@ -812,13 +959,15 @@ rule 7) — the open session lives here, not in `time_entries`.
 
 **Acceptance criteria.**
 1. Given an active session, then nudges and priority ≥ 2 reminders are not delivered during it and arrive as one
-   summary within 1 min of ending; a priority-1 reminder is delivered on time.
+   summary within 1 min of ending; a priority-1 reminder is delivered on time; capture confirmations are not part of
+   that summary (AC 4).
 2. Given a 50-min session with a 10-min prayer pause, then `time_entries` totals 50 min of work time and excludes the
    pause.
 3. Given an active session on desktop, then starting one on the phone offers to move it, and only one session is
    active after confirming.
-4. Quick capture inside focus creates a capture with the task's workspace as hint and no processing notification
-   until the session ends.
+4. Quick capture inside focus creates a capture with the task's workspace as hint; its confirmation appears as a
+   silent in-app toast (and, across devices, one silent collapsed notification per session) within 10 minutes of
+   processing finishing, never held until the session ends (F4.3 AC 14).
 5. The session timer stays correct after the app is killed and reopened (iOS/Android).
 
 **Tests.**
@@ -836,9 +985,9 @@ desktop tray, watch.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T5.7-01 | Propose `focus_sessions` table to 02 owner; migration, partial unique index, RLS, sync | S | F0.5 | M2 |
+| T5.7-01 | `focus_sessions` migration + partial unique index + RLS + sync per 02 §2.7/§2.13 (`mode='focus'` here; `timer` mode shared with F6.5) | S | F0.5 | M2 |
 | T5.7-02 | `core` focus commands (start/pause/resume/end/continue), state machine, `time_entries` insertion, auto-end rules | M | T5.7-01 | M2 |
-| T5.7-03 | Focus hold as an extension of the F4.3 `packages/notify/policy` engine (+ rows in its table suite), end-of-session summary, priority-1 passthrough | S | T5.7-02, T4.3-06 | M2 |
+| T5.7-03 | Focus hold as an extension of the F4.3 `packages/notify/policy` engine (+ rows in its table suite): hold nudges and priority ≥ 2 reminders, end-of-session summary, priority-1 passthrough; capture confirmations excluded from the hold (silent, collapsed per `focus_sessions.id`, F4.3 `T4.3-18`); AC 1, 4 | S | T5.7-02, T4.3-06, T4.3-18 | M2 |
 | T5.7-04 | Focus screen (timer, next step, subtasks, quick capture, end dialog) on mobile/web/desktop; ar/en | M | T5.7-02 | M2 |
 | T5.7-05 | Prayer-in-session banner + pause accounting | S | T5.7-04, T5.6-01 | M2 |
 | T5.7-06 | Android ongoing notification timer + optional DND access flow (verify permission/Play policy) | M | T5.7-04 | M2 |
@@ -852,7 +1001,5 @@ desktop tray, watch.
 
 ## Proposed open questions (for 00-decisions.md → Open; not resolved here)
 
-| ID (provisional) | Question | Options | Recommendation | Blocks |
-|---|---|---|---|---|
-| O-E5-01 | Should prayer-time features (chips, planner prayer blocks, Jumu'ah block, post-adhan nudge silence) be on by default? | (a) On by default; (b) off by default; (c) asked explicitly in onboarding with "on" preselected for the `ar` locale | (c) — Egyptian-first without assuming for SaaS users | T5.6-05, T5.1-03 defaults, T5.6-04 |
-| O-E5-02 | Include weather in the morning brief, and from which source? | (a) No weather; (b) Open-Meteo (free, no API key; verify commercial terms for SaaS); (c) a paid weather API | (b), opt-in, city-level location only | T5.2-11 |
+None open. Decided and removed: O-E5-01 → D-038 (religious features: one onboarding choice, on for the owner,
+editable per feature); O-E5-02 → D-042 (weather opt-in, city from device GPS, only the city stored/sent).
