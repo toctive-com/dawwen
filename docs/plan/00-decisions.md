@@ -133,6 +133,33 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-073 | **Taint rule:** content from external channels taints a run only where its text enters a prompt; owner's own calendar events don't taint planning runs. | review-c1 Q70 |
 | D-074 | **Mobile E2E builds:** fingerprint-cached hybrid (EAS for native shells, JS-only rebuilds on runners), measured and revisited. | review-c2 Q88 |
 
+### Round 2 decisions (2026-12-18, after review rounds 3–4)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-075 | **Holding the record button = push-to-talk** (release saves). Text / meeting / car-mode entries live in a secondary button next to it. | O-E1-05 (F1.1 vs T4.7-02) |
+| D-076 | **WhatsApp captures get no extra push**; the in-chat "saved" reply with Undo is the confirmation for that channel. | O-E9-06 |
+| D-077 | **Push budget on heavy days:** ritual pushes (morning brief, close-the-day, weekly review) are always reserved; after a few capture confirmations the rest batch into one "N more saved" push or show silently in-app. | O-E3-06 (budget) |
+| D-078 | **Reminders, nudges and rituals go to all the owner's devices**; dismissing on one clears the others. Capture confirmations go only to the capturing device. | review-r2 (two phones) |
+| D-079 | **Default nudge window: 09:00–22:00 every day** (editable in onboarding/settings). | O-E3-06 (window) |
+| D-080 | **Autonomy suggestion appears at the D-032 point (~100 captures)**; fields not yet calibrated (~300 labels) stay cautious, and the suggestion says so. | O-E2-05 |
+| D-081 | **Main external calendars: per-calendar opt-in** for creating/editing events (off by default); anything that notifies attendees needs confirmation (D-033). | O-E4-05 |
+| D-082 | **Customer/supplier messages to the migrated business number:** polite auto-reply with the owner's alternative contact + a notification to the owner with the sender; their content is not stored or sent to AI. | O-E9-05 |
+| D-083 | **Eval overruns:** CI asks the owner for one-click approval to exceed the $15 eval budget; without approval the run defers to next month or runs a reduced eval. | O-AI-10 |
+| D-084 | **Ops AI spend (prod probes, deploy smoke, staging demos): separate $10/month cap** (~30 probe runs/night), shown on the cost dashboard; uses its own OpenRouter key. | O-Q03 |
+| D-085 | **Scripted, consented volunteer audio may go to no-training non-ZDR providers** for evaluation; free-form volunteer audio stays ZDR-only. | O-AI-11 |
+| D-086 | **Hotfixes skip AI eval gates only when they touch no prompts, models, schemas or AI context**; AI-touching hotfixes still run the smoke eval. | review-r2 (hotfix) |
+| D-087 | **Car mode + app lock:** recording works while locked; asking دوّن in car mode needs one biometric unlock when car mode starts. | review-r1 (car mode lock) |
+| D-088 | **WhatsApp opt-outs ("وقف") and erasures apply across all of the tenant's Dawwen WhatsApp channels** (Cloud API + bridge). | review-r2 (opt-out scope) |
+| D-089 | **Meeting audio cannot be pinned**; it follows the 30-day audio rule. Transcripts, decisions and action items are kept. | review-r2 (pin meeting audio) |
+| D-090 | **Sensitive facts (health/religion/politics) may be stored only by the owner's explicit, confirmed act** (e.g. "افتكر إن …" + tap, or typed on the person page); marked sensitive, never suggested, included in export/erase. | review-r2 (D-052 scope) |
+| D-091 | **If SPIKE-15 finds the Coolify server short of headroom: staging runs on demand** (no extra server). | O-A09 |
+| D-092 | **Email-in:** `toctive.com` and `medisync-solutions.com` are already on Cloudflare DNS (checked 2026-12-18), so Cloudflare Email Routing (D-020) works as planned. | O-A10 (resolved by check) |
+| D-093 | **If unsigned macOS updates lose keychain or microphone grants: use a stable self-signed code-signing identity** on the owner's Macs (not notarized). | review-r2 (macOS) |
+| D-094 | **If SQLCipher isn't feasible on Tauri desktop early: rely on OS full-disk encryption (FileVault/BitLocker/LUKS), disclosed in settings**; revisit app-level encryption later. | O-A11 |
+| D-095 | **Keep the early capture pulls** from the first re-baseline (F1.4 lite in M1, car-mode lite in M2); only the deferrals are undone (D-013). | propagate-E0-E1 |
+| D-096 | **Engineering default:** the M1 hard filing gate (D-012) is measured as in 05-roadmap M1 exit 10 (distinct auto-filed items corrected within 48 h ÷ auto-filed items, excluding Needs-review/Unfiled/hand-made items). | fix-r1-delivery |
+
 ## Open (needs the owner)
 
 _None yet. Reviewers add items here in the format below._
