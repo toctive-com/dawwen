@@ -14,11 +14,11 @@ not here). Owner decisions of 2026-12-18 applied here: D-013 (all platforms from
 devices), D-018 (self-hosted object storage), D-020 (Cloudflare Email Routing for email-in), D-026 (budget never
 stops capture), D-027 (third-party content only to ZDR providers), D-028 (eval audio only from the owner or
 consenting speakers), D-031 (image understanding in scope), D-033 (external sends confirmed; voice read-back rule),
-D-035 (the main mic always saves a capture first), D-043/D-044 (one confirmation push per capture), D-045 (app lock
+D-035 (the main mic always saves a capture first), D-043/D-044/D-076/D-077/D-078 (confirmation push rules: one per capture, none for WhatsApp, batched on heavy days, capturing device only), D-045 (app lock
 on; capture without unlock), D-046 (server audio retention 30 days), D-050 (new people always confirmed), D-063
 (tabs), D-064 (mic priming lives in the F4.7 first run), D-065 (Franco filed with an Arabic-script title), D-066 (car
 mode), D-067 (lock-screen recording allowed; minimal out-of-app capture early), D-072 (commands, not row CRUD),
-D-073 (taint only where text enters a prompt). NFRs: record button responsive < 150 ms; capture saved locally
+D-073 (taint only where text enters a prompt), D-075 (hold = push-to-talk; secondary button for text/meeting/car), D-087 (car mode + app lock), D-093 (stable self-signed identity if unsigned macOS updates lose grants), D-095 (early pulls kept: F1.4 lite in M1, car-mode lite in M2). NFRs: record button responsive < 150 ms; capture saved locally
 before any network call; 60 s note → filed items p50 < 10 s, p95 < 25 s online. Latency ACs are measured on the
 reference devices (D-017); emulator runs only guard against regressions from a stored emulator baseline.
 
@@ -44,12 +44,14 @@ Common rules for every capture surface:
   audio kept (local file and, once uploaded, the server object; uploads continue so a lost phone loses nothing),
   processing is not started or is stopped before filing, and any items it already produced are soft-deleted in the
   same action group. `capture.restore` from Recently deleted brings it back and re-enqueues processing from the
-  first unfinished stage; `retention.purge` removes capture and audio after 30 days. When the capture is filed, one collapsed confirmation push follows (D-043 full content
-  by default, D-044 volume rules; owned by F4.3).
+  first unfinished stage; `retention.purge` removes capture and audio after 30 days. When the capture is filed, one confirmation push follows **to the capturing device only** (D-078; D-043 full
+  content by default, D-044 volume rules; owned by F4.3). On heavy days, after a few confirmations the rest batch
+  into one "N more saved" push or show silently in-app, and ritual pushes stay reserved (D-077). WhatsApp captures
+  (F9.4) get no push at all; the in-chat "saved" reply with Undo is their confirmation (D-076).
 - Capture never requires unlocking the app lock (D-045) or network, and is never blocked by the AI budget (D-026).
 
 Task-ID note: this file uses `-01`…`-89` (03-ai reserves `-90`…`-99`). The former `O-E1-xx` questions are answered
-(O-E1-01 → D-066, O-E1-02 → D-067, O-E1-04 → D-031).
+(O-E1-01 → D-066, O-E1-02 → D-067, O-E1-04 → D-031, O-E1-05 → D-075).
 
 **02-architecture status.** Merged in 02: `POST /v1/captures` + capture credentials (§4.2), `GET
 /v1/captures/:id/events`, `devices.scope`, `user_settings.capture_prefs` (§2.14.2), server-owned `upload_state` and
@@ -85,11 +87,17 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
   or an HMAC `sig` parameter that the app's own widgets and shortcuts generate with a per-install key. Any other
   origin (browser, other apps, QR codes, universal links) opens the recorder **armed but not recording**, with the
   record button visible. An unknown or foreign `workspace` id is ignored (hint stays null).
-- **Gestures (WhatsApp model; hold on the FAB is push-to-talk, not a menu — interim default pending the owner
-  decision in Open questions):**
+- **Gestures (WhatsApp model; hold on the FAB is push-to-talk, not a menu — D-075):**
   - *Hold ≥ 250 ms* → push-to-talk: records while held, release saves.
-  - While holding, *slide toward the start edge* (left in LTR, right in RTL) past 40 % of the bar → cancel
-    (haptic + "اتلغى"); *slide up* → lock into hands-free.
+  - While holding, *slide toward the screen centre* → cancel (haptic + "اتلغى"); *slide up* → lock into hands-free.
+    The cancel direction is defined **relative to the FAB's corner**, not to the reading direction: with the FAB at
+    bottom-end (the default, F4.7 Behavior 3) that is toward the start side (left in LTR, right in RTL); with the
+    "مكان زرار التسجيل" setting at bottom-start it is toward the end side. The cancel track runs from the FAB's
+    centre to the screen's vertical centre line and cancel arms past **40 % of that track** (≈ 60 dp on a 390 dp
+    phone), so it is always reachable whichever corner is used. The cancel and lock hints appear on those two paths
+    only. The capture-menu chevron is not interactive and fades out while any press is active (it sits on the
+    centre-ward side of the FAB, outside the lock path, and never receives the held pointer), so it cannot overlap
+    or intercept a cancel or lock gesture.
   - *Tap* (< 250 ms) → hands-free mode with Stop, Pause/Resume and Discard controls.
   - Screen readers (VoiceOver/TalkBack) get toggle semantics only (double-tap start/stop), announced in the UI
     language ("بدأ التسجيل" / "Recording started").
@@ -120,16 +128,17 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
   (03-ai §3.2; feasibility T2.1-94). Otherwise a waveform.
 - **Workspace hint:** inside a workspace context the capture gets `workspace_hint_id`; in the portfolio view it is
   null. The FAB shows the active workspace color.
-- **Capture menu (interim, until the owner decides the FAB long-press question).** Because hold = push-to-talk, the
-  other capture routes are reached without a long-press: a small chevron button attached to the FAB's start side
-  (≥ 44×44 pt / 48×48 dp hit target) opens the capture menu — text capture (F1.3), car mode (F1.9, M2), meeting (F8.4,
+- **Capture menu (D-075).** Because hold = push-to-talk, the other capture routes are reached without a
+  long-press: a secondary button (a small chevron) attached to the FAB's **centre-ward side** (the inline-start side for the
+  default bottom-end corner; the inline-end side when the FAB is at bottom-start, so it never sits between the FAB and
+  the screen edge) (≥ 44×44 pt / 48×48 dp hit target) opens the capture menu — text capture (F1.3), car mode (F1.9, M2), meeting (F8.4,
   M4) — whose rows appear only when their destination is registered (F4.7 rule); the same entries appear as chips in
-  the Today chips zone. F4.7 Behavior 3, AC 5 and `T4.7-02` must match this until the decision lands.
+  the Today chips zone. F4.7 Behavior 3, AC 5 and `T4.7-02` must match this (D-075).
 - **After save:** a toast "اتسجّل ✓ — هيتفهم أول ما النت يرجع" (offline) or "اتسجّل ✓" (online) with "احذف التسجيل /
   Delete recording" (soft delete to Recently deleted, restorable for 30 days; Common rules); the capture appears in
   Inbox → Processing with its state chip (F1.2). When the F2.7 result toast arrives it replaces the save toast (F0.2
   queue rule); both stay reachable in "اتسجّل مؤخراً". The pipeline's "سجلت 3 حاجات" confirmation push
-  is F2/F4.3 (one per capture, D-044).
+  is F2/F4.3 (one per capture to the capturing device, D-044/D-078; batched on heavy days, D-077).
 - **Always a capture first (D-035).** The record button never routes audio straight to the agent. If the capture
   turns out to be a question or a command (cleanup sets the server-owned `captures.intent='query'`, or the command cue
   lexicon matches), the capture row and its toast show a one-tap chip "اسأل دوّن" that opens the agent (F3.1) with the
@@ -144,7 +153,7 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
   is verified and wired in **`T1.1-12` (M1)**: `getUserMedia` + `MediaRecorder` output format in WKWebView (macOS),
   WebView2 (Windows) and WebKitGTK (Linux, incl. the GStreamer plugins the `.deb`/`.rpm`/AppImage must depend on or
   bundle), the permission handlers allowing only the app origin, the macOS `Info.plist` string, and whether macOS TCC
-  keeps the grant across unsigned updates (D-016; re-grant guide if not, as in F1.8) (verify each). Desktop ACs (AC 12)
+  keeps the grant across unsigned updates (D-016; if grants are lost, the fallback is a stable self-signed code-signing identity on the owner's Macs, D-093, with the re-grant guide as in F1.8) (verify each). Desktop ACs (AC 12)
   depend on it.
 - **App lock (D-045):** with the app locked, the record button overlay and capture shortcuts still record and save;
   the toast shows no titles and "احذف التسجيل" works only on that capture; Recently deleted and anything else asks
@@ -182,8 +191,11 @@ use OS on-device recognizers, not a registry task.
 2. Given a press on the FAB, then visual/haptic feedback appears in < 150 ms on the reference devices (owner's
    Android phone and iPhone, D-017; p95 over 50 presses); CI emulator runs only compare against a stored emulator
    baseline.
-3. Given RTL UI, when the owner slides right while holding, then the recording is cancelled; in LTR sliding left
-   cancels.
+3. Given the FAB at its default bottom-end corner, when the owner slides toward the screen centre past 40 % of the
+   track while holding (right in RTL, left in LTR), then the recording is cancelled; given the FAB moved to
+   bottom-start via "مكان زرار التسجيل", then sliding toward the centre (left in RTL, right in LTR) cancels, sliding
+   toward the nearby screen edge does not, and the 40 % threshold is reachable on a 360 dp-wide screen in both
+   corners and both languages (Maestro + unit tests, ar/en × both corners).
 4. Given a hands-free recording of 2 min, when the app process is killed at 1:30, then after relaunch a capture
    with ≥ 1:28 of audio exists.
 5. Given an incoming phone call during recording, then the audio up to the call is saved as a capture and the resume
@@ -207,10 +219,16 @@ use OS on-device recognizers, not a registry task.
     record button for the first time, then the OS / webview permission prompt (or the app-origin-only handler) grants
     the microphone, a 10 s capture is saved with a playable file in the format chosen by `T1.1-12`, and after an
     unsigned update on macOS either recording still works or the re-grant guide is shown (never a silent failure).
+13. Given a held press on the FAB in either corner, then the chevron is hidden and non-interactive for the duration,
+    the cancel and lock paths do not overlap it, and RTL/LTR screenshot baselines exist for both corner settings
+    (shared with F4.7 AC 5).
+14. (M1) Given a live capture with audio on the capture detail screen, when the owner taps «امسح الصوت دلوقتي» and
+    confirms, then the audio is purged at once on all devices and on the server (`T0.5-19`, F0.5 AC 11) and the
+    transcript remains; given «بلّغ عن مشكلة», then the F0.9 sheet opens with this capture's id (F0.9 AC 10).
 
 **Tests.** Unit: recorder state machine (hold/tap/lock/cancel/pause/interruption) with fake clock; gesture
-direction mirroring. Integration: file-before-network ordering; crash recovery with truncated files; segment
-concatenation (if used) in the worker. E2E: Maestro on iOS/Android (record in airplane mode → online → `stored`),
+direction relative to the FAB corner (both corner settings × ar/en, threshold reachability on a 360 dp screen). Integration: file-before-network ordering; crash recovery with truncated files; segment
+concatenation (if used) in the sandbox (`audio.normalize`, 02 §8.1.2). E2E: Maestro on iOS/Android (record in airplane mode → online → `stored`),
 Playwright web with Chromium fake media stream, desktop smoke with WebdriverIO + `@wdio/tauri-service`
 (06-quality runner, `T0.7-21`) and the AC 12 desktop microphone checklist per OS (`T1.1-12`); soft-delete → restore →
 reprocess integration test (AC 11); latency benchmark on the reference devices (`T0.7-22`) with an emulator regression
@@ -222,10 +240,8 @@ upload); downstream F2.1.
 
 **Milestone.** M1 (live captions and auto-stop M2).
 
-**Open questions.** New (raised in this review round for `00-decisions.md`): the FAB long-press gesture — hold =
-push-to-talk (this spec, WhatsApp model) or long-press = capture menu (F4.7 Behavior 3, `T4.7-02`, 04 route map).
-Interim default in both specs until the owner decides: hold = push-to-talk; text, car mode and meeting through the
-chevron capture menu and Today chips (Behavior above). Blocks `T1.1-04`, `T4.7-02`.
+**Open questions.** None. The FAB gesture is decided by D-075 (hold = push-to-talk; text, car mode and meeting
+through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and the 04 route map must match.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -233,7 +249,7 @@ chevron capture menu and Today chips (Behavior above). Blocks `T1.1-04`, `T4.7-0
 | T1.1-01 | Recording part of SPIKE-05: crash-safe incremental write with `expo-audio` (or ≤ 30 s segments), `MediaRecorder` timeslice on web/Tauri, press→audio latency on low-end Android/iPhone, background recording on both OSes | M | T0.1-04 | M1 |
 | T1.1-02 | Recorder abstraction `apps/mobile/src/platform/recorder.{native,web}.ts`: start/pause/resume/stop/cancel, level metering, flush/segments, format selection, session pre-warm | L | T1.1-01 | M1 |
 | T1.1-03 | Audio session & interruptions: iOS AVAudioSession category/mode, route changes, call interruptions; Android audio focus + `microphone` foreground service with bilingual notification | M | T1.1-02 | M1 |
-| T1.1-04 | Recording UI: FAB on main screens, hold/slide-to-cancel (mirrored in RTL)/slide-up lock/tap gestures, timer, waveform, pause/discard, 25/30-min limits, short-capture discard toast; capture-menu chevron next to the FAB (interim default, Open questions) | M | T0.2-09, T1.1-02 | M1 |
+| T1.1-04 | Recording UI: FAB on main screens, hold/slide-to-cancel toward the screen centre (relative to the FAB corner, 40 % of the FAB-to-centre track; unit tests for both corner settings in ar and en, RTL/LTR baselines)/slide-up lock/tap gestures, timer, waveform, pause/discard, 25/30-min limits, short-capture discard toast; secondary capture-menu chevron on the FAB's centre-ward side, hidden during a press (D-075) | M | T0.2-09, T1.1-02 | M1 |
 | T1.1-05 | Permission flows per platform (explainer, denied state with settings deep link, text fallback); Tauri macOS plist/entitlements and desktop permission handlers per `T1.1-12` | M | T1.1-04, T1.1-12 | M1 |
 | T1.1-06 | Save path: `capture.create` `core` command (no server-owned fields), file-first ordering via F1.2 store, save toast with "احذف التسجيل" = `capture.delete` soft delete (audio kept, uploads continue, pipeline stops before filing, produced items soft-deleted in the same group) and `capture.restore` (re-enqueue from first unfinished stage) with Recently deleted (`T0.5-11`); AC 11, interruption resume banner, "اسأل دوّن" chip on `intent='query'` captures (D-035) | M | T1.2-01, T0.5-03, T0.5-11 | M1 |
 | T1.1-07 | Optional live captions (display-only) behind a setting using on-device `ar-EG` recognizers, waveform fallback | M | T2.1-94, T1.1-04 | M2 |
@@ -242,6 +258,7 @@ chevron capture menu and Today chips (Behavior above). Blocks `T1.1-04`, `T4.7-0
 | T1.1-10 | Tests: recorder state-machine unit tests, file-before-network integration, Maestro + Playwright (fake media) E2E, WebdriverIO desktop smoke, latency benchmark on the reference devices (D-017) with emulator regression baseline in CI | M | T1.1-06, T0.7-22 | M1 |
 | T1.1-11 | Help docs ar/en: "تسجيل فكرة بصوتك" / "Recording a voice note" (gestures, limits, offline) | S | T1.1-04 | M1 |
 | T1.1-12 | Desktop microphone spike + wiring (split from the M5 `T1.8-01`): `getUserMedia` and `MediaRecorder` output format (Opus/WebM vs `audio/mp4`) in WKWebView, WebView2 and WebKitGTK; wry/Tauri media-permission handlers allowing only the app origin; GStreamer plugin dependencies in the Linux packages (with `T0.7-26`); macOS `NSMicrophoneUsageDescription`; TCC grant persistence across unsigned updates (D-016) with lost-grant detection; note in `research/` (verify each); AC 12 | S | T0.7-26, T1.1-01 | M1 |
+| T1.1-13 | Capture detail actions: «امسح الصوت دلوقتي» (confirmation with the B2 backup-lag copy, `capture.purge_audio` from `T0.5-19`) and «بلّغ عن مشكلة» (opens the `T0.9-16` sheet with the capture id); ar/en, desktop/web/mobile; AC 14 | S | T1.1-08, T0.5-19, T0.9-16 | M1 |
 
 ---
 
@@ -293,8 +310,21 @@ chevron capture menu and Today chips (Behavior above). Blocks `T1.1-04`, `T4.7-0
   `capture_prefs.local_keep_days` (default 7) have passed. Never delete an un-uploaded file. When free space
   < 500 MB, show a warning and offer to delete already-processed local copies early.
 - **Sign-out guard:** signing out (or an expired session) with pending uploads shows the count and offers "ارفعهم
-  الأول" or "صدّر الملفات" (share sheet / save to Files) before wiping. A **server revoke** (lost/stolen device, F0.4)
-  wipes immediately without offering export.
+  الأول" or "صدّر الملفات" (share sheet / save to Files) before wiping. An **owner revoke** (lost/stolen device,
+  sign out everywhere, account deletion; F0.4: `E_SESSION_REVOKED` with `wipe: true`) wipes immediately without
+  offering export. **Refresh-token reuse is not a wipe** (`E_SESSION_REVOKED` with `wipe: false`): uploads pause, the
+  app shows "لازم تسجّل دخول تاني — ملفاتك محفوظة", the local database, queue and audio stay untouched, and after
+  re-sign-in as the same user the queue resumes and every pending capture uploads; signing in as a different account
+  applies this same guard (upload or export first) before anything is wiped.
+- **Rejected media (`E_MEDIA_REJECTED`, 02 §8.1.2).** Files that are decoded in the no-network `sandbox` (forwarded
+  WhatsApp/email audio, meeting audio, shared images and media; app recordings are produced by our recorder and pass
+  the allow-list) can be refused: unsupported container, over the duration or size cap, corrupt, or a decoder
+  time-out. The capture ends `processing_state='failed'` with `failure_code='E_MEDIA_REJECTED'`; the original audio is
+  kept (subject to retention) and the chip reads "الملف ده مش مدعوم أو مش سليم — الأصل لسه محفوظ" with the reason class
+  (unsupported format / too long / damaged) from the content-free failure detail. Retry is offered, but a
+  deterministic refusal fails again; after the second identical refusal the detail screen says so and the capture
+  stays in Inbox → Processing (failed count) until the owner deletes it. An attachment of a shared or emailed capture
+  that is refused shows a file chip with the same reason and does not fail the capture's text.
 - **Server-side retention:** raw audio on the server is deleted 30 days after successful processing (D-046,
   per-workspace setting, F0.10); the local keep-days below are independent.
 - **Web:** request persistent storage; warn Safari users about storage eviction (F0.5); `beforeunload` warning while
@@ -324,6 +354,10 @@ chevron capture menu and Today chips (Behavior above). Blocks `T1.1-04`, `T4.7-0
   `recorded_at` so date phrases resolve against the right "now" (F2.4 uses `recorded_at`).
 - Budget capped (D-026, 03-ai §8.2): uploads continue; processing degrades to cheaper models but capture is
   unaffected.
+- The refresh-token response is lost, the app is killed and the retry comes after the 30 s grace: the server revokes
+  the session family (`wipe: false`); the owner re-signs in and the un-uploaded captures upload (F0.4 AC 11).
+- A forwarded `.opus`/`.amr` that passes ffprobe but exceeds the short-lane duration cap: routed to the long lane, not
+  refused; only a file beyond the caps or the allow-list is `E_MEDIA_REJECTED`.
 - Audio uploaded before its `capture.create` command (command outbox blocked behind an earlier rejected command):
   the `/uploaded` manifest creates a stub row and processing starts; the later command merges into it (02 §3.5).
 
@@ -346,6 +380,16 @@ chevron capture menu and Today chips (Behavior above). Blocks `T1.1-04`, `T4.7-0
    `upload_state` exists (static check).
 8. Given the audio upload and `/uploaded` complete while the `capture.create` command is still queued, then the
    server creates a stub capture and starts processing; when the command arrives it merges by id with no duplicate.
+9. (M1) Given a device with 3 un-uploaded captures whose refresh token was reused (`E_SESSION_REVOKED`, `wipe: false`),
+   when the owner signs in again as the same user, then nothing was deleted on the device, all 3 captures upload and
+   process, and no export prompt appeared; given an owner revoke (`wipe: true`), then the device wipes at once with no
+   export offer; given a sign-in as a different account while captures are pending, then the pending-upload dialog
+   appears before any wipe.
+10. (M1) Given a forwarded audio file that the sandbox refuses (a container outside the allow-list, or beyond the size
+    cap), when it is processed, then the capture ends `failed`/`E_MEDIA_REJECTED`, its chip names the reason, the
+    original audio is kept and Retry is offered, and the failed count in Inbox → Processing and the app badge includes
+    it; given a refused image attachment on an otherwise valid shared text, then only the attachment shows the file
+    chip.
 
 **Tests.** Unit: uploader state machine (backoff, part bookkeeping, policy for cellular), reconciler rules,
 deletion policy. Integration: upload routes with object store (presign, multipart, checksum, idempotency,
@@ -365,17 +409,17 @@ stack). Eval: none.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T1.2-01 | Local capture file store: native documents dir (backup-excluded), OPFS/IndexedDB on web/Tauri, atomic writes, streaming sha256, sidecar metadata, iOS file-protection class for locked-device writes | M | T0.5-13 | M1 |
-| T1.2-02 | Upload part of SPIKE-05: iOS background URLSession via `expo-file-system`, Android `expo-background-task` scheduling, OPFS durability on web/Tauri | S | T1.2-01 | M1 |
+| T1.2-02 | Upload part of SPIKE-05: iOS background URLSession via `expo-file-system`, Android `expo-background-task` scheduling, OPFS durability on web/Tauri (many verify items across iOS, Android, web and Tauri; re-sized S → M in review r2) | M | T1.2-01 | M1 |
 | T1.2-03 | API: `POST /v1/captures/:id/upload`, `/upload/parts`, `/uploaded` (presign, multipart, sha256 verification, capture manifest + stub row for audio-first, monotonic server-owned `upload_state`, idempotency, transactional `capture.process` enqueue) | M | T0.6-05, T0.4-04 | M1 |
 | T1.2-04 | `local_uploads` table (+ `kind`, `attachment_id`) and uploader state machine: single/multipart, backoff with jitter, concurrency, cellular policy, URL refresh | L | T1.2-01, T1.2-03 | M1 |
 | T1.2-05 | Upload triggers (post-record, foreground, NetInfo, background task, iOS background session) and startup reconciler (orphan file → `capture.create`, missing file → `capture.reportAudioMissing` intent, multipart resume) | M | T1.2-04, T1.2-02 | M1 |
 | T1.2-06 | Local deletion policy (`local_keep_days`, never-before-uploaded guard), low-storage warning and early cleanup of processed copies | S | T1.2-04 | M1 |
 | T1.2-07 | Server `capture.create` handler for `kind='text'` (sets `upload_state='stored'`, enqueues `capture.process` in the same transaction) + `capture.reportAudioMissing` intent command (proposed to 02 §3.4 rule 12) | S | T0.5-06 | M1 |
-| T1.2-08 | Processing list content for Inbox → Processing (F4.7 segment): state chips combining `local_uploads` and server states (ar/en), retry/play/delete actions, failed-count for the badge | M | T1.2-04, T0.2-09 | M1 |
+| T1.2-08 | Processing list content for Inbox → Processing (F4.7 segment): state chips combining `local_uploads` and server states (ar/en) incl. the `E_MEDIA_REJECTED` reason chip (AC 10), retry/play/delete actions, failed-count for the badge | M | T1.2-04, T0.2-09 | M1 |
 | T1.2-09 | Capture timeline: `GET /v1/captures/:id/events` (02 §4.1) + detail screen with stage history, Retry from failed stage, Re-transcribe | M | T1.2-03 | M1 |
-| T1.2-10 | Sign-out guard with pending-upload export (share sheet / Files / desktop save dialog); no export offer on server revoke (wipe, F0.4) | S | T1.2-04, T0.4-08 | M1 |
+| T1.2-10 | Sign-out guard with pending-upload export (share sheet / Files / desktop save dialog); no export offer on an owner revoke (`wipe:true`, F0.4); refresh-reuse (`wipe:false`) keeps the queue, shows the re-sign-in notice and resumes uploads after sign-in; different-account sign-in with pending uploads hits the guard (AC 9) | S | T1.2-04, T0.4-08 | M1 |
 | T1.2-11 | Client queue telemetry (length, oldest age, failures) to F0.8 + alert on > 24 h pending while online | S | T1.2-04, T0.8-03 | M1 |
-| T1.2-12 | Tests: uploader/reconciler unit suites, upload-route integration with object store, Maestro/Playwright offline and kill-mid-upload E2E, 3-day backlog chaos script | L | T1.2-05, T1.2-09 | M1 |
+| T1.2-12 | Tests: uploader/reconciler unit suites, upload-route integration with object store, Maestro/Playwright offline and kill-mid-upload E2E, 3-day backlog chaos script, refresh-reuse re-sign-in and `E_MEDIA_REJECTED` flows (AC 9-10) | L | T1.2-05, T1.2-09 | M1 |
 | T1.2-13 | Help docs ar/en: "إيه اللي بيحصل لما مفيش نت" / "Capturing offline" | S | T1.2-08 | M1 |
 
 ---
@@ -394,14 +438,29 @@ with optional explicit tags/people/priority that the AI must respect.
 
 **Behavior.**
 - **Quick-capture sheet:** opens from a keyboard icon inside the recording overlay ("اكتب بدل ما تتكلم"), the "+" in
-  Inbox and Today, the capture-menu chevron next to the record button (F1.1, interim default pending the FAB
-  long-press decision), `N` (when no input is focused) and `Mod+Shift+N` on desktop (web: `Alt+Shift+N`, because Chromium
+  Inbox and Today, the capture-menu chevron next to the record button (F1.1, D-075), `N` (when no input is focused) and `Mod+Shift+N` on desktop (web: `Alt+Shift+N`, because Chromium
   reserves `Ctrl+Shift+N` for a new incognito window, verify), all declared in the F4.7 shortcut registry
   (`T4.7-15`) and bound by physical key, and from deep link `dawwen://capture/text`. It never depends on a FAB
   long-press. Fields: a multi-line text area with
   per-paragraph auto-direction (F0.2), a workspace pill (defaults to the current workspace), a mode toggle
   **"افهمها" (AI, default) / "ملاحظة بس" (plain note)**, and an "external content" toggle ("ده كلام حد تاني").
   Save: button on mobile, `Mod+Enter` on web/desktop (Enter = new line).
+- **Attach a photo or file (D-031; M1 attach-only, M2 understanding).** The sheet has «صوّر / ارفق صورة» (camera
+  and gallery picker) and «ارفق ملف» (document picker; types and limits as F1.6: images jpg/png/heic/webp, PDFs and
+  office docs, ≤ 25 MB each, ≤ 10 per capture), and the same two rows appear in the capture-menu chevron and the
+  Today chips (rows appear only when registered, F4.7 rule); deep link `dawwen://capture/media`. On web the camera
+  is `<input type=file capture>`; on desktop the file picker (drag-drop and paste arrive with F1.6, M5). Saving
+  creates a **`kind='media'` capture** (`source='app_text'` with a media part; attachments in `attachments` rows with
+  `capture_id`, uploaded through the F1.2 queue as `local_uploads.kind='attachment'`, `T1.6-05` pulled to M1) with an
+  optional **text note** (the `self` part) or a short **voice note** recorded with the F1.1 recorder in compact
+  mode (the audio self part is transcribed by `stt.transcribe`; part model verify with 02 §2.5). The attachments are
+  `external` by default (ZDR-only routing, D-027) and the existing external toggle can mark them "ده بتاعي" in the
+  main app. **M1:** the image/file is kept and shown (thumbnail in Inbox and capture detail) with **no AI call on
+  it**; if the capture has a note the note is the capture text, otherwise an item «صورة (من دوّن)» is created in
+  `needs_review` (the F1.6 fallback). **M2:** the `extract.image` path of F1.6 (`T1.6-11`, flag-gated by the
+  03-ai T1.6-91 floors and the monthly cap) turns images into text and facts and re-runs when the flag turns on.
+  Camera permission is requested on first use with an explainer; if denied, the gallery and file rows remain.
+  The app lock does not apply to this capture surface differently from text capture (D-045).
 - **Inline tokens (deterministic, optional):** `#tag` (Arabic or Latin, e.g. `#مورّدين`), `@person` (autocomplete
   over people incl. aliases and Franco spellings, e.g. `@7assan` → حسن), `!1`…`!4` priority. Parsed by
   `core/capture/parseInlineTokens` both in the client (live chips) and in the pipeline (authoritative). Parsed
@@ -465,6 +524,16 @@ with optional explicit tags/people/priority that the AI must respect.
    the original Franco is shown below it (D-065).
 8. Given the external toggle on, then the extraction call for that capture is routed only to a ZDR provider (D-027;
    asserted on the provider request flags with the fake provider).
+9. (M1) Given airplane mode, when the owner taps «صوّر / ارفق صورة», takes a photo and saves with the note "فاتورة
+   المورد", then a local `kind='media'` capture with one attachment (note = `self` part, image = `external`) exists
+   at once; after reconnect the image uploads through the F1.2 queue, a thumbnail shows in Inbox and capture detail,
+   no `extract.image` call was made (flag off) and the capture text is the note; given a photo saved with no note,
+   then an item «صورة (من دوّن)» is in Needs review.
+10. (M1) Given «ارفق ملف» with a 30 MB PDF, then the sheet refuses it stating the 25 MB limit and nothing is saved;
+    given camera permission denied, then the gallery and file rows still work.
+11. (M2) Given a photographed invoice with "إجمالي 1,500 ج.م" and `extract.image` enabled, when the capture is
+    processed, then the filed item's body contains 1500 EGP quoted from the image and the call went to a ZDR
+    provider; with the flag off, the image is kept and re-processed when the flag turns on.
 
 **Tests.** Unit: `parseInlineTokens` table tests (≥ 60 cases: Arabic/Latin/Franco tokens, punctuation، emails,
 numbers, emoji), WhatsApp header detector (ar/en export formats), normalized matcher. Integration: text capture →
@@ -475,14 +544,14 @@ covers understanding quality; add 20 token-constrained samples to the extraction
 **Dependencies.** F0.2, F0.3, F0.5, F1.2 (state chips); F4.2 (tags), F4.4 (people) for autocomplete data;
 downstream F2.2, F2.3.
 
-**Milestone.** M1
+**Milestone.** M1 (photo/file attach-only; image understanding M2, `T1.3-12`)
 
 **Open questions.** None.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T1.3-01 | Quick-capture sheet (mobile/web/desktop): auto-dir text area, workspace pill, AI/plain toggle, external toggle, save button + `Mod+Enter`, entry points (recording-overlay keyboard icon, Inbox/Today "+", capture-menu chevron per F1.1 interim default) and deep link | M | T0.2-06, T0.5-07 | M1 |
+| T1.3-01 | Quick-capture sheet (mobile/web/desktop): auto-dir text area, workspace pill, AI/plain toggle, external toggle, save button + `Mod+Enter`, entry points (recording-overlay keyboard icon, Inbox/Today "+", capture-menu chevron per F1.1, D-075) and deep link | M | T0.2-06, T0.5-07 | M1 |
 | T1.3-02 | `core/capture/parseInlineTokens` (`#`, `@`, `!1-4`) with Arabic punctuation, Franco, email/number exclusions; ≥ 60 table tests | M | T0.5-03 | M1 |
 | T1.3-03 | Local autocomplete for tags/people/workspaces with normalized Arabic + Franco matching | M | T1.3-02, T0.3-09 | M1 |
 | T1.3-04 | Save commands: `capture.create` (`kind='text'`, parts for external content) and `items.create` with `type='note'` (tokens → item fields + `item_field_locks`), Undo | S | T1.3-02, T1.2-07 | M1 |
@@ -492,6 +561,8 @@ downstream F2.2, F2.3.
 | T1.3-08 | Keyboard shortcuts registered in the F4.7 registry (`N`, desktop `Mod+Shift+N`, web `Alt+Shift+N`, `Mod+Enter`), physical-key binding; listed in the registry-generated `?` sheet | S | T1.3-01, T4.7-15 | M1 |
 | T1.3-09 | Tests: Playwright + Maestro E2E (AI/plain, offline→sync, drafts), RTL/LTR visual tests; 20 token-constrained eval samples added to the extraction slice | M | T1.3-04 | M1 |
 | T1.3-10 | Help docs ar/en: quick capture, inline tokens, Franco | S | T1.3-01 | M1 |
+| T1.3-11 | Attach photo/file (M1, attach-only): «صوّر / ارفق صورة» + «ارفق ملف» in the sheet, capture-menu chevron, Today chips and `dawwen://capture/media`; camera/gallery/document pickers per platform, camera permission explainer, limits, `kind='media'` `capture.create` with `attachments` rows and optional text or compact voice note, thumbnails in Inbox/capture detail, no AI call; ACs 9–10 | M | T1.3-01, T1.3-04, T1.6-05 | M1 |
+| T1.3-12 | Understanding of in-app media captures (M2): wire the F1.6 `extract.image` hand-off (`T1.6-11`) to in-app media captures, flag gate and re-run on flag flip; AC 11; tests (Maestro/Playwright photo → filed item with the fake provider) | S | T1.3-11, T1.6-11 | M2 |
 
 ---
 
@@ -674,7 +745,7 @@ phone (or uploads directly), with no data lost if the phone is away.
   Per-credential quotas per 02 §4.2: 200 captures/day and 500 MB/day (429 beyond; tunable server-side, 02 is the
   source of the numbers). Storage:
   watchOS keychain; Wear OS Android Keystore-backed encrypted storage. Revocable from the Devices screen (F0.4);
-  revoking the phone (remote wipe) also revokes credentials it paired.
+  an owner revoke of the phone (remote wipe, `wipe: true`, F0.4) also revokes credentials it paired.
 - **Credential provisioning:** pairing from the phone app's Settings → Capture → Watch: requests the capture
   credential (`platform='watchos'|'wearos'`) and transfers it to the watch over the paired channel (WCSession /
   Data Layer); revocable from the Devices screen (F0.4).
@@ -764,10 +835,15 @@ voice notes — with an optional spoken or typed note, safely treated as externa
   WhatsApp, `.m4a`, `.mp3`, `.wav`). Limits: audio ≤ 100 MB, other files ≤ 25 MB each, ≤ 10 files per share.
 - **Share UI** (small, fast, ar/en, RTL): preview of what's shared, optional note (type or hold-to-record a short
   voice note), workspace pill, provenance toggle defaulting to **"من حد تاني" (external)** for audio from messaging
-  apps and for text/links/images, switchable to "ده بتاعي" (self). Save → "اتبعت لدوّن ✓".
+  apps and for text/links/images, switchable to "ده بتاعي" (self) **in the main app only**. In the iOS Share Extension and any other surface that
+  uploads with a capture credential the toggle is a *request*, not a trust change: the credential route always
+  stores shared content as `role='external'` and ignores any client-sent role (02 §4.2). A "ده بتاعي" choice made
+  there is stored as a pending reclassification that the main app applies through the authenticated
+  `capture.reclassify` command (full session, app unlocked; **proposed** to 02 §3.4). Save → "اتبعت لدوّن ✓".
 - **Mapping to captures:**
   - Audio → `captures(kind='audio', source='share')`; the provenance toggle sets the shared audio's part role
-    (`external` by default, `self` for "ده بتاعي") and the server derives `provenance`; the audio goes through the
+    (`external` by default, `self` for "ده بتاعي" only when created by a full session; a capture-credential upload
+    is always `external`) and the server derives `provenance`; the audio goes through the
     normal upload queue and STT. WhatsApp voice notes are treated as another speaker by default (external).
   - Text → `kind='text'`; URL → `kind='link'` with the URL and any shared title in `raw_text`. **No server-side URL
     fetching** in v1 (SSRF and injection surface, 02-architecture §9.3).
@@ -804,7 +880,7 @@ voice notes — with an optional spoken or typed note, safely treated as externa
 
 **AI.** Downstream: `stt.transcribe` for audio; `text.cleanup` + `extract.items` in quarantine mode
 (`untrustedInput`) for external content (03-ai §7.3); `extract.image` for images (D-031, 03-ai §5.9; ZDR unless the
-owner marked the image as his own; eval-gated by T1.6-91; budget rung `pause`). All external-content calls are
+owner marked the image as his own through `capture.reclassify` in the main app; eval-gated by T1.6-91; budget rung `pause`). All external-content calls are
 ZDR-only (D-027).
 
 **Edge cases.**
@@ -814,7 +890,7 @@ ZDR-only (D-027).
   resulting item carries taint sources, and a later agent run is tainted only when that text enters its prompt
   (D-073, 02 §9.3.1).
 - Multiple shares in quick succession: each its own capture; no merge.
-- HEIC images on web: displayed via server-generated preview (worker) or shown as file chip if unsupported.
+- HEIC images on web: displayed via the server-generated, re-encoded preview (the sandbox `image.reencode` op, 02 §8.1.2; originals are never decoded in the worker or served inline) or shown as file chip if unsupported or refused (`E_MEDIA_REJECTED`, F1.2).
 - Share extension killed by iOS mid-write: manifest written last; incomplete files without manifest are cleaned up
   by the ingest on next launch.
 - Shared file exceeding limits: rejected in the share UI with the limit stated, nothing saved partially.
@@ -834,6 +910,10 @@ ZDR-only (D-027).
 6. Given a shared invoice screenshot with "إجمالي 1,500 ج.م" and `extract.image` enabled (floors passed), then the
    filed item's body contains the amount 1500 EGP quoted from the image and the image call went to a ZDR provider;
    with the flag off, an item "صورة من <app>" is in Inbox → Needs review and the image is kept (D-031).
+7. Given a `POST /v1/captures` from a share capture credential with `role='self'` on shared content, then the
+   capture is stored with the shared part as `external` (`provenance='external'`, or `mixed` with a note); after the
+   owner applies "ده بتاعي" in the main app via `capture.reclassify`, the part becomes `self` and the audit log
+   records the change.
 
 **Tests.** Unit: payload mapping (type → capture/attachments/provenance), WhatsApp filename parser, limits. Integration:
 ingest idempotency (extension + app both ingesting), attachment upload route, quarantine flag reaching the pipeline,
@@ -845,7 +925,7 @@ to the 03-ai agent/extraction injection suite; image slice T1.6-91 (03-ai).
 **Dependencies.** F1.2, F1.3 (sheet components), F1.5 (manifest contract + `POST /v1/captures`), F0.4; downstream
 F2.1, F2.3; 03-ai `extract.image` (D-031, T1.6-90/91).
 
-**Milestone.** M5
+**Milestone.** M5 (the attachment upload path `T1.6-05` lands in M1 and the media hand-off/image understanding `T1.6-08`/`T1.6-11` in M2, for in-app attach, F1.3 `T1.3-11`/`T1.3-12`)
 
 **Open questions.** None. Image understanding decided by D-031.
 
@@ -856,13 +936,14 @@ F2.1, F2.3; 03-ai `extract.image` (D-031, T1.6-90/91).
 | T1.6-02 | iOS Share Extension (Swift UI, ar/en RTL): preview, note (text + short voice), workspace pill, provenance toggle, app-group write, background upload via capture credential | L | T1.6-01, T1.5-02, T1.4-01 | M5 |
 | T1.6-03 | Android share intents (`SEND`, `SEND_MULTIPLE`), immediate `content://` copy, share route in RN | M | T1.6-01 | M5 |
 | T1.6-04 | Shared share-confirmation UI in RN (Android/web/desktop): preview, note, workspace, provenance | M | T1.6-03, T1.3-01 | M5 |
-| T1.6-05 | Attachment uploads through the F1.2 queue (`local_uploads.kind='attachment'`) + attachment upload/confirm route | M | T1.2-04 | M5 |
+| T1.6-05 | Attachment uploads through the F1.2 queue (`local_uploads.kind='attachment'`) + attachment upload/confirm route (**pulled to M1** for in-app attach, F1.3 `T1.3-11`) | M | T1.2-04 |M1 |
 | T1.6-06 | Web Share Target (manifest + service-worker route) and drag-drop/paste on web and desktop; optional desktop file association for audio | M | T1.6-04 | M5 |
 | T1.6-07 | WhatsApp voice-note specifics: opus/ogg acceptance, filename date hint parser, external default | S | T1.6-01 | M5 |
-| T1.6-08 | Pipeline hand-off: two-part capture (`captures.parts` self note + external content) into quarantine extraction with ZDR-only routing for external parts (with F2.3 owner) | S | T1.6-01 | M5 |
+| T1.6-08 | (moved to M2 so in-app media captures can use it; the share payload reuses it in M5) Pipeline hand-off: two-part capture (`captures.parts` self note + external content) into quarantine extraction with ZDR-only routing for external parts (with F2.3 owner) | S | T1.3-04 | M2 |
 | T1.6-09 | Tests: mapping/limits unit, ingest idempotency integration, Maestro/XCUITest/Playwright/WebdriverIO E2E, injection fixtures for 03-ai suite | M | T1.6-02, T1.6-06 | M5 |
 | T1.6-10 | Help docs ar/en: sharing to Dawwen from WhatsApp, Photos and the browser | S | T1.6-04 | M5 |
-| T1.6-11 | Image understanding hand-off (D-031): media capture → server downscale/EXIF strip → `extract.image` → capture text for quarantine extraction; flag gate (off until T1.6-91 floors), budget `pause` rung, "صورة من <app>" fallback, re-run when the flag turns on | M | T1.6-05, T1.6-08 | M5 |
+| T1.6-11 | Image understanding hand-off (D-031; **M2**, needs 03-ai `T1.6-90/91` in M2): media capture → server downscale/EXIF strip → `extract.image` → capture text for quarantine extraction; flag gate (off until T1.6-91 floors), budget `pause` rung, "صورة من <app>" fallback, re-run when the flag turns on | M | T1.6-05, T1.6-08 |M2 |
+| T1.6-12 | `capture.reclassify {capture_id, part_ix, role}` command (full session only; proposed to 02 §3.4) + pending-reclassification queue written by the Share Extension and applied by the main app; credential-route test that client roles are ignored (AC 7) | S | T1.6-01, T1.5-02 | M5 |
 
 ---
 
@@ -888,13 +969,20 @@ parsed as external content.
   is rejected), and POSTs it to `/v1/webhooks/email/cloudflare` with `X-Dawwen-Signature` = HMAC-SHA256 over
   `timestamp + body` (±5 min window) plus Cloudflare's SPF/DKIM/DMARC verdicts (verify which are exposed). The API
   verifies the signature → stores raw (bounded) with unique Message-ID → 200 in < 1 s → enqueues the job. Duplicate
-  Message-IDs are ignored. If the API is unreachable the Worker answers with a temporary failure so the sending
-  server retries (verify Worker semantics, SPIKE-14). Outbound mail (none in v1 for email-in) would use Resend.
+  Message-IDs are ignored. **An API outage (every Coolify redeploy of the single `api` container included) never
+  bounces mail (02 §4.4):** `message.setReject` is understood to be a *permanent* SMTP rejection with no temp-fail
+  API (verify, SPIKE-14), so the Worker rejects **only over-cap mail**. If the POST fails (network error, 5xx,
+  timeout > 10 s) it **buffers** the message: the raw MIME is encrypted in the Worker with the environment's
+  email-buffer public key (private key = Coolify secret; Cloudflare stores only ciphertext) into the private R2
+  bucket `dawwen-<env>-email-buffer` (72 h object lifecycle); a Worker Cron Trigger every 5 min retries with
+  exponential backoff (5 min → 1 h) and deletes the object on `200`/`409`. After 72 h an undelivered object expires;
+  the Worker keeps a content-free count and the API turns it into one owner notification ("N إيميل ما وصلوش") on its
+  next successful call. Outbound mail (none in v1 for email-in) would use Resend.
 - **Sender policy:** accept only from `email_inboxes.allowed_senders` (default: the owner's verified email(s)), **and**
   only if Cloudflare's verdict reports SPF or DKIM pass aligned with the From domain (DMARC alignment; verify the
   verdict fields the Worker can read, SPIKE-14). Mail failing either check is not captured; unauthenticated mail claiming an allowed sender is
   logged and creates a "رسالة مشبوهة اترفضت" notification (no content). Never send bounce replies (backscatter).
-- **Parsing (worker):** MIME decode including legacy Arabic charsets (`windows-1256`, `ISO-8859-6`) and
+- **Parsing (sandbox `mime.parse` op, 02 §8.1.2; the worker never parses raw MIME and only handles the sandbox's text output; a message the sandbox refuses ends the capture `failed`/`E_MEDIA_REJECTED`, F1.2):** MIME decode including legacy Arabic charsets (`windows-1256`, `ISO-8859-6`) and
   quoted-printable/base64; HTML → text; strip signatures and quoted reply chains; detect forwarded headers in Gmail,
   Outlook and Apple Mail formats in English and Arabic ("---------- Forwarded message ---------", "رسالة
   معاد توجيهها", "من:", "التاريخ:" (verify exact strings)); extract the original sender, date and subject; strip
@@ -902,10 +990,14 @@ parsed as external content.
   neither by the worker nor when the capture is shown: display goes through the shared `packages/ui` Markdown
   renderer, which shows a placeholder with a "تحميل" action per remote image (02 §9.3 rule 6), so tracking pixels
   never fire.
-- **Capture:** `captures(source='email', kind='text', provenance='external', external_ref={message_id, from,
+- **Capture:** `captures(source='email', kind='text', provenance='external' (or `mixed` when a self part exists, see below), external_ref={message_id, from,
   original_from, subject}, workspace_hint_id from inbox or plus-address)`; `raw_text` = cleaned body; attachments
   (≤ 25 MB total, allow-listed types) stored as `attachments`. The owner's own note above the forwarded part (if any)
-  is separated and treated as self-authored instructions to the pipeline (two-part capture, as in F1.6).
+  is separated and treated as self-authored instructions to the pipeline (two-part capture, as in F1.6). **The
+  self part exists only when a forwarded-header boundary is detected with high confidence** (a known Gmail,
+  Outlook or Apple Mail marker in ar/en); if the header is unrecognised, unsure, or the mail is HTML-only without a
+  parsable boundary, the whole body is one `external` part and `provenance='external'`. When a self part exists,
+  `provenance='mixed'` (02 §2.5); a forged "note" can never leak into the self part by a failed detection.
 - **Understanding:** `parse.email` (no tools) produces `{capture_text, people[], dates[]}`; then extraction in
   quarantine mode. Every model call on forwarded content goes only to zero-data-retention providers (D-027). Original
   sender → person suggestion the owner confirms with one tap (create or merge, D-050; never auto-created).
@@ -942,30 +1034,37 @@ text), then `text.cleanup` and `extract.items` (quarantine mode).
 6. Given a forwarded HTML email with a remote tracking image, when the worker parses it and the owner opens the
    capture on web and mobile, then zero network requests go to the image host (asserted by the worker's outbound-HTTP
    recorder and a Playwright request listener) and the image placeholder is shown (02 §9.3 rule 6).
+7. Given forwarded mails whose headers are unrecognised (unlisted client or locale, HTML-only, stripped header
+   block), then the whole body is one `external` part (`provenance='external'`) and nothing is treated as the
+   owner's instructions; given a recognised Gmail forward with an owner note above it, then `provenance='mixed'`.
+8. Given a 10-minute API outage (a stopped `api` container), when mail is sent to an inbox, then no bounce or DSN
+   is produced, the message sits encrypted in the R2 buffer, and it is captured within 15 min of the API's return
+   (exactly once, Message-ID dedupe); given mail still undelivered after 72 h, then the object expires and the owner
+   gets one content-free notification with the count. (Pass criterion shared with SPIKE-14.)
 
 **Tests.** Unit: MIME/charset decoding, forwarded-header parser (≥ 30 fixtures: Gmail/Outlook/Apple Mail, ar/en, HTML
-only, RFC 2047 subjects), signature/quote stripper, sender policy, Worker HMAC signing (Miniflare or equivalent,
+only, RFC 2047 subjects, plus ≥ 8 unrecognised-forward fixtures that must fall back to all-external), signature/quote stripper, sender policy, Worker HMAC signing (Miniflare or equivalent,
 verify). Integration: signed webhook → raw store → job → capture with a Cloudflare-shaped fixture; bad signature /
 stale timestamp rejected; idempotency; attachment handling. E2E: Playwright settings flow (copy/rotate address);
 end-to-end with a real forwarded email to the production synthetic tenant's inbox (manual per release; staging has no
 email-in, 02 §8.1). Eval: `parse.email` slice (with 03-ai) incl.
 injection cases.
 
-**Dependencies.** F0.6 (DNS/MX on the domain), F0.4, F1.2 (attachments), F1.6 (two-part capture convention); E2
+**Dependencies.** F0.6 (DNS/MX on the domain; the R2 buffer is in the 02 §9.6(a) processor register and the §9.4.1 retention matrix), F0.4, F1.2 (attachments), F1.6 (two-part capture convention); E2
 pipeline (F2.2, F2.3); F4.3 (notification). Decisions D-014, D-020, D-027, D-050; SPIKE-14.
 
 **Milestone.** M5
 
-**Open questions.** None. Inbound provider decided by D-020 (Cloudflare Email Routing), domain by D-014.
+**Open questions.** None. Inbound provider decided by D-020 (Cloudflare Email Routing), domain by D-014; `toctive.com` is already on Cloudflare DNS (D-092), so SPIKE-14 only confirms subdomain routing and Worker limits.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T1.7-01 | Email ingress (D-020): Cloudflare Email Worker (`infra/email-worker/`, raw MIME, size cap, HMAC `X-Dawwen-Signature` with timestamp, verdict headers, temp-fail when the API is down; Wrangler deploy from CI) + `/v1/webhooks/email/cloudflare` (signature + window verify, bounded raw store, Message-ID idempotency, < 1 s ack, job enqueue); built on the SPIKE-14 results of `T0.4-15` (M0) | M | T0.4-03, T0.4-15 | M5 |
+| T1.7-01 | Email ingress (D-020): Cloudflare Email Worker (`infra/email-worker/`, raw MIME, size cap, HMAC `X-Dawwen-Signature` with timestamp, verdict headers, encrypted R2 buffer `dawwen-<env>-email-buffer` + 5-min retry cron + 72 h expiry + owner notification when the API is down (02 §4.4; no temp-fail, `setReject` is permanent; buffer public key in the Worker, private key a Coolify secret; R2 bucket and lifecycle created by Wrangler config from CI); Wrangler deploy from CI) + `/v1/webhooks/email/cloudflare` (signature + window verify, bounded raw store, Message-ID idempotency, < 1 s ack, job enqueue); built on the SPIKE-14 results of `T0.4-15` (M0) | M | T0.4-03, T0.4-15 | M5 |
 | T1.7-02 | MX/DNS for `in.dawwen.toctive.com` on Cloudflare (D-014), Email Routing catch-all/subaddress rules to the Worker, SPF/DKIM/DMARC verdict extraction | S | T1.7-01 | M5 |
-| T1.7-03 | MIME processing: charsets incl. windows-1256/ISO-8859-6, RFC 2047, HTML→text, quote/signature stripping, forwarded-header parsing (ar/en, 3 clients), ICS detection | L | T1.7-01 | M5 |
+| T1.7-03 | MIME processing (run through the sandbox `mime.parse` op, 02 §8.1.2): charsets incl. windows-1256/ISO-8859-6, RFC 2047, HTML→text, quote/signature stripping, forwarded-header parsing (ar/en, 3 clients), ICS detection | L | T1.7-01, T0.6-18 | M5 |
 | T1.7-04 | Sender policy: allowed senders, aligned auth requirement, block list, suspicious-message notification | S | T1.7-02 | M5 |
-| T1.7-05 | Capture creation: two-part (owner note + external body), attachments, workspace hint from inbox/plus-address, `parse.email` call and quarantine extraction hand-off | M | T1.7-03, T1.6-08 | M5 |
+| T1.7-05 | Capture creation: two-part (owner note + external body, self part only on high-confidence forward detection, else all-external), attachments, workspace hint from inbox/plus-address, `parse.email` call and quarantine extraction hand-off | M | T1.7-03, T1.6-08 | M5 |
 | T1.7-06 | Inbox management API + Settings UI (mobile/web/desktop): list, per-workspace inbox, copy, rotate, disable, allowed senders | M | T0.9-01, T1.7-01 | M5 |
 | T1.7-07 | Tests: fixture corpus (≥ 30 emails), webhook→capture integration, idempotency, settings E2E, remote-image no-fetch test (AC 6: worker outbound recorder + Playwright request listener on the capture view); `parse.email` eval slice + injection cases with 03-ai | M | T1.7-05 | M5 |
 | T1.7-08 | Help docs ar/en: forwarding emails to Dawwen, per-business addresses, what is rejected and why | S | T1.7-06 | M5 |
@@ -1011,7 +1110,8 @@ pipeline (F2.2, F2.3); F4.3 (notification). Decisions D-014, D-020, D-027, D-050
 - **Unsigned builds (D-016):** desktop releases are not code-signed or notarized for now. On macOS, an ad-hoc-signed
   app may lose its microphone and accessibility/input-monitoring grants after each update because TCC keys
   permissions to the code signature (verify: microphone in `T1.1-12`, M1; accessibility in `T1.8-01`); the app detects a lost grant and shows a one-line re-grant
-  guide instead of failing silently. Global shortcuts that need accessibility permission on macOS follow the same
+  guide instead of failing silently; if grants are lost across updates, the owner's Macs use a stable self-signed
+  code-signing identity (not notarized, D-093) so TCC keeps them. Global shortcuts that need accessibility permission on macOS follow the same
   rule.
 - **Registry:** in-window shortcuts are declared in the F4.7 registry; the OS-global shortcuts here are registered
   with the Tauri plugin but listed in the same `?` sheet.
@@ -1083,8 +1183,7 @@ Google Assistant shortcuts**; CarPlay / Android Auto only after a spike shows a 
 - As the owner, I can ask Dawwen a quick question by voice in car mode, so that I can plan while stuck in traffic.
 
 **Behavior.**
-- **Enter (lite, M2):** the capture-menu chevron next to the record button and the Today chip (F1.1 interim default,
-  pending the FAB long-press decision) and `dawwen://car`; iOS App Intent / Siri
+- **Enter (lite, M2):** the capture-menu chevron next to the record button and the Today chip (F1.1, D-075) and `dawwen://car`; iOS App Intent / Siri
   Shortcut "Dawwen car mode" (reuses the `T1.4-13` App Intent plugin; works with a user-built Shortcuts automation
   "when connected to CarPlay/car Bluetooth"); Android launcher shortcut and a Google Assistant entry via Android App
   Actions / shortcuts capabilities, reusing the `T1.4-16` capability declaration (verify what Google Assistant (or
@@ -1093,7 +1192,7 @@ Google Assistant shortcuts**; CarPlay / Android Auto only after a spike shows a 
   (opt-in) Android suggestion notification when a Bluetooth device marked as "my car" connects (requires
   `BLUETOOTH_CONNECT`). No automatic driving detection in v1. Car mode starts without unlocking the app lock
   (D-045) and shows no data beyond its own states.
-- **App lock in car mode (D-045).** While the app lock is engaged, car mode offers **capture plus content-free
+- **App lock in car mode (D-045, D-087).** Recording works while locked. While the app lock is engaged, car mode offers **capture plus content-free
   confirmations only**: earcons and the bundled "تمام، اتسجّلت". Anything that speaks or acts on the owner's data —
   spoken item summaries, "اسأل دوّن" agent turns (reads and T1 writes), voice-confirmed external sends (D-033) and
   read-out reminders — needs the app unlocked: either it already was when car mode started, or one biometric/passcode
@@ -1122,7 +1221,7 @@ Google Assistant shortcuts**; CarPlay / Android Auto only after a spike shows a 
   switching profiles interrupts music); voice-processing mode (echo cancellation/noise suppression) on by default
   (verify quality with the noisy slice, T1.9-05).
 - **Notifications in car mode:** visual notifications suppressed (they still count toward and are delivered within
-  the D-044 limits once car mode ends); due reminders are read out only if the user enabled "اقرأ التذكيرات وأنا
+  the D-044/D-077 limits once car mode ends); due reminders are read out only if the user enabled "اقرأ التذكيرات وأنا
   سايق" (default off).
 - **Safety & policy:** no typing, no reading required; first use shows a one-time bilingual safety notice; complies
   with store policies on driving use (verify App Store/Play guidance). **CarPlay / Android Auto (D-066):** not built
@@ -1198,4 +1297,4 @@ Auto only after the spike).
 | T1.9-09 | Tests: VAD fixture tests, summary builder unit tests, pipeline→TTS integration, Maestro flow, in-car manual checklist | M | T1.9-04, T1.9-07 | M5 |
 | T1.9-10 | Help docs ar/en: using car mode safely, Shortcuts automation on car connect | S | T1.9-06 | M5 |
 | T1.9-11 | Car mode lite tests: VAD fixtures (owner-recorded, D-028), Maestro flow with injected audio, shortcut entry under app lock, no-look manual checklist on the reference devices | S | T1.9-01, T1.9-02, T1.9-03, T1.9-12 | M2 |
-| T1.9-12 | Car mode lite entry points (D-066): capture-menu chevron entry + Today chip (F1.1 interim default), `dawwen://car`, iOS App Intent / Siri Shortcut "Dawwen car mode" (reusing `T1.4-13`), Android launcher shortcut + Google Assistant App Actions capability (reusing `T1.4-16`, verify current support) | S | T1.9-01, T1.4-13, T1.4-16 | M2 |
+| T1.9-12 | Car mode lite entry points (D-066): capture-menu chevron entry + Today chip (F1.1, D-075), `dawwen://car`, iOS App Intent / Siri Shortcut "Dawwen car mode" (reusing `T1.4-13`), Android launcher shortcut + Google Assistant App Actions capability (reusing `T1.4-16`, verify current support) | S | T1.9-01, T1.4-13, T1.4-16 | M2 |

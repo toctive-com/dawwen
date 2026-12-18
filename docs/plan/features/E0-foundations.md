@@ -22,6 +22,12 @@ off by default), D-036…D-038 (Saturday week start, Fajr day rollover, religiou
 D-043…D-047 (notification content and volume, app lock on, retention defaults), D-052/D-053 (people facts and
 erasure), D-055 (no legal review), D-060…D-062 (fonts, tone, Western digits), D-064 (onboarding owned by F4.7),
 D-069 (import formats), D-071 (progress tracker), D-072 (sync uploads are commands), D-074 (mobile E2E builds).
+Round-2 decisions applied here: D-077/D-078/D-079 (push budget, all-device reminders, default nudge window 09:00-22:00),
+D-083 (eval-budget overrun needs one-click owner approval), D-084 (ops AI spend: separate $10/month cap and key),
+D-086 (hotfix gate rule), D-088/D-089/D-090 (opt-outs across WhatsApp channels, meeting audio not pinnable, sensitive
+facts only by explicit act), D-091 (staging on demand if headroom is short), D-092 (`toctive.com` already on Cloudflare
+DNS), D-093 (stable self-signed macOS identity if unsigned updates lose grants), D-094 (OS full-disk encryption
+fallback if desktop SQLCipher is not feasible), D-096 (M1 filing gate definition).
 Engineering decisions already made in [02-architecture](../02-architecture.md) (ADR-01…ADR-15) are not re-opened
 here; these specs turn them into buildable work. Where 02-architecture and [03-ai](../03-ai.md) disagree on a
 name, 02-architecture wins (03-ai §0 note) and the mismatch is called out.
@@ -35,7 +41,13 @@ projects (D-023), backups to B2 running (D-019), and every screen rendering corr
 First run (onboarding) is owned by **F4.7** (D-064); E0 features register their settings steps there
 (`registerSetupStep`) and never build their own onboarding screens.
 
-Task-ID note: suffixes `-90`…`-99` are reserved for 03-ai (e.g. `T0.9-90`); this file uses `-01`…`-89`. Former
+Task-ID note: suffixes `-90`…`-99` are reserved for 03-ai (e.g. `T0.9-90`); this file uses `-01`…`-89`.
+Ids added in review round 2 (new, never reused): `T0.1-19`, `T0.4-17`, `T0.5-23`…`T0.5-26`, `T0.6-17`…`T0.6-19`,
+`T0.7-31`…`T0.7-33`, `T0.8-19`, `T0.8-20`, `T0.10-20`. The ids 02-architecture first reserved for work E0 never
+listed are replaced by these: schema merge pass `T0.5-19` → `T0.5-26`; conditional fallback client `T0.5-20`/`T0.5-21`
+→ `T0.5-23`/`T0.5-24`; command envelope `T0.5-22` → `T0.5-25`; Compose hardening `T0.6-16` → `T0.6-17` (+ sandbox app
+`T0.6-18`); command-schema diff `T0.7-28` → `T0.7-31`; sandbox CI tests `T0.7-29` → `T0.7-32`. `T0.5-19` (Delete
+forever), `T0.7-28` (CSP conformance) and `T0.7-29` (store-account ops) keep their E0 meaning. Former
 provisional ids (`O-E0-xx`, `O-A0x`, "03-ai Q<n>") are now answered; each is cited by its `D-xxx` id below.
 
 ---
@@ -52,8 +64,10 @@ one-command dev environment, ready for public AGPL contribution.
   so that the architecture and D-006 stay intact.
 
 **Behavior.**
-- Layout exactly as 02-architecture §1 (`apps/{mobile,wear,desktop,api,worker,whatsapp-bridge}`, `packages/*`,
+- Layout exactly as 02-architecture §1 (`apps/{mobile,wear,desktop,api,worker,sandbox,whatsapp-bridge}`, `packages/*`,
   `tools/*`, `infra/*`). `apps/wear` and `apps/whatsapp-bridge` are created empty with a README until E1/E9 need them.
+  `apps/sandbox` is the no-network media sandbox (02 §8.1.2): scaffolded in `T0.1-04`, built in M0 by `T0.6-18`; it is
+  the only place ffmpeg, image decoders and MIME parsers run, and the `worker` image contains none of them.
 - Node: current LTS pinned in `.nvmrc` and `engines` (verify LTS line at setup time); pnpm pinned via
   `packageManager`. Turborepo tasks: `build`, `dev`, `lint`, `typecheck`, `test`, `test:integration`, `e2e`,
   `codegen`; remote cache off (public repo; no third-party cache) unless the owner enables a self-hosted one.
@@ -76,8 +90,16 @@ one-command dev environment, ready for public AGPL contribution.
   test commands, "never commit secrets", how to tick tasks) and the plan's task IDs are used in branch names and PR
   titles. Progress is tracked per D-071: `docs/plan/status.json` (tracked) holds task statuses, `progress.html` is
   generated from the plan files + `status.json` by `docs/plan/tools/build_progress.py`, and coding agents set a
-  task to `done` in `status.json` in the same PR that finishes it. CI runs the generator's `--check` mode and
-  `plan-lint` (`T0.1-11`).
+  task to `done` by writing `Closes T<id>` lines in the PR description (never by editing `status.json` in the PR:
+  parallel agent PRs, D-011, would conflict on that one file, 06-quality §10.1 item 13). After merge, a tracker bot
+  reads the `Closes` lines, sets each task to `done` with the merge date in `status.json` and regenerates
+  `progress.html`. CI runs the generator's `--check` mode and `plan-lint` (`T0.1-11`: parsing, id/size/dependency
+  checks, totals regeneration and drift; `T0.1-19`: the rule set of ACs 8-9). **Tracker commits are docs-only (C-32,
+  06-quality §6.1):** the tracker commit carries `[skip ci]` and `images.yml`, `desktop.yml` and `deploy.yml` use
+  `paths-ignore` for docs on `push` to `main` (F0.7), so a tracker commit never builds images, runs the desktop matrix or
+  redeploys staging; the tracker is a GitHub App, the only bypass actor of the `main` ruleset, limited by a push ruleset
+  to `docs/plan/status.json` and `progress.html` (verify path rulesets for the public repo; fallback: commit to a
+  `tracker` branch and merge `status.json` through one periodic PR; `T0.1-12`).
 
 **Data.** None beyond tooling; seeds write `tenants`, `users`, `user_settings`, `workspaces`, `people`,
 `person_workspaces`, `projects`, `items`.
@@ -99,8 +121,18 @@ one-command dev environment, ready for public AGPL contribution.
    it, and CI's gitleaks job also fails if the hook was skipped.
 4. Given a missing required env var, when `apps/api` boots, then it exits non-zero listing the var name.
 5. Given a new dependency with a licence outside the allow-list, when CI runs, then the licence job fails.
-6. Given a PR that marks a task `done` in `status.json` with an id that no task table defines, when CI runs, then the
+6. Given a PR whose description has a `Closes T…` line with an id that no task table defines, when CI runs, then the
    progress check fails naming the id; given a valid change, `progress.html` regenerates without drift (D-071).
+7. Given a PR that edits `docs/plan/status.json` directly (other than the tracker bot), when CI runs, then the check
+   fails naming 06-quality §10.1 item 13; given a merged PR with `Closes T0.1-05`, then the tracker bot sets that task
+   to `done` in `status.json` and `progress.html` reflects it (D-071).
+8. (M0) Given an acceptance criterion without an `(M#)` tag in any `features/E*.md`, when `plan-lint` runs after
+   `T0.1-13`…`T0.1-18` have landed, then it fails naming the AC (before that it only reports, so the required check never
+   turns every PR red while the tag passes are open; 06-quality §1.6).
+9. (M0) Given a spec that cites an `O-*` id that is neither in 00-decisions Open nor in a Replaces column, a task whose
+   Depends-on cell names a feature id (`F…`) or free text instead of task ids, or (after the M0 schema freeze) a
+   'Proposed' marker outside the Pending list or a Postgres role absent from 02 §9.2, when `plan-lint` runs, then it
+   fails naming the line; each rule has a violating fixture that must fail.
 
 **Tests.** Unit: env schema parsing, licence/header checkers. Integration: boundary-rule fixtures (expected
 failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. Eval: none.
@@ -117,15 +149,22 @@ failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. 
 | T0.1-01 | Initialise repo: pnpm workspace, Turborepo pipeline, Node/pnpm pins, root README, `LICENSE` (AGPL-3.0-only), SPDX header checker | S | — | M0 |
 | T0.1-02 | `packages/config`: tsconfig bases (strict + project refs), ESLint flat config, Prettier preset | S | T0.1-01 | M0 |
 | T0.1-03 | Boundary enforcement: restricted-paths rules, `serverOnly` marker rule, dependency-cruiser (`no-circular`, app→app); violating fixtures | M | T0.1-02 | M0 |
-| T0.1-04 | Scaffold all apps (Expo Router mobile, Hono api, pg-boss worker, Tauri v2 desktop shell) and packages with empty public APIs and one smoke test each | M | T0.1-02 | M0 |
+| T0.1-04 | Scaffold all apps (Expo Router mobile, Hono api, pg-boss worker, `sandbox` stub, Tauri v2 desktop shell) and packages with empty public APIs and one smoke test each | M | T0.1-02 | M0 |
 | T0.1-05 | Env schemas per app, `.env.example` generator + CI drift check, fail-fast boot | S | T0.1-04 | M0 |
 | T0.1-06 | Test toolchain: Vitest workspace, `packages/testing` (Testcontainers Postgres with pgvector, factories, fake clock, `AI_FAKE` fake LLM/STT/TTS with Arabic fixtures), coverage thresholds | M | T0.1-04 | M0 |
 | T0.1-07 | Git hooks with lefthook: format, lint-staged, gitleaks, commitlint (Conventional Commits) | S | T0.1-01 | M0 |
 | T0.1-08 | `pnpm dev` orchestration (Compose dev profile + turbo dev), `pnpm db:seed` with Egyptian/Arabic seed data, `docs/dev-setup.md` | M | T0.1-06, T0.6-02 | M0 |
 | T0.1-09 | Community files: CONTRIBUTING, SECURITY.md (disclosure address), CODE_OF_CONDUCT, issue/PR templates, CODEOWNERS | S | T0.1-01 | M0 |
 | T0.1-10 | Renovate config (grouping, patch automerge for devDeps) and AGPL-compatible licence allow-list job | S | T0.1-01 | M0 |
-| T0.1-11 | `plan-lint` (04-features § Proposed tasks): parse every task table (features/*.md + 03-ai §9), check ids (unique, retired rows ignored), size bands, unresolved deps, cycles and cross-milestone dependencies; regenerate the 04 totals, 05 milestone summary and `progress.html`; CI fails on drift for changes under `docs/plan/**` | S | T0.1-01 | M0 |
-| T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md` rule "set the task to `done` in `status.json` in the finishing PR", PR-template task-id field | S | T0.1-11, T0.1-09 | M0 |
+| T0.1-11 | `plan-lint` core (04-features § Proposed tasks; the rule set is `T0.1-19`): parse every task table (features/*.md + 03-ai §9), check ids (unique, retired rows ignored), size bands, unresolved deps, cycles and cross-milestone dependencies; regenerate the 04 totals, 05 milestone summary and `progress.html`; CI fails on drift for changes under `docs/plan/**`; warns on any `S` task whose title exceeds ~400 characters (README: S ≤ 1 day; the median title is ~126) | M | T0.1-01 | M0 |
+| T0.1-13 | Milestone-tag every AC of **E0** (`(M0)`…`(M7)` prefix per 06-quality §1.6; split mixed-milestone ACs along the task table so each carries one tag); `plan-lint` reports untagged ACs. **Gate (06-quality §1.6):** the first task of each E0 feature (`T0.2-02`, `T0.3-01`, `T0.4-02`, `T0.5-03`, `T0.6-02`, `T0.8-01`) depends on this task, so no E0 feature PR merges before the E0 pass | M | T0.1-11 | M0 |
+| T0.1-14 | Milestone-tag every AC of **E1** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
+| T0.1-15 | Milestone-tag every AC of **E2** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
+| T0.1-16 | Milestone-tag every AC of **E3** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
+| T0.1-17 | Milestone-tag every AC of **E4** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
+| T0.1-18 | Milestone-tag every AC of **E5** (same rules as `T0.1-13`); E6–E9 and the untagged part of E7 are already tagged or covered by their owners; `ac-coverage` (`T0.7-14`) must pass on all of E0–E9 before M0 exit 10 | M | T0.1-11 | M0 |
+| T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md` rule "list finished tasks as `Closes T…` lines in the PR description; never edit `status.json` in a PR", PR-template `Closes` field, tracker bot (post-merge `status.json` + `progress.html` update, 06-quality §10.1 item 13); docs-only rules (C-32): `[skip ci]` on the tracker commit, the GitHub App as sole bypass actor limited by a push ruleset to the two files (verify path rulesets on the public repo; fallback `tracker` branch + periodic PR) | M | T0.1-11, T0.1-09 | M0 |
+| T0.1-19 | `plan-lint` rules (06-quality §1.6, 02 §2.14.4, C-27, C-30): untagged AC fails naming it (report-only until `T0.1-13`…`T0.1-18` land, then failing), `O-*` registry check, Depends-on cells naming a feature id or free text without a task id fail, 'Proposed' marker count and Postgres role-name check after the M0 schema freeze; one violating fixture per rule | S | T0.1-11 | M0 |
 
 ---
 
@@ -254,7 +293,7 @@ stories. Eval: none.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.2-01 | Spike: runtime RTL switching on iOS/Android (`forceRTL` + reload vs per-root `direction`), Expo web and Tauri; navigation, gestures, lists, inputs; note in `research/` | S | T0.1-04 | M0 |
-| T0.2-02 | IBM Plex Sans Arabic + IBM Plex Sans integration (D-060): test page with dialect text, harakat, both digit sets, mixed bidi; line-height calibration; OFL notice; font loading, subsetting and fallback stack | S | T0.1-04 | M0 |
+| T0.2-02 | IBM Plex Sans Arabic + IBM Plex Sans integration (D-060): test page with dialect text, harakat, both digit sets, mixed bidi; line-height calibration; OFL notice; font loading, subsetting and fallback stack | S | T0.1-04, T0.1-13 | M0 |
 | T0.2-03 | Design tokens (semantic colors light/dark/high-contrast, spacing, radii, per-script type scale, motion, elevation) exported to TS and CSS variables | M | T0.2-02 | M0 |
 | T0.2-04 | 12 workspace accent tokens with automated AA contrast checks and text-on-accent selection; curated workspace icon set | S | T0.2-03 | M0 |
 | T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction, icon mirror map, lint rule banning physical styles | M | T0.2-01 | M0 |
@@ -374,7 +413,7 @@ language switch flow; Maestro switch on iOS/Android. Eval: none.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T0.3-01 | Set up FormatJS in `packages/i18n` for client and server; Hermes `Intl` feature detection + conditional polyfills (PluralRules ar, DateTimeFormat islamic-umalqura, numberingSystem) | M | T0.1-04 | M0 |
+| T0.3-01 | Set up FormatJS in `packages/i18n` for client and server; Hermes `Intl` feature detection + conditional polyfills (PluralRules ar, DateTimeFormat islamic-umalqura, numberingSystem) | M | T0.1-04, T0.1-13 | M0 |
 | T0.3-02 | Catalog structure, namespaces, typed key generation, `t()` API for RN and server, dev missing-key warnings | M | T0.3-01 | M0 |
 | T0.3-03 | CI validators: key parity, ICU syntax, placeholder parity, required Arabic plural categories, unused keys, second-person gender rule (marked Arabic messages need `select` on `gender` with `m`/`f`/`other`; unmarked messages matching the second-person pattern list fail; AC 8) | S | T0.3-02 | M0 |
 | T0.3-04 | Runtime language switch (persist to `user_settings.locale` + `devices.locale`, direction change per T0.2-01, route restore, deferral during recording) | M | T0.3-02, T0.2-01 | M0 |
@@ -407,13 +446,19 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   **`dawwen.toctive.com`** (D-014); `dawwen.medisync-solutions.com` only redirects and never serves auth. The Google
   OAuth client stays in **testing mode** with the owner as the only test user; Google verification starts before
   SaaS (D-068). Apple sign-in uses the Toctive organization's Apple Developer account (D-015).
-- Access token: 10-min RS256 JWT (`sub`, `tenant_id`, `device_id`, `aud` includes `powersync`), JWKS at
+- **Two separate 10-min RS256 JWTs (02 §3.3, §4.2).** The **API access token** has `aud=api` only (`sub`,
+  `tenant_id`, `device_id`); the API rejects any token whose `aud` is not exactly `api`. A **PowerSync token**
+  with `aud=powersync` only (`sub` = user id, `tenant_id`, `device_id`, no API scope) is issued by
+  `GET /v1/sync/token` and is accepted only by PowerSync. A token leaked from the third-party-licensed PowerSync
+  service therefore cannot call any API route, and an API token cannot open a sync stream. JWKS at
   `/.well-known/jwks.json`, signing keys rotated quarterly with overlap. Refresh: opaque, 60-day sliding, rotated on
-  use, reuse → revoke the device's session family.
+  use, reuse → revoke the device's session family and answer `401 E_SESSION_REVOKED` with **`wipe: false`**: the device
+  must sign in again but keeps its local database, queue and audio (see *Revoke = remote wipe* below).
 - **Offline-tolerant sessions.** Local data stays readable and writable when tokens expire or the device is
-  offline; uploads and sync pause; on reconnect the app refreshes silently. Only an explicit sign-out or a
-  server-side revoke ends local access, and sign-out with pending uploads requires confirmation (F1.2). The app
-  never wipes local data because a refresh failed for network reasons.
+  offline; uploads and sync pause; on reconnect the app refreshes silently. Only an explicit sign-out or an
+  owner-initiated wipe (*Revoke = remote wipe* below) ends local access, and sign-out with pending uploads requires
+  confirmation (F1.2). The app never wipes local data because a refresh failed, a refresh token was reused
+  (`wipe: false`) or the network was down.
 - **Magic link and code rules.** Production mail is sent through **Resend** (D-020) with the API key in the Coolify
   environment; dev and CI use a local mail catcher. A link and its 6-digit code share one `auth_verifications` row:
   TTL **15 min**, single use, code stored only as a hash (like the link token) and compared in constant time; **5
@@ -426,9 +471,24 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   oracle). (2) **Request binding** — the request sets an HttpOnly, `SameSite=Strict` pre-auth nonce cookie (native
   apps and desktop keep the nonce in memory for the sign-in screen); `auth_verifications` stores its hash, and a code
   is accepted only together with the matching nonce, so a code can only be typed on the browser/device that asked for
-  it (the link is not bound). (3) **Alerts** — the lock, and bursts of magic-link requests (≥ 5 per email in 1 h, the
+  it (the link is bound only through the landing-page nonce below, when opened on the requesting device). (3) **Alerts** — the lock, and bursts of magic-link requests (≥ 5 per email in 1 h, the
   request limit) raise `security_events` (`auth.magic_link_verify_failed`, `rate_limit.exceeded`) and an owner alert by
   email and push (F0.8), content-free ("حد بيحاول يدخل حسابك بكود — الكود اتقفل 24 ساعة").
+- **Non-consuming landing (mail scanners, prefetch).** Corporate and consumer mail scanners (Outlook Safe Links, Gmail
+  and antivirus prefetch) issue a GET before the owner clicks, so a link that signs in or burns its token on GET would
+  expire or sign the scanner in. The emailed URL (`https://dawwen.toctive.com/auth/verify#t=<token>`, a universal link
+  on mobile; the token sits in the fragment so it is not sent to the server or logged; `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`) opens a **landing page or app screen that makes no state change on GET**. Sign-in completes
+  only with `POST /v1/auth/magic-link/verify` after an explicit tap on «تسجيل الدخول», and the `auth_verifications`
+  row is consumed only by that POST. When the link is opened on the device that requested it, the POST also carries
+  the request nonce and a mismatching nonce is refused (login-fixation guard); opened elsewhere it works without the
+  nonce, with the "was this you?" mail. The 6-digit code stays the fallback.
+- **Step-up and new-device tripwire (02 §4.2; `T0.4-17`).** Security-sensitive changes need a fresh proof of presence
+  (≤ 5 min): Level 1 (passkey/biometric, or an email code on web/desktop) for all covered actions, Level 2 (no email
+  code: passkey, device-bound biometric or push-approve with number match on another `full` device) for the highest-risk
+  ones and, when the account has a passkey or a second `full` device, for account-scope export download, account
+  deletion and `security_prefs`; each covered change writes `security_events` and sends an out-of-band notice; a
+  sign-in on a new device by an email-only method pushes a "not you? revoke" alert to every existing `full` device.
 - **OAuth account linking.** An OAuth identity is linked to an existing user only (a) from an already
   authenticated session ("ربط حساب جوجل"), or (b) at sign-in when the provider asserts `email_verified=true` for the
   user's verified email. No user is ever auto-created by OAuth while the sign-up mode is `closed`.
@@ -443,15 +503,24 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   under `https://dawwen.toctive.com/.well-known/` (D-014), served by the in-stack `web` container behind the Coolify
   proxy (F0.6) with `Content-Type: application/json` and no redirect.
 - **Devices.** Each login registers/updates a `devices` row (platform, app_version, locale, push token later). The
-  Devices screen lists them with last-seen time in Cairo time; revoke ends the session family, sets
-  `devices.disabled_at` and disables push.
-- **Revoke = remote wipe.** A revoked device's next request returns 401 `E_SESSION_REVOKED` with `wipe: true`. The
-  client then deletes the local database, its SQLCipher key, local audio and drafts, the widget/app-group snapshot
-  and any paired watch/share capture credential, and shows "الجهاز ده اتفصل من حسابك". Pending uploads are **not**
-  offered for export on a revoke (the revoker may be the owner reporting theft); they are offered only on a normal
-  sign-out or an expired session (F1.2). `/v1/sync/token` refuses a device with `disabled_at` set, so PowerSync stops
-  streaming within one access-token lifetime (≤ 10 min); whether PowerSync can also close an open stream at once is
-  checked in SPIKE-02 (verify).
+  Devices screen lists them with last-seen time in Cairo time; an **owner revoke** ends the session family,
+  sets `devices.disabled_at`, disables push and marks the device's next response `wipe: true`.
+- **Revoke = remote wipe, and only then.** `401 E_SESSION_REVOKED` carries an explicit server-set flag `wipe`, which
+  is `true` **only** for (a) an owner revoke of that device from the Devices screen, (b) sign out everywhere / device
+  compromise (02 §4.2) and (c) account deletion (F0.10). The client then deletes the local database, its SQLCipher
+  key, local audio and drafts, the widget/app-group snapshot and any paired watch/share capture credential, and shows
+  "الجهاز ده اتفصل من حسابك". Pending uploads are **not** offered for export on these wipes (the revoker may be the
+  owner reporting theft); they are offered only on a normal sign-out or an expired session (F1.2). **Refresh-token
+  reuse is not a wipe:** it revokes the session family and returns `E_SESSION_REVOKED` with `wipe: false`;
+  `devices.disabled_at` stays unset and push stays on. The client keeps its local database, SQLCipher key, queue, audio
+  and drafts, shows "لازم تسجّل دخول تاني — ملفاتك محفوظة" and uploads every pending capture and command after
+  re-sign-in (F1.2). A benign reuse (the server rotated, the response was lost, the app was killed, the retry came
+  after the 30 s grace) is indistinguishable from theft, so it forces re-authentication but must never destroy
+  un-uploaded captures (principle 2); it raises an immediate `auth.refresh_reuse_revoked` alert (06-quality §8.3), so a
+  real theft is still noticed. If the owner signs in as a different account on that device, the F1.2 sign-out guard
+  (upload or export first) applies before anything is wiped. `/v1/sync/token` refuses a device with `disabled_at` set,
+  so PowerSync stops streaming within one access-token lifetime (≤ 10 min); whether PowerSync can also close an open
+  stream at once is checked in SPIKE-02 (verify).
 - **App lock (on by default, D-045).** Biometric/device-passcode lock, **on by default**, triggered after **5 min**
   in the background (choices: immediately / 1 / 5 / 15 min / off). Capture without unlocking stays possible (record
   button overlay, capture shortcuts, widgets, watch, share, hotkey, car mode) and shows no data: no Inbox, no titles,
@@ -469,7 +538,8 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   (health, sync-token issuance, capture create/upload/status, agent turn for `T0.8-17`), 90-day rotation, stored only
   as a GitHub `production`/`staging` environment secret and in Coolify's env; issue/use/rotate write
   `security_events`; refused for any `synthetic=false` tenant. Never a static API key, test login or auth bypass.
-- Emails (magic link) are bilingual by user locale; the link opens the app (universal link) or web.
+- Emails (magic link) are bilingual by user locale; the link opens the app (universal link) or the web landing screen
+  above, and never signs in by itself.
 
 **Data.** `tenants` (+ **proposed** `synthetic boolean default false`, `T0.4-14`; 06-quality §2.2 and 01 glossary
 rely on it), `users`, `auth_sessions`, `auth_passkeys`, `auth_identities`, `auth_verifications` (+ **proposed**
@@ -482,11 +552,12 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
 **AI.** None.
 
 **Edge cases.**
-- Magic link opened on a different device than requested: allowed, signs in that device (with a "was this you?"
-  email to the requesting address when devices differ in platform).
+- Magic link opened on a different device than requested: allowed, signs in that device after the explicit tap (with
+  a "was this you?" email to the requesting address when devices differ in platform).
 - Clock skew on devices: JWT validation uses server time; client never decides expiry from its own clock alone.
 - Two refreshes racing from the same device after resume (app + background task): rotation allows a 30 s grace for
-  the immediately previous token before treating it as reuse.
+  the immediately previous token before treating it as reuse. A reuse outside the grace (lost response, killed
+  app, late retry) revokes the session family with `wipe: false`; the owner signs in again and the queue uploads.
 - Passkey unavailable (old Android, no screen lock): fall back to magic link automatically.
 - Owner changes email: `email_change` verification to both old and new addresses.
 - Egyptian mobile carriers sometimes block/slow some email links: magic-link email must also show a 6-digit code
@@ -496,14 +567,15 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
 1. Given a signed-in device that has been offline for 10 days, when it comes online, then it refreshes and syncs
    without showing a login screen and no local data was lost.
 2. Given a refresh token is used twice outside the grace window, then all sessions of that device are revoked and
-   the next request returns 401 `E_SESSION_REVOKED`.
+   the next request returns 401 `E_SESSION_REVOKED` with `wipe: false`, `devices.disabled_at` stays unset and an
+   `auth.refresh_reuse_revoked` alert is raised.
 3. Given a request authenticated as tenant A referencing an item id of tenant B, when any route or agent tool is
    called, then the response is 404 (cross-tenant fuzz suite).
 4. Given a new table without an RLS policy, when CI runs `db:lint`, then it fails.
 5. Given `DAWWEN_SIGNUP_MODE=closed`, when an unknown email requests a magic link, then no email is sent and the
    response is indistinguishable from success (no account enumeration).
-6. Given the owner revokes a device in the Devices screen, when that device next contacts the API, then it is
-   signed out, its push token is disabled, and its local database, audio files, drafts and widget snapshot are gone
+6. Given the owner revokes a device in the Devices screen, when that device next contacts the API (401
+   `E_SESSION_REVOKED`, `wipe: true`), then it is signed out, its push token is disabled, and its local database, audio files, drafts and widget snapshot are gone
    within that one request cycle; `/v1/sync/token` refuses it (PowerSync stops streaming ≤ 10 min).
 7. Given a magic-link row, when 5 wrong codes are submitted from 5 different IPs, then the row is consumed and the
    correct code no longer works; a code older than 15 min is refused. Given 20 failed code verifications for one
@@ -517,6 +589,24 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
 9. Given a fresh install on iOS or Android, when the app has been in the background for 5 min, then reopening it asks
    for biometrics/passcode, while the record button overlay and capture shortcuts still record without unlocking and
    show no data (D-045).
+10. (M0) Given a valid PowerSync token (`aud=powersync`), when it is sent to any `/v1/*` route, then the response is
+    401; given a valid API token (`aud=api`), when it is presented to PowerSync, then PowerSync refuses it; given
+    `GET /v1/sync/token`, then the issued token's `aud` is exactly `powersync` and carries no API scope (02 §4.2).
+11. (M0) Given a device with 3 captures not yet uploaded whose refresh response was lost (the server rotated, the app
+    was killed, the retry came after the 30 s grace), when the retry is answered `E_SESSION_REVOKED` with
+    `wipe: false`, then the local database, SQLCipher key, queue and audio are untouched, the app shows the re-sign-in
+    screen with the "files are saved" notice, and after re-sign-in as the same user all 3 captures upload and process;
+    given the same device signing in as another account, then the F1.2 sign-out guard appears before anything is
+    wiped. `wipe` is read only from the server flag (static check), and owner revoke, sign out everywhere and account
+    deletion are the only server paths that set it `true`.
+12. (M0) Given a magic-link email, when a scanner issues a bare GET to the link any number of times, then the
+    `auth_verifications` row is unconsumed and no session exists; given the owner's tap on «تسجيل الدخول» (POST), then
+    exactly one session is created and a second POST fails; given the link opened on the requesting device, then the
+    POST carries the nonce and a mismatching nonce is refused.
+13. (M0) Given a covered action (02 §4.2 list), when it is requested without a step-up proof from the last 5 minutes,
+    then it returns `403 E_STEP_UP_REQUIRED`; given a Level 2 action (e.g. enabling the WhatsApp bridge) with only an
+    email code, then it is refused; given a passkey assertion or a push-approve with the right number on another `full`
+    device, then it succeeds, `auth.step_up_verified` is written and the out-of-band notice is sent.
 
 **Tests.** Unit: token issuing/validation, rotation/reuse logic with fake clock, rate limiter. Integration: RLS
 tests per table with two tenants on Testcontainers, cross-tenant fuzz across all routes, Better Auth adapter mapping.
@@ -525,7 +615,7 @@ on iOS/Android; manual desktop deep-link check on 3 OSes. Eval: none.
 
 **Dependencies.** F0.1, F0.3, F0.6 (Postgres, Coolify proxy, `web` container, domain per D-014). Resend (D-020)
 for production magic links, after SPIKE-14 (`T0.4-15`, M0), which also checks whether `toctive.com` is on Cloudflare
-DNS so the O-A10 trigger (02 §11) surfaces in M0, not in M5.
+DNS (already confirmed on 2026-12-18, D-092; the spike re-checks the `in.` subdomain routing, not the zone).
 
 **Milestone.** M0 (OAuth, devices screen and app lock M1).
 
@@ -535,21 +625,22 @@ DNS so the O-A10 trigger (02 §11) surfaces in M0, not in M5.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.4-01 | Run SPIKE-03 (Better Auth with tenant-scoped users, passkeys iOS/Android/web, magic link, OAuth system browser + Tauri deep link); go/no-go note | M | T0.1-04 | M0 |
-| T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. proposed `theme`, `week_start`), system tenant row | M | T0.1-04 | M0 |
+| T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. proposed `theme`, `week_start`), system tenant row | M | T0.1-04, T0.1-13 | M0 |
 | T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 (RLS performance with Drizzle) run inside this task | M | T0.4-02, SPIKE-13 | M0 |
-| T0.4-04 | Auth API: magic link + 6-digit code (15 min TTL, single use, hashed code, 5-attempt consume, per-email failure limits 10/h and 20/24 h with a 24 h code lock that leaves the link working, request-nonce binding of code entry, lock and request-burst `security_events` + owner alert, one active row), production transport via Resend (D-020; mail catcher in dev/CI), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection and grace, logout, device registration | L | T0.4-01, T0.4-03, T0.4-15 | M0 |
+| T0.4-04 | Auth API: magic link + 6-digit code (15 min TTL, single use, hashed code, 5-attempt consume, per-email failure limits 10/h and 20/24 h with a 24 h code lock that leaves the link working, request-nonce binding of code entry, lock and request-burst `security_events` + owner alert, one active row), non-consuming magic-link landing with the explicit-tap `POST /v1/auth/magic-link/verify` and nonce binding on the requesting device (bare GET leaves the row unconsumed, AC 12), production transport via Resend (D-020; mail catcher in dev/CI), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection (session family revoked, `E_SESSION_REVOKED` with `wipe:false`, no `disabled_at`, AC 2) and grace, logout, device registration | L | T0.4-01, T0.4-03, T0.4-15 | M0 |
 | T0.4-05 | Passkeys register/authenticate with RP ID `dawwen.toctive.com` (D-014); AASA + `assetlinks.json` served by the `web` container | M | T0.4-04, T0.6-03 | M0 |
 | T0.4-06 | OAuth Google (client in testing mode, owner as test user, D-068) + Apple (Toctive account, D-015), linking rules (authenticated session or `email_verified`), desktop system-browser PKCE flow and `dawwen://auth/callback` handling in Tauri | M | T0.4-04 | M1 |
 | T0.4-07 | Owner bootstrap CLI (`--email`, `--locale`, `--timezone`, `--address-gender m`) and `DAWWEN_SIGNUP_MODE` gate (closed/invite/open) without account enumeration | S | T0.4-04 | M0 |
-| T0.4-08 | Client auth (mobile/web/desktop): sign-in screens ar/en, token storage (secure-store, HttpOnly cookie, OS keychain on desktop (verify plugin)), offline-tolerant auth state machine | L | T0.4-04, T0.2-06 | M0 |
-| T0.4-09 | Devices screen: list, current-device badge, revoke; server revoke propagation (`disabled_at`, sync-token refusal) and client remote wipe on `E_SESSION_REVOKED` + `wipe` (DB, SQLCipher key, audio, drafts, widget snapshot, capture credentials) | M | T0.4-08 | M1 |
+| T0.4-08 | Client auth (mobile/web/desktop): sign-in screens ar/en, token storage (secure-store, HttpOnly cookie, OS keychain on desktop (verify plugin)), offline-tolerant auth state machine (a `wipe:false` `E_SESSION_REVOKED` goes to re-sign-in with local data, queue and audio intact; the wipe itself is `T0.4-09`) | L | T0.4-04, T0.2-06 | M0 |
+| T0.4-09 | Devices screen: list, current-device badge, revoke; owner-revoke propagation (`disabled_at`, sync-token refusal) and client remote wipe only when `E_SESSION_REVOKED` carries `wipe:true` (owner revoke, sign out everywhere, account deletion: DB, SQLCipher key, audio, drafts, widget snapshot, capture credentials); `wipe:false` (refresh reuse) wipes nothing and routes to re-sign-in with the queue intact; tests: reuse causes no wipe and pending captures upload after re-sign-in (AC 11) | M | T0.4-08 | M1 |
 | T0.4-10 | Envelope encryption service for `tenant_secrets` (per-row DEK, `DAWWEN_MASTER_KEY`, `key_version` rotation command) | M | T0.4-03 | M0 |
-| T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits incl. the 20/24 h code lock, nonce-less code refusal and burst alert (AC 7), refresh reuse | M | T0.4-04 | M0 |
+| T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits incl. the 20/24 h code lock, nonce-less code refusal and burst alert (AC 7), refresh reuse (AC 2: `wipe:false`, no `disabled_at`; reuse then re-sign-in uploads the pending captures with no wipe, AC 11), bare-GET magic link leaves the row unconsumed (AC 12), step-up Level 1 and Level 2 (an email code is refused on every Level 2 route, push-approve number match, 5-min expiry, Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists, new-device tripwire push; 02 §4.2, AC 13), audience separation (AC 10: `aud=powersync` on every `/v1/*` route → 401, `aud=api` refused by PowerSync) | M | T0.4-04, T0.4-17 | M0 |
 | T0.4-12 | App lock on by default (D-045): biometrics/passcode after 5 min in background (setting), on iOS/Android/desktop; capture surfaces record without unlock and show no data | M | T0.4-08 | M1 |
 | T0.4-13 | Docs: `docs/auth.md` (architecture, tokens, RLS rules for new tables) + owner bootstrap runbook | S | T0.4-07 | M0 |
 | T0.4-14 | Synthetic tenant: `tenants.synthetic` column (proposed to 02 §2.2), seed/demo synthetic tenant, usage/cost/budget queries exclude synthetic tenants, `fixtures:record` guard reads the flag (06-quality §2.2) | S | T0.4-02 | M0 |
-| T0.4-15 | Run SPIKE-14 (02 §10.1, D-020): Resend sending domain on `dawwen.toctive.com` (SPF/DKIM/DMARC records, deliverability of an Arabic magic-link mail to Gmail/Outlook), Cloudflare zone check for `toctive.com` (O-A10 trigger) and `in.dawwen.toctive.com` (subdomain catch-all/subaddressing, Email Worker raw-MIME access, size limit, exposed SPF/DKIM/DMARC verdicts, temp-fail semantics when the webhook is down) (verify each); note in `research/` | S | — | M0 |
+| T0.4-15 | Run SPIKE-14 (02 §10.1, D-020): Resend sending domain on `dawwen.toctive.com` (SPF/DKIM/DMARC records, deliverability of an Arabic magic-link mail to Gmail/Outlook), Cloudflare routing for `in.dawwen.toctive.com` (the `toctive.com` zone is already on Cloudflare DNS, D-092; subdomain catch-all/subaddressing, Email Worker raw-MIME access, size limit, exposed SPF/DKIM/DMARC verdicts, `setReject` semantics (understood to be permanent) and the encrypted R2 buffer + cron retry that keeps mail from bouncing while the webhook is down, 02 §4.4) (verify each); note in `research/` | M | — | M0 |
 | T0.4-16 | Probe machine credential (06-quality §2.7.1; was proposed in 04 as "T0.4-15", renumbered because `T0.4-15` is SPIKE-14): `devices.scope='probe'` (02 §2.2 value to merge) opaque hashed token bound to the synthetic tenant and user, route allow-list (health, sync token, capture create/upload/status, agent turn), 90-day rotation, GitHub environment secret + Coolify env, `security_events` on issue/use/rotate; refusal test for any `synthetic=false` tenant; joins the cross-tenant fuzz suite | S | T0.4-02, T0.4-04, T0.4-14 | M0 |
+| T0.4-17 | Step-up re-authentication middleware (02 §4.2): `stepUp: true` flag in the command registry and on settings routes, Level 1 (passkey/biometric; email code on web/desktop) and Level 2 (no email code: passkey, device-bound biometric or push-approve with number match on another `full` device; Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists), 5-min freshness, `403 E_STEP_UP_REQUIRED`, out-of-band notice (Resend email + push through the notification interface, push delivery arrives with F4.3), `auth.step_up_*` and `auth.new_device_sign_in` `security_events`, new-device tripwire with one-tap revoke | M | T0.4-04, T0.5-03 | M0 |
 
 ---
 
@@ -578,6 +669,20 @@ the server re-executes (ADR-15, D-072).
   touch and a `clientCallable` flag. Server-owned columns (02 §2.13, e.g. `captures.upload_state`,
   `captures.processing_state`) are never settable from args. Natural-key tables declare their merge policy in
   `packages/db/registry.ts` (`deterministic_id` / `upsert_remap` / `reject`, rule 11).
+- **Command compatibility (02 §3.4 rule 15, ADR-19; `T0.5-25`).** A device may upload commands queued by an old
+  build days after the server moved on, so every uploaded command carries `name`, `v` and the client `build_id`
+  (`client_commands`, recorded in `sync_commands`). Command args change additively only; a breaking change bumps `v`
+  with an `upcast(args_v_n) → args_v_n+1` and the server keeps each `v` published in the last 3 store releases and ≥ 90
+  days. The server holds `MIN_CLIENT_BUILD_{IOS,ANDROID,WEB,DESKTOP}` and answers a batch from an older build
+  `426 E_CLIENT_TOO_OLD` **before any command executes** (as it does the sync-token response); the shells show a
+  capture-safe "update required" banner (recording and local edits keep working). A command rejected with
+  `E_CLIENT_TOO_OLD`, `E_UNKNOWN_COMMAND` or `E_INVALID_ARGS` is never dropped: the client moves it to the local-only
+  `local_rejected_commands` (30 days, "N تعديلات مستنية تحديث"), raises `sync_rejected`, and replays it through the upcast
+  path after the next update (changed `build_id`). The CI diff of the command schemas is `T0.7-31`.
+- **Offline-write inventory (02 §3.4.1; `T0.5-03`, `T0.5-17`).** A command is `clientCallable` only if listed in
+  `packages/core/commands/offline-inventory.ts` (name, `v`, first milestone, owning task); CI fails if a
+  `clientCallable` command is not listed, a listed name does not exist, or its milestone differs from its owning
+  task's. The default is online-only.
 - **Codegen.** Drizzle tables carry a `synced` annotation (columns, stream, retention window from §2.13);
   `tools/scripts/codegen-sync` generates the PowerSync client schema (incl. the upload-only `client_commands` table
   and local-only tables), the sync-stream config and the publication SQL. CI fails on drift; a synced table without
@@ -603,18 +708,34 @@ the server re-executes (ADR-15, D-072).
   `item_purge` row to the erasure ledger (F0.10). A deleted capture (F1.1 "احذف التسجيل", `capture.delete`,
   proposed to 02 §2.5 with `captures.deleted_at`) keeps its audio (local file and server object) until that purge;
   `capture.restore` brings it back and re-enqueues processing from the first unfinished stage (F1.1 AC 11).
+- **Delete forever (from M1, `T0.5-19`).** Every row in Recently deleted (items, projects, people, captures) has
+  «امسح نهائياً / Delete forever» (single row and "فضّي الكل"), and capture detail has «امسح الصوت دلوقتي»
+  (audio-only purge, F1.1 `T1.1-13`): the transcript, items and attachments stay, `captures.audio_deleted_at` is set
+  and the UI says "الصوت اتمسح". Both run the existing `retention.purge` path **immediately** (not at day 30): the
+  local file on every device (via the synced `audio_deleted_at`), the server object with **all versions**, and the
+  B2 object-replica copy through the version-aware purge helper (`T0.6-06`) in the same job (if B2 is unreachable,
+  the next nightly replica run removes it, ≤ 24 h, verify). A capture purge also purges its transcript, attachments
+  and the items soft-deleted in the same action group, after a confirmation that lists the counts. Each purge
+  writes its `ops.erasure_log` row (F0.10, reason `owner_request`). Confirmation copy states the lag honestly:
+  "الصوت هيتمسح من السيرفر دلوقتي. نسخة الباك أب (Backblaze) بتتمسح خلال ٢٤ ساعة، وباك أب قاعدة البيانات بيفضل لحد ٦
+  شهور لكن مبيرجعش حاجة اتمسحت (سجل المسح بيتطبّق بعد أي استرجاع)" (ar) and the English equivalent. Not undoable.
 - **On-device protection.** SQLCipher on iOS/Android if SPIKE-01 confirms PowerSync support (verify); key in
   `expo-secure-store`. Desktop (shipped from M0 per D-013): SQLCipher with the key in the OS keychain (`T0.5-16`,
   verify Tauri + PowerSync support in SPIKE-01). Web: OPFS (not encrypted; stated in privacy docs);
-  `navigator.storage.persist()` requested. Together with the app lock on by default (D-045) this protects a lost
-  device; a revoked device wipes itself (F0.4).
+  `navigator.storage.persist()` requested. If SQLCipher proves infeasible on Tauri desktop early (SPIKE-01 desktop leg), desktop relies on OS full-disk encryption
+  (FileVault/BitLocker/LUKS), disclosed in Settings → Privacy, and app-level encryption is revisited later (D-094).
+  Together with the app lock on by default (D-045) this protects a lost device; a revoked device wipes itself (F0.4).
 - **Multi-workspace.** Streams are per user (all workspaces); workspace filtering is a local query concern, so
   switching business is instant and offline.
 - **Web specifics.** Multiple tabs share one database via PowerSync's web worker setup (verify); Safari may evict
   script-written storage after 7 days without interaction for non-installed sites (verify current ITP rule) → the
   web app warns Safari users and recommends installing as an app or using desktop.
-- **Fallback.** `sync/client` exposes only `useQuery`, `db.write(command)`, `status$` so the engine can be swapped
-  to Electric + TanStack DB if SPIKE-01 fails on web/Tauri (02-architecture §3.3).
+- **Fallback (conditional, 02 §3.3).** `sync/client` exposes only `useQuery`, `db.write(command)`, `status$`. If
+  SPIKE-01's web or Tauri leg is a no-go, web and desktop keep the same `Repo`, `client_commands` outbox and local
+  tables on a wa-sqlite `SqlDriver` and replace only the replication half with a checkpointed `GET /v1/sync/pull`
+  endpoint generated from the registry (`T0.5-23` + `T0.5-24`, L + L, started only on that no-go; Electric + TanStack DB
+  is rejected because it would be a third `Repo`). The SPIKE-01 web/Tauri verdict and SPIKE-02 cases 1-3 are due
+  **before `T0.5-06` and `T0.5-07` start** (both depend on `T0.5-01`); a no-go on native PowerSync reopens ADR-03.
 
 **Data.** All tables listed as synced in 02-architecture §2.13; upload-only `client_commands`; `sync_commands`
 (outcomes, `id_remap`, `offline_delay_ms`; synced down to the issuing device); `action_groups`, `action_log`
@@ -663,6 +784,23 @@ publication `powersync`, storage DB `powersync_storage`.
    the surviving tag.
 9. Given a client, then no code path inserts into `action_groups`/`action_log` locally (static check + test), and
    every server `action_groups` row for an uploaded command has `source='ui'` and the session's user and device.
+10. (M1) Given a capture deleted 1 day ago, when the owner taps «امسح نهائياً» and confirms, then within 60 s the
+    capture, transcript, attachments and same-group items are gone from the server and every synced device, the
+    audio object and all its versions are gone from the object store, an `ops.erasure_log` row with reason
+    `owner_request` exists, and the confirmation text stated the B2 backup lag; the action is not undoable.
+11. (M1) Given a live capture with a transcript, when the owner taps «امسح الصوت دلوقتي» in capture detail, then the
+    audio is deleted on all devices and on the server (all versions) at once, `captures.audio_deleted_at` is set,
+    the transcript and items remain, and a ledger row is written; the replica copy is removed by the same job or the
+    next nightly run.
+12. (M0) Given a command queued by a build older than `MIN_CLIENT_BUILD_<channel>`, when its batch is uploaded, then
+    the response is `426 E_CLIENT_TOO_OLD` before any command executes, the command moves to the local-only
+    `local_rejected_commands` (shown as "N تعديلات مستنية تحديث", kept 30 days, a `sync_rejected` notification raised),
+    and after an update (changed `build_id`) it is replayed through its `upcast` and applied; a command of an unknown
+    name or with invalid args takes the same path (`E_UNKNOWN_COMMAND` / `E_INVALID_ARGS`) and nothing is dropped.
+13. (M0) Given a `clientCallable: true` command that is not listed in `offline-inventory.ts` (or a listed name that
+    does not exist, or a milestone that differs from its owning task's), when CI runs, then it fails naming the command.
+14. (M0, conditional on a SPIKE-01 web/Tauri no-go) Given `T0.5-23`/`T0.5-24` have landed, then the `core` command
+    contract suite and the §3.4 conflict matrix pass on the wa-sqlite driver with `GET /v1/sync/pull` replication.
 
 **Tests.** Unit: command framework (registry, args schemas, server-owned column guard, `local_action_log`), merge
 policies, id-remap rewriting of pending commands. Integration: `core` command contract suite run against both Repo
@@ -683,11 +821,11 @@ iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; 
 |---|---|---|---|---|
 | T0.5-01 | Run SPIKE-01 (PowerSync on Expo iOS/Android/web and Tauri macOS/Windows/Linux, offline writes, conflict cases, SQLCipher, 50k-row initial sync) | M | T0.1-04, T0.6-02 | M0 |
 | T0.5-02 | Run SPIKE-02 (self-host config, Postgres bucket storage, sync streams keyed on JWT claims, JWKS, re-sync after storage loss, licence review) | S | T0.6-04 | M0 |
-| T0.5-03 | `core` command framework: injected clock + UUIDv7, `defineCommand` (zod args, declared tables/columns, `clientCallable`), client `client_commands` insert + local-only `local_action_log`, server-side `action_groups`/`action_log` writer (only on the server), `Repo` interface, error codes | M | T0.1-04 | M0 |
+| T0.5-03 | `core` command framework: injected clock + UUIDv7, `defineCommand` (zod args, declared tables/columns, `clientCallable`), client `client_commands` insert + local-only `local_action_log`, server-side `action_groups`/`action_log` writer (only on the server), `Repo` interface, error codes, `offline-inventory.ts` + the CI check that every `clientCallable` command is listed with the right milestone and owning task (02 §3.4.1) | M | T0.1-04, T0.1-13 | M0 |
 | T0.5-04 | Command registry + sync codegen: Drizzle `synced` annotations → client schema (incl. upload-only `client_commands` and local-only tables), sync-stream config, publication SQL; server-owned column list; CI drift check | M | T0.5-02, T0.4-02 | M0 |
 | T0.5-05 | PowerSync service in Compose: replication role, publication, storage DB, JWKS wiring | S | T0.5-02, T0.6-04 | M0 |
-| T0.5-06 | Command executor `POST /v1/sync/upload`: per-batch txn with RLS, savepoint per command, `clientCallable` + args check, server-owned column guard, `core` invariants on current state, `item_field_locks`, `sync_commands` outcomes, merge policies + `id_remap`, `E_DEPENDENCY_REJECTED` cascade, replay safety; client side: id-remap rewrite and rollback of rejected optimistic state | L | T0.5-03, T0.5-04, T0.4-03 | M0 |
-| T0.5-07 | `sync/client`: connector (token fetch, upload), `useQuery`, `db.write(command)`, `status$`, Repo implementation on PowerSync SQLite, local-only tables | M | T0.5-03, T0.5-05 | M0 |
+| T0.5-06 | Command executor `POST /v1/sync/upload`: per-batch txn with RLS, savepoint per command, `clientCallable` + args check, server-owned column guard, `core` invariants on current state, `item_field_locks`, `sync_commands` outcomes, merge policies + `id_remap`, `E_DEPENDENCY_REJECTED` cascade, replay safety, envelope `v`/`build_id` check with upcast dispatch and the min-build gate (`T0.5-25`); client side: id-remap rewrite and rollback of rejected optimistic state | L | T0.5-03, T0.5-04, T0.5-25, T0.5-01, T0.4-03 | M0 |
+| T0.5-07 | `sync/client`: connector (token fetch, upload), `useQuery`, `db.write(command)`, `status$`, Repo implementation on PowerSync SQLite, local-only tables | M | T0.5-03, T0.5-05, T0.5-25, T0.5-01 | M0 |
 | T0.5-08 | Drizzle Repo implementation + shared command contract test suite against both Repos | M | T0.5-03 | M0 |
 | T0.5-09 | Conflict matrix integration tests (rules 1–14 of 02-architecture §3.4, incl. id remap and dependent cascade) with two simulated clients and a server writer; security fuzz over every `clientCallable` command | M | T0.5-06, T0.5-07 | M0 |
 | T0.5-10 | Sync status indicator + details sheet (pending ops, last sync, sync now) and `sync_rejected` notification, ar/en | S | T0.5-07, T0.2-06 | M0 |
@@ -697,8 +835,13 @@ iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; 
 | T0.5-14 | Sync telemetry: rejection/conflict counters, initial-sync duration, pending-ops gauge (client events → F0.8) | S | T0.5-06, T0.8-03 | M1 |
 | T0.5-15 | Docs: `docs/sync.md` (command write path, the 14 rules, "how to add a synced table / a command", fallback plan) | S | T0.5-06 | M0 |
 | T0.5-16 | Desktop SQLCipher with the key in the OS keychain (verify Tauri + PowerSync support; desktop leg of SPIKE-01) | M | T0.5-12, T0.5-01 | M1 |
-| T0.5-17 | Schema registry merge (02 §2.14.4): `packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention row per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (`m`/`f`/NULL) and the groups (`time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …) with D-036/D-037/D-038/D-062 defaults, full enum sets, CI check that every Drizzle table has a registry entry | S | T0.4-02 | M0 |
+| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (`m`/`f`/NULL) and the groups (`time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
 | T0.5-18 | Per-tenant feature-flag helper (06-quality §7): flags in a `user_settings` group, read through `core`, default-off for unfinished features, test override | S | T0.5-17 | M0 |
+| T0.5-19 | Delete forever + audio-only purge (F0.5, M1): `item.purge`/`capture.purge`/`capture.purge_audio` commands (full session, re-auth not required, confirmation with counts), immediate `retention.purge` path (primary object all versions + B2 replica via the purge helper, local file removal through synced `audio_deleted_at`), bilingual confirmation copy with the backup-lag statement, ledger rows (`owner_request`), "فضّي الكل", ACs 10–11; capture-detail entry is `T1.1-13` | M | T0.5-11, T0.10-19, T0.6-06 | M1 |
+| T0.5-23 | **Conditional** (starts only on a SPIKE-01 web/Tauri no-go; 02 §3.3): checkpointed delta endpoint `GET /v1/sync/pull` on `apps/api` (checkpoint format, bucket/window/projection rules generated from the registry, `withTenant` RLS, write-checkpoint that covers uploaded commands) and tests against the generated rules | L | T0.5-04, T0.5-06, T0.5-01 | M0 |
+| T0.5-24 | **Conditional** (same trigger): wa-sqlite `SqlDriver` (OPFS/IndexedDB, encryption path of 02 §9.1 where feasible) under the same client `Repo`, pull applier that replaces optimistic rows when the covering checkpoint arrives, local FTS and local-only tables, the `core` contract suite and the §3.4 conflict matrix run on this driver (AC 14) | L | T0.5-23, T0.5-07 | M0 |
+| T0.5-25 | Command envelope and compatibility (02 §3.4 rule 15, ADR-19): `v` and `build_id` on `client_commands`/`sync_commands`, `upcast` chain in the command registry, `MIN_CLIENT_BUILD_*` gate (`426 E_CLIENT_TOO_OLD` before any command runs, also on the sync-token response), `E_UNKNOWN_COMMAND`/`E_INVALID_ARGS`, local-only `local_rejected_commands` with replay after an update, the "update required" banner and "N تعديلات مستنية تحديث" row, fixtures; AC 12 | M | T0.5-03, T0.5-04 | M0 |
+| T0.5-26 | Schema proposal merge pass (02 §2.14.4): resolve every remaining 'Proposed' marker in 02, 03-ai and E0-E9 (about 68 at review r2): already merged → replace by the §2.14.3 link; new → the 02 owner merges into §2.2-§2.13 first; or retire with a 'Cite instead' row; the `plan-lint` marker count (`T0.1-19`) must report 0; one checklist line per epic owner in 04 § Consistency (C-30) | M | — | M0 |
 
 ---
 
@@ -720,25 +863,40 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   there, SSH key-only login, firewall exposing only 22/80/443, unattended security upgrades, time sync, swap, and the
   free-RAM headroom required by 02 §8.1.1 (≈ 11 GB for prod + GlitchTip + staging + Coolify + OS, verify). Coolify
   behaviour this plan relies on (Compose `depends_on` conditions, per-service domains, env injection, API endpoints,
-  token scopes, RBAC) is checked in **SPIKE-15** (02 §8). If the headroom is short, staging runs on demand first; if
-  prod + GlitchTip still do not fit, that is owner decision O-A09 (raised in 02 §11).
+  token scopes, RBAC) is checked in **SPIKE-15** (02 §8). If SPIKE-15 finds the headroom short, **staging runs on demand** (started for a release or a test session, stopped
+  afterwards) and no extra server is bought (D-091).
 - **Services, networks, hostnames and limits** per 02-architecture §8.1/§8.1.1: one Compose file
   `infra/compose/docker-compose.yml`, deployed as a Coolify Docker Compose resource per environment; every container
   has a hard `mem_limit` and `cpu_shares`; only `web`, `api`, `powersync` and `objectstore` get a Coolify domain;
-  Postgres, worker and the ops stack stay on the internal network with no published port.
+  Postgres, worker and the ops stack stay on the internal network with no published port. **Hardening baseline
+  (02 §8.1.2, `T0.6-17`):** every service runs non-root with a read-only root filesystem, `cap_drop: ALL`,
+  `no-new-privileges`, `pids_limit`, `mem_reservation`, `oom_score_adj` (Postgres −500 … ops stack +700, staging +800)
+  and `restart: unless-stopped`, enforced by a CI lint over the rendered Compose file (exemptions only through the
+  reviewed `infra/compose/baseline-exemptions.yml`); the same lint sums `DB_POOL_*` against `max_connections` − 9 and
+  checks the egress networks (`api`/`worker` reach the internet only through `egress-proxy`; `sandbox` has no network).
+  **Media sandbox (`T0.6-18`):** `sandbox` and `sandbox-long` (one image, `network_mode: none`, no secrets, a spool
+  volume shared with the `worker`) are the only place ffmpeg, image decoders and MIME parsers run; the `worker` image
+  contains none of them. A refused file ends the capture `failed` with `E_MEDIA_REJECTED`, audio kept, Retry offered.
 - **Edge (Coolify proxy + `web` container).** Coolify's proxy terminates TLS (Let's Encrypt), sets HSTS and routes
   the hostnames of D-014: `dawwen.toctive.com` (web), `api.`, `sync.`, `s3.dawwen.toctive.com`; staging on
   `staging.dawwen.medisync-solutions.com` and its `api.`/`sync.`/`s3.` subdomains (02 §8.1);
   `dawwen.medisync-solutions.com` itself permanently redirects to `https://dawwen.toctive.com`. The in-stack `web`
   container (Caddy in file-server mode, no TLS) serves the static Expo web export with the CSP and security headers
-  from `infra/web/csp.json` (no inline scripts except hashed), `X-Content-Type-Options`, Referrer-Policy, immutable
+  from `infra/web/csp.json` (no inline scripts except hashed; **PowerSync web and audio needs, verify in SPIKE-01/02:**
+  `script-src 'self' 'wasm-unsafe-eval'` for the wa-sqlite WASM, `worker-src 'self' blob:` for the PowerSync
+  web/shared workers, `connect-src` = the environment's `api.`, `sync.`, `s3.` hosts + the GlitchTip ingest host,
+  **plus** an explicit `wss://sync.…` entry only if SPIKE-02 finds the sync transport is WebSocket (HTTP streaming
+  needs none; the transport found is recorded here and in `infra/web/csp.json`), `media-src 'self' blob:` and the
+  presigned `s3.` host for audio playback and `MediaRecorder` output, `img-src 'self' data: blob:`),
+  `X-Content-Type-Options`, Referrer-Policy, immutable
   caching for hashed assets and no-cache for `index.html`, and `/.well-known/apple-app-site-association` +
   `assetlinks.json`. The API sets its own headers (Hono `secureHeaders`) and body limits (2 MB; uploads go straight
   to object storage). SSE and PowerSync streams must pass the proxy unbuffered: SPIKE-15 measures first-byte and
   per-event latency through it (verify). App-host DNS records are DNS-only (not CDN-proxied).
 - **Postgres:** `pgvector/pgvector:pg17` (verify tag) with `vector`, `pg_trgm`, `citext`, `pgcrypto`; roles
   `dawwen_owner` (migrations), `dawwen_app` (NOBYPASSRLS), `powersync_repl`, `dawwen_reporting` (dashboard views,
-  06-quality §8); `wal_level=logical`; tuned to its 2.5 GB limit (02 §8.1.1); never exposed outside the internal
+  06-quality §8); `wal_level=logical`; tuned to its 2.5 GB limit (02 §8.1.1); `max_slot_wal_keep_size` (start 15 GB) so a
+  stuck PowerSync slot is invalidated instead of filling the volume (02 §3.3); never exposed outside the internal
   network.
 - **Encrypted data volume.** The host disk is not assumed encrypted: Postgres, object store, pgBackRest spool and
   PowerSync storage live on a dedicated LUKS volume at `/srv/dawwen/<env>` (attached block volume, else a LUKS file
@@ -749,15 +907,27 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   store supports it (verify for Garage) with a lifecycle rule that expires noncurrent versions and delete markers
   after 14 days; lifecycle for exports (7 days) and TTS cache (30 days); CORS allows presigned `PUT` from the app and
   desktop origins (`https://dawwen.toctive.com`, Tauri origins `tauri://localhost` / `http://tauri.localhost`
-  (verify Tauri v2 origins)).
+  (verify Tauri v2 origins)). Presigned URLs use **path-style** addressing and are signed against
+  `S3_PUBLIC_ENDPOINT` (`https://s3.<env host>`), never the internal `S3_ENDPOINT` (02 §3.5, verify per store).
 - **Backups (D-019):** pgBackRest WAL archiving (`archive_timeout=300`) + weekly full / daily diff to a Backblaze B2
   bucket per environment, repo-encrypted with a key held off the server; nightly **delete-propagating**, client-side
   encrypted replication of `t/` to a second B2 bucket (e.g. `rclone sync` + `crypt` (verify)), with the same 14-day
   noncurrent-version expiry; `retention.apply`, `deletion.execute` and `person.erase` also purge all versions of a
-  key and enqueue a replica purge (02 §8.2). RPO ≤ 5 min, RTO ≤ 2 h. Monthly restore drill
-  (`tools/scripts/restore-drill.sh`) in a scratch container on the CI runner or staging (never inside prod), using
-  keys fetched from escrow: row counts and checksums, one `tenant_secrets` row per `key_version`, one object from the
-  B2 replica; result posted as an alert/report. **Erasure replay after any restore:** a PITR or object restore would
+  key and enqueue a replica purge (02 §8.2). RPO ≤ 5 min, RTO ≤ 2 h. **Archive-failure policy (02 §8.2,
+  `T0.6-04`/`T0.6-06`):** `archive-async=y`, a quota'd 10 GB spool and `archive-push-queue-max=8GB`; when B2 is down the
+  queue is dropped at its maximum (the PITR chain breaks at the gap, Postgres and capture keep running), alerts fire
+  at 25 % and 50 % of the queue, and the runbook forces a new full backup once the cause is fixed.
+  **Monthly restore drill with production data** (`tools/scripts/restore-drill.sh --prod`) runs **only in a scratch
+  container on the Coolify host** (capped at 1 GB RAM / 1 CPU, `nice`, off-peak, never during a deploy, removed with
+  its tmpfs afterwards), started by the owner; a scheduled Coolify job on the host may only remind him and check the
+  heartbeat. The escrowed keys (`DAWWEN_MASTER_KEY`, pgBackRest passphrase, `OBJECT_REPLICA_KEY`, B2 read credentials)
+  are entered interactively or read from a tmpfs from the password manager; they are **never** GitHub secrets and never
+  on a GitHub-hosted runner or the shared staging resource, because the drill pulls production rows, third-party
+  personal data and `tenant_secrets` (02 §8.5, D-027, D-055). The drill reports **only counts, checksums and timings**:
+  row counts per table, one `tenant_secrets` row decrypted per `key_version`, one object from the B2 replica checked by
+  hash, the erasure-ledger replay step, measured RPO/RTO; the report and an external heartbeat prove the month's drill
+  (06-quality §10.3), and a missing heartbeat for more than 35 days alerts. The **CI drill** (`infra.yml`) runs the same
+  script on a tiny **synthetic** dataset with throwaway keys and a disposable bucket. **Erasure replay after any restore:** a PITR or object restore would
   bring back erased or purged data, so the restore runbook replays the content-free **erasure ledger** (`ops.erasure_log`,
   F0.10, `T0.10-19`, from M1) before the restored API, worker or PowerSync accept traffic. Because a PITR also rolls
   the ledger table back, replay reads the union of the restored table and its append-only off-database copy in B2
@@ -801,9 +971,12 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
 1. Given the production Coolify project deployed, then `https://dawwen.toctive.com` and the `api.`/`sync.`/`s3.`
    hosts answer over HTTPS with HSTS and an A grade or better on a TLS scanner (verify tool), only ports 22/80/443 are
    open on the host, and `dawwen.medisync-solutions.com` answers with a permanent redirect to `dawwen.toctive.com`.
-2. Given the restore drill runs, then a scratch instance restored to a point 10 minutes ago has matching row counts,
-   decrypts one `tenant_secrets` row per key version with escrowed keys, and the drill report is stored; RTO measured
-   < 2 h.
+2. (M0) Given the owner runs the production-data restore drill on the Coolify host, then a scratch container restored
+   to a point 10 minutes ago has matching row counts, decrypts one `tenant_secrets` row per key version with the
+   escrowed keys and checks one replica object by hash; the stored report holds only counts, checksums and timings (no
+   row content), RTO is measured < 2 h, and a workflow scan finds no escrow key among GitHub secrets and no production
+   data on any runner or the staging resource. Given `infra.yml` runs on a PR, then the drill uses only a synthetic
+   dataset and throwaway keys.
 3. Given an SSE agent route, when streamed through the Coolify proxy, then the first event reaches the client
    < 300 ms after the API emits it.
 4. Given the staging project running at its resource cap while a deploy rehearsal runs, then production p95 API
@@ -813,13 +986,27 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
    to start.
 7. Given the repo, plan docs and the last 30 days of CI logs, then a scan finds no Coolify API token or other secret
    (gitleaks + log-masking check).
-8. (M1) Given a restore drill to a point before a `retention.apply` purge (and, from M3, a `person.erase`), when the
+8. (M1) Given a restore drill (the CI drill with a synthetic ledger and the monthly production-data drill on the host) to a point before a `retention.apply` purge (and, from M3, a `person.erase`), when the
    restore completes, then the erasure-ledger replay has re-applied every entry newer than the restore point,
    including entries present only in the off-database B2 copy, before the restored API answers its first request
    (F0.10 AC 7, AC 11).
+9. (M0) Given a Compose service missing a baseline key (non-root user, `read_only`, `cap_drop: ALL`,
+   `no-new-privileges`, `pids_limit`, `mem_limit`/`mem_reservation`, `oom_score_adj`, `restart`) without a reviewed
+   exemption, or `DB_POOL_*` summed over replicas above `max_connections` − 9, or `api`/`worker` attached to a network
+   that reaches the internet other than through `egress-proxy`, when `infra.yml` runs, then it fails naming the service.
+10. (M0) Given a crafted media file (an ffmpeg input referencing `http://`, `concat:` or `subfile:`, an image over
+    40 MP, a container outside the allow-list), when its capture is processed, then the `sandbox` refuses it with no
+    network attempt, the capture ends `failed`/`E_MEDIA_REJECTED` with audio kept and Retry offered, and the `worker`
+    image contains no ffmpeg, image decoder or MIME parser.
+11. (M1) Given B2 is unreachable (and, as separate cases, an expired key and a wrong bucket scope) for a simulated 48 h
+    on the ephemeral CI stack, then Postgres stays up and accepts writes, `capture.create` and the pipeline keep
+    working, the 25 % and 50 % archive-queue alerts fire, the queue is dropped at its maximum, and after B2 returns the
+    forced full backup completes and a PITR after it succeeds while a PITR target inside the gap is refused (02 §8.2).
+12. (M0) Given a presigned `PUT` for a capture from the web origin and from a Tauri origin, then the URL is path-style
+    on `S3_PUBLIC_ENDPOINT` and the bucket CORS allows the request.
 
 **Tests.** Unit: none. Integration: Compose up in CI (smoke + healthchecks), `caddy validate` for the `web`
-container config, restore drill script tested on CI with a tiny dataset, start-guard test, env-schema drift check.
+container config, restore drill script tested on CI with a tiny synthetic dataset and throwaway keys, start-guard test, env-schema drift check.
 E2E: post-deploy smoke (sign-in, sync, upload) on staging and, against the synthetic tenant, on production. Load:
 SPIKE-06 numbers recorded on the ephemeral CI stack and a one-off low-rate run on staging (never prod).
 
@@ -827,26 +1014,29 @@ SPIKE-06 numbers recorded on the ephemeral CI stack and a one-off low-rate run o
 
 **Milestone.** M0 (SPIKE-06 sizing run M1).
 
-**Open questions.** None new. Host headroom shortfall is O-A09 (raised by 02 §11).
+**Open questions.** None. Host headroom shortfall is decided by D-091 (staging on demand).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | ~~T0.6-01~~ | ~~Ansible provisioning~~ — retired by D-009 (existing Coolify server, no new VPS); host checks moved to `T0.6-13` | — | — | — |
-| T0.6-02 | Compose file `infra/compose/docker-compose.yml` (+ dev override): services per 02 §8.1, internal network, healthchecks, restart policies, `mem_limit`/`cpu_shares`, one-shot `migrate` with `depends_on` condition, `bridge` profile; Coolify resource definitions for `dawwen-prod` and `dawwen-staging` | M | T0.1-04, T0.6-15 | M0 |
-| T0.6-03 | Edge config: Coolify domains/proxy settings per service (D-014 hostnames, HSTS, redirect from `dawwen.medisync-solutions.com`), `web` container (Caddy file-server) with CSP/security headers, cache rules and `/.well-known/*`; SSE/stream pass-through verified | M | T0.6-02, T0.6-15 | M0 |
-| T0.6-04 | Postgres image/config: extensions, roles (incl. `dawwen_reporting`), `wal_level=logical`, tuning to the 2.5 GB limit, init SQL | S | T0.6-02 | M0 |
-| T0.6-05 | Run SPIKE-07 and deploy the chosen self-hosted object store (Garage or MinIO, D-018): buckets per env, versioning + 14-day noncurrent/delete-marker expiry (where supported), exports/TTS lifecycle, CORS for app/Tauri origins | M | T0.6-02 | M0 |
-| T0.6-06 | Backups to Backblaze B2 (D-019): pgBackRest (WAL archive, full/diff schedules, repo encryption, per-env bucket and scoped keys) + nightly delete-propagating client-side-encrypted object replica + version-aware purge helper | M | T0.6-04, T0.6-05 | M0 |
-| T0.6-07 | Restore drill script + monthly scheduled run (CI runner or staging) with escrowed keys, per-`key_version` decrypt and replica object check; stored report; measured RPO/RTO | M | T0.6-06 | M0 |
+| T0.6-02 | Compose file `infra/compose/docker-compose.yml` (+ dev override): services per 02 §8.1 (`postgres`, `powersync`, `api`, `worker`, `web`, `objectstore`, one-shot `migrate` with `depends_on` condition, `bridge` profile; telemetry services are `T0.8-04`), internal network, healthchecks, restart policies, `mem_limit`/`cpu_shares`; Coolify resource definitions for `dawwen-prod` and `dawwen-staging`. The hardening keys, `egress-proxy` and lints are `T0.6-17`; the `sandbox` services are `T0.6-18` | L | T0.1-04, T0.6-15, T0.1-13 | M0 |
+| T0.6-03 | Edge config: Coolify domains/proxy settings per service (D-014 hostnames, HSTS, redirect from `dawwen.medisync-solutions.com`), `web` container (Caddy file-server) with CSP/security headers (incl. `wasm-unsafe-eval`, `worker-src blob:`, `media-src blob:`, and the `wss:` `connect-src` entry iff SPIKE-02 finds WebSocket transport), cache rules and `/.well-known/*`; SSE/stream pass-through verified | M | T0.6-02, T0.6-15 | M0 |
+| T0.6-04 | Postgres image/config: extensions, roles (incl. `dawwen_reporting`), `wal_level=logical`, tuning to the 2.5 GB limit, `max_slot_wal_keep_size` (start 15 GB, sized in SPIKE-06) and the WAL-archive budget settings (`archive-async`, spool quota, `archive-push-queue-max=8GB`; 02 §8.2), init SQL | S | T0.6-02 | M0 |
+| T0.6-05 | Run SPIKE-07 and deploy the chosen self-hosted object store (Garage or MinIO, D-018): buckets per env, versioning + 14-day noncurrent/delete-marker expiry (where supported), exports/TTS lifecycle, CORS for app/Tauri origins, path-style addressing and the `S3_PUBLIC_ENDPOINT` presign host (AC 12) | M | T0.6-02 | M0 |
+| T0.6-06 | Backups to Backblaze B2 (D-019): pgBackRest (WAL archive, full/diff schedules, repo encryption, per-env bucket and scoped keys) + nightly delete-propagating client-side-encrypted object replica + version-aware purge helper; the archive-failure policy of 02 §8.2 (bounded async queue, named disk budgets, 25/50 % alerts, forced full backup after a gap, daily and post-key-change `pgbackrest check`) | L | T0.6-04, T0.6-05 | M0 |
+| T0.6-07 | Restore drill `tools/scripts/restore-drill.sh`: `--prod` mode for the monthly owner-run drill in a capped scratch container on the Coolify host with interactively entered escrow keys, reporting only counts, checksums and timings, monthly heartbeat and a > 35-day alert; CI mode on a tiny synthetic dataset with throwaway keys and a disposable bucket in `infra.yml`; both check per-`key_version` decrypt, one replica object by hash, the erasure-ledger replay step and measured RPO/RTO; a workflow scan proves no escrow key is a GitHub secret (AC 2) | M | T0.6-06 | M0 |
 | T0.6-08 | Secrets: `infra/coolify/env.schema`, Coolify env setup per environment, key escrow (two off-server copies), generation/rotation runbook incl. Coolify API token rotation; CI check that no workflow echoes secrets | S | T0.6-02 | M0 |
 | T0.6-09 | Staging Coolify project `dawwen-staging` (D-023): same Compose file, isolated DB/buckets/secrets/hostnames, 1.5 GB / 1 CPU cap, on-demand start/stop via Coolify API if headroom is short | S | T0.6-02, T0.6-13 | M0 |
 | T0.6-10 | Run SPIKE-06 on the ephemeral CI stack and a one-off low-rate check on staging (pg-boss latency, 60 s note end-to-end with fake + real AI); confirm per-service limits | S | T0.6-02 | M1 |
 | T0.6-11 | tz-data currency: base images with current tzdata/ICU, CI check against latest IANA release | S | T0.7-04 | M0 |
-| T0.6-12 | Runbooks (`docs/ops/`): deploy/rollback via Coolify API, restore, disk full, cert failure, LUKS unlock after reboot, Coolify upgrade checklist, erasure-ledger replay step after any restore (no-op until `T0.10-19`, M1; the restored API stays closed until it has run) | S | T0.6-07 | M0 |
-| T0.6-13 | Host audit of the existing Coolify server (replaces Ansible): inventory (CPU/RAM/disk, other workloads, Coolify version, proxy), SSH/firewall/upgrades/time-sync checklist, headroom vs 02 §8.1.1, LUKS data volume + start guard; `docs/ops/host.md` without secrets | S | T0.6-15 | M0 |
-| T0.6-14 | Chaos script suite in `tools/scripts/chaos/` (Postgres restart, object-store outage, worker crash mid-stage, duplicate webhook delivery, network flapping) against the ephemeral CI stack only; wired into `nightly.yml` (`T0.7-18`) and the milestone-exit checklist | M | T0.7-18 | M1 |
-| T0.6-15 | Run SPIKE-15 (Coolify): proxy type and SSE/stream buffering, Compose `depends_on` conditions, per-service domains, env/secret handling, API deploy/status endpoints and token scopes, RBAC, bind mounts for the LUKS volume, instance-backup encryption (verify each) | S | — | M0 |
+| T0.6-12 | Runbooks (`docs/ops/`): deploy/rollback via Coolify API, restore, disk full, cert failure, LUKS unlock after reboot, Coolify upgrade checklist, erasure-ledger replay step after any restore (no-op until `T0.10-19`, M1; the restored API stays closed until it has run), invalidated PowerSync slot, WAL archive gap (forced full backup) | S | T0.6-07 | M0 |
+| T0.6-13 | Host audit of the existing Coolify server (replaces Ansible): inventory (CPU/RAM/disk, other workloads, Coolify version, proxy), SSH/firewall (DOCKER-USER/nftables rules per 02 §8.1.2)/upgrades/time-sync checklist, other workloads' memory over a week, headroom vs 02 §8.1.1; `docs/ops/host.md` without secrets (the LUKS volume is `T0.6-19`) | M | T0.6-15 | M0 |
+| T0.6-14 | Chaos script suite in `tools/scripts/chaos/` (Postgres restart, object-store outage, worker crash mid-stage, duplicate webhook delivery, network flapping, 48 h B2/archive outage incl. expired key and wrong bucket scope per 02 §8.2, AC 11) against the ephemeral CI stack only; wired into `nightly.yml` (`T0.7-18`) and the milestone-exit checklist | M | T0.7-18 | M1 |
+| T0.6-15 | Run SPIKE-15 (Coolify): proxy type and SSE/stream buffering, Compose `depends_on` conditions, per-service domains, env/secret handling, API deploy/status endpoints and token scopes (token isolation pass criterion, 06-quality §6.1), RBAC, bind mounts for the LUKS volume, instance-backup encryption, passthrough of `oom_score_adj`/`mem_reservation`/`pids_limit`, egress-network enforcement (verify each) | M | — | M0 |
+| T0.6-17 | Compose hardening baseline and lints (02 §8.1.2 items 1 and 8): baseline keys on every service, `infra/compose/baseline-exemptions.yml` (CODEOWNERS-reviewed), the `egress-proxy` service with `infra/egress/allowlist.txt` and the `internal: true` backend network layout, `infra.yml` lint over the rendered Compose file (baseline keys, connection budget Σ `DB_POOL_*` ≤ `max_connections` − 9, egress networks, no published Postgres port) with violating fixtures that must fail (AC 9); Coolify passthrough of `oom_score_adj`/`mem_reservation`/`pids_limit` per SPIKE-15 (host start-hook fallback recorded in `docs/ops/host.md`) | M | T0.6-02, T0.6-15 | M0 |
+| T0.6-18 | `apps/sandbox` and the `sandbox` (short lane, input ≤ 600 s) / `sandbox-long` services (02 §8.1.2): `network_mode: none`, no secrets, read-only root, tmpfs workdir, `pids_limit`, CPU quota; file-spool protocol (`media-spool/{in,out}/<job>/`, request manifest `{op: audio.normalize \| image.reencode \| mime.parse, limits}`, atomic `result.json`, input deleted after use, wall-clock kill); ffmpeg flags, container/format allow-list and duration/size caps, image re-encode (≤ 40 MP, ≤ 25 MB, metadata stripped), MIME parse; the worker-side spool client checks output type and size and uploads only from `out/`; a refusal ends the capture `failed`/`E_MEDIA_REJECTED` (audio kept, Retry offered; AC 10) | L | T0.6-17, T0.1-04 | M0 |
+| T0.6-19 | Encrypted data volume and start guard (02 §9.1): dedicated LUKS volume at `/srv/dawwen/<env>` (attached block volume, else a LUKS file container; Coolify bind mounts per SPIKE-15) for Postgres, object store, pgBackRest spool and PowerSync storage; the start guard refuses stateful services off the unlocked mapper device (AC 6); unlock-after-reboot step in the runbook | M | T0.6-13, T0.6-15 | M0 |
 
 ---
 
@@ -863,7 +1053,8 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
 
 **Behavior.**
 - **CI (GitHub Actions), workflows per 06-quality §6.1:** `ci.yml` — install with pnpm cache; `turbo run lint
-  typecheck test --affected`; integration tests with Testcontainers; security suites; web E2E (Playwright, ar + en,
+  typecheck test --affected`; integration tests with Testcontainers; security suites; the command-schema diff against the previous release tag
+  (`T0.7-31`, 02 §3.4 rule 15) and the sandbox, download-header and no-network tests (`T0.7-32`); web E2E (Playwright, ar + en,
   Chromium/WebKit/Firefox) against the ephemeral Compose stack with `AI_FAKE=1`; Android Maestro smoke when mobile
   paths change; size-limit + Lighthouse CI on the web build; the `ac-coverage` report. `desktop.yml` (from **M0**,
   `T0.7-26`) — unsigned 3-OS desktop artifacts with a checksums file and the desktop launch-and-render smoke
@@ -874,20 +1065,34 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   `T0.7-22` (M1). In M0 the mobile shells are covered by the dev-build checklist (`T0.7-25`), not by Maestro. `security.yml` — CodeQL, gitleaks full
   history, fixture PII detectors, licence allow-list, `cargo audit`, workflow linting. `evals.yml` — owned by 03-ai
   §6.5, within the **$15/month CI eval budget** (D-029: smoke eval on PRs, full eval manual/before releases and on
-  model-default changes). Fork PRs run without secrets; evals and deploys need maintainer approval. Required checks
-  protect `main`.
+  model-default changes). **Eval overruns (D-083):** when a run would exceed the $15 budget, CI posts a one-click
+  owner approval request; without approval the run defers to next month or runs a reduced eval. **Hotfixes (D-086)**
+  skip AI eval gates only when the diff touches no prompts, models, schemas or AI context; AI-touching hotfixes still
+  run the smoke eval. Fork PRs run without secrets; evals and deploys need maintainer approval. Required checks
+  protect `main`. **Docs-only pushes (C-32; normative text 06-quality §6.1):** `images.yml`, `desktop.yml` and
+  `deploy.yml` set `paths-ignore: ['docs/**', '**/*.md']` on their `push` to `main` trigger (tag pushes are
+  unaffected, as path filters do not apply to tags) and the tracker commit carries `[skip ci]`, so a tracker commit
+  never builds images, runs the 3-OS Tauri matrix or redeploys staging; `ci.yml` still runs `plan-lint` for changes
+  under `docs/plan/**`. `ac-coverage` becomes a **required** check only after the six AC tag passes `T0.1-13`…
+  `T0.1-18` have landed (06-quality §1.6), so enabling it never turns every PR red.
 - **Mobile E2E builds (D-074): fingerprint-cached hybrid.** The native shell (dev/preview build) is built on EAS only
   when the Expo native fingerprint changes and cached by fingerprint (GitHub cache/artifact); JS-only PRs embed the
   PR's JS bundle into the cached shell on the runner (`expo export:embed` or equivalent, verify). Budget: Android PR
-  smoke ≤ 20 min p90 on a standard Linux runner with KVM (verify); measured by Q-03 and revisited; if the budget fails,
+  smoke ≤ 20 min p90 on a standard Linux runner with KVM (verify); measured by Q-03 (run time, flakiness, **EAS builds per month and queue time** against the plan limits) and revisited; if the budget fails,
   PRs run a smoke subset and the full suite stays nightly.
-- **Server images:** multi-stage Dockerfiles for `api`, `worker` (with ffmpeg), `whatsapp-bridge`; tagged with the
-  git sha; SBOM (syft) + vulnerability scan (grype/trivy) — high-severity findings fail the build unless waived in
+- **Server images:** multi-stage Dockerfiles for `api`, `worker` (no ffmpeg, image decoder or MIME parser), `sandbox`
+  (ffmpeg, image libraries and the MIME parser; built from `apps/sandbox`, one image for both lanes), `web`,
+  `whatsapp-bridge`; tagged with the git sha; SBOM (syft) + vulnerability scan (grype/trivy) — high-severity findings fail the build unless waived in
   a tracked file.
 - **Deploy (D-009, D-023):** `main` → staging automatically (from M0); tag `vX.Y.Z` → production after GitHub
-  `production` environment approval. Steps through the **Coolify API** (02 §8.5; endpoints verified in SPIKE-15):
-  pre-deploy pgBackRest `diff` backup (prod) → set `DAWWEN_IMAGE_TAG` on the resource → trigger deploy (the one-shot
-  `migrate` service runs before `api`/`worker`) → poll deployment status → health gate → on failure, redeploy the
+  `production` environment approval. A **hotfix** tag `hotfix-vX.Y.Z` (a normal semver patch behind a prefix that
+  `deploy.yml` matches next to `vX.Y.Z`) deploys through the same approval; a **gated-path diff check** compares the
+  hotfix diff with the eval-trigger path globs of `T0.7-16` (prompts, model registry/defaults, schemas, AI context): no
+  gated path → the AI eval gates are skipped; any gated path → the smoke eval runs first (D-086). Steps through the **Coolify API** (02 §8.5; endpoints verified in SPIKE-15):
+  set `DAWWEN_IMAGE_TAG` on the resource → trigger deploy (the one-shot `migrate` service runs before
+  `api`/`worker`; in prod it first creates the **deploy restore point**, 02 §8.2: `pg_create_restore_point('deploy-<sha>')`
+  + `pg_switch_wal()`, then waits until `pg_stat_archiver` has archived past that segment; **abort on archive
+  timeout (120 s)** so no container is replaced; CI has no SSH, so no host-side backup step exists) → poll deployment status → health gate → on failure, redeploy the
   previous sha and alert. The **health gate is staged** by what exists, always on the synthetic tenant (`T0.4-14`)
   and authenticated with the probe credential (`T0.4-16`): **M0** — `/healthz`, sync-token issuance, one
   `POST /v1/sync/upload` command round trip (create + read back the outcome) and a presigned PUT/GET of a test object;
@@ -921,7 +1126,8 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   `xattr` removal) and Windows SmartScreen shows "unknown publisher" (verify current OS behaviour). The Tauri updater
   still verifies its own update signature (Tauri updater key, not an OS certificate), with the manifest served by
   the `web` container; `stable` and `beta` channels. Code signing and notarization are revisited before any public
-  desktop release (`T0.7-20`, M7). **Split by milestone (D-013):** from **M0**, every push to `main` builds the
+  desktop release (`T0.7-20`, M7). If unsigned macOS updates lose keychain or microphone grants (spike `T1.1-12`), the
+  owner's Macs use a **stable self-signed code-signing identity** (not notarized, D-093). **Split by milestone (D-013):** from **M0**, every push to `main` builds the
   unsigned matrix as CI artifacts with a SHA-256 checksums file and a tag `desktop-vX.Y.Z` publishes a GitHub Release
   (`T0.7-26`), and a launch-and-render smoke runs on the built binaries (`T0.7-21`); from **M1**, the Tauri updater
   key, manifest and `beta`/`stable` channels (`T0.7-10`).
@@ -943,7 +1149,8 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   `[F…-AC…]` test tags, plus `docs/qa/checklists/`, per-milestone report; PR-template checkbox "fixture inputs are
   synthetic"), fixture PII detectors (Egyptian phones `+20`/`01x`, 14-digit national IDs, emails) in `security.yml`,
   `evals-paths-selftest`, flaky-test quarantine (auto-label after 3 flaky runs in 7 days, issue opened, quarantine
-  list reviewed weekly), old-client compatibility tests (previous store build against the new API/sync schema), a
+  list reviewed weekly), old-client compatibility tests (a recorded command-fixture set from the previous release tag replayed against the
+  new server from M0, `T0.7-23`; the previous store and desktop builds from M1, `T0.7-33`), a
   rollback drill against the synthetic tenant, the production latency probe (`T0.8-14`), the device performance
   harness (Q-04) on the owner's iPhone and Android phone as reference devices (D-017), and `docs/qa/checklists/` for
   manual release checks.
@@ -989,13 +1196,36 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
 12. (M0) Given a production deploy in M0, when the health gate runs, then it authenticates with the probe credential,
     makes no AI call, and fails the deploy (redeploying the previous sha) if the sync-upload round trip or the object
     PUT/GET fails.
+13. (M0) Given the production CSP build of the web app, when a Playwright check (Chromium, WebKit, Firefox) loads it, then
+    the PowerSync database opens (wasm + worker run), a row written offline syncs, and the browser console has no CSP
+    violation; given a recorded capture, then its audio plays back from a `blob:` or presigned `s3.` URL (M1).
+14. (M0) Given a production deploy whose pre-migration restore point (`pg_create_restore_point('deploy-<sha>')`,
+    `pg_switch_wal`) is not archived within 120 s, when the deploy runs, then the `migrate` service fails and the deploy
+    aborts before any container is replaced, the previous sha keeps serving and the owner is alerted (02 §8.2).
+15. (M0) Given a tracker commit to `main` (`[skip ci]`, only `docs/plan/status.json` and `progress.html` changed) or
+    any docs-only push, when the workflows evaluate their triggers, then `images.yml`, `desktop.yml` and `deploy.yml`
+    do not start (no image build, no desktop matrix, no staging redeploy); a `vX.Y.Z` or `desktop-vX.Y.Z` tag still
+    triggers them.
+16. (M0) Given a tag `hotfix-v1.2.1` whose diff touches no eval-trigger path (prompts, models, schemas, AI context),
+    when `deploy.yml` runs, then the AI eval gates are skipped and the production deploy proceeds after approval; given
+    a hotfix whose diff touches a gated path, then the smoke eval runs first and a failure blocks the deploy (D-086).
+17. (M0) Given `T0.1-13`…`T0.1-18` have not all landed, then `ac-coverage` is not a required check; given they have,
+    then an untagged AC fails it naming the AC (06-quality §1.6).
+18. (M0) Given a breaking change to a `clientCallable` command (renamed or removed command, new required arg, narrowed
+    type) without a `v` bump, an `upcast` and a fixture, when `ci.yml` runs the command-schema diff against the previous
+    release tag, then it fails naming the command; given the recorded command-fixture set of the previous tag, then it
+    replays against the new server in CI and every command is applied or upcast.
+19. (M0) Given the built images, then `worker` contains no ffmpeg, ffprobe, image decoder or MIME parser and `sandbox`
+    does; given a crafted ffmpeg input with an `http://`, `concat:` or `subfile:` reference, then the sandbox CI test
+    sees no network attempt and the capture ends `E_MEDIA_REJECTED`; given a presigned attachment download, then it
+    carries `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and a restrictive `Content-Type`.
 
 **Tests.** Unit: migration-safety checker, release-notes generator, `ac-coverage` parser, PII detectors. Integration:
 workflow dry-runs (`act` where practical), deploy script against staging (Coolify API), `actionlint`/`zizmor`.
 E2E: post-deploy smoke on staging and on the production synthetic tenant; updater test with a dummy release signed
 by the Tauri updater key. Eval: hosts 03-ai gates.
 
-**Dependencies.** F0.1, F0.6, F0.4 (`T0.4-14` synthetic tenant, `T0.4-16` probe credential); F0.8 `T0.8-18` and F2.3 `T2.3-02` for the M1 real-pipeline health-gate stage. Decisions D-009, D-013, D-015, D-016, D-017, D-023,
+**Dependencies.** F0.1, F0.6, F0.4 (`T0.4-14` synthetic tenant, `T0.4-16` probe credential), F0.1 `T0.1-13`…`T0.1-18` (AC tag passes, before `ac-coverage` is required); F0.8 `T0.8-18` and F2.3 `T2.3-02` for the M1 real-pipeline health-gate stage. Decisions D-009, D-013, D-015, D-016, D-017, D-023,
 D-029, D-074.
 
 **Milestone.** M0 (CI, security and coverage jobs, images, Coolify deploys to staging and prod, web; iOS/Android
@@ -1011,18 +1241,18 @@ signing).
 |---|---|---|---|---|
 | T0.7-01 | GitHub Actions CI: pnpm cache, turbo affected lint/typecheck/unit, Testcontainers integration, coverage, required checks, fork-PR no-secrets policy | M | T0.1-06 | M0 |
 | T0.7-02 | Web E2E job: Playwright on Compose stack with `AI_FAKE=1`, ar + en, three browser engines | M | T0.7-01, T0.6-02 | M0 |
-| T0.7-03 | Mobile E2E job (D-074): native shell built on EAS only on fingerprint change and cached by fingerprint, JS-only PRs embed the bundle on the runner; Maestro Android smoke per PR (≤ 20 min p90 budget), Android + iOS full nightly; iOS offline via `dawwen://debug/network` (dev/preview builds only); artifacts (screenshots/video); Q-03 measurements. Uses the store-credential-free simulator/emulator profiles of `T0.7-25`, so it never waits for the D-015 account lead time | M | T0.7-01, T0.7-25 | M1 |
-| T0.7-04 | Server images: multi-stage Dockerfiles (api, worker with ffmpeg), GHCR push by sha, SBOM + vulnerability scan gate | M | T0.1-04 | M0 |
-| T0.7-05 | Deploy workflow via the Coolify API (D-009): auto-staging on `main`, tagged prod with approval, pre-deploy backup, set image tag + trigger + poll, staged health gate on the synthetic tenant with the probe credential (M0: `/healthz`, sync token, sync-upload round trip, object PUT/GET, no AI; M1 stages added by `T1.2-03` and by `T0.8-18` + `T2.3-02`, see Behavior), redeploy-previous on failure, alert; token only as a masked environment secret | M | T0.7-04, T0.6-02, T0.6-09, T0.6-15, T0.4-14, T0.4-16 | M0 |
+| T0.7-03 | Mobile E2E job (D-074): native shell built on EAS only on fingerprint change and cached by fingerprint, JS-only PRs embed the bundle on the runner; Maestro Android smoke per PR (≤ 20 min p90 budget), Android + iOS full nightly; iOS offline via `dawwen://debug/network` (dev/preview builds only); artifacts (screenshots/video); Q-03 measurements incl. EAS builds per month and queue time against the plan limits, with the smoke-subset fallback when the budget fails. Uses the store-credential-free simulator/emulator profiles of `T0.7-25`, so it never waits for the D-015 account lead time | M | T0.7-01, T0.7-25 | M1 |
+| T0.7-04 | Server images (`images.yml`, docs-only `paths-ignore`): multi-stage Dockerfiles for api, worker (no ffmpeg/decoders/MIME parser), `sandbox` (ffmpeg, image libraries, MIME parser), web and whatsapp-bridge, GHCR push by sha, SBOM + vulnerability scan gate (AC 19) | M | T0.1-04 | M0 |
+| T0.7-05 | Deploy workflow via the Coolify API (D-009): auto-staging on `main` (docs-only `paths-ignore`, tracker `[skip ci]`; AC 15), tagged prod with approval, `hotfix-vX.Y.Z` tags matched next to `vX.Y.Z` with the gated-path diff check against the eval-trigger globs of `T0.7-16` (no gated path → eval gates skipped, gated → smoke eval, D-086; AC 16), set image tag + trigger + poll (the `migrate` service writes the deploy restore point and aborts the deploy on a 120 s archive timeout, 02 §8.2; AC 14), staged health gate on the synthetic tenant with the probe credential (M0: `/healthz`, sync token, sync-upload round trip, object PUT/GET, no AI; M1 stages added by `T1.2-03` and by `T0.8-18` + `T2.3-02`, see Behavior), redeploy-previous on failure, alert; token only as a masked environment secret | L | T0.7-04, T0.6-02, T0.6-09, T0.6-15, T0.4-14, T0.4-16, T0.7-16 | M0 |
 | T0.7-06 | Migration safety: expand/contract checker with `contract` label, sync-schema compatibility check | M | T0.5-04 | M0 |
-| T0.7-07 | EAS setup on the Toctive organization accounts (D-015): variants and bundle ids, build profiles, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android | M | T0.1-04 | M1 |
+| T0.7-07 | EAS setup on the Toctive organization accounts (D-015): variants and bundle ids, build profiles, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android; blocked until `T0.7-29` reports the organization accounts active | M | T0.1-04, T0.7-29 | M1 |
 | T0.7-08 | EAS Update: channels, fingerprint `runtimeVersion`, staged rollout, rollback procedure | S | T0.7-07 | M1 |
 | T0.7-09 | Web release: static export baked into the `web` image per sha, deployed with the stack, rollback by sha, SW update prompt (deferred while recording) | S | T0.7-05, T0.6-03 | M0 |
 | T0.7-10 | Desktop updater and channels (D-016; the unsigned build-and-publish part moved to `T0.7-26`, M0): Tauri updater key (GitHub environment `desktop-release`), signed `latest.json` manifest on the `web` container, `beta`/`stable` channels, updater-signature test (AC 5) | M | T0.7-26 | M1 |
 | T0.7-11 | Versioning + bilingual release-notes generation; store listing texts ar/en | S | T0.7-01 | M1 |
 | T0.7-12 | Store compliance: App Store privacy labels, Play Data safety, permission strings ar/en, in-app account deletion link (F0.10) | S | T0.10-05 | M7 |
 | T0.7-13 | Docs: `docs/release.md` (OTA vs store rules, Coolify deploy/rollback, desktop channels, unsigned install steps) | S | T0.7-05 | M0 |
-| T0.7-14 | `ac-coverage` job: AC milestone tags + `[F…-AC…]` test tags + `docs/qa/checklists/`, per-feature-per-milestone report, PR-template "synthetic fixtures" checkbox gate | M | T0.7-01 | M0 |
+| T0.7-14 | `ac-coverage` job: AC milestone tags + `[F…-AC…]` test tags + `docs/qa/checklists/`, per-feature-per-milestone report, PR-template "synthetic fixtures" checkbox gate; registered as a **required** check only after the six AC tag passes have landed (AC 17) | M | T0.7-01, T0.1-13, T0.1-14, T0.1-15, T0.1-16, T0.1-17, T0.1-18 | M0 |
 | T0.7-15 | `security.yml`: CodeQL, gitleaks full history, fixture PII detectors (Egyptian phones, 14-digit IDs, emails), licence job, `cargo audit`, `actionlint` + `zizmor` (verify) | S | T0.7-01 | M0 |
 | T0.7-16 | `evals-paths-selftest`: the eval-trigger path globs match the files 03-ai §6.5 lists (fails on drift) | S | T0.7-01 | M0 |
 | T0.7-17 | Rollback drill script against the production synthetic tenant (deploy previous sha via Coolify API, health gate with the probe credential, report); run once for M0 exit | S | T0.7-05, T0.4-16 | M0 |
@@ -1031,11 +1261,17 @@ signing).
 | T0.7-20 | Desktop code signing + notarization (Developer ID, Windows certificate) before any public desktop release (D-016 revisit) | M | T0.7-10 | M7 |
 | T0.7-21 | Run Q-02 and build the desktop E2E harness: WebdriverIO + `@wdio/tauri-service` (verify macOS; else a `docs/qa/checklists/` entry), WebDriver plugin compiled only into `e2e` builds; launch-and-render smoke (sign-in screen, ar RTL) in `desktop.yml` on every `main` build and the fuller desktop suite in `nightly.yml` | M | T0.7-26 | M0 |
 | T0.7-22 | Device harness (Q-04) on the reference devices (D-017: owner's iPhone + Android phone): cold start, frame metrics, record-button and locked-phone → recording latency scripts, on-device core-parity screen, a11y "record 5 s fixture" action; emulator runs only as regression baseline | M | T0.7-03 | M1 |
-| T0.7-23 | Old-client compatibility + upgrade tests: previous store build and previous desktop build against the new API/sync schema in nightly | S | T0.7-18, T0.7-06 | M1 |
+| T0.7-23 | Old-client compatibility, command leg (02 §3.4 rule 15, from M0): a recorded command-fixture set from the previous release tag replayed against the new API/sync schema in nightly and on `main` (no store build needed); the previous store-build and desktop-build legs are `T0.7-33` | S | T0.7-18, T0.7-06, T0.5-25 | M0 |
 | T0.7-24 | `docs/qa/checklists/` (manual release checks: widgets, watch, in-car, desktop per OS) + template; first entry `F0.5-offline-devbuild.md` (M0 exit 2 on the iOS and Android dev builds: airplane-mode create, reconnect, row on the other clients < 5 s, language switch) | S | T0.7-14 | M0 |
 | T0.7-25 | Mobile dev builds without store credentials (D-013, D-015, D-017): `expo prebuild`, EAS project with `development`/`preview` profiles for iOS simulator and Android emulator/APK, Android debug APK sideloaded on the owner's phone, iOS device build via Xcode with a free personal team until the Toctive Apple account is active (verify personal-team limits: ~7-day profiles, entitlements), dev-build runbook in `docs/dev-setup.md`; acceptance = `F0.5-offline-devbuild` checklist passed on both phones | M | T0.1-04, T0.7-24 | M0 |
-| T0.7-26 | Desktop build-and-publish, unsigned (D-013, D-016): `desktop.yml` with the `tauri-action` matrix (macOS universal, Windows NSIS/MSI, Linux AppImage/deb/rpm) on push to `main` → CI artifacts + `SHA256SUMS`; tag `desktop-vX.Y.Z` → GitHub Release; install help for the Gatekeeper/SmartScreen step (verify current OS behaviour) | M | T0.7-01, T0.1-04 | M0 |
-| T0.7-27 | Desktop shell hardening per 02 §9.7 (D-013: shells ship from M0): per-window capability files (main window only), no shell plugin, opener restricted to `https:`/`mailto:`, FS scope = app data dir, CSP from `infra/web/csp.json` injected at build, off-origin navigation rejected, deep-link zod parsing; `security.yml` check against wildcard permissions and plugins outside the allow-list (fixture that must fail) | S | T0.7-26, T0.1-04, T0.7-15 | M0 |
+| T0.7-26 | Desktop build-and-publish, unsigned (D-013, D-016): `desktop.yml` with the `tauri-action` matrix (macOS universal, Windows NSIS/MSI, Linux AppImage/deb/rpm) on push to `main` → CI artifacts + `SHA256SUMS`; docs-only `paths-ignore` (AC 15); tag `desktop-vX.Y.Z` → GitHub Release; install help for the Gatekeeper/SmartScreen step (verify current OS behaviour) | M | T0.7-01, T0.1-04 | M0 |
+| T0.7-27 | Desktop shell hardening per 02 §9.7 (D-013: shells ship from M0): per-window capability files (main window only), no shell plugin, opener restricted to `https:`/`mailto:`, FS scope = app data dir, CSP from `infra/web/csp.json` injected at build (same directives, incl. wasm/worker/blob; Tauri origins checked), off-origin navigation rejected, deep-link zod parsing; `security.yml` check against wildcard permissions and plugins outside the allow-list (fixture that must fail) | S | T0.7-26, T0.1-04, T0.7-15 | M0 |
+| T0.7-28 | CSP conformance check: Playwright job (`ci.yml`, production web build with the real `infra/web/csp.json`) opens the PowerSync database (wasm + workers), syncs an offline-written row, fails on any CSP violation in the console; from M1 also plays a recorded capture's audio; same check in the desktop launch smoke (`T0.7-21`); records the SPIKE-02 transport in the CSP file | M | T0.7-02, T0.6-03, T0.5-02 | M0 |
+| T0.7-29 | Human ops (D-015): start Apple Developer Program, Google Play Console and D-U-N-S enrollment for the Toctive organization now (lead time unknown, verify); record status, dates and blockers in `docs/ops/store-accounts.md` (no credentials); until active, M0 iOS device builds use the free personal-team path (T0.7-25; M0 exit 2 is proven that way, 7-day profile, no push/App Groups) | S | — | M0 |
+| T0.7-30 | Human ops (D-001): trademark/name check for "Dawwen"/"دوّن" (Egypt and EUIPO/USPTO databases, app-store name availability, `dawwen.toctive.com` already decided by D-014); record result and any rename risk in `docs/ops/trademark-check.md` | S | — | M0 |
+| T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against the previous release tag; removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
+| T0.7-32 | Sandbox CI tests (02 §8.1.2 item 8): crafted ffmpeg inputs with `http://`, `concat:`, `subfile:` (no network attempt), non-allow-listed container, over-cap image, short-lane duration-cap refusal, download-header test (`Content-Disposition: attachment`, `nosniff`), worker-image content check (no ffmpeg, decoder or MIME parser) (AC 19) | S | T0.6-18, T0.7-04, T0.7-02 | M0 |
+| T0.7-33 | Old-client compatibility, build leg: the previous store build (iOS/Android) and the previous desktop build run against the new API/sync schema in nightly | S | T0.7-23, T0.7-03, T0.7-10 | M1 |
 
 ---
 
@@ -1069,7 +1305,17 @@ and AI spend is visible per task and capped by the monthly budget.
   lag > 15 min, certificate expiry < 14 days, a magic-link code lock or request burst for an email (from
   `auth.magic_link_verify_failed` / `rate_limit.exceeded` security events, F0.4; content-free), AI budget thresholds
   (50/80/100 % of the cap, D-026), ops spend thresholds (80/100 % of the ops and staging keys, `T0.8-18`), WhatsApp
-  spend thresholds (D-059). Alerts are rate-limited and deduped; ops alerts are system notifications and count against
+  spend thresholds (D-059), and the rules added by 02/06: WAL archive queue at 25 % (warning) and 50 % (critical,
+  repeats every 15 min) of `archive-push-queue-max`, rising `pg_stat_archiver.failed_count`, B2 key expiry 14 days
+  ahead, retained PowerSync slot WAL > 2 GB / slot inactive > 30 min / `wal_status` `unreserved` or `lost`, any
+  container OOM-kill and any Postgres restart, connections > 70 % of `max_connections` for 15 min, host available
+  memory < 1.5 GB or swap-in for 15 min (the `degraded` profile trigger, 02 §8.1.1), and the **security alert class**
+  of 06-quality §8.3 (`auth.refresh_reuse_revoked`, grant events, magic-link and sign-in failure bursts, probe
+  credential misuse) by email plus push from a minute-by-minute worker rule over `security_events`. Rules live in
+  `infra/alerts/*.yaml` (`T0.8-05`). **Alert drills (M0 exit 4-5):** every rule is fired once on staging and the
+  uptime and backup-heartbeat alerts are proven by stopping the staging server and withholding a heartbeat
+  (`T0.8-19`, report stored); the thresholds in `infra/alerts/security.yaml` have replay tests over fixture event
+  streams (`T0.8-20`). Alerts are rate-limited and deduped; ops alerts are system notifications and count against
   the push limits of D-044 like any other class (02 §7.1), so repeats collapse into one push and the rest go by email.
 - **Client errors/crashes (D-022):** a self-hosted **GlitchTip** (Sentry SDK compatible) runs as a separate Coolify
   resource on `errors.dawwen.toctive.com` with one project per app per environment; iOS, Android, web, desktop, api
@@ -1088,9 +1334,9 @@ and AI spend is visible per task and capped by the monthly budget.
   this feature provides rollups, alerts and the UI. Synthetic tenants (`T0.4-14`) are excluded from rollups and
   views.
 - **Ops spend (06-quality §2.7.1, `T0.8-18`, M1).** Real-model traffic on the production synthetic tenant (latency
-  probes, the M1 health-gate stage, rollback drills) runs on a dedicated **ops** OpenRouter key and staging on a
-  **staging** key, each with a key-level limit and its own `ai_budgets` row, so it can never consume the prod key's
-  $75 backstop (03-ai §8.2, R-24). The probe (`T0.8-14`) cannot go live before this isolation exists.
+  probes, the M1 health-gate stage, rollback drills) runs on a dedicated **ops** OpenRouter key and staging demos on the same ops allowance, with a key-level limit of **$10/month** (D-084; about 30 probe runs a night
+  fit) and its own `ai_budgets` row, shown as the "ops" line on the cost dashboard, so it can never consume the prod
+  key's $75 backstop (03-ai §8.2, R-24). The probe (`T0.8-14`) cannot go live before this isolation exists.
 - **WhatsApp spend (D-059):** a separate **$10/month** cap (final value set after checking current Egypt prices,
   verify), tracked from the WhatsApp adapter's per-message cost and shown as its own line on the Usage screen; it
   never shares the AI cap.
@@ -1130,6 +1376,17 @@ and AI spend is visible per task and capped by the monthly budget.
    separate from the AI total (D-059).
 8. Given the production latency probe ran overnight, then its runs are recorded on the synthetic tenant and are
    absent from the owner's Usage screen and cost rollups.
+9. (M0) Given staging, when the alert drill (`T0.8-19`) runs, then every F0.8 rule (DLQ entry, error rate > 2 %,
+   pipeline p95 > 25 s, disk > 80 %, host free RAM, backup age and WAL archive lag, archive queue 25/50 %, certificate
+   expiry, AI/ops/WhatsApp budget thresholds, OOM kill, connections, the security kinds) fires exactly once with its
+   runbook link on the owner's channels and dedupes on repeat; the uptime alert fires when the staging server is
+   stopped and the backup-heartbeat alert when a heartbeat is withheld; the stored drill report lists each rule with
+   fired-at and delivery status.
+10. (M0) Given `infra/alerts/*.yaml` and fixture event streams (`T0.8-20`), then each security row fires once, dedupe
+    holds for 1 h per kind and device, and below-threshold streams stay silent; a rule-file edit that breaks a replay
+    fails CI.
+11. (M0) Given a deliberately thrown test error in `api`, `worker` and the web app on staging, then each reaches its
+    GlitchTip project with a resolved stack trace and no content (M0 exit 5; AC 6 covers the scrub).
 
 **Tests.** Unit: redactor (Arabic/English/Franco samples, phone/email/national-ID patterns), rollup math, alert
 dedupe. Integration: trace propagation through pg-boss, `ai_usage` write on fake provider calls, reconciliation with
@@ -1146,11 +1403,11 @@ rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then t
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T0.8-01 | `packages/observability`: pino with PII redactor, request ids, OTel SDK setup for api/worker | M | T0.1-04 | M0 |
+| T0.8-01 | `packages/observability`: pino with PII redactor, request ids, OTel SDK setup for api/worker | M | T0.1-04, T0.1-13 | M0 |
 | T0.8-02 | Trace propagation through pg-boss jobs and provider calls; span attribute conventions doc | S | T0.8-01 | M0 |
 | T0.8-03 | Metrics: HTTP RED, queue depth/age, stage latency histograms, STT seconds, sync rejections, client upload-queue gauge | M | T0.8-01 | M0 |
 | T0.8-04 | Deploy the self-hosted telemetry stack per 06-quality §8.1 inside the 02 §8.1.1 budget (Q-01 footprint check) + dashboards (pipeline, API, sync, queues, AI cost, host headroom); authenticated access only | M | T0.8-03, T0.6-02 | M0 |
-| T0.8-05 | Alert rules + owner delivery (push/email) with rate limiting and dedupe | M | T0.8-04 | M0 |
+| T0.8-05 | Alert rules in `infra/alerts/*.yaml` (every F0.8 rule incl. archive queue 25/50 %, `failed_count`, B2 key expiry, PowerSync slot WAL, container OOM and Postgres restart, connections > 70 %, host memory < 1.5 GB / swap-in, certificate, budgets, probe-credential misuse) + the security alert class (worker rule over `security_events`, always email plus push, dedupe per kind and device for 1 h) + owner delivery (push/email) with rate limiting, dedupe and a runbook link per alert | L | T0.8-04 | M0 |
 | T0.8-06 | Native crash/error reporting to GlitchTip (D-022) on iOS/Android/desktop with scrubbing; dSYM/source-map upload in EAS/desktop CI | M | T0.8-16, T0.7-07 | M1 |
 | T0.8-07 | `ai_usage` write path in `packages/ai` (with proposed `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` columns); late usage fetch for cancelled streams | S | T0.9-92 | M0 |
 | T0.8-08 | Daily cost rollups per task/day/workspace (Cairo days) + reconciliation against OpenRouter activity | M | T0.8-07 | M1 |
@@ -1162,7 +1419,9 @@ rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then t
 | T0.8-15 | `dawwen_reporting` role + `security_barrier` views for dashboards, CI test asserting `permission denied` on base tables | S | T0.6-04 | M0 |
 | T0.8-16 | GlitchTip as a separate Coolify resource (D-022) on `errors.dawwen.toctive.com` (own Postgres, verify current requirements), projects per app × environment, Sentry SDK + PII `beforeSend` scrubbing in api/worker/web, source maps uploaded in CI | M | T0.6-02, T0.8-01 | M0 |
 | T0.8-17 | Agent + TTS latency probe on the production synthetic tenant (06-quality §2.7): ≤ 5 scripted `agent.chat` turns per night in the routine slots (one spoken), TTFT and TTS first-audio in `ai_usage`, ≤ 3-night sign-off campaign (≈ 60 turns/night) by dispatch for 05 M2 exit 2; probe credential and ops key only | S | T0.8-14, T3.1-01, T3.3-01 | M2 |
-| T0.8-18 | Ops spend isolation (06-quality §2.7.1, R-24): `ai_budgets` row for the production synthetic tenant with a hard cap (at 100 % probes/smoke skip AI and alert; never budget fallbacks), dedicated ops OpenRouter key selected by `tenants.synthetic` and a staging key, each with a key-level limit (cap values per 06 O-Q03, interim $10 ops / $5 staging), key-selection unit test (owner tenant never on the ops key, synthetic tenant never on the prod key), routine vs campaign mode switch (dispatch with reason and end date, auto-return to routine), "ops" line on the cost dashboard, 80/100 % alerts | S | T0.4-14, T0.8-92 | M1 |
+| T0.8-18 | Ops spend isolation (06-quality §2.7.1, R-24): `ai_budgets` row for the production synthetic tenant with a hard cap (at 100 % probes/smoke skip AI and alert; never budget fallbacks), dedicated ops OpenRouter key selected by `tenants.synthetic` and a staging key, each with a key-level limit (one **$10/month ops cap** covering prod probes, deploy smoke and staging demos, D-084; the ops key's key-level limit enforces it, and staging draws on the same ops key/cap), key-selection unit test (owner tenant never on the ops key, synthetic tenant never on the prod key), routine vs campaign mode switch (dispatch with reason and end date, auto-return to routine), "ops" line on the cost dashboard, 80/100 % alerts (re-sized S → M in review r3; split into a key/budget half and a campaign-mode/dashboard/alerts half if it slips) | M | T0.4-14, T0.8-92 | M1 |
+| T0.8-19 | Alert drill on staging (M0 exit 4-5): fire each rule once (DLQ, error rate, pipeline p95, disk, host free RAM, backup age and WAL lag, archive queue 25/50 %, certificate, budget thresholds, OOM kill, connections, each security kind), prove the uptime-checker and backup-heartbeat alerts by stopping the staging server and withholding a heartbeat, throw a test error in `api`, `worker` and web to GlitchTip; store the drill report (rule, fired-at, channel, dedupe result) in `docs/ops/drills/`; rerun after any rule change (AC 9, AC 11) | M | T0.8-05, T0.8-10, T0.8-16, T0.6-09 | M0 |
+| T0.8-20 | Replay tests for `infra/alerts/*.yaml` (06-quality §8.3): fixture `security_events` streams per row of `infra/alerts/security.yaml` (each row fires once, dedupe 1 h per kind and device, below-threshold streams stay silent) and rule-file unit tests for the metric alerts; wired into `ci.yml` (AC 10) | S | T0.8-05, T0.4-11 | M0 |
 
 ---
 
@@ -1208,8 +1467,11 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   them without deleting their settings.
 - **Workday & energy:** work hours per weekday, energy profile per hour (high/med/low) used by F5.5.
 - **Notifications (summary; owned by F4.3/F3.7):** push previews **full content by default** with a switch to minimal
-  (D-043); volume **moderate** — up to ~12 pushes/day, one confirmation push per capture, nudges only in the owner's
-  windows (D-044); long personal content (monthly letter, Wrapped, future letters) by email and/or WhatsApp-to-self,
+  (D-043); volume **moderate** — up to ~12 pushes/day, one confirmation push per capture to the capturing device only (none for WhatsApp captures,
+  whose in-chat reply is the confirmation, D-076), nudges only in the owner's window (default **09:00–22:00 every day**,
+  editable here and in onboarding, D-079); reminders, nudges and rituals go to **all** the owner's devices and dismissing
+  on one clears the others (D-078); ritual pushes (morning brief, close the day, weekly review) are always reserved and
+  heavy days batch the remaining confirmations into one "N more saved" push (D-077) (D-044); long personal content (monthly letter, Wrapped, future letters) by email and/or WhatsApp-to-self,
   both opt-in (D-048). The summary also says why some confirmations look different (F4.3 Behavior and AC 12–14):
   past the daily budget they update one collapsed notification ("اتسجّل 7 حاجات") instead of adding new ones, and
   during focus, quiet hours, the post-adhan window or a close-day brain dump they arrive silently, collapsed per
@@ -1217,6 +1479,15 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
 - **Accessibility & feedback:** in-app text scale (on top of OS dynamic type), reduced motion (default: follow OS),
   haptics on/off, earcons for record start/stop/saved, spoken confirmations ("تمام، اتسجّلت") outside car mode,
   high-contrast theme. Stored in a device-local preference (per device), except spoken confirmations, which sync.
+- **«بلّغ عن مشكلة» / Report a problem (M1, `T0.9-16`).** An action in capture detail (F1.1 `T1.1-13`; wrong
+  transcript, wrong filing) and in Settings → About, so a bad capture reaches the tracker with context during the M1
+  dogfood gate without leaving the app. The sheet offers two destinations. (1) **GitHub issue draft** (opened in the
+  system browser; the repo is public, D-006): template `dogfood-capture` pre-filled with **ids only** (capture id,
+  app version and build, platform/OS, device model, locale, sync state, pipeline stage/state) and **never any
+  content**, with no tick to add it. (2) **Private note in Dawwen:** a plain note item tagged `dogfood-capture` in the
+  Inbox (no workspace), same ids; here the owner may tick «ضيف النص / include transcript» (default
+  off) because it stays in his own data. Free text from the owner is added in either case. No telemetry is sent
+  silently.
 - **Agent (المساعد):** form of address for «دوّن» (default informal «إنت», D-034), **grammatical gender of address**
   (`user_settings.address_gender`: `m` / `f` / unset; proposed to 02 §2.14.2 as a scalar next to `locale`, because UI
   catalogs need it as much as the agent), reply voice and speed (`ai_prefs`, owned by F3.3; linked). The owner's
@@ -1289,14 +1560,19 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
    offers a deep link; no tool exists to do it.
 6. Given the UI in Arabic, all settings screens pass RTL visual tests and axe checks.
 7. Given a fresh owner tenant, then `numerals='latn'`, `week_start=6` (Saturday), `day_rollover='fajr'`,
-   `religious_features_enabled=true` with every religious feature on, `address_gender='m'`, app lock on at 5 min, AI cap $50, WhatsApp cap
+   `religious_features_enabled=true` with every religious feature on, `address_gender='m'`, nudge window 09:00–22:00, app lock on at 5 min, AI cap $50, WhatsApp cap
    $10, push previews full, audio retention 30 days, agent history 365 days and agent-history Q&A opt-in off
-   (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062).
+   (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062, D-079).
 8. Given the model picker for a task that processes third-party content (e.g. `parse.email`, extraction in
    quarantine mode), then only ZDR providers are listed and the API rejects a crafted non-ZDR choice with
    `E_MODEL_POLICY`; given any task, a provider flagged as training on prompts is never listed (D-027).
 9. Given device location allowed, when the city is derived, then the request log and synced `user_settings` contain
    only the city id/name, never coordinates finer than the city (D-042).
+10. (M1) Given capture detail of a wrongly transcribed capture, when the owner taps «بلّغ عن مشكلة» and chooses the
+    GitHub draft, then the system browser opens a `dogfood-capture` issue draft containing the capture id, app
+    version, device and pipeline state and **no transcript or text of the capture**, even if the transcript tick is on
+    for the private-note destination; given the private note, then an item tagged `dogfood-capture` exists with the
+    ids and, only when ticked, the transcript.
 
 **Tests.** Unit: settings zod schemas, config merge/validation, scheduled-run recompute trigger. Integration: `GET/PUT
 /v1/ai/config` validation (catalog, capabilities, owner-only), secrets write-only, "Try this model" with fake
@@ -1329,6 +1605,7 @@ D-030, D-034, D-036…D-039, D-042…D-047, D-059, D-062.
 | T0.9-13 | Religious features section (D-038): master switch (on for the owner tenant) + per-feature toggles (prayer anchors, Jumu'ah block, Ramadan mode, religious habit templates, Ramadan stats) in `religious_prefs`; F4.7 onboarding choice writes the same fields | S | T0.9-03, T0.5-17 | M1 |
 | T0.9-14 | Accessibility & feedback section: text scale, reduced motion, haptics, earcons, spoken confirmations, high contrast (device-local vs synced split) | S | T0.9-01, T0.2-11 | M1 |
 | T0.9-15 | Agent section (المساعد): form of address (default «إنت», D-034), address gender (`m`/`f`/unset → neutral; owner seeded `m`) + links to reply voice/speed (F3.3); the field itself, its zod schema and the bootstrap seed land in M0 with `T0.5-17`/`T0.4-07` so F0.3 catalogs and F4.7 step 1 can use it from M1 | S | T0.9-01 | M2 |
+| T0.9-16 | «بلّغ عن مشكلة» sheet (capture detail + Settings → About): ids-only GitHub issue draft via `dogfood-capture` issue template (added to `T0.1-09` templates; no content, public repo) and private in-app note tagged `dogfood-capture` with optional transcript tick; AC 10 | S | T0.9-01, T0.1-09 | M1 |
 
 ---
 
@@ -1361,7 +1638,7 @@ delete a person, a workspace or the whole account completely.
   export UI and archive packaging.
 - **Export** (02-architecture §9.4): worker job `export.build` produces `t/{tenant_id}/exports/{id}.zip` with
   `manifest.json` (format version, created_at, tenant, sha256 per file), `data/<table>.jsonl` for every
-  user-data table (synced and server-only content tables incl. `memory_facts` and people, D-052; never secrets,
+  user-data table (synced and server-only content tables incl. `memory_facts` and people, D-052, with sensitive facts marked, D-090; never secrets,
   sessions or `ai_usage` raw provider ids), `markdown/<workspace>/<project>/<item>.md` (human-readable, Arabic file
   names transliterated-safe and kept UTF-8), `audio/<capture_id>.<ext>`, `attachments/…`. Scope: whole tenant or one
   workspace. Large exports stream (multipart) to avoid worker memory spikes.
@@ -1399,41 +1676,59 @@ delete a person, a workspace or the whole account completely.
   Dawwen 1…4; dates map to Africa/Cairo; unknown fields go into the item body.
 - **Retention:** `retention_policies` per tenant and per workspace per 02 §9.4.1: `audio_days` (**default 30, D-046**),
   `transcript_days` (until deleted), `agent_message_days` (**365, D-047**), `whatsapp_raw_days` (30),
-  `email_raw_days` (30). Future-letter audio is kept until delivery + 1 year unless pinned (D-046). Daily
+  `email_raw_days` (30). Future-letter audio is kept until delivery + 1 year unless pinned (D-046); **meeting audio cannot be pinned** and follows
+  the 30-day audio rule, while its transcript, decisions and action items are kept (D-089). Daily
   `retention.apply` deletes object-store audio (all versions, plus a replica purge, 02 §8.2) and sets
   `captures.audio_deleted_at` so the UI says "الصوت اتمسح بعد 30 يوم حسب إعداداتك". Audio is never deleted before
   `processing_state ∈ {filed, needs_review}` (principle 2). Every purge also writes an `ops.erasure_log` entry (below).
 - **Erasure ledger (`ops.erasure_log`, from M1, `T0.10-19`).** A restore must never bring erased or purged data back
-  (D-053, D-046). It replaces the whole-tenant-only `ops.deleted_tenants` of 02 §2.1.1 (one ledger for every erasing
-  path). Every erasing path appends one content-free row per erased entity: `(id, tenant_id, kind, subject_type,
-  subject_id, executed_at, execution_ref, reason)` with `kind ∈ {tenant_delete, workspace_delete, person_erase,
-  retention_purge, item_purge}` (`item_purge` = the 30-day Recently-deleted purge and items removed by a person
-  full purge), `execution_ref` the job or `deletion_requests` id, and `reason` a code (e.g. `audio_days`,
-  `owner_request`), never names or text. Writers: `retention.apply` and `retention.purge` (M1), `person.erase` (M3),
-  workspace and account deletion (M7). The table lives in schema `ops`, outside tenant RLS; only `dawwen_ops` has
-  `INSERT`/`SELECT` (no grant to `dawwen_app`, no `UPDATE`/`DELETE`), and it is **not** removed by
-  `deletion.execute`. Each
-  write is also appended to an off-database copy (JSONL objects in a separate B2 bucket per environment, versioned,
-  object lock where B2 supports it (verify)), because a PITR rolls the table back too. After any PITR or object
-  restore, `ops:erasure-replay` re-applies every entry newer than the restore point from the union of both copies,
-  idempotently, before the API opens (F0.6, `T0.6-12`).
+  (D-053, D-046). **02 §2.1.1 is the single authoritative definition** of the table (columns, kinds, grants,
+  retention); this file does not restate its columns. Every erasing path appends one content-free row per erased
+  entity: `retention.apply`/`retention.purge` and the owner's immediate purges (`T0.5-19`, reason `owner_request`)
+  (M1), `person.erase` (M3), workspace and account deletion (M7). `item_purge` (the Recently-deleted purge and items
+  removed by a person full purge) is **not yet in 02 §2.1.1's kind list**; 02 must add it (E0 request to the 02 owner) or the writers use `entity_type='item'` under `retention_purge`/`person_erase`. The table is in
+  schema `ops`, outside tenant RLS, `dawwen_ops` `INSERT`/`SELECT` only, and is **not** removed by `deletion.execute`.
+  Each write is also appended to an off-database JSONL copy (separate B2 bucket per environment, versioned, object
+  lock where B2 supports it (verify)), because a PITR rolls the table back too. After any PITR or object restore,
+  `ops:erasure-replay` re-applies every entry newer than the restore point from the union of both copies,
+  idempotently, before the API opens (F0.6, `T0.6-12`). **Schema parity:** one shared zod schema generated from the
+  02 §2.1.1 definition is used by the writer, the JSONL appender and the replay reader; a CI test fails when the
+  table, the JSONL line shape or the reader diverge (`T0.10-19`).
 - **Person erasure (D-053):** scope, steps, grace period and placeholder are defined only in **02 §9.6(c)**
-  (`T0.10-13`); E0 adds only the ledger write: one `person_erase` row, plus one `item_purge` row per item removed
+  (`T0.10-13`); sensitive facts stored by the owner's explicit act (D-090) are included in export and erasure like any
+  other fact, and a WhatsApp opt-out or erasure applies across all of the tenant's Dawwen WhatsApp channels (D-088);
+  E0 adds only the ledger write: one `person_erase` row, plus one `item_purge` row per item removed
   by a `full` purge, to `ops.erasure_log`.
+- **Provider teardown (before any hard delete; `T0.10-20`).** Deleting `tenant_secrets` removes Dawwen's ability to
+  revoke access the tenant created, so `deletion.execute` (account scope), workspace deletion (providers linked only
+  to that workspace) and the calendar and bridge disconnect actions (F4.6, F9.3) share one idempotent teardown runner;
+  each integration registers a handler: **Google and Microsoft OAuth** (calendar and sign-in grants): revoke the
+  tokens at the provider; **Google watch channels and Microsoft Graph subscriptions**: stop/delete them, so providers
+  stop pushing webhooks; **Sign in with Apple**: revoke the token (required on account deletion, verify); **WhatsApp
+  Cloud API**: delete/de-register the app's webhook subscription for the number; **WhatsApp bridge**: log the linked
+  device out and wipe the session volume (otherwise the owner's WhatsApp stays linked); **Expo push tokens and capture
+  credentials**: revoked. Credentials only the owner can revoke are listed to him in the deletion email and on the
+  completion screen: the **CalDAV app password**, the **Meta system-user token**, the Cloudflare Email Routing address
+  for `in.dawwen…` and any grant that could not be revoked. Each handler retries with backoff for up to 6 h before the
+  hard delete starts; the result per provider (`revoked` / `failed` with an error class / `owner_action_required`) goes
+  into the content-free completion record. A provider that is still down after the retry budget does not block the
+  deletion (engineering default: the privacy promise outranks a third party's outage; the owner can override): it is
+  recorded `failed` and listed as "revoke it yourself", because the only copy of the credential is destroyed with the
+  account.
 - **Account deletion:** requires recent re-authentication; creates `deletion_requests` (scope `account`,
   `execute_after` = +7 days), signs out other devices, emails and pushes a cancel deep link; reminder at T−24 h; then
-  `deletion.execute` hard-deletes all rows by `tenant_id` in dependency order, deletes the object prefix
+  `deletion.execute` runs the provider teardown above and only afterwards hard-deletes all rows by `tenant_id` in dependency order, deletes the object prefix
   `t/{tenant_id}/` **including noncurrent versions** and the B2 replica copies, triggers PowerSync storage cleanup,
   revokes devices and push tokens, removes the tenant's samples from the private eval bucket `dawwen-evals` (by the
   sample manifest's `tenant_id`), optionally deletes the Dawwen-created external calendar events (the separate
   "Dawwen" calendar, D-068) when the owner ticks that box, and writes a content-free completion record (id,
-  timestamps, row counts) kept for audit. A `tenant_delete` row goes into `ops.erasure_log`; the restore runbook replays
+  timestamps, row counts, per-provider teardown result) kept for audit. A `tenant_delete` row goes into `ops.erasure_log`; the restore runbook replays
   the ledger after any PITR or object restore so a restored backup never brings a deleted tenant back. Backups age out within the PITR window (≤ 6 months for monthly fulls); the privacy page says so and
   lists processors and their retention (OpenRouter and its upstream providers, STT/TTS vendors, Meta WhatsApp, Expo
   push/APNs/FCM, Resend, Cloudflare Email Routing, Backblaze B2, GlitchTip self-hosted; 02 §9.6).
 - **Workspace deletion:** archive is the default action (F4.1); "Delete permanently" creates a `scope='workspace'`
-  request with the same 7-day grace and deletes that workspace's items, projects, captures, audio, aliases and
-  embeddings; tenant-level people linked to other workspaces are kept. Writes a `workspace_delete` row to
+  request with the same 7-day grace, runs the provider teardown for providers linked only to that workspace, and
+  deletes that workspace's items, projects, captures, audio, aliases and embeddings; tenant-level people linked to other workspaces are kept. Writes a `workspace_delete` row to
   `ops.erasure_log`.
 - **Data protection (D-055: no legal review budgeted).** The PDPL 151/2020 spike (`T0.10-10`) is desk research
   recorded with "(verify)" marks, not legal advice; the processor register and data-category map (`T0.10-12`) are
@@ -1441,7 +1736,7 @@ delete a person, a workspace or the whole account completely.
 - Export, import, erasure and deletion are UI-only actions (03-ai tier T4) available on mobile, web and desktop.
 
 **Data.** `data_exports` (+ download log), `deletion_requests`, `retention_policies`, `captures.audio_deleted_at`
-(merged in 02 §2.5), `ops.erasure_log` (02 §2.1.1, replacing `ops.deleted_tenants`; shape above; `dawwen_ops`
+(merged in 02 §2.5), `ops.erasure_log` (02 §2.1.1, replacing `ops.deleted_tenants`; shape defined there only; `dawwen_ops`
 INSERT/SELECT only, §9.2 grants; register row `T0.10-19`, M1; plus its off-database B2 copy; the 02 merge is
 requested by review r2 #13), `imported_history` (read-only per-tenant copy of an imported archive's audit rows,
 never used by undo; 02 §2.12 merge requested by review r2 #13), `import_jobs` (02 §2.12; each `mapping` entry also
@@ -1507,6 +1802,14 @@ sample manifests.
     normal (non-ZDR-forced) chain; the unticked source's items have `provenance='external'`,
     `tainted_fields={title, body}`, their extraction goes only to ZDR providers, and an agent run that reads them is
     tainted (02 §9.3.1).
+15. (M7) Given an account deletion executes for a tenant with a Google calendar account (token, watch channel), a
+    Microsoft Graph subscription, a CalDAV account, a linked bridge device and a Cloud API number (fake providers), then
+    before any row is deleted the OAuth tokens are revoked, the watch channel and subscription are stopped (no further
+    webhook arrives), the bridge session is logged out and wiped and the webhook subscription is deleted; the completion
+    record lists each provider as `revoked`, `failed` or `owner_action_required` (CalDAV app password, Meta token), and
+    the deletion email lists the owner-only items. Given one provider is down, then the deletion still completes after
+    the retry budget with that provider recorded `failed`. Workspace deletion and calendar disconnect run the same
+    handlers for their own providers.
 
 **Tests.** Unit: manifest builder/validator, archive limits and path sanitiser, Markdown renderer (RTL text,
 front-matter), retention date math in Cairo days, importer mappers (Todoist, Keep, Notion fixtures), id-remap
@@ -1517,12 +1820,12 @@ completeness scanner over all tables, object versions, replica and eval bucket; 
 cancel; Todoist import preview → import → undo. Eval: none.
 
 **Dependencies.** F0.4, F0.5 (registry, commands), F0.6 (object storage, backups, worker), F0.9 (settings UI); F4.4
-(person page) for erasure UI; F4.6 for Dawwen-calendar cleanup. Decisions D-046, D-047, D-052, D-053, D-055, D-068,
+(person page) for erasure UI; F4.6 for Dawwen-calendar cleanup; F4.6, F9.2 and F9.3 register provider-teardown handlers (`T0.10-20`). Decisions D-046, D-047, D-052, D-053, D-055, D-068,
 D-069.
 
 **Milestone.** M1 (retention policies + `retention.apply`, erasure ledger, export registry + coverage harness); M3
 (PDPL spike, processor register, person erasure — before M4); M7 (export UI, imports with id remap and full round
-trip, account/workspace deletion, privacy page).
+trip, provider teardown, account/workspace deletion, privacy page).
 
 **Open questions.** None. Import scope decided by D-069, audio retention by D-046, agent history by D-047, erasure by
 D-053.
@@ -1534,18 +1837,19 @@ D-053.
 | T0.10-02 | Export format spec v1 (`docs/export-format.md`): manifest, JSONL per table, Markdown layout, audio/attachments, versioning, id-remap rules | S | T0.5-04 | M1 |
 | T0.10-03 | Export job + `POST /v1/exports` / `GET /v1/exports/:id` / `GET /v1/exports/:id/download` (session + recent re-auth, single-use ≤ 15 min presigned URL, download log): streaming zip to object storage, tenant/workspace scope, 7-day archive lifecycle, push + email with deep link only | L | T0.10-02, T0.10-14 | M7 |
 | T0.10-04 | Export UI on mobile/web/desktop (request, progress, re-auth, download, pending-upload warning, download history) ar/en | S | T0.10-03 | M7 |
-| T0.10-05 | Account deletion: re-auth, `deletion_requests` with 7-day grace, cancel, T−24 h reminder, `deletion.execute` across tables/objects (incl. noncurrent versions and B2 replica)/PowerSync/devices/eval bucket samples, optional Dawwen-calendar cleanup, completion record | L | T0.4-04, T0.6-05 | M7 |
+| T0.10-05 | Account deletion: re-auth, `deletion_requests` with 7-day grace, cancel, T−24 h reminder, `deletion.execute` (provider teardown first, `T0.10-20`) across tables/objects (incl. noncurrent versions and B2 replica)/PowerSync/devices/eval bucket samples, optional Dawwen-calendar cleanup, completion record with per-provider teardown results | L | T0.4-04, T0.6-05, T0.10-20 | M7 |
 | T0.10-06 | Workspace permanent deletion (scope `workspace`, shared-people preservation) | M | T0.10-05 | M7 |
 | T0.10-07 | Import of a Dawwen export into an empty tenant: archive hardening (zip-slip/symlink/absolute-path rejection, uncompressed-size, ratio, entry-count and per-table row limits), manifest + checksum validator, dry-run report, resumable importer writing live rows only through server-side `core` commands, archive audit rows into read-only `imported_history`, audio re-upload, rebuild jobs | L | T0.10-03 | M7 |
-| T0.10-08 | Tests: full export → remapped import round trip (compare modulo the id remap, AC 1), deletion completeness scanner (tables, object versions, replica, eval bucket), archive-hardening cases (AC 12), retention edge cases, E2E flows | M | T0.10-05, T0.10-07, T0.10-11 | M7 |
+| T0.10-08 | Tests: full export → remapped import round trip (compare modulo the id remap, AC 1), deletion completeness scanner (tables, object versions, replica, eval bucket) with the 02 §9.4.1 canaries (a completed turn's `agent_turns.model_messages`, an email incl. `from_addr`/subject/raw `.eml`, an unexpired export archive), provider-teardown cases (AC 15), archive-hardening cases (AC 12), retention edge cases, E2E flows | M | T0.10-05, T0.10-07, T0.10-11 | M7 |
 | T0.10-09 | Privacy page + help (ar/en): what is stored, retention defaults, no E2EE, web not encrypted at rest, backups age-out window, processor list with retention windows, how to export/import/erase/delete | S | T0.10-05, T0.10-12 | M7 |
 | T0.10-10 | Spike: PDPL 151/2020 + executive regulations applicability, cross-border transfer requirements, third-party data-subject rights; desk research only, no legal review (D-055) (verify) | S | — | M3 |
 | T0.10-11 | Import id-remap: new UUIDv7 per row, remap table, rewrite FKs, object keys, embeddings and the ids inside `imported_history`; test imports the same export twice into two tenants on one instance | M | T0.10-07 | M7 |
 | T0.10-12 | Processor register + data-category map + registry data-subject fields and CI check (02 §9.6) | S | T0.5-17, T0.10-10 | M3 |
-| T0.10-13 | `person.erase` command exactly as 02 §9.6(c) (scope, steps, 7-day grace, «[محذوف]»/"[removed]" placeholder; standard and full modes), `ops.erasure_log` rows (`person_erase`, `item_purge` per fully purged item), UI on the person page, canary-scanner coverage, restore-replay test (AC 11) | M | T0.10-01, T0.10-12, T0.10-19 | M3 |
+| T0.10-13 | `person.erase` command exactly as 02 §9.6(c) (scope, steps, 7-day grace, «[محذوف]»/"[removed]" placeholder; standard and full modes), `ops.erasure_log` rows (`person_erase`, `item_purge` per fully purged item), UI on the person page, canary-scanner coverage, restore-replay test (AC 11), canaries for a person's name in an email (`from_addr`, subject, raw `.eml`, attachment, email-only capture) and in an unexpired export archive (02 §9.6(c)) | M | T0.10-01, T0.10-12, T0.10-19 | M3 |
 | T0.10-14 | Export coverage (M1): per-table export mapping in `packages/db/registry.ts` + CI check that every user-data table has one; export serializer `packages/db/export` (JSONL per registry mapping, reused by `T0.10-03`); JSON Schemas generated from the registry; harness = export seeded tenant → schema validation → per-table row-count and content-hash parity → test-only same-id restore into an empty database (`packages/testing`, no remap) → compare (AC 13). The remapped round trip is `T0.10-08` (M7) | M | T0.5-17, T0.10-02 | M1 |
 | T0.10-15 | App-import framework: `import_jobs`, source → workspace mapping UI with the per-source "دي ملاحظاتي أنا" trust tick (`provenance='import'` when ticked, else `external` + `tainted_fields`; AC 14), dry-run preview, `core` command writes in one undoable action group, source-id dedupe, optional "فهّمهم" hand-off to extraction | M | T0.5-06, T0.9-01 | M7 |
 | T0.10-16 | Todoist importer (export/backup format: projects, sections, tasks, priorities, due dates, labels, comments) with fixtures (verify format) | M | T0.10-15 | M7 |
 | T0.10-17 | Google Keep (Takeout JSON: notes, checklists, labels, attachments) and Notion (Markdown/CSV export: pages, database rows with status/date mapping) importers with fixtures (verify formats) | M | T0.10-15 | M7 |
 | T0.10-18 | Account deletion on the erasure ledger: `deletion.execute` writes `tenant_delete` (and the workspace path `workspace_delete`), replay handler for whole-tenant and workspace entries, drill case for AC 7 (the generic ledger is `T0.10-19`) | S | T0.10-05, T0.10-19 | M7 |
-| T0.10-19 | Erasure ledger: `ops.erasure_log` (schema `ops`, replaces `ops.deleted_tenants` per 02 §2.1.1; content-free columns; kinds `tenant_delete`/`workspace_delete`/`person_erase`/`retention_purge`/`item_purge`; `dawwen_ops` INSERT/SELECT only), append to an off-database versioned B2 copy (verify object lock), `ops:erasure-replay` (idempotent, union of table and B2 copy, entries newer than the restore point) wired into the restore runbook and drill (`T0.6-07`, `T0.6-12`; F0.6 AC 8) with a retention-purge case | S | T0.5-17, T0.6-06, T0.6-07 | M1 |
+| T0.10-19 | Erasure ledger per 02 §2.1.1 (schema, columns, kinds and grants are defined there only; E0 adds `item_purge` as a requested kind), shared zod schema for writer/JSONL/replay reader and a schema-parity CI test (table ↔ JSONL ↔ reader), append to an off-database versioned B2 copy (verify object lock), `ops:erasure-replay` (idempotent, union of table and B2 copy, entries newer than the restore point) wired into the restore runbook and drill (`T0.6-07`, `T0.6-12`; F0.6 AC 8) with a retention-purge case | S | T0.5-17, T0.6-06, T0.6-07 | M1 |
+| T0.10-20 | Provider teardown runner for `deletion.execute`, workspace deletion and the calendar/bridge disconnect actions: idempotent per-provider handler interface with retry/backoff (≤ 6 h), result per provider (`revoked`/`failed`/`owner_action_required`) in the completion record, owner-only list (CalDAV app password, Meta system-user token, Cloudflare Email Routing address) in the deletion email and completion screen; handlers for Google/Microsoft OAuth tokens, Google watch channels, Graph subscriptions, Sign in with Apple, Cloud API webhook subscription and the bridge session registered by F4.6, F9.2 and F9.3 (their tasks cite this interface); fake-provider tests (AC 15) | M | T0.10-19, T0.4-10 | M7 |

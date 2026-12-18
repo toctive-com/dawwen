@@ -36,7 +36,11 @@ Cross-cutting rules for every feature in this epic:
   one person at a time (D-051). Erasing a person (D-053) is honoured by every E8 table (see the edge cases of F8.3
   and F8.4).
 - **Notifications.** E8 pushes count toward the moderate volume (≤ ~12 pushes/day, D-044), nudges fire only inside
-  the owner's nudge windows, and pushes show full content unless the owner switched to minimal (D-043).
+  the owner's nudge windows (default 09:00–22:00 every day, editable, D-079), and pushes show full content unless
+  the owner switched to minimal (D-043). Reminders, nudges and rituals (conflict and overdue-delegation nudges
+  included) go to **all** the owner's devices and dismissing one clears the others; capture confirmations (the
+  meeting "ready" push) go only to the capturing device (D-078). On heavy days ritual pushes stay reserved and
+  other pushes may be batched into one "N more" push or shown silently in-app (D-077; rule owned by F3.7).
 - **Model outputs never carry raw ids or offsets (03-ai §5.3).** Every E8 prompt lists entities as per-request
   handles (`W<n>` workspace, `P<n>` person, `G<n>` goal, `I<n>` item, `D<n>` delegation, plus the task-specific
   handles defined in F8.2/F8.4); code maps handles to UUIDs and drops unknown ones. Quotes are verbatim `source_quote`
@@ -45,8 +49,9 @@ Cross-cutting rules for every feature in this epic:
   Arabic; numerals follow `user_settings.numerals` (Western 0–9 by default, Arabic-Indic as a setting, D-062).
   Arabic examples below show Western digits; the rendered digits always follow the setting.
 
-Proposed schema additions in this file are marked **(proposed → 02-architecture)**; the architecture owner merges
-them (no new human decision needed).
+Schema for this epic is merged in 02-architecture (§2.3 `workspaces.pulse_enabled`, §2.8 `nudge_rules.kind`,
+§2.10 meetings/delegations, §2.13 sync scope for `conflicts` and `workspace_pulses`, §2.14.3 register); the field lists
+below are a reading aid and 02 is authoritative. No pending schema proposals remain.
 
 ---
 
@@ -130,26 +135,26 @@ when the user asked by voice.
 **Acceptance criteria.**
 1. Given 3 active and 1 archived workspace and `card_order='manual'`, when the owner opens `dawwen://w/all`, then
    exactly 3 cards render in `sort_key` order, with counts equal to a reference SQL query over the same fixture.
-   Opening `/portfolio` or `dawwen://portfolio` redirects to the same screen.
+   Opening `/portfolio` or `dawwen://portfolio` redirects to the same screen. (M3)
 2. Given the device is offline, when the portfolio opens, then all cards render from local data and no network
-   request is made.
+   request is made. (M3)
 3. Given the owner taps "النهارده لكل الشركات", then Today opens with the scope chip on "كل الشركات" and shows the
    same rows in the same order as Today opened with that scope from the header (no second list); completing a task
-   of workspace A there updates the A card's counts without a reload, and Undo reverts both.
+   of workspace A there updates the A card's counts without a reload, and Undo reverts both. (M3)
 4. Given the UI language is Arabic, the card grid flows right-to-left, the time bar fills from the right, and
-   numerals follow the numerals setting: Western digits with the default (D-062), Arabic-Indic after switching.
+   numerals follow the numerals setting: Western digits with the default (D-062), Arabic-Indic after switching. (M3)
 5. Given "hide Personal during work hours" is on and now is inside `time_prefs.work_hours` on a workday, the
    Personal card and its deadline rows are hidden and `core/portfolio/scope.ts` excludes Personal; on a day in
-   `time_prefs.weekend_days` (Friday with the defaults) they are shown.
+   `time_prefs.weekend_days` (Friday with the defaults) they are shown. (M3)
 6. When the agent is asked "إيه الوضع في كل الشركات؟", it calls `portfolio.summary` once and its answer mentions
    every non-hidden workspace by name. Verified two ways: (a) deterministic integration test with a scripted fake
    LLM (asserts exactly one `portfolio.summary` call and that the tool result carries every non-hidden workspace);
    (b) agent tool-call eval case `portfolio.summary.all_workspaces` in the 03-ai agent suite (name coverage scored
-   on the live model; gated by the suite threshold, not by this AC alone).
-7. First render ≤ 300 ms on the reference fixture (5 × 2,000 items) on the reference Android device (the owner's own phone, D-017).
+   on the live model; gated by the suite threshold, not by this AC alone). (M3)
+7. First render ≤ 300 ms on the reference fixture (5 × 2,000 items) on the reference Android device (the owner's own phone, D-017). (M3)
 8. Given a phone, when the owner opens the **Workspaces** tab, then "كل الشركات" is its first entry and opens
-   `dawwen://w/all` (D-063).
-9. When the agent answers on WhatsApp (F9.6) with a link to the portfolio, the link is `dawwen://w/all`.
+   `dawwen://w/all` (D-063). (M3)
+9. When the agent answers on WhatsApp (F9.6) with a link to the portfolio, the link is `dawwen://w/all`. (M4)
 
 **Tests.** Unit: `core/portfolio` aggregations (week boundaries for `week_start` ∈ {Saturday, Sunday}, default
 Fri/Sat weekend and a Friday-only weekend, DST transition week, workspace timezone override, archived exclusion).
@@ -232,14 +237,18 @@ in one sentence, and offer one-tap resolutions.
   the next 7 days. Client runs H1/H2/H4 instantly on local edits (offline) and shows an inline warning when the owner
   schedules something that overlaps; server results are authoritative and sync down.
 - **Surfacing:** banner in the daily plan, badge on portfolio cards (F8.1), conflicts list screen, mention in the
-  morning brief (F5.2); at most 1 push nudge/day (`nudge_rules.kind = 'conflict'`), only inside the owner's nudge
-  windows (D-044), none in quiet hours or in the 15 min after adhan (02 §7.1).
+  morning brief (F5.2); at most 1 push nudge/day (`nudge_rules.kind = 'conflict'`), delivered to all the owner's devices (D-078), only
+  inside the owner's nudge windows (default 09:00–22:00, D-079, D-044), none in quiet hours or in the 15 min after
+  adhan (02 §7.1).
 - **Resolutions** (each a `core` command or agent tool, undoable): move a Dawwen item or plan block to a suggested
   free slot, drop/someday, split task, change theme-day placement, accept (all M3). **External calendars are
-  read-only (D-068):** Dawwen never moves or edits an event in the owner's Google/other calendars; a plan block it
-  moves lives in the separate "Dawwen" calendar. When both sides of a conflict are external events, the only
+  read-only by default (D-068, D-081):** Dawwen does not move or edit an event in the owner's Google/other calendars
+  unless that calendar has the per-calendar write opt-in (off by default, F4.6); a plan block it moves lives in the
+  separate "Dawwen" calendar. When both sides of a conflict are events of calendars without the opt-in, the only
   suggestions are "open in calendar" (deep link to the event in the provider's app/web) and accept; when one side is
-  a Dawwen item or plan block, the move suggestion targets that side only. **Delegate** (F8.3) ships in M4 (T8.2-14,
+  a Dawwen item or plan block, the move suggestion targets that side only. For an event of an opted-in calendar the
+  move suggestion may target it (T8.2-17); any move that would notify attendees is an `external` call and needs
+  confirmation every time (D-033, D-081). **Delegate** (F8.3) ships in M4 (T8.2-14,
   after T8.3-01); until then the `delegate` suggestion is hidden in the UI and `detect.conflicts` output with
   `action='delegate'` is mapped to `accept`-with-note ("ممكن تسلّمها لحد"). "Renegotiate deadline" drafts a WhatsApp
   message to the person (F9.5, `external`, always confirmed; M4, T8.2-09).
@@ -250,13 +259,13 @@ in one sentence, and offer one-tap resolutions.
 
 **Data.** Reads `items`, `plan_entries`, `plans`, `calendar_links`, `item_people`, `people`, `goals`, `seasons`,
 `theme_days`, `capacity_budgets`, `time_entries`, `calendar_overrides` (via `core/calendar`), `user_settings`.
-**(proposed → 02-architecture)** table `conflicts`: id, tenant_id, kind (`time_overlap`/`overload`/`deadline_cluster`/`person_double_booked`/
+Table `conflicts` (02 §2.13, §2.14.3): id, tenant_id, kind (`time_overlap`/`overload`/`deadline_cluster`/`person_double_booked`/
 `prayer_collision`/`theme_day`/`capacity_drift`/`attention`/`priority_clash`/`promise_clash`), severity
 (`info`/`warning`/`high`), workspace_ids uuid[], entity_refs jsonb (`[{type, id}]`), window_start, window_end,
 fingerprint text, explanation jsonb (`{ar, en}`), suggestions jsonb (`[{action, args}]`), status
 (`open`/`resolved`/`dismissed`/`snoozed`/`expired`), snoozed_until, source (`rule`/`llm`), ai_usage_id NULL,
 created_at, updated_at, deleted_at. Unique `(tenant_id, fingerprint)`. Synced (open + last 30 days). Also
-`nudge_rules.kind` enum value `conflict` **(proposed)**.
+`nudge_rules.kind` enum value `conflict` (02 §2.8).
 
 **AI.** Task key `detect.conflicts` (L2). Input (rendered by `core/conflicts/prompt.ts` in the 03-ai §5.3 handle
 line format; UUIDs are never shown to the model): `{window, workspaces[] (W<n>), people[] (P<n>), goals[] (G<n>),
@@ -268,7 +277,8 @@ suggestions[{action ∈ move|delegate|drop|split|renegotiate|accept, target: Han
 Validation (code): handles map to UUIDs through the per-request handle map; an unknown or out-of-context handle, or a
 handle of the wrong prefix for its slot, drops that conflict (logged as a hallucinated reference); hard-conflict
 entries must carry a `hard_ref` from the input, whose stored fingerprint is reused (otherwise dropped); max 10
-conflicts; a `move` suggestion whose target is an `E<n>` (external event) is dropped (D-068); the stored
+conflicts; a `move` suggestion whose target is an `E<n>` (external event) is dropped unless that event is flagged writable
+(its calendar has the per-calendar write opt-in, D-081; otherwise D-068); the stored
 `conflicts.entity_refs` holds the mapped `{type, id}` pairs, never handles. The handle prefixes `B`, `E`, `K` (and
 `I`, `D` as in E6) are to be registered in 03-ai §5.3 (not owned here).
 Routing: when any input item or promise has `provenance='external'` the call goes to ZDR endpoints only (D-027);
@@ -290,26 +300,30 @@ skipped, hard rules continue.
 
 **Acceptance criteria.**
 1. Given two events in different workspaces overlapping by ≥ 1 minute, when the scan runs, then one `time_overlap`
-   conflict with severity `high` exists, referencing both items, with an Arabic explanation.
+   conflict with severity `high` exists, referencing both items, with an Arabic explanation. (M3)
 2. Given the device is offline and the owner schedules a task overlapping an event, then an inline warning appears
-   within 200 ms, computed locally.
+   within 200 ms, computed locally. (M3)
 3. Given 4 P1 deadlines on Thursday from 3 workspaces, then exactly one `deadline_cluster` conflict is created
-   (not four), and re-running the scan does not duplicate it.
+   (not four), and re-running the scan does not duplicate it. (M3)
 4. Given a dismissed conflict, when the scan re-runs with unchanged inputs, then it stays dismissed; when one event
-   moves, a new conflict is raised.
-5. Given the `detect.conflicts` call fails on all models, then hard conflicts still appear with template explanations.
+   moves, a new conflict is raised. (M3)
+5. Given the `detect.conflicts` call fails on all models, then hard conflicts still appear with template explanations. (M3)
 6. Given a conflict suggestion "move to 12:30", when the owner taps it, then the item moves, the conflict becomes
-   `resolved`, and Undo restores both.
-7. No more than one conflict push per day; none outside the owner's nudge windows (D-044), inside quiet hours or
-   within 15 min after adhan.
+   `resolved`, and Undo restores both. (M3)
+7. No more than one conflict push per day, sent to all the owner's devices and cleared on the others when dismissed
+   on one (D-078); none outside the owner's nudge windows (default 09:00–22:00, D-079), inside quiet hours or
+   within 15 min after adhan. (M3)
 8. LLM output referencing a handle that is not in the request's handle map (or one of the wrong prefix) is dropped
    and logged, and no `conflicts` row ever stores a handle or a model-supplied UUID; on the eval set the
-   hallucinated-reference rate = 0 (exact) and soft-conflict precision / false-positive rate meet 03-ai §6.4.
-9. Given an overlap between two events that both come from an external calendar (F4.6), then no suggestion moves
-   or edits either event; the conflict offers only "open in calendar" and accept, and no write call to the
-   external calendar API is made (D-068).
+   hallucinated-reference rate = 0 (exact) and soft-conflict precision / false-positive rate meet 03-ai §6.4. (M3)
+9. Given an overlap between two events that both come from external calendars without the write opt-in (F4.6,
+   default), then no suggestion moves or edits either event; the conflict offers only "open in calendar" and accept,
+   and no write call to the external calendar API is made (D-068, D-081). (M3)
+9b. Given one of the two events belongs to a calendar with the write opt-in, a `move` suggestion for it is offered;
+   when the event has attendees, applying it is blocked until the owner confirms the exact change (D-033); with the
+   opt-in off the suggestion is never offered. (M3)
 10. Given the religious features are off (master switch, or the Jumu'ah switch for Friday), then H5 raises no
-    conflict for an event overlapping Friday Dhuhr.
+    conflict for an event overlapping Friday Dhuhr. (M3)
 
 **Tests.** Unit: each rule H1–H7 with table-driven fixtures (default Fri/Sat weekend and a non-default
 `weekend_days`, Jumu'ah, religious features on/off, DST, tz override, recurring events, all-day); resolution
@@ -351,6 +365,7 @@ T8.2-16; Ramadan-profile hours: with T7.2-06 — M6 for now, earlier if the Rama
 | T8.2-14 | "Delegate" resolution: suggestion → F8.3 delegate command (person picker, undoable), enable `action='delegate'` mapping, E2E | S | T8.2-05, T8.3-01 | M4 |
 | T8.2-15 | Ramadan-profile integration: H2 available minutes and H3/H5 windows from `core/ramadan/profile.ts`; extend rule tables. Ships with T7.2-06 (Ramadan-lite subset, D-040: moves earlier with it) | S | T8.2-02, T7.2-06 | M6 |
 | T8.2-16 | Desktop: conflict notification via Tauri notifications + tray badge (ships with F1.8) | S | T8.2-08, T1.8-05 | M5 |
+| T8.2-17 | External-event move for calendars with the per-calendar write opt-in (D-081): mark such `E<n>` events writable in the `detect.conflicts` context, allow the `move` suggestion for them, route the write through the F4.6 calendar command (attendee-notifying moves = `external`, confirmed every time), tests for opt-in on/off | S | T8.2-05, F4.6 | M3 |
 
 ---
 
@@ -390,7 +405,8 @@ date, follow-ups and a clear "who owes me what" view.
   respect_recipient_hours: true}`. Default `remind_owner`: at `expected_by` the owner gets a nudge
   ("حسن متأخر يوم في عرض السعر — أتابع معاه؟") with actions *Send follow-up* (draft → confirm → F9.5), *Extend*,
   *Mark done*. `draft_follow_up` pre-composes the message. The overdue nudge fires only inside the owner's nudge
-  windows (D-044); outside them it waits for the next window. **`auto_follow_up` is not available at launch**
+  windows (default 09:00–22:00 every day, D-079, D-044) and goes to all the owner's devices (dismissing on one
+  clears the others, D-078); outside the window it waits for the next window. **`auto_follow_up` is not available at launch**
   (D-033: external sends always need confirmation, no whitelists; revisited with audit data later). The enum value
   stays reserved in the schema; the UI does not offer it and the server rejects it.
 - Follow-up timing respects the recipient (`core/whatsapp/sendWindow`, T9.5-03): workdays per `weekend_days`
@@ -416,7 +432,7 @@ date, follow-ups and a clear "who owes me what" view.
 **Data.** `delegations` (all columns in 02 §2.10), `items` (`status='waiting'`, `due_date`), `item_people`
 (`assignee`/`waiting_on`/`requester`), `people`, `person_workspaces`, `reminders`, `notifications`,
 `nudge_rules` (`waiting_for_overdue`), `scheduled_runs`, `whatsapp_messages` (via `outbound_message_id`),
-`action_groups`/`action_log`. **(proposed → 02-architecture)** `delegations.status` gains no new value;
+`action_groups`/`action_log`. `delegations.status` gains no new value (02 §2.10 `delegations.last_reply`);
 `done_claimed` is represented as a `notifications` row with `related_entity` → delegation plus
 `delegations.last_reply jsonb {at, intent, snippet, wa_message_id}`.
 
@@ -445,22 +461,23 @@ reply snippet run on zero-data-retention endpoints only (D-027).
 
 **Acceptance criteria.**
 1. Given the capture "خلي حسن يجهز عرض السعر قبل الخميس" on a Sunday, then one task exists with assignee Hassan,
-   `status='waiting'`, a `pending` delegation with `expected_by` = Wednesday 23:59 Africa/Cairo.
+   `status='waiting'`, a `pending` delegation with `expected_by` = Wednesday 23:59 Africa/Cairo. (M4)
 2. Given "مستني رد مدام سارة على العقد", then a waiting-for item with `channel='in_person'` exists and no outbound
-   message is created.
+   message is created. (M4)
 3. Given a pending delegation reaches `expected_by`, then the status becomes `overdue` and exactly one owner nudge
-   is sent (respecting quiet hours), with Follow-up / Extend / Done actions.
+   is sent to all the owner's devices (respecting quiet hours and the nudge window, default 09:00–22:00, D-078,
+   D-079), with Follow-up / Extend / Done actions; dismissing it on one device clears it on the others. (M4)
 4. Given the owner taps Follow-up, then a preview with exact text and recipient is shown; nothing is sent until
-   confirmed; after sending, `last_follow_up_at` and `outbound_message_id` are set.
+   confirmed; after sending, `last_follow_up_at` and `outbound_message_id` are set. (M4)
 5. Given a WhatsApp reply "خلصت" to the delegation message, then the owner gets a "أقفلها؟" suggestion and the
-   item is not completed until he confirms.
-6. Given "تمام يا فندم", the delegation becomes `acknowledged` automatically and the owner is not notified.
-7. The waiting-for view lists items grouped by person sorted by days waiting; works offline; RTL correct.
-8. `auto_follow_up` cannot be selected in any client, and an API/sync command setting it is rejected (D-033).
+   item is not completed until he confirms. (M4)
+6. Given "تمام يا فندم", the delegation becomes `acknowledged` automatically and the owner is not notified. (M4)
+7. The waiting-for view lists items grouped by person sorted by days waiting; works offline; RTL correct. (M4)
+8. `auto_follow_up` cannot be selected in any client, and an API/sync command setting it is rejected (D-033). (M4)
 9. Given extraction names a delegate who is not in `people`, then no `people` row and no delegation exist until the
-   owner taps "create" or "merge" (D-050).
+   owner taps "create" or "merge" (D-050). (M4)
 10. Given a delegate is erased, then no message text, reply snippet or contact row of theirs remains, and the
-    owner's items that mentioned them show the redaction marker (D-053).
+    owner's items that mentioned them show the redaction marker (D-053). (M4)
 
 **Tests.** Unit: state machine, default `expected_by` (workdays from `weekend_days`, default and non-default), recipient-hours window (Jumu'ah,
 Ramadan), reply-matching heuristics. Integration: scheduler overdue transition, nudge dedupe, reply → intent →
@@ -545,8 +562,11 @@ person filed into the right workspace, optionally sent to each attendee.
   works without unlocking. Returning to the live screen requires unlock.
 - **Stop:** saves locally; upload via multipart (> 8 MB, 02 §3.5) with resume; `meetings.status='processing'`.
   Offline: everything waits in the upload queue; the meeting shows "هيتعالج لما النت يرجع".
-- **Pipeline:** `normalize` (chunks ≤ 10 min, 1 s overlap) → `stt.diarize` per chunk → stitcher links speakers across
-  chunks (03-ai §3.5) → **deterministic cleanup** (the `text.cleanup` `greedy` fallback rules of F2.2: filler list,
+- **Pipeline:** `normalize` (chunks **≤ 300 s, 15 s overlap**, cut at silences; the one meeting chunking spec is 03-ai §3.3
+  meeting variant) → `stt.diarize` per chunk, **sequentially**, each call carrying the speaker roster so far and 60 s of
+  labelled context → stitcher links speakers across chunks through the 15 s overlap (03-ai §3.3, §3.5). A 300 s chunk
+  is about 4k output tokens of segment JSON (300 s × 2.2 words/s × 2.5 tokens × 2.5 for the JSON), inside the 6k output cap
+  of the `stt.diarize` row in 03-ai §5.5; a 10-minute chunk would not fit, and a 1 s overlap cannot link speakers → **deterministic cleanup** (the `text.cleanup` `greedy` fallback rules of F2.2: filler list,
   punctuation, digit normalization; no LLM call), applied per segment so every segment keeps its id and `S<n>`
   label and gets its own clean↔raw offset map (03-ai §3.7) → **speaker mapping** step → `summarize.meeting` →
   proposed items. The LLM `text.cleanup` task is not run on meetings: a 10–60 min transcript (≈ 15–40k tokens) is
@@ -569,7 +589,9 @@ person filed into the right workspace, optionally sent to each attendee.
   "الاجتماع جاهز للمراجعة — «<title>»" (class `system`, F3.7 class 4: the result of a recording the owner started,
   pushed under the system rule "items need review"; outside the nudge budget, counted against
   `system_push_max_per_day`; dedupe key `meeting_ready:<meeting_id>`) deep-links to the review screen. It is also
-  this capture's confirmation push required by D-044 (no second "captured" push for a meeting). F3.7's class
+  this capture's confirmation push required by D-044 (no second "captured" push for a meeting). As a capture
+  confirmation it goes only to the capturing device (D-078); on a heavy push day it follows the batching rule (D-077,
+  F3.7) and is otherwise shown in-app. F3.7's class
   table should list it under class 4 (not owned here). No separate reminder nudge: if the
   meeting still has `needs_review` items 24 h after `ready`, it is listed in the next close-the-day ritual (F5.3)
   and morning brief (F5.2) under "مراجعات مستنية" until reviewed or all items rejected.
@@ -584,14 +606,26 @@ person filed into the right workspace, optionally sent to each attendee.
   "send all" that confirms several calls. The final **ابعت** button only dispatches the rows already confirmed. Sends
   are never automatic. This is the per-call reading of 02 §9.3.1 ("confirmations are per call; approve-all only for
   T1"); 02 §9.3.1 should state the per-row rule normatively (not owned here).
+- **Share as text (owner-initiated, no WhatsApp channel needed).** The meeting page header menu and each action-item,
+  decision and follow-up row have a "مشاركة / Share as text" action. It renders plain text in the UI language (ar or en;
+  names, numbers and English runs wrapped in FSI/PDI isolates so mixed-direction text stays correct in the receiving
+  app): for the meeting, title, date, attendees, summary bullets, decisions and action items grouped per person (with
+  due dates); for a row, that one decision or action item with its owner and due date. The owner sees the final text in
+  an editable preview before sharing, then it goes to the OS share sheet or the clipboard (desktop and web: copy,
+  Web Share API where available). This is not an external send by Dawwen (no recipient is chosen or contacted by
+  Dawwen, nothing goes through Dawwen servers, same principle as D-049), so it needs no D-033 confirmation and no
+  WhatsApp channel. Source quotes and audio timestamps are not included unless the owner turns on "include quotes".
+  Items from external provenance (meeting audio) carry no extra warning: the preview is the control. The action is
+  available for `needs_review` rows too (the text is marked "مقترح"). It is the fallback of "Send to attendees" when
+  no WhatsApp channel is connected, and sharing never marks anything as sent or delegated.
 - **Agent:** "إيه اللي اتقرر في اجتماع النور امبارح؟" answered from `meetings.summary` + decision items (F3.5).
 - Mark hints and calendar title are passed to `summarize.meeting` as context.
 - **Audio retention (D-046).** Meeting audio follows the raw-audio rule: deleted 30 days after the meeting reaches
   `ready` (per-workspace setting); transcript, summary and items stay. After deletion the quote rows keep their text
-  and the play button is replaced by "الصوت اتمسح بعد 30 يوم". There is **no pin** for meeting audio: 02 has no
-  capture pin (the only pin is `reviews.pinned_at`, future letters, D-046), and keeping other people's voices past
-  the retention window would need its own retention-matrix row and decision. The per-workspace `audio_days`
-  setting is the only way to keep meeting audio longer.
+  and the play button is replaced by "الصوت اتمسح بعد 30 يوم". **Meeting audio cannot be pinned (D-089):** 02 has no
+  capture pin (the only pin is `reviews.pinned_at`, future letters, D-046), and meeting audio follows the 30-day
+  rule. Transcript, decisions and action items are kept. The per-workspace `audio_days` setting is the only way to
+  keep meeting audio longer.
 
 **Data.** `meetings` (status flow `recording → processing → ready`), `meeting_people`, `captures`
 (`source='meeting'`), `transcripts` (segments with speaker labels), `extractions`/`extraction_items`
@@ -603,7 +637,7 @@ smallint` (server-written by `meeting.start`, D-054), `capture_prefs.meeting_rec
 (`{acknowledged_at, notice_version}` or NULL, client-writable, synced), `meetings.status` value `failed`. No new
 column: the located quote of a meeting row is stored by code inside the existing server-owned
 `extraction_items.resolved` jsonb as `quote: {segment_id, start, end, audio_ms: [start, end] | null}` (offsets in the
-stitched clean transcript, set after locating `source_quote`); no `extraction_items.quote_range` column is proposed.
+stitched clean transcript, set after locating `source_quote`); no `extraction_items.quote_range` column is added.
 The review screen needs it offline, so the `extraction_items` lean sync projection (02 §2.13) must carry
 `resolved.quote` (offsets only, structural, no text); note for the 02 owner: document the `resolved.quote` shape in
 §2.5 and add it to the §2.13 projection (no DDL, so the M0 freeze and the T0.7-06 expand-only check are unaffected).
@@ -658,31 +692,32 @@ per-call cap from 03-ai §5.5 (120k in); meetings > cap are summarized per chunk
 
 **Acceptance criteria.**
 1. Given a 45-minute meeting recorded offline, when connectivity returns, then the upload resumes from the last
-   completed part and the meeting reaches `ready` with no audio loss (checksums match).
+   completed part and the meeting reaches `ready` with no audio loss (checksums match). (M4)
 2. Given the phone screen locks during recording on iOS and Android, the recording continues and the final duration
-   equals wall-clock time ±2 s.
+   equals wall-clock time ±2 s. (M4)
 3. Given the transcript contains "يا محمود", the speaker map suggests Mahmoud for that speaker, but does not apply it
-   until the owner taps.
+   until the owner taps. (M4)
 4. Given the summary proposes 3 decisions and 5 action items, all are `needs_review`, linked by `meeting_id`, and
-   "Confirm all" files them in one action group that a single Undo reverts.
+   "Confirm all" files them in one action group that a single Undo reverts. (M4)
 5. Given "send to attendees" with 3 recipients, all rows start unchecked; no message is sent for a row until that
    row (showing name, number, exact text and source quote) is checked, each checked row records its own
    confirmation for its own tool call, there is no control that checks or confirms several rows at once, and
-   unchecked recipients receive nothing.
+   unchecked recipients receive nothing. (M4)
 6. Given `summarize.meeting` fails permanently, the transcript and audio remain accessible and the meeting shows
-   Retry.
-7. Meeting eval (03-ai §6.2 meetings row, §6.4): **report-only (M4)** on the 10-meeting slice: DER, decision
+   Retry. (M4)
+7. Meeting eval, M4 part (03-ai §6.2 meetings row, §6.4): **report-only** on the 10-meeting slice: DER, decision
    recall and action-item attribution are printed against the §6.4 floors (recall ≥ 0.80, attribution ≥ 0.85,
-   DER ≤ 0.25) and do not gate M4; **floor (M5)** on the 15-meeting slice: decision recall and attribution gate on
-   the pessimistic (one-sided) bound once decisions / action items each reach N ≥ 50, DER stays report-only.
-   **Exact from M4:** the **hallucinated-reference rate = 0** (no `items`, `item_people` or `delegations` row from a
-   meeting references a person or workspace that was not in the request's handle map) and grounding = 100 %; the
-   quote locate rate is reported.
+   DER ≤ 0.25) and do not gate M4. **Exact from M4:** the **hallucinated-reference rate = 0** (no `items`,
+   `item_people` or `delegations` row from a meeting references a person or workspace that was not in the request's
+   handle map) and grounding = 100 %; the quote locate rate is reported. (M4)
+7b. Meeting eval, M5 part: **floor** on the 15-meeting slice: decision recall and attribution gate on the
+   pessimistic (one-sided) bound once decisions / action items each reach N ≥ 50; DER stays report-only. (M5)
 8. Given a meeting reaches `ready`, exactly one "الاجتماع جاهز للمراجعة" notification with `class='system'` is created
-   (re-processing does not create a second) and the daily nudge budget is unchanged; given it is still unreviewed
-   after 24 h, it appears in the next close-day/brief and no extra push is sent.
+   (re-processing does not create a second) and the daily nudge budget is unchanged; the push goes only to the
+   capturing device (D-078) and on a heavy push day it is batched or shown in-app (D-077); given it is still
+   unreviewed after 24 h, it appears in the next close-day/brief and no extra push is sent. (M4)
 9. Given **Confirm all** with ≥ 1 action item assigned to another attendee and a connected channel, the inline
-   send-to-attendees offer appears on the same screen; with no such item or no channel it does not.
+   send-to-attendees offer appears on the same screen; with no such item or no channel it does not. (M4)
 10. Given `capture_prefs.meeting_recording_notice` is null, when the owner starts his first meeting, then the
     one-time warning with the legal note is shown and no `meetings`/`captures` row or audio exists until he taps
     "فهمت" (which stores `{acknowledged_at, notice_version}` and writes one `meeting.recording_notice_acknowledged`
@@ -690,23 +725,36 @@ per-call cap from 03-ai §5.5 (120k in); meetings > cap are summarized per chunk
     row has `notice_version` equal to the acknowledged `notice_version`, written by the server (D-054). Given an
     acknowledgement older than the current notice version, recording still starts and the sheet is shown once
     afterwards. A hands-free start before any acknowledgement records nothing, and `meeting.start` sent by a client
-    without an acknowledgement is rejected by the server.
+    without an acknowledgement is rejected by the server. (M4)
 11. Given a meeting reached `ready` more than 30 days ago (default retention), its audio objects
-    are deleted while transcript, summary and items remain, and quote rows show the "audio deleted" state (D-046).
+    are deleted while transcript, summary and items remain, and quote rows show the "audio deleted" state (D-046). (M4)
 12. Every `stt.diarize` and `summarize.meeting` call for a meeting (and `text.cleanup`, only if the T8.4-13 eval
     variant is ever adopted) is sent with ZDR routing, and the default pipeline makes no `text.cleanup` LLM call; a test
     with a non-ZDR model configured for `summarize.meeting` fails closed (meeting `failed` with a configuration
-    reason) instead of sending (D-027).
+    reason) instead of sending (D-027). (M4)
 13. Given the phone, the meeting can be started from the record button's long-press menu (**اجتماع**), from the
     calendar-meeting card on Today and from a workspace page, and each opens `dawwen://meeting/new` (the workspace
-    entry pre-fills that workspace).
+    entry pre-fills that workspace). (M4)
+14. Given a meeting's audio, there is no pin action in any client and no API/sync command that keeps it past
+    `audio_days`; transcript, decisions and action items remain after the audio is deleted (D-089). (M4)
+15. Given a ready meeting, the "Share as text" action is available on the meeting page and on each decision, action-item
+    and follow-up row with no WhatsApp channel connected; it shows the exact plain text (FSI/PDI-isolated, in the UI
+    language) in a preview, nothing is sent until the owner picks a target in the OS share sheet (or copy), no
+    `external` tool call, `delegations` row or message log is created, and no request to Dawwen servers carries the
+    text. (M4)
+16. Given a share of a meeting that contains `provenance='external'` items, no extra confirmation or warning is shown
+    beyond the preview, quotes are omitted by default, and cancelling the share sheet leaves no state change. (M4)
+17. Meeting chunking (03-ai §3.3 meeting variant): given a 45-minute recording, every `stt.diarize` chunk is at most
+    300 s with an overlap of at least 15 s, chunks run sequentially (chunk n+1 starts after n) with the roster and
+    60 s of labelled context; a test fails if any chunk exceeds 300 s or the overlap is under 15 s, and if any call's
+    output exceeds the `stt.diarize` cap of 03-ai §5.5 (6k). (M4)
 
 **Tests.** Unit: speaker stitcher mapping, marks → context, MeetingSummary → item mapping (handle → UUID, unknown
 handle → null + metric, quote location exact/fuzzy/not-found, assignee resolution order), one-time recording
 notice (first start shows it, later starts do not, a `notice_version` bump re-shows once without blocking,
 `meeting.start` copies `notice_version` and refuses only when the acknowledgement is null), MeetingSummary schema
 uses `WhenSpecWire` (depth ≤ 5 lint) and `fromWire` mapping, per-segment deterministic cleanup keeps segment ids and
-`S<n>` labels, send-to-attendees per-row
+`S<n>` labels, chunk planner (≤ 300 s, ≥ 15 s overlap, sequential, roster passed), share-as-text renderer (FSI/PDI isolation, ar/en, no network), send-to-attendees per-row
 confirmation (no pre-check, no select-all, one confirmation record per call), ZDR routing guard,
 retention sweep (no pin path), erasure cascade. Integration: full pipeline
 on 3 fixture recordings (fake STT + fake LLM) incl. chunk boundaries and retries. Eval: meeting set (10 Egyptian
@@ -722,8 +770,7 @@ processor list, T0.10-01 (`retention.apply`, raw-audio rule D-046).
 
 **Milestone.** M4.
 
-**Open questions.** None decided here. Recording consent: D-054 (replaces O-E8-01). Proposed for the owner (not
-resolved here): whether meeting audio may ever be pinned past `audio_days`; until answered, there is no pin.
+**Open questions.** None. Recording consent: D-054 (replaces O-E8-01). Meeting-audio pinning: not allowed, D-089.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -734,7 +781,7 @@ resolved here): whether meeting audio may ever be pinned past `audio_days`; unti
 | T8.4-02 | `core/meetings` commands: start (refuses only when `capture_prefs.meeting_recording_notice` is null; server copies its `notice_version` into `meetings.notice_version`)/stop/attach-calendar/set-speaker-map/confirm-items (one action group; rows with an unlocated quote excluded from Confirm all); erasure cascade (D-053) | M | T8.4-01 | M4 |
 | T8.4-03 | Native recorder (iOS/Android): long recording, segments on interruption, crash recovery, foreground notification / lock-screen controls without meeting data (D-045) | L | T8.4-15, F1.1, T8.4-02 | M4 |
 | T8.4-04 | Web + desktop recorder: MediaRecorder long-form, OPFS chunk flush, wake lock, tab-close guard (Tauri + browser) | M | F1.1, F1.2, T8.4-02 | M4 |
-| T8.4-05 | Pipeline: `stt.diarize` stage (ZDR-only routing, fail closed, D-027), cross-chunk speaker stitcher, vocative-based suggestions, per-segment deterministic cleanup (`greedy` F2.2 rules, no LLM; keeps segment ids and `S<n>`, per-segment clean↔raw offset map, 03-ai §3.7) | L | T2.1-96, T2.1-93, T8.4-17 | M4 |
+| T8.4-05 | Pipeline: `normalize` chunks ≤ 300 s with 15 s overlap, sequential with roster and 60 s context (03-ai §3.3 meeting variant), `stt.diarize` stage (ZDR-only routing, fail closed, D-027), cross-chunk speaker stitcher, vocative-based suggestions, per-segment deterministic cleanup (`greedy` F2.2 rules, no LLM; keeps segment ids and `S<n>`, per-segment clean↔raw offset map, 03-ai §3.7) | L | T2.1-96, T2.1-93, T8.4-17 | M4 |
 | T8.4-06 | `summarize.meeting` stage: handle context block (`S<n>`, `P<n>`, `W<n>`), prompt v1, MeetingSummary schema (`source_quote`, handles, `when: WhenSpecWire.nullable()` mapped by `fromWire`, depth ≤ 5), quote locator (located range stored as `extraction_items.resolved.quote`) over the stitched transcript (03-ai §5.3 rule 2, §3.7 timestamps), handle → UUID mapping + speaker_map assignee resolution + hallucinated-reference metric, per-chunk summarize + merge for long meetings, item proposals (needs_review, provenance external) | M | T8.4-05, T0.9-92, T2.4-90 | M4 |
 | T8.4-07 | UI (iOS/Android/web/desktop): entry points (record long-press **اجتماع**, Today calendar-meeting card, workspace page action, event detail) registering route `meeting` (`dawwen://meeting/new`), start sheet (workspace, attendees; no consent step, D-054), one-time recording-notice sheet + Settings → Meetings warning with the legal note and processor-list link, live screen (timer, level, Mark, captions), processing state | M | T8.4-03, T8.4-04, T0.10-10 | M4 |
 | T8.4-08 | UI: speaker mapping screen with sample clips, review screen (decisions/actions/follow-ups, quote playback, Confirm all) | L | T8.4-06 | M4 |
@@ -747,7 +794,9 @@ resolved here): whether meeting audio may ever be pinned past `audio_days`; unti
 | T8.4-19 | Meeting eval set, M5 slice: +5 meetings (15 total) + **floor gate** on the one-sided pessimistic bound for decision recall and attribution (active once each reaches N ≥ 50; DER stays report-only), per 03-ai §6.2/§6.4 | M | T8.4-13 | M5 |
 | T8.4-14 | Docs: user help "Meeting mode" (ar/en, incl. the owner's consent responsibility per D-054, the legal note from T0.10-10, audio retention) and pipeline/architecture note | S | T8.4-08, T0.10-10 | M4 |
 | T8.4-17 | Spike: confirm ZDR / no-retention / no-training terms for every diarization and STT candidate and for the `summarize.meeting` model chain (OpenRouter `has_zdr`, dedicated STT providers' terms) (verify); output: allowed-provider list for meeting tasks (D-027) | S | T2.1-93 | M3 |
-| T8.4-18 | Meeting audio retention: 30-day post-`ready` deletion via `retention.apply` (T0.10-01, audio tombstone; no pin for meeting audio), "audio deleted" quote state (D-046) | S | T8.4-06, T0.10-01 | M4 |
+| T8.4-18 | Meeting audio retention: 30-day post-`ready` deletion via `retention.apply` (T0.10-01, audio tombstone; no pin for meeting audio, D-089), "audio deleted" quote state (D-046) | S | T8.4-06, T0.10-01 | M4 |
+| T8.4-20 | Share as text for the meeting summary (page header menu): renderer (plain text, ar/en, FSI/PDI isolation, per-person grouping, optional quotes), editable preview, OS share sheet / clipboard / Web Share, no server call, tests for AC15/AC16 | S | T8.4-08 | M4 |
+| T8.4-21 | Share as text for decision, action-item and follow-up rows (row menu) reusing the T8.4-20 renderer; "مقترح" marker for `needs_review` rows; fallback entry in the send-to-attendees offer when no channel is connected | S | T8.4-20 | M4 |
 
 ---
 
@@ -797,11 +846,11 @@ goals, so the owner notices a slipping business before it becomes a crisis.
 - **Offline:** stored pulses are synced; viewing works offline; generation is server-side.
 
 **Data.** Reads `items`, `delegations`, `time_entries`, `capacity_budgets`, `goals`, `seasons`, `projects`,
-`captures`, `conflicts`, `plans`. **(proposed → 02-architecture)** table `workspace_pulses`: id, tenant_id,
+`captures`, `conflicts`, `plans`. Table `workspace_pulses` (02 §2.13, §2.14.3): id, tenant_id,
 workspace_id, period_start date, period_end date, metrics jsonb (versioned `{v, ...}`), status (`green`/`amber`/`red`),
 reasons jsonb (rule ids that fired), narrative jsonb (`{lang, bullets[], focus}`) NULL, narrative_state
 (`pending`/`ready`/`failed`/`skipped`), ai_usage_id NULL, created_at. Unique `(tenant_id, workspace_id, period_start)`.
-Synced (last 26 weeks). `workspaces` gains **(proposed)** `pulse_enabled bool default true` (false for personal).
+Synced (last 26 weeks). `workspaces.pulse_enabled bool default true` (false for personal; 02 §2.3).
 
 **AI.** `pulse.business` (L3, batchable). Input: `{workspace{name, kind}, metrics, prev_metrics, status, reasons,
 top_overdue[≤5 titles], lang}` — no people phone numbers, titles only (03-ai §7.4). `top_overdue` takes titles only
@@ -822,19 +871,19 @@ UI shows metric tiles + rule reasons rendered from i18n templates. Budget degrad
 
 **Acceptance criteria.**
 1. Given fixture data where overdue grew from 3 to 9, then the workspace pulse is `amber` or `red` per the default
-   rules and `reasons` contains the overdue rule id.
+   rules and `reasons` contains the overdue rule id. (M3)
 2. Given the narrative mentions a number not present in the metrics input, the narrative is rejected and repaired
-   or falls back to templates (T6.1-08 free-digit check).
+   or falls back to templates (T6.1-08 free-digit check). (M3)
 3. Given the eve of the first workday per `weekend_days` at the configured time (default Saturday 20:00
    Africa/Cairo), then one pulse per enabled workspace exists for the just-ended week, with metrics available even if
-   the narrative is pending. With `weekend_days={5}` (Friday only) the same run fires Friday 20:00.
-4. Given the device is offline, stored pulses and sparklines render.
-5. Tapping a metric tile opens the filtered list whose count equals the tile value.
-6. "اتكلم عنها" opens an agent conversation with `workspace_id` set and the pulse in the first context message.
+   the narrative is pending. With `weekend_days={5}` (Friday only) the same run fires Friday 20:00. (M3)
+4. Given the device is offline, stored pulses and sparklines render. (M3)
+5. Tapping a metric tile opens the filtered list whose count equals the tile value. (M3)
+6. "اتكلم عنها" opens an agent conversation with `workspace_id` set and the pulse in the first context message. (M3)
 7. Given `review.weekly.prepare` runs, then the stored `WeekPack.pulses[]` holds one entry per enabled workspace for
-   the current week (`period_start` = this week's first day), never the previous week's pulse.
+   the current week (`period_start` = this week's first day), never the previous week's pulse. (M3)
 8. Given an overdue item with `provenance='external'` in a workspace, its count is in the metrics but its title is
-   absent from the `pulse.business` request body (D-027), and no metric reads data outside Dawwen (D-070).
+   absent from the `pulse.business` request body (D-027), and no metric reads data outside Dawwen (D-070). (M3)
 
 **Tests.** Unit: metric computations and threshold rules (holiday/Ramadan scaling, new workspace); schedule
 computation for default and non-default `weekend_days`/`week_start`. Integration: both scheduled runs (review-prepare
@@ -876,5 +925,9 @@ F5.4, F3.1, F0.8 (budget degrade). **Needs from E6 (not owned here):** F6.1 `Wee
 |---|---|---|
 | O-E8-01 | D-054 | Recording consent is the owner's responsibility: one-time warning with the legal note (Settings → Meetings, shown once at first meeting start), no per-meeting consent step; the acknowledgement is `capture_prefs.meeting_recording_notice {acknowledged_at, notice_version}` and `meetings.notice_version` is the server-written audit copy of the notice version in force (02 §2.10/§2.14.2; F8.4, T8.4-01/02/07/14). |
 | O-E8-02 | D-070 | Pulse uses Dawwen data first; manual KPIs later (T8.5-13); integrations out of scope (F8.5). |
+
+| (review r2) | D-089 | Meeting audio cannot be pinned; it follows the 30-day audio rule; transcript, decisions and action items are kept (F8.4 "Audio retention", T8.4-18). |
+| (review r2) | D-077, D-078, D-079 | Push budget on heavy days, all-device nudges, default nudge window 09:00–22:00 (E8 cross-cutting "Notifications", F8.2, F8.3, F8.4 ready push). |
+| (review r2) | D-081 | Per-calendar write opt-in for external calendars: conflict `move` for those events only (F8.2, T8.2-17). |
 
 No open questions remain in E8.

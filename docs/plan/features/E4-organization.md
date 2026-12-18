@@ -21,8 +21,10 @@ Epic-wide rules (apply to every feature below, not repeated per feature):
   conversational text (prompts, toasts, empty states, agent replies), clear MSA for precise labels and settings
   (status/priority chips, filter names, settings rows). Fonts IBM Plex Sans Arabic / IBM Plex Sans (D-060, F0.2).
 - **Notifications.** Push content is full by default with a setting for minimal content (D-043); volume is moderate
-  — about 12 pushes/day, a confirmation push per capture, nudges only inside the owner's windows (D-044); class caps
-  and counting are owned by F3.7, the delivery engine by F4.3.
+  — about 12 pushes/day, a confirmation push per capture to the capturing device only (batched into one "N more saved"
+  on heavy days, none for WhatsApp captures), reminders and rituals always reserved, nudges only inside the owner's
+  window (default 09:00–22:00 daily), reminders/rituals/nudges to all devices with cross-device clear (D-044, D-076,
+  D-077, D-078, D-079); class caps and counting are owned by F3.7, the delivery engine by F4.3.
 - **App lock** (D-045, F0.4): on by default after 5 min in background. E4 screens that show data sit behind it;
   capture entry points (record button overlay, capture shortcuts, lock-screen recording, D-067) work without unlock
   and show no data.
@@ -39,9 +41,9 @@ Epic-wide rules (apply to every feature below, not repeated per feature):
   and `calendars.is_dawwen_target` (renamed from E4's `is_dawwen`; F4.6, 02 §2.10, `T4.6-02`), with the cycle-3
   owner `user_id` and `in_window` columns (02 §2.1, §2.13); `user_settings.shell_prefs` (F4.7, 02 §2.14.2). The
   full column lists of `item_occurrence_overrides`, `calendar_events` and `saved_views` stay in this file (02 §2.14.3
-  accepts them "as specified there"). **One pending proposal:** `calendar_events.organizer_is_self` (F4.6 Behavior 4,
-  for the D-073 taint rule) — the 02 owner adds it to the §2.14.4 Pending list / §2.14.3; it is marked *Proposed*
-  where used until then.
+  accepts them "as specified there"). `calendar_events.organizer_is_self` (F4.6 Behavior 4, for the D-073 taint rule)
+  is merged too ([02 §2.10](../02-architecture.md#210-meetings-delegation-external-channels) and §2.14.3, task
+  `T4.6-02`). No E4 schema item is pending.
 - **Time zones.** One rule (F4.1 Behavior 2): instants in UTC; all resolution and display in
   `user_settings.timezone`; `workspaces.timezone` only for recipient-facing times and send windows.
 - **Outbound HTTP.** Any server-side request to a user- or client-supplied URL (CalDAV, Web Push endpoints) goes
@@ -222,7 +224,7 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 
    | Value | ar label (MSA) | Egyptian (voice / conversational) | en |
    |---|---|---|---|
-   | `inbox` | الوارد | الوارد | Inbox |
+   | `inbox` | مش متصنّف | لسه مش متصنّف | Unfiled |
    | `todo` | للتنفيذ | هعملها | To do |
    | `in_progress` | قيد التنفيذ | شغال فيها | In progress |
    | `waiting` | بانتظار شخص | مستني حد | Waiting |
@@ -230,6 +232,11 @@ tags, with Egyptian wording, so filing and planning have stable structure.
    | `cancelled` | ملغاة | اتلغت | Cancelled |
    | `someday` | لاحقاً | بعدين | Someday |
 
+   **Terminology rule (one word per concept).** "الوارد / Inbox" names only the tab and screen (F4.7); the `inbox`
+   status is the **untriaged** state and is labelled **مش متصنّف / Unfiled** everywhere it is shown as a chip, a filter or a
+   group header — the same word as the Inbox → Unfiled segment. Spoken, car-mode and push copy says "الوارد"
+   for the tab ("هتلاقيه في الوارد") and never "الإنبوكس". The terms are listed in the `T0.3-10` glossary and a catalog
+   lint fails on "الوارد"/"Inbox" used as a status label or on "الإنبوكس" in any catalog string (`T4.2-12`).
    Transitions are a table in `core` (`core/items/statusMachine.ts`); any open state → `done`/`cancelled`/`someday`
    allowed; `done` → `todo` (reopen) clears `completed_at`; entering `done` sets `completed_at` (server time on apply,
    client time shown until sync). Entering `waiting` prompts for the person (optional) and hands over to F8.3 when
@@ -248,10 +255,83 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 7. **Inline editing everywhere.** Item rows and the detail screen expose status, priority, project, tags and parent as
    chips with quick menus; mobile long-press menu, web/desktop right-click and shortcuts (`1–4` priority, `s` status,
    `p` project, `t` tag).
+8. **Item detail screen (`dawwen://i/:itemId`, the most-used surface; single owner F4.2).** One screen for every item
+   type; no other feature builds its own detail layout, it registers a **section** instead.
+   - **Container.** Phone: a full-height sheet over the current route (drag handle, swipe-down or back closes, the
+     list behind keeps its scroll position); a cold deep link opens it over Today. Web/desktop ≥ 1024 px: the
+     inline-end **side panel** of the F4.5 split pane (stays open while `j/k` moves the selection, `Esc` closes);
+     768–1023 px: the same panel as an overlay 420 px wide; < 768 px: the phone sheet. Back returns along the path
+     taken (F4.7 Behavior 2); a deleted item shows "اتمسحت" with the Recently deleted link.
+   - **Section registry.** `registerItemDetailSection({id, owner, order, types, milestone, visible(item, ctx),
+     collapsedByDefault, render})` (`T4.2-16`, same pattern as `registerTodayCard`). Order is fixed by `order` (a CI
+     test fails on a duplicate order, an unregistered owner, or a section rendered outside the table); a section
+     with no data is hidden, never shown empty, unless marked "always" below. A feature that ships later registers
+     its row when it lands and must not add UI elsewhere on the screen.
+
+     | Order | Section (id) | Owner | Types | Notes |
+     |---|---|---|---|---|
+     | 100 | Header (`header`) | F4.2 | all | Complete/reopen checkbox (tasks and follow-ups only), **title** (inline edit), type icon, workspace colour bar, "اتمسحت"/offline banners |
+     | 200 | Chips (`chips`) | F4.2 | all | Status, priority, project, tags, parent (Behavior 7); always |
+     | 300 | When (`when`) | F4.3 (rows), F5.5, F6.5 | task, follow-up, event | Due, reminder, scheduled-for, **recurrence** ("متكرر / Recurring" row, F4.3), estimate and energy chip (F5.5 `T5.5-05`); always for tasks |
+     | 400 | Body (`body`) | F4.2 | all | **Body** with inline editing and the tappable checklist (below); always |
+     | 500 | Subtasks (`subtasks`) | F4.2 | task, follow-up | Progress, add-subtask row (Behavior 6) |
+     | 600 | People (`people`) | F4.4, F8.3 | all | Linked people; **delegation / waiting-for** row and "مستني حد" state (F8.3) |
+     | 700 | Attachments & audio (`attachments`) | F4.2 | all | Below |
+     | 800 | Why (`why`) | F7.1, F2.7 | all | Why-chain breadcrumb (F7.1 `T7.1-11`) and the "ليه؟" entry (F2.7, `?panel=why`) |
+     | 900 | Time (`time`) | F6.5 | task, follow-up | Timer start/stop and logged time |
+     | 1000 | Source (`provenance`) | F2.3 | pipeline-filed items | "من ملاحظة صوتية 10:42", play the source quote span, view transcript (`T2.3-09`) |
+     | 1100 | Activity (`activity`) | F3.4 | all | Collapsed; last changes and undo |
+
+   - **Inline editing, no edit mode.** Title and body are edited in place. Each paragraph (title; every body line or
+     block) gets its own direction from its first strong character (`dir="auto"` on web, per-block
+     `writingDirection` on native, `T4.2-15` spike), so an Arabic title over an English paragraph both align correctly;
+     the caret moves logically (arrow keys follow visual order within a run, `Home`/`End` go to the paragraph's start
+     and end), mixed runs (numbers, English words inside Arabic) are isolated so they do not reorder punctuation,
+     and Western digits stay as typed (D-062). **Autosave:** every change is saved locally within 800 ms of the last
+     keystroke and on blur, offline-safe, with no Save button; typed text survives an app kill. Undo granularity:
+     one action group per continuous edit session (a pause of 5 s or a focus change closes it), so one undo reverts
+     the last burst, never a single character; the first manual edit of `title` or `body` writes its
+     `item_field_locks` row and, if the field was in `tainted_fields` (02 §2.4), clears it and removes the
+     "النص ده جه من برّه" banner. Concurrent edits of the same field on two devices follow the item merge policy of 02 §3.4 (`T4.2-17` confirms
+     it covers `body` and, if it is last-writer-wins, the losing text is kept in `action_log` and offered through undo). `Enter` in the title moves to the body.
+   - **Body checklist = one list model.** A body line `- [ ] …` / `- [x] …` (the F2.5 shopping-list format,
+     `T2.5-02`) renders as a **tappable checkbox row**: tap or `Space` toggles that line only, writing the Markdown
+     `x` back through one `toggleChecklistLine(item_id, line_index)` command (coalesced and undoable), rows can be
+     dragged to reorder, `Enter` at the end of a checkbox row starts the next one and `Backspace` on an empty one
+     leaves the list. Checking the last open line shows "خلّصت كل البنود — أقفل المهمة؟" (a prompt, never an
+     automatic completion). The checklist's overflow menu has **"حوّلها لمهام فرعية / Convert to subtasks"**: every
+     line becomes a subtask under this item (checked lines become `done`; depth rule and inheritance of
+     Behavior 6; a count preview "7 مهام فرعية هتتعمل" is shown when more than 5), the lines are removed from the
+     body, all in one action group a single undo reverts. There is no automatic two-way mirroring: a checklist
+     stays text until the owner converts it, and subtasks are never turned back into body lines. Notes, ideas and
+     decisions also render checklists.
+   - **Complete and reopen.** The header checkbox (tasks and follow-ups; notes, ideas and decisions have none) taps
+     to `completeTask` with a light haptic and a 5 s undo toast; a task with open subtasks asks "أخلّص الباقي؟"
+     (Behavior 6); a recurring occurrence follows F4.3. A done item shows the title struck through, the
+     checkbox filled and "اتقفلت من 3 ساعات"; tapping the checkbox reopens it (`status='todo'`, AC 1), the same
+     command as the status chip.
+   - **Attachments and audio.** Lists `attachments` of the item: image thumbnails (tap opens a full-screen viewer with
+     pinch-zoom), documents (open through the OS share/viewer), and audio with an inline player (play/pause, 1×/1.5×/2×,
+     scrubber, 15 s skip; the transcript is a toggle). The provenance block (order 1000) plays the **source span** of
+     the original capture; audio older than the D-046 retention shows "الصوت اتمسح بعد 30 يوم" with the transcript
+     kept. An "إضافة" action attaches a photo, file or recording through the OS pickers; an image is stored as an
+     `attachments` row and queued for the F1.6 upload path. Attachments of `provenance='external'` items follow 02 §9
+     (rendered only through Dawwen's own presigned URLs).
+   - **Pickers.** Rows in the When and People sections open the picker owned by their feature, hosted by the screen
+     as a bottom sheet on phone and a popover on web/desktop (focus-trapped, `Esc` closes): **due** and **reminder**
+     (`T4.3-08` quick chips بعد ساعة / بعد الضهر / بكرة الصبح / آخر الأسبوع / custom, Hijri secondary when enabled, the
+     F4.3 reminder rules), **recurrence** (`T4.3-08` Egyptian presets and custom RRULE), **scheduled-for** (day only)
+     and **delegation** ("مستني مين؟" person picker of F8.3, M4; before it lands the row is hidden and a
+     `waiting` status prompt in Behavior 3 applies). A picker change is a `core` command with undo and a field lock;
+     clearing a date is one tap ("شيل الميعاد"). Shortcuts through `registerShortcut` (`T4.7-15`): `d` due, `r`
+     reminder, `Mod+Enter` complete/reopen, `Esc` close.
+   - **Accessibility and offline.** Each section is a labelled heading; checklist rows are checkboxes with the line
+     text as label; every action is reachable by screen reader in ar and en. The whole screen reads and edits
+     offline; only audio not yet cached and image originals need a connection (inline offline state).
 
 **Data.** `project_groups`, `projects`, `tags`, `item_tags`, `items` (`status`, `priority`, `project_id`,
-`parent_item_id`, `completed_at`, `sort_key`), `item_field_locks`, `entity_aliases` (`project`, `tag`),
-`action_groups`/`action_log`.
+`parent_item_id`, `completed_at`, `sort_key`, `body` (Markdown, checklist lines), `tainted_fields` read), `attachments`
+(read; item rows), `item_field_locks`, `entity_aliases` (`project`, `tag`), `action_groups`/`action_log`. No new tables.
 
 **AI.** None owned. Consumes `extract.items` fields (`project_id`, `priority`, `tags`) via F2.3/F2.6 and is
 manipulated by `agent.chat`/`agent.tool_use` through tools defined here.
@@ -279,8 +359,35 @@ manipulated by `agent.chat`/`agent.tool_use` through tools defined here.
 4. Given a text capture "كلم المحاسب #ضرايب", then the filed item has tag "ضرايب".
 5. Given tags "موردين" and "الموردين" are merged, then all items carry the surviving tag and the alias of the merged
    one resolves to it.
-6. Status and priority chips render the MSA ar labels and the en labels per the table (D-061), with correct plural
+6. Status and priority chips render the MSA ar labels and the en labels per the table (D-061) — the `inbox` status
+   reads "مش متصنّف / Unfiled", never "الوارد / Inbox", and the catalog lint passes — with correct plural
    forms in counts ("حاجتين", "3 حاجات", "11 حاجة") and Western digits by default (D-062).
+
+7. Given an item detail is opened from a list on a phone, then a full-height sheet shows the registered sections in the
+   table order (header, chips, when, body, subtasks, people, attachments, why, time, source, activity), empty
+   sections are hidden, and swipe-down returns to the list at the same scroll position; on web at 1280, 900 and 600 px
+   it is a side panel, an overlay panel and a sheet respectively; a CI test fails on a duplicate `order` or a section
+   registered by a feature outside the table. (M1; sections from later features register as they land)
+8. Given the title is "اطلب offer من المورد" and a body paragraph is English, then each paragraph aligns by its first
+   strong character, the caret and selection move logically, no Save button exists, the change is stored within
+   800 ms and survives an app kill, and one undo reverts the whole edit burst and restores the lock state; given the
+   title of a `tainted_fields` item is edited by hand, then the banner disappears and the field is removed from
+   `tainted_fields`. (M1)
+9. Given a body "- [ ] لبن\n- [ ] عيش\n- [x] جبنة", then three checkbox rows render in ar and en; tapping one writes
+   only that line (`x` toggled) through one undoable command; checking the last open line shows the "أقفل المهمة؟"
+   prompt and does not complete the task by itself; "حوّلها لمهام فرعية" creates three subtasks (the checked one
+   `done`), empties the checklist lines, appears in one action group and one undo restores the body and removes the
+   subtasks; with 8 lines a count preview is shown first. (M1)
+10. Given a task with 2 open subtasks, when the header checkbox is tapped, then "أخلّص الباقي؟" shows; given a done
+    task, when its checkbox is tapped, then it reopens with `status='todo'` and `completed_at` NULL and one undo restores
+    `done`. (M1)
+11. Given a due-date row is tapped, then the due picker opens as a sheet (phone) or popover (desktop), quick chips
+    and a date picker with Hijri secondary (when enabled) are shown, the reminder and recurrence pickers open the
+    same way, "شيل الميعاد" clears the date in one tap, every change is one undoable command with a field lock, and
+    `d`, `r`, `Mod+Enter` and `Esc` work on web/desktop. (M1; delegation row M4)
+12. Given an item with an image, a document and a voice-note source, then the attachments section shows the thumbnail
+    (full-screen viewer on tap), the document row and an inline audio player with 1×/1.5×/2× speed, and an item whose
+    audio passed the 30-day retention shows the "الصوت اتمسح" line with the transcript. (M1)
 
 **Tests.**
 - Unit: status machine (every pair), priority enum/labels (1..4, NULL sorts last), subtask depth/progress, tag
@@ -288,9 +395,15 @@ manipulated by `agent.chat`/`agent.tool_use` through tools defined here.
 - Contract: the same command suite against `sync/client` (SQLite) and `db` (Drizzle) repos (02 §5.2).
 - Integration: server re-execution of an offline `createItem` into a project moved meanwhile ends `reconciled` in the
   project's new workspace; cross-tenant FK fuzz.
+- Unit (item detail): section registry order/duplicate test, per-paragraph direction resolver, checklist parser and
+  `toggleChecklistLine` / convert-to-subtasks commands (round-trip, depth ≤ 3, undo), edit-session undo coalescing.
 - E2E: create project → file item → change status/priority/tags → undo, on iOS/Android/web/desktop.
+- E2E (item detail, ar and en, Maestro on iOS/Android and Playwright on web/desktop): open from list, inline-edit
+  title and mixed-direction body, autosave across app kill, tick checklist lines, convert to subtasks and undo,
+  complete and reopen, due/reminder/recurrence pickers, attachment and audio playback, side panel vs sheet widths,
+  screenshot baselines for sheet and panel (AC 7–12).
 
-**Dependencies.** F4.1, F0.5, F2.3, F2.6, F3.2, F7.1 (goal link display only).
+**Dependencies.** F4.1, F0.5, F2.3, F2.5 (checklist body format), F2.6, F3.2, F4.3 (pickers), F4.5 (side panel), F4.7 (route, shortcuts), F7.1 (goal link display only). Sections owned by F2.3, F2.7, F5.5, F6.5, F7.1, F8.3 register through `T4.2-16`.
 
 **Milestone.** M1; tag/group management UI and agent tools M2.
 
@@ -306,13 +419,20 @@ manipulated by `agent.chat`/`agent.tool_use` through tools defined here.
 | T4.2-05 | Subtasks: `parent_item_id` depth rule, inheritance on create, completion prompts, progress calculation | S | T4.2-02 | M1 |
 | T4.2-06 | `core` command invariant: item `workspace_id` must equal its project's workspace, enforced in every item command on device and on server re-execution (02 §3.4 rule 4), with `reconciled` semantics for concurrent project moves | S | T4.2-03, F0.5 | M1 |
 | T4.2-07 | Project list per workspace with collapsible groups + project detail (items, progress, goal "ليه؟" line) — mobile, web, desktop layouts | M | T4.2-03, F0.2 | M1 |
-| T4.2-08 | Item detail + row chips for status/priority/project/tags/parent; long-press (mobile), right-click and shortcuts (web/desktop) | M | T4.2-02, T4.2-05 | M1 |
+| T4.2-08 | Item detail container (phone sheet / web-desktop side panel and overlay, `dawwen://i/:itemId`), header with complete/reopen, chips section and row chips for status/priority/project/tags/parent; long-press (mobile), right-click and shortcuts (web/desktop) | M | T4.2-02, T4.2-05 | M1 |
 | T4.2-09 | Tag manager (rename/merge with preview) and project-group manager screens | S | T4.2-04 | M2 |
 | T4.2-10 | Project/tag names → `entity_aliases` maintenance for routing | S | T4.2-03, T4.2-04, F2.6 | M1 |
 | T4.2-11 | Agent tools: `projects.list/create/update/move` (move = bulk), `tags.apply/remove`, `items.set_status` with ar/en previews (priority changes go through F3.2 `items.update {priority}`; `items.set_priority` is retired) | M | T4.2-03, T4.2-04, F3.2 | M2 |
-| T4.2-12 | i18n: status/priority labels (MSA labels + Egyptian conversational variants, D-061; owner copy review), ICU plurals for counts, Western/Arabic-Indic digits (D-062), RTL review of chips and menus | S | T4.2-08 | M1 |
+| T4.2-12 | i18n: status/priority labels (MSA labels; `inbox` status = "مش متصنّف / Unfiled", catalog lint against "الوارد"/"Inbox" as a status label and "الإنبوكس" anywhere; glossary terms to `T0.3-10`; Egyptian conversational variants, D-061; owner copy review), ICU plurals for counts, Western/Arabic-Indic digits (D-062), RTL review of chips and menus | S | T4.2-08 | M1 |
 | T4.2-13 | Tests: unit + Repo contract suite + server re-execution integration + E2E (iOS/Android/web/desktop) | M | T4.2-08, T4.2-06 | M1 |
-| T4.2-14 | Docs: help pages "Projects & tags", "Statuses & priorities" (ar/en); developer note on the status machine | S | T4.2-13 | M1 |
+| T4.2-14 | Docs: help pages "Projects & tags", "Statuses & priorities", "The item screen / شاشة المهمة" (ar/en); developer note on the status machine and the item-detail section registry | S | T4.2-13 | M1 |
+| T4.2-15 | Spike: bidi inline editor for title and body on RN + web (per-paragraph auto direction, logical caret and selection, mixed Arabic/English/digits, checklist rows inside the editor; block-per-paragraph inputs vs a rich-text component vs web `contenteditable dir=auto`); go/no-go note in `research/` (verify) | S | T0.2-07 | M1 |
+| T4.2-16 | Item detail section registry `registerItemDetailSection` (fixed order table, hide-empty rule, CI order/duplicate test); adopt existing sections: when, people, why, time, source, activity placeholders for later owners | S | T4.2-08 | M1 |
+| T4.2-17 | Inline title/body editing per Behavior 8: spike result, autosave (800 ms + blur), edit-session undo coalescing, `item_field_locks` + `tainted_fields` clearing banner, merge-policy check for `body` | M | T4.2-15, T4.2-08 | M1 |
+| T4.2-18 | Body checklist: tappable checkbox rows, `toggleChecklistLine` command, reorder, Enter/Backspace behavior, "أقفل المهمة؟" prompt, **"حوّلها لمهام فرعية"** command (one action group, depth rule, count preview) | M | T4.2-17, T4.2-05 | M1 |
+| T4.2-19 | Detail interactions: complete/reopen with undo toast and subtask prompt, picker hosting (due, reminder, recurrence from `T4.3-08`; scheduled-for; delegation slot for F8.3), web/desktop shortcuts `d`/`r`/`Mod+Enter`/`Esc` | M | T4.2-08, T4.3-08, T4.7-15 | M1 |
+| T4.2-20 | Attachments & audio section: thumbnails + viewer, document rows, inline audio player (speeds, scrubber, transcript toggle, retention state), add attachment via OS pickers | M | T4.2-16 | M1 |
+| T4.2-21 | Item detail tests (AC 7–12): unit (registry, direction resolver, checklist commands), E2E ar/en on iOS/Android/web/desktop, screenshot baselines for sheet and panel | M | T4.2-18, T4.2-19, T4.2-20 | M1 |
 
 ---
 
@@ -379,6 +499,24 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    with server push by reminder id (client drops the second). Local fallback is scheduled **only on devices that are
    delivery targets** for reminders (Behavior 6a); the dedupe-by-id rule works inside one device, and cross-device
    duplicates are prevented by the 6a clear rule, not by dedupe.
+5a. **Delivery reliability (on-time, per OS; verify each item in SPIKE-10).** "Always fire on time" is a measured
+   property, not an assumption. (a) **Interruption level.** Priority-1 reminders and reminders with
+   `due_precision='exact'` are sent with iOS `interruption-level: time-sensitive` (needs the Time Sensitive
+   Notifications entitlement; verify Expo support and App Store review) so they break through Focus and the silent
+   switch; other reminders use `active`, silent capture confirmations stay `passive`. (b) **Android channels.**
+   Reminders use a **high-importance** notification channel (heads-up, sound); nudges and confirmations use
+   separate lower-importance channels, so the owner can mute those without muting reminders. (c) **Local fallback
+   alarms.** Local reminders use **exact alarms** when the permission is available (`SCHEDULE_EXACT_ALARM` or
+   `USE_EXACT_ALARM`; on Android 14 `SCHEDULE_EXACT_ALARM` is not granted by default to non-alarm apps and
+   `USE_EXACT_ALARM` is Play-policy-restricted: verify which one a reminders app may declare). Otherwise the app falls
+   back to inexact scheduling and shows a **one-time setup card on that device** — "allow exact alarms / exclude
+   Dawwen from battery optimisation" — with a deep link to the OS screen; it is a device step in the F4.7 "الجهاز ده"
+   setup (device-local, never synced). (d) **OEM battery killers** (Samsung, Xiaomi, Oppo are common in Egypt): the
+   same card lists the vendor auto-start / "protected apps" screen when the vendor is detected (verify the intents per
+   vendor); the server push stays the primary path and the local alarm the fallback, so a killed app still gets the
+   reminder from push. (e) **Measured, not assumed.** SPIKE-10 / `T4.3-20` measures, on both reference phones
+   (D-017), the delay of a local reminder and of a push reminder with the app swiped away, in Doze, and with battery
+   saver on; the results set the card's wording and whether `T4.3-21` needs vendor-specific steps.
 6. **Delivery policy — owned by F4.3.** F4.3 owns the `packages/notify/policy` engine (one pure function
    `decide(notification, userCtx, now) → send | hold(until) | group(key) | drop(reason)`, where `send` and `group`
    may carry the delivery modifier `silent`) and its single table-driven
@@ -386,18 +524,25 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    it: F3.7 adds nudge kinds, levels, caps, cooldowns and prayer/Friday/Ramadan windows (T3.7-03, T3.7-09); F5.6 the
    post-adhan window inputs; F5.7 the focus hold; F8.2 kind `conflict` (T8.2-01); F9.5 the WhatsApp owner channel
    (T9.5-08). Each extension adds rows to the same table suite; a CI check fails if a channel adapter calls a send
-   path that bypasses `decide`. Reminder rules owned here: reminders the user set explicitly **always fire on time**,
+   path that bypasses `decide`. Reminder rules owned here: reminders the user set explicitly **always fire on time** (measured by Behavior 5a and AC 16),
    except during quiet hours where only priority-1 items break through (setting "allow urgent at night", default
    on); held reminders are delivered at quiet-hours end as one grouped notification. Nudges obey `max_per_day` and
    the post-adhan window; reminders are exempt from both. The same decision applies to every channel (push, local,
    Web Push, desktop, email, WhatsApp).
-   **Volume (D-044, moderate).** The engine enforces a daily push budget of about 12 pushes (counted per user-day,
-   not per device — one notification sent to two phones counts once; F3.7 owns the per-class numbers and the
-   setting) and holds nudges outside the owner's nudge windows. Reminders
-   the owner set (F3.7 class 1) are never dropped for volume. Every capture gets a confirmation push (D-044); once
-   the day's budget is reached, further confirmations update one collapsed notification in place (Android
-   notification tag, iOS `thread-id` + `apns-collapse-id` (verify Expo support, SPIKE-10)) instead of adding new
-   pushes, so each capture is still confirmed without exceeding the budget.
+   **Volume (D-044, D-077, D-079; moderate).** The engine enforces a daily push budget of about 12 pushes (counted
+   per user-day, not per device — one notification sent to two phones counts once; F3.7 owns the per-class numbers
+   and the setting) and holds nudges outside the owner's nudge window (default **09:00–22:00 every day**, editable in
+   onboarding and settings, D-079). The window gates nudges
+   only: the three rituals (morning brief at its 08:00 default, close-the-day, weekly review) are not nudges and fire
+   at their own times (interim reading pending owner confirmation; E5 "Open questions" and F3.7 cite the same rule). **Reserved sends (D-077):** reminders the owner set (F3.7 class 1) and the three
+   rituals (morning brief, close-the-day, weekly review) are always reserved against the budget — never dropped,
+   delayed or displaced by capture confirmations, even on a heavy day. Every capture gets a confirmation push
+   (D-044) only up to the few-per-day number of F3.7's `system`-class setting; on a heavy day, once that many have
+   gone out, the remaining confirmations are **batched** into one "N more saved" notification that is updated in
+   place (Android notification tag, iOS `thread-id` + `apns-collapse-id` (verify Expo support, SPIKE-10)), or are
+   shown silently in-app only (F3.7 picks per class; default: batch), so each capture is still
+   confirmed without exceeding the budget. Captures that arrived through WhatsApp get **no push at all** (D-076):
+   the in-chat "saved" reply with Undo is that channel's confirmation (Behavior 6a).
    **Capture confirmations are never held or deferred (D-044, F2.7, F3.7).** Policy row owned here: kind
    `capture_result` (the one name used by F2.7, F3.7's class registry and the F4.7 badge rule; class 4 `system`)
    never returns `hold(until)`. Whenever a hold condition applies to other kinds — an active
@@ -413,12 +558,13 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    device_id[]` picks the devices; it lives in the same `packages/notify/policy` package and its rows are in the same
    table suite. An **active device** is a `devices` row with `scope='full'`, `disabled_at IS NULL`, a valid push
    token or Web Push subscription, and `last_seen_at` within 30 days (desktop from M5 when Tauri notifications ship).
-   - **`capture_result`** goes **only to the capturing device** (`captures.device_id`); a watch capture goes to its
+   - **`capture_result`** goes **only to the capturing device** (D-078; `captures.device_id`); a capture whose
+     `channel` is WhatsApp (Cloud API or bridge) gets **no push** (D-076); a watch capture goes to its
      paired phone (`devices.paired_from_device_id`); a capture with no device (email-in) goes to the most recently
      seen active phone. A capture made on web/desktop gets its confirmation as the in-app toast there and no phone
-     push. Other devices see the confirmation in-app only (Notifications segment, "اتسجّل مؤخراً").
-   - **Reminders, rituals, nudges and other system pushes** go to **every active device** — interim default pending
-     **O-E4-06** (end of file); the owner's answer may narrow this (e.g. most recently used phone only).
+     push. Other devices see the confirmation in-app only (Notifications segment, "اتسجّل مؤخراً"), never as a push.
+   - **Reminders, rituals, nudges and other system pushes** go to **every active device** (D-078: all of the owner's
+     devices; dismissing or actioning on one clears the others, see Cross-device clear).
    - **Local reminder fallback** (Behavior 5) is scheduled only on devices in the reminder's target set.
    - **Cross-device clear.** When `notifications.read_at` or `status='dismissed'` syncs, or a notification action
      (Done, Snooze, Open) runs on any device, the other target devices remove the OS notification: the server sends a
@@ -510,9 +656,12 @@ F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 ow
     made (integration test with a request-capturing network stub).
 12. Given default settings, a reminder push shows the item title and workspace (D-043); given "Minimal content",
     the payload carries only the generic text and the id (payload-capture test).
-13. Given 20 captures and 3 owner-set reminders in one user-day, then at most 12 push sends are made apart from the
-    reminders (all 3 reminders delivered), every capture's confirmation is visible (captures beyond the budget
-    update one collapsed notification), and no nudge is sent outside the nudge windows (D-044; policy table rows).
+13. Given 20 captures, 3 owner-set reminders and the morning-brief and close-the-day rituals in one user-day, then
+    the 3 reminders and both rituals are all delivered (reserved, D-077), at most 12 other push sends are made,
+    capture confirmations beyond the first few are batched into one "N more saved" notification (or shown in-app
+    silently per the setting) and every capture is still visible in the app, and no nudge is sent outside the nudge
+    window (default 09:00–22:00 every day, D-079; policy table rows with the window edited and unedited). Given 5
+    captures that arrived through WhatsApp, then no push is sent for them (D-076).
 14. Given an active focus session, quiet hours, a post-adhan window or a close-day brain dump, when 7 captures
     finish processing, then `decide()` never returns `hold` for `capture_result`; each confirmation is delivered
     silently into one collapsed notification for that session/dump whose text reads "اتسجّل 7 حاجات", and no capture
@@ -520,11 +669,18 @@ F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 ow
     integration test with a fake clock).
 15. Given the owner's iPhone and Android phone both active (D-017), when he records a capture on the iPhone, then
     its `capture_result` push goes only to the iPhone (`notification_deliveries` has one row, `device_id` = the
-    iPhone) and the Android phone shows it in-app only; when a reminder fires, then both phones get it (interim
-    O-E4-06 default) and both had the local fallback scheduled; when he taps Done on the Android phone, then within
+    iPhone) and the Android phone shows it in-app only; when a reminder fires, then both phones get it (D-078)
+    and both had the local fallback scheduled; when he taps Done on the Android phone, then within
     1 min online (or on its next sync) the reminder notification is removed from the iPhone's tray and its pending
     local fallback is cancelled; and the day's push count rises by 1 for that reminder, not 2 (policy/target table
     rows + two-device E2E on the reference phones).
+16. Given a priority-1 reminder with `fire_at` T and the app swiped away on each reference device (D-017: the iPhone
+    and the Android phone), then it is delivered within 60 s of T (the server push, or the local fallback when the
+    push has not arrived; the second is suppressed by reminder id), on iOS with `interruption-level: time-sensitive`
+    and on Android in the high-importance channel; given exact-alarm permission is not granted on the Android phone,
+    then the one-time "allow exact alarms / exclude from battery optimisation" card is shown on that device only
+    (manual-gated device run; the app-killed, Doze and battery-saver delays are recorded from the SPIKE-10 /
+    `T4.3-20` measurements).
 
 **Tests.**
 - Unit: overdue per precision, `formatDue` snapshots ar/en (both numeral systems), RRULE presets incl. DST fixtures,
@@ -543,9 +699,9 @@ F9.5 (WhatsApp channel), SPIKE-10.
 
 **Milestone.** M1 (deadlines, reminders, push + local, inbox); M2 web push; M4 WhatsApp channel; M5 desktop.
 
-**Open questions.** **O-E4-06** (new; end of file): which devices get reminders, rituals and nudges when the owner
-has two active phones (interim default: every active device, with cross-device clear). Push content decided by
-D-043 (full by default, minimal as a setting); volume by D-044.
+**Open questions.** None. Push content decided by D-043 (full by default, minimal as a setting); volume by D-044
+and D-077 (reserved reminder/ritual pushes, batched confirmations) and D-079 (nudge window); delivery devices by
+D-078; WhatsApp-channel captures by D-076 (was O-E4-06).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -563,8 +719,9 @@ D-043 (full by default, minimal as a setting); volume by D-044.
 | T4.3-11 | Web Push: service-worker subscription, VAPID keys via env, notification actions where supported (verify Expo web SW); endpoint allow-list validation at subscribe and send, sends only via T4.3-16 | M | T4.3-06, T4.3-16, SPIKE-10 | M2 |
 | T4.3-12 | Desktop: Tauri notifications from the `notifications` sync stream, tray badge, action buttons where the OS supports them (verify per OS) | S | T4.3-06, F1.8 | M5 |
 | T4.3-13 | Daily email digest (opt-in, via Resend, D-020) and WhatsApp-to-self reminder channel (template from the owner's business number, D-056; counted against the $10/month WhatsApp cap with push fallback, D-059) | S | T4.3-06, F9.5 | M4 |
-| T4.3-18 | Push content and volume (D-043, D-044): full-content payload builder + "Minimal content" setting; daily push budget (~12 per user-day; per-class split refined by F3.7 `T3.7-14` in M2) and nudge-window rows in the policy table suite; per-capture confirmation with in-place collapse beyond the budget (verify Android tag / iOS `apns-collapse-id` via Expo, SPIKE-10); `capture_result` never-hold row with `silent` + `group(capconf:…)` under focus/quiet/post-adhan/brain-dump conditions and the ≤ 10 min delivery bound; AC 12–14 | S | T4.3-06 | M1 |
-| T4.3-19 | Delivery targets (Behavior 6a): `targets()` step in `packages/notify/policy` (capturing device for `capture_result`, paired phone for watch captures, most recent phone for device-less captures; every active device for other kinds per the O-E4-06 interim default), active-device rule, one `notification_deliveries` row per device with `device_id`, cross-device clear (silent data push `{type:'clear'}` + clear-on-sync of read/dismissed ids and cancelled local fallbacks; verify Expo background/data messages, SPIKE-10), per-user-day counting; target rows in the policy table suite; two-device E2E on the reference phones (AC 15) | M | T4.3-06, SPIKE-10 | M1 |
+| T4.3-18 | Push content and volume (D-043, D-044, D-077, D-079): full-content payload builder + "Minimal content" setting; daily push budget (~12 per user-day; per-class split refined by F3.7 `T3.7-14` in M2) with reminder/ritual pushes reserved (D-077) and nudge-window rows (default 09:00–22:00 daily, editable; D-079) in the policy table suite; per-capture confirmation up to the class cap, then one batched "N more saved" notification updated in place or silent in-app (verify Android tag / iOS `apns-collapse-id` via Expo, SPIKE-10); no push for WhatsApp-channel captures (D-076); `capture_result` never-hold row with `silent` + `group(capconf:…)` under focus/quiet/post-adhan/brain-dump conditions and the ≤ 10 min delivery bound; AC 12–14 | S | T4.3-06 | M1 |
+| T4.3-19 | Delivery targets (Behavior 6a): `targets()` step in `packages/notify/policy` (capturing device for `capture_result`, paired phone for watch captures, most recent phone for device-less captures; every active device for other kinds, D-078; no push for WhatsApp-channel captures, D-076), active-device rule, one `notification_deliveries` row per device with `device_id`, cross-device clear (silent data push `{type:'clear'}` + clear-on-sync of read/dismissed ids and cancelled local fallbacks; verify Expo background/data messages, SPIKE-10), per-user-day counting; target rows in the policy table suite; two-device E2E on the reference phones (AC 15) | M | T4.3-06, SPIKE-10 | M1 |
+| T4.3-21 | Reminder delivery reliability (Behavior 5a): iOS `time-sensitive` level for priority-1/`exact` reminders (entitlement; verify Expo/App Review), Android high-importance reminder channel separate from nudge/confirmation channels, exact-alarm local fallbacks with permission detection, the one-time exact-alarm / battery-optimisation / OEM auto-start setup card (device-local; registered as an F4.7 device setup step, `T4.7-10`), delay logging for the manual-gated device run; AC 16. The measurement itself is `T4.3-20` (SPIKE-10, to be extended in 04-features to cover on-time delivery: local and push delay with the app killed, in Doze and with battery saver on, on both reference phones) | M | T4.3-07, T4.3-19, SPIKE-10 | M1 |
 | T4.3-14 | Tests: unit (overdue, formatDue snapshots, RRULE/DST, policy), integration (exactly-once under restart, grace, recompute), E2E reminder → action on iOS/Android/web | M | T4.3-07, T4.3-08 | M1 |
 | T4.3-15 | Docs: help "Deadlines & reminders" (ar/en) with Egyptian phrase examples; ops note on scheduler grace and DST | S | T4.3-14 | M1 |
 | T4.3-16 | Outbound HTTP guard `packages/integrations/http` `safeFetch` implementing 02 §9 "Outbound HTTP policy" (https only; DNS resolve + pin; reject private/loopback/link-local/CGNAT/ULA/metadata ranges and Compose service names; re-check each redirect hop, ≤ 3 redirects; connect/total timeouts; response size cap; no ambient proxy/credential leakage) + unit table of blocked targets; first consumers Web Push (T4.3-11) and CalDAV (T4.6-11). Hand ownership to E0/02 if they adopt it | M | F0.6 | M2 |
@@ -620,8 +777,11 @@ by every name they are called, and show everything open with each person.
    `delegations` pending), "عليّا ليه" (items where he is `requester`), assigned to him, mentioned recently, meetings
    (F8.4), notes, facts. **Facts are suggestions the owner accepts (D-052):** the section lists accepted
    `memory_facts` (edit/delete) and, above them, pending fact suggestions from F3.6 with accept/dismiss; nothing is
-   stored as a fact until accepted, and health, religion and political facts are never suggested (F3.6 filter; this
-   page offers no such category). `last_interaction_at` updates on any linked item create/complete, WhatsApp message
+   stored as a fact until accepted, and health, religion and political facts are never suggested (F3.6 filter).
+   **Sensitive facts (D-090)** can be stored only by the owner's explicit, confirmed act: typed on this page through
+   "ضيف معلومة حساسة" followed by a confirm tap, or dictated to the agent ("افتكر إن …", F3.6 `people.remember`) and
+   confirmed by tap. They are saved with `sensitivity='sensitive'` (02 §2.6), shown in their own labelled group, never
+   used as a suggestion, and included in export and in `person.erase`. `last_interaction_at` updates on any linked item create/complete, WhatsApp message
    or meeting.
 6. **Merge.** `mergePeople(survivor, merged[])` re-points `item_people`, `person_workspaces`, `delegations`,
    `meeting_people`, `entity_aliases`, `memory_facts` and (server) `whatsapp_messages.person_id`; union of aliases;
@@ -692,7 +852,9 @@ through `person.erase` (F0.10); this feature writes none of them directly.
    of his name with no `item_people` link, and no undo entry is offered (server-side outcome tested by E0 AC 9 /
    `T0.10-13`). Offline, the erase entry is disabled with "محتاج إنترنت".
 8. Given F3.6 proposes a health or religion fact about a person, then it is never shown as a suggestion (filter test
-   shared with F3.6), and no accepted-fact list ever contains such a category (D-052).
+   shared with F3.6); given the owner types a health fact through "ضيف معلومة حساسة" and taps confirm, then it is
+   stored with `sensitivity='sensitive'`, appears only in the sensitive group of the facts section, is present in the
+   export and is removed by erase; without the confirm tap nothing is stored (D-052, D-090).
 9. Given no people exist, then the People destination shows its registered empty state (F4.7 `emptyState`): a light
    Egyptian line ("لسه مفيش ناس هنا — ضيف أول حد بتشتغل معاه") with a primary "ضيف شخص" action, plus on iOS/Android
    from M3 "من جهات الاتصال" opening the system contact picker (D-051); offline both still work (local commands).
@@ -715,7 +877,7 @@ through `person.erase` (F0.10); this feature writes none of them directly.
 M3 contact picker + duplicate suggestions + erase UI (with `T0.10-13`, before M4 as 01-product requires).
 
 **Open questions.** None. Contacts access decided by D-051 (system picker only, one at a time; was O-E4-02); new
-people by D-050; facts by D-052; erasure by D-053.
+people by D-050; facts by D-052 and D-090 (sensitive facts only by the owner's confirmed act); erasure by D-053.
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
@@ -732,7 +894,7 @@ people by D-050; facts by D-052; erasure by D-053.
 | T4.4-10 | Duplicate-suggestion nightly job + suggestion cards + dismissed-pair memory | S | T4.4-07 | M3 |
 | T4.4-11 | System contact picker on iOS/Android (D-051): one contact per pick, no `READ_CONTACTS`/full Contacts permission (verify `expo-contacts` `presentContactPickerAsync` or a small native module for `CNContactPickerViewController` / `ACTION_PICK`), pre-filled editor, duplicate check by phone, CI check that the permission is absent from manifest/`Info.plist`, store privacy declarations (AC 6) | M | T4.4-03, T4.4-06 | M3 |
 | T4.4-14 | Erase person UI (D-053) on the person page over `person.erase` (02 §9.6(c); command, job and redaction owned by `T0.10-13`): online-only entry, per-table count preview, standard / full-purge choice, no-undo notice, typed-name `external`-tier confirmation, post-erase navigation and offline reconciliation display; placeholder string cited from 02 §9.6; E2E ar/en (AC 7) | S | T4.4-05, T0.10-13 | M3 |
-| T4.4-15 | Facts section on the person page (D-052): accepted facts (edit/delete), pending F3.6 suggestions with accept/dismiss, no sensitive categories; shared filter test with F3.6 (AC 8) | S | T4.4-05, F3.6 | M2 |
+| T4.4-15 | Facts section on the person page (D-052): accepted facts (edit/delete), pending F3.6 suggestions with accept/dismiss, sensitive categories never suggested, owner-typed sensitive facts behind a confirm tap (D-090); shared filter test with F3.6 (AC 8) | S | T4.4-05, F3.6 | M2 |
 | T4.4-12 | Tests: normalization table, phone parsing, merge integration across FK tables, E2E person flows (iOS/Android/web/desktop) | M | T4.4-05, T4.4-08 | M2 |
 | T4.4-13 | Docs: help "People" (ar/en) incl. how nicknames work and privacy of phone numbers | S | T4.4-12 | M2 |
 
@@ -763,7 +925,7 @@ fast on a mid-range Android phone, and save the views he uses daily.
 2. **List.** Virtualized (`@shopify/flash-list`), grouping headers with counts. Due buckets: متأخر، النهارده، بكرة،
    الأسبوع ده، بعد كده، من غير ميعاد. Swipe actions: towards inline-end = Done, towards inline-start = Postpone —
    directions mirror in RTL; long-press on a row = multi-select → bulk status/priority/move/tag/postpone (bulk confirm
-   above 5). Wide screens (≥ 1024 px web/desktop, tablets landscape): split pane list + detail.
+   above 5). Wide screens (≥ 1024 px web/desktop; there is no tablet layout, see F4.7 Behavior 1): split pane list + detail.
 
    **Postpone (أجّل) — one definition for swipe, menu, keyboard and bulk.** Available on tasks, follow-ups and
    Dawwen events; hidden on notes, ideas and decisions.
@@ -782,18 +944,22 @@ fast on a mid-range Android phone, and save the views he uses daily.
        +3 h, capped at 23:59 of today; hidden otherwise;
      - **بكرة / Tomorrow** — the next calendar day even if it is a weekend day (the chip then reads "بكرة — أجازة");
      - **بعد الأجازة / After the weekend** — the first workday after the next run of `weekend_days`;
-     - **الأسبوع الجاي / Next week** — the first workday of the next week per `time_prefs.week_start` (Saturday by
-       default, D-036). This is a *postpone target* (start of next week); a captured deadline "الأسبوع الجاي" is
-       different and resolves by F2.4 to the last workday (Thursday) of next week (D-036);
+     - **أول الأسبوع الجاي / Start of next week** — the first workday of the next week per `time_prefs.week_start`
+       (Saturday by default, D-036), i.e. Sunday with the Fri+Sat weekend; same wording as F2.4 R10. The resolved
+       date is shown under the chip ("الأحد 21"). The label deliberately differs from the spoken phrase
+       "الأسبوع الجاي", which F2.4 R08 resolves to the last workday (Thursday, D-036), so one Arabic label never
+       gives two dates;
      - **اختار يوم / Pick a date** — the F0.2 date picker (Hijri secondary when enabled).
    - **What moves.** Postpone always runs the shared `core` `postponeItem` command (T5.3-01): if the row is in its
      bucket because of `scheduled_for`, it moves `scheduled_for`; if it is there only because of its due date (no
      `scheduled_for`, e.g. in متأخر), it moves the due date (`exact` keeps its clock time on the new day; other
      precisions become `due_precision='day'` on the target day). Dawwen events move `start_at`/`end_at` by the same
      number of days; for a calendar-linked event with attendees the F4.6 Behavior 5 `external` rule applies
-     (confirmation with recipients) before anything is written. Events linked to the owner's read-only calendars
-     (D-068: everything except the "Dawwen" calendar) are not postponed in Dawwen — the Postpone action is replaced
-     by "افتحه في الكالندر". A recurring task moves only its materialized
+     (confirmation with recipients) before anything is written. Events linked to a calendar that is not writable
+     (`sync_direction='read'`: every external calendar the owner has not opted in, D-081) are not postponed in
+     Dawwen — the Postpone action is replaced by "افتحه في الكالندر"; events in the "Dawwen" calendar and in
+     calendars opted in to `read_write` (D-081) are postponed through the same path, with the F4.6 Behavior 5
+     confirmation when attendees would be notified. A recurring task moves only its materialized
      occurrence (F4.3).
    - **Accounting.** `postponeItem` inserts one `item_postponements` row (`source='ui'`, `from_date`, `to_date`) only
      when the shared F5.4 predicate (`core/planning/postponement.ts`) says the move postpones a commitment; it never
@@ -869,7 +1035,7 @@ filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.1
    both cases, a toast "اتأجلت للحد · تراجع" appears, and tapping it restores Thursday and tombstones the
    `item_postponements` row if one was inserted.
 9. Given a long swipe (or long-press on the revealed Postpone action), then the picker shows Tomorrow, After the
-   weekend, Next week and Pick a date, plus Later today only when the item has an exact time; choosing "بعد الأجازة"
+   weekend, Start of next week (with its date, e.g. "الأحد 21") and Pick a date, plus Later today only when the item has an exact time; choosing "بعد الأجازة"
    on a Wednesday sets Sunday.
 10. Given a postpone on any path (swipe, picker, `z`, bulk), then no command writes `items.postponed_count`; an
     `item_postponements` row with `source='ui'` exists exactly when the F5.4 predicate says a commitment was moved
@@ -902,7 +1068,7 @@ filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.1
 | T4.5-01 | `core/views` `ViewQuery` zod schema + compiler to SQLite (PowerSync) and Drizzle; parity property tests | L | T4.2-02 | M1 |
 | T4.5-02 | List view: FlashList, grouping/due buckets, RTL-aware swipe Done + short-swipe Postpone to next workday via `postponeItem` with undo toast, multi-select bulk actions | L | T4.5-01, T5.3-01 | M1 |
 | T4.5-03 | Filter/sort bar + filter sheet + scope integration (portfolio vs workspace) | M | T4.5-01, T4.1-04 | M1 |
-| T4.5-04 | Wide-screen split pane (web/desktop/tablet) + keyboard navigation (`j/k`, `x`, `Enter`, shortcut sheet) | M | T4.5-02 | M2 |
+| T4.5-04 | Wide-screen split pane (web/desktop) + keyboard navigation (`j/k`, `x`, `Enter`, shortcut sheet) | M | T4.5-02 | M2 |
 | T4.5-05 | `saved_views` (merged, 02 §2.13 / §2.14.3; week start is `time_prefs.week_start`, 02 §2.14.2): migration, sync stream, `core` commands, seeded default views | M | T4.5-01 | M2 |
 | T4.5-06 | Saved views UI: save/rename/pin, sidebar (web/desktop), Home shortcuts (mobile) | S | T4.5-05 | M2 |
 | T4.5-07 | Spike: calendar/timeline components for RN + web with RTL (e.g. `@howljs/calendar-kit`, `react-native-big-calendar` (verify RTL, web support)) vs custom; go/no-go note in `research/` | S | — | M1 |
@@ -921,20 +1087,22 @@ filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.1
 ## F4.6 Calendar integration (read/write external calendars)
 
 **Goal.** Bring the owner's Google, Microsoft and CalDAV (incl. iCloud) calendars into Dawwen so planning sees real
-busy time (read for conflicts, D-068), and write Dawwen's own output — opt-in plan time-blocks and Dawwen-created
-events — into a separate "Dawwen" calendar.
+busy time (read for conflicts, D-068), write opt-in plan time-blocks into a separate "Dawwen" calendar, and — only
+for calendars the owner opts in one by one — create and edit events in his main calendars (D-081).
 
-**Decision D-068 (binding).** External calendars are **read for conflicts**; plan blocks are written **only** to a
-separate "Dawwen" calendar that Dawwen creates in the connected account. Google OAuth stays in **testing mode** with
-the owner as test user; verification starts before SaaS. Whether Dawwen-created events (incl. meetings with
-attendees) may also be written into the owner's *other* calendars is **pending the owner (O-E4-05, below)**; until
-answered, every outbound write targets the "Dawwen" calendar and no other calendar can be set to `read_write`.
+**Decisions D-068 and D-081 (binding).** External calendars are **read for conflicts**; plan blocks are written
+**only** to a separate "Dawwen" calendar that Dawwen creates in the connected account. Google OAuth stays in
+**testing mode** with the owner as test user; verification starts before SaaS. **Per-calendar opt-in (D-081):**
+creating and editing events in a main external calendar is **off by default** and is switched on per calendar
+(`sync_direction='read_write'`); anything that notifies attendees needs confirmation (D-033, Behavior 5). Dawwen-
+created events go to the "Dawwen" calendar unless the owner picks an opted-in calendar.
 
 **User stories.**
 - As the owner, I connect my Google Workspace calendar and see my meetings in Dawwen's calendar and daily plan.
 - As the owner, I map "Restaurant" calendar to the restaurant workspace so its events file there.
 - As the owner, I say "حط اجتماع مع المورد الحد الساعة 12" and it appears in my Google account (in the "Dawwen"
-  calendar until O-E4-05 is answered).
+  calendar, or in my main calendar if I opted that calendar in, D-081).
+- As the owner, I switch on writing for one calendar (e.g. my work calendar) and leave the others read-only.
 - As the owner, I optionally see my daily plan as blocks in a separate "Dawwen" calendar.
 
 **Behavior.**
@@ -947,8 +1115,9 @@ answered, every outbound write targets the "Dawwen" calendar and no other calend
    for the "Dawwen" calendar (Google candidates: `calendar.readonly` or `calendar.events.readonly` for reading and
    `calendar.app.created` for a secondary calendar the app creates (verify scope names and whether `app.created`
    covers creating the calendar and its events); Graph `Calendars.Read` plus the narrowest scope that can create one
-   calendar (verify — Graph may need `Calendars.ReadWrite`), `offline_access`). The scope set widens only if O-E4-05
-   allows writing to other calendars. **Google OAuth mode (D-068):** the Google Cloud app stays in "testing" with the
+   calendar (verify — Graph may need `Calendars.ReadWrite`), `offline_access`). The scope set **widens per account only when the owner opts a calendar in** (D-081: incremental consent
+   at that moment — Google `calendar.events` (verify), Graph `Calendars.ReadWrite` (verify)); accounts with no opted-in
+   calendar keep the narrow D-068 set. **Google OAuth mode (D-068):** the Google Cloud app stays in "testing" with the
    owner as the only test user; refresh tokens of testing-mode apps expire after about 7 days (verify, T4.6-01), so
    Settings › Calendars and Today show a re-consent banner before expiry ("محتاجين تأكيد دخول جوجل تاني") and sync
    pauses cleanly (busy model falls back to the last synced window, flagged stale). Verification is started before
@@ -967,8 +1136,10 @@ answered, every outbound write targets the "Dawwen" calendar and no other calend
    (`read`/`read_write`), color. Default: all calendars `read`, workspace NULL. **The "Dawwen" calendar** is created on
    first need (first plan-block opt-in or first Dawwen-created event) in the chosen account, named "Dawwen — دوّن",
    recorded in `calendars` with `is_dawwen_target=true` (02 §2.10; set only through `calendar.setTarget`, which enforces the D-068 CHECK), always `read_write`, never shared by Dawwen, and the
-   only calendar plan blocks go to (D-068). Other calendars stay `read`: the `read_write` option is hidden until
-   O-E4-05 is answered.
+   only calendar plan blocks go to (D-068). Other calendars default to `read`; the owner may switch an individual calendar to
+   `read_write` in Settings › Calendars (**opt-in per calendar, off by default, D-081**), which triggers the
+   incremental consent above and explains that attendee-notifying changes are always confirmed. Plan blocks never
+   go to such a calendar (D-068).
 4. **Inbound sync — external events are not items.** Worker job `calendar.sync` per calendar: Google incremental
    `syncToken`, Graph delta query, CalDAV `sync-collection` REPORT (fallback ctag/etag polling). Imported events are
    stored in a separate table `calendar_events` (merged in 02 §2.10 by reference / §2.13 / §2.14.3; the column list
@@ -977,16 +1148,26 @@ answered, every outbound write targets the "Dawwen" calendar and no other calend
    `ical_uid`, `recurring_event_id NULL` (provider series id), `original_start NULL` (instance key = RECURRENCE-ID),
    `title`, `description`, `location`, `start_at, end_at, all_day, source_tz`, `status`
    (`confirmed`/`tentative`/`cancelled`), `my_response` (`accepted`/`tentative`/`declined`/`needs_action`),
-   `attendee_count`, *Proposed* `organizer_is_self bool NOT NULL` (pending in 02 §2.14.4), `etag`,
+   `attendee_count`, `organizer_is_self bool NOT NULL` (merged, 02 §2.10 / §2.14.3), `etag`,
    `promoted_item_id NULL`, `in_window bool` (server-maintained by `sync.window_sweep`, −60 … +60 days; the device
    stream filters on it, 02 §2.13, §3.3), `updated_at`, `deleted_at`; unique `(tenant_id, calendar_id,
    provider_event_id)`.
-   - **`organizer_is_self`** is computed by the provider adapter on every upsert: `true` when the event's organizer
-     email equals the `account_email` of any of the owner's `calendar_accounts` (case-insensitive), when the event
-     has no organizer property (a personal event without invitations), or when the calendar is the
-     `is_dawwen_target` calendar (Dawwen wrote it, D-068); otherwise `false` (an invitation organized by someone
-     else). It is a structured field (never taints), re-computed when the organizer changes, and is what every
-     consumer uses for the D-073 taint decision and the `outboundRisk` organizer check (Behavior 5, AI).
+   - **`organizer_is_self`** (the taint-exemption flag of D-073) is computed by the provider adapter on every upsert
+     from **provider-asserted facts only**, never by comparing an organizer address to `account_email` and never from
+     "no organizer" alone (an outsider can forge `ORGANIZER`, or omit it, in an iMIP/ICS invite that lands on the
+     owner's calendar). It is `true` only when **all** of these hold: (a) *self assertion* — Google
+     `organizer.self = true` or `creator.self = true`, Graph `isOrganizer = true`, CalDAV: the event carries Dawwen's
+     own marker (UID prefix `dawwen-` or the `X-DAWWEN` property, both written only by the app on its own writes) or
+     the server asserts the account's own principal as organizer (verify per server in `T4.6-01`; absent that
+     assertion CalDAV events are not self); (b) the event has **no attendees** other than the owner's own connected
+     accounts, did not arrive by invitation (Google `creator.self = false`, Graph `isOrganizer = false` or an iMIP
+     `METHOD` source, CalDAV scheduling-inbox item) and does not let guests modify it (Google `guestsCanModify`;
+     verify); (c) for an event in the `is_dawwen_target` calendar, the marker of (a) is present too. Anything else,
+     including every event for which the provider gives no self flag, is `false` and counts as external for taint.
+     It is a structured field (never taints), re-computed on every upsert and when the organizer or attendees change,
+     and is what every consumer uses for the D-073 taint decision. Accepted trade-off: an owner-organized meeting
+     with guests is external for taint, so planning builders pass it as a structured slot and code fills its title
+     by `ref` (see Taint below). The `outboundRisk` check does not use this flag (Behavior 5).
    - **Recurring external series are stored as expanded instances** within the server window (one row per instance,
      identity `(recurring_event_id, original_start)`), so a single moved or cancelled occurrence is just that
      instance's row. Expansion is done by the provider where available — Google `singleEvents=true`, Graph
@@ -1009,14 +1190,14 @@ answered, every outbound write targets the "Dawwen" calendar and no other calend
      channels, Graph subscriptions; both expire and are renewed by a job (verify lifetimes)), plus polling every
      15 min as fallback and on app foreground ("pull to refresh").
 5. **Outbound.** Events created in Dawwen (by UI, voice or agent) are written via `upsertEvent` to the "Dawwen"
-   calendar (D-068; other `read_write` targets only if O-E4-05 allows); `calendar_links.origin='dawwen'`. `calendar_links` extension (merged, 02 §2.14.3):
+   calendar (D-068; or an opted-in `read_write` calendar the owner picks, D-081); `calendar_links.origin='dawwen'`. `calendar_links` extension (merged, 02 §2.14.3):
    `recurring_event_id NULL`, `instance_key NULL` (original start), so one link maps either a whole series or one
    instance. A Dawwen series (F4.3 Behavior 3) is written as one recurring provider event; each
    `item_occurrence_overrides` row is written as that provider's instance exception (Google instance id, Graph
    occurrence, CalDAV RECURRENCE-ID component) and round-trips back by `(recurring_event_id, instance_key)`. Events in
-   the owner's other calendars are read-only in Dawwen (D-068): editing or moving one in Dawwen offers "افتحه في
-   الكالندر" (provider deep link) and, for a promoted event, changes only Dawwen-side data (notes, people, tasks);
-   if O-E4-05 later allows `read_write` calendars, edits to their events update `calendar_events` and the provider
+   a calendar that is not opted in stay read-only in Dawwen (D-068, D-081): editing or moving one offers "افتحه في
+   الكالندر" (provider deep link) and, for a promoted event, changes only Dawwen-side data (notes, people, tasks).
+   For an opted-in `read_write` calendar (D-081), edits to its events update `calendar_events` and the provider
    directly under the rules below.
    Edits sync both ways; conflict rule: compare `etag` — if the
    external event changed since our last sync, the external version wins and the Dawwen edit is kept in
@@ -1030,10 +1211,9 @@ answered, every outbound write targets the "Dawwen" calendar and no other calend
    (verify per server in T4.6-01)), so a write is classified by `core/calendar/outboundRisk(event, change)` before
    any provider call, whatever started it (UI edit, swipe postpone F4.5, calendar drag, `items.update`/
    `items.postpone`/`items.delete`, plan replanning F5.1, two-way sync of a Dawwen edit, agent tool):
-   - **`external`** when the event has at least one attendee other than the owner's own connected accounts **and**
-     either the owner is the organizer (`calendar_events.organizer_is_self = true`, or a Dawwen-origin event; the
-     change notifies them) or the change is a delete/decline that the provider
-     reports to the organizer. Covers create, time/title/location/description change, attendee change, cancel and
+   - **`external`** when the event has at least one attendee other than the owner's own connected accounts (fail
+     closed: `outboundRisk` does **not** read `organizer_is_self`, so a forged or missing organizer can never lower
+     the tier; this includes a delete/decline that the provider reports to the organizer). Covers create, time/title/location/description change, attendee change, cancel and
      delete, for single events, series and single occurrences.
    - The risk is escalated inside the command, not chosen by the caller: a T1 `items.update`/`items.postpone` or a
      T2 replanning diff that touches such an event is raised to T3 for that event, and the rest of the batch keeps its
@@ -1053,13 +1233,17 @@ answered, every outbound write targets the "Dawwen" calendar and no other calend
 6. **Busy model for planning.** `calendar.busy(range)` read model returns merged busy intervals (accepted + tentative
    flagged) from `calendar_events` plus expanded Dawwen event series (F4.3) for F5.1's capacity calculator; works
    from the local synced window (−60 … +60 days) when offline.
-7. **Disconnect.** Revokes tokens, stops channels, keeps the account's `calendar_events` as read-only history or
-   deletes them (user choice); promoted items always stay (they hold user data) with the link removed.
+7. **Disconnect.** Revokes tokens, stops channels and **hard-deletes the account's `calendar_events` and
+   `calendar_links` within 24 h** (02 §9.4.1 is authoritative; imported events carry other people's names, emails and
+   descriptions, so there is no "keep as history" option, D-053/D-055). Promoted items always stay (they hold the
+   owner's own data) with the link removed. Only a content-free summary may remain: a count of imported events and the
+   disconnect date in the `calendar.account_disconnected` security event, never titles, attendees or descriptions.
+   Disconnect shows one confirmation ("هنمسح الأحداث المستوردة من دوّن خلال 24 ساعة؛ المهام اللي حوّلتها هتفضل").
 8. **Egyptian specifics.** Events in Africa/Cairo with DST; events created by others in other zones displayed in local
    time with the original zone in details; Friday events are not flagged as conflicts with the weekend (the owner may
    work Fridays) but the planner treats weekend days per settings.
 
-**Data.** `calendar_accounts` (`account_email` for `organizer_is_self`), `calendars` (`is_dawwen_target`), `calendar_events` (02 §2.14.3; *Proposed*
+**Data.** `calendar_accounts` (`account_email` for `organizer_is_self`), `calendars` (`is_dawwen_target`), `calendar_events` (02 §2.10 / §2.14.3, incl.
 `organizer_is_self`), `calendar_links` (+ `recurring_event_id`, `instance_key`), `tenant_secrets` (`calendar_oauth`), `items` (`type='event'`, `start_at`,
 `end_at`, `all_day`, `rrule`, `provenance`; promoted events and Dawwen events only),
 `item_occurrence_overrides` (F4.3), `scheduled_runs` (channel renewals), `action_log`, `notifications`.
@@ -1072,9 +1256,10 @@ called by `agent.chat`. `items.update`/`items.postpone`/`items.delete` on a cale
 the same `outboundRisk` check. Imported event
 titles/descriptions are always delimited as data (03-ai §7.3). **Taint (D-073, 02 §9.3.1 rule 2) — decided by
 `calendar_events.organizer_is_self` only, never by guessing:** text taints a run only where it enters a prompt.
-Events with `organizer_is_self = true` (the owner's own, incl. everything in the `is_dawwen_target` calendar) never
-taint, in any run, free text included. Events with `organizer_is_self = false` (invitations organized by someone
-else) taint the run when their `title`/`description`/`location` or attendee names enter the prompt (third-party
+Events with `organizer_is_self = true` (provider-verified own events without outside attendees, and Dawwen-marked
+events in the `is_dawwen_target` calendar; Behavior 4) never
+taint, in any run, free text included. Events with `organizer_is_self = false` (invitations, events with outside
+attendees, forged- or missing-organizer invites, and anything without a provider-verified self flag) taint the run when their `title`/`description`/`location` or attendee names enter the prompt (third-party
 content, so the call also goes only to zero-data-retention providers, D-027); their structured fields (times,
 `status`, `my_response`, `attendee_count`, ids) never taint. **Planning context builders** (F5.1 `plan.daily`, F5.2
 `brief.morning.script`, F6.1 weekly review, F8.2 conflict detector) therefore pass invitations as structured slots
@@ -1108,12 +1293,15 @@ invitation free text must mark the run tainted. `calendar.busy` returns interval
    2 min (push) or 15 min (polling fallback) a `calendar_events` row appears with that workspace and the event shows
    in the calendar view; no `items` row is created until the user acts on it.
 2. Given an event created by voice without attendees, then it appears in the "Dawwen" calendar of the connected
-   account (D-068) and one undo deletes it there too; no other calendar receives a write.
+   account (D-068) and one undo deletes it there too; no other calendar receives a write unless the owner opted
+   one in and picked it (D-081).
 3. Given an event with attendees, then the agent shows a confirmation with recipients before writing.
 4. Given a conflicting edit (external changed after last sync), then the external version is kept and the user is
    offered to re-apply theirs.
-5. Given disconnect with "delete imported", then all `calendar_events` rows of that account are soft-deleted,
-   promoted items remain without links, and no further webhook is accepted for its channels.
+5. Given disconnect of an account, then all its `calendar_events` and `calendar_links` rows are hard-deleted within
+   24 h (including on the devices, which drop them on next sync; no title, description or attendee text remains in
+   any table, log or sync stream), promoted items remain without links, and no further webhook is accepted for its
+   channels.
 6. Tokens never appear in sync streams, logs or API responses (secret-scan test on logs + sync payload test).
 7. `calendar.busy` for a day within the device window returns the same intervals online (server) and offline (local).
 8. Given an imported weekly series where one instance was moved and one cancelled in the provider, then Dawwen shows
@@ -1124,7 +1312,7 @@ invitation free text must mark the run tainted. `calendar.busy` returns interval
 10. Given CalDAV URLs `http://postgres:5432`, `https://169.254.169.254/latest/meta-data`, a name resolving to 10.0.0.5,
     or a redirect from a public host to `http://powersync:8080`, then the connect attempt fails with
     `E_URL_NOT_ALLOWED` and the request-capturing stub records zero connections to those targets.
-11. Given a meeting in a writable calendar (the "Dawwen" calendar, or another calendar only if O-E4-05 allows) that
+11. Given a meeting in a writable calendar (the "Dawwen" calendar, or a calendar opted in to `read_write`, D-081) that
     the owner organizes with 3 attendees, when he postpones it (swipe, `items.postpone` or
     replanning), then a confirmation lists the change and the 3 recipients, nothing is sent to the provider before
     he confirms, and an un-tainted `items.postpone` turn that touches it is never auto-executed.
@@ -1136,12 +1324,24 @@ invitation free text must mark the run tainted. `calendar.busy` returns interval
 14. Given plan blocks are enabled and today's plan is committed, then each slotted entry appears as an event without
     attendees in the "Dawwen" calendar only; editing the plan updates them and closing the day removes uncommitted
     future blocks; with the setting off (default), no calendar write happens (D-068).
-15. Given any connected calendar other than "Dawwen", then Settings offers no `read_write` option and no provider write
-    call targets it (recorded-fixture assertion) until O-E4-05 is answered.
-16. Given recorded fixtures where the organizer is the connected `account_email` (any case), a second connected
-    account of the owner, absent, someone else, and an event in the `is_dawwen_target` calendar, then the adapter
-    stores `organizer_is_self` = true, true, true, false, true. Given a `plan.daily` run over a day with one
-    owner-organized event and one invitation from someone else, then the prompt contains the owner event's title but
+15. Given a connected calendar other than "Dawwen" that the owner has not opted in (the default), then no provider write
+    call targets it (recorded-fixture assertion) and its events offer "افتحه في الكالندر" instead of edit; given the
+    owner switches it to `read_write`, then the wider OAuth scope is requested at that moment, creating or moving an
+    event without attendees there writes directly with undo, an event with attendees still shows the confirmation
+    with recipients (D-033), and switching it back to `read` stops all writes; plan blocks never go to it (D-068,
+    D-081).
+16. Given recorded fixtures — Google `organizer.self=true` / `creator.self=true` without guests; Graph
+    `isOrganizer=true` without attendees; a CalDAV event with Dawwen's marker; a Dawwen-marked event in the
+    `is_dawwen_target` calendar (all four) — then the adapter stores `organizer_is_self = true`; and given
+    fixtures — an ICS/iMIP invite whose forged `ORGANIZER` equals the owner's `account_email` (any case) with
+    no provider self flag, an organizer-less ICS invite, a CalDAV event without the marker or a server principal
+    assertion, an owner-organized event with outside attendees, an event with `guestsCanModify`, an event in
+    the `is_dawwen_target` calendar without the marker, and an invitation organized by someone else — then it
+    stores `organizer_is_self = false` for each. Given a forged-organizer invite whose description holds an
+    injection payload, then a `plan.daily` run over that day receives only the structured slot, is not
+    tainted, shows the title only through `ref`, and `agent.chat` reading that description is tainted
+    and the output validators of 03-ai §7.3 rule 6 apply. Given a `plan.daily` run over a day with one
+    owner-organized event without guests (provider-verified self) and one invitation from someone else, then the prompt contains the owner event's title but
     only the structured slot of the invitation, the run is not marked tainted (D-073), and the Today timeline still
     shows the invitation's title (filled in code by `ref`); given an `agent.chat` turn that reads the description of
     the invitation, then the run is tainted from that point.
@@ -1150,7 +1350,7 @@ invitation free text must mark the run tainted. `calendar.busy` returns interval
 
 **Tests.**
 - Unit: recurrence expansion and exceptions, instance-key mapping, iCal UID dedupe, conflict rule, busy merge,
-  promotion command; `organizer_is_self` computation (AC 16); `outboundRisk` table (attendees × `organizer_is_self` × change kind × path × taint) incl. escalation of
+  promotion command; `organizer_is_self` computation incl. forged-organizer and organizer-less fixtures (AC 16); `outboundRisk` table (attendees × change kind × path × taint; independent of `organizer_is_self`) incl. escalation of
   T1/T2 batches for one event.
 - Integration: adapter contract suite per provider with recorded fixtures (no live calls in CI) + a fake adapter;
   webhook signature/clientState validation; renewal job; 410 re-sync; CalDAV SSRF suite (AC 10) on the real Compose
@@ -1164,30 +1364,30 @@ invitation free text must mark the run tainted. `calendar.busy` returns interval
 **Dependencies.** F0.4 (OAuth plumbing, `tenant_secrets`), F0.6, F4.2, F4.5, F3.2, F3.4, F5.1 (consumer).
 
 **Milestone.** M2 Google + Microsoft read and busy model (testing-mode re-consent); M3 "Dawwen" calendar (plan
-blocks, Dawwen-created events), CalDAV; writes to other calendars only if O-E4-05 allows; M7 Google verification
+blocks, Dawwen-created events), CalDAV; per-calendar `read_write` opt-in for main calendars (D-081); M7 Google verification
 submission.
 
-**Open questions.** O-E4-01 and O-E4-03 are decided by D-068 (testing mode now, verification before SaaS; plan
-blocks only in a separate "Dawwen" calendar). **New: O-E4-05** — whether Dawwen-created events/meetings may be
-written into the owner's other calendars (see end of file).
+**Open questions.** None. O-E4-01 and O-E4-03 are decided by D-068 (testing mode now, verification before SaaS;
+plan blocks only in a separate "Dawwen" calendar); O-E4-05 by D-081 (per-calendar opt-in for creating/editing
+events, off by default; attendee-notifying changes confirmed).
 
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T4.6-01 | Spike: Google Calendar (sync tokens, push channel lifetime, minimal scopes incl. `calendar.app.created` / `calendar.events.readonly` for D-068 and the Graph equivalent, testing-mode token expiry, verification requirements), Graph (delta, subscription lifetime, clientState), CalDAV (iCloud app passwords, sync-collection, `<C:expand>` support); recurrence-exception models and provider-side instance expansion compatibility with sync tokens/delta (`singleEvents`, `calendarView/delta`); attendee-notification control per provider (Google `sendUpdates`, Graph update/cancel behaviour for organizer and attendee, CalDAV/iCloud iTIP scheduling and whether it can be suppressed) for F4.6 Behavior 5; note in `research/` | M | — | M1 |
-| T4.6-02 | Schema/migrations (merged, 02 §2.10 / §2.13 / §2.14.3) `calendar_accounts`, `calendars` (`is_dawwen_target` + D-068 CHECK, `push_*`), `calendar_events` (incl. `user_id`, `in_window`, and `organizer_is_self` once the 02 owner merges it from §2.14.4 Pending), `calendar_links` (+ `recurring_event_id`/`instance_key`), RLS, sync streams (`calendars` metadata; `calendar_events` filtered on `in_window`, −60 … +60 days) | M | F0.4 | M2 |
+| T4.6-01 | Spike: Google Calendar (sync tokens, push channel lifetime, minimal scopes incl. `calendar.app.created` / `calendar.events.readonly` for D-068 and the Graph equivalent, testing-mode token expiry, verification requirements), Graph (delta, subscription lifetime, clientState), CalDAV (iCloud app passwords, sync-collection, `<C:expand>` support); recurrence-exception models and provider-side instance expansion compatibility with sync tokens/delta (`singleEvents`, `calendarView/delta`); provider self-assertion fields for `organizer_is_self` (Google `organizer.self`/`creator.self`/`guestsCanModify`, Graph `isOrganizer`, CalDAV principal/organizer assertion and the Dawwen UID-prefix/`X-DAWWEN` marker round trip, iMIP/scheduling-inbox detection; Behavior 4); attendee-notification control per provider (Google `sendUpdates`, Graph update/cancel behaviour for organizer and attendee, CalDAV/iCloud iTIP scheduling and whether it can be suppressed) for F4.6 Behavior 5; note in `research/` | M | — | M1 |
+| T4.6-02 | Schema/migrations (merged, 02 §2.10 / §2.13 / §2.14.3) `calendar_accounts`, `calendars` (`is_dawwen_target` + D-068 CHECK, `push_*`), `calendar_events` (incl. `user_id`, `in_window`, and `organizer_is_self`, merged in 02 §2.10 / §2.14.3), `calendar_links` (+ `recurring_event_id`/`instance_key`), RLS, sync streams (`calendars` metadata; `calendar_events` filtered on `in_window`, −60 … +60 days) | M | F0.4 | M2 |
 | T4.6-03 | Calendar adapter interface + fake adapter + contract test suite in `packages/integrations/calendar` | M | T4.6-01 | M2 |
 | T4.6-04 | Google adapter (OAuth PKCE via system browser/deep link, web redirect on `dawwen.toctive.com` (D-014), D-068 scope set, token storage in `tenant_secrets`, delta sync, push channels); testing-mode handling: expiry tracking, re-consent banner, stale busy window (AC 17) | L | T4.6-03 | M2 |
 | T4.6-05 | Microsoft Graph adapter (OAuth, delta query, subscriptions) | M | T4.6-03 | M2 |
-| T4.6-06 | Inbound sync worker: event → `calendar_events` upsert (expanded instances, instance keys, `organizer_is_self` computed per Behavior 4 incl. AC 16 fixtures), server window, deletions, iCal UID dedupe; `promoteCalendarEvent` command (item `provenance='external'` + link) | L | T4.6-03, T4.6-02 | M2 |
+| T4.6-06 | Inbound sync worker: event → `calendar_events` upsert (expanded instances, instance keys, `organizer_is_self` computed per Behavior 4 from provider-asserted flags only, incl. AC 16 forged-organizer and organizer-less fixtures), server window, deletions, iCal UID dedupe; `promoteCalendarEvent` command (item `provenance='external'` + link) | L | T4.6-03, T4.6-02 | M2 |
 | T4.6-07 | Webhook routes `/v1/webhooks/calendar/:provider` + renewal job + polling fallback + 410 full re-sync | M | T4.6-06 | M2 |
 | T4.6-08 | `calendar.busy(range)` read model (server + local) consumed by F5.1 | S | T4.6-06 | M2 |
-| T4.6-09 | Settings › Calendars UI: connect, include/mapping/color (direction fixed to `read` for non-Dawwen calendars until O-E4-05; AC 15), "Dawwen" calendar row and plan-block toggle, status & errors incl. re-consent, disconnect choice (mobile, web, desktop deep-link return) | M | T4.6-04 | M2 |
-| T4.6-10 | Outbound write to the "Dawwen" calendar (D-068): create-on-first-need, Dawwen-origin events and series, occurrence overrides as provider instance exceptions (round-trip by instance key), etag conflict rule + re-apply notification, attendees → `external` confirm; writes to other calendars and edits of their events only after O-E4-05 (then a follow-up task) | L | T4.6-06, T4.3-04, F3.4 | M3 |
+| T4.6-09 | Settings › Calendars UI: connect, include/mapping/color (per-calendar `read`/`read_write` switch, default `read`, incremental OAuth consent on opt-in, D-081; AC 15), "Dawwen" calendar row and plan-block toggle, status & errors incl. re-consent, disconnect with the 24 h hard-delete confirmation (no keep-history option; test: no `calendar_events` row survives; mobile, web, desktop deep-link return) | M | T4.6-04 | M2 |
+| T4.6-10 | Outbound write to the "Dawwen" calendar (D-068): every written event carries the Dawwen marker (UID prefix `dawwen-`, `X-DAWWEN` / extended property) that `organizer_is_self` relies on; create-on-first-need, Dawwen-origin events and series, occurrence overrides as provider instance exceptions (round-trip by instance key), etag conflict rule + re-apply notification, attendees → `external` confirm; writes to and edits of events in opted-in `read_write` calendars (D-081) use the same adapter paths and `outboundRisk` confirmation | L | T4.6-06, T4.3-04, F3.4 | M3 |
 | T4.6-11 | CalDAV adapter (discovery, sync-collection with etag-poll fallback, app-specific password); all HTTP via `safeFetch` (T4.3-16) | M | T4.6-03, T4.3-16, T4.6-16 | M3 |
 | T4.6-12 | Plan time-blocks → "Dawwen" calendar (D-068): create-on-first-need `is_dawwen_target` calendar per account, opt-in setting (default off), write/update/remove blocks from committed plans, attendees stripped; AC 14 | S | T4.6-10, T5.1-08 | M3 |
 | T4.6-13 | Agent tools `calendar.get` (read), `calendar.create_event`, `calendar.update_event`, `calendar.delete_event` (write / `external` per Behavior 5); add the two new rows to the F3.2 catalog | S | T4.6-10, T4.6-17, F3.2 | M3 |
-| T4.6-14 | Tests: recorded-fixture contract suites, conflict and dedupe unit tests, `organizer_is_self` fixtures and taint-decision tests for the planning context builders (AC 16), injection fixtures, secret-leak test, live-calendar E2E as a manual-dispatch job on the ephemeral CI stack with a sandbox Google account (not staging, 06-quality §2.7) | M | T4.6-07, T4.6-10 | M3 |
+| T4.6-14 | Tests: recorded-fixture contract suites, conflict and dedupe unit tests, `organizer_is_self` fixtures (incl. forged-`ORGANIZER` ICS, organizer-less ICS, unmarked CalDAV, guests-can-modify; AC 16) and taint-decision tests for the planning context builders, injection fixtures, secret-leak test, live-calendar E2E as a manual-dispatch job on the ephemeral CI stack with a sandbox Google account (not staging, 06-quality §2.7) | M | T4.6-07, T4.6-10 | M3 |
 | T4.6-15 | Docs: help "Connect your calendar" (ar/en, incl. iCloud app password steps); ops doc for webhook renewal | S | T4.6-09 | M2 |
 | T4.6-16 | CalDAV egress isolation: run the CalDAV sync worker (Compose resource on Coolify, D-009) on a Compose network without `internal` access or behind an egress proxy enforcing the 02 §9 deny-list (agree with the 02 §8.1 owner); integration test with `http://postgres:5432`, `169.254.169.254`, private-IP DNS and redirect-to-internal URLs (AC 10) | M | T4.3-16, F0.6 | M3 |
 | T4.6-17 | `core/calendar/outboundRisk` + in-command escalation for every outbound path (UI edit, F4.5 postpone, calendar drag, `items.*`, F5.1 replanning, two-way sync), recipient-list preview, notify flag (`sendUpdates=none` default; provider equivalents per T4.6-01), voice-only read-back + verb + 5 s cancel (D-033), taint gate per 02 §9.3.1 with the D-073 calendar rule read from `calendar_events.organizer_is_self` (organizer check of `outboundRisk` reads the same column); AC 3, 11–13, 16 | M | T4.6-10, F3.4 | M3 |
@@ -1230,6 +1430,13 @@ businesses, a working microphone and (from M1) reminders on day one.
      (F3.5, `dawwen://search`) and the F0.5 sync status indicator (`T0.5-10`: synced ✓ / syncing / offline with the
      count of pending changes; tap opens its details sheet). Settings is reached from أنا → النظام → الإعدادات on
      phone and from the bottom of the sidebar on web/desktop; no gear icon is duplicated in headers.
+   - **Tablets (engineering default, D-013 lists phones, web and desktop only; revisit before SaaS).** The iOS build
+     sets `supportsTablet=false` (iPhone-only; no stretched phone UI on iPad review devices) and Android tablets and
+     foldables are not a supported target (they run the phone layout in a size-compat window; no tablet-specific
+     QA). Wide layouts exist only for web and desktop: sidebar from 768 px, split pane from 1024 px. If tablets
+     are ever added, they reuse the web/desktop layout at ≥ 768 dp, never a stretched phone tab bar. The screenshot
+     matrix (`T4.7-02`, `T4.7-07`) therefore has: phone 390×844 (ar, en), web 767 px (tab bar), 768 px (sidebar) and
+     1280 px (split pane).
    - **Web/desktop (Tauri).** Start-side sidebar (right in Arabic) with the record button at the top, the search
      field under it, then the destinations in route-map order and Settings at the bottom; the content area is a
      split pane at ≥ 1024 px (F4.5). The `Ctrl/Cmd+K` command palette is owned by F3.5 (`T3.5-14`, M2); the shell
@@ -1265,13 +1472,14 @@ businesses, a working microphone and (from M1) reminders on day one.
    are measured on both reference phones (D-017) in the Q-04 harness run with the owner holding the phone in his
    right hand; the result is recorded in `T4.7-02` before the M1 checkpoint (a) RTL/LTR baselines are approved, and
    if the default corner fails the reach check the owner chooses the default there.
-   **Gestures (interim default of O-E1-05, matching E1 F1.1):** tap = voice capture; **hold = push-to-talk**
-   (F1.1, hold ≥ 250 ms, slide to cancel mirrored in RTL). The capture menu — text capture (F1.3), car mode (F1.9
-   in-app car screen, M2; D-066), meeting (F8.4, M4) — opens from a **chevron button attached to the FAB's
-   start side** (≥ 48 dp / 44 pt hit target, mirrored with the FAB: it stays on the FAB's inline-start side in both
-   directions and moves with the FAB when the corner setting changes); menu rows appear only when their destination
-   is registered, and the same entries appear as chips in the Today chips zone. If the owner's O-E1-05 answer
-   differs, Behavior 3, AC 5 and `T4.7-02` change with E1 F1.1. The button **always saves a capture first** — when
+   **Gestures (D-075, matching E1 F1.1):** tap = voice capture; **hold = push-to-talk** (release saves; F1.1, hold
+   ≥ 250 ms, slide to cancel mirrored in RTL). Text, meeting and car-mode entries live in a **secondary button
+   next to the FAB** (D-075): text capture (F1.3), car mode (F1.9 in-app car screen, M2; D-066), meeting (F8.4, M4);
+   the button is a **chevron attached to the FAB's centre-ward side** (≥ 48 dp / 44 pt hit target; the F1.1 rule):
+   inline-start of the FAB at the default bottom-end corner, inline-end when the FAB is moved to bottom-start, so it
+   never sits between the FAB and the screen edge and stays in thumb reach; it moves with the FAB when the corner
+   setting changes; menu rows appear only when their destination
+   is registered, and the same entries appear as chips in the Today chips zone. The button **always saves a capture first** — when
    the utterance sounds like a question or command, the saved capture offers a one-tap "اسأل دوّن" chip that hands
    it to the agent (D-035; F1.1 and F2.3 own detection, the shell only renders the chip on the capture toast and the
    Processing row). Web/desktop: the sidebar's record button (menu from its adjacent chevron) and `Mod+Shift+R`
@@ -1282,7 +1490,7 @@ businesses, a working microphone and (from M1) reminders on day one.
    | Segment | ar | Rows | Counted in badge | First |
    |---|---|---|---|---|
    | **Needs review** | محتاج مراجعة | F2.9 proposals: items with `filing_state='needs_review'`, new-person cards (F4.4) and open clarifications (`T2.9-05` list) | All rows | M1 (`T4.7-09`) |
-   | **Unfiled** | مش متصنّف | Items with `status='inbox'` (F4.2), excluding `filing_state='needs_review'` once Needs review is mounted; until then they are included, so the first test capture's item appears here | All rows | M1 |
+   | **Unfiled** | مش متصنّف | Items with `status='inbox'` (F4.2), excluding `filing_state='needs_review'` once Needs review is mounted; until then they are included | All rows | M1 |
    | **Processing** | بيتعالج | Captures with `intent='capture'` and `processing_state ∉ {filed, needs_review}`, plus local-only captures still in `local_uploads` (F1.2 `T1.2-08` list: "محفوظ على الجهاز", uploading, processing, failed with retry); plus a collapsed **اتسجّل مؤخراً / Recently filed** list of captures whose processing finished in the last 24 h (F2.7 Behavior 3a; its rows are never counted) | Failed captures only (in-flight ones show a progress dot, not a number) | M1 |
    | **Notifications** | التنبيهات | `notifications` of the last 30 days (F4.3 `T4.3-09` list) | Unread, excluding kind `capture_result` (F2.7 Behavior 3c: confirmations need no action and are auto-read when their toast/push is seen) | M1 (`T4.7-09`) |
 
@@ -1316,7 +1524,9 @@ businesses, a working microphone and (from M1) reminders on day one.
    Inbox by itself. **App lock (D-045) and lock screen (D-067):** a capture shortcut or lock-screen entry starts
    recording without unlocking; while the app is locked the overlay sits on a neutral backdrop (no Today, Inbox or
    item data, no "اسأل دوّن" answer, toast without content), and after save or discard the unlock prompt is shown
-   before any screen with data. Lock-screen recording is recording only; the capture lands in Inbox → Processing.
+   before any screen with data. Lock-screen recording is recording only; the capture lands in Inbox → Processing. **Car mode (D-087):** recording
+   works while the app is locked; asking دوّن in car mode needs one biometric unlock when car mode starts (F1.9),
+   after which the car screen keeps the session until it ends.
 7. **Keyboard shortcut registry (web/desktop).** `core/shell/shortcuts` `registerShortcut({id, keys, when, title_ar,
    title_en, run})` (`T4.7-15`) is the single place keyboard shortcuts are declared: F1.1 `Mod+Shift+R`, F4.1
    `Ctrl/Cmd+0…9`, F4.2 row shortcuts (`1–4`, `s`, `p`, `t`), F4.5 (`j/k`, `x`, `Enter`, `z`/`Shift+Z` postpone),
@@ -1338,21 +1548,26 @@ businesses, a working microphone and (from M1) reminders on day one.
      أول مرة بس عشان تدخل — بعد كده دوّن يشتغل من غير نت" with a retry button that also retries automatically when
      connectivity returns. The ≤ 2 min quick-start target **starts after sign-in completes** (step 1 shown);
      sign-in duration is measured separately (step-duration events, ids and durations only) and reported next to it.
-   - **Scope: account steps vs device steps.** Account steps (1 name & language, 2 businesses, 4 city, 5 religious
+   - **Scope: account steps vs device steps.** Account steps (1 name, language & form of address, 2 businesses, 4 city, 4b work week, 5 religious
      choice, 6 key people, the times part of 7, 8 energy, 9 weekly review) record tenant data and are tracked in
      `user_settings.shell_prefs.onboarding` {`v`, `current_step`, `done[]`, `skipped[]`} (02 §2.14.2; synced, resume
-     on any device). Device steps (the mic priming + OS permission part of 3, the notification permission part of 7,
+     on any device). Device steps (the mic priming, OS permission and local mic-level check of 3, the notification permission part of 7,
      the app-lock biometrics explanation, and the capture-shortcut hints: Action button / App Shortcut / launcher
      shortcut / Assistant) are tracked in the device-local key-value store (`sync/client`, not synced) as
      `device_setup` {`v`, `done[]`, `skipped[]`}, because OS permissions are per device. On sign-in on a device whose
      account steps are done but whose device steps are not, a short **"الجهاز ده / This device"** setup (≤ 30 s
-     median) runs before Today: mic priming → OS prompt, notification priming → OS prompt, app-lock biometrics,
-     shortcut hint — each skippable; skipped device steps go to the "كمّل الإعداد" card **on that device only**, and
+     median) runs before Today: mic priming → OS prompt, notification priming → OS prompt, **reminders reliability** (iOS:
+     confirms Time Sensitive is allowed in the app's notification settings; Android: exact-alarm permission and
+     battery-optimisation / vendor auto-start card, F4.3 Behavior 5a; shown only when the OS reports a limitation),
+     app-lock biometrics, shortcut hint — each skippable; skipped device steps go to the "كمّل الإعداد" card **on that device only**, and
      the notification step's "asked in context" fallback triggers on that device at the first reminder fire or the
      first open of a reminder, not only at reminder creation (on a second phone the reminders already exist).
-   - **Steps:** M1 quick-start steps 1 name & language/numerals, 2 businesses (شخصي auto-created; 0 businesses
-   valid), 3 mic priming + test capture into Inbox → Processing; M1 setup-card steps 4 city (F5.6 picker; device GPS only
-   suggests a city on device, only the city is stored, D-042), 5 **religious features — one choice (D-038)** covering
+   - **Steps:** M1 quick-start steps 1 name, language/numerals and form of address (an optional **"أخاطبك إزاي؟ /
+   How should I address you?"** control with م / ف / عادي; default unset, which selects the neutral rephrasings of
+   F0.3/F0.9; the owner's tenant is seeded `m` and the control shows the current value; it writes
+   `user_settings.address_gender` `m`/`f`/NULL next to `addressed_name`, locale and numerals), 2 businesses (شخصي auto-created; 0 businesses
+   valid), 3 mic priming + a **non-filing test capture** (below); M1 setup-card steps 4 city (F5.6 picker; device GPS only
+   suggests a city on device, only the city is stored, D-042), 4b **work week** (M1 weekend days, M2 hours; below), 5 **religious features — one choice (D-038)** covering
    prayer display (next-prayer chip, markers, table), prayer anchors and planner prayer blocks, Jumu'ah block,
    Ramadan mode, religious habit templates and Ramadan stats (02 §2.14.2 `religious_prefs.features`; each editable later per feature in Settings; the owner's tenant is seeded **on**; other tenants choose for
    themselves — no preselection, and "بعدين" leaves them off until chosen), 6 key people (each confirmed, D-050),
@@ -1364,6 +1579,29 @@ businesses, a working microphone and (from M1) reminders on day one.
    الإعداد" Today card (the progressive setup cards of D-064). Targets: steps 1–3 ≤ 2 min median after sign-in (the
    D-064 "< 2-min quick start"), full path ≤ 3 min median. After step 0, works offline (local commands, bundled city
    list).
+   **Step 3 test capture does not enter the filing pipeline.** The recording is a real capture with
+   `captures.source='onboarding_test'` (*proposed* enum value, to be merged into 02 §2.2 `captures.source` by the 02 owner with
+   `T4.7-11`), so audio upload and STT run, but the
+   server pipeline stops after transcription: no extraction, no routing, no items, no confirmation push (D-044), no
+   Inbox → Processing row and no "اتسجّل مؤخراً" row. The step shows the transcript only ("سمعتك: …") with two
+   actions: **تمام** (finish the step; the test capture is purged within 24 h, nothing is filed) and **امسحها
+   دلوقتي** (purge row and audio immediately, and offer one retry). A junk test phrase such as "تجربة تجربة" therefore
+   never reaches the owner's data. `onboarding_test` captures are excluded from the `T2.8-06` filing-quality gate and
+   its D-096 denominator, from every review-burden and correction metric, from the F3.7 push counters and from the
+   cost-per-capture KPI (their STT cost still counts toward the D-026 cap and shows under the "onboarding"
+   task key). With no network, the step runs only a local mic-level check ("الميكروفون شغال") and stores no
+   capture; the "الجهاز ده" setup on a second device also uses the level check only, never a second test capture.
+   **Step 4b — work week ("أيام وساعات الشغل").** Registered right after step 4 (city), because plans, capacity and
+   recurrence depend on it. It asks (a) **weekend days** — a seven-day multi-select, default Fri + Sat (02 §2.14.2
+   `time_prefs.weekend_days` `{5,6}`) — and, from M2, (b) **work hours** — a start/end window, default 09:00–17:00 on
+   every non-weekend day, with "+ فترة تانية" for one split-day second block (e.g. 09:00–14:00 and 17:00–21:00) and a
+   link to Settings → Workday for per-day hours. The default is shown as pre-selected text ("الجمعة والسبت إجازة،
+   الشغل من 9 للـ5"), so a Saturday-working owner can change it in two taps. It writes `time_prefs.weekend_days`
+   (M1) and `time_prefs.work_hours` (M2) in one command; the copy says these drive plans, capacity, "النهارده
+   أجازة", the personal-hiding filter, "كل يوم شغل" recurrence and postpone-to-next-workday, and that notification
+   windows are a separate setting (D-079, step 7). Skipped: the defaults apply and the card keeps the entry. The M1
+   build shows part (a) only (hours are first consumed in M2); the week start stays D-036 and is not asked here. The
+   guided voice interview (below) asks the same two questions and writes the same fields.
    **Guided voice interview (D-064).** Offered once extraction is reliable — operationally, when the M1 filing-quality
    gate has passed (05-roadmap) and the build's `extract.items` eval meets its release threshold (a remote-config flag
    set at release, never per user guess). It is offered once as a "كمّل الإعداد" card entry and kept in أنا → النظام →
@@ -1380,7 +1618,7 @@ businesses, a working microphone and (from M1) reminders on day one.
 **Data.** No new synced tables. Reads `items` (`status`, `filing_state`, `due_*`, `workspace_id`), `captures`
 (`processing_state`, `intent`), local-only `local_uploads`, `notifications` (`read_at`), `extraction_items` /
 clarifications (via the F2.9 list), `workspaces`. `user_settings.shell_prefs` {`onboarding` (account steps only),
-`today_dismissals`, `addressed_name`} (merged, 02 §2.14.2). Device-local key-value store (`sync/client`, not
+`today_dismissals`, `addressed_name`} (merged, 02 §2.14.2); writes `user_settings.address_gender` (step 1), `time_prefs.weekend_days`/`work_hours` (step 4b) and creates `captures.source='onboarding_test'` rows (step 3, purged ≤ 24 h). Device-local key-value store (`sync/client`, not
 synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_setup` (device steps, Behavior 8),
 `record_button_corner` (`start`/`end`, Behavior 3).
 
@@ -1400,7 +1638,7 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
 - Web window < 768 px: sidebar collapses to the phone tab bar layout; ≥ 768 px sidebar.
 - App killed during first run on step 2: reopened on step 2 with entered names kept.
 - Sign-in on a second phone after onboarding on the first: account steps are skipped (synced `shell_prefs.onboarding`),
-  the "الجهاز ده" device setup runs (mic, notifications, app lock, shortcut hint), then Today.
+  the "الجهاز ده" device setup runs (mic, notifications, reminders reliability, app lock, shortcut hint), then Today.
 - Magic link opened on another device than the one signing in: the 6-digit code typed on the signing-in device
   completes sign-in (`T0.4-04`); the passkey offer is shown on the device that signed in.
 - Record-button corner set to start on one phone: the other phone keeps its own setting (device-local).
@@ -1419,24 +1657,37 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
 4. Given the Workspaces tab is open, when a capture shortcut (`dawwen://capture/voice?autostart=1`) fires, then
    recording starts without an extra tap, and after saving the Workspaces tab is shown again with the "اتسجلت" toast;
    from a cold start the same flow ends on Today; with app lock engaged (D-045), recording starts without unlock, no
-   item data is visible before or after saving, and the unlock prompt appears before any data screen. (M1)
+   item data is visible before or after saving, and the unlock prompt appears before any data screen; in car mode (M2) recording needs no unlock while asking دوّن
+   needs one biometric unlock at car-mode start (D-087). (M1; car-mode clause M2)
 5. Given each registered tab in ar and in en, then the record button is visible at the bottom-end corner (bottom-left
-   in ar, bottom-right in en) with its capture-menu chevron on the FAB's inline-start side (O-E1-05 interim
-   default), neither overlaps the tab bar or the last list row, the chevron's hit target is ≥ 48 dp, and both match
-   the approved RTL/LTR screenshot baselines; with "مكان زرار التسجيل" set to start, the FAB and chevron move to the
-   bottom-start corner (baselines for both settings); holding the FAB starts push-to-talk and never opens the menu;
+   in ar, bottom-right in en) with its secondary-button chevron (capture menu, D-075) on the FAB's centre-ward side (inline-start of the FAB at
+   bottom-end), neither overlaps the tab bar or the last list row, the chevron's hit target is ≥ 48 dp, and both
+   match the approved RTL/LTR screenshot baselines; with "مكان زرار التسجيل" set to start, the FAB moves to the
+   bottom-start corner and the chevron to the FAB's inline-end side (still centre-ward, never between the FAB and
+   the edge; baselines for both positions in ar and en); holding the FAB starts push-to-talk and never opens the menu;
    the one-handed reach result on both reference phones is recorded in `T4.7-02` before the baselines are approved.
    (M1)
 6. Given a fresh install that has signed in once (step 0) and is then offline, when the owner completes steps 1–3,
-   then Today opens with شخصي plus the entered businesses and the test capture in Inbox → Processing; given "بعدين"
+   then Today opens with شخصي plus the entered businesses; the offline test-capture step shows only the local
+   mic-level check, and no capture, item or Processing row is created; given "بعدين"
    on every skippable step, Today shows the "كمّل الإعداد" card listing them. (M1)
+6c. Given the owner says "تجربة تجربة" in step 3 with a connection, then the transcript "سمعتك: تجربة تجربة" shows with
+   تمام / امسحها دلوقتي, the capture has `source='onboarding_test'`, no extraction, routing, item, Processing row or
+   confirmation push exists for it, "تمام" leaves nothing filed and the row and audio are purged within 24 h, and
+   "امسحها دلوقتي" purges immediately; given `T2.8-06`, the review-burden metrics and the push counters run over a
+   fixture containing `onboarding_test` captures, then none of them is counted (metric-exclusion test), and the
+   D-096 gate result is identical with and without them. (M1)
+6d. Given step 1, then "أخاطبك إزاي؟" offers م / ف / عادي; choosing م or ف writes `user_settings.address_gender` `m`
+   / `f` and the next check-in greeting (F0.3) renders masculine or feminine; skipping on a non-owner tenant leaves it
+   NULL and the neutral rephrasing renders; the owner's tenant shows `m` pre-selected. (M1)
 6a. Given a fresh install with no network, then the sign-in screen shows "محتاج نت أول مرة بس عشان تدخل" with a
    retry button (no spinner without text, no crash), and when connectivity returns sign-in proceeds without restarting
    the app. Given a magic-link sign-in on a passkey-capable device, then one screen offers to create a passkey, one
    tap creates it, and the next sign-in on that device can use it. (M1)
 6b. Given onboarding was completed on the iPhone, when the owner signs in on his Android phone, then no account
-   step (1, 2, 4–6, 8, 9) is shown again, the "الجهاز ده" setup asks for microphone and notification permission on
-   the Android phone (each skippable) and takes ≤ 30 s median, and a skipped device step appears on the "كمّل الإعداد"
+   step (1, 2, 4, 4b, 5, 6, 8, 9) is shown again, the "الجهاز ده" setup asks for microphone (permission plus a local
+   level check, no test capture), notification permission and, when the OS reports a limitation, the reminders-reliability
+   card (exact alarms / battery optimisation, F4.3 Behavior 5a) on the Android phone (each skippable) and takes ≤ 30 s median, and a skipped device step appears on the "كمّل الإعداد"
    card on the Android phone only. (M1)
 7. Every route registered for the milestone resolves from a cold start on web, Android and iOS (D-013) in ar and en (table-driven
    test over the registry); no other screen in the app is titled or labelled "Inbox"/"الوارد". (M1; rows added per
@@ -1444,10 +1695,12 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
 8. Given F2.9 and F4.3 are shipped, then the Inbox shows four segments in the order Needs review · Unfiled ·
    Processing · Notifications, `dawwen://inbox?segment=review` and `?segment=notifications` open them, Unfiled no
    longer lists `needs_review` items, and the badge equals the sum defined in Behavior 4. (M1)
-9. Given a build adds first-run steps (4–7, or any later-registered step) for a user who already finished steps 1–3, then they appear on the
+9. Given a build adds first-run steps (4, 4b, 5–7, or any later-registered step) for a user who already finished steps 1–3, then they appear on the
    "كمّل الإعداد" card and the app still opens on Today; for the owner's tenant the religious-features step shows
    "on" (D-038), and for a new non-owner tenant it shows no preselection and "بعدين" leaves every religious feature
-   off. (M1)
+   off; the work-week step shows the Fri + Sat default, choosing Sat as a workday writes
+   `time_prefs.weekend_days={5}` (M2: and a 10:00–19:00 window writes `work_hours`), after which the F4.5 "next
+   workday" after Thursday is Saturday and the F5.1 day-off plan is not offered on a Saturday; "بعدين" leaves Fri + Sat and Sun–Thu 09:00–17:00 untouched. (M1; hours clause M2)
 10. Given web or desktop, `?` opens the shortcuts sheet listing every registered shortcut in the UI language, `g i`
     opens the Inbox, and the CI conflict test passes. (M1)
 11. Given M2, then the phone tab bar is exactly Today · Inbox · Workspaces · دوّن · أنا in reading order (D-063),
@@ -1463,6 +1716,9 @@ synced): last route per tab, last Inbox segment, `activeScope` (F4.1), `device_s
 14. Given the route registry of any build, then every registered destination has an `emptyState` with ar and en copy
     and a primary action (CI registry test), and each shell-owned destination (Inbox segments, Today, Workspaces with
     only شخصي, offline first launch) renders its empty state in ar and en (snapshot). (M1; rows added per milestone)
+15. Given the iOS build config, then `supportsTablet=false`; given the web build at 767, 768 and 1280 px in ar and
+    en, then the tab bar, the sidebar and the split pane render respectively and match the approved screenshot
+    baselines (phone 390×844 baselines included). (M1)
 
 **Tests.**
 - Unit: `inboxCounts()` against reference SQL (property test, AC 3); route registry (unique ids, every route has an
@@ -1493,7 +1749,7 @@ Unfiled first, then Needs review and Notifications via `T4.7-09`), Today card re
 Inbox counts, first-run steps 1–7, shortcut registry and sheet. M2: دوّن tab, brief/plan/overload/check-in cards, palette placement
 (`T3.5-14`), guided voice interview offer. M3+: features register destinations, cards and setup steps.
 
-**Open questions.** None. Tabs decided by D-063 (was O-E4-04); onboarding shape by D-064; step defaults by D-038
+**Open questions.** None. The record-button gesture is decided by D-075 (was O-E1-05); tabs decided by D-063 (was O-E4-04); onboarding shape by D-064; step defaults by D-038
 (religious features, was O-E5-01), D-039 (weekly review Friday, was O-E6-01), D-042 (city only), D-043/D-044
 (notifications), D-045 (app lock).
 
@@ -1501,18 +1757,18 @@ Inbox counts, first-run steps 1–7, shortcut registry and sheet. M2: دوّن t
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T4.7-01 | Navigation IA + route registry `registerDestination` (route map moved from 04 verbatim), phone tab bar per D-063 (four tabs until the دوّن tab registers in M2; People as the first أنا row and on workspace pages; `dawwen://people`, `?filter=waiting`, `/:personId`), app/universal links on `dawwen.toctive.com` (D-014), أنا hub, web/desktop sidebar sections, generated deep-link table, header layout (switcher, search, sync indicator), back behavior in RTL (verify RN Navigation RTL edge-swipe) | M | T0.2-07, T0.3-04 | M1 |
-| T4.7-02 | Persistent record button placement (FAB on every tab at bottom-end, mirrored in RTL, list content inset; long-press menu from registered capture routes; sidebar button + `Mod+Shift+R`) | S | T4.7-01, T1.1-04 | M1 |
+| T4.7-02 | Persistent record button placement (FAB on every tab at bottom-end, mirrored in RTL, list content inset; hold = push-to-talk per D-075 (F1.1); secondary chevron button on the FAB's centre-ward side (inline-start at bottom-end, inline-end at bottom-start, per F1.1; ≥ 48 dp) opening the menu of registered capture routes — text, car mode, meeting — moving with the FAB; device-local "مكان زرار التسجيل" start/end setting; one-handed reach and slide-to-cancel distance measured on both reference phones in the Q-04 harness and recorded before the M1 checkpoint (a) baselines; sidebar button + `Mod+Shift+R`; AC 5) | S | T4.7-01, T1.1-04 | M1 |
 | T4.7-03 | Unified Inbox screen with segment registry `registerInboxSegment`, `core/shell/inboxCounts()`, tab + app-icon badge; first segments **Processing** (`T1.2-08` list) and **Unfiled**; capture-shortcut return toast and "اسأل دوّن" chip render (Behavior 3, 6; D-035); locked-app capture overlay with no data (D-045, D-067; lock itself is F0.4 `T0.4-12`, which D-045 makes default-on — E0 schedules it no later than this task) | M | T4.7-01, T1.2-08 | M1 |
 | T4.7-04 | Today launch screen on the card registry: due/overdue list (`ViewQuery` presets), Inbox counts row, search field; launch routing (Today / first run / deep link) | M | T4.7-14, T4.5-01 | M1 |
 | ~~T4.7-05~~ | ~~Command palette~~ — retired (cycle 2): duplicate of `T3.5-14` (F3.5 is the single palette owner, M2); the shell only mounts it and feeds "go to" commands from the route map (part of `T4.7-01`/`T4.7-08`) | — | — | — |
 | T4.7-06 | Empty states (ar/en): empty Inbox per segment, empty Today, no businesses besides شخصي, offline first launch; each teaches the next action ("سجّل أول فكرة") | S | T4.7-03, T4.7-04 | M1 |
-| T4.7-07 | Tests: Playwright navigation ar/en, Maestro tab flows ar/en on Android and iOS (D-013), table-driven deep-link resolution over the registry, capture-shortcut return, launch-screen snapshots, Today ordering/dismiss, `inboxCounts()` parity property test, cold-start p75 run (AC 1–5, 7) | M | T4.7-03, T4.7-04 | M1 |
+| T4.7-07 | Tests: Playwright navigation ar/en, Maestro tab flows ar/en on Android and iOS (D-013), table-driven deep-link resolution over the registry, capture-shortcut return, launch-screen snapshots, Today ordering/dismiss, `inboxCounts()` parity property test, cold-start p75 run, tablet/width screenshot matrix and `supportsTablet=false` config check (AC 1–5, 7, 15) | M | T4.7-03, T4.7-04 | M1 |
 | T4.7-08 | دوّن tab registration (D-063) with `g d`, "اسأل دوّن" chip action wiring to F3.1, and the brief/plan/overload/check-in cards registered on Today; palette mount point and "go to" commands for `T3.5-14` | S | T4.7-04, T3.1-10, T5.1-09, T3.5-14 | M2 |
 | T4.7-09 | Mount **Needs review** (`T2.9-05`) and **Notifications** (`T4.3-09`) segments in the Inbox registry; switch Unfiled to exclude `needs_review`; badge sums all four; E2E ar/en (AC 8) | S | T4.7-03, T2.9-05, T4.3-09 | M1 |
-| T4.7-10 | First-run engine: `registerSetupStep`, *Proposed* `user_settings.shell_prefs.onboarding` (synced, resume on any device), routes `dawwen://setup/:step`, "كمّل الإعداد" Today card, later-added steps as card entries | M | T4.7-01, T4.7-14, T0.9-01 | M1 |
-| T4.7-11 | First-run quick-start steps 1–3 (ar/en, voice or text input): name & language/numerals, businesses (شخصي auto-created), mic priming + test capture into Inbox → Processing | M | T4.7-10, T4.1-04, T1.1-04 | M1 |
-| T4.7-12 | First-run steps for M1: offline city picker (`T5.6-02`; GPS suggestion on device, city only stored, D-042), religious-features choice (D-038: owner tenant seeded on, others no preselection), key people + STT vocabulary seeding (`T4.4-03`, F2.1 keyterms), notification priming (D-043/D-044) + app-lock explanation (D-045); E2E for these steps (AC 9) | M | T4.7-10, T5.6-02, T4.4-03 | M1 |
-| T4.7-13 | First-run tests: Playwright ar/en (full path, skip-all, resume after reload), Maestro Android and iOS (permission allow/deny, kill mid-flow → resume, ≤ 2 min median over 5 runs) (AC 6) | M | T4.7-11 | M1 |
+| T4.7-10 | First-run engine: `registerSetupStep`, `user_settings.shell_prefs.onboarding` (merged, 02 §2.14.2; synced, account steps only, resume on any device) plus the device-local `device_setup` store and the "الجهاز ده" setup (AC 6b), routes `dawwen://setup/:step`, "كمّل الإعداد" Today card, later-added steps as card entries | M | T4.7-01, T4.7-14, T0.9-01 | M1 |
+| T4.7-11 | First-run quick-start steps 1–3 (ar/en, voice or text input): name, language/numerals and the optional form-of-address control (`user_settings.address_gender`, `m`/`f`/NULL, F0.9), businesses (شخصي auto-created), mic priming + **non-filing test capture** (`captures.source='onboarding_test'`: transcript-only card with تمام / امسحها دلوقتي, purge ≤ 24 h, pipeline stops after STT, no push, excluded from `T2.8-06`, review-burden and push metrics; offline and second-device = local mic-level check only; AC 6c, 6d) | M | T4.7-10, T4.1-04, T1.1-04 | M1 |
+| T4.7-12 | First-run steps for M1: offline city picker (`T5.6-02`; GPS suggestion on device, city only stored, D-042), **work-week step 4b** (weekend-days multi-select, default Fri+Sat, writes `time_prefs.weekend_days`; M2 adds the work-hours window and split block writing `time_prefs.work_hours`), religious-features choice (D-038: owner tenant seeded on, others no preselection), key people + STT vocabulary seeding (`T4.4-03`, F2.1 keyterms), notification priming (D-043/D-044) + app-lock explanation (D-045); E2E for these steps (AC 9) | M | T4.7-10, T5.6-02, T4.4-03 | M1 |
+| T4.7-13 | First-run tests: Playwright ar/en (full path, skip-all, resume after reload), Maestro Android and iOS (permission allow/deny, kill mid-flow → resume, ≤ 2 min median over 5 runs; test-capture purge and metric-exclusion test; address-gender and work-week steps) (AC 6, 6c, 6d, 9) | M | T4.7-11, T4.7-12 | M1 |
 | T4.7-14 | Today composition registry `registerTodayCard` (contract moved from 04 verbatim): zones, priority bands, daypart rules, above-the-fold limit, per-day and permanent dismissal (undoable, `shell_prefs.today_dismissals`), workspace filter incl. "كل الشركات" | M | T4.7-01 | M1 |
 | T4.7-15 | Keyboard shortcut registry `core/shell/shortcuts` (`registerShortcut`), input-focus guard, CI conflict test, `?` shortcuts sheet (ar/en), `g`-navigation; adopt existing shortcuts (F1.1, F4.1, F4.2, F4.5, F3.4) (AC 10) | S | T4.7-01 | M1 |
 | T4.7-17 | Guided voice interview (D-064): release flag tied to the M1 filing-quality gate + `extract.items` eval threshold, one-time "كمّل الإعداد" entry + Settings entry, agent-driven question script (businesses, projects, people, routines, work hours), answers → one previewed undoable action group, people via the D-050 card; ar/en; AC 13 | M | T4.7-10, T3.1-10, T4.4-04 | M2 |
@@ -1520,10 +1776,9 @@ Inbox counts, first-run steps 1–7, shortcut registry and sheet. M2: دوّن t
 
 ---
 
-## Proposed open questions (for 00-decisions.md → Open; not resolved here)
+---
 
-Decided and removed from this table: O-E4-01 and O-E4-03 → D-068; O-E4-02 → D-051; O-E4-04 → D-063.
+## Open questions
 
-| ID (provisional) | Question | Options | Recommendation | Blocks |
-|---|---|---|---|---|
-| O-E4-05 | D-068 says external calendars are "read for conflicts" and plan blocks go only to a separate "Dawwen" calendar. May Dawwen-created events and meetings (e.g. "حط اجتماع مع المورد الحد 12", meetings with attendees) be written into the owner's *other* calendars, and may Dawwen edit/move events that live there? | (a) Yes, opt-in per calendar (`read_write`), every attendee-notifying write confirmed per D-033 (the pre-D-068 spec); (b) No: all Dawwen writes go to the "Dawwen" calendar, events in other calendars are read-only in Dawwen (current interim behavior); (c) Dawwen events go to the "Dawwen" calendar, but meetings with attendees may be created in one chosen calendar with confirmation, and existing events stay read-only | (b) for M3 — it matches the literal reading of D-068, needs the narrowest OAuth scopes (helps the Google verification of D-068) and avoids notifying third parties; revisit (c) if the owner wants invites sent from his main calendar | T4.6-10 follow-up writes, T4.6-09 direction option, T4.6-13 `calendar.update_event`/`delete_event` on non-Dawwen calendars, F4.5 postpone of linked events |
+None. Every question E4 raised is decided: O-E4-01/O-E4-03 → D-068, O-E4-02 → D-051, O-E4-04 → D-063,
+O-E4-05 → D-081, O-E4-06 → D-078 (and D-076 for WhatsApp-channel captures).

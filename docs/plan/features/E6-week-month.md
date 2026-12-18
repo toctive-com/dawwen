@@ -28,7 +28,12 @@ Cross-cutting rules for every feature in this epic:
   shortcuts. "Letters" (الرسائل) is never called an inbox.
 - **Notifications.** E6 pushes (weekly-review reminder, drift, forgotten timer, monthly letter) count toward the
   moderate volume budget (~12 pushes/day, nudges only inside the user's windows, **D-044**) and show full content by
-  default with the minimal-content setting honoured (**D-043**).
+  default with the minimal-content setting honoured (**D-043**). The default nudge window is 09:00–22:00 every day,
+  editable in onboarding/settings (**D-079**). The weekly-review reminder is a **ritual push** and is always reserved in
+  the budget; on heavy days capture confirmations batch into "N more saved" so they cannot crowd it out (**D-077**).
+  Reminders, nudges and ritual pushes (weekly review, drift, forgotten timer, monthly letter) go to **all the owner's
+  devices** and dismissing or acting on one clears the others; only capture confirmations stay on the capturing device
+  (**D-078**).
 - **AI data policy.** Packs that contain third-party text (items with `provenance` `external`/`mixed`: forwarded
   WhatsApp, email) are routed only to zero-data-retention providers (**D-027**); if a task's chain has no ZDR model
   available, those titles are dropped from the pack and only their counts remain. Review conversations are
@@ -39,7 +44,10 @@ Cross-cutting rules for every feature in this epic:
 - **ar/en, RTL.** All screens are built in `apps/mobile` (iOS, Android, web, desktop via Tauri) with `packages/ui`
   logical-direction styles; charts mirror in RTL (time axis runs right-to-left in `ar`), numerals follow
   `user_settings.numerals` (default Western 0–9, Arabic-Indic as a setting, **D-062**). Fonts are IBM Plex Sans
-  Arabic + IBM Plex Sans (**D-060**). Conversational copy (review turns, letters, nudges) is light Egyptian; labels and
+  Arabic + IBM Plex Sans (**D-060**).
+  **Digit examples:** app-generated Arabic strings in this file (UI copy, agent and nudge examples) are written with Western digits; they
+  render per `user_settings.numerals` (D-062). Spoken owner quotes keep Arabic-Indic digits because they are user speech. The T0.3 string
+  linter fails on Arabic-Indic digits in non-quoted `*.ar.json` values. Conversational copy (review turns, letters, nudges) is light Egyptian; labels and
   settings are clear MSA (**D-061**). The agent is «دوّن» and uses «إنت» (**D-034**).
 - **Multi-business.** Every view is per-workspace or portfolio-wide; workspace color is the series color.
 - **Settings live in typed groups.** Every `user_settings` field used here is either a 02 §2.2 scalar (`timezone`,
@@ -56,21 +64,21 @@ Cross-cutting rules for every feature in this epic:
   each feature editable on its own); with either off no prayer time is deducted. The Jumu'ah block follows
   `features.jumuah_block`.
 
-### Proposed data-model additions (for the 02-architecture owner)
+### Data-model dependencies (all merged in 02; no open proposals)
 
-Status after the 02 cycle-2 merge and D-072 (command upload). Rows marked **merged** are in 02 §2.7 / §2.14.3 and
-are cited, not re-proposed; the rest are still proposals.
+Every schema item E6 needs is merged in 02 (§2.7, §2.9, §2.14.2/§2.14.3; the §2.14.4 "Pending proposals" list has no
+E6 entry). The table cites the 02 owner of each, so E6 tasks only implement against it.
 
-| Table | Change | Used by |
+| Table / group | What E6 relies on (02 section) | Used by |
 |---|---|---|
-| `user_settings` groups (**merged** in 02 §2.14.2; no columns) | `planning_prefs.weekly_review_slot` (`{weekday, anchor: 'time'|'dhuhr'|'asr'|'maghrib'|'isha', offset_min, time?, fallback_time}`; **still proposed:** the `dhuhr` anchor value and `fallback_time`, needed by the D-039 default "Friday after Jumu'ah"), `planning_prefs.default_estimate_min` (30, the E5 field). E6's former `prayer_break_min` is retired in favour of `religious_prefs.prayer_buffer_min {fajr…isha}` (15 each), shared with the planner. | F6.1, F6.2, F6.5 |
-| `notify_prefs.long_content_channels` (named in 02's Email row; **add to the §2.14.2 group table** if missing) | set of `email`/`whatsapp_self`, default empty: opt-in off-app delivery of long personal content (monthly letter, future letters, Wrapped), **D-048**. | F6.4, F7.5, F7.6 |
-| `theme_days` (**merged**, 02 §2.7, deterministic id) | `date date NULL` (one-off override for a specific date; NULL = recurring weekday rule), `part` enum `day`/`am`/`pm` DEFAULT `day`, `deleted_at` | F6.3 |
-| `time_entries` (**merged**, 02 §2.7) | Immutable rows with set-once `confirmed_at`/`deleted_at`; `ended_at` NOT NULL; `plan_entry_id`, `calendar_link_id`, `focus_session_id`, `voids_entry_id` (edit/trim = insert a replacement that voids the old row). The running timer is **not** a time entry: it is a `focus_sessions` row with `mode='timer'` (02 §2.7, T5.7-01). The earlier proposal (nullable `ended_at` + partial unique index) is withdrawn. | F6.5 |
-| `reviews` (**merged** kinds/status, created in M0 by T0.5-17) | `content` jsonb typed per `kind` by zod in `core`; **still proposed:** for period kinds (`weekly`, `monthly_letter`, `yearly_wrapped`, `season_*`) id = UUIDv5 of (tenant, user, kind, `period_start`), merge policy `deterministic_id`, so an offline checklist review and the server-prepared review are one row | F6.1, F6.4 |
-| `plan_entries` (**proposed**) | for entries of a `kind='weekly'` plan (unslotted, unique per item): id = UUIDv5 of (tenant, `plan_id`, `item_id`), merge policy `deterministic_id`; daily-plan entries keep client UUIDv7 ids | F6.1 (concurrent commit) |
-| `action_groups` (**proposed**) | `source_ref` may carry `{kind:'weekly_commit', plan_id, amends?: action_group_id}` (checklist and agent commits alike) | F6.1 (double-commit amend) |
-| `nudge_rules.kind` (**merged**, T0.5-17) | `capacity_drift`, `monthly_letter`, `timer_forgotten` | F6.2, F6.4, F6.5 |
+| `user_settings` groups (02 §2.14.2; no columns) | `planning_prefs.weekly_review_slot` (`{weekday, anchor: 'time'\|'dhuhr'\|'asr'\|'maghrib'\|'isha', offset_min, time?, fallback_time}`, incl. the `dhuhr` anchor and `fallback_time` that implement the D-039 default "Friday after Jumu'ah"), `planning_prefs.default_estimate_min` (30, the E5 field). E6's former `prayer_break_min` is retired in favour of `religious_prefs.prayer_buffer_min {fajr…isha}` (15 each), shared with the planner. | F6.1, F6.2, F6.5 |
+| `notify_prefs.long_content_channels` (02 §2.14.2, Email/WhatsApp rows of §8) | set of `email`/`whatsapp_self`, default empty: opt-in off-app delivery of long personal content (monthly letter, future letters, Wrapped), **D-048**. | F6.4, F7.5, F7.6 |
+| `theme_days` (02 §2.7, deterministic id) | `date date NULL` (one-off override for a specific date; NULL = recurring weekday rule), `part` enum `day`/`am`/`pm` DEFAULT `day`, `deleted_at` | F6.3 |
+| `time_entries` (02 §2.7) | Immutable rows with set-once `confirmed_at`/`deleted_at`; `ended_at` NOT NULL; `plan_entry_id`, `calendar_link_id`, `focus_session_id`, `voids_entry_id` (edit/trim = insert a replacement that voids the old row). The running timer is **not** a time entry: it is a `focus_sessions` row with `mode='timer'` (02 §2.7, T5.7-01). | F6.5 |
+| `reviews` (02 §2.7, kinds/status created in M0 by T0.5-17) | `content` jsonb typed per `kind` by zod in `core`; period kinds (`weekly`, `monthly_letter`, `yearly_wrapped`, `season_*`) have id = UUIDv5 of (tenant, user, kind, `period_start`), merge policy `deterministic_id`, so an offline checklist review and the server-prepared review are one row | F6.1, F6.4 |
+| `plan_entries` (02 §2.7) | for entries of a `kind='weekly'` plan (unslotted, unique per item): id = UUIDv5 of (tenant, `plan_id`, `item_id`), merge policy `deterministic_id`; daily-plan entries keep client UUIDv7 ids | F6.1 (concurrent commit) |
+| `action_groups` (02 §2.9) | `source_ref` may carry `{kind:'weekly_commit', plan_id, amends?: action_group_id}` (checklist and agent commits alike) | F6.1 (double-commit amend) |
+| `nudge_rules.kind` (02 §2.7, T0.5-17) | `capacity_drift`, `monthly_letter`, `timer_forgotten` (plus `weekly_review`) | F6.1, F6.2, F6.4, F6.5 |
 
 ### Eval slices requested in 03-ai §6.2 / §6.5 (for the 03-ai owner)
 
@@ -119,18 +127,21 @@ one undoable change set. Target: median ≤ 15 user turns for the full review (A
    Settings: Thursday after Isha (Isha + 45 min), Saturday morning, any fixed time. Reminder push at slot; if not
    started, one follow-up the next day at the same anchor; after that the review is marked `skipped` and the next
    week's review opens with a 2-minute "catch-up" step. Max 2 reminders per week (principle 7), inside the D-044
-   volume budget. Quiet hours and the post-adhan window (02-architecture §7.1) apply.
+   volume budget. Quiet hours, the post-adhan window (02-architecture §7.1) and the nudge window (D-079, default 09:00–22:00) apply:
+   a reminder whose slot falls outside every window is deferred to the next window start. The reminder is delivered to
+   all devices and cleared everywhere once the review is opened or dismissed on one (D-078); it is a ritual push, always
+   reserved in the daily budget (D-077).
 2. **Preparation.** At slot − 2 h the worker job `review.weekly.prepare` builds a deterministic `WeekPack` (see Data)
    and stores it in `reviews.content.pack` (`status='ready'`). The opening message is generated at that time by
    `review.weekly` so the first turn is instant. If preparation fails the review still opens in checklist mode.
 3. **Steps** (state machine in `core/reviews/weekly.ts`; the current step is persisted in `reviews.content.step` so the
    review can be paused and resumed on any device):
    1. **Clear** — counts of `captures.processing_state='needs_review'`, unconfirmed `extraction_items`, items with
-      `status='inbox'`, failed captures. The agent proposes filings in batches of ≤ 10 ("دي ٧ حاجات من الواتساب، أحطها
+      `status='inbox'`, failed captures. The agent proposes filings in batches of ≤ 10 ("دي 7 حاجات من الواتساب، أحطها
       كلها في المطعم؟"). The user can defer the rest ("سيبهم للأسبوع الجاي").
    2. **Look back** (per workspace, ordered by `capacity_share_pct` desc): done / moved / dropped counts, top 3 wins,
       items postponed ≥ 3 times (F5.4), decisions taken (items `type='decision'`). One question per workspace max
-      ("ليه عرض الأسعار بتاع المصنع اتأجل ٤ مرات؟"); the answer is stored as a review note, never forced.
+      ("ليه عرض الأسعار بتاع المصنع اتأجل 4 مرات؟"); the answer is stored as a review note, never forced.
    3. **Waiting-for** (F8.3): overdue `delegations`; the agent proposes follow-ups. Sending any message is an
       `external` tool call and always needs explicit per-message confirmation (**D-033**, 02-architecture §5.3; no
       whitelists); follow-up proposals derived
@@ -150,7 +161,7 @@ one undoable change set. Target: median ≤ 15 user turns for the full review (A
    8. **Close**: a 3–5 line summary (stored in `reviews.content.summary`), optional spoken summary (F3.3), and the
       morning brief (F5.2) of the first workday of the new week leads with the weekly focus.
 4. **Quick review (5 min).** Steps 1 (counts only, no filing), 5 and 7 with defaults pre-filled ("نفس ميزانية الأسبوع
-   اللي فات؟ وأهم ٣ حاجات دول؟"). Entry: "مراجعة سريعة" button or the user saying "معنديش وقت".
+   اللي فات؟ وأهم 3 حاجات دول؟"). Entry: "مراجعة سريعة" button or the user saying "معنديش وقت".
 5. **Voice.** The conversation runs on the agent runtime (`agent_conversations.channel='voice'` or `'app'`, linked via
    `reviews.conversation_id`). Push-to-talk and hands-free (F1.1, F1.9) both work; replies can be spoken (F3.3).
    **Car-mode subset.** The in-app car screen (F1.9, D-066; scoped to capture and short replies) offers **only the
@@ -163,7 +174,9 @@ one undoable change set. Target: median ≤ 15 user turns for the full review (A
    spoken read-back of the diff summary (counts per change kind + the focus titles) followed by an explicit verb
    ("أكّد" / "confirm") and a 5 s cancel window, the D-033 voice pattern; follow-up **sends** (step 3) are never
    confirmed by voice when the turn is tainted and are otherwise held as drafts until the owner confirms on screen or
-   by the D-033 voice pattern. The Commit stays one undoable action group either way.
+   by the D-033 voice pattern. The Commit stays one undoable action group either way. **App lock (D-087):** recording
+   works while locked, but starting the quick review in car mode (it is a conversation with «دوّن») needs one biometric
+   unlock when car mode starts; it is not asked again per turn, and without it the car screen offers capture only.
    Understood phrases include: "الأسبوع ده كان زحمة", "عدّي على دي", "أجّلها للأسبوع اللي بعده", "خليها someday",
    "إيه اللي اتأخر في المطعم؟", "الحد للمصنع والاتنين للمطعم", "خلّص", "كمّل بعدين". Date phrases go through F2.4.
 6. **Checklist mode (offline / no AI / budget capped).** The same steps rendered as deterministic screens computed on
@@ -265,6 +278,8 @@ one undoable change set. Target: median ≤ 15 user turns for the full review (A
   allow prayer anchors (D-038) and `planning_prefs.focus_pause_at_prayer` (the E5 focus preference, reused; no
   separate review key); resume restores the step. A review started before Jumu'ah on Friday is offered a pause for
   the `jumuah_block_min` window.
+- Car mode started while the app is locked and no biometric unlock is given (D-087): the quick review is not offered
+  (capture only); the Today card "كمّل المراجعة" remains for later.
 - Review started from the car screen (D-066): only the quick review runs (Behavior 5, car-mode subset); Clear filing
   and Look back are deferred with "كمّلها لما توصل"; Commit uses the voice read-back confirmation (D-033).
 - Very large inbox (> 200): Clear step offers "file all at suggested places" as a single bulk confirm, or defer.
@@ -274,45 +289,52 @@ one undoable change set. Target: median ≤ 15 user turns for the full review (A
   so a hallucinated UUID cannot exist.
 
 **Acceptance criteria.**
-1. Given default settings in `Africa/Cairo` (week Sat–Fri, weekend Fri/Sat, religious switches on per D-038), when
+1. (M3) Given default settings in `Africa/Cairo` (week Sat–Fri, weekend Fri/Sat, religious switches on per D-038), when
    Dhuhr is at 11:55 on Friday, then the weekly-review reminder fires at 13:25 local (Dhuhr + 90 min, D-039), at most
    one follow-up is sent (Saturday at that day's Dhuhr + 90 min), and with `religious_features_enabled=false` the
    reminder fires Friday at 14:00.
-2. Given a prepared review, when the user opens it, then the first assistant message is visible in < 1 s (served from
+2. (M3) Given a prepared review, when the user opens it, then the first assistant message is visible in < 1 s (served from
    `reviews.content`) and the step indicator shows 8 steps (3 in quick mode).
-3. Given a week where Workspace A has 3 done and 2 postponed-3+ items, when step 2 runs, then the numbers shown equal
+3. (M3) Given a week where Workspace A has 3 done and 2 postponed-3+ items, when step 2 runs, then the numbers shown equal
    the SQL counts in `WeekPack.metrics` exactly in both `ar` (Western digits by default, Arabic-Indic if configured,
    D-062) and `en`.
-4. Given the user approves the Commit diff with 4 focus goals, 3 budgets and 9 rescheduled items, then exactly one
+4. (M3) Given the user approves the Commit diff with 4 focus goals, 3 budgets and 9 rescheduled items, then exactly one
    `action_groups` row exists for it, and undo restores all previous values (verified per field).
-5. Given the user rejects the Commit diff, then no domain rows change and the review stays `in_progress`.
-6. Given no network and no concurrent commit from another device, when the user opens the review, then checklist
+5. (M3) Given the user rejects the Commit diff, then no domain rows change and the review stays `in_progress`.
+6. (M3) Given no network and no concurrent commit from another device, when the user opens the review, then checklist
    mode loads from local data and its commit syncs once online, producing the same rows as an AI-led commit with the
    same choices.
-7. Given a follow-up WhatsApp proposal, then nothing is sent until the user confirms that specific message.
-8. Given a model reply containing a free number not from `WeekPack.metrics`, then the reply is repaired or the number
+7. (M4) Given a follow-up WhatsApp proposal, then nothing is sent until the user confirms that specific message.
+8. (M3) Given a model reply containing a free number not from `WeekPack.metrics`, then the reply is repaired or the number
    is not displayed (eval-asserted).
-9. Given a review paused at step 4 on the phone, when it is opened on desktop, then it resumes at step 4.
-10. All review screens pass the RTL snapshot suite and screen-reader labels exist in `ar` and `en`.
-11. Given device A (offline, checklist) and device B (online) both commit the same week with different budgets for
+9. (M3) Given a review paused at step 4 on the phone, when it is opened on desktop, then it resumes at step 4.
+10. (M3) All review screens pass the RTL snapshot suite and screen-reader labels exist in `ar` and `en`.
+11. (M3) Given device A (offline, checklist) and device B (online) both commit the same week with different budgets for
    Workspace A, the same item scheduled on both and the same focus goal title, when A syncs after B, then: A's
    command is `reconciled` as an amend; one `plans` row, one `plan_entries` row for that item and one focus goal
    exist; each conflicting field holds A's value; the amend action group references B's group; both devices show the
    conflict note listing the overwritten fields within one sync cycle; and "خلّي الأول" restores B's values exactly.
-12. Given the quick review is run from the car screen, when the owner says "أكّد" after the read-back, then the Commit
+12. (M3) Given the quick review is run from the car screen, when the owner says "أكّد" after the read-back, then the Commit
    executes after the 5 s cancel window as one action group; when the turn is tainted, no follow-up message is sent
    from the car screen.
-13. Given a `review.weekly` Commit proposal that (a) names a handle not in the pack, or (b) uses handle `I7` with
+13. (M3) Given a `review.weekly` Commit proposal that (a) names a handle not in the pack, or (b) uses handle `I7` with
    `item_title` matching `I8`, or (c) puts a `G<n>` handle in an item slot, then no domain row changes for that
    proposal row, the repair retry is issued, and if still wrong the row appears only as an unresolved suggestion
    (integration test with the fake provider + eval cases).
 14. (M3, floor) Given the ≥ 20 seeded `review.weekly` simulations (scripted user turns, T6.1-19), every run reaches
    every step and the median user-turn count is ≤ 15; 0 LLM-originated numbers (free-digit validator violations)
    across all runs. This is 05-roadmap M3 exit 1.
-15. Given the car screen is active, when the owner starts the weekly review, then only the quick-review steps (1 as
+15. (M3) Given the car screen is active, when the owner starts the weekly review, then only the quick-review steps (1 as
    counts, 5, 7) are offered; no Clear-step filing batch or Look-back question is spoken; after Commit (D-033
    read-back, "أكّد", 5 s cancel) the review stays `in_progress` with the deferred steps, and the Today card
    "كمّل المراجعة" opens them on screen.
+16. (M3) Given the owner has two phones, when the weekly-review reminder fires, then it is delivered to both devices
+   inside the nudge window (default 09:00–22:00, D-079), opening or dismissing it on one clears it on the other
+   (D-078), and on a day with the push budget nearly spent by capture confirmations the reminder is still delivered
+   while the confirmations batch into one "N more saved" push (D-077).
+17. (M3) Given the app is locked, when car mode starts, then recording works without unlock, the quick review is
+   offered only after one biometric unlock at car-mode start and is not re-prompted per turn; if the unlock is declined
+   the car screen offers capture only (D-087).
 
 **Tests.**
 - Unit: step state machine; `WeekPack` builder (fixtures for empty week, holiday week, Ramadan week, 5 workspaces);
@@ -349,7 +371,7 @@ day boundary by D-037 (Fajr).
 | T6.1-03 | `core/reviews/weekPack.ts` zod schema + builder (pure, over a `Repo`), metric-key map, 40-item caps; `weekPackPrompt.ts` handle renderer (W/G/I/D per 03 §5.3 rule 1) + persisted `handle_map` | M | T6.1-02, T6.2-03 | M3 |
 | T6.1-04 | `core/reviews/weekly.ts` step state machine (full + quick, car-mode subset with deferred steps), resume semantics | S | T6.1-03 | M3 |
 | T6.1-05 | Worker job `review.weekly.prepare` (scheduled at slot − 2 h via `scheduled_runs`), stores pack + opening message, idempotent | M | T6.1-03, T0.9-92 | M3 |
-| T6.1-06 | `nudge_rules` `weekly_review` rule created from the F4.7 setup step (`registerSetupStep`, D-064) or the D-039 default when skipped; slot resolution from prayer anchors with the D-038 switch fallback; reminder + single follow-up, skip handling | S | T6.1-02, F3.7, F4.7 | M3 |
+| T6.1-06 | `nudge_rules` `weekly_review` rule created from the F4.7 setup step (`registerSetupStep`, D-064) or the D-039 default when skipped; slot resolution from prayer anchors with the D-038 switch fallback; reminder + single follow-up, skip handling; delivery to all devices with cross-device clearing (D-078), ritual-push budget reservation (D-077) and deferral to the D-079 nudge window (AC 16) | S | T6.1-02, F3.7, F4.7 | M3 |
 | T6.1-07 | Prompt `review.weekly` v1 (English instructions, Egyptian examples), `WeeklyReviewProposal` schema with prefix-typed handles + `item_title` echo, handle→UUID mapping with unknown/mismatch/scope guards, placeholder contract | M | T6.1-03 | M3 |
 | T6.1-08 | Placeholder renderer + free-digit post-check (Latin and Arabic-Indic) shared by E6/E7 generative outputs (`packages/ai/src/render/metrics.ts`) | S | T0.9-92 | M3 |
 | T6.1-09 | Agent tools for review: `plan.commit_week`, `capacity.set_budget`, `themes.set`, `goals.set_weekly_focus`; risk levels; previews ar/en | M | F3.2, T6.2-04, T6.3-03 | M3 |
@@ -365,7 +387,7 @@ day boundary by D-037 (Fajr).
 | T6.1-19 | Eval set `review.weekly` (≥ 20 seeded weeks with scripted user turns, synthetic/paraphrased third-party text per D-028) + rubric + auto no-invented-numbers metric + step-coverage and user-turn-count metrics (AC 14, M3 exit 1) + exact hallucinated/mismatched-reference cases; PR smoke subset + full run before release / on model change (D-029), not nightly | M | T6.1-07, T2.3-91 | M3 |
 | T6.1-20 | Docs: user help "The weekly review" (ar/en); dev doc for `WeekPack`, placeholders, review states | S | T6.1-11 | M3 |
 | T6.1-21 | Double-commit handling under D-072: deterministic ids for weekly `plans`/`plan_entries`/`reviews` (with the 02 owner), `weekly_commit` `source_ref` with `amends`, server-side amend semantics of `plan.commit_week` (`reconciled`, per-field apply, focus/entry dedupe), conflict note + "keep first" undo. Replaces the earlier client-side `detectDoubleCommit` design | M | T6.1-10, T6.1-13, F0.5 | M3 |
-| T6.1-22 | Car-mode review subset + voice-only Commit (D-033/D-066): car-screen entry offers only the quick review (steps 1 counts, 5, 7), "كمّلها لما توصل" deferral of the other steps to a Today card, read-back summary of the Commit diff, explicit verb + 5 s cancel, tainted-turn block for sends (AC 12, AC 15) | S | T6.1-10, T6.1-11, F1.9 | M3 |
+| T6.1-22 | Car-mode review subset + voice-only Commit (D-033/D-066): car-screen entry offers only the quick review (steps 1 counts, 5, 7), "كمّلها لما توصل" deferral of the other steps to a Today card, read-back summary of the Commit diff, explicit verb + 5 s cancel, tainted-turn block for sends, one biometric unlock at car-mode start with capture-only fallback under app lock (D-087) (AC 12, AC 15, AC 17) | S | T6.1-10, T6.1-11, F1.9 | M3 |
 
 ---
 
@@ -408,7 +430,7 @@ actual time side by side so over- and under-investment is visible before it hurt
    week, raise the budget, ignore. `plan.daily` receives budgets as a soft constraint.
 8. **Drift alert** (`nudge_rules.kind='capacity_drift'`, max 1 per week): on the middle workday (default Tuesday with
    Sun–Thu) after 12:00, if a workspace's confirmed actual ≥ 125 % of its prorated budget or ≤ 50 % with ≥ 4 h
-   budget. Text via `nudge.compose` ("المطعم واكل ١٤ ساعة من ١٠، والمصنع لسه ٣ من ١٢"; digits rendered per
+   budget. Text via `nudge.compose` ("المطعم واكل 14 ساعة من 10، والمصنع لسه 3 من 12"; digits rendered per
    `numerals`, Western by default, D-062). Delivered only inside the user's nudge windows and within the D-044 budget.
 9. **Multi-tenant/per-user.** Budgets are per user (`capacity_budgets.user_id`) so SaaS-later teams each have their own.
 10. **Offline.** All computation is local over synced tables; budget edits are `core` commands.
@@ -440,23 +462,23 @@ is `bulk`). `review.weekly` narrates plan-vs-actual using `WeekPack` metrics.
 - Personal workspace: has a share like any other (time with family is capacity too); can be excluded from alerts.
 
 **Acceptance criteria.**
-1. Given work hours Sun–Thu 09:00–17:00, weekend Fri/Sat, `religious_features_enabled=true` (the owner's default,
+1. (M3) Given work hours Sun–Thu 09:00–17:00, weekend Fri/Sat, `religious_features_enabled=true` (the owner's default,
    D-038), `prayer_buffer_min` 15 for each prayer, Dhuhr and Asr inside work hours, and no holidays, then `H(week)` =
    5 × (8 h − 30 min) = 37.5 h; with `religious_features_enabled=false` or `features.prayer_anchors=false`,
    `H(week)` = 40 h.
-2. Given a confirmed Eid holiday on Sunday–Tuesday in that week, then `H(week)` = 2 × 7.5 h = 15 h.
-3. Given shares 40/30/20 and no override row, then the restaurant's weekly budget = 0.30 × H.
-4. Given an override row of 10 h for the restaurant this week, then the budget is 10 h and other weeks are unaffected.
-5. Given three unestimated scheduled tasks, then planned load includes 3 × `planning_prefs.default_estimate_min` and the UI shows
+2. (M3) Given a confirmed Eid holiday on Sunday–Tuesday in that week, then `H(week)` = 2 × 7.5 h = 15 h.
+3. (M3) Given shares 40/30/20 and no override row, then the restaurant's weekly budget = 0.30 × H.
+4. (M3) Given an override row of 10 h for the restaurant this week, then the budget is 10 h and other weeks are unaffected.
+5. (M3) Given three unestimated scheduled tasks, then planned load includes 3 × `planning_prefs.default_estimate_min` and the UI shows
    "3 unestimated".
-6. Given Tuesday 12:30 and restaurant actual 9 h vs a prorated budget of 6 h, then one `capacity_drift` notification is
+6. (M3) Given Tuesday 12:30 and restaurant actual 9 h vs a prorated budget of 6 h, then one `capacity_drift` notification is
    created and no second one that week.
-7. Given an edit that would make shares sum to 110 %, then the local command fails with error code
+7. (M3) Given an edit that would make shares sum to 110 %, then the local command fails with error code
    `E_CAPACITY_SHARE_OVER_100` and nothing syncs. Given two offline edits that are valid alone but sum to 110 % after
    sync, then the later command is `reconciled` to 100 % total and a conflict note is shown.
-9. Given a curated public holiday on Wednesday of a week, then `H(week)` excludes Wednesday without any owner action;
+9. (M3) Given a curated public holiday on Wednesday of a week, then `H(week)` excludes Wednesday without any owner action;
    after the owner confirms a decree move to Thursday, `H(week)` excludes Thursday instead.
-8. Charts render correctly in `ar` (mirrored) and `en`, and the table alternative is announced by VoiceOver/TalkBack.
+8. (M3) Charts render correctly in `ar` (mirrored) and `en`, and the table alternative is announced by VoiceOver/TalkBack.
 
 **Tests.**
 - Unit: `available.ts` (prayer overlap, Ramadan factor, holidays, overnight windows, DST weeks), budget resolution,
@@ -529,7 +551,7 @@ have planning, scheduling and the UI honor it.
    apply to the Ramadan work window.
 5. **Offline.** Rules are synced rows edited through `core` commands.
 
-**Data.** `theme_days` (with proposed `date`, `part`, `deleted_at`), `workspaces`, `plans`/`plan_entries` (theme ratio
+**Data.** `theme_days` (`date`, `part`, `deleted_at`, merged in 02 §2.7), `workspaces`, `plans`/`plan_entries` (theme ratio
 in `plans.summary` metadata), `user_settings` (`time_prefs.week_start`, `time_prefs.weekend_days`).
 
 **AI.** No dedicated task key. `plan.daily` consumes `theme {workspace_id, part}` in its input; `agent.chat` /
@@ -546,13 +568,13 @@ are resolved by F2.4.
 - User in a different zone temporarily: the date of "بكرة" follows `user_settings.timezone`.
 
 **Acceptance criteria.**
-1. Given a Sunday rule for the factory, when the Sunday daily plan is generated with 6 h of candidate work across
+1. (M3) Given a Sunday rule for the factory, when the Sunday daily plan is generated with 6 h of candidate work across
    workspaces, then ≥ 60 % of planned minutes are factory tasks unless P1/due-tomorrow items from others exceed 40 %.
-2. Given an override "tomorrow = restaurant" said on Saturday, then a `theme_days` row with `date` = Sunday exists and
+2. (M3) Given an override "tomorrow = restaurant" said on Saturday, then a `theme_days` row with `date` = Sunday exists and
    Sunday's header shows the restaurant; the following Sunday shows the factory.
-3. Given am = restaurant and pm = personal on Thursday, then the header changes from restaurant to personal at Dhuhr.
-4. Given a weekend assignment for a business, then a warning is shown and the rule is still saved when confirmed.
-5. Week grid is correct and navigable by keyboard and screen reader in ar (RTL) and en.
+3. (M3) Given am = restaurant and pm = personal on Thursday, then the header changes from restaurant to personal at Dhuhr.
+4. (M3) Given a weekend assignment for a business, then a warning is shown and the rule is still saved when confirmed.
+5. (M3) Week grid is correct and navigable by keyboard and screen reader in ar (RTL) and en.
 
 **Tests.**
 - Unit: theme resolution for a date (rule vs override vs part, Dhuhr split), plan theme-ratio validator.
@@ -618,7 +640,7 @@ concrete suggestion.
    after close, synchronous fallback at a fixed local time (18:00 day 1 for `letter.monthly`) — and drop the
    "monthly letter submitted on the last day − 1" example.)_
 4. **Structure** (`MonthlyLetter` schema): greeting; 1 paragraph per active workspace (≤ 3 sentences); "patterns"
-   (≤ 3; each with `metric_keys[]` evidence and a plain-language observation, e.g. "أغلب أفكارك بتيجي بين ١١ و١ بالليل
+   (≤ 3; each with `metric_keys[]` evidence and a plain-language observation, e.g. "أغلب أفكارك بتيجي بين 11 و1 بالليل
    — والتأجيل بيزيد يوم الحد"); one suggestion (`{text, as_item: {title, workspace_id, type}}`); sign-off from «دوّن»
    (D-034, «إنت»). Length ≤ 350 words. Tone setting `masri` (default, light Egyptian per D-061) or `fusha_light`
    (03-ai §5.3).
@@ -633,7 +655,8 @@ concrete suggestion.
      (split at paragraph boundaries); via the Cloud API (D-056) an approved utility template with a short line and
      the deep link is sent, and the full text only inside an open customer-service window (verify template rules,
      T6.4-17). Counts against the WhatsApp cap (D-059); when the cap is reached, WhatsApp delivery is skipped with a
-     note in the Letters screen. A self-addressed opt-in delivery is not an `external` send (no third-party
+     note in the Letters screen. An owner opt-out ("وقف") on any Dawwen WhatsApp channel applies to every channel of the
+     tenant (Cloud API and bridge, D-088), so WhatsApp delivery stops everywhere until re-enabled in Settings. A self-addressed opt-in delivery is not an `external` send (no third-party
      recipient), so D-033's per-message confirmation does not apply.
    "Listen" button generates audio on demand via `tts.speak` (cached by text hash, 03-ai §8.3). The suggestion has
    "اعملها تاسك" (creates an item through a `core` command; undoable).
@@ -678,23 +701,23 @@ not re-derived on device.
   retry, then a note in the Letters screen; no fallback to another off-app channel the owner did not enable.
 
 **Acceptance criteria.**
-1. Given a month with activity, then exactly one `reviews` row with `kind='monthly_letter'` exists for that period,
+1. (M6) Given a month with activity, then exactly one `reviews` row with `kind='monthly_letter'` exists for that period,
    created by 18:30 local on day 1 at the latest.
-2. Every number displayed equals the corresponding `MonthPack.metrics` value (automated check over the eval set and
+2. (M6) Every number displayed equals the corresponding `MonthPack.metrics` value (automated check over the eval set and
    in integration tests).
-3. Given < 5 active days, then no `ai_usage` row is written for `letter.monthly` and a templated note is delivered.
-4. Given "اعملها تاسك", then one item is created with the suggested title and workspace and is undoable.
-5. Given "Listen", then audio starts within the L0 TTS target (first audio < 800 ms when cached; generation
+3. (M6) Given < 5 active days, then no `ai_usage` row is written for `letter.monthly` and a templated note is delivered.
+4. (M6) Given "اعملها تاسك", then one item is created with the suggested title and workspace and is undoable.
+5. (M6) Given "Listen", then audio starts within the L0 TTS target (first audio < 800 ms when cached; generation
    otherwise) and is reused on second play.
-6. Given budget state `capped`, then no letter call is made and the Letters screen shows the paused state.
-7. Letter renders correctly in ar (RTL, Western digits by default, Arabic-Indic if set) and en on all four client
+6. (M6) Given budget state `capped`, then no letter call is made and the Letters screen shows the paused state.
+7. (M6) Letter renders correctly in ar (RTL, Western digits by default, Arabic-Indic if set) and en on all four client
    families.
-8. Given `long_content_channels` empty (default), then no email or WhatsApp message is sent for the letter. Given it
+8. (M6) Given `long_content_channels` empty (default), then no email or WhatsApp message is sent for the letter. Given it
    includes `email`, then exactly one Resend email with the rendered letter and deep link is
    sent to the verified address. Given it includes `whatsapp_self` on the bridge, then the full text arrives in the
    owner's self-chat; on the Cloud API, one template message with the deep link is sent and its cost appears in the
    WhatsApp spend (D-059).
-9. Given a `MonthPack` with forwarded-WhatsApp item titles, then the `letter.monthly` call is routed to a ZDR
+9. (M6) Given a `MonthPack` with forwarded-WhatsApp item titles, then the `letter.monthly` call is routed to a ZDR
    provider or the titles are absent from the request (asserted on the recorded request).
 
 **Tests.**
@@ -749,7 +772,7 @@ focus sessions automatically, and suggestions inferred from plans and calendar t
 **User stories.**
 - As the owner, I say "ابدأ تايمر على عرض أسعار المصنع" and "وقّف", so that I track without touching the phone.
 - As the owner, I say "اشتغلت ساعتين الصبح على المطعم" after the fact, so that I don't need to remember to start a timer.
-- As the owner, at close of day I see "يبدو إنك اشتغلت ٣ ساعات على المصنع — مظبوط؟" and confirm with one tap.
+- As the owner, at close of day I see "يبدو إنك اشتغلت 3 ساعات على المصنع — مظبوط؟" and confirm with one tap.
 - As the owner, if I forget a timer running overnight I'm asked to fix it, not silently credited 14 hours.
 
 **Behavior.**
@@ -781,7 +804,7 @@ focus sessions automatically, and suggestions inferred from plans and calendar t
    command, in-app note). Overlapping manual entries from two devices: the later-arriving
    `time.log` is `reconciled` by trimming (replacement row with `voids_entry_id`); user notified.
 7. **Forgotten timer** (`nudge_rules.kind='timer_forgotten'`): a timer running past `work_hours.end` + 2 h, or > 8 h,
-   triggers one notification ("التايمر لسه شغال على المطعم من ٩ ساعات — أوقفه إمتى؟") with actions: stop now, stop at
+   triggers one notification ("التايمر لسه شغال على المطعم من 9 ساعات — أوقفه إمتى؟") with actions: stop now, stop at
    work end, stop at last activity (last item change in that workspace). Hard auto-stop at 16 h (server
    `timer.stop` with `reason='auto'`), the resulting entry marked `needs_review` in its note.
 8. **Reports.** Under أنا → تخطيط → الوقت والطاقة → تقارير الوقت (route `time`, D-063), with a timer chip on Today.
@@ -802,8 +825,8 @@ focus sessions automatically, and suggestions inferred from plans and calendar t
   WhenSpec, workspace_id, item_id?}`, `time.report {period, group_by}`; `extract.datetime` (03-ai) parses spans when
   needed, `core/time` resolves them.
 - Capture pipeline: a voice note that is only a time log ("اشتغلت ساعتين على المطعم") should create a time entry, not
-  a task. This needs a `time_log` output in `ExtractResult` (proposed schema extension for the 03-ai owner; until
-  then, such captures are filed as notes tagged `kind_hint='time_log'` (T2.3-14, M1) and the agent path is the
+  a task. This uses the `time_logs` output of `ExtractResult` (03-ai §5, behind flag `extract.time_logs`, merged;
+  T6.5-15, M3); until the flag is on, such captures are filed as notes tagged `kind_hint='time_log'` (T2.3-14, M1) and the agent path is the
   supported route; T6.5-20 offers a one-time conversion of those notes). The main mic still saves the capture first
   (D-035).
 
@@ -823,20 +846,20 @@ focus sessions automatically, and suggestions inferred from plans and calendar t
   unlocking; they reveal only what the notification already shows (D-043 setting).
 
 **Acceptance criteria.**
-1. Given a running timer on device A, when a timer is started on device B (both online), then A shows B's timer
+1. (M3) Given a running timer on device A, when a timer is started on device B (both online), then A shows B's timer
    within sync latency and A's session is ended at B's start, with its `time_entries` row inserted by the same
    command.
-2. Given both offline, after both sync, then exactly one running timer exists and no confirmed entries overlap.
-3. Given "اشتغلت ساعتين الصبح على المطعم" at 13:30 with Dhuhr 11:50 and work start 09:00, then a preview shows a 2 h
+2. (M3) Given both offline, after both sync, then exactly one running timer exists and no confirmed entries overlap.
+3. (M3) Given "اشتغلت ساعتين الصبح على المطعم" at 13:30 with Dhuhr 11:50 and work start 09:00, then a preview shows a 2 h
    span ending at or before 11:50 for the restaurant, saved on confirm as `manual`.
-4. Given a completed plan slot 10:00–11:00 and no confirmed entry, then after `time.infer` an `inferred` entry of
+4. (M3) Given a completed plan slot 10:00–11:00 and no confirmed entry, then after `time.infer` an `inferred` entry of
    60 min exists, unconfirmed, excluded from confirmed actuals, and "تمام كده" sets `confirmed_at`.
-5. Given a manual entry overlapping an inferred one, then the inferred entry is trimmed by inserting a replacement row
+5. (M3) Given a manual entry overlapping an inferred one, then the inferred entry is trimmed by inserting a replacement row
    with `voids_entry_id` in one action group; undo restores the original span.
-6. Given a timer running at work end + 2 h, then exactly one `timer_forgotten` notification is sent; at 16 h the timer
+6. (M3) Given a timer running at work end + 2 h, then exactly one `timer_forgotten` notification is sent; at 16 h the timer
    auto-stops.
-7. CSV export of a month equals the report totals.
-8. Timer controls are reachable by screen reader and work in RTL; durations are localized ("2 س 15 د" by default,
+7. (M3) CSV export of a month equals the report totals.
+8. (M3) Timer controls are reachable by screen reader and work in RTL; durations are localized ("2 س 15 د" by default,
    "٢ س ١٥ د" with Arabic-Indic digits, D-062 / "2h 15m").
 
 **Tests.**
@@ -892,3 +915,4 @@ All E6 questions were answered by the owner on 2026-12-18; none are open.
 | O-E6-02 (public-holiday source) | **D-041**: built-in maintained list; Islamic holidays from the Hijri calendar; owner confirms decree moves | Header, F6.2, T6.2-02, E7 T7.2-21 |
 | O-E6-03 (off-app delivery of long content) | **D-048**: email and WhatsApp-to-self, both opt-in | F6.4 Behavior 5, AC 8, T6.4-09, T6.4-17; E7 T7.5-09, T7.6-19 |
 | O-E2-02 / O-E2-03 (week start, day boundary; used here) | **D-036** Saturday, "الأسبوع الجاي" due by Thursday; **D-037** Fajr rollover | Header |
+| D-077, D-078, D-079, D-087, D-088 (round 2, used here) | Ritual push reserved in the budget; all-device reminders with cross-device clearing; nudge window 09:00–22:00; car-mode review needs one biometric unlock at car-mode start; WhatsApp opt-out applies tenant-wide | Header (Notifications), F6.1 Behavior 1 and 5, AC 16/17, T6.1-06, T6.1-22, F6.4 Behavior 5 |

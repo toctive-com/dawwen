@@ -160,9 +160,42 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-095 | **Keep the early capture pulls** from the first re-baseline (F1.4 lite in M1, car-mode lite in M2); only the deferrals are undone (D-013). | propagate-E0-E1 |
 | D-096 | **Engineering default:** the M1 hard filing gate (D-012) is measured as in 05-roadmap M1 exit 10 (distinct auto-filed items corrected within 48 h ÷ auto-filed items, excluding Needs-review/Unfiled/hand-made items). | fix-r1-delivery |
 
+### Round 3 decisions (2026-12-18, after review rounds 5–6)
+
+| ID | Decision | Replaces |
+|---|---|---|
+| D-097 | **Owner works flexibly every day.** Default `work_days` = all 7 days; default work hours 09:00–21:00 (editable in onboarding); per-workspace overrides allowed. Future tenants pick their week in onboarding. Supersedes the Sun–Thu 09:00–17:00 engineering default. | review-r1 (work week) |
+| D-098 | **"الأسبوع الجاي" is due at the end of next week = Friday** (Sat–Fri week, D-036). Amends D-036's "Thursday" rule. | review-r1 (work week) |
+| D-099 | **Rituals (morning brief 08:00, close-the-day, weekly review) fire at their own times**; the D-079 window limits nudges only. | review-r2 (rituals vs window) |
+| D-100 | **Tablet layouts in scope:** native iPad and Android-tablet layouts (adaptive two-pane), added to the D-013 platform set and tested. | review-r1 (tablets) |
+| D-101 | **Optional grammatical gender** (`address_gender`: male/female/unset) asked once in onboarding, editable; unset → neutral phrasing; included in export and erasure. | review-r1 (address form) |
+| D-102 | **Sensitive facts (D-090) are excluded from AI context by default**, with a per-fact "AI may use this" opt-in (ZDR providers only when opted in). | O-A13 |
+| D-103 | **Off-app delivery (D-048) is link-only**; the monthly letter can optionally include its text. Future letters and Wrapped are always link-only; no audio attachments. | review-r2 (off-app content) |
+| D-104 | **No "trust this" button at launch:** external-derived items become trusted only by a hand edit; revisit if audit data shows frequent retyping. | O-AI-13 |
+| D-105 | **TTS cost rule:** use an in-envelope voice everywhere; upgrade the morning-brief voice to premium only when a named cost lever pays for it. Never silently exceed D-026. | O-AI-12 |
+| D-106 | **AI floor waivers:** the owner may waive **statistical** floors in writing with a follow-up task; **safety floors** (must-confirm, injection resistance, hallucinated reference = 0) are never waivable. | review (AI floors) |
+| D-107 | **Interim personal Apple Developer account** only if the Toctive organization enrollment is still pending at M0 exit. | review-r2 (Apple interim) |
+| D-108 | **Mobile builds:** native builds on free GitHub runners first; EAS for credentials, Submit and Updates; pay for EAS only if measured build times block a milestone. | review-r1 (EAS) |
+| D-109 | **New-device restriction:** a device signed in by email magic link alone is restricted for 24 h or until a passkey/approval (no account export, deletion or WhatsApp credentials); a setting can require passkey/approval outright. | review-r2 (new device) |
+| D-110 | **Failed/stuck captures:** the owner's own audio is kept until processed or discarded by the owner; third-party audio is purged after 30 days. | review-r2 (failed retention) |
+| D-111 | **Backup outage:** availability first — bounded WAL backlog, then pause archiving with a high-severity alert, fresh full backup when B2 returns; capture never stops. | review-r1 (B2 outage) |
+| D-112 | **Restore drill: owner-run monthly** (~15 min) with interactive escrowed keys; keys never stored on the server. | fix-r2-E0-E1 |
+
+### Engineering defaults (round 3; owner may override)
+
+| ID | Decision | Source |
+|---|---|---|
+| D-113 | Ops probes are sized to fit D-084's $10 cap (fewer routine runs, e.g. ~20/night); the cap wins over the run count. | propagate-delivery |
+| D-114 | A date-only "النهارده" said after midnight and before Fajr resolves to the end of the running user-day (next Fajr), consistent with D-037. | O-E2-06 |
+| D-115 | If the WhatsApp in-chat ack is off or fails, the capture falls back to the D-044 confirmation push. | propagate-E8-E9 |
+| D-116 | Account deletion completes after the retry budget even if a provider is down; that provider is recorded `failed` and the owner is told what to revoke by hand. | fix-r2-E0-E1 |
+| D-117 | Future-letter statuses are merged into `reviews.status` (02 owner). | propagate-E6-E7 |
+| D-118 | If SPIKE-15 finds Coolify API tokens are team-wide: put Dawwen in its own Coolify team (or a separate scoped token per environment if supported); production deploys stay behind the GitHub environment approval gate. | review-r1 (Coolify tokens) |
+| D-119 | Latency/STT ceilings (O-AI-14, O-AI-15): decide only after the T2.3-92/T2.3-97 and T2.1-90 measurements; prefer output-token cuts and the fused STT+extract variant; never silently trade a hard floor for speed or cost — escalate to the owner. | O-AI-14, O-AI-15 |
+
 ## Open (needs the owner)
 
-_None yet. Reviewers add items here in the format below._
+_None. All questions raised through review round 6 are decided above (D-001..D-119)._
 
 <!--
 | O-xxx | Question | Options | Recommendation | Blocks |

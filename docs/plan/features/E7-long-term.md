@@ -38,14 +38,19 @@ Cross-cutting rules for every feature in this epic:
   **تأمل** (04-features F4.7 route map: `goals`, `season`, `habits`, `letters`, `wrapped`).
 - **Notifications.** E7 pushes count toward the moderate budget (~12/day, nudges only in user windows, **D-044**) and
   show full content by default with the minimal setting honoured (**D-043**); sealed future letters never reveal
-  content in any push.
+  content in any push. The default nudge window is 09:00–22:00 every day, editable (**D-079**). E7 pushes are not
+  ritual pushes: on heavy days, after the capture confirmations have used their share, non-urgent E7 nudges batch or
+  show silently in-app (Today card) instead of pushing (**D-077**); a future-letter delivery is also a Today card, so a
+  deferred push never loses the letter. Reminders and nudges (habit check-ins, starving goal, Ramadan confirm, letter
+  delivery, Wrapped ready) go to **all the owner's devices** and acting on or dismissing one clears the others
+  (**D-078**).
 - **AI data policy (D-027).** Packs with third-party text (`provenance` `external`/`mixed` titles) go only to
   zero-data-retention providers; otherwise those titles are dropped and only counts remain.
 - **ar/en + RTL** in `apps/mobile` for iOS, Android, web and desktop (Tauri); trees indent from the right in `ar`,
   progress bars fill right-to-left, swipe directions mirror.
 - **Multi-business.** Goals and habits are per workspace or portfolio-wide (`workspace_id` NULL).
 
-### Proposed data-model additions (for the 02-architecture owner)
+### Data-model dependencies (02-architecture)
 
 All rows below are **merged** into 02-architecture (§2.2, §2.5, §2.7, §2.14.2, §2.14.3) and are cited, not
 re-proposed; enum values were created in M0 by T0.5-17.
@@ -59,9 +64,9 @@ re-proposed; enum values were created in M0 by T0.5-17.
 | `habit_logs` (merged) | set-once `deleted_at` (undo of an append-only log), `source` (`app`/`notification`/`widget`/`watch`/`voice`/`whatsapp`) | F7.3 |
 | `seasons` (merged) | CHECK `end_date = start_date + 83` (12 weeks); `status` (`planned`/`active`/`closed`); `review_id` NULL; not a source of Ramadan dates | F7.2 |
 | `reviews` (merged) | kinds `season_kickoff`, `season_close`, `future_letter`; `deliver_at`; `pinned_at` (future letters, D-046) | F7.2, F7.5 |
-| `captures.source` (merged) | `future_letter`; pipeline routes it to normalize-only (no STT/extract until delivery) | F7.5 |
+| `captures.source` (merged, 02 §2.5) | `future_letter`; pipeline routes it to normalize-only (no STT/extract until delivery) | F7.5 |
 | `nudge_rules.kind` (merged) | `habit_checkin`, `season_review`, `ramadan_confirm`, `future_letter_delivery`, `wrapped_ready` (`starving_goal`, `orphan_tasks` already exist) | F7.2–F7.6 |
-| `notify_prefs.long_content_channels` (named in 02's Email row; E6 asks for it in the §2.14.2 table) | set of `email`/`whatsapp_self`, default empty (D-048) | F7.5, F7.6 |
+| `notify_prefs.long_content_channels` (merged, 02 §2.14.2 `notify_prefs`) | set of `email`/`whatsapp_self`, default empty (D-048) | F7.5, F7.6 |
 
 **Resolved conflict.** The earlier `seasons` vs Ramadan-dates conflict is closed: 02 §2.7 now makes
 `calendar_overrides` the single source of Ramadan/Eid dates and days off, and `seasons.kind='ramadan'` only means "a
@@ -151,7 +156,7 @@ every task shows its "why" chain and every goal shows honest progress and pace.
    "عايز أفتح فرع" becomes an `idea` with a "make it a goal?" suggestion chip).
 9. **Offline.** All CRUD and progress via `core` commands on local SQLite; server recompute converges.
 
-**Data.** `goals` (all columns + proposed `is_maintenance`, `achieved_at`, `dropped_reason`, metric kinds), `seasons`,
+**Data.** `goals` (all columns incl. the merged `is_maintenance`, `achieved_at`, `dropped_reason`, metric kinds), `seasons`,
 `items` (`goal_id`, `project_id`, `status`), `projects` (`goal_id`), `habits` (`goal_id`), `habit_logs`,
 `action_groups`/`action_log`, `workspaces`.
 
@@ -171,16 +176,16 @@ every task shows its "why" chain and every goal shows honest progress and pace.
 - Deep trees on small phones: max visible depth 4 with horizontal scroll disabled; breadcrumb navigation instead.
 
 **Acceptance criteria.**
-1. Given a yearly goal and a monthly child in the same workspace, then creating a season goal as a child of the
+1. (M3) Given a yearly goal and a monthly child in the same workspace, then creating a season goal as a child of the
    monthly goal fails with `E_GOAL_LEVEL_ORDER` offline and online (same validator).
-2. Given a task linked through its project to a season goal, then the task detail shows a breadcrumb up to the vision.
-3. Given a `tasks` metric with 3 done and 5 open linked items, then progress = 0.375 on device and on server.
-4. Given 50 % of workdays elapsed and progress 0.15, then the chip shows "off track" (gap 0.35).
-5. Given "اربط دي بهدف الفرع الجديد" in the agent with one matching goal, then the item's `goal_id` is set as a `write`
+2. (M3) Given a task linked through its project to a season goal, then the task detail shows a breadcrumb up to the vision.
+3. (M3) Given a `tasks` metric with 3 done and 5 open linked items, then progress = 0.375 on device and on server.
+4. (M3) Given 50 % of workdays elapsed and progress 0.15, then the chip shows "off track" (gap 0.35).
+5. (M3) Given "اربط دي بهدف الفرع الجديد" in the agent with one matching goal, then the item's `goal_id` is set as a `write`
    action with undo; with two plausible goals, the agent asks which.
-6. Given a drop of a goal with 3 children and "keep children", then children are re-parented to the grandparent in
+6. (M3) Given a drop of a goal with 3 children and "keep children", then children are re-parented to the grandparent in
    one action group, and undo restores the original structure.
-7. Tree, board and detail are usable with VoiceOver/TalkBack and keyboard (web/desktop), in ar (RTL) and en.
+7. (M3) Tree, board and detail are usable with VoiceOver/TalkBack and keyboard (web/desktop), in ar (RTL) and en.
 
 **Tests.**
 - Unit: level/period/workspace invariants; progress for each metric kind; pace with weekends/holidays; breadcrumb
@@ -342,33 +347,33 @@ holiday rows under the system tenant), `user_settings`
   and draft plans recompute as for the ±1-day shift.
 
 **Acceptance criteria.**
-1. Given a season starting on a Saturday, then `end_date` = start + 83 days and the DB rejects any other length.
-2. Given kickoff commit with 2 goals per workspace and budgets, then one action group exists and undo removes all.
-3. Given computed Ramadan 1 at date D, then a `ramadan_confirm` notification is created at D − 30 at the brief time,
+1. (M3) Given a season starting on a Saturday, then `end_date` = start + 83 days and the DB rejects any other length.
+2. (M6) Given kickoff commit with 2 goals per workspace and budgets, then one action group exists and undo removes all.
+3. (M1) Given computed Ramadan 1 at date D, then a `ramadan_confirm` notification is created at D − 30 at the brief time,
    and a ±1-day prompt on the computed 29 Sha'ban evening (lite: delivered through F4.3 notifications if F3.7 is not
    live yet).
-4. Given Ramadan mode active and Maghrib at 17:40, then (a) (lite, M1, T7.2-23) no nudge falls in 16:55–18:40 and an
-   explicit user reminder at 18:00 still fires; (b) (T7.2-26, M2 with F5.1) no daily-plan slot falls in 16:55–18:40.
-5. Given capacity factor 0.75 and a normal 37.5 h week fully inside Ramadan, then available hours = 28.1 h (rounded
+4. (M1) Given Ramadan mode active and Maghrib at 17:40, then (a) (lite, M1, T7.2-23) no nudge falls in 16:55–18:40 and an
+   explicit user reminder at 18:00 still fires; (b) (M2, T7.2-26 with F5.1) no daily-plan slot falls in 16:55–18:40.
+5. (M6) Given capacity factor 0.75 and a normal 37.5 h week fully inside Ramadan, then available hours = 28.1 h (rounded
    to 0.1 h in UI, exact in data).
-6. Given "قابلني بعد التراويح" on a Ramadan day with Isha at 19:00 and taraweeh duration 90 min, then the resolved
+6. (M1) Given "قابلني بعد التراويح" on a Ramadan day with Isha at 19:00 and taraweeh duration 90 min, then the resolved
    time is 20:30 local the same day.
-7. Given "بعد العيد" said during Ramadan with Eid al-Fitr confirmed for 3 days, then the resolved date is the day after
+7. (M1) Given "بعد العيد" said during Ramadan with Eid al-Fitr confirmed for 3 days, then the resolved date is the day after
    the third Eid day.
-8. Given the restaurant's Ramadan hours 17:00–02:00, then its plan slots fall inside that window and cross midnight
+8. (M6) Given the restaurant's Ramadan hours 17:00–02:00, then its plan slots fall inside that window and cross midnight
    correctly with the day boundary.
-9. Ramadan countdown and all Ramadan settings screens are correct in ar/en and RTL; with `ramadan_mode='off'`,
+9. (M1, lite settings screens; the countdown and per-workspace screens are M6) Ramadan countdown and all Ramadan settings screens are correct in ar/en and RTL; with `ramadan_mode='off'`,
    `features.ramadan_mode=false` or the master switch off, no Ramadan UI is visible.
-10. (Lite, D-040) Given the Ramadan-lite build on the owner's phone and a fake clock on Ramadan day 10 with a confirmed
+10. (M1) (Lite, D-040) Given the Ramadan-lite build on the owner's phone and a fake clock on Ramadan day 10 with a confirmed
    Ramadan row, then work hours and brief/close times come from `ramadan_profile`, iftar/suhoor/taraweeh anchors exist,
    no nudge falls in the iftar quiet window, and "بعد الفطار" resolves to Maghrib + offset (lite, M1: T7.2-22/-23/-07).
-   (T7.2-26, M2 with F5.1) The plan's available minutes are × `capacity_factor` with no slot in the quiet windows.
+   (M2, T7.2-26 with F5.1) The plan's available minutes are × `capacity_factor` with no slot in the quiet windows.
    This second part is in the dogfood checklist only if the readiness review (Milestone) found F5.1 in the build
    that is live on 2027-12-29; otherwise it is covered at F5.1's milestone. AC coverage of the date-bound M1 slice
    is AC 3, 4(a), 6, 7, 9 (Ramadan settings screens only; the countdown is full mode), 10 (first part), 11, 12.
-11. (Lite) Given the lite build is installed, then the D − 30 confirmation prompt for Ramadan 1449 fires on the
+11. (M1) (Lite) Given the lite build is installed, then the D − 30 confirmation prompt for Ramadan 1449 fires on the
    owner's devices (dogfood check, 05-roadmap).
-12. (Lite, M1, T7.2-02/-21) Given the curated holiday rows are seeded and the owner has confirmed a decree move of one
+12. (M1) (Lite, T7.2-02/-21) Given the curated holiday rows are seeded and the owner has confirmed a decree move of one
    holiday, then the days-off resolver returns that holiday on its confirmed date, Eid al-Fitr days are days off, and
    F2.4 R21 "بعد الإجازة" resolves against these rows (shared fixture with E2 AC 12).
 
@@ -485,7 +490,7 @@ streaks.
 7. **Check-in channels**: app; notification action at anchor + offset (`reminders.rule='prayer_anchor'`, `channel`
    push; actions "تم" / "بعدين" / "مش النهارده"; they log without unlocking the app — a write that reveals nothing
    beyond the notification itself, consistent with the D-045 app lock); widgets and watch (M5); voice via the agent
-   (`habits.log`) and the capture pipeline once `ExtractResult` supports `habit_log` (proposed, T7.3-14; until then
+   (`habits.log`) and the capture pipeline once the `extract.habit_logs` flag is on (`ExtractResult.habit_logs[]`, merged in 03-ai §5, T7.3-14, M6; until then
    such captures are notes tagged `kind_hint`, T2.3-14, and T7.3-21 offers a backfill); WhatsApp to the agent (F9.6)
    **only over the opt-in unofficial bridge's self-chat** — agent chat over the official Cloud API is off (D-057,
    D-058).
@@ -502,10 +507,11 @@ streaks.
 12. **Religious habits** (prayer on time, Quran, adhkar, sadaqa) are available as templates when
     `religious_features_enabled` and `religious_prefs.features.habit_templates` are on (D-038: on for the owner,
     editable per feature); their logs are excluded from Wrapped share cards unless toggled per share (D-049), and
-    habit content is never turned into a person fact (D-052).
+    habit content is never turned into a person fact (D-052, D-090: sensitive facts are stored only by the owner's
+    explicit, confirmed act and never come from habit logs).
 13. **Offline**: logging and streaks fully offline.
 
-**Data.** `goals`, `habits` (+ proposed columns), `habit_logs` (+ `deleted_at`, `source`), `items`, `reminders`
+**Data.** `goals`, `habits` (+ the merged 02 §2.7 columns), `habit_logs` (+ `deleted_at`, `source`), `items`, `reminders`
 (`rule='prayer_anchor'`), `plans`/`plan_entries` (`habit_id`), `capacity_budgets`, `theme_days`, `calendar_overrides`,
 `seasons`, `action_groups`/`action_log`.
 
@@ -518,9 +524,9 @@ streaks.
   is versioned the same way. Strict schema; repair once; next model; on failure show "مقدرتش أقسّمه دلوقتي" with
   retry — no partial writes. Dates: the model gives periods only as month/week offsets; code computes exact dates.
 - Voice logging: `agent.chat` tool `habits.log {habit_id, value, date?}` (`write`), `habits.list`, `habits.create`,
-  `habits.pause`. Matching "مشيت نص ساعة" to the walking habit uses `entity_aliases` (entity_type proposal `habit`)
+  `habits.pause`. Matching "مشيت نص ساعة" to the walking habit uses `entity_aliases` (entity_type value `habit`, merged in 02 §2.6, T7.3-05)
   then the agent asks if ambiguous.
-- Proposed `ExtractResult.habit_logs[]` extension for the capture pipeline (03-ai owner).
+- `ExtractResult.habit_logs[]` for the capture pipeline: merged in 03-ai §5 behind flag `extract.habit_logs` (≥ 30 eval cases, M6; T7.3-14).
 
 **Edge cases.**
 - Habit created mid-week with weekly target 3: first week prorated.
@@ -533,23 +539,24 @@ streaks.
 - Goal dropped: linked habits prompt "pause habits too?".
 
 **Acceptance criteria.**
-1. Given a yearly goal with period Jan–Dec and a season, when breakdown runs, then all proposed milestones lie within
+1. (M3) Given a yearly goal with period Jan–Dec and a season, when breakdown runs, then all proposed milestones lie within
    the period (code-validated) and nothing is written before the user confirms.
 2. (M3, v1) Given "accept selected" with 3 milestones and 2 tasks, then exactly one action group creates them, undo
    removes all five, and no `habits` row is written. (M6, v2) Given 3 milestones, 1 habit and 2 tasks, then one
    action group creates all six and undo removes all six.
-3. Given a habit anchored to Fajr + 10 min, then the reminder fires 10 min after the computed Fajr each scheduled day
+3. (M6) Given a habit anchored to Fajr + 10 min, then the reminder fires 10 min after the computed Fajr each scheduled day
    and its "تم" action creates a `habit_logs` row with `source='notification'` without opening the app.
-4. Given a daily habit with `grace_per_week=1`: logs Sun ✓ Mon ✗ Tue ✓ Wed ✓ keep the streak; Sun ✓ Mon ✗ Tue ✗
+4. (M6) Given a daily habit with `grace_per_week=1`: logs Sun ✓ Mon ✗ Tue ✓ Wed ✓ keep the streak; Sun ✓ Mon ✗ Tue ✗
    break it on Tue (two consecutive misses); Sun ✓ Mon ✗ Tue ✓ Wed ✗ (same week) break it on Wed (grace used up).
-5. Given `day_rollover='fajr'` and Fajr at 05:05, then a log at 01:30 on Tuesday is dated Monday.
-6. Given a `pause` habit, then Ramadan days are neither scheduled nor counted as misses.
-7. Given "قريت ٢٠ صفحة" to the agent with one Quran habit, then a `count` log of 20 is written (religious features on,
+5. (M6) Given `day_rollover='fajr'` and Fajr at 05:05, then a log at 01:30 on Tuesday is dated Monday.
+6. (M6) Given a `pause` habit, then Ramadan days are neither scheduled nor counted as misses.
+7. (M6) Given "قريت ٢٠ صفحة" to the agent with one Quran habit, then a `count` log of 20 is written (religious features on,
    the owner's default per D-038); with the master switch or `features.habit_templates` off, no religious template is
    offered and the phrase is handled as a normal note (an existing user-created habit still logs).
-9. Given the app is locked (D-045), when "تم" is tapped on a habit notification, then a `habit_logs` row with
+9. (M6) Given the app is locked (D-045), when "تم" is tapped on a habit notification, then a `habit_logs` row with
    `source='notification'` is written without unlocking and no other data is shown.
-8. Habit list, number pad and heatmap work with screen readers in ar/en and mirror in RTL.
+8. (M6) Habit list, number pad and heatmap work with screen readers in ar/en and mirror in RTL.
+10. (M6) Given two owner devices, when a habit check-in notification is acted on ("تم") on one, then the notification is cleared on the other and exactly one `habit_logs` row exists (D-078). Explicit habit reminders the owner set fire at their anchor; only system-composed nudges are held to the nudge window (D-079).
 
 **Tests.**
 - Unit: breakdown validator v1 (periods, levels, task load cap) and v2 (+ RRULE, habit load, weekend/Ramadan); a v1
@@ -578,16 +585,16 @@ habits engine, habit tracking and habit proposals in breakdown (v2, T7.3-20); fe
 | T7.3-02 | Prompt `goal.breakdown` v1 + code validator (periods, levels, task load cap) | M | T7.3-01, T0.9-92 | M3 |
 | T7.3-03 | Breakdown preview UI for milestones and tasks: editable rows, per-row regenerate, accept all/selected; commit (`goals` + `items` only) as one action group; row component generic so T7.3-20 adds habit rows | L | T7.3-02, T7.1-04 | M3 |
 | T7.3-04 | Agent tool `goals.breakdown` (bulk risk, diff preview) | S | T7.3-02, F3.2 | M3 |
-| T7.3-05 | Migration: proposed `habits` and `habit_logs` columns; `entity_aliases.entity_type` adds `habit` | S | F0.5 | M6 |
+| T7.3-05 | Migration: the merged `habits` and `habit_logs` columns (02 §2.7); `entity_aliases.entity_type` adds `habit` | S | F0.5 | M6 |
 | T7.3-06 | `core/habits`: schedule evaluation (RRULE in zone, anchors), logging commands, day-boundary dating, streak + grace + adherence | M | T7.3-05, T6.1-02, F5.6 | M6 |
-| T7.3-07 | Habit reminders via `reminders.rule='prayer_anchor'` + notification actions (log without opening app) | M | T7.3-06, F4.3 | M6 |
+| T7.3-07 | Habit reminders via `reminders.rule='prayer_anchor'` + notification actions (log without opening app); delivery to all devices with cross-device clearing (D-078); explicit reminders fire at their anchor, system nudges stay inside the D-079 window | M | T7.3-06, F4.3 | M6 |
 | T7.3-08 | Habits list, Today strip, quick number pad, detail with RTL heatmap and Hijri overlay | L | T7.3-06 | M6 |
 | T7.3-09 | Daily plan integration: habits as `plan_entries.habit_id` near anchors | S | T7.3-06, F5.1 | M6 |
 | T7.3-10 | Agent tools `habits.list/create/log/pause` + alias matching | S | T7.3-06, F3.2 | M6 |
 | T7.3-11 | Goal metric `source='habit'` progress + goal detail adherence | S | T7.3-06, T7.1-03 | M6 |
 | T7.3-12 | Habit templates (general + religious behind the master switch ∧ `features.habit_templates`, D-038), Ramadan behaviors | S | T7.3-06, T7.2-06 | M6 |
 | T7.3-13 | Widgets (iOS/Android) and watch (Apple Watch/Wear OS) habit check-in | M | T7.3-08, F1.4, F1.5 | M6 |
-| T7.3-14 | Proposal to 03-ai: `ExtractResult.habit_logs[]` + eval cases; pipeline filing to `habit_logs` once accepted | S | F2.3 | M6 |
+| T7.3-14 | Implement `ExtractResult.habit_logs[]` (merged in 03-ai §5, flag `extract.habit_logs`, ≥ 30 eval cases per T2.3-92); pipeline filing to `habit_logs` | S | F2.3 | M6 |
 | T7.3-15 | i18n ar/en (units, plurals, streak copy), RTL snapshots, a11y | S | T7.3-08, F0.3 | M6 |
 | T7.3-16 | Unit + integration tests (validator, streaks, notification action path, commit/undo); M3 part: v1 validator + commit/undo with no habit writes lands with T7.3-03 | M | T7.3-03, T7.3-07 | M6 |
 | T7.3-17 | E2E: breakdown flow (M3); habit logging via Today, notification, voice; widget/watch smoke | M | T7.3-03, T7.3-13 | M6 |
@@ -666,17 +673,17 @@ fix instead of guilt.
 - Embeddings not yet computed for a new goal: suggestions fall back to (b)/(c).
 
 **Acceptance criteria.**
-1. Given an open task with no goal created 4 days ago in a workspace without maintenance link, then it appears in the
+1. (M3) Given an open task with no goal created 4 days ago in a workspace without maintenance link, then it appears in the
    Orphans filter on device offline.
-2. Given 6 orphans of 10 open tasks in a workspace older than 14 days, then one `orphan_tasks` notification is created
+2. (M3) Given 6 orphans of 10 open tasks in a workspace older than 14 days, then one `orphan_tasks` notification is created
    that week and no second.
-3. Given batch linking 6 orphans, then one action group sets all `goal_id`s and undo reverts them.
-4. Given a season goal with no linked completions, time or habit logs for 14 workdays (Fri/Sat excluded), then one
+3. (M3) Given batch linking 6 orphans, then one action group sets all `goal_id`s and undo reverts them.
+4. (M3) Given a season goal with no linked completions, time or habit logs for 14 workdays (Fri/Sat excluded), then one
    `starving_goal` notification is created; the same goal is not alerted again within 7 days.
-5. Given "حط حاجة بكرة", then exactly one linked task gets `scheduled_for` = next workday and the change is undoable.
-6. Given an Eid week marked as days off, then that week doesn't count toward starvation windows.
-7. No alert text contains a number not present in the detector's metrics (auto-check).
-8. Given 40 tasks imported into a workspace from Todoist (D-069), then no `orphan_tasks` notification is created for
+5. (M3) Given "حط حاجة بكرة", then exactly one linked task gets `scheduled_for` = next workday and the change is undoable.
+6. (M3) Given an Eid week marked as days off, then that week doesn't count toward starvation windows.
+7. (M3) No alert text contains a number not present in the detector's metrics (auto-check).
+8. (M3) Given 40 tasks imported into a workspace from Todoist (D-069), then no `orphan_tasks` notification is created for
    that workspace in the next 14 days, while the Orphans filter shows them.
 
 **Tests.**
@@ -727,30 +734,37 @@ goals at the time of writing so the owner can compare then vs now.
 
 **Behavior.**
 1. **Create**: entry points — أنا → تأمل → الرسائل → "جواب للمستقبل" (route `letters`, D-063), season kickoff/close (F7.2), end of Wrapped
-   (F7.6), agent ("عايز أسجل جواب لنفسي"). Voice (up to 10 min, same recorder as F1.1, crash-safe) or typed text.
+   (F7.6), agent ("عايز أسجل جواب لنفسي"). Voice (up to 10 min, the F1.1 recorder in hands-free mode, crash-safe; started from the Letters screen or the F1.1
+   capture menu, not by holding the main mic, which is push-to-talk and saves an ordinary capture, D-075/D-035) or
+   typed text.
 2. **Delivery date** presets: end of current season, in 3 months, in 1 year, next Ramadan (1 Ramadan from
    `calendar_overrides`, computed if not yet confirmed and re-pinned on confirmation), next New Year (Jan 1), custom
    via date picker or Egyptian expression (F2.4: "بعد سنة من النهارده", "أول رمضان الجاي"). Min 7 days ahead, max 10
    years. Delivered at `brief_time` on that date (Ramadan profile if active).
 3. **Storage (never lose it)**: audio goes through the offline capture upload path (02-architecture §3.5) as a
-   `captures` row with `source='future_letter'` (proposed enum value) so it is persisted locally first and uploaded
+   `captures` row with `source='future_letter'` (merged enum value, 02 §2.5) so it is persisted locally first and uploaded
    resumably; the pipeline only normalizes (no STT, no extraction, no embedding). A `reviews` row
-   (`kind='future_letter'`, `deliver_at`, `audio_object_key`, `status='sealed'`, `content = {text?, goals_snapshot,
-   created_context {season, workspaces}}`) holds the letter. The local file follows the 02-architecture §3.5 rule
+   (`kind='future_letter'`, `deliver_at`, `audio_object_key`, `status='scheduled'` (= sealed), `content = {text?, goals_snapshot,
+   created_context {season, workspaces}}`) holds the letter. **No new `reviews.status` values**: the letter lifecycle is mapped onto the
+   M0-frozen 02 §2.7 enum (T0.5-17): sealed = `scheduled`, delivered = `ready`, opened early = `ready` plus
+   `content.opened_early_at`, deleted = the generic `deleted_at` tombstone (02 §2.1). "Sealed" in this feature always means
+   `status='scheduled' AND deleted_at IS NULL`; the exclusion predicate used by search, agent tools, embeddings and
+   letters/Wrapped is exactly that. The local file follows the 02-architecture §3.5 rule
    (deleted only after server processing — here: normalization — succeeded and 7 days passed).
 4. **Sealed**: before delivery the letter shows only creation date, delivery date and duration. It is excluded from
    search (F3.5), agent tools and context, embeddings, monthly letters and Wrapped content. "Open early" exists behind
-   a confirm ("متأكد؟ الجواب معمول عشان يتفتح يوم …"). Delete is always possible (undoable for 30 days via soft delete).
+   a confirm ("متأكد؟ الجواب معمول عشان يتفتح يوم …"). Delete is always possible (sets `deleted_at`; undoable for 30 days until `retention.purge`).
    Honest note in the UI: the letter is stored on our server and is not end-to-end encrypted (02-architecture §9.1).
 5. **Delivery**: job `letter.future.deliver` at `deliver_at − 24 h` runs STT (`letter.future_self.transcribe`) so a
    transcript is ready; at `deliver_at` a `future_letter_delivery` notification ("جالك جواب من نفسك من 3 شهور"; digits per `numerals`, D-062; the push never contains letter content, whatever the D-043 setting)
    opens a delivery screen: play original audio, transcript, and "then vs now" (goals snapshot vs current state:
-   achieved/dropped/progress deltas, computed in code). Status → `delivered`; from then it is searchable.
+   achieved/dropped/progress deltas, computed in code). Status → `ready` (server job; 02 §2.7 lets jobs own `ready`); from then it is searchable.
 6. **Reply**: "سجّل رد" creates a new future letter (chain via `content.reply_to`), or "اعملها هدف" opens goal creation.
 7. **Off-app copy** (D-048, opt-in via `notify_prefs.long_content_channels`, default off; shared service T6.4-17):
    at delivery only (never while sealed), an email via Resend and/or a WhatsApp-to-self message carrying a short line
    and the deep link `https://dawwen.toctive.com/letters/:id` (D-014). Never the audio and never the transcript: the
-   letter is opened in the app (behind the D-045 app lock). WhatsApp counts against the D-059 cap.
+   letter is opened in the app (behind the D-045 app lock). WhatsApp counts against the D-059 cap, and an owner opt-out ("وقف") on any Dawwen WhatsApp channel stops this
+   delivery on every channel of the tenant (D-088); the in-app delivery is unaffected.
 8. **Retention (D-046)**: future-letter audio (the `future_letter` capture and `reviews.audio_object_key`) is exempt
    from the 30-day raw-audio retention until `deliver_at` + 1 year, then purged **unless pinned**
    (`reviews.pinned_at`, 02 §2.7). "ثبّت الصوت" / "Keep the recording" on the delivery screen (and on a sealed
@@ -759,8 +773,8 @@ goals at the time of writing so the owner can compare then vs now.
    retention. Account deletion, workspace deletion and the delete action still delete it.
 9. **Platforms**: record on iOS/Android/web/desktop; delivery screen on all. Watch: not supported.
 
-**Data.** `captures` (`source='future_letter'`, proposed), `reviews` (`kind='future_letter'`, `deliver_at`,
-`audio_object_key`, `status` `sealed`/`delivered`/`opened_early`/`deleted`, `content`), `transcripts` (created at
+**Data.** `captures` (`source='future_letter'`, merged enum value), `reviews` (`kind='future_letter'`, `deliver_at`,
+`audio_object_key`, `status` `scheduled`/`ready` per the mapping in Behavior 3, `content.opened_early_at`, `deleted_at`), `transcripts` (created at
 delivery − 24 h), `goals` (snapshot), `calendar_overrides`, `scheduled_runs`, `notifications`,
 `retention_policies` (exemption rule, D-046), `reviews.pinned_at`.
 
@@ -782,18 +796,18 @@ delivery − 24 h), `goals` (snapshot), `calendar_overrides`, `scheduled_runs`, 
   `agent_messages`).
 
 **Acceptance criteria.**
-1. Given a recorded letter with "in 1 year" while offline, then the audio is saved locally, a sealed letter is listed,
+1. (M6) Given a recorded letter with "in 1 year" while offline, then the audio is saved locally, a sealed letter is listed,
    and after reconnect the upload completes with `upload_state='stored'` and no transcript exists.
-2. Given a sealed letter, then search, agent Q&A ("قلت إيه في الجواب؟"), and monthly letter inputs return nothing
+2. (M6) Given a sealed letter, then search, agent Q&A ("قلت إيه في الجواب؟"), and monthly letter inputs return nothing
    from it (integration test asserts exclusion at query level).
-3. Given `deliver_at` tomorrow, then a transcript exists by delivery time and the notification fires at the brief
+3. (M6) Given `deliver_at` tomorrow, then a transcript exists by delivery time and the notification fires at the brief
    time; opening shows audio, transcript and goals then-vs-now.
-4. Given "open early" confirmed, then status is `opened_early` and the letter becomes searchable.
-5. Given raw-audio retention of 30 days (D-046), then a sealed letter's audio is not deleted before delivery; given
+4. (M6) Given "open early" confirmed, then (server command `letter.openEarly`) `status='ready'` and `content.opened_early_at` is set, the pending `letter.future.deliver` run is cancelled (no later notification or off-app copy), STT is run immediately, and the letter becomes searchable.
+5. (M6) Given raw-audio retention of 30 days (D-046), then a sealed letter's audio is not deleted before delivery; given
    an unpinned delivered letter, its audio is purged at `deliver_at` + 1 year (± one retention-job cycle); given a
    pinned letter, it is never purged by retention.
-6. Recording and delivery screens are accessible and correct in ar/en RTL on all four client families.
-7. Given `long_content_channels` includes `email`, then at delivery exactly one email with the deep link (no audio, no
+6. (M6) Recording and delivery screens are accessible and correct in ar/en RTL on all four client families.
+7. (M6) Given `long_content_channels` includes `email`, then at delivery exactly one email with the deep link (no audio, no
    transcript) is sent; nothing is sent while the letter is sealed; with the default (empty), nothing leaves the app.
 
 **Tests.**
@@ -813,7 +827,7 @@ D-048 (email and WhatsApp-to-self, opt-in).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T7.5-01 | Letter `reviews.status` values (`sealed`/`delivered`/`opened_early`/`deleted`; add via 02 §2.14.4 if not in T0.5-17's enum — `captures.source='future_letter'` and `reviews.pinned_at` are already merged); retention matrix rule "future-letter audio until `deliver_at` + 365 d unless `pinned_at`" in `retention.apply` (D-046) | S | F0.5, T0.10-01 | M6 |
+| T7.5-01 | Letter lifecycle on the existing `reviews.status` enum (sealed=`scheduled`, delivered/opened early=`ready`, `content.opened_early_at`, `deleted_at`; no enum change, T0.5-17 untouched) and zod `content` schema for `future_letter`; `letter.openEarly` command; `captures.source='future_letter'` and `reviews.pinned_at` are already merged; retention matrix rule "future-letter audio until `deliver_at` + 365 d unless `pinned_at`" in `retention.apply` (D-046) | S | F0.5, T0.10-01 | M6 |
 | T7.5-02 | Pipeline routing: `future_letter` → normalize only; exclusion flags for search, embeddings, agent context, letters/Wrapped | M | T7.5-01, F2.1, F3.5 | M6 |
 | T7.5-03 | `core/letters/future.ts`: presets (season end, next Ramadan, +1y, Jan 1, custom/F2.4), bounds, re-pin on Ramadan confirm, goals snapshot + then-vs-now diff | M | T7.2-04, T7.1-03 | M6 |
 | T7.5-04 | Recorder flow (reuses F1.1 recorder) + typed option + preset picker; sealed list | M | T7.5-03, F1.1 | M6 |
@@ -853,7 +867,7 @@ numbers, narrated in Egyptian Arabic, optionally spoken, and shareable as privac
    postponed task (title + count, from F5.4); goals achieved/dropped, seasons completed; longest habit streak
    (religious habits only when the master switch and `features.habit_templates` are on); weekly reviews done; letters
    written; waiting-for closed and average days to close (F8.3); meetings recorded (F8.4); top 5 people by interaction
-   count (people erased under D-053 are excluded); Ramadan chapter (only when the master switch and
+   count (people erased under D-053 are excluded; sensitive facts stored under D-090 never appear in any card); Ramadan chapter (only when the master switch and
    `features.ramadan_stats` are on, D-038); top words/phrases from transcripts still within transcript retention
    (Arabic-normalized, Egyptian stopword lexicon in `packages/i18n`, names excluded unless in people list and the
    people toggle is on). Sealed future letters are never read (F7.5).
@@ -892,8 +906,10 @@ numbers, narrated in Egyptian Arabic, optionally spoken, and shareable as privac
   from the eligible set, placeholders exist, free-digit check (T6.1-08), length caps per card (≤ 160 chars body).
   Failure → repair → fallback model → templated cards (deterministic copy per kind, still fun, no LLM).
 - `tts.speak` for optional narration.
-- Taint: titles from external-provenance items are in a delimited data block; no tools. Packs with such titles use
-  ZDR providers only (D-027) or drop the titles.
+- Taint: titles from external-provenance items are in a delimited data block; no tools. `wrapped.yearly` runs on the Batch
+  API, which is never allowed with ZDR (03-ai §1.5), so Batch payloads drop every `tainted_fields` title (replaced by a neutral
+  placeholder such as "a task") as in 03-ai §8.4. If those titles are wanted, the job runs synchronously on a ZDR chain
+  instead (no Batch discount), priced in 03-ai §8.5 (needs a 03-ai note; spike T7.6-17 for cost).
 
 **Edge cases.**
 - Year with a big data gap (app unused for months): cards adapt ("غبت عننا 3 شهور").
@@ -908,21 +924,21 @@ numbers, narrated in Egyptian Arabic, optionally spoken, and shareable as privac
   seeded synthetic years and an owner-only "generate for range" debug action in staging.
 
 **Acceptance criteria.**
-1. Given ≥ 60 active days, then on Jan 1 exactly one `yearly_wrapped` review exists with 8–14 cards, delivered by
+1. (M6) Given ≥ 60 active days, then on Jan 1 exactly one `yearly_wrapped` review exists with 8–14 cards, delivered by
    12:30 local.
-2. Every number on every card equals its `WrappedPack.metrics` value (automated check).
-3. Given default share settings, then the exported PNG contains no workspace names, people names, item titles or
+2. (M6) Every number on every card equals its `WrappedPack.metrics` value (automated check).
+3. (M6) Given default share settings, then the exported PNG contains no workspace names, people names, item titles or
    religious stats (verified by rendering test that inspects the card's text nodes before capture).
-4. Given the master switch off or `features.ramadan_stats` off, then no Ramadan/religious card is eligible; with both
+4. (M6) Given the master switch off or `features.ramadan_stats` off, then no Ramadan/religious card is eligible; with both
    on (the owner's default, D-038), the Ramadan card is eligible but excluded from shared PNGs unless toggled for
    that share.
-8. Given a share, then no network request to a Dawwen server carries the image or card content (asserted in E2E by
+8. (M6) Given a share, then no network request to a Dawwen server carries the image or card content (asserted in E2E by
    network capture, D-049); the OS share sheet / download / save dialog receives the PNG.
-9. Given `long_content_channels` includes `email`, then `wrapped_ready` sends one email with the deep link and no
+9. (M6) Given `long_content_channels` includes `email`, then `wrapped_ready` sends one email with the deep link and no
    images.
-5. Given 30 active days, then a 5-card mini Wrapped is shown and no `wrapped.yearly` call is made.
-6. Story player works with reduced motion and a screen-reader list view; swipe direction is mirrored in ar.
-7. The last card's CTAs open the yearly-goal flow and the future-letter recorder with the +1 year preset.
+5. (M6) Given 30 active days, then a 5-card mini Wrapped is shown and no `wrapped.yearly` call is made.
+6. (M6) Story player works with reduced motion and a screen-reader list view; swipe direction is mirrored in ar.
+7. (M6) The last card's CTAs open the yearly-goal flow and the future-letter recorder with the +1 year preset.
 
 **Tests.**
 - Unit: `WrappedPack` builder over a synthetic year (5 workspaces, Ramadan, DST); top-words extraction with Arabic
@@ -976,3 +992,4 @@ All E7 questions were answered by the owner on 2026-12-18; none are open.
 | O-E7-03 (future-letter audio) | **D-046**: kept until delivery + 1 year unless pinned | F7.5 Behavior 8, AC 5, T7.5-01, T7.5-07 |
 | O-E7-04 (sharing Wrapped) | **D-049**: images rendered on device, shared via the OS share sheet; nothing through Dawwen's servers | F7.6 Behavior 6, AC 8, T7.6-11/12 |
 | O-E6-02, O-E6-03 (used here) | **D-041** holiday list; **D-048** email/WhatsApp-to-self opt-in | F7.2, T7.2-21; F7.5, F7.6 |
+| D-075, D-077, D-078, D-079, D-088, D-090 (round 2, used here) | Hold = push-to-talk (letters recorded hands-free from the capture menu); push budget with ritual reservation; all-device reminders with cross-device clearing; nudge window 09:00–22:00; WhatsApp opt-out applies tenant-wide; sensitive facts only by explicit owner act | Header (Notifications), F7.3 Behavior 12 + AC 10, F7.5 Behavior 1 and 7, F7.6 Behavior 3, T7.3-07 |
