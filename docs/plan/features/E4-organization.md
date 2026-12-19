@@ -689,8 +689,12 @@ F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 ow
     (manual-gated device run; the app-killed, Doze and battery-saver delays are recorded from the SPIKE-10 / `T4.3-20`
     measurements).
 17. (M2) Done/Snooze notification actions work on web (where supported) without opening the app.
-18. (M5) Given the same notification fixture as AC 10, the policy decision is identical for the Web Push, desktop, email
-    and WhatsApp channels (shared table suite).
+18. (M5) Given the same notification fixture as AC 10, the policy decision is identical for the desktop channel (shared
+    table suite).
+19. (M2) Given the same notification fixture as AC 10, the policy decision is identical for Web Push (shared table
+    suite).
+20. (M4) Given the same notification fixture as AC 10, the policy decision is identical for the email and WhatsApp
+    channels (shared table suite).
 
 **Tests.**
 - Unit: overdue per precision, `formatDue` snapshots ar/en (both numeral systems), RRULE presets incl. DST fixtures,

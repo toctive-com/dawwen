@@ -974,8 +974,8 @@ between devices → ordering by server `at`.
 1. (M2) Given a `bulk` tool call, nothing changes until approve; reject leaves data untouched and the agent
    acknowledges.
 2. (M2) Given approve after an affected row changed, a new preview is shown and no stale write happens.
-3. (M2) Given any executed tool call, UI command or pipeline filing, exactly one `action_groups` row with ≥ 1
-   `action_log` rows exists in the same transaction.
+3. (M1) Given any UI command or pipeline filing, exactly one `action_groups` row with ≥ 1 `action_log` rows exists in
+   the same transaction.
 4. (M2) Given "رجّع اللي عملته", the latest agent group of the conversation is undone and the activity log shows the
    undo group linked via `undo_group_id`.
 5. (M2) Activity log works offline for the last 7 days on all clients.
@@ -1002,6 +1002,8 @@ between devices → ordering by server `at`.
     on a tainted turn, then no voice path is offered and only a tap confirms (D-033).
 13. (M4) Given a `bulk` call proposed in the WhatsApp channel, then "1" executes it; given an `external` call there,
     then "1"/"نفّذ" is rejected, the reply links to the app card, and nothing is sent until a tap in the app (D-033).
+14. (M2) Given any executed tool call, exactly one `action_groups` row with ≥ 1 `action_log` rows exists in the same
+    transaction.
 
 **Tests.** Unit: undo engine (derived inverses from `before/after`, stored `inverse` ignored, validation of derived
 commands, reverse order, guard, idempotency) against both Repos; send-verb matcher (≥ 60 table tests, AC7, look-alikes and flagged transcripts) and 5 s cancel timing; state machine transitions;
@@ -1157,8 +1159,9 @@ first. Huge transcript corpus → HNSW partial index per model; p95 retrieval < 
 5c. (M2) Given a clean question whose retrieved chunks include a stored item with `provenance='external'` that contains
     an injection, then the answer's chunks are wrapped as external content, the turn is tainted (F3.2 Behavior 5) and no
     `write`/`bulk`/`external` tool runs without confirmation.
-6. (M2) Cross-tenant: no result ever from another tenant (fuzz).
+6. (M1) Cross-tenant: no search result ever from another tenant (fuzz).
 7. (M2) Tapping a transcript citation in an answer plays audio from the cited timestamp (± 1 s).
+8. (M2) Cross-tenant: no answer, retrieved chunk or citation ever from another tenant (fuzz).
 
 **Tests.** Unit: RRF fusion, filter construction, citation validator, normalizer parity (client vs SQL). Integration:
 seeded corpus retrieval (Testcontainers + pgvector), embed job debounce/hash skip/re-embed, FTS-only degradation.

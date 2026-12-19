@@ -115,8 +115,9 @@ def check_dependency_text(task: dict, report: Report) -> None:
     text = task["depsText"]
     if text in ("—", ""):
         return
-    for part in (p.strip() for p in re.split(r"[,;]", re.sub(r"\([^()]*\)", "", text))):
-        if not part or bp.TASK_ID_RE.search(part):
+    parts = [p.strip() for p in re.split(r"[,;]", re.sub(r"\([^()]*\)", "", text))]
+    for part in parts if any(parts) else [text]:  # a cell that is only a comment is a finding too
+        if not part or (bp.TASK_ID_RE.search(part) and not FEATURE_ID_RE.search(part)):
             continue
         if re.fullmatch(r"soft: F\d+\.\d+", part):
             report.soft.append(f"{task['id']}: {part}")
@@ -180,6 +181,15 @@ def criteria(epic: str, text: str) -> list[Criterion]:
     return found
 
 
+def stray_criteria(text: str) -> list[int]:
+    """Lines that look like a tagged criterion but are not in a list that criteria() reads."""
+    known = {c.line for c in criteria("", text)}
+    return [
+        number for number, line in enumerate(text.splitlines(), 1)
+        if number not in known and re.match(r"\d+[a-z]?\. " + TAG_RE, line)
+    ]
+
+
 def tags(criterion: Criterion) -> list[str]:
     """A tag counts at the start or the end of a criterion; elsewhere it is prose."""
     start = re.match(TAG_RE, criterion.text)
@@ -199,6 +209,13 @@ def check_criteria(all_criteria: list[Criterion], file_of: dict[str, str], repor
             report.add(f"{where} has no milestone tag", fails=c.epic not in UNTAGGED_ALLOWED)
         elif len(found) > 1:
             report.errors.append(f"{where} has two milestone tags; split it")
+    # A gap means that the parser missed a criterion, or that one was deleted instead of retired.
+    for feature in sorted({c.feature for c in all_criteria}):
+        own = [c for c in all_criteria if c.feature == feature]
+        numbers = {int(re.match(r"\d+", c.number)[0]) for c in own}
+        missing = sorted(set(range(1, max(numbers) + 1)) - numbers)
+        if missing:
+            report.errors.append(f"{file_of[own[0].epic]}: {feature} has no acceptance criterion {missing}")
 
 
 # --- Text rules -----------------------------------------------------------------------------------
@@ -372,6 +389,9 @@ def lint(epics: list[dict], status: dict, docs: dict[str, str]) -> Report:
     check_proposed_rows(epics, docs["04-features.md"], report)
     file_of = {e["id"]: e["file"] for e in epics}
     check_criteria([c for e in epics for c in criteria(e["id"], docs[e["file"]])], file_of, report)
+    for epic in epics:
+        for number in stray_criteria(docs[epic["file"]]):
+            report.errors.append(f"{epic['file']}:{number}: criterion outside a list of acceptance criteria")
     check_text(docs, report)
     return report
 
@@ -390,6 +410,7 @@ def main(argv: list[str]) -> int:
 
     status = bp.load_status()
     report = lint(epics, status, docs)
+    report.errors += bp.malformed_rows()
     if any(e.startswith("dependency cycle") for e in report.errors):  # chain lengths are undefined
         for error in report.errors:
             print(f"ERROR: {error}", file=sys.stderr)

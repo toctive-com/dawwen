@@ -30,7 +30,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
    the D-097 default week (all seven days are workdays, 09:00–21:00; the Saturday week start of D-036) plus a configured Sunday-to-Thursday `work_days` override (Friday and Saturday derived as days off) for the work-week-sensitive tests, and prayer times for a fixed city; "now" is never the wall clock.
 6. **Acceptance criteria are traceable and milestone-tagged.** Every feature acceptance criterion maps to at least
    one test whose title carries the tag `[F2.4-AC3]`, or to a manual checklist item when automation is impossible
-   (§10). Every AC ends with the milestone that delivers it: `(M0)`, `(M1)` … `(M7)` (F7.3's `(M3, v1)` /
+   (§10). Every AC starts (new ones) or ends with the milestone that delivers it: `(M0)`, `(M1)` … `(M7)` (F7.3's `(M3, v1)` /
    `(M6, v2)` style is the model; the retired `M1a` level reads as `M1`, D-013). An AC with two parts that land in
    different milestones is split into two ACs. Example (F4.5, milestones from its task table): AC 1 and 8–11
    `(M1)` (list, postpone); AC 2–5 `(M2)` (board, calendar), AC 6 `(M2)` (10k-item benchmark, `T4.5-13`), AC 7

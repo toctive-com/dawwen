@@ -902,10 +902,8 @@ re-run on 2026-12-18 after the decision pass, with `M1a` read as `M1`. Applied i
 smoke in M0 (C-25), the `T3.1-10` ↔ `T4.7-08` cycle (C-26), the extraction part of the untrusted-text rule as the M1
 task `T3.4-93` (C-23, 03-ai side), the meeting eval split `T8.4-13` (M4) / `T8.4-19` (M5) (C-18) and no remaining `M1a`
 tags on task rows (C-11), and the two M1 closure fixes: `T2.3-01` lists `T3.4-93` (C-23) and `T5.3-01` is M1 (C-24).
-**Still open:** the milestone tags of the acceptance criteria (C-14, E0–E5), bare feature ids in Depends-on cells
-(C-27) and Depends-on cells without any task id (C-31), the five pending task rows (§ Ordering moves) and the
-tracker's docs-only workflow rules (C-32). M1 is dependency-closed only when the M1 rows have no bare F-ids; `plan-lint`
-(M0 exit 10) enforces it.
+**Still open:** bare feature ids in the Depends-on cells of M2 to M7 rows (C-27). M0 and M1 are dependency-closed since
+2026-12-19, and `plan-lint` (M0 exit 10) keeps them so.
 
 ## Open questions raised by this file
 

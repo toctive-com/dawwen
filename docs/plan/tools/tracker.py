@@ -4,7 +4,7 @@
 
 Usage:
   python3 -I docs/plan/tools/tracker.py done T0.1-11 T0.1-12   # update status.json and progress.html
-  python3 -I docs/plan/tools/tracker.py check-pr <base commit> # CI: PR_BODY and status.json agree
+  python3 -I docs/plan/tools/tracker.py check-pr HEAD^1        # CI: PR_BODY and status.json agree
 """
 from __future__ import annotations
 

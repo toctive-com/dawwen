@@ -6,6 +6,7 @@ Run: python3 -I -m unittest discover -s docs/plan/tools/tests
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -70,6 +71,17 @@ class Rules(unittest.TestCase):
         self.assertEqual(lint(retired).errors, [])
         self.assert_one(lint(retired, task("T0.1-02", "T0.1-01")).errors, "depends on retired task")
 
+    def test_malformed_rows(self) -> None:
+        self.addCleanup(setattr, pl.bp, "FEATURES", pl.bp.FEATURES)
+        head = "| ID | Task | Size | Depends on | Milestone |\n|---|---|---|---|---|\n"
+        rows = ["| T0.1-01 | a \\| b | S | — | M0 |", "| ~~T0.1-02~~ | old | S | — | M0 |", "| `T0.1-03` | a | S | — | M0 |",
+                "| T0.1-04 | a | S | M0 |"]
+        with tempfile.TemporaryDirectory() as folder:
+            pl.bp.FEATURES = Path(folder)
+            (Path(folder) / "E0-x.md").write_text(head + "\n".join(rows) + "\n\n| other | table |\n", encoding="utf-8")
+            found = pl.bp.malformed_rows()
+        self.assertEqual([line.split(": ")[0] for line in found], ["features/E0-x.md:5", "features/E0-x.md:6"])
+
     def test_later_milestone(self) -> None:
         report = lint(task("T0.1-01", "T0.1-02"), task("T0.1-02", milestone="M1"))
         self.assert_one(report.errors, "only done in M1")
@@ -82,6 +94,8 @@ class Rules(unittest.TestCase):
     def test_dependency_text(self) -> None:
         self.assert_one(lint(task("T0.1-01", "SPIKE-01", "M5")).errors, "has no task id")
         self.assert_one(lint(task("T0.1-01"), task("T0.1-02", "T0.1-01, F0.4", "M1")).errors, "names a feature")
+        self.assert_one(lint(task("T0.1-01", "(F0.4)", "M1")).errors, "names a feature")
+        self.assert_one(lint(task("T0.1-01"), task("T0.1-02", "T0.1-01 and F0.4")).errors, "names a feature")
         later = lint(task("T0.1-01", "F0.4", "M3"))
         self.assertEqual(later.errors, [])
         self.assert_one(later.warnings, "names a feature")
@@ -98,6 +112,8 @@ class Rules(unittest.TestCase):
         self.assert_one(lint(spec=head + "1. Given (M1) in the\n   middle.\n").errors, "F0.1-AC1 has no milestone tag")
         self.assert_one(lint(spec=head + "1. (M0) Given both. (M1)\n").errors, "two milestone tags")
         self.assert_one(lint(spec=head + "1. (M0) A.\n1. (M0) B.\n").errors, "defined twice")
+        self.assert_one(lint(spec=head + "1. (M0) A.\n**Note.** x\n2. (M0) B.\n").errors, "outside a list")
+        self.assert_one(lint(spec=head + "1. (M0) A.\n3. (M0) C.\n").errors, "no acceptance criterion [2]")
         after = head + "1. (M0) A.\n\n**Tests.** None.\n1. not a criterion\n"
         self.assertEqual(lint(spec=after).errors, [])
 

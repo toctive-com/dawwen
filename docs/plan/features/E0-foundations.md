@@ -135,7 +135,7 @@ one-command dev environment, ready for public AGPL contribution.
    `T0.1-13`…`T0.1-18` have landed, then it fails naming the AC (before that it only reports, so the required check never
    turns every PR red while the tag passes are open; 06-quality §1.6).
 9. (M0) Given a spec that cites an `O-*` id that is neither in 00-decisions Open nor in a Replaces column, a task whose
-   Depends-on cell names a feature id (`F…`) or free text instead of task ids, or (after the M0 schema freeze) a
+   Depends-on cell has free text instead of task ids or (M0 and M1 rows; later rows warn) a feature id (`F…`), or (after the M0 schema freeze) a
    'Proposed' marker outside the Pending list or a Postgres role absent from 02 §9.2, when `plan-lint` runs, then it
    fails naming the line; each rule has a violating fixture that must fail.
 
@@ -169,7 +169,7 @@ failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. 
 | T0.1-17 | Milestone-tag every AC of **E4** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
 | T0.1-18 | Milestone-tag every AC of **E5** (same rules as `T0.1-13`); E6–E9 and the untagged part of E7 are already tagged or covered by their owners; `ac-coverage` (`T0.7-14`) must pass on all of E0–E9 before M0 exit 10 | M | T0.1-11 | M0 |
 | T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md`, `tracker.py` (a PR marks its own tasks `done` and lists them as `Closes T…`; CI checks that both agree), PR-template `Closes` field; no bot and no bypass actor (06-quality §10.1 item 13) | M | T0.1-11, T0.1-09 | M0 |
-| T0.1-19 | `plan-lint` rules (06-quality §1.6, 02 §2.14.4, C-27, C-30): untagged AC fails naming it (report-only until `T0.1-13`…`T0.1-18` land, then failing), `O-*` registry check, Depends-on cells naming a feature id or free text without a task id fail, 'Proposed' marker count and Postgres role-name check after the M0 schema freeze; one violating fixture per rule | S | T0.1-11 | M0 |
+| T0.1-19 | `plan-lint` rules (06-quality §1.6, 02 §2.14.4, C-27, C-30): untagged AC fails naming it (report-only until `T0.1-13`…`T0.1-18` land, then failing), `O-*` registry check, Depends-on cells with free text or (M0 and M1 rows; later rows warn) a feature id fail, 'Proposed' marker count and Postgres role-name check after the M0 schema freeze; one violating fixture per rule | S | T0.1-11 | M0 |
 | T0.1-20 | API contract pipeline (D-120): `nestjs-zod` DTO base + global zod validation pipe and problem+json filter, OpenAPI 3.1 generation from the Nest app (`@nestjs/swagger`), `packages/api-client` codegen (`openapi-typescript` + fetch wrapper), CI drift check failing on an outdated committed client | M | T0.1-04, T0.4-01 | M0 |
 
 ---
@@ -1310,7 +1310,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-02 | Web E2E job: Playwright on Compose stack with `AI_FAKE=1`, ar + en, three browser engines | M | T0.7-01, T0.6-02 | M0 |
 | T0.7-03 | Mobile E2E job (D-074, D-108): native shell built on GitHub runners (Linux Android, macOS iOS simulator) only on fingerprint change and cached by fingerprint, JS-only PRs embed the bundle on the runner; Maestro Android smoke per PR (≤ 20 min p90 budget), Android + iOS full nightly incl. an iPad simulator and Android tablet emulator (D-100); iOS offline via `dawwen://debug/network` (dev/preview builds only); artifacts (screenshots/video); Q-03 measurements incl. runner build minutes per month, queue time and cache hit rate, with the smoke-subset fallback when the budget fails and the paid-EAS-Build trigger criterion of D-108. Uses the store-credential-free simulator/emulator profiles of `T0.7-25`, so it never waits for the D-015 account lead time | M | T0.7-01, T0.7-25 | M1 |
 | T0.7-04 | Server images (`images.yml`, docs-only `paths-ignore`): multi-stage Dockerfiles for api, worker (no ffmpeg/decoders/MIME parser), `sandbox` (ffmpeg, image libraries, MIME parser), web and whatsapp-bridge, GHCR push by sha, SBOM + vulnerability scan gate (AC 19) | M | T0.1-04 | M0 |
-| T0.7-05 | Deploy workflow via the Coolify API (D-009): auto-staging on `main` (docs-only `paths-ignore`, tracker `[skip ci]`; AC 15), tagged prod with approval, `hotfix-vX.Y.Z` tags matched next to `vX.Y.Z` with the gated-path diff check against the eval-trigger globs of `T0.7-16` (no gated path → eval gates skipped, gated → smoke eval, D-086; AC 16), set image tag + trigger + poll (the `migrate` service writes the deploy restore point and aborts the deploy on a 120 s archive timeout, 02 §8.2; AC 14), staged health gate on the synthetic tenant with the probe credential (M0: `/healthz`, sync token, sync-upload round trip, object PUT/GET, no AI; M1 stages added by `T1.2-03` and by `T0.8-18` + `T2.3-02`, see Behavior), redeploy-previous on failure, alert; token only as a masked environment secret | L | T0.7-04, T0.6-02, T0.6-09, T0.6-15, T0.4-14, T0.4-16, T0.7-16 | M0 |
+| T0.7-05 | Deploy workflow via the Coolify API (D-009): auto-staging on `main` (docs-only `paths-ignore`; AC 15), tagged prod with approval, `hotfix-vX.Y.Z` tags matched next to `vX.Y.Z` with the gated-path diff check against the eval-trigger globs of `T0.7-16` (no gated path → eval gates skipped, gated → smoke eval, D-086; AC 16), set image tag + trigger + poll (the `migrate` service writes the deploy restore point and aborts the deploy on a 120 s archive timeout, 02 §8.2; AC 14), staged health gate on the synthetic tenant with the probe credential (M0: `/healthz`, sync token, sync-upload round trip, object PUT/GET, no AI; M1 stages added by `T1.2-03` and by `T0.8-18` + `T2.3-02`, see Behavior), redeploy-previous on failure, alert; token only as a masked environment secret | L | T0.7-04, T0.6-02, T0.6-09, T0.6-15, T0.4-14, T0.4-16, T0.7-16 | M0 |
 | T0.7-06 | Migration safety: expand/contract checker with `contract` label, sync-schema compatibility check | M | T0.5-04 | M0 |
 | T0.7-07 | EAS setup on the Toctive organization accounts (D-015, D-108): variants and bundle ids, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android; blocked until `T0.7-29` reports the organization accounts active | M | T0.1-04, T0.7-29 | M1 |
 | T0.7-08 | EAS Update: channels, fingerprint `runtimeVersion`, staged rollout, rollback procedure | S | T0.7-07 | M1 |
@@ -1429,7 +1429,7 @@ and AI spend is visible per task and capped by the monthly budget.
 **Acceptance criteria.**
 1. (M1) Given a voice capture processed end to end, when its trace is opened, then upload confirm, each stage job and
    each provider call appear under one trace id with durations.
-2. (M1) Given log output from a pipeline run on an Arabic note containing "01012345678", then no log line contains the
+2. (M0) Given log output from a pipeline run on an Arabic note containing "01012345678", then no log line contains the
    transcript text or the phone number (automated scrub test).
 3. (M1) Given 10 AI calls with provider-reported cost, then the Usage screen's month-to-date equals the sum of
    `ai_usage.cost_usd` and the daily reconciliation job reports < 1 % drift from OpenRouter activity (verify API).
