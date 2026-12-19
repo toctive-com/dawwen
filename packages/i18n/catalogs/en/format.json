@@ -1,0 +1,16 @@
+{
+  "am": "AM",
+  "pm": "PM",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "after_tomorrow": "In 2 days",
+  "yesterday": "Yesterday",
+  "before_yesterday": "2 days ago",
+  "day_and_time": "{day}, {time}",
+  "pounds": "EGP {amount}",
+  "hours": "{count, plural, one {# hour} other {# hours}}",
+  "minutes": "{count, plural, one {# minute} other {# minutes}}",
+  "hours_and_minutes": "{hours} {minutes}",
+  "part_of_hour": "{part, select, quarter {15 minutes} third {20 minutes} half {30 minutes} three_quarters {45 minutes} other {}}",
+  "hours_and_part": "{part, select, quarter {{hours} 15 minutes} third {{hours} 20 minutes} half {{hours} 30 minutes} other {{hours}}}"
+}

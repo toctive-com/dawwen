@@ -392,8 +392,9 @@ error is localized on client and server, switchable at runtime, with Egyptian co
 - **Guards.** Lint rule: no raw string literals in JSX in `apps/mobile` and `packages/ui` (allow-list for
   symbols). Pseudo-locales in dev: `en-XA` (accented, +40 % length) and `ar-XB` (mirrored Latin) to catch
   hard-coded strings and LTR assumptions.
-- **Egyptian lexicon data.** `packages/i18n/lexicon/` holds data (not logic): colloquial weekday names ("الحد" for
-  الأحد), time-of-day words, Franco digit map (2→ء/أ, 3→ع, 5→خ, 7→ح, 8→ق/غ, 9→ق/ص), prayer names. Consumed by
+- **Egyptian lexicon data.** `packages/core/src/lexicon/` (not `packages/i18n`: `core` imports no other package,
+  02 rule 1; this holds for every word list that `core` reads, also where E2-E7 and 03-ai still name `packages/i18n`) holds data (not logic): colloquial weekday names ("الحد" for
+  الأحد), time-of-day words, Franco digit map (2→ء/أ, 3→ع, 5→خ, 7→ح, 8→ق/غ, 9→ص/ق), prayer names. Consumed by
   `core/time` (F2.4) and `core/text/normalizeArabic` (SPIKE-08).
 
 **Data.** `user_settings.locale`, `user_settings.numerals` (default `latn`), `user_settings.timezone`,

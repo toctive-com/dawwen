@@ -4,6 +4,7 @@ import {
   type ArgsOf,
   createI18n,
   createI18nFrom,
+  createPseudoI18n,
   type I18nOptions,
   intlTag,
   localeOfDevice,
@@ -138,4 +139,14 @@ test('every Intl tag has explicit digits', () => {
 test('a message with values needs them, and one without takes none', () => {
   expectTypeOf<ArgsOf<undefined>>().toEqualTypeOf<[]>();
   expectTypeOf<ArgsOf<{ n: number }>>().toEqualTypeOf<[values: { n: number }]>();
+});
+
+test('pseudo-locales change every text from the catalogs', () => {
+  const accented = createPseudoI18n('en-XA');
+  expect(accented.direction).toBe('ltr');
+  expect(accented.t('app.name')).toBe('[Ðåwwéñ···]');
+  expect(accented.t('format.minutes', { count: 2 })).toBe('[2 mîñûţéš····]');
+  const mirrored = createPseudoI18n('ar-XB');
+  expect(mirrored.direction).toBe('rtl');
+  expect(mirrored.t('app.name')).toBe('\u202eDawwen\u202c');
 });

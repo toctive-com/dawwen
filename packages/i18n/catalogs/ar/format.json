@@ -1,0 +1,16 @@
+{
+  "am": "ص",
+  "pm": "م",
+  "today": "النهارده",
+  "tomorrow": "بكرة",
+  "after_tomorrow": "بعد بكرة",
+  "yesterday": "امبارح",
+  "before_yesterday": "أول امبارح",
+  "day_and_time": "{day} {time}",
+  "pounds": "{amount} ج.م",
+  "hours": "{count, plural, zero {# ساعة} one {ساعة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}}",
+  "minutes": "{count, plural, zero {# دقيقة} one {دقيقة} two {دقيقتين} few {# دقايق} many {# دقيقة} other {# دقيقة}}",
+  "hours_and_minutes": "{hours} و{minutes}",
+  "part_of_hour": "{part, select, quarter {ربع ساعة} third {تلت ساعة} half {نص ساعة} three_quarters {ساعة إلا ربع} other {}}",
+  "hours_and_part": "{part, select, quarter {{hours} وربع} third {{hours} وتلت} half {{hours} ونص} other {{hours}}}"
+}
