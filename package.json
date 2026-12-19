@@ -16,6 +16,7 @@
     "lint": "pnpm check:spdx && pnpm check:env && pnpm check:graph && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:coverage": "turbo run build --filter=\"./packages/*\" && vitest run --coverage && pnpm --filter @dawwen/mobile test --coverage",
     "test:integration": "turbo run test:integration",
     "e2e": "turbo run e2e",
     "check:spdx": "tsx tools/scripts/check-spdx.ts",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@dawwen/config": "workspace:*",
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "dependency-cruiser": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",

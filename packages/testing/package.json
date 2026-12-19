@@ -10,15 +10,26 @@
       "@dawwen/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./postgres": {
+      "@dawwen/source": "./src/postgres/index.ts",
+      "types": "./dist/postgres/index.d.ts",
+      "default": "./dist/postgres/index.js"
     }
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration"
   },
   "devDependencies": {
-    "@dawwen/config": "workspace:*"
+    "@dawwen/config": "workspace:*",
+    "@types/pg": "catalog:"
+  },
+  "dependencies": {
+    "@testcontainers/postgresql": "catalog:",
+    "pg": "catalog:"
   }
 }

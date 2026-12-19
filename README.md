@@ -29,6 +29,8 @@ pnpm dev          # API on :8080, web app on :8081, worker (needs DATABASE_URL)
 pnpm lint         # licence headers, architecture rules, ESLint
 pnpm typecheck
 pnpm test
+pnpm test:integration  # needs Docker
+pnpm test:coverage     # all unit tests, with minimum coverage
 pnpm build
 ```
 
