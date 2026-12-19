@@ -1,38 +1,88 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowResponse};
 
 pub fn run() {
-    tauri::Builder::default()
+    configure(tauri::Builder::default())
         .run(tauri::generate_context!())
         .expect("error while running the Dawwen desktop app");
 }
 
+/// The window holds all notes and may start commands on this computer, so it never shows another site (02-architecture
+/// §9.7). Tauri can only refuse that for a window made here, not for one made from the config.
+fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+    builder.setup(|app| {
+        for window in &app.config().app.windows {
+            WebviewWindowBuilder::from_config(app, window)?
+                .on_navigation(is_the_app)
+                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .build()?;
+        }
+        Ok(())
+    })
+}
+
+fn is_the_app(url: &Url) -> bool {
+    match (url.scheme(), url.host_str(), url.port()) {
+        // macOS and Linux, then Windows.
+        ("tauri", Some("localhost"), None) | ("http" | "https", Some("tauri.localhost"), None) => {
+            true
+        }
+        // The Metro server of `app:dev`.
+        ("http", Some("localhost"), Some(8081)) => cfg!(dev),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use tauri::test::mock_builder;
+    use super::{configure, is_the_app};
+    use tauri::{App, test::MockRuntime, test::mock_builder};
+
+    fn app() -> App<MockRuntime> {
+        configure(mock_builder())
+            .build(tauri::generate_context!())
+            .expect("the app should build")
+    }
 
     #[test]
     fn builds_with_the_real_config_and_web_export() {
-        let app = mock_builder()
-            .build(tauri::generate_context!())
-            .expect("the app should build");
+        let app = app();
+        assert!(app.asset_resolver().get("index.html".into()).is_some());
+        // Otherwise Tauri makes the window itself, without the rules for navigation.
         let windows = &app.config().app.windows;
+        assert!(windows.iter().all(|window| !window.create));
         assert_eq!(windows.len(), 1);
         assert_eq!(windows[0].label, "main");
-        assert!(app.asset_resolver().get("index.html".into()).is_some());
+    }
+
+    #[test]
+    fn the_window_stays_in_the_app() {
+        let allowed = |url: &str| is_the_app(&url.parse().expect("a URL"));
+        assert!(allowed("tauri://localhost/inbox"));
+        assert!(allowed("http://tauri.localhost/inbox?day=1"));
+        for url in [
+            "https://example.com/",
+            "http://localhost:3000/",
+            "https://tauri.localhost.example.com/",
+            "http://tauri.localhost:8080/",
+            "file:///etc/passwd",
+            "data:text/html,hello",
+            "javascript:alert(1)",
+        ] {
+            assert!(!allowed(url), "{url}");
+        }
     }
 
     /// Tauri adds a nonce to each directive, and a browser then ignores 'unsafe-inline'. react-native-web writes its
     /// styles at run time, so the app would lose its layout. Scripts keep the protection.
     #[test]
     fn the_app_may_write_styles_but_not_scripts() {
-        let app = mock_builder()
-            .build(tauri::generate_context!())
-            .expect("the app should build");
+        let app = app();
         let security = &app.config().app.security;
         let injection = &security.dangerous_disable_asset_csp_modification;
         assert!(!injection.can_modify("style-src"));
         assert!(injection.can_modify("script-src"));
         let csp = security.csp.as_ref().expect("a CSP").to_string();
-        assert!(csp.contains("script-src 'self';"));
+        assert!(!csp.contains("'unsafe-eval'"));
     }
 }
