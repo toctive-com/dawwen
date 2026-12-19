@@ -4,13 +4,19 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { onTestFinished, test } from 'vitest';
 import { findMissingHeaders, hasSpdxHeader, isSourceFile } from './check-spdx.ts';
 
 const TAG = 'SPDX-License-Identifier: AGPL-3.0-only';
 
 test('accepts the header in each comment style', () => {
-  for (const header of [`// ${TAG}`, `/* ${TAG} */`, `/*\n * ${TAG}\n */`, `-- ${TAG}`]) {
+  for (const header of [
+    `// ${TAG}`,
+    `/* ${TAG} */`,
+    `/*\n * ${TAG}\n */`,
+    `-- ${TAG}`,
+    `# ${TAG}`,
+  ]) {
     assert.equal(hasSpdxHeader(`${header}\ncode`), true, header);
   }
 });
@@ -41,9 +47,9 @@ test('only treats code files as source files', () => {
   assert.equal(isSourceFile('README.md'), false);
 });
 
-test('reports new and tracked offenders, and skips ignored and deleted files', (t) => {
+test('reports new and tracked offenders, and skips ignored and deleted files', () => {
   const root = mkdtempSync(join(tmpdir(), 'spdx-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
 
   git('init');

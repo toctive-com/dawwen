@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
 """Build docs/plan/progress.html from the plan's feature specs and docs/plan/status.json.
 
 Usage:

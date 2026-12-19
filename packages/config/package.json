@@ -1,0 +1,23 @@
+{
+  "name": "@dawwen/config",
+  "version": "0.0.0",
+  "description": "Shared TypeScript, ESLint and Prettier presets",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    "./eslint": "./eslint/index.js",
+    "./prettier": "./prettier.js",
+    "./tsconfig/*": "./tsconfig/*"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@eslint/js": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

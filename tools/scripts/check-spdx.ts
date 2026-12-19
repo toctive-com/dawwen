@@ -23,10 +23,12 @@ const SOURCE_EXTENSIONS = new Set([
   '.swift',
   '.kt',
   '.kts',
+  '.py',
 ]);
 
 // The whole comment must be the tag, so "AGPL-3.0-only OR MIT" and string literals do not pass.
-const HEADER = /^\s*(?:\/\/|\/\*+|\*|--)\s*SPDX-License-Identifier: AGPL-3\.0-only\s*(?:\*\/)?\s*$/;
+const HEADER =
+  /^\s*(?:\/\/|\/\*+|\*|--|#)\s*SPDX-License-Identifier: AGPL-3\.0-only\s*(?:\*\/)?\s*$/;
 
 export function isSourceFile(path: string): boolean {
   return SOURCE_EXTENSIONS.has(extname(path).toLowerCase());

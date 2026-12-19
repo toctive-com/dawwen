@@ -1,14 +1,39 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "remoteCache": { "enabled": false },
+  "remoteCache": {
+    "enabled": false
+  },
+  "globalDependencies": ["eslint.config.js", "prettier.config.js"],
   "tasks": {
-    "codegen": { "dependsOn": ["^build"], "cache": false },
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "build/**"] },
-    "dev": { "cache": false, "persistent": true },
-    "lint": { "dependsOn": ["^build"] },
-    "typecheck": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
-    "test:integration": { "dependsOn": ["^build"], "cache": false },
-    "e2e": { "dependsOn": ["build"], "cache": false }
+    "codegen": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "build/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "test:integration": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "e2e": {
+      "dependsOn": ["build"],
+      "cache": false
+    }
   }
 }

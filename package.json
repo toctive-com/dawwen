@@ -15,17 +15,22 @@
     "codegen": "turbo run codegen",
     "lint": "pnpm check:spdx && turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "pnpm test:scripts && turbo run test",
+    "test": "turbo run test",
     "test:integration": "turbo run test:integration",
-    "test:scripts": "node --import tsx --test \"tools/scripts/**/*.test.ts\"",
     "e2e": "turbo run e2e",
-    "check:spdx": "tsx tools/scripts/check-spdx.ts"
+    "check:spdx": "tsx tools/scripts/check-spdx.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@dawwen/config": "workspace:*",
     "@types/node": "catalog:",
+    "eslint": "catalog:",
     "prettier": "catalog:",
     "tsx": "catalog:",
     "turbo": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

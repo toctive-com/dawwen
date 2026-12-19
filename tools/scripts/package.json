@@ -1,0 +1,16 @@
+{
+  "name": "@dawwen/scripts",
+  "version": "0.0.0",
+  "description": "Repository maintenance scripts",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Dawwen Node: server-only packages and scripts",
+  "extends": "./universal.json",
+  "compilerOptions": {
+    "types": ["node"]
+  }
+}
