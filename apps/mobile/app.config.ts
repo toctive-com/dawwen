@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { parseEnv } from '@dawwen/core';
 import type { ExpoConfig } from 'expo/config';
+import { envSchema } from './src/env.ts';
 
 /** Three variants that can be installed side by side (02-architecture §8.5). */
 const VARIANTS = {
@@ -8,17 +10,7 @@ const VARIANTS = {
   production: { name: 'دوّن', suffix: '' },
 } as const;
 
-function currentVariant() {
-  const name = (process.env['APP_VARIANT'] as string | undefined) ?? 'development';
-  if (!Object.hasOwn(VARIANTS, name)) {
-    throw new Error(
-      `APP_VARIANT must be one of ${Object.keys(VARIANTS).join(', ')}, not "${name}"`,
-    );
-  }
-  return VARIANTS[name as keyof typeof VARIANTS];
-}
-
-const variant = currentVariant();
+const variant = VARIANTS[parseEnv(envSchema, process.env).APP_VARIANT];
 const bundleId = `com.toctive.dawwen${variant.suffix}`;
 
 const config: ExpoConfig = {

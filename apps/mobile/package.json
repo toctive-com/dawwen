@@ -14,6 +14,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@dawwen/core": "workspace:*",
     "@dawwen/i18n": "workspace:*",
     "@expo/metro-runtime": "catalog:",
     "expo": "catalog:",
@@ -26,7 +27,8 @@
     "react-native": "catalog:",
     "react-native-safe-area-context": "catalog:",
     "react-native-screens": "catalog:",
-    "react-native-web": "catalog:"
+    "react-native-web": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",

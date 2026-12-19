@@ -10,7 +10,7 @@ const DATABASE_URL = 'postgres://worker@localhost:5432/dawwen';
 test('starts the job queue on boot and drains it on shutdown', async () => {
   const boss = { on: vi.fn(), start: vi.fn(), stop: vi.fn() };
   const module = await Test.createTestingModule({
-    imports: [WorkerModule.forRoot({ DATABASE_URL })],
+    imports: [WorkerModule.forRoot({ DATABASE_URL, AI_FAKE: true })],
   })
     .overrideProvider(PgBoss)
     .useValue(boss)

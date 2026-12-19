@@ -13,7 +13,7 @@
     "dev": "turbo run dev watch:packages",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
-    "lint": "pnpm check:spdx && pnpm check:graph && turbo run lint",
+    "lint": "pnpm check:spdx && pnpm check:env && pnpm check:graph && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
@@ -22,7 +22,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:graph": "depcruise apps packages tools",
-    "watch:packages": "tsc -b --watch --preserveWatchOutput"
+    "watch:packages": "tsc -b --watch --preserveWatchOutput",
+    "env:example": "tsx tools/scripts/env-example.ts",
+    "check:env": "tsx tools/scripts/env-example.ts --check"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
