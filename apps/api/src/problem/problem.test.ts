@@ -13,7 +13,11 @@ import { ApiError } from './api-error.js';
 import { ProblemFilter } from './problem.filter.js';
 
 class NoteDto extends createZodDto(
-  z.strictObject({ title: z.string().min(1), tags: z.array(z.string()).default([]) }),
+  z.strictObject({
+    title: z.string().min(1),
+    tags: z.array(z.string()).default([]),
+    counts: z.record(z.string(), z.number()).optional(),
+  }),
 ) {}
 
 const THROWN: Record<string, () => unknown> = {
@@ -105,11 +109,32 @@ const post = (payload: string, type = 'application/json') => ({
   headers: { 'content-type': type },
 });
 
-test.each(ERROR_CODES)('%s has an HTTP status for errors', async (code) => {
-  const { problem } = await problemOf({ method: 'GET', url: `/probe/refuses/${code}` });
-  expect(problem.code).toBe(code);
-  expect(problem.status).toBeGreaterThanOrEqual(400);
-  expect(problem.title).not.toBe('Error');
+test('every code has its HTTP status', async () => {
+  const codes: Record<number, ErrorCode[]> = {};
+  for (const code of ERROR_CODES) {
+    const { problem } = await problemOf({ method: 'GET', url: `/probe/refuses/${code}` });
+    expect(problem.code).toBe(code);
+    (codes[problem.status] ??= []).push(code);
+  }
+  expect(codes).toEqual({
+    400: ['E_UNKNOWN_COMMAND', 'E_INVALID_ARGS', 'E_INVALID_REQUEST'],
+    401: ['E_UNAUTHENTICATED', 'E_SESSION_REVOKED'],
+    403: [
+      'E_NOT_CLIENT_CALLABLE',
+      'E_SERVER_OWNED',
+      'E_STEP_UP_REQUIRED',
+      'E_DEVICE_RESTRICTED',
+      'E_FORBIDDEN',
+      'E_TENANT_MISMATCH',
+    ],
+    404: ['E_NOT_FOUND'],
+    409: ['E_ALREADY_EXISTS', 'E_CONFLICT_NATURAL_KEY', 'E_DEPENDENCY_REJECTED'],
+    413: ['E_TOO_LARGE'],
+    426: ['E_CLIENT_TOO_OLD'],
+    429: ['E_RATE_LIMITED'],
+    500: ['E_INTERNAL'],
+    503: ['E_UNAVAILABLE'],
+  });
 });
 
 test('an invalid body names the fields and not their values', async () => {
@@ -122,6 +147,8 @@ test('an invalid body names the fields and not their values', async () => {
   });
   const unknownKey = await problemOf(post('{"title":"x","منى":1}'));
   expect(JSON.stringify(unknownKey.problem)).not.toContain('منى');
+  const record = await problemOf(post('{"title":"x","counts":{"call Mona":"many"}}'));
+  expect(record.problem.fields).toEqual(['counts.*']);
 });
 
 test.each([

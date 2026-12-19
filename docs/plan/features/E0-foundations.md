@@ -473,8 +473,8 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
 **Behavior.**
 - Methods, library, tokens and storage exactly as 02-architecture §4.2: passkeys primary (iOS/Android/web), email
   magic link fallback and desktop, OAuth Google + Apple (Microsoft later);
-  `@simplewebauthn/server` + own session module (SPIKE-03). Desktop signs in via the system browser + PKCE + deep link
-  `dawwen://auth/callback`. Passkey RP ID, universal/app links and OAuth redirect URIs use the production domain
+  `@simplewebauthn/server` + own session module (SPIKE-03). Desktop signs in with the emailed code in M0, and via the
+  system browser + PKCE + deep link `dawwen://auth/callback` for OAuth in M1. Passkey RP ID, universal/app links and OAuth redirect URIs use the production domain
   **`dawwen.toctive.com`** (D-014); `dawwen.medisync-solutions.com` only redirects and never serves auth. The Google
   OAuth client stays in **testing mode** with the owner as the only test user; Google verification starts before
   SaaS (D-068). Apple sign-in uses the Toctive organization's Apple Developer account (D-015).

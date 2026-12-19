@@ -56,14 +56,16 @@ test('a refusal becomes an error with its code', async () => {
   });
 });
 
+const html = (status: number, headers: Record<string, string> = {}) =>
+  new Response('<h1>Sign in to the Wi-Fi</h1>', { status, headers });
+
 test.each([
   ['a code that the app does not know', () => json({ code: 'E_NEW', fields: 7 }, 400), 'E_NEW'],
-  [
-    'the page of a proxy',
-    () => new Response('<h1>Bad gateway</h1>', { status: 502 }),
-    'E_UNAVAILABLE',
-  ],
-  ['no body', () => new Response(null, { status: 404 }), 'E_INTERNAL'],
+  ['a proxy without our server behind it', () => html(502), 'E_UNAVAILABLE'],
+  ['a proxy that lost the address', () => html(404), 'E_UNAVAILABLE'],
+  ['a proxy with a limit', () => html(429), 'E_RATE_LIMITED'],
+  ['the sign-in page of a public network', () => html(200), 'E_UNAVAILABLE'],
+  ['an empty answer', () => new Response('', { status: 200 }), 'E_UNAVAILABLE'],
 ])('%s is an error too', async (_name, answer, code) => {
   const { api } = clientOf(answer);
   const error = await failure(answerOf(api.GET('/healthz')));
@@ -71,13 +73,65 @@ test.each([
   expect(error.code).toBe(code);
 });
 
-test('offline is E_UNAVAILABLE without a status, and a stopped request stays what it is', async () => {
-  const offline = clientOf(() => Promise.reject(new TypeError('fetch failed')));
-  const error = await failure(answerOf(offline.api.GET('/healthz')));
-  expect(error.code).toBe('E_UNAVAILABLE');
-  expect(error.details.status).toBeUndefined();
+test('204 is an answer without data', async () => {
+  const { api } = clientOf(() => new Response(null, { status: 204 }));
+  await expect(answerOf(api.GET('/healthz'))).resolves.toBeUndefined();
+});
 
-  const stopped = new DOMException('Stopped', 'AbortError');
-  const left = clientOf(() => Promise.reject(stopped));
-  await expect(answerOf(left.api.GET('/healthz'))).rejects.toBe(stopped);
+test('retry-after can be a date, and nonsense is ignored', async () => {
+  const wait = async (value: string) => {
+    const { api } = clientOf(() => html(503, { 'retry-after': value }));
+    return (await failure(answerOf(api.GET('/healthz')))).details.retryAfterSeconds;
+  };
+  const inAMinute = await wait(new Date(Date.now() + 60_000).toUTCString());
+  expect(inAMinute).toBeGreaterThan(55);
+  expect(inAMinute).toBeLessThanOrEqual(60);
+  expect(await wait('Wed, 21 Oct 2015 07:28:00 GMT')).toBe(0);
+  expect(await wait('')).toBeUndefined();
+  expect(await wait('soon')).toBeUndefined();
+});
+
+// Browsers throw a TypeError, and `expo/fetch` its own FetchError.
+test.each([new TypeError('Failed to fetch'), new Error('fetch failed: no network')])(
+  'without a connection the code is E_UNAVAILABLE and there is no status: %s',
+  async (cause) => {
+    const { api } = clientOf(() => Promise.reject(cause));
+    const error = await failure(answerOf(api.GET('/healthz')));
+    expect(error).toMatchObject({ name: 'RequestError', code: 'E_UNAVAILABLE', cause });
+    expect(error.details.status).toBeUndefined();
+  },
+);
+
+/** Like `expo/fetch`: the error does not say that the request was stopped. */
+const stoppable = (request: Request) =>
+  new Promise<Response>((_resolve, reject) => {
+    const stop = () => {
+      reject(new Error('fetch failed: aborted'));
+    };
+    if (request.signal.aborted) stop();
+    request.signal.addEventListener('abort', stop);
+  });
+
+test('a request that the app stops is an AbortError, and one that takes too long is not', async () => {
+  const api = createApiClient({ baseUrl: 'https://api.example.com', fetch: stoppable });
+  const controller = new AbortController();
+  const stopped = failure(answerOf(api.GET('/healthz', { signal: controller.signal })));
+  controller.abort();
+  expect((await stopped).name).toBe('AbortError');
+
+  const late = answerOf(api.GET('/healthz', { signal: AbortSignal.timeout(5) }));
+  expect(await failure(late)).toMatchObject({ name: 'RequestError', code: 'E_UNAVAILABLE' });
+});
+
+test('a token that cannot be read is not mistaken for being offline', async () => {
+  const clientWith = (error: Error) =>
+    createApiClient({
+      baseUrl: 'https://api.example.com',
+      accessToken: () => Promise.reject(error),
+      fetch: () => Promise.resolve(json({ status: 'ok' })),
+    });
+  const locked = await failure(answerOf(clientWith(new Error('locked')).GET('/healthz')));
+  expect(locked.code).toBe('E_INTERNAL');
+  const revoked = new RequestError('E_SESSION_REVOKED', { status: 401 });
+  expect(await failure(answerOf(clientWith(revoked).GET('/healthz')))).toBe(revoked);
 });

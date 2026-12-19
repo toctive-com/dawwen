@@ -50,11 +50,13 @@ The iOS and Android rows used a software authenticator that signs what those sys
 - **Signing in before the tenant is known** needs only the lookups that exist: a passkey by credential id, a link by token
   hash. A code is checked in the system tenant by email, together with the nonce.
 - **Desktop in M0 needs no deep link.** The user types the code in the app that asked for it.
-- **API client:** the OpenAPI 3.1 document of the Nest app (`nestjs-zod`, `@nestjs/swagger`) turns into types with
-  `openapi-typescript`, so the pipeline of T0.1-20 is possible.
+- **API client:** `openapi-typescript` 7.13.0 made types from the OpenAPI 3.1 document of our Nest 12 app (`nestjs-zod`
+  5.6.0). T0.1-20 builds on that.
 
 ## Not tested
 
+- Better Auth mounted on Nest, and its passkey, OAuth and Expo parts. The rows above already decide against it.
+- Passkeys in Safari and Firefox.
 - Passkeys on real iOS and Android devices. They need the domain files, signed builds and an app library
   (candidate: `react-native-passkeys`): T0.4-05.
 - Google and Apple sign-in in the system browser, and the return to the desktop app through `dawwen://`. They need the

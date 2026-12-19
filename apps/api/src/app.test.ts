@@ -91,6 +91,17 @@ test('each request has one log line and an id, without its address', async () =>
   await observed.close();
 });
 
+test('an address that cannot be decoded is refused in our format, without repeating it', async () => {
+  const response = await app.inject({ method: 'GET', url: '/v1/mona%E0%A4%A' });
+  expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+  expect(response.json()).toEqual({
+    type: 'about:blank',
+    title: 'Bad Request',
+    status: 400,
+    code: 'E_INVALID_REQUEST',
+  });
+});
+
 @Controller({ path: 'probe', version: VERSION_NEUTRAL })
 class ProbeController {
   static readonly log = { current: undefined as Logger | undefined };

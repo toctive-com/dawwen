@@ -36,8 +36,9 @@ Every error has one format, `application/problem+json` (RFC 9457), described by 
 
 - Throw `new ApiError(code, { fields, retryAfterSeconds })`. A `CommandError` of `packages/core` is answered too. The HTTP
   status follows from the code (`apps/api/src/problem/problem.filter.ts`).
+- Refusals of Nest and Fastify, such as a body of the wrong type, keep their status and get the nearest code.
 - Everything else that is thrown is a bug: it is logged and answered as `E_INTERNAL`, without details.
-- `fields` says where the request is wrong, never what it said.
+- `fields` says where the request is wrong, never what it said. An entry of a record whose key is not a plain name is `*`.
 - A new code goes into `ERROR_CODES` and needs its text in both languages: see [i18n](i18n.md).
 - An error after a stream has started cuts the connection, because the status is already sent.
 
@@ -49,4 +50,6 @@ const health = await answerOf(api.GET('/healthz'));
 ```
 
 Paths, bodies and answers are typed. `answerOf()` returns the data or throws a `RequestError`; show
-`errorText(i18n, error.code)`. Without a connection the code is `E_UNAVAILABLE` and there is no `status`.
+`errorText(i18n, error.code)`. The code is `E_UNAVAILABLE` when the API did not answer: without a connection there is no
+`status`; behind the sign-in page of a public network there is one. A request that the app stops with its signal throws an
+error with the name `AbortError`. A route without an answer returns status 204.

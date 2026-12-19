@@ -3,11 +3,12 @@ import { type Logger, nestLogger, observeRequests } from '@dawwen/observability'
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
-import { ProblemFilter } from './problem/problem.filter.js';
+import { ProblemFilter, refuseBadAddress } from './problem/problem.filter.js';
 
 /** Creates the configured app without listening, for the server, the OpenAPI export and tests. */
 export async function createApp(log?: Logger): Promise<NestFastifyApplication> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
+  const adapter = new FastifyAdapter({ frameworkErrors: refuseBadAddress });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
     abortOnError: false,
     logger: log ? nestLogger(log) : false,
   });

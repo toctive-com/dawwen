@@ -1164,8 +1164,8 @@ through providers; guards carry authentication, tenant context (`withTenant()`),
 agent risk tiers; interceptors carry idempotency keys, audit/undo grouping and problem+json errors. Request and
 response DTOs are **zod schemas via `nestjs-zod`** (the same zod schemas `core` and `agent-tools` use, no
 class-validator duplicates). The **OpenAPI 3.1 document is generated** from those DTOs (`@nestjs/swagger` +
-`nestjs-zod`, verify zod-v4/OpenAPI-3.1 support in SPIKE-03) and **`packages/api-client` is generated from it** in CI
-(`openapi-typescript` + a thin fetch wrapper; verify), with a drift check that fails the build when the committed client
+`nestjs-zod`) and **`packages/api-client` is generated from it** in CI
+(`openapi-typescript` + a thin wrapper of `openapi-fetch`, `pnpm api-client`), with a drift check that fails the build when the committed client
 differs. SSE endpoints use Nest's `@Sse()` or a raw Fastify reply for fine-grained flushing (verify through Coolify's
 proxy, SPIKE-15). Webhooks need the raw body for signature checks: Fastify `rawBody: true` on those routes only.
 We get end-to-end types plus a real OpenAPI document (useful for the public AGPL repo, webhooks, third-party clients
@@ -1214,7 +1214,7 @@ service config):
 | anything else, `null` | rejected (no CORS headers) | rejected | — |
 
 Allowed request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `X-Dawwen-Client`, trace headers;
-preflight cache 10 min. Native iOS/Android `fetch` sends no `Origin` and is unaffected by CORS. The PowerSync
+exposed response headers: `Retry-After`, `X-Request-Id`; preflight cache 10 min. Native iOS/Android `fetch` sends no `Origin` and is unaffected by CORS. The PowerSync
 service's CORS setting is **(verify the config key in SPIKE-02)**; if it cannot restrict origins, `sync.` relies on
 bearer tokens only (no cookies are ever sent to it) and the gap is recorded in the spike note. Test (T0.4-11): a
 preflight from a foreign origin gets no `Access-Control-Allow-Origin`; the web origin gets
@@ -1248,9 +1248,9 @@ with a wrong checksum or a larger body than declared fails at the store.
 - **Library:** `@simplewebauthn/server` for passkeys, `jose` for JWTs, and our own Nest module for links, codes and
   sessions on the tables of §2.2. SPIKE-03 tried Better Auth and rejected it: it finds users by email without the
   tenant, cannot work through our row-level security, and has no refresh rotation (`docs/spikes/SPIKE-03.md`).
-- **Tauri:** WebAuthn inside WKWebView/WebView2/WebKitGTK is inconsistent (verify); desktop signs in with magic link
-  or OAuth in the **system browser** and returns via deep link `dawwen://auth/callback` (Tauri deep-link plugin) using
-  PKCE.
+- **Tauri:** WebAuthn inside WKWebView/WebView2/WebKitGTK is inconsistent (verify). In M0 the desktop app signs in with
+  the emailed **code**, typed in the app that asked for it. OAuth (M1, `T0.4-06`) runs in the **system browser** and
+  returns via deep link `dawwen://auth/callback` (Tauri deep-link plugin) using PKCE.
 - **Device sessions:** access token = 10-min JWT with `aud=api`; PowerSync gets its own 10-min token with
   `aud=powersync` from `GET /v1/sync/token` (§3.3), and the API rejects `aud=powersync` tokens (T0.4-11 test: a
   PowerSync token on any `/v1/*` route → 401); refresh token = opaque (resolved

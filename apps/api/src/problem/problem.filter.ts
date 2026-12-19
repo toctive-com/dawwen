@@ -12,7 +12,7 @@ interface Reply {
   raw: { headersSent: boolean; destroy: () => void };
   getHeader: (name: string) => unknown;
   header: (name: string, value: string | number) => Reply;
-  status: (status: number) => Reply;
+  statusCode: number;
   type: (contentType: string) => Reply;
   send: (body: Problem) => unknown;
 }
@@ -47,7 +47,9 @@ const CODE_OF_STATUS: Partial<Record<number, ErrorCode>> = {
   404: 'E_NOT_FOUND',
   413: 'E_TOO_LARGE',
   429: 'E_RATE_LIMITED',
+  502: 'E_UNAVAILABLE',
   503: 'E_UNAVAILABLE',
+  504: 'E_UNAVAILABLE',
 };
 
 interface Refusal {
@@ -84,10 +86,45 @@ function statusOf(error: unknown): number {
   return isFastify && typeof statusCode === 'number' ? statusCode : 500;
 }
 
-/** Where the request is wrong, never what it said: the messages of zod can contain values. */
+const NAME = /^\w+$/;
+
+/**
+ * Where the request is wrong. Not the messages of zod, which can contain values. A key that is not a name, such as one that
+ * a user chose for an entry of a record, becomes `*`.
+ */
 function invalidFields(error: unknown): string[] {
   if (!(error instanceof z.ZodError)) return [];
-  return [...new Set(error.issues.map(({ path }) => path.join('.')).filter(Boolean))];
+  return [
+    ...new Set(
+      error.issues
+        .map(({ path }) => path.map((part) => (NAME.test(String(part)) ? part : '*')).join('.'))
+        .filter(Boolean),
+    ),
+  ];
+}
+
+function send(reply: Reply, { code, status, fields = [], retryAfterSeconds }: Refusal): void {
+  const requestId = reply.getHeader('x-request-id');
+  const problem: Problem = {
+    type: 'about:blank',
+    title: STATUS_CODES[status] ?? 'Error',
+    status,
+    code,
+    ...(typeof requestId === 'string' ? { request_id: requestId } : {}),
+    ...(fields.length > 0 ? { fields: [...fields] } : {}),
+  };
+  if (retryAfterSeconds !== undefined) reply.header('retry-after', Math.ceil(retryAfterSeconds));
+  reply.statusCode = status;
+  reply.header('cache-control', 'no-store').type('application/problem+json').send(problem);
+}
+
+/**
+ * For Fastify's option `frameworkErrors`: an address that cannot be decoded is refused before hooks and filters run.
+ * Fastify's own answer repeats the address.
+ */
+export function refuseBadAddress(_error: unknown, _request: unknown, reply: unknown): void {
+  // The type of Fastify's reply depends on the route, and there is no route here.
+  send(reply as Reply, { code: 'E_INVALID_REQUEST', status: 400 });
 }
 
 /** Answers every error of a request in one format, `Problem` of packages/core. */
@@ -97,27 +134,13 @@ export class ProblemFilter implements ExceptionFilter {
 
   catch(error: unknown, host: ArgumentsHost): void {
     const reply = host.switchToHttp().getResponse<Reply>();
-    const { code, status, fields = [], retryAfterSeconds } = refusalOf(error);
-    if (status >= 500) this.log?.error('Unexpected error', { code, error });
+    const refusal = refusalOf(error);
+    if (refusal.status >= 500) this.log?.error('Unexpected error', { code: refusal.code, error });
     // A stream has started: its status cannot change any more. Cutting it tells the client that it is not complete.
     if (reply.raw.headersSent) {
       reply.raw.destroy();
       return;
     }
-    const requestId = reply.getHeader('x-request-id');
-    const problem: Problem = {
-      type: 'about:blank',
-      title: STATUS_CODES[status] ?? 'Error',
-      status,
-      code,
-      ...(typeof requestId === 'string' ? { request_id: requestId } : {}),
-      ...(fields.length > 0 ? { fields: [...fields] } : {}),
-    };
-    if (retryAfterSeconds !== undefined) reply.header('retry-after', Math.ceil(retryAfterSeconds));
-    reply
-      .status(status)
-      .header('cache-control', 'no-store')
-      .type('application/problem+json')
-      .send(problem);
+    send(reply, refusal);
   }
 }
