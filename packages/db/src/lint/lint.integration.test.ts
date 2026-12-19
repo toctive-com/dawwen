@@ -50,12 +50,55 @@ test.each([
   [
     'an open policy',
     'CREATE POLICY extra ON workspaces FOR SELECT USING (true)',
-    ['policy does not check app.tenant_id: extra: true'],
+    ['policy "extra" is not one of'],
   ],
   [
     'an open check for writing',
     'ALTER POLICY tenant ON workspaces WITH CHECK (true)',
-    ['policy does not check app.tenant_id: tenant: true'],
+    ['policy "tenant" is not one of'],
+  ],
+  [
+    'a condition that is always true',
+    `ALTER POLICY tenant ON workspaces
+      USING (true OR tenant_id = current_setting('app.tenant_id')::uuid)`,
+    ['policy "tenant" is not one of'],
+  ],
+  [
+    'a lookup on a table that sign-in does not search',
+    `CREATE POLICY lookup ON workspaces FOR SELECT TO dawwen_auth
+      USING (name = current_setting('app.lookup_key', true))`,
+    ['policy "lookup" is not one of'],
+  ],
+  [
+    'a lookup for another role',
+    'ALTER POLICY lookup ON users TO dawwen_app',
+    ['public.users: policy "lookup" is not one of'],
+  ],
+  ['a sequence', 'CREATE SEQUENCE counter', ['public.counter: not in TABLE_ACCESS']],
+  [
+    'a right that can be passed on',
+    'GRANT SELECT ON users TO dawwen_app WITH GRANT OPTION',
+    ['dawwen_app: SELECT WITH GRANT OPTION', 'missing right'],
+  ],
+  [
+    'a role that can create tables',
+    'GRANT CREATE ON SCHEMA public TO dawwen_app',
+    ['dawwen_app: can create objects in the schema public'],
+  ],
+  [
+    'rights for future tables',
+    'ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO dawwen_app',
+    ['default privileges of dawwen_owner'],
+  ],
+  [
+    'a public copy in an exempt schema',
+    'CREATE TABLE pgboss.copy AS TABLE users; GRANT SELECT ON pgboss.copy TO PUBLIC',
+    ['pgboss.copy: right for PUBLIC: SELECT'],
+  ],
+  [
+    'a function with the rights of its owner in another schema',
+    'CREATE FUNCTION pgboss.peek() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$',
+    ['pgboss.peek(): SECURITY DEFINER is not allowed'],
   ],
   [
     'an optional tenant',

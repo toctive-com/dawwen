@@ -35,7 +35,7 @@ export async function grantAccess(client: ClientBase): Promise<void> {
   const roles = 'dawwen_app, dawwen_auth, dawwen_ops';
   const grants = Object.entries(TABLE_ACCESS).flatMap(([table, access]) =>
     Object.entries(access).map(
-      ([role, rights]) => `GRANT ${rights.join(', ')} ON ${table} TO ${role};`,
+      ([role, rights]) => `GRANT ${rights.join(', ')} ON public.${table} TO ${role};`,
     ),
   );
   // One transaction, so running services never see a moment without rights.

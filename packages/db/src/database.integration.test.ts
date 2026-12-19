@@ -325,3 +325,12 @@ test('policies can use the indexes', async () => {
     expect(rows.map((row) => row['QUERY PLAN']).join('\n')).toMatch(/Index Cond:.*tenant_id = /);
   });
 });
+
+test('a connection that dies during a transaction fails its query only', async () => {
+  await expect(
+    app.withTenant({ tenantId: A }, (tx) =>
+      tx.execute(sql`SELECT pg_terminate_backend(pg_backend_pid())`),
+    ),
+  ).rejects.toBeInstanceOf(DatabaseError);
+  expect(await app.withTenant({ tenantId: A }, (tx) => tx.$count(workspaces))).toBe(1);
+});

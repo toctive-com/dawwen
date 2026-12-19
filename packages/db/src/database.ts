@@ -40,7 +40,7 @@ export class DatabaseError extends Error {
   readonly constraint: string | undefined;
 
   constructor(cause: unknown) {
-    const { code, constraint } = cause instanceof pg.DatabaseError ? cause : {};
+    const { code, constraint } = (cause ?? {}) as { code?: string; constraint?: string };
     super(`Query failed: ${[code ?? 'connection error', constraint].filter(Boolean).join(', ')}`);
     this.code = code;
     this.constraint = constraint;
@@ -70,13 +70,25 @@ export function createAuthDatabase(
 function connect(connectionString: string, { max, onError }: DatabaseOptions): AuthDatabase {
   const pool = new pg.Pool({ connectionString, max });
   pool.on('error', onError);
+  // A connection that fails while it is in use also rejects its query. Without a listener it would end the process.
+  pool.on('connect', (client) => client.on('error', () => undefined));
   const db = drizzle(pool);
 
   const run = async <T>(work: (tx: Transaction) => Promise<T>, readOnly = false): Promise<T> => {
+    let workError: unknown;
     try {
-      return await db.transaction(work, readOnly ? { accessMode: 'read only' } : undefined);
+      return await db.transaction(
+        (tx) =>
+          work(tx).catch((error: unknown) => {
+            workError = error;
+            throw error;
+          }),
+        readOnly ? { accessMode: 'read only' } : undefined,
+      );
     } catch (error) {
-      throw error instanceof DrizzleQueryError ? new DatabaseError(error.cause) : error;
+      if (error instanceof DrizzleQueryError) throw new DatabaseError(error.cause);
+      // Errors that the caller threw pass through; the others come from connecting or from the transaction.
+      throw error === workError ? error : new DatabaseError(error);
     }
   };
 
@@ -94,7 +106,9 @@ function connect(connectionString: string, { max, onError }: DatabaseOptions): A
     },
     withLookup: (key, work) =>
       run(async (tx) => {
-        await tx.execute(sql`SELECT set_config('app.lookup_key', ${key}, true)`);
+        await tx.execute(
+          sql`SELECT set_config('app.lookup_key', ${key}, true), set_config('app.tenant_id', '', true)`,
+        );
         return work(tx);
       }, true),
     close: () => pool.end(),

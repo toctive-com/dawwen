@@ -43,6 +43,9 @@ export default defineConfig({
         'apps/api/src/write-openapi.ts',
         'packages/testing/src/postgres/**',
         'tools/scripts/gitleaks.ts',
+        // Only a real Postgres can test these; the integration tests do.
+        'packages/db/src/{access,database,migrate,seed}.ts',
+        'packages/db/src/lint/**',
       ],
       reporter: ['text-summary', 'lcov'],
       thresholds: {

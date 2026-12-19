@@ -2248,7 +2248,8 @@ and desktop artifacts never go through Coolify.
 - In code (`packages/db`, T0.4-03): `createDatabase()` offers only `withTenant()`, so no query can run without a scope.
   Policies are part of the Drizzle schema (`schema/policies.ts`), so the generated migrations contain them and the
   drift test covers them. `access.ts` lists the rights of each role per table, and every `migrate` run makes the
-  database equal to it.
+  database equal to it. `db:lint` compares every policy with its exact expected text, and also checks role memberships,
+  default privileges, the right to create objects and `SECURITY DEFINER` functions.
 - **Sign-in lookups.** `createAuthDatabase().withLookup(key)` (role `dawwen_auth`) runs a read-only transaction that
   sets `app.lookup_key`. The policy `lookup` shows only rows whose `email`, `credential_id`, `provider_subject` or
   `auth_verifications.token_hash` equals that key, so this role cannot list the users of all tenants.

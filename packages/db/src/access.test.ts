@@ -26,8 +26,8 @@ test('a connection error does not show the address or the password', async () =>
     .withTenant({ tenantId }, () => Promise.resolve())
     .catch((reason: unknown) => reason);
   await db.close();
-  expect(error).toBeInstanceOf(Error);
-  expect(String(error)).not.toContain('hunter2');
+  expect(error).toBeInstanceOf(DatabaseError);
+  expect(String(error)).toBe('DatabaseError: Query failed: ECONNREFUSED');
   await expect(db.withTenant({ tenantId: 'x' }, () => Promise.resolve())).rejects.toThrow('UUID');
 });
 
