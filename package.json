@@ -13,18 +13,20 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
-    "lint": "pnpm check:spdx && turbo run lint",
+    "lint": "pnpm check:spdx && pnpm check:graph && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "turbo run test:integration",
     "e2e": "turbo run e2e",
     "check:spdx": "tsx tools/scripts/check-spdx.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check:graph": "depcruise apps packages tools"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
     "@types/node": "catalog:",
+    "dependency-cruiser": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",
     "tsx": "catalog:",

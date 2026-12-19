@@ -95,7 +95,12 @@ dawwen/
 | `apps/whatsapp-bridge` | Holding the unofficial WhatsApp session; translating to the `WhatsAppAdapter` wire protocol over internal HTTP | Touch Postgres directly |
 | `packages/core` | The single definition of domain rules, used on client and server | I/O, `Date.now()` (clock is injected), env access |
 
-### Dependency rules (enforced by ESLint `import/no-restricted-paths` + a dependency-cruiser CI check; Turborepo `boundaries` once stable (verify))
+### Dependency rules
+
+Written once in `packages/config/boundaries/policy.js` and enforced twice: the ESLint rule `dawwen/boundaries` checks
+every import and names the broken rule, and a dependency-cruiser check (`pnpm check:graph`) finds cycles and server code
+that client code reaches through other modules. (`import/no-restricted-paths` is not used: `eslint-plugin-import` does
+not support ESLint 10, and a path rule cannot see an import that does not resolve.)
 
 1. `core` → only `zod`, date/temporal libs, `adhan` (§7). Everything may depend on `core`.
 2. `i18n` → `core` types. `ui` → `i18n`, `core` (types only).
@@ -104,6 +109,8 @@ dawwen/
 4. `agent-tools` → `core`, `db` (server executor) — exposes a client-safe entry `agent-tools/schema` (tool names,
    zod inputs, risk levels) so the UI can render confirmations and previews without server code.
 5. `sync` has two entry points: `sync/client` (mobile/desktop) and `sync/server` (api). Only `sync/server` may import `db`.
+   Packages with a client-safe entry list it as `"dawwen": {"clientEntries": ["client"]}` (`sync`) or `["schema"]`
+   (`agent-tools`); everything else in them counts as server-only for rule 3.
 6. Apps never import other apps. No cycles (dependency-cruiser `no-circular`).
 
 ### Layout classes (D-100: phones, tablets, desktop, web)

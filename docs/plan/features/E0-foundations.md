@@ -81,7 +81,7 @@ one-command dev environment, ready for public AGPL contribution.
   `packageManager`. Turborepo tasks: `build`, `dev`, `lint`, `typecheck`, `test`, `test:integration`, `e2e`,
   `codegen`; remote cache off (public repo; no third-party cache) unless the owner enables a self-hosted one.
 - TypeScript `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, project references.
-- Dependency rules 1–6 of 02-architecture §1 enforced by ESLint `import/no-restricted-paths`, a custom rule that
+- Dependency rules 1–6 of 02-architecture §1 enforced by the ESLint rule `dawwen/boundaries`, which
   reads `"dawwen": {"serverOnly": true}` from `package.json`, and dependency-cruiser (`no-circular`, apps never
   import apps). A deliberately violating fixture proves each rule fails CI.
 - Env: each app exports a zod env schema (`apps/*/src/env.ts`); boot fails fast with a list of missing/invalid

@@ -4,6 +4,7 @@ import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { boundariesPlugin } from './boundaries.js';
 
 /**
  * Flat config for the whole monorepo. Type-aware: each file uses its nearest tsconfig.json.
@@ -47,6 +48,11 @@ export function dawwen({ rootDir }) {
       files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
       extends: [tseslint.configs.disableTypeChecked],
       languageOptions: { globals: globals.node },
+    },
+    {
+      files: ['{apps,packages,tools}/**/*.{ts,tsx,js,mjs,cjs}'],
+      plugins: { dawwen: boundariesPlugin({ rootDir }) },
+      rules: { 'dawwen/boundaries': 'error' },
     },
     {
       files: ['apps/mobile/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
