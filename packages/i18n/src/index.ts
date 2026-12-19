@@ -2,5 +2,6 @@
 export * from './intl-support.js';
 export * from './locale.js';
 export * from './translate.js';
+export { errorText } from './errors.js';
 export * from './format.js';
 export * from './pseudo.js';

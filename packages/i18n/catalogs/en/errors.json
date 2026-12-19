@@ -1,0 +1,23 @@
+{
+  "unknown_command": "The server does not know this change. Please update the app.",
+  "invalid_args": "The change could not be saved: some of the details are not valid. Please check them.",
+  "not_client_callable": "This action is not available in the app.",
+  "server_owned": "The app cannot change this information.",
+  "not_found": "This item no longer exists.",
+  "already_exists": "This item already exists.",
+  "conflict_natural_key": "A matching item already exists. Please change the details and try again.",
+  "dependency_rejected": "This change was not saved because it depends on another change that was refused.",
+  "invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
+  "unauthenticated": "Please sign in to continue.",
+  "session_revoked": "This device has been signed out. Please sign in again.",
+  "step_up_required": "Please confirm that it is you before this action.",
+  "device_restricted": "This action is locked on this new device for now. Approve it from another device or use a passkey.",
+  "forbidden": "This account is not allowed to do this.",
+  "tenant_mismatch": "This item does not belong to this account.",
+  "too_large": "This is larger than the limit. Please make it smaller and try again.",
+  "client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
+  "rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+  "internal": "Something went wrong on our side. Please try again in a little while.",
+  "unavailable": "The service is not available right now. Please try again in a little while.",
+  "unknown": "Something unexpected went wrong."
+}

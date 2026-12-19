@@ -1,4 +1,8 @@
 {
   "extends": ["@dawwen/config/tsconfig/universal.json", "@dawwen/config/tsconfig/build.json"],
-  "references": []
+  "references": [
+    {
+      "path": "../core/tsconfig.build.json"
+    }
+  ]
 }
