@@ -10,6 +10,15 @@ const VARIANTS = {
   production: { name: 'دوّن', suffix: '' },
 } as const;
 
+const WEIGHTS = { 400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold' };
+const font = (name: string, directory: string) =>
+  Object.entries(WEIGHTS).map(([weight, style]) => ({
+    weight: Number(weight),
+    path: `./node_modules/@expo-google-fonts/${directory}/${weight}${style}/${name}_${weight}${style}.ttf`,
+  }));
+const LATIN = font('IBMPlexSans', 'ibm-plex-sans');
+const ARABIC = font('IBMPlexSansArabic', 'ibm-plex-sans-arabic');
+
 const variant = VARIANTS[parseEnv(envSchema, process.env).APP_VARIANT];
 const bundleId = `com.toctive.dawwen${variant.suffix}`;
 
@@ -25,7 +34,22 @@ const config: ExpoConfig = {
   android: { package: bundleId },
   // Routes are dynamic and behind sign-in, so the web build is one page with a fallback to it.
   web: { bundler: 'metro', output: 'single' },
-  plugins: ['expo-router'],
+  plugins: [
+    'expo-router',
+    [
+      'expo-font',
+      {
+        // Both systems then choose the file by `fontWeight`. iOS reads the names from the files.
+        android: {
+          fonts: [
+            { fontFamily: 'IBM Plex Sans', fontDefinitions: LATIN },
+            { fontFamily: 'IBM Plex Sans Arabic', fontDefinitions: ARABIC },
+          ],
+        },
+        ios: { fonts: [...LATIN, ...ARABIC].map(({ path }) => path) },
+      },
+    ],
+  ],
 };
 
 export default config;

@@ -8,6 +8,8 @@ catalog:
   '@commitlint/cli': 21.3.0
   '@commitlint/config-conventional': 21.3.0
   '@eslint/js': 10.0.1
+  '@expo-google-fonts/ibm-plex-sans': 0.4.1
+  '@expo-google-fonts/ibm-plex-sans-arabic': 0.4.2
   '@expo/metro-runtime': 58.0.19
   '@formatjs/icu-messageformat-parser': 3.5.23
   '@formatjs/intl': 6.2.1
@@ -46,6 +48,7 @@ catalog:
   eslint-plugin-react-hooks: 7.1.1
   eslint: 10.16.0
   expo-constants: 58.0.16
+  expo-font: 58.0.12
   expo-linking: 58.0.17
   expo-localization: 58.0.5
   expo-router: 58.0.35

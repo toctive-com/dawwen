@@ -192,6 +192,12 @@ catalogs:
     '@eslint/js':
       specifier: 10.0.1
       version: 10.0.1
+    '@expo-google-fonts/ibm-plex-sans':
+      specifier: 0.4.1
+      version: 0.4.1
+    '@expo-google-fonts/ibm-plex-sans-arabic':
+      specifier: 0.4.2
+      version: 0.4.2
     '@expo/metro-runtime':
       specifier: 58.0.19
       version: 58.0.19
@@ -309,6 +315,9 @@ catalogs:
     expo-constants:
       specifier: 58.0.16
       version: 58.0.16
+    expo-font:
+      specifier: 58.0.12
+      version: 58.0.12
     expo-linking:
       specifier: 58.0.17
       version: 58.0.17
@@ -516,6 +525,15 @@ importers:
       '@dawwen/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@dawwen/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@expo-google-fonts/ibm-plex-sans':
+        specifier: 'catalog:'
+        version: 0.4.1
+      '@expo-google-fonts/ibm-plex-sans-arabic':
+        specifier: 'catalog:'
+        version: 0.4.2
       '@expo/metro-runtime':
         specifier: 'catalog:'
         version: 58.0.19(@expo/log-box@58.0.16)(expo@58.1.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -543,6 +561,9 @@ importers:
       expo-constants:
         specifier: 'catalog:'
         version: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      expo-font:
+        specifier: 'catalog:'
+        version: 58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       expo-linking:
         specifier: 'catalog:'
         version: 58.0.17(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
@@ -1853,6 +1874,12 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@expo-google-fonts/ibm-plex-sans-arabic@0.4.2':
+    resolution: {integrity: sha512-Cx24iSo/4pWBKHVf69tbVLDUiHWCSTHrhKPw/+SYWLDnyiX10WXh+amNWRSo9N3ruwd+qk9AQgDaIY1KO0u1Ig==}
+
+  '@expo-google-fonts/ibm-plex-sans@0.4.1':
+    resolution: {integrity: sha512-allsuhZbvKoKDTB/U8creFVYYzhI97Nw9MgyyNjFzqISNc/sURpA7ZY37Rr+IRI567OV9BWQ/ioUCjAQrVGRbw==}
 
   '@expo/cli@58.1.24':
     resolution: {integrity: sha512-NqK77SSO+kse8s8QQpQPLzySuvp2Ja6tx1ROoCc/H05SwD0DngiCPvMhi0KiNH90D/X8y7eRfHKcEelVgKlwkg==}
@@ -8382,6 +8409,10 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@expo-google-fonts/ibm-plex-sans-arabic@0.4.2': {}
+
+  '@expo-google-fonts/ibm-plex-sans@0.4.1': {}
 
   '@expo/cli@58.1.24(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))(expo-router@58.0.35)(expo@58.1.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
