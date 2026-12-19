@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import type { IMetricReader } from '@opentelemetry/sdk-metrics';
 import type { SpanExporter } from '@opentelemetry/sdk-trace';
@@ -22,6 +23,8 @@ export function startTelemetry(options: TelemetryOptions): () => Promise<void> {
   const { service, environment, endpoint, exporter, reader } = options;
   const resource = resourceFromAttributes({
     'service.name': service,
+    // Two processes of one service count apart; without it, each would overwrite the numbers of the other.
+    'service.instance.id': randomUUID(),
     'deployment.environment.name': environment,
   });
   const addressOf = (signal: string) =>

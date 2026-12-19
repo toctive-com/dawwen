@@ -208,7 +208,14 @@ export function observeQueues(
   if (!instruments) return () => undefined;
   const { meter, ready, active, oldest } = instruments;
   const gauges = [ready, active, oldest];
+  let reading = false;
   const observe: Parameters<Meter['addBatchObservableCallback']>[0] = async (result) => {
+    // Each read holds a connection that the jobs need too, so a slow database gets only one.
+    if (reading) {
+      onError(new Error('The last read has not finished'));
+      return;
+    }
+    reading = true;
     try {
       for (const queue of await read()) {
         const of = labels({ queue: queue.name });
@@ -218,6 +225,8 @@ export function observeQueues(
       }
     } catch (error) {
       onError(error);
+    } finally {
+      reading = false;
     }
   };
   meter.addBatchObservableCallback(observe, gauges);

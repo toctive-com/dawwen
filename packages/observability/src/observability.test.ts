@@ -198,7 +198,10 @@ test('sends the spans to the collector, with only the safe fields', async () => 
   ]);
   expect(bodies.join()).toContain('"demo"');
   expect(bodies.join()).toContain('"E_NOT_FOUND"');
-  for (const body of bodies) expect(body).toContain('"staging"');
+  for (const body of bodies) {
+    expect(body).toContain('"staging"');
+    expect(body).toContain('"service.instance.id"');
+  }
   expect(bodies.join()).not.toContain('Mona');
 });
 

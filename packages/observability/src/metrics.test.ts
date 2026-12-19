@@ -120,6 +120,24 @@ test('reads the queues when the metrics are sent, until it is stopped', async ()
   expect(read).not.toHaveBeenCalled();
 });
 
+test('a read that hangs does not start more of them', async () => {
+  let finish: (states: []) => void = () => undefined;
+  const read = vi.fn(() => new Promise<[]>((resolve) => (finish = resolve)));
+  const onError = vi.fn();
+  observeQueues(read, onError);
+  const collect = () => reader.collect({ timeoutMillis: 20 });
+  await collect();
+  await collect();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(onError).toHaveBeenCalledTimes(1);
+  finish([]);
+  await Promise.resolve();
+  const next = collect();
+  finish([]);
+  await next;
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 test('without a collector nothing is measured and nothing fails', async () => {
   await stop();
   stop = startTelemetry({ service: 'test', environment: 'test' });
