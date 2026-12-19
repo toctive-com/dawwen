@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { createLogger } from '@dawwen/observability';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from './app.js';
 import { createOpenApiDocument } from './openapi.js';
@@ -7,7 +8,7 @@ import { createOpenApiDocument } from './openapi.js';
 let app: NestFastifyApplication;
 
 beforeAll(async () => {
-  app = await createApp({ logger: false });
+  app = await createApp();
   await app.init();
 });
 
@@ -32,4 +33,37 @@ test('the OpenAPI 3.1 document is generated from the zod DTOs', () => {
     properties: { status: { const: 'ok' } },
     required: ['status'],
   });
+});
+
+test('each request has one log line and an id, without its address', async () => {
+  let output = '';
+  const write = (line: string) => void (output += line);
+  const observed = await createApp(
+    createLogger({ service: 'api', level: 'info', destination: { write } }),
+  );
+  await observed.init();
+  output = '';
+
+  const sent = { 'x-request-id': 'device-request-1' };
+  const known = await observed.inject({ method: 'GET', url: '/healthz', headers: sent });
+  expect(known.headers['x-request-id']).toBe('device-request-1');
+  expect(output).toBe('');
+
+  const unknown = await observed.inject({
+    method: 'GET',
+    url: '/v1/search?q=mona',
+    headers: { 'x-request-id': 'two words' },
+  });
+  const request_id = unknown.headers['x-request-id'];
+  expect(request_id).toMatch(/^[\da-f-]{36}$/);
+  const lines = output.trim().split('\n');
+  expect(lines).toHaveLength(1);
+  expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+    msg: 'Request done',
+    request_id,
+    method: 'GET',
+    status: 404,
+  });
+  expect(output).not.toContain('mona');
+  await observed.close();
 });

@@ -1,10 +1,13 @@
 {
   "name": "@dawwen/observability",
   "version": "0.0.0",
-  "description": "Logging, tracing and trace propagation through jobs",
+  "description": "Logs and traces without personal data",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
+  "dawwen": {
+    "serverOnly": true
+  },
   "exports": {
     ".": {
       "@dawwen/source": "./src/index.ts",
@@ -20,5 +23,14 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/context-async-hooks": "catalog:",
+    "@opentelemetry/core": "catalog:",
+    "@opentelemetry/exporter-trace-otlp-http": "catalog:",
+    "@opentelemetry/resources": "catalog:",
+    "@opentelemetry/sdk-trace": "catalog:",
+    "pino": "catalog:"
   }
 }

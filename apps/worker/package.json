@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
+    "@dawwen/observability": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "pg-boss": "catalog:",
@@ -25,9 +26,9 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
+    "@dawwen/db": "workspace:*",
     "@dawwen/testing": "workspace:*",
     "@nestjs/cli": "catalog:",
-    "@nestjs/testing": "catalog:",
-    "@dawwen/db": "workspace:*"
+    "@nestjs/testing": "catalog:"
   }
 }

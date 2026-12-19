@@ -1,0 +1,51 @@
+# Logs and traces
+
+Package: `packages/observability`. The API and the worker use it; no other code writes to the console.
+The rule from [06-quality](plan/06-quality.md) §8.5: logs and traces never contain what a user said,
+wrote or received. They contain ids, names from the code, and numbers.
+
+## Writing a log line
+
+```ts
+log.info('Stage done', { stage: 'transcribe', duration_ms: 840 });
+log.error('Stage failed', { stage: 'transcribe', error });
+```
+
+- The message is fixed text. A variable or a template in the message does not compile.
+- The fields are the list `FIELDS` in `packages/observability/src/fields.ts`. Anything else is dropped. A value that
+  does not look like an id, a code or a route becomes `[removed]`.
+- Pass an error as `error`. Its type, code, constraint, place and cause are logged, never its message.
+- `log.external()` is only for messages that a library wrote. Arabic text, emails, tokens and long numbers are masked,
+  but words in Latin letters are not recognised.
+- Every line has `trace_id`, `span_id` and the fields of the request or job around it. Do not repeat them.
+
+Add a field to `FIELDS` only when its value can never be something a user said, wrote or received.
+
+## Spans
+
+| Span                          | Made by              | Fields                                                                  |
+| ----------------------------- | -------------------- | ----------------------------------------------------------------------- |
+| `GET /v1/items/:id` (request) | `observeRequests()`  | `request_id`, `method`, `route`, `status`, `duration_ms`                |
+| `job capture.process` (job)   | `withJobSpan()`      | `queue`, `job_id`, `tenant_id`, `capture_id`, `attempt`                 |
+| `call openrouter` (provider)  | `withProviderSpan()` | `provider`, `task_key`, `model_id`, `attempt`, `fallback_depth`, tokens |
+| other work                    | `withSpan()`         | what helps to find it, from `FIELDS`                                    |
+
+- Attributes have the same names as log fields, so one search finds both.
+- The span name is fixed text or a route pattern. Ids go in the fields.
+- A failed span has the status "error" and the field `code`. Events and messages are removed before spans are sent.
+
+## One trace from the request to the provider
+
+Queue a job with `boss.send(queue, withTraceparent(data))` and run it inside `withJobSpan(queue, job, work)`. The
+job's data gets one extra key, `traceparent`. Ids in job data are named `tenant_id` and `capture_id`.
+
+The API starts a new trace for each request and ignores a `traceparent` from outside. It keeps a client's
+`x-request-id` (8–64 letters, digits, `-`, `_`) or makes one, and sends it back, so an error on a device can be found.
+
+## Settings
+
+| Variable        | Meaning                                                                     |
+| --------------- | --------------------------------------------------------------------------- |
+| `LOG_LEVEL`     | `debug`, `info` (default), `warn`, `error`, `silent`                        |
+| `ENVIRONMENT`   | `development` (default), `staging`, `production`; a label on traces         |
+| `OTLP_ENDPOINT` | Address of the OpenTelemetry collector. Empty: spans only connect log lines |

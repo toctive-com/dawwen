@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'reflect-metadata';
 import { parseEnv } from '@dawwen/core';
+import { createLogger, startTracing } from '@dawwen/observability';
 import { createApp } from './app.js';
 import { envSchema } from './env.js';
 
 const env = parseEnv(envSchema, process.env);
-const app = await createApp();
+const log = createLogger({ service: 'api', level: env.LOG_LEVEL });
+const stopTracing = startTracing({
+  service: 'api',
+  environment: env.ENVIRONMENT,
+  endpoint: env.OTLP_ENDPOINT,
+});
+const app = await createApp(log);
+app.getHttpAdapter().getInstance().addHook('onClose', stopTracing);
 await app.listen(env.PORT, env.HOST);
