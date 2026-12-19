@@ -57,7 +57,7 @@ least seven days old.
 ([configuration](.github/renovate.json)):
 
 - Patches of development tools merge by themselves when the checks pass. Everything else waits for a person.
-- Major versions wait for a tick in the "Dependency Dashboard" issue.
-- The Expo SDK chooses the versions of React, React Native and some native modules. Change them with
-  `pnpm --filter @dawwen/mobile exec expo install --check`.
+- The Expo SDK chooses the versions of React, React Native and some native modules, so Renovate skips them and new SDKs.
+  `pnpm --filter @dawwen/mobile exec expo install --check` lists the expected versions; write them in the catalog.
+- Other major versions wait for a tick in the "Dependency Dashboard" issue.
 - A gitleaks update also needs the new checksums in `tools/scripts/gitleaks.ts`.

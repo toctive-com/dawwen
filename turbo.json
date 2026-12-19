@@ -46,7 +46,10 @@
       "dependsOn": ["^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/renovate.json",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
         "$TURBO_ROOT$/tsconfig.json",
+        "$TURBO_ROOT$/{apps,tools}/*/package.json",
         "$TURBO_ROOT$/packages/*/package.json",
         "$TURBO_ROOT$/packages/*/tsconfig.build.json",
         "$TURBO_ROOT$/packages/*/src/**"

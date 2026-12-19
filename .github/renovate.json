@@ -1,0 +1,145 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "ignorePresets": ["group:monorepos", "group:recommended"],
+  "semanticCommits": "enabled",
+  "labels": ["dependencies"],
+  "timezone": "Africa/Cairo",
+  "schedule": ["before 8am on monday"],
+  "minimumReleaseAge": "7 days",
+  "platformAutomerge": false,
+  "major": {
+    "dependencyDashboardApproval": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 8am on the first day of the month"]
+  },
+  "packageRules": [
+    {
+      "description": "Development tools in one pull request",
+      "groupName": "development tools",
+      "groupSlug": "development-tools",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": [
+        "@commitlint/cli",
+        "@commitlint/config-conventional",
+        "@eslint/js",
+        "@testcontainers/postgresql",
+        "@testing-library/react-native",
+        "@types/estree",
+        "@types/jest",
+        "@types/node",
+        "@types/pg",
+        "@vitest/coverage-v8",
+        "dependency-cruiser",
+        "eslint",
+        "eslint-plugin-react-hooks",
+        "globals",
+        "jest",
+        "lefthook",
+        "prettier",
+        "test-renderer",
+        "tsx",
+        "turbo",
+        "typescript",
+        "typescript-eslint",
+        "vite",
+        "vitest"
+      ]
+    },
+    {
+      "description": "Patches merge by themselves when the checks pass. Only for packages that are devDependencies everywhere: a test checks this list, because Renovate does not see the dependency type of catalog entries.",
+      "groupName": "development tool patches",
+      "groupSlug": "development-tool-patches",
+      "automerge": true,
+      "matchUpdateTypes": ["patch"],
+      "matchPackageNames": [
+        "@commitlint/cli",
+        "@commitlint/config-conventional",
+        "@testing-library/react-native",
+        "@types/estree",
+        "@types/jest",
+        "@types/node",
+        "@types/pg",
+        "@vitest/coverage-v8",
+        "eslint",
+        "jest",
+        "lefthook",
+        "prettier",
+        "test-renderer",
+        "tsx",
+        "turbo",
+        "typescript",
+        "vite",
+        "vitest"
+      ]
+    },
+    {
+      "description": "NestJS packages are released together",
+      "groupName": "NestJS",
+      "groupSlug": "nestjs",
+      "matchPackageNames": ["@nestjs/**", "nestjs-zod", "reflect-metadata"]
+    },
+    {
+      "description": "The Tauri crates and npm packages must have matching versions",
+      "groupName": "Tauri",
+      "groupSlug": "tauri",
+      "matchPackageNames": ["tauri", "tauri-build", "tauri-plugin-**", "@tauri-apps/**"]
+    },
+    {
+      "description": "Expo packages of the current SDK",
+      "groupName": "Expo",
+      "groupSlug": "expo",
+      "matchPackageNames": ["expo", "expo-*", "@expo/**", "jest-expo"],
+      "prBodyNotes": [
+        "Run `pnpm --filter @dawwen/mobile exec expo install --check` and write the versions it expects in the catalog."
+      ]
+    },
+    {
+      "description": "The Expo SDK chooses these versions, and a new SDK is an upgrade by hand",
+      "enabled": false,
+      "matchPackageNames": [
+        "@react-native/**",
+        "@types/react",
+        "react",
+        "react-dom",
+        "react-native",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-web"
+      ]
+    },
+    {
+      "description": "The major version is the SDK, and a new SDK is an upgrade by hand",
+      "enabled": false,
+      "matchUpdateTypes": ["major"],
+      "matchPackageNames": ["expo", "expo-*", "@expo/**", "jest-expo"]
+    },
+    {
+      "description": "Overrides have a written reason and are changed by hand",
+      "enabled": false,
+      "matchDepTypes": ["pnpm-workspace.overrides"]
+    },
+    {
+      "groupName": "GitHub Actions",
+      "groupSlug": "github-actions",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["tools/scripts/gitleaks.ts"],
+      "matchStrings": ["const VERSION = '(?<currentValue>[^']+)'"],
+      "depNameTemplate": "gitleaks/gitleaks",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ]
+}
