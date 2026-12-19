@@ -8,9 +8,13 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
+  },
+  "dependencies": {
+    "zod": "catalog:"
   }
 }

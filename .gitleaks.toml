@@ -1,0 +1,17 @@
+title = "Dawwen"
+
+[extend]
+useDefault = true
+
+# Credentials this project uses that the default rules do not cover.
+[[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API key"
+regex = '''\bsk-or-v1-[0-9a-f]{64}\b'''
+keywords = ["sk-or-v1-"]
+
+[[rules]]
+id = "coolify-api-token"
+description = "Coolify API token"
+regex = '''\b\d{1,6}\|[A-Za-z0-9]{40,64}\b'''
+keywords = ["|"]
