@@ -31,6 +31,7 @@
     "test:integration": "turbo run test:integration",
     "e2e": "turbo run e2e",
     "plan": "python3 -I docs/plan/tools/plan_lint.py",
+    "plan:coverage": "python3 -I docs/plan/tools/ac_coverage.py",
     "check:plan": "python3 -I docs/plan/tools/plan_lint.py --check",
     "check:spdx": "tsx tools/scripts/check-spdx.ts",
     "format": "prettier --write .",

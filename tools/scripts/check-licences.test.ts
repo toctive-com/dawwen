@@ -25,7 +25,7 @@ test.each([
   expect(isAllowed(expression)).toBe(false);
 });
 
-test('names the refused packages', () => {
+test('[F0.1-AC5] names the refused packages', () => {
   const report = {
     MIT: [{ name: 'fine', versions: ['1.0.0'] }],
     'BUSL-1.1': [{ name: 'closed', versions: ['2.0.0', '3.0.0'] }],
