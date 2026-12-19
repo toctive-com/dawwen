@@ -41,6 +41,9 @@ const ALLOWED = new Set<string>(FIELDS);
 /** Looks like an id, a code or a route. Text has spaces, and Arabic text has other letters. */
 const IDENTIFIER = /^[\w.:/@*{}-]{1,128}$/;
 
+/** A phone number without its zero has ten digits. This still holds eleven days in milliseconds. */
+const LARGEST = 1_000_000_000;
+
 const isSafe = (value: string) => IDENTIFIER.test(value) && scrubText(value) === value;
 
 /** Drops everything that is not a known field with a plain value, whatever TypeScript was told. */
@@ -48,10 +51,11 @@ export function safeFields(fields: Readonly<Record<string, unknown>>): Fields {
   const safe: Record<string, string | number | boolean> = {};
   for (const [name, value] of Object.entries(fields)) {
     if (!ALLOWED.has(name) || value === undefined || value === null) continue;
-    if (typeof value === 'number' || typeof value === 'boolean') safe[name] = value;
-    else if (typeof value === 'string' && isSafe(value)) {
-      safe[name] = value;
-    } else safe[name] = '[removed]';
+    const isPlain =
+      typeof value === 'boolean' ||
+      (typeof value === 'number' && Math.abs(value) < LARGEST) ||
+      (typeof value === 'string' && isSafe(value));
+    safe[name] = isPlain ? value : '[removed]';
   }
   return safe;
 }

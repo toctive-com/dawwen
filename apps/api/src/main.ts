@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'reflect-metadata';
 import { parseEnv } from '@dawwen/core';
-import { createLogger, startTelemetry } from '@dawwen/observability';
+import { createLogger, logCrashes, startTelemetry } from '@dawwen/observability';
 import { createApp } from './app.js';
 import { envSchema } from './env.js';
 
 const env = parseEnv(envSchema, process.env);
 const log = createLogger({ service: 'api', level: env.LOG_LEVEL });
+logCrashes(log);
 const stopTelemetry = startTelemetry({
   service: 'api',
   environment: env.ENVIRONMENT,

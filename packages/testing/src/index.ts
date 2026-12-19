@@ -6,3 +6,4 @@ export { createFakeAi, type FakeAi, UnknownFixtureError } from './ai/fake-ai.js'
 export type { LlmFixture, SttFixture, TtsFixture } from './ai/fixtures.js';
 export { fixtureAudio } from './ai/fixture-audio.js';
 export { fixtureKey } from './ai/fixture-key.js';
+export { findPrivateTexts, PRIVATE_TEXTS } from './private-texts.js';

@@ -22,7 +22,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@dawwen/config": "workspace:*"
+    "@dawwen/config": "workspace:*",
+    "@dawwen/testing": "workspace:*"
   },
   "dependencies": {
     "@opentelemetry/api": "catalog:",

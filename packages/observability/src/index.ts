@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Logs, traces and metrics that never contain what a user said or wrote (docs/observability.md).
+export { logCrashes } from './crash.js';
 export { type Field, type Fields, safeError, safeFields, scrubText } from './fields.js';
 export { observeRequests } from './http.js';
 export {
