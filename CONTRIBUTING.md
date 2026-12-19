@@ -39,7 +39,10 @@ The [README](README.md#development) lists the tools and commands. `pnpm install`
 5. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org): `feat: …`, `fix: …`.
 6. Finished a task? Run `python3 -I docs/plan/tools/tracker.py done T0.1-09`. After other changes to the plan, run
    `pnpm plan`, which checks it and updates its generated numbers.
-7. Open a pull request. List each finished task on its own line as `Closes T0.1-09`. `main` accepts a change when
+7. A test that proves an acceptance criterion of the plan starts its title with the name: `[F0.5-AC9] …`. `pnpm plan:coverage`
+   lists the criteria without a test. What only a person can check goes into `docs/qa/checklists/F0.5-<name>.md` as
+   `- [ ] [F0.5-AC1] what to do and to see`, and counts once its box is checked.
+8. Open a pull request. List each finished task on its own line as `Closes T0.1-09`. `main` accepts a change when
    "CI passed" and "Security passed" are green.
 
 ## Rules the checks enforce

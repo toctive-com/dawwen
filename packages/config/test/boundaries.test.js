@@ -65,7 +65,7 @@ describe('violations', () => {
     ['sandbox rule', 'apps/sandbox/src/a.ts', "import '@dawwen/db';"],
     ['universal code rule', 'packages/core/src/a.ts', "import { readFile } from 'node:fs';"],
     ['universal code rule', 'packages/sync/src/client/a.ts', "import fs from 'fs';"],
-  ])('%s: %s: %s', (rule, file, code) => {
+  ])('[F0.1-AC2] %s: %s: %s', (rule, file, code) => {
     const messages = lint(file, code);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain(`Architecture ${rule}:`);

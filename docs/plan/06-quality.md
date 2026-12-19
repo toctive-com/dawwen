@@ -826,7 +826,8 @@ A feature (`F…`) is done for a given milestone increment when **all** apply:
    executed and signed off for this release. `ac-coverage` computes coverage **per feature per milestone**: it
    counts only ACs whose milestone tag is ≤ the milestone being closed (ordinal order `M0 < M1 < M2 … < M7`)
    and must show 100 % of those. ACs tagged later are listed as "later increment" and **excluded, not failed**. An
-   untagged AC fails the job (it cannot be placed), so tagging is enforced from the first feature PR.
+   untagged AC fails the job (it cannot be placed), so tagging is enforced from the first feature PR. Every PR runs the
+   report (`pnpm plan:coverage`); `ac_coverage.py --close M0` is the gate before closing a milestone.
 3. E2E: main flows pass on web (3 engines, ar + en), Android (Maestro) and iOS (Maestro nightly, through the §2.7 CI
    backend topology, or the manual iOS checklist if the fallback applies), and in the Tauri desktop smoke where the
    feature has UI (all platforms from M0, D-013; mobile jobs from `T0.7-03`).

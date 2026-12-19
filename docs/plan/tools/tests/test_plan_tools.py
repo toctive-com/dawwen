@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.dont_write_bytecode = True
 
+import ac_coverage as ac  # noqa: E402
 import plan_lint as pl  # noqa: E402
 import tracker  # noqa: E402
 
@@ -92,6 +93,7 @@ class Rules(unittest.TestCase):
         self.assert_one(report.errors, "T0.1-01 -> T0.1-02 -> T0.1-01")
 
     def test_dependency_text(self) -> None:
+        """[F0.1-AC9] Free text instead of a task id."""
         self.assert_one(lint(task("T0.1-01", "SPIKE-01", "M5")).errors, "has no task id")
         self.assert_one(lint(task("T0.1-01"), task("T0.1-02", "T0.1-01, F0.4", "M1")).errors, "names a feature")
         self.assert_one(lint(task("T0.1-01", "(F0.4)", "M1")).errors, "names a feature")
@@ -108,6 +110,7 @@ class Rules(unittest.TestCase):
         self.assert_one(lint(task("T0.1-01"), **{"04-features.md": doc}).errors, "already a live row")
 
     def test_criteria(self) -> None:
+        """[F0.1-AC8] A criterion without a milestone fails with its name."""
         head = "## F0.1 Feature\n**Acceptance criteria.**\n"
         self.assert_one(lint(spec=head + "1. Given (M1) in the\n   middle.\n").errors, "F0.1-AC1 has no milestone tag")
         self.assert_one(lint(spec=head + "1. (M0) Given both. (M1)\n").errors, "two milestone tags")
@@ -118,15 +121,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(lint(spec=after).errors, [])
 
     def test_questions(self) -> None:
+        """[F0.1-AC9] An unknown question."""
         self.assertEqual(lint(spec="O-E1-01 and O-E2-02").errors, [])
         for unknown in ("O-E1-09", "O-E3-03"):  # only in the text of a decision; only in a comment
             self.assert_one(lint(spec=f"see {unknown}").errors, f"{unknown} is neither open nor replaced")
 
     def test_roles(self) -> None:
+        """[F0.1-AC9] An unknown database role."""
         self.assertEqual(lint(spec="`dawwen_app` `powersync_storage`").errors, [])
         self.assert_one(lint(spec="`dawwen_admin`").errors, "`dawwen_admin` is not a Postgres role")
 
     def test_schema_markers(self) -> None:
+        """[F0.1-AC9] An open marker after the schema freeze."""
         self.assert_one(lint(spec="`x` (proposed)").warnings, "open 'Proposed' schema marker")
         self.addCleanup(setattr, pl, "SCHEMA_FROZEN", pl.SCHEMA_FROZEN)
         pl.SCHEMA_FROZEN = True
@@ -190,6 +196,8 @@ class Tracker(unittest.TestCase):
             tracker.mark_done(self.empty, self.live, ["T9.9-99"], "2026-01-02")
 
     def test_check_pr(self) -> None:
+        """[F0.1-AC6] An unknown id fails. [F0.1-AC7] So does a task that only the description or the status
+        finishes. (`check:plan` in CI proves that progress.html does not drift.)"""
         after = {"tasks": {"T0.1-01": {"status": "done"}}}
         body = "<!-- Closes T0.1-02 -->\nCloses T0.1-01\n"
         self.assertEqual(tracker.check_pr(body, self.empty, after, self.live), [])
@@ -197,6 +205,103 @@ class Tracker(unittest.TestCase):
         self.assertIn("no 'Closes T0.1-01' line", tracker.check_pr("", self.empty, after, self.live)[0])
         self.assertIn("not done", tracker.check_pr("- closes T0.1-02", self.empty, self.empty, self.live)[0])
         self.assertIn("no such live task", tracker.check_pr("Closes T9.9-99", self.empty, self.empty, self.live)[0])
+
+
+
+def tag(name: str) -> str:
+    """Not written out in the examples below: the tool reads this file too."""
+    return f"[{name}]"
+
+
+class Coverage(unittest.TestCase):
+    criteria = pl.criteria("E9", "\n".join([
+        "## F9.1 Example", "", "**Acceptance criteria.**",
+        "1. (M0) One.", "2. (M0) Two.", "2a. (M1) Three.", "3. (M0) Four.",
+    ]))
+
+    def test_what_counts(self) -> None:
+        covered, unsigned = ac.tagged({
+            "a.test.ts": "\n".join([
+                f"test('{tag('F9.1-AC1')} and {tag('F9.1-AC2a')} work', () => {{",
+                f"  // {tag('F9.1-AC3')} is elsewhere",
+                f"  run(); // '{tag('F9.1-AC3')}",
+                f"  const data = '{tag('F9.1-AC3')}';",
+            ]),
+            "docs/qa/checklists/F9.1.md": f"About {tag('F9.1-AC3')}\n- [x] {tag('F9.1-AC2')} look\n- [ ] {tag('F9.1-AC3')} tap\n",
+        })
+        self.assertEqual(covered, {
+            "F9.1-AC1": {"a.test.ts"}, "F9.1-AC2a": {"a.test.ts"}, "F9.1-AC2": {"docs/qa/checklists/F9.1.md"},
+        })
+        self.assertEqual(unsigned, {"F9.1-AC3": {"docs/qa/checklists/F9.1.md"}})
+
+    def test_titles(self) -> None:
+        name = tag("F9.1-AC1")
+        for path, text in {
+            "a.spec.ts": f"test.each([\n  ['f(x)'],\n])('{name} %s', (a) => {{",
+            "b.test.tsx": f"// SPDX\n/** A. */\ntest.each([1, 2])(\n  '{name} %s',\n",
+            "c.test.ts": f"describe(`{name} all`, () => {{",
+            "test_d.py": f'    def test_a(self) -> None:\n        """{name} Docstring."""',
+            "src/lib.rs": f"    /// {name} Comment.\n    /// More.\n    #[test]",
+            "apps/mobile/.maestro/e.yaml": f'name: "{name} flow"',
+        }.items():
+            self.assertEqual(ac.tagged({path: text})[0], {"F9.1-AC1": {path}}, path)
+
+    def test_other_text_is_not_a_title(self) -> None:
+        name = tag("F9.1-AC1")
+        for path, text in {
+            "a.test.ts": f"  // test('{name} x', () => {{",
+            "b.test.ts": f"/**\n * it('{name} x'\n */",
+            "c.test.ts": f"expect(test.title).toBe('{name} x');",
+            "d.test.ts": f"const t = [\n  '{name} x',\n];",
+            "e.test.ts": f"run(test.name)('{name} x');",
+            "test_f.py": f'def helper():\n    """{name} x"""',
+            "src/g.rs": f"/// {name} x\nfn main() {{}}\n#[test]",
+            "a.ts": f"test('{name} x', () => {{",
+        }.items():
+            self.assertEqual(ac.tagged({path: text}), ({}, {}), path)
+
+    def test_a_file_with_a_skipped_test_covers_nothing(self) -> None:
+        title = f"test('{tag('F9.1-AC1')} a', () => {{}});\n"
+        for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'", "ctx.skip()", "t.skip()", "it.only('x'"):
+            self.assertEqual(ac.tagged({"a.test.ts": title + skipped}), ({}, {}), skipped)
+        docstring = f'def test_a():\n    """{tag("F9.1-AC1")} A."""\n'
+        for skipped in ("@unittest.skip('x')", "@skip('x')", "self.skipTest('x')", "pytest.skip('x')", "raise SkipTest('x')"):
+            self.assertEqual(ac.tagged({"test_a.py": f"{docstring}    {skipped}"}), ({}, {}), skipped)
+        for skipped in ("pytestmark = pytest.mark.skip", "pytestmark = [pytest.mark.skipif(True, reason='x')]"):
+            self.assertEqual(ac.tagged({"test_a.py": f"{skipped}\n{docstring}"}), ({}, {}), skipped)
+        for signature in ("async def test_a():", "def test_a(\n    a,\n    b,\n) -> None:"):
+            text = docstring.replace("def test_a():", signature)
+            self.assertEqual(ac.tagged({"test_a.py": text})[0], {"F9.1-AC1": {"test_a.py"}}, signature)
+        example = docstring + "    data = 'self.skipTest(1)'"
+        self.assertEqual(ac.tagged({"test_a.py": example})[0], {"F9.1-AC1": {"test_a.py"}})
+        self.assertEqual(ac.tagged({"a.test.ts": title + "list.skip(1)"})[0], {"F9.1-AC1": {"a.test.ts"}})
+
+    def test_report_names_what_is_open(self) -> None:
+        """[F0.7-AC8] A criterion of this milestone without a test is named; a later one is not."""
+        table, missing = ac.report(self.criteria, {"F9.1-AC1": {"a"}}, {"F9.1-AC3": {"b"}}, "M0")
+        self.assertEqual(missing, ["F9.1-AC2", "F9.1-AC3"])
+        self.assertIn("| F9.1 | 1 of 3 | 2, 3 (check not signed) | 1 |", table)
+        self.assertEqual(ac.report(self.criteria, {}, {}, "M1")[1][2], "F9.1-AC2a")
+
+    def test_problems(self) -> None:
+        """[F0.7-AC17] A criterion without a milestone fails with its name."""
+        untagged = pl.criteria("E9", "## F9.2 Example\n**Acceptance criteria.**\n1. No milestone.\n")
+        self.assertEqual(ac.problems(untagged, {}), ["F9.2-AC1 has no milestone, or two"])
+        self.assertEqual(ac.problems(self.criteria, {"F9.1-AC1": {"a"}}), [])
+        self.assertIn("a: F9.1-AC7 is not", ac.problems(self.criteria, {"F9.1-AC7": {"a"}})[0])
+
+    def test_current_milestone(self) -> None:
+        epics = plan(task("T0.1-01"), task("T0.1-02", milestone="M1"))
+        self.assertEqual(ac.current_milestone(epics, {"tasks": {}}), "M0")
+        self.assertEqual(ac.current_milestone(epics, {"tasks": {"T0.1-01": {"status": "done"}}}), "M1")
+
+    def test_changed_fixtures_need_the_box(self) -> None:
+        changed = ["packages/ai/fixtures/a.json", "packages/testing/src/fixtures.ts", "tools/scripts/check-fixtures.ts"]
+        box = "fixture inputs are synthetic and contain no owner or third-party data"
+        self.assertEqual(ac.unchecked_fixtures(changed, f"- [ ] {box}"), changed[:2])
+        self.assertEqual(ac.unchecked_fixtures(changed, f"<!-- \n- [x] {box}\n-->"), changed[:2])
+        self.assertEqual(ac.unchecked_fixtures(changed, f"- [x] {box}\r\n"), [])
+        self.assertEqual(ac.unchecked_fixtures(["a.ts"], ""), [])
 
 
 if __name__ == "__main__":
