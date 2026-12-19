@@ -82,6 +82,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec turbo run test:integration ${AFFECTED:+"--affected"}
+      - name: Development database of `pnpm dev`
+        run: pnpm dev:setup
 
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
