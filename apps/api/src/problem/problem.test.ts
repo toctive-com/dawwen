@@ -20,15 +20,17 @@ class NoteDto extends createZodDto(
   }),
 ) {}
 
-const THROWN: Record<string, () => unknown> = {
-  limited: () => new ApiError('E_RATE_LIMITED', { retryAfterSeconds: 29.2 }),
-  command: () => new CommandError('E_INVALID_ARGS', ['patch.locale']),
-  bug: () => new Error('Could not save «كلّم منى»'),
-  text: () => 'call Mona',
-  nothing: () => undefined,
-  // Another library's error is not an answer to our client.
-  foreign: () => Object.assign(new Error('Upstream said no'), { statusCode: 404 }),
-};
+const THROWN = new Map<string, unknown>(
+  Object.entries({
+    limited: new ApiError('E_RATE_LIMITED', { retryAfterSeconds: 29.2 }),
+    command: new CommandError('E_INVALID_ARGS', ['patch.locale']),
+    bug: new Error('Could not save «كلّم منى»'),
+    text: 'call Mona',
+    nothing: undefined,
+    // Another library's error is not an answer to our client.
+    foreign: Object.assign(new Error('Upstream said no'), { statusCode: 404 }),
+  }),
+);
 
 @Controller('probe')
 class ProbeController {
@@ -39,7 +41,7 @@ class ProbeController {
 
   @Get('throws/:name')
   throws(@Param('name') name: string) {
-    throw THROWN[name]?.();
+    throw THROWN.get(name);
   }
 
   @Get('refuses/:code')
