@@ -1,7 +1,8 @@
 {
   "extends": "@dawwen/config/tsconfig/universal.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "jsx": "react-jsx"
   },
   "include": ["src"]
 }

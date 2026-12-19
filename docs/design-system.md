@@ -53,7 +53,7 @@ const colors = COLORS.light;
 
 The same values are CSS variables in `apps/mobile/public/tokens.css` (`--color-text`, `--space-lg`,
 `--text-body-arabic-size`). There the system chooses the theme, and `data-theme="light"` or `"dark"` on `<html>` overrides
-it. The app does not load this file yet: switching themes comes with T0.2-10.
+it. A component of the app uses `useTheme()` instead.
 
 | Colours | Use |
 |---|---|
@@ -68,6 +68,22 @@ it. The app does not load this file yet: switching themes comes with T0.2-10.
 - Never show a meaning by colour alone: add an icon or a label.
 - Arabic text is 1 larger than Latin, and captions 2, because its letters look smaller.
 - Take durations from `motionDuration(speed, isReduced)`. Without motion they are 0.
+
+### Themes
+
+```tsx
+const { colors, isDark } = useTheme();
+const { accent, onAccent } = useAccent();
+```
+
+- `useTheme()` gives the colours of the moment. Never read `COLORS.light` in a screen.
+- `useAccent()` gives the colour of the business inside `<WorkspaceColorProvider color={workspace.color}>`, and the colour of
+  the app elsewhere.
+- The setting is `light`, `dark` or `system` (the default): `useThemeSetting()` in `apps/mobile/src/theme.tsx`. High contrast has no
+  setting here: it follows the device.
+- The browser and the desktop app remember the setting on the device. `public/theme.js` reads it before the first paint, so
+  nothing flashes. A phone forgets it when the app closes. `user_settings.theme` takes over on every device once settings are
+  synced (T0.5-07).
 
 ### Colours of the businesses
 
