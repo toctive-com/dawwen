@@ -196,7 +196,8 @@ class Tracker(unittest.TestCase):
             tracker.mark_done(self.empty, self.live, ["T9.9-99"], "2026-01-02")
 
     def test_check_pr(self) -> None:
-        """[F0.1-AC6] An unknown id fails. [F0.1-AC7] So does a task that only the description or the status finishes."""
+        """[F0.1-AC6] An unknown id fails. [F0.1-AC7] So does a task that only the description or the status
+        finishes. (`check:plan` in CI proves that progress.html does not drift.)"""
         after = {"tasks": {"T0.1-01": {"status": "done"}}}
         body = "<!-- Closes T0.1-02 -->\nCloses T0.1-01\n"
         self.assertEqual(tracker.check_pr(body, self.empty, after, self.live), [])
@@ -223,7 +224,8 @@ class Coverage(unittest.TestCase):
             "a.test.ts": "\n".join([
                 f"test('{tag('F9.1-AC1')} and {tag('F9.1-AC2a')} work', () => {{",
                 f"  // {tag('F9.1-AC3')} is elsewhere",
-                f"test.skip('{tag('F9.1-AC3')} later', () => {{",
+                f"  run(); // '{tag('F9.1-AC3')}",
+                f"  const data = '{tag('F9.1-AC3')}';",
             ]),
             "docs/qa/checklists/F9.1.md": f"About {tag('F9.1-AC3')}\n- [x] {tag('F9.1-AC2')} look\n- [ ] {tag('F9.1-AC3')} tap\n",
         })
@@ -231,6 +233,26 @@ class Coverage(unittest.TestCase):
             "F9.1-AC1": {"a.test.ts"}, "F9.1-AC2a": {"a.test.ts"}, "F9.1-AC2": {"docs/qa/checklists/F9.1.md"},
         })
         self.assertEqual(unsigned, {"F9.1-AC3": {"docs/qa/checklists/F9.1.md"}})
+
+    def test_titles(self) -> None:
+        name = tag("F9.1-AC1")
+        for path, text in {
+            "a.spec.ts": f"])('{name} %s', (a) => {{",
+            "b.test.tsx": f"test.each([1, 2])(\n  '{name} %s',\n",
+            "c.test.ts": f"describe(`{name} all`, () => {{",
+            "test_d.py": f'    """{name} Docstring."""',
+            "src/lib.rs": f"    /// {name} Comment.\n    #[test]",
+            "apps/mobile/.maestro/e.yaml": f'name: "{name} flow"',
+        }.items():
+            self.assertEqual(ac.tagged({path: text})[0], {"F9.1-AC1": {path}}, path)
+
+    def test_a_file_with_a_skipped_test_covers_nothing(self) -> None:
+        title = f"test('{tag('F9.1-AC1')} a', () => {{}});\n"
+        for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'"):
+            self.assertEqual(ac.tagged({"a.test.ts": title + skipped}), ({}, {}), skipped)
+        docstring = f'"""{tag("F9.1-AC1")} A."""\n'
+        self.assertEqual(ac.tagged({"test_a.py": docstring + "    @unittest.skip('x')"}), ({}, {}))
+        self.assertEqual(ac.tagged({"a.test.ts": title + "list.skip(1)"})[0], {"F9.1-AC1": {"a.test.ts"}})
 
     def test_report_names_what_is_open(self) -> None:
         """[F0.7-AC8] A criterion of this milestone without a test is named; a later one is not."""

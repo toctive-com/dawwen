@@ -7,14 +7,18 @@ Usage:
   python3 -I docs/plan/tools/ac_coverage.py --close M0    # before closing M0: fails for each criterion without a test
   python3 -I docs/plan/tools/ac_coverage.py check-pr BASE # fixture files changed since BASE: PR_BODY has the checked box
 
-A criterion is covered by a test with its tag in the title, such as [F0.5-AC9], or by a signed line of a manual checklist:
+A criterion is covered by a tag at the start of the title of a test, or by a signed line of a manual checklist:
+  TypeScript   test('[F0.5-AC9] a title', ...)    also alone on its line, as after test.each
+  Python       [F0.5-AC9] at the start of the docstring
+  Rust         /// [F0.5-AC9] The comment above #[test]
+  Maestro      name: "[F0.5-AC9] a title"
   docs/qa/checklists/F0.5-offline.md    - [x] [F0.5-AC1] what to do and to see
+A file with a skipped test covers nothing: from here it is not visible which of its tests run.
 
 Every run fails for a criterion without a milestone and for a tag of a criterion that does not exist.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
@@ -29,14 +33,26 @@ import plan_lint as pl  # noqa: E402
 
 ROOT = bp.PLAN.parent.parent
 TAG_RE = re.compile(r"\[(F\d+\.\d+)-AC(\d+[a-z]?)\]")
-TEST_FILE_RE = re.compile(r"(\.(test|spec)\.[cm]?[jt]sx?|(^|/)test_[^/]+\.py|(^|/)\.?maestro/.+\.ya?ml)$")
-# A comment is not a test, and a skipped test proves nothing.
-NOT_RUN_RE = re.compile(r"^\s*(//|\*|/\*|#)|\.(skip|todo|skipIf|runIf|fixme)\b|\bx(it|test)\(")
+# For each kind of test file: what comes before the tag in a title, and what skips a test.
+KINDS = [
+    (
+        re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$"),
+        re.compile(r"^\s*((.*\b(test|it|describe)\b.*|\]\s*\))\(\s*)?['\"`]$"),
+        re.compile(r"\b(test|it|describe|suite)(\.\w+)*\.(skip|todo|skipIf|runIf|fixme|fails)\b|\bx(it|test|describe)\("),
+    ),
+    (
+        re.compile(r"(^|/)test_[^/]+\.py$"),
+        re.compile(r'^\s*"""$'),
+        re.compile(r"^\s*@(unittest|pytest\.mark)\.(skip|xfail|expectedFailure)|^\s*(raise unittest\.SkipTest|self\.skipTest)", re.M),
+    ),
+    (re.compile(r"\.rs$"), re.compile(r"^\s*/// $"), re.compile(r"^\s*#\[ignore", re.M)),
+    (re.compile(r"(^|/)\.?maestro/.+\.ya?ml$"), re.compile(r"^\s*name: ['\"]$"), re.compile(r"(?!)")),
+]
 CHECKLISTS = "docs/qa/checklists/"
 CHECK_RE = re.compile(r"^\s*- \[( |x|X)\] ")
 # The same files as in tools/scripts/check-fixtures.ts.
 FIXTURE_RE = re.compile(r"(^|/)(fixtures|__fixtures__)/|(^|/)fixtures\.[cm]?[jt]s$")
-FIXTURE_BOX_RE = re.compile(r"^\s*- \[[xX]\] fixture inputs are synthetic and contain no owner or third-party data", re.M)
+FIXTURE_BOX_RE = re.compile(r"^\s*- \[[xX]\] fixture inputs are synthetic and contain no owner or third-party data", re.M | re.I)
 
 
 def tagged(files: dict[str, str]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
@@ -44,22 +60,19 @@ def tagged(files: dict[str, str]) -> tuple[dict[str, set[str]], dict[str, set[st
     covered: dict[str, set[str]] = {}
     unsigned: dict[str, set[str]] = {}
     for path, text in files.items():
-        is_checklist = path.startswith(CHECKLISTS)
+        title, skipped = next(((title, skipped) for kind, title, skipped in KINDS if kind.search(path)), (None, None))
+        if skipped and skipped.search(text):
+            continue
         for line in text.splitlines():
-            names = [f"{feature}-AC{number}" for feature, number in TAG_RE.findall(line)]
-            if not names:
+            first = TAG_RE.search(line)
+            if not first:
                 continue
-            if is_checklist:
-                check = CHECK_RE.match(line)
-                if not check:
-                    continue
-                target = unsigned if check[1] == " " else covered
-            elif NOT_RUN_RE.search(line):
+            check = CHECK_RE.match(line) if path.startswith(CHECKLISTS) else None
+            if not check and not (title and title.search(line[: first.start()])):
                 continue
-            else:
-                target = covered
-            for name in names:
-                target.setdefault(name, set()).add(path)
+            target = unsigned if check and check[1] == " " else covered
+            for feature, number in TAG_RE.findall(line):
+                target.setdefault(f"{feature}-AC{number}", set()).add(path)
     return covered, unsigned
 
 
@@ -70,7 +83,8 @@ def evidence_files() -> dict[str, str]:
     return {
         path: (ROOT / path).read_text(encoding="utf-8")
         for path in listed
-        if (TEST_FILE_RE.search(path) or (path.startswith(CHECKLISTS) and path.endswith(".md"))) and (ROOT / path).is_file()
+        if (any(kind.search(path) for kind, _, _ in KINDS) or (path.startswith(CHECKLISTS) and path.endswith(".md")))
+        and (ROOT / path).is_file()
     }
 
 
@@ -125,7 +139,7 @@ def unchecked_fixtures(changed: list[str], body: str) -> list[str]:
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "check-pr":
         changed = subprocess.run(
-            ["git", "diff", "--name-only", "-z", argv[1], "HEAD"],
+            ["git", "diff", "--name-only", "--diff-filter=d", "-z", argv[1], "HEAD"],
             cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8",
         ).stdout.split("\0")
         files = unchecked_fixtures(changed, os.environ.get("PR_BODY", ""))
