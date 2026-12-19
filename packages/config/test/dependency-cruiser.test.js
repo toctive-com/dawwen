@@ -54,3 +54,21 @@ test('reports server code reached through an unmarked package', async () => {
     'client-reaches-server: apps/mobile/src/index.ts -> packages/db/src/index.ts',
   ]);
 });
+
+test('a client test may use @dawwen/testing although that reaches server code', async () => {
+  expect(
+    await violations({
+      'apps/mobile/src/a.test.ts': "import '@dawwen/testing';",
+      'packages/testing/src/index.ts': "import '@dawwen/db';",
+    }),
+  ).toEqual([]);
+});
+
+test('a source folder called "build" is checked, build output is not', async () => {
+  expect(
+    await violations({
+      'apps/mobile/app/build/a.ts': "import '@dawwen/db';",
+      'apps/mobile/dist/a.ts': "import '@dawwen/db';",
+    }),
+  ).toEqual(['client-reaches-server: apps/mobile/app/build/a.ts -> packages/db/src/index.ts']);
+});

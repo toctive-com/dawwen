@@ -15,12 +15,8 @@ export function dawwen({ rootDir }) {
   return defineConfig(
     {
       ignores: [
-        '**/dist/**',
-        '**/build/**',
-        '**/coverage/**',
-        '**/.expo/**',
-        '**/.turbo/**',
-        '**/src-tauri/**',
+        // Output folders at a package root only: a source folder may be called "build".
+        '*/*/{dist,build,coverage,.expo,.turbo,src-tauri}/**',
         '**/*.gen.ts',
         '**/expo-env.d.ts',
         'docs/**',

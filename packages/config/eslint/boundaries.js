@@ -84,12 +84,12 @@ export function boundariesPlugin({ rootDir }) {
             },
             /** @param {any} node */
             ImportExpression(node) {
-              check(node, node.source.value, false);
+              check(node, literalText(node.source), false);
             },
             /** @param {any} node */
             CallExpression(node) {
               if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
-                check(node, node.arguments[0]?.value, false);
+                check(node, literalText(node.arguments[0]), false);
               }
             },
             /** @param {any} node */
@@ -105,6 +105,17 @@ export function boundariesPlugin({ rootDir }) {
       },
     },
   };
+}
+
+/**
+ * The text of a string literal or a template literal without expressions.
+ *
+ * @param {any} node
+ */
+function literalText(node) {
+  return node?.type === 'TemplateLiteral' && node.expressions.length === 0
+    ? node.quasis[0].value.cooked
+    : node?.value;
 }
 
 /**

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { isClientCode, isServerCode, loadUnits } from './policy.js';
+import { isClientCode, isServerCode, loadUnits, TEST_FILE } from './policy.js';
 
 /**
  * Whole-graph checks that a per-file lint rule cannot do: cycles, and server code that client code
@@ -47,7 +47,8 @@ export function dependencyCruiser({ rootDir }) {
               name: 'client-reaches-server',
               comment: 'Rule 3: server-only code must not be reachable from client code.',
               severity: /** @type {const} */ ('error'),
-              from: { path: client },
+              // Tests may use @dawwen/testing, which reaches server code. ESLint still checks their imports.
+              from: { path: client, pathNot: TEST_FILE.source },
               to: { path: server, reachable: true },
             },
           ]
@@ -56,7 +57,7 @@ export function dependencyCruiser({ rootDir }) {
     options: {
       baseDir: rootDir,
       doNotFollow: { path: 'node_modules' },
-      exclude: { path: '(^|/)(dist|build|coverage|\\.expo|\\.turbo|src-tauri)/' },
+      exclude: { path: '^[^/]+/[^/]+/(dist|build|coverage|\\.expo|\\.turbo|src-tauri)/' },
       tsPreCompilationDeps: true,
       enhancedResolveOptions: {
         exportsFields: ['exports'],

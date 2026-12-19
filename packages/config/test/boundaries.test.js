@@ -22,7 +22,7 @@ function lint(file, code) {
       code,
       [
         {
-          files: ['**/*.ts', '**/*.tsx'],
+          files: ['**/*.ts', '**/*.tsx', '**/*.js'],
           languageOptions: { parser: /** @type {any} */ (tseslint.parser) },
           plugins: { dawwen: plugin },
           rules: { 'dawwen/boundaries': 'error' },
@@ -46,6 +46,7 @@ describe('violations', () => {
     ['rule 3', 'apps/mobile/app/index.tsx', "export * from '@dawwen/ai';"],
     ['rule 3', 'apps/mobile/app/index.tsx', "export { a } from '@dawwen/ai';"],
     ['rule 3', 'apps/mobile/app/index.tsx', "const a = await import('@dawwen/ai');"],
+    ['rule 3', 'apps/mobile/app/index.tsx', 'const a = await import(`@dawwen/ai`);'],
     ['rule 3', 'apps/mobile/app/index.tsx', "const a = require('@dawwen/ai');"],
     ['rule 3', 'apps/mobile/app/index.tsx', "type A = import('@dawwen/ai').A;"],
     ['rule 3', 'apps/mobile/app/index.tsx', "import a = require('@dawwen/ai');"],
@@ -87,6 +88,7 @@ test.each([
   ['packages/core/src/a.ts', "import { z } from 'zod'; import './b.js';"],
   ['packages/core/src/a.test.ts', "import { test } from 'vitest'; import 'node:fs';"],
   ['packages/core/src/a.test.ts', "import '@dawwen/testing';"],
+  ['packages/ui/vitest.config.js', "import 'node:path';"],
   ['packages/i18n/src/a.ts', "import type { A } from '@dawwen/core';"],
   ['packages/ui/src/a.tsx', "import { type A } from '@dawwen/core'; import '@dawwen/i18n';"],
   ['packages/ui/src/a.tsx', "import { View } from 'react-native';"],

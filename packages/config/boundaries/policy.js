@@ -25,8 +25,11 @@ const KINDS = /** @type {const} */ (['apps', 'packages', 'tools']);
 /** External packages `core` may use: validation, date/temporal and prayer times (rule 1). */
 const CORE_EXTERNALS = new Set(['zod', 'temporal-polyfill', 'temporal-spec', 'adhan']);
 
-/** Test files may use the test toolchain; every other rule still applies to them. */
-const TEST_FILE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:^|\/)tests?\//;
+/**
+ * Tests and tool configs (vitest.config.js) never ship, so they may use Node and the test toolchain.
+ * Every other rule still applies to them.
+ */
+export const TEST_FILE = /(?:\.(?:test|spec|config)\.[cm]?[jt]sx?$)|(?:^|\/)tests?\//;
 const TEST_TOOLS = new Set(['vitest', 'fast-check', '@dawwen/testing']);
 
 /**

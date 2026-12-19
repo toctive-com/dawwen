@@ -11,8 +11,9 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "build/**"],
-      "env": ["APP_VARIANT", "EXPO_PUBLIC_*"]
+      "outputs": ["dist/**"],
+      "env": ["APP_VARIANT", "EXPO_PUBLIC_*"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"]
     },
     "dev": {
       "dependsOn": ["^build"],
