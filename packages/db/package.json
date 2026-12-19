@@ -20,14 +20,18 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration"
+    "test:integration": "vitest run integration",
+    "generate": "pnpm build && drizzle-kit generate"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
     "@dawwen/testing": "workspace:*",
-    "@types/pg": "catalog:"
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:"
   },
   "dependencies": {
+    "@dawwen/core": "workspace:*",
+    "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "pg-boss": "catalog:"
   }

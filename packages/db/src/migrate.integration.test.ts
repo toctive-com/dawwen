@@ -12,13 +12,15 @@ afterAll(() => postgres.stop());
 
 test('migrates twice, and the application role cannot change the schema', async () => {
   const database = await postgres.createDatabase();
-  await migrate(database.ownerUrl);
-  await migrate(database.ownerUrl);
+  // At the same time, as when two deployments overlap.
+  await Promise.all([migrate(database.ownerUrl), migrate(database.ownerUrl)]);
 
   const app = new pg.Client({ connectionString: database.appUrl });
   await app.connect();
   try {
     await expect(app.query('SELECT * FROM pgboss.queue')).resolves.toMatchObject({ rows: [] });
+    // Closed until row-level security exists (T0.4-03).
+    await expect(app.query('SELECT * FROM users')).rejects.toThrow(/permission denied/);
     await expect(app.query('CREATE TABLE pgboss.x (id int)')).rejects.toThrow(/permission denied/);
     await expect(app.query('CREATE TABLE public.x (id int)')).rejects.toThrow(/permission denied/);
     await expect(app.query('DROP TABLE pgboss.version')).rejects.toThrow(/must be owner/);
@@ -29,5 +31,7 @@ test('migrates twice, and the application role cannot change the schema', async 
 
 test('fails for a role without rights, instead of reporting success', async () => {
   const database = await postgres.createDatabase();
-  await expect(migrate(database.appUrl)).rejects.toThrow(/permission denied/);
+  await expect(migrate(database.appUrl)).rejects.toMatchObject({
+    cause: { message: expect.stringContaining('permission denied') as string },
+  });
 });

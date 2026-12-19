@@ -31,8 +31,11 @@ const SOURCE_EXTENSIONS = new Set([
 const HEADER =
   /^\s*(?:\/\/|\/\*+|\*|--|#)\s*SPDX-License-Identifier: AGPL-3\.0-only\s*(?:\*\/)?\s*$/;
 
+/** Written by drizzle-kit, and never edited afterwards. */
+const GENERATED = /^packages\/db\/migrations\//;
+
 export function isSourceFile(path: string): boolean {
-  return SOURCE_EXTENSIONS.has(extname(path).toLowerCase());
+  return !GENERATED.test(path) && SOURCE_EXTENSIONS.has(extname(path).toLowerCase());
 }
 
 export function hasSpdxHeader(content: string): boolean {

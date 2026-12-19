@@ -586,9 +586,8 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   above, and never signs in by itself.
 
 **Data.** `tenants` (+ **proposed** `synthetic boolean default false`, `T0.4-14`; 06-quality §2.2 and 01 glossary
-rely on it), `users`, `auth_sessions`, `auth_passkeys`, `auth_identities`, `auth_verifications` (+ **proposed**
-`code_hash`, `attempts smallint`, `consumed_at`, `request_nonce_hash` for the code rules above; 02 §2.2 owner to
-merge), a per-email code-lock counter (rate-limiter state, 24 h window), `devices` (`disabled_at`; + **proposed**
+rely on it), `users`, `auth_sessions`, `auth_passkeys`, `auth_identities`, `auth_verifications` (with
+`code_hash`, `attempts`, `consumed_at`, `request_nonce_hash` for the code rules above; 02 §2.2), a per-email code-lock counter (rate-limiter state, 24 h window), `devices` (`disabled_at`; + **proposed**
 `scope='probe'` for the synthetic-tenant machine credential, `T0.4-16`, 06-quality §2.7.1), `user_settings.security_prefs` (`app_lock`, `app_lock_after_min`: synced defaults, 02 §2.14.2)
 plus a device-local override of the timeout/off switch (not synced), `idempotency_keys`, `tenant_secrets`
 (02-architecture §2.2).
@@ -676,7 +675,7 @@ restriction by D-109.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T0.4-01 | Run SPIKE-03 (Better Auth with tenant-scoped users, passkeys iOS/Android/web, magic link, OAuth system browser + Tauri deep link); go/no-go note | M | T0.1-04 | M0 |
-| T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. proposed `theme`, `week_start`), `devices.form_factor` (`phone`/`tablet`/`desktop`/`web`, D-100) and `devices.restricted_until` (D-109), `workspaces.work_days smallint[] NULL` and `workspaces.work_hours jsonb NULL` (per-workspace work-week override, D-097), system tenant row | M | T0.1-04, T0.1-13 | M0 |
+| T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. `theme`; `week_start` is in `time_prefs`), `devices.form_factor` (`phone`/`tablet`/`desktop`/`web`, D-100) and `devices.restricted_until` (D-109), `workspaces.work_days smallint[] NULL` and `workspaces.work_hours jsonb NULL` (per-workspace work-week override, D-097), system tenant row | M | T0.1-04, T0.1-13 | M0 |
 | T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 (RLS performance with Drizzle) run inside this task | M | T0.4-02, SPIKE-13 | M0 |
 | T0.4-04 | Auth API: magic link + 6-digit code (15 min TTL, single use, hashed code, 5-attempt consume, per-email failure limits 10/h and 20/24 h with a 24 h code lock that leaves the link working, request-nonce binding of code entry, lock and request-burst `security_events` + owner alert, one active row), non-consuming magic-link landing with the explicit-tap `POST /v1/auth/magic-link/verify` and nonce binding on the requesting device (bare GET leaves the row unconsumed, AC 12), production transport via Resend (D-020; mail catcher in dev/CI), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection (session family revoked, `E_SESSION_REVOKED` with `wipe:false`, no `disabled_at`, AC 2) and grace, logout, device registration | L | T0.4-01, T0.4-03, T0.4-15 | M0 |
 | T0.4-05 | Passkeys register/authenticate with RP ID `dawwen.toctive.com` (D-014); AASA + `assetlinks.json` served by the `web` container | M | T0.4-04, T0.6-03 | M0 |
