@@ -6,7 +6,7 @@ for six platforms, observability with AI cost tracking, the settings and model-c
 export/import/deletion.
 
 Binding inputs: D-002 (multi-tenant from day one, single user), D-003 (pnpm + Turborepo, Expo for iOS/Android/web,
-Tauri for desktop), D-004 (Hono + Postgres + Drizzle + local-first sync + S3 audio), D-005 (OpenRouter + per-task
+Tauri for desktop), D-004/D-120 (NestJS on Fastify + Postgres + Drizzle + local-first sync + S3 audio), D-005 (OpenRouter + per-task
 registry), D-006 (public AGPL repo, no secrets), D-007 (ar/en, RTL, runtime switch), D-009 (owner's existing
 **Coolify** server; services in one Docker Compose file deployed as a Coolify resource; Coolify's proxy terminates
 TLS; Coolify API credentials are secrets and never appear in the repo, docs or CI logs). Owner decisions of
@@ -158,7 +158,7 @@ failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. 
 | T0.1-01 | Initialise repo: pnpm workspace, Turborepo pipeline, Node/pnpm pins, root README, `LICENSE` (AGPL-3.0-only), SPDX header checker | S | — | M0 |
 | T0.1-02 | `packages/config`: tsconfig bases (strict + project refs), ESLint flat config, Prettier preset | S | T0.1-01 | M0 |
 | T0.1-03 | Boundary enforcement: restricted-paths rules, `serverOnly` marker rule, dependency-cruiser (`no-circular`, app→app); violating fixtures | M | T0.1-02 | M0 |
-| T0.1-04 | Scaffold all apps (Expo Router mobile, Hono api, pg-boss worker, `sandbox` stub, Tauri v2 desktop shell) and packages with empty public APIs and one smoke test each | M | T0.1-02 | M0 |
+| T0.1-04 | Scaffold all apps (Expo Router mobile, NestJS/Fastify api with zod DTOs and OpenAPI generation, NestJS standalone pg-boss worker, `sandbox` stub, Tauri v2 desktop shell) and packages with empty public APIs and one smoke test each | M | T0.1-02 | M0 |
 | T0.1-05 | Env schemas per app, `.env.example` generator + CI drift check, fail-fast boot | S | T0.1-04 | M0 |
 | T0.1-06 | Test toolchain: Vitest workspace, `packages/testing` (Testcontainers Postgres with pgvector, factories, fake clock, `AI_FAKE` fake LLM/STT/TTS with Arabic fixtures), coverage thresholds | M | T0.1-04 | M0 |
 | T0.1-07 | Git hooks with lefthook: format, lint-staged, gitleaks, commitlint (Conventional Commits) | S | T0.1-01 | M0 |
@@ -174,6 +174,7 @@ failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. 
 | T0.1-18 | Milestone-tag every AC of **E5** (same rules as `T0.1-13`); E6–E9 and the untagged part of E7 are already tagged or covered by their owners; `ac-coverage` (`T0.7-14`) must pass on all of E0–E9 before M0 exit 10 | M | T0.1-11 | M0 |
 | T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md` rule "list finished tasks as `Closes T…` lines in the PR description; never edit `status.json` in a PR", PR-template `Closes` field, tracker bot (post-merge `status.json` + `progress.html` update, 06-quality §10.1 item 13); docs-only rules (C-32): `[skip ci]` on the tracker commit, the GitHub App as sole bypass actor limited by a push ruleset to the two files (verify path rulesets on the public repo; fallback `tracker` branch + periodic PR) | M | T0.1-11, T0.1-09 | M0 |
 | T0.1-19 | `plan-lint` rules (06-quality §1.6, 02 §2.14.4, C-27, C-30): untagged AC fails naming it (report-only until `T0.1-13`…`T0.1-18` land, then failing), `O-*` registry check, Depends-on cells naming a feature id or free text without a task id fail, 'Proposed' marker count and Postgres role-name check after the M0 schema freeze; one violating fixture per rule | S | T0.1-11 | M0 |
+| T0.1-20 | API contract pipeline (D-120): `nestjs-zod` DTO base + global zod validation pipe and problem+json filter, OpenAPI 3.1 generation from the Nest app (`@nestjs/swagger`), `packages/api-client` codegen (`openapi-typescript` + fetch wrapper), CI drift check failing on an outdated committed client | M | T0.1-04, T0.4-01 | M0 |
 
 ---
 
@@ -941,7 +942,7 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   presigned `s3.` host for audio playback and `MediaRecorder` output, `img-src 'self' data: blob:`),
   `X-Content-Type-Options`, Referrer-Policy, immutable
   caching for hashed assets and no-cache for `index.html`, and `/.well-known/apple-app-site-association` +
-  `assetlinks.json`. The API sets its own headers (Hono `secureHeaders`) and body limits (2 MB; uploads go straight
+  `assetlinks.json`. The API sets its own headers (`@fastify/helmet`) and body limits (2 MB; uploads go straight
   to object storage). SSE and PowerSync streams must pass the proxy unbuffered: SPIKE-15 measures first-byte and
   per-event latency through it (verify). App-host DNS records are DNS-only (not CDN-proxied).
 - **Postgres:** `pgvector/pgvector:pg17` (verify tag) with `vector`, `pg_trgm`, `citext`, `pgcrypto`; roles

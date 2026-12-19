@@ -5,7 +5,7 @@ the underlying features: F0.1 (test toolchain), F0.7 (CI/CD and releases), F0.8 
 AI eval mechanics are owned by [03-ai §6](03-ai.md#6-eval-harness-egyptian-arabic) and only the gating policy is
 restated here. Milestone gates that use these rules are in [05-roadmap.md](05-roadmap.md).
 
-Binding inputs: D-003 (Expo for iOS/Android/web, Tauri for desktop), D-004 (Hono, Postgres + Drizzle, local-first
+Binding inputs: D-003 (Expo for iOS/Android/web, Tauri for desktop), D-004/D-120 (NestJS on Fastify, Postgres + Drizzle, local-first
 sync, S3 audio), D-005 (evals pick defaults), D-006 (public AGPL repo, no secrets), D-007 (ar/en, RTL, Egyptian
 Arabic), D-009 (the owner's **Coolify** server: Compose resources, Coolify's proxy terminates TLS; Coolify API
 credentials are secrets and never appear in the repo, docs or CI logs), D-011 (builders are the owner supervising AI

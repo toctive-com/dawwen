@@ -17,7 +17,7 @@ and [`docs/plan/progress.html`](docs/plan/progress.html) for the feature tracker
 ## Stack (planned)
 
 TypeScript monorepo (pnpm + Turborepo) · Expo / React Native (iOS, Android, web) · Tauri (desktop) ·
-Hono API · Postgres + Drizzle · local-first sync · OpenRouter for LLMs (configurable per task) · pluggable speech providers.
+NestJS API (Fastify) · Postgres + Drizzle · local-first sync · OpenRouter for LLMs (configurable per task) · pluggable speech providers.
 
 ## License
 

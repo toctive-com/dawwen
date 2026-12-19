@@ -1,6 +1,6 @@
 # 02 · Architecture
 
-Binding inputs: D-002 (multi-tenant from day one), D-003 (pnpm + Turborepo, Expo, Tauri), D-004 (self-hosted Hono +
+Binding inputs: D-002 (multi-tenant from day one), D-003 (pnpm + Turborepo, Expo, Tauri), D-004 (self-hosted NestJS/Fastify (D-120) +
 Postgres + Drizzle + local-first sync + S3 audio), D-005 (OpenRouter + per-task registry, pluggable STT/TTS),
 D-006 (public AGPL repo, no secrets), D-007 (ar/en), D-008 (two WhatsApp adapters), D-009 (the owner's existing
 **Coolify** server: one Docker Compose resource, Coolify's proxy for TLS, Coolify-managed env/secrets, deploys
@@ -36,8 +36,8 @@ dawwen/
 │  │  └─ targets/        Native extension targets: iOS widgets + watchOS app (Swift), Android widget (Kotlin)
 │  ├─ wear/              Wear OS app (Kotlin, Compose) — capture-only companion
 │  ├─ desktop/           Tauri v2 shell around apps/mobile's static web export (Rust + config only)
-│  ├─ api/               Hono on Node: REST/RPC, auth, sync upload, agent (SSE), webhooks
-│  ├─ worker/            pg-boss consumers: AI pipeline, scheduler, notifications, integrations, retention
+│  ├─ api/               NestJS on Fastify (D-120): REST, auth, sync upload, agent (SSE), webhooks
+│  ├─ worker/            NestJS standalone context (no public HTTP) + pg-boss consumers: AI pipeline, scheduler, notifications, integrations, retention
 │  ├─ sandbox/           No-network, no-secret media sandbox: ffmpeg normalize/VAD, image re-encode, MIME parse
 │  │                     (file-spool protocol with the worker, §8.1.2). Imports only `core` and `config`.
 │  └─ whatsapp-bridge/   OPTIONAL unofficial (Baileys-style) adapter process, off by default (D-008)
@@ -52,7 +52,7 @@ dawwen/
 │  │                     retention) (server-only)
 │  ├─ sync/              PowerSync client schema (generated from db), sync-stream config, client upload
 │  │                     command-upload connector, server command executor
-│  ├─ api-client/        Typed Hono RPC client + SSE stream parser shared by mobile/desktop/worker tests
+│  ├─ api-client/        Typed client generated from the API's OpenAPI doc (CI drift check) + SSE parser
 │  ├─ ai/                OpenRouter client, task registry + resolution (code defaults ⊕ ai_task_config),
 │  │                     prompt registry (versioned), structured output, usage/cost accounting,
 │  │                     STT/TTS/embedding provider interfaces + adapters (server-only)
@@ -740,7 +740,7 @@ items above with a link to the section named in §2.14.3, and drop private colum
 ### 3.3 Decision: PowerSync Open Edition, self-hosted (ADR-03)
 
 Rationale: the only mature option with durable offline writes on all three Expo targets that leaves writes in our
-own Hono API (single validation path, RLS, `core` commands). Postgres logical replication → PowerSync service →
+own NestJS API (single validation path, RLS, `core` commands). Postgres logical replication → PowerSync service →
 clients; clients' command outbox → `POST /v1/sync/upload` → `core` command re-executed on Postgres (§3.4). The FSL licence is **accepted** (D-021): PowerSync runs as a separate service in
 the Compose resource, never linked into our AGPL code; revisit before SaaS (05-roadmap SaaS-later gate). **Fallback if SPIKE-01 fails on web or Tauri (decided here; ADR-03): option (a), a custom SQLite client for web and
 desktop only, behind the same `Repo` and the same command outbox.** iOS/Android stay on PowerSync. `core` commands are
@@ -1150,9 +1150,19 @@ Audio never travels through the sync engine (blobs in SQLite would bloat buckets
 
 ### 4.1 Style
 
-**Hono + zod with `@hono/zod-openapi`** routes; the app type is exported for the **Hono RPC client** in
-`packages/api-client` (ADR-04). We get end-to-end types (like tRPC) plus a real OpenAPI document (useful for the
-public AGPL repo, webhooks, third-party clients and SaaS-later) without tRPC's batching/transport conventions.
+**NestJS on the Fastify adapter** (D-120, ADR-04). Each bounded area is a Nest module (`auth`, `sync`, `captures`,
+`agent`, `webhooks`, `settings`, `ai-config`, `exports`, `health`), with thin controllers that call `core` commands
+through providers; guards carry authentication, tenant context (`withTenant()`), device restriction (D-109) and
+agent risk tiers; interceptors carry idempotency keys, audit/undo grouping and problem+json errors. Request and
+response DTOs are **zod schemas via `nestjs-zod`** (the same zod schemas `core` and `agent-tools` use, no
+class-validator duplicates). The **OpenAPI 3.1 document is generated** from those DTOs (`@nestjs/swagger` +
+`nestjs-zod`, verify zod-v4/OpenAPI-3.1 support in SPIKE-03) and **`packages/api-client` is generated from it** in CI
+(`openapi-typescript` + a thin fetch wrapper; verify), with a drift check that fails the build when the committed client
+differs. SSE endpoints use Nest's `@Sse()` or a raw Fastify reply for fine-grained flushing (verify through Coolify's
+proxy, SPIKE-15). Webhooks need the raw body for signature checks: Fastify `rawBody: true` on those routes only.
+We get end-to-end types plus a real OpenAPI document (useful for the public AGPL repo, webhooks, third-party clients
+and SaaS-later). The worker (`apps/worker`) is a **Nest standalone application context** importing the same
+`db`, `ai`, `pipeline`, `agent-tools` and `notify` provider modules, so DI wiring exists once.
 Versioned prefix `/v1`. Errors: RFC 9457 problem+json with a stable `code` (`E_TENANT_MISMATCH`, …) translated
 client-side via i18n.
 
@@ -1185,7 +1195,7 @@ Main routes:
 | `/internal/bridge/*` | Bridge ↔ API, HMAC-signed, served **only on the internal listener** (`:8081`, internal Compose network, never attached to a Coolify domain, §8.1); the public listener answers 404 for every `/internal/*` path |
 
 **CORS (api. and sync.).** The web app and the Tauri webview call `api.` and `sync.` cross-origin. One allow-list per
-environment, in `infra/web/cors.json` (read by the API's Hono `cors` middleware and rendered into the PowerSync
+environment, in `infra/web/cors.json` (read by the API's Fastify CORS plugin, `@fastify/cors`, and rendered into the PowerSync
 service config):
 
 | Origin | `api.` | `sync.` (PowerSync) | Credentials (cookies) |
@@ -1227,7 +1237,7 @@ with a wrong checksum or a larger body than declared fails at the store.
   `https://dawwen.toctive.com/.well-known/`; OAuth redirect URIs are registered only on `api.dawwen.toctive.com`.
   Staging has its own RP ID (its staging host, §8.5) and its own OAuth client; passkeys are never shared between
   environments. Magic-link emails are sent through Resend (D-020) from the `dawwen.toctive.com` sending domain.
-- **Library:** Better Auth (Hono handler, Drizzle adapter, passkey and magic-link plugins, Expo integration) with its
+- **Library:** Better Auth (mounted on the Nest/Fastify instance via its Node handler or a Nest integration (verify), Drizzle adapter, passkey and magic-link plugins, Expo integration) with its
   tables mapped onto §2.2 and `tenant_id` added (verify additional-field support) — SPIKE-03. If it cannot keep
   tenant-scoped identity, use `@simplewebauthn/server` + a ~400-line own session module.
 - **Tauri:** WebAuthn inside WKWebView/WebView2/WebKitGTK is inconsistent (verify); desktop signs in with magic link
@@ -1701,7 +1711,7 @@ is **(verify)** in **SPIKE-15**.
 | Service | Image | Notes |
 |---|---|---|
 | `web` | `caddy:2` (file-server mode, no TLS, verify tag) | Serves the static Expo web export with the CSP and security headers from `infra/web/` (single source `infra/web/csp.json`, also injected into Tauri, §9.7), cache rules, `/.well-known/apple-app-site-association` and `assetlinks.json`. TLS, HSTS and routing are Coolify's proxy. Replaces the former edge `caddy` service. |
-| `api` | `ghcr.io/toctive-com/dawwen-api:${DAWWEN_IMAGE_TAG}` | Node 22 LTS (verify current LTS), stateless. Sets its own security headers (Hono `secureHeaders`) and CORS (§4.1). **Two listeners:** public `:8080` (the only port attached to the Coolify domain; `/internal/*` → 404) and internal `:8081` (internal Compose network only, never routed by the proxy; serves `/internal/bridge/*` and `/healthz` detail). `stop_grace_period: 75s` (§6.1). |
+| `api` | `ghcr.io/toctive-com/dawwen-api:${DAWWEN_IMAGE_TAG}` | Node 22 LTS (verify current LTS), stateless. Sets its own security headers (`@fastify/helmet`) and CORS (§4.1). **Two listeners:** public `:8080` (the only port attached to the Coolify domain; `/internal/*` → 404) and internal `:8081` (internal Compose network only, never routed by the proxy; serves `/internal/bridge/*` and `/healthz` detail). `stop_grace_period: 75s` (§6.1). |
 | `migrate` | same image as `api`, one-shot | Runs Drizzle migrations and pg-boss schema migration as `dawwen_owner` (§9.2); `api` and `worker` `depends_on: {migrate: {condition: service_completed_successfully}}` (verify Coolify honours it, SPIKE-15). **Fallback** if Coolify does not honour the condition (or restarts the exited container): migrations run as a Coolify **pre-deployment command** in the `api` container (verify availability for Compose resources), else as a separate one-shot Coolify resource the deploy script runs and polls before triggering the app deploy (§8.5); `api`/`worker` additionally refuse to start if the schema version is behind their image (startup check). |
 | `worker` | `ghcr.io/toctive-com/dawwen-worker:${DAWWEN_IMAGE_TAG}` | No ffmpeg, image decoder or MIME parser in this image: those run in `sandbox` (§8.1.2). Can scale to N replicas (pg-boss is multi-consumer safe). Graceful pg-boss stop on `SIGTERM`, `stop_grace_period: 75s` (§6.1). |
 | `sandbox` | `ghcr.io/toctive-com/dawwen-sandbox:${DAWWEN_IMAGE_TAG}` | ffmpeg, image re-encode, MIME parse for attacker-controlled files. **`network_mode: none`, no secrets, no DB or object-store credentials**, read-only root, shares only the `media-spool` volume with `worker` (file-spool protocol, limits and CI checks in §8.1.2). **Short audio lane** (`pipeline.audio`, input ≤ 600 s), images and MIME. |
@@ -2676,7 +2686,7 @@ The desktop app holds the full synced database and the refresh token, so the web
 | ADR-01 | One UI codebase (`apps/mobile`, Expo Router) for iOS/Android/web; desktop = Tauri v2 loading its static web export | D-003; no duplicated screens | Separate React web app (two UIs to maintain) |
 | ADR-02 | `packages/core` holds all domain commands and is executed on both client (SQLite) and server (Drizzle) via a `Repo` interface | Offline writes need the same rules as server writes; agent tools = UI actions; the offline surface is bounded by the inventory of §3.4.1 so the dual-implementation cost stays proportional | Server-only logic (breaks offline), duplicated logic, a per-epic free choice of what is offline-capable |
 | ADR-03 | PowerSync Open Edition, self-hosted, writes via our API (FSL accepted, D-021) | Only mature offline-write option on all Expo targets keeping Postgres + our API authoritative | Zero (no offline writes), Triplit (non-Postgres model), Electric+TanStack DB (runner-up; rejected as the fallback because it needs a third `Repo`, §3.3), custom (kept as the web/desktop-only fallback, §3.3) |
-| ADR-04 | Hono + zod-openapi + Hono RPC client; SSE for streaming | Types end to end and an OpenAPI doc; SSE works through Coolify's proxy (verify, SPIKE-15) and on RN via `expo/fetch` | tRPC (no OpenAPI, adapter overhead), WebSockets (stateful, unnecessary) |
+| ADR-04 | NestJS on Fastify + zod DTOs (`nestjs-zod`) + OpenAPI-generated client; worker as Nest standalone context; SSE for streaming (D-120) | Owner's familiar framework (cartsync); modules/DI/guards/interceptors map onto tenancy, risk tiers, idempotency and audit; one DI graph for API and worker; types end to end via the generated client; SSE works through Coolify's proxy (verify, SPIKE-15) and on RN via `expo/fetch` | Hono (lighter, RPC client; superseded by D-120), tRPC (no OpenAPI), class-validator DTOs (duplicate schemas), ts-rest (less idiomatic Nest), WebSockets (stateful, unnecessary) |
 | ADR-05 | pg-boss job queue | No Redis; transactional enqueue; PITR covers jobs | BullMQ (+Redis service, separate durability) |
 | ADR-06 | Tenant-scoped identity (`users.tenant_id`) + RLS on every table + composite tenant FKs | D-002 literal; defense in depth | Global users table (exception to D-002), app-level filtering only |
 | ADR-07 | UUIDv7 client-generated ids (UUIDv5 for natural keys), soft deletes, field-level LWW via update commands, `item_field_locks`, per-table merge policy registry | Deterministic offline conflict resolution; human edits beat AI | CRDT everywhere (complexity), server-generated ids (offline inserts impossible), `user_locked_fields` array (loses concurrent locks) |
@@ -2710,7 +2720,7 @@ D-094 (OS full-disk encryption, disclosed).
 |---|---|---|---|---|
 | SPIKE-01 | PowerSync end to end: Expo iOS/Android, Expo web (OPFS/IndexedDB), Tauri on macOS WKWebView, Windows WebView2, Linux WebKitGTK; offline command → `client_commands` upload-only table → server re-execution → write checkpoint replaces optimistic rows (ADR-15); per-transaction upload, id remap, rejection cascade; conflict cases from §3.4; SQLCipher on native; 50k-row initial sync time; **client-table semantics checklist of §3.4.2** (PowerSync views: no CHECK/UNIQUE/generated column/`ON CONFLICT`, SELECT-then-write merge in one transaction, local-only tables, raw table + FTS5 coexistence, triggers over views). **Desktop at-rest leg (`T0.5-16`, M1, not an M0 gate):** PowerSync Tauri/Rust native SDK with SQLCipher vs web SDK in the webview with an encrypting wa-sqlite VFS, key from the OS keychain via a Tauri command. **Pass** = on macOS, Windows and Linux: the DB file on disk is not readable as SQLite without the key; the key is only in the OS keychain (never in `localStorage`/files); offline command upload, checkpoint replacement and 50k-row initial sync work at ≤ 1.5× the unencrypted web-SDK time; the chosen SDK's maturity is beta or better or its alpha gaps do not touch the §3.4 write path. **Fail** = none of the two meets all of these → D-094 fallback (OS full-disk encryption, disclosed). **macOS leg:** also test whether keychain items and the microphone grant survive an auto-update of the unsigned (ad-hoc) build and, if not, of a stable self-signed identity build (D-093) **Deadline and fallback:** the web and Tauri legs (with SPIKE-02 cases 1–3) report go/no-go **before `T0.5-06`/`T0.5-07` start**; a no-go activates the custom wa-sqlite web/desktop client of §3.3 (`T0.5-20`/`T0.5-21`), not Electric + TanStack DB. | M | ADR-03 go/no-go; web/Tauri maturity (beta/alpha); desktop encryption path | F0.5 |
 | SPIKE-02 | PowerSync self-host: Postgres bucket storage, sync-stream config for tenant/user, JWKS auth, re-sync after storage loss, licence text review. Cases: (1) a child table (`transcripts`) filtered on its own denormalized `user_id` reaches only that user's device, and a stream that tries to join to the parent is shown unsupported (or supported, which would make the column optional; verify); (2) **aging:** a row with `in_window=true` on the device leaves the device after `sync.window_sweep` flips it, and a future `calendar_events` row arrives when it enters the window; (3) column projection; (4) `powersync_repl` snapshot through an RLS policy without `BYPASSRLS`; (5) **JWKS caching:** how long PowerSync caches the key set, whether it refetches on an unknown `kid`, and how long a token signed by a key removed from the JWKS is still accepted (sets the §8.4 rotation overlap and whether an emergency rotation needs a `powersync` restart) | S | Ops model; config keys; bucket/window design | F0.5, F0.6 |
-| SPIKE-03 | Better Auth with tenant-scoped users, passkeys on iOS/Android/web, magic link, OAuth in system browser + deep link for Tauri | M | Auth library go/no-go | F0.4 |
+| SPIKE-03 | Better Auth with tenant-scoped users, passkeys on iOS/Android/web, magic link, OAuth in system browser + deep link for Tauri — mounted on NestJS/Fastify (D-120); also verify `nestjs-zod` + `@nestjs/swagger` OpenAPI 3.1 output and client generation | M | Auth library go/no-go | F0.4 |
 | SPIKE-04 | Agent loop: AI SDK + OpenRouter provider (tool calls, streaming, usage/cost fields) vs direct client; `expo/fetch` SSE on iOS/Android | S | Runtime library; streaming on native | F3.1, F0.8 |
 | SPIKE-05 | Background audio upload: iOS background URLSession via expo-file-system, Android WorkManager via expo-background-task, OPFS persistence on web/Tauri, crash-safe recording; iOS file-protection class `completeUntilFirstUserAuthentication` on the capture directory and `completeUnlessOpen` on the SQLCipher DB/WAL from Expo (background sync after lock keeps working; cold start while locked cannot open the DB); locked-device capture writes audio + sidecar without touching the DB, reconciler creates the row after unlock (§3.5); audio-first `/uploaded` manifest ordering | M | Upload reliability; on-device protection classes | F1.1, F1.2, F1.4 |
 | SPIKE-06 | pg-boss latency (poll 0.5 s vs NOTIFY), transactional `send` as `dawwen_app` with only the §9.2 runtime grants (schema migrated by `dawwen_owner`, runtime migration disabled; record the exact grant list for the pinned version), throughput on the Coolify host under the §8.1.1 limits; full 60 s voice note → filed timing; **memory under host pressure** (the container with `oom_score_adj`/`mem_reservation` survives while a neighbour allocates until the OOM killer fires), worker concurrency against its 10-connection pool, the measured WAL rate that sizes the §8.2 archive budget | S | p50/p95 NFR feasibility, host sizing | F2.x, F0.6 |

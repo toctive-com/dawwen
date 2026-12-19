@@ -62,7 +62,7 @@ column counts only dependencies **inside** the milestone (a dependency on an ear
 
 | Milestone | Theme | First usable features | Tasks | Size (pts) | Longest task chain inside the milestone (pts) |
 |---|---|---|---|---|---|
-| **M0** | Walking skeleton on all six platforms, full ops | F0.1–F0.8 | 137 | 331 | 25 (auth) |
+| **M0** | Walking skeleton on all six platforms, full ops | F0.1–F0.8 | 138 | 334 | 25 (auth) |
 | **M1** | Capture & inbox → voice → filed items, Today (hard filing-quality gate) | F0.9, F0.10 retention, F1.1–F1.3, F1.4 lite (shortcuts, Android Quick Settings tile, Assistant shortcut), F2.1–F2.9, F3.4 undo, F3.5 keyword, F4.1–F4.5, F4.7, F5.6 core, F7.2 Ramadan lite (date-bound); desktop release pipeline; evals | 320 | 744 | 36 (eval harness → extraction → confidence policy → explain-why); 43 from project start |
 | **M2** | Agent + daily loop | F1.9 lite, F3.1–F3.3, F3.6, F3.7, F4.6 read, F5.1–F5.5, F5.7 | 261 | 563 | 30 (busy interface → capacity → plan → close-day → postponement) |
 | **M3** | Week, goals, portfolio | F6.1–F6.3, F6.5, F7.1, F7.3 (breakdown), F7.4, F8.1, F8.2, F8.5; F4.6 write (Dawwen calendar, per-calendar opt-in, CalDAV; D-068, D-081) | 175 | 379 | 27 (period → capacity → weekly review) |
@@ -110,8 +110,8 @@ by the owner supervising AI coding agents, whose throughput is unknown until it 
   live on the owner's phones by 2027-12-29.
 - **No release date is promised externally before M1 exit.**
 
-Relative size per milestone (points): M0 331 · M1 744 · M2 563 · M3 379 · M4 249 · M5 170 · M6 186 · M7 55
-(total 2,677, 1,183 tasks). M1 is the largest milestone because it carries the capture loop, the understanding pipeline, the
+Relative size per milestone (points): M0 334 · M1 744 · M2 563 · M3 379 · M4 249 · M5 170 · M6 186 · M7 55
+(total 2,680, 1,184 tasks). M1 is the largest milestone because it carries the capture loop, the understanding pipeline, the
 golden-set evals and the hard gate.
 
 ## Milestones
@@ -836,7 +836,7 @@ The Ramadan-lite subset runs as an extra stream in whichever milestone carries i
 |---|---|---|---|---|
 | R-01 | PowerSync web/Tauri support immature (beta/alpha) | M / H | SPIKE-01 first week on all six platforms; fallback Electric + TanStack DB on web/desktop (02-architecture §3.3); `Repo` interface keeps `core` engine-agnostic; FSL licence accepted (D-021), revisited before SaaS | SPIKE-01 go/no-go |
 | R-02 | Egyptian-Arabic STT quality insufficient (code-switching, Franco names, noise) | M / H | Bake-off over many providers incl. paid ones (D-024); keyterm vocab per workspace; cleanup + routing tolerate errors; capture kept and re-processable | M1 eval floors |
-| R-03 | Effort far exceeds builder throughput (2,677 points, 1,183 tasks per 04 § Totals; owner + AI agents, velocity unknown, D-011) | H / H | Scope-boxed milestones (D-012); velocity measured in M0 and re-forecast at every exit; streams sized to the owner's review capacity; dogfood from M1 checkpoint (a) | Points done per week from `status.json` |
+| R-03 | Effort far exceeds builder throughput (2,680 points, 1,184 tasks per 04 § Totals; owner + AI agents, velocity unknown, D-011) | H / H | Scope-boxed milestones (D-012); velocity measured in M0 and re-forecast at every exit; streams sized to the owner's review capacity; dogfood from M1 checkpoint (a) | Points done per week from `status.json` |
 | R-04 | Golden dataset delayed (needs the owner and ≥ 4 consenting volunteers, D-028); or the bake-off loses representativeness for dedicated STT providers whose zero-data-retention tier is enterprise-only, because free-form volunteer audio may go only to ZDR providers (D-085 allows non-ZDR, no-training providers for **scripted** volunteer audio only) | H / H | Recruit volunteers and start recording in M0 (`T2.1-99`); the consent form carries the D-085 clause and each sample is tagged scripted or free-form in the manifest, so providers are scored on scripted samples and on free-form samples only where their ZDR terms allow; a provider that can be scored on neither is reported "owner-only"; synthetic public subset for CI; smoke subset first (60 samples) | `T2.1-99` / `T2.1-95` progress |
 | R-05 | AI cost above the $50/month cap (D-026): the re-picked defaults are estimated at ≈ $49/month with contingency (03-ai §8.5), so headroom is ≈ $1; one sensitivity (40 % escalation, audio priced 3×, thinking not disabled, a pricier TTS winner) pushes a heavy month over | M / M | Pacing guard and degradation ladder (03-ai §8.2) in M1; capture never stops; levers 1–4 in 03-ai §8.5 applied in order if real `ai_usage` data exceed the cap; re-baseline at M2 end; ops spend (probe, smoke, demos) on its own keys so it cannot eat the owner's cap or the $75 prod-key backstop (06-quality §2.7.1) | Usage screen, pacing note, 80 % alert |
 | R-06 | Model drift / deprecation on OpenRouter | M / M | Weekly 20-sample mini canary (cache bypassed) and continuous production drift monitors from `ai_usage` (03-ai §6.5; no scheduled full run) within the $15/month eval budget (D-029); manual targeted full eval when either fires; weekly catalog sync; fallbacks from different vendors | Mini-canary issues, drift-monitor alerts |
