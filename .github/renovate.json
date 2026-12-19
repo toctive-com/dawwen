@@ -86,6 +86,11 @@
       "matchPackageNames": ["@nestjs/**", "nestjs-zod", "reflect-metadata"]
     },
     {
+      "groupName": "Drizzle",
+      "groupSlug": "drizzle",
+      "matchPackageNames": ["drizzle-kit", "drizzle-orm"]
+    },
+    {
       "description": "The Tauri crates and npm packages must have matching versions",
       "groupName": "Tauri",
       "groupSlug": "tauri",

@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The value sets of the database enums (02-architecture §2.2, §2.3). The schema in packages/db reads them from here.
+import { z } from 'zod';
+
+export const tenantPlanSchema = z.enum(['self']);
+export const tenantStatusSchema = z.enum(['active', 'deleting']);
+
+export const localeSchema = z.enum(['ar', 'en']);
+export const userRoleSchema = z.enum(['owner', 'member']);
+export const userStatusSchema = z.enum(['active', 'disabled']);
+
+export const identityProviderSchema = z.enum(['google', 'apple', 'microsoft']);
+export const verificationPurposeSchema = z.enum(['magic_link', 'email_change', 'step_up']);
+
+export const devicePlatformSchema = z.enum([
+  'ios',
+  'android',
+  'web',
+  'macos',
+  'windows',
+  'linux',
+  'watchos',
+  'wearos',
+]);
+/** For diagnostics and tests only. The layout follows the window size, never the device (D-100). */
+export const formFactorSchema = z.enum(['phone', 'tablet', 'desktop', 'watch', 'web']);
+export const pushProviderSchema = z.enum(['expo', 'webpush', 'none']);
+export const deviceScopeSchema = z.enum(['full', 'capture', 'probe']);
+export const captureKindSchema = z.enum(['watch', 'share']);
+
+export const numeralsSchema = z.enum(['arab', 'latn']);
+export const themeSchema = z.enum(['light', 'dark', 'system']);
+/** Not set means neutral phrasing (D-101). */
+export const addressGenderSchema = z.enum(['m', 'f']);
+
+export const workspaceKindSchema = z.enum(['business', 'personal']);
+
+export const securityOutcomeSchema = z.enum(['success', 'failure', 'blocked']);
+export const securityEventKindSchema = z.enum([
+  'auth.sign_in',
+  'auth.sign_in_failed',
+  'auth.magic_link_verify_failed',
+  'auth.refresh_reuse_revoked',
+  'auth.logout',
+  'auth.passkey_registered',
+  'auth.passkey_removed',
+  'auth.oauth_linked',
+  'auth.oauth_unlinked',
+  'auth.email_changed',
+  'auth.step_up_verified',
+  'auth.step_up_failed',
+  'auth.signing_key_rotated',
+  'auth.new_device_sign_in',
+  'device.revoked',
+  'device.capture_credential_issued',
+  'device.capture_credential_revoked',
+  'device.capture_credential_rejected',
+  'device.probe_credential_issued',
+  'device.probe_credential_rotated',
+  'device.probe_credential_rejected',
+  'whatsapp.bridge_enabled',
+  'whatsapp.bridge_disabled',
+  'whatsapp.owner_verified',
+  'whatsapp.owner_number_changed',
+  'whatsapp.button_payload_rejected',
+  'whatsapp.webhook_signature_failed',
+  'whatsapp.webhook_channel_mismatch',
+  'whatsapp.capture_mode_changed',
+  'whatsapp.capture_mode_auto_downgraded',
+  'whatsapp.bridge_paired',
+  'whatsapp.bridge_repaired',
+  'whatsapp.bridge_kill_switch',
+  'whatsapp.agent_paused',
+  'whatsapp.agent_resumed',
+  'whatsapp.agent_allowlist_changed',
+  'email.suspicious_rejected',
+  'email.inbox_created',
+  'email.inbox_rotated',
+  'email.inbox_disabled',
+  'email.allowed_senders_changed',
+  'calendar.account_connected',
+  'calendar.account_disconnected',
+  'calendar.write_enabled',
+  'calendar.write_disabled',
+  'meeting.recording_notice_acknowledged',
+  'settings.ai_config_changed',
+  'settings.privacy_changed',
+  'settings.budget_changed',
+  'export.requested',
+  'export.downloaded',
+  'deletion.requested',
+  'deletion.cancelled',
+  'deletion.executed',
+  'person.erased',
+  'rate_limit.exceeded',
+]);

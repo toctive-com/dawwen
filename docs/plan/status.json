@@ -38,7 +38,7 @@
     "T0.1-08": {
       "status": "doing",
       "updated": "2026-12-19",
-      "note": "Postgres, migrations and pnpm dev; seed waits for T0.4-02"
+      "note": "PR #7: Postgres and pnpm dev. Seed has the first tables; people, projects, items and services follow"
     },
     "T0.1-09": {
       "status": "done",
@@ -49,6 +49,10 @@
       "status": "done",
       "updated": "2026-12-19",
       "note": "PR #6"
+    },
+    "T0.4-02": {
+      "status": "doing",
+      "updated": "2026-12-19"
     },
     "T0.7-01": {
       "status": "done",

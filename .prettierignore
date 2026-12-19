@@ -1,3 +1,4 @@
 pnpm-lock.yaml
 docs/
 **/src-tauri/gen/
+packages/db/migrations/

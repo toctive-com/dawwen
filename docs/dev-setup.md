@@ -19,7 +19,7 @@ pnpm dev
 
 1. Creates `apps/*/.env` from `.env.example` where it is missing. It never changes an existing file.
 2. Starts Postgres in Docker and waits until it is ready.
-3. Migrates the database.
+3. Migrates the database and adds sample data: one made-up account with three workspaces.
 4. Starts the API, the worker and the web app, and rebuilds them when you change code.
 
 | What     | Address                                                                |
@@ -35,6 +35,7 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | Command           | What it does                                          |
 | ----------------- | ----------------------------------------------------- |
 | `pnpm db:migrate` | Migrates the development database                     |
+| `pnpm db:seed` | Adds the sample data again and keeps your changes |
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
 | `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
 
@@ -43,6 +44,15 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 The API and the worker connect as `dawwen_app`, which cannot change the schema. Only migrations use `dawwen_owner`.
 Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
 Postgres reads it only when it creates the database.
+
+## Change the database schema
+
+1. Edit the tables in `packages/db/src/schema/`. The value sets of enums are in `packages/core/src/enums.ts`.
+2. Run `pnpm --filter @dawwen/db generate --name <what-changes>`. It writes a migration to `packages/db/migrations/`.
+   For triggers and data, add `--custom` and write the SQL yourself.
+3. Run `pnpm db:migrate`.
+
+Never edit a migration that is already on `main`: add a new one. A test fails when a schema change has no migration.
 
 ## Problems
 
@@ -53,5 +63,5 @@ Postgres reads it only when it creates the database.
 
 ## Not there yet
 
-Sample data (`pnpm db:seed`) needs the first tables (T0.4-02). The object store and the sync service follow after
+People, projects and notes join the sample data with their tables. The object store and the sync service follow after
 their trials (SPIKE-07, SPIKE-02).
