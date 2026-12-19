@@ -37,6 +37,9 @@ pnpm build
 Each app documents its settings in `.env.example`; copy it to `.env`. The files are generated from the schema in
 `src/env.ts` with `pnpm env:example`.
 
+`pnpm install` also installs git hooks: they format and lint staged files, block secrets, build output and large files,
+and check that commit messages follow [Conventional Commits](https://www.conventionalcommits.org).
+
 Apps live in `apps/`, shared code in `packages/`. Which package may import which is defined in
 [the architecture](docs/plan/02-architecture.md) and enforced by `pnpm lint`. The desktop shell also needs Rust: see
 [`apps/desktop`](apps/desktop/README.md).

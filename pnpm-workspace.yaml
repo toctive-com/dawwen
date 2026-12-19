@@ -66,6 +66,7 @@ allowBuilds:
   '@scarf/scarf': false # install-time telemetry of swagger-ui-dist
   cpu-features: false
   esbuild: false
+  lefthook: true # installs the git hooks
   protobufjs: false
   ssh2: false
 

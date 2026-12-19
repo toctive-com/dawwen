@@ -35,10 +35,11 @@ export default defineConfig({
         '**/*.test.*',
         '**/test/**',
         'apps/mobile/**',
-        // Entry points and Docker helpers: covered by running them and by integration tests.
+        // Entry points, and helpers that need Docker or a download: covered by running them and by integration tests.
         'apps/*/src/main.ts',
         'apps/api/src/write-openapi.ts',
         'packages/testing/src/postgres/**',
+        'tools/scripts/gitleaks.ts',
       ],
       reporter: ['text-summary', 'lcov'],
       thresholds: {

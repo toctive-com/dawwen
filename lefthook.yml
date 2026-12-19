@@ -1,0 +1,24 @@
+# Git hooks, installed by `pnpm install`. CI repeats every check, so skipping a hook only delays the failure.
+min_version: 2.3.0
+
+pre-commit:
+  piped: true
+  jobs:
+    - name: secrets
+      run: pnpm exec tsx tools/scripts/gitleaks.ts --staged
+    - name: files
+      run: pnpm exec tsx tools/scripts/check-files.ts
+    - name: format
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: licence headers
+      run: pnpm exec tsx tools/scripts/check-spdx.ts
+    - name: lint
+      glob: '*.{ts,tsx,js,mjs,cjs}'
+      # Type-aware rules need the packages' built types; Turborepo skips what is already built.
+      run: pnpm exec turbo run build --filter="./packages/*" --output-logs=errors-only && pnpm exec eslint --no-warn-ignored {staged_files}
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
