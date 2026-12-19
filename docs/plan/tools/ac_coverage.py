@@ -8,8 +8,8 @@ Usage:
   python3 -I docs/plan/tools/ac_coverage.py check-pr BASE # fixture files changed since BASE: PR_BODY has the checked box
 
 A criterion is covered by a tag at the start of the title of a test, or by a signed line of a manual checklist:
-  TypeScript   test('[F0.5-AC9] a title', ...)    also alone on its line, as after test.each
-  Python       [F0.5-AC9] at the start of the docstring
+  TypeScript   test('[F0.5-AC9] a title', ...)    or test.each(...)('[F0.5-AC9] a title', ...)
+  Python       [F0.5-AC9] on the first line of the docstring of a test
   Rust         /// [F0.5-AC9] The comment above #[test]
   Maestro      name: "[F0.5-AC9] a title"
   docs/qa/checklists/F0.5-offline.md    - [x] [F0.5-AC1] what to do and to see
@@ -33,21 +33,31 @@ import plan_lint as pl  # noqa: E402
 
 ROOT = bp.PLAN.parent.parent
 TAG_RE = re.compile(r"\[(F\d+\.\d+)-AC(\d+[a-z]?)\]")
-# For each kind of test file: what comes before the tag in a title, and what skips a test.
+TAGS = r"(?P<tags>\[F\d+\.\d+-AC.*)"
+# For each kind of test file: the title of a test that starts with a tag, and what skips a test.
 KINDS = [
     (
         re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$"),
-        re.compile(r"^\s*((.*\b(test|it|describe)\b.*|\]\s*\))\(\s*)?['\"`]$"),
-        re.compile(r"\b(test|it|describe|suite)(\.\w+)*\.(skip|todo|skipIf|runIf|fixme|fails)\b|\bx(it|test|describe)\("),
+        re.compile(r"(?P<call>[\w.]+|\))\(\s*['\"`]" + TAGS),
+        re.compile(
+            r"\b(test|it|describe|suite)(\.\w+)*\.(skip|todo|skipIf|runIf|fixme|fails)\b|\bx(it|test|describe)\("
+            r"|\b(ctx|context|task)\.skip\("
+        ),
     ),
     (
         re.compile(r"(^|/)test_[^/]+\.py$"),
-        re.compile(r'^\s*"""$'),
-        re.compile(r"^\s*@(unittest|pytest\.mark)\.(skip|xfail|expectedFailure)|^\s*(raise unittest\.SkipTest|self\.skipTest)", re.M),
+        re.compile(r'^ *def test_\w+\(.*\n\s*"""' + TAGS, re.M),
+        re.compile(r"^\s*@([\w.]+\.)?(skip|skipIf|skipUnless|skipif|xfail|expectedFailure)\b|\.(SkipTest|skipTest|skip|importorskip)\(", re.M),
     ),
-    (re.compile(r"\.rs$"), re.compile(r"^\s*/// $"), re.compile(r"^\s*#\[ignore", re.M)),
-    (re.compile(r"(^|/)\.?maestro/.+\.ya?ml$"), re.compile(r"^\s*name: ['\"]$"), re.compile(r"(?!)")),
+    (
+        re.compile(r"\.rs$"),
+        re.compile(r"^\s*/// " + TAGS + r"(\n\s*(///|#\[(?!test\])).*)*\n\s*#\[test\]", re.M),
+        re.compile(r"^\s*#\[.*\bignore\b", re.M),
+    ),
+    (re.compile(r"(^|/)\.?maestro/.+\.ya?ml$"), re.compile(r"^name: ['\"]" + TAGS, re.M), re.compile(r"(?!)")),
 ]
+TEST_CALL_RE = re.compile(r"(^|[^\w.])(test|it|describe)(\.\w+)*$")
+JS_COMMENT_RE = re.compile(r"^\s*//.*$|^\s*/\*[\s\S]*?\*/", re.M)
 CHECKLISTS = "docs/qa/checklists/"
 CHECK_RE = re.compile(r"^\s*- \[( |x|X)\] ")
 # The same files as in tools/scripts/check-fixtures.ts.
@@ -55,24 +65,46 @@ FIXTURE_RE = re.compile(r"(^|/)(fixtures|__fixtures__)/|(^|/)fixtures\.[cm]?[jt]
 FIXTURE_BOX_RE = re.compile(r"^\s*- \[[xX]\] fixture inputs are synthetic and contain no owner or third-party data", re.M | re.I)
 
 
+def is_test_call(text: str, match: re.Match[str]) -> bool:
+    """Whether the title belongs to `test(` or to the second call of `test.each(...)(`."""
+    end = match.end("call")
+    if match["call"] == ")":
+        depth = 0
+        for end in range(end - 1, -1, -1):
+            depth += {")": 1, "(": -1}.get(text[end], 0)
+            if depth == 0:
+                break
+    return bool(TEST_CALL_RE.search(text[max(0, end - 80) : end]))
+
+
+def titles(path: str, text: str) -> list[str]:
+    """The titles with a tag, from the tag on. None of a file with a skipped test."""
+    for kind, title, skipped in KINDS:
+        if kind.search(path):
+            if skipped.search(text):
+                return []
+            is_js = title.groupindex.get("call") is not None
+            code = JS_COMMENT_RE.sub("", text) if is_js else text
+            return [m["tags"] for m in title.finditer(code) if not is_js or is_test_call(code, m)]
+    return []
+
+
 def tagged(files: dict[str, str]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     """The criteria with a test or a signed check, and those with a check that nobody signed; each with its files."""
     covered: dict[str, set[str]] = {}
     unsigned: dict[str, set[str]] = {}
+
+    def add(target: dict[str, set[str]], line: str, path: str) -> None:
+        for feature, number in TAG_RE.findall(line):
+            target.setdefault(f"{feature}-AC{number}", set()).add(path)
+
     for path, text in files.items():
-        title, skipped = next(((title, skipped) for kind, title, skipped in KINDS if kind.search(path)), (None, None))
-        if skipped and skipped.search(text):
-            continue
-        for line in text.splitlines():
-            first = TAG_RE.search(line)
-            if not first:
-                continue
-            check = CHECK_RE.match(line) if path.startswith(CHECKLISTS) else None
-            if not check and not (title and title.search(line[: first.start()])):
-                continue
-            target = unsigned if check and check[1] == " " else covered
-            for feature, number in TAG_RE.findall(line):
-                target.setdefault(f"{feature}-AC{number}", set()).add(path)
+        if path.startswith(CHECKLISTS):
+            for line in text.splitlines():
+                if check := CHECK_RE.match(line):
+                    add(unsigned if check[1] == " " else covered, line, path)
+        for title in titles(path, text):
+            add(covered, title, path)
     return covered, unsigned
 
 

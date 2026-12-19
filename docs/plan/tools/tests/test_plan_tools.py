@@ -237,20 +237,34 @@ class Coverage(unittest.TestCase):
     def test_titles(self) -> None:
         name = tag("F9.1-AC1")
         for path, text in {
-            "a.spec.ts": f"])('{name} %s', (a) => {{",
-            "b.test.tsx": f"test.each([1, 2])(\n  '{name} %s',\n",
+            "a.spec.ts": f"test.each([\n  ['f(x)'],\n])('{name} %s', (a) => {{",
+            "b.test.tsx": f"// SPDX\n/** A. */\ntest.each([1, 2])(\n  '{name} %s',\n",
             "c.test.ts": f"describe(`{name} all`, () => {{",
-            "test_d.py": f'    """{name} Docstring."""',
-            "src/lib.rs": f"    /// {name} Comment.\n    #[test]",
+            "test_d.py": f'    def test_a(self) -> None:\n        """{name} Docstring."""',
+            "src/lib.rs": f"    /// {name} Comment.\n    /// More.\n    #[test]",
             "apps/mobile/.maestro/e.yaml": f'name: "{name} flow"',
         }.items():
             self.assertEqual(ac.tagged({path: text})[0], {"F9.1-AC1": {path}}, path)
 
+    def test_other_text_is_not_a_title(self) -> None:
+        name = tag("F9.1-AC1")
+        for path, text in {
+            "a.test.ts": f"  // test('{name} x', () => {{",
+            "b.test.ts": f"/**\n * it('{name} x'\n */",
+            "c.test.ts": f"expect(test.title).toBe('{name} x');",
+            "d.test.ts": f"const t = [\n  '{name} x',\n];",
+            "e.test.ts": f"run(test.name)('{name} x');",
+            "test_f.py": f'def helper():\n    """{name} x"""',
+            "src/g.rs": f"/// {name} x\nfn main() {{}}\n#[test]",
+            "a.ts": f"test('{name} x', () => {{",
+        }.items():
+            self.assertEqual(ac.tagged({path: text}), ({}, {}), path)
+
     def test_a_file_with_a_skipped_test_covers_nothing(self) -> None:
         title = f"test('{tag('F9.1-AC1')} a', () => {{}});\n"
-        for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'"):
+        for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'", "ctx.skip()"):
             self.assertEqual(ac.tagged({"a.test.ts": title + skipped}), ({}, {}), skipped)
-        docstring = f'"""{tag("F9.1-AC1")} A."""\n'
+        docstring = f'def test_a():\n    """{tag("F9.1-AC1")} A."""\n'
         self.assertEqual(ac.tagged({"test_a.py": docstring + "    @unittest.skip('x')"}), ({}, {}))
         self.assertEqual(ac.tagged({"a.test.ts": title + "list.skip(1)"})[0], {"F9.1-AC1": {"a.test.ts"}})
 
