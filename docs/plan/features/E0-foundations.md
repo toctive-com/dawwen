@@ -88,7 +88,8 @@ one-command dev environment, ready for public AGPL contribution.
   vars. `.env.example` files are generated from the schemas; CI fails on drift. No real values ever.
 - Every source file carries `SPDX-License-Identifier: AGPL-3.0-only`; CI checks headers. Dependency licences are
   checked against an allow-list compatible with AGPL-3.0 (MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, AGPL, GPL-3.0,
-  OFL for fonts); PowerSync Open Edition (FSL, accepted by D-021) runs as a separate container, not a linked
+  OFL for fonts, and equally permissive ones such as 0BSD, Zlib and Unlicense; the lists are
+  `tools/scripts/check-licences.ts` for npm and `apps/desktop/src-tauri/deny.toml` for Rust); PowerSync Open Edition (FSL, accepted by D-021) runs as a separate container, not a linked
   dependency; its client SDK licence is checked like any other (verify).
 - `AI_FAKE=1` (default in dev and CI) swaps OpenRouter/STT/TTS with deterministic fakes from `packages/testing`
   that return fixture outputs keyed by input hash, including Arabic fixtures.
@@ -1119,7 +1120,7 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   on the ephemeral stack only (D-023); jobs join it as their tasks land: Android and iOS Maestro (iOS on macOS
   runners) with `T0.7-03` (M1), k6 with `T0.6-10` (M1), chaos with `T0.6-14` (M1), on-device core parity with
   `T0.7-22` (M1). In M0 the mobile shells are covered by the dev-build checklist (`T0.7-25`), not by Maestro. `security.yml` — CodeQL, gitleaks full
-  history, fixture PII detectors, licence allow-list, `cargo audit`, workflow linting. `evals.yml` — owned by 03-ai
+  history, fixture PII detectors, licence allow-list, `cargo-deny`, workflow linting. `evals.yml` — owned by 03-ai
   §6.5, within the **$15/month CI eval budget** (D-029: smoke eval on PRs, full eval manual/before releases and on
   model-default changes). **Eval overruns (D-083):** when a run would exceed the $15 budget, CI posts a one-click
   owner approval request; without approval the run defers to next month or runs a reduced eval. **Hotfixes (D-086)**
@@ -1321,7 +1322,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-12 | Store compliance: App Store privacy labels, Play Data safety, permission strings ar/en, in-app account deletion link (F0.10) | S | T0.10-05 | M7 |
 | T0.7-13 | Docs: `docs/release.md` (OTA vs store rules, Coolify deploy/rollback, desktop channels, unsigned install steps) | S | T0.7-05 | M0 |
 | T0.7-14 | `ac-coverage` job: AC milestone tags + `[F…-AC…]` test tags + `docs/qa/checklists/`, per-feature-per-milestone report, PR-template "synthetic fixtures" checkbox gate; registered as a **required** check only after the six AC tag passes have landed (AC 17) | M | T0.7-01, T0.1-13, T0.1-14, T0.1-15, T0.1-16, T0.1-17, T0.1-18 | M0 |
-| T0.7-15 | `security.yml`: CodeQL, gitleaks full history, fixture PII detectors (Egyptian phones, 14-digit IDs, emails), licence job, `cargo audit`, `actionlint` + `zizmor` (verify) | S | T0.7-01 | M0 |
+| T0.7-15 | `security.yml`: CodeQL, gitleaks full history, fixture PII detectors (Egyptian phones, 14-digit IDs, emails), licence job, `cargo-deny`, `actionlint` + `zizmor` (verify) | S | T0.7-01 | M0 |
 | T0.7-16 | `evals-paths-selftest`: the eval-trigger path globs match the files 03-ai §6.5 lists (fails on drift) | S | T0.7-01 | M0 |
 | T0.7-17 | Rollback drill script against the production synthetic tenant (deploy previous sha via Coolify API, health gate with the probe credential, report); run once for M0 exit | S | T0.7-05, T0.4-16 | M0 |
 | T0.7-18 | `nightly.yml` on the ephemeral CI stack only (D-023), M0 content: full web E2E, desktop smoke/E2E on 3 OSes (`T0.7-21`), pseudo-locale screenshots, dependency audit; one issue per failing area; flaky-test quarantine automation. Later jobs plug in when their tasks land: Maestro Android + iOS (`T0.7-03`), k6 load 10× single user (`T0.6-10`), chaos (`T0.6-14`), on-device core parity (`T0.7-22`), all M1 | M | T0.7-02, T0.7-21 | M0 |

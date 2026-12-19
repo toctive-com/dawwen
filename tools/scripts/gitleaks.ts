@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const VERSION = '8.30.1';
@@ -35,6 +36,28 @@ export function verifyChecksum(content: Uint8Array, sha256: string): void {
   }
 }
 
+/** Retries failed attempts, because a short network problem must not block a commit or a merge. */
+export async function retry<T>(
+  attempt: () => Promise<T>,
+  { attempts = 4, delayMs = 2_000 } = {},
+): Promise<T> {
+  for (let n = 1; ; n += 1) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (n >= attempts) throw error;
+      console.error(`Attempt ${n} of ${attempts} failed: ${String(error)}`);
+      await setTimeout(delayMs * n);
+    }
+  }
+}
+
+async function download(url: string): Promise<Uint8Array> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 async function install(): Promise<string> {
   const cache = join(root, 'node_modules/.cache/gitleaks');
   const target = join(cache, VERSION);
@@ -43,12 +66,9 @@ async function install(): Promise<string> {
 
   const { asset, sha256 } = releaseFor(process.platform, process.arch);
   console.error(`Downloading ${asset}`);
-  const response = await fetch(
-    `https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${asset}`,
-    { signal: AbortSignal.timeout(120_000) },
+  const archive = await retry(() =>
+    download(`https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${asset}`),
   );
-  if (!response.ok) throw new Error(`Could not download ${asset}: HTTP ${response.status}`);
-  const archive = new Uint8Array(await response.arrayBuffer());
   verifyChecksum(archive, sha256);
 
   // Unpack next to the target and rename, so an interrupted run never leaves half an install.

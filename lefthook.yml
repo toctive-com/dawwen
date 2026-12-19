@@ -8,6 +8,8 @@ pre-commit:
       run: pnpm exec tsx tools/scripts/gitleaks.ts --staged
     - name: files
       run: pnpm exec tsx tools/scripts/check-files.ts {staged_files}
+    - name: personal data in fixtures
+      run: pnpm exec tsx tools/scripts/check-fixtures.ts {staged_files}
     - name: format
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
