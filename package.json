@@ -42,6 +42,8 @@
     "check:files": "tsx tools/scripts/check-files.ts",
     "check:fixtures": "tsx tools/scripts/check-fixtures.ts",
     "check:licences": "tsx tools/scripts/check-licences.ts",
+    "api-client": "turbo run build --filter=@dawwen/api && tsx tools/scripts/api-client.ts",
+    "check:api-client": "pnpm api-client --check",
     "check:secrets": "tsx tools/scripts/gitleaks.ts",
     "i18n": "tsx tools/scripts/i18n.ts",
     "check:i18n": "tsx tools/scripts/i18n.ts --check",

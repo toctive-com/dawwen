@@ -49,6 +49,12 @@ test('the OpenAPI 3.1 document is generated from the zod DTOs', () => {
     properties: { status: { const: 'ok' } },
     required: ['status'],
   });
+  expect(document.paths['/healthz']?.get?.responses['default']).toMatchObject({
+    content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } },
+  });
+  expect(document.components?.schemas?.['Problem']).toMatchObject({
+    required: ['type', 'title', 'status', 'code'],
+  });
 });
 
 test('each request has one log line and an id, without its address', async () => {
@@ -74,6 +80,7 @@ test('each request has one log line and an id, without its address', async () =>
   expect(request_id).toMatch(/^[\da-f-]{36}$/);
   const lines = output.trim().split('\n');
   expect(lines).toHaveLength(1);
+  expect(unknown.json()).toMatchObject({ code: 'E_NOT_FOUND', request_id });
   expect(JSON.parse(lines[0] ?? '')).toMatchObject({
     msg: 'Request done',
     request_id,
