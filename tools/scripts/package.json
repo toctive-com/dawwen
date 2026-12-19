@@ -15,6 +15,7 @@
     "@dawwen/config": "workspace:*"
   },
   "dependencies": {
+    "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
     "@formatjs/icu-messageformat-parser": "catalog:",
     "zod": "catalog:"

@@ -707,6 +707,9 @@ importers:
       pg-boss:
         specifier: 'catalog:'
         version: 12.41.0(@opentelemetry/api@1.10.0)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
@@ -813,6 +816,9 @@ importers:
 
   tools/scripts:
     dependencies:
+      '@dawwen/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@dawwen/db':
         specifier: workspace:*
         version: link:../../packages/db

@@ -1,0 +1,50 @@
+# Commands
+
+Every change of data is a command in `packages/core`: from a screen, the assistant, the pipeline or an integration.
+The same code runs on the device, for an instant and offline change, and again on the server, which decides
+([02-architecture](plan/02-architecture.md) §3.4).
+
+## Add a command
+
+```ts
+export const renameTag = defineCommand({
+  name: 'tags.rename',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({ id: z.uuid(), name: z.string().min(1) }),
+  touches: { tags: ['name'] },
+  run: async ({ update }, { id, name }) => {
+    await update('tags', id, { name });
+  },
+});
+```
+
+1. Add it to `COMMANDS` in `commands/registry.ts`.
+2. If somebody needs it offline, set `clientCallable` and add it to `commands/offline-inventory.ts` with its task. If
+   not, leave it online-only. `pnpm check:commands` compares the two lists and the plan.
+3. Test it, and test what it refuses.
+
+Rules for `run`:
+
+- Write only through `insert` and `update`, and only columns in `touches`. `update` skips values that stay the same.
+- Every id of a new row comes from `args`. An id made inside `run` would differ between the device and the server.
+- Use the `now` of the context, never the clock.
+- Read a row with `lock` when the decision depends on it, so that it cannot change in between.
+- Use `instantSchema` for a moment in `args`. The server refuses to store any other form.
+- Refuse with a `CommandError`. It names fields, never values: errors reach the logs.
+- The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
+  arguments only; anything else needs a new `v`.
+
+## Run a command
+
+- **Device:** `issueCommand()` changes the local data, queues the command for upload and keeps the old values for undo.
+  All of it belongs in one local transaction.
+- **Server:** `runCommand(tx, command, args, { session, origin, … })` of `@dawwen/db`, inside
+  `withTenant(session, …)`. It writes one row in `action_groups` and one in `action_log` for each change, in the same
+  transaction. `origin` says who did it; take it from the session or the job, never from the request.
+- **Uploads** go through `resolveUpload()` first. It refuses unknown commands, commands of the server and columns that
+  devices may not set.
+
+A failed command must be rolled back by its caller: with the transaction, or with a savepoint in a batch.
+
+Values are JSON on every platform. A moment is text such as `2026-12-19T10:00:00.000Z`, and a day is `2026-12-19`.

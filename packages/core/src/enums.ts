@@ -35,6 +35,9 @@ export const addressGenderSchema = z.enum(['m', 'f']);
 
 export const workspaceKindSchema = z.enum(['business', 'personal']);
 
+/** Who caused a group of changes (§2.9). Set by the server. */
+export const actionSourceSchema = z.enum(['ui', 'agent', 'pipeline', 'whatsapp', 'system']);
+
 export const securityOutcomeSchema = z.enum(['success', 'failure', 'blocked']);
 export const securityEventKindSchema = z.enum([
   'auth.sign_in',

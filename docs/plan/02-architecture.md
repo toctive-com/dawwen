@@ -523,7 +523,8 @@ Epic headers that carry their own "naming reconciliation" notes (E2, E3) should 
 Each group is a `jsonb` column validated by a zod schema in `core/settings/<group>.ts` with a `v` field for
 migrations-in-code (old versions upgraded on read, rewritten on next update). `settings.update {group, patch}` is the
 only writer; it merges per field on the server (so two devices editing different fields of a group both win) and
-rejects unknown fields (the zod schema is the field-level allow-list). Scalar columns: `locale`, `timezone`,
+rejects unknown fields (the zod schema is the field-level allow-list). The group name of the scalar
+columns in this command is `general`. Scalar columns: `locale`, `timezone`,
 `numerals`, `theme`, `location_city`, `location_lat`, `location_lng`, `religious_features_enabled`, `address_gender`
 (`m`/`f`/NULL, optional, D-101, §2.2; proposed by E0 F0.3/F0.9, merged round 3).
 

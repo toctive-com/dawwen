@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { z } from 'zod';
+import type { Json, Row } from './repo.js';
+
+/** The tables that a command may write, with the columns. */
+export type Touches = Readonly<Record<string, readonly string[]>>;
+
+type Columns<T extends Touches, Table extends keyof T> = {
+  [Column in T[Table][number]]?: Json | undefined;
+};
+
+export interface Session {
+  tenantId: string;
+  userId: string;
+}
+
+/** What a command can do. It can read every table, and write only what it declared. */
+export interface CommandContext<T extends Touches = Touches> {
+  session: Session;
+  /** ISO 8601 text in UTC. */
+  now: string;
+  get: (table: string, id: string) => Promise<Row | undefined>;
+  /** Like `get`, for a row that the command changes or bases a decision on. */
+  lock: (table: string, id: string) => Promise<Row | undefined>;
+  find: (table: string, where: Row) => Promise<Row[]>;
+  insert: <Table extends keyof T & string>(
+    table: Table,
+    row: Columns<T, Table> & { id: string },
+  ) => Promise<void>;
+  /** Writes only the columns that differ, so edits of other columns on other devices survive (§3.4 rule 2). */
+  update: <Table extends keyof T & string>(
+    table: Table,
+    id: string,
+    patch: Columns<T, Table>,
+  ) => Promise<void>;
+}
+
+export interface Command<
+  Name extends string = string,
+  Args extends z.ZodType = z.ZodType,
+  T extends Touches = Touches,
+> {
+  /** `family.action`. Never renamed: old apps upload it (§3.4 rule 15). */
+  name: Name;
+  /** Version of the arguments. Goes up only for a breaking change. */
+  v: number;
+  /**
+   * A strict object. It contains the id of every row that the command creates, because the server runs the command again
+   * and must make the same rows.
+   */
+  args: Args;
+  touches: T;
+  /** Runs offline on devices. Must be in `offline-inventory.ts` (§3.4.1). */
+  clientCallable: boolean;
+  run: (context: CommandContext<T>, args: z.output<Args>) => Promise<void>;
+}
+
+/** A command of any type, for lists. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the arguments of `run` differ per command
+export type AnyCommand = Command<string, any, any>;
+
+/** Only the server writes the history (§3.4 rule 13). */
+export const HISTORY_TABLES = ['action_groups', 'action_log'];
+/** Filled by the Repo. */
+const STAMPED = ['id', 'tenant_id', 'created_by', 'created_at', 'updated_at'];
+const NAME = /^[a-z][a-z_]*\.[a-z][A-Za-z_]*$/;
+
+/** The one way to change data: for the screens, the agent, the pipeline and the integrations. */
+export function defineCommand<
+  const Name extends string,
+  Args extends z.ZodType,
+  const T extends Touches,
+>(command: Command<Name, Args, T>): Command<Name, Args, T> {
+  const fail = (problem: string) => {
+    throw new TypeError(`Command ${command.name}: ${problem}`);
+  };
+  if (!NAME.test(command.name)) fail('the name is not of the form family.action');
+  if (!Number.isInteger(command.v) || command.v < 1) fail('v is not a positive integer');
+  for (const [table, columns] of Object.entries(command.touches)) {
+    if (HISTORY_TABLES.includes(table)) fail(`only the server writes ${table}`);
+    const stamped = columns.find((column) => STAMPED.includes(column));
+    if (stamped) fail(`the Repo fills ${table}.${stamped}`);
+  }
+  return Object.freeze(command);
+}

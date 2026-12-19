@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+export interface OfflineCommand {
+  name: string;
+  v: number;
+  /** The first milestone that ships it: the one of its task. */
+  milestone: `M${number}`;
+  task: string;
+}
+
+/**
+ * Every command that runs offline (02-architecture §3.4.1). Each one costs a second implementation of its reads and
+ * writes, tests on both, and support for old apps. So commands are online-only unless somebody needs them offline.
+ * `pnpm check:commands` compares this list with the commands and the plan.
+ */
+export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
+  { name: 'settings.update', v: 1, milestone: 'M0', task: 'T0.5-17' },
+];
