@@ -19,7 +19,17 @@ log.error('Stage failed', { stage: 'transcribe', error });
   but words in Latin letters are not recognised.
 - Every line has `trace_id`, `span_id` and the fields of the request or job around it. Do not repeat them.
 
+- A number of ten digits or more is removed too: it could be a phone number.
+- `logCrashes(log)` in `main.ts` logs an error that nothing caught, without its message, and ends the process. The
+  container then starts again.
+
 Add a field to `FIELDS` only when its value can never be something a user said, wrote or received.
+
+## Testing it
+
+`PRIVATE_TEXTS` in `packages/testing` has made-up Arabic, Franco and English notes, phone numbers, a national id and an
+email address. Send them through new code and expect `findPrivateTexts(output)` to be empty, as
+`apps/api/src/private-texts.test.ts` does for every part of a request.
 
 ## Spans
 

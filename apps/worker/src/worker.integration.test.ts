@@ -7,6 +7,7 @@ import {
   withJobSpan,
   withProviderSpan,
   withSpan,
+  withStageSpan,
   withTraceparent,
 } from '@dawwen/observability';
 import { NestFactory } from '@nestjs/core';
@@ -15,6 +16,8 @@ import {
   InMemoryMetricExporter,
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
+import { findPrivateTexts, PRIVATE_TEXTS } from '@dawwen/testing';
+import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -128,5 +131,60 @@ test('one trace runs from the request through the queue to the provider', async 
     provider: 'fake',
   });
   await worker.close();
+  await stopTelemetry();
+}, 30_000);
+
+test('[F0.8-AC2] a run on a note with personal data leaves nothing of it in logs and traces', async () => {
+  const exporter = new InMemorySpanExporter();
+  const stopTelemetry = startTelemetry({
+    service: 'worker',
+    environment: 'development',
+    exporter,
+  });
+  const { ownerUrl, appUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
+  const worker = await createWorker(appUrl);
+  const boss = worker.get(PgBoss);
+  await boss.createQueue('capture.process', { retryLimit: 0 });
+  output = '';
+
+  const transcript = Object.values(PRIVATE_TEXTS).join(' ');
+  const id = await boss.send('capture.process', { capture_id: 'c1', transcript });
+  await boss.work<{ transcript: string }>(
+    'capture.process',
+    { pollingIntervalSeconds: 0.5 },
+    async ([job]) => {
+      if (!job) return;
+      await withJobSpan('capture.process', job, async () => {
+        try {
+          await withStageSpan('extract', {}, () =>
+            withProviderSpan({ provider: 'fake' }, async () => {
+              // The database repeats the text in its message.
+              await boss.getDb().executeSql('SELECT $1::int', [job.data.transcript]);
+            }),
+          );
+        } catch (error) {
+          log.error('Stage failed', { stage: 'extract', error });
+          throw error;
+        }
+      });
+    },
+  );
+  await expect
+    .poll(async () => (await boss.findJobs('capture.process', { id: id ?? '' }))[0]?.state, {
+      timeout: 10_000,
+    })
+    .toBe('failed');
+  await worker.close();
+
+  expect(output).toContain('"code":"22P02"');
+  const spans = exporter
+    .getFinishedSpans()
+    .map(({ name, attributes, events, status }) => ({ name, attributes, events, status }));
+  // The job library adds spans of its own, which are checked too.
+  expect(spans.map(({ name }) => name)).toEqual(
+    expect.arrayContaining(['call fake', 'stage extract', 'job capture.process']),
+  );
+  expect(findPrivateTexts(output + JSON.stringify(spans))).toEqual([]);
   await stopTelemetry();
 }, 30_000);

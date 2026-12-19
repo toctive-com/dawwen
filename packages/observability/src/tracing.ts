@@ -21,7 +21,7 @@ import {
   type SpanProcessor,
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
-import { type Fields, safeError, safeFields } from './fields.js';
+import { type Fields, safeError, safeFields, scrubText } from './fields.js';
 import { withLogFields } from './logger.js';
 import { measure, type Outcome } from './metrics.js';
 
@@ -71,6 +71,7 @@ function safeExporter(exporter: SpanExporter): SpanExporter {
 
 function safeSpan(span: ReadableSpan): ReadableSpan {
   return Object.create(span, {
+    name: { value: scrubText(span.name), enumerable: true },
     attributes: { value: safeFields(span.attributes), enumerable: true },
     events: { value: [], enumerable: true },
     status: { value: { code: span.status.code }, enumerable: true },

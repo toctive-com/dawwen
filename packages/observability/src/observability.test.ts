@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
+import { findPrivateTexts, PRIVATE_TEXTS } from '@dawwen/testing';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   createLogger,
   type Fields,
+  logCrashes,
   measure,
   nestLogger,
   safeError,
@@ -40,19 +43,9 @@ beforeEach(() => {
   stop = startTelemetry({ service: 'test', environment: 'test', exporter });
 });
 
-// Made-up words and numbers of every kind that a note can contain.
-const PRIVATE = [
-  'كلّم المورد بكرة الصبح',
-  'kallem el mowared bokra el sobh',
-  'call Mona about the contract',
-  '01012345678',
-  '+20 101 234 5678',
-  '٠١٠١٢٣٤٥٦٧٨',
-  '29001011234567',
-  'mona@example.com',
-];
+const PRIVATE = Object.entries(PRIVATE_TEXTS);
 
-test.each(PRIVATE)('no field can carry "%s"', (text) => {
+test.each(PRIVATE)('no field can carry the %s text', (_name, text) => {
   const fields = { code: text, queue: text, title: text, transcript: text } as Fields;
   log.info('Saved', fields);
   withLogFields(fields, () => log.error('Failed', { error: new Error(text, { cause: text }) }));
@@ -64,11 +57,11 @@ test.each(PRIVATE)('no field can carry "%s"', (text) => {
   const changed = new Error(forged);
   changed.message = 'y';
   log.error('Failed', { error: changed });
-  expect(output).not.toContain(text);
+  expect(findPrivateTexts(output)).toEqual([]);
   expect(lines()).toHaveLength(7);
 });
 
-test.each(PRIVATE)('no span can carry "%s"', async (text) => {
+test.each(PRIVATE)('no span can carry the %s text', async (_name, text) => {
   await expect(
     withSpan('work', { code: text, title: text } as Fields, (span) => {
       span.setAttribute('db.statement', text);
@@ -79,9 +72,8 @@ test.each(PRIVATE)('no span can carry "%s"', async (text) => {
   ).rejects.toThrow();
   const [span] = exporter.getFinishedSpans();
   expect(span?.status).toEqual({ code: 2 });
-  expect(JSON.stringify([span?.name, span?.attributes, span?.events, span?.status])).not.toContain(
-    text,
-  );
+  const sent = JSON.stringify([span?.name, span?.attributes, span?.events, span?.status]);
+  expect(findPrivateTexts(sent)).toEqual([]);
 });
 
 test('keeps ids, codes, routes and numbers', () => {
@@ -93,6 +85,34 @@ test('keeps ids, codes, routes and numbers', () => {
     duration_ms: 12,
   };
   expect(safeFields({ ...fields, count: undefined })).toEqual(fields);
+});
+
+test('a phone number or a national id is not a number to log', () => {
+  const fields = { count: 1012345678, duration_ms: 29001011234567, status: 200, attempt: NaN };
+  expect(safeFields(fields)).toEqual({
+    count: '[removed]',
+    duration_ms: '[removed]',
+    status: 200,
+    attempt: '[removed]',
+  });
+});
+
+test('a span name cannot carry a number, an email or Arabic text', async () => {
+  const { arabic, phone, email } = PRIVATE_TEXTS;
+  await withSpan(`GET /v1/${phone}/${email}/${arabic}`, {}, () => Promise.resolve());
+  expect(findPrivateTexts(exporter.getFinishedSpans()[0]?.name ?? '')).toEqual([]);
+});
+
+test.each(PRIVATE)('a crash does not print the %s text', (_name, text) => {
+  const codes: number[] = [];
+  const target = Object.assign(new EventEmitter(), { exit: (code: number) => codes.push(code) });
+  logCrashes(log, target);
+  target.emit('uncaughtException', new RangeError(text, { cause: new Error(text) }));
+  expect(lines()).toMatchObject([
+    { level: 'error', msg: 'Crashed', error: { type: 'RangeError' } },
+  ]);
+  expect(codes).toEqual([1]);
+  expect(findPrivateTexts(output)).toEqual([]);
 });
 
 test('masks personal data in the messages of libraries', () => {

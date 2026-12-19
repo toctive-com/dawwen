@@ -28,8 +28,10 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
+    "@dawwen/testing": "workspace:*",
     "@nestjs/cli": "catalog:",
     "@nestjs/testing": "catalog:",
-    "@opentelemetry/sdk-metrics": "catalog:"
+    "@opentelemetry/sdk-metrics": "catalog:",
+    "@opentelemetry/sdk-trace": "catalog:"
   }
 }
