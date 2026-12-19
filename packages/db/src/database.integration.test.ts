@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { SYSTEM_TENANT_ID } from '@dawwen/core';
+import { testId } from '@dawwen/testing';
+import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { eq, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import {
+  type AuthDatabase,
+  createAuthDatabase,
+  createDatabase,
+  type Database,
+  DatabaseError,
+} from './database.js';
+import { migrate } from './migrate.js';
+import {
+  auth_identities,
+  auth_passkeys,
+  auth_sessions,
+  auth_verifications,
+  devices,
+  idempotency_keys,
+  security_events,
+  tenant_secrets,
+  tenants,
+  user_settings,
+  users,
+  workspaces,
+} from './schema/index.js';
+
+const [A, B] = [testId(1), testId(2)];
+const tables = {
+  tenants,
+  users,
+  devices,
+  auth_sessions,
+  auth_passkeys,
+  auth_identities,
+  auth_verifications,
+  user_settings,
+  idempotency_keys,
+  tenant_secrets,
+  security_events,
+  workspaces,
+};
+
+let postgres: TestPostgres;
+let owner: pg.Client;
+let app: Database;
+let auth: AuthDatabase;
+let ops: Database;
+let appUrl: string;
+
+beforeAll(async () => {
+  postgres = await startPostgres();
+  const urls = await postgres.createDatabase();
+  appUrl = urls.appUrl;
+  await migrate(urls.ownerUrl);
+  owner = new pg.Client({ connectionString: urls.ownerUrl });
+  await owner.connect();
+  for (const [n, tenant_id] of [A, B].entries()) await addTenant(n, tenant_id);
+  // One connection, so each transaction gets the connection of the one before it.
+  const options = { max: 1, onError: () => undefined };
+  app = createDatabase(urls.appUrl, options);
+  auth = createAuthDatabase(urls.authUrl, options);
+  ops = createDatabase(urls.opsUrl, options);
+}, 120_000);
+afterAll(async () => {
+  await Promise.all([app.close(), auth.close(), ops.close(), owner.end()]);
+  await postgres.stop();
+});
+
+/** One row in every table, as the owner of the tables, who is not subject to the policies. */
+async function addTenant(n: number, tenant_id: string): Promise<void> {
+  const db = drizzle(owner);
+  const id = testId(100 + n);
+  const user_id = id;
+  const bytes = Buffer.from([n]);
+  const later = new Date('2030-01-01T00:00:00Z');
+  await db.insert(tenants).values({ id: tenant_id, name: `${n}` });
+  await db.insert(users).values({
+    id,
+    tenant_id,
+    email: 'mona@example.com',
+    display_name: 'منى',
+    locale: 'ar',
+    timezone: 'Africa/Cairo',
+    role: 'owner',
+  });
+  await db
+    .insert(devices)
+    .values({ id, tenant_id, user_id, platform: 'ios', form_factor: 'phone', locale: 'ar' });
+  await db.insert(auth_sessions).values({
+    id,
+    tenant_id,
+    user_id,
+    device_id: id,
+    refresh_token_hash: bytes,
+    expires_at: later,
+  });
+  await db
+    .insert(auth_passkeys)
+    .values({ id, tenant_id, user_id, credential_id: bytes, public_key: bytes });
+  await db
+    .insert(auth_identities)
+    .values({ id, tenant_id, user_id, provider: 'google', provider_subject: `subject-${n}` });
+  await db.insert(auth_verifications).values({
+    id,
+    tenant_id,
+    email: 'mona@example.com',
+    purpose: 'magic_link',
+    token_hash: bytes,
+    expires_at: later,
+  });
+  await db
+    .insert(user_settings)
+    .values({ id, tenant_id, user_id, locale: 'ar', timezone: 'Africa/Cairo' });
+  await db
+    .insert(idempotency_keys)
+    .values({ tenant_id, key: 'k', route: 'r', request_hash: bytes });
+  await db
+    .insert(tenant_secrets)
+    .values({ id, tenant_id, kind: 'smtp', ciphertext: bytes, dek_wrapped: bytes, key_version: 1 });
+  await db
+    .insert(security_events)
+    .values({ id, tenant_id, kind: 'auth.sign_in', outcome: 'success' });
+  await db.insert(workspaces).values({
+    id,
+    tenant_id,
+    name: 'مطعم',
+    kind: 'business',
+    sort_key: 'a0',
+    created_by: { kind: 'system' },
+  });
+}
+
+const DENIED = '42501';
+
+test.each(Object.entries(tables))(
+  '%s: no role reads, changes or deletes a row of another tenant',
+  async (name, table) => {
+    const tenant = sql.identifier(name === 'tenants' ? 'id' : 'tenant_id');
+    const target = sql.identifier(name);
+    const outcomes: string[] = [];
+    for (const db of [app, auth, ops]) {
+      const attempts = [
+        sql`SELECT ${tenant} AS tenant FROM ${target}`,
+        sql`UPDATE ${target} SET ${tenant} = ${tenant} WHERE ${tenant} = ${B} RETURNING ${tenant} AS tenant`,
+        sql`DELETE FROM ${target} WHERE ${tenant} = ${B} RETURNING ${tenant} AS tenant`,
+      ];
+      for (const [n, attempt] of attempts.entries()) {
+        const result = await db
+          .withTenant({ tenantId: A }, (tx) => tx.execute<{ tenant: string }>(attempt))
+          .catch((error: unknown) => error);
+        if (result instanceof DatabaseError) {
+          expect(result.code).toBe(DENIED);
+          outcomes.push('denied');
+        } else {
+          const { rows } = result as { rows: { tenant: string }[] };
+          expect(rows).toEqual(n === 0 ? [{ tenant: A }] : []);
+          outcomes.push('filtered');
+        }
+      }
+    }
+    // At least one role can use the table, so the test did not only see refusals.
+    expect(outcomes).toContain('filtered');
+    const { rowCount } = await owner.query(
+      `SELECT FROM ${name} WHERE ${name === 'tenants' ? 'id' : 'tenant_id'} = $1`,
+      [B],
+    );
+    expect(rowCount).toBe(1);
+    expect(table).toBeDefined();
+  },
+);
+
+const workspace = {
+  name: 'شركة',
+  kind: 'business',
+  sort_key: 'a1',
+  created_by: { kind: 'system' },
+} as const;
+
+test('a row cannot be added to another tenant, or moved to it', async () => {
+  await expect(
+    app.withTenant({ tenantId: A }, (tx) =>
+      tx.insert(workspaces).values({ ...workspace, id: testId(200), tenant_id: B }),
+    ),
+  ).rejects.toMatchObject({ code: DENIED });
+  await expect(
+    app.withTenant({ tenantId: A }, (tx) => tx.update(workspaces).set({ tenant_id: B })),
+  ).rejects.toMatchObject({ code: DENIED });
+});
+
+test('a failed transaction writes nothing', async () => {
+  await expect(
+    app.withTenant({ tenantId: A }, async (tx) => {
+      await tx.insert(workspaces).values({ ...workspace, id: testId(201), tenant_id: A });
+      throw new Error('stop');
+    }),
+  ).rejects.toThrow('stop');
+  expect(await app.withTenant({ tenantId: A }, (tx) => tx.select().from(workspaces))).toHaveLength(
+    1,
+  );
+});
+
+test('without a tenant, a query fails, also on a connection that had one', async () => {
+  const client = new pg.Client({ connectionString: appUrl });
+  await client.connect();
+  try {
+    await expect(client.query('SELECT * FROM workspaces')).rejects.toThrow(/app\.tenant_id/);
+    await client.query('BEGIN');
+    await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [A]);
+    expect((await client.query('SELECT * FROM workspaces')).rowCount).toBe(1);
+    await client.query('COMMIT');
+    await expect(client.query('SELECT * FROM workspaces')).rejects.toThrow(/uuid/);
+    expect((await client.query('SELECT * FROM users')).rowCount).toBe(0);
+  } finally {
+    await client.end();
+  }
+});
+
+test('the scope is checked before the database sees it', async () => {
+  const work = () => Promise.resolve('ran');
+  await expect(app.withTenant({ tenantId: '' }, work)).rejects.toThrow('tenantId is not a UUID');
+  await expect(app.withTenant({ tenantId: A, userId: 'x' }, work)).rejects.toThrow('userId');
+  await expect(app.withTenant({ tenantId: A, userId: testId(100) }, work)).resolves.toBe('ran');
+});
+
+test('parallel work for two tenants does not mix', async () => {
+  const shared = createDatabase(appUrl, { max: 3, onError: () => undefined });
+  try {
+    const seen = await Promise.all(
+      Array.from({ length: 60 }, async (_, n) => {
+        const tenantId = n % 2 ? A : B;
+        const rows = await shared.withTenant({ tenantId }, (tx) =>
+          tx.select({ tenant: workspaces.tenant_id }).from(workspaces),
+        );
+        return rows.length === 1 && rows[0]?.tenant === tenantId;
+      }),
+    );
+    expect(seen.every(Boolean)).toBe(true);
+  } finally {
+    await shared.close();
+  }
+});
+
+test('sign-in finds the users of an email, and nothing else', async () => {
+  const find = (key: string) =>
+    auth.withLookup(key, (tx) => tx.select({ tenant: users.tenant_id }).from(users));
+  expect((await find('MONA@example.com')).map(({ tenant }) => tenant).sort()).toEqual([A, B]);
+  expect(await find('other@example.com')).toEqual([]);
+  expect(await find('')).toEqual([]);
+  expect(await find('%')).toEqual([]);
+});
+
+test('sign-in finds passkeys, external accounts and emailed links by their key', async () => {
+  const count = (key: string, table: typeof auth_passkeys | typeof auth_identities) =>
+    auth.withLookup(key, (tx) => tx.$count(table));
+  expect(await count('01', auth_passkeys)).toBe(1);
+  expect(await count('02', auth_passkeys)).toBe(0);
+  expect(await count('subject-1', auth_identities)).toBe(1);
+  expect(await count('subject', auth_identities)).toBe(0);
+  expect(await auth.withLookup('00', (tx) => tx.$count(auth_verifications))).toBe(1);
+});
+
+test('a lookup cannot write, and cannot read tables with a tenant only', async () => {
+  await expect(
+    auth.withLookup('mona@example.com', (tx) => tx.update(users).set({ display_name: 'x' })),
+  ).rejects.toMatchObject({ code: '25006' });
+  await expect(
+    auth.withLookup('mona@example.com', (tx) => tx.select().from(devices)),
+  ).rejects.toBeInstanceOf(DatabaseError);
+});
+
+test('the main application role has no access to sign-in data', async () => {
+  for (const table of [auth_sessions, auth_passkeys, auth_identities, auth_verifications]) {
+    await expect(app.withTenant({ tenantId: A }, (tx) => tx.$count(table))).rejects.toMatchObject({
+      code: DENIED,
+    });
+  }
+});
+
+test('the audit trail can only grow, except for retention', async () => {
+  const change = (tx: Parameters<Parameters<Database['withTenant']>[1]>[0]) =>
+    tx.update(security_events).set({ outcome: 'failure' });
+  await expect(app.withTenant({ tenantId: A }, change)).rejects.toMatchObject({ code: DENIED });
+  await expect(ops.withTenant({ tenantId: A }, change)).rejects.toMatchObject({ code: DENIED });
+  await expect(
+    app.withTenant({ tenantId: A }, (tx) => tx.delete(security_events)),
+  ).rejects.toMatchObject({ code: DENIED });
+  // A failed sign-in with an unknown email belongs to no tenant.
+  await auth.withTenant({ tenantId: SYSTEM_TENANT_ID }, (tx) =>
+    tx.insert(security_events).values({
+      id: testId(210),
+      tenant_id: SYSTEM_TENANT_ID,
+      kind: 'auth.sign_in_failed',
+      outcome: 'failure',
+    }),
+  );
+});
+
+test('an error names the constraint, not what the user wrote', async () => {
+  const error = await app
+    .withTenant({ tenantId: A }, (tx) =>
+      tx.insert(workspaces).values({ ...workspace, id: testId(202), tenant_id: A, name: 'مطعم' }),
+    )
+    .catch((reason: unknown) => reason);
+  expect(error).toBeInstanceOf(DatabaseError);
+  expect(error).toMatchObject({ code: '23505', constraint: 'workspaces_tenant_id_name_key' });
+  expect(JSON.stringify([String(error), error, (error as Error).stack])).not.toContain('مطعم');
+  expect((error as Error).cause).toBeUndefined();
+});
+
+test('policies can use the indexes', async () => {
+  await app.withTenant({ tenantId: A }, async (tx) => {
+    await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+    const { rows } = await tx.execute<{ 'QUERY PLAN': string }>(
+      sql`EXPLAIN ${tx
+        .select()
+        .from(devices)
+        .where(eq(devices.user_id, testId(100)))
+        .getSQL()}`,
+    );
+    expect(rows.map((row) => row['QUERY PLAN']).join('\n')).toMatch(/Index Cond:.*tenant_id = /);
+  });
+});
+
+test('a connection that dies during a transaction fails its query only', async () => {
+  await expect(
+    app.withTenant({ tenantId: A }, (tx) =>
+      tx.execute(sql`SELECT pg_terminate_backend(pg_backend_pid())`),
+    ),
+  ).rejects.toBeInstanceOf(DatabaseError);
+  expect(await app.withTenant({ tenantId: A }, (tx) => tx.$count(workspaces))).toBe(1);
+});

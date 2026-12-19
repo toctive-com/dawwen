@@ -15,6 +15,13 @@
       "when": 1797646525588,
       "tag": "0001_updated-at-and-system-tenant",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797648482347,
+      "tag": "0002_row-level-security",
+      "breakpoints": true
     }
   ]
 }

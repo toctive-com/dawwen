@@ -162,12 +162,12 @@ phones (D-017), so the tablet legs run on simulators/emulators and are not physi
 | Ordering | `sort_key text` fractional index (no renumbering on reorder → no sync conflicts). |
 | Text search | `search_norm tsvector GENERATED` over Arabic-normalized text (alef/yaa/taa-marbuta folding, tatweel and harakat stripped, Franco digits mapped) + `pg_trgm` GIN on `title`. Normalizer is a SQL function mirrored by `core/text/normalizeArabic` (SPIKE-08). |
 | Naming | snake_case, plural tables, `<thing>_id` FKs, all FKs include `tenant_id` in a composite FK `(tenant_id, x_id)` so cross-tenant references are impossible. One name per concept: the naming resolutions in §2.14.1 are binding for every plan file. |
-| Registry | Every table has one entry in `packages/db/registry.ts`: sync direction, bucket, owner column and window rule (§2.13), merge policy (§3.4 rule 11), RLS variant (`tenant` default / `system_readable` / `auth_lookup`; plus a `routing_lookup` key list where a pre-tenant lookup is allowed, §2.1.1), retention row and content columns with their knob (§9.4), workspace scope (§9.4), data-subject class (§9.6), free-text taint fields (§9.3 rule 2a). Codegen and `db:lint` read it; a table without an entry fails CI. |
+| Registry | Every table has one entry in `packages/db/src/registry.ts`: sync direction, bucket, owner column and window rule (§2.13), merge policy (§3.4 rule 11), RLS variant (`tenant` default / `system_readable` / `auth_lookup`; plus a `routing_lookup` key list where a pre-tenant lookup is allowed, §2.1.1), retention row and content columns with their knob (§9.4), workspace scope (§9.4), data-subject class (§9.6), free-text taint fields (§9.3 rule 2a). Codegen and `db:lint` read it; a table without an entry fails CI. |
 
 #### 2.1.1 `db:lint` exemption registry
 
 `db:lint` fails on any table without `tenant_id` + RLS policy unless it is listed in
-`packages/db/lint/exemptions.ts`. Each entry has a reason and a reviewer; the file is in CODEOWNERS (owner review
+`packages/db/src/lint/exemptions.ts`. Each entry has a reason and a reviewer; the file is in CODEOWNERS (owner review
 required), and an entry may never cover a table that stores user content.
 
 | Object | Why exempt | Compensating control |
@@ -400,7 +400,7 @@ Column sets follow 03-ai §1.4 (its proposal is adopted); table names follow §2
 ### 2.13 What syncs to devices (sync scope registry)
 
 This table is the **single source** for the PowerSync sync config, the generated client SQLite schema and the server
-command executor's table guards. It is encoded in `packages/db/registry.ts`; T0.5-04 generates all three from it and
+command executor's table guards. It is encoded in `packages/db/src/registry.ts`; T0.5-04 generates all three from it and
 CI fails on drift. A table absent from this list does not exist on devices.
 
 Direction: **both** = synced down; local `core` commands may write it optimistically and upload the *command*
@@ -671,7 +671,7 @@ column changes go through §2.14.4.
 - **New proposals:** an epic adds a row to "Pending proposals" below with the owning task; the 02 owner merges it
   into §2.2–§2.13 and §2.14.3 before the task starts. Epic text then references the section, never a private
   column list.
-- **Task T0.5-17 (E0): schema registry merge** — create `packages/db/registry.ts` (incl. bucket, owner column,
+- **Task T0.5-17 (E0): schema registry merge** — create `packages/db/src/registry.ts` (incl. bucket, owner column,
   window rule, `routing_lookup` keys and taint fields per table), `core/settings/*` group schemas, the full enum sets
   above, and the CI check that every Drizzle table has a registry entry and every registry entry is referenced by
   §2.13. **Size M** (not S): about 125 tables of registry entries plus every settings-group schema, the enum sets and
@@ -786,7 +786,7 @@ Shape:
   independent bound and degradation order (§8.2 "Archive-failure policy"); the two limits are budgeted together
   (§8.2, with the object-store quota of §8.1) so neither can fill the volume.
 - Sync config (Sync Streams / sync rules, key name to verify) in `infra/powersync/`, generated from the table
-  registry (§2.13, `packages/db/registry.ts`) so a synced table cannot be added without a stream entry. Column
+  registry (§2.13, `packages/db/src/registry.ts`) so a synced table cannot be added without a stream entry. Column
   projections (e.g. `memory_facts`, `whatsapp_contacts`, `transcripts`) need sync-rule column selection (verify in
   SPIKE-02; fallback: a server-maintained projection table). Stream filters use only the row's own columns
   (`tenant_id`, `user_id`, `in_window`, status columns) and JWT claims: no joins to a parent and no `now()`.
@@ -862,7 +862,7 @@ The server executor (`sync/server/apply.ts`) runs each batch in one transaction 
    telemetry (SPIKE-01 measures).
 10. **Idempotent upload.** Each command carries its id; the executor is replay-safe (stored outcome in
     `sync_commands`), so a crash between commit and ack is harmless.
-11. **Natural keys declare a merge policy** in the table registry (`packages/db/registry.ts`), used by the
+11. **Natural keys declare a merge policy** in the table registry (`packages/db/src/registry.ts`), used by the
     executor when a create command meets an existing row with the same natural key:
     - `deterministic_id` — the id is UUIDv5 of `(tenant_id, table, natural key)`, computed identically by device and
       server, so "create" on both sides targets one row and merges by rule 2. **On the device the merge is `Repo`
@@ -2245,6 +2245,14 @@ and desktop artifacts never go through Coolify.
 
 - Every query runs inside `withTenant(tenantId, fn)` which opens a transaction and `SET LOCAL app.tenant_id = …`,
   `app.user_id = …`. The application role `dawwen_app` is `NOBYPASSRLS`, non-owner of tables.
+- In code (`packages/db`, T0.4-03): `createDatabase()` offers only `withTenant()`, so no query can run without a scope.
+  Policies are part of the Drizzle schema (`schema/policies.ts`), so the generated migrations contain them and the
+  drift test covers them. `access.ts` lists the rights of each role per table, and every `migrate` run makes the
+  database equal to it. `db:lint` compares every policy with its exact expected text, and also checks role memberships,
+  default privileges, the right to create objects and `SECURITY DEFINER` functions.
+- **Sign-in lookups.** `createAuthDatabase().withLookup(key)` (role `dawwen_auth`) runs a read-only transaction that
+  sets `app.lookup_key`. The policy `lookup` shows only rows whose `email`, `credential_id`, `provider_subject` or
+  `auth_verifications.token_hash` equals that key, so this role cannot list the users of all tenants.
 - RLS on **every** product table: `USING (tenant_id = current_setting('app.tenant_id')::uuid)` + same
   `WITH CHECK` (variant `tenant`), or the registry variant `system_readable` (reference data) / `auth_lookup` (auth
   tables) from §2.1; generated by a migration helper so a new table without a policy fails the `db:lint` CI check.
@@ -2257,8 +2265,8 @@ and desktop artifacts never go through Coolify.
   | Role | LOGIN | BYPASSRLS | Owns | Grants | Used by |
   |---|---|---|---|---|---|
   | `dawwen_owner` | yes (migrate only) | no, but as table owner RLS is not forced on it | all schemas and tables (`public`, `pgboss`, `drizzle`, `ops`, `reporting` except the views below), extensions | DDL; `CREATE` on schemas | `migrate` service only (Drizzle + pg-boss schema migration, seed jobs for the system tenant at migration time) |
-  | `dawwen_app` | yes | **no** | nothing | DML on product tables under RLS (variant per registry; append-only tables get column-level `UPDATE` only on their set-once columns and no `DELETE`; `security_events` insert-only); `USAGE` on `pgboss` + the DML/`EXECUTE` grants pg-boss runtime operations need (send/fetch/complete/fail/maintenance; exact list verified against the pinned version in SPIKE-06, no DDL); `EXECUTE` on `resolve_wa_channel`, `resolve_email_inbox`, `resolve_calendar_channel`, `resolve_capture_credential` | `api`, `worker` (main pools) |
-  | `dawwen_auth` | yes | no | nothing | `SELECT` on auth tables through the `auth_lookup` policy (by `email`/`credential_id`/`provider_subject` only); tenant-scoped DML on auth tables under RLS; `EXECUTE` on `resolve_refresh` | `api` auth module (separate pool) |
+  | `dawwen_app` | yes | **no** | nothing | DML on product tables under RLS, none on `auth_*` (variant per registry; append-only tables get column-level `UPDATE` only on their set-once columns and no `DELETE`; `security_events` insert-only); `USAGE` on `pgboss` + the DML/`EXECUTE` grants pg-boss runtime operations need (send/fetch/complete/fail/maintenance; exact list verified against the pinned version in SPIKE-06, no DDL); `EXECUTE` on `resolve_wa_channel`, `resolve_email_inbox`, `resolve_calendar_channel`, `resolve_capture_credential` | `api`, `worker` (main pools) |
+  | `dawwen_auth` | yes | no | nothing | `SELECT` on auth tables through the `auth_lookup` policy (by `email`/`credential_id`/`provider_subject`/`token_hash` only); tenant-scoped DML on auth tables under RLS; `EXECUTE` on `resolve_refresh` | `api` auth module (separate pool) |
   | `dawwen_routing` | **no** | no | the `resolve_*` `SECURITY DEFINER` functions (§2.1.1) | column `SELECT` (key, `id`, `tenant_id`) on `whatsapp_channels`, `email_inboxes`, `calendars`, `auth_sessions`, `devices` via `routing_lookup` policies `TO dawwen_routing` | nobody logs in; functions run as it |
   | `dawwen_ops` | yes | no | nothing | writes to system-tenant rows (`system_readable` policy `WITH CHECK` for this role), `ai_model_catalog` upsert; retention/deletion privileges: `DELETE` on `security_events`, redaction `UPDATE` on `action_log`/`action_groups`, hard deletes; `INSERT`/`SELECT` on `ops.erasure_log` (no `UPDATE`/`DELETE`); column-level `UPDATE (in_window)` on every registry table with a window rule (generated from the registry by the T0.4-03 helper; T0.5-17 CI check: the grant set equals the registry's windowed tables, no more, no less); `INSERT` into `imported_history` (importer); always inside `withTenant()` for tenant rows (the ledger insert happens in the same job, keyed by the row's `tenant_id`) | `worker` ops pool: `ai.catalog.sync`, `retention.*`, `deletion.execute`, `person.erase` purge steps, `sync.window_sweep`, `ops:erasure-replay`, the T0.10-07 importer's audit copy |
   | `dawwen_reporting` | yes | no | nothing | `SELECT` only on views in schema `reporting` (`ai_usage_daily`, `pipeline_stage_stats`, `queue_stats`; ids, enums and numbers only); no table grant (CI asserts `permission denied`, T0.8-15) | Grafana data source (06-quality §8.1) |
@@ -2739,7 +2747,7 @@ D-094 (OS full-disk encryption, disclosed).
 | SPIKE-10 | Expo push (with action buttons), Tauri notifications on 3 OSes, Web Push from an Expo web export service worker | S | Notification matrix | F4.3, F3.7 |
 | SPIKE-11 | WhatsApp Cloud API: webhook signature, media download/expiry, template approval flow for Arabic, 24 h window rules | S | E9 feasibility | F9.2 |
 | SPIKE-12 | Native extension targets with Expo (iOS widgets + watchOS via config plugin, Android widget) and data sharing (app group) with the sync DB | M | Widget/watch approach | F1.4, F1.5 |
-| SPIKE-13 | RLS performance and correctness with Drizzle (`SET LOCAL` per transaction, pool behavior), PowerSync replication role unaffected | S | ADR-06; the §8.1.1 connection budget and whether pgbouncer transaction pooling is needed (`SET LOCAL`, Drizzle prepared statements) | F0.4 |
+| SPIKE-13 | **Done 2026-12-19, go: [SPIKE-13.md](../spikes/SPIKE-13.md).** RLS performance and correctness with Drizzle (`SET LOCAL` per transaction, pool behavior), PowerSync replication role unaffected | S | ADR-06; the §8.1.1 connection budget and whether pgbouncer transaction pooling is needed (`SET LOCAL`, Drizzle prepared statements) | F0.4 |
 | SPIKE-16 | Tablet layouts (D-100): Expo config for iPad multitasking (Split View / Slide Over) and Android multi-window / foldable resize; the `useWindowClass()` breakpoints (§1 Layout classes) in react-native-web and the Tauri webview; selection and draft preservation across rotation and resize; RTL mirroring of the two-pane layout; a Maestro leg on an iPad simulator and an Android tablet emulator (verify Maestro device-size support) | S | Adaptive-layout approach, tablet test matrix, Expo config keys | F4.7, F0.3 |
 
 ---

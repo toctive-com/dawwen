@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { enumFrom, id, instant, sortKey, timestamps } from './columns.js';
 import { tenants } from './identity.js';
+import { tenantPolicy } from './policies.js';
 
 export const workspaceKind = enumFrom('workspace_kind', workspaceKindSchema);
 
@@ -62,6 +63,7 @@ export const workspaces = pgTable(
     ...timestamps(),
   },
   (table) => [
+    tenantPolicy(table.tenant_id),
     unique('workspaces_tenant_id_id_key').on(table.tenant_id, table.id),
     uniqueIndex('workspaces_tenant_id_name_key')
       .on(table.tenant_id, sql`lower(${table.name})`)

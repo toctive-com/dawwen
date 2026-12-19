@@ -536,7 +536,7 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   SaaS-later and are covered by tests but disabled in prod.
 - **Tenancy.** Tables per 02-architecture §2.2; tenant-scoped identity (ADR-06); reserved system tenant for
   pre-resolution magic links. `withTenant(tenantId, fn)` sets `app.tenant_id`/`app.user_id` with `SET LOCAL`; app
-  role `dawwen_app` is `NOBYPASSRLS`; a migration helper generates RLS policies and composite FKs; `db:lint` fails CI
+  role `dawwen_app` is `NOBYPASSRLS`; the Drizzle schema declares the RLS policies and composite FKs; `db:lint` fails CI
   for any table missing `tenant_id`, RLS, or tenant-composite FKs. Workers reject jobs without `tenant_id`.
 - **Associated domains.** Passkeys and universal/app links need `apple-app-site-association` and `assetlinks.json`
   under `https://dawwen.toctive.com/.well-known/` (D-014), served by the in-stack `web` container behind the Coolify
@@ -715,7 +715,7 @@ the server re-executes (ADR-15, D-072).
 - **Command registry = allow-list.** Commands live in `core` with a zod args schema, the tables/columns they may
   touch and a `clientCallable` flag. Server-owned columns (02 §2.13, e.g. `captures.upload_state`,
   `captures.processing_state`) are never settable from args. Natural-key tables declare their merge policy in
-  `packages/db/registry.ts` (`deterministic_id` / `upsert_remap` / `reject`, rule 11).
+  `packages/db/src/registry.ts` (`deterministic_id` / `upsert_remap` / `reject`, rule 11).
 - **Command compatibility (02 §3.4 rule 15, ADR-19; `T0.5-25`).** A device may upload commands queued by an old
   build days after the server moved on, so every uploaded command carries `name`, `v` and the client `build_id`
   (`client_commands`, recorded in `sync_commands`). Command args change additively only; a breaking change bumps `v`
@@ -787,7 +787,7 @@ the server re-executes (ADR-15, D-072).
 **Data.** All tables listed as synced in 02-architecture §2.13; upload-only `client_commands`; `sync_commands`
 (outcomes, `id_remap`, `offline_delay_ms`; synced down to the issuing device); `action_groups`, `action_log`
 (server-written only; last 7 days synced down read-only); local-only `local_action_log`; `item_field_locks`;
-`packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention per table, `T0.5-17`). Server-side
+`packages/db/src/registry.ts` (sync scope, merge policy, RLS variant, retention per table, `T0.5-17`). Server-side
 publication `powersync`, storage DB `powersync_storage`.
 
 **AI.** None.
@@ -883,7 +883,7 @@ iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; 
 | T0.5-14 | Sync telemetry: rejection/conflict counters, initial-sync duration, pending-ops gauge (client events → F0.8) | S | T0.5-06, T0.8-03 | M1 |
 | T0.5-15 | Docs: `docs/sync.md` (command write path, the 14 rules, "how to add a synced table / a command", fallback plan) | S | T0.5-06 | M0 |
 | T0.5-16 | Desktop SQLCipher with the key in the OS keychain (verify Tauri + PowerSync support; desktop leg of SPIKE-01) | M | T0.5-12, T0.5-01 | M1 |
-| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (stored `m`/`f`/NULL, API values `male`/`female`/unset; never seeded, D-101) and the groups (`time_prefs` incl. stored `work_days` default all 7 and `work_hours`, with `weekend_days` derived and never written (D-097); `security_prefs` incl. `new_device_strong_factor`; `notify_prefs` incl. `monthly_letter_include_text`; `planning_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …; `devices.form_factor` enum) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
+| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/src/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (stored `m`/`f`/NULL, API values `male`/`female`/unset; never seeded, D-101) and the groups (`time_prefs` incl. stored `work_days` default all 7 and `work_hours`, with `weekend_days` derived and never written (D-097); `security_prefs` incl. `new_device_strong_factor`; `notify_prefs` incl. `monthly_letter_include_text`; `planning_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …; `devices.form_factor` enum) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
 | T0.5-18 | Per-tenant feature-flag helper (06-quality §7): flags in a `user_settings` group, read through `core`, default-off for unfinished features, test override | S | T0.5-17 | M0 |
 | T0.5-19 | Delete forever + audio-only purge (F0.5, M1): `item.purge`/`capture.purge`/`capture.purge_audio` commands (full session, re-auth not required, confirmation with counts), immediate `retention.purge` path (primary object all versions + B2 replica via the purge helper, local file removal through synced `audio_deleted_at`), bilingual confirmation copy with the backup-lag statement, ledger rows (`owner_request`), "فضّي الكل", ACs 10–11; capture-detail entry is `T1.1-13` | M | T0.5-11, T0.10-19, T0.6-06 | M1 |
 | T0.5-23 | **Conditional** (starts only on a SPIKE-01 web/Tauri no-go; 02 §3.3): checkpointed delta endpoint `GET /v1/sync/pull` on `apps/api` (checkpoint format, bucket/window/projection rules generated from the registry, `withTenant` RLS, write-checkpoint that covers uploaded commands) and tests against the generated rules | L | T0.5-04, T0.5-06, T0.5-01 | M0 |
@@ -1718,7 +1718,7 @@ delete a person, a workspace or the whole account completely.
   a privacy promise.
 
 **Behavior.**
-- **Export coverage from M1 (DoD §10.2 #7).** Every table's registry entry (`packages/db/registry.ts`, `T0.5-17`)
+- **Export coverage from M1 (DoD §10.2 #7).** Every table's registry entry (`packages/db/src/registry.ts`, `T0.5-17`)
   carries its export mapping (JSONL file, Markdown renderer if any, object-key columns) from the milestone the table
   ships in. `T0.10-14` (M1) builds the export **serializer** (`packages/db/export`, the library the M7 job reuses)
   and an executable coverage harness that runs in CI on whatever tables exist: (1) a registry check fails if a
@@ -1949,7 +1949,7 @@ D-053.
 | T0.10-11 | Import id-remap: new UUIDv7 per row, remap table, rewrite FKs, object keys, embeddings and the ids inside `imported_history`; test imports the same export twice into two tenants on one instance | M | T0.10-07 | M7 |
 | T0.10-12 | Processor register + data-category map + registry data-subject fields and CI check (02 §9.6) | S | T0.5-17, T0.10-10 | M3 |
 | T0.10-13 | `person.erase` command exactly as 02 §9.6(c) (scope, steps, 7-day grace, «[محذوف]»/"[removed]" placeholder; standard and full modes), `ops.erasure_log` rows (`person_erase`, `item_purge` per fully purged item), UI on the person page, canary-scanner coverage, restore-replay test (AC 11), canaries for a person's name in an email (`from_addr`, subject, raw `.eml`, attachment, email-only capture) and in an unexpired export archive (02 §9.6(c)) | M | T0.10-01, T0.10-12, T0.10-19 | M3 |
-| T0.10-14 | Export coverage (M1): per-table export mapping in `packages/db/registry.ts` + CI check that every user-data table has one; export serializer `packages/db/export` (JSONL per registry mapping, reused by `T0.10-03`); JSON Schemas generated from the registry; harness = export seeded tenant → schema validation → per-table row-count and content-hash parity → test-only same-id restore into an empty database (`packages/testing`, no remap) → compare (AC 13). The remapped round trip is `T0.10-08` (M7) | M | T0.5-17, T0.10-02 | M1 |
+| T0.10-14 | Export coverage (M1): per-table export mapping in `packages/db/src/registry.ts` + CI check that every user-data table has one; export serializer `packages/db/export` (JSONL per registry mapping, reused by `T0.10-03`); JSON Schemas generated from the registry; harness = export seeded tenant → schema validation → per-table row-count and content-hash parity → test-only same-id restore into an empty database (`packages/testing`, no remap) → compare (AC 13). The remapped round trip is `T0.10-08` (M7) | M | T0.5-17, T0.10-02 | M1 |
 | T0.10-15 | App-import framework: `import_jobs`, source → workspace mapping UI with the per-source "دي ملاحظاتي أنا" trust tick (`provenance='import'` when ticked, else `external` + `tainted_fields`; AC 14), dry-run preview, `core` command writes in one undoable action group, source-id dedupe, optional "فهّمهم" hand-off to extraction | M | T0.5-06, T0.9-01 | M7 |
 | T0.10-16 | Todoist importer (export/backup format: projects, sections, tasks, priorities, due dates, labels, comments) with fixtures (verify format) | M | T0.10-15 | M7 |
 | T0.10-17 | Google Keep (Takeout JSON: notes, checklists, labels, attachments) and Notion (Markdown/CSV export: pages, database rows with status/date mapping) importers with fixtures (verify formats) | M | T0.10-15 | M7 |

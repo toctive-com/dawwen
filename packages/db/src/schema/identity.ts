@@ -40,6 +40,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea, citext, enumFrom, id, instant, timestamps } from './columns.js';
+import { authPolicies, tenantPolicy } from './policies.js';
 
 export const tenantPlan = enumFrom('tenant_plan', tenantPlanSchema);
 export const tenantStatus = enumFrom('tenant_status', tenantStatusSchema);
@@ -59,17 +60,21 @@ export const addressGender = enumFrom('address_gender', addressGenderSchema);
 export const securityOutcome = enumFrom('security_outcome', securityOutcomeSchema);
 export const securityEventKind = enumFrom('security_event_kind', securityEventKindSchema);
 
-export const tenants = pgTable('tenants', {
-  id: id(),
-  name: text().notNull(),
-  plan: tenantPlan().notNull().default('self'),
-  status: tenantStatus().notNull().default('active'),
-  default_locale: locale().notNull().default('ar'),
-  default_timezone: text().notNull().default('Africa/Cairo'),
-  /** Only made-up data: demos, probes and recorded fixtures. Excluded from usage and costs. */
-  synthetic: boolean().notNull().default(false),
-  ...timestamps(),
-});
+export const tenants = pgTable(
+  'tenants',
+  {
+    id: id(),
+    name: text().notNull(),
+    plan: tenantPlan().notNull().default('self'),
+    status: tenantStatus().notNull().default('active'),
+    default_locale: locale().notNull().default('ar'),
+    default_timezone: text().notNull().default('Africa/Cairo'),
+    /** Only made-up data: demos, probes and recorded fixtures. Excluded from usage and costs. */
+    synthetic: boolean().notNull().default(false),
+    ...timestamps(),
+  },
+  (table) => [tenantPolicy(table.id)],
+);
 
 const tenantId = () =>
   uuid()
@@ -92,6 +97,7 @@ export const users = pgTable(
     ...timestamps(),
   },
   (table) => [
+    ...authPolicies(table.tenant_id, table.email, 'citext'),
     unique('users_tenant_id_id_key').on(table.tenant_id, table.id),
     unique('users_tenant_id_email_key').on(table.tenant_id, table.email),
     // Sign-in looks up the email before the tenant is known.
@@ -132,6 +138,7 @@ export const devices = pgTable(
     ...timestamps(),
   },
   (table) => [
+    tenantPolicy(table.tenant_id),
     unique('devices_tenant_id_id_key').on(table.tenant_id, table.id),
     foreignKey({
       name: 'devices_user_fk',
@@ -173,6 +180,7 @@ export const auth_sessions = pgTable(
     ...timestamps(),
   },
   (table) => [
+    tenantPolicy(table.tenant_id),
     foreignKey({
       name: 'auth_sessions_user_fk',
       columns: [table.tenant_id, table.user_id],
@@ -205,6 +213,7 @@ export const auth_passkeys = pgTable(
     ...timestamps(),
   },
   (table) => [
+    ...authPolicies(table.tenant_id, table.credential_id, 'hex'),
     foreignKey({
       name: 'auth_passkeys_user_fk',
       columns: [table.tenant_id, table.user_id],
@@ -227,6 +236,7 @@ export const auth_identities = pgTable(
     ...timestamps(),
   },
   (table) => [
+    ...authPolicies(table.tenant_id, table.provider_subject, 'text'),
     foreignKey({
       name: 'auth_identities_user_fk',
       columns: [table.tenant_id, table.user_id],
@@ -263,6 +273,7 @@ export const auth_verifications = pgTable(
     ...timestamps(),
   },
   (table) => [
+    ...authPolicies(table.tenant_id, table.token_hash, 'hex'),
     foreignKey({
       name: 'auth_verifications_user_fk',
       columns: [table.tenant_id, table.user_id],
@@ -316,6 +327,7 @@ export const user_settings = pgTable(
     ...timestamps(),
   },
   (table) => [
+    tenantPolicy(table.tenant_id),
     unique('user_settings_tenant_id_user_id_key').on(table.tenant_id, table.user_id),
     foreignKey({
       name: 'user_settings_user_fk',
@@ -343,6 +355,7 @@ export const idempotency_keys = pgTable(
     created_at: instant().notNull().defaultNow(),
   },
   (table) => [
+    tenantPolicy(table.tenant_id),
     primaryKey({ name: 'idempotency_keys_pkey', columns: [table.tenant_id, table.key] }),
     index('idempotency_keys_created_at_idx').on(table.created_at),
   ],
@@ -361,7 +374,10 @@ export const tenant_secrets = pgTable(
     created_at: instant().notNull().defaultNow(),
     rotated_at: instant(),
   },
-  (table) => [index('tenant_secrets_tenant_id_kind_idx').on(table.tenant_id, table.kind)],
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    index('tenant_secrets_tenant_id_kind_idx').on(table.tenant_id, table.kind),
+  ],
 );
 
 /** The security audit trail: rows are only added. `detail` holds ids, codes and counts, never content. */
@@ -380,6 +396,7 @@ export const security_events = pgTable(
     at: instant().notNull().defaultNow(),
   },
   (table) => [
+    tenantPolicy(table.tenant_id),
     foreignKey({
       name: 'security_events_user_fk',
       columns: [table.tenant_id, table.user_id],
