@@ -73,7 +73,9 @@ function table<Fixture, Output>(
   const outputs = new Map<string, Output>();
   for (const fixture of fixtures) {
     const [input, output] = entry(fixture);
-    outputs.set(fixtureKey(input), output);
+    const key = fixtureKey(input);
+    if (outputs.has(key)) throw new Error(`Two ${kind} fixtures have the same input`);
+    outputs.set(key, structuredClone(output));
   }
   return (input) => {
     const key = fixtureKey(input);

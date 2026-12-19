@@ -6,7 +6,7 @@ import { renderEnvExample } from './env-example.ts';
 test('documents required, defaulted and enumerated variables', () => {
   const schema = z.object({
     URL: z.url().meta({ description: 'Where.', example: 'https://example.com' }),
-    PORT: z.coerce.number().default(80).meta({ description: 'Port.' }),
+    PORT: z.string().default('80').transform(Number).meta({ description: 'Port.' }),
     MODE: z.enum(['a', 'b']).default('a').meta({ description: 'Mode.' }),
   });
   expect(renderEnvExample(schema).split('\n').slice(2).join('\n')).toBe(`# Where.

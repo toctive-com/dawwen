@@ -10,6 +10,7 @@
     "node": ">=26"
   },
   "scripts": {
+    "prepare": "node tools/scripts/install-hooks.js",
     "dev": "turbo run dev watch:packages",
     "build": "turbo run build",
     "codegen": "turbo run codegen",

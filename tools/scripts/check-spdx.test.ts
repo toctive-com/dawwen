@@ -65,4 +65,5 @@ test('reports new and tracked offenders, and skips ignored and deleted files', (
   const { checked, missing } = findMissingHeaders(root);
   assert.equal(checked, 3);
   assert.deepEqual(missing.sort(), ['new.ts', 'tracked ملف.ts']);
+  assert.deepEqual(findMissingHeaders(root, ['good.ts', 'new.ts']).missing, ['new.ts']);
 });

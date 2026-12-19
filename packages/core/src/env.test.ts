@@ -27,8 +27,8 @@ test('names every missing and invalid variable at once, without its value', () =
   expect(run).not.toThrow(/short-secret/);
 });
 
-test('an empty value counts as unset', () => {
-  const env = { DATABASE_URL: '', API_KEY: 'k'.repeat(20), PORT: '' };
+test('a blank value counts as unset', () => {
+  const env = { DATABASE_URL: '', API_KEY: 'k'.repeat(20), PORT: ' ' };
   expect(() => parseEnv(schema, env)).toThrow(/DATABASE_URL: missing/);
   expect(() => parseEnv(schema, env)).not.toThrow(/PORT/);
 });

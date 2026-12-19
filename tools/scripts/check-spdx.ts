@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Fails when a source file does not declare the repository licence near its top.
+// Checks the paths given as arguments (the staged files in the pre-commit hook), or the whole repo.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -53,14 +54,19 @@ export function listRepoFiles(root: string): string[] {
   );
 }
 
-export function findMissingHeaders(root: string): { checked: number; missing: string[] } {
-  const sources = listRepoFiles(root).filter(isSourceFile);
+export function findMissingHeaders(
+  root: string,
+  paths: string[] = listRepoFiles(root),
+): { checked: number; missing: string[] } {
+  const sources = paths.filter(isSourceFile);
   const missing = sources.filter((path) => !hasSpdxHeader(readFileSync(join(root, path), 'utf8')));
   return { checked: sources.length, missing };
 }
 
 function main(): void {
-  const { checked, missing } = findMissingHeaders(resolve(import.meta.dirname, '../..'));
+  const root = resolve(import.meta.dirname, '../..');
+  const paths = process.argv.slice(2);
+  const { checked, missing } = findMissingHeaders(root, paths.length > 0 ? paths : undefined);
   if (missing.length > 0) {
     console.error(
       `Missing "SPDX-License-Identifier: ${LICENSE_ID}" in the first ${HEADER_LINES} lines:`,

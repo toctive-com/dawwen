@@ -7,12 +7,12 @@ pre-commit:
     - name: secrets
       run: pnpm exec tsx tools/scripts/gitleaks.ts --staged
     - name: files
-      run: pnpm exec tsx tools/scripts/check-files.ts
+      run: pnpm exec tsx tools/scripts/check-files.ts {staged_files}
     - name: format
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     - name: licence headers
-      run: pnpm exec tsx tools/scripts/check-spdx.ts
+      run: pnpm exec tsx tools/scripts/check-spdx.ts {staged_files}
     - name: lint
       glob: '*.{ts,tsx,js,mjs,cjs}'
       # Type-aware rules need the packages' built types; Turborepo skips what is already built.

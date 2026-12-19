@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Fails when the repository contains build output, a private .env file or a very large file.
+// Checks the paths given as arguments (the staged files in the pre-commit hook), or the whole repo.
 import { statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,8 @@ export function problemWith(path: string, bytes: number): string | undefined {
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(import.meta.dirname, '../..');
-  for (const path of listRepoFiles(root)) {
+  const paths = process.argv.slice(2);
+  for (const path of paths.length > 0 ? paths : listRepoFiles(root)) {
     const problem = problemWith(path, statSync(join(root, path)).size);
     if (problem) {
       console.error(`${path}: ${problem}`);

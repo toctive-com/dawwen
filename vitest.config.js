@@ -10,7 +10,10 @@ const projects = ['apps', 'packages', 'tools'].flatMap((kind) =>
     .map((dir) => join(root, kind, dir))
     .filter((dir) => {
       const manifest = join(dir, 'package.json');
-      return existsSync(manifest) && /"test": "vitest/.test(readFileSync(manifest, 'utf8'));
+      if (!existsSync(manifest)) return false;
+      // Only apps/mobile uses another runner; its coverage runs separately.
+      const { test } = JSON.parse(readFileSync(manifest, 'utf8')).scripts ?? {};
+      return test !== undefined && test !== 'jest';
     }),
 );
 
@@ -27,7 +30,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: [
-        '{apps,packages,tools}/*/src/**/*.ts',
+        '{apps,packages,tools}/*/src/**/*.{ts,tsx}',
         'packages/config/**/*.js',
         'tools/scripts/*.ts',
       ],

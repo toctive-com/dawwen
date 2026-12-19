@@ -58,3 +58,29 @@ test('keys ignore property order but not values or array order', () => {
   expect(fixtureKey([1, 2])).not.toBe(fixtureKey([2, 1]));
   expect(fixtureKey(fixtureAudio('a'))).not.toBe(fixtureKey(fixtureAudio('b')));
 });
+
+test.each([
+  new Map([[1, 2]]),
+  new Set([1]),
+  new Date(0),
+  Number.NaN,
+  [undefined],
+  { nested: new Uint16Array(2) },
+  undefined,
+])('refuses to key %s, which JSON would confuse with another input', (input) => {
+  expect(() => fixtureKey(input)).toThrow(TypeError);
+});
+
+test('nested bytes are keyed by content, and undefined properties count as absent', () => {
+  expect(fixtureKey({ a: new Uint8Array([1]) })).not.toBe(fixtureKey({ a: { 0: 1 } }));
+  expect(fixtureKey({ a: new Uint8Array([1]) })).not.toBe(fixtureKey({ a: new Uint8Array([2]) }));
+  expect(fixtureKey({ a: 1, b: undefined })).toBe(fixtureKey({ a: 1 }));
+});
+
+test('two answers for one input are an error, and later changes to a fixture are ignored', async () => {
+  const fixture = { task: 'a', input: 1, output: { list: [1] } };
+  expect(() => createFakeAi({ llm: [fixture, fixture] })).toThrow(/same input/);
+  const { llm } = createFakeAi({ llm: [fixture] });
+  fixture.output.list.push(2);
+  expect((await llm.generate({ task: 'a', input: 1, signal })).output).toEqual({ list: [1] });
+});

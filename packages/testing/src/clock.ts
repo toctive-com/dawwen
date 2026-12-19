@@ -17,7 +17,8 @@ export class FakeClock {
 
   advance(by: { days?: number; hours?: number; minutes?: number; seconds?: number }): void {
     const { days = 0, hours = 0, minutes = 0, seconds = 0 } = by;
-    this.#now += (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000;
+    const millis = (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000;
+    this.#now = toMillis(new Date(this.#now + millis));
   }
 }
 
@@ -30,6 +31,8 @@ export const MOMENTS = {
   /** Ordinary workdays: the default week has no days off (D-097). */
   friday: '2027-01-08T10:00:00+02:00',
   saturday: '2027-01-09T10:00:00+02:00',
+  /** The week runs from Saturday to Friday (D-036): one minute later is next week (D-098). */
+  lastMinuteOfWeek: '2027-01-08T23:59:00+02:00',
   /** Labour Day is the next day. */
   thursdayBeforeHoliday: '2026-04-30T10:00:00+03:00',
   /** Rituals start at 08:00, outside the 09:00 to 22:00 nudge window (D-099). */
@@ -49,6 +52,9 @@ export const MOMENTS = {
 } as const;
 
 function toMillis(moment: Date | string): number {
+  if (typeof moment === 'string' && !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(moment)) {
+    throw new RangeError(`A moment needs a time and a UTC offset: ${moment}`);
+  }
   const millis = new Date(moment).getTime();
   if (Number.isNaN(millis)) throw new RangeError(`Invalid moment: ${String(moment)}`);
   return millis;

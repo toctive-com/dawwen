@@ -32,6 +32,10 @@ test('callers cannot move it through a returned date', () => {
 
 test('rejects an invalid moment', () => {
   expect(() => new FakeClock('tomorrow')).toThrow(RangeError);
+  expect(() => new FakeClock('2027-01-10T10:00:00')).toThrow(/UTC offset/);
+  expect(() => {
+    new FakeClock().advance({ days: Number.NaN });
+  }).toThrow(RangeError);
 });
 
 test('every moment is written with the offset Cairo really has', () => {
@@ -44,6 +48,7 @@ test('the moments fall on the days they are named after', () => {
   expect(weekday(MOMENTS.sundayMorning)).toBe('Sunday');
   expect(weekday(MOMENTS.friday)).toBe('Friday');
   expect(weekday(MOMENTS.saturday)).toBe('Saturday');
+  expect(weekday(MOMENTS.lastMinuteOfWeek)).toBe('Friday');
   expect(weekday(MOMENTS.thursdayBeforeHoliday)).toBe('Thursday');
   expect(hijri(MOMENTS.ramadanDay10)).toMatch(/^10\/0?9/);
   const afterEidEve = new FakeClock(MOMENTS.eidEve);

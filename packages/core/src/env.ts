@@ -9,13 +9,15 @@ export class EnvError extends Error {
 /**
  * Validates the environment of an app. The caller passes the variables in; `core` never reads them.
  *
- * An empty string counts as unset, because Compose passes `${VAR}` as "" when VAR is missing.
+ * A blank value counts as unset, because Compose passes `${VAR}` as "" when VAR is missing.
  */
 export function parseEnv<Schema extends z.ZodType>(
   schema: Schema,
   variables: Record<string, string | undefined>,
 ): z.output<Schema> {
-  const present = Object.fromEntries(Object.entries(variables).filter(([, value]) => value));
+  const present = Object.fromEntries(
+    Object.entries(variables).filter(([, value]) => value?.trim()),
+  );
   const result = schema.safeParse(present);
   if (result.success) return result.data;
 
