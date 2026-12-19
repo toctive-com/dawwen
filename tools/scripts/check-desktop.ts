@@ -14,7 +14,7 @@ const REFUSED_CORE = /create|devtools|eval|proxy/;
 /** Others, such as `allow-home-read-recursive`, bring their own directories. */
 const FS_COMMANDS =
   /^allow-(copy-file|exists|mkdir|read-dir|read-file|read-text-file|remove|rename|stat|write-file|write-text-file)$/;
-const REFUSED_FEATURES = /"(devtools|protocol-asset|macos-private-api|unstable)"/g;
+const REFUSED_FEATURES = /["'/](devtools|protocol-asset|macos-private-api|unstable)["']/g;
 /** The directories that belong to the app. */
 const APP_DATA = /^\$(APPDATA|APPLOCALDATA)(\/(?!.*\.\.)|$)/;
 const SAFE_URL = /^(https:\/\/|mailto:)/;

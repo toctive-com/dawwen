@@ -9,7 +9,7 @@ test('reads the links of the app', () => {
   const voice = `dawwen://capture/voice?autostart=1&source=widget&workspace=${WORKSPACE}&sig=aB-_9`;
   expect(parseDeepLink(voice)).toEqual({
     path: 'capture/voice',
-    params: { autostart: true, source: 'widget', workspace: WORKSPACE, sig: 'aB-_9' },
+    params: { autostartRequested: true, source: 'widget', workspace: WORKSPACE, sig: 'aB-_9' },
   });
   expect(parseDeepLink('dawwen://auth/callback?code=a%2Fb%3D&state=s=1')).toEqual({
     path: 'auth/callback',

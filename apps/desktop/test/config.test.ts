@@ -40,9 +40,12 @@ test('a build may call only the servers of its environment', () => {
   expect(csp['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'"]);
 });
 
-test('another kind of address stops the build', () => {
-  expect(() => desktopCsp(web, 'https://example.com/api')).toThrow('EXPO_PUBLIC_API_URL');
-});
+test.each(['https://example.com/api', 'http://example.com', 'http://api.example.com'])(
+  'the address %s stops the build',
+  (address) => {
+    expect(() => desktopCsp(web, address)).toThrow('EXPO_PUBLIC_API_URL');
+  },
+);
 
 test('an unknown server name stops the build', () => {
   expect(() => desktopCsp({ 'connect-src': ['{other}'] }, 'https://api.example.com')).toThrow(

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The rules of the web view come from infra/web/csp.json, which the web app uses too (02-architecture §9.7).
+// The rules of the web view come from infra/web/csp.json, the same source as for the web app (02-architecture §9.7).
 
 export type Csp = Record<string, string[]>;
 
@@ -8,14 +8,15 @@ const TAURI = ['ipc:', 'http://ipc.localhost'];
 
 /** The servers that the app may call. They differ only in the first part of their name (D-014). */
 function serversOf(apiUrl: string): Record<string, string> {
-  const { protocol, host, origin } = new URL(apiUrl);
-  const isSplit = host.startsWith('api.');
-  // Otherwise a wrong address would open every local port in a released app.
-  if (!isSplit && protocol !== 'http:') {
+  const { protocol, host, hostname, origin } = new URL(apiUrl);
+  const isSplit = protocol === 'https:' && host.startsWith('api.');
+  const isLocal = protocol === 'http:' && ['localhost', '127.0.0.1'].includes(hostname);
+  // Otherwise a wrong address would open every local port in a released app, or send data without encryption.
+  if (!isSplit && !isLocal) {
     throw new Error('EXPO_PUBLIC_API_URL must look like https://api.example.com');
   }
   const server = (name: string) =>
-    isSplit ? `${protocol}//${name}.${host.slice('api.'.length)}` : 'http://localhost:*';
+    isSplit ? `https://${name}.${host.slice('api.'.length)}` : 'http://localhost:*';
   return { '{api}': origin, '{sync}': server('sync'), '{storage}': server('s3') };
 }
 

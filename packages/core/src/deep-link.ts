@@ -14,25 +14,30 @@ const callbackSchema = z.union([
 ]);
 
 /** A wrong value counts as missing, so that the recorder still opens. */
-const captureSchema = z.object({
-  /** Recording may start at once only when `sig` proves that the link is ours (F1.1). */
-  autostart: z
-    .literal('1')
-    .transform(() => true)
-    .optional()
-    .catch(undefined),
-  source: z
-    .string()
-    .regex(/^[a-z][a-z-]{0,31}$/)
-    .optional()
-    .catch(undefined),
-  workspace: z.uuid().optional().catch(undefined),
-  sig: z
-    .string()
-    .regex(/^[\w-]{1,128}$/)
-    .optional()
-    .catch(undefined),
-});
+const captureSchema = z
+  .object({
+    autostart: z
+      .literal('1')
+      .transform(() => true)
+      .optional()
+      .catch(undefined),
+    source: z
+      .string()
+      .regex(/^[a-z][a-z-]{0,31}$/)
+      .optional()
+      .catch(undefined),
+    workspace: z.uuid().optional().catch(undefined),
+    sig: z
+      .string()
+      .regex(/^[\w-]{1,128}$/)
+      .optional()
+      .catch(undefined),
+  })
+  // The name says that it is only a wish: a web page can write it too. The microphone may start at once only after
+  // the app itself has checked where the link comes from, for example with `sig` (F1.1).
+  .transform(({ autostart, ...rest }) =>
+    autostart ? { ...rest, autostartRequested: true } : rest,
+  );
 
 const PATHS = {
   'auth/callback': callbackSchema,

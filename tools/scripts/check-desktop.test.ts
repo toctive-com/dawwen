@@ -70,7 +70,13 @@ test('refuses a config that opens the web view', () => {
 test('refuses the Rust side of other plugins', () => {
   const cargo = 'tauri-plugin-opener = "2"\ntauri-plugin-shell = { version = "2" }\n';
   expect(refusedCrates(cargo)).toEqual(['shell']);
-  expect(refusedCrates('tauri = { version = "2", features = ["devtools"] }')).toEqual(['devtools']);
+  for (const features of [
+    'features = ["devtools"]',
+    "features = ['devtools']",
+    'a = ["tauri/devtools"]',
+  ]) {
+    expect(refusedCrates(features)).toEqual(['devtools']);
+  }
 });
 
 test('refuses a second config, which Tauri would prefer', () => {

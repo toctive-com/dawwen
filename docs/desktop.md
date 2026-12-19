@@ -48,7 +48,7 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
 
 - **It shows only the app.** Links to other sites do not open in it, and it opens no second window
   (`src-tauri/src/lib.rs`). Opening links in the browser comes with the first feature that has them.
-- **It calls only our servers.** The rules are in `infra/web/csp.json`, for the web app too. `app:build` fills in the servers
+- **It calls only our servers.** The rules are in `infra/web/csp.json`. The web server will send the same rules; it does not do that yet. `app:build` fills in the servers
   of `EXPO_PUBLIC_API_URL`: for `https://api.example.com` also `sync.` and `s3.`. Without it, the app works only with a
   local server, as the installers from `main` do for now.
 - **It uses single permissions of a few plugins.** `pnpm check:desktop` fails for the shell plugin, for wildcards and
