@@ -18,6 +18,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@dawwen/core": "workspace:*"
+  },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
   }

@@ -7,8 +7,9 @@ import {
   SPACING,
   TEXT,
   textStyle,
-  type Colors,
+  type ThemeName,
 } from './tokens.js';
+import { textOn, WORKSPACE_COLORS } from './workspace-colors.js';
 
 type Variables = Record<string, string>;
 
@@ -19,10 +20,16 @@ const named = (group: string, values: object, unit = ''): Variables =>
     Object.entries(values).map(([name, value]) => [`--${group}-${kebab(name)}`, `${value}${unit}`]),
   );
 
-const colors = (theme: Colors, scheme: 'light' | 'dark'): Variables => ({
-  'color-scheme': scheme,
-  ...named('color', theme),
-});
+function colors(theme: ThemeName): Variables {
+  const workspace = WORKSPACE_COLORS[theme];
+  const texts = Object.entries(workspace).map(([name, color]) => [name, textOn(color)] as const);
+  return {
+    'color-scheme': theme.startsWith('dark') ? 'dark' : 'light',
+    ...named('color', COLORS[theme]),
+    ...named('workspace', workspace),
+    ...named('on-workspace', Object.fromEntries<string>(texts)),
+  };
+}
 
 function textVariables(): Variables {
   const variables: Variables = {};
@@ -54,15 +61,15 @@ const NOT_LIGHT = ":root:not([data-theme='light'])";
 /** The tokens as CSS variables, such as `--color-text`. */
 export function tokensCss(): string {
   const light = {
-    ...colors(COLORS.light, 'light'),
+    ...colors('light'),
     ...named('space', SPACING, 'px'),
     ...named('radius', RADII, 'px'),
     ...named('elevation', ELEVATION),
     ...named('motion', MOTION, 'ms'),
     ...textVariables(),
   };
-  const dark = colors(COLORS.dark, 'dark');
-  const darkContrast = colors(COLORS.darkContrast, 'dark');
+  const dark = colors('dark');
+  const darkContrast = colors('darkContrast');
   const still = Object.fromEntries(
     Object.keys(named('motion', MOTION)).map((name) => [name, '0ms']),
   );
@@ -70,7 +77,7 @@ export function tokensCss(): string {
     rule(':root', light),
     rule(NOT_LIGHT, dark, DARK),
     rule(CHOSEN, dark),
-    rule(':root', colors(COLORS.lightContrast, 'light'), MORE),
+    rule(':root', colors('lightContrast'), MORE),
     rule(NOT_LIGHT, darkContrast, `${MORE} and ${DARK}`),
     rule(CHOSEN, darkContrast, MORE),
     rule(':root', still, '(prefers-reduced-motion: reduce)'),

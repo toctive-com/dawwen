@@ -36,6 +36,13 @@
       "when": 1797653059921,
       "tag": "0004_owner-is-immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797662390770,
+      "tag": "0005_workspace-colors-and-icons",
+      "breakpoints": true
     }
   ]
 }

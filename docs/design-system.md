@@ -69,5 +69,21 @@ it. The app does not load this file yet: switching themes comes with T0.2-10.
 - Arabic text is 1 larger than Latin, and captions 2, because its letters look smaller.
 - Take durations from `motionDuration(speed, isReduced)`. Without motion they are 0.
 
+### Colours of the businesses
+
+Each workspace has one of 12 colours and one of 25 icons. The database holds the name (`workspaceColorSchema` and
+`workspaceIconSchema` in `packages/core`), never a hex value.
+
+```tsx
+const color = WORKSPACE_COLORS[theme][workspace.color];
+<Text style={{ backgroundColor: color, color: textOn(color) }}>
+```
+
+- They work as a fill and as text on every background of their theme. In CSS they are `--workspace-blue` and
+  `--on-workspace-blue`.
+- Many people cannot tell some of them apart, so always show the icon or the name of the business too.
+- The icon names are from [Lucide](https://lucide.dev). The component that draws them comes with T0.2-06.
+- A new name needs a database migration.
+
 **To change a token**, edit `tokens.ts` and run `pnpm design-tokens`. A test fails when the CSS file is old. Open
 `/dev/tokens` in a development build to see all themes.

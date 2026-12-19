@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Workspaces (02-architecture §2.3). Projects, tags and people follow with their features.
-import { workspaceKindSchema } from '@dawwen/core';
+import { workspaceColorSchema, workspaceIconSchema, workspaceKindSchema } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -18,6 +18,8 @@ import { tenants } from './identity.js';
 import { tenantPolicy } from './policies.js';
 
 export const workspaceKind = enumFrom('workspace_kind', workspaceKindSchema);
+export const workspaceColor = enumFrom('workspace_color', workspaceColorSchema);
+export const workspaceIcon = enumFrom('workspace_icon', workspaceIconSchema);
 
 /** Who created a row. Always set by the server (§2.1). */
 export interface Actor {
@@ -44,8 +46,8 @@ export const workspaces = pgTable(
     /** The name in the other language. */
     name_alt: text(),
     kind: workspaceKind().notNull(),
-    color: text(),
-    icon: text(),
+    color: workspaceColor(),
+    icon: workspaceIcon(),
     /** NULL: the user's time zone. */
     timezone: text(),
     capacity_share_pct: smallint(),

@@ -223,7 +223,7 @@ test('the server sets updated_at on every table that has it', async () => {
 
 test('sample data can be added twice and keeps changes', async () => {
   await seed(ownerUrl);
-  await db.update(workspaces).set({ color: '#000000' }).where(eq(workspaces.name, 'Toctive'));
+  await db.update(workspaces).set({ color: 'slate' }).where(eq(workspaces.name, 'Toctive'));
   await seed(ownerUrl);
   const rows = await db
     .select({ name: workspaces.name, color: workspaces.color })
@@ -233,7 +233,7 @@ test('sample data can be added twice and keeps changes', async () => {
     .orderBy(asc(workspaces.sort_key));
   expect(rows).toMatchObject([
     { name: 'مطعم زايد' },
-    { name: 'Toctive', color: '#000000' },
+    { name: 'Toctive', color: 'slate' },
     { name: 'شخصي' },
   ]);
 });

@@ -8,7 +8,10 @@ import {
   SPACING,
   TEXT,
   textStyle,
+  textOn,
   type TextVariant,
+  type ThemeName,
+  WORKSPACE_COLORS,
 } from '@dawwen/ui';
 import { Redirect } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -20,6 +23,7 @@ const SAMPLE = {
   field: 'حقل',
   focus: 'التركيز',
   toast: 'اتسجّل',
+  workspace: 'المطعم',
 };
 const FILLS = [
   ['accent', 'onAccent', 'سجّل'],
@@ -32,14 +36,15 @@ export default function TokensScreen() {
   if (!__DEV__) return <Redirect href="/" />;
   return (
     <ScrollView testID="tokens">
-      {Object.entries(COLORS).map(([name, colors]) => (
-        <Theme key={name} name={name} colors={colors} />
+      {(Object.keys(COLORS) as ThemeName[]).map((name) => (
+        <Theme key={name} name={name} />
       ))}
     </ScrollView>
   );
 }
 
-function Theme({ name, colors }: { name: string; colors: Colors }) {
+function Theme({ name }: { name: ThemeName }) {
+  const colors: Colors = COLORS[name];
   const label = textStyle('label', 'arabic', web);
   return (
     <View style={[styles.theme, { backgroundColor: colors.background }]}>
@@ -79,6 +84,16 @@ function Theme({ name, colors }: { name: string; colors: Colors }) {
         >
           {SAMPLE.toast}
         </Text>
+      </View>
+      <View style={styles.row}>
+        {Object.entries(WORKSPACE_COLORS[name]).map(([color, value]) => (
+          <View key={color} style={styles.column}>
+            <Text style={[styles.pill, label, { backgroundColor: value, color: textOn(value) }]}>
+              {SAMPLE.workspace}
+            </Text>
+            <Text style={[textStyle('caption', 'latin', web), { color: value }]}>{color}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
