@@ -1,0 +1,96 @@
+# Runs on every PR, including forks, so it must never need a secret (06-quality §6.1).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  # PRs check the packages they affect; main checks everything.
+  AFFECTED: ${{ github.event_name == 'pull_request' && 'true' || '' }}
+  TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  static:
+    name: Lint, types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Repository checks
+        run: pnpm check
+      - name: Formatting
+        run: pnpm format:check
+      - name: Secrets in the full history
+        run: pnpm check:secrets
+      - name: Commit messages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
+      - name: Plan and progress page
+        run: |
+          python3 -I docs/plan/tools/build_progress.py --check
+          python3 -I docs/plan/tools/build_progress.py
+          git diff --exit-code -- docs/plan/progress.html
+      - name: Lint, type-check and build
+        run: pnpm exec turbo run lint typecheck build ${AFFECTED:+"--affected"}
+
+  unit:
+    name: Unit tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Always all packages: the coverage minimums only make sense for the whole repository.
+      - run: pnpm test:coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: |
+            coverage/lcov.info
+            apps/mobile/coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run test:integration ${AFFECTED:+"--affected"}
+
+  # The only check to require on main, so jobs can be added without changing the repository settings.
+  ci:
+    name: CI passed
+    needs: [static, unit, integration]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: test "$PASSED" = true
