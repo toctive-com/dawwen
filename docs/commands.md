@@ -30,6 +30,7 @@ Rules for `run`:
 - Every id of a new row comes from `args`. An id made inside `run` would differ between the device and the server.
 - Use the `now` of the context, never the clock.
 - Read a row with `lock` when the decision depends on it, so that it cannot change in between.
+- Use `instantSchema` for a moment in `args`. The server refuses to store any other form.
 - Refuse with a `CommandError`. It names fields, never values: errors reach the logs.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v`.

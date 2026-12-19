@@ -41,8 +41,15 @@ const toRow = (row: Record<string, unknown>): Row =>
     ]),
   );
 
-const fromJson = (column: PgColumn, value: Json) =>
-  column.dataType === 'date' && typeof value === 'string' ? new Date(value) : value;
+function fromJson(column: PgColumn, value: Json) {
+  if (column.dataType !== 'date' || value === null) return value;
+  const moment = new Date(typeof value === 'string' ? value : Number.NaN);
+  // Another text for the same moment would look like a change, and differ from the device.
+  if (Number.isNaN(moment.getTime()) || moment.toISOString() !== value) {
+    throw new TypeError(`${column.name} is not a moment in UTC: use instantSchema`);
+  }
+  return moment;
+}
 
 const fromRow = (table: Table, row: Row) =>
   Object.fromEntries(

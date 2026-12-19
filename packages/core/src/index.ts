@@ -4,6 +4,7 @@ export * from './commands/index.js';
 export { EnvError, parseEnv } from './env.js';
 export * from './enums.js';
 export { createIdGenerator, type IdSource } from './ids.js';
+export { instantSchema } from './instant.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
 export { updateSettings } from './settings/update.js';

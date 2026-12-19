@@ -6,8 +6,9 @@ import {
   type Session,
   type Touches,
 } from '@dawwen/core';
+import { DrizzleQueryError } from 'drizzle-orm';
 import type { z } from 'zod';
-import type { Transaction } from '../database.js';
+import { DatabaseError, type Transaction } from '../database.js';
 import { action_groups, action_log } from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
 import { createRepo } from './repo.js';
@@ -35,6 +36,20 @@ export interface RunOptions {
  * needs, or undefined when nothing changed.
  */
 export async function runCommand<Args extends z.ZodType, T extends Touches>(
+  tx: Transaction,
+  command: Command<string, Args, T>,
+  args: z.input<Args>,
+  options: RunOptions,
+): Promise<string | undefined> {
+  try {
+    return await runAndRecord(tx, command, args, options);
+  } catch (error) {
+    // Drizzle's message contains the values. A caller with a savepoint sees it before `withTenant()` can replace it.
+    throw error instanceof DrizzleQueryError ? new DatabaseError(error.cause) : error;
+  }
+}
+
+async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   tx: Transaction,
   command: Command<string, Args, T>,
   args: z.input<Args>,

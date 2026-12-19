@@ -29,6 +29,13 @@
       "when": 1797652543492,
       "tag": "0003_action-history",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797653059921,
+      "tag": "0004_owner-is-immutable",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { z } from 'zod';
-import { createDatabase, type Database, type Transaction } from '../database.js';
+import { createDatabase, type Database, DatabaseError, type Transaction } from '../database.js';
 import { migrate } from '../migrate.js';
 import {
   action_groups,
@@ -188,6 +188,42 @@ test('a failed command leaves neither data nor history', async () => {
     expect(await tx.select().from(workspaces).where(eq(workspaces.id, id))).toEqual([]);
     expect(await tx.select().from(action_log).where(eq(action_log.entity_id, id))).toEqual([]);
   });
+});
+
+test('a failed query in a savepoint does not show its values', async () => {
+  const bad: AnyCommand = {
+    ...addWorkspace,
+    run: ({ insert }, args: { id: string; name: string }) =>
+      insert('workspaces', { ...args, kind: 'wrong' }),
+  };
+  await db.withTenant(session, async (tx) => {
+    const error = await tx
+      .transaction((savepoint) => run(savepoint, bad, { id: testId(56), name: 'كلّم منى' }))
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DatabaseError);
+    expect(String(error)).toBe('DatabaseError: Query failed: 22P02');
+    // The savepoint is rolled back, so the next command of the batch can run.
+    expect(await run(tx, addWorkspace, { id: testId(56), name: 'Four' })).toBeDefined();
+  });
+});
+
+test('a moment in another form is a mistake in the code', async () => {
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, A, origin.actor);
+    for (const archived_at of ['2026-12-19T12:00:00+02:00', 'soon', 5]) {
+      await expect(repo.update('workspaces', testId(51), { archived_at })).rejects.toThrow(
+        'archived_at is not a moment in UTC',
+      );
+    }
+  });
+});
+
+test('nobody can give the history to another user', async () => {
+  for (const table of ['action_groups', 'action_log']) {
+    await expect(
+      owner.query(`UPDATE ${table} SET user_id = $1`, [other.userId]),
+    ).rejects.toMatchObject({ code: '23000' });
+  }
 });
 
 test('a command cannot reach another tenant', async () => {

@@ -48,7 +48,9 @@ export async function issueCommand<Args extends z.ZodType, T extends Touches>(
   { outbox, deviceId, buildId, newId, ...environment }: Device,
 ): Promise<string> {
   if (!command.clientCallable) throw new CommandError('E_NOT_CLIENT_CALLABLE');
-  const changes = await executeCommand(command, args, environment);
+  // What the server will receive. Run here with the same, so that both accept or refuse it.
+  const uploaded = JSON.parse(JSON.stringify(args ?? null)) as Json;
+  const changes = await executeCommand(command, uploaded as z.input<Args>, environment);
   const id = newId();
   const at = environment.now.toISOString();
   await outbox.addCommand({
@@ -56,7 +58,7 @@ export async function issueCommand<Args extends z.ZodType, T extends Touches>(
     name: command.name,
     v: command.v,
     // As given, not as parsed: the server parses it again.
-    args: JSON.parse(JSON.stringify(args)) as Json,
+    args: uploaded,
     client_seq: await outbox.nextSeq(),
     issued_at: at,
     device_id: deviceId,

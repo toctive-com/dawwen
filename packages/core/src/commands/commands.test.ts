@@ -9,6 +9,7 @@ import {
   defineCommand,
   type Device,
   executeCommand,
+  instantSchema,
   issueCommand,
   type LocalChange,
   OFFLINE_INVENTORY,
@@ -129,6 +130,13 @@ describe('running a command', () => {
   });
 });
 
+test.each(['2026-12-19T10:00:00Z', '2026-12-19T12:00:00+02:00', '2026-12-19T10:00:00.000Z'])(
+  'the moment %s has one form',
+  (text) => {
+    expect(instantSchema.parse(text)).toBe('2026-12-19T10:00:00.000Z');
+  },
+);
+
 test.each([
   [{ name: 'Notes' }, 'family.action'],
   [{ v: 0 }, 'positive integer'],
@@ -173,6 +181,14 @@ describe('on a device', () => {
   test('[F0.5-AC9] a command never writes the history of the server', async () => {
     await issueCommand(updateSettings, { group: 'general', patch: { theme: 'light' } }, device);
     expect(Object.keys(tables)).toEqual(['user_settings', 'notes']);
+  });
+
+  test('the device refuses what the server would refuse after the upload', async () => {
+    const args = { group: 'general', patch: { locale: undefined } } as const;
+    await expect(issueCommand(updateSettings, args, device)).rejects.toThrow('E_INVALID_ARGS');
+    const bare = { ...updateSettings, args: z.undefined() } as AnyCommand;
+    await expect(issueCommand(bare, undefined, device)).rejects.toThrow('E_INVALID_ARGS');
+    expect([...envelopes, ...log]).toEqual([]);
   });
 
   test('a command of the server does not run', async () => {
