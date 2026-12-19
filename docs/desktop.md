@@ -25,8 +25,12 @@ In PowerShell, compare the line in `SHA256SUMS` with `Get-FileHash <file>`.
 - **macOS:** drag the app to Applications and open it. macOS refuses. Open System Settings → Privacy & Security, scroll
   down, and choose **Open Anyway**. Once is enough for each version.
 - **Windows:** when SmartScreen says that it protected the PC, choose **More info** → **Run anyway**.
+  With Smart App Control on (Windows 11, Settings → Privacy & security), there is no such choice, and the app cannot be
+  installed until it has a certificate. Do not turn Smart App Control off for it: turning it on again can need a new
+  installation of Windows.
 - **Linux:** `sudo apt install ./<file>.deb`, `sudo dnf install ./<file>.rpm`, or make the AppImage executable
-  (`chmod +x`) and start it. The AppImage needs FUSE.
+  (`chmod +x`) and start it. The AppImage needs FUSE 2
+  (`libfuse2`, or `libfuse2t64` on newer systems).
 
 The steps for macOS and Windows follow the documents of Apple and Microsoft and have not been tried with these files.
 
