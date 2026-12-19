@@ -16,6 +16,9 @@
   "dependencies": {
     "@dawwen/core": "workspace:*",
     "@dawwen/i18n": "workspace:*",
+    "@dawwen/ui": "workspace:*",
+    "@expo-google-fonts/ibm-plex-sans": "catalog:",
+    "@expo-google-fonts/ibm-plex-sans-arabic": "catalog:",
     "@expo/metro-runtime": "catalog:",
     "@formatjs/intl-datetimeformat": "catalog:",
     "@formatjs/intl-getcanonicallocales": "catalog:",
@@ -25,6 +28,7 @@
     "@formatjs/intl-pluralrules": "catalog:",
     "expo": "catalog:",
     "expo-constants": "catalog:",
+    "expo-font": "catalog:",
     "expo-linking": "catalog:",
     "expo-localization": "catalog:",
     "expo-router": "catalog:",

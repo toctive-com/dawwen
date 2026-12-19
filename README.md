@@ -54,3 +54,5 @@ Apps live in `apps/`, shared code in `packages/`. Which package may import which
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified version as a network service, you must publish your changes.
+
+The IBM Plex fonts are © IBM Corp. under the [SIL Open Font License 1.1](apps/mobile/public/fonts/OFL.txt).
