@@ -1,4 +1,4 @@
-# Git hooks, installed by `pnpm install`. CI repeats every check, so skipping a hook only delays the failure.
+# Git hooks, installed by `pnpm install`. CI repeats every check, so skipping a hook only delays the failure (.github/workflows/ci.yml).
 min_version: 2.3.0
 
 pre-commit:
