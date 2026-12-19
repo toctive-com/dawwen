@@ -1,0 +1,145 @@
+# Builds the desktop installers, unsigned (docs/desktop.md). A tag desktop-vX.Y.Z also publishes them as a release.
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+    tags: ['desktop-v*']
+    paths-ignore: ['docs/**', '**/*.md'] # does not apply to tags
+  pull_request:
+    paths:
+      - apps/desktop/**
+      - .github/workflows/desktop.yml
+      - .github/actions/setup/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  # A newer main replaces an older one: these builds take long, and only the newest is of use.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  # Runs the code of all dependencies, so it has no rights.
+  build:
+    name: Build for ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest one that GitHub offers: the app needs the glibc of the system that built it, or a newer one.
+          - { name: linux, runner: ubuntu-22.04, arguments: '' }
+          - { name: macos, runner: macos-26, arguments: --target universal-apple-darwin }
+          - { name: windows, runner: windows-2025, arguments: '' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install the system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm xdg-utils
+      - name: Add the second kind of Mac
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: pnpm exec turbo run build --filter=@dawwen/mobile
+      - if: runner.os == 'Linux'
+        run: pnpm --filter @dawwen/desktop app:test
+      - name: Build
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1' # the runner has no FUSE
+          ARGUMENTS: ${{ matrix.arguments }}
+        run: |
+          read -ra arguments <<< "$ARGUMENTS"
+          pnpm --filter @dawwen/desktop app:build "${arguments[@]}"
+      - name: Collect the installers
+        run: |
+          mkdir installers
+          # Only our files: the tools that make an AppImage are AppImages in the same directory.
+          find apps/desktop/src-tauri/target -path '*/release/bundle/*' -type f -name 'Dawwen*' \
+            \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
+            -exec cp {} installers/ \;
+          ls -l installers
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.name }}
+          path: installers/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  checksums:
+    name: Checksums
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          path: installers
+          merge-multiple: true
+      - name: Check that no installer is missing
+        working-directory: installers
+        run: |
+          for pattern in '*.dmg' '*.msi' '*-setup.exe' '*.AppImage' '*.deb' '*.rpm'; do
+            test "$(find . -name "$pattern" | wc -l)" -eq 1 || { echo "Not exactly one $pattern"; exit 1; }
+          done
+          sha256sum -- * > ../SHA256SUMS
+          cat ../SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checksums
+          path: SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  # Publishes the files that were built. When it fails, "Re-run failed jobs" repeats only this job.
+  release:
+    name: Release
+    needs: checksums
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write # signs the attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the tag
+        run: |
+          version="$(jq --raw-output .version apps/desktop/package.json)"
+          test "$GITHUB_REF_NAME" = "desktop-v$version" || { echo "The version in apps/desktop/package.json is $version"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo 'The tag is not on main'; exit 1; }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Check the files
+        working-directory: files
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Attest where they were built
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: files/*
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Dawwen ${GITHUB_REF_NAME#desktop-v} for desktop" \
+              --notes "How to install: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/desktop.md"
+          gh release upload "$GITHUB_REF_NAME" files/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false

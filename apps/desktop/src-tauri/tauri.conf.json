@@ -22,6 +22,7 @@
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"],
       "capabilities": ["main"]
     }
   },
@@ -34,6 +35,11 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Productivity",
+    "copyright": "Toctive",
+    "homepage": "https://github.com/toctive-com/dawwen",
+    "licenseFile": "../../../LICENSE",
+    "macOS": { "signingIdentity": "-" }
   }
 }
