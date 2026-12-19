@@ -1,3 +1,19 @@
 packages:
   - apps/*
   - packages/*
+  - tools/*
+
+# One version per dependency across the monorepo. Packages reference these as "catalog:".
+catalog:
+  '@types/node': 26.6.12
+  prettier: 3.10.2
+  tsx: 4.23.15
+  turbo: 2.11.14
+  typescript: 6.0.3
+
+# Supply chain: only install versions published at least 7 days ago (minutes).
+minimumReleaseAge: 10080
+
+# Dependency install scripts are denied unless listed as true.
+allowBuilds:
+  esbuild: false
