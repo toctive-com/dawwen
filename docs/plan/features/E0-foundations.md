@@ -472,8 +472,8 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
 
 **Behavior.**
 - Methods, library, tokens and storage exactly as 02-architecture §4.2: passkeys primary (iOS/Android/web), email
-  magic link fallback and desktop, OAuth Google + Apple (Microsoft later); Better Auth if SPIKE-03 passes, else
-  `@simplewebauthn/server` + own session module. Desktop signs in via the system browser + PKCE + deep link
+  magic link fallback and desktop, OAuth Google + Apple (Microsoft later);
+  `@simplewebauthn/server` + own session module (SPIKE-03). Desktop signs in via the system browser + PKCE + deep link
   `dawwen://auth/callback`. Passkey RP ID, universal/app links and OAuth redirect URIs use the production domain
   **`dawwen.toctive.com`** (D-014); `dawwen.medisync-solutions.com` only redirects and never serves auth. The Google
   OAuth client stays in **testing mode** with the owner as the only test user; Google verification starts before
@@ -657,7 +657,7 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
     (D-109).
 
 **Tests.** Unit: token issuing/validation, rotation/reuse logic with fake clock, rate limiter. Integration: RLS
-tests per table with two tenants on Testcontainers, cross-tenant fuzz across all routes, Better Auth adapter mapping.
+tests per table with two tenants on Testcontainers, cross-tenant fuzz across all routes.
 E2E: Playwright magic-link sign-in (mail catcher), passkey with virtual authenticator (Chromium CDP), Maestro sign-in
 on iOS/Android; manual desktop deep-link check on 3 OSes. Eval: none.
 
