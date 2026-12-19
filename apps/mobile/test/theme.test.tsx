@@ -2,7 +2,10 @@
 import { COLORS } from '@dawwen/ui';
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
+import { StatusBar } from 'expo-status-bar';
 import { AccessibilityInfo, Appearance } from 'react-native';
+
+jest.mock('expo-status-bar', () => ({ StatusBar: jest.fn(() => null) }));
 
 type Listener = (value: boolean) => void;
 let contrastListener: Listener | undefined;
@@ -32,6 +35,8 @@ test('the app follows the device until the user chooses a theme', async () => {
   // The first colour of the tree is the one behind every screen.
   expect(rendered()).toMatch(new RegExp(`^.*?"backgroundColor":"${COLORS.dark.background}"`));
 
+  expect(jest.mocked(StatusBar).mock.lastCall?.[0]).toEqual({ style: 'light' });
+
   await fireEvent.press(screen.getByRole('radio', { name: 'use system' }));
   expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('auto');
 });
@@ -41,4 +46,11 @@ test('the home screen gets stronger colours when the device asks for them', asyn
   expect(rendered()).toContain(COLORS.light.background);
   await act(() => contrastListener?.(true));
   expect(screen.getByRole('header')).toHaveStyle({ color: COLORS.lightContrast.text });
+});
+
+test('a phone that cannot tell about contrast keeps the normal colours', async () => {
+  const failure = new Error('none');
+  jest.spyOn(AccessibilityInfo, 'isDarkerSystemColorsEnabled').mockRejectedValue(failure);
+  await renderRouter('./app');
+  expect(screen.getByRole('header')).toHaveStyle({ color: COLORS.light.text });
 });

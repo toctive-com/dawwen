@@ -19,9 +19,13 @@ export function useMoreContrast(): boolean {
       setHasMore(value);
     });
     // A change that arrives first is newer than this answer.
-    void readContrast().then((value) => {
-      if (isCurrent) setHasMore(value);
-    });
+    readContrast().then(
+      (value) => {
+        if (isCurrent) setHasMore(value);
+      },
+      // A phone that cannot tell keeps the normal colours.
+      () => undefined,
+    );
     return () => {
       isCurrent = false;
       subscription.remove();
