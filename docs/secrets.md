@@ -26,8 +26,10 @@ keep every version in the owner's password manager and in a second, offline plac
 
 1. Save the new key in both places.
 2. Add it with the next version, keep the old one, and restart all services that use it.
-3. Run `DATABASE_OWNER_URL=… DAWWEN_MASTER_KEY=… pnpm secrets:rotate`. It changes every secret and then opens each one
-   to prove that the new key works. It can be repeated and stopped at any time.
-4. Remove the old version only when no backup from before step 3 is left.
+3. Set `DATABASE_OWNER_URL` and `DAWWEN_MASTER_KEY` with `read -rs` and `export`, so that they do not stay in the
+   history of the shell. Then run `pnpm secrets:rotate`. It changes every secret and opens each one to prove that the
+   new key works. It can be stopped and repeated at any time. A damaged secret stops it and is named: enter that one
+   again, or delete it, then repeat.
+4. Remove the old version from the services and from both safe places only when no backup from before step 3 is left.
 
 If a master key was stolen, also replace the secrets themselves at their providers.

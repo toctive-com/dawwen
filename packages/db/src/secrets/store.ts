@@ -3,14 +3,15 @@
 import { and, asc, eq, gt, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import type { Transaction } from '../database.js';
+import { assertUuid, type Transaction } from '../database.js';
 import { tenant_secrets } from '../schema/index.js';
 import { type Keyring, type Sealed, SecretError } from './keyring.js';
 
 type SecretRow = typeof tenant_secrets.$inferSelect;
 
 const contextOf = ({ id, tenant_id, kind }: Pick<SecretRow, 'id' | 'tenant_id' | 'kind'>) =>
-  `tenant_secrets/${tenant_id}/${id}/${kind}`;
+  // Postgres returns ids in lower case, whatever was written.
+  `tenant_secrets/${tenant_id.toLowerCase()}/${id.toLowerCase()}/${kind}`;
 
 export interface NewSecret {
   id: string;
@@ -22,6 +23,9 @@ export interface NewSecret {
 
 export async function addSecret(tx: Transaction, keys: Keyring, secret: NewSecret): Promise<void> {
   const { value, ...row } = secret;
+  // Postgres also accepts other forms, but the secret would not open again.
+  assertUuid('id', row.id);
+  assertUuid('tenant_id', row.tenant_id);
   await tx.insert(tenant_secrets).values({ ...row, ...keys.seal(value, contextOf(row)) });
 }
 

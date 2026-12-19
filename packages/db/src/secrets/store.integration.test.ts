@@ -71,6 +71,38 @@ test('replaces a secret', async () => {
   expect(rows).toEqual([{ rotated_at: now }, { rotated_at: null }]);
 });
 
+test('an id in capitals is the same id', async () => {
+  const id = 'AAAAAAAA-BBBB-7CCC-8DDD-EEEEEEEEEEEE';
+  const secret = { tenant_id: A.tenantId, kind: 'smtp', value: 'x' };
+  await db.withTenant(A, async (tx) => {
+    await addSecret(tx, old, { ...secret, id });
+    expect(await readSecret(tx, old, id.toLowerCase())).toBe('x');
+    await expect(addSecret(tx, old, { ...secret, id: id.replaceAll('-', '') })).rejects.toThrow(
+      'id is not a UUID',
+    );
+  });
+  await owner.query('DELETE FROM tenant_secrets WHERE id = $1', [id]);
+});
+
+test('a value that is replaced during the rotation survives', async () => {
+  let rotation: Promise<unknown> | undefined;
+  await db.withTenant(B, async (tx) => {
+    await replaceSecret(tx, both, { id: testId(12), value: 'fresh', now });
+    rotation = rotateMasterKey(ownerUrl, both);
+    // Until the rotation waits for this row.
+    await expect
+      .poll(async () => {
+        const { rows } = await owner.query(
+          `SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        return rows.length;
+      })
+      .toBe(1);
+  });
+  await rotation;
+  expect(await read(12, B, onlyNew)).toBe('fresh');
+});
+
 test('a row copied over another one does not open', async () => {
   await add(13, B, 'c');
   await owner.query(
@@ -86,10 +118,10 @@ test('a row copied over another one does not open', async () => {
 test('gives every tenant a new master key, and can be repeated', async () => {
   const rows = Array.from({ length: 101 }, (_, index) => index + 100);
   for (const id of rows) await add(id, A, `value ${id}`);
-  // The failed run above has already done some rows.
+  // The runs above have already done the first rows.
   const { version, rewrapped, verified } = await rotateMasterKey(ownerUrl, both);
   expect({ version, verified }).toEqual({ version: 2, verified: 103 });
-  expect(rewrapped).toBeGreaterThanOrEqual(101);
+  expect(rewrapped).toBe(101);
   expect(await rotateMasterKey(ownerUrl, both)).toEqual({
     version: 2,
     rewrapped: 0,
@@ -98,7 +130,7 @@ test('gives every tenant a new master key, and can be repeated', async () => {
 
   // The old key is not needed any more.
   expect(await read(11, A, onlyNew)).toBe('new');
-  expect(await read(12, B, onlyNew)).toBe('b');
+  expect(await read(12, B, onlyNew)).toBe('fresh');
   expect(await read(200, A, onlyNew)).toBe('value 200');
 });
 
