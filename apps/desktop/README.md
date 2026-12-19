@@ -10,3 +10,5 @@ pnpm --filter @dawwen/desktop app:dev    # window on the Metro dev server
 pnpm --filter @dawwen/desktop app:build  # exports the web app, then builds the installers
 pnpm --filter @dawwen/mobile build && pnpm --filter @dawwen/desktop app:test
 ```
+
+Installers for all systems, how to install them, and releases: [docs/desktop.md](../../docs/desktop.md).
