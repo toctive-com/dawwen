@@ -50,7 +50,7 @@ jobs:
       - name: Add the second kind of Mac
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - run: pnpm --filter @dawwen/mobile build
+      - run: pnpm exec turbo run build --filter=@dawwen/mobile
       - if: runner.os == 'Linux'
         run: pnpm --filter @dawwen/desktop app:test
       - name: Build
