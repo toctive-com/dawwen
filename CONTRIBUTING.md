@@ -37,7 +37,9 @@ The [README](README.md#development) lists the tools and commands. `pnpm install`
    ```
 
 5. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org): `feat: …`, `fix: …`.
-6. Open a pull request. List each finished task on its own line as `Closes T0.1-09`. `main` accepts a change when
+6. Finished a task? Run `python3 -I docs/plan/tools/tracker.py done T0.1-09`. After other changes to the plan, run
+   `pnpm plan`, which checks it and updates its generated numbers.
+7. Open a pull request. List each finished task on its own line as `Closes T0.1-09`. `main` accepts a change when
    "CI passed" and "Security passed" are green.
 
 ## Rules the checks enforce

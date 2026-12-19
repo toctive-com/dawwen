@@ -141,11 +141,14 @@ def check(epics: list[dict], status: dict) -> list[str]:
     return errors
 
 
-def build(epics: list[dict], status: dict) -> None:
+def render(epics: list[dict], status: dict) -> str:
     payload = {"epics": epics, "status": status["tasks"], "sizePoints": SIZE_POINTS}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    page = TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/{}", data)
-    OUT.write_text(page, encoding="utf-8")
+    return TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/{}", data)
+
+
+def build(epics: list[dict], status: dict) -> None:
+    OUT.write_text(render(epics, status), encoding="utf-8")
 
 
 def main() -> int:

@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Tests of the plan tools: one violating example per rule.
+
+Run: python3 -I -m unittest discover -s docs/plan/tools/tests
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.dont_write_bytecode = True
+
+import plan_lint as pl  # noqa: E402
+import tracker  # noqa: E402
+
+DECISIONS = """## Decided
+| ID | Decision | Replaces |
+|---|---|---|
+| D-001 | Something about O-E1-09 | O-E1-01, O-AI Q1 |
+
+## Open (needs the owner)
+| O-E2-02 | Question |
+<!--
+| O-E3-03 | Example |
+-->
+"""
+ARCHITECTURE = "### 9.2 Roles\n\n  | Role | LOGIN |\n  |---|---|\n  | `dawwen_app` | yes |\n\n### 9.3 Next\n"
+
+
+def task(tid: str, deps: str = "—", milestone: str = "M0", size: str = "S", **extra: object) -> dict:
+    return {
+        "id": tid, "title": "Title", "size": size, "deps": pl.bp.TASK_ID_RE.findall(deps), "depsText": deps,
+        "milestone": milestone, "retired": False, "source": "features/E0.md", **extra,
+    }
+
+
+def plan(*tasks: dict) -> list[dict]:
+    feature = {"id": "F0.1", "name": "Feature", "milestone": "M0", "tasks": list(tasks)}
+    return [{"id": "E0", "name": "Epic", "file": "features/E0.md", "features": [feature]}]
+
+
+def lint(*tasks: dict, spec: str = "", **docs: str) -> pl.Report:
+    texts = {
+        "00-decisions.md": DECISIONS, "02-architecture.md": ARCHITECTURE, "04-features.md": "",
+        "features/E0.md": spec, **docs,
+    }
+    return pl.lint(plan(*tasks), {"tasks": {}}, texts)
+
+
+class Rules(unittest.TestCase):
+    def assert_one(self, messages: list[str], part: str) -> None:
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn(part, messages[0])
+
+    def test_a_valid_plan_has_no_findings(self) -> None:
+        spec = "## F0.1 Feature\n**Acceptance criteria.**\n1. (M0) Given a tag first.\n2. Given a tag last. (M1)\n"
+        report = lint(task("T0.1-01"), task("T0.1-02", "T0.1-01 (after it), soft: F0.1", "M1"), spec=spec)
+        self.assertEqual((report.errors, report.warnings), ([], []))
+        self.assertEqual(report.soft, ["T0.1-02: soft: F0.1"])
+
+    def test_task_table(self) -> None:
+        self.assert_one(lint(task("T0.1-01"), task("T0.1-01")).errors, "duplicate task id")
+        self.assert_one(lint(task("T0.1-01", size="XL")).errors, "is not S/M/L")
+        self.assert_one(lint(task("T0.1-01", "T0.1-09")).errors, "unknown task T0.1-09")
+
+    def test_retired_rows(self) -> None:
+        retired = task("T0.1-01", size="", milestone="", retired=True)
+        self.assertEqual(lint(retired).errors, [])
+        self.assert_one(lint(retired, task("T0.1-02", "T0.1-01")).errors, "depends on retired task")
+
+    def test_later_milestone(self) -> None:
+        report = lint(task("T0.1-01", "T0.1-02"), task("T0.1-02", milestone="M1"))
+        self.assert_one(report.errors, "only done in M1")
+        self.assertEqual(lint(task("T0.1-01", "T0.1-02", "M1"), task("T0.1-02", milestone="M1a")).errors, [])
+
+    def test_cycle(self) -> None:
+        report = lint(task("T0.1-01", "T0.1-02"), task("T0.1-02", "T0.1-01"))
+        self.assert_one(report.errors, "T0.1-01 -> T0.1-02 -> T0.1-01")
+
+    def test_dependency_text(self) -> None:
+        self.assert_one(lint(task("T0.1-01", "SPIKE-01", "M5")).errors, "has no task id")
+        self.assert_one(lint(task("T0.1-01"), task("T0.1-02", "T0.1-01, F0.4", "M1")).errors, "names a feature")
+        later = lint(task("T0.1-01", "F0.4", "M3"))
+        self.assertEqual(later.errors, [])
+        self.assert_one(later.warnings, "names a feature")
+
+    def test_large_small_task(self) -> None:
+        self.assert_one(lint(task("T0.1-01", title="x" * 401)).warnings, "one day of work")
+
+    def test_proposed_task_that_is_live(self) -> None:
+        doc = "## Proposed tasks\n| `T0.1-01` | Title |\n"
+        self.assert_one(lint(task("T0.1-01"), **{"04-features.md": doc}).errors, "already a live row")
+
+    def test_criteria(self) -> None:
+        head = "## F0.1 Feature\n**Acceptance criteria.**\n"
+        self.assert_one(lint(spec=head + "1. Given (M1) in the\n   middle.\n").errors, "F0.1-AC1 has no milestone tag")
+        self.assert_one(lint(spec=head + "1. (M0) Given both. (M1)\n").errors, "two milestone tags")
+        self.assert_one(lint(spec=head + "1. (M0) A.\n1. (M0) B.\n").errors, "defined twice")
+        after = head + "1. (M0) A.\n\n**Tests.** None.\n1. not a criterion\n"
+        self.assertEqual(lint(spec=after).errors, [])
+
+    def test_questions(self) -> None:
+        self.assertEqual(lint(spec="O-E1-01 and O-E2-02").errors, [])
+        for unknown in ("O-E1-09", "O-E3-03"):  # only in the text of a decision; only in a comment
+            self.assert_one(lint(spec=f"see {unknown}").errors, f"{unknown} is neither open nor replaced")
+
+    def test_roles(self) -> None:
+        self.assertEqual(lint(spec="`dawwen_app` `powersync_storage`").errors, [])
+        self.assert_one(lint(spec="`dawwen_admin`").errors, "`dawwen_admin` is not a Postgres role")
+
+    def test_schema_markers(self) -> None:
+        self.assert_one(lint(spec="`x` (proposed)").warnings, "open 'Proposed' schema marker")
+        self.addCleanup(setattr, pl, "SCHEMA_FROZEN", pl.SCHEMA_FROZEN)
+        pl.SCHEMA_FROZEN = True
+        self.assert_one(lint(spec="`x` (proposed)").errors, "open 'Proposed' schema marker")
+
+
+class GeneratedNumbers(unittest.TestCase):
+    tasks = (
+        task("T0.1-01", size="M"),
+        task("T0.1-02", "T0.1-01", size="L"),
+        task("T0.1-03", "T0.1-01", size="S"),
+        task("T0.1-04", "T0.1-02, T0.1-03", "M1", size="M"),
+        task("T0.1-05", size="L", retired=True),
+    )
+
+    def test_chains(self) -> None:
+        tasks = pl.live_tasks(plan(*self.tasks))
+        self.assertEqual(pl.longest_chain(tasks, "M0", inside=True), (10, ["T0.1-01", "T0.1-02"]))
+        self.assertEqual(pl.longest_chain(tasks, "M1", inside=True), (3, ["T0.1-04"]))
+        self.assertEqual(pl.longest_chain(tasks, "M1", inside=False)[0], 13)
+
+    def test_totals(self) -> None:
+        text = "\n".join([
+            "| E0 Epic | [E0-x.md](x) | F0.1 (1) | 9 | 9 | M0 9 |",
+            "| **Total** | | **9** | **9** | **9** | M0 9 |",
+            "Task counts per milestone: M0 9. Retired rows are not counted.",
+            "| F0.1 | [Feature](x) | M0 | — | 9 | 9 | — |",
+            "| F0.1 | another table | 9 |",
+        ])
+        self.assertEqual(pl.render_features_doc(text, plan(*self.tasks)).splitlines(), [
+            "| E0 Epic | [E0-x.md](x) | F0.1 (1) | 4 | 14 | M0 11 · M1 3 |",
+            "| **Total** | | **1** | **4** | **14** | M0 11 · M1 3 |",
+            "Task counts per milestone: M0 3 · M1 1 · M2 0 · M3 0 · M4 0 · M5 0 · M6 0 · M7 0. Retired rows are not counted.",
+            "| F0.1 | [Feature](x) | M0 | — | 4 | 14 | — |",
+            "| F0.1 | another table | 9 |",
+        ])
+
+    def test_roadmap(self) -> None:
+        text = (
+            "## Milestone summary\n| **M0** | Theme | F0.1 | 9 | 9 | 9 |\n## Other\n| **M0** | a | b | c | d | e |\n"
+            "<!-- plan-lint:critical-path -->\nold\n<!-- /plan-lint:critical-path -->\n"
+        )
+        result = pl.render_roadmap(text, plan(*self.tasks))
+        self.assertIn("| **M0** | Theme | F0.1 | 3 | 11 | 10 |", result)
+        self.assertIn("| **M0** | a | b | c | d | e |", result)
+        self.assertIn("| M0 | `T0.1-01` → `T0.1-02` | 10 | 10 |", result)
+        self.assertNotIn("old", result)
+        self.assertEqual(pl.render_roadmap(result, plan(*self.tasks)), result)
+
+
+class Tracker(unittest.TestCase):
+    live = {"T0.1-01", "T0.1-02", "T0.1-10"}
+    empty: dict = {"tasks": {}}
+
+    def test_mark_done(self) -> None:
+        status = {"tasks": {"T0.1-10": {"status": "doing", "note": "half"}}}
+        result = tracker.mark_done(status, self.live, ["T0.1-10", "T0.1-02"], "2026-01-02")
+        self.assertEqual(list(result["tasks"]), ["T0.1-02", "T0.1-10"])
+        self.assertEqual(result["tasks"]["T0.1-10"], {"status": "done", "note": "half", "updated": "2026-01-02"})
+        with self.assertRaises(SystemExit):
+            tracker.mark_done(self.empty, self.live, ["T9.9-99"], "2026-01-02")
+
+    def test_check_pr(self) -> None:
+        after = {"tasks": {"T0.1-01": {"status": "done"}}}
+        body = "<!-- Closes T0.1-02 -->\nCloses T0.1-01\n"
+        self.assertEqual(tracker.check_pr(body, self.empty, after, self.live), [])
+        self.assertEqual(tracker.check_pr("no tasks", after, after, self.live), [])
+        self.assertIn("no 'Closes T0.1-01' line", tracker.check_pr("", self.empty, after, self.live)[0])
+        self.assertIn("not done", tracker.check_pr("- closes T0.1-02", self.empty, self.empty, self.live)[0])
+        self.assertIn("no such live task", tracker.check_pr("Closes T9.9-99", self.empty, self.empty, self.live)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
