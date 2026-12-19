@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PSEUDO_LOCALES } from '@dawwen/i18n';
 import { z } from 'zod';
 
 const LOCAL_API = 'http://localhost:8080';
@@ -18,6 +19,10 @@ export const envSchema = z
       .meta({
         description: 'Base URL of the API. Required, with https, for preview and production.',
       }),
+    EXPO_PUBLIC_PSEUDO_LOCALE: z.enum(PSEUDO_LOCALES).optional().meta({
+      description:
+        'Development only. en-XA: long accented text. ar-XB: English from right to left.',
+    }),
   })
   .refine(
     (env) => env.APP_VARIANT === 'development' || env.EXPO_PUBLIC_API_URL.startsWith('https://'),
