@@ -42,6 +42,7 @@
     "check:files": "tsx tools/scripts/check-files.ts",
     "check:fixtures": "tsx tools/scripts/check-fixtures.ts",
     "check:licences": "tsx tools/scripts/check-licences.ts",
+    "design-tokens": "turbo run build --filter=@dawwen/ui && pnpm --filter @dawwen/scripts exec vitest run design-tokens --update",
     "api-client": "turbo run build --filter=@dawwen/api && tsx tools/scripts/api-client.ts",
     "check:api-client": "pnpm api-client --check",
     "check:secrets": "tsx tools/scripts/gitleaks.ts",

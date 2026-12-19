@@ -3,4 +3,5 @@ docs/
 **/src-tauri/gen/
 packages/db/migrations/
 **/*.gen.ts
+apps/mobile/public/tokens.css
 packages/api-client/openapi.json

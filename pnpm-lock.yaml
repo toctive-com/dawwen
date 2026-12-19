@@ -897,6 +897,9 @@ importers:
       '@dawwen/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@dawwen/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@formatjs/icu-messageformat-parser':
         specifier: 'catalog:'
         version: 3.5.23
