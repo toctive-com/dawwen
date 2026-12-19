@@ -6,16 +6,7 @@ on:
     branches: [main]
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
-    paths:
-      - .dockerignore
-      - .github/workflows/images.yml
-      - apps/*/package.json
-      - infra/docker/**
-      - infra/web/**
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - security/**
-      - tools/scripts/image*
+    paths-ignore: ['docs/**', '**/*.md']
 
 permissions:
   contents: read

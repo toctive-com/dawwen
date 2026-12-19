@@ -8,8 +8,8 @@
 :8080 {
 	root * /srv
 	encode zstd gzip
-	# The app has its own routes: an address without a file is the app. A missing script or font is an error.
-	@route not path /_expo/* /assets/* /fonts/*
+	# The app has its own routes: an address without a file is the app. A missing file is an error.
+	@route not path_regexp (^/\.well-known/|\.\w+$)
 	handle @route {
 		try_files {path} /index.html
 		file_server

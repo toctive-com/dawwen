@@ -7,7 +7,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { decodersIn, findingsOf, sbomSchema, scanSchema, waiversSchema } from './image-findings.js';
+import {
+  decodersIn,
+  findingsOf,
+  missingIn,
+  sbomSchema,
+  scanSchema,
+  waiversSchema,
+} from './image-findings.js';
 
 const SYFT =
   'anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a';
@@ -51,7 +58,7 @@ async function withServer(
     const get = async (path: string): Promise<Response> => {
       for (let attempt = 0; ; attempt += 1) {
         try {
-          return await fetch(`http://${address}${path}`);
+          return await fetch(`http://${address}${path}`, { signal: AbortSignal.timeout(5000) });
         } catch (error) {
           if (attempt === 60) throw error;
           await setTimeout(500);
@@ -84,7 +91,9 @@ const CHECKS: Record<string, (image: string) => Promise<void> | void> = {
       const page = await (await get('/any/route')).text();
       expectThat(page.includes('<div id="root">'), 'web: a route of the app is not the app');
       expectThat((await get('/fonts/fonts.css')).ok, 'web: the fonts are missing');
-      expectThat((await get('/_expo/none.js')).status === 404, 'web: a missing script is not 404');
+      for (const path of ['/_expo/none.js', '/robots.txt', '/.well-known/none']) {
+        expectThat((await get(path)).status === 404, `web: ${path} is missing and not 404`);
+      }
     }),
 };
 
@@ -104,7 +113,10 @@ function scan(name: string, image: string, directory: string): boolean {
     ...[GRYPE, `sbom:/scan/${name}.syft.json`, '--output=json'],
   );
 
-  const decoders = decodersIn(sbomSchema.parse(JSON.parse(syft)));
+  const sbom = sbomSchema.parse(JSON.parse(syft));
+  const missing = missingIn(name, sbom);
+  expectThat(missing.length === 0, `${name}: the list of packages has no ${missing.join(', ')}`);
+  const decoders = decodersIn(sbom);
   expectThat(
     decoders.length > 0 === (name === 'sandbox'),
     `${name}: ${decoders.length > 0 ? `has ${decoders.join(', ')}` : 'the list of packages has no ffmpeg'}`,

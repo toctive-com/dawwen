@@ -22,6 +22,7 @@ export const scanSchema = z.object({
 export const waiversSchema = z.array(
   z.strictObject({
     id: z.string(),
+    package: z.string(),
     /** Why it cannot harm us, or why it cannot be fixed yet. */
     reason: z.string().min(20),
     until: z.iso.date(),
@@ -31,7 +32,9 @@ export const waiversSchema = z.array(
 type Scan = z.infer<typeof scanSchema>;
 type Waiver = z.infer<typeof waiversSchema>[number];
 
-const SERIOUS = ['High', 'Critical'];
+/** A problem that nobody has rated yet can be serious too. */
+const SERIOUS = ['High', 'Critical', 'Unknown'];
+const LONGEST_WAIVER_DAYS = 90;
 
 export interface Findings {
   /** Serious, and a newer version fixes it: the image may not be published. */
@@ -41,9 +44,17 @@ export interface Findings {
   withoutFix: number;
 }
 
-/** `today` as `2026-12-19`. A waiver still counts on its last day. */
+/** `today` as `2026-12-19`. A waiver still counts on its last day, and only when that is not too far away. */
 export function findingsOf(scan: Scan, waivers: readonly Waiver[], today: string): Findings {
-  const valid = new Set(waivers.filter(({ until }) => until >= today).map(({ id }) => id));
+  const latest = new Date(Date.parse(today) + LONGEST_WAIVER_DAYS * 86_400_000).toISOString();
+  const isWaived = ({ vulnerability, artifact }: Scan['matches'][number]) =>
+    waivers.some(
+      (waiver) =>
+        waiver.id === vulnerability.id &&
+        waiver.package === artifact.name &&
+        waiver.until >= today &&
+        waiver.until <= latest.slice(0, 10),
+    );
   const serious = scan.matches.filter(({ vulnerability }) =>
     SERIOUS.includes(vulnerability.severity),
   );
@@ -57,8 +68,8 @@ export function findingsOf(scan: Scan, waivers: readonly Waiver[], today: string
     ),
   ];
   return {
-    blocking: lines(fixable.filter(({ vulnerability }) => !valid.has(vulnerability.id))),
-    waived: lines(fixable.filter(({ vulnerability }) => valid.has(vulnerability.id))),
+    blocking: lines(fixable.filter((match) => !isWaived(match))),
+    waived: lines(fixable.filter(isWaived)),
     withoutFix: new Set(
       serious
         .filter(({ vulnerability }) => vulnerability.fix.state !== 'fixed')
@@ -67,10 +78,33 @@ export function findingsOf(scan: Scan, waivers: readonly Waiver[], today: string
   };
 }
 
-/** Programs that open files from outside. Only the sandbox may have them (02-architecture §8.1.2). */
-const DECODERS =
-  /ffmpeg|^libav|^libsw(scale|resample)|^(@img\/)?sharp|vips|magick|^lib(jpeg|png|webp|tiff|heif)|^(jimp|canvas|pngjs|jpeg-js)$|^(postal-mime|mailparser|libmime|mimetext)$/i;
+/**
+ * Programs that open files from outside. Only the sandbox may have them (02-architecture §8.1.2). The names of packages
+ * are all there is to see: a program without a package is found in review only.
+ */
+const DECODERS = [
+  /ff(mpeg|probe)|^libav|^libsw(scale|resample)|gstreamer/,
+  /sharp|vips|magick|canvas|jimp|^lib(jpeg|png|webp|tiff|heif|gd|gif|raw|openjp2)|^(heic|jpeg|png|upng)/,
+  /^(postal-mime|mailparser|mailsplit|libmime|mimetext)$/,
+];
 
 export const decodersIn = (sbom: z.infer<typeof sbomSchema>): string[] => [
-  ...new Set(sbom.artifacts.map(({ name }) => name).filter((name) => DECODERS.test(name))),
+  ...new Set(
+    sbom.artifacts
+      .map(({ name }) => name)
+      .filter((name) => DECODERS.some((pattern) => pattern.test(name.toLowerCase()))),
+  ),
 ];
+
+/** A list without these packages is incomplete, and a scan of it proves nothing. */
+const EXPECTED: Record<string, string[]> = {
+  api: ['libc6', '@nestjs/core', 'zod'],
+  worker: ['libc6', '@nestjs/core', 'pg-boss'],
+  sandbox: ['libc6', 'ffmpeg', 'zod'],
+  web: ['stdlib', 'github.com/caddyserver/caddy/v2', 'golang.org/x/net'],
+};
+
+export function missingIn(image: string, sbom: z.infer<typeof sbomSchema>): string[] {
+  const names = new Set(sbom.artifacts.map(({ name }) => name));
+  return (EXPECTED[image] ?? ['an entry in EXPECTED']).filter((name) => !names.has(name));
+}

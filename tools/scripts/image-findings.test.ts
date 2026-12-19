@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { decodersIn, findingsOf, waiversSchema } from './image-findings.js';
+import { decodersIn, findingsOf, missingIn, waiversSchema } from './image-findings.js';
 
 const match = (id: string, severity: string, state: string) => ({
   vulnerability: { id, severity, fix: { state, versions: state === 'fixed' ? ['2.0'] : [] } },
@@ -17,21 +17,30 @@ test('a serious problem blocks when a fix exists', () => {
       match('CVE-2', 'High', 'wont-fix'),
       match('CVE-3', 'High', 'not-fixed'),
       match('CVE-4', 'Medium', 'fixed'),
+      match('CVE-5', 'Unknown', 'fixed'),
     ],
   };
   expect(findingsOf(scan, [], '2026-12-19')).toEqual({
-    blocking: ['CVE-1 Critical: openssl 1.0, fixed in 2.0'],
+    blocking: [
+      'CVE-1 Critical: openssl 1.0, fixed in 2.0',
+      'CVE-5 Unknown: openssl 1.0, fixed in 2.0',
+    ],
     waived: [],
     withoutFix: 2,
   });
 });
 
-test('a waiver holds until its last day', () => {
+test('a waiver holds for one package, until its last day', () => {
   const scan = { matches: [match('CVE-1', 'High', 'fixed')] };
-  const waivers = [{ id: 'CVE-1', reason: 'The function is never called', until: '2026-12-19' }];
+  const waiver = { id: 'CVE-1', package: 'openssl', reason: 'Never called', until: '2026-12-19' };
+  const waivers = [waiver];
   expect(findingsOf(scan, waivers, '2026-12-19')).toMatchObject({ blocking: [] });
   expect(findingsOf(scan, waivers, '2026-12-19').waived).toHaveLength(1);
   expect(findingsOf(scan, waivers, '2026-12-20').blocking).toHaveLength(1);
+  const other = [{ ...waiver, package: 'zlib' }];
+  expect(findingsOf(scan, other, '2026-12-19').blocking).toHaveLength(1);
+  const endless = [{ ...waiver, until: '2099-01-01' }];
+  expect(findingsOf(scan, endless, '2026-12-19').blocking).toHaveLength(1);
 });
 
 test('the waivers of the repository have an id, a reason and an end', () => {
@@ -41,7 +50,18 @@ test('the waivers of the repository have an id, a reason and an end', () => {
 });
 
 test('programs that open files from outside are recognised', () => {
-  const names = ['ffmpeg', 'libavcodec61', '@img/sharp-linux-x64', 'libwebp7', 'postal-mime'];
+  const names = [
+    ...['ffmpeg', 'ffprobe-static', '@ffprobe-installer/linux-x64', 'libavcodec61'],
+    ...['@img/sharp-linux-x64', '@napi-rs/canvas', '@jimp/core', 'libwebp7', 'libopenjp2-7'],
+    ...['heic-decode', 'upng-js', 'postal-mime', 'mailsplit'],
+  ];
   const artifacts = [...names, 'mime', 'zod', 'libc6', 'avvio'].map((name) => ({ name }));
   expect(decodersIn({ artifacts })).toEqual(names);
+});
+
+test('an incomplete list of packages is noticed', () => {
+  expect(missingIn('worker', { artifacts: [] })).toEqual(['libc6', '@nestjs/core', 'pg-boss']);
+  const artifacts = ['libc6', '@nestjs/core', 'zod'].map((name) => ({ name }));
+  expect(missingIn('api', { artifacts })).toEqual([]);
+  expect(missingIn('new', { artifacts })).not.toEqual([]);
 });
