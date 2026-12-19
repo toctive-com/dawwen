@@ -47,14 +47,14 @@ jobs": it uses the files that were built. Updates inside the app come with T0.7-
 The window will hold all notes, so it gets as few rights as possible (02-architecture §9.7):
 
 - **It shows only the app.** Links to other sites do not open in it, and it opens no second window
-  (`src-tauri/src/lib.rs`).
+  (`src-tauri/src/lib.rs`). Opening links in the browser comes with the first feature that has them.
 - **It calls only our servers.** The rules are in `infra/web/csp.json`, for the web app too. `app:build` fills in the servers
   of `EXPO_PUBLIC_API_URL`: for `https://api.example.com` also `sync.` and `s3.`. Without it, the app works only with a
   local server, as the installers from `main` do for now.
 - **It uses single permissions of a few plugins.** `pnpm check:desktop` fails for the shell plugin, for wildcards and
-  `default` sets, for files outside the data of the app, and for links that are not `https:` or `mailto:`.
+  `default` sets, for making windows, for files outside the data of the app, and for links that are not `https:` or `mailto:`.
 
-After a change of `csp.json`, copy it to `src-tauri/tauri.conf.json` with the local servers; a test shows the difference.
+The address for crash reports joins `csp.json` with F0.8. After a change of `csp.json`, copy it to `src-tauri/tauri.conf.json` with the local servers; a test shows the difference.
 
 Links such as `dawwen://capture/text` are read by `parseDeepLink` in `packages/core`. Any website can open one, so it knows
 each path and parameter, and a link only opens a screen. The app registers for them with T0.4-06.

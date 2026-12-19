@@ -40,6 +40,8 @@ test.each([
   'dawwen://auth/callback?code=a&state=b&state=c',
   'dawwen://auth/callback?error=%3Cscript%3E&state=b',
   'dawwen://auth/callback?code=%E0%A4%A&state=b',
+  'dawwen://auth/callback?code=a%00&state=b',
+  'dawwen://auth/callback?code=a&state=b&st%61te=c',
   `dawwen://capture/text?source=${'a'.repeat(5000)}`,
 ])('refuses %s', (link) => {
   expect(parseDeepLink(link)).toBeNull();

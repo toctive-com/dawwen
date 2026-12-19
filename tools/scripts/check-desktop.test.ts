@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { checkCapability, checkConfig, refusedPlugins } from './check-desktop.ts';
+import { checkCapability, checkConfig, otherConfigs, refusedCrates } from './check-desktop.ts';
 
 const capability = (permissions: unknown[], more: object = {}) => ({
   ...{ identifier: 'main', windows: ['main'], permissions },
@@ -22,6 +22,9 @@ test.each([
   ['http:allow-fetch', 'not of an allowed plugin'],
   ['core:default', 'more than one permission'],
   ['notification:*', 'more than one permission'],
+  ['core:webview:allow-create-webview-window', 'gives too much'],
+  ['core:webview:allow-internal-toggle-devtools', 'gives too much'],
+  [{ identifier: 'fs:allow-home-read-recursive', allow: ['$APPDATA/a'] }, 'gives too much'],
   ['opener:allow-open-url', 'needs a list'],
   [
     { identifier: 'opener:allow-open-url', allow: [{ url: 'file://*' }] },
@@ -66,5 +69,11 @@ test('refuses a config that opens the web view', () => {
 
 test('refuses the Rust side of other plugins', () => {
   const cargo = 'tauri-plugin-opener = "2"\ntauri-plugin-shell = { version = "2" }\n';
-  expect(refusedPlugins(cargo)).toEqual(['shell']);
+  expect(refusedCrates(cargo)).toEqual(['shell']);
+  expect(refusedCrates('tauri = { version = "2", features = ["devtools"] }')).toEqual(['devtools']);
+});
+
+test('refuses a second config, which Tauri would prefer', () => {
+  const files = ['tauri.conf.json', 'tauri.linux.conf.json', 'Tauri.toml', 'Cargo.toml', 'src'];
+  expect(otherConfigs(files)).toEqual(['tauri.linux.conf.json', 'Tauri.toml']);
 });

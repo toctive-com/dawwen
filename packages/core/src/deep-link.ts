@@ -4,7 +4,8 @@
 import { z } from 'zod';
 
 const LONGEST = 4096;
-const token = z.string().min(1).max(2048);
+/** The characters that RFC 6749 allows in `code` and `state`. */
+const token = z.string().regex(/^[ -~]{1,2048}$/);
 
 /** The answer of a sign-in page. The app accepts it only with the `state` that it made itself. */
 const callbackSchema = z.union([
@@ -62,8 +63,10 @@ function parseQuery(query: string): Record<string, string> | null {
   const values = new Map<string, string>();
   for (const part of query.split('&').filter(Boolean)) {
     const [name = '', ...value] = part.split('=');
-    if (values.has(name)) return null;
+    // Nobody needs to encode our names. Another reader could take `st%61te` for a second `state`.
+    if (values.has(name) || name.includes('%')) return null;
     try {
+      // A plus is a space here: RFC 6749 answers with form encoding.
       values.set(name, decodeURIComponent(value.join('=').replaceAll('+', ' ')));
     } catch {
       return null;

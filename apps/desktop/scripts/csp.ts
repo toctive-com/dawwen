@@ -10,6 +10,10 @@ const TAURI = ['ipc:', 'http://ipc.localhost'];
 function serversOf(apiUrl: string): Record<string, string> {
   const { protocol, host, origin } = new URL(apiUrl);
   const isSplit = host.startsWith('api.');
+  // Otherwise a wrong address would open every local port in a released app.
+  if (!isSplit && protocol !== 'http:') {
+    throw new Error('EXPO_PUBLIC_API_URL must look like https://api.example.com');
+  }
   const server = (name: string) =>
     isSplit ? `${protocol}//${name}.${host.slice('api.'.length)}` : 'http://localhost:*';
   return { '{api}': origin, '{sync}': server('sync'), '{storage}': server('s3') };

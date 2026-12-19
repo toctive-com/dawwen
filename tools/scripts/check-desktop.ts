@@ -9,6 +9,12 @@ import { z } from 'zod';
 const PLUGINS = [
   ...['autostart', 'deep-link', 'fs', 'global-shortcut', 'notification', 'opener', 'updater'],
 ];
+/** Windows made by a script would not have the rules of `lib.rs`. */
+const REFUSED_CORE = /create|devtools|eval|proxy/;
+/** Others, such as `allow-home-read-recursive`, bring their own directories. */
+const FS_COMMANDS =
+  /^allow-(copy-file|exists|mkdir|read-dir|read-file|read-text-file|remove|rename|stat|write-file|write-text-file)$/;
+const REFUSED_FEATURES = /"(devtools|protocol-asset|macos-private-api|unstable)"/g;
 /** The directories that belong to the app. */
 const APP_DATA = /^\$(APPDATA|APPLOCALDATA)(\/(?!.*\.\.)|$)/;
 const SAFE_URL = /^(https:\/\/|mailto:)/;
@@ -45,6 +51,9 @@ export function checkCapability(content: unknown): string[] {
     }
     if (!/^[a-z][a-z0-9-]*$/.test(name) || name === 'default') {
       errors.push(`"${identifier}" is more than one permission`);
+    }
+    if (plugin === 'core' ? REFUSED_CORE.test(name) : plugin === 'fs' && !FS_COMMANDS.test(name)) {
+      errors.push(`"${identifier}" gives too much`);
     }
     const scope = (allow ?? []).map((entry) =>
       typeof entry === 'string' ? entry : String('path' in entry ? entry.path : entry.url),
@@ -84,11 +93,20 @@ export function checkConfig(content: unknown, capabilities: string[]): string[] 
   return listed === found ? [] : [`lists the capabilities ${listed}, but the files are ${found}`];
 }
 
-/** The plugins in Cargo.toml that are not allowed. */
-export function refusedPlugins(cargoToml: string): string[] {
-  return [...cargoToml.matchAll(/\btauri-plugin-([\w-]+)/g)]
+/** The plugins, and the features of Tauri, in Cargo.toml that are not allowed. */
+export function refusedCrates(cargoToml: string): string[] {
+  const plugins = [...cargoToml.matchAll(/\btauri-plugin-([\w-]+)/g)]
     .map(([, plugin = '']) => plugin)
     .filter((plugin) => !PLUGINS.includes(plugin));
+  const features = [...cargoToml.matchAll(REFUSED_FEATURES)].map(([, feature = '']) => feature);
+  return [...plugins, ...features];
+}
+
+/** Tauri also reads `tauri.linux.conf.json`, `Tauri.toml` and more. They would win over the file that is checked. */
+export function otherConfigs(files: string[]): string[] {
+  return files.filter(
+    (file) => /^tauri\b.*\.(json5?|toml)$/i.test(file) && file !== 'tauri.conf.json',
+  );
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -104,9 +122,8 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     ...checkConfig(json('tauri.conf.json'), identifiers).map(
       (error) => `tauri.conf.json: ${error}`,
     ),
-    ...refusedPlugins(read('Cargo.toml')).map(
-      (name) => `Cargo.toml: the plugin ${name} is not allowed`,
-    ),
+    ...refusedCrates(read('Cargo.toml')).map((name) => `Cargo.toml: ${name} is not allowed`),
+    ...otherConfigs(readdirSync(tauri)).map((file) => `${file}: put everything in tauri.conf.json`),
   ];
   for (const error of errors) console.error(`apps/desktop/src-tauri/${error}`);
   if (errors.length > 0) process.exitCode = 1;
