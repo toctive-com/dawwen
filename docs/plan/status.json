@@ -35,14 +35,23 @@
       "updated": "2026-12-19",
       "note": "PR #3"
     },
+    "T0.1-09": {
+      "status": "doing",
+      "updated": "2026-12-19"
+    },
+    "T0.1-10": {
+      "status": "doing",
+      "updated": "2026-12-19"
+    },
     "T0.7-01": {
       "status": "done",
       "updated": "2026-12-19",
       "note": "PR #4"
     },
     "T0.7-15": {
-      "status": "doing",
-      "updated": "2026-12-19"
+      "status": "done",
+      "updated": "2026-12-19",
+      "note": "PR #5"
     }
   }
 }

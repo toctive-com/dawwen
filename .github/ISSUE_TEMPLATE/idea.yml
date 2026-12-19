@@ -1,0 +1,22 @@
+name: Idea
+description: A feature or an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Do not post real notes, recordings, transcripts or phone numbers. The [plan](https://github.com/toctive-com/dawwen/tree/main/docs/plan) may already contain your idea.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem would this solve?
+      description: Describe a situation from your day.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Dawwen do?
+      description: Examples of what you would say to it in Egyptian Arabic help a lot.
+    validations:
+      required: true
