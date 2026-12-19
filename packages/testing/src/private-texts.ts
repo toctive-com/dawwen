@@ -11,8 +11,9 @@ export const PRIVATE_TEXTS = {
   email: 'mona@example.com',
 } as const;
 
-/** Without the short words, which also occur elsewhere. */
-const wordsOf = (text: string) => text.split(' ').filter((word) => word.length > 3);
+/** Without the short words, which also occur elsewhere, and without numbers, which random ids can contain. */
+const wordsOf = (text: string) =>
+  text.split(' ').filter((word) => word.length > 3 && !/^\d+$/.test(word));
 
 /** How a text can look inside JSON or an address. */
 const formsOf = (text: string) => [

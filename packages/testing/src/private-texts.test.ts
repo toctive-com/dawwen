@@ -10,5 +10,6 @@ test('finds a private text in every form', () => {
   expect(findPrivateTexts('"\\u0627\\u0644\\u0645\\u0648\\u0631\\u062f"')).toEqual(['arabic']);
   expect(findPrivateTexts(encodeURIComponent(email))).toEqual(['email']);
   expect(findPrivateTexts('for the contract')).toEqual(['english']);
+  expect(findPrivateTexts('{"trace_id":"a5678b"}')).toEqual([]);
   expect(findPrivateTexts('{"msg":"Request done","status":200}')).toEqual([]);
 });
