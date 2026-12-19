@@ -40,3 +40,34 @@ and iOS.
 ([text](../apps/mobile/public/fonts/OFL.txt)), not the AGPL. "Plex" is a reserved name: a changed file may not use it, so do
 not subset or edit the files. To update them, copy the files again from `@ibm/plex-sans-arabic`
 (`fonts/complete/woff2`) and `@ibm/plex-sans` (`fonts/split/woff2`, `Latin1`).
+
+## Tokens
+
+Colours, spaces, corners, text sizes, shadows and durations are in `packages/ui/src/tokens.ts`. A screen uses their names
+and has no values of its own.
+
+```tsx
+const colors = COLORS.light;
+<Text style={[textStyle('body', script, web), { color: colors.text, padding: SPACING.lg }]}>
+```
+
+The same values are CSS variables in `apps/mobile/public/tokens.css` (`--color-text`, `--space-lg`,
+`--text-body-arabic-size`). There the system chooses the theme, and `data-theme="light"` or `"dark"` on `<html>` overrides
+it. The app does not load this file yet: switching themes comes with T0.2-10.
+
+| Colours | Use |
+|---|---|
+| `background`, `surface`, `raised` | The page; cards and fields; sheets, dialogs and toasts |
+| `text`, `muted` | Text, and less important text |
+| `accent`, `danger`, `warning`, `success` | Text, icons or the fill of a button; text on the fill uses `onAccent` and so on |
+| `control`, `focus` | The edge of a field; the ring of the keyboard focus |
+| `border` | Decoration only: it is too faint to carry a meaning |
+
+- There are four themes: light, dark, and each with high contrast. A test checks every text colour on every background:
+  at least 4.5:1, and 7:1 with high contrast. Edges have at least 3:1 and 4.5:1.
+- Never show a meaning by colour alone: add an icon or a label.
+- Arabic text is 1 larger than Latin, and captions 2, because its letters look smaller.
+- Take durations from `motionDuration(speed, isReduced)`. Without motion they are 0.
+
+**To change a token**, edit `tokens.ts` and run `pnpm design-tokens`. A test fails when the CSS file is old. Open
+`/dev/tokens` in a development build to see all themes.

@@ -17,6 +17,7 @@
   "dependencies": {
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
+    "@dawwen/ui": "workspace:*",
     "@formatjs/icu-messageformat-parser": "catalog:",
     "openapi-typescript": "catalog:",
     "zod": "catalog:"
