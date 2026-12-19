@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {
+  type actionSourceSchema,
+  type Command,
+  executeCommand,
+  type Session,
+  type Touches,
+} from '@dawwen/core';
+import type { z } from 'zod';
+import type { Transaction } from '../database.js';
+import { action_groups, action_log } from '../schema/index.js';
+import type { Actor } from '../schema/organization.js';
+import { createRepo } from './repo.js';
+
+/** Where a change comes from. The caller on the server knows it; never take it from a request (§3.4 rule 13). */
+export interface CommandOrigin {
+  source: z.output<typeof actionSourceSchema>;
+  actor: Actor;
+  /** Ids of the cause, such as the uploaded command or the tool call. */
+  ref?: Record<string, unknown>;
+  /** One line for the activity list. */
+  summary?: { ar: string; en: string };
+}
+
+export interface RunOptions {
+  /** The scope of the transaction: the same values as for `withTenant()`. */
+  session: Session;
+  origin: CommandOrigin;
+  now: Date;
+  newId: () => string;
+}
+
+/**
+ * Runs a command on the server and writes its history in the same transaction. Returns the id of the group, which undo
+ * needs, or undefined when nothing changed.
+ */
+export async function runCommand<Args extends z.ZodType, T extends Touches>(
+  tx: Transaction,
+  command: Command<string, Args, T>,
+  args: z.input<Args>,
+  { session, origin, now, newId }: RunOptions,
+): Promise<string | undefined> {
+  const repo = createRepo(tx, session.tenantId, origin.actor);
+  const changes = await executeCommand(command, args, { repo, session, now });
+  if (changes.length === 0) return undefined;
+
+  const group = newId();
+  const owner = { tenant_id: session.tenantId, user_id: session.userId };
+  await tx.insert(action_groups).values({
+    ...owner,
+    id: group,
+    actor: origin.actor,
+    source: origin.source,
+    source_ref: origin.ref,
+    summary: origin.summary,
+    created_at: now,
+  });
+  await tx.insert(action_log).values(
+    changes.map((change, index) => ({
+      ...change,
+      ...owner,
+      id: newId(),
+      group_id: group,
+      seq: index + 1,
+      command: command.name,
+      at: now,
+    })),
+  );
+  return group;
+}

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Why a command did not run. Clients translate the code; it is also the outcome in `sync_commands` (§3.4). */
+export const COMMAND_ERRORS = [
+  'E_UNKNOWN_COMMAND',
+  'E_INVALID_ARGS',
+  'E_NOT_CLIENT_CALLABLE',
+  'E_SERVER_OWNED',
+  'E_NOT_FOUND',
+  'E_ALREADY_EXISTS',
+  'E_CONFLICT_NATURAL_KEY',
+] as const;
+
+export type CommandErrorCode = (typeof COMMAND_ERRORS)[number];
+
+/** An expected refusal. Other errors are bugs or failures of the system. */
+export class CommandError extends Error {
+  override name = 'CommandError';
+
+  /** `fields` are names from the code, such as `patch.locale`, never values. */
+  constructor(
+    readonly code: CommandErrorCode,
+    readonly fields: readonly string[] = [],
+  ) {
+    super([code, ...fields].join(' '));
+  }
+}

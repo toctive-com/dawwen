@@ -22,6 +22,13 @@
       "when": 1797648482347,
       "tag": "0002_row-level-security",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797652543492,
+      "tag": "0003_action-history",
+      "breakpoints": true
     }
   ]
 }

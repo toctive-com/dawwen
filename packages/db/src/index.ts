@@ -10,6 +10,8 @@ export {
   type Scope,
   type Transaction,
 } from './database.js';
+export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
+export { createRepo } from './commands/repo.js';
 export { lintDatabase } from './lint/lint.js';
 export { migrate } from './migrate.js';
 export * as schema from './schema/index.js';
