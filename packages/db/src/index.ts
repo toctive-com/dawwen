@@ -15,4 +15,13 @@ export { createRepo } from './commands/repo.js';
 export { lintDatabase } from './lint/lint.js';
 export { migrate } from './migrate.js';
 export * as schema from './schema/index.js';
+export { Keyring, type Sealed, SecretError } from './secrets/keyring.js';
+export {
+  addSecret,
+  type NewSecret,
+  readSecret,
+  replaceSecret,
+  rotateMasterKey,
+  type Rotation,
+} from './secrets/store.js';
 export { seed } from './seed.js';

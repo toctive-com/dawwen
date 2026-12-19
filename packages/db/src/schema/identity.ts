@@ -372,6 +372,7 @@ export const tenant_secrets = pgTable(
     dek_wrapped: bytea().notNull(),
     key_version: integer().notNull(),
     created_at: instant().notNull().defaultNow(),
+    /** When the value was replaced. A new master key changes only `key_version`. */
     rotated_at: instant(),
   },
   (table) => [
