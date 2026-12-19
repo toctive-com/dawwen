@@ -36,7 +36,15 @@ const PARTS = { 15: 'quarter', 20: 'third', 30: 'half', 45: 'three_quarters' } a
 /** Systems differ in the marks that they add for the direction of text. */
 const MARKS = /[\u200e\u200f\u061c]/g;
 
-const daysSince1970 = (day: Day) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
+/** Checks the day itself, because engines differ on days such as 30 February. */
+function daysSince1970(day: Day): number {
+  const [, year, month, date] = (/^(\d{4})-(\d\d)-(\d\d)$/.exec(day) ?? []).map(Number);
+  const time = Date.UTC(year ?? NaN, (month ?? NaN) - 1, date);
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== day) {
+    throw new RangeError('Not a day of the form 2026-12-19');
+  }
+  return time / DAY_MS;
+}
 
 export type Format = ReturnType<typeof createFormat>;
 
@@ -55,6 +63,7 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
   };
   const number = (value: number, options: Intl.NumberFormatOptions = {}) => {
     const key = JSON.stringify(options);
+    if (!Number.isFinite(value)) throw new RangeError('Not a finite number');
     let format = numbers.get(key);
     if (!format) numbers.set(key, (format = new Intl.NumberFormat(tag, options)));
     return format.format(value);
@@ -95,7 +104,7 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
       .format(new Date(daysSince1970(day) * DAY_MS))
       .replace(MARKS, '');
 
-  /** `الخميس، 19 ديسمبر`. The year only when asked for. */
+  /** `السبت، 19 ديسمبر`. The year only when asked for. */
   const date = (when: Date | Day, { weekday = true, year = false } = {}) =>
     formatDay(dayOf(when), {
       day: 'numeric',
@@ -119,7 +128,8 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
     const today = daysSince1970(current.day) - (beforeStart ? 1 : 0);
     const target = typeof when === 'string' ? undefined : local(when);
     const day = target?.day ?? (when as Day);
-    // At 01:30, 02:00 is later in the same night: still today. The afternoon after it is tomorrow.
+    // At 01:30, 02:00 is later in the same night: still today. The afternoon after it is tomorrow. Other nights keep
+    // the day of the calendar: at 10:00, "today 2:00 AM" would look like a time that has passed.
     const sameNight = beforeStart && target?.day === current.day && target.time < dayStart;
     const distance = sameNight ? 0 : daysSince1970(day) - today;
     switch (distance) {
@@ -138,12 +148,7 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
     return date(day, { year: day.slice(0, 4) !== current.day.slice(0, 4) });
   };
 
-  /** `1,500`: digits and separators of the reader. */
-  const amountOf = (value: number) =>
-    number(
-      value,
-      Number.isInteger(value) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-    );
+  let hijri: boolean | undefined;
 
   return {
     date,
@@ -153,17 +158,16 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
     relativeTime: (moment: Date, to: RelativeTo) =>
       t('format.day_and_time', { day: relativeDay(moment, to), time: time(moment) }),
     /** `10 رجب 1448 هـ`, or nothing on a device without this calendar. Egypt can be a day off: it follows the moon. */
-    hijriDate: (when: Date | Day): string | undefined =>
-      supportsHijri()
-        ? formatDay(
-            dayOf(when),
-            { day: 'numeric', month: 'long', year: 'numeric' },
-            `${tag}-ca-islamic-umalqura`,
-          )
-        : undefined,
-    /** `ساعة ونص`. Rounds to whole minutes. */
+    hijriDate: (when: Date | Day): string | undefined => {
+      hijri ??= supportsHijri();
+      if (!hijri) return undefined;
+      const options = { day: 'numeric', month: 'long', year: 'numeric' } as const;
+      return formatDay(dayOf(when), options, `${tag}-ca-islamic-umalqura`);
+    },
+    /** `ساعة ونص`. Rounds to whole minutes; a duration has no direction, so it cannot be negative. */
     duration: (totalMinutes: number): string => {
       const total = Math.round(totalMinutes);
+      if (!Number.isFinite(total) || total < 0) throw new RangeError('Not a duration');
       const minutes = total % 60;
       const hours = (total - minutes) / 60;
       const part = PARTS[minutes as keyof typeof PARTS] as
@@ -185,13 +189,16 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
     list: (items: readonly string[]) => new Intl.ListFormat(tag).format(items),
     number: (value: number) => number(value),
     /** `1,500 ج.م`. Piastres only when there are some. */
-    money: (value: number, currency = 'EGP') =>
-      currency === 'EGP'
-        ? t('format.pounds', { amount: amountOf(value) })
-        : number(value, {
-            style: 'currency',
-            currency,
-            ...(Number.isInteger(value) && { minimumFractionDigits: 0 }),
-          }).replace(MARKS, ''),
+    money: (value: number, currency = 'EGP') => {
+      // Adding 0 turns -0 into 0.
+      const rounded = Math.round(value * 100) / 100 + 0;
+      const digits = Number.isInteger(rounded) ? 0 : 2;
+      const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
+      const text =
+        currency === 'EGP'
+          ? t('format.pounds', { amount: number(rounded, options) })
+          : number(rounded, { ...options, style: 'currency', currency });
+      return text.replace(MARKS, '');
+    },
   };
 }

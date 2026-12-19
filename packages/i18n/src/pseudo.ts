@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createI18n, type I18n } from './translate.js';
+import { createI18n, type I18n, type I18nOptions } from './translate.js';
 
 /** Made-up languages for development: text that stays normal did not come from the catalogs. */
 export const PSEUDO_LOCALES = ['en-XA', 'ar-XB'] as const;
@@ -16,8 +16,8 @@ const accent = (text: string) =>
 /** English shown from right to left, to find layouts that assume left to right. */
 const mirror = (text: string) => `\u202e${text}\u202c`;
 
-export function createPseudoI18n(pseudo: PseudoLocale): I18n {
-  const { t } = createI18n({ locale: 'en' });
+export function createPseudoI18n(pseudo: PseudoLocale, onProblem?: I18nOptions['onProblem']): I18n {
+  const { t } = createI18n({ locale: 'en', ...(onProblem && { onProblem }) });
   const change = pseudo === 'en-XA' ? accent : mirror;
   return {
     locale: 'en',

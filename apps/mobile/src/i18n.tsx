@@ -12,15 +12,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 
 function createAppI18n(): I18n {
+  const locale = localeOfDevice(getLocales().map(({ languageTag }) => languageTag));
+  if (!__DEV__) return createI18n({ locale });
+  const onProblem = (key: string, reason: string) => console.warn(`Message ${key} is ${reason}`);
   // Expo puts the value here when it builds the bundle, but only for this exact notation.
   const pseudo: unknown = process.env.EXPO_PUBLIC_PSEUDO_LOCALE;
-  if (__DEV__ && (pseudo === 'en-XA' || pseudo === 'ar-XB')) return createPseudoI18n(pseudo);
-  return createI18n({
-    locale: localeOfDevice(getLocales().map(({ languageTag }) => languageTag)),
-    ...(__DEV__ && {
-      onProblem: (key: string, reason: string) => console.warn(`Message ${key} is ${reason}`),
-    }),
-  });
+  if (pseudo === 'en-XA' || pseudo === 'ar-XB') return createPseudoI18n(pseudo, onProblem);
+  return createI18n({ locale, onProblem });
 }
 
 export function useI18n(): I18n {

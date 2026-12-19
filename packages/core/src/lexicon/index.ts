@@ -9,7 +9,10 @@ const formsSchema = z.array(z.string().regex(ARABIC)).min(1);
 
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 export const PRAYERS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
-/** The parts of the day of rule R02 in F2.4, which gives their clock times. */
+/**
+ * Some phrases contain others, such as «بعد الضهر» and «الضهر»: match the longest one first.
+ * The parts of the day of rule R02 in F2.4, which gives their clock times.
+ */
 export const DAY_PARTS = [
   'early_morning',
   'morning',
@@ -77,7 +80,7 @@ export const EGYPTIAN_LEXICON: Lexicon = {
     '7': ['ح'],
     "7'": ['خ'],
     '8': ['ق', 'غ'],
-    '9': ['ق', 'ص'],
+    '9': ['ص', 'ق'],
     "9'": ['ض'],
   },
 };

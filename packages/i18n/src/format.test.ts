@@ -78,6 +78,8 @@ describe('relative days', () => {
     ['2026-12-19T01:30', '2026-12-18T22:00', 'النهارده 10:00 م'],
     ['2026-12-18T22:00', '2026-12-19T02:00', 'بكرة 2:00 ص'],
     ['2026-12-19T09:00', '2026-12-19T02:00', 'النهارده 2:00 ص'],
+    ['2026-12-19T10:00', '2026-12-20T02:00', 'بكرة 2:00 ص'],
+    ['2026-12-19T01:30', '2026-12-20T03:30', 'بعد بكرة 3:30 ص'],
   ])('at %s, the moment %s reads %s', (at, moment, text) => {
     expect(ar.relativeTime(cairo(moment), { now: cairo(at), dayStart: '05:10' })).toBe(text);
   });
@@ -134,7 +136,7 @@ test('Hijri dates, when the engine has them', () => {
   expect(arab.hijriDate('2026-12-19')).toBe('١٠ رجب ١٤٤٨ هـ');
   expect(en.hijriDate('2026-12-19')).toBe('Rajab 10, 1448 AH');
   vi.stubGlobal('Intl', undefined);
-  expect(ar.hijriDate('2026-12-19')).toBeUndefined();
+  expect(make().hijriDate('2026-12-19')).toBeUndefined();
 });
 
 test.each([
@@ -178,4 +180,24 @@ test.each([
 test('numbers', () => {
   expect(ar.number(1500.5)).toBe('1,500.5');
   expect(arab.number(1500.5)).toBe('١٬٥٠٠٫٥');
+});
+
+test('amounts are rounded before the piastres are left out', () => {
+  expect(ar.money(1500.004)).toBe('1,500 ج.م');
+  expect(ar.money(1499.999)).toBe('1,500 ج.م');
+  expect(ar.money(-0.001)).toBe('0 ج.م');
+  expect(ar.money(-99.5)).toBe('-99.50 ج.م');
+});
+
+test('refuses values that are not a day, a number or a duration', () => {
+  for (const day of ['2026-02-30', '2026-2-3', 'hello', '2026-13-01'] as Day[]) {
+    expect(() => ar.date(day)).toThrow(RangeError);
+  }
+  expect(ar.date('2028-02-29', { weekday: false })).toBe('29 فبراير');
+  expect(() => ar.date(new Date(NaN))).toThrow(RangeError);
+  expect(() => ar.money(NaN)).toThrow(RangeError);
+  expect(() => ar.number(Infinity)).toThrow(RangeError);
+  for (const minutes of [-1, NaN, Infinity]) {
+    expect(() => ar.duration(minutes)).toThrow(RangeError);
+  }
 });
