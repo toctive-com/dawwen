@@ -24,6 +24,9 @@ jobs:
     name: Lint, types and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,11 +45,20 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
-      - name: Plan and progress page
+      - name: Plan
         run: |
-          python3 -I docs/plan/tools/build_progress.py --check
-          python3 -I docs/plan/tools/build_progress.py
-          git diff --exit-code -- docs/plan/progress.html
+          python3 -I -m unittest discover -s docs/plan/tools/tests
+          pnpm check:plan
+      - name: Finished tasks match the description
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # The current description, so that a re-run sees an edit. HEAD is the merge commit; its first parent is main.
+        run: |
+          PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')"
+          export PR_BODY
+          python3 -I docs/plan/tools/tracker.py check-pr 'HEAD^1'
       - name: Lint, type-check and build
         run: pnpm exec turbo run lint typecheck build ${AFFECTED:+"--affected"}
 

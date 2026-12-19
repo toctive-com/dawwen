@@ -107,6 +107,22 @@ def parse() -> list[dict]:
     return epics
 
 
+def malformed_rows() -> list[str]:
+    """Rows of the epic files that look like a task but that parse() would leave out."""
+    found = []
+    for path in sorted(FEATURES.glob("E*.md")):
+        inside = False  # inside a table whose header is "ID | Task | Size | Depends on | Milestone"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+            if not line.startswith("|"):
+                inside = False
+            elif cells[:3] == ["ID", "Task", "Size"]:
+                inside = True
+            elif inside and not set(line) <= set("|-: ") and (len(cells) != 5 or not ROW_RE.match(line)):
+                found.append(f"features/{path.name}:{number}: not a valid task row: {line[:60]}")
+    return found
+
+
 def load_status() -> dict:
     if not STATUS.exists():
         return {"tasks": {}}
@@ -141,11 +157,14 @@ def check(epics: list[dict], status: dict) -> list[str]:
     return errors
 
 
-def build(epics: list[dict], status: dict) -> None:
+def render(epics: list[dict], status: dict) -> str:
     payload = {"epics": epics, "status": status["tasks"], "sizePoints": SIZE_POINTS}
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    page = TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/{}", data)
-    OUT.write_text(page, encoding="utf-8")
+    return TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/{}", data)
+
+
+def build(epics: list[dict], status: dict) -> None:
+    OUT.write_text(render(epics, status), encoding="utf-8")
 
 
 def main() -> int:

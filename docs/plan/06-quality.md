@@ -30,7 +30,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
    the D-097 default week (all seven days are workdays, 09:00–21:00; the Saturday week start of D-036) plus a configured Sunday-to-Thursday `work_days` override (Friday and Saturday derived as days off) for the work-week-sensitive tests, and prayer times for a fixed city; "now" is never the wall clock.
 6. **Acceptance criteria are traceable and milestone-tagged.** Every feature acceptance criterion maps to at least
    one test whose title carries the tag `[F2.4-AC3]`, or to a manual checklist item when automation is impossible
-   (§10). Every AC ends with the milestone that delivers it: `(M0)`, `(M1)` … `(M7)` (F7.3's `(M3, v1)` /
+   (§10). Every AC starts (new ones) or ends with the milestone that delivers it: `(M0)`, `(M1)` … `(M7)` (F7.3's `(M3, v1)` /
    `(M6, v2)` style is the model; the retired `M1a` level reads as `M1`, D-013). An AC with two parts that land in
    different milestones is split into two ACs. Example (F4.5, milestones from its task table): AC 1 and 8–11
    `(M1)` (list, postpone); AC 2–5 `(M2)` (board, calendar), AC 6 `(M2)` (10k-item benchmark, `T4.5-13`), AC 7
@@ -39,8 +39,7 @@ tracker), D-074 (fingerprint-cached hybrid mobile E2E builds), D-083 (eval overr
    attendee confirmations in M3) are split the same way by their owner from the task table. An untagged AC is
    never given a default milestone: it **fails** `ac-coverage` (§10.2 #2) and `plan-lint` (`T0.1-11`, which also
    checks the spec files themselves, so the docs cannot drift from the job). **Deadline:** every AC in all ten
-   epic files carries a tag before M0 exits; M0 exit 10 in 05-roadmap gates it (04-features C-14 records progress per
-   epic: E6–E9 done, E0–E5 open). **The E0 pass is a gate before the first E0 feature PR merges**, because
+   epic files carries a tag before M0 exits; M0 exit 10 in 05-roadmap gates it (met 2026-12-19, 04-features C-14). **The E0 pass is a gate before the first E0 feature PR merges**, because
    `ac-coverage` (`T0.7-14`) runs from M0 and an untagged AC fails it; E1–E5 follow before their own first feature PR
    merges. A mixed AC is split using the milestone column of the task table, as for F4.5 above (E0 examples: F0.7 AC 5 is
    the M1 updater and is split from the M0 ACs next to it; F0.4 and F0.5 mix M0 and M1 parts).
@@ -531,22 +530,10 @@ iOS jobs still run nightly rather than per PR because they are slow.
 | `security.yml` | PR + weekly | CodeQL (JS/TS), gitleaks full history, fixture PII detectors (§2.2), licence allow-list, `cargo-deny` for `apps/desktop` (RustSec advisories, licences and sources), workflow linting: `actionlint` + `zizmor` (verify) failing on `pull_request_target`, `workflow_run` with PR checkout, unpinned third-party actions, missing `permissions:` and template injection | GitHub secret scanning + push protection enabled on the repo |
 | `infra.yml` | PR touching `infra/**` | Compose config validation of the Coolify resource definitions, Compose up smoke on the runner, restore drill on a tiny dataset | Never calls the Coolify API |
 
-**Docs-only commits and the tracker bot (normative; `T0.7-05`, `T0.7-26`, `T0.1-11`; the E0 owner adds these rules
-to the tasks).** The tracker workflow (§10.1 #13) commits `docs/plan/status.json` and `progress.html` to `main` after
-every merged PR, and `main` is protected by required checks. So:
-1. **No rebuild or redeploy for docs.** On their `push` to `main` trigger, `images.yml`, `desktop.yml` and `deploy.yml`
-   use `paths-ignore: ['docs/plan/**', 'docs/**', '**/*.md']` (tags are unaffected: path filters do not apply to tag
-   pushes), and the tracker commit message carries `[skip ci]`. A tracker commit therefore never builds images, never
-   runs the 3-OS Tauri matrix and never redeploys staging (R-18: the shared production host takes no extra load).
-   `ci.yml` still runs on docs changes under `docs/plan/**` for `plan-lint`, but not on the tracker commit.
-2. **Branch-protection bypass.** The tracker is a dedicated GitHub App (`dawwen-tracker`), the only bypass actor of the
-   `main` ruleset's pull-request and required-check rules, and a push ruleset restricts the paths it may change to
-   `docs/plan/status.json` and `docs/plan/progress.html` (verify that push rulesets with file-path restrictions are
-   available for this public repository; checked by the `T0.1-11` tracker task). If they are not, the fallback is that
-   the workflow commits to a `tracker` branch, publishes `progress.html` as a workflow artifact, and the owner merges
-   `status.json` through one periodic PR.
-3. **Anything else the bot cannot do.** The App token has `contents: write` only for that path set, no secrets and no
-   deploy credential.
+**Docs-only pushes (normative; `T0.7-05`, `T0.7-26`).** On their `push` to `main` trigger, `images.yml`, `desktop.yml`
+and `deploy.yml` use `paths-ignore: ['docs/plan/**', 'docs/**', '**/*.md']` (tags are unaffected: path filters do not
+apply to tag pushes). A docs-only push therefore never builds images, never runs the 3-OS Tauri matrix and never
+redeploys staging (R-18: the shared production host takes no extra load). `ci.yml` still runs, for `plan-lint`.
 
 **Secret handling in workflows (normative; F0.7, `T0.7-01` — E0 owner adds these rules to the task).**
 1. **No untrusted code next to secrets.** No workflow uses `pull_request_target`, or `workflow_run` triggered by a
@@ -823,13 +810,11 @@ A task (`T…`) is done when **all** apply:
     operational behavior; `.env.example` regenerated.
 11. Licence headers present; no new dependency outside the licence allow-list; no secrets.
 12. Acceptance-criteria tags (`[F…-AC…]`) on the tests that cover ACs implemented by this task.
-13. **Tracker (D-071):** the PR description carries one `Closes T…` line per finished task; it does **not** edit
-    `docs/plan/status.json` (parallel agent PRs, D-011, would conflict on that one file). After merge, the
-    `tracker.yml` workflow (`T0.1-11`; `concurrency` group `tracker`, so runs are serialized) reads the merged PR's
-    `Closes` lines, sets each task to `done` with the merge date in `status.json` (one task per line, sorted by id),
-    regenerates `progress.html`, and commits both to `main` as the tracker bot (a GitHub App that is the only bypass actor of the `main` ruleset, limited to those two paths; the commit carries `[skip ci]` and the image, desktop and deploy workflows ignore `docs/plan/**`, §6.1); an unknown task id fails the PR's
-    `build_progress.py --check` step before merge. `status.json` stays the single tracked status file of D-071;
-    manual edits and the page's export still go through a normal PR.
+13. **Tracker (D-071):** the PR that finishes a task marks it `done` with
+    `python3 -I docs/plan/tools/tracker.py done T…` (updates `status.json`, sorted by id, and `progress.html`) and has
+    one `Closes T…` line per finished task in its description. CI fails when the two differ or when an id is unknown.
+    Two open PRs can conflict in these files: rebase, keep both entries and run the command again. There is no tracker
+    bot: it would need a right to push to `main` around the required checks (changed 2026-12-19, `T0.1-12`).
 
 ### 10.2 Per feature
 

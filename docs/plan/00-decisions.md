@@ -16,7 +16,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-006 | Repository: **public**, `github.com/toctive-com/dawwen`, license **AGPL-3.0-only**. | 2026-12-18 | No secrets in the repo, ever. |
 | D-007 | UI languages: **Arabic (RTL) + English (LTR)**, switchable at runtime, both first-class from day one. Voice input is Egyptian Arabic, with code-switching (English words) and Franco-Arabic understood. | 2026-12-18 | |
 | D-008 | WhatsApp: **both adapters, configurable.** Official **WhatsApp Business Cloud API** is the default; an optional **unofficial bridge (Baileys-style)** adapter exists for personal self-hosting, off by default, with a clear terms-of-service warning. | 2026-12-18 | |
-| D-009 | Hosting: **the owner's existing Coolify server** (self-hosted PaaS). Services are defined in a Docker Compose file deployed as a Coolify resource; Coolify's proxy handles TLS. Designed so services can be split later. | 2026-12-18 | Amended 2026-12-18 (was: plain VPS + Docker Compose + Caddy). Coolify API credentials are secrets: never in the repo, docs or CI logs. |
+| D-009 | Hosting: **the owner's existing Coolify server** (self-hosted PaaS). Services are defined in a Docker Compose file deployed as a Coolify resource; Coolify's proxy handles TLS. Designed so services can be split later. | 2026-12-18 | Amended 2026-12-18 (was: plain VPS + Docker Compose + Caddy). Coolify API credentials are secrets: never in the repo, docs or CI logs., settles O-A07 |
 | D-010 | Scope: **all features** from the ideas list are in the plan (see 04-features). Delivery is phased by milestones. | 2026-12-18 | |
 
 ### Delivery & scope (2026-12-18)
@@ -46,13 +46,13 @@ must never resolve an Open item on their own; they add it to the Open list with 
 
 | ID | Decision | Replaces |
 |---|---|---|
-| D-024 | **Dedicated paid STT providers allowed**; an Egyptian-Arabic bake-off (OpenRouter audio models vs. ElevenLabs Scribe, Azure ar-EG, Soniox, etc.) picks the default. All stay configurable. | O-AI Q1 |
-| D-025 | **TTS bake-off: Azure + ElevenLabs + OpenRouter audio models**; pick the best Egyptian voice within budget. | O-AI Q2 |
-| D-026 | **Monthly AI cap: $50 per tenant** (alerts at 50/80/100 %), then degrade to cheaper models; **capture never stops**. The seed estimate (~$96–107/mo) is over this cap, so 03-ai must re-pick defaults/caching/batching to fit ~$50 for one heavy user. | O-AI Q3, Q72 |
-| D-027 | **AI data policy:** never use providers that train on prompts; **third-party content** (forwarded WhatsApp/email, meeting audio of others) goes only to **zero-data-retention** providers. | O-AI Q4, review-c1 Q58 |
-| D-028 | **Eval set:** owner's sanitized voice notes + 4+ consenting volunteer speakers; stored privately and encrypted, never in the public repo. Third-party text enters only **paraphrased**; third-party audio only from consenting speakers. | O-AI Q5, Q85, Q91 |
-| D-029 | **CI eval budget: $15/month.** Smoke eval on PRs; full eval manual/before releases (and on model-default changes). | O-AI Q8 |
-| D-030 | **Prompt/response body logging off by default**; owner opt-in, encrypted, purged after 7 days. Metadata always. | O-AI Q7 |
+| D-024 | **Dedicated paid STT providers allowed**; an Egyptian-Arabic bake-off (OpenRouter audio models vs. ElevenLabs Scribe, Azure ar-EG, Soniox, etc.) picks the default. All stay configurable. | O-AI Q1, O-AI-01 |
+| D-025 | **TTS bake-off: Azure + ElevenLabs + OpenRouter audio models**; pick the best Egyptian voice within budget. | O-AI Q2, O-AI-02 |
+| D-026 | **Monthly AI cap: $50 per tenant** (alerts at 50/80/100 %), then degrade to cheaper models; **capture never stops**. The seed estimate (~$96–107/mo) is over this cap, so 03-ai must re-pick defaults/caching/batching to fit ~$50 for one heavy user. | O-AI Q3, Q72, O-AI-03 |
+| D-027 | **AI data policy:** never use providers that train on prompts; **third-party content** (forwarded WhatsApp/email, meeting audio of others) goes only to **zero-data-retention** providers. | O-AI Q4, review-c1 Q58, O-AI-04 |
+| D-028 | **Eval set:** owner's sanitized voice notes + 4+ consenting volunteer speakers; stored privately and encrypted, never in the public repo. Third-party text enters only **paraphrased**; third-party audio only from consenting speakers. | O-AI Q5, Q85, Q91, O-AI-05, O-AI-09 |
+| D-029 | **CI eval budget: $15/month.** Smoke eval on PRs; full eval manual/before releases (and on model-default changes). | O-AI Q8, O-AI-08 |
+| D-030 | **Prompt/response body logging off by default**; owner opt-in, encrypted, purged after 7 days. Metadata always. | O-AI Q7, O-AI-07 |
 | D-031 | **Image understanding (vision) in scope**, gated by eval and the monthly cap. | O-E1-04 |
 
 ### Agent behavior (2026-12-18)
@@ -60,7 +60,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | ID | Decision | Replaces |
 |---|---|---|
 | D-032 | **Filing autonomy:** cautious for the first ~2 weeks / 100 captures, then one suggestion to switch to balanced. | O-E2-04 |
-| D-033 | **External sends always need confirmation** (tap; in voice-only contexts a read-back + explicit verb + 5 s cancel, never on tainted runs). No whitelists at launch; revisit with audit data. From the WhatsApp channel itself, bulk (undoable) actions may be confirmed there, external sends may not. | O-E3-01, Q12/63/74 |
+| D-033 | **External sends always need confirmation** (tap; in voice-only contexts a read-back + explicit verb + 5 s cancel, never on tainted runs). No whitelists at launch; revisit with audit data. From the WhatsApp channel itself, bulk (undoable) actions may be confirmed there, external sends may not. | O-E3-01, Q12/63/74, O-AI-06 |
 | D-034 | **Persona:** the agent is named **«دوّن»** and uses informal **«إنت»** by default (form of address is a setting); voice gender chosen in the TTS bake-off. | O-E3-03 |
 | D-035 | **Main mic button always saves a capture first**; if it sounds like a question/command, show a one-tap "ask دوّن" chip. | review-c2 Q80 |
 
@@ -140,7 +140,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-075 | **Holding the record button = push-to-talk** (release saves). Text / meeting / car-mode entries live in a secondary button next to it. | O-E1-05 (F1.1 vs T4.7-02) |
 | D-076 | **WhatsApp captures get no extra push**; the in-chat "saved" reply with Undo is the confirmation for that channel. | O-E9-06 |
 | D-077 | **Push budget on heavy days:** ritual pushes (morning brief, close-the-day, weekly review) are always reserved; after a few capture confirmations the rest batch into one "N more saved" push or show silently in-app. | O-E3-06 (budget) |
-| D-078 | **Reminders, nudges and rituals go to all the owner's devices**; dismissing on one clears the others. Capture confirmations go only to the capturing device. | review-r2 (two phones) |
+| D-078 | **Reminders, nudges and rituals go to all the owner's devices**; dismissing on one clears the others. Capture confirmations go only to the capturing device. | review-r2 (two phones), O-E4-06 |
 | D-079 | **Default nudge window: 09:00–22:00 every day** (editable in onboarding/settings). | O-E3-06 (window) |
 | D-080 | **Autonomy suggestion appears at the D-032 point (~100 captures)**; fields not yet calibrated (~300 labels) stay cautious, and the suggestion says so. | O-E2-05 |
 | D-081 | **Main external calendars: per-calendar opt-in** for creating/editing events (off by default); anything that notifies attendees needs confirmation (D-033). | O-E4-05 |
@@ -152,10 +152,10 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-087 | **Car mode + app lock:** recording works while locked; asking دوّن in car mode needs one biometric unlock when car mode starts. | review-r1 (car mode lock) |
 | D-088 | **WhatsApp opt-outs ("وقف") and erasures apply across all of the tenant's Dawwen WhatsApp channels** (Cloud API + bridge). | review-r2 (opt-out scope) |
 | D-089 | **Meeting audio cannot be pinned**; it follows the 30-day audio rule. Transcripts, decisions and action items are kept. | review-r2 (pin meeting audio) |
-| D-090 | **Sensitive facts (health/religion/politics) may be stored only by the owner's explicit, confirmed act** (e.g. "افتكر إن …" + tap, or typed on the person page); marked sensitive, never suggested, included in export/erase. | review-r2 (D-052 scope) |
+| D-090 | **Sensitive facts (health/religion/politics) may be stored only by the owner's explicit, confirmed act** (e.g. "افتكر إن …" + tap, or typed on the person page); marked sensitive, never suggested, included in export/erase. | review-r2 (D-052 scope), O-E3-07 |
 | D-091 | **If SPIKE-15 finds the Coolify server short of headroom: staging runs on demand** (no extra server). | O-A09 |
 | D-092 | **Email-in:** `toctive.com` and `medisync-solutions.com` are already on Cloudflare DNS (checked 2026-12-18), so Cloudflare Email Routing (D-020) works as planned. | O-A10 (resolved by check) |
-| D-093 | **If unsigned macOS updates lose keychain or microphone grants: use a stable self-signed code-signing identity** on the owner's Macs (not notarized). | review-r2 (macOS) |
+| D-093 | **If unsigned macOS updates lose keychain or microphone grants: use a stable self-signed code-signing identity** on the owner's Macs (not notarized). | review-r2 (macOS), O-A12 |
 | D-094 | **If SQLCipher isn't feasible on Tauri desktop early: rely on OS full-disk encryption (FileVault/BitLocker/LUKS), disclosed in settings**; revisit app-level encryption later. | O-A11 |
 | D-095 | **Keep the early capture pulls** from the first re-baseline (F1.4 lite in M1, car-mode lite in M2); only the deferrals are undone (D-013). | propagate-E0-E1 |
 | D-096 | **Engineering default:** the M1 hard filing gate (D-012) is measured as in 05-roadmap M1 exit 10 (distinct auto-filed items corrected within 48 h ÷ auto-filed items, excluding Needs-review/Unfiled/hand-made items). | fix-r1-delivery |
@@ -176,8 +176,8 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-106 | **AI floor waivers:** the owner may waive **statistical** floors in writing with a follow-up task; **safety floors** (must-confirm, injection resistance, hallucinated reference = 0) are never waivable. | O-Q04, review (AI floors) |
 | D-107 | **Interim personal Apple Developer account** only if the Toctive organization enrollment is still pending at M0 exit. | O-R04, review-r2 (Apple interim) |
 | D-108 | **Mobile builds:** native builds on free GitHub runners first; EAS for credentials, Submit and Updates; pay for EAS only if measured build times block a milestone. | review-r1 (EAS) |
-| D-109 | **New-device restriction:** a device signed in by email magic link alone is restricted for 24 h or until a passkey/approval (no account export, deletion or WhatsApp credentials); a setting can require passkey/approval outright. | review-r2 (new device) |
-| D-110 | **Failed/stuck captures:** the owner's own audio is kept until processed or discarded by the owner; third-party audio is purged after 30 days. | review-r2 (failed retention) |
+| D-109 | **New-device restriction:** a device signed in by email magic link alone is restricted for 24 h or until a passkey/approval (no account export, deletion or WhatsApp credentials); a setting can require passkey/approval outright. | review-r2 (new device), O-A14 |
+| D-110 | **Failed/stuck captures:** the owner's own audio is kept until processed or discarded by the owner; third-party audio is purged after 30 days. | review-r2 (failed retention), O-A15 |
 | D-111 | **Backup outage:** availability first — bounded WAL backlog, then pause archiving with a high-severity alert, fresh full backup when B2 returns; capture never stops. | review-r1 (B2 outage) |
 | D-112 | **Restore drill: owner-run monthly** (~15 min) with interactive escrowed keys; keys never stored on the server. | fix-r2-E0-E1 |
 

@@ -12,6 +12,7 @@
 | [`reviews/`](reviews/) | Findings from each review cycle and how they were resolved |
 | [`research/`](research/) | Snapshots (e.g. the OpenRouter model catalog) |
 | [progress.html](progress.html) | Feature/task tracker (generated) |
+| [`tools/`](tools/) | `plan_lint.py` checks the plan and regenerates its numbers; `tracker.py` marks tasks as done |
 
 ## Conventions (all plan files must follow)
 

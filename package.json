@@ -28,6 +28,8 @@
     "test:coverage": "turbo run build --filter=\"./packages/*\" && vitest run --coverage && pnpm --filter @dawwen/mobile test --coverage",
     "test:integration": "turbo run test:integration",
     "e2e": "turbo run e2e",
+    "plan": "python3 -I docs/plan/tools/plan_lint.py",
+    "check:plan": "python3 -I docs/plan/tools/plan_lint.py --check",
     "check:spdx": "tsx tools/scripts/check-spdx.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

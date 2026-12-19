@@ -810,7 +810,7 @@ processor list, T0.10-01 (`retention.apply`, raw-audio rule D-046).
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | ~~T8.4-90~~ | ~~Spike: long background recording~~ — retired (the `-90…-99` range is reserved for 03-ai cross-cutting tasks); replaced by T8.4-15 | — | — | — |
-| T8.4-15 | Spike: long background recording with `expo-audio` (iOS background audio mode, Android foreground service), interruption handling, Screen Wake Lock on web (verify) | S | SPIKE-05 | M3 |
+| T8.4-15 | Spike: long background recording with `expo-audio` (iOS background audio mode, Android foreground service), interruption handling, Screen Wake Lock on web (verify) | S | T1.1-01, T1.2-02 | M3 |
 | T8.4-01 | Meeting schema (`speaker_map`, `marks`, `notice_version smallint`, status `failed`, merged in 02 §2.10/§2.14.3) + use of `capture_prefs.meeting_recording_notice` (group field created in M0 by T0.5-17, 02 §2.14.2, D-054) + `extraction_items.resolved.quote` shape (zod, no DDL) and its lean-projection entry + sync + allow-list | S | F0.5 | M4 |
 | T8.4-02 | `core/meetings` commands: start (refuses only when `capture_prefs.meeting_recording_notice` is null; server copies its `notice_version` into `meetings.notice_version`)/stop/attach-calendar/set-speaker-map/confirm-items (one action group; rows with an unlocated quote excluded from Confirm all); erasure cascade (D-053) | M | T8.4-01 | M4 |
 | T8.4-03 | Native recorder (iOS/Android): long recording, segments on interruption, crash recovery, foreground notification / lock-screen controls without meeting data (D-045) | L | T8.4-15, F1.1, T8.4-02 | M4 |
