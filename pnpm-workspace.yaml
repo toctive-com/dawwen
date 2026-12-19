@@ -76,3 +76,8 @@ overrides:
   'nestjs-zod>@nestjs/swagger:peer': ^12.0.0
   # An auto-installed peer; keep it on the React Native version Expo SDK 58 expects.
   '@react-native/metro-config': 0.88.2
+  # Security fixes for build and test tools whose own ranges still select vulnerable versions.
+  # test-exclude 6 calls the old glob API, so it moves to a release that uses the new one.
+  'test-exclude@<8': ^8.0.0
+  'glob@<14.0.6': ^14.0.6
+  'minimatch@>=7 <11.0.10': ^11.0.10

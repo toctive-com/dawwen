@@ -14,7 +14,7 @@
     "dev": "turbo run dev watch:packages",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
-    "check": "pnpm check:spdx && pnpm check:files && pnpm check:env && pnpm check:graph",
+    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:graph",
     "lint": "pnpm check && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -29,6 +29,8 @@
     "env:example": "tsx tools/scripts/env-example.ts",
     "check:env": "tsx tools/scripts/env-example.ts --check",
     "check:files": "tsx tools/scripts/check-files.ts",
+    "check:fixtures": "tsx tools/scripts/check-fixtures.ts",
+    "check:licences": "tsx tools/scripts/check-licences.ts",
     "check:secrets": "tsx tools/scripts/gitleaks.ts"
   },
   "devDependencies": {
