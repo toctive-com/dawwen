@@ -145,6 +145,14 @@
       "depNameTemplate": "gitleaks/gitleaks",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["tools/scripts/images.ts"],
+      "matchStrings": [
+        "'(?<depName>anchore/[a-z]+):(?<currentValue>v[\\d.]+)@(?<currentDigest>sha256:[a-f0-9]+)'"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }

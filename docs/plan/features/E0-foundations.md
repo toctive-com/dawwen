@@ -1143,8 +1143,9 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   tablet emulator (D-100, `T0.2-17`).
 - **Server images:** multi-stage Dockerfiles for `api`, `worker` (no ffmpeg, image decoder or MIME parser), `sandbox`
   (ffmpeg, image libraries and the MIME parser; built from `apps/sandbox`, one image for both lanes), `web`,
-  `whatsapp-bridge`; tagged with the git sha; SBOM (syft) + vulnerability scan (grype/trivy) — high-severity findings fail the build unless waived in
-  a tracked file.
+  `whatsapp-bridge`; tagged with the git sha; SBOM (syft) + vulnerability scan (grype/trivy) — high-severity findings **with a published fix** fail the build unless waived
+  in `security/waivers.json` (id, reason, end date); those without a fix are only counted, because a Debian base
+  always has some and there is nothing to install. The `whatsapp-bridge` image is added with its first code (E9).
 - **Deploy (D-009, D-023):** `main` → staging automatically (from M0); tag `vX.Y.Z` → production after GitHub
   `production` environment approval. A **hotfix** tag `hotfix-vX.Y.Z` (a normal semver patch behind a prefix that
   `deploy.yml` matches next to `vX.Y.Z`) deploys through the same approval; a **gated-path diff check** compares the
@@ -1317,7 +1318,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-06 | Migration safety: expand/contract checker with `contract` label, sync-schema compatibility check | M | T0.5-04 | M0 |
 | T0.7-07 | EAS setup on the Toctive organization accounts (D-015, D-108): variants and bundle ids, credentials, EAS Submit to TestFlight + Play internal track for iOS and Android; blocked until `T0.7-29` reports the organization accounts active | M | T0.1-04, T0.7-29 | M1 |
 | T0.7-08 | EAS Update: channels, fingerprint `runtimeVersion`, staged rollout, rollback procedure | S | T0.7-07 | M1 |
-| T0.7-09 | Web release: static export baked into the `web` image per sha, deployed with the stack, rollback by sha, SW update prompt (deferred while recording) | S | T0.7-05, T0.6-03 | M0 |
+| T0.7-09 | Web release: static export baked into the `web` image per sha, deployed with the stack, rollback by sha, SW update prompt (deferred while recording); the web app learns the API address **at run time** (today it is built in, so the same image cannot serve staging and production) | S | T0.7-05, T0.6-03 | M0 |
 | T0.7-10 | Desktop updater and channels (D-016; the unsigned build-and-publish part moved to `T0.7-26`, M0): Tauri updater key (GitHub environment `desktop-release`), signed `latest.json` manifest on the `web` container, `beta`/`stable` channels, updater-signature test (AC 5) | M | T0.7-26 | M1 |
 | T0.7-11 | Versioning + bilingual release-notes generation; store listing texts ar/en | S | T0.7-01 | M1 |
 | T0.7-12 | Store compliance: App Store privacy labels, Play Data safety, permission strings ar/en, in-app account deletion link (F0.10) | S | T0.10-05 | M7 |

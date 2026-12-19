@@ -33,6 +33,7 @@ pnpm test:integration  # needs Docker
 pnpm test:coverage     # all unit tests, with minimum coverage
 pnpm build
 pnpm api-client       # after a change of the API: updates packages/api-client
+pnpm images           # server images: build, start and scan; needs Docker
 ```
 
 Each app documents its settings in `.env.example`; `pnpm dev` copies it to `.env`. The files are generated from the
