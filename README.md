@@ -21,11 +21,11 @@ NestJS API (Fastify) · Postgres + Drizzle · local-first sync · OpenRouter for
 
 ## Development
 
-You need Node 26 and pnpm (`npm install --global pnpm`; it switches to the version this repository pins).
+You need Node 26, pnpm and Docker. [The setup guide](docs/dev-setup.md) has the details.
 
 ```sh
 pnpm install
-pnpm dev          # API on :8080, web app on :8081, worker (needs DATABASE_URL)
+pnpm dev          # Postgres, API on :8080, web app on :8081, worker
 pnpm lint         # licence headers, architecture rules, ESLint
 pnpm typecheck
 pnpm test
@@ -34,8 +34,8 @@ pnpm test:coverage     # all unit tests, with minimum coverage
 pnpm build
 ```
 
-Each app documents its settings in `.env.example`; copy it to `.env`. The files are generated from the schema in
-`src/env.ts` with `pnpm env:example`.
+Each app documents its settings in `.env.example`; `pnpm dev` copies it to `.env`. The files are generated from the
+schema in `src/env.ts` with `pnpm env:example`.
 
 `pnpm install` also installs git hooks: they format and lint staged files, block secrets, build output and large files,
 and check that commit messages follow [Conventional Commits](https://www.conventionalcommits.org).

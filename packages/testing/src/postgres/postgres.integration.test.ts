@@ -20,17 +20,19 @@ async function query(connectionString: string, sql: string): Promise<unknown[]> 
 }
 
 test('databases have vector and trigram search, with Arabic text', async () => {
-  const url = await postgres.createDatabase();
-  expect(await query(url, "SELECT '[1,0]'::vector <=> '[0,1]'::vector AS distance")).toEqual([
+  const { appUrl } = await postgres.createDatabase();
+  expect(await query(appUrl, "SELECT '[1,0]'::vector <=> '[0,1]'::vector AS distance")).toEqual([
     { distance: 1 },
   ]);
-  expect(await query(url, "SELECT similarity('المورد', 'المورد') AS score")).toEqual([
+  expect(await query(appUrl, "SELECT similarity('المورد', 'المورد') AS score")).toEqual([
     { score: 1 },
   ]);
 });
 
 test('databases are isolated from each other', async () => {
   const [first, second] = [await postgres.createDatabase(), await postgres.createDatabase()];
-  await query(first, 'CREATE TABLE notes (id int)');
-  expect(await query(second, "SELECT to_regclass('notes') AS notes")).toEqual([{ notes: null }]);
+  await query(first.ownerUrl, 'CREATE TABLE notes (id int)');
+  expect(await query(second.ownerUrl, "SELECT to_regclass('notes') AS notes")).toEqual([
+    { notes: null },
+  ]);
 });

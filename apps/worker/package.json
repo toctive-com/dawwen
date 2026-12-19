@@ -27,6 +27,7 @@
     "@dawwen/config": "workspace:*",
     "@dawwen/testing": "workspace:*",
     "@nestjs/cli": "catalog:",
-    "@nestjs/testing": "catalog:"
+    "@nestjs/testing": "catalog:",
+    "@dawwen/db": "workspace:*"
   }
 }

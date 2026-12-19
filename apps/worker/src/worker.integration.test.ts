@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { migrate } from '@dawwen/db';
 import { NestFactory } from '@nestjs/core';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { PgBoss } from 'pg-boss';
@@ -18,18 +19,16 @@ const createWorker = (DATABASE_URL: string) =>
   });
 
 test('refuses to start before the migrate service has created the job schema', async () => {
-  await expect(createWorker(await postgres.createDatabase())).rejects.toThrow();
+  await expect(createWorker((await postgres.createDatabase()).appUrl)).rejects.toThrow();
 });
 
 test('runs a job on a migrated database', async () => {
-  const url = await postgres.createDatabase();
-  const migrator = new PgBoss(url);
-  await migrator.start();
-  await migrator.createQueue('demo');
-  await migrator.stop();
+  const { ownerUrl, appUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
 
-  const worker = await createWorker(url);
+  const worker = await createWorker(appUrl);
   const boss = worker.get(PgBoss);
+  await boss.createQueue('demo');
   const received = new Promise((resolve) => {
     void boss.work('demo', { pollingIntervalSeconds: 0.5 }, ([job]) => {
       resolve(job?.data);

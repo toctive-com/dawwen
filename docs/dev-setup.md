@@ -1,0 +1,57 @@
+# Development setup
+
+You need:
+
+- Node 26
+- pnpm: `npm install --global pnpm`; it switches to the version this repository pins
+- Docker with Compose
+
+Xcode, Android Studio and Rust are only needed for native builds, not for the steps below.
+
+## Start
+
+```sh
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` does everything in order, and you can run it again at any time:
+
+1. Creates `apps/*/.env` from `.env.example` where it is missing. It never changes an existing file.
+2. Starts Postgres in Docker and waits until it is ready.
+3. Migrates the database.
+4. Starts the API, the worker and the web app, and rebuilds them when you change code.
+
+| What     | Address                                                                |
+| -------- | ---------------------------------------------------------------------- |
+| Web app  | http://localhost:8081                                                  |
+| API      | http://localhost:8080/healthz                                          |
+| Postgres | `postgres://postgres:postgres@localhost:54329/dawwen` (administrator)  |
+
+AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
+
+## Commands
+
+| Command           | What it does                                          |
+| ----------------- | ----------------------------------------------------- |
+| `pnpm db:migrate` | Migrates the development database                     |
+| `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
+| `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
+
+## Database roles
+
+The API and the worker connect as `dawwen_app`, which cannot change the schema. Only migrations use `dawwen_owner`.
+Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
+Postgres reads it only when it creates the database.
+
+## Problems
+
+- **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
+- **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
+- **The worker cannot connect to the database:** compare `DATABASE_URL` in `apps/worker/.env` with
+  `apps/worker/.env.example`.
+
+## Not there yet
+
+Sample data (`pnpm db:seed`) needs the first tables (T0.4-02). The object store and the sync service follow after
+their trials (SPIKE-07, SPIKE-02).
