@@ -35,7 +35,7 @@ export default function TypographyScreen() {
 }
 
 function Sample({ text, ...font }: { text: string; size: number; weight?: FontWeight }) {
-  const script = scriptOf(text);
+  const script = scriptOf(text, 'latin');
   const style = fontStyle({ ...font, script, web: Platform.OS === 'web' });
   const direction = script === 'arabic' ? styles.arabic : styles.latin;
   return <Text style={[styles.sample, direction, style]}>{text}</Text>;

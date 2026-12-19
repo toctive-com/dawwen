@@ -8,10 +8,18 @@ test.each([
   ['٣', 'arabic'],
   ['Call the supplier', 'latin'],
   ['3ayez a3mel meeting', 'latin'],
-  ['', 'latin'],
-])('"%s" uses the %s font', (text, script) => {
-  expect(scriptOf(text)).toBe(script);
+])('"%s" uses the %s font in both languages of the interface', (text, script) => {
+  expect(scriptOf(text, 'arabic')).toBe(script);
+  expect(scriptOf(text, 'latin')).toBe(script);
 });
+
+test.each(['1,500', '3:30', '2026-03-15', '…', ''])(
+  '[F0.2-AC7] "%s" has no letters and uses the font of the interface',
+  (text) => {
+    expect(scriptOf(text, 'arabic')).toBe('arabic');
+    expect(scriptOf(text, 'latin')).toBe('latin');
+  },
+);
 
 test('phones get one family, and browsers a list that starts with the same one', () => {
   const options = { script: 'arabic', size: 16 } as const;

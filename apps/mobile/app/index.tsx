@@ -6,10 +6,10 @@ import { useI18n } from '../src/i18n';
 
 /** Placeholder until the Today screen lands (F4.7). */
 export default function HomeScreen() {
-  const { t } = useI18n();
+  const { t, direction } = useI18n();
   const name = t('app.name');
   const font = {
-    script: scriptOf(name),
+    script: scriptOf(name, direction === 'rtl' ? 'arabic' : 'latin'),
     size: 48,
     weight: 'bold',
     web: Platform.OS === 'web',

@@ -22,17 +22,24 @@ const FAMILIES: Record<Script, string> = {
 const FALLBACK = "system-ui, 'Segoe UI', 'Noto Sans Arabic', sans-serif";
 
 /**
- * Calibrated with stacked marks such as «لَّا» and «ٱللَّٰهِ» (docs/design-system.md). The natural heights of the files are
- * 1.5 and 1.3; less would cut marks on Android.
+ * The files ask for 1.5 and 1.3. The extra space holds the marks of everyday text; docs/design-system.md lists the words
+ * that still reach out of the line.
  */
 const LINE_HEIGHTS: Record<Script, number> = { arabic: 1.65, latin: 1.4 };
 /** Arabic gets small and dense below this. */
 const MIN_ARABIC_SIZE = 15;
 
-const ARABIC_LETTER = /\p{Script=Arabic}/u;
+const ARABIC = /\p{Script=Arabic}/u;
+const LETTER = /\p{L}/u;
 
-/** One Arabic letter is enough: the Arabic font also has Latin letters, and the Latin one has no Arabic. */
-export const scriptOf = (text: string): Script => (ARABIC_LETTER.test(text) ? 'arabic' : 'latin');
+/**
+ * One Arabic letter is enough: the Arabic font also has Latin letters, and the Latin one has no Arabic. A text without
+ * letters, such as an amount or a time, looks like the rest of the interface (F0.2 AC 7).
+ */
+export function scriptOf(text: string, interfaceScript: Script): Script {
+  if (ARABIC.test(text)) return 'arabic';
+  return LETTER.test(text) ? 'latin' : interfaceScript;
+}
 
 export interface FontStyle {
   fontFamily: string;
