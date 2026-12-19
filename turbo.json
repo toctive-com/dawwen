@@ -11,12 +11,14 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "build/**"]
+      "outputs": ["dist/**", "build/**"],
+      "env": ["APP_VARIANT", "EXPO_PUBLIC_*"]
     },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["APP_VARIANT", "DATABASE_URL", "HOST", "PORT"]
     },
     "//#watch:packages": {
       "cache": false,
