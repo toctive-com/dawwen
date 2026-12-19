@@ -1,0 +1,23 @@
+# Only what the images of infra/docker/Dockerfile are built from. Local settings and secrets never enter a build.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!turbo.json
+!apps/api
+!apps/mobile
+!apps/sandbox
+!apps/worker
+!packages
+!infra/web
+!LICENSE
+**/node_modules
+**/dist
+**/coverage
+**/.expo
+**/.turbo
+**/.env*
+**/*.tsbuildinfo
+apps/mobile/android
+apps/mobile/ios

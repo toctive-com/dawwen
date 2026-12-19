@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# All server images, one target for each: api, worker, sandbox, web (docs/images.md).
+# They run as a user without rights, and with a read-only file system.
+
+FROM node:26-trixie-slim@sha256:93330489917cc57bb5e8a42bed374e39b892d93bb7b8389b61e2a139f434016c AS build
+ENV CI=1 EXPO_NO_TELEMETRY=1 TURBO_TELEMETRY_DISABLED=1
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN npm install --global "$(node --print 'require("./package.json").packageManager')" && pnpm fetch
+COPY . .
+# The scripts of the repository only install git hooks.
+RUN pnpm install --offline --frozen-lockfile --ignore-scripts
+# TODO(T0.7-09): the web app must learn the address of the API when it runs, because staging uses the same image.
+RUN APP_VARIANT=production EXPO_PUBLIC_API_URL=https://api.dawwen.toctive.com pnpm exec turbo run build \
+  --filter=@dawwen/api --filter=@dawwen/worker --filter=@dawwen/sandbox --filter=@dawwen/mobile
+# Each service with its production dependencies. Of our own code only the compiled files stay, so nothing that happens to
+# lie in a directory gets into an image.
+RUN for app in api worker sandbox; do \
+    pnpm --filter "@dawwen/$app" deploy --legacy --prod --ignore-scripts "/out/$app" || exit 1; \
+  done \
+  && for directory in /out/* /out/*/node_modules/.pnpm/@dawwen*/node_modules/@dawwen/*; do \
+    find "$directory" -mindepth 1 -maxdepth 1 \
+      ! -name dist ! -name migrations ! -name node_modules ! -name package.json -exec rm -rf {} + || exit 1; \
+  done \
+  && for app in api worker sandbox; do cp LICENSE "/out/$app/"; done
+
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS node
+LABEL org.opencontainers.image.source=https://github.com/toctive-com/dawwen org.opencontainers.image.licenses=AGPL-3.0-only
+ENV NODE_ENV=production
+WORKDIR /app
+
+FROM node AS api
+COPY --from=build /out/api ./
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s \
+  CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT ?? 8080) + '/healthz').then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1))"]
+CMD ["dist/main.js"]
+
+# No ffmpeg, image decoder or MIME parser: files from outside are opened only in `sandbox`.
+FROM node AS worker
+COPY --from=build /out/worker ./
+CMD ["dist/main.js"]
+
+# The only image that opens files from outside. It runs without a network and without secrets.
+FROM node:26-trixie-slim@sha256:93330489917cc57bb5e8a42bed374e39b892d93bb7b8389b61e2a139f434016c AS sandbox
+# Debian's ffmpeg is built with GPL parts (docs/images.md).
+LABEL org.opencontainers.image.source=https://github.com/toctive-com/dawwen \
+  org.opencontainers.image.licenses="AGPL-3.0-only AND GPL-2.0-or-later"
+ENV NODE_ENV=production
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules /opt/yarn-*
+WORKDIR /app
+COPY --from=build /out/sandbox ./
+USER node
+CMD ["node", "dist/index.js"]
+
+FROM golang:1.27-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS caddy
+WORKDIR /src
+COPY infra/web/caddy/go.mod infra/web/caddy/go.sum ./
+RUN go mod download
+COPY infra/web/caddy/main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /caddy .
+# The licences of everything in the program.
+RUN go list -deps -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' . | sort -u | while read -r module directory; do \
+    for file in "$directory"/LICEN[CS]E* "$directory"/NOTICE* "$directory"/COPYING*; do \
+      [ ! -f "$file" ] || install -D -m 644 "$file" "/licenses/$module/$(basename "$file")"; \
+    done; \
+  done
+
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS web
+LABEL org.opencontainers.image.source=https://github.com/toctive-com/dawwen org.opencontainers.image.licenses=AGPL-3.0-only
+COPY --from=caddy /caddy /usr/bin/caddy
+COPY --from=caddy /licenses /usr/share/licenses
+COPY LICENSE /usr/share/licenses/dawwen/LICENSE
+COPY infra/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /repo/apps/mobile/dist /srv
+ENV XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp
+EXPOSE 8080
+CMD ["/usr/bin/caddy", "run", "--config", "/etc/caddy/Caddyfile"]

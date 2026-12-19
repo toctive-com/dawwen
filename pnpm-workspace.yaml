@@ -99,9 +99,9 @@ allowBuilds:
 # The selectors have no ":peer" ending, because Renovate 45 stops with an error on it.
 overrides:
   'nestjs-zod>@nestjs/common': ^12.0.0
+  'nestjs-zod>@nestjs/swagger': ^12.0.0
   # openapi-typescript 7 asks for TypeScript 5; `pnpm check:api-client` runs it with 6.
   'openapi-typescript>typescript': ^6.0.0
-  'nestjs-zod>@nestjs/swagger': ^12.0.0
   # An auto-installed peer; keep it on the React Native version Expo SDK 58 expects.
   '@react-native/metro-config': 0.88.2
   # Security fixes for build and test tools whose own ranges still select vulnerable versions.

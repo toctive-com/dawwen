@@ -5,7 +5,12 @@
 /SECURITY.md @SamehElalfi
 /apps/desktop/src-tauri/deny.toml @SamehElalfi
 /docs/plan/00-decisions.md @SamehElalfi
+/.dockerignore @SamehElalfi
+/infra/docker/ @SamehElalfi
+/security/ @SamehElalfi
 /tools/scripts/check-licences.ts @SamehElalfi
+/tools/scripts/image-findings.ts @SamehElalfi
+/tools/scripts/images.ts @SamehElalfi
 
 # Lists of exceptions to the data isolation and container hardening rules (docs/plan/02-architecture.md).
 /infra/compose/baseline-exemptions.yml @SamehElalfi

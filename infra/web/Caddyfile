@@ -1,0 +1,18 @@
+# Serves the web app. TLS and domains belong to the proxy in front (T0.6-03, which also adds the security headers).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+	# The app has its own routes: an address without a file is the app. A missing file is an error.
+	@route not path_regexp (^/\.well-known/|\.\w+$)
+	handle @route {
+		try_files {path} /index.html
+		file_server
+	}
+	file_server
+}
