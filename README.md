@@ -3,7 +3,7 @@
 > "Write it down." A voice-first notes and planning assistant that understands **Egyptian Arabic**,
 > files every thought into the right business, project and goal, and plans your day, week, month and year with you.
 
-**Status:** planning. See [`docs/plan/`](docs/plan/) for the full product and engineering plan
+**Status:** early scaffold, not usable yet. See [`docs/plan/`](docs/plan/) for the full product and engineering plan
 and [`docs/plan/progress.html`](docs/plan/progress.html) for the feature tracker.
 
 ## What it does
@@ -14,10 +14,27 @@ and [`docs/plan/progress.html`](docs/plan/progress.html) for the feature tracker
 - 🏢 Built for running **multiple businesses** at once: workspaces, capacity budgets, cross-business conflicts, delegation.
 - 📱 Runs on iOS, Android, web, Windows, macOS and Linux, offline-first.
 
-## Stack (planned)
+## Stack
 
 TypeScript monorepo (pnpm + Turborepo) · Expo / React Native (iOS, Android, web) · Tauri (desktop) ·
 NestJS API (Fastify) · Postgres + Drizzle · local-first sync · OpenRouter for LLMs (configurable per task) · pluggable speech providers.
+
+## Development
+
+You need Node 26 and pnpm (`npm install --global pnpm`; it switches to the version this repository pins).
+
+```sh
+pnpm install
+pnpm dev          # API on :8080, web app on :8081, worker (needs DATABASE_URL)
+pnpm lint         # licence headers, architecture rules, ESLint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Apps live in `apps/`, shared code in `packages/`. Which package may import which is defined in
+[the architecture](docs/plan/02-architecture.md) and enforced by `pnpm lint`. The desktop shell also needs Rust: see
+[`apps/desktop`](apps/desktop/README.md).
 
 ## License
 
