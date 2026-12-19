@@ -50,6 +50,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm check:licences
+      - run: pnpm check:desktop # the rights of the web view
       - run: pnpm audit --audit-level moderate
 
   rust:

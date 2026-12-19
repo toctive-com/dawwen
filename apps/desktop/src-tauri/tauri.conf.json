@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "دوّن",
         "width": 1200,
         "height": 800,
@@ -21,7 +22,25 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "csp": {
+        "default-src": ["'self'"],
+        "script-src": ["'self'", "'wasm-unsafe-eval'"],
+        "worker-src": ["'self'", "blob:"],
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", "blob:"],
+        "media-src": ["'self'", "blob:", "http://localhost:*"],
+        "connect-src": [
+          "'self'",
+          "http://localhost:8080",
+          "http://localhost:*",
+          "ipc:",
+          "http://ipc.localhost"
+        ],
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"]
+      },
       "dangerousDisableAssetCspModification": ["style-src"],
       "capabilities": ["main"]
     }
@@ -40,6 +59,8 @@
     "copyright": "Toctive",
     "homepage": "https://github.com/toctive-com/dawwen",
     "licenseFile": "../../../LICENSE",
-    "macOS": { "signingIdentity": "-" }
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }

@@ -1,5 +1,5 @@
 {
   "extends": "@dawwen/config/tsconfig/node.json",
-  "compilerOptions": { "noEmit": true },
-  "include": ["test"]
+  "compilerOptions": { "allowImportingTsExtensions": true, "noEmit": true },
+  "include": ["scripts", "test"]
 }

@@ -4,6 +4,9 @@
 /LICENSE @SamehElalfi
 /SECURITY.md @SamehElalfi
 /apps/desktop/src-tauri/deny.toml @SamehElalfi
+/apps/desktop/src-tauri/capabilities/ @SamehElalfi
+/infra/web/csp.json @SamehElalfi
+/tools/scripts/check-desktop.ts @SamehElalfi
 /docs/plan/00-decisions.md @SamehElalfi
 /.dockerignore @SamehElalfi
 /infra/docker/ @SamehElalfi
