@@ -63,7 +63,8 @@ jobs:
       - name: Collect the installers
         run: |
           mkdir installers
-          find apps/desktop/src-tauri/target -path '*/release/bundle/*' -type f \
+          # Only our files: the tools that make an AppImage are AppImages in the same directory.
+          find apps/desktop/src-tauri/target -path '*/release/bundle/*' -type f -name 'Dawwen*' \
             \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
             -exec cp {} installers/ \;
           ls -l installers
