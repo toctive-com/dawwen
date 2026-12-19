@@ -338,8 +338,8 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  nestjs-zod>@nestjs/common:peer: ^12.0.0
-  nestjs-zod>@nestjs/swagger:peer: ^12.0.0
+  nestjs-zod>@nestjs/common: ^12.0.0
+  nestjs-zod>@nestjs/swagger: ^12.0.0
   '@react-native/metro-config': 0.88.2
   test-exclude@<8: ^8.0.0
   glob@<14.0.6: ^14.0.6

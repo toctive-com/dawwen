@@ -46,6 +46,11 @@ Apps live in `apps/`, shared code in `packages/`. Which package may import which
 [the architecture](docs/plan/02-architecture.md) and enforced by `pnpm lint`. The desktop shell also needs Rust: see
 [`apps/desktop`](apps/desktop/README.md).
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to help and how changes are made. Report security problems through the
+[private form](SECURITY.md), not in an issue.
+
 ## License
 
 [AGPL-3.0](LICENSE). If you run a modified version as a network service, you must publish your changes.

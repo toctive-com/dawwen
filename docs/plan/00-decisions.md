@@ -198,10 +198,11 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | ID | Decision | Replaces |
 |---|---|---|
 | D-120 | **API framework: NestJS on the Fastify adapter** (replaces Hono in D-004). Validation with **zod DTOs via `nestjs-zod`** (zod stays the single schema source shared with `core` and agent tools); the **OpenAPI document is generated** from the zod DTOs and the typed **`packages/api-client` is generated from it in CI** (drift check). The **worker is a NestJS standalone application context** (`NestFactory.createApplicationContext`) reusing the same modules/providers as the API; it serves no public HTTP. | D-004 (Hono) |
+| D-121 | **Security and conduct reports go through GitHub's private vulnerability reporting**; no email address is published. The contact in `SECURITY.md` and `CODE_OF_CONDUCT.md` is the private advisory form of the repository. (2026-12-19) | — |
 
 ## Open (needs the owner)
 
-_None. All questions raised through review round 6 are decided above (D-001..D-119)._
+_None. All questions raised through review round 6 are decided above (D-001..D-121)._
 
 <!--
 | O-xxx | Question | Options | Recommendation | Blocks |
