@@ -3,7 +3,14 @@
   "remoteCache": {
     "enabled": false
   },
-  "globalDependencies": ["eslint.config.js", "prettier.config.js"],
+  "globalDependencies": [
+    ".github/actions/**",
+    ".github/workflows/ci.yml",
+    ".nvmrc",
+    "eslint.config.js",
+    "package.json",
+    "prettier.config.js"
+  ],
   "tasks": {
     "codegen": {
       "dependsOn": ["^build"],
