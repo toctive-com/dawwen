@@ -5,7 +5,7 @@ import { createApp } from './app.js';
 import { createOpenApiDocument } from './openapi.js';
 
 const [, , target = 'dist/openapi.json'] = process.argv;
-const app = await createApp({ logger: false });
+const app = await createApp();
 await app.init();
 await writeFile(target, `${JSON.stringify(createOpenApiDocument(app), null, 2)}\n`);
 await app.close();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
 
 export const envSchema = z.object({
@@ -15,6 +16,20 @@ export const envSchema = z.object({
     description: 'Use deterministic fake AI providers: no network, no cost.',
     example: '1',
   }),
+  LOG_LEVEL: z
+    .enum(LOG_LEVELS)
+    .default('info')
+    .meta({ description: 'Least important log lines to write.' }),
+  ENVIRONMENT: z
+    .enum(['development', 'staging', 'production'])
+    .default('development')
+    .meta({ description: 'Where this runs. Labels traces.' }),
+  OTLP_ENDPOINT: z
+    .url({ protocol: /^https?$/ })
+    .optional()
+    .meta({
+      description: 'Address of the OpenTelemetry collector. Empty: traces are not sent.',
+    }),
 });
 
 export type Env = z.infer<typeof envSchema>;

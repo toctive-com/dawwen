@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Logger } from '@dawwen/observability';
 import {
   type DynamicModule,
-  Inject,
-  Injectable,
-  Logger,
   Module,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
@@ -14,30 +12,40 @@ import { PgBoss } from 'pg-boss';
 const STOP_TIMEOUT_MS = 60_000;
 
 /** Starts the job queue when the worker boots and drains it on shutdown. */
-@Injectable()
 export class BossLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
-  readonly #logger = new Logger(BossLifecycle.name);
-
-  constructor(@Inject(PgBoss) private readonly boss: PgBoss) {}
+  constructor(
+    private readonly boss: PgBoss,
+    private readonly log: Logger,
+    private readonly onStopped?: () => Promise<void>,
+  ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    this.boss.on('error', (error: Error) => this.#logger.error(error.message, error.stack));
+    this.boss.on('error', (error: Error) => this.log.error('Job queue error', { error }));
     await this.boss.start();
-    this.#logger.log('Job queue started');
+    this.log.info('Job queue started');
   }
 
   async onApplicationShutdown(): Promise<void> {
     await this.boss.stop({ graceful: true, timeout: STOP_TIMEOUT_MS });
+    await this.onStopped?.();
   }
 }
 
 @Module({})
 export class BossModule {
-  static forRoot(connectionString: string): DynamicModule {
+  static forRoot(
+    connectionString: string,
+    log: Logger,
+    onStopped?: () => Promise<void>,
+  ): DynamicModule {
     return {
       module: BossModule,
       providers: [
-        BossLifecycle,
+        {
+          provide: BossLifecycle,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) => new BossLifecycle(boss, log, onStopped),
+        },
         {
           provide: PgBoss,
           // The `migrate` service owns the schema; the worker's role has no DDL rights (§9.2).

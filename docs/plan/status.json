@@ -104,6 +104,14 @@
       "status": "done",
       "updated": "2026-12-19",
       "note": "PR #5"
+    },
+    "T0.8-01": {
+      "status": "done",
+      "updated": "2026-12-19"
+    },
+    "T0.8-02": {
+      "status": "done",
+      "updated": "2026-12-19"
     }
   }
 }

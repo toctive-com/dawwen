@@ -4,7 +4,13 @@ import { expect, test } from 'vitest';
 import { envSchema } from './env.js';
 
 test('every setting has a development default', () => {
-  expect(parseEnv(envSchema, {})).toEqual({ HOST: '0.0.0.0', PORT: 8080, AI_FAKE: false });
+  expect(parseEnv(envSchema, {})).toEqual({
+    HOST: '0.0.0.0',
+    PORT: 8080,
+    AI_FAKE: false,
+    LOG_LEVEL: 'info',
+    ENVIRONMENT: 'development',
+  });
 });
 
 test('reads PORT and AI_FAKE', () => {

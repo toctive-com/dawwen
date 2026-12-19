@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
+    "@dawwen/observability": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-fastify": "catalog:",

@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import {
+  createLogger,
+  type Fields,
+  nestLogger,
+  safeError,
+  safeFields,
+  scrubText,
+  startTracing,
+  withJobSpan,
+  withLogFields,
+  withProviderSpan,
+  withSpan,
+  withTraceparent,
+} from './index.js';
+
+let exporter: InMemorySpanExporter;
+let stop: () => Promise<void>;
+afterEach(() => stop());
+
+let output = '';
+const lines = () =>
+  output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as object);
+const log = createLogger({
+  service: 'test',
+  level: 'debug',
+  destination: { write: (line: string) => void (output += line) },
+});
+beforeEach(() => {
+  output = '';
+  exporter = new InMemorySpanExporter();
+  stop = startTracing({ service: 'test', environment: 'test', exporter });
+});
+
+// Made-up words and numbers of every kind that a note can contain.
+const PRIVATE = [
+  'كلّم المورد بكرة الصبح',
+  'kallem el mowared bokra el sobh',
+  'call Mona about the contract',
+  '01012345678',
+  '+20 101 234 5678',
+  '٠١٠١٢٣٤٥٦٧٨',
+  '29001011234567',
+  'mona@example.com',
+];
+
+test.each(PRIVATE)('no field can carry "%s"', (text) => {
+  const fields = { code: text, queue: text, title: text, transcript: text } as Fields;
+  log.info('Saved', fields);
+  withLogFields(fields, () => log.error('Failed', { error: new Error(text, { cause: text }) }));
+  log.error('Failed', { error: Object.assign(new Error('x'), { code: text, name: text }) });
+  nestLogger(log).error(new Error(text));
+  nestLogger(log).error(text, undefined, 'ExceptionsHandler');
+  const forged = `x\n    at Mona (${text} 10:30:15)\n    at ${text} 10:30:15`;
+  log.error('Failed', { error: new Error(forged) });
+  const changed = new Error(forged);
+  changed.message = 'y';
+  log.error('Failed', { error: changed });
+  expect(output).not.toContain(text);
+  expect(lines()).toHaveLength(7);
+});
+
+test.each(PRIVATE)('no span can carry "%s"', async (text) => {
+  await expect(
+    withSpan('work', { code: text, title: text } as Fields, (span) => {
+      span.setAttribute('db.statement', text);
+      span.addEvent(text);
+      span.recordException(new Error(text));
+      throw new Error(text);
+    }),
+  ).rejects.toThrow();
+  const [span] = exporter.getFinishedSpans();
+  expect(span?.status).toEqual({ code: 2 });
+  expect(JSON.stringify([span?.name, span?.attributes, span?.events, span?.status])).not.toContain(
+    text,
+  );
+});
+
+test('keeps ids, codes, routes and numbers', () => {
+  const fields = {
+    tenant_id: '01900000-0000-7000-8000-000000000001',
+    route: '/v1/items/:id',
+    model_id: 'google/gemini-2.5-flash:nitro',
+    code: 'E_GOAL_LEVEL_ORDER',
+    duration_ms: 12,
+  };
+  expect(safeFields({ ...fields, count: undefined })).toEqual(fields);
+});
+
+test('masks personal data in the messages of libraries', () => {
+  expect(scrubText('Mapped {/healthz, GET} route')).toBe('Mapped {/healthz, GET} route');
+  expect(scrubText('Invalid "كلّم منى، بكرة" for user mona@example.com')).toBe(
+    'Invalid "[text]" for user [email]',
+  );
+  expect(scrubText('call 0101 234 5678 or ٠١٠١٢٣٤٥٦٧٨')).toBe('call [number] or [number]');
+  expect(scrubText('call 010 - 1234 - 5678')).toBe('call [number]');
+  expect(scrubText('connect postgres://app:hunter2@db/x')).toBe(
+    'connect postgres://[credentials]@db/x',
+  );
+  expect(scrubText('Authorization: Bearer abc.def')).toBe('Authorization: [token]');
+  expect(scrubText('job 01900000-0000-7000-8000-000000000001 took 1200 ms')).toBe(
+    'job 01900000-0000-7000-8000-000000000001 took 1200 ms',
+  );
+});
+
+test('an error keeps its type, code, place and cause, but not its message', () => {
+  const cause = Object.assign(new TypeError('secret'), { code: '23505', constraint: 'users_key' });
+  const error = safeError(new Error('secret\n    at secret words', { cause }));
+  expect(error).toMatchObject({
+    type: 'Error',
+    cause: { type: 'TypeError', code: '23505', constraint: 'users_key' },
+  });
+  expect(error.stack[0]).toMatch(/observability\.test\.ts:\d+:\d+/);
+  expect(JSON.stringify(error)).not.toContain('secret');
+  expect(safeError('secret')).toEqual({ type: 'string', stack: [] });
+});
+
+test('messages are fixed text', () => {
+  const title = String('anything');
+  // @ts-expect-error a variable can hold a user's words
+  log.info(title);
+  // @ts-expect-error so can a template
+  log.info(`Saved ${title}`);
+  log.info('Saved');
+  expect(lines()).toHaveLength(3);
+});
+
+test('one trace runs from the request through the job to the provider', async () => {
+  const data = await withSpan('POST /v1/captures', { request_id: 'request-1' }, () =>
+    Promise.resolve(withTraceparent({ tenant_id: 't1', capture_id: 'c1' })),
+  );
+  const job = { id: 'j1', data: JSON.parse(JSON.stringify(data)) as unknown, retryCount: 1 };
+  await withJobSpan('capture.process', job, async () => {
+    log.info('Stage done');
+    await withProviderSpan({ provider: 'fake', task_key: 'extract.items', attempt: 1 }, () =>
+      Promise.resolve(),
+    );
+  });
+
+  const [request, provider, worker] = exporter.getFinishedSpans();
+  const trace_id = request?.spanContext().traceId;
+  expect(trace_id).toMatch(/^[0-9a-f]{32}$/);
+  expect(worker?.spanContext().traceId).toBe(trace_id);
+  expect(provider?.spanContext().traceId).toBe(trace_id);
+  expect(worker?.parentSpanContext?.spanId).toBe(request?.spanContext().spanId);
+  expect(worker?.attributes).toEqual({
+    queue: 'capture.process',
+    job_id: 'j1',
+    tenant_id: 't1',
+    capture_id: 'c1',
+    attempt: 2,
+  });
+  expect(lines()).toMatchObject([{ msg: 'Stage done', trace_id, job_id: 'j1' }]);
+});
+
+test('a job without a trace starts its own', async () => {
+  await withJobSpan('demo', { id: 'j1', data: null }, () => Promise.resolve());
+  expect(exporter.getFinishedSpans()[0]?.parentSpanContext).toBeUndefined();
+  expect(withTraceparent({ a: 1 })).toEqual({ a: 1 });
+});
+
+test('sends the spans to the collector, with only the safe fields', async () => {
+  const bodies: string[] = [];
+  const collector = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+    request.on('end', () => {
+      bodies.push(`${request.url} ${body}`);
+      response.writeHead(200, { 'content-type': 'application/json' }).end('{}');
+    });
+  });
+  await new Promise<void>((resolve) => collector.listen(0, '127.0.0.1', resolve));
+  const { port } = collector.address() as AddressInfo;
+  await stop();
+  stop = startTracing({
+    service: 'api',
+    environment: 'staging',
+    endpoint: `http://127.0.0.1:${port}`,
+  });
+  await withSpan('work', { queue: 'demo' }, (span) => {
+    span.setAttribute('transcript', 'call Mona');
+    return Promise.resolve();
+  });
+  await stop();
+  await new Promise((resolve) => collector.close(resolve));
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toMatch(/^\/v1\/traces /);
+  expect(bodies[0]).toContain('"demo"');
+  expect(bodies[0]).toContain('"staging"');
+  expect(bodies[0]).not.toContain('Mona');
+});
+
+test.each(['a.', 'a-', '%a', '1', '٣', 'sk-a', 'eyJa', '//'])(
+  'a long message of "%s" does not block the process',
+  (part) => {
+    const start = performance.now();
+    expect(scrubText(`${part.repeat(100_000)} a`).length).toBeLessThan(2_100);
+    expect(performance.now() - start).toBeLessThan(500);
+  },
+);
+
+test('a number at the cut of a long message does not stay in part', () => {
+  expect(scrubText(`${'word '.repeat(399)}01012345678 and more`)).not.toContain('010');
+});
+
+test('a collector that is away does not delay or fail the shutdown', async () => {
+  // Accepts connections and never answers.
+  const collector = createServer(() => undefined);
+  await new Promise<void>((resolve) => collector.listen(0, '127.0.0.1', resolve));
+  const { port } = collector.address() as AddressInfo;
+  await stop();
+  const stopAlone = startTracing({
+    service: 'api',
+    environment: 'staging',
+    endpoint: `http://127.0.0.1:${port}`,
+  });
+  stop = () => Promise.resolve();
+  await withSpan('work', {}, () => Promise.resolve());
+  const start = performance.now();
+  await stopAlone();
+  expect(performance.now() - start).toBeLessThan(3_000);
+  collector.closeAllConnections();
+  await new Promise((resolve) => collector.close(resolve));
+}, 10_000);
