@@ -14,6 +14,11 @@
       "outputs": ["dist/**", "build/**"]
     },
     "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "//#watch:packages": {
       "cache": false,
       "persistent": true
     },
@@ -26,6 +31,16 @@
     },
     "test": {
       "dependsOn": ["^build"]
+    },
+    "@dawwen/scripts#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.json",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/tsconfig.build.json",
+        "$TURBO_ROOT$/packages/*/src/**"
+      ]
     },
     "test:integration": {
       "dependsOn": ["^build"],

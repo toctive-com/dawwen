@@ -10,7 +10,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev watch:packages",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
     "lint": "pnpm check:spdx && pnpm check:graph && turbo run lint",
@@ -21,7 +21,8 @@
     "check:spdx": "tsx tools/scripts/check-spdx.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:graph": "depcruise apps packages tools"
+    "check:graph": "depcruise apps packages tools",
+    "watch:packages": "tsc -b --watch --preserveWatchOutput"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",

@@ -1,0 +1,34 @@
+{
+  "name": "@dawwen/agent-tools",
+  "version": "0.0.0",
+  "description": "Agent tool registry over core commands",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "dawwen": {
+    "clientEntries": [
+      "schema"
+    ]
+  },
+  "exports": {
+    ".": {
+      "@dawwen/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "@dawwen/source": "./src/schema/index.ts",
+      "types": "./dist/schema/index.d.ts",
+      "default": "./dist/schema/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*"
+  }
+}
