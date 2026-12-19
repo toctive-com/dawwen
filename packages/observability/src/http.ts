@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { context, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { withLogFields, type Logger } from './logger.js';
+import { measure } from './metrics.js';
 import { attributesOf } from './tracing.js';
 
 /** The parts of Fastify that are used here, so this package does not depend on it. */
@@ -58,6 +59,7 @@ export function observeRequests(server: Server, log: Logger): void {
       const status = reply.raw.writableEnded ? reply.raw.statusCode : CLIENT_LEFT;
       const result = { status, duration_ms: Math.round(reply.elapsedTime) };
       span.setAttributes(attributesOf(result));
+      measure.request({ method: request.method, route, status, seconds: reply.elapsedTime / 1000 });
       if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
       inRequest(() => {
         if (status >= 500) log.error('Request failed', result);

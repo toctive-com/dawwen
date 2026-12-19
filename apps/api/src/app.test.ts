@@ -1,9 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { setTimeout } from 'node:timers/promises';
-import { createLogger, type Logger, nestLogger, observeRequests } from '@dawwen/observability';
+import {
+  createLogger,
+  type Logger,
+  nestLogger,
+  observeRequests,
+  startTelemetry,
+} from '@dawwen/observability';
 import { Controller, Get, Post, VERSION_NEUTRAL } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import {
+  AggregationTemporality,
+  type DataPoint,
+  type Histogram,
+  InMemoryMetricExporter,
+  PeriodicExportingMetricReader,
+} from '@opentelemetry/sdk-metrics';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from './app.js';
 import { createOpenApiDocument } from './openapi.js';
@@ -100,6 +113,9 @@ test('over real connections: own ids, clients that leave, and thrown text', asyn
   const write = (line: string) => void (output += line);
   const log = createLogger({ service: 'api', level: 'info', destination: { write } });
   ProbeController.log.current = log;
+  const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+  const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
+  const stopTelemetry = startTelemetry({ service: 'api', environment: 'development', reader });
   const module = await Test.createTestingModule({ controllers: [ProbeController] }).compile();
   const server = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
     logger: nestLogger(log),
@@ -136,4 +152,17 @@ test('over real connections: own ids, clients that leave, and thrown text', asyn
     expect.objectContaining({ msg: 'Request failed', route: '/probe/throws', status: 500 }),
   );
   expect(output).not.toContain('Mona');
+
+  await reader.forceFlush();
+  const measured = exporter
+    .getMetrics()
+    .flatMap(({ scopeMetrics }) => scopeMetrics.flatMap(({ metrics }) => metrics))
+    .filter(({ descriptor }) => descriptor.name === 'http.server.request.duration')
+    .flatMap(({ dataPoints }) => dataPoints as DataPoint<Histogram>[])
+    .map(({ attributes, value }) => [attributes, value.count]);
+  expect(measured).toHaveLength(3);
+  expect(measured).toContainEqual([{ method: 'POST', route: '/probe/echo', status: 201 }, 3]);
+  expect(measured).toContainEqual([{ method: 'GET', route: '/probe/slow', status: 499 }, 1]);
+  expect(measured).toContainEqual([{ method: 'GET', route: '/probe/throws', status: 500 }, 1]);
+  await stopTelemetry();
 });

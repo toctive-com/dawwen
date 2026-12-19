@@ -12,7 +12,7 @@ import {
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { resourceFromAttributes } from '@opentelemetry/resources';
+import type { Resource } from '@opentelemetry/resources';
 import {
   BatchSpanProcessor,
   type ReadableSpan,
@@ -23,53 +23,38 @@ import {
 } from '@opentelemetry/sdk-trace';
 import { type Fields, safeError, safeFields } from './fields.js';
 import { withLogFields } from './logger.js';
+import { measure, type Outcome } from './metrics.js';
 
 export interface TracingOptions {
-  service: string;
-  environment: string;
-  /** Base address of the collector. Without it, spans only connect the log lines of one request. */
+  resource: Resource;
   endpoint?: string | undefined;
-  /** For tests. */
-  exporter?: SpanExporter;
+  exporter?: SpanExporter | undefined;
 }
-
-const SHUTDOWN_TIMEOUT_MS = 2_000;
 
 const tracer = () => trace.getTracer('dawwen');
 
-/** Call once, before the app starts. Returns the function that sends the remaining spans on shutdown. */
-export function startTracing(options: TracingOptions): () => Promise<void> {
-  const { service, environment, endpoint, exporter } = options;
+export function startTracing({
+  resource,
+  endpoint,
+  exporter,
+}: TracingOptions): () => Promise<void> {
   const processors: SpanProcessor[] = [];
   if (endpoint) {
-    const url = new URL('v1/traces', endpoint.endsWith('/') ? endpoint : `${endpoint}/`).toString();
     // Drops spans when the collector is away; it never blocks a request.
     processors.push(
-      new BatchSpanProcessor({ exporter: safeExporter(new OTLPTraceExporter({ url })) }),
+      new BatchSpanProcessor({ exporter: safeExporter(new OTLPTraceExporter({ url: endpoint })) }),
     );
   }
   if (exporter) processors.push(new SimpleSpanProcessor({ exporter: safeExporter(exporter) }));
-  const provider = new TracerProvider({
-    resource: resourceFromAttributes({
-      'service.name': service,
-      'deployment.environment.name': environment,
-    }),
-    spanProcessors: processors,
-  });
+  const provider = new TracerProvider({ resource, spanProcessors: processors });
   trace.setGlobalTracerProvider(provider);
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
-  return async () => {
-    // The last spans are worth a short wait, but a collector that is away must not delay or fail the shutdown.
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, SHUTDOWN_TIMEOUT_MS);
-    });
-    await Promise.race([provider.shutdown().catch(() => undefined), timeout]);
-    clearTimeout(timer);
+  return () => {
     trace.disable();
     context.disable();
     propagation.disable();
+    return provider.shutdown();
   };
 }
 
@@ -155,7 +140,33 @@ export function withJobSpan<T>(queue: string, job: Job, work: () => Promise<T>):
   };
   const { traceparent } = data;
   const parent = propagation.extract(ROOT_CONTEXT, traceparent ? { traceparent } : {});
-  return withSpan(`job ${queue}`, fields, work, { kind: SpanKind.CONSUMER, parent });
+  return timed(
+    (outcome, seconds) => measure.job({ queue, outcome, seconds }),
+    () => withSpan(`job ${queue}`, fields, work, { kind: SpanKind.CONSUMER, parent }),
+  );
+}
+
+/** Runs one stage of the pipeline in a span, and measures it. */
+export function withStageSpan<T>(stage: string, fields: Fields, work: (span: Span) => Promise<T>) {
+  return timed(
+    (outcome, seconds) => measure.stage({ stage, outcome, seconds }),
+    () => withSpan(`stage ${stage}`, { ...fields, stage }, work),
+  );
+}
+
+async function timed<T>(
+  done: (outcome: Outcome, seconds: number) => void,
+  work: () => Promise<T>,
+): Promise<T> {
+  const start = performance.now();
+  let outcome: Outcome = 'failed';
+  try {
+    const result = await work();
+    outcome = 'done';
+    return result;
+  } finally {
+    done(outcome, (performance.now() - start) / 1000);
+  }
 }
 
 /** Runs a call to an AI, speech or calendar provider in a span. */

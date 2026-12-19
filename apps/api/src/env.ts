@@ -23,12 +23,13 @@ export const envSchema = z.object({
   ENVIRONMENT: z
     .enum(['development', 'staging', 'production'])
     .default('development')
-    .meta({ description: 'Where this runs. Labels traces.' }),
+    .meta({ description: 'Where this runs. Labels traces and metrics.' }),
   OTLP_ENDPOINT: z
     .url({ protocol: /^https?$/ })
     .optional()
     .meta({
-      description: 'Address of the OpenTelemetry collector. Empty: traces are not sent.',
+      description:
+        'Address of the OpenTelemetry collector. Empty: traces and metrics are not sent.',
     }),
 });
 

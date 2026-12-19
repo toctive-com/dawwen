@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {
+  AggregationTemporality,
+  type Histogram,
+  InMemoryMetricExporter,
+  PeriodicExportingMetricReader,
+} from '@opentelemetry/sdk-metrics';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { temporalityOf } from './metrics.js';
+import { measure, observeQueues, startTelemetry, withJobSpan, withStageSpan } from './index.js';
+
+let exporter: InMemoryMetricExporter;
+let reader: PeriodicExportingMetricReader;
+let stop: () => Promise<void>;
+beforeEach(() => {
+  exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+  exporter.selectAggregationTemporality = temporalityOf;
+  reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
+  stop = startTelemetry({ service: 'test', environment: 'test', reader });
+});
+afterEach(() => stop());
+
+/** The points of one metric, as `[labels, value]`; a histogram gives its count and sum. */
+async function pointsOf(name: string) {
+  exporter.reset();
+  await reader.forceFlush();
+  const metrics = exporter
+    .getMetrics()
+    .flatMap(({ scopeMetrics }) => scopeMetrics.flatMap((scope) => scope.metrics));
+  const found = metrics.find(({ descriptor }) => descriptor.name === name);
+  return (found?.dataPoints ?? []).map(({ attributes, value }) => {
+    if (typeof value === 'number') return [attributes, value];
+    const { count, sum } = value as Histogram;
+    return [attributes, { count, sum }];
+  });
+}
+
+test('measures requests by route, method and status', async () => {
+  const request = { method: 'GET', route: '/v1/items/:id', status: 200 };
+  measure.request({ ...request, seconds: 0.25 });
+  measure.request({ ...request, seconds: 0.5 });
+  measure.request({ ...request, status: 500, seconds: 1 });
+  expect(await pointsOf('http.server.request.duration')).toEqual([
+    [request, { count: 2, sum: 0.75 }],
+    [
+      { ...request, status: 500 },
+      { count: 1, sum: 1 },
+    ],
+  ]);
+});
+
+test('measures jobs and stages, also failed ones, without the ids of their fields', async () => {
+  const job = { id: 'j1', data: { tenant_id: 't1', capture_id: 'c1' } };
+  await withJobSpan('capture.process', job, () =>
+    withStageSpan('stt', { capture_id: 'c1' }, () => Promise.resolve()),
+  );
+  const failing = withJobSpan('capture.process', job, () =>
+    withStageSpan('stt', {}, () => Promise.reject(new Error('call Mona'))),
+  );
+  await expect(failing).rejects.toThrow('call Mona');
+  const one = expect.objectContaining({ count: 1 }) as unknown;
+  expect(await pointsOf('dawwen.job.duration')).toEqual([
+    [{ queue: 'capture.process', outcome: 'done' }, one],
+    [{ queue: 'capture.process', outcome: 'failed' }, one],
+  ]);
+  expect(await pointsOf('dawwen.stage.duration')).toEqual([
+    [{ stage: 'stt', outcome: 'done' }, one],
+    [{ stage: 'stt', outcome: 'failed' }, one],
+  ]);
+});
+
+test('measures captures, speech, refused commands and the devices', async () => {
+  measure.capture({ outcome: 'done', seconds: 8 });
+  measure.speech({ provider: 'fake', model_id: 'fake/stt-1', seconds: 60 });
+  measure.speech({ provider: 'fake', model_id: 'fake/stt-1', seconds: 30 });
+  measure.syncRejection('E_NOT_FOUND');
+  measure.uploadQueue({ waiting: 3, oldest_seconds: 120 });
+  expect(await pointsOf('dawwen.capture.duration')).toEqual([
+    [{ outcome: 'done' }, { count: 1, sum: 8 }],
+  ]);
+  expect(await pointsOf('dawwen.speech.audio')).toEqual([
+    [{ provider: 'fake', model_id: 'fake/stt-1' }, 90],
+  ]);
+  expect(await pointsOf('dawwen.sync.rejections')).toEqual([[{ code: 'E_NOT_FOUND' }, 1]]);
+  expect(await pointsOf('dawwen.client.upload_queue')).toEqual([[{}, { count: 1, sum: 3 }]]);
+  expect(await pointsOf('dawwen.client.upload_oldest')).toEqual([[{}, { count: 1, sum: 120 }]]);
+});
+
+test('ignores impossible numbers from a device, and limits large ones', async () => {
+  for (const waiting of [Number.NaN, Infinity, -1, 1e300]) {
+    measure.uploadQueue({ waiting, oldest_seconds: waiting });
+  }
+  expect(await pointsOf('dawwen.client.upload_queue')).toEqual([[{}, { count: 1, sum: 10_000 }]]);
+});
+
+test('a label never carries what somebody wrote', async () => {
+  measure.syncRejection('كلّم منى');
+  measure.syncRejection('01012345678');
+  expect(await pointsOf('dawwen.sync.rejections')).toEqual([[{ code: '[removed]' }, 2]]);
+});
+
+test('reads the queues when the metrics are sent, until it is stopped', async () => {
+  const read = vi.fn(() =>
+    Promise.resolve([{ name: 'demo', ready: 2, active: 1, oldest_seconds: 40 }]),
+  );
+  const onError = vi.fn();
+  const stopObserving = observeQueues(read, onError);
+  expect(await pointsOf('dawwen.queue.ready')).toEqual([[{ queue: 'demo' }, 2]]);
+  expect(await pointsOf('dawwen.queue.active')).toEqual([[{ queue: 'demo' }, 1]]);
+  expect(await pointsOf('dawwen.queue.oldest')).toEqual([[{ queue: 'demo' }, 40]]);
+
+  // A queue that cannot be read gives no value instead of an old one.
+  read.mockRejectedValueOnce(new Error('down'));
+  expect(await pointsOf('dawwen.queue.ready')).toEqual([]);
+  expect(onError).toHaveBeenCalledTimes(1);
+
+  stopObserving();
+  read.mockClear();
+  expect(await pointsOf('dawwen.queue.ready')).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('without a collector nothing is measured and nothing fails', async () => {
+  await stop();
+  stop = startTelemetry({ service: 'test', environment: 'test' });
+  measure.syncRejection('E_NOT_FOUND');
+  const read = vi.fn(() => Promise.resolve([]));
+  observeQueues(read, () => undefined)();
+  expect(read).not.toHaveBeenCalled();
+});

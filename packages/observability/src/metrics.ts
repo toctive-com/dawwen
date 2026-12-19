@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Attributes, Counter, Histogram, Meter, ObservableGauge } from '@opentelemetry/api';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
+import type { Resource } from '@opentelemetry/resources';
+import {
+  AggregationTemporality,
+  createAllowListAttributesProcessor,
+  type IMetricReader,
+  InstrumentType,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from '@opentelemetry/sdk-metrics';
+import { type Field, safeFields } from './fields.js';
+
+/**
+ * The only labels. Every combination of values is stored apart, so a label has few values: ids of tenants, captures
+ * or devices belong in logs and spans.
+ */
+const LABELS = [
+  'method',
+  'route',
+  'status',
+  'queue',
+  'stage',
+  'outcome',
+  'provider',
+  'model_id',
+  'code',
+] as const;
+type Label = (typeof LABELS)[number];
+type Labels = { [Name in Label]?: string | number | undefined };
+
+const INTERVAL_MS = 30_000;
+const REQUEST_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
+/** Dense around the targets for a note of 60 seconds: 10 s for half of them and 25 s for 95 % (06-quality §6). */
+const WORK_BUCKETS = [
+  0.1, 0.25, 0.5, 1, 2, 3, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 45, 60, 120, 300, 900,
+];
+const COUNT_BUCKETS = [0, 1, 2, 5, 10, 25, 50, 100, 500];
+const AGE_BUCKETS = [0, 60, 300, 900, 3600, 21_600, 86_400, 259_200, 604_800];
+
+export type Outcome = 'done' | 'failed';
+
+/** One queue at this moment. */
+export interface QueueState {
+  name: string;
+  /** Jobs that could run now. */
+  ready: number;
+  active: number;
+  /** How long the oldest of the ready jobs waits. */
+  oldest_seconds: number;
+}
+
+interface Instruments {
+  meter: Meter;
+  requests: Histogram;
+  jobs: Histogram;
+  stages: Histogram;
+  captures: Histogram;
+  speech: Counter;
+  rejections: Counter;
+  uploads: Histogram;
+  uploadAge: Histogram;
+  ready: ObservableGauge;
+  active: ObservableGauge;
+  oldest: ObservableGauge;
+}
+
+/** Undefined until the service starts its telemetry, so tests and scripts measure nothing. */
+let instruments: Instruments | undefined;
+
+/** A gauge that was not read this time has no value; the SDK would repeat the old one for ever. */
+export const temporalityOf = (type: InstrumentType) =>
+  type === InstrumentType.OBSERVABLE_GAUGE
+    ? AggregationTemporality.DELTA
+    : AggregationTemporality.CUMULATIVE;
+
+class Exporter extends OTLPMetricExporter {
+  override selectAggregationTemporality = temporalityOf;
+}
+
+export interface MetricsOptions {
+  resource: Resource;
+  endpoint?: string | undefined;
+  reader?: IMetricReader | undefined;
+}
+
+export function startMetrics({ resource, endpoint, reader }: MetricsOptions): () => Promise<void> {
+  const readers: IMetricReader[] = reader ? [reader] : [];
+  if (endpoint) {
+    readers.push(
+      new PeriodicExportingMetricReader({
+        exporter: new Exporter({ url: endpoint }),
+        exportIntervalMillis: INTERVAL_MS,
+        exportTimeoutMillis: INTERVAL_MS / 3,
+      }),
+    );
+  }
+  if (readers.length === 0) return () => Promise.resolve();
+  const provider = new MeterProvider({
+    resource,
+    readers,
+    views: [
+      {
+        instrumentName: '*',
+        attributesProcessors: [createAllowListAttributesProcessor([...LABELS])],
+      },
+    ],
+  });
+  // Not the global provider: then libraries would add metrics of their own.
+  const meter = provider.getMeter('dawwen');
+  const histogram = (name: string, unit: string, description: string, buckets: number[]) =>
+    meter.createHistogram(name, {
+      unit,
+      description,
+      advice: { explicitBucketBoundaries: buckets },
+    });
+  const gauge = (name: string, unit: string, description: string) =>
+    meter.createObservableGauge(name, { unit, description });
+  const own: Instruments = {
+    meter,
+    requests: histogram('http.server.request.duration', 's', 'HTTP requests', REQUEST_BUCKETS),
+    jobs: histogram('dawwen.job.duration', 's', 'One attempt of a job', WORK_BUCKETS),
+    stages: histogram('dawwen.stage.duration', 's', 'One pipeline stage', WORK_BUCKETS),
+    captures: histogram(
+      'dawwen.capture.duration',
+      's',
+      'From the stored recording to its filed items',
+      WORK_BUCKETS,
+    ),
+    speech: meter.createCounter('dawwen.speech.audio', {
+      unit: 's',
+      description: 'Audio sent to speech recognition',
+    }),
+    rejections: meter.createCounter('dawwen.sync.rejections', {
+      description: 'Uploaded commands that the server refused',
+    }),
+    uploads: histogram(
+      'dawwen.client.upload_queue',
+      '{recording}',
+      'Recordings that wait on a device, at each report',
+      COUNT_BUCKETS,
+    ),
+    uploadAge: histogram(
+      'dawwen.client.upload_oldest',
+      's',
+      'Age of the oldest waiting recording, at each report',
+      AGE_BUCKETS,
+    ),
+    ready: gauge('dawwen.queue.ready', '{job}', 'Jobs that could run now'),
+    active: gauge('dawwen.queue.active', '{job}', 'Jobs that run now'),
+    oldest: gauge('dawwen.queue.oldest', 's', 'How long the oldest ready job waits'),
+  };
+  instruments = own;
+  return async () => {
+    if (instruments === own) instruments = undefined;
+    await provider.shutdown();
+  };
+}
+
+const labels = (values: Labels): Attributes => {
+  const { outcome, ...fields } = values;
+  return {
+    ...safeFields(fields satisfies { [Name in Field]?: unknown }),
+    ...(outcome && { outcome }),
+  };
+};
+
+/** Numbers can come from a device. One wrong number would spoil a sum for good. */
+const add = (value: number, max: number, write: (value: number) => void) => {
+  if (Number.isFinite(value) && value >= 0) write(Math.min(value, max));
+};
+const DAY = 86_400;
+
+/** One function for each thing that happens. They never throw, and do nothing without a collector. */
+export const measure = {
+  request: ({
+    seconds,
+    ...rest
+  }: {
+    method: string;
+    route: string;
+    status: number;
+    seconds: number;
+  }) => add(seconds, DAY, (value) => instruments?.requests.record(value, labels(rest))),
+  job: ({ seconds, ...rest }: { queue: string; outcome: Outcome; seconds: number }) =>
+    add(seconds, DAY, (value) => instruments?.jobs.record(value, labels(rest))),
+  stage: ({ seconds, ...rest }: { stage: string; outcome: Outcome; seconds: number }) =>
+    add(seconds, DAY, (value) => instruments?.stages.record(value, labels(rest))),
+  /** The whole way of one recording, which the target of F0.8 is about. */
+  capture: ({ seconds, outcome }: { outcome: Outcome; seconds: number }) =>
+    add(seconds, 30 * DAY, (value) => instruments?.captures.record(value, labels({ outcome }))),
+  speech: ({ seconds, ...rest }: { provider: string; model_id: string; seconds: number }) =>
+    add(seconds, DAY, (value) => instruments?.speech.add(value, labels(rest))),
+  syncRejection: (code: string) => instruments?.rejections.add(1, labels({ code })),
+  /** What a device says about its recordings that are not uploaded yet (F1.2). */
+  uploadQueue: ({ waiting, oldest_seconds }: { waiting: number; oldest_seconds: number }) => {
+    add(waiting, 10_000, (value) => instruments?.uploads.record(value));
+    add(oldest_seconds, 365 * DAY, (value) => instruments?.uploadAge.record(value));
+  },
+};
+
+/** Reads the queues each time the metrics are sent. Returns the function that stops it. */
+export function observeQueues(
+  read: () => Promise<QueueState[]>,
+  onError: (error: unknown) => void,
+): () => void {
+  if (!instruments) return () => undefined;
+  const { meter, ready, active, oldest } = instruments;
+  const gauges = [ready, active, oldest];
+  const observe: Parameters<Meter['addBatchObservableCallback']>[0] = async (result) => {
+    try {
+      for (const queue of await read()) {
+        const of = labels({ queue: queue.name });
+        result.observe(ready, queue.ready, of);
+        result.observe(active, queue.active, of);
+        result.observe(oldest, queue.oldest_seconds, of);
+      }
+    } catch (error) {
+      onError(error);
+    }
+  };
+  meter.addBatchObservableCallback(observe, gauges);
+  return () => meter.removeBatchObservableCallback(observe, gauges);
+}
