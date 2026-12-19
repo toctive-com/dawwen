@@ -195,6 +195,30 @@ catalogs:
     '@expo/metro-runtime':
       specifier: 58.0.19
       version: 58.0.19
+    '@formatjs/icu-messageformat-parser':
+      specifier: 3.5.23
+      version: 3.5.23
+    '@formatjs/intl':
+      specifier: 6.2.1
+      version: 6.2.1
+    '@formatjs/intl-datetimeformat':
+      specifier: 8.2.3
+      version: 8.2.3
+    '@formatjs/intl-getcanonicallocales':
+      specifier: 4.0.0
+      version: 4.0.0
+    '@formatjs/intl-listformat':
+      specifier: 9.1.3
+      version: 9.1.3
+    '@formatjs/intl-locale':
+      specifier: 5.5.3
+      version: 5.5.3
+    '@formatjs/intl-numberformat':
+      specifier: 10.2.1
+      version: 10.2.1
+    '@formatjs/intl-pluralrules':
+      specifier: 7.2.1
+      version: 7.2.1
     '@nestjs/cli':
       specifier: 12.0.15
       version: 12.0.15
@@ -282,6 +306,9 @@ catalogs:
     expo-linking:
       specifier: 58.0.17
       version: 58.0.17
+    expo-localization:
+      specifier: 58.0.5
+      version: 58.0.5
     expo-router:
       specifier: 58.0.35
       version: 58.0.35
@@ -483,6 +510,24 @@ importers:
       '@expo/metro-runtime':
         specifier: 'catalog:'
         version: 58.0.19(@expo/log-box@58.0.16)(expo@58.1.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+      '@formatjs/intl-datetimeformat':
+        specifier: 'catalog:'
+        version: 8.2.3
+      '@formatjs/intl-getcanonicallocales':
+        specifier: 'catalog:'
+        version: 4.0.0
+      '@formatjs/intl-listformat':
+        specifier: 'catalog:'
+        version: 9.1.3
+      '@formatjs/intl-locale':
+        specifier: 'catalog:'
+        version: 5.5.3
+      '@formatjs/intl-numberformat':
+        specifier: 'catalog:'
+        version: 10.2.1
+      '@formatjs/intl-pluralrules':
+        specifier: 'catalog:'
+        version: 7.2.1
       expo:
         specifier: 'catalog:'
         version: 58.1.2(@babel/core@7.29.19(supports-color@7.2.0))(@expo/metro-runtime@58.0.19)(expo-router@58.0.35)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.14.1(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
@@ -492,6 +537,9 @@ importers:
       expo-linking:
         specifier: 'catalog:'
         version: 58.0.17(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
+      expo-localization:
+        specifier: 'catalog:'
+        version: 58.0.5(expo@58.1.2)(react@19.3.0)
       expo-router:
         specifier: 'catalog:'
         version: 58.0.35(51ff558d690c7b27163015d5614dcd78)
@@ -674,6 +722,10 @@ importers:
         version: 0.31.11
 
   packages/i18n:
+    dependencies:
+      '@formatjs/intl':
+        specifier: 'catalog:'
+        version: 6.2.1
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
@@ -764,6 +816,9 @@ importers:
       '@dawwen/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@formatjs/icu-messageformat-parser':
+        specifier: 'catalog:'
+        version: 3.5.23
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1988,6 +2043,45 @@ packages:
 
   '@fastify/proxy-addr@5.1.3':
     resolution: {integrity: sha512-ptgIgB+abBNTs5lsKNvFaKMCauPaTOE6ZIjxJr3FxCLehmYQQKYGg4srwwNICR9QQlFrYw59jWAo+i9GalVCaw==}
+
+  '@formatjs/bigdecimal@0.2.12':
+    resolution: {integrity: sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==}
+
+  '@formatjs/fast-memoize@3.1.8':
+    resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
+
+  '@formatjs/icu-messageformat-parser@3.5.23':
+    resolution: {integrity: sha512-iB1fYfhtSGd8uH9A8b1m01Ujcv6QtQnJasefP3jPApmz72L/zNipzf3BdoinTMd1xuviVChjUJWL60iTwjUQ+w==}
+
+  '@formatjs/icu-skeleton-parser@2.1.13':
+    resolution: {integrity: sha512-IdAJ9NrHn7AF0zqncD9UpxQozTYyJtbwwrZnJMEKVxTcOOXtVkUb2XYTpNOGTAv58NCsk0rjRB9G+i2SvBmGAQ==}
+
+  '@formatjs/intl-datetimeformat@8.2.3':
+    resolution: {integrity: sha512-Ez/tiX+k+qCSBCALvFSGwLmnXga1R7KMxG/1160rzoD+wlUYvPGDsOsuq31LQYYtqxvdUStCxBTm27IXOQZJqw==}
+
+  '@formatjs/intl-getcanonicallocales@4.0.0':
+    resolution: {integrity: sha512-Q+2YXE4CGsIyfVAlvn6VHLlprjZXa8gAVFrZn/UV1sNNQcl4NAhfct5Ltha7szRJgo8rKoKL1fcnfNQFOt7CpA==}
+
+  '@formatjs/intl-listformat@9.1.3':
+    resolution: {integrity: sha512-n+GWjiTT7iEcFreMzOd7m4UzZYVNg+9bD96SpyQZLczjd53wD8mz6dAdJZu/uguJJPSZdh77Ew+SUcbXwFsKuw==}
+
+  '@formatjs/intl-locale@5.5.3':
+    resolution: {integrity: sha512-A9YZQpwW3+4/sixMwDmHkFa9KkXFz3CB0XUI7Y1CweAkkpIz4Wh1U5WLnv6Y9UbSSTs3gWAxLFzq8ZnoUQmB3A==}
+
+  '@formatjs/intl-localematcher@0.10.4':
+    resolution: {integrity: sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A==}
+
+  '@formatjs/intl-numberformat@10.2.1':
+    resolution: {integrity: sha512-DX6GtFdhBIkV+7oOIAmBzpIPlGVG6q/pPzZpFn1XTFR982fhUTrQl4ijTNQnlySjzW008p96p2KIcYgl8jYf1g==}
+
+  '@formatjs/intl-pluralrules@7.2.1':
+    resolution: {integrity: sha512-/SXm39m5lNf72aAOvvLVI47jqYIOGbLFIWRsferH+9gdM3DUPvrGAoHioPNmIcMNNmOIq9VhTAWMYukwMJvdGw==}
+
+  '@formatjs/intl-supportedvaluesof@3.1.2':
+    resolution: {integrity: sha512-PKUOWdNCTmQ9JTKdvsmWYwNRb78dfkb4hKY7XqCFc5sPH2c079NTR9G6VeDEnno+BEMAowAvrQcd0fAjziUXIw==}
+
+  '@formatjs/intl@6.2.1':
+    resolution: {integrity: sha512-ONOk8qLnUD0NOlWj6uSNEjeq/Ta9rJ6Z4LytoZMh2ILqXeCtlWGExgc5pYiLZ37kCBKkm3Pr365nz9Lmnhq7AQ==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -4582,6 +4676,12 @@ packages:
       react: '*'
       react-native: '*'
 
+  expo-localization@58.0.5:
+    resolution: {integrity: sha512-2wyZl/5wn95l38AAtdaUAq2VMJWbGbgQQDEuIEkkemmsA/BZ8gS21Nq+7I2X9hDfL5Z+4hlyLVdPtDIH0vvt1A==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+
   expo-modules-autolinking@58.1.0:
     resolution: {integrity: sha512-JAegkS+nC4LVEgKMHAnpWhUxs1BYHHaTJnncVW2EQION1bVz0y8/wEglAeGV+oq4BNS1V7s8zCMTZU0hMi28bA==}
     hasBin: true
@@ -5010,6 +5110,9 @@ packages:
   interpret@3.1.1:
     resolution: {integrity: sha512-6xwYfHbajpoF0xLW+iwLkhwgvLoZDfjYfoFNu8ftMoXINzwuymNLd9u/KmwtdT2GbR+/Cz66otEGEVVUHX9QLQ==}
     engines: {node: '>=10.13.0'}
+
+  intl-messageformat@12.2.1:
+    resolution: {integrity: sha512-GvlBHj5Blu0ro39QT/QEbX3I23GAYvDh9/B+l33NnXjmYe/UoqFgZjNZoqPa6QdWwAliP/i27y5JeKjFkqlbRA==}
 
   invariant@2.2.4:
     resolution: {integrity: sha512-phJfQVBuaJM5raOpJjSfkiD6BpbCE4Ns//LaXl6wGYtUBY83nWS6Rf9tXm2e8VaK60JEjYldbPif/A2B1C2gNA==}
@@ -6422,6 +6525,9 @@ packages:
 
   rrweb-cssom@0.8.0:
     resolution: {integrity: sha512-guoltQEx+9aMf2gDZ0s62EcV8lsXR+0w8915TC3ITdn2YueuNjdAYh/levpU9nFaoChh9RUS5ZdQMrKfVEN9tw==}
+
+  rtl-detect@1.1.2:
+    resolution: {integrity: sha512-PGMBq03+TTG/p/cRB7HCLKJ1MgDIi07+QU1faSjiYRfmY5UsAttV9Hs08jDAHVwcOwmVLcSJkpwyfXszVjWfIQ==}
 
   rxjs@7.8.2:
     resolution: {integrity: sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==}
@@ -8654,6 +8760,55 @@ snapshots:
     dependencies:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
+
+  '@formatjs/bigdecimal@0.2.12': {}
+
+  '@formatjs/fast-memoize@3.1.8': {}
+
+  '@formatjs/icu-messageformat-parser@3.5.23':
+    dependencies:
+      '@formatjs/icu-skeleton-parser': 2.1.13
+
+  '@formatjs/icu-skeleton-parser@2.1.13': {}
+
+  '@formatjs/intl-datetimeformat@8.2.3':
+    dependencies:
+      '@formatjs/intl-localematcher': 0.10.4
+
+  '@formatjs/intl-getcanonicallocales@4.0.0': {}
+
+  '@formatjs/intl-listformat@9.1.3':
+    dependencies:
+      '@formatjs/intl-localematcher': 0.10.4
+
+  '@formatjs/intl-locale@5.5.3':
+    dependencies:
+      '@formatjs/intl-getcanonicallocales': 4.0.0
+      '@formatjs/intl-supportedvaluesof': 3.1.2
+
+  '@formatjs/intl-localematcher@0.10.4':
+    dependencies:
+      '@formatjs/fast-memoize': 3.1.8
+
+  '@formatjs/intl-numberformat@10.2.1':
+    dependencies:
+      '@formatjs/bigdecimal': 0.2.12
+      '@formatjs/intl-localematcher': 0.10.4
+
+  '@formatjs/intl-pluralrules@7.2.1':
+    dependencies:
+      '@formatjs/bigdecimal': 0.2.12
+      '@formatjs/intl-localematcher': 0.10.4
+
+  '@formatjs/intl-supportedvaluesof@3.1.2':
+    dependencies:
+      '@formatjs/fast-memoize': 3.1.8
+
+  '@formatjs/intl@6.2.1':
+    dependencies:
+      '@formatjs/fast-memoize': 3.1.8
+      '@formatjs/icu-messageformat-parser': 3.5.23
+      intl-messageformat: 12.2.1
 
   '@grpc/grpc-js@1.14.7':
     dependencies:
@@ -11255,6 +11410,12 @@ snapshots:
       - supports-color
       - typescript
 
+  expo-localization@58.0.5(expo@58.1.2)(react@19.3.0):
+    dependencies:
+      expo: 58.1.2(@babel/core@7.29.19(supports-color@7.2.0))(@expo/metro-runtime@58.0.19)(expo-router@58.0.35)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.14.1(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
+      react: 19.3.0
+      rtl-detect: 1.1.2
+
   expo-modules-autolinking@58.1.0(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
       '@expo/platforms': 58.0.1
@@ -11698,6 +11859,11 @@ snapshots:
       css-in-js-utils: 3.1.0
 
   interpret@3.1.1: {}
+
+  intl-messageformat@12.2.1:
+    dependencies:
+      '@formatjs/fast-memoize': 3.1.8
+      '@formatjs/icu-messageformat-parser': 3.5.23
 
   invariant@2.2.4:
     dependencies:
@@ -13576,6 +13742,8 @@ snapshots:
       temporal-spec: 1.0.1
 
   rrweb-cssom@0.8.0: {}
+
+  rtl-detect@1.1.2: {}
 
   rxjs@7.8.2:
     dependencies:

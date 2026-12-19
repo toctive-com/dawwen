@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { boundariesPlugin } from './boundaries.js';
+import { rawText } from './raw-text.js';
 
 /**
  * Flat config for the whole monorepo. Type-aware: each file uses its nearest tsconfig.json.
@@ -12,6 +13,8 @@ import { boundariesPlugin } from './boundaries.js';
  * @param {{ rootDir: string }} options
  */
 export function dawwen({ rootDir }) {
+  const boundaries = boundariesPlugin({ rootDir });
+  const plugin = { ...boundaries, rules: { ...boundaries.rules, 'raw-text': rawText } };
   return defineConfig(
     {
       ignores: [
@@ -47,12 +50,18 @@ export function dawwen({ rootDir }) {
     },
     {
       files: ['{apps,packages,tools}/**/*.{ts,tsx,js,mjs,cjs}'],
-      plugins: { dawwen: boundariesPlugin({ rootDir }) },
+      plugins: { dawwen: plugin },
       rules: { 'dawwen/boundaries': 'error' },
     },
     {
       files: ['apps/mobile/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
       extends: [reactHooks.configs.flat.recommended],
+    },
+    {
+      files: ['apps/mobile/{app,src}/**/*.tsx', 'packages/ui/src/**/*.tsx'],
+      ignores: ['**/*.test.tsx'],
+      plugins: { dawwen: plugin },
+      rules: { 'dawwen/raw-text': 'error' },
     },
   );
 }

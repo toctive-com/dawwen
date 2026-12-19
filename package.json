@@ -22,7 +22,7 @@
     "db:seed": "tsx --conditions=@dawwen/source tools/scripts/db-seed.ts",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
-    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:graph",
+    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:i18n && pnpm check:graph",
     "lint": "pnpm check && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -41,7 +41,9 @@
     "check:files": "tsx tools/scripts/check-files.ts",
     "check:fixtures": "tsx tools/scripts/check-fixtures.ts",
     "check:licences": "tsx tools/scripts/check-licences.ts",
-    "check:secrets": "tsx tools/scripts/gitleaks.ts"
+    "check:secrets": "tsx tools/scripts/gitleaks.ts",
+    "i18n": "tsx tools/scripts/i18n.ts",
+    "check:i18n": "tsx tools/scripts/i18n.ts --check"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

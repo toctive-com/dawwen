@@ -355,6 +355,8 @@ error is localized on client and server, switchable at runtime, with Egyptian co
   `apps/api`, `apps/worker` (server-rendered notifications, emails, tool previews). Hermes `Intl` gaps
   (PluralRules for Arabic's six categories, `DateTimeFormat` with `islamic-umalqura`, `numberingSystem`) are filled
   by FormatJS polyfills loaded only when feature detection fails (verify Hermes coverage; shares SPIKE-09).
+  FormatJS has no Hijri calendar: `supportsHijri()` tells whether the engine has its own, and without it the
+  secondary Hijri date is not shown.
 - **Catalogs.** `packages/i18n/catalogs/{ar,en}/<namespace>.json`; namespaces per feature area. Keys are typed
   (generated `.d.ts`), so `t('capture.saved')` with a wrong key fails typecheck. Arabic plurals must define
   `zero, one, two, few, many, other` (e.g. "مفيش حاجات", "حاجة واحدة", "حاجتين", "3 حاجات", "11 حاجة", "100 حاجة").

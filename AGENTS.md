@@ -20,10 +20,10 @@ people and agents. This file adds what an agent tends to miss.
 - Every product table has `tenant_id`, row-level security and composite foreign keys that include the tenant.
 - Mutations go through commands in `packages/core`, so people, the agent and sync share one path.
 - All interface text comes from `packages/i18n`, in Arabic and English. Styles use `start` and `end`, never `left` and
-  `right`.
+  `right`. [docs/i18n.md](docs/i18n.md) says how to add and word a message.
 - Put the acceptance criterion in the test title when a test covers it: `[F0.4-AC3]`.
 - Do not edit generated files by hand: `progress.html`, the tables that `pnpm plan` writes, migrations that are
-  already merged, `.env.example`.
+  already merged, `.env.example`, `*.gen.ts`.
 
 ## Before you open the pull request
 
