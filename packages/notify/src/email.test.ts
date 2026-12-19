@@ -44,6 +44,13 @@ test.each(['javascript:alert(1)', 'data:text/html,x', 'example.com'])(
   },
 );
 
+test('cleans the link', () => {
+  const action = { label: 'x', url: ' https://example.com/a\nb ' };
+  expect(renderEmail(createWriter(reader), { ...content, action }).text).toContain(
+    'x:\nhttps://example.com/ab\n',
+  );
+});
+
 test('reports a message that is missing', () => {
   const problems: string[] = [];
   const writer = createWriter(reader, (key) => problems.push(key));

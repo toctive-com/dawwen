@@ -28,7 +28,9 @@ export function renderEmail(
   { locale, direction, t }: Pick<Writer, 'locale' | 'direction' | 't'>,
   { subject, paragraphs, action }: EmailContent,
 ): Email {
-  if (action && !/^https?:$/.test(new URL(action.url).protocol)) {
+  // Written as it was parsed, so the checked address is the one in the email.
+  const url = action && new URL(action.url);
+  if (url && !/^https?:$/.test(url.protocol)) {
     throw new TypeError('The link of an email must be a web address');
   }
   const line = subject.replace(/\s+/g, ' ').trim();
@@ -42,15 +44,15 @@ export function renderEmail(
     `<div lang="${locale}" dir="${direction}" style="max-width:560px;margin:0 auto;padding:24px;text-align:${side};font:16px/1.7 system-ui,'Segoe UI',Tahoma,Arial,sans-serif">`,
     `<p style="font-weight:700">${escape(name)}</p>`,
     ...paragraphs.map((text) => `<p>${escape(text).replaceAll('\n', '<br>')}</p>`),
-    ...(action
+    ...(action && url
       ? [
-          `<p><a href="${escape(action.url)}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#1d4ed8;color:#ffffff;text-decoration:none">${escape(action.label)}</a></p>`,
+          `<p><a href="${escape(url.href)}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#1d4ed8;color:#ffffff;text-decoration:none">${escape(action.label)}</a></p>`,
           // For a mail app that does not open links.
-          `<p dir="ltr" style="font-size:13px;word-break:break-all">${escape(action.url)}</p>`,
+          `<p dir="ltr" style="font-size:13px;word-break:break-all">${escape(url.href)}</p>`,
         ]
       : []),
     '</div></body></html>',
   ].join('\n');
-  const text = [...paragraphs, ...(action ? [`${action.label}:\n${action.url}`] : []), name];
+  const text = [...paragraphs, ...(action && url ? [`${action.label}:\n${url.href}`] : []), name];
   return { subject: line, text: `${text.join('\n\n')}\n`, html };
 }

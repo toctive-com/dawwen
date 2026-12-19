@@ -59,7 +59,7 @@ const job = { at: new Date('2026-12-19T13:30:00Z'), amount: 1500 };
 const now = new Date('2026-12-18T10:00:00Z');
 const push = ({ t, format }: Writer) => ({
   title: t('app.name'),
-  body: `${format.relativeTime(job.at, { now, dayStart: '05:00' })}, ${format.money(job.amount)}`,
+  body: `${format.relativeTime(job.at, { now, dayStart: '05:00' })} · ${format.money(job.amount)}`,
 });
 const send = async (to: { userId: string; deviceId?: string }) => {
   const recipient = await load(to);
@@ -70,7 +70,7 @@ const send = async (to: { userId: string; deviceId?: string }) => {
 test('[F0.3-AC5] a message uses the language at the moment of sending', async () => {
   expect(push(await send({ userId }))).toEqual({
     title: 'دوّن',
-    body: 'بكرة 3:30 م, 1,500 ج.م',
+    body: 'بكرة 3:30 م · 1,500 ج.م',
   });
   await change({ locale: 'en', numerals: 'arab', timezone: 'Europe/Berlin', address_gender: 'f' });
   expect(await load({ userId })).toEqual({
@@ -81,7 +81,7 @@ test('[F0.3-AC5] a message uses the language at the moment of sending', async ()
   });
   await change({ numerals: 'latn' });
   const writer = await send({ userId });
-  expect(push(writer)).toEqual({ title: 'Dawwen', body: 'Tomorrow, 2:30 PM, EGP 1,500' });
+  expect(push(writer)).toEqual({ title: 'Dawwen', body: 'Tomorrow, 2:30 PM · EGP 1,500' });
   expect(renderEmail(writer, { subject: 'x', paragraphs: [] }).html).toContain('dir="ltr"');
 });
 
@@ -91,4 +91,7 @@ test('a device can have its own language', async () => {
   // Unknown devices, and devices of somebody else.
   expect((await load({ userId, deviceId: testId(9) }))?.locale).toBe('ar');
   expect(await load({ userId: otherUser, deviceId })).toBeUndefined();
+  // Another tenant.
+  const tenant = { tenantId: testId(7) };
+  expect(await db.withTenant(tenant, (tx) => loadRecipient(tx, { userId }))).toBeUndefined();
 });
