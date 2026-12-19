@@ -262,11 +262,16 @@ class Coverage(unittest.TestCase):
 
     def test_a_file_with_a_skipped_test_covers_nothing(self) -> None:
         title = f"test('{tag('F9.1-AC1')} a', () => {{}});\n"
-        for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'", "ctx.skip()"):
+        for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'", "ctx.skip()", "t.skip()", "it.only('x'"):
             self.assertEqual(ac.tagged({"a.test.ts": title + skipped}), ({}, {}), skipped)
         docstring = f'def test_a():\n    """{tag("F9.1-AC1")} A."""\n'
-        for skipped in ("@unittest.skip('x')", "@skip('x')", "self.skipTest('x')", "pytest.skip('x')"):
+        for skipped in ("@unittest.skip('x')", "@skip('x')", "self.skipTest('x')", "pytest.skip('x')", "raise SkipTest('x')"):
             self.assertEqual(ac.tagged({"test_a.py": f"{docstring}    {skipped}"}), ({}, {}), skipped)
+        for skipped in ("pytestmark = pytest.mark.skip", "pytestmark = [pytest.mark.skipif(True, reason='x')]"):
+            self.assertEqual(ac.tagged({"test_a.py": f"{skipped}\n{docstring}"}), ({}, {}), skipped)
+        for signature in ("async def test_a():", "def test_a(\n    a,\n    b,\n) -> None:"):
+            text = docstring.replace("def test_a():", signature)
+            self.assertEqual(ac.tagged({"test_a.py": text})[0], {"F9.1-AC1": {"test_a.py"}}, signature)
         example = docstring + "    data = 'self.skipTest(1)'"
         self.assertEqual(ac.tagged({"test_a.py": example})[0], {"F9.1-AC1": {"test_a.py"}})
         self.assertEqual(ac.tagged({"a.test.ts": title + "list.skip(1)"})[0], {"F9.1-AC1": {"a.test.ts"}})

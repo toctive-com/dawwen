@@ -13,7 +13,8 @@ A criterion is covered by a tag at the start of the title of a test, or by a sig
   Rust         /// [F0.5-AC9] The comment above #[test]
   Maestro      name: "[F0.5-AC9] a title"
   docs/qa/checklists/F0.5-offline.md    - [x] [F0.5-AC1] what to do and to see
-A file with a skipped test covers nothing: from here it is not visible which of its tests run.
+A file with a skipped test, or with `.only`, covers nothing: from here it is not visible which of its tests run.
+This reads the text of the files, so code inside a string can still fool it.
 
 Every run fails for a criterion without a milestone and for a tag of a criterion that does not exist.
 """
@@ -40,14 +41,18 @@ KINDS = [
         re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$"),
         re.compile(r"(?P<call>[\w.]+|\))\(\s*['\"`]" + TAGS),
         re.compile(
-            r"\b(test|it|describe|suite)(\.\w+)*\.(skip|todo|skipIf|runIf|fixme|fails)\b|\bx(it|test|describe)\("
-            r"|\b(ctx|context|task)\.skip\("
+            r"\b(test|it|describe|suite)(\.\w+)*\.(skip|todo|skipIf|runIf|fixme|fails|only)\b|\bx(it|test|describe)\("
+            r"|\b(ctx|context|task|t)\.skip\("
         ),
     ),
     (
         re.compile(r"(^|/)test_[^/]+\.py$"),
-        re.compile(r'^ *def test_\w+\(.*\n\s*"""' + TAGS, re.M),
-        re.compile(r"^\s*@([\w.]+\.)?(skip|skipIf|skipUnless|skipif|xfail|expectedFailure)\b|^\s*(raise )?(self|unittest|pytest)\.(SkipTest|skipTest|skip|importorskip)\(", re.M),
+        re.compile(r'^ *(?:async )?def test_\w+\([^)]*\).*\n\s*"""' + TAGS, re.M),
+        re.compile(
+            r"^\s*@([\w.]+\.)?(skip|skipIf|skipUnless|skipif|xfail|expectedFailure)\b|^\s*raise ([\w.]+\.)?SkipTest\b"
+            r"|^\s*(self|pytest)\.(skipTest|skip|importorskip)\(|^[^'\"#\n]*\bpytest\.mark\.(skip|skipif|xfail)\b",
+            re.M,
+        ),
     ),
     (
         re.compile(r"\.rs$"),
