@@ -15,6 +15,7 @@
     "@dawwen/config": "workspace:*"
   },
   "dependencies": {
+    "@dawwen/db": "workspace:*",
     "zod": "catalog:"
   }
 }

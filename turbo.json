@@ -8,6 +8,7 @@
     ".github/workflows/ci.yml",
     ".nvmrc",
     "eslint.config.js",
+    "infra/postgres/**",
     "package.json",
     "prettier.config.js"
   ],
@@ -26,7 +27,7 @@
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["APP_VARIANT", "DATABASE_URL", "HOST", "PORT"]
+      "passThroughEnv": ["APP_VARIANT", "DATABASE_URL", "HOST", "PORT", "RCT_METRO_PORT"]
     },
     "//#watch:packages": {
       "cache": false,
