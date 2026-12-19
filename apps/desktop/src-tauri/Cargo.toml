@@ -1,0 +1,24 @@
+[package]
+name = "dawwen-desktop"
+version = "0.0.0"
+description = "Dawwen desktop shell"
+license = "AGPL-3.0-only"
+repository = "https://github.com/toctive-com/dawwen"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[lib]
+name = "dawwen_desktop"
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = [] }
+
+[dev-dependencies]
+tauri = { version = "2.13.0", features = ["test"] }
+
+[lints.rust]
+unsafe_code = "forbid"

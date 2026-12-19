@@ -1,0 +1,27 @@
+{
+  "name": "@dawwen/storage",
+  "version": "0.0.0",
+  "description": "S3 client, presigning and key layout",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "dawwen": {
+    "serverOnly": true
+  },
+  "exports": {
+    ".": {
+      "@dawwen/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*"
+  }
+}

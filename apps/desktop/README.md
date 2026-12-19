@@ -1,0 +1,12 @@
+# apps/desktop
+
+The Tauri v2 shell around the web export of `apps/mobile`. It contains no UI code.
+
+It needs Rust and the [Tauri system packages](https://v2.tauri.app/start/prerequisites/), so its native commands are
+kept out of `pnpm dev`, `pnpm build` and `pnpm test`:
+
+```sh
+pnpm --filter @dawwen/desktop app:dev    # window on the Metro dev server
+pnpm --filter @dawwen/desktop app:build  # exports the web app, then builds the installers
+pnpm --filter @dawwen/mobile build && pnpm --filter @dawwen/desktop app:test
+```

@@ -1,0 +1,4 @@
+{
+  "extends": ["@dawwen/config/tsconfig/node.json", "@dawwen/config/tsconfig/build.json"],
+  "references": []
+}

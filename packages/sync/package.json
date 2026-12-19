@@ -1,0 +1,34 @@
+{
+  "name": "@dawwen/sync",
+  "version": "0.0.0",
+  "description": "PowerSync client schema, upload connector and command executor",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "dawwen": {
+    "clientEntries": [
+      "client"
+    ]
+  },
+  "exports": {
+    "./client": {
+      "@dawwen/source": "./src/client/index.ts",
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
+    },
+    "./server": {
+      "@dawwen/source": "./src/server/index.ts",
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*"
+  }
+}

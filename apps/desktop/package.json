@@ -1,0 +1,21 @@
+{
+  "name": "@dawwen/desktop",
+  "version": "0.0.0",
+  "description": "Desktop shell for Windows, macOS and Linux: Tauri around the web export of apps/mobile",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "app:lint": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
+    "app:test": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*",
+    "@tauri-apps/cli": "catalog:"
+  }
+}

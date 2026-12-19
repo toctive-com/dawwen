@@ -1,0 +1,7 @@
+{
+  "extends": "@dawwen/config/tsconfig/universal.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"]
+}

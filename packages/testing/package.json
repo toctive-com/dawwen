@@ -1,0 +1,24 @@
+{
+  "name": "@dawwen/testing",
+  "version": "0.0.0",
+  "description": "Test factories, fakes and fixtures",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": {
+      "@dawwen/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*"
+  }
+}
