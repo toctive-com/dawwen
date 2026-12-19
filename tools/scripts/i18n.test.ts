@@ -46,14 +46,23 @@ test.each([
   if (typeof problem === 'string') expect(more).toEqual([]);
 });
 
-test.each(['عامل إيه النهارده؟', 'وعندك 3 حاجات', 'إنتَ', 'تحب تكمل؟', 'اضغط هنا'])(
-  '[F0.3-AC8] unmarked second person: %s',
-  (message) => {
-    expect(checkCatalogs(one(message, 'Hi'))).toEqual([
-      expect.stringMatching(/^a\.key: ".+" addresses the reader: mark it second_person$/),
-    ]);
-  },
-);
+test.each([
+  'عامل إيه النهارده؟',
+  'وعندك 3 حاجات',
+  'إنتَ',
+  'تحب تكمل؟',
+  'اضغط هنا',
+  'هتقدري',
+  'بتحب',
+  'ممكن تضغط',
+  'معاكي',
+  'ليكِي',
+  'بتاعتك',
+])('[F0.3-AC8] unmarked second person: %s', (message) => {
+  expect(checkCatalogs(one(message, 'Hi'))).toEqual([
+    expect.stringMatching(/^a\.key: ".+" addresses the reader: mark it second_person$/),
+  ]);
+});
 
 test('words that only look like second person, and correct second person', () => {
   expect(checkCatalogs(one('انتهى التسجيل، والانترنت رجع', 'Done'))).toEqual([]);
@@ -84,9 +93,7 @@ test('values, syntax, key names and unused messages', () => {
 test('generates the type of each value', () => {
   const message = '{gender, select, other {}} {name} {n, number} {kind, select, x {} other {}}';
   const module = renderModule(one(marked(message), message));
-  expect(module).toContain(
-    '"a.key": { "kind": "other" | "x"; "n": number; "name": string | number };',
-  );
+  expect(module).toContain('"a.key": { "kind": "other" | "x"; "n": number; "name": string };');
   expect(renderModule(one('أ', 'a'))).toContain('"a.key": undefined;');
 });
 
@@ -103,5 +110,17 @@ test('reads one file per namespace', () => {
     ar: { 'home.title': { message: 'ar' }, 'home.hello': { second_person: true } },
     en: { 'home.title': { message: 'en' } },
   });
+
+  const write = (text: string) => writeFileSync(join(dir, 'ar/home.json'), text);
+  for (const bad of [
+    '{"title":5}',
+    '{"title":{"message":"x","second_persn":true}}',
+    '{"title":null}',
+  ]) {
+    write(bad);
+    expect(() => readCatalogs(dir)).toThrow(/ar\/home\.json: .*title/s);
+  }
+  write('{\n  "title": "a",\n  "title": "b"\n}\n');
+  expect(() => readCatalogs(dir)).toThrow('ar/home.json: "title" is there twice');
   rmSync(dir, { recursive: true });
 });

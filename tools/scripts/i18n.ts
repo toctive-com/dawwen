@@ -15,19 +15,25 @@ import {
   type MessageFormatElement,
   parse,
 } from '@formatjs/icu-messageformat-parser';
+import { z } from 'zod';
 import { listRepoFiles } from './check-spdx.ts';
 
 const LOCALES = ['ar', 'en'] as const;
 type Locale = (typeof LOCALES)[number];
 
 /** A message, or a message with notes for the checks and the translator. */
-interface Entry {
-  message: string;
+const entrySchema = z.strictObject({
+  message: z.string(),
   /** Addresses the reader, so Arabic needs the branches m, f and other. */
-  second_person?: boolean;
+  second_person: z.boolean().optional(),
   /** For the translator. */
-  note?: string;
-}
+  note: z.string().optional(),
+});
+const fileSchema = z.record(
+  z.string(),
+  z.union([z.string().transform((message) => ({ message })), entrySchema]),
+);
+type Entry = z.infer<typeof entrySchema>;
 export type Catalog = Record<string, Entry>;
 export type Catalogs = Record<Locale, Catalog>;
 
@@ -37,16 +43,15 @@ const PLURALS: Record<Locale, { cardinal: string[]; ordinal: string[] }> = {
   en: { cardinal: ['one', 'other'], ordinal: ['one', 'two', 'few', 'other'] },
 };
 
-// Words that address one person. The list is a net, not a grammar: docs/i18n.md has the rule.
+// Words that address one person, also with the feminine ending. The list is a net, not a grammar: see docs/i18n.md.
 const YOU = [
-  ['انت', 'انتي', 'عندك', 'معاك', 'ليك', 'بتاعك', 'عليك', 'نفسك'],
-  ['تحب', 'تحبي', 'تقدر', 'تقدري', 'محتاج', 'محتاجة', 'اضغط', 'اضغطي', 'اكتب', 'اكتبي', 'اختار'],
-  ['اختاري', 'عامل ايه', 'عاملة ايه'],
-].flat();
-const YOU_PATTERN = new RegExp(
-  `(?<![\\p{L}\\p{M}])[وف]?(?:${YOU.join('|')})(?![\\p{L}\\p{M}])`,
-  'u',
-);
+  '(?:انت|عندك|معاك|ليك|عليك|نفسك|بتاعك|بتاعتك)ي?',
+  '[بهح]?ت(?:حب|قدر|عرف|كتب|ضغط|ختار|كمل|شوف|سجل|ضيف)ي?',
+  '(?:محتاج|عايز)ة?',
+  '(?:اضغط|اكتب|اختار)ي?',
+  'عاملة? ايه',
+].join('|');
+const YOU_PATTERN = new RegExp(`(?<![\\p{L}\\p{M}])[وف]?(?:${YOU})(?![\\p{L}\\p{M}])`, 'u');
 
 const plain = (text: string) =>
   text
@@ -168,7 +173,8 @@ function typeOf(kinds: Set<Kind>): string {
     return options.map((option) => JSON.stringify(option)).join(' | ');
   }
   if (kinds.has('number')) return 'number';
-  return 'string | number';
+  // Not a number: it would miss the reader's digits. Write {count, number} for one.
+  return 'string';
 }
 
 export function renderModule(catalogs: Catalogs): string {
@@ -200,21 +206,23 @@ export function renderModule(catalogs: Catalogs): string {
 }
 
 export function readCatalogs(dir: string): Catalogs {
-  const read = (locale: Locale): Catalog =>
-    Object.fromEntries(
-      readdirSync(join(dir, locale))
-        .filter((file) => file.endsWith('.json'))
-        .flatMap((file) => {
-          const entries = JSON.parse(readFileSync(join(dir, locale, file), 'utf8')) as Record<
-            string,
-            string | Entry
-          >;
-          return Object.entries(entries).map(([key, entry]) => [
-            `${file.slice(0, -'.json'.length)}.${key}`,
-            typeof entry === 'string' ? { message: entry } : entry,
-          ]);
-        }),
-    );
+  const read = (locale: Locale): Catalog => {
+    const catalog: Catalog = {};
+    for (const file of readdirSync(join(dir, locale)).filter((name) => name.endsWith('.json'))) {
+      const path = `${locale}/${file}`;
+      const text = readFileSync(join(dir, locale, file), 'utf8');
+      const parsed = fileSchema.safeParse(JSON.parse(text));
+      if (!parsed.success) throw new Error(`${path}: ${z.prettifyError(parsed.error)}`);
+      // JSON silently keeps the last of two equal keys. Prettier puts every key on its own line.
+      const keys = [...text.matchAll(/^ {2}("(?:[^"\\]|\\.)*"):/gm)].map(([, key]) => key);
+      const twice = keys.find((key, index) => keys.indexOf(key) !== index);
+      if (twice) throw new Error(`${path}: ${twice} is there twice`);
+      for (const [key, entry] of Object.entries(parsed.data)) {
+        catalog[`${file.slice(0, -'.json'.length)}.${key}`] = entry;
+      }
+    }
+    return catalog;
+  };
   return { ar: read('ar'), en: read('en') };
 }
 

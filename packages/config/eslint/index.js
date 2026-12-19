@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { boundariesPlugin } from './boundaries.js';
+import { rawText } from './raw-text.js';
 
 /**
  * Flat config for the whole monorepo. Type-aware: each file uses its nearest tsconfig.json.
@@ -12,6 +13,8 @@ import { boundariesPlugin } from './boundaries.js';
  * @param {{ rootDir: string }} options
  */
 export function dawwen({ rootDir }) {
+  const boundaries = boundariesPlugin({ rootDir });
+  const plugin = { ...boundaries, rules: { ...boundaries.rules, 'raw-text': rawText } };
   return defineConfig(
     {
       ignores: [
@@ -47,7 +50,7 @@ export function dawwen({ rootDir }) {
     },
     {
       files: ['{apps,packages,tools}/**/*.{ts,tsx,js,mjs,cjs}'],
-      plugins: { dawwen: boundariesPlugin({ rootDir }) },
+      plugins: { dawwen: plugin },
       rules: { 'dawwen/boundaries': 'error' },
     },
     {
@@ -57,27 +60,8 @@ export function dawwen({ rootDir }) {
     {
       files: ['apps/mobile/{app,src}/**/*.tsx', 'packages/ui/src/**/*.tsx'],
       ignores: ['**/*.test.tsx'],
-      rules: { 'no-restricted-syntax': ['error', ...rawText()] },
+      plugins: { dawwen: plugin },
+      rules: { 'dawwen/raw-text': 'error' },
     },
   );
-}
-
-/** Text that a user can see or hear must come from the catalogs. Symbols such as "·" may stay in the code. */
-export function rawText() {
-  const message = 'Put this text in packages/i18n/catalogs and use t().';
-  const letters = '/\\p{L}/u';
-  const props = '/^(title|label|placeholder|alt|aria-label|accessibility(Label|Hint|Value))$/';
-  const places = [
-    ['JSXElement > ', 'JSXFragment > '],
-    [`JSXAttribute[name.name=${props}] > `],
-  ].flat();
-  return [
-    `JSXText[value=${letters}]`,
-    `JSXAttribute[name.name=${props}] > Literal[value=${letters}]`,
-    ...places.flatMap((place) => [
-      `${place}JSXExpressionContainer > Literal[value=${letters}]`,
-      `${place}JSXExpressionContainer > TemplateLiteral > TemplateElement[value.cooked=${letters}]`,
-      `${place}JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=${letters}]`,
-    ]),
-  ].map((selector) => ({ selector, message }));
 }

@@ -36,5 +36,19 @@ test('an engine without any Intl formats Arabic correctly', () => {
   const { before, after, i18n } = loadWith({});
   expect(before).toHaveLength(6);
   expect(after).toEqual([]);
-  expect(i18n.createI18n({ locale: 'ar' }).t('app.name')).toBe('دوّن');
+  const message =
+    '{n, plural, zero {مفيش} one {واحدة} two {حاجتين} few {# حاجات} many {# حاجة} other {# حاجة}}';
+  const render = (n: number, numerals: 'latn' | 'arab') => {
+    const all = { ar: { 'test.n': message }, en: {} };
+    const t = i18n.createI18nFrom(all, { locale: 'ar', numerals }).t as unknown;
+    return (t as (key: string, values: object) => string)('test.n', { n });
+  };
+  expect([0, 1, 2, 3].map((n) => render(n, 'latn'))).toEqual([
+    'مفيش',
+    'واحدة',
+    'حاجتين',
+    '3 حاجات',
+  ]);
+  expect(render(1500, 'latn')).toBe('1,500 حاجة');
+  expect(render(1500, 'arab')).toBe('١٬٥٠٠ حاجة');
 });

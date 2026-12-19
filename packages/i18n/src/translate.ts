@@ -6,9 +6,7 @@ import { intlTag, type Locale, type Numerals, textDirection } from './locale.js'
 export type MessageKey = keyof Messages;
 
 /** The values of a message, or no argument when it has none. */
-export type MessageArgs<Key extends MessageKey> = Messages[Key] extends undefined
-  ? []
-  : [values: Messages[Key]];
+export type ArgsOf<Values> = Values extends undefined ? [] : [values: Values];
 
 export interface I18nOptions {
   locale: Locale;
@@ -23,7 +21,7 @@ export interface I18nOptions {
 export interface I18n {
   locale: Locale;
   direction: 'rtl' | 'ltr';
-  t: <Key extends MessageKey>(key: Key, ...args: MessageArgs<Key>) => string;
+  t: <Key extends MessageKey>(key: Key, ...args: ArgsOf<Messages[Key]>) => string;
 }
 
 type Catalogs = Record<Locale, Record<string, string>>;

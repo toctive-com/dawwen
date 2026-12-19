@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
 import {
+  type ArgsOf,
   createI18n,
   createI18nFrom,
   type I18nOptions,
@@ -132,4 +133,9 @@ test('finds the parts of Intl that an engine lacks', () => {
 test('every Intl tag has explicit digits', () => {
   expect(intlTag('ar')).toBe('ar-EG-u-nu-latn');
   expect(intlTag('en', 'arab')).toBe('en-EG-u-nu-arab');
+});
+
+test('a message with values needs them, and one without takes none', () => {
+  expectTypeOf<ArgsOf<undefined>>().toEqualTypeOf<[]>();
+  expectTypeOf<ArgsOf<{ n: number }>>().toEqualTypeOf<[values: { n: number }]>();
 });
