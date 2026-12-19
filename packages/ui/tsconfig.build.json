@@ -1,4 +1,11 @@
 {
   "extends": ["@dawwen/config/tsconfig/universal.json", "@dawwen/config/tsconfig/build.json"],
-  "references": [{ "path": "../core/tsconfig.build.json" }]
+  "references": [
+    {
+      "path": "../core/tsconfig.build.json"
+    }
+  ],
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  }
 }

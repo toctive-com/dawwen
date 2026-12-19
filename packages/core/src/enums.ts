@@ -49,6 +49,7 @@ export const workspaceColorSchema = z.enum([
   'pink',
   'slate',
 ]);
+export type ThemeChoice = z.infer<typeof themeSchema>;
 export type WorkspaceColor = z.infer<typeof workspaceColorSchema>;
 /** Names of icons in Lucide (lucide.dev). */
 export const workspaceIconSchema = z.enum([

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Shows the design tokens in every theme. Open /dev/tokens in a development build; see docs/design-system.md.
+import { type ThemeChoice, themeSchema } from '@dawwen/core';
 import {
   type Colors,
   COLORS,
@@ -11,10 +12,12 @@ import {
   textOn,
   type TextVariant,
   type ThemeName,
+  useTheme,
   WORKSPACE_COLORS,
 } from '@dawwen/ui';
 import { Redirect } from 'expo-router';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useThemeSetting } from '../../src/theme';
 
 const web = Platform.OS === 'web';
 const SAMPLE = {
@@ -24,6 +27,11 @@ const SAMPLE = {
   focus: 'التركيز',
   toast: 'اتسجّل',
   workspace: 'المطعم',
+};
+const CHOICES: Record<ThemeChoice, string> = {
+  light: 'use light',
+  dark: 'use dark',
+  system: 'use system',
 };
 const FILLS = [
   ['accent', 'onAccent', 'سجّل'],
@@ -36,10 +44,30 @@ export default function TokensScreen() {
   if (!__DEV__) return <Redirect href="/" />;
   return (
     <ScrollView testID="tokens">
+      <View style={styles.row}>
+        {themeSchema.options.map((option) => (
+          <ChoiceButton key={option} option={option} />
+        ))}
+      </View>
       {(Object.keys(COLORS) as ThemeName[]).map((name) => (
         <Theme key={name} name={name} />
       ))}
     </ScrollView>
+  );
+}
+
+/** Changes the theme of the app itself. */
+function ChoiceButton({ option }: { option: ThemeChoice }) {
+  const { choice, setChoice } = useThemeSetting();
+  const { colors } = useTheme();
+  const selected = choice === option;
+  const style = selected
+    ? { backgroundColor: colors.accent, color: colors.onAccent }
+    : { backgroundColor: colors.surface, color: colors.text };
+  return (
+    <Pressable role="radio" aria-checked={selected} onPress={() => setChoice(option)}>
+      <Text style={[styles.pill, textStyle('label', 'latin', web), style]}>{CHOICES[option]}</Text>
+    </Pressable>
   );
 }
 
@@ -103,7 +131,7 @@ const styles = StyleSheet.create({
   theme: { padding: SPACING.lg, gap: SPACING.lg },
   card: { padding: SPACING.lg, gap: SPACING.sm, borderWidth: 1, borderRadius: RADII.md },
   arabic: { writingDirection: 'rtl' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, padding: SPACING.xs },
   column: { alignItems: 'center', gap: SPACING.xs },
   pill: {
     paddingHorizontal: SPACING.lg,
