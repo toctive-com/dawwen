@@ -34,6 +34,51 @@ export const themeSchema = z.enum(['light', 'dark', 'system']);
 export const addressGenderSchema = z.enum(['m', 'f']);
 
 export const workspaceKindSchema = z.enum(['business', 'personal']);
+/** Names, because the value depends on the theme: `WORKSPACE_COLORS` in packages/ui (F0.2). */
+export const workspaceColorSchema = z.enum([
+  'red',
+  'orange',
+  'amber',
+  'lime',
+  'green',
+  'teal',
+  'sky',
+  'blue',
+  'violet',
+  'purple',
+  'pink',
+  'slate',
+]);
+export type WorkspaceColor = z.infer<typeof workspaceColorSchema>;
+/** Names of icons in Lucide (lucide.dev). */
+export const workspaceIconSchema = z.enum([
+  'briefcase',
+  'store',
+  'utensils',
+  'coffee',
+  'shopping-cart',
+  'truck',
+  'factory',
+  'hammer',
+  'building-2',
+  'code',
+  'megaphone',
+  'camera',
+  'palette',
+  'scissors',
+  'shirt',
+  'stethoscope',
+  'graduation-cap',
+  'plane',
+  'car',
+  'sprout',
+  'wallet',
+  'scale',
+  'house',
+  'user',
+  'heart',
+]);
+export type WorkspaceIcon = z.infer<typeof workspaceIconSchema>;
 
 /** Who caused a group of changes (§2.9). Set by the server. */
 export const actionSourceSchema = z.enum(['ui', 'agent', 'pipeline', 'whatsapp', 'system']);

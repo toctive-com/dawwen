@@ -18,6 +18,30 @@
   --color-success: #1c6b3a;
   --color-on-success: #ffffff;
   --color-focus: #1d5fd1;
+  --workspace-red: #c42b29;
+  --workspace-orange: #ab4b01;
+  --workspace-amber: #8d5e05;
+  --workspace-lime: #5a7003;
+  --workspace-green: #017835;
+  --workspace-teal: #037569;
+  --workspace-sky: #067092;
+  --workspace-blue: #1a62d5;
+  --workspace-violet: #714dd6;
+  --workspace-purple: #9d3bb8;
+  --workspace-pink: #bc2c75;
+  --workspace-slate: #5d6976;
+  --on-workspace-red: #ffffff;
+  --on-workspace-orange: #ffffff;
+  --on-workspace-amber: #ffffff;
+  --on-workspace-lime: #ffffff;
+  --on-workspace-green: #ffffff;
+  --on-workspace-teal: #ffffff;
+  --on-workspace-sky: #ffffff;
+  --on-workspace-blue: #ffffff;
+  --on-workspace-violet: #ffffff;
+  --on-workspace-purple: #ffffff;
+  --on-workspace-pink: #ffffff;
+  --on-workspace-slate: #ffffff;
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 12px;
@@ -92,6 +116,30 @@
     --color-success: #7fd49b;
     --color-on-success: #072512;
     --color-focus: #8fb8ff;
+    --workspace-red: #ff8f84;
+    --workspace-orange: #ed9c72;
+    --workspace-amber: #d4a767;
+    --workspace-lime: #a2b86b;
+    --workspace-green: #79be87;
+    --workspace-teal: #74bcb0;
+    --workspace-sky: #6cb9da;
+    --workspace-blue: #80b0fe;
+    --workspace-violet: #b1a3fe;
+    --workspace-purple: #dc94f2;
+    --workspace-pink: #fa8cb9;
+    --workspace-slate: #a6b0ba;
+    --on-workspace-red: #000000;
+    --on-workspace-orange: #000000;
+    --on-workspace-amber: #000000;
+    --on-workspace-lime: #000000;
+    --on-workspace-green: #000000;
+    --on-workspace-teal: #000000;
+    --on-workspace-sky: #000000;
+    --on-workspace-blue: #000000;
+    --on-workspace-violet: #000000;
+    --on-workspace-purple: #000000;
+    --on-workspace-pink: #000000;
+    --on-workspace-slate: #000000;
   }
 }
 
@@ -113,6 +161,30 @@
   --color-success: #7fd49b;
   --color-on-success: #072512;
   --color-focus: #8fb8ff;
+  --workspace-red: #ff8f84;
+  --workspace-orange: #ed9c72;
+  --workspace-amber: #d4a767;
+  --workspace-lime: #a2b86b;
+  --workspace-green: #79be87;
+  --workspace-teal: #74bcb0;
+  --workspace-sky: #6cb9da;
+  --workspace-blue: #80b0fe;
+  --workspace-violet: #b1a3fe;
+  --workspace-purple: #dc94f2;
+  --workspace-pink: #fa8cb9;
+  --workspace-slate: #a6b0ba;
+  --on-workspace-red: #000000;
+  --on-workspace-orange: #000000;
+  --on-workspace-amber: #000000;
+  --on-workspace-lime: #000000;
+  --on-workspace-green: #000000;
+  --on-workspace-teal: #000000;
+  --on-workspace-sky: #000000;
+  --on-workspace-blue: #000000;
+  --on-workspace-violet: #000000;
+  --on-workspace-purple: #000000;
+  --on-workspace-pink: #000000;
+  --on-workspace-slate: #000000;
 }
 
 @media (prefers-contrast: more) {
@@ -134,6 +206,30 @@
     --color-success: #0e4a25;
     --color-on-success: #ffffff;
     --color-focus: #0b3f9c;
+    --workspace-red: #95000c;
+    --workspace-orange: #793300;
+    --workspace-amber: #634102;
+    --workspace-lime: #3e4e00;
+    --workspace-green: #025424;
+    --workspace-teal: #015248;
+    --workspace-sky: #034e67;
+    --workspace-blue: #0041a1;
+    --workspace-violet: #5426b0;
+    --workspace-purple: #790b93;
+    --workspace-pink: #8f0153;
+    --workspace-slate: #3e4955;
+    --on-workspace-red: #ffffff;
+    --on-workspace-orange: #ffffff;
+    --on-workspace-amber: #ffffff;
+    --on-workspace-lime: #ffffff;
+    --on-workspace-green: #ffffff;
+    --on-workspace-teal: #ffffff;
+    --on-workspace-sky: #ffffff;
+    --on-workspace-blue: #ffffff;
+    --on-workspace-violet: #ffffff;
+    --on-workspace-purple: #ffffff;
+    --on-workspace-pink: #ffffff;
+    --on-workspace-slate: #ffffff;
   }
 }
 
@@ -156,6 +252,30 @@
     --color-success: #aceebf;
     --color-on-success: #000000;
     --color-focus: #bcd5ff;
+    --workspace-red: #fec5bd;
+    --workspace-orange: #ffc7ab;
+    --workspace-amber: #f9cb8a;
+    --workspace-lime: #c5dc8d;
+    --workspace-green: #9de3ab;
+    --workspace-teal: #97e0d3;
+    --workspace-sky: #8fddff;
+    --workspace-blue: #b9d4ff;
+    --workspace-violet: #d2cdfe;
+    --workspace-purple: #f1c3ff;
+    --workspace-pink: #fec2d8;
+    --workspace-slate: #c9d4de;
+    --on-workspace-red: #000000;
+    --on-workspace-orange: #000000;
+    --on-workspace-amber: #000000;
+    --on-workspace-lime: #000000;
+    --on-workspace-green: #000000;
+    --on-workspace-teal: #000000;
+    --on-workspace-sky: #000000;
+    --on-workspace-blue: #000000;
+    --on-workspace-violet: #000000;
+    --on-workspace-purple: #000000;
+    --on-workspace-pink: #000000;
+    --on-workspace-slate: #000000;
   }
 }
 
@@ -178,6 +298,30 @@
     --color-success: #aceebf;
     --color-on-success: #000000;
     --color-focus: #bcd5ff;
+    --workspace-red: #fec5bd;
+    --workspace-orange: #ffc7ab;
+    --workspace-amber: #f9cb8a;
+    --workspace-lime: #c5dc8d;
+    --workspace-green: #9de3ab;
+    --workspace-teal: #97e0d3;
+    --workspace-sky: #8fddff;
+    --workspace-blue: #b9d4ff;
+    --workspace-violet: #d2cdfe;
+    --workspace-purple: #f1c3ff;
+    --workspace-pink: #fec2d8;
+    --workspace-slate: #c9d4de;
+    --on-workspace-red: #000000;
+    --on-workspace-orange: #000000;
+    --on-workspace-amber: #000000;
+    --on-workspace-lime: #000000;
+    --on-workspace-green: #000000;
+    --on-workspace-teal: #000000;
+    --on-workspace-sky: #000000;
+    --on-workspace-blue: #000000;
+    --on-workspace-violet: #000000;
+    --on-workspace-purple: #000000;
+    --on-workspace-pink: #000000;
+    --on-workspace-slate: #000000;
   }
 }
 

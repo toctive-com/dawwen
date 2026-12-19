@@ -1,0 +1,5 @@
+CREATE TYPE "public"."workspace_color" AS ENUM('red', 'orange', 'amber', 'lime', 'green', 'teal', 'sky', 'blue', 'violet', 'purple', 'pink', 'slate');--> statement-breakpoint
+CREATE TYPE "public"."workspace_icon" AS ENUM('briefcase', 'store', 'utensils', 'coffee', 'shopping-cart', 'truck', 'factory', 'hammer', 'building-2', 'code', 'megaphone', 'camera', 'palette', 'scissors', 'shirt', 'stethoscope', 'graduation-cap', 'plane', 'car', 'sprout', 'wallet', 'scale', 'house', 'user', 'heart');--> statement-breakpoint
+-- Not a plain cast: a value that is not a name, such as a hex colour, becomes NULL instead of stopping the migration.
+ALTER TABLE "workspaces" ALTER COLUMN "color" SET DATA TYPE "public"."workspace_color" USING CASE WHEN "color" = ANY (enum_range(NULL::"public"."workspace_color")::text[]) THEN "color"::"public"."workspace_color" END;--> statement-breakpoint
+ALTER TABLE "workspaces" ALTER COLUMN "icon" SET DATA TYPE "public"."workspace_icon" USING CASE WHEN "icon" = ANY (enum_range(NULL::"public"."workspace_icon")::text[]) THEN "icon"::"public"."workspace_icon" END;

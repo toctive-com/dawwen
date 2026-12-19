@@ -414,8 +414,8 @@ catalogs:
 
 overrides:
   nestjs-zod>@nestjs/common: ^12.0.0
-  openapi-typescript>typescript: ^6.0.0
   nestjs-zod>@nestjs/swagger: ^12.0.0
+  openapi-typescript>typescript: ^6.0.0
   '@react-native/metro-config': 0.88.2
   test-exclude@<8: ^8.0.0
   glob@<14.0.6: ^14.0.6
@@ -884,6 +884,10 @@ importers:
         version: 8.23.1
 
   packages/ui:
+    dependencies:
+      '@dawwen/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*

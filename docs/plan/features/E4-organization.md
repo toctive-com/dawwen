@@ -80,8 +80,8 @@ keyboard or voice ("حوّلني على شركة X"), with every view able to sh
    It can be renamed and recolored but not archived or deleted (there must always be a filing target).
 2. **Fields.** `name` (required, 1–60 chars, unique per tenant after Arabic normalization — `core/text/normalizeArabic`
    folds alef/yaa/taa-marbuta, strips tatweel/harakat, maps Franco digits), `name_alt` (other language, optional),
-   `kind` (`business`/`personal`), `color` (one of 12 palette tokens, each checked ≥ 3:1 against light and dark
-   surfaces), `icon` (icon-set name or a single emoji), `timezone` (NULL = user zone; see the time-zone rule below),
+   `kind` (`business`/`personal`), `color` (one of the 12 names of `workspaceColorSchema`,
+   F0.2), `icon` (one of the names of `workspaceIconSchema`, F0.2), `timezone` (NULL = user zone; see the time-zone rule below),
    `capacity_share_pct` (read-only here; edited in F6.2), `vocabulary` (≤ 200 terms,
    each `{term, variants[] (Arabic/Latin/Franco), kind: 'product'|'place'|'jargon'|'brand'}`).
 

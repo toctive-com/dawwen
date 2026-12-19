@@ -4,3 +4,4 @@ export * from './contrast.js';
 export * from './tokens.js';
 export * from './tokens-css.js';
 export * from './typography.js';
+export * from './workspace-colors.js';
