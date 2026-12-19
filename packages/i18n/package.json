@@ -20,5 +20,8 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
+  },
+  "dependencies": {
+    "@formatjs/intl": "catalog:"
   }
 }

@@ -54,5 +54,30 @@ export function dawwen({ rootDir }) {
       files: ['apps/mobile/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
       extends: [reactHooks.configs.flat.recommended],
     },
+    {
+      files: ['apps/mobile/{app,src}/**/*.tsx', 'packages/ui/src/**/*.tsx'],
+      ignores: ['**/*.test.tsx'],
+      rules: { 'no-restricted-syntax': ['error', ...rawText()] },
+    },
   );
+}
+
+/** Text that a user can see or hear must come from the catalogs. Symbols such as "·" may stay in the code. */
+export function rawText() {
+  const message = 'Put this text in packages/i18n/catalogs and use t().';
+  const letters = '/\\p{L}/u';
+  const props = '/^(title|label|placeholder|alt|aria-label|accessibility(Label|Hint|Value))$/';
+  const places = [
+    ['JSXElement > ', 'JSXFragment > '],
+    [`JSXAttribute[name.name=${props}] > `],
+  ].flat();
+  return [
+    `JSXText[value=${letters}]`,
+    `JSXAttribute[name.name=${props}] > Literal[value=${letters}]`,
+    ...places.flatMap((place) => [
+      `${place}JSXExpressionContainer > Literal[value=${letters}]`,
+      `${place}JSXExpressionContainer > TemplateLiteral > TemplateElement[value.cooked=${letters}]`,
+      `${place}JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=${letters}]`,
+    ]),
+  ].map((selector) => ({ selector, message }));
 }

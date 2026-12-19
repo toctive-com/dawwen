@@ -17,9 +17,16 @@
     "@dawwen/core": "workspace:*",
     "@dawwen/i18n": "workspace:*",
     "@expo/metro-runtime": "catalog:",
+    "@formatjs/intl-datetimeformat": "catalog:",
+    "@formatjs/intl-getcanonicallocales": "catalog:",
+    "@formatjs/intl-listformat": "catalog:",
+    "@formatjs/intl-locale": "catalog:",
+    "@formatjs/intl-numberformat": "catalog:",
+    "@formatjs/intl-pluralrules": "catalog:",
     "expo": "catalog:",
     "expo-constants": "catalog:",
     "expo-linking": "catalog:",
+    "expo-localization": "catalog:",
     "expo-router": "catalog:",
     "expo-status-bar": "catalog:",
     "react": "catalog:",
@@ -41,6 +48,11 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(.pnpm|@formatjs|intl-messageformat|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation))",
+      "/node_modules/react-native-reanimated/plugin/",
+      "/node_modules/@react-native/babel-preset/"
+    ],
     "collectCoverageFrom": [
       "app/**/*.{ts,tsx}",
       "src/**/*.{ts,tsx}"
