@@ -1164,8 +1164,8 @@ through providers; guards carry authentication, tenant context (`withTenant()`),
 agent risk tiers; interceptors carry idempotency keys, audit/undo grouping and problem+json errors. Request and
 response DTOs are **zod schemas via `nestjs-zod`** (the same zod schemas `core` and `agent-tools` use, no
 class-validator duplicates). The **OpenAPI 3.1 document is generated** from those DTOs (`@nestjs/swagger` +
-`nestjs-zod`, verify zod-v4/OpenAPI-3.1 support in SPIKE-03) and **`packages/api-client` is generated from it** in CI
-(`openapi-typescript` + a thin fetch wrapper; verify), with a drift check that fails the build when the committed client
+`nestjs-zod`) and **`packages/api-client` is generated from it** in CI
+(`openapi-typescript` + a thin wrapper of `openapi-fetch`, `pnpm api-client`), with a drift check that fails the build when the committed client
 differs. SSE endpoints use Nest's `@Sse()` or a raw Fastify reply for fine-grained flushing (verify through Coolify's
 proxy, SPIKE-15). Webhooks need the raw body for signature checks: Fastify `rawBody: true` on those routes only.
 We get end-to-end types plus a real OpenAPI document (useful for the public AGPL repo, webhooks, third-party clients
@@ -1214,7 +1214,7 @@ service config):
 | anything else, `null` | rejected (no CORS headers) | rejected | — |
 
 Allowed request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `X-Dawwen-Client`, trace headers;
-preflight cache 10 min. Native iOS/Android `fetch` sends no `Origin` and is unaffected by CORS. The PowerSync
+exposed response headers: `Retry-After`, `X-Request-Id`; preflight cache 10 min. Native iOS/Android `fetch` sends no `Origin` and is unaffected by CORS. The PowerSync
 service's CORS setting is **(verify the config key in SPIKE-02)**; if it cannot restrict origins, `sync.` relies on
 bearer tokens only (no cookies are ever sent to it) and the gap is recorded in the spike note. Test (T0.4-11): a
 preflight from a foreign origin gets no `Access-Control-Allow-Origin`; the web origin gets
@@ -1245,12 +1245,12 @@ with a wrong checksum or a larger body than declared fails at the store.
   `https://dawwen.toctive.com/.well-known/`; OAuth redirect URIs are registered only on `api.dawwen.toctive.com`.
   Staging has its own RP ID (its staging host, §8.5) and its own OAuth client; passkeys are never shared between
   environments. Magic-link emails are sent through Resend (D-020) from the `dawwen.toctive.com` sending domain.
-- **Library:** Better Auth (mounted on the Nest/Fastify instance via its Node handler or a Nest integration (verify), Drizzle adapter, passkey and magic-link plugins, Expo integration) with its
-  tables mapped onto §2.2 and `tenant_id` added (verify additional-field support) — SPIKE-03. If it cannot keep
-  tenant-scoped identity, use `@simplewebauthn/server` + a ~400-line own session module.
-- **Tauri:** WebAuthn inside WKWebView/WebView2/WebKitGTK is inconsistent (verify); desktop signs in with magic link
-  or OAuth in the **system browser** and returns via deep link `dawwen://auth/callback` (Tauri deep-link plugin) using
-  PKCE.
+- **Library:** `@simplewebauthn/server` for passkeys, `jose` for JWTs, and our own Nest module for links, codes and
+  sessions on the tables of §2.2. SPIKE-03 tried Better Auth and rejected it: it finds users by email without the
+  tenant, cannot work through our row-level security, and has no refresh rotation (`docs/spikes/SPIKE-03.md`).
+- **Tauri:** WebAuthn inside WKWebView/WebView2/WebKitGTK is inconsistent (verify). In M0 the desktop app signs in with
+  the emailed **code**, typed in the app that asked for it. OAuth (M1, `T0.4-06`) runs in the **system browser** and
+  returns via deep link `dawwen://auth/callback` (Tauri deep-link plugin) using PKCE.
 - **Device sessions:** access token = 10-min JWT with `aud=api`; PowerSync gets its own 10-min token with
   `aud=powersync` from `GET /v1/sync/token` (§3.3), and the API rejects `aud=powersync` tokens (T0.4-11 test: a
   PowerSync token on any `/v1/*` route → 401); refresh token = opaque (resolved
@@ -2736,7 +2736,7 @@ D-094 (OS full-disk encryption, disclosed).
 |---|---|---|---|---|
 | SPIKE-01 | PowerSync end to end: Expo iOS/Android, Expo web (OPFS/IndexedDB), Tauri on macOS WKWebView, Windows WebView2, Linux WebKitGTK; offline command → `client_commands` upload-only table → server re-execution → write checkpoint replaces optimistic rows (ADR-15); per-transaction upload, id remap, rejection cascade; conflict cases from §3.4; SQLCipher on native; 50k-row initial sync time; **client-table semantics checklist of §3.4.2** (PowerSync views: no CHECK/UNIQUE/generated column/`ON CONFLICT`, SELECT-then-write merge in one transaction, local-only tables, raw table + FTS5 coexistence, triggers over views). **Desktop at-rest leg (`T0.5-16`, M1, not an M0 gate):** PowerSync Tauri/Rust native SDK with SQLCipher vs web SDK in the webview with an encrypting wa-sqlite VFS, key from the OS keychain via a Tauri command. **Pass** = on macOS, Windows and Linux: the DB file on disk is not readable as SQLite without the key; the key is only in the OS keychain (never in `localStorage`/files); offline command upload, checkpoint replacement and 50k-row initial sync work at ≤ 1.5× the unencrypted web-SDK time; the chosen SDK's maturity is beta or better or its alpha gaps do not touch the §3.4 write path. **Fail** = none of the two meets all of these → D-094 fallback (OS full-disk encryption, disclosed). **macOS leg:** also test whether keychain items and the microphone grant survive an auto-update of the unsigned (ad-hoc) build and, if not, of a stable self-signed identity build (D-093) **Deadline and fallback:** the web and Tauri legs (with SPIKE-02 cases 1–3) report go/no-go **before `T0.5-06`/`T0.5-07` start**; a no-go activates the custom wa-sqlite web/desktop client of §3.3 (`T0.5-20`/`T0.5-21`), not Electric + TanStack DB. | M | ADR-03 go/no-go; web/Tauri maturity (beta/alpha); desktop encryption path | F0.5 |
 | SPIKE-02 | PowerSync self-host: Postgres bucket storage, sync-stream config for tenant/user, JWKS auth, re-sync after storage loss, licence text review. Cases: (1) a child table (`transcripts`) filtered on its own denormalized `user_id` reaches only that user's device, and a stream that tries to join to the parent is shown unsupported (or supported, which would make the column optional; verify); (2) **aging:** a row with `in_window=true` on the device leaves the device after `sync.window_sweep` flips it, and a future `calendar_events` row arrives when it enters the window; (3) column projection; (4) `powersync_repl` snapshot through an RLS policy without `BYPASSRLS`; (5) **JWKS caching:** how long PowerSync caches the key set, whether it refetches on an unknown `kid`, and how long a token signed by a key removed from the JWKS is still accepted (sets the §8.4 rotation overlap and whether an emergency rotation needs a `powersync` restart) | S | Ops model; config keys; bucket/window design | F0.5, F0.6 |
-| SPIKE-03 | Better Auth with tenant-scoped users, passkeys on iOS/Android/web, magic link, OAuth in system browser + deep link for Tauri — mounted on NestJS/Fastify (D-120); also verify `nestjs-zod` + `@nestjs/swagger` OpenAPI 3.1 output and client generation | M | Auth library go/no-go | F0.4 |
+| SPIKE-03 | Better Auth with tenant-scoped users, passkeys on iOS/Android/web, magic link, OAuth in system browser + deep link for Tauri — mounted on NestJS/Fastify (D-120); also verify `nestjs-zod` + `@nestjs/swagger` OpenAPI 3.1 output and client generation | M | Auth library go/no-go. **Done: no-go for Better Auth, own module** (`docs/spikes/SPIKE-03.md`) | F0.4 |
 | SPIKE-04 | Agent loop: AI SDK + OpenRouter provider (tool calls, streaming, usage/cost fields) vs direct client; `expo/fetch` SSE on iOS/Android | S | Runtime library; streaming on native | F3.1, F0.8 |
 | SPIKE-05 | Background audio upload: iOS background URLSession via expo-file-system, Android WorkManager via expo-background-task, OPFS persistence on web/Tauri, crash-safe recording; iOS file-protection class `completeUntilFirstUserAuthentication` on the capture directory and `completeUnlessOpen` on the SQLCipher DB/WAL from Expo (background sync after lock keeps working; cold start while locked cannot open the DB); locked-device capture writes audio + sidecar without touching the DB, reconciler creates the row after unlock (§3.5); audio-first `/uploaded` manifest ordering | M | Upload reliability; on-device protection classes | F1.1, F1.2, F1.4 |
 | SPIKE-06 | pg-boss latency (poll 0.5 s vs NOTIFY), transactional `send` as `dawwen_app` with only the §9.2 runtime grants (schema migrated by `dawwen_owner`, runtime migration disabled; record the exact grant list for the pinned version), throughput on the Coolify host under the §8.1.1 limits; full 60 s voice note → filed timing; **memory under host pressure** (the container with `oom_score_adj`/`mem_reservation` survives while a neighbour allocates until the OOM killer fires), worker concurrency against its 10-connection pool, the measured WAL rate that sizes the §8.2 archive budget | S | p50/p95 NFR feasibility, host sizing | F2.x, F0.6 |

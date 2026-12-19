@@ -872,7 +872,7 @@ Each spike is time-boxed to its size (S ≤ 1 day, M 2–4 days of the README ba
 | Order | Spike | Why first | Needed by |
 |---|---|---|---|
 | 1 | SPIKE-01 PowerSync on iOS, Android, web and Tauri ×3, incl. desktop SQLCipher | Can invalidate ADR-03; largest blast radius (D-013) | M0 |
-| 2 | SPIKE-03 Better Auth (tenant-scoped, magic link, passkeys on `dawwen.toctive.com`, Tauri OAuth) | Auth is on the M0 critical path | M0 |
+| 2 | SPIKE-03 Better Auth (tenant-scoped, magic link, passkeys on `dawwen.toctive.com`, Tauri OAuth) (done: no-go, own session module) | Auth is on the M0 critical path | M0 |
 | 3 | SPIKE-13 RLS with Drizzle (`SET LOCAL`, pooling) | Correctness of tenancy (D-002) | M0 |
 | 4 | SPIKE-02 PowerSync Open Edition self-host as a Coolify service | Ops model, re-sync after storage loss | M0 |
 | 5 | SPIKE-07 Object storage (Garage vs MinIO, D-018) + B2 replication (D-019) | Uploads and backups | M0 |

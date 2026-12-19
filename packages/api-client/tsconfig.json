@@ -1,7 +1,9 @@
 {
   "extends": "@dawwen/config/tsconfig/universal.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    // Only for `fetch`, which browsers, phones and Node all have. Phones have no `window` or `document`.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
   "include": ["src"]
 }

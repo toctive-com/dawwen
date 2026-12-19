@@ -20,5 +20,10 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
+  },
+  "dependencies": {
+    "@dawwen/core": "workspace:*",
+    "openapi-fetch": "catalog:",
+    "zod": "catalog:"
   }
 }

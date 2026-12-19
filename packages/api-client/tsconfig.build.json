@@ -1,4 +1,11 @@
 {
   "extends": ["@dawwen/config/tsconfig/universal.json", "@dawwen/config/tsconfig/build.json"],
-  "references": []
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
+  },
+  "references": [
+    {
+      "path": "../core/tsconfig.build.json"
+    }
+  ]
 }

@@ -49,6 +49,12 @@ test('the OpenAPI 3.1 document is generated from the zod DTOs', () => {
     properties: { status: { const: 'ok' } },
     required: ['status'],
   });
+  expect(document.paths['/healthz']?.get?.responses['default']).toMatchObject({
+    content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } },
+  });
+  expect(document.components?.schemas?.['Problem']).toMatchObject({
+    required: ['type', 'title', 'status', 'code'],
+  });
 });
 
 test('each request has one log line and an id, without its address', async () => {
@@ -74,6 +80,7 @@ test('each request has one log line and an id, without its address', async () =>
   expect(request_id).toMatch(/^[\da-f-]{36}$/);
   const lines = output.trim().split('\n');
   expect(lines).toHaveLength(1);
+  expect(unknown.json()).toMatchObject({ code: 'E_NOT_FOUND', request_id });
   expect(JSON.parse(lines[0] ?? '')).toMatchObject({
     msg: 'Request done',
     request_id,
@@ -82,6 +89,17 @@ test('each request has one log line and an id, without its address', async () =>
   });
   expect(output).not.toContain('mona');
   await observed.close();
+});
+
+test('an address that cannot be decoded is refused in our format, without repeating it', async () => {
+  const response = await app.inject({ method: 'GET', url: '/v1/mona%E0%A4%A' });
+  expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+  expect(response.json()).toEqual({
+    type: 'about:blank',
+    title: 'Bad Request',
+    status: 400,
+    code: 'E_INVALID_REQUEST',
+  });
 });
 
 @Controller({ path: 'probe', version: VERSION_NEUTRAL })

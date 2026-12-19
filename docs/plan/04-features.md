@@ -539,7 +539,7 @@ task milestone that depends on it; every spike must finish before that milestone
 |---|---|---|---|
 | SPIKE-01 | PowerSync end to end on iOS, Android, web and Tauri ×3 (D-013), incl. the desktop SQLCipher leg (`T0.5-16`) | M0 | `T0.5-01` |
 | SPIKE-02 | PowerSync Open Edition self-host as a separate Coolify service (D-021) | M0 | `T0.5-02` |
-| SPIKE-03 | Better Auth tenant-scoped, magic link, passkeys (RP ID `dawwen.toctive.com`, D-014), Tauri OAuth | M0 | `T0.4-01` |
+| SPIKE-03 | Better Auth tenant-scoped, magic link, passkeys (RP ID `dawwen.toctive.com`, D-014), Tauri OAuth (done: no-go, own session module) | M0 | `T0.4-01` |
 | SPIKE-07 | Object storage on the Coolify server: Garage vs MinIO (D-018), B2 replication (D-019) | M0 | `T0.6-05` |
 | SPIKE-13 | RLS performance with Drizzle | M0 | `T0.4-03` |
 | SPIKE-14 | Email (D-020): Resend sending domain, Cloudflare Email Routing for email-in; the Cloudflare DNS check is already done (D-092), the run (`T0.4-15`) confirms the Worker/subaddress details | M0 (magic links); M5 (F1.7) | `T0.4-04`, `T1.7-01` |
