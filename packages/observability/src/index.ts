@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Logs and traces that never contain what a user said or wrote (docs/observability.md).
+// Logs, traces and metrics that never contain what a user said or wrote (docs/observability.md).
 export { type Field, type Fields, safeError, safeFields, scrubText } from './fields.js';
 export { observeRequests } from './http.js';
 export {
@@ -10,13 +10,14 @@ export {
   type LogLevel,
   withLogFields,
 } from './logger.js';
+export { measure, observeQueues, type Outcome, type QueueState } from './metrics.js';
 export { nestLogger } from './nest.js';
+export { startTelemetry, type TelemetryOptions } from './telemetry.js';
 export {
-  startTracing,
   type Traced,
-  type TracingOptions,
   withJobSpan,
   withProviderSpan,
   withSpan,
+  withStageSpan,
   withTraceparent,
 } from './tracing.js';

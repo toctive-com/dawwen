@@ -6,11 +6,12 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   createLogger,
   type Fields,
+  measure,
   nestLogger,
   safeError,
   safeFields,
   scrubText,
-  startTracing,
+  startTelemetry,
   withJobSpan,
   withLogFields,
   withProviderSpan,
@@ -36,7 +37,7 @@ const log = createLogger({
 beforeEach(() => {
   output = '';
   exporter = new InMemorySpanExporter();
-  stop = startTracing({ service: 'test', environment: 'test', exporter });
+  stop = startTelemetry({ service: 'test', environment: 'test', exporter });
 });
 
 // Made-up words and numbers of every kind that a note can contain.
@@ -179,22 +180,29 @@ test('sends the spans to the collector, with only the safe fields', async () => 
   await new Promise<void>((resolve) => collector.listen(0, '127.0.0.1', resolve));
   const { port } = collector.address() as AddressInfo;
   await stop();
-  stop = startTracing({
+  stop = startTelemetry({
     service: 'api',
     environment: 'staging',
     endpoint: `http://127.0.0.1:${port}`,
   });
+  measure.syncRejection('E_NOT_FOUND');
   await withSpan('work', { queue: 'demo' }, (span) => {
     span.setAttribute('transcript', 'call Mona');
     return Promise.resolve();
   });
   await stop();
   await new Promise((resolve) => collector.close(resolve));
-  expect(bodies).toHaveLength(1);
-  expect(bodies[0]).toMatch(/^\/v1\/traces /);
-  expect(bodies[0]).toContain('"demo"');
-  expect(bodies[0]).toContain('"staging"');
-  expect(bodies[0]).not.toContain('Mona');
+  expect(bodies.map((body) => body.split(' ')[0]).toSorted()).toEqual([
+    '/v1/metrics',
+    '/v1/traces',
+  ]);
+  expect(bodies.join()).toContain('"demo"');
+  expect(bodies.join()).toContain('"E_NOT_FOUND"');
+  for (const body of bodies) {
+    expect(body).toContain('"staging"');
+    expect(body).toContain('"service.instance.id"');
+  }
+  expect(bodies.join()).not.toContain('Mona');
 });
 
 test.each(['a.', 'a-', '%a', '1', '٣', 'sk-a', 'eyJa', '//'])(
@@ -216,7 +224,7 @@ test('a collector that is away does not delay or fail the shutdown', async () =>
   await new Promise<void>((resolve) => collector.listen(0, '127.0.0.1', resolve));
   const { port } = collector.address() as AddressInfo;
   await stop();
-  const stopAlone = startTracing({
+  const stopAlone = startTelemetry({
     service: 'api',
     environment: 'staging',
     endpoint: `http://127.0.0.1:${port}`,

@@ -246,10 +246,16 @@ catalogs:
     '@opentelemetry/core':
       specifier: 3.1.2
       version: 3.1.2
+    '@opentelemetry/exporter-metrics-otlp-http':
+      specifier: 0.302.0
+      version: 0.302.0
     '@opentelemetry/exporter-trace-otlp-http':
       specifier: 0.302.0
       version: 0.302.0
     '@opentelemetry/resources':
+      specifier: 3.1.2
+      version: 3.1.2
+    '@opentelemetry/sdk-metrics':
       specifier: 3.1.2
       version: 3.1.2
     '@opentelemetry/sdk-trace':
@@ -489,6 +495,9 @@ importers:
       '@nestjs/testing':
         specifier: 'catalog:'
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))
+      '@opentelemetry/sdk-metrics':
+        specifier: 'catalog:'
+        version: 3.1.2(@opentelemetry/api@1.10.0)
 
   apps/desktop:
     devDependencies:
@@ -642,6 +651,9 @@ importers:
       '@nestjs/testing':
         specifier: 'catalog:'
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))
+      '@opentelemetry/sdk-metrics':
+        specifier: 'catalog:'
+        version: 3.1.2(@opentelemetry/api@1.10.0)
 
   packages/agent-tools:
     devDependencies:
@@ -776,10 +788,16 @@ importers:
       '@opentelemetry/core':
         specifier: 'catalog:'
         version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-metrics-otlp-http':
+        specifier: 'catalog:'
+        version: 0.302.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-http':
         specifier: 'catalog:'
         version: 0.302.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/resources':
+        specifier: 'catalog:'
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
         specifier: 'catalog:'
         version: 3.1.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-trace':
@@ -2666,6 +2684,12 @@ packages:
     engines: {node: '>=22.15.0'}
     peerDependencies:
       '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/exporter-metrics-otlp-http@0.302.0':
+    resolution: {integrity: sha512-S8nvqhgAz01pMvpVEAiRnA71ca6Q+jLEtURBRIJ65QfAHylK1cFatpKxeCUleyaG9aYUkCMNDmyI2vqB5jb9oA==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
 
   '@opentelemetry/exporter-trace-otlp-http@0.302.0':
     resolution: {integrity: sha512-JIhzcga7ERPg6mi2sV9adK8/QcGitnk8Of7HQMbAnKw4KsDJNOgCtpumSUKKVqbRDsmmGvuKtXVhUh9erdIJWw==}
@@ -9445,6 +9469,14 @@ snapshots:
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/exporter-metrics-otlp-http@0.302.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-exporter-base': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics': 3.1.2(@opentelemetry/api@1.10.0)
 
   '@opentelemetry/exporter-trace-otlp-http@0.302.0(@opentelemetry/api@1.10.0)':
     dependencies:

@@ -1,7 +1,7 @@
 {
   "name": "@dawwen/observability",
   "version": "0.0.0",
-  "description": "Logs and traces without personal data",
+  "description": "Logs, traces and metrics without personal data",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -28,8 +28,10 @@
     "@opentelemetry/api": "catalog:",
     "@opentelemetry/context-async-hooks": "catalog:",
     "@opentelemetry/core": "catalog:",
+    "@opentelemetry/exporter-metrics-otlp-http": "catalog:",
     "@opentelemetry/exporter-trace-otlp-http": "catalog:",
     "@opentelemetry/resources": "catalog:",
+    "@opentelemetry/sdk-metrics": "catalog:",
     "@opentelemetry/sdk-trace": "catalog:",
     "pino": "catalog:"
   }

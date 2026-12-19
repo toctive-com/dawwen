@@ -29,6 +29,7 @@
     "@dawwen/db": "workspace:*",
     "@dawwen/testing": "workspace:*",
     "@nestjs/cli": "catalog:",
-    "@nestjs/testing": "catalog:"
+    "@nestjs/testing": "catalog:",
+    "@opentelemetry/sdk-metrics": "catalog:"
   }
 }
