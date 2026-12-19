@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Dawwen",
+  "version": "../package.json",
+  "identifier": "com.toctive.dawwen",
+  "build": {
+    "frontendDist": "../../mobile/dist",
+    "devUrl": "http://localhost:8081",
+    "beforeDevCommand": "pnpm -w exec turbo run dev --filter=@dawwen/mobile",
+    "beforeBuildCommand": "pnpm -w exec turbo run build --filter=@dawwen/mobile"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "دوّن",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}
