@@ -16,6 +16,9 @@ export function nestLogger(log: Logger) {
         if (level === 'error' || level === 'warn')
           log[level]('Unexpected error', { ...fields, error: message });
         else log.external(level, message.name, fields);
+      } else if (component === 'ExceptionsHandler') {
+        // Something that is not an error was thrown, such as a string: it can contain anything.
+        log.error('Unexpected error', { ...fields, error: message });
       } else if (typeof message === 'string') {
         log.external(level, message, fields);
       } else log.external(level, 'Message without text', fields);

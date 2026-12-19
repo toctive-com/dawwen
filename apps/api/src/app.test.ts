@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { createLogger } from '@dawwen/observability';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { setTimeout } from 'node:timers/promises';
+import { createLogger, type Logger, nestLogger, observeRequests } from '@dawwen/observability';
+import { Controller, Get, Post, VERSION_NEUTRAL } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createApp } from './app.js';
 import { createOpenApiDocument } from './openapi.js';
@@ -66,4 +69,71 @@ test('each request has one log line and an id, without its address', async () =>
   });
   expect(output).not.toContain('mona');
   await observed.close();
+});
+
+@Controller({ path: 'probe', version: VERSION_NEUTRAL })
+class ProbeController {
+  static readonly log = { current: undefined as Logger | undefined };
+
+  @Post('echo')
+  async echo() {
+    await setTimeout(20);
+    ProbeController.log.current?.info('Working');
+    return {};
+  }
+
+  @Get('slow')
+  async slow() {
+    await setTimeout(300);
+    return {};
+  }
+
+  @Get('throws')
+  throws() {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- a library can do this
+    throw 'call Mona';
+  }
+}
+
+test('over real connections: own ids, clients that leave, and thrown text', async () => {
+  let output = '';
+  const write = (line: string) => void (output += line);
+  const log = createLogger({ service: 'api', level: 'info', destination: { write } });
+  ProbeController.log.current = log;
+  const module = await Test.createTestingModule({ controllers: [ProbeController] }).compile();
+  const server = module.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+    logger: nestLogger(log),
+  });
+  observeRequests(server.getHttpAdapter().getInstance(), log);
+  await server.listen(0, '127.0.0.1');
+  const url = await server.getUrl();
+  output = '';
+
+  const ids = ['request-a', 'request-b', 'request-c'];
+  await Promise.all(
+    ids.map((id) =>
+      fetch(`${url}/probe/echo`, {
+        method: 'POST',
+        headers: { 'x-request-id': id, 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'x'.repeat(100_000) }),
+      }),
+    ),
+  );
+  await expect(fetch(`${url}/probe/slow`, { signal: AbortSignal.timeout(100) })).rejects.toThrow();
+  expect((await fetch(`${url}/probe/throws`)).status).toBe(500);
+  await server.close();
+
+  const lines = output
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  const working = lines.filter(({ msg }) => msg === 'Working').map((line) => line['request_id']);
+  expect(working.toSorted()).toEqual(ids);
+  expect(lines).toContainEqual(
+    expect.objectContaining({ msg: 'Request done', route: '/probe/slow', status: 499 }),
+  );
+  expect(lines).toContainEqual(
+    expect.objectContaining({ msg: 'Request failed', route: '/probe/throws', status: 500 }),
+  );
+  expect(output).not.toContain('Mona');
 });

@@ -61,7 +61,7 @@ const UUID = '[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}(?![\\w-])';
 const PATTERNS: [RegExp, string][] = [
   // Phone numbers, national ids and cards, also with separators. Our own ids are UUIDs.
   [
-    new RegExp(`(?<![\\w-])(?!${UUID})\\+?${DIGIT}(?:[\\s().-]{0,2}${DIGIT}){8,}(?![\\w-])`, 'gu'),
+    new RegExp(`(?<![\\w-])(?!${UUID})\\+?${DIGIT}(?:[\\s().-]{0,3}${DIGIT}){8,}(?![\\w-])`, 'gu'),
     '[number]',
   ],
   // Our own messages are in English, so Arabic letters are somebody's words.
@@ -74,11 +74,16 @@ const PATTERNS: [RegExp, string][] = [
   [/\/\/[^\s/@]+@/g, '//[credentials]@'],
 ];
 
+const MAX_TEXT = 2000;
+
 /** For messages of libraries. It cannot recognise words in Latin letters: never put a user's text in a message. */
 export function scrubText(text: string): string {
+  // A limit, because the patterns get slow on very long text. The last word may be half a number, so it goes too.
+  const short =
+    text.length > MAX_TEXT ? text.slice(0, MAX_TEXT).replace(/[^ ]{0,200}$/, '[cut]') : text;
   return PATTERNS.reduce(
     (result, [pattern, replacement]) => result.replace(pattern, replacement),
-    text,
+    short,
   );
 }
 
@@ -93,29 +98,42 @@ export interface SafeError {
 
 export function safeError(error: unknown, depth = 0): SafeError {
   if (!(error instanceof Error)) return { type: typeof error, stack: [] };
-  const { code, constraint } = safeFieldsOfError(error);
+  const { name, code, constraint } = identifiersOf(error);
   return {
-    type: scrubText(error.name),
+    type: name ?? 'Error',
     ...(code === undefined ? {} : { code }),
     ...(constraint === undefined ? {} : { constraint }),
-    stack: (error.stack ?? '')
-      .split('\n')
-      .filter((line) => /^\s+at .*(?::\d+:\d+\)?|\(native\)|<anonymous>\)?)$/.test(line))
-      .slice(0, 20)
-      .map((line) => line.trim()),
+    stack: placesOf(error),
     ...(error.cause === undefined || depth >= 3
       ? {}
       : { cause: safeError(error.cause, depth + 1) }),
   };
 }
 
-function safeFieldsOfError(error: Error): { code?: string; constraint?: string } {
-  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
-  const identifier = (value: unknown) =>
-    typeof value === 'string' && isSafe(value) ? value : undefined;
-  const [safeCode, safeConstraint] = [identifier(code), identifier(constraint)];
-  return {
-    ...(safeCode === undefined ? {} : { code: safeCode }),
-    ...(safeConstraint === undefined ? {} : { constraint: safeConstraint }),
-  };
+/** One place in the code: `at async Service.save (file:///app/dist/service.js:10:5)`. */
+const PLACE =
+  /^at (?:(?:async |new )*[\w$.<>#]+(?: \[as [\w$.]+\])? \((?:(?:file:\/\/|node:|\/)[^\s()]+:\d+:\d+|<anonymous>|native)\)|(?:async )?(?:file:\/\/|node:|\/)[^\s()]+:\d+:\d+)$/;
+
+/** The stack starts with the message, which can have lines that look like places. */
+function placesOf({ stack, message }: Error): string[] {
+  if (typeof stack !== 'string') return [];
+  const start = stack.indexOf(message);
+  return stack
+    .slice(start < 0 ? 0 : start + message.length)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length < 500 && PLACE.test(line) && scrubText(line) === line)
+    .slice(0, 20);
+}
+
+type Identifiers = { [Name in 'name' | 'code' | 'constraint']?: string };
+
+function identifiersOf(error: Error): Identifiers {
+  const all = error as unknown as Record<string, unknown>;
+  const found: Identifiers = {};
+  for (const name of ['name', 'code', 'constraint'] as const) {
+    const value = all[name];
+    if (typeof value === 'string' && isSafe(value)) found[name] = value;
+  }
+  return found;
 }

@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
-import {
-  context,
-  ROOT_CONTEXT,
-  type Span,
-  SpanKind,
-  SpanStatusCode,
-  trace,
-} from '@opentelemetry/api';
+import { context, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { withLogFields, type Logger } from './logger.js';
 import { attributesOf } from './tracing.js';
 
@@ -18,21 +11,23 @@ interface Request {
   routeOptions: { url?: string | undefined };
 }
 interface Reply {
-  statusCode: number;
+  raw: {
+    statusCode: number;
+    writableEnded: boolean;
+    once: (event: 'close', listener: () => void) => unknown;
+  };
   elapsedTime: number;
   header: (name: string, value: string) => unknown;
 }
 interface Server {
-  addHook: ((
+  addHook: (
     name: 'onRequest',
     hook: (request: Request, reply: Reply, done: () => void) => void,
-  ) => unknown) &
-    ((
-      name: 'onResponse',
-      hook: (request: Request, reply: Reply, done: () => void) => void,
-    ) => unknown);
+  ) => unknown;
 }
 
+/** The usual status in logs for a client that went away before the answer. */
+const CLIENT_LEFT = 499;
 const REQUEST_ID = /^[\w-]{8,64}$/;
 
 /**
@@ -40,41 +35,38 @@ const REQUEST_ID = /^[\w-]{8,64}$/;
  * own `x-request-id` is kept, so a report from a device can be found.
  */
 export function observeRequests(server: Server, log: Logger): void {
-  const spans = new WeakMap<Request, Span>();
-
   server.addHook('onRequest', (request, reply, done) => {
     const sent = request.headers['x-request-id'];
     const request_id = typeof sent === 'string' && REQUEST_ID.test(sent) ? sent : randomUUID();
     reply.header('x-request-id', request_id);
     // The route is the pattern; unknown addresses have none, and can contain anything.
-    const fields = {
-      request_id,
-      method: request.method,
-      route: request.routeOptions.url ?? 'unknown',
-    };
+    const route = request.routeOptions.url ?? 'unknown';
+    const fields = { request_id, method: request.method, route };
     // A new trace: callers outside our servers do not choose what is sampled.
     const span = trace
       .getTracer('dawwen')
       .startSpan(
-        `${fields.method} ${fields.route}`,
+        `${request.method} ${route}`,
         { kind: SpanKind.SERVER, attributes: attributesOf(fields) },
         ROOT_CONTEXT,
       );
-    spans.set(request, span);
-    context.with(trace.setSpan(ROOT_CONTEXT, span), () => withLogFields(fields, done));
-  });
+    const inRequest = (work: () => void) =>
+      context.with(trace.setSpan(ROOT_CONTEXT, span), () => withLogFields(fields, work));
 
-  server.addHook('onResponse', (request, reply, done) => {
-    const status = reply.statusCode;
-    const fields = { status, duration_ms: Math.round(reply.elapsedTime) };
-    const span = spans.get(request);
-    span?.setAttributes(attributesOf(fields));
-    if (status >= 500) span?.setStatus({ code: SpanStatusCode.ERROR });
-    if (status >= 500) log.error('Request failed', fields);
-    // Uptime checks call this every few seconds.
-    else if (request.routeOptions.url === '/healthz') log.debug('Request done', fields);
-    else log.info('Request done', fields);
-    span?.end();
-    done();
+    // Not Fastify's `onResponse`: that does not run when the client goes away.
+    reply.raw.once('close', () => {
+      const status = reply.raw.writableEnded ? reply.raw.statusCode : CLIENT_LEFT;
+      const result = { status, duration_ms: Math.round(reply.elapsedTime) };
+      span.setAttributes(attributesOf(result));
+      if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
+      inRequest(() => {
+        if (status >= 500) log.error('Request failed', result);
+        // Uptime checks call this every few seconds.
+        else if (route === '/healthz') log.debug('Request done', result);
+        else log.info('Request done', result);
+      });
+      span.end();
+    });
+    inRequest(done);
   });
 }

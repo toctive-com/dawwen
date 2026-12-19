@@ -33,6 +33,8 @@ export interface TracingOptions {
   exporter?: SpanExporter;
 }
 
+const SHUTDOWN_TIMEOUT_MS = 2_000;
+
 const tracer = () => trace.getTracer('dawwen');
 
 /** Call once, before the app starts. Returns the function that sends the remaining spans on shutdown. */
@@ -58,7 +60,13 @@ export function startTracing(options: TracingOptions): () => Promise<void> {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
   return async () => {
-    await provider.shutdown();
+    // The last spans are worth a short wait, but a collector that is away must not delay or fail the shutdown.
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SHUTDOWN_TIMEOUT_MS);
+    });
+    await Promise.race([provider.shutdown().catch(() => undefined), timeout]);
+    clearTimeout(timer);
     trace.disable();
     context.disable();
     propagation.disable();

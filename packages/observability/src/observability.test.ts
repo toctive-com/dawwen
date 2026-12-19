@@ -57,9 +57,14 @@ test.each(PRIVATE)('no field can carry "%s"', (text) => {
   withLogFields(fields, () => log.error('Failed', { error: new Error(text, { cause: text }) }));
   log.error('Failed', { error: Object.assign(new Error('x'), { code: text, name: text }) });
   nestLogger(log).error(new Error(text));
-  // A name in Latin letters is the only thing left, and code never puts a user's text in it.
-  expect(output.replaceAll(/"type":"[^"]*"/g, '')).not.toContain(text);
-  expect(lines()).toHaveLength(4);
+  nestLogger(log).error(text, undefined, 'ExceptionsHandler');
+  const forged = `x\n    at Mona (${text} 10:30:15)\n    at ${text} 10:30:15`;
+  log.error('Failed', { error: new Error(forged) });
+  const changed = new Error(forged);
+  changed.message = 'y';
+  log.error('Failed', { error: changed });
+  expect(output).not.toContain(text);
+  expect(lines()).toHaveLength(7);
 });
 
 test.each(PRIVATE)('no span can carry "%s"', async (text) => {
@@ -95,6 +100,7 @@ test('masks personal data in the messages of libraries', () => {
     'Invalid "[text]" for user [email]',
   );
   expect(scrubText('call 0101 234 5678 or ٠١٠١٢٣٤٥٦٧٨')).toBe('call [number] or [number]');
+  expect(scrubText('call 010 - 1234 - 5678')).toBe('call [number]');
   expect(scrubText('connect postgres://app:hunter2@db/x')).toBe(
     'connect postgres://[credentials]@db/x',
   );
@@ -190,3 +196,36 @@ test('sends the spans to the collector, with only the safe fields', async () => 
   expect(bodies[0]).toContain('"staging"');
   expect(bodies[0]).not.toContain('Mona');
 });
+
+test.each(['a.', 'a-', '%a', '1', '٣', 'sk-a', 'eyJa', '//'])(
+  'a long message of "%s" does not block the process',
+  (part) => {
+    const start = performance.now();
+    expect(scrubText(`${part.repeat(100_000)} a`).length).toBeLessThan(2_100);
+    expect(performance.now() - start).toBeLessThan(500);
+  },
+);
+
+test('a number at the cut of a long message does not stay in part', () => {
+  expect(scrubText(`${'word '.repeat(399)}01012345678 and more`)).not.toContain('010');
+});
+
+test('a collector that is away does not delay or fail the shutdown', async () => {
+  // Accepts connections and never answers.
+  const collector = createServer(() => undefined);
+  await new Promise<void>((resolve) => collector.listen(0, '127.0.0.1', resolve));
+  const { port } = collector.address() as AddressInfo;
+  await stop();
+  const stopAlone = startTracing({
+    service: 'api',
+    environment: 'staging',
+    endpoint: `http://127.0.0.1:${port}`,
+  });
+  stop = () => Promise.resolve();
+  await withSpan('work', {}, () => Promise.resolve());
+  const start = performance.now();
+  await stopAlone();
+  expect(performance.now() - start).toBeLessThan(3_000);
+  collector.closeAllConnections();
+  await new Promise((resolve) => collector.close(resolve));
+}, 10_000);
