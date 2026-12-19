@@ -2127,7 +2127,7 @@ deletion and export. Presigned URLs are scoped to a single key, ≤ 15 min; GET 
     local stack and asserts old tokens verify during the overlap and fail after it.
 - Per-tenant integration secrets (WhatsApp tokens, calendar OAuth refresh tokens, optional per-tenant OpenRouter key)
   are stored in `tenant_secrets` with envelope encryption: AES-256-GCM per-row DEK, wrapped by `DAWWEN_MASTER_KEY`
-  (env, 32 bytes, rotatable via `key_version`).
+  (env, 32 bytes per version, `1:<base64>,2:<base64>`; the highest `key_version` encrypts). Guide: `docs/secrets.md`.
 - Mobile/desktop builds contain no secrets (only public URLs and the Expo project id).
 - **Server-side switches and endpoints that are env, not data** (names go in `infra/coolify/env.schema`, dummy values in
   `.env.example`; the startup check fails on a missing one): `WA_AGENT_ON_CLOUD` (**default `off`**, D-057: agent chat

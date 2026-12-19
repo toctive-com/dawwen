@@ -49,7 +49,7 @@ export class DatabaseError extends Error {
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-function assertUuid(name: string, value: string): void {
+export function assertUuid(name: string, value: string): void {
   if (!UUID.test(value)) throw new TypeError(`${name} is not a UUID`);
 }
 

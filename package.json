@@ -20,6 +20,7 @@
     "db:migrate": "tsx --conditions=@dawwen/source tools/scripts/db-migrate.ts",
     "db:lint": "tsx --conditions=@dawwen/source tools/scripts/db-lint.ts",
     "db:seed": "tsx --conditions=@dawwen/source tools/scripts/db-seed.ts",
+    "secrets:rotate": "tsx --conditions=@dawwen/source tools/scripts/rotate-master-key.ts",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
     "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:i18n && pnpm check:commands && pnpm check:graph",
