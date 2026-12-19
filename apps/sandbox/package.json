@@ -1,0 +1,17 @@
+{
+  "name": "@dawwen/sandbox",
+  "version": "0.0.0",
+  "description": "Media sandbox: decodes untrusted files with no network, secrets or database",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@dawwen/config": "workspace:*"
+  }
+}
