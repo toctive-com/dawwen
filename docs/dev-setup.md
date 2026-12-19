@@ -35,13 +35,14 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | Command           | What it does                                          |
 | ----------------- | ----------------------------------------------------- |
 | `pnpm db:migrate` | Migrates the development database                     |
+| `pnpm db:lint` | Checks that every table is isolated by tenant |
 | `pnpm db:seed` | Adds the sample data again and keeps your changes |
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
 | `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
 
 ## Database roles
 
-The API and the worker connect as `dawwen_app`, which cannot change the schema. Only migrations use `dawwen_owner`.
+The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
 Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
 Postgres reads it only when it creates the database.
 
@@ -50,7 +51,9 @@ Postgres reads it only when it creates the database.
 1. Edit the tables in `packages/db/src/schema/`. The value sets of enums are in `packages/core/src/enums.ts`.
 2. Run `pnpm --filter @dawwen/db generate --name <what-changes>`. It writes a migration to `packages/db/migrations/`.
    For triggers and data, add `--custom` and write the SQL yourself.
-3. Run `pnpm db:migrate`.
+   A new table needs `tenant_id`, a policy from `schema/policies.ts`, foreign keys that start with the tenant, and an
+   entry in `packages/db/src/access.ts` with the rights of each role.
+3. Run `pnpm db:migrate`, then `pnpm db:lint`.
 
 Never edit a migration that is already on `main`: add a new one. A test fails when a schema change has no migration.
 

@@ -19,8 +19,6 @@ test('migrates twice, and the application role cannot change the schema', async 
   await app.connect();
   try {
     await expect(app.query('SELECT * FROM pgboss.queue')).resolves.toMatchObject({ rows: [] });
-    // Closed until row-level security exists (T0.4-03).
-    await expect(app.query('SELECT * FROM users')).rejects.toThrow(/permission denied/);
     await expect(app.query('CREATE TABLE pgboss.x (id int)')).rejects.toThrow(/permission denied/);
     await expect(app.query('CREATE TABLE public.x (id int)')).rejects.toThrow(/permission denied/);
     await expect(app.query('DROP TABLE pgboss.version')).rejects.toThrow(/must be owner/);

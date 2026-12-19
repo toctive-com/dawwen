@@ -3,6 +3,9 @@
 -- (T0.6-04). The rights of each role are defined in docs/plan/02-architecture.md §9.2.
 CREATE ROLE dawwen_owner LOGIN PASSWORD 'dawwen_owner';
 CREATE ROLE dawwen_app LOGIN PASSWORD 'dawwen_app';
+CREATE ROLE dawwen_auth LOGIN PASSWORD 'dawwen_auth';
+CREATE ROLE dawwen_ops LOGIN PASSWORD 'dawwen_ops';
+CREATE ROLE dawwen_routing NOLOGIN;
 
 DO $$
 BEGIN

@@ -17,6 +17,10 @@ export interface TestDatabase {
   ownerUrl: string;
   /** For application code: cannot change the schema. */
   appUrl: string;
+  /** For the sign-in module. */
+  authUrl: string;
+  /** For retention and deletion jobs. */
+  opsUrl: string;
 }
 
 export interface TestPostgres extends AsyncDisposable {
@@ -28,7 +32,7 @@ export interface TestPostgres extends AsyncDisposable {
 /** Starts a throwaway Postgres server. Share one per test file, with a database per test. */
 export async function startPostgres(): Promise<TestPostgres> {
   const container = await new PostgreSqlContainer(IMAGE).withDatabase('postgres').start();
-  const urlOf = (database: string, role?: 'dawwen_owner' | 'dawwen_app') => {
+  const urlOf = (database: string, role?: `dawwen_${'owner' | 'app' | 'auth' | 'ops'}`) => {
     const url = new URL(container.getConnectionUri());
     url.pathname = `/${database}`;
     if (role) url.username = url.password = role;
@@ -53,7 +57,12 @@ export async function startPostgres(): Promise<TestPostgres> {
         urlOf('postgres'),
         `CREATE DATABASE ${name} TEMPLATE ${TEMPLATE} OWNER dawwen_owner`,
       );
-      return { ownerUrl: urlOf(name, 'dawwen_owner'), appUrl: urlOf(name, 'dawwen_app') };
+      return {
+        ownerUrl: urlOf(name, 'dawwen_owner'),
+        appUrl: urlOf(name, 'dawwen_app'),
+        authUrl: urlOf(name, 'dawwen_auth'),
+        opsUrl: urlOf(name, 'dawwen_ops'),
+      };
     },
     stop,
     [Symbol.asyncDispose]: stop,

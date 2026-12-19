@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The only way for application code to query: every transaction belongs to one tenant (02-architecture §9.2).
+import { DrizzleQueryError, sql } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+
+export interface DatabaseOptions {
+  /** Connections of the pool; the budget is in 02-architecture §8.1.1. */
+  max: number;
+  /** Called when an idle connection fails. The pool replaces the connection by itself. */
+  onError: (error: Error) => void;
+}
+
+export interface Scope {
+  tenantId: string;
+  /** Absent in jobs that no user started. */
+  userId?: string;
+}
+
+export type Transaction = Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0];
+
+export interface Database {
+  /** Runs `work` in one transaction that sees and writes only the rows of one tenant. Do not nest calls. */
+  withTenant: <T>(scope: Scope, work: (tx: Transaction) => Promise<T>) => Promise<T>;
+  close: () => Promise<void>;
+}
+
+export interface AuthDatabase extends Database {
+  /**
+   * Finds sign-in rows before the tenant is known: `work` can read only rows whose key equals `key` (an email, the id
+   * of an external account, or a credential id or token hash as hex).
+   */
+  withLookup: <T>(key: string, work: (tx: Transaction) => Promise<T>) => Promise<T>;
+}
+
+/** A failed query. It names the constraint but not the values, which can be the user's words. */
+export class DatabaseError extends Error {
+  override name = 'DatabaseError';
+  readonly code: string | undefined;
+  readonly constraint: string | undefined;
+
+  constructor(cause: unknown) {
+    const { code, constraint } = cause instanceof pg.DatabaseError ? cause : {};
+    super(`Query failed: ${[code ?? 'connection error', constraint].filter(Boolean).join(', ')}`);
+    this.code = code;
+    this.constraint = constraint;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function assertUuid(name: string, value: string): void {
+  if (!UUID.test(value)) throw new TypeError(`${name} is not a UUID`);
+}
+
+/** For the API and the worker. Connect as `dawwen_app`, or as `dawwen_ops` for retention jobs. */
+export function createDatabase(connectionString: string, options: DatabaseOptions): Database {
+  const { withTenant, close } = connect(connectionString, options);
+  return { withTenant, close };
+}
+
+/** For the sign-in module only. Connect as `dawwen_auth`. */
+export function createAuthDatabase(
+  connectionString: string,
+  options: DatabaseOptions,
+): AuthDatabase {
+  return connect(connectionString, options);
+}
+
+function connect(connectionString: string, { max, onError }: DatabaseOptions): AuthDatabase {
+  const pool = new pg.Pool({ connectionString, max });
+  pool.on('error', onError);
+  const db = drizzle(pool);
+
+  const run = async <T>(work: (tx: Transaction) => Promise<T>, readOnly = false): Promise<T> => {
+    try {
+      return await db.transaction(work, readOnly ? { accessMode: 'read only' } : undefined);
+    } catch (error) {
+      throw error instanceof DrizzleQueryError ? new DatabaseError(error.cause) : error;
+    }
+  };
+
+  return {
+    withTenant: async ({ tenantId, userId }, work) => {
+      assertUuid('tenantId', tenantId);
+      if (userId !== undefined) assertUuid('userId', userId);
+      return run(async (tx) => {
+        // Local to the transaction, so the next user of the connection starts without a scope.
+        await tx.execute(
+          sql`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
+        );
+        return work(tx);
+      });
+    },
+    withLookup: (key, work) =>
+      run(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.lookup_key', ${key}, true)`);
+        return work(tx);
+      }, true),
+    close: () => pool.end(),
+  };
+}

@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Row-level security (02-architecture §9.2). The scope of a transaction is set in ../database.ts.
+import { sql, type SQL } from 'drizzle-orm';
+import { type AnyPgColumn, pgPolicy, pgRole } from 'drizzle-orm/pg-core';
+
+// Created with the database server, not by migrations.
+const app = pgRole('dawwen_app').existing();
+const auth = pgRole('dawwen_auth').existing();
+const ops = pgRole('dawwen_ops').existing();
+
+const tenantOnly = (condition: SQL) =>
+  pgPolicy('tenant', { for: 'all', to: [app, auth, ops], using: condition, withCheck: condition });
+
+/** Only rows of the current tenant. A query without a tenant fails, so a mistake does not look like "no data". */
+export const tenantPolicy = (tenant: AnyPgColumn) =>
+  tenantOnly(sql`${tenant} = current_setting('app.tenant_id')::uuid`);
+
+/**
+ * For tables that sign-in reads before the tenant is known. `dawwen_auth` may also see the row whose key equals the
+ * value it looks for, so it cannot list the rows of all tenants.
+ */
+export const authPolicies = (
+  tenant: AnyPgColumn,
+  key: AnyPgColumn,
+  type: 'text' | 'citext' | 'hex',
+) => {
+  const value = sql`current_setting('app.lookup_key', true)`;
+  const typed = { text: value, citext: sql`${value}::citext`, hex: sql`decode(${value}, 'hex')` };
+  return [
+    tenantOnly(sql`${tenant} = nullif(current_setting('app.tenant_id', true), '')::uuid`),
+    pgPolicy('lookup', {
+      for: 'select',
+      to: auth,
+      using: sql`${key} = ${typed[type]}`,
+    }),
+  ];
+};
