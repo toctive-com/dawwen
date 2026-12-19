@@ -265,7 +265,10 @@ class Coverage(unittest.TestCase):
         for skipped in ("describe.skip('x'", "test.skip.each([1])(", "it.todo('x'", "test.fails('x'", "xit('x'", "test.concurrent.skip('x'", "ctx.skip()"):
             self.assertEqual(ac.tagged({"a.test.ts": title + skipped}), ({}, {}), skipped)
         docstring = f'def test_a():\n    """{tag("F9.1-AC1")} A."""\n'
-        self.assertEqual(ac.tagged({"test_a.py": docstring + "    @unittest.skip('x')"}), ({}, {}))
+        for skipped in ("@unittest.skip('x')", "@skip('x')", "self.skipTest('x')", "pytest.skip('x')"):
+            self.assertEqual(ac.tagged({"test_a.py": f"{docstring}    {skipped}"}), ({}, {}), skipped)
+        example = docstring + "    data = 'self.skipTest(1)'"
+        self.assertEqual(ac.tagged({"test_a.py": example})[0], {"F9.1-AC1": {"test_a.py"}})
         self.assertEqual(ac.tagged({"a.test.ts": title + "list.skip(1)"})[0], {"F9.1-AC1": {"a.test.ts"}})
 
     def test_report_names_what_is_open(self) -> None:

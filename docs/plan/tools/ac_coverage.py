@@ -47,7 +47,7 @@ KINDS = [
     (
         re.compile(r"(^|/)test_[^/]+\.py$"),
         re.compile(r'^ *def test_\w+\(.*\n\s*"""' + TAGS, re.M),
-        re.compile(r"^\s*@([\w.]+\.)?(skip|skipIf|skipUnless|skipif|xfail|expectedFailure)\b|\.(SkipTest|skipTest|skip|importorskip)\(", re.M),
+        re.compile(r"^\s*@([\w.]+\.)?(skip|skipIf|skipUnless|skipif|xfail|expectedFailure)\b|^\s*(raise )?(self|unittest|pytest)\.(SkipTest|skipTest|skip|importorskip)\(", re.M),
     ),
     (
         re.compile(r"\.rs$"),
