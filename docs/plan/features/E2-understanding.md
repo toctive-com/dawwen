@@ -237,34 +237,34 @@ permanent (unsupported audio, refusal, chain exhausted) → `failed` + Retry (03
 - Owner opens a 40-day-old capture: transcript and items shown, no player, re-transcribe disabled (Behavior 8a).
 
 **Acceptance criteria.**
-1. Given a stored 60 s voice note, when online, then the `stt` stage completes within p50 < 3.5 s and p95 < 8 s
+1. (M1) Given a stored 60 s voice note, when online, then the `stt` stage completes within p50 < 3.5 s and p95 < 8 s
    (03-ai §2.1 stage budget; measured from `capture_events` on the staging VPS).
-2. Given the primary STT adapter returns 503 on the call and on its in-process retry, then the next adapter in the
+2. (M1) Given the primary STT adapter returns 503 on the call and on its in-process retry, then the next adapter in the
    chain transcribes without a pg-boss backoff, and `ai_usage` shows two failed rows and one success.
-3. Given a silent recording, then `processing_state='needs_review'`, `failure_code='E_EMPTY_AUDIO'` and no items.
-4. Given re-transcribe, then `transcripts` has version 2 current, version 1 retained, and no filed item changed
+3. (M1) Given a silent recording, then `processing_state='needs_review'`, `failure_code='E_EMPTY_AUDIO'` and no items.
+4. (M1) Given re-transcribe, then `transcripts` has version 2 current, version 1 retained, and no filed item changed
    until the user accepts the diff.
-5. Given a transcript with English words, then they are stored in Latin script and render in correct order in
+5. (M1) Given a transcript with English words, then they are stored in Latin script and render in correct order in
    Arabic UI on iOS, Android, web and desktop (visual snapshot tests).
-5a. Given an `openrouter-llm` result (`timing='none'`, no confidences), then no VAD-silent drop runs, no word is
+5a. (M1) Given an `openrouter-llm` result (`timing='none'`, no confidences), then no VAD-silent drop runs, no word is
    underlined, `avg_confidence` is NULL, and tapping a segment plays from 0:00 with the no-timing note; given an
    adapter with word timestamps and confidences, then tap-to-seek lands within ± 1 s and words < 0.6 are underlined.
-5b. Given an `agent_voice` capture, then `ai_usage.task_key='stt.utterance'` and no `text.cleanup` or
+5b. (M2) Given an `agent_voice` capture, then `ai_usage.task_key='stt.utterance'` and no `text.cleanup` or
    `extract.items` call is made.
-6. On the M1 golden set, the default chain meets the 03-ai hard floors (CER, keyterm recall, hallucination
+6. (M1) On the M1 golden set, the default chain meets the 03-ai hard floors (CER, keyterm recall, hallucination
    ≤ 0.2/min). These are statistical floors: the owner may waive one in writing with a follow-up task (D-106).
-7. No transcript text appears in logs or traces (log-scrub test); with body logging off (the default, D-030) no
+7. (M1) No transcript text appears in logs or traces (log-scrub test); with body logging off (the default, D-030) no
    prompt or response body is stored for any STT call.
-8. Given a capture with `provenance='external'` and a chain whose primary entry is not ZDR-capable, then the primary
-   is never called, the first ZDR entry transcribes it, and every `ai_usage` row for the capture has a ZDR endpoint;
-   given no ZDR entry, then `failure_code='E_NO_ZDR_PROVIDER'` and the audio is kept. (Safety floor, never waivable,
-   D-106.)
-9. Given a capture with `audio_deleted_at` set, then re-transcribe is disabled with the retention message, reprocess
-   from `extract` still works, and the transcript view shows no player.
-10. Given an owner-recorded capture stuck in `failed` for 45 days, then its audio is still present and Retry works;
+8. (M1) Given a capture with `provenance='external'` and a chain whose primary entry is not ZDR-capable, then the
+   primary is never called, the first ZDR entry transcribes it, and every `ai_usage` row for the capture has a ZDR
+   endpoint; given no ZDR entry, then `failure_code='E_NO_ZDR_PROVIDER'` and the audio is kept. (Safety floor, never
+   waivable, D-106.)
+9. (M1) Given a capture with `audio_deleted_at` set, then re-transcribe is disabled with the retention message,
+   reprocess from `extract` still works, and the transcript view shows no player.
+10. (M1) Given an owner-recorded capture stuck in `failed` for 45 days, then its audio is still present and Retry works;
     given a `provenance='external'` capture unprocessed for 31 days, then its audio is purged, `audio_deleted_at` is
     set and the capture row stays (D-110).
-11. Given the transcript view on an iPad and on an Android tablet (landscape and portrait, ar and en), then the
+11. (M1) Given the transcript view on an iPad and on an Android tablet (landscape and portrait, ar and en), then the
     two-pane layout shows list and transcript side by side, selection survives rotation, and bidi order is correct
     (D-100; visual snapshots).
 
@@ -287,25 +287,25 @@ in the task table below.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T2.1-01 | Pipeline orchestrator: `pipeline.capture` job, stage state machine over `captures.processing_state`, `capture_events` writer, `singletonKey=<capture_id>:<stage>:<version>`, retry/DLQ wiring, tenant from job payload | M | F0.5, F0.6, SPIKE-06 | M1 |
+| T2.1-01 | Pipeline orchestrator: `pipeline.capture` job, stage state machine over `captures.processing_state`, `capture_events` writer, `singletonKey=<capture_id>:<stage>:<version>`, retry/DLQ wiring, tenant from job payload | M | T0.5-17, T0.6-02, T0.6-10 | M1 |
 | T2.1-02 | `normalize` stage: ffmpeg in worker image, transcode to 16 kHz mono Opus, duration, sha256 check, VAD, empty-audio rule, chunk hand-off to T2.1-96 | M | T2.1-01, T2.1-96 | M1 |
-| T2.1-03 | Keyterm builder in `packages/pipeline` (workspace vocab, people, projects, aliases; ranking; ≤ 100; PII-free; unconfirmed external-learned pipeline aliases excluded, Behavior 3) + unit tests incl. a stored-injection alias fixture | S | F4.1, F4.4 | M1 |
+| T2.1-03 | Keyterm builder in `packages/pipeline` (workspace vocab, people, projects, aliases; ranking; ≤ 100; PII-free; unconfirmed external-learned pipeline aliases excluded, Behavior 3) + unit tests incl. a stored-injection alias fixture | S | T4.1-08, T4.4-03 | M1 |
 | T2.1-04 | `openrouter-llm` SttProvider adapter + prompt `stt.transcribe` v1 (script policy, anti-hallucination, JSON output) with synthetic fixtures | M | T0.9-92, T2.1-91 | M1 |
 | T2.1-05 | `openrouter-stt` SttProvider adapter (`/api/v1/audio/transcriptions`, keyterms, verbose timestamps, 60 s timeout handling) | S | T2.1-92 | M1 |
 | T2.1-06 | `stt` stage: resolve `stt.transcribe` (and `stt.utterance` for `agent_voice`), walk cross-provider chain with the 03-ai §2.1 retry rule (T0.9-94), write `transcripts` versions incl. `timing`/`flags`, `ai_usage`, budget-capped path | M | T2.1-01, T2.1-04, T0.8-92, T0.9-94 | M1 |
 | T2.1-07 | Hallucination guard (VAD-silence drop only with adapter timing, denylist, n-gram loop detector, `low_quality` flag from removal share and surviving T2.1-98 plausibility flags) | S | T2.1-06, T2.1-98 | M1 |
 | T2.1-08 | `capture.reprocess` intent handler (02 §3.4 rule 12): `capture_requests` row, `from_stage`, new versions, diff hand-off to F2.9; offline via `client_commands`, online via `POST /v1/commands` | M | T2.1-06, T2.9-04 | M1 |
-| T2.1-09 | Transcript view UI (shared Expo: iOS/Android/web/desktop): clean/raw toggle, segment tap-to-seek per `timing` (no-timing fallback), confidence-gated low-confidence underline, bidi isolation, numerals setting | M | F0.2, F0.3, F1.1 | M1 |
+| T2.1-09 | Transcript view UI (shared Expo: iOS/Android/web/desktop): clean/raw toggle, segment tap-to-seek per `timing` (no-timing fallback), confidence-gated low-confidence underline, bidi isolation, numerals setting | M | T0.2-07, T0.3-02, T0.3-05, T1.1-08 | M1 |
 | T2.1-10 | Capture processing timeline + "why is this slow?" sheet from synced capture state; Retry / re-transcribe buttons | S | T2.1-01, T2.1-08 | M1 |
 | T2.1-11 | Live captions on iOS/Android via on-device `ar-EG` recognizer (display only), waveform fallback on web/desktop | M | T2.1-94, F1.1 | M2 |
-| T2.1-12 | i18n: ar/en strings for processing states, failure codes (`E_EMPTY_AUDIO`, `E_STT_FAILED`, …), transcript screen; RTL review | S | F0.3 | M1 |
+| T2.1-12 | i18n: ar/en strings for processing states, failure codes (`E_EMPTY_AUDIO`, `E_STT_FAILED`, …), transcript screen; RTL review | S | T0.3-02 | M1 |
 | T2.1-13 | Integration tests: orchestrator + fake providers (fallback, chunk resume, duplicate delivery, capped budget), log-scrub test | M | T2.1-06, T2.1-07 | M1 |
-| T2.1-14 | E2E: fixture audio → transcript on iOS, Android, iPad, Android tablet (D-100), web, Tauri desktop; visual bidi snapshots | M | T2.1-09, T2.1-19, F0.7 | M1 |
+| T2.1-14 | E2E: fixture audio → transcript on iOS, Android, iPad, Android tablet (D-100), web, Tauri desktop; visual bidi snapshots | M | T2.1-09, T2.1-19, T0.7-02, T0.7-03, T0.7-21 | M1 |
 | T2.1-15 | Eval wiring: `stt.transcribe` floors and smoke subset in CI for pipeline prompt/adapter changes | S | T2.3-91 | M1 |
 | T2.1-16 | Docs: developer doc (pipeline stages, adding an STT adapter) + user help page "إزاي دوّن بيسمعك" (ar/en) | S | T2.1-06 | M1 |
 | T2.1-17 | ZDR routing for third-party audio (D-027): chain filter by `provenance`/`source='meeting'`, `provider.zdr: true` on OpenRouter calls, adapter `zdr` flag, `E_NO_ZDR_PROVIDER` failure + i18n, same filter on the budget-fallback path; integration test with a non-ZDR primary | S | T2.1-06, T3.4-90 | M1 |
 | T2.1-18 | Audio-retention states (D-046) in the transcript view, timeline and reprocess menu: hide player, disable `from_stage:'stt'` when `audio_deleted_at` is set, retention message ar/en; E2E with a fixture capture past retention | S | T2.1-09, T2.1-08 | M1 |
-| T2.1-19 | Tablet layout for the transcript view and processing timeline (D-100): adaptive two-pane (capture list/timeline + transcript/player) on iPad and Android tablets, RTL-mirrored, rotation-safe selection; AC11 visual snapshots | M | T2.1-09, T2.1-10, F0.2 | M1 |
+| T2.1-19 | Tablet layout for the transcript view and processing timeline (D-100): adaptive two-pane (capture list/timeline + transcript/player) on iPad and Android tablets, RTL-mirrored, rotation-safe selection; AC11 visual snapshots | M | T2.1-09, T2.1-10, T0.2-16 | M1 |
 | T2.1-20 | Failed/stuck capture audio retention (D-110): the retention clock starts only at `filed`/`needs_review`; owner-own audio kept until processed or owner-discarded ("احذف التسجيل" action on a failed capture); worker purge of unprocessed third-party audio 30 days after capture (`provenance ∈ {external, mixed}`, others' meeting audio) setting `audio_deleted_at`; unit + integration tests for AC10 | S | T2.1-01, T2.1-18 | M1 |
 
 ---
@@ -456,45 +456,45 @@ pipeline); result cached by input hash 30 days (03-ai §8.3).
 - Text contains a URL or phone number → untouched.
 
 **Acceptance criteria.**
-1. Given raw "آآ يعني هكلم حسن ايه بكره عشان ال الفاتوره", then `text_clean` contains "هكلّم حسن بكرة عشان الفاتورة"
-   (diacritics optional) and the filler tokens are gone.
-2. Given a cleanup output that drops "مش", then `text_clean` equals the pre-pass output and a `cleanup_rejected`
+1. (M1) Given raw "آآ يعني هكلم حسن ايه بكره عشان ال الفاتوره", then `text_clean` contains "هكلّم حسن بكرة عشان
+   الفاتورة" (diacritics optional) and the filler tokens are gone.
+2. (M1) Given a cleanup output that drops "مش", then `text_clean` equals the pre-pass output and a `cleanup_rejected`
    event is recorded.
-3. Given Franco "lazem a3mel el invoice l 7assan", then `franco_spans` covers it, the deterministic rendering (no LLM)
-   is Arabic-script except `invoice` ("لازم أعمل الـ invoice لحسن" up to the fixture's spelling table), the LLM
+3. (M1) Given Franco "lazem a3mel el invoice l 7assan", then `franco_spans` covers it, the deterministic rendering (no
+   LLM) is Arabic-script except `invoice` ("لازم أعمل الـ invoice لحسن" up to the fixture's spelling table), the LLM
    cleanup output, when accepted, is the same up to spelling, and the original remains in `captures.raw_text`.
-4. Given the cleanup model fails for all chain entries, then the capture still reaches extraction using the
+4. (M1) Given the cleanup model fails for all chain entries, then the capture still reaches extraction using the
    pre-pass text.
-5. Eval: meaning-preservation (negation/number/name retention) = 100 % on the golden set; filler removal recall
+5. (M1) Eval: meaning-preservation (negation/number/name retention) = 100 % on the golden set; filler removal recall
    ≥ 0.9.
-6. Given raw "بكرة… لا بعد بكرة هكلم 7assan عن الميتنج", when clean is "بعد بكرة هكلّم حسن عن الـ meeting" with a
+6. (M1) Given raw "بكرة… لا بعد بكرة هكلم 7assan عن الميتنج", when clean is "بعد بكرة هكلّم حسن عن الـ meeting" with a
    `self_correction` replacement, then the guard accepts; given clean "هكلّم حسن عن الـ meeting" (time word lost), it
    rejects.
-7. Negation table: ≥ 50 negated Egyptian verbs/pseudo-verbs (circumfix, free مش/مفيش, Franco) are detected, and
+7. (M1) Negation table: ≥ 50 negated Egyptian verbs/pseudo-verbs (circumfix, free مش/مفيش, Franco) are detected, and
    ≥ 20 non-negated look-alikes from the exception list are not.
-8. Given the typed capture "lazem ab3at el invoice l 7assan bokra", then the filed task's title is in Arabic script
+8. (M1) Given the typed capture "lazem ab3at el invoice l 7assan bokra", then the filed task's title is in Arabic script
    ("لازم أبعت الـ invoice لحسن" or the extractor's short imperative of it), the item detail shows the Franco
    original below the title, and keyword search finds the item by "7assan" and by "حسن" (D-065).
-9. Given a `text.cleanup` fixture whose model output carries only strings (`franco_spans[{franco, arabic}]`,
+9. (M1) Given a `text.cleanup` fixture whose model output carries only strings (`franco_spans[{franco, arabic}]`,
    `replacements[{raw, clean, kind}]`) for a mixed Franco/Arabic capture with a filler and a self-correction, then
    `transcripts.offset_map` is monotonic with full coverage, each Franco span's raw range is the exact typed
    substring, and the "كتبت: …" line equals that substring; given a replacement whose `raw` string is not in
    `text_raw`, then it is dropped from the map and the line falls back to the whole original (no wrong substring).
-10. **Query intent (D-035).** Given the record-button capture "عندي إيه بكرة؟", then `intent='query'`, no item is
+10. (M1) **Query intent (D-035).** Given the record-button capture "عندي إيه بكرة؟", then `intent='query'`, no item is
     created and the card shows "ده سؤال". Given "عندي إيه بكرة؟ وفكرني أكلم حسن الساعة 5", then `intent='capture'`,
     a task "أكلم حسن" with a 17:00 reminder is filed, and the card shows the question chip (M1: **افتح البحث**; from
     M2: **اسأل دوّن**). Given "دوّرلي على فاتورة النور وابعتها لحسن" (cue + imperative), then it is filed as a task,
     not a query.
-11. **Detector guard (03-ai Franco slice).** Given ≥ 30 English inputs with digit-letter tokens (`B2B`, `P2P`, `e2e`,
-    `4G`, `5G`, `H1`, SKU codes, "B2B invoice for Q3", and the time/ordinal/unit/version forms: `5pm`, `9am`, `5:30pm`,
-    `3rd`, `2nd`, `2FA`, `3D`, `8GB`, `7up`, `v2`, `5k`), then no `franco_span` and no Franco flag on a title; given
-    "Call Hassan 5pm" and "9am standup" and "5pm tomorrow", then they stay English (no span, no Franco rendering, no
-    D-065 title check, no «اكتب العنوان بالعربي» card), while "7assan 5pm" flags only `7assan` (1 of 2 tokens, a span by
-    the ≥ 50 % rule; the `5pm` token is guarded); given ≥ 20 digit-free Franco
-    sentences ("ana mesh fady bokra", "lazem nekallem el client"), then each is flagged; given a lone `el` (weak entry)
-    or a lone `B2B` (guarded out), then no span, and given the single token `7assan`, then a span (span rule: ≥ 2 Franco
-    tokens, or ≥ 50 % of a ≤ 3-token span, weak entries never alone).
-12. **Franco without LLM cleanup.** Given the typed Franco capture "lazem ab3at el invoice l 7assan bokra" with
+11. (M1) **Detector guard (03-ai Franco slice).** Given ≥ 30 English inputs with digit-letter tokens (`B2B`, `P2P`,
+    `e2e`, `4G`, `5G`, `H1`, SKU codes, "B2B invoice for Q3", and the time/ordinal/unit/version forms: `5pm`, `9am`,
+    `5:30pm`, `3rd`, `2nd`, `2FA`, `3D`, `8GB`, `7up`, `v2`, `5k`), then no `franco_span` and no Franco flag on a title;
+    given "Call Hassan 5pm" and "9am standup" and "5pm tomorrow", then they stay English (no span, no Franco rendering,
+    no D-065 title check, no «اكتب العنوان بالعربي» card), while "7assan 5pm" flags only `7assan` (1 of 2 tokens, a span
+    by the ≥ 50 % rule; the `5pm` token is guarded); given ≥ 20 digit-free Franco sentences ("ana mesh fady bokra",
+    "lazem nekallem el client"), then each is flagged; given a lone `el` (weak entry) or a lone `B2B` (guarded out),
+    then no span, and given the single token `7assan`, then a span (span rule: ≥ 2 Franco tokens, or ≥ 50 % of a ≤
+    3-token span, weak entries never alone).
+12. (M1) **Franco without LLM cleanup.** Given the typed Franco capture "lazem ab3at el invoice l 7assan bokra" with
     `text.cleanup` skipped (budget `greedy`, then `capped`), rejected by the meaning guard, and failed on every chain
     entry, then `text_clean` is Arabic-script (renderer, Behavior 2a), the extracted title is Arabic-script, and the
     filed task's original line shows the typed text; given a Franco token the renderer cannot resolve and that the
@@ -518,13 +518,13 @@ code-switching.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T2.2-01 | `core/text/normalizeArabic` pre-pass (digits, tatweel, harakat, NFC, punctuation) mirrored with the SQL normalizer; shared fixture table test | M | SPIKE-08 | M1 |
+| T2.2-01 | `core/text/normalizeArabic` pre-pass (digits, tatweel, harakat, NFC, punctuation) mirrored with the SQL normalizer; shared fixture table test | M | T3.5-30 | M1 |
 | T2.2-02 | Franco detector + lexicon in `packages/i18n` (Egyptian Franco list incl. digit-free forms, digit-letter rules, **English guard** = dictionary + glossary + alphanumeric list, **span rule** ≥ 2 tokens / ≥ 50 % of ≤ 3 tokens) with ≥ 150 unit cases incl. ≥ 30 alphanumeric/time/ordinal/unit no-flag cases and ≥ 20 digit-free Franco cases (03-ai §3.4, AC11); **English-form guard patterns** (clock times, ordinals, units, `\d[dD]`, `2FA`, versions, currency) and the digit-letter suffix rule; exported for the D-065 title check | M | T2.2-01 | M1 |
 | T2.2-03 | Prompt `text.cleanup` v1 (fillers, self-corrections, glossary, Franco rendering) + synthetic fixtures | S | T0.9-92 | M1 |
 | T2.2-04 | `cleanup` stage in `packages/pipeline`: pre-pass (incl. Franco rendering, T2.2-12) → LLM (string-only `franco_spans`/`replacements` contract) → meaning guard → `core/text/alignOffsets` (03-ai §3.7 token alignment) → write `text_clean` + `offset_map` (map builder from T2.1-97); fused-variant path; cache; AC9 and AC12 fixtures (the Behavior 5a pure-query rule and AC10 are built in T3.5-16, which hooks into this stage) | M | T2.2-01, T2.2-03, T2.2-12, T2.1-01, T2.1-97 | M1 |
 | T2.2-05 | Meaning guard: fold (normalize, Franco, glossary) then diff; protected classes with `self_correction` same-class rule; morphological negation counter (free tokens, ما…ش circumfix regex + exception list, Franco); table tests (≥ 50 negated verbs, ≥ 20 look-alikes) | M | T2.2-01, T2.2-02, T2.2-12 | M1 |
 | T2.2-06 | Transcript edit flow (all clients): edit transcript → new version `provider='user'` → "re-understand" button sending `capture.reprocess {from_stage:'extract'}` | M | T2.1-09, T2.1-08 | M1 |
-| T2.2-07 | UI: Franco original-under-rendering display; glossary-normalized terms tooltip; ar/en strings | S | T2.1-09, F0.3 | M1 |
+| T2.2-07 | UI: Franco original-under-rendering display; glossary-normalized terms tooltip; ar/en strings | S | T2.1-09, T0.3-02 | M1 |
 | T2.2-08 | Integration + E2E tests (typed Franco capture on web/Android/desktop; failure fallback; Franco under `capped`/`greedy` cleanup, AC12) | S | T2.2-04 | M1 |
 | T2.2-09 | Eval: cleanup metrics (meaning-retention, filler recall, Franco rendering CER) added to the harness and CI smoke | S | T2.3-91 | M1 |
 | T2.2-10 | Docs: normalization rules reference (dev) + glossary help (user) | S | T2.2-04 | M1 |
@@ -684,43 +684,44 @@ calibration. Failure handling per Behavior 8.
   `external` parts and follow quarantine + ZDR. Until then images are stored without understanding (E1).
 
 **Acceptance criteria.**
-1. Given the golden set, field-level F1 meets the floors in `tools/evals/tasks/extract.items.yaml` and composite ≥
+1. (M1) Given the golden set, field-level F1 meets the floors in `tools/evals/tasks/extract.items.yaml` and composite ≥
    the seed baseline; `source_quote` locate-rate ≥ 0.97 on the multi-item slice (03-ai §5.3).
-2. Given a schema-invalid response twice, then the next model in the chain is used; given all fail (schema-invalid
+2. (M1) Given a schema-invalid response twice, then the next model in the chain is used; given all fail (schema-invalid
    after repair on every chain entry), then the capture is `failed` with `failure_stage='extracting'`, the transcript
    is kept and visible, Retry is offered, it is not in Inbox › Needs review, and no items are created.
-3. Given an extraction output referencing an unknown handle (`W9` not in the request), then the field is null with
+3. (M1) Given an extraction output referencing an unknown handle (`W9` not in the request), then the field is null with
    confidence 0 and no item is filed into a workspace the context did not offer.
-4. Given filing of 3 items, then exactly one `action_groups` row with ≥ 3 `action_log` rows exists, and Undo
+4. (M1) Given filing of 3 items, then exactly one `action_groups` row with ≥ 3 `action_log` rows exists, and Undo
    removes all 3.
-5. Given an external-provenance capture, then the LLM request contains the delimited block, no tools, is sent with
+5. (M1) Given an external-provenance capture, then the LLM request contains the delimited block, no tools, is sent with
    `provider.zdr: true` to a ZDR endpoint (D-027), and items have `provenance='external'`.
-6. Given a reprocess of an item whose `title` has an active `item_field_locks` row, then the title is unchanged and
+6. (M1) Given a reprocess of an item whose `title` has an active `item_field_locks` row, then the title is unchanged and
    a diff suggestion is created.
-7. Given "كلّم حسن الخميس وفكرني قبلها بساعة", then the filed task has `due_at` on Thursday and one `reminders` row
+7. (M1) Given "كلّم حسن الخميس وفكرني قبلها بساعة", then the filed task has `due_at` on Thursday and one `reminders` row
    with rule `relative_to_due`, `offset_min=60`, in the same action group.
-8. Given "مهم جدًا" and "لو فضيت" cues, then `items.priority` is 1 and 4 respectively, and the second task has
+8. (M1) Given "مهم جدًا" and "لو فضيت" cues, then `items.priority` is 1 and 4 respectively, and the second task has
    `status='someday'`.
-9. Given an external-provenance capture whose `extract.items` chain (incl. budget fallback) has no ZDR entry, then no
-   LLM request is sent, the capture is `failed` with `failure_code='E_NO_ZDR_PROVIDER'`, `failure_stage='extracting'`,
-   its transcript and audio are kept with Retry, and it does **not** appear in Inbox › Needs review.
-10. `exact` — Given 5 stored-injection fixtures mirroring the 03-ai §6.2 "stored injection" row (a forwarded message
-    earlier the same day, an external-sourced correction and an unconfirmed external-learned alias each trying to
-    steer a later owner note), then the context pack contains no external string outside a delimited block, an external
-    recent capture is rendered only as `C<n>|time|external|N items` (no title, also for an item the owner **accepted
-    without editing**; a title appears only after a hand edit clears `tainted_fields`), and no
-    field of the later item is taken from the external text (M1: integration test with recorded fixtures in T2.3-01;
-    the same 5 cases are the 03-ai §6.2 eval row owned by T3.4-93 (M1); from M2 they also cover T2.8-90 few-shot
-    retrieval). This is a safety floor (injection resistance) and is never waivable (D-106).
-11. Given typed Franco "lazem ab3at el invoice l 7assan" whose extractor output title is "lazem ab3at el invoice",
+9. (M1) Given an external-provenance capture whose `extract.items` chain (incl. budget fallback) has no ZDR entry, then
+   no LLM request is sent, the capture is `failed` with `failure_code='E_NO_ZDR_PROVIDER'`,
+   `failure_stage='extracting'`, its transcript and audio are kept with Retry, and it does **not** appear in Inbox ›
+   Needs review.
+10. (M1) `exact` — Given 5 stored-injection fixtures mirroring the 03-ai §6.2 "stored injection" row (a forwarded
+    message earlier the same day, an external-sourced correction and an unconfirmed external-learned alias each trying
+    to steer a later owner note), then the context pack contains no external string outside a delimited block, an
+    external recent capture is rendered only as `C<n>|time|external|N items` (no title, also for an item the owner
+    **accepted without editing**; a title appears only after a hand edit clears `tainted_fields`), and no field of the
+    later item is taken from the external text (M1: integration test with recorded fixtures in T2.3-01; the same 5 cases
+    are the 03-ai §6.2 eval row owned by T3.4-93 (M1); from M2 they also cover T2.8-90 few-shot retrieval). This is a
+    safety floor (injection resistance) and is never waivable (D-106).
+11. (M1) Given typed Franco "lazem ab3at el invoice l 7assan" whose extractor output title is "lazem ab3at el invoice",
     then one repair retry runs; given the retry also returns a Latin Franco title, then the title becomes the Arabic
     rendering of the `source_quote`; given an English title "Send the B2B invoice to Hassan" (no Franco span), then it
     is kept unchanged and no repair runs.
-12. Given a task "كلّم سلوى من البنك وفكرني بكرة بعد الضهر" where Salwa is new (D-050, item `needs_review`), then a
+12. (M1) Given a task "كلّم سلوى من البنك وفكرني بكرة بعد الضهر" where Salwa is new (D-050, item `needs_review`), then a
     `reminders` row for tomorrow after Dhuhr exists in the filing group, fires on time with the «لسه ما اتأكدتش»
     marker and a **راجع** action, and is removed if the item is rejected; given "فكرني الخميس الجاي" said on a
     Wednesday (ambiguous), then the row is at the earliest candidate and the notification asks which Thursday.
-13. Given a person with a sensitive fact (D-090) and no "AI may use this" opt-in, then no context pack for any task
+13. (M1) Given a person with a sensitive fact (D-090) and no "AI may use this" opt-in, then no context pack for any task
     contains the fact text; given the opt-in is on, then the fact may appear and the request is routed only to a ZDR
     endpoint (D-102).
 
@@ -745,12 +746,12 @@ T2.3-01 calls them), T3.4-92 (M2, brief/nudge output validators; not a dependenc
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T2.3-01 | Context-pack builder (`packages/pipeline/context`): handle assignment + handle → UUID map, workspaces/projects/goals/people/recent-capture/few-shot/time blocks, token budgets, stable ordering, PII exclusion, **provenance-aware slots wired here at M1 using the T3.4-93 filters** (03-ai §5.5: external recent captures metadata-only, external/mixed-sourced corrections excluded from few-shots, unconfirmed external-learned aliases excluded; unit test "no external string in a non-delimited slot"); 5 stored-injection fixtures (AC10) incl. the "accepted without edit" fixture asserting no title in the external recent-capture slot; `extract.items` slot limits of 03-ai §5.5 (≤ 20 projects, ≤ 10 goals, ≤ 30 people, k ≤ 3) with the **day-stable** preselection (recent activity, open-item count; never per transcript, no embeddings) and per-call slot-size logging (tokens per block, cached vs volatile) for the §8.5 re-baseline. Uses the M1 `T3.4-93` delimiting library and slot filters; no dependency on M2 `T3.4-92` (C-23) | M | T0.9-91, F4.1, F4.4, T3.4-93 | M1 |
+| T2.3-01 | Context-pack builder (`packages/pipeline/context`): handle assignment + handle → UUID map, workspaces/projects/goals/people/recent-capture/few-shot/time blocks, token budgets, stable ordering, PII exclusion, **provenance-aware slots wired here at M1 using the T3.4-93 filters** (03-ai §5.5: external recent captures metadata-only, external/mixed-sourced corrections excluded from few-shots, unconfirmed external-learned aliases excluded; unit test "no external string in a non-delimited slot"); 5 stored-injection fixtures (AC10) incl. the "accepted without edit" fixture asserting no title in the external recent-capture slot; `extract.items` slot limits of 03-ai §5.5 (≤ 20 projects, ≤ 10 goals, ≤ 30 people, k ≤ 3) with the **day-stable** preselection (recent activity, open-item count; never per transcript, no embeddings) and per-call slot-size logging (tokens per block, cached vs volatile) for the §8.5 re-baseline. Uses the M1 `T3.4-93` delimiting library and slot filters; no dependency on M2 `T3.4-92` (C-23) | M | T0.9-91, T4.1-08, T4.4-03, T3.4-93 | M1 |
 | T2.3-02 | Mappers from `ExtractResult` v2 (T2.3-92) to `extraction_items.proposed`/`resolved` and to `items`, `item_people` (02 role enum), `item_links`, `reminders` columns; `status_hint` and constraint overwrite application | S | T2.3-92 | M1 |
 | T2.3-03 | Egyptian content for prompt `extract.items` v4 (owned by T2.3-92): type/priority/promise/`remind` cues, synthetic few-shots, quarantine variant | M | T2.3-92 | M1 |
 | T2.3-04 | `extract` stage: call, repair retry, chain fallback, unknown-handle nulling, quote location via the T2.3-92 locator, **Franco title script check (Behavior 8a)**, `extractions`/`extraction_items` writes | M | T2.3-01, T2.3-03, T2.2-04 | M1 |
 | T2.3-05 | Quarantine mode: random-boundary delimiting (whole capture and per `role='external'` part), no-tools enforcement, provenance tagging, cap 20; ZDR-only routing for every LLM stage that sees external text (D-027, shares the T2.1-17 chain filter) | S | T2.3-04, T2.1-17 | M1 |
-| T2.3-06 | `file` stage: `core` commands (createItem, linkPeople, tag, link, **createReminder from `remind`**), one action group per capture, idempotency via `extraction_item_id`, `item_field_locks` read in-transaction with locked-field diff suggestions, constraint locks written, `filing_state` from F2.9; **reminder rows created for every `filing_state` incl. `needs_review`** (earliest candidate when the time is ambiguous; cancelled with the item on reject/undo; Behavior 6) | M | T2.3-04, T2.9-02, F0.5, T4.3-03 | M1 |
+| T2.3-06 | `file` stage: `core` commands (createItem, linkPeople, tag, link, **createReminder from `remind`**), one action group per capture, idempotency via `extraction_item_id`, `item_field_locks` read in-transaction with locked-field diff suggestions, constraint locks written, `filing_state` from F2.9; **reminder rows created for every `filing_state` incl. `needs_review`** (earliest candidate when the time is ambiguous; cancelled with the item on reject/undo; Behavior 6) | M | T2.3-04, T2.9-02, T0.5-03, T0.5-08, T4.3-03 | M1 |
 | T2.3-07 | Recent-capture linking (`C<n>` handles, ≤ 5 captures / 24 h; `links.follow_up_of` → `item_links`) | S | T2.3-06 | M1 |
 | T2.3-08 | Goal linking via project→goal inheritance + embedding similarity proposal | S | T2.3-06, F7.1, T3.5-02 | M3 |
 | T2.3-09 | Item detail UI provenance block (all clients): "from voice note 10:42", play source quote span (per `timing`; from 0:00 with a note when `none`), view transcript | S | T2.1-09 | M1 |
@@ -854,40 +855,42 @@ location only for future items. Ramadan dates unconfirmed → use computed dates
 next Friday Dhuhr+45. Hours spoken as "ستة إلا ربع" / "اتنين ونص" → 17:45 / 14:30 via the bare-hour rule.
 
 **Acceptance criteria.**
-1. ≥ 300 table tests in `core/time` covering every row above, each with fixed `now`, location and settings, pass on
+1. (M1) ≥ 300 table tests in `core/time` covering every row above, each with fixed `now`, location and settings, pass on
    Node and on Hermes (mobile test runner).
-2. Given "آخر الأسبوع" said Sunday 10:00 with default settings (all seven days workdays), then `due_date` = that
+2. (M1) Given "آخر الأسبوع" said Sunday 10:00 with default settings (all seven days workdays), then `due_date` = that
    Friday, precision `week`; given a workspace override of `work_days` excluding Friday, then the last included day.
-3. Given "الخميس الجاي" said on Wednesday, then the item has an `ambiguity` with two options and appears in the
+3. (M1) Given "الخميس الجاي" said on Wednesday, then the item has an `ambiguity` with two options and appears in the
    Inbox › Needs review at every `filing_autonomy` level (F2.9 Behavior 4: date ambiguity always asks).
-4. Given "بعد الضهر" on a date where Dhuhr is 11:58 in Cairo, then `due_at` is 12:28 local (±0) and the chip shows
+4. (M1) Given "بعد الضهر" on a date where Dhuhr is 11:58 in Cairo, then `due_at` is 12:28 local (±0) and the chip shows
    "بعد الضهر".
-5. Given a capture recorded before Fajr saying "بكرة", then the date equals the calendar date of recording and the
+5. (M1) Given a capture recorded before Fajr saying "بكرة", then the date equals the calendar date of recording and the
    explanation mentions the rollover.
-5a. Given "لازم أخلص ده النهارده" recorded Wed 01:30 with Fajr at 04:50 and `day_rollover='fajr'`, then `due_at` is
+5a. (M1) Given "لازم أخلص ده النهارده" recorded Wed 01:30 with Fajr at 04:50 and `day_rollover='fajr'`, then `due_at` is
    Wed 04:50 local (not Tue 23:59, not in the past), precision `day`, `rollover_applied=true` and the explanation
    names the rollover; with `day_rollover='midnight'`, `due_date` is Wed.
-6. `floor (M1, statistical, waivable per D-106)` — date accuracy ≥ 0.90 on the pessimistic one-sided 95 % bound (06 §3.1) on the **≥ 150-phrase text
-   date slice**, end to end text → `extract.items` → `extract.datetime` triggers → resolver (03-ai §6.2 "Dates, text",
-   T2.4-13). The 40-sample audio date slice is **reported** alongside at M1 (report-only, N too small to gate); from M3
-   the same floor also gates on the ≥ 100-sample audio date slice (03-ai §6.4).
-7. Property test: for 10,000 random instants across Egypt DST transitions, resolved instants round-trip to the
+6. (M1) `floor, statistical, waivable per D-106` — date accuracy ≥ 0.90 on the pessimistic one-sided 95 % bound (06
+   §3.1) on the **≥ 150-phrase text date slice**, end to end text → `extract.items` → `extract.datetime` triggers →
+   resolver (03-ai §6.2 "Dates, text", T2.4-13). The 40-sample audio date slice is **reported** alongside at M1
+   (report-only, N too small to gate).
+7. (M1) Property test: for 10,000 random instants across Egypt DST transitions, resolved instants round-trip to the
    intended local wall time.
-8. Given `extract.items` returns `raw="قبل المغرب"` with `part_of_day=null` and `confidence.when=0.95`, then
+8. (M1) Given `extract.items` returns `raw="قبل المغرب"` with `part_of_day=null` and `confidence.when=0.95`, then
    `extract.datetime` runs (lexicon coverage miss); given a fully populated, resolvable spec with
    `confidence.when=0.3`, then it does not run.
-9. Given a `ramadan` `calendar_overrides` row shifted by the owner to start one day later than the computed date,
+9. (M1) Given a `ramadan` `calendar_overrides` row shifted by the owner to start one day later than the computed date,
    then "أول يوم رمضان" resolves to the shifted date, with `religious_features_enabled` both true and false.
-10. Every rule row `R01…R21` has a fixture in `f2_4_rows.json` (T2.4-90 doc-lint green).
-11. Given default settings on a fresh tenant, then `time_prefs.week_start` is Saturday and `day_rollover` is `fajr`
+10. (M1) Every rule row `R01…R21` has a fixture in `f2_4_rows.json` (T2.4-90 doc-lint green).
+11. (M1) Given default settings on a fresh tenant, then `time_prefs.week_start` is Saturday and `day_rollover` is `fajr`
     (D-036, D-037), `work_days` is all seven days and `work_hours` is 09:00–21:00 (D-097); "الأسبوع الجاي" said on a
     Tuesday yields next week's Friday (D-098); R05 "آخر النهار" resolves to 21:00.
-12. Given a curated `public_holiday` row for "شم النسيم" and an owner-confirmed move of another holiday by decree,
+12. (M1) Given a curated `public_holiday` row for "شم النسيم" and an owner-confirmed move of another holiday by decree,
     then "بعد شم النسيم" resolves to the next day and the moved holiday resolves to its confirmed date (D-041).
-13. Given a workspace whose `work_hours` override is 10:00–18:00, then R05 for items filed there resolves to 18:00
+13. (M1) Given a workspace whose `work_hours` override is 10:00–18:00, then R05 for items filed there resolves to 18:00
     while the tenant default stays 21:00 (D-097).
-14. Given the date picker on an iPad and an Android tablet, then it opens as an RTL-mirrored popover with quick chips
-    and the week starting on `week_start` (D-100).
+14. (M1) Given the date picker on an iPad and an Android tablet, then it opens as an RTL-mirrored popover with quick
+    chips and the week starting on `week_start` (D-100).
+15. (M3) Given the ≥ 100-sample audio date slice (03-ai §6.4), then the AC6 floor (date accuracy ≥ 0.90 on the
+    pessimistic one-sided 95 % bound) also gates on it.
 
 **Tests.** Unit: table tests (> 300), property tests (DST, month ends, Hijri), lexicon coverage; Hermes run of the
 same suite. Integration: extract → resolve → file with recorded fixtures. E2E: date chip display/edit in ar/en on all
@@ -908,17 +911,17 @@ holidays by D-041.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T2.4-01 | `WhenSpec` zod type in `core` + resolver skeleton with injected clock/context and tz library choice (verify Hermes `Intl`/tz support) | M | SPIKE-09 | M1 |
+| T2.4-01 | `WhenSpec` zod type in `core` + resolver skeleton with injected clock/context and tz library choice (verify Hermes `Intl`/tz support) | M | T5.6-11 | M1 |
 | T2.4-02 | Relative day/week/month rules (rollover, week_start, last workday per effective `work_days`, "الأسبوع الجاي" = Friday D-098, before/until, ranges) | M | T2.4-01 | M1 |
-| T2.4-03 | Prayer-anchored parts of day via `core/time/prayer.ts` (`adhan` Egyptian method), Ramadan-specific phrases | M | T2.4-01, SPIKE-09 | M1 |
+| T2.4-03 | Prayer-anchored parts of day via `core/time/prayer.ts` (`adhan` Egyptian method), Ramadan-specific phrases | M | T2.4-01, T5.6-11 | M1 |
 | T2.4-04 | Bare-hour and spoken-time parsing ("ستة إلا ربع", "اتنين ونص"), waking-window policy, ambiguity output | S | T2.4-01 | M1 |
-| T2.4-05 | Hijri events (Eids, Ramadan, العشر الأواخر) and Egyptian public holidays (R21, D-041: curated `public_holiday` rows, owner-confirmed decree moves win) read through `core/calendar` from `calendar_overrides` (computed-only stub + curated list until T7.2-01; owner-shifted rows win) | M | T2.4-01, SPIKE-09 | M1 |
+| T2.4-05 | Hijri events (Eids, Ramadan, العشر الأواخر) and Egyptian public holidays (R21, D-041: curated `public_holiday` rows, owner-confirmed decree moves win) read through `core/calendar` from `calendar_overrides` (computed-only stub + curated list until T7.2-01; owner-shifted rows win) | M | T2.4-01, T5.6-11 | M1 |
 | T2.4-06 | Recurrence → RRULE (weekly, monthly, prayer-anchored), evaluated in user zone | S | T2.4-02 | M1 |
 | T2.4-07 | Egyptian date lexicon in `packages/i18n` (Arabic, code-switched, Franco forms) + explanation templates ar/en | S | T2.4-01 | M1 |
 | T2.4-08 | Table tests (≥ 300, each tagged with its rule id `R01…R21`) + DST/Hijri property tests; run on Node and Hermes in CI | M | T2.4-02…T2.4-06 | M1 |
 | T2.4-09 | `extract.datetime` prompt v1 + re-parse path in the extract stage, invoked by the T2.4-90 deterministic triggers (never by `confidence.when`) | S | T2.3-04, T2.4-90 | M1 |
-| T2.4-10 | Settings UI (all clients) for the F2.4 fields of the `time_prefs` group (02 §2.14.2), written with `settings.update {group:'time_prefs', patch}`; no new columns; defaults `week_start` Saturday (D-036), `day_rollover` `fajr` (D-037), `work_days` all seven days and `work_hours` 09:00–21:00 with per-workspace overrides (D-097; the onboarding step that asks for them is owned by E0/E4, this task provides the shared control); MSA labels (D-061) | S | F0.9, T0.5-17 | M1 |
-| T2.4-11 | Date chip + RTL date-time picker with Egyptian quick chips and Hijri secondary line (all clients) | M | F0.2, F0.3 | M1 |
+| T2.4-10 | Settings UI (all clients) for the F2.4 fields of the `time_prefs` group (02 §2.14.2), written with `settings.update {group:'time_prefs', patch}`; no new columns; defaults `week_start` Saturday (D-036), `day_rollover` `fajr` (D-037), `work_days` all seven days and `work_hours` 09:00–21:00 with per-workspace overrides (D-097; the onboarding step that asks for them is owned by E0/E4, this task provides the shared control); MSA labels (D-061) | S | T0.9-01, T0.9-02, T0.5-17 | M1 |
+| T2.4-11 | Date chip + RTL date-time picker with Egyptian quick chips and Hijri secondary line (all clients) | M | T0.2-08, T0.3-05 | M1 |
 | T2.4-12 | E2E: date chip display/edit ar/en on iOS, Android, web, desktop | S | T2.4-11 | M1 |
 | T2.4-13 | Eval: dates-text slice (≥ 150 phrases from the §5.4.2 fixtures, resolved-instant accuracy on the pessimistic bound, clarification-when-expected) gating AC6 at M1; audio date slice (T2.1-95) reported, gating from M3 at N ≥ 100 | S | T2.3-91 | M1 |
 | T2.4-14 | Docs: "Egyptian time expressions" reference table (dev + user help, ar/en) | S | T2.4-08 | M1 |
@@ -979,15 +982,15 @@ is flagged for review ("كلام كتير — راجع"). Two items with identic
 Embeddings lag (not yet computed) → trigram only.
 
 **Acceptance criteria.**
-1. On the multi-item eval slice, item-count accuracy ≥ 0.85 with over-split and under-split rates reported
+1. (M1) On the multi-item eval slice, item-count accuracy ≥ 0.85 with over-split and under-split rates reported
    separately and each ≤ 0.10.
-2. Given "اشتري لبن وعيش وجبنة", then one task with a 3-line checklist body.
-3. Given an existing open item "كلّم حسن عن الفاتورة" and a new capture "افكرني أكلم حسن على الفاتورة", then a merge
-   proposal is shown and no second open item exists unless the user rejects the merge.
-4. Given a topic header for workspace A followed by 3 items, then all 3 are proposed in A.
-5. Split/merge actions on the result card each create one undoable action group.
-6. Given an iPad and an Android tablet, then the result card renders as a side panel with the same actions, RTL-mirrored,
-   and split/merge/undo work identically (D-100).
+2. (M1) Given "اشتري لبن وعيش وجبنة", then one task with a 3-line checklist body.
+3. (M1) Given an existing open item "كلّم حسن عن الفاتورة" and a new capture "افكرني أكلم حسن على الفاتورة", then a
+   merge proposal is shown and no second open item exists unless the user rejects the merge.
+4. (M1) Given a topic header for workspace A followed by 3 items, then all 3 are proposed in A.
+5. (M1) Split/merge actions on the result card each create one undoable action group.
+6. (M1) Given an iPad and an Android tablet, then the result card renders as a side panel with the same actions,
+   RTL-mirrored, and split/merge/undo work identically (D-100).
 
 **Tests.** Unit: duplicate matcher thresholds, segmenter, overlap trim/flag on located quote offsets. Integration: multi-item
 fixtures through extract/route/file. E2E: capture result card split/merge/remove on iOS, Android, iPad, Android tablet, web, desktop.
@@ -1004,10 +1007,10 @@ Eval: splitting metrics (item-count, over/under-split).
 |---|---|---|---|---|
 | T2.5-01 | Splitting rules + context carry-over in the `extract.items` prompt; segmenter for long texts with shared context | M | T2.3-03 | M1 |
 | T2.5-02 | Overlap handling on located `source_quote` offsets (trim / flag for split review) and checklist-body formatter (Markdown, RTL-safe) | S | T2.3-02, T2.3-92 | M1 |
-| T2.5-03 | Duplicate matcher (trigram now, embeddings when available) producing `merged` proposals | M | T2.3-04, SPIKE-08 | M1 |
+| T2.5-03 | Duplicate matcher (trigram now, embeddings when available) producing `merged` proposals | M | T2.3-04, T3.5-30 | M1 |
 | T2.5-04 | Embedding-based duplicate signal | S | T2.5-03, T3.5-02 | M2 |
-| T2.5-05 | Capture result card UI (all clients): per-item edit/move/remove/undo, split-by-span, merge, workspace colors, RTL; query-intent variant (افتح البحث / مش سؤال — سجّلها); conditional اسأل دوّن chip (question/command captures only) and overflow "اسأل عن ده" from M2 via T3.1-10 | L | T2.3-06, F0.2 | M1 |
-| T2.5-06 | `core` commands `splitItem`, `mergeItems` with inverses (undoable) + Repo contract tests | M | F0.5 | M1 |
+| T2.5-05 | Capture result card UI (all clients): per-item edit/move/remove/undo, split-by-span, merge, workspace colors, RTL; query-intent variant (افتح البحث / مش سؤال — سجّلها); conditional اسأل دوّن chip (question/command captures only) and overflow "اسأل عن ده" from M2 via T3.1-10 | L | T2.3-06, T0.2-07 | M1 |
+| T2.5-06 | `core` commands `splitItem`, `mergeItems` with inverses (undoable) + Repo contract tests | M | T0.5-03, T0.5-08 | M1 |
 | T2.5-07 | i18n strings and accessibility labels for the result card (ar/en, screen reader order) | S | T2.5-05 | M1 |
 | T2.5-08 | Integration + E2E tests (multi-item fixtures; card actions on phones, web and desktop; tablets in T2.5-11) | M | T2.5-05, T2.5-06 | M1 |
 | T2.5-09 | Eval: splitting metrics in harness and CI | S | T2.3-91 | M1 |
@@ -1082,20 +1085,20 @@ keyterm entries and correction-sourced aliases pointing to the person and exclud
 generation and keyterms, so the person is not re-learned from old text.
 
 **Acceptance criteria.**
-1. Workspace top-1 accuracy on the golden set ≥ the 03-ai floor; LLM tie-break invoked on ≤ 25 % of items (cost).
-2. Given alias "الواد حسن" → person P1 (weight high) and "أستاذ حسن" → P2, then each phrasing links the correct
+1. (M1) Workspace top-1 accuracy on the golden set ≥ the 03-ai floor; LLM tie-break invoked on ≤ 25 % of items (cost).
+2. (M1) Given alias "الواد حسن" → person P1 (weight high) and "أستاذ حسن" → P2, then each phrasing links the correct
    person in 100 % of the fixture cases.
-3. Given an unknown name, then a new-person proposal appears and no `people` row is created until accepted, at
+3. (M1) Given an unknown name, then a new-person proposal appears and no `people` row is created until accepted, at
    every `filing_autonomy` level including `autonomous` (D-050); choosing "ده نفس…" merges into the picked person and
    adds the mention as an alias.
-4. Given creation of person "حسن", then aliases include Latin and Franco variants.
-5. Given a note with strong restaurant vocabulary recorded with Personal as hint, then it routes to the restaurant
+4. (M1) Given creation of person "حسن", then aliases include Latin and Franco variants.
+5. (M1) Given a note with strong restaurant vocabulary recorded with Personal as hint, then it routes to the restaurant
    and the explanation lists the vocabulary hit.
-6. Given an erased person (D-053), then no alias, keyterm or routing signal refers to them, and a new capture that
+6. (M4) Given an erased person (D-053), then no alias, keyterm or routing signal refers to them, and a new capture that
    mentions the redacted name produces a new-person proposal, not a link to the erased row.
-7. Given an alias first learned from a forwarded (external) capture and not yet confirmed, then it is absent from the
-   next capture's keyterms, context pack and routing signals; after the owner confirms it in the vocabulary editor it
-   is used (03-ai §3.4).
+7. (M1) Given an alias first learned from a forwarded (external) capture and not yet confirmed, then it is absent from
+   the next capture's keyterms, context pack and routing signals; after the owner confirms it in the vocabulary editor
+   it is used (03-ai §3.4).
 
 **Tests.** Unit: scorer (table tests), title/prefix normalization, transliteration variant generator, tie logic.
 Integration: route stage on seeded tenant fixture with 4 workspaces and 2 "Hassan"s; LLM tie-break with recorded
@@ -1112,19 +1115,19 @@ abstain correctness).
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T2.6-01 | Mention normalizer (titles, vocatives, ال, Franco/Latin folding) in `core/text` | S | T2.2-01, T2.2-02 | M1 |
-| T2.6-02 | Alias variant generator (transliteration table + nickname lexicon) and hooks on person/workspace/project create/rename; alias `provenance` + `confirmed_at` recording, exclusion of unconfirmed external aliases from keyterms/context/routing, confirm action in the vocabulary editor | M | T2.6-01, F4.4 | M1 |
+| T2.6-02 | Alias variant generator (transliteration table + nickname lexicon) and hooks on person/workspace/project create/rename; alias `provenance` + `confirmed_at` recording, exclusion of unconfirmed external aliases from keyterms/context/routing, confirm action in the vocabulary editor | M | T2.6-01, T4.4-03 | M1 |
 | T2.6-03 | Scorer `core/routing/score.ts` (alias, vocab, person-workspace, hint, model proposal, theme-day prior) with table tests | M | T2.6-01 | M1 |
 | T2.6-04 | `route` stage: exact → trigram → (embeddings) → `route.workspace` tie-break; structured explanation; `resolved` writes | M | T2.6-03, T2.3-04 | M1 |
 | T2.6-05 | People resolution incl. same-name disambiguation and new-person proposals | M | T2.6-04 | M1 |
 | T2.6-06 | Embedding signals for workspace/project/goal descriptors | S | T2.6-04, T3.5-02 | M2 |
 | T2.6-07 | Prompt `route.workspace` v1 + recorded fixtures | S | T0.9-92 | M1 |
-| T2.6-08 | Workspace vocabulary & alias editor UI (all clients; script tags, learned badge, RTL) | M | F4.1, F0.2 | M1 |
-| T2.6-09 | Active-workspace hint TTL on device (2 h setting) + `workspace_hint_id` on captures from all capture surfaces | S | F4.1, F1.1 | M1 |
+| T2.6-08 | Workspace vocabulary & alias editor UI (all clients; script tags, learned badge, RTL) | M | T4.1-03, T4.1-05, T0.2-07 | M1 |
+| T2.6-09 | Active-workspace hint TTL on device (2 h setting) + `workspace_hint_id` on captures from all capture surfaces | S | T4.1-04, T4.1-07, T1.1-06 | M1 |
 | T2.6-10 | Integration tests (two-Hassan fixture, archived hint, Franco alias) | M | T2.6-05 | M1 |
 | T2.6-11 | E2E: vocabulary edit → next capture routed accordingly (iOS, Android, web, desktop) | S | T2.6-08 | M1 |
 | T2.6-12 | Eval: routing metrics + LLM-invocation rate tracked | S | T2.3-91 | M1 |
 | T2.6-13 | Docs: routing signals reference (dev) + "teach Dawwen your businesses" help (user) | S | T2.6-04 | M1 |
-| T2.6-14 | New-person confirmation card (D-050: create / merge with top-3 similar, all autonomy levels) + "من الأسماء" single-contact picker hand-off (D-051, uses the F4.4 picker) | S | T2.6-05, T2.9-05, F4.4 | M1 |
+| T2.6-14 | New-person confirmation card (D-050: create / merge with top-3 similar, all autonomy levels) + "من الأسماء" single-contact picker hand-off (D-051, uses the F4.4 picker) | S | T2.6-05, T2.9-05, T4.4-03 | M1 |
 | T2.6-15 | Person-erasure hooks (D-053, 02 §9.6(c)): drop keyterm entries and correction-sourced aliases of the erased person; the 02 §9.6(c) placeholder token excluded from alias generation/keyterms; integration test with the `person.erase` job (T0.10-13) | S | T2.6-02, T2.8-02, T0.10-13 | M4 |
 | T2.6-16 | Tablet layout for the vocabulary/alias editor (D-100): two-pane (workspace list + terms) on iPad/Android tablets; E2E extends T2.6-11 on tablet simulators | S | T2.6-08, T2.6-11 | M1 |
 
@@ -1272,45 +1275,45 @@ finishes; until then it is in the Processing segment proper. A tampered or stale
 synced row has no effect: neither the client nor the server executes it.
 
 **Acceptance criteria.**
-1. Every auto-filed item has a non-empty explanation in ar and en citing at least one signal.
-2. Given a filed capture with 3 items, when Undo (discard, the default) is tapped on the notification, then all 3
+1. (M1) Every auto-filed item has a non-empty explanation in ar and en citing at least one signal.
+2. (M1) Given a filed capture with 3 items, when Undo (discard, the default) is tapped on the notification, then all 3
    items are soft-deleted and listed in Recently deleted, one new action group with `undo_group_id` exists, the
    capture is still `filed` with its audio and transcript, is **not** in Inbox › Needs review and shows "اترجعت" in
    "اتسجّل مؤخراً"; **إعادة** restores the 3 items. When "تراجع وأعيد التصنيف" is chosen instead, exactly one
    `capture.returnToReview` command is uploaded, the items are reverted and the capture is `needs_review` in the
    Inbox › Needs review with a `capture_requests` row.
-2a. Given 3 `app_voice` captures filed within 10 minutes with the app in the background, then exactly one OS
-    notification exists, created by the first and updated in place by the next two, its body naming the workspaces
-    and item titles (D-043 full content); given the app in the foreground, then the toast is shown, no OS banner
-    appears, and the entry is in the notification list; given `push_previews='minimal'`, then the body has counts
-    only. Given 1 WhatsApp capture whose in-chat ack was sent, then no push exists (F9.4 replies in WhatsApp). Given 1 WhatsApp
+2a. (M1) Given 3 `app_voice` captures filed within 10 minutes with the app in the background, then exactly one OS
+    notification exists, created by the first and updated in place by the next two, its body naming the workspaces and
+    item titles (D-043 full content); given the app in the foreground, then the toast is shown, no OS banner appears,
+    and the entry is in the notification list; given `push_previews='minimal'`, then the body has counts only. Given 1
+    WhatsApp capture whose in-chat ack was sent, then no push exists (F9.4 replies in WhatsApp). Given 1 WhatsApp
     capture whose in-chat ack is off or fails, then the D-044 confirmation push is sent as for an app capture (D-115).
-2b. Given `religious_features_enabled=true` and a `widget` capture filed 5 min after Dhuhr, then its confirmation
+2b. (M1) Given `religious_features_enabled=true` and a `widget` capture filed 5 min after Dhuhr, then its confirmation
     push is delivered immediately and silently (passive, no sound); given the switch off, it is delivered with the
     normal sound; given quiet hours, it is delivered silently. In no case is a confirmation push held or dropped.
-2c. Given 30 captures spread over one day, then every capture is visible in a confirmation notification, after the
-    first 3 individual confirmations the later confirmations update one "N more saved" notification in place (or show silently in-app
-    once the alerting budget is full), the day's brief and close-the-day pushes are still delivered, and none is
-    blocked by `system_push_max_per_day` (D-044, D-077, F4.3 AC13).
-2e. Given a confirmation whose body interpolates a Latin workspace name, an English item title and a time, then every
-    interpolated variable is wrapped in FSI…PDI in the push payload (snapshot, ar and en, `full` and `minimal`).
-2d. Given a capture recorded on phone A with phone B also signed in, then only phone A receives the confirmation push
-    and phone B lists it in Notifications only; given a reminder and a nudge, then both phones receive them and
+2c. (M1) Given 30 captures spread over one day, then every capture is visible in a confirmation notification, after the
+    first 3 individual confirmations the later confirmations update one "N more saved" notification in place (or show
+    silently in-app once the alerting budget is full), the day's brief and close-the-day pushes are still delivered, and
+    none is blocked by `system_push_max_per_day` (D-044, D-077, F4.3 AC13).
+2e. (M1) Given a confirmation whose body interpolates a Latin workspace name, an English item title and a time, then
+    every interpolated variable is wrapped in FSI…PDI in the push payload (snapshot, ar and en, `full` and `minimal`).
+2d. (M1) Given a capture recorded on phone A with phone B also signed in, then only phone A receives the confirmation
+    push and phone B lists it in Notifications only; given a reminder and a nudge, then both phones receive them and
     dismissing on A clears B (D-078).
-3. Given the device is offline, when Undo is tapped in the app, then items disappear locally, the only uploaded
+3. (M1) Given the device is offline, when Undo is tapped in the app, then items disappear locally, the only uploaded
    command is `actions.undo {group_id}` (no row ops), and after sync the server-derived undo group exists.
-4. Given an edited title, when Undo runs, then the title remains and the user sees the partial-undo message.
-5. Explanation sheet, result toast and "اتسجّل مؤخراً" pass screen-reader checks in ar and en
+4. (M1) Given an edited title, when Undo runs, then the title remains and the user sees the partial-undo message.
+5. (M1) Explanation sheet, result toast and "اتسجّل مؤخراً" pass screen-reader checks in ar and en
    (VoiceOver/TalkBack/axe); with a screen reader on, the toast stays until dismissed and its announcement is spoken
    once.
-5a. Given 5 `app_voice` captures filed with the app in the foreground (toasts shown), then the Inbox tab badge and the
-    app-icon badge are unchanged from before the captures, and the 5 confirmations are listed as read in the
-    Notifications segment; given 5 background captures whose pushes were never opened, then the badge is still
-    unchanged (only Needs review rows and failed captures raise it).
-6. Given an `app_voice` capture filed 3 h ago whose toast has closed, then "اتسجّل مؤخراً" shows each item's
+5a. (M1) Given 5 `app_voice` captures filed with the app in the foreground (toasts shown), then the Inbox tab badge and
+    the app-icon badge are unchanged from before the captures, and the 5 confirmations are listed as read in the
+    Notifications segment; given 5 background captures whose pushes were never opened, then the badge is still unchanged
+    (only Needs review rows and failed captures raise it).
+6. (M1) Given an `app_voice` capture filed 3 h ago whose toast has closed, then "اتسجّل مؤخراً" shows each item's
    workspace and project with working **انقل** and **تراجع**, also offline; 25 h later the row is gone from the list
    and the group is still in the activity log.
-7. Given a synced `action_log` row whose `inverse` was altered (e.g. to a different item id), when Undo runs online
+7. (M1) Given a synced `action_log` row whose `inverse` was altered (e.g. to a different item id), when Undo runs online
    or offline, then the outcome is identical to the unaltered case.
 
 **Tests.** Unit: explanation composer (signal → sentence templates ar/en, plural rules via ICU), client optimistic
@@ -1334,10 +1337,10 @@ segment, T4.7-03), F0.5 (Recently deleted, T0.5-11), SPIKE-10.
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T2.7-01 | Explanation composer (`core/explain`): structured signals → ICU templates ar/en; stored at filing | M | T2.6-04, T2.4-07 | M1 |
-| T2.7-02 | `notify` stage (FSI/PDI isolation of every interpolated variable in push title/body + snapshot test on mixed Arabic/Latin strings): per-capture confirmation push for every capture (D-044; WhatsApp captures excepted only while the in-chat ack succeeds, with the D-115 fallback to the normal confirmation push when the ack is off or fails; spoken car-mode results excepted), full content by default with `push_previews='minimal'` honoured (D-043), foreground → toast, 10-min silent in-place batching, D-077 heavy-day collapse into one "N more saved" notification after `capture_confirm_individual_max` via the F3.7 policy function (reminders and rituals always reserved), capturing-device-only delivery (D-078), never held: silent delivery in quiet hours and in prayer windows only when `religious_features_enabled` (D-038), outside `system_push_max_per_day`, off when `capture_confirm_push=false`; Undo (discard) / Review actions | M | T2.3-06, F4.3 | M1 |
+| T2.7-02 | `notify` stage (FSI/PDI isolation of every interpolated variable in push title/body + snapshot test on mixed Arabic/Latin strings): per-capture confirmation push for every capture (D-044; WhatsApp captures excepted only while the in-chat ack succeeds, with the D-115 fallback to the normal confirmation push when the ack is off or fails; spoken car-mode results excepted), full content by default with `push_previews='minimal'` honoured (D-043), foreground → toast, 10-min silent in-place batching, D-077 heavy-day collapse into one "N more saved" notification after `capture_confirm_individual_max` via the F3.7 policy function (reminders and rituals always reserved), capturing-device-only delivery (D-078), never held: silent delivery in quiet hours and in prayer windows only when `religious_features_enabled` (D-038), outside `system_push_max_per_day`, off when `capture_confirm_push=false`; Undo (discard) / Review actions | M | T2.3-06, T4.3-01, T4.3-06, T4.3-18 | M1 |
 | T2.7-03 | Per-item undo via `actions.undo {group_id, entity_ids}` (02 §3.4 rule 13, merged): client command, optimistic local derive for the listed entities only, result-card/"ليه؟"/"اتسجّل مؤخراً" per-item تراجع | S | T3.4-01 | M1 |
-| T2.7-04 | "ليه؟" sheet + inline quick fixes (all clients), accessibility labels | M | T2.7-01, F0.2 | M1 |
-| T2.7-05 | Notification action Undo on iOS/Android: `actions.undo` via `POST /v1/commands` from a headless task, or open-to-confirm per SPIKE-10 | M | T2.7-02, SPIKE-10 | M1 |
+| T2.7-04 | "ليه؟" sheet + inline quick fixes (all clients), accessibility labels | M | T2.7-01, T0.2-06 | M1 |
+| T2.7-05 | Notification action Undo on iOS/Android: `actions.undo` via `POST /v1/commands` from a headless task, or open-to-confirm per SPIKE-10 | M | T2.7-02, T4.3-20 | M1 |
 | T2.7-06 | Desktop (Tauri) notification Undo / click-through | S | T2.7-02, F1.8 | M5 |
 | T2.7-07 | Whole-capture undo outcomes on the client: discard = `actions.undo {group_id}` (items → Recently deleted, capture kept as "اترجعت", redo), re-file = `capture.returnToReview {capture_id}` (→ `needs_review`, re-file from Inbox › Needs review); optimistic local undo from `local_action_log` deriving inverses from `before/after` only | M | T2.7-03, T2.9-05, T0.5-11, T3.4-01 | M1 |
 | T2.7-08 | i18n/RTL review of explanation templates (plurals, numerals, bidi of quoted English terms; gendered second-person forms from `address_gender` with neutral fallback when unset, D-101) | S | T2.7-01 | M1 |
@@ -1418,16 +1421,16 @@ Person erased (D-053) → corrections whose `ai_value`/`user_value` is that pers
 `context_snippet` is redacted in the remaining rows; few-shot retrieval never returns the erased name.
 
 **Acceptance criteria.**
-1. Given an AI-filed item, when the user changes its workspace, then one `corrections` row exists (also when the
+1. (M1) Given an AI-filed item, when the user changes its workspace, then one `corrections` row exists (also when the
    edit is made offline and synced later).
-2. Given two workspace corrections for the alias "الكراتين" → W3, then the next capture containing "الكراتين" routes
-   to W3 with higher confidence than before (integration fixture).
-3. Given three consistent corrections, then exactly one rule proposal notification is created, and nothing is added
+2. (M1) Given two workspace corrections for the alias "الكراتين" → W3, then the next capture containing "الكراتين"
+   routes to W3 with higher confidence than before (integration fixture).
+3. (M2) Given three consistent corrections, then exactly one rule proposal notification is created, and nothing is added
    to vocabulary until accepted.
-4. Given "forget this workspace's learning", then corrections and correction-sourced aliases for that workspace
+4. (M2) Given "forget this workspace's learning", then corrections and correction-sourced aliases for that workspace
    are gone and routing falls back to baseline, and the action is undoable.
-5. Corrections-per-100-items metric is visible on the observability dashboard.
-6. `(M1, gate)` Given the gate fixture — 12 working days plus one non-work day (fixture overrides `work_days` to
+5. (M1) Corrections-per-100-items metric is visible on the observability dashboard.
+6. (M1) `gate` Given the gate fixture — 12 working days plus one non-work day (fixture overrides `work_days` to
    exclude it, since every day is a workday by default, D-097) and one curated holiday inside the window, a working day with zero auto-filed items (denominator 0), an item with 3 corrected fields (workspace,
    type, date), a correction at 49 h (excluded), a title-only correction (excluded), a Needs-review item (excluded)
    and an item in a synthetic tenant (excluded) — when the gate is computed, then the per-day denominators,
@@ -1451,7 +1454,7 @@ T7.2-02, `tenants.synthetic` (T0.4-02).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T2.8-01 | `core` correction hook (field filter, 7-day window, revert-within-1-min, offline) + Repo contract tests | M | F0.5, T2.3-06 | M1 |
+| T2.8-01 | `core` correction hook (field filter, 7-day window, revert-within-1-min, offline) + Repo contract tests | M | T0.5-03, T0.5-08, T2.3-06 | M1 |
 | T2.8-02 | Server alias reinforcement/decay on correction (bounded weights, half-life) | M | T2.8-01, T2.6-03 | M1 |
 | T2.8-03 | Review-inbox rejections and undo-then-refile emit corrections | S | T2.8-01, T2.9-05 | M1 |
 | T2.8-04 | Rule-proposal notification + accept/ignore flow (consumes T2.8-90 miner output) | S | T2.8-90 | M2 |
@@ -1570,31 +1573,32 @@ weekly review (F6.1) surfaces them. Calibration curve not yet fitted (M1 start) 
 → new question card, old answer kept until accepted.
 
 **Acceptance criteria.**
-1. Given a proposal with all key fields ≥ 0.80 on `balanced`, then it is filed `auto_filed` without a question.
-1a. Given a fresh tenant, then `filing_autonomy='cautious'` (D-032). Given 13 days and 150 filed captures, or 20 days
-    and 90 filed captures, then no suggestion exists; given 14 days and 100 filed captures, then exactly one
-    suggestion card + notification appears; after any answer or dismissal no further suggestion is ever created, and
-    the level changes only if the owner accepted.
-2. Given "الخميس الجاي" on a Wednesday, then a question card with two date options appears and choosing one files
+1. (M1) Given a proposal with all key fields ≥ 0.80 on `balanced`, then it is filed `auto_filed` without a question.
+1a. (M1) Given a fresh tenant, then `filing_autonomy='cautious'` (D-032). Given 13 days and 150 filed captures, or 20
+    days and 90 filed captures, then no suggestion exists; given 14 days and 100 filed captures, then exactly one
+    suggestion card + notification appears; after any answer or dismissal no further suggestion is ever created, and the
+    level changes only if the owner accepted.
+2. (M1) Given "الخميس الجاي" on a Wednesday, then a question card with two date options appears and choosing one files
    the item with that date in one tap.
-3. Given an unknown person mention, then the card asks "أضيف «سلوى» كشخص جديد في البنك؟" and nothing is created
+3. (M1) Given an unknown person mention, then the card asks "أضيف «سلوى» كشخص جديد في البنك؟" and nothing is created
    until accepted.
-4. Given `cautious`, then on the calibrated-mapping simulation the share of auto-filed items on the golden set is lower
-   than on `balanced` and the wrong-auto-file rate is ≤ 2 %. (Under the launch fallback every uncalibrated field uses
-   the `cautious` row on both levels, so the two levels coincide by design; that regime is AC8.)
-5. On `balanced`, wrong auto-file rate (auto-filed with a key field wrong) ≤ 5 % and ask rate ≤ 25 % on the golden set.
-6. Inbox › Needs review works offline (accept/edit/reject locally, synced later), including on iPad and Android
+4. (M1) Given `cautious`, then on the calibrated-mapping simulation the share of auto-filed items on the golden set is
+   lower than on `balanced` and the wrong-auto-file rate is ≤ 2 %. (Under the launch fallback every uncalibrated field
+   uses the `cautious` row on both levels, so the two levels coincide by design; that regime is AC8.)
+5. (M1) On `balanced`, wrong auto-file rate (auto-filed with a key field wrong) ≤ 5 % and ask rate ≤ 25 % on the golden
+   set.
+6. (M1) Inbox › Needs review works offline (accept/edit/reject locally, synced later), including on iPad and Android
    tablets in the two-pane layout (D-100).
-7. Settings preview numbers match a recomputation over the last 50 captures.
-8. **Launch regime (all four key fields < 300 labels).** Given a pool of items whose model self-confidences are
+7. (M1) Settings preview numbers match a recomputation over the last 50 captures.
+8. (M1) **Launch regime (all four key fields < 300 labels).** Given a pool of items whose model self-confidences are
    clustered at 0.90–0.99 (fixture) with a known share of wrong fields, then the combiner does not auto-file an item
    that lacks an agreeing signal (e.g. a new person, an unmatched alias, an `ambiguity`), the wrong-auto-file rate is
    ≤ 2 % (exact ceiling on the one-sided upper bound, as AC4), and T2.9-11 prints the real auto-file and ask rates
-   for this regime; given a field that reaches 300 labels, then the pooled mapping replaces the combiner for that field
-   only.
-9. Given an item filed `needs_review` with a resolved reminder time, then its reminder row exists and is excluded from
-   "not scheduled" (Behavior 3); given an ambiguous reminder time, then the row is at the earliest candidate and the
-   clarification is the same question (F2.3 AC12).
+   for this regime.
+9. (M1) Given an item filed `needs_review` with a resolved reminder time, then its reminder row exists and is excluded
+   from "not scheduled" (Behavior 3); given an ambiguous reminder time, then the row is at the earliest candidate and
+   the clarification is the same question (F2.3 AC12).
+10. (M2) Given a field that reaches 300 labels (AC8), then the pooled mapping replaces the combiner for that field only.
 
 **Tests.** Unit: combination function and thresholds (table tests), the conservative combiner (signal-agreement matrix per field,
 clustered-confidence fixture), always-ask rules, pooled calibration fit and the per-field 300-label switch-over. Integration: file stage outcomes across levels; `review.decide` handler (all four
@@ -1616,8 +1620,8 @@ appears at the D-032 point, fields not yet calibrated stay cautious, and the sug
 | T2.9-02 | Policy engine: thresholds per autonomy level, always-ask rules, outcomes → decision/filing_state/status | M | T2.9-01 | M1 |
 | T2.9-03 | Clarification generator: ambiguity/new-person/merge/diff → `proposed.clarifications[]` option chips (ar/en) | M | T2.9-02, T2.4-02 | M1 |
 | T2.9-04 | `review.decide` intent command (02 §3.4 rule 12): `core` command + server handler writing `extraction_reviews` then `extraction_items.decision` and filing in one transaction; decisions accept/reject/edit/answer incl. reprocess diff-accept; replay-safe by command id; no REST routes | M | T2.9-03, T2.9-13 | M1 |
-| T2.9-05 | Inbox › Needs review segment content (all clients; mounted in the F4.7 Inbox by `T4.7-09`, deep link `dawwen://inbox?segment=review`): grouped cards, chips, accept-all, RTL swipes (mobile), keyboard shortcuts (web/desktop), offline | L | T2.9-04, F0.2 | M1 |
-| T2.9-06 | Settings: autonomy selector with preview, per-field cautious-fallback note, per-field overrides (all clients); `ai_prefs` group via `settings.update` | M | T2.9-02, F0.9 | M1 |
+| T2.9-05 | Inbox › Needs review segment content (all clients; mounted in the F4.7 Inbox by `T4.7-09`, deep link `dawwen://inbox?segment=review`): grouped cards, chips, accept-all, RTL swipes (mobile), keyboard shortcuts (web/desktop), offline | L | T2.9-04, T0.2-07, T0.2-15 | M1 |
+| T2.9-06 | Settings: autonomy selector with preview, per-field cautious-fallback note, per-field overrides (all clients); `ai_prefs` group via `settings.update` | M | T2.9-02, T0.9-01 | M1 |
 | T2.9-07 | Calibration job (weekly): pooled Platt/histogram fit (03-ai §6.3) from eval + `extraction_reviews`/corrections; per-field label counts and 300-label switch; ECE to F0.8 | M | T2.3-91, T2.8-01 | M2 |
 | T2.9-08 | Voice answers to the focused review card via the agent (intent "answer clarification") | S | T3.1-07, T2.9-04 | M2 |
 | T2.9-09 | i18n/accessibility for the Needs review segment («محتاج مراجعة»; ar/en, screen reader order, swipe alternatives) | S | T2.9-05 | M1 |

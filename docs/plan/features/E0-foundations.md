@@ -99,17 +99,11 @@ one-command dev environment, ready for public AGPL contribution.
 - **Built by the owner with AI coding agents (D-011).** The repo carries an `AGENTS.md` (conventions, boundaries,
   test commands, "never commit secrets", how to tick tasks) and the plan's task IDs are used in branch names and PR
   titles. Progress is tracked per D-071: `docs/plan/status.json` (tracked) holds task statuses, `progress.html` is
-  generated from the plan files + `status.json` by `docs/plan/tools/build_progress.py`, and coding agents set a
-  task to `done` by writing `Closes T<id>` lines in the PR description (never by editing `status.json` in the PR:
-  parallel agent PRs, D-011, would conflict on that one file, 06-quality §10.1 item 13). After merge, a tracker bot
-  reads the `Closes` lines, sets each task to `done` with the merge date in `status.json` and regenerates
-  `progress.html`. CI runs the generator's `--check` mode and `plan-lint` (`T0.1-11`: parsing, id/size/dependency
-  checks, totals regeneration and drift; `T0.1-19`: the rule set of ACs 8-9). **Tracker commits are docs-only (C-32,
-  06-quality §6.1):** the tracker commit carries `[skip ci]` and `images.yml`, `desktop.yml` and `deploy.yml` use
-  `paths-ignore` for docs on `push` to `main` (F0.7), so a tracker commit never builds images, runs the desktop matrix or
-  redeploys staging; the tracker is a GitHub App, the only bypass actor of the `main` ruleset, limited by a push ruleset
-  to `docs/plan/status.json` and `progress.html` (verify path rulesets for the public repo; fallback: commit to a
-  `tracker` branch and merge `status.json` through one periodic PR; `T0.1-12`).
+  generated from the plan files + `status.json`. The PR that finishes a task sets it to `done`
+  (`docs/plan/tools/tracker.py done T…`) and lists it as a `Closes T…` line in its description; CI fails when the two
+  differ (`tracker.py check-pr`, 06-quality §10.1 item 13). No bot writes to `main`, so the `main` ruleset keeps zero
+  bypass actors. CI also runs `plan-lint` (`T0.1-11`: parsing, id/size/dependency checks, totals regeneration and
+  drift; `T0.1-19`: the rule set of ACs 8-9). Docs-only pushes do not rebuild or redeploy (C-32, 06-quality §6.1).
 
 **Data.** None beyond tooling; seeds write `tenants`, `users`, `user_settings`, `workspaces`, `people`,
 `person_workspaces`, `projects`, `items`.
@@ -124,18 +118,19 @@ one-command dev environment, ready for public AGPL contribution.
 - Hermes vs Node differences in `packages/core` (no Node built-ins in `core`, `i18n`, `ui`, `sync/client`).
 
 **Acceptance criteria.**
-1. Given a fresh clone with Docker and Node installed, when `pnpm i && pnpm dev` runs, then API, worker, Postgres,
+1. (M0) Given a fresh clone with Docker and Node installed, when `pnpm i && pnpm dev` runs, then API, worker, Postgres,
    PowerSync, object store and the Expo web app start and the seeded Arabic workspace list renders within 5 min.
-2. Given a file in `apps/mobile` importing `@dawwen/db`, when CI runs, then lint fails with a message naming rule 3.
-3. Given a commit containing a string matching an API-key pattern, when committing, then the pre-commit hook blocks
+2. (M0) Given a file in `apps/mobile` importing `@dawwen/db`, when CI runs, then lint fails with a message
+   naming rule 3.
+3. (M0) Given a commit containing a string matching an API-key pattern, when committing, then the pre-commit hook blocks
    it, and CI's gitleaks job also fails if the hook was skipped.
-4. Given a missing required env var, when `apps/api` boots, then it exits non-zero listing the var name.
-5. Given a new dependency with a licence outside the allow-list, when CI runs, then the licence job fails.
-6. Given a PR whose description has a `Closes T…` line with an id that no task table defines, when CI runs, then the
-   progress check fails naming the id; given a valid change, `progress.html` regenerates without drift (D-071).
-7. Given a PR that edits `docs/plan/status.json` directly (other than the tracker bot), when CI runs, then the check
-   fails naming 06-quality §10.1 item 13; given a merged PR with `Closes T0.1-05`, then the tracker bot sets that task
-   to `done` in `status.json` and `progress.html` reflects it (D-071).
+4. (M0) Given a missing required env var, when `apps/api` boots, then it exits non-zero listing the var name.
+5. (M0) Given a new dependency with a licence outside the allow-list, when CI runs, then the licence job fails.
+6. (M0) Given a PR whose description has a `Closes T…` line with an id that no task table defines, when CI runs, then
+   the progress check fails naming the id; given a valid change, `progress.html` regenerates without drift (D-071).
+7. (M0) Given a PR whose description says `Closes T0.1-05` while `status.json` does not mark that task `done`, or a PR
+   that marks a task `done` without the matching `Closes` line, when CI runs, then the tracker check fails naming the
+   task (D-071).
 8. (M0) Given an acceptance criterion without an `(M#)` tag in any `features/E*.md`, when `plan-lint` runs after
    `T0.1-13`…`T0.1-18` have landed, then it fails naming the AC (before that it only reports, so the required check never
    turns every PR red while the tag passes are open; 06-quality §1.6).
@@ -173,7 +168,7 @@ failures), `pnpm dev` smoke in CI (API `/healthz`, web build loads). E2E: none. 
 | T0.1-16 | Milestone-tag every AC of **E3** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
 | T0.1-17 | Milestone-tag every AC of **E4** (same rules as `T0.1-13`) | M | T0.1-11 | M0 |
 | T0.1-18 | Milestone-tag every AC of **E5** (same rules as `T0.1-13`); E6–E9 and the untagged part of E7 are already tagged or covered by their owners; `ac-coverage` (`T0.7-14`) must pass on all of E0–E9 before M0 exit 10 | M | T0.1-11 | M0 |
-| T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md` rule "list finished tasks as `Closes T…` lines in the PR description; never edit `status.json` in a PR", PR-template `Closes` field, tracker bot (post-merge `status.json` + `progress.html` update, 06-quality §10.1 item 13); docs-only rules (C-32): `[skip ci]` on the tracker commit, the GitHub App as sole bypass actor limited by a push ruleset to the two files (verify path rulesets on the public repo; fallback `tracker` branch + periodic PR) | M | T0.1-11, T0.1-09 | M0 |
+| T0.1-12 | Progress tracker wiring (D-071): `build_progress.py --check` in CI, `AGENTS.md`, `tracker.py` (a PR marks its own tasks `done` and lists them as `Closes T…`; CI checks that both agree), PR-template `Closes` field; no bot and no bypass actor (06-quality §10.1 item 13) | M | T0.1-11, T0.1-09 | M0 |
 | T0.1-19 | `plan-lint` rules (06-quality §1.6, 02 §2.14.4, C-27, C-30): untagged AC fails naming it (report-only until `T0.1-13`…`T0.1-18` land, then failing), `O-*` registry check, Depends-on cells naming a feature id or free text without a task id fail, 'Proposed' marker count and Postgres role-name check after the M0 schema freeze; one violating fixture per rule | S | T0.1-11 | M0 |
 | T0.1-20 | API contract pipeline (D-120): `nestjs-zod` DTO base + global zod validation pipe and problem+json filter, OpenAPI 3.1 generation from the Nest app (`@nestjs/swagger`), `packages/api-client` codegen (`openapi-typescript` + fetch wrapper), CI drift check failing on an outdated committed client | M | T0.1-04, T0.4-01 | M0 |
 
@@ -285,18 +280,18 @@ calendar shading and days-off phrases, never availability). `workspaces.color`, 
   desktop window drag): the layout switches without remounting the recording or losing the draft (D-100).
 
 **Acceptance criteria.**
-1. Given the UI in Arabic, when any Storybook story renders, then its visual snapshot matches the RTL baseline and
+1. (M0) Given the UI in Arabic, when any Storybook story renders, then its visual snapshot matches the RTL baseline and
    no component uses physical left/right styles (lint clean).
-2. Given the UI in Arabic and an item titled "Call the supplier about invoice 1500", when shown in a list, then the
+2. (M0) Given the UI in Arabic and an item titled "Call the supplier about invoice 1500", when shown in a list, then the
    row is left-aligned with LTR direction while the list chrome remains RTL.
-3. Given a mixed string "اجتماع مع Ahmed الساعة 3:30", when rendered, then the time and the Latin name appear in
+3. (M0) Given a mixed string "اجتماع مع Ahmed الساعة 3:30", when rendered, then the time and the Latin name appear in
    logical order (verified by an automated text-order assertion on web and a snapshot on native).
-4. Given each of the 12 workspace accents in light and dark, when the contrast checker runs, then all pass AA.
-5. Given the OS text size at 200 %, when Today, Inbox and capture screens render, then no primary text is truncated
+4. (M0) Given each of the 12 workspace accents in light and dark, when the contrast checker runs, then all pass AA.
+5. (M1) Given the OS text size at 200 %, when Today, Inbox and capture screens render, then no primary text is truncated
    and no control overlaps (visual test).
-6. Given the language is switched from English to Arabic, then direction, fonts and numerals update and the current
+6. (M0) Given the language is switched from English to Arabic, then direction, fonts and numerals update and the current
    route is restored after reload in < 2 s.
-7. Given a fresh install with the UI in Arabic, when a date and an amount render, then they use Western digits
+7. (M0) Given a fresh install with the UI in Arabic, when a date and an amount render, then they use Western digits
    (0–9) and IBM Plex Sans Arabic; after switching `numerals` to `arab` they render ٠–٩ (D-060, D-062).
 8. (M1) Given three captures saved within 3 s (save toast, then a result toast arriving between them), in ar and in en,
    then exactly one toast is visible at any time, the newest one, positioned above the FAB inset with the FAB and its
@@ -417,22 +412,22 @@ error is localized on client and server, switchable at runtime, with Egyptian co
 - Missing translation at runtime: fall back to the other language and report a dev-only warning; CI prevents it.
 
 **Acceptance criteria.**
-1. Given a catalog key exists only in `en`, when CI runs, then the parity check fails naming the key.
-2. Given an Arabic plural message missing the `two` category, when CI runs, then validation fails.
-3. Given default settings (`numerals='latn'`, D-062), when 1500 EGP is formatted in Arabic, then the output is
+1. (M0) Given a catalog key exists only in `en`, when CI runs, then the parity check fails naming the key.
+2. (M0) Given an Arabic plural message missing the `two` category, when CI runs, then validation fails.
+3. (M0) Given default settings (`numerals='latn'`, D-062), when 1500 EGP is formatted in Arabic, then the output is
    "1,500 ج.م"; with `numerals='arab'` it is "١٬٥٠٠ ج.م" (exact separator per CLDR, verify).
-4. Given locale `ar`, default numerals and the date 2026-12-19T15:30 Africa/Cairo viewed on 2026-12-18, when
+4. (M0) Given locale `ar`, default numerals and the date 2026-12-19T15:30 Africa/Cairo viewed on 2026-12-18, when
    formatted relatively, then it reads "بكرة 3:30 م".
-5. Given the user switches language, when a server push is sent afterwards, then its title is in the new language.
-6. Given the pseudo-locale `ar-XB`, when the Today screen renders, then no untranslated string or LTR-only layout is
-   found by the screenshot diff.
-7. Given `day_rollover='fajr'` and the time 2026-12-19T01:30 Africa/Cairo (before Fajr), when an item due
+5. (M0) Given the user switches language, when a server push is sent afterwards, then its title is in the new language.
+6. (M1) Given the pseudo-locale `ar-XB`, when the Today screen renders, then no untranslated string or LTR-only layout
+   is found by the screenshot diff.
+7. (M0) Given `day_rollover='fajr'` and the time 2026-12-19T01:30 Africa/Cairo (before Fajr), when an item due
    2026-12-19 is formatted relatively, then it reads "بكرة"; with `day_rollover='midnight'` it reads "النهارده"
    (D-037).
-8. Given an Arabic catalog message marked `second_person` without an `f` or `other` branch, or an unmarked Arabic
-   message containing "عامل إيه", when CI runs, then the catalog validator fails naming the key; given
-   `address_gender` `male`, `female` and unset, then the check-in greeting renders the masculine, feminine and neutral
-   variants respectively.
+8. (M0) Given an Arabic catalog message marked `second_person` without an `f` or `other` branch, or an unmarked Arabic
+   message containing "عامل إيه", when CI runs, then the catalog validator fails naming the key.
+9. (M2) Given `address_gender` `male`, `female` and unset, then the check-in greeting renders the masculine, feminine
+   and neutral variants respectively.
 
 **Tests.** Unit: formatter table tests (≥ 100 cases ar/en: dates, relative days, durations, currency, plurals with
 0/1/2/3/11/100), catalog validators. Integration: server-rendered notification in both locales. E2E: Playwright
@@ -607,31 +602,32 @@ plus a device-local override of the timeout/off switch (not synced), `idempotenc
   entry option (same `auth_verifications` row).
 
 **Acceptance criteria.**
-1. Given a signed-in device that has been offline for 10 days, when it comes online, then it refreshes and syncs
+1. (M0) Given a signed-in device that has been offline for 10 days, when it comes online, then it refreshes and syncs
    without showing a login screen and no local data was lost.
-2. Given a refresh token is used twice outside the grace window, then all sessions of that device are revoked and
+2. (M0) Given a refresh token is used twice outside the grace window, then all sessions of that device are revoked and
    the next request returns 401 `E_SESSION_REVOKED` with `wipe: false`, `devices.disabled_at` stays unset and an
    `auth.refresh_reuse_revoked` alert is raised.
-3. Given a request authenticated as tenant A referencing an item id of tenant B, when any route or agent tool is
+3. (M0) Given a request authenticated as tenant A referencing an item id of tenant B, when any route or agent tool is
    called, then the response is 404 (cross-tenant fuzz suite).
-4. Given a new table without an RLS policy, when CI runs `db:lint`, then it fails.
-5. Given `DAWWEN_SIGNUP_MODE=closed`, when an unknown email requests a magic link, then no email is sent and the
+4. (M0) Given a new table without an RLS policy, when CI runs `db:lint`, then it fails.
+5. (M0) Given `DAWWEN_SIGNUP_MODE=closed`, when an unknown email requests a magic link, then no email is sent and the
    response is indistinguishable from success (no account enumeration).
-6. Given the owner revokes a device in the Devices screen, when that device next contacts the API (401
-   `E_SESSION_REVOKED`, `wipe: true`), then it is signed out, its push token is disabled, and its local database, audio files, drafts and widget snapshot are gone
-   within that one request cycle; `/v1/sync/token` refuses it (PowerSync stops streaming ≤ 10 min).
-7. Given a magic-link row, when 5 wrong codes are submitted from 5 different IPs, then the row is consumed and the
+6. (M1) Given the owner revokes a device in the Devices screen, when that device next contacts the API (401
+   `E_SESSION_REVOKED`, `wipe: true`), then it is signed out, its push token is disabled, and its local database, audio
+   files, drafts and widget snapshot are gone within that one request cycle; `/v1/sync/token` refuses it (PowerSync
+   stops streaming ≤ 10 min).
+7. (M0) Given a magic-link row, when 5 wrong codes are submitted from 5 different IPs, then the row is consumed and the
    correct code no longer works; a code older than 15 min is refused. Given 20 failed code verifications for one
    email within 24 h (spread over new rows, under the hourly limits), then the next correct code is refused with the
    same response as a wrong one for 24 h while that row's link still signs in, a `security_events` row is written
    and the owner gets one email and one push alert. Given a correct code submitted without the request's nonce
    (another browser or device), then it is refused. Given 5 magic-link requests for the owner's email within 1 h,
    then one burst alert is delivered.
-8. Given the signup mode is `closed` and a Google sign-in for an unknown email, then no user is created; given a
+8. (M1) Given the signup mode is `closed` and a Google sign-in for an unknown email, then no user is created; given a
    Google identity whose `email_verified=false` matches the owner's email, then it is not linked.
-9. Given a fresh install on iOS or Android, when the app has been in the background for 5 min, then reopening it asks
-   for biometrics/passcode, while the record button overlay and capture shortcuts still record without unlocking and
-   show no data (D-045).
+9. (M1) Given a fresh install on iOS or Android, when the app has been in the background for 5 min, then reopening it
+   asks for biometrics/passcode, while the record button overlay and capture shortcuts still record without unlocking
+   and show no data (D-045).
 10. (M0) Given a valid PowerSync token (`aud=powersync`), when it is sent to any `/v1/*` route, then the response is
     401; given a valid API token (`aud=api`), when it is presented to PowerSync, then PowerSync refuses it; given
     `GET /v1/sync/token`, then the issued token's `aud` is exactly `powersync` and carries no API scope (02 §4.2).
@@ -676,7 +672,7 @@ restriction by D-109.
 |---|---|---|---|---|
 | T0.4-01 | Run SPIKE-03 (Better Auth with tenant-scoped users, passkeys iOS/Android/web, magic link, OAuth system browser + Tauri deep link); go/no-go note | M | T0.1-04 | M0 |
 | T0.4-02 | Drizzle schema + migrations for tenancy/identity tables, `user_settings` (incl. `theme`; `week_start` is in `time_prefs`), `devices.form_factor` (`phone`/`tablet`/`desktop`/`web`, D-100) and `devices.restricted_until` (D-109), `workspaces.work_days smallint[] NULL` and `workspaces.work_hours jsonb NULL` (per-workspace work-week override, D-097), system tenant row | M | T0.1-04, T0.1-13 | M0 |
-| T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 (RLS performance with Drizzle) run inside this task | M | T0.4-02, SPIKE-13 | M0 |
+| T0.4-03 | RLS foundation: roles, policy/composite-FK migration helper, `withTenant()`, `db:lint`; SPIKE-13 (RLS performance with Drizzle) run inside this task | M | T0.4-02 | M0 |
 | T0.4-04 | Auth API: magic link + 6-digit code (15 min TTL, single use, hashed code, 5-attempt consume, per-email failure limits 10/h and 20/24 h with a 24 h code lock that leaves the link working, request-nonce binding of code entry, lock and request-burst `security_events` + owner alert, one active row), non-consuming magic-link landing with the explicit-tap `POST /v1/auth/magic-link/verify` and nonce binding on the requesting device (bare GET leaves the row unconsumed, AC 12), production transport via Resend (D-020; mail catcher in dev/CI), JWT RS256 + JWKS + key rotation, refresh rotation with reuse detection (session family revoked, `E_SESSION_REVOKED` with `wipe:false`, no `disabled_at`, AC 2) and grace, logout, device registration | L | T0.4-01, T0.4-03, T0.4-15 | M0 |
 | T0.4-05 | Passkeys register/authenticate with RP ID `dawwen.toctive.com` (D-014); AASA + `assetlinks.json` served by the `web` container | M | T0.4-04, T0.6-03 | M0 |
 | T0.4-06 | OAuth Google (client in testing mode, owner as test user, D-068) + Apple (Toctive account, D-015), linking rules (authenticated session or `email_verified`), desktop system-browser PKCE flow and `dawwen://auth/callback` handling in Tauri | M | T0.4-04 | M1 |
@@ -815,25 +811,26 @@ publication `powersync`, storage DB `powersync_storage`.
   the source of truth and pending client ops are still in the client queue.
 
 **Acceptance criteria.**
-1. Given two clients offline, when client A edits `title` and client B edits `priority` of the same item and both
+1. (M0) Given two clients offline, when client A edits `title` and client B edits `priority` of the same item and both
    reconnect, then the server row has both changes and both clients converge within 10 s.
-2. Given a client uploads a command `captures.setProcessingState` (not `clientCallable`), or a `clientCallable`
+2. (M0) Given a client uploads a command `captures.setProcessingState` (not `clientCallable`), or a `clientCallable`
    command whose args set the server-owned `captures.processing_state`, then the command is `rejected`
    (`E_NOT_CLIENT_CALLABLE` / `E_SERVER_OWNED`), nothing is written, the outcome is in `sync_commands` and the
    client's optimistic value is replaced by the server's.
-3. Given a batch of 5 commands where the 2nd violates a goal-level invariant and the 4th updates the entity the 2nd
+3. (M0) Given a batch of 5 commands where the 2nd violates a goal-level invariant and the 4th updates the entity the 2nd
    created, then the 2nd is rolled back to its savepoint (`rejected`), the 4th is `rejected` with
    `E_DEPENDENCY_REJECTED`, the 1st, 3rd and 5th commit, and the UI groups the cascade under the root rejection.
-4. Given the same upload batch is replayed after a simulated crash between commit and ack, then every command id
+4. (M0) Given the same upload batch is replayed after a simulated crash between commit and ack, then every command id
    returns its stored `sync_commands` outcome and no duplicate rows or double effects exist.
-5. Given a second tenant's rows exist, when the first user's device syncs, then none appear in its local DB (CI).
-6. Given a table is added to Drizzle with `synced` but codegen was not run, when CI runs, then the drift check fails.
-7. Given an item deleted 29 days ago, when the user restores it from Recently deleted, then it returns with its
+5. (M0) Given a second tenant's rows exist, when the first user's device syncs, then none appear in its local DB (CI).
+6. (M0) Given a table is added to Drizzle with `synced` but codegen was not run, when CI runs, then the drift check
+   fails.
+7. (M1) Given an item deleted 29 days ago, when the user restores it from Recently deleted, then it returns with its
    tags, people and links, and the restore is undoable.
-8. Given two offline devices each create tag "مورّدين" in the same workspace and then tag an item with it, when both
-   sync, then one tag row exists, the second device's command outcome carries `id_remap`, and both items reference
+8. (M0) Given two offline devices each create tag "مورّدين" in the same workspace and then tag an item with it, when
+   both sync, then one tag row exists, the second device's command outcome carries `id_remap`, and both items reference
    the surviving tag.
-9. Given a client, then no code path inserts into `action_groups`/`action_log` locally (static check + test), and
+9. (M0) Given a client, then no code path inserts into `action_groups`/`action_log` locally (static check + test), and
    every server `action_groups` row for an uploaded command has `source='ui'` and the session's user and device.
 10. (M1) Given a capture deleted 1 day ago, when the owner taps «امسح نهائياً» and confirms, then within 60 s the
     capture, transcript, attachments and same-group items are gone from the server and every synced device, the
@@ -1024,7 +1021,7 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   PowerSync bucket storage is rebuilt from Postgres; clients re-sync (verify, SPIKE-02).
 
 **Acceptance criteria.**
-1. Given the production Coolify project deployed, then `https://dawwen.toctive.com` and the `api.`/`sync.`/`s3.`
+1. (M0) Given the production Coolify project deployed, then `https://dawwen.toctive.com` and the `api.`/`sync.`/`s3.`
    hosts answer over HTTPS with HSTS and an A grade or better on a TLS scanner (verify tool), only ports 22/80/443 are
    open on the host, and `dawwen.medisync-solutions.com` answers with a permanent redirect to `dawwen.toctive.com`.
 2. (M0) Given the owner runs the production-data restore drill on the Coolify host, then a scratch container restored
@@ -1033,15 +1030,15 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
    row content), RTO is measured < 2 h, and a workflow scan finds no escrow key among GitHub secrets and no production
    data on any runner or the staging resource. Given `infra.yml` runs on a PR, then the drill uses only a synthetic
    dataset and throwaway keys.
-3. Given an SSE agent route, when streamed through the Coolify proxy, then the first event reaches the client
+3. (M0) Given an SSE agent route, when streamed through the Coolify proxy, then the first event reaches the client
    < 300 ms after the API emits it.
-4. Given the staging project running at its resource cap while a deploy rehearsal runs, then production p95 API
+4. (M0) Given the staging project running at its resource cap while a deploy rehearsal runs, then production p95 API
    latency over the same 15 min is within 10 % of the previous day's same-hour p95 (no load tests on the host, D-023).
-5. Given Postgres, then no port is published on the host and the `dawwen_app` role cannot bypass RLS.
-6. Given a stateful service is started while `/srv/dawwen/<env>` is not on the unlocked LUKS mapper, then it refuses
-   to start.
-7. Given the repo, plan docs and the last 30 days of CI logs, then a scan finds no Coolify API token or other secret
-   (gitleaks + log-masking check).
+5. (M0) Given Postgres, then no port is published on the host and the `dawwen_app` role cannot bypass RLS.
+6. (M0) Given a stateful service is started while `/srv/dawwen/<env>` is not on the unlocked LUKS mapper, then it
+   refuses to start.
+7. (M0) Given the repo, plan docs and the last 30 days of CI logs, then a scan finds no Coolify API token or other
+   secret (gitleaks + log-masking check).
 8. (M1) Given a restore drill (the CI drill with a synthetic ledger and the monthly production-data drill on the host) to a point before a `retention.apply` purge (and, from M3, a `person.erase`), when the
    restore completes, then the erasure-ledger replay has re-applied every entry newer than the restore point,
    including entries present only in the off-database B2 copy, before the restored API answers its first request
@@ -1127,8 +1124,8 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   run the smoke eval. Fork PRs run without secrets; evals and deploys need maintainer approval. Required checks
   protect `main`. **Docs-only pushes (C-32; normative text 06-quality §6.1):** `images.yml`, `desktop.yml` and
   `deploy.yml` set `paths-ignore: ['docs/**', '**/*.md']` on their `push` to `main` trigger (tag pushes are
-  unaffected, as path filters do not apply to tags) and the tracker commit carries `[skip ci]`, so a tracker commit
-  never builds images, runs the 3-OS Tauri matrix or redeploys staging; `ci.yml` still runs `plan-lint` for changes
+  unaffected, as path filters do not apply to tags), so a docs-only push never
+  builds images, runs the 3-OS Tauri matrix or redeploys staging; `ci.yml` still runs `plan-lint` for changes
   under `docs/plan/**`. `ac-coverage` becomes a **required** check only after the six AC tag passes `T0.1-13`…
   `T0.1-18` have landed (06-quality §1.6), so enabling it never turns every PR red.
 - **Mobile E2E builds (D-074, D-108): fingerprint-cached hybrid, native builds on free GitHub runners first.** The
@@ -1235,20 +1232,21 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   without rebuilding (no notarization step exists until `T0.7-20`, M7, D-016).
 
 **Acceptance criteria.**
-1. Given a PR touching only `packages/ui`, when CI runs, then only affected packages' jobs run and the PR gets a
+1. (M0) Given a PR touching only `packages/ui`, when CI runs, then only affected packages' jobs run and the PR gets a
    visual-diff report.
-2. Given a tag `v1.2.0`, when the production deploy runs and the health gate fails, then the previous version is
+2. (M0) Given a tag `v1.2.0`, when the production deploy runs and the health gate fails, then the previous version is
    restored automatically and the owner is alerted.
-3. Given a migration that drops a column without the `contract` label, then CI fails.
-4. Given a JS-only fix, when published via EAS Update to `production` at 10 %, then only matching-runtime binaries
+3. (M0) Given a migration that drops a column without the `contract` label, then CI fails.
+4. (M1) Given a JS-only fix, when published via EAS Update to `production` at 10 %, then only matching-runtime binaries
    receive it and rollback restores the previous bundle.
-5. Given an unsigned desktop beta release (D-016), when an installed beta app checks for updates, then it installs
+5. (M1) Given an unsigned desktop beta release (D-016), when an installed beta app checks for updates, then it installs
    the update whose Tauri updater signature is valid and refuses one with an invalid signature.
-6. Given a JS-only PR, when the Android Maestro smoke runs, then it reuses the cached native shell for the unchanged
-   fingerprint (no native rebuild is queued on the runner) and finishes within the D-074 budget (measured over 20 PRs).
-7. Given a `main` merge, when the staging deploy runs through the Coolify API, then the CI log contains no Coolify
+6. (M1) Given a JS-only PR, when the Android Maestro smoke runs, then it reuses the cached native shell for the
+   unchanged fingerprint (no native rebuild is queued on the runner) and finishes within the D-074 budget (measured over
+   20 PRs).
+7. (M0) Given a `main` merge, when the staging deploy runs through the Coolify API, then the CI log contains no Coolify
    token (masked) and the staging health gate passes or the previous sha is redeployed.
-8. Given an AC without a milestone tag, or an AC tagged ≤ the milestone being closed without a linked test or
+8. (M0) Given an AC without a milestone tag, or an AC tagged ≤ the milestone being closed without a linked test or
    checklist entry, when `ac-coverage` runs for that milestone, then it fails naming the AC.
 9. (M0) Given a push to `main`, when `desktop.yml` runs, then unsigned macOS universal, Windows NSIS/MSI and Linux
    AppImage/deb/rpm artifacts and a `SHA256SUMS` file are attached to the run, and the smoke launches each Windows
@@ -1265,12 +1263,11 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
     PUT/GET fails.
 13. (M0) Given the production CSP build of the web app, when a Playwright check (Chromium, WebKit, Firefox) loads it, then
     the PowerSync database opens (wasm + worker run), a row written offline syncs, and the browser console has no CSP
-    violation; given a recorded capture, then its audio plays back from a `blob:` or presigned `s3.` URL (M1).
+    violation.
 14. (M0) Given a production deploy whose pre-migration restore point (`pg_create_restore_point('deploy-<sha>')`,
     `pg_switch_wal`) is not archived within 120 s, when the deploy runs, then the `migrate` service fails and the deploy
     aborts before any container is replaced, the previous sha keeps serving and the owner is alerted (02 §8.2).
-15. (M0) Given a tracker commit to `main` (`[skip ci]`, only `docs/plan/status.json` and `progress.html` changed) or
-    any docs-only push, when the workflows evaluate their triggers, then `images.yml`, `desktop.yml` and `deploy.yml`
+15. (M0) Given a docs-only push to `main`, when the workflows evaluate their triggers, then `images.yml`, `desktop.yml` and `deploy.yml`
     do not start (no image build, no desktop matrix, no staging redeploy); a `vX.Y.Z` or `desktop-vX.Y.Z` tag still
     triggers them.
 16. (M0) Given a tag `hotfix-v1.2.1` whose diff touches no eval-trigger path (prompts, models, schemas, AI context),
@@ -1286,6 +1283,8 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
     does; given a crafted ffmpeg input with an `http://`, `concat:` or `subfile:` reference, then the sandbox CI test
     sees no network attempt and the capture ends `E_MEDIA_REJECTED`; given a presigned attachment download, then it
     carries `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and a restrictive `Content-Type`.
+20. (M1) Given the production CSP build of the web app and a recorded capture, when the Playwright check of AC 13 plays
+    it back, then its audio plays from a `blob:` or presigned `s3.` URL and the browser console has no CSP violation.
 
 **Tests.** Unit: migration-safety checker, release-notes generator, `ac-coverage` parser, PII detectors. Integration:
 workflow dry-runs (`act` where practical), deploy script against staging (Coolify API), `actionlint`/`zizmor`.
@@ -1340,7 +1339,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against the previous release tag; removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
 | T0.7-32 | Sandbox CI tests (02 §8.1.2 item 8): crafted ffmpeg inputs with `http://`, `concat:`, `subfile:` (no network attempt), non-allow-listed container, over-cap image, short-lane duration-cap refusal, download-header test (`Content-Disposition: attachment`, `nosniff`), worker-image content check (no ffmpeg, decoder or MIME parser) (AC 19) | S | T0.6-18, T0.7-04, T0.7-02 | M0 |
 | T0.7-33 | Old-client compatibility, build leg: the previous store build (iOS/Android) and the previous desktop build run against the new API/sync schema in nightly | S | T0.7-23, T0.7-03, T0.7-10 | M1 |
-| T0.7-34 | Tablet build and test targets (D-100): `supportsTablet=true` for iOS, Android tablet and large-screen manifest settings, an iPad simulator and an Android tablet emulator in the nightly Maestro/screenshot matrix (per-PR stays phone-only), tablet entries in the device-test list (06-quality §2.3) | S | T0.7-03, T0.2-16 | M0 |
+| T0.7-34 | Tablet build targets (D-100; the tablet simulators of the nightly run are part of `T0.7-03`, M1): `supportsTablet=true` for iOS, Android tablet and large-screen manifest settings, tablet entries in the device-test list (06-quality §2.3) | S | T0.2-16 | M0 |
 
 ---
 
@@ -1428,21 +1427,21 @@ and AI spend is visible per task and capped by the monthly budget.
   purge, never to logs or GlitchTip; metadata is always recorded.
 
 **Acceptance criteria.**
-1. Given a voice capture processed end to end, when its trace is opened, then upload confirm, each stage job and
+1. (M1) Given a voice capture processed end to end, when its trace is opened, then upload confirm, each stage job and
    each provider call appear under one trace id with durations.
-2. Given log output from a pipeline run on an Arabic note containing "01012345678", then no log line contains the
+2. (M1) Given log output from a pipeline run on an Arabic note containing "01012345678", then no log line contains the
    transcript text or the phone number (automated scrub test).
-3. Given 10 AI calls with provider-reported cost, then the Usage screen's month-to-date equals the sum of
+3. (M1) Given 10 AI calls with provider-reported cost, then the Usage screen's month-to-date equals the sum of
    `ai_usage.cost_usd` and the daily reconciliation job reports < 1 % drift from OpenRouter activity (verify API).
-4. Given the default $50 cap and spend crossing $40 (80 %), then exactly one alert is delivered per channel; at
+4. (M1) Given the default $50 cap and spend crossing $40 (80 %), then exactly one alert is delivered per channel; at
    100 % the Usage screen shows the degraded state and a voice capture recorded afterwards is still saved,
    uploaded and transcribed with the degraded model chain (D-026).
-5. Given the server is unreachable for 5 min, then the external uptime checker alerts the owner.
-6. Given an unhandled exception in the web app with an Arabic transcript in scope, then a GlitchTip event arrives in
-   the web project with a resolved stack trace and without the transcript text (D-022).
-7. Given WhatsApp sends costing $8 this month, then the Usage screen shows the WhatsApp line at 80 % of its $10 cap,
-   separate from the AI total (D-059).
-8. Given the production latency probe ran overnight, then its runs are recorded on the synthetic tenant and are
+5. (M0) Given the server is unreachable for 5 min, then the external uptime checker alerts the owner.
+6. (M0) Given an unhandled exception in the web app with an Arabic transcript in scope, then a GlitchTip event arrives
+   in the web project with a resolved stack trace and without the transcript text (D-022).
+7. (M4) Given WhatsApp sends costing $8 this month, then the Usage screen shows the WhatsApp line at 80 % of its $10
+   cap, separate from the AI total (D-059).
+8. (M1) Given the production latency probe ran overnight, then its runs are recorded on the synthetic tenant and are
    absent from the owner's Usage screen and cost rollups.
 9. (M0) Given staging, when the alert drill (`T0.8-19`) runs, then every F0.8 rule (DLQ entry, error rate > 2 %,
    pipeline p95 > 25 s, disk > 80 %, host free RAM, backup age and WAL archive lag, archive queue 25/50 %, certificate
@@ -1629,25 +1628,25 @@ with a per-request override (`override_source='settings_try'`, owner only). No n
 - Settings edited on two devices offline: field-level LWW (F0.5).
 
 **Acceptance criteria.**
-1. Given the owner selects Alexandria, then today's prayer times shown match `core/time/prayer` for Alexandria's
+1. (M1) Given the owner selects Alexandria, then today's prayer times shown match `core/time/prayer` for Alexandria's
    coordinates and the brief schedule is recomputed within 1 min (scheduled_runs updated).
-2. Given the owner sets `extract.items` primary to a model lacking `structured`, then the picker does not offer it
+2. (M1) Given the owner sets `extract.items` primary to a model lacking `structured`, then the picker does not offer it
    and the API rejects a crafted request with `E_MODEL_CAPABILITY`.
-3. Given a model with no eval result, when saved, then a confirmation dialog appears and the save is audited.
-4. Given an ElevenLabs key entered, then the API stores it in `tenant_secrets` encrypted, subsequent reads return
+3. (M1) Given a model with no eval result, when saved, then a confirmation dialog appears and the save is audited.
+4. (M1) Given an ElevenLabs key entered, then the API stores it in `tenant_secrets` encrypted, subsequent reads return
    only "set/not set", and the key never appears in synced tables or logs.
-5. Given the agent is asked "غيّر الموديل بتاع الاستخراج", then it explains this can only be done in Settings and
+5. (M2) Given the agent is asked "غيّر الموديل بتاع الاستخراج", then it explains this can only be done in Settings and
    offers a deep link; no tool exists to do it.
-6. Given the UI in Arabic, all settings screens pass RTL visual tests and axe checks.
-7. Given a fresh owner tenant, then `numerals='latn'`, `week_start=6` (Saturday), `day_rollover='fajr'`,
-   `religious_features_enabled=true` with every religious feature on, `address_gender` unset (never seeded, D-101), `work_days` = all 7 with
-   work hours 09:00–21:00 (D-097), nudge window 09:00–22:00, app lock on at 5 min, AI cap $50, WhatsApp cap
-   $10, push previews full, audio retention 30 days, agent history 365 days and agent-history Q&A opt-in off
-   (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062, D-079, D-097).
-8. Given the model picker for a task that processes third-party content (e.g. `parse.email`, extraction in
+6. (M1) Given the UI in Arabic, all settings screens pass RTL visual tests and axe checks.
+7. (M1) Given a fresh owner tenant, then `numerals='latn'`, `week_start=6` (Saturday), `day_rollover='fajr'`,
+   `religious_features_enabled=true` with every religious feature on, `address_gender` unset (never seeded, D-101),
+   `work_days` = all 7 with work hours 09:00–21:00 (D-097), nudge window 09:00–22:00, app lock on at 5 min, AI cap $50,
+   WhatsApp cap $10, push previews full, audio retention 30 days, agent history 365 days and agent-history Q&A opt-in
+   off (D-026, D-036…D-038, D-043, D-045…D-047, D-059, D-062, D-079, D-097).
+8. (M1) Given the model picker for a task that processes third-party content (e.g. `parse.email`, extraction in
    quarantine mode), then only ZDR providers are listed and the API rejects a crafted non-ZDR choice with
    `E_MODEL_POLICY`; given any task, a provider flagged as training on prompts is never listed (D-027).
-9. Given device location allowed, when the city is derived, then the request log and synced `user_settings` contain
+9. (M1) Given device location allowed, when the city is derived, then the request log and synced `user_settings` contain
    only the city id/name, never coordinates finer than the city (D-042).
 10. (M1) Given capture detail of a wrongly transcribed capture, when the owner taps «بلّغ عن مشكلة» and chooses the
     GitHub draft, then the system browser opens a `dogfood-capture` issue draft containing the capture id, app
@@ -1867,26 +1866,28 @@ sample manifests.
   checks or the import stops with a per-row error report.
 
 **Acceptance criteria.**
-1. Given a seeded tenant, when exported and imported into an empty instance, then all items, people, facts, goals,
+1. (M7) Given a seeded tenant, when exported and imported into an empty instance, then all items, people, facts, goals,
    transcripts and audio checksums match **modulo the id remap**, and Markdown files open with correct Arabic text.
-2. Given `audio_days=30` (default, D-046), when `retention.apply` runs on day 31 after filing, then the audio object
-   and its noncurrent versions are gone, the transcript remains, and the capture shows the retention notice.
-3. Given an account deletion request, when cancelled on day 3, then nothing is deleted and devices can sign in again.
-4. Given an account deletion executes, then a completeness check finds zero rows with that `tenant_id` in every
+2. (M1) Given `audio_days=30` (default, D-046), when `retention.apply` runs on day 31 after filing, then the audio
+   object and its noncurrent versions are gone, the transcript remains, and the capture shows the retention notice.
+3. (M7) Given an account deletion request, when cancelled on day 3, then nothing is deleted and devices can sign in
+   again.
+4. (M7) Given an account deletion executes, then a completeness check finds zero rows with that `tenant_id` in every
    table, zero objects or object versions under `t/{tenant_id}/`, zero replica objects, and zero eval samples with
    that tenant id.
-5. Given the agent is asked to export, import, erase a person or delete data, then no tool is available and it points
-   to Settings.
-6. Given an export is ready, then the email and push contain no object URL; a download without recent
+5. (M7) Given the agent is asked to export, import, erase a person or delete data, then no tool is available and it
+   points to Settings.
+6. (M7) Given an export is ready, then the email and push contain no object URL; a download without recent
    re-authentication is refused; the presigned URL expires ≤ 15 min after issue and works once.
-7. Given a restore drill from a backup taken before an account deletion, when the erasure-ledger replay runs, then
+7. (M7) Given a restore drill from a backup taken before an account deletion, when the erasure-ledger replay runs, then
    the tenant is removed again before the restored API accepts traffic.
-8. Given a Todoist export with 3 projects and 50 tasks (p1…p4, due dates, labels), when imported with a project →
+8. (M7) Given a Todoist export with 3 projects and 50 tasks (p1…p4, due dates, labels), when imported with a project →
    workspace mapping, then 50 items exist with mapped priorities, Cairo-dated due dates and tags, all in one undoable
    action group, and no AI call was made; re-running the import creates no duplicates.
-9. Given a person with facts, WhatsApp messages and mentions in 4 owner items, when `person.erase` runs, then the
+9. (M3) Given a person with facts, WhatsApp messages and mentions in 4 owner items, when `person.erase` runs, then the
    profile, contacts, facts and messages are gone and the 4 items remain with the name redacted (D-053).
-10. Given a feature table added in M2 without an export mapping, when CI runs, then the registry export check fails.
+10. (M1) Given a feature table added in M2 without an export mapping, when CI runs, then the registry export check
+    fails.
 11. (M3) Given `person.erase` ran after the last backup, when a drill restores that backup and the `ops.erasure_log`
     table row was lost with the PITR, then replay finds the entry in the off-database copy and the person's profile,
     facts and messages are gone again before the API opens (D-053).
