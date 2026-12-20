@@ -961,7 +961,7 @@ was O-E5-01); location storage follows D-042 (city only).
 | T5.6-04 | `prayerBlocks(date, prefs)` (single source for F5.1, E6 and E8 capacity): per-prayer buffers, Jumu'ah, iftar, optional Taraweeh, soft vs hard handling | S | T5.1-03 | M2 |
 | T5.6-05 | UI: next-prayer chip + countdown and calendar markers (gated by `features.prayer_display`), "الصلاة والمواسم" settings page (buffers, Jumu'ah minutes, post-adhan minutes, city, method, today's table; links to the F0.9 `T0.9-13` religious switches instead of duplicating them) | M | T5.6-02 | M2 |
 | T5.6-10 | Religious-features consumers (D-038): E5 readers gate on `religious_features_enabled` ∧ `religious_prefs.features.prayer_display` / `.prayer_anchors` / `.jumuah_block` (02 §2.14.2; switches and seeding owned by F0.9 `T0.9-13`, onboarding step 5 by F4.7 `T4.7-12`); no E5-specific religious fields; zod allow-list test; AC 5, 7 | S | T4.7-10, T0.9-13 | M1 |
-| T5.6-11 | Run SPIKE-09 (`adhan` vs the official Egyptian timetable; Hermes `Intl` Hijri; also the Ramadan 1449 date that binds D-040) | S | T0.1-04 | M0 |
+| T5.6-11 | Run SPIKE-09 (`adhan` vs times printed in Egypt; Hijri dates, Hermes from its source only; also the Ramadan 1449 date that binds D-040) | S | T0.1-04 | M0 |
 | T5.6-06 | Post-adhan nudge suppression inputs for the F4.3-owned `packages/notify/policy` (server-side prayer instants per user) + rows in the shared policy table suite | S | T4.3-06, T5.6-01 | M2 |
 | T5.6-07 | Recompute pipeline on location/method change (reminders, `scheduled_runs`) | S | T5.6-03, T4.3-05 | M2 |
 | T5.6-08 | Tests: timetable golden fixtures (Cairo/Alexandria/Aswan), ordering property, DST days, anchors; cross-platform parity test (Hermes vs Node vs webview) | M | T5.6-01 | M1 |

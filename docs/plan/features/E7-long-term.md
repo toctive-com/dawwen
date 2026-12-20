@@ -389,8 +389,8 @@ holiday rows under the system tenant), `user_settings`
 13. (M6) Given an iPad and an Android tablet (D-100), then the season kickoff/close screens and the Ramadan setup screen use the adaptive two-pane layout (list/tree beside detail, adaptive on rotation and split-view, RTL mirrored in `ar`).
 
 **Tests.**
-- Unit: season length/alignment; Hijri→Gregorian Ramadan/Eid computation (≥ 10 years table; parity between `Intl` and
-  fallback); anchor windows; quiet windows; capacity factor; resolver phrases (≥ 30 Ramadan cases) incl. Franco
+- Unit: season length/alignment; Hijri→Gregorian Ramadan/Eid computation (≥ 10 years table; parity between the month
+  table and Node's ICU); anchor windows; quiet windows; capacity factor; resolver phrases (≥ 30 Ramadan cases) incl. Franco
   ("ba3d el fetar") and code-switch ("after iftar").
 - Integration: date shift ±1 propagates to `calendar_overrides`, `scheduled_runs`, draft plans; kickoff/close jobs
   and commit/undo; notification suppression in windows.
