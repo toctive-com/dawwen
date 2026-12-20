@@ -787,7 +787,7 @@ Shape:
   and future-dated rows such as `calendar_events` entering), and propagates the flag to "copied from parent" children
   in the same transaction. Batches of ≤ 5 000 rows per table per transaction keep WAL bursts small. A metric counts
   flips per table (`dawwen.sync.window_flips`); an alert fires if the sweep has not completed in 26 h. A job that failed
-  on its last try waits in the queue `dead_letters`. Built so far (T0.5-04): windows by the row's own moment. The first
+  on its last try waits 90 days in the queue `dead_letters`. Built so far (T0.5-04): windows by the row's own moment. The first
   table whose flag is copied from its parent (`attachments`, `plan_entries`, `meeting_people`) or depends on a status
   extends the registry and the sweep in its migration task.
 - Auth: `apps/api` issues short-lived (10 min) RS256 JWTs and serves JWKS at `/.well-known/jwks.json`; PowerSync

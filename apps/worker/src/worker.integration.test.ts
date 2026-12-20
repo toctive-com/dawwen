@@ -207,6 +207,7 @@ test('the nightly sweep runs as its own role, one at a time, with three tries an
     expireInSeconds: 3600,
     deadLetter: 'dead_letters',
   });
+  expect(await boss.getQueue('dead_letters')).toMatchObject({ retentionSeconds: 90 * 86_400 });
   const id = (await boss.send('sync.window_sweep')) ?? '';
   await expect
     .poll(async () => (await boss.findJobs('sync.window_sweep', { id }))[0]?.state, {

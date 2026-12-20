@@ -7,6 +7,8 @@ import type { PgBoss } from 'pg-boss';
 export const WINDOW_SWEEP = 'sync.window_sweep';
 /** Where a job goes after its last try. Anything that waits here needs a person (02-architecture §6.1). */
 export const DEAD_LETTERS = 'dead_letters';
+/** Long enough to survive a holiday; pg-boss would delete them after 14 days. */
+const DEAD_LETTER_DAYS = 90;
 
 const THREE_TRIES = { retryLimit: 2, retryDelay: 60, retryBackoff: true } as const;
 
@@ -20,6 +22,7 @@ export class NightlyJobs implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     await this.boss.createQueue(DEAD_LETTERS);
+    await this.boss.updateQueue(DEAD_LETTERS, { retentionSeconds: DEAD_LETTER_DAYS * 86_400 });
     // `singleton`: one runs at a time, also with several workers.
     await this.boss.createQueue(WINDOW_SWEEP, { policy: 'singleton' });
     const options = { ...THREE_TRIES, expireInSeconds: 3600, deadLetter: DEAD_LETTERS };
