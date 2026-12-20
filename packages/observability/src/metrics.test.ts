@@ -74,10 +74,12 @@ test('measures captures, speech, refused commands and the devices', async () => 
   measure.speech({ provider: 'fake', model_id: 'fake/stt-1', seconds: 60 });
   measure.speech({ provider: 'fake', model_id: 'fake/stt-1', seconds: 30 });
   measure.syncRejection('E_NOT_FOUND');
+  measure.windowFlips({ table: 'action_log', rows: 4 });
   measure.uploadQueue({ waiting: 3, oldest_seconds: 120 });
   expect(await pointsOf('dawwen.capture.duration')).toEqual([
     [{ outcome: 'done' }, { count: 1, sum: 8 }],
   ]);
+  expect(await pointsOf('dawwen.sync.window_flips')).toEqual([[{ table: 'action_log' }, 4]]);
   expect(await pointsOf('dawwen.speech.audio')).toEqual([
     [{ provider: 'fake', model_id: 'fake/stt-1' }, 90],
   ]);

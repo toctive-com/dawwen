@@ -21,6 +21,7 @@ const LABELS = [
   'route',
   'status',
   'queue',
+  'table',
   'stage',
   'outcome',
   'provider',
@@ -59,6 +60,7 @@ interface Instruments {
   captures: Histogram;
   speech: Counter;
   rejections: Counter;
+  windowFlips: Counter;
   uploads: Histogram;
   uploadAge: Histogram;
   ready: ObservableGauge;
@@ -135,6 +137,10 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
     rejections: meter.createCounter('dawwen.sync.rejections', {
       description: 'Uploaded commands that the server refused',
     }),
+    windowFlips: meter.createCounter('dawwen.sync.window_flips', {
+      unit: '{row}',
+      description: 'Rows that entered or left the window of the devices by their age',
+    }),
     uploads: histogram(
       'dawwen.client.upload_queue',
       '{recording}',
@@ -193,6 +199,8 @@ export const measure = {
   speech: ({ seconds, ...rest }: { provider: string; model_id: string; seconds: number }) =>
     add(seconds, DAY, (value) => instruments?.speech.add(value, labels(rest))),
   syncRejection: (code: string) => instruments?.rejections.add(1, labels({ code })),
+  windowFlips: ({ rows, table }: { table: string; rows: number }) =>
+    instruments?.windowFlips.add(rows, labels({ table })),
   /** What a device says about its recordings that are not uploaded yet (F1.2). */
   uploadQueue: ({ waiting, oldest_seconds }: { waiting: number; oldest_seconds: number }) => {
     add(waiting, 10_000, (value) => instruments?.uploads.record(value));

@@ -67,7 +67,7 @@ Never edit a migration that is already on `main`: add a new one. A test fails wh
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
 - **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
-- **The worker cannot connect to the database:** compare `DATABASE_URL` in `apps/worker/.env` with
+- **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
   `apps/worker/.env.example`.
 
 ## Not there yet

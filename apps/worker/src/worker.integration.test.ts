@@ -18,7 +18,7 @@ import {
 } from '@opentelemetry/sdk-metrics';
 import { findPrivateTexts, PRIVATE_TEXTS } from '@dawwen/testing';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
-import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { startPostgres, type TestDatabase, type TestPostgres } from '@dawwen/testing/postgres';
 import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { readQueues } from './queues.js';
@@ -36,21 +36,21 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => postgres.stop());
 
-const createWorker = (DATABASE_URL: string) =>
-  NestFactory.createApplicationContext(WorkerModule.forRoot({ DATABASE_URL }, log), {
-    logger: false,
-    abortOnError: false,
-  });
+const createWorker = ({ appUrl, opsUrl }: TestDatabase) =>
+  NestFactory.createApplicationContext(
+    WorkerModule.forRoot({ DATABASE_URL: appUrl, OPS_DATABASE_URL: opsUrl }, log),
+    { logger: false, abortOnError: false },
+  );
 
 test('refuses to start before the migrate service has created the job schema', async () => {
-  await expect(createWorker((await postgres.createDatabase()).appUrl)).rejects.toThrow();
+  await expect(createWorker(await postgres.createDatabase())).rejects.toThrow();
 });
 
 test('runs a job on a migrated database', async () => {
-  const { ownerUrl, appUrl } = await postgres.createDatabase();
-  await migrate(ownerUrl);
+  const database = await postgres.createDatabase();
+  await migrate(database.ownerUrl);
 
-  const worker = await createWorker(appUrl);
+  const worker = await createWorker(database);
   const boss = worker.get(PgBoss);
   await boss.createQueue('demo');
   const received = new Promise((resolve) => {
@@ -65,12 +65,12 @@ test('runs a job on a migrated database', async () => {
 }, 30_000);
 
 test('measures the queues with the rights of the worker', async () => {
-  const { ownerUrl, appUrl } = await postgres.createDatabase();
-  await migrate(ownerUrl);
+  const database = await postgres.createDatabase();
+  await migrate(database.ownerUrl);
   const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
   const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
   const stopTelemetry = startTelemetry({ service: 'worker', environment: 'development', reader });
-  const worker = await createWorker(appUrl);
+  const worker = await createWorker(database);
   const boss = worker.get(PgBoss);
   await boss.createQueue('demo');
   await boss.createQueue('empty');
@@ -79,7 +79,8 @@ test('measures the queues with the rights of the worker', async () => {
   await setTimeout(1100);
 
   const states = await readQueues(boss);
-  expect(states.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
+  const demo = states.filter(({ name }) => ['demo', 'empty'].includes(name));
+  expect(demo.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
     { name: 'demo', ready: 1, active: 1, oldest_seconds: expect.closeTo(1.5, 0) as number },
     { name: 'empty', ready: 0, active: 0, oldest_seconds: 0 },
   ]);
@@ -101,9 +102,9 @@ test('measures the queues with the rights of the worker', async () => {
 
 test('one trace runs from the request through the queue to the provider', async () => {
   const stopTelemetry = startTelemetry({ service: 'worker', environment: 'development' });
-  const { ownerUrl, appUrl } = await postgres.createDatabase();
-  await migrate(ownerUrl);
-  const worker = await createWorker(appUrl);
+  const database = await postgres.createDatabase();
+  await migrate(database.ownerUrl);
+  const worker = await createWorker(database);
   const boss = worker.get(PgBoss);
   await boss.createQueue('demo');
   const inProvider = new Promise<string>((resolve) => {
@@ -141,9 +142,9 @@ test('[F0.8-AC2] a run on a note with personal data leaves nothing of it in logs
     environment: 'development',
     exporter,
   });
-  const { ownerUrl, appUrl } = await postgres.createDatabase();
-  await migrate(ownerUrl);
-  const worker = await createWorker(appUrl);
+  const database = await postgres.createDatabase();
+  await migrate(database.ownerUrl);
+  const worker = await createWorker(database);
   const boss = worker.get(PgBoss);
   await boss.createQueue('capture.process', { retryLimit: 0 });
   output = '';
@@ -187,4 +188,31 @@ test('[F0.8-AC2] a run on a note with personal data leaves nothing of it in logs
   );
   expect(findPrivateTexts(output + JSON.stringify(spans))).toEqual([]);
   await stopTelemetry();
+}, 30_000);
+
+test('the nightly sweep runs as its own role, one at a time, with three tries and a place for failures', async () => {
+  const database = await postgres.createDatabase();
+  await migrate(database.ownerUrl);
+  output = '';
+  // Two workers, as during a deployment.
+  const workers = [await createWorker(database), await createWorker(database)];
+  const boss = workers[0]?.get(PgBoss);
+  if (!boss) throw new Error('No worker');
+  expect(await boss.getSchedules('sync.window_sweep')).toMatchObject([
+    { cron: '30 3 * * *', timezone: 'Africa/Cairo' },
+  ]);
+  expect(await boss.getQueue('sync.window_sweep')).toMatchObject({
+    policy: 'singleton',
+    retryLimit: 2,
+    expireInSeconds: 3600,
+    deadLetter: 'dead_letters',
+  });
+  const id = (await boss.send('sync.window_sweep')) ?? '';
+  await expect
+    .poll(async () => (await boss.findJobs('sync.window_sweep', { id }))[0]?.state, {
+      timeout: 10_000,
+    })
+    .toBe('completed');
+  expect(output).toContain('Windows swept');
+  await Promise.all(workers.map((worker) => worker.close()));
 }, 30_000);

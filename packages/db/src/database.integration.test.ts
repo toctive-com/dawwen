@@ -222,7 +222,10 @@ test.each(Object.entries(tables))(
           outcomes.push('denied');
         } else {
           const { rows } = result as { rows: { tenant: string }[] };
-          expect(rows).toEqual(n === 0 ? [{ tenant: A }] : []);
+          if (name === 'tenants' && db === ops && n === 0) {
+            // The only exception: the jobs list the tenants, to work on one after the other.
+            expect(rows).toEqual(expect.arrayContaining([{ tenant: A }, { tenant: B }]));
+          } else expect(rows).toEqual(n === 0 ? [{ tenant: A }] : []);
           outcomes.push('filtered');
         }
       }

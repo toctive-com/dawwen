@@ -40,7 +40,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea, citext, enumFrom, id, instant, timestamps } from './columns.js';
-import { authPolicies, tenantPolicy } from './policies.js';
+import { authPolicies, jobsPolicy, tenantPolicy } from './policies.js';
 
 export const tenantPlan = enumFrom('tenant_plan', tenantPlanSchema);
 export const tenantStatus = enumFrom('tenant_status', tenantStatusSchema);
@@ -73,7 +73,7 @@ export const tenants = pgTable(
     synthetic: boolean().notNull().default(false),
     ...timestamps(),
   },
-  (table) => [tenantPolicy(table.id)],
+  (table) => [tenantPolicy(table.id), jobsPolicy()],
 );
 
 const tenantId = () =>
