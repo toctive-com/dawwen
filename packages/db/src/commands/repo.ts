@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { CommandError, type Json, type Repo, type Row } from '@dawwen/core';
+import { CommandError, type Json, type Repo, type Row, type Where } from '@dawwen/core';
 import { and, eq, getTableColumns, is, isNull, type SQL } from 'drizzle-orm';
-import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { getTableConfig, PgArray, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Transaction } from '../database.js';
 import * as schema from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
@@ -41,14 +41,30 @@ const toRow = (row: Record<string, unknown>): Row =>
     ]),
   );
 
+/** What a value must be in a command, or undefined for JSON, whose content the command checks. */
+function typeOf(column: PgColumn): string | undefined {
+  if (column.dataType === 'custom') return column.getSQLType() === 'bytea' ? 'binary' : 'string';
+  return ['string', 'number', 'boolean'].includes(column.dataType) ? column.dataType : undefined;
+}
+
 function fromJson(column: PgColumn, value: Json) {
-  if (column.dataType !== 'date' || value === null) return value;
-  const moment = new Date(typeof value === 'string' ? value : Number.NaN);
-  // Another text for the same moment would look like a change, and differ from the device.
-  if (Number.isNaN(moment.getTime()) || moment.toISOString() !== value) {
-    throw new TypeError(`${column.name} is not a moment in UTC: use instantSchema`);
+  if (value === null) return value;
+  if (column.dataType === 'date') {
+    const moment = new Date(typeof value === 'string' ? value : Number.NaN);
+    // Another text for the same moment would look like a change, and differ from the device.
+    if (Number.isNaN(moment.getTime()) || moment.toISOString() !== value) {
+      throw new TypeError(`${column.name} is not a moment in UTC: use instantSchema`);
+    }
+    return moment;
   }
-  return moment;
+  // Postgres would turn 1 into true and '40' into 40, and the device would keep another value.
+  const [type, values] = is(column, PgArray)
+    ? [typeOf(column.baseColumn), value]
+    : [typeOf(column), [value]];
+  if (type && !(Array.isArray(values) && values.every((one) => typeof one === type))) {
+    throw new TypeError(`${column.name} does not accept this type of value`);
+  }
+  return value;
 }
 
 const fromRow = (table: Table, row: Row) =>
@@ -61,7 +77,7 @@ const fromRow = (table: Table, row: Row) =>
  * row of another tenant does not exist here.
  */
 export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Repo {
-  const select = async (name: string, where: Row, lock: boolean): Promise<Row[]> => {
+  const select = async (name: string, where: Where, lock: boolean): Promise<Row[]> => {
     const table = tableOf(name);
     const conditions = Object.entries(where).map(([key, value]): SQL => {
       const column = columnOf(table, key);

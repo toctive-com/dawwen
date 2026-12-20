@@ -91,7 +91,7 @@ export async function executeCommand<Args extends z.ZodType, T extends Touches>(
 }
 
 /** Postgres returns the keys of JSON in another order than they were written. */
-function isSame(a: Json, b: Json): boolean {
+export function isSame(a: Json, b: Json): boolean {
   if (a === b) return true;
   if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
   if (Array.isArray(a) || Array.isArray(b)) {

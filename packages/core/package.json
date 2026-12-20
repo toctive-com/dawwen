@@ -10,6 +10,11 @@
       "@dawwen/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./contract": {
+      "@dawwen/source": "./src/commands/contract.ts",
+      "types": "./dist/commands/contract.d.ts",
+      "default": "./dist/commands/contract.js"
     }
   },
   "scripts": {

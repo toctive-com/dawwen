@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { z } from 'zod';
-import type { Json, Row } from './repo.js';
+import type { Json, Row, Where } from './repo.js';
 
 /** The tables that a command may write, with the columns. */
 export type Touches = Readonly<Record<string, readonly string[]>>;
@@ -22,7 +22,7 @@ export interface CommandContext<T extends Touches = Touches> {
   get: (table: string, id: string) => Promise<Row | undefined>;
   /** Like `get`, for a row that the command changes or bases a decision on. */
   lock: (table: string, id: string) => Promise<Row | undefined>;
-  find: (table: string, where: Row) => Promise<Row[]>;
+  find: (table: string, where: Where) => Promise<Row[]>;
   insert: <Table extends keyof T & string>(
     table: Table,
     row: Columns<T, Table> & { id: string },

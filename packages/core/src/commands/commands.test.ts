@@ -17,6 +17,7 @@ import {
   resolveUpload,
   type Row,
   updateSettings,
+  type Where,
 } from '../index.js';
 
 let tables: Record<string, Row[]>;
@@ -24,7 +25,7 @@ let envelopes: CommandEnvelope[];
 let log: LocalChange[];
 const clone = <T>(value: T): T =>
   value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
-const matches = (row: Row, where: Row) =>
+const matches = (row: Row, where: Where) =>
   Object.entries(where).every(([column, value]) => row[column] === value);
 const repo: Repo = {
   get: (table, id) => Promise.resolve(clone(tables[table]?.find((r) => r['id'] === id))),
