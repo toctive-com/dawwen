@@ -17,7 +17,8 @@ const PURGE: Right[] = ['SELECT', 'DELETE'];
  * `dawwen_app` has no access to sign-in data, and cannot delete what has a tombstone or an audit purpose.
  */
 export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
-  tenants: { dawwen_app: ['SELECT', 'UPDATE'], dawwen_auth: ADD },
+  // The nightly jobs list the tenants, then work on one at a time.
+  tenants: { dawwen_app: ['SELECT', 'UPDATE'], dawwen_auth: ADD, dawwen_ops: READ },
   users: { dawwen_app: ['SELECT', 'UPDATE'], dawwen_auth: WRITE },
   devices: { dawwen_app: WRITE, dawwen_auth: WRITE },
   auth_sessions: { dawwen_auth: ALL, dawwen_ops: PURGE },

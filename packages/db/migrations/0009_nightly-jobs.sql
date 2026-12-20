@@ -1,0 +1,1 @@
+CREATE POLICY "jobs" ON "tenants" AS PERMISSIVE FOR SELECT TO "dawwen_ops" USING (true);

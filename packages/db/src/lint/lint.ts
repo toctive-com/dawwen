@@ -190,6 +190,11 @@ function isAllowed(table: string, policy: Policy): boolean {
   if (name === 'lookup') {
     return command === 'r' && roles.join() === 'dawwen_auth' && using === LOOKUPS[table];
   }
+  if (name === 'jobs') {
+    return (
+      command === 'r' && roles.join() === 'dawwen_ops' && table === 'tenants' && using === 'true'
+    );
+  }
   if (name === 'system') {
     return (
       command === 'r' &&

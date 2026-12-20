@@ -85,6 +85,11 @@ test.each([
     'ALTER POLICY system ON ai_model_catalog USING (true)',
     ['public.ai_model_catalog: policy "system" is not one of'],
   ],
+  [
+    'all rows for the jobs',
+    'CREATE POLICY jobs ON users FOR SELECT TO dawwen_ops USING (true)',
+    ['public.users: policy "jobs" is not one of'],
+  ],
   ['a sequence', 'CREATE SEQUENCE counter', ['public.counter: not in TABLE_ACCESS']],
   [
     'a right that can be passed on',

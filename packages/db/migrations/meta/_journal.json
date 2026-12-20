@@ -64,6 +64,13 @@
       "when": 1797737482776,
       "tag": "0008_ai-usage",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797748339089,
+      "tag": "0009_nightly-jobs",
+      "breakpoints": true
     }
   ]
 }

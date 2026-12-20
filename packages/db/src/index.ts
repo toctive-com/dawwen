@@ -28,3 +28,4 @@ export {
   type Rotation,
 } from './secrets/store.js';
 export { seed } from './seed.js';
+export { type SweepOptions, sweepWindows } from './sweep.js';

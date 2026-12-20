@@ -667,6 +667,9 @@ importers:
       '@dawwen/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@dawwen/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@dawwen/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -692,9 +695,6 @@ importers:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@dawwen/db':
-        specifier: workspace:*
-        version: link:../../packages/db
       '@dawwen/testing':
         specifier: workspace:*
         version: link:../../packages/testing

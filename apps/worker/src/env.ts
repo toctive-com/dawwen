@@ -7,6 +7,10 @@ export const envSchema = z.object({
     description: 'Postgres connection string of the application role.',
     example: 'postgres://dawwen_app:dawwen_app@localhost:54329/dawwen',
   }),
+  OPS_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).meta({
+    description: 'Postgres connection string of the role for retention and other nightly jobs.',
+    example: 'postgres://dawwen_ops:dawwen_ops@localhost:54329/dawwen',
+  }),
   AI_FAKE: z.stringbool().default(false).meta({
     description: 'Use deterministic fake AI providers: no network, no cost.',
     example: '1',

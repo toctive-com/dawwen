@@ -54,7 +54,8 @@ describe.each(entries)('%s', (name, entry) => {
   test('has the policies of its kind', () => {
     const policies = getTableConfig(table).policies.map((policy) => policy.name);
     const extra = { tenant: [], auth_lookup: ['lookup'], system_readable: ['system'] };
-    expect(policies).toEqual(['tenant', ...extra[entry.rls]]);
+    const jobs = name === 'tenants' ? ['jobs'] : [];
+    expect(policies).toEqual(['tenant', ...extra[entry.rls], ...jobs]);
   });
 
   test('a bucket of one user has only rows with a user', () => {

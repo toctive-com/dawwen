@@ -7,6 +7,7 @@ import { envSchema } from './env.js';
 import { WorkerModule } from './worker.module.js';
 
 const DATABASE_URL = 'postgres://worker@localhost:5432/dawwen';
+const OPS_DATABASE_URL = 'postgres://ops@localhost:5432/dawwen';
 
 test('starts the job queue on boot and drains it on shutdown', async () => {
   let output = '';
@@ -16,9 +17,17 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
     destination: { write: (line) => void (output += line) },
   });
   const onStopped = vi.fn(() => Promise.resolve());
-  const boss = { on: vi.fn(), start: vi.fn(), stop: vi.fn() };
+  const boss = {
+    on: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    createQueue: vi.fn(),
+    updateQueue: vi.fn(),
+    work: vi.fn(),
+    schedule: vi.fn(),
+  };
   const module = await Test.createTestingModule({
-    imports: [WorkerModule.forRoot({ DATABASE_URL }, log, onStopped)],
+    imports: [WorkerModule.forRoot({ DATABASE_URL, OPS_DATABASE_URL }, log, onStopped)],
   })
     .overrideProvider(PgBoss)
     .useValue(boss)
@@ -27,6 +36,13 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
 
   await module.init();
   expect(boss.start).toHaveBeenCalledOnce();
+  // The nightly jobs need a queue that runs.
+  expect(boss.start.mock.invocationCallOrder[0]).toBeLessThan(
+    boss.createQueue.mock.invocationCallOrder[0] ?? 0,
+  );
+  expect(boss.schedule).toHaveBeenCalledWith('sync.window_sweep', '30 3 * * *', null, {
+    tz: 'Africa/Cairo',
+  });
   // Without an 'error' listener, a database hiccup would crash the process.
   expect(boss.on).toHaveBeenCalledWith('error', expect.any(Function));
   // Database errors can quote the data of a job.
@@ -42,8 +58,11 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
   expect(onStopped).toHaveBeenCalledOnce();
 });
 
-test('requires a Postgres DATABASE_URL', () => {
-  expect(envSchema.safeParse({ DATABASE_URL }).success).toBe(true);
+test('requires the addresses of the database for both roles', () => {
+  expect(envSchema.safeParse({ DATABASE_URL, OPS_DATABASE_URL }).success).toBe(true);
+  expect(envSchema.safeParse({ DATABASE_URL }).success).toBe(false);
   expect(envSchema.safeParse({}).success).toBe(false);
-  expect(envSchema.safeParse({ DATABASE_URL: 'https://example.com' }).success).toBe(false);
+  expect(
+    envSchema.safeParse({ DATABASE_URL: 'https://example.com', OPS_DATABASE_URL }).success,
+  ).toBe(false);
 });

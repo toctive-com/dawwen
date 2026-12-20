@@ -16,6 +16,9 @@ const tenantOnly = (condition: SQL) =>
 export const tenantPolicy = (tenant: AnyPgColumn) =>
   tenantOnly(sql`${tenant} = current_setting('app.tenant_id')::uuid`);
 
+/** For the table of tenants only: a job that works on every tenant has to know them. */
+export const jobsPolicy = () => pgPolicy('jobs', { for: 'select', to: ops, using: sql`true` });
+
 /**
  * For reference data that all tenants share: its rows belong to the system tenant, and the application may read them
  * besides its own. Only `dawwen_ops` writes them, in the scope of the system tenant.

@@ -17,6 +17,7 @@ export const FIELDS = [
   'status',
   // Jobs and pipeline
   'queue',
+  'table',
   'stage',
   'attempt',
   'count',

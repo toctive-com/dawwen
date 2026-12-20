@@ -2,6 +2,8 @@
 // What is true for a table beyond its columns (02-architecture §2.1). A table arrives here with its migration.
 // registry.test.ts compares this file with the schema, and `pnpm check:tables` with the plan (§2.13).
 
+import type { SyncWindow } from '@dawwen/core';
+
 interface Sync {
   /** `both`: devices change it through commands. `down`: they only read it. */
   direction: 'both' | 'down';
@@ -9,8 +11,8 @@ interface Sync {
   bucket: 'user' | 'tenant';
   /** Columns that a device never sets, also not through a command. Besides `id`, `tenant_id`, `user_id` and `in_window`, which no table lets it set. */
   serverOwned: 'all' | readonly string[];
-  /** Only rows with `in_window` are on devices. The server keeps it true for this many days after the moment. */
-  window?: { column: string; days: number };
+  /** Only rows with `in_window` are on devices: the server keeps it true around the moment in this column. */
+  window?: SyncWindow & { column: string };
   /** Columns that never leave the server. Binary columns never do. */
   onlyOnServer?: readonly string[];
   /** Only rows with one of these values in the column are on devices. */
