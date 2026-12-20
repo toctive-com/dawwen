@@ -72,7 +72,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-037 | **"بكرة" day boundary rolls over at Fajr** by default (setting), and the explanation shows it. | O-E2-03 |
 | D-038 | **Religious features:** one onboarding choice, **on for the owner**, editable per feature; future users choose for themselves. Includes prayer anchors, Jumu'ah block, Ramadan mode, religious habit templates and Ramadan stats. | O-E5-01, O-E7-02, Q59 |
 | D-039 | **Weekly review default: Friday.** | O-E6-01 |
-| D-040 | **Ramadan lite** (shifted hours, iftar/suhoor anchors, lighter plans) ships in whichever milestone is live before **Ramadan 1449 (~28 Jan 2028, verify)**; full mode stays in M6. | O-E7-01, Q68 |
+| D-040 | **Ramadan lite** (shifted hours, iftar/suhoor anchors, lighter plans) ships in whichever milestone is live before **Ramadan 1449 (28 Jan 2028, SPIKE-09)**; full mode stays in M6. | O-E7-01, Q68 |
 | D-041 | **Egyptian holidays:** built-in maintained list; Islamic holidays from the Hijri calendar; the owner confirms decree moves. | O-E6-02 |
 | D-042 | **Weather in the morning brief: opt-in; city derived from device GPS** (coarse location, converted to a city on device; only the city is stored/sent). | O-E5-02 |
 

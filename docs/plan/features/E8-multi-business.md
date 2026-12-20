@@ -244,7 +244,7 @@ in one sentence, and offer one-tap resolutions.
     predicate is backed by `calendar_overrides` (T7.2-01) or, before that, the computed-only stub provider (T2.4-05);
     the Ramadan *profile* (work hours, iftar/suhoor windows) is used once T7.2-06 ships (T8.2-15). Per D-040,
     T7.2-06 belongs to the Ramadan-lite subset that ships in whichever milestone is live before Ramadan 1449
-    (~28 Jan 2028, verify); T8.2-15 follows it there (its milestone below reads M6 until the roadmap places the
+    (28 Jan 2028, SPIKE-09); T8.2-15 follows it there (its milestone below reads M6 until the roadmap places the
     lite subset).
   - **H4 person double-booked:** the same `people` row is `attendee`/`assignee` in overlapping slots across workspaces.
   - **H5 prayer collision:** a timed event overlaps Friday Jumu'ah (Dhuhr window on Friday) or Maghrib in Ramadan.
