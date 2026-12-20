@@ -58,6 +58,20 @@ export function dawwen({ rootDir }) {
       extends: [reactHooks.configs.flat.recommended],
     },
     {
+      files: ['apps/mobile/{app,src}/**/*.{ts,tsx}', 'packages/ui/src/**/*.{ts,tsx}'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            name: 'react-native',
+            importNames: ['I18nManager'],
+            message:
+              'It has the direction of the phone. Use the one of the language (docs/spikes/RTL.md).',
+          },
+        ],
+      },
+    },
+    {
       files: ['apps/mobile/{app,src}/**/*.tsx', 'packages/ui/src/**/*.tsx'],
       ignores: ['**/*.test.tsx'],
       plugins: { dawwen: plugin },
