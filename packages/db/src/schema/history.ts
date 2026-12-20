@@ -12,7 +12,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { enumFrom, id, instant } from './columns.js';
+import { enumFrom, id, instant, inWindow } from './columns.js';
 import { tenants, users } from './identity.js';
 import type { Actor } from './organization.js';
 import { tenantPolicy } from './policies.js';
@@ -38,6 +38,7 @@ export const action_groups = pgTable(
     undone_at: instant(),
     undo_group_id: uuid(),
     created_at: instant().notNull(),
+    in_window: inWindow(),
   },
   (table) => [
     tenantPolicy(table.tenant_id),
@@ -82,6 +83,7 @@ export const action_log = pgTable(
     explanation: text(),
     at: instant().notNull(),
     redacted_at: instant(),
+    in_window: inWindow(),
   },
   (table) => [
     tenantPolicy(table.tenant_id),

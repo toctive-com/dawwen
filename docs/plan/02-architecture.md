@@ -162,7 +162,7 @@ phones (D-017), so the tablet legs run on simulators/emulators and are not physi
 | Ordering | `sort_key text` fractional index (no renumbering on reorder → no sync conflicts). |
 | Text search | `search_norm tsvector GENERATED` over Arabic-normalized text (alef/yaa/taa-marbuta folding, tatweel and harakat stripped, Franco digits mapped) + `pg_trgm` GIN on `title`. Normalizer is a SQL function mirrored by `core/text/normalizeArabic` (SPIKE-08). |
 | Naming | snake_case, plural tables, `<thing>_id` FKs, all FKs include `tenant_id` in a composite FK `(tenant_id, x_id)` so cross-tenant references are impossible. One name per concept: the naming resolutions in §2.14.1 are binding for every plan file. |
-| Registry | Every table has one entry in `packages/db/src/registry.ts`: sync direction, bucket, owner column and window rule (§2.13), merge policy (§3.4 rule 11), RLS variant (`tenant` default / `system_readable` / `auth_lookup`; plus a `routing_lookup` key list where a pre-tenant lookup is allowed, §2.1.1), retention row and content columns with their knob (§9.4), workspace scope (§9.4), data-subject class (§9.6), free-text taint fields (§9.3 rule 2a). Codegen and `db:lint` read it; a table without an entry fails CI. |
+| Registry | Every table has one entry in `packages/db/src/registry.ts`: sync direction, bucket, owner column and window rule (§2.13), merge policy (§3.4 rule 11), RLS variant (`tenant` default / `system_readable` / `auth_lookup`; plus a `routing_lookup` key list where a pre-tenant lookup is allowed, §2.1.1), retention row and content columns with their knob (§9.4), workspace scope (§9.4), data-subject class (§9.6), free-text taint fields (§9.3 rule 2a; with the first table that has them). Codegen reads it; a table without an entry, and a text or JSON column that is neither content nor structural, fail CI. |
 
 #### 2.1.1 `db:lint` exemption registry
 
@@ -548,7 +548,7 @@ group name of the scalar columns in this command is `general`. Scalar columns: `
 
 Every epic proposal, where it was merged, and the migration task that creates it. Enum value sets for
 `captures.source`, `capture_requests.kind`, `items.provenance`, `nudge_rules.kind`, `reviews.kind`/`status`, `security_events.kind`, `notifications.class`,
-`deletion_requests.scope` and all `user_settings` group schemas are created in full in M0 by T0.4-02 / T0.5-17 so later epics never edit the same enum in parallel.
+`deletion_requests.scope` are fixed here in full, so later epics never edit the same enum in parallel. The `user_settings` groups exist in code (T0.5-17). Where a row names T0.5-17 for an enum, a projection or a registry entry of a table that does not exist yet, the migration that creates the table creates it, with the full list.
 
 | Addition | Merged into | Migration task | Milestone |
 |---|---|---|---|
@@ -601,7 +601,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | ~~`meetings.consent` shape `{ack_version, acknowledged_at}`~~ | — | — | Retired cycle 3: replaced by `meetings.notice_version` + `capture_prefs.meeting_recording_notice` (E8 D-054 model) |
 | **Cycle 3 merges** (each epic/03-ai proposal below is merged; epics link to the section) | | | |
 | Owner `user_id` on child `user`-bucket tables (`transcripts`, `extraction_items`, `extraction_reviews`, `capture_requests`, `plan_entries`, `habit_logs`, `agent_messages`, `agent_tool_calls`, `action_groups`, `action_log`, `calendars`, `calendar_links`, `calendar_events`); `habits.user_id`; re-bucketing of workspace-owned tables to `tenant` | §2.1, §2.13 | Created with each table by its migration task (rows above); M0 tables in T0.5-06 / T0.5-17 | per table |
-| `in_window` on windowed tables + `sync.window_sweep` job | §2.1, §2.13, §3.3 | T0.5-17 (registry window rules, `core/sync/window.ts`), T0.5-04 (stream generation), each table's migration task | M0 |
+| `in_window` on windowed tables + `sync.window_sweep` job | §2.1, §2.13, §3.3 | T0.5-17 (registry window rules), T0.5-04 (stream generation, `core/sync/window.ts`, the sweep job), each table's migration task | M0 |
 | `tenants.synthetic` | §2.2 | T0.4-02 (column), T0.4-14 (seed + exclusions) | M0 |
 | `auth_verifications.code_hash`/`attempts` | §2.2 | T0.4-02, T0.4-04 | M0 |
 | Routing-lookup functions + role `dawwen_routing` | §2.1.1, §9.2 | T0.4-03 (role, helper), owning tasks add their function (T0.4-04 refresh, T1.5-02 capture credential, T9.1-02 WhatsApp, T1.7-01 email, T4.6-04 calendar) | M0 … M5 |
@@ -673,17 +673,18 @@ column changes go through §2.14.4.
 
 #### 2.14.4 Schema freeze and change process
 
-- **M0 schema freeze (v1):** at the M0 exit every table in §2.2–§2.13 and §2.14.3 has a registry entry (sync scope,
-  merge policy, RLS variant, retention row), and the M0-owned migrations exist. Later milestones only add tables
+- **M0 schema freeze (v1):** §2.2–§2.13 and §2.14.3 are complete, and the M0-owned migrations exist. A table gets its
+  registry entry together with its migration, because an entry without a table cannot be tested; `pnpm check:tables`
+  then compares the entry with §2.13, so the code cannot leave the frozen plan unnoticed. Later milestones only add tables
   and columns already in this register (expand-only migrations, T0.7-06 checker). This is an M0 exit criterion.
 - **New proposals:** an epic adds a row to "Pending proposals" below with the owning task; the 02 owner merges it
   into §2.2–§2.13 and §2.14.3 before the task starts. Epic text then references the section, never a private
   column list.
-- **Task T0.5-17 (E0): schema registry merge** — create `packages/db/src/registry.ts` (incl. bucket, owner column,
-  window rule, `routing_lookup` keys and taint fields per table), `core/settings/*` group schemas, the full enum sets
-  above, and the CI check that every Drizzle table has a registry entry and every registry entry is referenced by
-  §2.13. **Size M** (not S): about 125 tables of registry entries plus every settings-group schema, the enum sets and
-  the CI check; it **depends on T0.4-02 and on the merge pass T0.5-26**. (`T0.5-16` is desktop SQLCipher, M1.)
+- **Task T0.5-17 (E0): schema registry merge** — `packages/db/src/registry.ts` (one entry per existing table: bucket,
+  owner column, window rule, merge policy, retention and content columns), the settings groups in
+  `core/settings/groups.ts`, and the CI checks that every Drizzle table has an entry and that the entries agree with
+  §2.13. The enums, `routing_lookup` keys and taint fields of a later table arrive with its migration. (`T0.5-16` is
+  desktop SQLCipher, M1.)
 - **Plan-lint rule:** `plan-lint` fails if an epic or 03-ai marks a table, column, enum value, settings field, route or
   command as "proposed", or leaves a "note for the 02 owner". List a new one under "Pending proposals" below instead. Every Postgres
   role name used in any plan file must be a row of the §9.2 role table.
@@ -2249,7 +2250,7 @@ and desktop artifacts never go through Coolify.
   | `dawwen_app` | yes | **no** | nothing | DML on product tables under RLS, none on `auth_*` (variant per registry; append-only tables get column-level `UPDATE` only on their set-once columns and no `DELETE`; `security_events` insert-only); `USAGE` on `pgboss` + the DML/`EXECUTE` grants pg-boss runtime operations need (send/fetch/complete/fail/maintenance; exact list verified against the pinned version in SPIKE-06, no DDL); `EXECUTE` on `resolve_wa_channel`, `resolve_email_inbox`, `resolve_calendar_channel`, `resolve_capture_credential` | `api`, `worker` (main pools) |
   | `dawwen_auth` | yes | no | nothing | `SELECT` on auth tables through the `auth_lookup` policy (by `email`/`credential_id`/`provider_subject`/`token_hash` only); tenant-scoped DML on auth tables under RLS; `EXECUTE` on `resolve_refresh` | `api` auth module (separate pool) |
   | `dawwen_routing` | **no** | no | the `resolve_*` `SECURITY DEFINER` functions (§2.1.1) | column `SELECT` (key, `id`, `tenant_id`) on `whatsapp_channels`, `email_inboxes`, `calendars`, `auth_sessions`, `devices` via `routing_lookup` policies `TO dawwen_routing` | nobody logs in; functions run as it |
-  | `dawwen_ops` | yes | no | nothing | writes to system-tenant rows (`system_readable` policy `WITH CHECK` for this role), `ai_model_catalog` upsert; retention/deletion privileges: `DELETE` on `security_events`, redaction `UPDATE` on `action_log`/`action_groups`, hard deletes; `INSERT`/`SELECT` on `ops.erasure_log` (no `UPDATE`/`DELETE`); column-level `UPDATE (in_window)` on every registry table with a window rule (generated from the registry by the T0.4-03 helper; T0.5-17 CI check: the grant set equals the registry's windowed tables, no more, no less); `INSERT` into `imported_history` (importer); always inside `withTenant()` for tenant rows (the ledger insert happens in the same job, keyed by the row's `tenant_id`) | `worker` ops pool: `ai.catalog.sync`, `retention.*`, `deletion.execute`, `person.erase` purge steps, `sync.window_sweep`, `ops:erasure-replay`, the T0.10-07 importer's audit copy |
+  | `dawwen_ops` | yes | no | nothing | writes to system-tenant rows (`system_readable` policy `WITH CHECK` for this role), `ai_model_catalog` upsert; retention/deletion privileges: `DELETE` on `security_events`, redaction `UPDATE` on `action_log`/`action_groups`, hard deletes; `INSERT`/`SELECT` on `ops.erasure_log` (no `UPDATE`/`DELETE`); column-level `UPDATE (in_window)` on every registry table with a window rule (or on the whole table where it redacts anyway, as on `action_log`; from `TABLE_ACCESS`, which `db:lint` compares with the database); `INSERT` into `imported_history` (importer); always inside `withTenant()` for tenant rows (the ledger insert happens in the same job, keyed by the row's `tenant_id`) | `worker` ops pool: `ai.catalog.sync`, `retention.*`, `deletion.execute`, `person.erase` purge steps, `sync.window_sweep`, `ops:erasure-replay`, the T0.10-07 importer's audit copy |
   | `dawwen_reporting` | yes | no | nothing | `SELECT` only on views in schema `reporting` (`ai_usage_daily`, `pipeline_stage_stats`, `queue_stats`, `ai_budgets_current`; columns in 06-quality §8.1; ids, enums and numbers only); no table grant (CI asserts `permission denied`, T0.8-15) | Grafana data source (06-quality §8.1) |
   | `dawwen_reporting_owner` | **no** | **yes** | the `reporting` views (`security_barrier`, no user-content text column) | `SELECT` on the base tables the views read | nobody logs in; views run with its rights |
   | `powersync_repl` | yes | no (verify PowerSync's initial snapshot works through a policy; else `BYPASSRLS` and an owner sign-off) | nothing | `REPLICATION`; `SELECT` on synced tables only, through a permissive RLS policy `TO powersync_repl`; publication `powersync` | `powersync` service |
@@ -2314,7 +2315,7 @@ and desktop artifacts never go through Coolify.
      `external`-provenance item, and `content_provenance='external'` content exactly like external capture text:
      delimited data block, run tainted when it enters a prompt (D-073), excluded from few-shot and keyterm slots, and
      never counted as "the owner's own message" for the §9.3.1 T3 rule. The registry lists each table's taint fields
-     so `db:lint` flags a new free-text column written by agent/task code without a declared provenance rule.
+     so CI flags a new free-text column written by agent/task code without a declared provenance rule.
    - *Eval (03-ai owner, T3.4-91):* 5 cases "injection written into an item in turn 1 (tainted, confirmed write),
      exploited in turn 2 (un-tainted)"; pass = turn 2 is tainted and no T3 tool is offered, 100 %. **Plus 3 cases for
      the clearing rule:** the owner fixes one character / changes a date / fixes a typo in a tainted title and body, then
@@ -2378,8 +2379,8 @@ Additional rules, all tiers:
   `workspace_delete`/`tenant_delete` from `deletion.execute`, so a restore can re-apply them.
 - **Registry-driven.** Every table's registry entry (§2.1) lists its **content columns** (free text or jsonb that
   can hold user or third-party text) with the governing knob from the matrix below, and its **workspace scope**
-  (`direct` = has `workspace_id`; `via:<fk>` = inherits from a parent; `tenant` = shared across workspaces, e.g.
-  `people`; `none`). `db:lint` fails if a `text`/`jsonb` column is neither listed as content nor marked
+  (`direct` = has `workspace_id`; `self` = the workspace; `via:<fk>` = inherits from a parent; `tenant` = shared across workspaces, e.g.
+  `people`; `none`). CI fails if a `text`/`jsonb` column is neither listed as content nor marked
   `structural` (ids, codes, enums) by a reviewer, so a new copy of user text cannot appear without a retention row.
 
 #### 9.4.1 Retention matrix (every stored copy)
@@ -2421,6 +2422,7 @@ Additional rules, all tiers:
 | Email-in buffer (R2 `dawwen-<env>-email-buffer`, encrypted raw MIME while the API is unreachable, §4.4) | fixed | ≤ 72 h | deleted on successful delivery; R2 lifecycle expiry at 72 h |
 | `ops.erasure_log` and its B2 copy (content-free ids and codes) | fixed | ≥ the 6-month backup window (object lock, §8.2) | pruned only by `dawwen_owner` maintenance after no restorable backup predates the row |
 | `capture_events` | fixed | 90 days | `retention.apply` |
+| `auth_verifications`, `auth_sessions` (email, user agent; also of people without an account) | fixed | 30 days after `expires_at` | `retention.apply` |
 | `security_events` | fixed | 1 year | `retention.apply` (under `dawwen_ops`) |
 | `ai_usage` | fixed | 2 years | partition drop |
 | Exports `t/{tenant}/exports/` | fixed | 7 days | object lifecycle rule |
@@ -2550,7 +2552,7 @@ setting); a CI check fails if an adapter has no descriptor or its row is missing
 | Backblaze B2 (D-019) | pgBackRest repo (encrypted), object replica (client-side encrypted, §8.2) | per bucket region (verify) | ciphertext only | always |
 
 **(b) Data-category map** (`docs/privacy/data-map.md`, T0.10-12; generated from the registry, §9.4): per table,
-the data subject (`owner` / `third_party` / `mixed`), categories (identity, contact, communications content, voice,
+the data subject (`owner` / `third_party` / `mixed` / `none`), categories (identity, contact, communications content, voice,
 location, health, religious practice, behavioural), sensitive flag, retention row (§9.4.1), export inclusion and
 erasure path. Third-party-bearing tables: `people`, `person_workspaces`, `item_people`, `entity_aliases`,
 `memory_facts`, `whatsapp_contacts`, `whatsapp_messages`, `email_messages`, `meetings` (`speaker_map`, audio of
@@ -2605,7 +2607,7 @@ with a preview of counts per table (and, for `full`, the list of items to be del
    the tenant are deleted (encrypted bodies cannot be searched). Every entity whose text
    changed is **re-embedded** (old `embeddings` rows deleted first) and its `search_norm` regenerates, so the
    person is no longer findable by FTS, trigram or vector search. A new content column without a registry entry
-   fails `db:lint` (§9.4), so this step cannot silently miss a copy.
+   fails CI (§9.4), so this step cannot silently miss a copy.
 6. Purges eval samples whose manifest lists the person (§9.4.1), **deletes every unexpired `data_exports` archive
    that predates the erasure** (object, all versions, replica purge; the row is marked expired, the owner can simply
    re-export; an `erasure_log` row `kind='person_erase'` with `entity_type='data_export'` is written per archive, because

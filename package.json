@@ -23,7 +23,7 @@
     "secrets:rotate": "tsx --conditions=@dawwen/source tools/scripts/rotate-master-key.ts",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
-    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:i18n && pnpm check:commands && pnpm check:desktop && pnpm check:graph",
+    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:i18n && pnpm check:commands && pnpm check:tables && pnpm check:desktop && pnpm check:graph",
     "lint": "pnpm check && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -51,7 +51,8 @@
     "images": "tsx tools/scripts/images.ts",
     "i18n": "tsx tools/scripts/i18n.ts",
     "check:i18n": "tsx tools/scripts/i18n.ts --check",
-    "check:commands": "tsx --conditions=@dawwen/source tools/scripts/check-commands.ts"
+    "check:commands": "tsx --conditions=@dawwen/source tools/scripts/check-commands.ts",
+    "check:tables": "tsx --conditions=@dawwen/source tools/scripts/check-tables.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

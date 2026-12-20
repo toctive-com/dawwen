@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Columns that follow the conventions of 02-architecture §2.1. Property names are the column names.
-import { customType, pgEnum, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, customType, pgEnum, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 /** A Postgres enum with the values of a zod enum from `core`. */
 export const enumFrom = <Value extends string>(name: string, schema: { options: Value[] }) =>
@@ -18,6 +18,9 @@ export const instant = () => timestamp({ withTimezone: true });
 
 /** UUIDv7, created by the client. */
 export const id = () => uuid().primaryKey();
+
+/** For tables of which devices get only the recent rows. Kept by the server, because PowerSync has no clock (§2.13). */
+export const inWindow = () => boolean().notNull().default(true);
 
 /** `updated_at` is set by a trigger, so it is right whoever writes the row. */
 export const timestamps = () => ({
