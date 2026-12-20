@@ -20,10 +20,10 @@ import {
   type Message,
   requestBody,
   sessionId,
-  strictSchema,
   type Tool,
 } from './request.js';
 import { type Answer, emptyAnswer, readAnswer, tryJson } from './response.js';
+import { acceptsUnions, countUnions, strictSchema } from './schema.js';
 
 const API = 'https://openrouter.ai/api/v1';
 
@@ -112,7 +112,14 @@ export function createAiClient(options: ClientOptions): AiClient {
         }),
       );
 
-    let models = task.models;
+    const strict = request.tools?.filter((tool) => tool.function.strict);
+    const unions = countUnions([schema?.schema, strict?.map((tool) => tool.function.parameters)]);
+    let models = task.models.filter((model) => acceptsUnions(model, unions));
+    if (models.length === 0 && task.models.length > 0) {
+      throw new Error(
+        `${task.key}: ${String(unions)} fields have more than one type, over the limit`,
+      );
+    }
     for (;;) {
       if (request.signal?.aborted) throw cancelled();
       const [leg] = legsOf(models, params, catalog());

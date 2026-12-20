@@ -622,7 +622,9 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
 7. **JSON schema export** for OpenRouter tools from zod (T3.2-02; strict-compatible: all properties required with
    `nullable`, `additionalProperties:false`), wire names with `__` (`tools__run`, `items__complete`). **T3.2-02 only
    exports schemas.** The core-set / extension partition, the token measurement and the ≤ 4k lint are T3.2-90, which
-   consumes the T3.2-02 export (one direction only; no dependency cycle). Only the core set
+   consumes the T3.2-02 export (one direction only; no dependency cycle). Anthropic allows 20 strict tools and 16 nullable
+   arguments **in all strict tools of a request together** (03-ai §5.3), so the export goes through `strictSchema()`, uses
+   `none` and `""` instead of null, and only sets `strict` on tools within that budget. Only the core set
    is exported as the native `tools` array; extension tools are rendered in the compact block and validated against
    their real schema at `tools.run` time. Descriptions in English, concise, with 1 Arabic
    example each.
