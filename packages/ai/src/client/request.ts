@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Builds the body of a request to OpenRouter (03-ai §1.5).
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
 import { TASKS } from '../registry/defaults.js';
 import type { ResolvedTask } from '../registry/resolve.js';
 import type { Catalog, CatalogModel, Params, Reasoning, TaskDef } from '../registry/types.js';
@@ -132,29 +131,4 @@ function reasoningFor(model: CatalogModel | undefined, wanted: Reasoning): Leg['
   const least = wanted === 'off' ? 0 : EFFORTS.indexOf(wanted);
   const effort = levels.find((level) => EFFORTS.indexOf(level) >= least) ?? levels.at(-1);
   return effort === undefined ? undefined : { effort };
-}
-
-/**
- * The JSON Schema of an answer, for the strict mode of the providers: no other fields, and every field required. Use
- * `nullable()` for a value that can be missing (03-ai §5.3).
- */
-export function strictSchema(schema: z.ZodType): object {
-  const { $schema: _, ...json } = z.toJSONSchema(schema, { io: 'input' });
-  closeObjects(json);
-  return json;
-}
-
-function closeObjects(node: unknown): void {
-  if (node === null || typeof node !== 'object') return;
-  const { type, properties, required = [] } = node as Record<string, unknown>;
-  if (type === 'object' && properties !== null && typeof properties === 'object') {
-    const optional = Object.keys(properties).filter(
-      (name) => !(required as string[]).includes(name),
-    );
-    if (optional.length > 0) {
-      throw new Error(`Use nullable() instead of optional() for: ${optional.join(', ')}`);
-    }
-    Object.assign(node, { additionalProperties: false });
-  }
-  for (const child of Object.values(node)) closeObjects(child);
 }

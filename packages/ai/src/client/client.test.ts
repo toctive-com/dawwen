@@ -7,9 +7,10 @@ import { z } from 'zod';
 import { readSnapshot } from '../catalog/store.js';
 import { TASK_KEYS, type TaskKey } from '../registry/defaults.js';
 import type { Override } from '../registry/override.js';
-import { resolveTask } from '../registry/resolve.js';
+import { type ResolvedTask, resolveTask } from '../registry/resolve.js';
 import type { LateUsage, UsageRecord } from '../usage/usage.js';
 import { type ChatRequest, createAiClient } from './client.js';
+import { strictSchema } from './schema.js';
 
 const catalog = new Map(readSnapshot().models.map((model) => [model.id, model]));
 const taskOf = (key: TaskKey, override: Override = {}) =>
@@ -225,12 +226,33 @@ describe('the request', () => {
     ]);
   });
 
-  test('an optional field in a schema is a mistake in the code', async () => {
-    const { chat } = setUp();
-    const schema = z.object({ list: z.array(z.object({ a: z.string().optional() })) });
-    await expect(chat({ output: { name: 'x', schema } })).rejects.toThrow(
-      'Use nullable() instead of optional() for: a',
-    );
+  test('leaves out the models that reject a schema with many nullable fields', async () => {
+    const schema = (fields: number) =>
+      z.object(
+        Object.fromEntries(
+          Array.from({ length: fields }, (_, i) => [`f${String(i)}`, z.string().nullable()]),
+        ),
+      );
+    const asked = async (fields: number, task?: ResolvedTask) => {
+      const { chat, bodies } = setUp(fails(502), fails(502), fails(502));
+      const call = chat({ output: { name: 'x', schema: schema(fields) }, ...(task && { task }) });
+      await expect(call).rejects.toThrow();
+      return bodies.flatMap((body) => body['models']);
+    };
+    expect(await asked(16)).toContain(HAIKU);
+    expect(await asked(17)).toEqual([FLASH, TERRA]);
+    expect(await asked(17, { ...EXTRACT, models: [HAIKU] })).toEqual([]);
+
+    // Anthropic counts the strict tools too.
+    const parameters = strictSchema(schema(17));
+    const modelsWith = async (strict: boolean) => {
+      const { chat, bodies } = setUp(fails(502), fails(502), fails(502));
+      const tool = { name: 'x', description: 'x', parameters, strict };
+      await expect(chat({ tools: [{ type: 'function', function: tool }] })).rejects.toThrow();
+      return bodies.flatMap((body) => body['models']);
+    };
+    expect(await modelsWith(true)).not.toContain(HAIKU);
+    expect(await modelsWith(false)).toContain(HAIKU);
   });
 });
 

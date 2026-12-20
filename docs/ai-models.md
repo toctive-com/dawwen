@@ -50,7 +50,9 @@ const { output } = await ai.chat({
 
 - `thirdParty` says whether the messages have content of other people or sensitive facts. Then only providers that keep
   nothing get them. Providers that store or train on data are never used.
-- `output` is a zod schema. Use `nullable()`, not `optional()`. If an answer does not fit, the model gets one chance to
+- `output` is a zod schema. Use `nullable()`, not `optional()`, and no records, tuples or recursion. Limits such as `max()`
+  reach the model as words, because not every provider accepts them, and zod checks them in the answer. Keep to 16 fields
+  that are nullable or a union, strict tools included: with more, Anthropic's models are left out of the chain. If an answer does not fit, the model gets one chance to
   correct it, and then the next model is asked.
 - `onText` makes it a stream. Once text has arrived, no other model is asked.
 - `signal` stops the call. `tools`, `session`, `subject`, `commit` and `escalation` are described in the code.
