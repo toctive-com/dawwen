@@ -1,0 +1,152 @@
+# Builds the phone and tablet apps without accounts of the stores (docs/dev-setup.md, "On a phone").
+name: Mobile build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - packages/core/**
+      - packages/i18n/**
+      - packages/ui/**
+      - .github/workflows/mobile-build.yml
+      - .github/actions/setup/**
+      - pnpm-workspace.yaml # the versions of Expo and React Native
+  # Only for changes to the native part and to this file: the builds take long.
+  pull_request:
+    paths:
+      - apps/mobile/app.config.ts
+      - apps/mobile/package.json
+      - apps/mobile/scripts/**
+      - .github/workflows/mobile-build.yml
+      - .github/actions/setup/**
+      - pnpm-workspace.yaml # the versions of Expo and React Native
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  # Used by the variant preview. The server does not exist yet (T0.6-09).
+  EXPO_PUBLIC_API_URL: https://api.staging.dawwen.medisync-solutions.com
+
+# The jobs run the code of all dependencies, so they have no rights and no secrets.
+jobs:
+  android:
+    name: Android ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: development, task: assembleDebug, output: debug/app-debug.apk }
+          - { variant: preview, task: assembleRelease, output: release/app-release.apk }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+      APK: dawwen-${{ matrix.variant }}.apk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter='@dawwen/mobile^...'
+      - working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: apps/mobile/android
+        env:
+          TASK: ${{ matrix.task }}
+          OUTPUT: ${{ matrix.output }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          # Phones and tablets, and emulators on a PC.
+          ./gradlew --no-daemon --console=plain "$TASK" -PreactNativeArchitectures=arm64-v8a,x86_64
+          mv "app/build/outputs/apk/$OUTPUT" "$GITHUB_WORKSPACE/$APK"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.APK }}
+          archive: false # a phone can open it without unpacking
+          if-no-files-found: error
+          retention-days: 14
+      # The development variant shows nothing without a computer that runs `pnpm dev`.
+      - name: Let the emulator use the processor
+        if: matrix.variant == 'preview'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app
+        if: matrix.variant == 'preview'
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: apps/mobile/scripts/opens-on-android.sh "$APK" com.toctive.dawwen.preview opened
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.variant == 'preview'
+        with:
+          name: opened-android
+          path: opened/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ios:
+    name: iOS simulator ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: development, configuration: Debug }
+          - { variant: preview, configuration: Release }
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build --filter='@dawwen/mobile^...'
+      - working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform ios --no-install
+      - working-directory: apps/mobile/ios
+        run: pod install
+      - name: Build
+        working-directory: apps/mobile/ios
+        env:
+          CONFIGURATION: ${{ matrix.configuration }}
+        run: |
+          workspace="$(ls -d -- *.xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration "$CONFIGURATION" \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 -quiet
+          mkdir "$GITHUB_WORKSPACE/app"
+          mv "build/Build/Products/$CONFIGURATION-iphonesimulator/${workspace%.xcworkspace}.app" "$GITHUB_WORKSPACE/app/Dawwen.app"
+      # Inside an archive of our own: the artifact would lose the permission to run the app.
+      - run: tar -czf "dawwen-$APP_VARIANT-simulator.tar.gz" -C app Dawwen.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dawwen-${{ matrix.variant }}-simulator.tar.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Open the app on an iPhone and an iPad
+        if: matrix.variant == 'preview'
+        run: |
+          apps/mobile/scripts/opens-on-ios.sh app/Dawwen.app com.toctive.dawwen.preview 'iPhone 17' opened/iphone
+          apps/mobile/scripts/opens-on-ios.sh app/Dawwen.app com.toctive.dawwen.preview 'iPad mini (A17 Pro)' opened/ipad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.variant == 'preview'
+        with:
+          name: opened-ios
+          path: opened/
+          if-no-files-found: ignore
+          retention-days: 14

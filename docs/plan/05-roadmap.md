@@ -257,7 +257,7 @@ Windows/macOS jobs use (06-quality §2.7).
 
 **Store accounts and the iPhone (T0.7-29, T0.7-07; risk R-26).** The Toctive **Apple organization account must be
 active before checkpoint (a) starts its TestFlight build**, because iOS push needs an APNs key and the Push
-Notifications capability, which the free personal team does not provide (verify), and TestFlight (`T0.7-07`) is
+Notifications capability, which the free personal team does not provide (checked 2026-12-20), and TestFlight (`T0.7-07`) is
 blocked on `T0.7-29`. Check date: the account status is reviewed at **M0 week 6** and again at M0 exit (D-U-N-S lead
 time is unknown, verify); if it is not active at M0 exit, R-26's contingency applies. What iPhone dogfood looks like
 **without** the organization account: the M0 dev build signed with the personal team (7-day profile, re-installed

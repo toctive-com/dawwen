@@ -6,7 +6,7 @@ You need:
 - pnpm: `npm install --global pnpm`; it switches to the version this repository pins
 - Docker with Compose
 
-Xcode, Android Studio and Rust are only needed for native builds, not for the steps below.
+Xcode, the Android SDK and Rust are only needed for native builds, not to start.
 
 ## Start
 
@@ -75,7 +75,63 @@ for existing data, and columns that devices do not receive any more.
 
 If the old code never used the part that you change, such as a column that was added this week, the label is also right.
 
+## On a phone
+
+`.github/workflows/mobile-build.yml` builds the phone and tablet app, without accounts of the stores. It runs for changes to the app
+on `main`, for pull requests that change its native part, and by hand with **Run workflow**. The files are at the bottom of the page
+of the run, for 14 days. You must be signed in to GitHub.
+
+| Variant | What it is | Files |
+|---|---|---|
+| `development` | Loads the code from your computer and shows changes at once | `dawwen-development.apk`, `dawwen-development-simulator.tar.gz` |
+| `preview` | Runs alone, like the app from a store. Its server does not exist yet | `dawwen-preview.apk`, `dawwen-preview-simulator.tar.gz` |
+
+They have different ids, so both can be on one phone. The workflow opens `preview` in Arabic on an Android emulator, an
+iPhone and an iPad, and keeps the pictures (`opened-*`). On iOS it only checks that the app keeps running: look at the picture.
+
+Both are signed with the test key of React Native, which is public: somebody else could make an "update" that Android accepts.
+Take the files only from this repository, and keep nothing private in these apps.
+
+### Android
+
+1. Open the `.apk` on the phone and allow the browser to install apps. Or connect the phone with USB debugging and run
+   `adb install <file>.apk`.
+2. For `development`: connect the phone with USB, run `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:8080 tcp:8080`, start
+   `pnpm dev`, open the app and enter `http://localhost:8081`.
+
+To build it yourself you need JDK 17 and the Android SDK; the first time takes about 15 minutes and 10 GB:
+
+```sh
+pnpm exec turbo run build --filter='@dawwen/mobile^...'
+cd apps/mobile
+pnpm exec expo prebuild --clean --platform android --no-install
+cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a
+# the file: app/build/outputs/apk/debug/app-debug.apk
+```
+
+`APP_VARIANT` chooses the variant; run `prebuild --clean` again after you change it. `apps/mobile/android` and
+`apps/mobile/ios` are generated and not in git: change `app.config.ts` instead.
+
+### iPhone and iPad
+
+GitHub cannot build for a real device without a certificate, so this needs a Mac with Xcode. A free Apple account is enough:
+
+1. Xcode → Settings → Accounts: add the Apple account. It gets a "Personal Team".
+2. Connect the device and turn on Settings → Privacy & Security → Developer Mode.
+3. Build the packages as above, then in `apps/mobile` run `pnpm exec expo run:ios --device`, and choose the device and the team.
+4. Start `pnpm dev` with the device in the same Wi-Fi. `localhost` is the phone itself there, so set `EXPO_PUBLIC_API_URL` in
+   `apps/mobile/.env` to the address of the Mac, such as `http://192.168.1.20:8080`.
+
+With a free account [the app stops after 7 days](https://developer.apple.com/support/compare-memberships/) and must be installed
+again, on at most 3 devices. Push notifications, Siri and links from web pages
+[do not work](https://developer.apple.com/help/account/reference/supported-capabilities-ios/); App Groups, for widgets, do.
+
+For the simulator, on a Mac with an Apple processor, unpack the `.tar.gz` and run `xcrun simctl install booted Dawwen.app`.
+
+The steps for real devices follow the documents of Google, Apple and Expo and have not been tried yet.
+
 ## Problems
+
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
 - **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
