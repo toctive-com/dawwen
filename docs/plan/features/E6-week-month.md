@@ -61,7 +61,7 @@ Cross-cutting rules for every feature in this epic:
 - **Multi-business.** Every view is per-workspace or portfolio-wide; workspace color is the series color.
 - **Settings live in typed groups.** Every `user_settings` field used here is either a 02 §2.2 scalar (`timezone`,
   `numerals`, `religious_features_enabled`) or a field of a 02 §2.14.2 group, validated by the group's zod schema in
-  `core/settings/<group>.ts` and written only via `settings.update {group, patch}`; never a new column. Fields used by
+  `core/settings/groups.ts` and written only via `settings.update {group, patch}`; never a new column. Fields used by
   E6: `time_prefs.{week_start, day_rollover, work_days, work_hours, prayer_method}`,
   `planning_prefs.{weekly_review_slot, default_estimate_min, focus_pause_at_prayer}`,
   `religious_prefs.{prayer_buffer_min, ramadan_mode, ramadan_profile, features}`, `notify_prefs.quiet_hours`, and
@@ -80,7 +80,7 @@ E6 entry). The table cites the 02 owner of each, so E6 tasks only implement agai
 
 | Table / group | What E6 relies on (02 section) | Used by |
 |---|---|---|
-| `user_settings` groups (02 §2.14.2; no columns) | `planning_prefs.weekly_review_slot` (`{weekday, anchor: 'time'\|'dhuhr'\|'asr'\|'maghrib'\|'isha', offset_min, time?, fallback_time}`, incl. the `dhuhr` anchor and `fallback_time` that implement the D-039 default "Friday after Jumu'ah"), `planning_prefs.default_estimate_min` (30, the E5 field). E6's former `prayer_break_min` is retired in favour of `religious_prefs.prayer_buffer_min {fajr…isha}` (15 each), shared with the planner. | F6.1, F6.2, F6.5 |
+| `user_settings` groups (02 §2.14.2; no columns) | `planning_prefs.weekly_review_slot` (shape in 02 §2.14.2, incl. the `dhuhr` anchor and `fallback_time` that implement the D-039 default "Friday after Jumu'ah"), `planning_prefs.default_estimate_min` (30, the E5 field). E6's former `prayer_break_min` is retired in favour of `religious_prefs.prayer_buffer_min {fajr…isha}` (15 each), shared with the planner. | F6.1, F6.2, F6.5 |
 | `notify_prefs.long_content_channels` (02 §2.14.2, Email/WhatsApp rows of §8) | set of `email`/`whatsapp_self`, default empty: opt-in off-app delivery of long personal content (monthly letter, future letters, Wrapped), **D-048**, link-only (**D-103**); plus bool `monthly_letter_include_text` (default off) that lets the monthly letter alone include its text. | F6.4, F7.5, F7.6 |
 | `theme_days` (02 §2.7, deterministic id) | `date date NULL` (one-off override for a specific date; NULL = recurring weekday rule), `part` enum `day`/`am`/`pm` DEFAULT `day`, `deleted_at` | F6.3 |
 | `time_entries` (02 §2.7) | Immutable rows with set-once `confirmed_at`/`deleted_at`; `ended_at` NOT NULL; `plan_entry_id`, `calendar_link_id`, `focus_session_id`, `voids_entry_id` (edit/trim = insert a replacement that voids the old row). The running timer is **not** a time entry: it is a `focus_sessions` row with `mode='timer'` (02 §2.7, T5.7-01). | F6.5 |

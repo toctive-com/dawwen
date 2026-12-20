@@ -35,6 +35,15 @@ Rules for `run`:
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v`.
 
+## Add a setting
+
+Describe it in `settings/groups.ts` of `packages/core`: its schema, its default, and who may change it. There is no
+migration. `settings.update` then accepts it. Use `guarded` for a setting that needs a fresh sign-in; a separate
+online-only command changes it.
+
+Read settings with `readSettings(group, row[group])`, never from the column: the column holds only what the user
+changed. `null` in a change means "back to the default", so a setting that can be off needs its own value for that.
+
 ## Run a command
 
 - **Device:** `issueCommand()` changes the local data, queues the command for upload and keeps the old values for undo.

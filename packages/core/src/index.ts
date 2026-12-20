@@ -11,3 +11,11 @@ export { instantSchema } from './instant.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
 export { updateSettings } from './settings/update.js';
+export {
+  type GroupPatch,
+  type GroupSettings,
+  mergeSettings,
+  readSettings,
+  SETTINGS_GROUPS,
+  type SettingsGroup,
+} from './settings/groups.js';

@@ -10,6 +10,7 @@ import {
   numeralsSchema,
   type Repo,
   type Row,
+  SETTINGS_GROUPS,
   themeSchema,
   type Where,
   workspaceColorSchema,
@@ -19,6 +20,9 @@ import {
 
 const instant = z.iso.datetime({ precision: 3 });
 const stamps = { id: z.uuid(), tenant_id: z.uuid(), created_at: instant, updated_at: instant };
+const settingsGroups = Object.fromEntries(
+  Object.keys(SETTINGS_GROUPS).map((group) => [group, z.json().default({ v: 1 })]),
+);
 const TABLES = {
   workspaces: z.strictObject({
     ...stamps,
@@ -49,6 +53,9 @@ const TABLES = {
     address_gender: addressGenderSchema.nullable().default(null),
     location_lat: z.number().nullable().default(null),
     location_lng: z.number().nullable().default(null),
+    location_city: z.string().nullable().default(null),
+    religious_features_enabled: z.boolean().nullable().default(null),
+    ...settingsGroups,
   }),
 };
 type Tables = Record<string, Row[]>;
