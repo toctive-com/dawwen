@@ -60,6 +60,25 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | An icon | `<Icon name="arrow-left" />`: it turns around by itself |
 | A horizontal list | `<HorizontalList>`. A list of your own needs `key={direction}`, or it stays at the wrong end after a change |
 
+**Wide windows.** The width of the window decides and never the kind of device: an iPad beside another app can be as narrow as a
+phone, and a phone on its side is `medium`.
+
+| `useWindowClass()` | From | `useNavigationPlace()` | A list and its detail |
+|---|---|---|---|
+| `compact` | 0 | `bottom`: a tab bar | One of them. The detail opens over the list |
+| `medium` | 600 | `rail`: a narrow bar at the start | Side by side |
+| `expanded` | 1024 | `sidebar` | Side by side |
+
+Put `<ListDetail>` in the `_layout` of a section, with the navigator as `detail` and a route for the chosen thing;
+`apps/mobile/app/dev/layout` is an example. The list and the detail then stay mounted when the class changes, so a draft and the place in
+the list stay too. Three things to know:
+
+- Find out with `useSegments()` whether something is chosen, not with the parameters: they can stay after going back.
+- From the list use `router.push()`, but `router.replace()` when a detail is open already. One step back then leads to the list.
+- Do not put a component in another place of the tree for another class: it would start again, and a recording would stop.
+
+`<Pane>` keeps long texts from getting too wide. To look at it, run `pnpm dev`, open `/dev/layout` and change the window.
+
 **Texts of the user.** The first letter decides, so "عندي meeting" goes from right to left and "Meeting مع حسن" from left to right.
 Digits and signs do not count. A text with several lines has one direction. A text without letters takes the `fallback`: the language of the item, or else the interface.
 
