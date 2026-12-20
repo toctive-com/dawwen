@@ -356,7 +356,7 @@ Companion tables (both synced; written only through `core` commands, §3.4). `it
 | `action_groups` | id, tenant_id, user_id (owner: the session user for `ui`; the capture's / conversation's user for `pipeline`/`agent`/`whatsapp`; the user a scheduled job runs for, else the tenant's `owner` user, for `system`), actor jsonb, source (`ui`/`agent`/`pipeline`/`whatsapp`/`system`), source_ref jsonb (tool_call_id / capture_id / command_id / `{kind:'weekly_commit', plan_id, amends?: action_group_id}` for F6.1 commits), summary (ar/en), reversible bool, undone_at, undo_group_id NULL | One user-visible "thing that happened" = one undo step. **Server-written only** (§3.4 rule 13): `actor`/`source` come from the session or the server caller, never from a client payload. |
 | `action_log` | id, tenant_id, user_id (from the group), group_id, seq, command, entity_type, entity_id, before jsonb, after jsonb, inverse jsonb (command + args), explanation NULL, at, redacted_at NULL | Insert-only, server-written. The only in-place change is **retention redaction** by `retention.*` under `dawwen_ops` (§9.4.1): content fields in `before`/`after`/`inverse`/`explanation` are replaced by `{redacted: true, fields: [...]}` (field names kept) when the entity is hard-purged or erased, and for every row older than 90 days. `inverse` is informational for the UI; server undo **recomputes** the inverse from `before`/`after` and the command registry (§5.4). Last 7 days synced down for the undo UI. Clients keep their own optimistic copy in the local-only `local_action_log` until the server's rows arrive. |
 | `imported_history` | id, tenant_id, import_job_id, source_group_id (the archive's `action_groups.id`, remapped), seq, source (archive `source`), summary, command, entity_type, entity_id (remapped through T0.10-11), before jsonb, after jsonb, explanation NULL, at (original time), imported_at, redacted_at NULL | **Read-only copy of an imported Dawwen archive's audit rows** (E0 F0.10, T0.10-07). Written once by the importer under `dawwen_ops`; no `UPDATE` except retention redaction; **never replayed, never read by undo** (§3.4 rule 13, §5.4) and never fed to AI context. Shown in item history after the live `action_log`. Server-only (served by the item-history API). Content columns follow `action_log` exactly: 90-day redaction by original `at` (rows already redacted in the archive stay redacted), rule (a) on hard purge, and `person.erase` step 5 (§9.4.1, §9.6(c)). |
-| `sync_commands` | id (= client command id), tenant_id, user_id, device_id, name, args_hash, client_seq, issued_at (client clock), sent_at (client clock at upload), received_at (server clock), offline_delay_ms (`sent_at − issued_at`, both on the device clock so a constant device-clock offset cancels), status (`applied`/`rejected`/`reconciled`), error_code NULL, id_remap jsonb NULL (`{client_id: server_id}`), action_group_id NULL | Server-written outcome of every uploaded command (§3.4). Replay key: a repeated id returns the stored outcome. Synced down (last 7 days) so the client can drop pending state, apply id remaps and show rejections. |
+| `sync_commands` | id (= client command id), tenant_id, user_id, device_id, name, v, build_id, args_hash, client_seq, issued_at (client clock), sent_at (client clock at upload), received_at (server clock), offline_delay_ms (`sent_at − issued_at`, both on the device clock so a constant device-clock offset cancels), status (`applied`/`rejected`/`reconciled`), error_code NULL, id_remap jsonb NULL (`{client_id: server_id}`), action_group_id NULL | Server-written outcome of every uploaded command (§3.4). Replay key: a repeated id returns the stored outcome. Synced down (last 7 days) so the client can drop pending state, apply id remaps and show rejections. |
 
 ### 2.10 Meetings, delegation, external channels
 
@@ -652,7 +652,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `user_settings.address_gender` (`m`/`f`/NULL scalar = D-101 male/female/unset; no seeded value) | §2.2, §2.14.2 | T0.4-02 (column), T0.5-17 (schema) | M0 |
 | `calendar_events.organizer_is_self` | §2.14.3 row above | T4.6-02 | M2 |
 | `capture_prefs` complete field list (`auto_stop_silence_s`, `car`, `widget_titles`, `desktop`) | §2.14.2 | T0.5-17 (group schema) | M0 |
-| `client_commands.v`/`build_id`, `sync_commands.v`/`build_id`, local-only `local_rejected_commands`, error codes `E_CLIENT_TOO_OLD`/`E_UNKNOWN_COMMAND`/`E_INVALID_ARGS` (§3.4 rule 15) | §2.9, §2.13, §3.4 | T0.5-22 | M0 |
+| `client_commands.v`/`build_id`, `sync_commands.v`/`build_id`, local-only `local_rejected_commands`, error codes `E_CLIENT_TOO_OLD`/`E_UNKNOWN_COMMAND`/`E_INVALID_ARGS` (§3.4 rule 15) | §2.9, §2.13, §3.4 | T0.5-25; T0.5-06 creates `sync_commands` | M0 |
 | `memory_facts.created_by` single shape for owner-instructed facts (`ref.via`, `ref.confirmed`); AI-exclusion rule for sensitive facts | §2.6 | E3 F3.6 migration task, T3.6-03 | M2 |
 | `agent_turns.model_messages` lifecycle (nulled at terminal state) | §9.4.1 | T3.1-17 | M2 |
 | `captures.failure_code` value `E_MEDIA_REJECTED` (sandbox refusal, §8.1.2); `sandbox` and `egress-proxy` services; error codes of §3.4 rule 15 | §2.5, §8.1, §8.1.2 | T0.5-17 (enum), T0.6-16 (Compose) | M0 |
@@ -837,7 +837,7 @@ The server executor (`sync/server/apply.ts`) runs each batch in one transaction 
    open delegation). Outcome per command: `applied`; `reconciled` (the command's own declared semantics adapted it
    to current state, e.g. `timer.start` ended another device's open session; `capacity.set_share` clamped and raised
    a conflict note); or `rejected` with a typed `error_code`. The outcome is written to `sync_commands` and syncs
-   down; a `sync_rejected` notification is raised only if user-visible data was lost.
+   down; a `sync_rejected` notification is raised only if user-visible data was lost, or when a command waits for an update (rule 15).
 5. **Deletes are soft** (`deleted_at`). Delete vs concurrent edit: delete wins; the edit is kept in `action_log` and
    the entity is restorable from "Recently deleted" for 30 days.
 6. **Human beats machine.** A user edit command adds `item_field_locks` rows for the fields it set (set semantics,
@@ -936,21 +936,20 @@ The server executor (`sync/server/apply.ts`) runs each batch in one transaction 
       removing a command or arg, making an arg required, or narrowing a type is a **breaking change**: it needs a new
       `v` (the command registry entry carries `v` and an `upcast(args_v_n) → args_v_n+1` function), and the server keeps
       the handler of every `v` published in the last **3 store releases and ≥ 90 days** (whichever is longer).
-    - **Envelope.** Every uploaded command carries `name`, `v` and the client `build_id` (§2.13 `client_commands`);
+    - **Envelope.** Every uploaded command carries `name`, `v` and the client `build_id` (§2.13 `client_commands`; `<channel>-<number>`, such as `ios-42`, where the number goes up with every release of the channel, also over the air);
       `sync_commands` records them next to the outcome, so a rejection can be attributed to a build.
     - **CI gate (`T0.7-28`, like the `T0.7-06` migration checker):** the zod args of every `clientCallable` command are
       exported as JSON Schema and diffed against the previous release tag; removed/renamed commands, new required args
       and narrowed types fail unless `v` is bumped and an `upcast` + fixture exist.
     - **Min-supported client.** The server holds `MIN_CLIENT_BUILD_{IOS,ANDROID,WEB,DESKTOP}` (Coolify env). A batch
-      from an older build is answered `426 E_CLIENT_TOO_OLD` **before any command executes**, as is the sync token
+      from an older build is answered `426 E_CLIENT_TOO_OLD` **before any command executes** (the build that *sends* it, in the header `X-Dawwen-Build`: an updated app may upload commands that its older build made, and `upcast` upgrades them), as is the sync token
       response; the shells show a blocking-but-capture-safe "update required" banner (recording and local edits keep
       working and queue; nothing is deleted). The min build is raised only deliberately, never as a side effect of a
       deploy.
-    - **Never drop.** A command rejected with `E_CLIENT_TOO_OLD`, `E_UNKNOWN_COMMAND` or `E_INVALID_ARGS` is **kept
-      on the device**: the client moves it to the local-only `local_rejected_commands` (30 days, shown as "N تعديلات
-      مستنية تحديث"), and replays it after the next app update (a changed `build_id`) through the upcast path. A
+    - **Never drop.** A command rejected with `E_CLIENT_TOO_OLD`, `E_UNKNOWN_COMMAND` or `E_INVALID_ARGS`, or with `E_DEPENDENCY_REJECTED` because of such a command (the outcome carries the code of the root), is **kept on the device**: the client moves it to the local-only `local_rejected_commands` (30 days, shown as "N تعديلات
+      مستنية تحديث"), and replays it after the next app update (a changed `build_id`) through the upcast path, with a new command id, because the server remembers its refusal of the old one, and only when the upload queue is empty, so that a waiting command that needs a kept one joins it and goes after it. A
       `sync_rejected` notification is raised for these (user data is at risk), unlike ordinary invariant rejections.
-    - **Tests (E0 F0.5/F0.7):** `T0.5-22` (envelope, upcasters, min-build gate, `local_rejected_commands`), `T0.7-28`
+    - **Tests (E0 F0.5/F0.7):** `T0.5-25` (envelope, upcasters, min-build gate, `local_rejected_commands`), `T0.7-28`
       (the CI diff), and the command leg of `T0.7-23` runs from **M0**: a recorded command-fixture set from the
       previous release tag is replayed against the new server in CI (no store build needed); the previous-store-build
       leg stays M1. 06-quality §2.5 cites this rule.
@@ -1205,7 +1204,7 @@ service config):
 | `http://localhost:8081` / Metro web dev origin | `dev` env only | `dev` env only | no |
 | anything else, `null` | rejected (no CORS headers) | rejected | — |
 
-Allowed request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `X-Dawwen-Client`, trace headers;
+Allowed request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `X-Dawwen-Client`, `X-Dawwen-Build`, trace headers;
 exposed response headers: `Retry-After`, `X-Request-Id`; preflight cache 10 min. Native iOS/Android `fetch` sends no
 `Origin` and is unaffected by CORS. The PowerSync service answers every origin with `*` and has no setting for that
 (SPIKE-02), so `sync.` relies on bearer tokens only (no cookies are ever sent to it); the `sync.` column above needs a

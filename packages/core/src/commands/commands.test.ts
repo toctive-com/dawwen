@@ -230,14 +230,18 @@ describe('uploads', () => {
     resolveUpload({ name: 'notes.edit', v: 1, args: {}, ...change }, owned, commands);
 
   test('finds the command', () => {
-    expect(upload({ args: { patch: { title: 'state' } } })).toBe(open);
-    expect(resolveUpload({ name: 'settings.update', v: 1, args: null }, {})).toBe(updateSettings);
+    const args = { patch: { title: 'state' } };
+    expect(upload({ args })).toEqual({ command: open, args });
+    const settings = resolveUpload({ name: 'settings.update', v: 1, args: null }, {});
+    expect(settings.command).toBe(updateSettings);
   });
 
   test.each([
     [{ name: 'notes.drop' }, 'E_UNKNOWN_COMMAND'],
     [{ name: 'toString' }, 'E_UNKNOWN_COMMAND'],
     [{ v: 2 }, 'E_UNKNOWN_COMMAND'],
+    [{ v: 0 }, 'E_UNKNOWN_COMMAND'],
+    [{ v: 0.5 }, 'E_UNKNOWN_COMMAND'],
     [{ args: { state: 'done' } }, 'E_SERVER_OWNED'],
     [{ args: { patch: { state: 'done' } } }, 'E_SERVER_OWNED'],
   ])('[F0.5-AC2] refuses %j', (change, code) => {

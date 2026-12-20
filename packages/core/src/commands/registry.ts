@@ -4,29 +4,47 @@ import { updateSettings } from '../settings/update.js';
 import type { AnyCommand, Touches } from './define.js';
 import { CommandError } from './errors.js';
 import type { OfflineCommand } from './offline-inventory.js';
+import type { Json } from './repo.js';
 
 /** Every command of the product. */
 export const COMMANDS: readonly AnyCommand[] = [updateSettings, setFlag];
 
 /**
- * Finds the command of an upload, or says why a device may not run it. `serverOwned` has the columns that devices
- * never set (§2.13). Old apps and changed apps can send anything.
+ * Finds the command of an upload and brings its arguments to the current version, or says why a device may not run it.
+ * `serverOwned` has the columns that devices never set (§2.13). Old apps and changed apps can send anything.
  */
 export function resolveUpload(
-  upload: { name: string; v: number; args: unknown },
+  upload: { name: string; v: number; args: Json },
   serverOwned: Touches,
   commands: readonly AnyCommand[] = COMMANDS,
-): AnyCommand {
+): { command: AnyCommand; args: Json } {
   const command = commands.find(({ name }) => name === upload.name);
-  // Older versions are upgraded first (T0.5-25).
-  if (!command || command.v !== upload.v) throw new CommandError('E_UNKNOWN_COMMAND');
+  if (!command) throw new CommandError('E_UNKNOWN_COMMAND');
   if (!command.clientCallable) throw new CommandError('E_NOT_CLIENT_CALLABLE');
+  const args = upgrade(command, upload);
   const forbidden = Object.keys(command.touches as Touches).flatMap((table) =>
     Object.hasOwn(serverOwned, table) ? (serverOwned[table] ?? []) : [],
   );
-  const found = keysOf(upload.args).filter((key) => forbidden.includes(key));
+  const found = keysOf(args).filter((key) => forbidden.includes(key));
   if (found.length > 0) throw new CommandError('E_SERVER_OWNED', [...new Set(found)]);
-  return command;
+  return { command, args };
+}
+
+/** A version that is too old, or newer than this server, is as unknown as a name. */
+function upgrade({ v: current, upcast = {} }: AnyCommand, { v, args }: { v: number; args: Json }) {
+  // A copy, so that a step cannot change what was uploaded.
+  let upgraded = JSON.parse(JSON.stringify(args)) as Json;
+  for (let version = v; version !== current; version += 1) {
+    const step = Object.hasOwn(upcast, version) ? upcast[version] : undefined;
+    if (!step) throw new CommandError('E_UNKNOWN_COMMAND');
+    try {
+      upgraded = step(upgraded);
+    } catch {
+      // It expects the arguments that the old app made, but anything can arrive.
+      throw new CommandError('E_INVALID_ARGS');
+    }
+  }
+  return upgraded;
 }
 
 /** The fields of the arguments and of their `patch`. Deeper ones are content, not columns. */

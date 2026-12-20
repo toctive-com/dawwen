@@ -16,6 +16,7 @@ export interface CommandEnvelope {
   client_seq: number;
   issued_at: string;
   device_id: string;
+  /** The build that made the command (`buildIdSchema`). An update can come before the upload. */
   build_id: string;
 }
 

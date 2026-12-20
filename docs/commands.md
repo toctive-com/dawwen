@@ -33,7 +33,8 @@ Rules for `run`:
 - Use `instantSchema` for a moment in `args`. The server refuses to store any other form.
 - Refuse with a `CommandError`. It names fields, never values: errors reach the logs.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
-  arguments only; anything else needs a new `v`.
+  arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
+  Keep the step for the last 3 store releases and at least 90 days.
 
 ## Add a setting
 
@@ -57,8 +58,12 @@ milestone after the feature is done.
 - **Server:** `runCommand(tx, command, args, { session, origin, … })` of `@dawwen/db`, inside
   `withTenant(session, …)`. It writes one row in `action_groups` and one in `action_log` for each change, in the same
   transaction. `origin` says who did it; take it from the session or the job, never from the request.
-- **Uploads** go through `resolveUpload()` first. It refuses unknown commands, commands of the server and columns that
-  devices may not set.
+- **Uploads** go through `resolveUpload()` first. It returns the command and its arguments in the current version, and
+  refuses unknown commands, commands of the server and columns that devices may not set.
+- **An app that is too old** is refused by `ClientBuildGuard` of `apps/api` before any command runs. The app sends its
+  build in the header `X-Dawwen-Build`, such as `ios-42`; the limits are `MIN_CLIENT_BUILD_*`.
+- **Refused because app and server do not fit together** (`isKeptRejection(code, rootCode)`): the device keeps the command with
+  `keepRejected()` and sends it again with `replayRejected()` after the next update.
 
 A failed command must be rolled back by its caller: with the transaction, or with a savepoint in a batch.
 

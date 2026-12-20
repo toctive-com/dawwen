@@ -49,6 +49,11 @@ export interface Command<
    * and must make the same rows.
    */
   args: Args;
+  /**
+   * For each older version that the server still accepts, the arguments one version later: `{ 1: (args) => … }` turns
+   * version 1 into version 2. A version stays for the last 3 store releases and at least 90 days.
+   */
+  upcast?: Readonly<Record<number, (args: Json) => Json>>;
   touches: T;
   /** Runs offline on devices. Must be in `offline-inventory.ts` (§3.4.1). */
   clientCallable: boolean;
@@ -76,6 +81,12 @@ export function defineCommand<
   };
   if (!NAME.test(command.name)) fail('the name is not of the form family.action');
   if (!Number.isInteger(command.v) || command.v < 1) fail('v is not a positive integer');
+  const older = Object.keys(command.upcast ?? {});
+  const oldest = command.v - older.length;
+  // From the oldest one, every version must lead to the next.
+  if (oldest < 1 || older.some((v, index) => v !== String(oldest + index))) {
+    fail('upcast has a gap, or a version that does not exist');
+  }
   for (const [table, columns] of Object.entries(command.touches)) {
     if (HISTORY_TABLES.includes(table)) fail(`only the server writes ${table}`);
     const stamped = columns.find((column) => STAMPED.includes(column));
