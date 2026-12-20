@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { Avatar, Badge, Chip, COLORS, EmptyState, initialsOf, Skeleton } from '../src/index.js';
+import { show } from './show.js';
+
+afterEach(cleanup);
+
+test.each([
+  ['حسن علي', 'ح ع'],
+  ['حَسن', 'ح'],
+  ['Ahmed Samir Ali', 'AS'],
+  ['élodie', 'É'],
+  ['  محمد   Smith ', 'م S'],
+  ['(أحمد) 2', 'أ'],
+  ['+20 100', ''],
+  ['', ''],
+])('the initials of "%s" are "%s"', (name, initials) => {
+  expect(initialsOf(name)).toBe(initials);
+});
+
+test('an avatar has a name only when nobody wrote it next to it', () => {
+  const { container, update } = show(<Avatar name="حسن علي" />);
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('ح ع');
+  update(<Avatar name="حسن علي" isAlone />);
+  expect(screen.getByRole('img', { name: 'حسن علي' })).toBeDefined();
+  update(<Avatar name="123" isAlone />);
+  expect(screen.getByRole('img').querySelector('svg')).not.toBeNull();
+});
+
+test('a badge has the colours of its tone', () => {
+  show(<Badge label="متأخر" tone="warning" icon="triangle-alert" />);
+  expect(COLORS.light.onWarning).toBe('#ffffff');
+  expect(getComputedStyle(screen.getByText('متأخر')).color).toBe('rgb(255, 255, 255)');
+});
+
+test('a chip can be switched on and shows it with a mark, not only with a colour', () => {
+  const onPress = vi.fn();
+  const { update } = show(<Chip label="مهم" isSelected={false} onPress={onPress} />);
+  const chip = screen.getByRole('checkbox', { name: 'مهم' });
+  expect(chip.getAttribute('aria-checked')).toBe('false');
+  expect(chip.querySelector('svg')).toBeNull();
+  fireEvent.click(chip);
+  expect(onPress).toHaveBeenCalledTimes(1);
+  update(<Chip label="مهم" isSelected onPress={onPress} />);
+  expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('checkbox').querySelector('svg')).not.toBeNull();
+});
+
+test('a tag can be taken away, and its name follows its own language', () => {
+  const onRemove = vi.fn();
+  show(<Chip label="invoices" isContent removeLabel="شيل invoices" onRemove={onRemove} />);
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(getComputedStyle(screen.getByText('invoices')).direction).toBe('ltr');
+  fireEvent.click(screen.getByRole('button', { name: 'شيل invoices' }));
+  expect(onRemove).toHaveBeenCalledTimes(1);
+});
+
+test('an empty list says what to do next', () => {
+  const onPress = vi.fn();
+  show(
+    <EmptyState
+      icon="mic"
+      title="مفيش ملاحظات"
+      message="سجّل أول واحدة"
+      action={{ label: 'سجّل', onPress }}
+    />,
+  );
+  expect(screen.getByRole('heading', { name: 'مفيش ملاحظات' })).toBeDefined();
+  expect(screen.getByText('سجّل أول واحدة')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'سجّل' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('screen readers skip the shape of something that is loading', () => {
+  const { container } = show(<Skeleton width={120} height={16} />);
+  const shape = container.querySelector('[aria-hidden="true"]')!;
+  expect(getComputedStyle(shape)).toMatchObject({ width: '120px', height: '16px' });
+});

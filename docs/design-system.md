@@ -81,9 +81,23 @@ about the font, the theme and the direction. Open `/dev/components` in a develop
 | `Button` | One `primary` per screen; `danger` deletes something. The label is a verb. `isBusy` ignores more presses |
 | `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
 | `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes |
+| `Chip`, `Badge` | A chip is a choice (`isSelected`) or a tag that can be taken away (`onRemove`). A badge only shows a state or a number |
+| `Avatar` | Two initials. Screen readers skip it, unless it `isAlone` without the name next to it |
+| `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
+| `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |
+| `useToast()` | `show()` a short message. See below |
+| `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
 | `Icon` | Screen readers skip it, so say its meaning in words next to it |
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
+
+**Toasts.** One at a time, and a newer one replaces it. It stays for 8 seconds, waits while somebody points at it, touches it or uses the
+keyboard in it, and then starts again. With VoiceOver or TalkBack it stays until it is closed or the page changes. Browsers do not
+tell that a screen reader runs, so there it goes away. For that reason, everything in a toast must also be somewhere else. Name an
+action by what it does; "Undo" is only for things that destroy nothing. A page with something at the bottom keeps it free with
+`useToastInset(height)`. A toast is under an open dialog or sheet, so close that first.
+
+**Motion.** `useReducedMotion()` tells that the user does not want movement. Pass it to `motionDuration()`.
 
 **A new icon** is one import in `packages/ui/src/icons/interface-icons.ts`. Import the file of the icon, never the index of
 Lucide: it would bring all of them into the app. Lucide is under the ISC licence.

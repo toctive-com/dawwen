@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What the device says about the needs of the user.
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
+
+type Setting = 'reduceMotion' | 'screenReader';
+
+const read: Record<Setting, () => Promise<boolean>> = {
+  reduceMotion: () => AccessibilityInfo.isReduceMotionEnabled(),
+  screenReader: () => AccessibilityInfo.isScreenReaderEnabled(),
+};
+
+function useSetting(setting: Setting): boolean {
+  const [isOn, setOn] = useState(false);
+  useEffect(() => {
+    // No browser tells whether a screen reader runs. react-native-web answers "yes" for everybody.
+    if (setting === 'screenReader' && Platform.OS === 'web') return undefined;
+    let isCurrent = true;
+    void read[setting]().then((value) => {
+      if (isCurrent) setOn(value);
+    });
+    const listener = AccessibilityInfo.addEventListener(`${setting}Changed`, setOn);
+    return () => {
+      isCurrent = false;
+      listener.remove();
+    };
+  }, [setting]);
+  return isOn;
+}
+
+/** Pass it to `motionDuration()`. */
+export const useReducedMotion = () => useSetting('reduceMotion');
+
+/** Always `false` in browsers and in the desktop app, which cannot know it. */
+export const useScreenReader = () => useSetting('screenReader');
+
+/** Says a new text on phones. In browsers, `role="alert"` and `aria-live` do it. */
+export function announce(text: string): void {
+  if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(text);
+}

@@ -15,9 +15,17 @@ export default defineConfig({
         replacement: 'react-native-web/dist/modules/AssetRegistry/index.js',
       },
     ],
+    // Not the files for `require`: these load React Native itself.
+    mainFields: ['module'],
     extensions: ['.web.js', '.mjs', '.js', '.ts', '.tsx', '.json'],
   },
   test: {
-    server: { deps: { inline: [/lucide-react-native/, /react-native-svg/] } },
+    environment: 'jsdom',
+    setupFiles: ['./test/setup.ts'],
+    server: {
+      deps: {
+        inline: [/lucide-react-native/, /react-native-svg/, /react-native-safe-area-context/],
+      },
+    },
   },
 });

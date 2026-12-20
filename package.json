@@ -68,6 +68,7 @@
     "@vitest/coverage-v8": "catalog:",
     "dependency-cruiser": "catalog:",
     "eslint": "catalog:",
+    "jsdom": "catalog:",
     "lefthook": "catalog:",
     "prettier": "catalog:",
     "tsx": "catalog:",

@@ -2,6 +2,7 @@
 // The direction of the interface and the one of a text (docs/design-system.md). The app puts the provider at the top.
 import { type Direction, directionOfText, isolate } from '@dawwen/i18n';
 import { createContext, type ReactNode, useContext } from 'react';
+import { Platform } from 'react-native';
 
 const DirectionContext = createContext<Direction | undefined>(undefined);
 
@@ -15,6 +16,13 @@ export function useDirection(): Direction {
   if (!direction) throw new Error('useDirection needs a DirectionProvider above it');
   return direction;
 }
+
+/** For a root: the app, a window above it, or a part with another direction (docs/spikes/RTL.md). */
+export const directionProps = (direction: Direction) => ({
+  style: { direction },
+  // react-native-web places `start` and `end` by this attribute, not by the style.
+  ...(Platform.OS === 'web' && { dir: direction }),
+});
 
 export type Edge = 'start' | 'end';
 

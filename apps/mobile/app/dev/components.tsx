@@ -3,16 +3,25 @@
 import { workspaceIconSchema } from '@dawwen/core';
 import type { Direction } from '@dawwen/i18n';
 import {
+  Avatar,
+  Badge,
   Button,
+  Chip,
+  Dialog,
   DirectionProvider,
+  directionProps,
+  EmptyState,
   Icon,
   IconButton,
   INTERFACE_ICONS,
   type InterfaceIcon,
+  Sheet,
+  Skeleton,
   SPACING,
   Text,
   TextArea,
   TextField,
+  useToast,
 } from '@dawwen/ui';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
@@ -21,6 +30,20 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 const SAMPLE = {
   rtl: {
     heading: 'المكونات',
+    close: 'اقفل',
+    openDialog: 'افتح سؤال',
+    openSheet: 'افتح ورقة',
+    toast: 'اعرض رسالة',
+    saved: 'اتسجّل',
+    question: 'تحذف التسجيل؟',
+    warning: 'مش هيرجع تاني.',
+    details: 'التفاصيل',
+    late: 'متأخر',
+    done: 'خلصت',
+    important: 'مهم',
+    removeTag: 'شيل suppliers',
+    empty: 'مفيش ملاحظات لسه',
+    emptyHint: 'سجّل أول ملاحظة بصوتك.',
     save: 'احفظ',
     cancel: 'إلغاء',
     remove: 'احذف التسجيل',
@@ -35,6 +58,20 @@ const SAMPLE = {
   },
   ltr: {
     heading: 'Components',
+    close: 'Close',
+    openDialog: 'Open a question',
+    openSheet: 'Open a sheet',
+    toast: 'Show a message',
+    saved: 'Saved',
+    question: 'Delete the recording?',
+    warning: 'It will not come back.',
+    details: 'Details',
+    late: 'Late',
+    done: 'Done',
+    important: 'Important',
+    removeTag: 'Remove suppliers',
+    empty: 'No notes yet',
+    emptyHint: 'Record the first one with your voice.',
     save: 'Save',
     cancel: 'Cancel',
     remove: 'Delete recording',
@@ -48,6 +85,7 @@ const SAMPLE = {
     error: 'The email has no @',
   },
 };
+const TAG = 'suppliers';
 const CONTENT = [
   'كلّم المورد بكرة الصبح',
   'Call the supplier tomorrow',
@@ -70,9 +108,10 @@ function Components({ direction }: { direction: Direction }) {
   const [note, setNote] = useState(CONTENT.join('\n'));
   const [email, setEmail] = useState('ahmed');
   const [isBusy, setBusy] = useState(false);
+  const root = directionProps(direction);
   return (
     <DirectionProvider direction={direction}>
-      <View style={[styles.part, { direction }]}>
+      <View {...root} style={[styles.part, root.style]}>
         <Text variant="title" isHeading>
           {texts.heading}
         </Text>
@@ -118,6 +157,7 @@ function Components({ direction }: { direction: Direction }) {
           error={email.includes('@') ? undefined : texts.error}
           onChangeText={setEmail}
         />
+        <Parts direction={direction} />
         <View style={styles.row}>
           {(Object.keys(INTERFACE_ICONS) as InterfaceIcon[]).map((icon) => (
             <Icon key={icon} name={icon} />
@@ -130,6 +170,96 @@ function Components({ direction }: { direction: Direction }) {
         </View>
       </View>
     </DirectionProvider>
+  );
+}
+
+function Parts({ direction }: { direction: Direction }) {
+  const texts = SAMPLE[direction];
+  const toast = useToast();
+  const [open, setOpen] = useState<'dialog' | 'sheet'>();
+  const [isImportant, setImportant] = useState(true);
+  const close = () => {
+    setOpen(undefined);
+  };
+  return (
+    <>
+      <View style={styles.row}>
+        <Avatar name="حسن علي" />
+        <Avatar name="Ahmed Samir" />
+        <Avatar name="٢" />
+        <Badge label="3" />
+        <Badge label={texts.late} tone="warning" icon="triangle-alert" />
+        <Badge label={texts.done} tone="success" icon="check" />
+      </View>
+      <View style={styles.row}>
+        <Chip
+          label={texts.important}
+          isSelected={isImportant}
+          onPress={() => {
+            setImportant(!isImportant);
+          }}
+        />
+        <Chip label={TAG} isContent removeLabel={texts.removeTag} onRemove={nothing} />
+      </View>
+      <View style={styles.row}>
+        <Button
+          label={texts.openDialog}
+          kind="secondary"
+          onPress={() => {
+            setOpen('dialog');
+          }}
+        />
+        <Button
+          label={texts.openSheet}
+          kind="secondary"
+          onPress={() => {
+            setOpen('sheet');
+          }}
+        />
+        <Button
+          label={texts.toast}
+          kind="secondary"
+          onPress={() => {
+            toast.show({
+              message: texts.saved,
+              tone: 'success',
+              actions: [{ label: texts.remove, onPress: nothing }],
+            });
+          }}
+        />
+      </View>
+      <Dialog
+        isOpen={open === 'dialog'}
+        onClose={close}
+        title={texts.question}
+        message={texts.warning}
+        actions={[
+          { label: texts.cancel, kind: 'secondary', onPress: close },
+          { label: texts.remove, kind: 'danger', onPress: close },
+        ]}
+      />
+      <Sheet
+        isOpen={open === 'sheet'}
+        onClose={close}
+        title={texts.details}
+        closeLabel={texts.close}
+        footer={<Button label={texts.save} onPress={close} />}
+      >
+        {CONTENT.map((text) => (
+          <Text key={text} isContent>
+            {text}
+          </Text>
+        ))}
+        <TextField label={texts.name} value="" onChangeText={nothing} />
+      </Sheet>
+      <Skeleton width="60%" />
+      <EmptyState
+        icon="mic"
+        title={texts.empty}
+        message={texts.emptyHint}
+        action={{ label: texts.save, onPress: nothing }}
+      />
+    </>
   );
 }
 

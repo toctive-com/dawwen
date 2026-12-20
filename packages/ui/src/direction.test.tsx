@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
   Bidi,
   contentStyle,
+  directionProps,
   DirectionProvider,
   MIRRORED_ICONS,
   mirrorStyle,
@@ -77,4 +78,8 @@ test('icons that point along the line turn around in Arabic, and no others', () 
   ]) {
     expect(mirrorStyle(icon, 'rtl')).toBeUndefined();
   }
+});
+
+test('a root in a browser has the attribute that places start and end', () => {
+  expect(directionProps('rtl')).toEqual({ dir: 'rtl', style: { direction: 'rtl' } });
 });

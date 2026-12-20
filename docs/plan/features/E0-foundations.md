@@ -226,8 +226,9 @@ desktop.
   labels and settings).
 - **Toast rules (one implementation for every feature; F1.1 save toast, F2.7 result toast, undo toasts).**
   (1) *Timing:* visible **8 s** by default (same as F2.7 Behavior 3b); the timer pauses while the toast is hovered,
-  focused or touched and restarts on leave; with VoiceOver/TalkBack or a desktop screen reader active it does not
-  auto-dismiss (closed by its close button, Esc or navigation; WCAG 2.2.1); announced once as a polite live region,
+  focused or touched and restarts on leave; with VoiceOver/TalkBack active it does not
+  auto-dismiss (closed by its close button or navigation; WCAG 2.2.1), and Esc closes it when it has the focus. No browser tells a page that a
+  screen reader runs, so on web/desktop only hover and focus hold it, and everything in it must also be reachable elsewhere; announced once as a polite live region,
   never steals focus. (2) *Queue:* one toast at a time, per window; a newer toast replaces the visible one at once
   (no stacking, no backlog replay). Replaced or expired capture toasts stay reachable through "اتسجّل مؤخراً"
   (F2.7 Behavior 3a), so a replaced action is never lost. (3) *Placement:* bottom, above the tab bar, and offset

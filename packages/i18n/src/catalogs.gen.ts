@@ -3,6 +3,7 @@
 
 /** The values that each message needs. */
 export interface Messages {
+  "app.close": undefined;
   "app.name": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
@@ -43,6 +44,7 @@ export interface Messages {
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
   ar: {
+    "app.close": "اقفل",
     "app.name": "دوّن",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
@@ -81,6 +83,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.yesterday": "امبارح",
   },
   en: {
+    "app.close": "Close",
     "app.name": "Dawwen",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
