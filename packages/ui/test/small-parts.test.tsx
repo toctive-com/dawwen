@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Profiler } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Avatar, Badge, Chip, COLORS, EmptyState, initialsOf, Skeleton } from '../src/index.js';
 import { show } from './show.js';
@@ -89,8 +90,21 @@ test('the browser animates a skeleton, and React does not render it on every fra
     </Profiler>,
   );
   const shape = container.querySelector('[aria-hidden="true"]')!;
-  expect(getComputedStyle(shape).animationDuration).toBe('1.8s');
+  const { animationDuration, animationName } = getComputedStyle(shape);
+  expect(animationDuration).toBe('1.8s');
+  const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+  expect(rules.map((rule) => rule.cssText).join()).toContain(`@keyframes ${animationName}`);
   const renders = onRender.mock.calls.length;
   await new Promise((done) => setTimeout(done, 200));
   expect(onRender.mock.calls.length - renders).toBeLessThan(3);
+});
+
+test('a skeleton stands still for somebody who does not want movement', async () => {
+  vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  const { container } = show(<Skeleton />);
+  const shape = container.querySelector('[aria-hidden="true"]')!;
+  await waitFor(() => {
+    expect(getComputedStyle(shape).animationDuration).not.toBe('1.8s');
+  });
+  vi.restoreAllMocks();
 });

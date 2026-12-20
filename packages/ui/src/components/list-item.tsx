@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { lazy, type ReactNode, Suspense, useRef } from 'react';
+import { type ComponentType, lazy, type ReactNode, Suspense, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme.js';
 import { SPACING } from '../tokens.js';
-import type { SwipeAction } from './swipe-action.js';
+import type { SwipeAction, SwipeProps } from './swipe-action.js';
 import { Text } from './text.js';
 
 export interface ListItemProps {
@@ -22,7 +22,14 @@ export interface ListItemProps {
   testID?: string;
 }
 
-const Swipe = lazy(() => import('./swipe.js'));
+// Without a network it may not load. Then the row does everything except the swipe, until the page loads again.
+const Swipe = lazy<ComponentType<SwipeProps>>(() =>
+  import('./swipe.js').catch(() => ({ default: JustTheRow })),
+);
+
+function JustTheRow({ children }: SwipeProps) {
+  return children;
+}
 
 export function ListItem(props: ListItemProps) {
   const { startAction, endAction, onPress } = props;
@@ -39,6 +46,7 @@ export function ListItem(props: ListItemProps) {
       })}
     />
   );
+  // The row mounts again when the swipe arrives, so `leading` and `trailing` must not keep a state of their own.
   return (
     <Suspense fallback={row}>
       <Swipe

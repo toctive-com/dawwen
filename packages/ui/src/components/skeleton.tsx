@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   // A browser has to do this itself. `Animated` renders with React there, on every frame, and then React never finishes
   // a part of the page that came later: the thing that the skeleton stands for.
   pulse: {
-    animationKeyframes: { '50%': { opacity: 0.4 } },
+    animationKeyframes: [{ '50%': { opacity: 0.4 } }], // `Animated.View` drops an object outside a list
     animationDuration: `${String(PULSE * 2)}ms`,
     animationIterationCount: 'infinite',
   } as ViewStyle,
