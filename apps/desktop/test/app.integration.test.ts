@@ -75,8 +75,12 @@ test('the language changes while the window is open, and stays after a new start
     // The old page can still answer for a moment, and it is English too.
     await browser.execute(() => {
       document.documentElement.dataset['old'] = 'yes';
-      window.location.reload();
+      // After the answer: on Windows a page that goes away at once never answers.
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 100);
     });
+    await setTimeout(1000);
     const isNew = () =>
       browser.execute(
         () =>
