@@ -11,9 +11,9 @@ how well a model understands Egyptian Arabic; the bake-offs T2.1-90, T3.3-90 and
 
 1. **Most dedicated providers are on OpenRouter now.** ElevenLabs Scribe v2, Deepgram Nova-3, Azure (MAI-Transcribe),
    Google Chirp 3, AssemblyAI and Cohere Transcribe all answer on one endpoint with one key. A direct adapter is needed
-   only for what OpenRouter lacks: live streaming, Azure's `ar-EG` voices and recognizer, Soniox, Speechmatics.
-2. **`zdr: true` alone does not mean zero retention.** Since 2026-10-18 Google keeps flagged prompts for up to 90 days
-   on Vertex ("Safety Retention"). OpenRouter lets a `zdr: true` request use such endpoints unless the account says
+   only for what OpenRouter lacks: live streaming, Azure's `ar-EG` voices, Soniox, Speechmatics.
+2. **`zdr: true` alone does not mean zero retention.** Every Google endpoint, OpenAI's own endpoints and a few Azure ones
+   carry "Safety Retention": they may keep content to prevent abuse. Google says flagged prompts, for up to 90 days. OpenRouter lets a `zdr: true` request use such endpoints unless the account says
    **ZDR only**, and a self-serve account starts with them allowed. D-027 asks for zero retention, so the account must be
    set to ZDR only (§5).
 3. **With ZDR only, no Google model is left for other people's content**, and Google was the default for voice. Strict
@@ -36,6 +36,7 @@ OpenAI-style multipart. The provider has 60 seconds to answer. An unsupported `d
 | `deepgram/nova-3` | `ar-EG` by name | not listed | yes | yes | 0.258 | yes |
 | `microsoft/mai-transcribe-2.5` | Arabic, no dialect named | yes | yes | yes | 0.10 | yes (Azure) |
 | `microsoft/mai-transcribe-2` | Arabic, no dialect named | yes | yes | yes | 0.10 | yes (Azure) |
+| `microsoft/azure-llm-speech` | `ar-EG` by name | yes | yes | yes | 0.36 | no |
 | `cohere/transcribe-2` | Arabic; 20 % word errors on an open Arabic benchmark | yes | no | no | 0.09 | yes |
 | `cohere/transcribe-2-nano` | Arabic; 22.3 % on the same benchmark | yes | no | no | 0.03 | yes |
 | `google/chirp-3` | `ar-EG` by name (regions `eu`, `us`) | not listed | not listed | not listed | 0.96 | **no** (Safety Retention) |
@@ -47,6 +48,8 @@ OpenAI-style multipart. The provider has 60 seconds to answer. An unsupported `d
 - Prices are converted. The catalog gives `0.0000611` (a second) for Scribe and `0.1` (an hour) for MAI-Transcribe in the
   same field. The units are read from the providers' own prices and the size of the number; OpenRouter does not state them.
 - `openai/gpt-4o-transcribe-diarize` is **not** on OpenRouter: dropped as a candidate.
+- The other 25 models were not assessed. Worth a look in the bake-off: `mistralai/voxtral-small-transcribe-3-0` (strict ZDR,
+  key terms, word times) and `google/gemini-3.5-transcribe` (not in the ZDR list).
 - The percentages come from the vendors, use different tests and cannot be compared with each other.
 
 ## 3. Text to speech
@@ -91,7 +94,7 @@ field, so 1536 can be asked for. Whether each provider behind OpenRouter obeys i
 | Route | Trains on the data | Keeps the data | Allowed for other people's content (D-027) |
 |---|---|---|---|
 | OpenRouter endpoint with `safety_retention: false` in the ZDR list | no | no | **yes** |
-| OpenRouter endpoint with `safety_retention: true` | no | may, for abuse checks only (Google: flagged prompts, up to 90 days) | no |
+| OpenRouter endpoint with `safety_retention: true` | no | may keep any request, flagged or not, only to prevent abuse | no |
 | OpenRouter endpoint not in the ZDR list | excluded by `data_collection: "deny"` | may | no |
 | ElevenLabs, direct | not checked | yes by default; zero retention only on Enterprise | no. Through OpenRouter: yes |
 | Deepgram, direct | yes, unless `mip_opt_out=true` | with the opt-out, only while processing | only with the opt-out. Through OpenRouter: yes |
@@ -106,18 +109,22 @@ That exception applies to every route through OpenRouter.
 
 ### What to set
 
-1. Account, *Settings → Privacy*: **ZDR only**, for Google and for all other models. It affects only requests that ask
-   for ZDR; the owner's own notes can still use Google.
+1. Account, *Settings → Privacy*: **ZDR only** for every group of models. It affects only requests that ask for ZDR; the
+   owner's own notes can still use Google. A guardrail can set the same per key: `allow_safety_retention_google`,
+   `allow_safety_retention_openai` and `allow_safety_retention_other`, all `false`.
 2. Every request with other people's content: `provider.zdr: true`.
 3. The catalog sync fills `has_zdr` from `GET /api/v1/endpoints/zdr` and counts an endpoint only when
    `safety_retention` is `false`.
+
+One way back to Google exists: an own Google Cloud contract with zero retention, used through an own key that is declared as
+ZDR in OpenRouter.
 
 ### Strict routes for the default chains
 
 | Input | Models in the chains with a strict route | Models without one |
 |---|---|---|
 | Voice | none of the current defaults; **candidates:** `elevenlabs/scribe-v2`, `deepgram/nova-3`, `microsoft/mai-transcribe-2.5`, and `xiaomi/mimo-v2.6-flash` | every Gemini, `qwen/qwen3.8-omni-flash`, `openai/gpt-audio-mini` |
-| Text and images | `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5`, `openai/gpt-6-luna` and `openai/gpt-6.1-terra` (Azure), `deepseek/deepseek-v4.1-flash` (text), `mistralai/mistral-5-flash`, `mistralai/mistral-large-4-0` | every Gemini, `openai/gpt-6.3-astra`, `qwen/qwen3.8-flash`, `qwen/qwen4-max` |
+| Text and images | `anthropic/claude-haiku-5.5`, `anthropic/claude-sonnet-5.5`, `openai/gpt-6-luna` and `openai/gpt-6.1-terra` (Azure), `deepseek/deepseek-v4.1-flash`, `mistralai/mistral-5-flash`, `mistralai/mistral-large-4-0` | every Gemini, `openai/gpt-6.3-astra`, `qwen/qwen3.8-flash`, `qwen/qwen4-max` |
 
 Voice has three strict vendors that also separate speakers, so the rule of two vendors per task (03-ai §7.5) can be met
 without a direct adapter. T3.4-90 writes the exact route per task key.
@@ -132,6 +139,10 @@ without a direct adapter. T3.4-90 writes the exact route per task key.
 | What does that need? | A management key. It can create and change keys, so it must not sit in CI next to the evaluation key |
 | How is the remainder read? | `GET /api/v1/key` with the normal key: `limit_remaining`, `budgets`, `effective_budget` |
 | Can it be exceeded? | Slightly: native web search can pass it by the cost of one request's searches |
+
+A **guardrail** can hold a budget too: `limit_usd` with `reset_interval` on `POST /api/v1/guardrails`, then
+`POST /api/v1/guardrails/{id}/assignments/keys`. It enforces nothing until it is assigned. A key limit is simpler and is
+enough for one key per environment; a guardrail is useful for the privacy switches above.
 
 | Status | `error.metadata.limit_source` | Meaning | What Dawwen does |
 |---|---|---|---|
