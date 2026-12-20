@@ -6,7 +6,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { Avatar, Badge, Chip, COLORS, EmptyState, initialsOf, Skeleton } from '../src/index.js';
 import { show } from './show.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 test.each([
   ['حسن علي', 'ح ع'],
@@ -103,8 +106,8 @@ test('a skeleton stands still for somebody who does not want movement', async ()
   vi.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   const { container } = show(<Skeleton />);
   const shape = container.querySelector('[aria-hidden="true"]')!;
+  expect(getComputedStyle(shape).animationDuration).toBe('1.8s'); // the answer of the device comes later
   await waitFor(() => {
     expect(getComputedStyle(shape).animationDuration).not.toBe('1.8s');
   });
-  vi.restoreAllMocks();
 });

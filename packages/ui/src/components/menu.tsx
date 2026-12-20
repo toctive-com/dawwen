@@ -4,6 +4,7 @@ import {
   Dimensions,
   Platform,
   Pressable,
+  type ScaledSize,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -132,7 +133,11 @@ function List({
 
   // The button moves when the phone turns or the window changes its size.
   useEffect(() => {
-    const listener = Dimensions.addEventListener('change', onClose);
+    const listener = Dimensions.addEventListener('change', (next: { window: ScaledSize }) => {
+      // A browser also calls this for a zoom with two fingers.
+      const { width, height } = next.window;
+      if (width !== window.width || height !== window.height) onClose();
+    });
     return () => {
       listener.remove();
     };

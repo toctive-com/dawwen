@@ -14,9 +14,11 @@ const PLAIN_PARTS = [
   'Button',
   'Modal',
   'Pressable',
+  'Switch',
   'Text',
   'TextInput',
   'TouchableHighlight',
+  'TouchableNativeFeedback',
   'TouchableOpacity',
   'TouchableWithoutFeedback',
 ];

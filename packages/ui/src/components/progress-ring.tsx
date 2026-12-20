@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Circle, Svg } from 'react-native-svg';
 import { useAccent, useTheme } from '../theme.js';
 
@@ -8,7 +8,7 @@ import { useAccent, useTheme } from '../theme.js';
 export function ProgressRing({
   value,
   label,
-  size = 48,
+  size: wanted = 48,
   children,
 }: {
   /** From 0 to 1. */
@@ -21,6 +21,9 @@ export function ProgressRing({
 }) {
   const { colors } = useTheme();
   const { accent } = useAccent();
+  // With large letters, the number in the middle needs a larger ring.
+  const { fontScale } = useWindowDimensions();
+  const size = children === undefined ? wanted : wanted * Math.max(fontScale, 1);
   const part = Math.min(Math.max(value, 0), 1) || 0; // 0 of 0 tasks is not a number
   const width = Math.max(size / 10, 3);
   const ring = {

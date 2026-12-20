@@ -186,6 +186,8 @@ test('a menu closes when the window changes its size', async () => {
   putButtonAt(10, 10);
   show(<Menu label="أكتر" items={items()} />);
   await openMenu();
+  fireEvent(window, new Event('resize')); // a zoom: the size is the same
+  expect(screen.getByRole('menu')).toBeDefined();
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(600);
   fireEvent(window, new Event('resize'));
   expect(screen.queryByRole('menu')).toBeNull();
