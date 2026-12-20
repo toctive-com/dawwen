@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { WorkspaceColor } from '@dawwen/core';
 import { expect, test } from 'vitest';
-import { COLORS, contrast, textOn, type ThemeName, tokensCss, WORKSPACE_COLORS } from './index.js';
+import { COLORS, contrast, textOn, type ThemeName, WORKSPACE_COLORS } from './index.js';
+import { tokensCss } from './tokens-css.js';
 
 const THEMES = Object.keys(COLORS) as ThemeName[];
 const NAMES = Object.keys(WORKSPACE_COLORS.light) as WorkspaceColor[];

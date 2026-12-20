@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { tokensCss } from '@dawwen/ui';
+import { tokensCss } from '@dawwen/ui/tokens-css';
 import { expect, test } from 'vitest';
 
 const HEADER = `/* SPDX-License-Identifier: AGPL-3.0-only */

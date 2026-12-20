@@ -10,8 +10,8 @@ import {
   TEXT,
   textStyle,
   type TextVariant,
-  tokensCss,
 } from './index.js';
+import { tokensCss } from './tokens-css.js';
 
 const BEHIND = ['background', 'surface', 'raised'] as const;
 const TEXTS = ['text', 'muted', 'accent', 'danger', 'warning', 'success'] as const;

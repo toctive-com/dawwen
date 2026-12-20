@@ -10,26 +10,41 @@
       "@dawwen/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./tokens-css": {
+      "@dawwen/source": "./src/tokens-css.ts",
+      "types": "./dist/tokens-css.d.ts",
+      "default": "./dist/tokens-css.js"
     }
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "test": "vitest run"
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
-    "@dawwen/i18n": "workspace:*"
+    "@dawwen/i18n": "workspace:*",
+    "lucide-react-native": "catalog:"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "react-native": "catalog:",
+    "react-native-svg": "catalog:",
+    "react-native-web": "catalog:"
   },
   "peerDependencies": {
-    "react": "catalog:"
+    "react": "catalog:",
+    "react-native": "catalog:",
+    "react-native-svg": "catalog:"
   }
 }

@@ -57,7 +57,7 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
 | A text of the user, or the placeholder of an input | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
-| An icon | `mirrorStyle(name, direction)` |
+| An icon | `<Icon name="arrow-left" />`: it turns around by itself |
 | A horizontal list | `key={direction}`, or it stays at the wrong end after a change |
 
 **Texts of the user.** The first letter decides, so "عندي meeting" goes from right to left and "Meeting مع حسن" from left to right.
@@ -69,6 +69,26 @@ goes into a message. It also keeps `+20 10 1234` in its order.
 **Icons.** Those that point along the line turn around: arrows, chevrons, undo, reply, send, indentation. The list is
 `MIRRORED_ICONS` in `packages/ui/src/icons/mirror.ts`. Play and the other buttons for sound stay, because time in a recording goes
 from left to right, and so do things (clock, microphone), marks (✓), numbers and logos.
+
+## Components
+
+Screens use the components of `packages/ui`, not `Text`, `TextInput` and `Pressable` of React Native: these know nothing
+about the font, the theme and the direction. Open `/dev/components` in a development build to see all of them.
+
+| Component | Remember |
+|---|---|
+| `Text` | `variant` and `color` are names of tokens. `isContent` for everything that a user wrote. `isHeading` for headings: screen readers jump between them |
+| `Button` | One `primary` per screen; `danger` deletes something. The label is a verb. `isBusy` ignores more presses |
+| `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
+| `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it. `direction="ltr"` for addresses, links and codes |
+| `Icon` | Screen readers skip it, so say its meaning in words next to it |
+
+Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
+
+**A new icon** is one import in `packages/ui/src/icons/interface-icons.ts`. Import the file of the icon, never the index of
+Lucide: it would bring all of them into the app. Lucide is under the ISC licence.
+
+**Tests.** `packages/ui/test` runs the components as in a browser, and `apps/mobile/test/components.test.tsx` as on a phone.
 
 ## Tokens
 
@@ -127,7 +147,7 @@ const color = WORKSPACE_COLORS[theme][workspace.color];
 - They work as a fill and as text on every background of their theme. In CSS they are `--workspace-blue` and
   `--on-workspace-blue`.
 - Many people cannot tell some of them apart, so always show the icon or the name of the business too.
-- The icon names are from [Lucide](https://lucide.dev). The component that draws them comes with T0.2-06.
+- The icon names are from [Lucide](https://lucide.dev). `<Icon name={workspace.icon} />` draws them.
 - A new name needs a database migration.
 
 **To change a token**, edit `tokens.ts` and run `pnpm design-tokens`. A test fails when the CSS file is old. Open

@@ -15,7 +15,7 @@ test.each([
       .mockReturnValue([{ languageTag: tag }] as unknown as ReturnType<typeof getLocales>);
     await renderRouter('./app');
     expect(screen).toHavePathname('/');
-    expect(screen.getByRole('header', { name })).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name })).toBeOnTheScreen();
     expect(JSON.stringify(screen.toJSON())).toContain(`"direction":"${direction}"`);
   },
 );
