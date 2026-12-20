@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The components as on a phone. packages/ui/test has the tests for the browser.
-import { Button, DirectionProvider, TextField } from '@dawwen/ui';
+import { Button, DirectionProvider, ProgressRing, Text, TextField } from '@dawwen/ui';
 import { fireEvent, render } from '@testing-library/react-native';
 import { AppThemeProvider } from '../src/theme';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Dimensions, type HostInstance, View } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 const open = () => renderRouter('./app', { initialUrl: '/dev/components' });
@@ -86,4 +86,38 @@ test('a screen reader on a phone offers the actions of a swipe', async () => {
   const [row] = screen.getAllByRole('button', { name: /Call the supplier tomorrow.*Late/ });
   await fireEvent(row!, 'accessibilityAction', { nativeEvent: { actionName: 'Done' } });
   expect(screen.getByTestId('toast')).toHaveTextContent('Done');
+});
+
+test('on a phone, a menu runs its action, and a choice can be made', async () => {
+  // Jest has no layout, so nothing answers this question.
+  const native = View.prototype as Pick<HostInstance, 'measureInWindow'>;
+  const measure = jest.spyOn(native, 'measureInWindow').mockImplementation((answer) => {
+    answer(300, 500, 48, 48);
+  });
+  await open();
+  await fireEvent.press(screen.getAllByRole('button', { name: 'تفاصيل أكتر' }).at(-1)!);
+  const remove = await screen.findByRole('menuitem', { name: 'احذف التسجيل' });
+  await fireEvent.press(remove);
+  measure.mockRestore();
+  expect(await screen.findByText('تحذف التسجيل؟')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'الأسبوع' }));
+  expect(screen.getByRole('radio', { name: 'الأسبوع' })).toBeChecked();
+  await fireEvent.press(screen.getByRole('tab', { name: 'السجل' }));
+  expect(screen.getByRole('tab', { name: 'السجل' })).toBeSelected();
+});
+
+test('with large letters, the ring around a number grows', async () => {
+  const { width, height, scale } = Dimensions.get('window');
+  Dimensions.set({ window: { width, height, scale, fontScale: 2 } });
+  const ring = await render(
+    <AppThemeProvider>
+      <DirectionProvider direction="rtl">
+        <ProgressRing value={0.5} label="خلصت">
+          <Text>5</Text>
+        </ProgressRing>
+      </DirectionProvider>
+    </AppThemeProvider>,
+  );
+  expect(ring.getByRole('progressbar')).toHaveStyle({ width: 96, height: 96 });
 });

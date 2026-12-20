@@ -8,6 +8,21 @@ import { boundariesPlugin } from './boundaries.js';
 import { logicalStyles } from './logical-styles.js';
 import { rawText } from './raw-text.js';
 
+const PHONE_DIRECTION =
+  'It has the direction of the phone. Use useDirection() of packages/ui (docs/spikes/RTL.md).';
+const PLAIN_PARTS = [
+  'Button',
+  'Modal',
+  'Pressable',
+  'Switch',
+  'Text',
+  'TextInput',
+  'TouchableHighlight',
+  'TouchableNativeFeedback',
+  'TouchableOpacity',
+  'TouchableWithoutFeedback',
+];
+
 /**
  * Flat config for the whole monorepo. Type-aware: each file uses its nearest tsconfig.json.
  *
@@ -73,8 +88,28 @@ export function dawwen({ rootDir }) {
           {
             name: 'react-native',
             importNames: ['I18nManager'],
+            message: PHONE_DIRECTION,
+          },
+        ],
+      },
+    },
+    {
+      // The pages in app/dev show the parts of the design, so they need the plain ones.
+      files: ['apps/mobile/{app,src}/**/*.{ts,tsx}'],
+      ignores: ['apps/mobile/app/dev/**', '**/*.test.{ts,tsx}'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            name: 'react-native',
+            importNames: ['I18nManager'],
+            message: PHONE_DIRECTION,
+          },
+          {
+            name: 'react-native',
+            importNames: PLAIN_PARTS,
             message:
-              'It has the direction of the phone. Use useDirection() of packages/ui (docs/spikes/RTL.md).',
+              'It knows no font, theme, direction or label for screen readers. Use the one of packages/ui (docs/design-system.md).',
           },
         ],
       },

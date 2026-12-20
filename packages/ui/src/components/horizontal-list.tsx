@@ -13,6 +13,7 @@ export function HorizontalList({ children, testID }: { children: ReactNode; test
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      style={styles.list}
       contentContainerStyle={styles.content}
       testID={testID}
     >
@@ -22,5 +23,11 @@ export function HorizontalList({ children, testID }: { children: ReactNode; test
 }
 
 const styles = StyleSheet.create({
-  content: { gap: SPACING.sm, paddingHorizontal: SPACING.lg, alignItems: 'center' },
+  list: { flexGrow: 0, flexShrink: 0 }, // a ScrollView takes all the height it can get
+  content: {
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 5, // for the ring of the keyboard
+    alignItems: 'center',
+  },
 });

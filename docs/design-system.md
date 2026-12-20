@@ -66,9 +66,17 @@ Digits and signs do not count. A text with several lines has one direction. A te
 **Values in a sentence.** Without `isolate()`, "مع Ahmed 3:30" is one English part after "مع", so a reader from the right meets the time before the name. Wrap every value that
 goes into a message. It also keeps `+20 10 1234` in its order.
 
-**Icons.** Those that point along the line turn around: arrows, chevrons, undo, reply, send, indentation. The list is
-`MIRRORED_ICONS` in `packages/ui/src/icons/mirror.ts`. Play and the other buttons for sound stay, because time in a recording goes
-from left to right, and so do things (clock, microphone), marks (✓), numbers and logos.
+**Icons.** `<Icon>` turns the ones that point along the line. The list is `MIRRORED_ICONS` in `packages/ui/src/icons/mirror.ts`.
+
+| Turns around | Stays |
+|---|---|
+| Arrows and chevrons to the left and right, also in pairs or at a line | Arrows and chevrons up and down |
+| Undo, redo, reply, forward, send | Play, pause and the other buttons for sound: time in a recording goes from left to right |
+| Indentation, the alignment of text, a panel at the side, sign in and sign out | Things: clock, microphone, search, basket |
+| | Marks: ✓, ✕, warning, more |
+| | Numbers and logos |
+
+To add one that points along the line, add its Lucide name to the list too.
 
 ## Components
 
@@ -89,15 +97,30 @@ about the font, the theme and the direction. Open `/dev/components` in a develop
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |
 | `useToast()` | `show()` a short message. See below |
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
+| `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |
+| `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
+| `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
+| `WorkspacePill` | Which business something belongs to. It always has the icon and the name |
+| `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
+| `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
 | `Icon` | Screen readers skip it, so say its meaning in words next to it |
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
+
+**The keyboard.** Tab reaches `Tabs` and `SegmentedControl` once, and the arrows, Home and End move inside them. Left and right follow what
+the eye sees. In a `Menu`, up and down do it.
 
 **Toasts.** One at a time, and a newer one replaces it. It stays for 8 seconds, waits while somebody points at it, touches it or uses the
 keyboard in it, and then starts again. With VoiceOver or TalkBack it stays until it is closed or the page changes. Browsers do not
 tell that a screen reader runs, so there it goes away. For that reason, everything in a toast must also be somewhere else. Name an
 action by what it does; "Undo" is only for things that destroy nothing. A page with something at the bottom keeps it free with
 `useToastInset(height)`. A toast is under an open dialog or sheet, so close that first.
+
+**The ring of the keyboard.** The app draws it around everything that has the focus, in the colour `focus`. Where something cuts off
+what is outside, such as in a row or a tab, add `FOCUS_INSIDE` to the style.
+
+**Large letters.** People make the letters of the phone twice as large. So give a box with text a `minHeight` and no `height`, let
+rows wrap, and let text go on in the next line. Cut it with `numberOfLines` only when it is complete somewhere else. Icons keep their size.
 
 **Motion.** `useReducedMotion()` tells that the user does not want movement. Pass it to `motionDuration()`.
 
