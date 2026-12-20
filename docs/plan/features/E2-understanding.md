@@ -325,8 +325,8 @@ Franco and Arabized-English normalization — without ever changing meaning.
 1. **Deterministic pre-pass** (`packages/core/text`): Eastern → Western digits in stored text, strip tatweel and
    harakat, collapse repeated letters used for emphasis beyond 2 ("كتييييير" → "كتيير" kept for display only in
    raw), Unicode NFC, normalize Arabic punctuation (، ؛ ؟), then the **Franco rendering of Behavior 2a** for every
-   detected `franco_span`, so `text_clean` is Arabic-script for Franco input even when no LLM cleanup runs. Same
-   normalizer as `search_norm` (SPIKE-08).
+   detected `franco_span`, so `text_clean` is Arabic-script for Franco input even when no LLM cleanup runs. The
+   search keys of `search_norm` (SPIKE-08) start from the same pre-pass, but fold more letters.
 2. **Franco detector** (deterministic, `packages/i18n`; the one implementation reused by 03-ai §3.4 and the D-065
    title check, F2.3 Behavior 8a). A Latin-script token is Franco when it has a word-internal digit letter
    `2 3 5 6 7 8 9` (`a3mel`, `7assan`) **or** hits the Franco lexicon (digit-free forms included: `ana`, `enta`,
@@ -501,7 +501,7 @@ pipeline); result cached by input hash 30 days (03-ai §8.3).
     repair does not fix, then the item is `needs_review` with the «اكتب العنوان بالعربي» card and no Latin Franco
     title is ever stored on an `auto_filed` item.
 
-**Tests.** Unit: pre-pass normalizer (mirrors SQL function, shared fixture table), Franco detector (≥ 150 cases incl.
+**Tests.** Unit: pre-pass normalizer and search keys (fixture table), Franco detector (≥ 150 cases incl.
 ≥ 30 alphanumeric/time/ordinal/unit no-flag cases and ≥ 20 digit-free Franco cases; span rule; "Call Hassan 5pm" and "9am standup" stay English), Franco renderer (≥ 100 cases, unrendered
 tokens stay Latin),
 meaning guard (fold-then-diff tables; self-correction allow rule; negation table ≥ 50 negated verbs + ≥ 20
@@ -518,7 +518,7 @@ code-switching.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T2.2-01 | `core/text/normalizeArabic` pre-pass (digits, tatweel, harakat, NFC, punctuation) mirrored with the SQL normalizer; shared fixture table test | M | T3.5-30 | M1 |
+| T2.2-01 | `core/text/normalizeArabic` pre-pass (digits, tatweel, harakat, NFC, punctuation), and the three search keys of SPIKE-08 (folded word, stem, sound key) with a version number; fixture table test | M | T3.5-30 | M1 |
 | T2.2-02 | Franco detector + lexicon in `packages/i18n` (Egyptian Franco list incl. digit-free forms, digit-letter rules, **English guard** = dictionary + glossary + alphanumeric list, **span rule** ≥ 2 tokens / ≥ 50 % of ≤ 3 tokens) with ≥ 150 unit cases incl. ≥ 30 alphanumeric/time/ordinal/unit no-flag cases and ≥ 20 digit-free Franco cases (03-ai §3.4, AC11); **English-form guard patterns** (clock times, ordinals, units, `\d[dD]`, `2FA`, versions, currency) and the digit-letter suffix rule; exported for the D-065 title check | M | T2.2-01 | M1 |
 | T2.2-03 | Prompt `text.cleanup` v1 (fillers, self-corrections, glossary, Franco rendering) + synthetic fixtures | S | T0.9-92 | M1 |
 | T2.2-04 | `cleanup` stage in `packages/pipeline`: pre-pass (incl. Franco rendering, T2.2-12) → LLM (string-only `franco_spans`/`replacements` contract) → meaning guard → `core/text/alignOffsets` (03-ai §3.7 token alignment) → write `text_clean` + `offset_map` (map builder from T2.1-97); fused-variant path; cache; AC9 and AC12 fixtures (the Behavior 5a pure-query rule and AC10 are built in T3.5-16, which hooks into this stage) | M | T2.2-01, T2.2-03, T2.2-12, T2.1-01, T2.1-97 | M1 |
