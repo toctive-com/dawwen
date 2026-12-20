@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { type ReactNode, type Ref, useImperativeHandle } from 'react';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { Button, Chip, HorizontalList, ListItem, type SwipeAction } from '../src/index.js';
+import { show } from './show.js';
+
+interface FakeProps {
+  ref: Ref<{ close: () => void }>;
+  renderLeftActions?: () => ReactNode;
+  renderRightActions?: () => ReactNode;
+  onSwipeableOpenStartDrag: () => void;
+  onSwipeableClose: () => void;
+  onSwipeableWillOpen: (to: 'left' | 'right') => void;
+  children: ReactNode;
+}
+const close = vi.fn();
+
+// jsdom has no layout and no gestures. This has two buttons for the movement of the row.
+vi.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
+  SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
+  default: function Fake(props: FakeProps) {
+    useImperativeHandle(props.ref, () => ({ close }));
+    const { renderLeftActions: left, renderRightActions: right } = props;
+    return (
+      <div>
+        <div data-testid="left">{left?.()}</div>
+        <div data-testid="right">{right?.()}</div>
+        {left && <button onClick={() => props.onSwipeableWillOpen('right')}>to the right</button>}
+        {right && <button onClick={() => props.onSwipeableWillOpen('left')}>to the left</button>}
+        <button onClick={props.onSwipeableOpenStartDrag}>move</button>
+        <button onClick={props.onSwipeableClose}>back</button>
+        {props.children}
+      </div>
+    );
+  },
+}));
+
+const onDone = vi.fn();
+const onLater = vi.fn();
+const done: SwipeAction = { label: 'خلصت', icon: 'check', tone: 'success', onAction: onDone };
+const later: SwipeAction = { label: 'بعدين', icon: 'undo-2', tone: 'accent', onAction: onLater };
+
+// ListItem loads it late. The first time takes longer than a test waits.
+beforeAll(() => import('../src/components/swipe.js'));
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+afterEach(cleanup);
+
+test.each([
+  ['ltr', 'left', 'to the right', 'right', 'to the left'],
+  ['rtl', 'right', 'to the left', 'left', 'to the right'],
+] as const)(
+  'a swipe from the start means the same in both languages (%s)',
+  async (direction, startSide, fromStart, endSide, fromEnd) => {
+    show(<ListItem title="a" startAction={done} endAction={later} />, direction);
+    expect((await screen.findByTestId(startSide)).textContent).toBe('خلصت');
+    expect(screen.getByTestId(endSide).textContent).toBe('بعدين');
+    fireEvent.click(screen.getByText(fromStart));
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onLater).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText(fromEnd));
+    expect(onLater).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('a row moves only to the sides that have an action', async () => {
+  show(<ListItem title="a" startAction={done} />);
+  expect(await screen.findByText('to the left')).toBeDefined();
+  expect(screen.queryByText('to the right')).toBeNull();
+  cleanup();
+  show(<ListItem title="a" />);
+  expect(screen.queryByTestId('left')).toBeNull();
+});
+
+test('[F0.2-AC2] an English title in an Arabic list starts on the left, and the row stays from right to left', () => {
+  show(
+    <ListItem
+      testID="row"
+      title="Call the supplier about invoice 1500"
+      subtitle="النهارده"
+      startAction={done}
+    />,
+  );
+  expect(getComputedStyle(screen.getByText(/^Call/))).toMatchObject({
+    direction: 'ltr',
+    textAlign: 'left',
+  });
+  expect(getComputedStyle(screen.getByText('النهارده')).textAlign).toBe('right');
+  expect(screen.getByTestId('row').closest('[dir]')?.getAttribute('dir')).toBe('rtl');
+});
+
+test('the end of a swipe with a mouse is not a press, but the next press is one', async () => {
+  const onPress = vi.fn();
+  show(<ListItem title="مهمة" onPress={onPress} startAction={done} />);
+  fireEvent.click(await screen.findByText('move'));
+  const row = screen.getByRole('button', { name: 'مهمة' });
+  fireEvent.click(row);
+  expect(onPress).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('back'));
+  fireEvent.click(row);
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('a button in a row does not press the row', () => {
+  const onRow = vi.fn();
+  const onButton = vi.fn();
+  show(
+    <ListItem title="مهمة" onPress={onRow} trailing={<Button label="x" onPress={onButton} />} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'x' }));
+  expect(onButton).toHaveBeenCalledTimes(1);
+  expect(onRow).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'مهمة' }));
+  expect(onRow).toHaveBeenCalledTimes(1);
+});
+
+test('a horizontal list starts again after a change of the direction', () => {
+  const list = (
+    <HorizontalList testID="list">
+      <Chip label="a" isSelected={false} onPress={() => undefined} />
+    </HorizontalList>
+  );
+  const { turn } = show(list, 'ltr');
+  const before = screen.getByTestId('list');
+  turn('ltr');
+  expect(screen.getByTestId('list')).toBe(before);
+  turn('rtl');
+  expect(screen.getByTestId('list')).not.toBe(before);
+});

@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { fileURLToPath } from 'node:url';
+import preset from 'jest-expo/jest-preset.js';
+
+// Jest runs CommonJS, so the `import()` of a part that loads later has to become a `require`.
+const SCRIPTS = '\\.[jt]sx?$';
+const [babelJest, options] = preset.transform[SCRIPTS];
+const plugins = [
+  ...(options.plugins ?? []),
+  fileURLToPath(import.meta.resolve('@babel/plugin-transform-dynamic-import')),
+];
+
+export default {
+  preset: 'jest-expo',
+  transform: { [SCRIPTS]: [babelJest, { ...options, plugins }] },
+  // The first test that shows a list row also compiles the libraries for gestures.
+  testTimeout: 60_000,
+  setupFiles: ['<rootDir>/test/setup.ts'],
+  moduleNameMapper: {
+    '^lucide-react-native/icons/(.*)$':
+      '<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
+  },
+  transformIgnorePatterns: [
+    '/node_modules/(?!(.pnpm|@formatjs|intl-messageformat|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation))',
+    '/node_modules/react-native-reanimated/plugin/',
+    '/node_modules/@react-native/babel-preset/',
+  ],
+  collectCoverageFrom: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+  coverageThreshold: {
+    global: {
+      statements: 80,
+      branches: 75,
+      functions: 80,
+      lines: 80,
+    },
+  },
+};

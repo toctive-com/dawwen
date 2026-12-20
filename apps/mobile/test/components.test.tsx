@@ -80,3 +80,10 @@ test('a released app does not have the page', async () => {
   await open();
   expect(screen).toHavePathname('/');
 });
+
+test('a screen reader on a phone offers the actions of a swipe', async () => {
+  await open();
+  const [row] = screen.getAllByRole('button', { name: /Call the supplier tomorrow.*Late/ });
+  await fireEvent(row!, 'accessibilityAction', { nativeEvent: { actionName: 'Done' } });
+  expect(screen.getByTestId('toast')).toHaveTextContent('Done');
+});
