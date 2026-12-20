@@ -80,7 +80,7 @@ about the font, the theme and the direction. Open `/dev/components` in a develop
 | `Text` | `variant` and `color` are names of tokens. `isContent` for everything that a user wrote. `isHeading` for headings: screen readers jump between them |
 | `Button` | One `primary` per screen; `danger` deletes something. The label is a verb. `isBusy` ignores more presses |
 | `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
-| `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it. `direction="ltr"` for addresses, links and codes |
+| `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes |
 | `Icon` | Screen readers skip it, so say its meaning in words next to it |
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.

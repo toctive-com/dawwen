@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Direction } from '@dawwen/i18n';
-import { Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { type ComponentRef, useEffect, useId, useRef } from 'react';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  TextInput,
+  type TextInputProps,
+  View,
+} from 'react-native';
 import { contentStyle, sideOf, useDirection } from '../direction.js';
 import { Icon } from '../icons/icon.js';
 import { useTheme } from '../theme.js';
@@ -54,6 +62,15 @@ function Field({
   ...input
 }: TextFieldProps & { isMultiline: boolean }) {
   const { colors } = useTheme();
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const messageId = useId();
+  const message = error ?? hint;
+  // Browsers and Android read an alert by themselves.
+  useEffect(() => {
+    if (Platform.OS === 'ios' && error !== undefined) {
+      AccessibilityInfo.announceForAccessibility(error);
+    }
+  }, [error]);
   const interfaceDirection = useDirection();
   const shown = value || placeholder;
   const script = scriptOf(shown, interfaceDirection === 'rtl' ? 'arabic' : 'latin');
@@ -65,8 +82,14 @@ function Field({
       : contentStyle(shown, interfaceDirection);
   return (
     <View style={styles.field}>
-      <Text variant="label">{label}</Text>
+      <View
+        onStartShouldSetResponder={() => !isDisabled}
+        onResponderRelease={() => inputRef.current?.focus()}
+      >
+        <Text variant="label">{label}</Text>
+      </View>
       <TextInput
+        ref={inputRef}
         {...input}
         value={value}
         placeholder={placeholder}
@@ -76,8 +99,11 @@ function Field({
         aria-label={label}
         aria-disabled={isDisabled}
         // Screen readers on phones have no word for "invalid", so they read the message with the field.
-        accessibilityHint={error ?? hint}
-        {...(Platform.OS === 'web' && { 'aria-invalid': error !== undefined })}
+        accessibilityHint={message}
+        {...(Platform.OS === 'web' && {
+          'aria-invalid': error !== undefined,
+          'aria-describedby': message === undefined ? undefined : messageId,
+        })}
         style={[
           textStyle('body', script, Platform.OS === 'web'),
           styles.input,
@@ -93,12 +119,12 @@ function Field({
       />
       {error === undefined ? (
         hint !== undefined && (
-          <Text variant="caption" color="muted">
+          <Text variant="caption" color="muted" id={messageId}>
             {hint}
           </Text>
         )
       ) : (
-        <View role="alert" aria-live="assertive" style={styles.error}>
+        <View id={messageId} role="alert" aria-live="assertive" style={styles.error}>
           <Icon name="circle-alert" size={16} color={colors.danger} />
           <Text variant="caption" color="danger" style={styles.message}>
             {error}

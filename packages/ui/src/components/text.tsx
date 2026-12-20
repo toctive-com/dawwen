@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Children, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import { Platform, type StyleProp, Text as NativeText, type TextStyle } from 'react-native';
 import { contentStyle, sideOf, useDirection } from '../direction.js';
 import { useTheme } from '../theme.js';
 import { type Colors, textStyle, type TextVariant } from '../tokens.js';
 import { scriptOf } from '../typography.js';
 
-/** The letters decide the font and, for a text of the user, the side. Nested components do not count. */
+/**
+ * The letters decide the font and, for a text of the user, the side. Those inside `<Bidi>` and nested texts count too:
+ * one Arabic name needs the Arabic font.
+ */
 const lettersOf = (children: ReactNode): string =>
   Children.toArray(children)
+    .map((child) =>
+      isValidElement<{ children?: ReactNode }>(child) ? lettersOf(child.props.children) : child,
+    )
     .filter((child) => typeof child === 'string' || typeof child === 'number')
     .join('');
 
@@ -25,6 +31,8 @@ export interface TextProps {
   /** For the layout around it. Font, size and colour come from the tokens. */
   style?: StyleProp<TextStyle>;
   testID?: string;
+  /** For `aria-describedby` in browsers. */
+  id?: string;
 }
 
 export function Text({

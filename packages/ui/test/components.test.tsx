@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
+  Bidi,
   Button,
   COLORS,
   DirectionProvider,
@@ -57,6 +58,16 @@ test('a text has the font of its letters, also when a number is a part of it', (
   // Not the computed style: jsdom lets the `font` of a class win over the `font-family` of the element.
   expect(screen.getByText('دوّن 3').style.fontFamily).toMatch(/^"?IBM Plex Sans Arabic/);
   expect(screen.getByText('Dawwen 3').style.fontFamily).toMatch(/^"?IBM Plex Sans"?,/);
+});
+
+test('a name of another language inside a text counts for the font', () => {
+  show(
+    <Text testID="whole">
+      Call <Bidi>أحمد</Bidi>
+    </Text>,
+    'ltr',
+  );
+  expect(screen.getByTestId('whole').style.fontFamily).toMatch(/^"?IBM Plex Sans Arabic/);
 });
 
 test('a heading can be found by a screen reader', () => {
@@ -150,7 +161,10 @@ test('a mistake is told in words and replaces the hint', () => {
     <TextField label="a" value="" hint="Any name" onChangeText={nothing} />,
     'ltr',
   );
-  expect(screen.getByText('Any name')).toBeDefined();
+  const description = () =>
+    document.getElementById(screen.getByRole('textbox').getAttribute('aria-describedby') ?? '')
+      ?.textContent;
+  expect(description()).toBe('Any name');
   expect(screen.getByRole('textbox').getAttribute('aria-invalid')).toBe('false');
   rerender(
     <ThemeProvider choice="light" isSystemDark={false} hasMoreContrast={false}>
@@ -161,9 +175,18 @@ test('a mistake is told in words and replaces the hint', () => {
   );
   expect(screen.queryByText('Any name')).toBeNull();
   expect(screen.getByRole('alert').textContent).toBe('Type a name');
+  expect(description()).toBe('Type a name');
   expect(screen.getByRole('textbox').getAttribute('aria-invalid')).toBe('true');
   expect(styleOf(screen.getByRole('textbox')).borderTopColor).toBe('rgb(180, 35, 24)');
   expect(COLORS.light.danger).toBe('#b42318');
+});
+
+test('a click on the label goes to the field', () => {
+  show(<TextField label="العنوان" value="" onChangeText={nothing} />);
+  const label = screen.getByText('العنوان');
+  fireEvent.mouseDown(label, { button: 0, buttons: 1 });
+  fireEvent.mouseUp(label, { button: 0 });
+  expect(document.activeElement).toBe(screen.getByRole('textbox'));
 });
 
 test('a text area leaves the side of each paragraph to the system, but not that of the placeholder', () => {

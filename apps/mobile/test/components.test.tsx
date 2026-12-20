@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The components as on a phone. packages/ui/test has the tests for the browser.
-import { act, fireEvent } from '@testing-library/react-native';
+import { Button, DirectionProvider, TextField } from '@dawwen/ui';
+import { fireEvent, render } from '@testing-library/react-native';
+import { AppThemeProvider } from '../src/theme';
+import { AccessibilityInfo } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
 const open = () => renderRouter('./app', { initialUrl: '/dev/components' });
@@ -30,8 +33,36 @@ test('on a phone, a busy button tells the screen reader and ignores more presses
   const [save] = screen.getAllByRole('button', { name: 'احفظ' });
   await fireEvent.press(save!);
   expect(screen.getAllByRole('button', { name: 'احفظ' })[0]).toBeBusy();
-  expect(screen.getAllByRole('button', { name: 'احفظ' })[0]).toBeDisabled();
-  await act(() => undefined);
+
+  const onPress = jest.fn();
+  const inApp = (isBusy: boolean) => (
+    <AppThemeProvider>
+      <DirectionProvider direction="rtl">
+        <Button label="احفظ" isBusy={isBusy} onPress={onPress} />
+      </DirectionProvider>
+    </AppThemeProvider>
+  );
+  const button = await render(inApp(true));
+  await fireEvent.press(button.getByRole('button'));
+  expect(onPress).not.toHaveBeenCalled();
+  await button.rerender(inApp(false));
+  await fireEvent.press(button.getByRole('button'));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('an iPhone says a new mistake aloud', async () => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  const field = (error?: string) => (
+    <AppThemeProvider>
+      <DirectionProvider direction="ltr">
+        <TextField label="Email" value="" error={error} onChangeText={jest.fn()} />
+      </DirectionProvider>
+    </AppThemeProvider>
+  );
+  const { rerender } = await render(field());
+  expect(say).not.toHaveBeenCalled();
+  await rerender(field('The email is empty'));
+  expect(say).toHaveBeenCalledWith('The email is empty');
 });
 
 test('on a phone, a field reads its mistake aloud until it is fixed', async () => {

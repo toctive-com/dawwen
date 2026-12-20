@@ -119,6 +119,8 @@ overrides:
   'openapi-typescript>typescript': ^6.0.0
   # An auto-installed peer; keep it on the React Native version Expo SDK 58 expects.
   '@react-native/metro-config': 0.88.2
+  # Only colours the debug output. With it, each version of supports-color gives another copy of React Native.
+  'debug>supports-color': '-'
   # Security fixes for build and test tools whose own ranges still select vulnerable versions.
   # test-exclude 6 calls the old glob API, so it moves to a release that uses the new one.
   'test-exclude@<8': ^8.0.0
