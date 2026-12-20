@@ -16,6 +16,7 @@ export { nestLogger } from './nest.js';
 export { startTelemetry, type TelemetryOptions } from './telemetry.js';
 export {
   attributesOf,
+  failSpan,
   type Traced,
   withJobSpan,
   withProviderSpan,

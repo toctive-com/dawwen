@@ -7,12 +7,12 @@ export type AiErrorCode =
   | 'E_AI_CANCELLED'
   | 'E_AI_TIMEOUT'
   | 'E_AI_NETWORK'
-  /** The key is missing or wrong, or may not do this. */
+  /** The key is missing or wrong. */
   | 'E_AI_AUTH'
   /** The credit or the limit of the key is used up. */
   | 'E_AI_NO_CREDIT'
   | 'E_AI_RATE_LIMITED'
-  /** No provider of the models fits the price, the privacy or the parameters. */
+  /** No provider of the models fits the price, the privacy or the parameters, or a rule of the account forbids them. */
   | 'E_AI_NO_PROVIDER'
   | 'E_AI_UNAVAILABLE'
   | 'E_AI_TOO_LONG'
@@ -47,7 +47,12 @@ export const isFinal = ({ code }: AiError) => FINAL.has(code);
 export const apiErrorSchema = z.object({
   code: z.union([z.number(), z.string()]).nullish().catch(null),
   metadata: z
-    .object({ error_type: z.string().nullish(), limit_source: z.string().nullish() })
+    .object({
+      error_type: z.string().nullish(),
+      limit_source: z.string().nullish(),
+      /** Why a filter stopped the request. It comes without a type. */
+      reasons: z.array(z.unknown()).nullish(),
+    })
     .nullish()
     .catch(null),
 });
@@ -61,7 +66,7 @@ const BY_TYPE: Record<string, AiErrorCode> = {
   token_limit_exceeded: 'E_AI_NO_CREDIT',
   payment_required: 'E_AI_NO_CREDIT',
   authentication: 'E_AI_AUTH',
-  permission_denied: 'E_AI_AUTH',
+  permission_denied: 'E_AI_NO_PROVIDER',
   rate_limit_exceeded: 'E_AI_RATE_LIMITED',
   not_found: 'E_AI_NO_PROVIDER',
   content_policy_violation: 'E_AI_REFUSED',
@@ -72,7 +77,7 @@ const BY_TYPE: Record<string, AiErrorCode> = {
 const BY_STATUS: Record<number, AiErrorCode> = {
   401: 'E_AI_AUTH',
   402: 'E_AI_NO_CREDIT',
-  403: 'E_AI_AUTH',
+  403: 'E_AI_NO_PROVIDER',
   404: 'E_AI_NO_PROVIDER',
   408: 'E_AI_TIMEOUT',
   413: 'E_AI_TOO_LONG',
@@ -86,7 +91,8 @@ export function fromApi(
   status: number,
   retryAfter: string | null = null,
 ): AiError {
-  const type = error?.metadata?.error_type ?? '';
+  const { error_type, reasons } = error?.metadata ?? {};
+  const type = error_type ?? (reasons ? 'content_policy_violation' : '');
   const limit = error?.metadata?.limit_source;
   const seconds = Number(retryAfter ?? Number.NaN);
   const detail = `OpenRouter answered ${status}${/^\w{1,64}$/.test(type) ? ` (${type})` : ''}`;

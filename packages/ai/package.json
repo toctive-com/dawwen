@@ -25,6 +25,7 @@
   "devDependencies": {
     "@dawwen/config": "workspace:*",
     "@dawwen/testing": "workspace:*",
+    "@opentelemetry/sdk-trace": "catalog:",
     "@types/pg": "catalog:"
   },
   "dependencies": {

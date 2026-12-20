@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Asks the models of a task until one gives a usable answer, and records every request (03-ai §1.5, §5.3).
 import { setTimeout } from 'node:timers/promises';
-import { attributesOf, withProviderSpan } from '@dawwen/observability';
+import { attributesOf, failSpan, withProviderSpan } from '@dawwen/observability';
 import { z } from 'zod';
 import type { ResolvedTask } from '../registry/resolve.js';
 import type { Catalog } from '../registry/types.js';
@@ -118,18 +118,17 @@ export function createAiClient(options: ClientOptions): AiClient {
       const [leg] = legsOf(models, params, catalog());
       if (!leg) throw new Error(`${task.key} has no models`);
       const sent = await ask(leg, request.messages);
-      const first = accept(sent, output);
-      if ('value' in first) return first.value;
-      let { error } = first;
-      if (first.repair !== undefined && !emitted) {
+      if ('value' in sent.result) return sent.result.value;
+      let { error } = sent.result;
+      const { repair } = sent.result;
+      if (repair !== undefined && !emitted) {
         const again = await ask({ ...leg, models: [sent.model] }, [
           ...request.messages,
           { role: 'assistant', content: sent.answer.text },
-          { role: 'user', content: first.repair },
+          { role: 'user', content: repair },
         ]);
-        const second = accept(again, output);
-        if ('value' in second) return second.value;
-        ({ error } = second);
+        if ('value' in again.result) return again.result.value;
+        ({ error } = again.result);
       }
       // After the model that failed. When it was too slow, OpenRouter has not tried the ones after it.
       const next = sent.answer.rejected ? leg.models.length : leg.models.indexOf(sent.model) + 1;
@@ -139,11 +138,11 @@ export function createAiClient(options: ClientOptions): AiClient {
   }
 
   /** One request. Writes one row, whatever happens. */
-  function send(
-    request: ChatRequest<unknown>,
+  function send<T>(
+    request: ChatRequest<T>,
     leg: Leg,
     body: (stream: boolean) => object,
-  ): Promise<Sent> {
+  ): Promise<Sent<T>> {
     const { task, tenantId, userId, onText } = request;
     const span = {
       provider: 'openrouter',
@@ -187,6 +186,11 @@ export function createAiClient(options: ClientOptions): AiClient {
 
       const served = servedModel(answer.model, leg.models);
       const usage = usageOf(answer, catalog().get(served));
+      const result: Accepted<T> = failure
+        ? { error: failure }
+        : accept({ answer, model: served, usage }, request.output);
+      const error = 'error' in result ? result.error : undefined;
+      if (error) failSpan(trace, error);
       const depth = task.models.indexOf(answer.model === null ? (leg.models[0] ?? '') : served);
       trace.setAttributes(
         attributesOf({
@@ -216,8 +220,8 @@ export function createAiClient(options: ClientOptions): AiClient {
           zdr: isPrivate(request),
           thirdParty: request.thirdParty,
           escalation: request.escalation ?? null,
-          status: !failure ? 'done' : failure.code === 'E_AI_CANCELLED' ? 'cancelled' : 'failed',
-          errorCode: failure?.code ?? null,
+          status: !error ? 'done' : error.code === 'E_AI_CANCELLED' ? 'cancelled' : 'failed',
+          errorCode: error?.code ?? null,
         })
         .then(
           () => true,
@@ -230,7 +234,7 @@ export function createAiClient(options: ClientOptions): AiClient {
         void completeLater(stored, tenantId, id, answer.generationId);
       }
       await stored;
-      return { answer, model: served, usage, failure };
+      return { answer, model: served, result };
     });
   }
 
@@ -273,15 +277,16 @@ export function createAiClient(options: ClientOptions): AiClient {
   return { chat };
 }
 
-const isPrivate = ({ thirdParty, strictPrivacy = false }: ChatRequest<unknown>) =>
-  thirdParty || strictPrivacy;
+const isPrivate = ({
+  thirdParty,
+  strictPrivacy = false,
+}: Pick<ChatRequest, 'thirdParty' | 'strictPrivacy'>) => thirdParty || strictPrivacy;
 
-interface Sent {
+interface Sent<T> {
   answer: Answer;
   /** One of the models of the task: the one that answered, or else the first that was asked. */
   model: string;
-  usage: CallUsage;
-  failure: AiError | undefined;
+  result: Accepted<T>;
 }
 
 type Accepted<T> =
@@ -290,10 +295,9 @@ type Accepted<T> =
   | { error: AiError; repair?: string };
 
 function accept<T>(
-  { answer, model, usage, failure }: Sent,
+  { answer, model, usage }: { answer: Answer; model: string; usage: CallUsage },
   output: ChatRequest<T>['output'],
 ): Accepted<T> {
-  if (failure) return { error: failure };
   const { text, finishReason } = answer;
   const reject = (code: AiError['code'], detail: string) => ({ error: new AiError(code, detail) });
   const toolCalls = answer.toolCalls.map(({ id, function: { name, arguments: input } }) => ({

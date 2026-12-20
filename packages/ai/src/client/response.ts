@@ -125,7 +125,7 @@ function add(answer: Answer, json: string): string {
   const piece = choice?.message ?? choice?.delta;
   answer.text += piece?.content ?? '';
   answer.refused ||= Boolean(piece?.refusal);
-  answer.reasoningDetails.push(...(piece?.reasoning_details ?? []));
+  for (const detail of piece?.reasoning_details ?? []) addDetail(answer.reasoningDetails, detail);
   for (const [place, call] of (piece?.tool_calls ?? []).entries()) {
     const known = (answer.toolCalls[call.index ?? place] ??= {
       id: '',
@@ -137,6 +137,29 @@ function add(answer: Answer, json: string): string {
     known.function.arguments += call.function?.arguments ?? '';
   }
   return piece?.content ?? '';
+}
+
+const detailSchema = z.looseObject({
+  type: z.enum(['reasoning.text', 'reasoning.summary']),
+  index: z.number().nullish(),
+});
+
+/** A stream cuts one thought into pieces, and its signature comes last. The model wants them back as one. */
+function addDetail(details: unknown[], piece: unknown): void {
+  const { data: next } = detailSchema.safeParse(piece);
+  const { data: last } = detailSchema.safeParse(details.at(-1));
+  if (!next || !last || next.type !== last.type || next.index !== last.index) {
+    details.push(piece);
+    return;
+  }
+  const joined: Record<string, unknown> = { ...last };
+  for (const [name, value] of Object.entries(next)) {
+    const before = joined[name];
+    const isText = (name === 'text' || name === 'summary') && typeof value === 'string';
+    if (isText && typeof before === 'string') joined[name] = before + value;
+    else if (value !== null) joined[name] = value;
+  }
+  details[details.length - 1] = joined;
 }
 
 /** Undefined for text that is not JSON. The error of JSON.parse would quote it. */

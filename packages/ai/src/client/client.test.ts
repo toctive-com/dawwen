@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { startTelemetry } from '@dawwen/observability';
 import { testId } from '@dawwen/testing';
+import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { readSnapshot } from '../catalog/store.js';
@@ -362,7 +364,10 @@ describe('a bad answer', () => {
     expect(messages.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
     expect(messages[1]?.content).toBe('{"title":1}');
     expect(messages[2]?.content).toContain('title');
-    expect(rows).toHaveLength(2);
+    expect(rows).toMatchObject([
+      { status: 'failed', errorCode: 'E_AI_BAD_ANSWER', costUsd: 0.0012 },
+      { status: 'done', errorCode: null },
+    ]);
   });
 
   test('then the next model is asked, without the bad answer, and at last it fails', async () => {
@@ -416,6 +421,8 @@ describe('an error', () => {
     [fails(400, { metadata: { error_type: 'context_length_exceeded' } }), 'E_AI_TOO_LONG'],
     [fails(403, { metadata: { error_type: 'refusal' } }), 'E_AI_REFUSED'],
     [fails(404), 'E_AI_NO_PROVIDER'],
+    [fails(403, { metadata: { reasons: ['x'], flagged_input: SECRET } }), 'E_AI_REFUSED'],
+    [fails(403, { metadata: { error_type: 'permission_denied' } }), 'E_AI_NO_PROVIDER'],
     [
       fails(402, { metadata: { limit_source: 'openrouter_in_flight_budget' } }),
       'E_AI_RATE_LIMITED',
@@ -438,6 +445,26 @@ describe('an error', () => {
     const { chat, bodies } = setUp(reply);
     await expect(chat()).rejects.toMatchObject({ code });
     expect(bodies).toHaveLength(1);
+  });
+
+  test('marks the trace of the call, which has no content', async () => {
+    const exporter = new InMemorySpanExporter();
+    const stop = startTelemetry({ service: 'test', environment: 'test', exporter });
+    const { chat } = setUp(says(SECRET), says(SECRET), says(good, {}, TERRA));
+    await chat({ output });
+    const spans = exporter.getFinishedSpans();
+    await stop();
+    expect(spans.map(({ status, attributes }) => [status.code, attributes['code']])).toEqual([
+      [2, 'E_AI_BAD_ANSWER'],
+      [2, 'E_AI_BAD_ANSWER'],
+      [0, undefined],
+    ]);
+    expect(spans[2]?.attributes).toMatchObject({
+      model_id: TERRA,
+      fallback_depth: 1,
+      cost_usd: 0.0012,
+    });
+    expect(JSON.stringify(spans.map(({ attributes }) => attributes))).not.toContain(SECRET);
   });
 
   test('says nothing of what was sent or answered', async () => {
@@ -507,6 +534,35 @@ describe('a stream', () => {
     expect(bodies[0]).toMatchObject({ stream: true });
     expect(rows).toMatchObject([
       { status: 'done', costUsd: 0.0012, ttftMs: expect.any(Number) as number },
+    ]);
+  });
+
+  test('keeps a last piece without an end of line', async () => {
+    const last = (text: string) =>
+      new Response(`data: ${JSON.stringify(delta(text))}\n\ndata: ${JSON.stringify(end())}`);
+    const { chat, rows } = setUp(() => last('x'));
+    expect((await chat({ ...agent, onText: () => undefined })).end).toBe('stop');
+    expect(rows).toMatchObject([{ status: 'done', costUsd: 0.0012 }]);
+  });
+
+  test('puts the pieces of the thinking together, with its signature', async () => {
+    const thought = (more: object) =>
+      delta('', { reasoning_details: [{ type: 'reasoning.text', index: 0, ...more }] });
+    const secret = { type: 'reasoning.encrypted', data: 'abc', index: 1 };
+    const { chat } = setUp(
+      streams([
+        thought({ text: 'one ', signature: null }),
+        thought({ text: 'two', signature: null }),
+        thought({ signature: 'sig' }),
+        delta('', { reasoning_details: [secret] }),
+        delta('x'),
+        end(),
+      ]),
+    );
+    const { message } = await chat({ ...agent, onText: () => undefined });
+    expect(message.reasoning_details).toEqual([
+      { type: 'reasoning.text', index: 0, text: 'one two', signature: 'sig' },
+      secret,
     ]);
   });
 
