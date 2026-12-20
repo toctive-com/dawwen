@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Direction } from '@dawwen/i18n';
 import { type ComponentRef, useEffect, useId, useRef } from 'react';
-import {
-  AccessibilityInfo,
-  Platform,
-  StyleSheet,
-  TextInput,
-  type TextInputProps,
-  View,
-} from 'react-native';
+import { Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import { announce } from '../accessibility.js';
 import { contentStyle, sideOf, useDirection } from '../direction.js';
 import { Icon } from '../icons/icon.js';
 import { useTheme } from '../theme.js';
@@ -65,11 +59,9 @@ function Field({
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const messageId = useId();
   const message = error ?? hint;
-  // Browsers and Android read an alert by themselves.
+  // Android reads an alert by itself.
   useEffect(() => {
-    if (Platform.OS === 'ios' && error !== undefined) {
-      AccessibilityInfo.announceForAccessibility(error);
-    }
+    if (Platform.OS === 'ios' && error !== undefined) announce(error);
   }, [error]);
   const interfaceDirection = useDirection();
   const shown = value || placeholder;

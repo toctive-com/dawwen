@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// @vitest-environment jsdom
-import type { Direction } from '@dawwen/i18n';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   Bidi,
   Button,
   COLORS,
-  DirectionProvider,
   Icon,
   IconButton,
   type IconName,
@@ -16,19 +12,13 @@ import {
   Text,
   TextArea,
   TextField,
-  ThemeProvider,
 } from '../src/index.js';
 import { INTERFACE_ICONS } from '../src/icons/interface-icons.js';
 import { WORKSPACE_ICONS } from '../src/icons/workspace-icons.js';
+import { show } from './show.js';
 
 afterEach(cleanup);
 
-const show = (children: ReactNode, direction: Direction = 'rtl') =>
-  render(
-    <ThemeProvider choice="light" isSystemDark={false} hasMoreContrast={false}>
-      <DirectionProvider direction={direction}>{children}</DirectionProvider>
-    </ThemeProvider>,
-  );
 const styleOf = (element: Element) => getComputedStyle(element);
 const nothing = () => undefined;
 
@@ -77,17 +67,11 @@ test('a heading can be found by a screen reader', () => {
 
 test('a button does its work once, and not while it is busy or disabled', () => {
   const onPress = vi.fn();
-  const { rerender } = show(<Button label="احفظ" icon="check" onPress={onPress} />);
+  const { update } = show(<Button label="احفظ" icon="check" onPress={onPress} />);
   fireEvent.click(screen.getByRole('button', { name: 'احفظ' }));
   expect(onPress).toHaveBeenCalledTimes(1);
   for (const state of [{ isBusy: true }, { isDisabled: true }]) {
-    rerender(
-      <ThemeProvider choice="light" isSystemDark={false} hasMoreContrast={false}>
-        <DirectionProvider direction="rtl">
-          <Button label="احفظ" onPress={onPress} {...state} />
-        </DirectionProvider>
-      </ThemeProvider>,
-    );
+    update(<Button label="احفظ" onPress={onPress} {...state} />);
     const button = screen.getByRole('button', { name: 'احفظ' });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('isBusy' in state ? 'true' : 'false');
@@ -157,7 +141,7 @@ test('a field has a label and follows the language of what is typed', () => {
 });
 
 test('a mistake is told in words and replaces the hint', () => {
-  const { rerender } = show(
+  const { update } = show(
     <TextField label="a" value="" hint="Any name" onChangeText={nothing} />,
     'ltr',
   );
@@ -166,12 +150,8 @@ test('a mistake is told in words and replaces the hint', () => {
       ?.textContent;
   expect(description()).toBe('Any name');
   expect(screen.getByRole('textbox').getAttribute('aria-invalid')).toBe('false');
-  rerender(
-    <ThemeProvider choice="light" isSystemDark={false} hasMoreContrast={false}>
-      <DirectionProvider direction="ltr">
-        <TextField label="a" value="" hint="Any name" error="Type a name" onChangeText={nothing} />
-      </DirectionProvider>
-    </ThemeProvider>,
+  update(
+    <TextField label="a" value="" hint="Any name" error="Type a name" onChangeText={nothing} />,
   );
   expect(screen.queryByText('Any name')).toBeNull();
   expect(screen.getByRole('alert').textContent).toBe('Type a name');

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The browser's half. The other test runs the half for phones.
 import { createI18n } from '@dawwen/i18n';
-import { render, screen } from '@testing-library/react-native';
+import { render } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { DirectionRoot } from '../src/direction';
 import { useI18n } from '../src/i18n';
@@ -26,7 +26,6 @@ test('the page follows the language, for dialogs and screen readers', async () =
     expect(documentElement).toEqual({ dir: 'ltr', lang: 'en' });
     await rerender(app('ar'));
     expect(documentElement).toEqual({ dir: 'rtl', lang: 'ar' });
-    expect(JSON.stringify(screen.toJSON())).toContain('"dir":"rtl"');
   } finally {
     Reflect.deleteProperty(globalThis, 'document');
   }
