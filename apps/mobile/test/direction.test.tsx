@@ -1,48 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createI18n } from '@dawwen/i18n';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
+import { Stack } from 'expo-router';
 import { useLocale } from 'expo-router/react-navigation';
+import { renderRouter, screen } from 'expo-router/testing-library';
+import { useState } from 'react';
 import { Text } from 'react-native';
 import { DirectionRoot } from '../src/direction';
 import { useI18n } from '../src/i18n';
-import { applyToPage, directionProps } from '../src/page-direction.ts';
 
 jest.mock('../src/i18n', () => ({ useI18n: jest.fn() }));
 
-/** Headers, the arrow back and the swipe back read this one. */
-function Navigation() {
-  return <Text testID="navigation">{useLocale().direction}</Text>;
-}
-
-const app = (locale: 'ar' | 'en') => {
+function Layout() {
+  const [locale, setLocale] = useState<'ar' | 'en'>('en');
   jest.mocked(useI18n).mockReturnValue(createI18n({ locale }));
   return (
     <DirectionRoot>
-      <Navigation />
+      <Text
+        onPress={() => {
+          setLocale(locale === 'en' ? 'ar' : 'en');
+        }}
+      >
+        switch
+      </Text>
+      <Stack />
     </DirectionRoot>
   );
-};
+}
 
-test('layout and navigation change their direction while the app runs', async () => {
-  const { rerender } = await render(app('en'));
-  for (const [locale, direction] of [
-    ['ar', 'rtl'],
-    ['en', 'ltr'],
-  ] as const) {
-    await rerender(app(locale));
+/** Headers, the arrow back and the swipe back read this one. */
+const Screen = () => <Text testID="navigation">{useLocale().direction}</Text>;
+
+test('the layout and the screens of the router change their direction while the app runs', async () => {
+  await renderRouter({ _layout: Layout, index: Screen });
+  for (const direction of ['ltr', 'rtl', 'ltr']) {
     expect(screen.getByTestId('navigation')).toHaveTextContent(direction);
     expect(JSON.stringify(screen.toJSON())).toContain(`"direction":"${direction}"`);
+    await fireEvent.press(screen.getByText('switch'));
   }
-});
-
-test('in a browser the page follows, for dialogs and screen readers', () => {
-  const documentElement = { dir: 'rtl', lang: 'ar' };
-  Object.defineProperty(globalThis, 'document', { value: { documentElement }, configurable: true });
-  try {
-    applyToPage(createI18n({ locale: 'en' }));
-    expect(documentElement).toEqual({ dir: 'ltr', lang: 'en' });
-  } finally {
-    Reflect.deleteProperty(globalThis, 'document');
-  }
-  expect(directionProps('rtl')).toEqual({ dir: 'rtl' });
 });

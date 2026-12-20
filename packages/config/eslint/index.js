@@ -66,7 +66,7 @@ export function dawwen({ rootDir }) {
             name: 'react-native',
             importNames: ['I18nManager'],
             message:
-              'It has the direction of the phone, not of the language: use useI18n().direction.',
+              'It has the direction of the phone. Use the one of the language (docs/spikes/RTL.md).',
           },
         ],
       },

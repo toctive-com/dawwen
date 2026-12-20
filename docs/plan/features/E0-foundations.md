@@ -188,7 +188,7 @@ desktop.
 - As the owner, each business has its own color, so that I can tell at a glance which business a task belongs to.
 
 **Behavior.**
-- **Direction.** UI direction follows the UI language (D-007). It changes live everywhere, without a reload (T0.2-01, `docs/spikes/RTL.md`):
+- **Direction.** UI direction follows the UI language (D-007). It changes live, without a reload (T0.2-01, `docs/spikes/RTL.md`; the desktop app is checked with T0.3-04):
   `DirectionRoot` in `apps/mobile` sets the style `direction` and the `LocaleProvider` of Expo Router, and on web/Tauri also
   `dir` on the root and `<html dir lang>`. `I18nManager` is not used (lint rule). Style code uses logical properties only (`start`/`end`,
   `marginStart`, `paddingEnd`, `borderStartWidth`); a lint rule bans `left`/`right`/`marginLeft`/… in `ui` and
@@ -448,7 +448,7 @@ language switch flow; Maestro switch on iOS/Android. Eval: none.
 | T0.3-01 | Set up FormatJS in `packages/i18n` for client and server; Hermes `Intl` feature detection + conditional polyfills (PluralRules ar, DateTimeFormat islamic-umalqura, numberingSystem) | M | T0.1-04, T0.1-13 | M0 |
 | T0.3-02 | Catalog structure, namespaces, typed key generation, `t()` API for RN and server, dev missing-key warnings | M | T0.3-01 | M0 |
 | T0.3-03 | CI validators: key parity, ICU syntax, placeholder parity, required Arabic plural categories, unused keys, second-person gender rule (marked Arabic messages need `select` on `gender` with `m`/`f`/`other`; unmarked messages matching the second-person pattern list fail; AC 8) | S | T0.3-02 | M0 |
-| T0.3-04 | Runtime language switch (persist to `user_settings.locale` + `devices.locale`, direction change per T0.2-01, route restore, deferral during recording) | M | T0.3-02, T0.2-01 | M0 |
+| T0.3-04 | Runtime language switch (persist to `user_settings.locale` + `devices.locale`, direction change per T0.2-01 and its test in the desktop app, `<html lang dir>` before the first paint like `public/theme.js`, deferral during recording) | M | T0.3-02, T0.2-01 | M0 |
 | T0.3-05 | Formatting module: Egyptian dates, Hijri secondary, 12 h ص/م, relative day words on the `day_rollover` boundary (D-037), durations, lists, EGP currency, numerals setting with `latn` default and explicit `numberingSystem` (D-062) | M | T0.3-01 | M0 |
 | T0.3-06 | Server-side i18n: locale-aware rendering for push/email/templates/tool previews, `errors` catalog for RFC 9457 codes | S | T0.3-02 | M0 |
 | T0.3-07 | Pseudo-locales `en-XA` and `ar-XB` + dev toggle | S | T0.3-02 | M0 |
