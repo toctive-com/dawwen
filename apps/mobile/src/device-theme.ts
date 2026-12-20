@@ -3,7 +3,7 @@
 import { type ThemeChoice, themeSchema } from '@dawwen/core';
 import { useSyncExternalStore } from 'react';
 
-/** Also read by public/theme.js. */
+/** Also read by public/first-paint.js. */
 const KEY = 'dawwen.theme';
 const MORE_CONTRAST = '(prefers-contrast: more)';
 

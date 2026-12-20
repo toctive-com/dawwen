@@ -170,7 +170,7 @@ const { accent, onAccent } = useAccent();
   the app elsewhere.
 - The setting is `light`, `dark` or `system` (the default): `useThemeSetting()` in `apps/mobile/src/theme.tsx`. High contrast has no
   setting here: it follows the device.
-- The browser and the desktop app remember the setting on the device. `public/theme.js` reads it before the first paint, so
+- The browser and the desktop app remember the setting on the device. `public/first-paint.js` reads it before the first paint, so
   nothing flashes. A phone forgets it when the app closes. `user_settings.theme` takes over on every device once settings are
   synced (T0.5-07).
 

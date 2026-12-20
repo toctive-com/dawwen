@@ -47,6 +47,59 @@ test('the window opens in Arabic, from right to left, with our font and layout',
   expect(found.isVisible).toBe(true);
 });
 
+test('the language changes while the window is open, and stays after a new start', async () => {
+  const { browser } = open();
+  const look = () =>
+    browser.execute(() => {
+      const title = document.querySelector('[role="heading"]');
+      const { dir, lang } = document.documentElement;
+      return {
+        dir,
+        lang,
+        title: title?.textContent,
+        direction: title && getComputedStyle(title).direction,
+      };
+    });
+  // As if somebody chose it in another window: the settings are not there yet.
+  const choose = (locale: string) =>
+    browser.execute((newValue) => {
+      localStorage.setItem('dawwen.locale', newValue);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'dawwen.locale', newValue }));
+    }, locale);
+  const arabic = { dir: 'rtl', lang: 'ar', title: 'دوّن', direction: 'rtl' };
+  const english = { dir: 'ltr', lang: 'en', title: 'Dawwen', direction: 'ltr' };
+  try {
+    expect(await look()).toEqual(arabic);
+    await choose('en');
+    await expect.poll(look, { timeout: 5000 }).toEqual(english);
+    // The old page can still answer for a moment, and it is English too.
+    await browser.execute(() => {
+      document.documentElement.dataset['old'] = 'yes';
+      // After the answer: on Windows a page that goes away at once never answers.
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 100);
+    });
+    await setTimeout(1000);
+    const isNew = () =>
+      browser.execute(
+        () =>
+          document.documentElement.dataset['old'] === undefined &&
+          document.querySelector('[role="heading"]') !== null,
+      );
+    await expect.poll(() => isNew().catch(() => false), { timeout: 30_000 }).toBe(true);
+    expect(await look()).toEqual(english);
+    await choose('ar');
+    await expect.poll(look, { timeout: 5000 }).toEqual(arabic);
+  } finally {
+    // For the tests after this one, and a Mac keeps it for the next run.
+    await choose('ar');
+    await browser.execute(() => {
+      localStorage.removeItem('dawwen.locale');
+    });
+  }
+}, 60_000);
+
 test(
   '[F0.7-AC11] the window stays in the app and reads no files',
   { timeout: 30_000 },

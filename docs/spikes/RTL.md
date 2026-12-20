@@ -57,7 +57,8 @@ English works in the same way on a phone that was forced to right to left.
 
 ## Not tried
 
-- A real phone, an iPad, Safari, Firefox and the desktop app. The desktop app shows the web version in the web view of the system; T0.3-04 tests the change there.
+- A real phone, an iPad, Safari and Firefox. Tried since then, with T0.3-04: the desktop app changes the direction while it
+  runs, on Linux, macOS and Windows (`apps/desktop/test/app.integration.test.ts`).
 - Tabs, drawers and menus of the system, which we do not have yet, and the dialogs and the share sheet of the system: they may
   follow the language of the phone.
 - The cursor and the selection while typing.
