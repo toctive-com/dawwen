@@ -155,3 +155,10 @@ export const aiModelPathSchema = z.enum([
   'audio.speech',
 ]);
 export type AiModelPath = z.infer<typeof aiModelPathSchema>;
+/** What a call was for. */
+export const aiSubjectSchema = z.enum(['capture', 'conversation', 'job']);
+export type AiSubject = z.infer<typeof aiSubjectSchema>;
+export const aiCallStatusSchema = z.enum(['done', 'failed', 'cancelled']);
+export type AiCallStatus = z.infer<typeof aiCallStatusSchema>;
+export const aiCostSourceSchema = z.enum(['provider_reported', 'estimated']);
+export type AiCostSource = z.infer<typeof aiCostSourceSchema>;

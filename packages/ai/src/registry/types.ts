@@ -2,7 +2,7 @@
 // What the registry knows about a task and a model (03-ai §1).
 import type { AiModelKind, AiModelPath } from '@dawwen/core';
 
-/** What a model can do beyond answering with text. `long_ctx`: at least 500,000 tokens. */
+/** What a model can do beyond answering with text. `long_ctx`: at least 500,000 tokens. `temperature`: accepts one. */
 export const CAPABILITIES = [
   'tools',
   'structured',
@@ -11,6 +11,7 @@ export const CAPABILITIES = [
   'audio_out',
   'embeddings',
   'long_ctx',
+  'temperature',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -21,6 +22,8 @@ export interface CatalogModel {
   capabilities: readonly Capability[];
   /** As OpenRouter gives it: USD per token as text. For speech the unit differs per model. */
   price: Readonly<Record<string, unknown>>;
+  /** Null: the model does not reason. `efforts`: the levels it accepts; null for all, empty when it has no levels. */
+  reasoning: { mandatory: boolean; efforts: string[] | null } | null;
   contextLength: number | null;
   /** The sizes of vector that an embedding model is known to give. */
   dims: readonly number[] | null;

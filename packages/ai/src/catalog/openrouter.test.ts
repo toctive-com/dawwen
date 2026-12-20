@@ -23,7 +23,8 @@ const answers: Record<string, unknown[]> = {
         input_modalities: ['text', 'image', 'audio'],
         output_modalities: ['text', 'audio'],
       },
-      supported_parameters: ['tools', 'structured_outputs'],
+      supported_parameters: ['tools', 'structured_outputs', 'temperature'],
+      reasoning: { mandatory: true, supported_efforts: ['high', 'low'], default_effort: 'low' },
       expiration_date: '2027-01-20',
     }),
     listed('b/full:batch'),
@@ -56,13 +57,21 @@ test('keeps the models that a task can name, with what they can do', async () =>
   const models = await fetchCatalog(get);
   expect(models.map(({ id, kind, capabilities }) => [id, kind, capabilities])).toEqual([
     ['a/plain', 'chat', []],
-    ['b/full', 'chat', ['tools', 'structured', 'audio_in', 'image_in', 'audio_out', 'long_ctx']],
+    [
+      'b/full',
+      'chat',
+      ['tools', 'structured', 'audio_in', 'image_in', 'audio_out', 'long_ctx', 'temperature'],
+    ],
     ['c/ears', 'transcription', ['audio_in']],
     ['c/mouth', 'speech', ['audio_out']],
     ['openai/text-embedding-3-small', 'embedding', ['embeddings']],
   ]);
   expect(models[0]).toMatchObject({ hasBatch: false, hasZdr: false, expiresOn: null });
   expect(models[1]).toMatchObject({ hasBatch: true, hasZdr: true, expiresOn: '2027-01-20' });
+  expect(models.slice(0, 2).map(({ reasoning }) => reasoning)).toEqual([
+    null,
+    { mandatory: true, efforts: ['high', 'low'] },
+  ]);
   expect(models[2]).toMatchObject({ contextLength: null, path: 'audio.transcriptions' });
   expect(models[4]?.dims).toEqual([1536]);
 });

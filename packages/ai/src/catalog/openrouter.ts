@@ -32,6 +32,12 @@ const modelsSchema = z.object({
       }),
       pricing: z.record(z.string(), z.unknown()),
       supported_parameters: z.array(z.string()),
+      reasoning: z
+        .object({
+          mandatory: z.boolean().optional(),
+          supported_efforts: z.array(z.string()).nullish(),
+        })
+        .nullish(),
       expiration_date: z.string().nullish(),
     }),
   ),
@@ -66,6 +72,7 @@ function capabilitiesOf({
     audio_out: output.includes('audio') || output.includes('speech'),
     embeddings: output.includes('embeddings'),
     long_ctx: (context ?? 0) >= LONG_CONTEXT,
+    temperature: parameters.includes('temperature'),
   };
   return (Object.keys(can) as Capability[]).filter((capability) => can[capability]);
 }
@@ -95,6 +102,16 @@ export async function fetchCatalog(get: FetchJson = fetchJson): Promise<CatalogM
         path: PATHS[kind],
         capabilities: capabilitiesOf(model),
         price: model.pricing,
+        reasoning: model.reasoning
+          ? {
+              mandatory: model.reasoning.mandatory ?? false,
+              // Missing and null differ: no levels to choose from, and all of them.
+              efforts:
+                model.reasoning.supported_efforts === undefined
+                  ? []
+                  : model.reasoning.supported_efforts,
+            }
+          : null,
         // Models for speech say 0.
         contextLength: model.context_length || null,
         dims: DIMS[model.id] ?? null,
