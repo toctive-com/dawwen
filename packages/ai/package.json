@@ -30,6 +30,7 @@
   "dependencies": {
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
+    "@dawwen/observability": "workspace:*",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:"

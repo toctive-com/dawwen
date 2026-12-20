@@ -18,3 +18,14 @@ export {
 } from './registry/resolve.js';
 export { readTenantOverride, type TenantOverride } from './registry/tenant.js';
 export * from './registry/types.js';
+export {
+  type AiClient,
+  type ChatAnswer,
+  type ChatRequest,
+  type ClientOptions,
+  createAiClient,
+} from './client/client.js';
+export { AiError, type AiErrorCode } from './client/errors.js';
+export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
+export { createUsageLog } from './usage/store.js';
+export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';

@@ -6,6 +6,9 @@
     },
     {
       "path": "../db/tsconfig.build.json"
+    },
+    {
+      "path": "../observability/tsconfig.build.json"
     }
   ]
 }

@@ -15,6 +15,7 @@ export { measure, observeQueues, type Outcome, type QueueState } from './metrics
 export { nestLogger } from './nest.js';
 export { startTelemetry, type TelemetryOptions } from './telemetry.js';
 export {
+  attributesOf,
   type Traced,
   withJobSpan,
   withProviderSpan,

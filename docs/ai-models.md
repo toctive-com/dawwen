@@ -35,9 +35,37 @@ out and listed in `problems`. Log them, and raise an alert for `default_chain_us
 
 Privacy is not a setting here: which models may see other people's content is decided in code (03-ai §7.5).
 
+## Ask a model
+
+```ts
+const ai = createAiClient({ apiKey, catalog: catalog.current, log: createUsageLog(db), onError });
+const { output } = await ai.chat({
+  task,
+  tenantId,
+  thirdParty: capture.provenance === 'external',
+  messages,
+  output: { name: 'items', schema: itemsSchema },
+});
+```
+
+- `thirdParty` says whether the messages have content of other people or sensitive facts. Then only providers that keep
+  nothing get them. Providers that store or train on data are never used.
+- `output` is a zod schema. Use `nullable()`, not `optional()`. If an answer does not fit, the model gets one chance to
+  correct it, and then the next model is asked.
+- `onText` makes it a stream. Once text has arrived, no other model is asked.
+- `signal` stops the call. `tools`, `session`, `subject`, `commit` and `escalation` are described in the code.
+- It throws an `AiError` with a `code`, and never quotes what was sent or answered.
+
+Some models cannot stop thinking. With `reasoning: "off"` they get their lowest level, which costs some tokens.
+
+Every request adds one row to `ai_usage`: the model, tokens, cost, time and outcome, but no content. When a call breaks off,
+its cost is added some seconds later. An empty `cost_usd` means that it is not known.
+
+The client was built from OpenRouter's documentation. It has not been tried with a real key yet (T0.9-93).
+
 ## The catalog
 
-The table `ai_model_catalog` lists OpenRouter's models: abilities, price, context, zero retention and announced end. It
+The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels of thinking, context, zero retention and announced end. It
 belongs to the system tenant, and every tenant reads it. `pnpm db:migrate` loads `packages/ai/catalog.snapshot.json`;
 newer rows stay as they are.
 
