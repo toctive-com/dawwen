@@ -701,7 +701,7 @@ internet, so the GlitchTip **ingest** endpoint must be public while its **UI** m
 cross-tenant by nature, so they cannot be "RLS-respecting". Instead the role has **no grant on any table** and
 `SELECT` only on aggregate views — `ai_usage_daily` (tenant id, workspace id, task key, model id, day, calls,
 tokens, cost, latency percentiles), `pipeline_stage_stats` (stage, day, counts, latency percentiles, failure codes)
-`queue_stats` and `ai_budgets_current` (tenant id, scope, cap, spent, state: how the cost dashboard reads the synthetic tenant's `scope='ops'` row, §2.7.1; the 02 owner adds the view DDL) — that expose ids, enums and numbers only. The views are owned by a dedicated definer role
+`queue_stats` and `ai_budgets_current` (tenant id, scope, cap, spent, state: how the cost dashboard reads the synthetic tenant's `scope='ops'` row, §2.7.1) — that expose ids, enums and numbers only. The views are owned by a dedicated definer role
 (`dawwen_reporting_owner`, `NOLOGIN`, the only `BYPASSRLS` role besides migrations), declared `security_barrier`,
 and contain no text column from user content. No content table (`items`, `captures`, `transcripts`,
 `extractions`, `agent_messages`, `memory_facts`, `people`, …) is reachable from Grafana; a CI test connects as

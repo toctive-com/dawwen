@@ -31,8 +31,6 @@ MILESTONES = [f"M{n}" for n in range(8)]
 UNTAGGED_ALLOWED: frozenset[str] = frozenset()
 # A task of these milestones must depend on tasks, not on whole features. Later rows only warn.
 STRICT_DEPENDENCIES = {"M0", "M1"}
-# Set when the M0 schema freeze lands (T0.5-17): open "Proposed" markers then fail instead of warn.
-SCHEMA_FROZEN = False
 LONG_SMALL_TASK = 400
 # Names that look like a Postgres role but are not one.
 NOT_ROLES = {
@@ -47,7 +45,14 @@ TAG_RE = r"\((M[0-7])(?:, [^()]*)?\)"
 AC_START_RE = re.compile(r"^(\d+[a-z]?)\. (.*)$")
 OPEN_QUESTION_RE = re.compile(r"\bO-(?:E\d+-\d+|AI-\d+|[ARQ]\d+)\b")
 ROLE_RE = re.compile(r"`((?:dawwen|powersync)_[a-z_]+)`")
-MARKER_RE = re.compile(r"\*Proposed\*|\(proposed\b|[Pp]roposed (?:schema|route|column)\b")
+# A schema change that nobody merged into 02 (section 2.14.4): "(proposed)", "**proposed**", "x; proposed)",
+# "proposed `column`", "note for the 02 owner". Plain uses, such as "the proposed items", are no markers.
+MARKER_RE = re.compile(
+    r"\*proposed\*|\(proposed(?:[):;,]| (?:to|for|in|new)\b)|[;,] proposed\)|\+ proposed\b|\bproposed:? `"
+    r"|\bproposed (?:(?:to|for) (?:the )?02|02|schema|route|table|column|field|setting|command|enum|event|index|view)\b"
+    r"|\bnotes? (?:for|to) the 02 owner|\bnot yet in 02\b|\b02 (?:owner adds|must add)\b",
+    re.IGNORECASE,
+)
 NUMBER_CELL_RE = re.compile(r"^[\d,]+$")
 
 
@@ -252,7 +257,7 @@ def check_text(docs: dict[str, str], report: Report) -> None:
             for role in sorted(set(ROLE_RE.findall(line)) - roles - NOT_ROLES):
                 report.errors.append(f"{where}: `{role}` is not a Postgres role of 02 section 9.2")
             if is_spec and MARKER_RE.search(line):
-                report.add(f"{where}: open 'Proposed' schema marker", fails=SCHEMA_FROZEN)
+                report.errors.append(f"{where}: open 'Proposed' schema marker (02 section 2.14.4)")
 
 
 # --- Generated numbers ----------------------------------------------------------------------------
