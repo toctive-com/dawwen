@@ -21,8 +21,11 @@ export interface TableEntry {
    * gives the id, so it is the same row. `upsert_remap`: the server keeps its row and tells the device the id.
    */
   merge: 'deterministic_id' | 'upsert_remap' | 'reject';
-  /** `auth_lookup`: sign-in finds the row before the tenant is known (§2.1.1). */
-  rls: 'tenant' | 'auth_lookup';
+  /**
+   * `auth_lookup`: sign-in finds the row before the tenant is known (§2.1.1). `system_readable`: every tenant also reads
+   * the rows of the system tenant.
+   */
+  rls: 'tenant' | 'auth_lookup' | 'system_readable';
   /** The rows belong to one user, or to the tenant. */
   owner: 'user_id' | 'tenant';
   /** Deleting a workspace deletes `direct` rows. `self` is the workspace itself. */
@@ -162,5 +165,25 @@ export const TABLES = {
     },
     content: { before: aged, after: aged, inverse: aged, explanation: aged },
     structural: ['command', 'entity_type'],
+  },
+  // Public facts about models, without an account behind them.
+  ai_model_catalog: {
+    ...onServer,
+    merge: 'deterministic_id',
+    rls: 'system_readable',
+    subject: 'none',
+    structural: ['model_id', 'capabilities', 'price'],
+  },
+  ai_task_config: {
+    ...onServer,
+    structural: [
+      'task_key',
+      'primary_model',
+      'fallback_models',
+      'budget_fallback_model',
+      'params',
+      'provider_prefs',
+      'prompt_version',
+    ],
   },
 } as const satisfies Record<string, TableEntry>;

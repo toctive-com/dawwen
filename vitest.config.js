@@ -45,9 +45,10 @@ export default defineConfig({
         'tools/scripts/gitleaks.ts',
         'tools/scripts/images.ts',
         // Only a real Postgres can test these; the integration tests do.
-        'packages/db/src/{access,database,migrate,seed}.ts',
+        'packages/db/src/{access,database,listen,migrate,seed}.ts',
         'packages/db/src/{commands,lint}/**',
         'packages/db/src/secrets/store.ts',
+        'packages/ai/src/catalog/{cache,store}.ts',
       ],
       reporter: ['text-summary', 'lcov'],
       thresholds: {

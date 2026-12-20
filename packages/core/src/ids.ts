@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { sha1 } from './sha1.js';
 
 export interface IdSource {
   now: () => number;
@@ -37,3 +38,27 @@ export function createIdGenerator({ now, randomBytes }: IdSource): () => string 
     ].join('-');
   };
 }
+
+/**
+ * The id of a row with a natural key (02-architecture §2.1): a UUIDv5 of the tenant, the table and the key. A device and
+ * the server that create the same row get the same id.
+ */
+export function deterministicId(tenantId: string, table: string, ...key: string[]): string {
+  // As JSON, so that ["a", "b/c"] and ["a/b", "c"] differ.
+  const name = utf8(JSON.stringify([table, ...key]));
+  const tenant = tenantId.replaceAll('-', '').match(/../g) ?? [];
+  const hash = sha1(Uint8Array.from([...tenant.map((byte) => parseInt(byte, 16)), ...name]));
+  const hex = [...hash.slice(0, 16)]
+    .map((byte, index) => {
+      if (index === 6) return (byte & 0x0f) | 0x50;
+      return index === 8 ? (byte & 0x3f) | 0x80 : byte;
+    })
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
+const utf8 = (text: string) =>
+  [...encodeURIComponent(text).matchAll(/%(..)|(.)/g)].map(([, byte, char = '']) =>
+    byte === undefined ? char.charCodeAt(0) : parseInt(byte, 16),
+  );

@@ -143,3 +143,15 @@ export const securityEventKindSchema = z.enum([
   'person.erased',
   'rate_limit.exceeded',
 ]);
+
+// AI models (03-ai §1).
+export const aiModelKindSchema = z.enum(['chat', 'embedding', 'transcription', 'speech']);
+export type AiModelKind = z.infer<typeof aiModelKindSchema>;
+/** The OpenRouter endpoint that serves a model. */
+export const aiModelPathSchema = z.enum([
+  'chat',
+  'embeddings',
+  'audio.transcriptions',
+  'audio.speech',
+]);
+export type AiModelPath = z.infer<typeof aiModelPathSchema>;

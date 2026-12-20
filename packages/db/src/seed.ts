@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { deterministicId } from '@dawwen/core';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { tenants, user_settings, users, workspaces } from './schema/index.js';
@@ -34,8 +35,7 @@ export async function seed(connectionString: string): Promise<void> {
       await tx
         .insert(user_settings)
         .values({
-          // UUIDv5, as clients compute it (02-architecture §2.1); the shared function arrives with T0.5-17.
-          id: '01900000-0000-5000-9000-000000000003',
+          id: deterministicId(TENANT, 'user_settings', OWNER),
           tenant_id: TENANT,
           user_id: OWNER,
           locale: 'ar',

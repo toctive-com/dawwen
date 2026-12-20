@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `pnpm db:lint`: checks a migrated database against the rules of tenant isolation (02-architecture §2.1.1, §9.2).
+import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import pg, { type ClientBase } from 'pg';
 import { TABLE_ACCESS } from '../access.js';
 import { EXEMPT_SCHEMAS } from './exemptions.js';
@@ -62,6 +63,9 @@ const LOOKUPS: Record<string, string> = {
   auth_identities: `(provider_subject = ${KEY})`,
   auth_verifications: `(token_hash = decode(${KEY}, 'hex'::text))`,
 };
+
+/** The only tables whose rows of the system tenant every tenant may read. */
+const SHARED = ['ai_model_catalog'];
 
 const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing')`;
 /** Each query returns the violations of one rule. */
@@ -154,6 +158,14 @@ function isAllowed(table: string, policy: Policy): boolean {
   if (!permissive || using === null) return false;
   if (name === 'lookup') {
     return command === 'r' && roles.join() === 'dawwen_auth' && using === LOOKUPS[table];
+  }
+  if (name === 'system') {
+    return (
+      command === 'r' &&
+      roles.join() === 'dawwen_app' &&
+      SHARED.includes(table) &&
+      using === `(tenant_id = '${SYSTEM_TENANT_ID}'::uuid)`
+    );
   }
   return (
     name === 'tenant' &&

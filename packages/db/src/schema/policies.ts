@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Row-level security (02-architecture §9.2). The scope of a transaction is set in ../database.ts.
+import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { sql, type SQL } from 'drizzle-orm';
 import { type AnyPgColumn, pgPolicy, pgRole } from 'drizzle-orm/pg-core';
 
@@ -14,6 +15,19 @@ const tenantOnly = (condition: SQL) =>
 /** Only rows of the current tenant. A query without a tenant fails, so a mistake does not look like "no data". */
 export const tenantPolicy = (tenant: AnyPgColumn) =>
   tenantOnly(sql`${tenant} = current_setting('app.tenant_id')::uuid`);
+
+/**
+ * For reference data that all tenants share: its rows belong to the system tenant, and the application may read them
+ * besides its own. Only `dawwen_ops` writes them, in the scope of the system tenant.
+ */
+export const systemReadablePolicies = (tenant: AnyPgColumn) => [
+  tenantPolicy(tenant),
+  pgPolicy('system', {
+    for: 'select',
+    to: app,
+    using: sql`${tenant} = '${sql.raw(SYSTEM_TENANT_ID)}'::uuid`,
+  }),
+];
 
 /**
  * For tables that sign-in reads before the tenant is known. `dawwen_auth` may also see the row whose key equals the
