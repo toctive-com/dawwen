@@ -538,7 +538,7 @@ task milestone that depends on it; every spike must finish before that milestone
 | Spike | Topic | Needed by | First dependent task |
 |---|---|---|---|
 | SPIKE-01 | PowerSync end to end on iOS, Android, web and Tauri ×3 (D-013), incl. the desktop SQLCipher leg (`T0.5-16`) | M0 | `T0.5-01` |
-| SPIKE-02 | PowerSync Open Edition self-host as a separate Coolify service (D-021) | M0 | `T0.5-02` |
+| SPIKE-02 | PowerSync Open Edition self-host as a separate Coolify service (D-021): go, `docs/spikes/SPIKE-02.md` | M0 | `T0.5-02` |
 | SPIKE-03 | Better Auth tenant-scoped, magic link, passkeys (RP ID `dawwen.toctive.com`, D-014), Tauri OAuth (done: no-go, own session module) | M0 | `T0.4-01` |
 | SPIKE-07 | Object storage on the Coolify server: Garage vs MinIO (D-018), B2 replication (D-019) | M0 | `T0.6-05` |
 | SPIKE-13 | RLS performance with Drizzle | M0 | `T0.4-03` |

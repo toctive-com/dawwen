@@ -89,7 +89,7 @@ one-command dev environment, ready for public AGPL contribution.
 - Every source file carries `SPDX-License-Identifier: AGPL-3.0-only`; CI checks headers. Dependency licences are
   checked against an allow-list compatible with AGPL-3.0 (MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, AGPL, GPL-3.0,
   OFL for fonts, and equally permissive ones such as 0BSD, Zlib and Unlicense; the lists are
-  `tools/scripts/check-licences.ts` for npm and `apps/desktop/src-tauri/deny.toml` for Rust); PowerSync Open Edition (FSL, accepted by D-021) runs as a separate container, not a linked
+  `tools/scripts/check-licences.ts` for npm and `apps/desktop/src-tauri/deny.toml` for Rust); PowerSync Open Edition (Apache-2.0 since 1.28.0) runs as a separate container, not a linked
   dependency; its client SDK licence is checked like any other (verify).
 - `AI_FAKE=1` (default in dev and CI) swaps OpenRouter/STT/TTS with deterministic fakes from `packages/testing`
   that return fixture outputs keyed by input hash, including Arabic fixtures.
@@ -562,8 +562,8 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   un-uploaded captures (principle 2); it raises an immediate `auth.refresh_reuse_revoked` alert (06-quality §8.3), so a
   real theft is still noticed. If the owner signs in as a different account on that device, the F1.2 sign-out guard
   (upload or export first) applies before anything is wiped. `/v1/sync/token` refuses a device with `disabled_at` set,
-  so PowerSync stops streaming within one access-token lifetime (≤ 10 min); whether PowerSync can also close an open
-  stream at once is checked in SPIKE-02 (verify).
+  so PowerSync stops streaming within one access-token lifetime (≤ 10 min): the service closes an open stream when its
+  token expires, and has no command to close it earlier (SPIKE-02).
 - **App lock (on by default, D-045).** Biometric/device-passcode lock, **on by default**, triggered after **5 min**
   in the background (choices: immediately / 1 / 5 / 15 min / off). Capture without unlocking stays possible (record
   button overlay, capture shortcuts, widgets, watch, share, hotkey, car mode) and shows no data: no Inbox, no titles,
@@ -811,7 +811,7 @@ publication `powersync`, storage DB `powersync_storage`.
   priorities (verify)); target < 60 s measured in SPIKE-01.
 - Device clock wrong by hours (common after battery drain): ordering uses server arrival; `recorded_at` from the
   client is kept as provenance only.
-- PowerSync storage lost: clients re-sync from Postgres (verify behavior, SPIKE-02); no data loss because Postgres is
+- PowerSync storage lost: clients re-sync from Postgres (SPIKE-02); no data loss because Postgres is
   the source of truth and pending client ops are still in the client queue.
 
 **Acceptance criteria.**
@@ -874,8 +874,8 @@ iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; 
 | T0.5-01 | Run SPIKE-01 (PowerSync on Expo iOS/Android/web and Tauri macOS/Windows/Linux, offline writes, conflict cases, SQLCipher, 50k-row initial sync) | M | T0.1-04, T0.6-02 | M0 |
 | T0.5-02 | Run SPIKE-02 (self-host config, Postgres bucket storage, sync streams keyed on JWT claims, JWKS, re-sync after storage loss, licence review) | S | T0.6-04 | M0 |
 | T0.5-03 | `core` command framework: injected clock + UUIDv7, `defineCommand` (zod args, declared tables/columns, `clientCallable`), client `client_commands` insert + local-only `local_action_log`, server-side `action_groups`/`action_log` writer (only on the server), `Repo` interface, error codes, `offline-inventory.ts` + the CI check that every `clientCallable` command is listed with the right milestone and owning task (02 §3.4.1) | M | T0.1-04, T0.1-13 | M0 |
-| T0.5-04 | Command registry + sync codegen: Drizzle `synced` annotations → client schema (incl. upload-only `client_commands` and local-only tables), sync-stream config, publication SQL; server-owned column list; the window helper `core/sync/window.ts` and the nightly `sync.window_sweep` job (02 §3.3); CI drift check | M | T0.5-02, T0.4-02 | M0 |
-| T0.5-05 | PowerSync service in Compose: replication role, publication, storage DB, JWKS wiring | S | T0.5-02, T0.6-04 | M0 |
+| T0.5-04 | Command registry + sync codegen: Drizzle `synced` annotations → client schema (incl. upload-only `client_commands` and local-only tables), sync-stream config, publication SQL with the policy for `powersync_repl` and a test that this role can read every published table (SPIKE-02); server-owned column list; the window helper `core/sync/window.ts` and the nightly `sync.window_sweep` job (02 §3.3); CI drift check | M | T0.5-02, T0.4-02 | M0 |
+| T0.5-05 | PowerSync service in Compose: replication role, publication, storage DB, JWKS wiring, usage reports off, pool sizes of 02 §8.1, nightly `compact` in its own container (SPIKE-02) | S | T0.5-02, T0.6-04 | M0 |
 | T0.5-06 | Command executor `POST /v1/sync/upload`: per-batch txn with RLS, savepoint per command, `clientCallable` + args check, server-owned column guard, `core` invariants on current state, `item_field_locks`, `sync_commands` outcomes, merge policies + `id_remap`, `E_DEPENDENCY_REJECTED` cascade, replay safety, envelope `v`/`build_id` check with upcast dispatch and the min-build gate (`T0.5-25`); client side: id-remap rewrite and rollback of rejected optimistic state | L | T0.5-03, T0.5-04, T0.5-25, T0.5-01, T0.4-03 | M0 |
 | T0.5-07 | `sync/client`: connector (token fetch, upload), `useQuery`, `db.write(command)`, `status$`, Repo implementation on PowerSync SQLite, local-only tables; it passes `@dawwen/core/contract` on the real PowerSync schema | M | T0.5-03, T0.5-05, T0.5-25, T0.5-01 | M0 |
 | T0.5-08 | Drizzle Repo implementation + shared command contract test suite against both Repos | M | T0.5-03 | M0 |
@@ -935,17 +935,16 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   `staging.dawwen.medisync-solutions.com` and its `api.`/`sync.`/`s3.` subdomains (02 §8.1);
   `dawwen.medisync-solutions.com` itself permanently redirects to `https://dawwen.toctive.com`. The in-stack `web`
   container (Caddy in file-server mode, no TLS) serves the static Expo web export with the CSP and security headers
-  from `infra/web/csp.json` (no inline scripts except hashed; **PowerSync web and audio needs, verify in SPIKE-01/02:**
+  from `infra/web/csp.json` (no inline scripts except hashed; **PowerSync web and audio needs, verify in SPIKE-01:**
   `script-src 'self' 'wasm-unsafe-eval'` for the wa-sqlite WASM, `worker-src 'self' blob:` for the PowerSync
   web/shared workers, `connect-src` = the environment's `api.`, `sync.`, `s3.` hosts + the GlitchTip ingest host,
-  **plus** an explicit `wss://sync.…` entry only if SPIKE-02 finds the sync transport is WebSocket (HTTP streaming
-  needs none; the transport found is recorded here and in `infra/web/csp.json`), `media-src 'self' blob:` and the
-  presigned `s3.` host for audio playback and `MediaRecorder` output, `img-src 'self' data: blob:`),
-  `X-Content-Type-Options`, Referrer-Policy, immutable
-  caching for hashed assets and no-cache for `index.html`, and `/.well-known/apple-app-site-association` +
-  `assetlinks.json`. The API sets its own headers (`@fastify/helmet`) and body limits (2 MB; uploads go straight
-  to object storage). SSE and PowerSync streams must pass the proxy unbuffered: SPIKE-15 measures first-byte and
-  per-event latency through it (verify). App-host DNS records are DNS-only (not CDN-proxied).
+  no `wss:` entry, because the sync transport is HTTP streaming (SPIKE-02), `media-src 'self' blob:` and the presigned
+  `s3.` host for audio playback and `MediaRecorder` output, `img-src 'self' data: blob:`), `X-Content-Type-Options`,
+  Referrer-Policy, immutable caching for hashed assets and no-cache for `index.html`, and
+  `/.well-known/apple-app-site-association` + `assetlinks.json`. The API sets its own headers (`@fastify/helmet`) and
+  body limits (2 MB; uploads go straight to object storage). SSE and PowerSync streams must pass the proxy unbuffered:
+  SPIKE-15 measures first-byte and per-event latency through it (verify). App-host DNS records are DNS-only (not
+  CDN-proxied).
 - **Postgres:** `pgvector/pgvector:pg17` (verify tag) with `vector`, `pg_trgm`, `citext`, `pgcrypto`; roles
   `dawwen_owner` (migrations), `dawwen_app` (NOBYPASSRLS), `powersync_repl`, `dawwen_reporting` (dashboard views,
   06-quality §8); `wal_level=logical`; tuned to its 2.5 GB limit (02 §8.1.1); `max_slot_wal_keep_size` (start 15 GB) so a
@@ -1023,7 +1022,7 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
 - A Coolify upgrade changes proxy or API behaviour: deploys go through the T0.7-05 health gate and auto-rollback;
   SPIKE-15 notes are re-checked after each Coolify major upgrade.
 - Restore to a new server: install Coolify, recreate the projects from `infra/` and the env schema, restore from B2;
-  PowerSync bucket storage is rebuilt from Postgres; clients re-sync (verify, SPIKE-02).
+  PowerSync bucket storage is rebuilt from Postgres; clients re-sync (SPIKE-02).
 
 **Acceptance criteria.**
 1. (M0) Given the production Coolify project deployed, then `https://dawwen.toctive.com` and the `api.`/`sync.`/`s3.`
@@ -1079,7 +1078,7 @@ SPIKE-06 numbers recorded on the ephemeral CI stack and a one-off low-rate run o
 |---|---|---|---|---|
 | ~~T0.6-01~~ | ~~Ansible provisioning~~ — retired by D-009 (existing Coolify server, no new VPS); host checks moved to `T0.6-13` | — | — | — |
 | T0.6-02 | Compose file `infra/compose/docker-compose.yml` (+ dev override): services per 02 §8.1 (`postgres`, `powersync`, `api`, `worker`, `web`, `objectstore`, one-shot `migrate` with `depends_on` condition, `bridge` profile; telemetry services are `T0.8-04`), internal network, healthchecks, restart policies, `mem_limit`/`cpu_shares`; Coolify resource definitions for `dawwen-prod` and `dawwen-staging`. The hardening keys, `egress-proxy` and lints are `T0.6-17`; the `sandbox` services are `T0.6-18` | L | T0.1-04, T0.6-15, T0.1-13 | M0 |
-| T0.6-03 | Edge config: Coolify domains/proxy settings per service (D-014 hostnames, HSTS, redirect from `dawwen.medisync-solutions.com`), `web` container (Caddy file-server) with CSP/security headers (incl. `wasm-unsafe-eval`, `worker-src blob:`, `media-src blob:`, and the `wss:` `connect-src` entry iff SPIKE-02 finds WebSocket transport), cache rules and `/.well-known/*`; SSE/stream pass-through verified | M | T0.6-02, T0.6-15 | M0 |
+| T0.6-03 | Edge config: Coolify domains/proxy settings per service (D-014 hostnames, HSTS, redirect from `dawwen.medisync-solutions.com`), `web` container (Caddy file-server) with CSP/security headers (incl. `wasm-unsafe-eval`, `worker-src blob:`, `media-src blob:`; no `wss:` entry, SPIKE-02), only the three device paths on `sync.` (02 §8.1), where the proxy replaces `Access-Control-Allow-Origin: *` according to 02 §4.1, cache rules and `/.well-known/*`; SSE/stream pass-through verified | M | T0.6-02, T0.6-15 | M0 |
 | T0.6-04 | Postgres image/config: extensions, roles (incl. `dawwen_reporting`), `wal_level=logical`, tuning to the 2.5 GB limit, `max_slot_wal_keep_size` (start 15 GB, sized in SPIKE-06) and the WAL-archive budget settings (`archive-async`, spool quota, `archive-push-queue-max=8GB`; 02 §8.2), init SQL | S | T0.6-02 | M0 |
 | T0.6-05 | Run SPIKE-07 and deploy the chosen self-hosted object store (Garage or MinIO, D-018): buckets per env, versioning + 14-day noncurrent/delete-marker expiry (where supported), exports/TTS lifecycle, CORS for app/Tauri origins, path-style addressing and the `S3_PUBLIC_ENDPOINT` presign host (AC 12) | M | T0.6-02 | M0 |
 | T0.6-06 | Backups to Backblaze B2 (D-019): pgBackRest (WAL archive, full/diff schedules, repo encryption, per-env bucket and scoped keys) + nightly delete-propagating client-side-encrypted object replica + version-aware purge helper; the archive-failure policy of 02 §8.2 (bounded async queue, named disk budgets, 25/50 % alerts, forced full backup after a gap, daily and post-key-change `pgbackrest check`) | L | T0.6-04, T0.6-05 | M0 |
@@ -1339,7 +1338,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-25 | Mobile dev builds without store credentials (D-013, D-015, D-017, D-108): `expo prebuild`, GitHub-runner build workflows (EAS profiles kept only for credentials) with `development`/`preview` variants for iOS simulator and Android emulator/APK, tablet-capable app config (`supportsTablet`, D-100), Android debug APK sideloaded on the owner's phone, iOS device build via Xcode with a free personal team until the Toctive Apple account is active (verify personal-team limits: ~7-day profiles, entitlements), dev-build runbook in `docs/dev-setup.md`; acceptance = `F0.5-offline-devbuild` checklist passed on both phones | M | T0.1-04, T0.7-24 | M0 |
 | T0.7-26 | Desktop build-and-publish, unsigned (D-013, D-016): `desktop.yml` with a `tauri build` matrix (macOS universal, Windows NSIS/MSI, Linux AppImage/deb/rpm) on push to `main` → CI artifacts + `SHA256SUMS`; docs-only `paths-ignore` (AC 15); tag `desktop-vX.Y.Z` → GitHub Release; install help for the Gatekeeper/SmartScreen step (verify current OS behaviour) | M | T0.7-01, T0.1-04 | M0 |
 | T0.7-27 | Desktop shell hardening per 02 §9.7 (D-013: shells ship from M0): per-window capability files (main window only), no shell plugin, opener restricted to `https:`/`mailto:`, FS scope = app data dir, CSP from `infra/web/csp.json` injected at build (same directives, incl. wasm/worker/blob; Tauri origins checked), off-origin navigation rejected, deep-link zod parsing; `security.yml` check against wildcard permissions and plugins outside the allow-list (fixture that must fail) | S | T0.7-26, T0.1-04, T0.7-15 | M0 |
-| T0.7-28 | CSP conformance check: Playwright job (`ci.yml`, production web build with the real `infra/web/csp.json`) opens the PowerSync database (wasm + workers), syncs an offline-written row, fails on any CSP violation in the console; from M1 also plays a recorded capture's audio; same check in the desktop launch smoke (`T0.7-21`); records the SPIKE-02 transport in the CSP file | M | T0.7-02, T0.6-03, T0.5-02 | M0 |
+| T0.7-28 | CSP conformance check: Playwright job (`ci.yml`, production web build with the real `infra/web/csp.json`) opens the PowerSync database (wasm + workers), syncs an offline-written row, fails on any CSP violation in the console; from M1 also plays a recorded capture's audio; same check in the desktop launch smoke (`T0.7-21`); the sync transport is HTTP streaming | M | T0.7-02, T0.6-03, T0.5-02 | M0 |
 | T0.7-29 | Human ops (D-015): start Apple Developer Program, Google Play Console and D-U-N-S enrollment for the Toctive organization now (lead time unknown, verify); record status, dates and blockers in `docs/ops/store-accounts.md` (no credentials); until active, M0 iOS device builds use the free personal-team path (T0.7-25; M0 exit 2 is proven that way, 7-day profile, no push/App Groups); if the organization enrollment is still pending at M0 exit, enroll the interim paid personal Apple Developer account per D-107 and record the switch-back plan | S | — | M0 |
 | T0.7-30 | Human ops (D-001): trademark/name check for "Dawwen"/"دوّن" (Egypt and EUIPO/USPTO databases, app-store name availability, `dawwen.toctive.com` already decided by D-014); record result and any rename risk in `docs/ops/trademark-check.md` | S | — | M0 |
 | T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against the previous release tag; removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
