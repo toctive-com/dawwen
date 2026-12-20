@@ -28,6 +28,7 @@ export * from './icons/icon.js';
 export * from './icons/interface-icons.js';
 export * from './icons/mirror.js';
 export * from './initials.js';
+export * from './shortcuts.js';
 export * from './theme.js';
 export * from './tokens.js';
 export * from './typography.js';

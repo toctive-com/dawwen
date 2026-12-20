@@ -110,6 +110,14 @@ Everything that can be pressed is at least 48 high. The components know no langu
 **The keyboard.** Tab reaches `Tabs` and `SegmentedControl` once, and the arrows, Home and End move inside them. Left and right follow what
 the eye sees. In a `Menu`, up and down do it.
 
+**Shortcuts.** Screens register them in the shortcut registry (T4.7-15), which compares keys with `matchesKeys()`. A shortcut names a place on the
+keyboard, such as `KeyK`, so it works in the Arabic layout too. While somebody writes, only Escape and shortcuts with Ctrl or Cmd
+work; `whileWriting` changes that, for example for undo. `isKeptByBrowsers()` tells which keys a web page cannot have. That list comes from the
+source of Chromium ([`accelerator_table.cc`](https://github.com/chromium/chromium/blob/main/chrome/browser/ui/accelerator_table.cc): the keys of
+the commands in `kReservedCommandIds`; for the Mac also `global_keyboard_shortcuts_mac.mm` and the main menu) and
+[Firefox](https://github.com/mozilla-firefox/firefox/blob/main/browser/base/content/browser-sets.inc.xhtml) (`reserved="true"`), read on
+2026-12-20. Safari publishes none, so try new shortcuts there.
+
 **Toasts.** One at a time, and a newer one replaces it. It stays for 8 seconds, waits while somebody points at it, touches it or uses the
 keyboard in it, and then starts again. With VoiceOver or TalkBack it stays until it is closed or the page changes. Browsers do not
 tell that a screen reader runs, so there it goes away. For that reason, everything in a toast must also be somewhere else. Name an
