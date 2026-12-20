@@ -54,6 +54,7 @@
     "i18n": "tsx tools/scripts/i18n.ts",
     "check:i18n": "tsx tools/scripts/i18n.ts --check",
     "check:commands": "tsx --conditions=@dawwen/source tools/scripts/check-commands.ts",
+    "check:migrations": "tsx tools/scripts/check-migrations.ts",
     "check:tables": "tsx --conditions=@dawwen/source tools/scripts/check-tables.ts",
     "sync:config": "tsx --conditions=@dawwen/source tools/scripts/sync-config.ts",
     "check:sync": "pnpm sync:config --check"

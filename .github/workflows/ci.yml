@@ -61,6 +61,16 @@ jobs:
           export PR_BODY
           python3 -I docs/plan/tools/tracker.py check-pr 'HEAD^1'
           python3 -I docs/plan/tools/ac_coverage.py check-pr 'HEAD^1'
+      - name: Old servers and apps can use the new schema
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # The current labels, so that a re-run sees a new one.
+        run: |
+          CONTRACT="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'any(.labels[]; .name == "contract")')"
+          export CONTRACT
+          pnpm check:migrations 'HEAD^1'
       - name: Lint, type-check and build
         run: pnpm exec turbo run lint typecheck build ${AFFECTED:+"--affected"}
       - name: API client matches the API

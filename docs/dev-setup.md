@@ -63,6 +63,18 @@ Postgres reads it only when it creates the database.
 
 Never edit a migration that is already on `main`: add a new one. A test fails when a schema change has no migration.
 
+### Remove something from the schema
+
+During a deployment, after a rollback and on phones that nobody updated, old code still uses the old schema. So a
+release only adds. `pnpm check:migrations` fails for everything else: removed or renamed tables and columns, new rules
+for existing data, and columns that devices do not receive any more.
+
+1. First release: add the new column or table, fill it, and write both the old and the new one.
+2. When nothing reads the old one any more, and at least two releases of the phone apps have the change: remove it in a
+   pull request with the label `contract`. The label says that a person checked this. Add it, then run the check again.
+
+If the old code never used the part that you change, such as a column that was added this week, the label is also right.
+
 ## Problems
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
