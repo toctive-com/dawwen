@@ -32,6 +32,9 @@ const ALLOWED = new Set([
   'Zlib',
 ]);
 
+/** A person read the licence of exactly these versions, because their package.json does not name it. */
+const READ_BY_HAND = new Map([['css-value@0.0.1', 'MIT']]); // in its Readme.md
+
 /**
  * Evaluates an SPDX expression: one side of OR must be allowed, and both sides of AND. Exceptions
  * (WITH) and anything that is not valid SPDX are refused, so that a person looks at them.
@@ -77,7 +80,15 @@ export function findRefused(report: Report): string[] {
   return Object.entries(report)
     .filter(([licence]) => !isAllowed(licence))
     .flatMap(([licence, packages]) =>
-      packages.map(({ name, versions }) => `${name}@${versions.join(', ')}: ${licence}`),
+      packages
+        .map(({ name, versions }) => ({
+          name,
+          versions: versions.filter(
+            (version) => !isAllowed(READ_BY_HAND.get(`${name}@${version}`) ?? licence),
+          ),
+        }))
+        .filter(({ versions }) => versions.length > 0)
+        .map(({ name, versions }) => `${name}@${versions.join(', ')}: ${licence}`),
     );
 }
 

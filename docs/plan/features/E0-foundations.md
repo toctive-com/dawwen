@@ -858,8 +858,8 @@ policies, id-remap rewriting of pending commands. Integration: `core` command co
 implementations; conflict matrix (rules 1–14, incl. savepoint isolation, dependent cascade, `upsert_remap`,
 `deterministic_id` and replay) with two simulated clients + a server writer; tenant isolation of sync streams;
 security fuzz over every `clientCallable` command (06-quality §2.1). E2E: Maestro airplane-mode edit → sync on
-iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; desktop smoke with WebdriverIO +
-`@wdio/tauri-service` (06-quality runner, `T0.7-21`). Performance: 50k-row initial sync benchmark. Eval: none.
+iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; desktop smoke with WebdriverIO
+(06-quality runner, `T0.7-21`). Performance: 50k-row initial sync benchmark. Eval: none.
 
 **Dependencies.** F0.1, F0.4 (JWT/JWKS, RLS), F0.6 (Postgres logical replication, PowerSync service).
 
@@ -1114,8 +1114,8 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
   Chromium/WebKit/Firefox) against the ephemeral Compose stack with `AI_FAKE=1`; Android Maestro smoke when mobile
   paths change; size-limit + Lighthouse CI on the web build; the `ac-coverage` report. `desktop.yml` (from **M0**,
   `T0.7-26`) — unsigned 3-OS desktop artifacts with a checksums file and the desktop launch-and-render smoke
-  (`T0.7-21`). `nightly.yml` (from **M0**, `T0.7-18`) — full web E2E, desktop E2E with WebdriverIO +
-  `@wdio/tauri-service` on Windows/Linux (macOS per Q-02, verify), pseudo-locale screenshots and dependency audit,
+  (`T0.7-21`). `nightly.yml` (from **M0**, `T0.7-18`) — full web E2E, desktop E2E with WebdriverIO
+  on three systems, pseudo-locale screenshots and dependency audit,
   on the ephemeral stack only (D-023); jobs join it as their tasks land: Android and iOS Maestro (iOS on macOS
   runners) with `T0.7-03` (M1), k6 with `T0.6-10` (M1), chaos with `T0.6-14` (M1), on-device core parity with
   `T0.7-22` (M1). In M0 the mobile shells are covered by the dev-build checklist (`T0.7-25`), not by Maestro. `security.yml` — CodeQL, gitleaks full
@@ -1330,7 +1330,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-18 | `nightly.yml` on the ephemeral CI stack only (D-023), M0 content: full web E2E, desktop smoke/E2E on 3 OSes (`T0.7-21`), pseudo-locale screenshots, dependency audit; one issue per failing area; flaky-test quarantine automation. Later jobs plug in when their tasks land: Maestro Android + iOS (`T0.7-03`), k6 load 10× single user (`T0.6-10`), chaos (`T0.6-14`), on-device core parity (`T0.7-22`), all M1 | M | T0.7-02, T0.7-21 | M0 |
 | T0.7-19 | Web performance budgets: size-limit on the Expo web export and Lighthouse CI (06-quality §5) in `ci.yml` | S | T0.7-02 | M1 |
 | T0.7-20 | Desktop code signing + notarization (Developer ID, Windows certificate) before any public desktop release (D-016 revisit) | M | T0.7-10 | M7 |
-| T0.7-21 | Run Q-02 and build the desktop E2E harness: WebdriverIO + `@wdio/tauri-service` (verify macOS; else a `docs/qa/checklists/` entry), WebDriver plugin compiled only into `e2e` builds; launch-and-render smoke (sign-in screen, ar RTL) in `desktop.yml` on every `main` build and the fuller desktop suite in `nightly.yml` | M | T0.7-26 | M0 |
+| T0.7-21 | Run Q-02 and build the desktop E2E harness: WebdriverIO + `tauri-plugin-wdio-webdriver` on three systems, WebDriver plugin compiled only into `e2e` builds; launch-and-render smoke (sign-in screen, ar RTL) in `desktop.yml` on every `main` build and the fuller desktop suite in `nightly.yml` | M | T0.7-26 | M0 |
 | T0.7-22 | Device harness (Q-04) on the reference devices (D-017: owner's iPhone + Android phone): cold start, frame metrics, record-button and locked-phone → recording latency scripts, on-device core-parity screen, a11y "record 5 s fixture" action; emulator runs only as regression baseline | M | T0.7-03 | M1 |
 | T0.7-23 | Old-client compatibility, command leg (02 §3.4 rule 15, from M0): a recorded command-fixture set from the previous release tag replayed against the new API/sync schema in nightly and on `main` (no store build needed); the previous store-build and desktop-build legs are `T0.7-33` | S | T0.7-18, T0.7-06, T0.5-25 | M0 |
 | T0.7-24 | `docs/qa/checklists/` (manual release checks: widgets, watch, in-car, desktop per OS) + template; first entry `F0.5-offline-devbuild.md` (M0 exit 2 on the iOS and Android dev builds: airplane-mode create, reconnect, row on the other clients < 5 s, language switch) | S | T0.7-14 | M0 |

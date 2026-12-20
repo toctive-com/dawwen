@@ -32,3 +32,8 @@ test('[F0.1-AC5] names the refused packages', () => {
   };
   expect(findRefused(report)).toEqual(['closed@2.0.0, 3.0.0: BUSL-1.1']);
 });
+
+test('a licence that was read by hand counts only for that version', () => {
+  const report = { Unknown: [{ name: 'css-value', versions: ['0.0.1', '0.0.2'] }] };
+  expect(findRefused(report)).toEqual(['css-value@0.0.2: Unknown']);
+});

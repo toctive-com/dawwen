@@ -2,7 +2,10 @@
 use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowResponse};
 
 pub fn run() {
-    configure(tauri::Builder::default())
+    let builder = configure(tauri::Builder::default());
+    #[cfg(feature = "e2e")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    builder
         .run(tauri::generate_context!())
         .expect("error while running the Dawwen desktop app");
 }

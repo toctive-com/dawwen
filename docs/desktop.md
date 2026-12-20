@@ -34,6 +34,24 @@ In PowerShell, compare the line in `SHA256SUMS` with `Get-FileHash <file>`.
 
 The steps for macOS and Windows follow the documents of Apple and Microsoft and have not been tried with these files.
 
+## Tests of the real app
+
+`apps/desktop/test/app.integration.test.ts` opens the app and looks at its window: Arabic, right to left, with our font, and
+without a way to other sites or files. `desktop.yml` runs it on macOS, Windows and Linux, and keeps a picture of the window
+(`window-*`).
+
+```sh
+pnpm --filter @dawwen/desktop app:build:e2e
+pnpm --filter @dawwen/desktop app:e2e
+```
+
+- The tests use WebdriverIO. It talks to a small server inside the app (`tauri-plugin-wdio-webdriver`), which is only there in
+  a build with the Cargo feature `e2e`. `desktop.yml` checks that the installers do not have it.
+- `@wdio/tauri-service` is not used: it needs `withGlobalTauri` and more rights for the window, and then the tests would
+  open another app than the one we ship.
+- On Linux the system needs the language `ar_EG.UTF-8` (`sudo locale-gen ar_EG.UTF-8`), and without a screen `xvfb-run`.
+- Hotkeys, the tray and notifications are out of reach of these tests; they get Rust tests and a checklist (T0.7-24).
+
 ## Publish a release
 
 1. Set the version in `apps/desktop/package.json` and merge that.

@@ -9,6 +9,9 @@ import { z } from 'zod';
 const PLUGINS = [
   ...['autostart', 'deep-link', 'fs', 'global-shortcut', 'notification', 'opener', 'updater'],
 ];
+/** A server that reads and clicks everything, for the end-to-end tests. Only the feature `e2e` may bring it. */
+const TEST_PLUGIN = 'wdio-webdriver';
+const OPTIONAL_TEST_PLUGIN = /^tauri-plugin-wdio-webdriver = \{[^}]*\boptional = true\b[^}]*\}$/m;
 /** Windows made by a script would not have the rules of `lib.rs`. */
 const REFUSED_CORE = /create|devtools|eval|proxy/;
 /** Others, such as `allow-home-read-recursive`, bring their own directories. */
@@ -95,9 +98,11 @@ export function checkConfig(content: unknown, capabilities: string[]): string[] 
 
 /** The plugins, and the features of Tauri, in Cargo.toml that are not allowed. */
 export function refusedCrates(cargoToml: string): string[] {
+  const isOptional = OPTIONAL_TEST_PLUGIN.test(cargoToml) && !/^\s*default\s*=/m.test(cargoToml);
   const plugins = [...cargoToml.matchAll(/\btauri-plugin-([\w-]+)/g)]
     .map(([, plugin = '']) => plugin)
-    .filter((plugin) => !PLUGINS.includes(plugin));
+    .filter((plugin) => !PLUGINS.includes(plugin))
+    .filter((plugin) => plugin !== TEST_PLUGIN || !isOptional);
   const features = [...cargoToml.matchAll(REFUSED_FEATURES)].map(([, feature = '']) => feature);
   return [...plugins, ...features];
 }
