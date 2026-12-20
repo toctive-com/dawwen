@@ -6,22 +6,27 @@ import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { type RunningApp, startApp } from './driver.ts';
 
-let app: RunningApp;
+let app: RunningApp | undefined;
 beforeAll(async () => {
   app = await startApp();
   await app.browser.$('[role="heading"]').waitForExist({ timeout: 30_000 });
 }, 120_000);
 afterAll(async () => {
+  if (!app) return;
   const pictures = resolve(import.meta.dirname, '../src-tauri/target/e2e');
   mkdirSync(pictures, { recursive: true });
   await app.browser.saveScreenshot(resolve(pictures, 'window.png')).catch(console.warn);
   await app.close();
 }, 60_000);
 
-const address = () => app.browser.execute(() => window.location.href);
+function open(): RunningApp {
+  if (!app) throw new Error('The app did not start');
+  return app;
+}
+const address = () => open().browser.execute(() => window.location.href);
 
 test('the window opens in Arabic, from right to left, with our font and layout', async () => {
-  const { browser } = app;
+  const { browser } = open();
   const heading = browser.$('[role="heading"]');
   expect(await heading.getText()).toBe('دوّن');
   const found = await browser.execute(async () => {
@@ -46,7 +51,7 @@ test(
   '[F0.7-AC11] the window stays in the app and reads no files',
   { timeout: 30_000 },
   async () => {
-    const { browser } = app;
+    const { browser } = open();
     const home = await address();
     for (const url of ['https://example.com/', 'data:text/html,hello', 'http://localhost:3000/']) {
       await browser.execute((to) => {
@@ -85,7 +90,7 @@ test(
 );
 
 test('the rules of csp.json are in force', async () => {
-  const blocked = await app.browser.execute(
+  const blocked = await open().browser.execute(
     () =>
       new Promise<string>((done) => {
         document.addEventListener(

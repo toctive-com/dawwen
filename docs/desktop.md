@@ -50,6 +50,8 @@ pnpm --filter @dawwen/desktop app:e2e
 - `@wdio/tauri-service` is not used: it needs `withGlobalTauri` and more rights for the window, and then the tests would
   open another app than the one we ship.
 - On Linux the system needs the language `ar_EG.UTF-8` (`sudo locale-gen ar_EG.UTF-8`), and without a screen `xvfb-run`.
+- On Windows the test names the language itself (`DAWWEN_E2E_LANGUAGE`, only in the `e2e` build), because a web view has the
+  display language of Windows there.
 - Hotkeys, the tray and notifications are out of reach of these tests; they get Rust tests and a checklist (T0.7-24).
 
 ## Publish a release

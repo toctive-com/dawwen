@@ -35,12 +35,13 @@ export async function startApp(): Promise<RunningApp> {
     env: {
       ...process.env,
       TAURI_WEBDRIVER_PORT: String(port),
-      // Linux, where the system must have this language (docs/desktop.md), then Windows.
+      // Linux, where the system must have this language (docs/desktop.md).
       LC_ALL: 'ar_EG.UTF-8',
       XDG_DATA_HOME: home,
       XDG_CACHE_HOME: home,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--lang=ar-EG --accept-lang=ar-EG',
-      WEBVIEW2_USER_DATA_FOLDER: home,
+      ...(process.platform === 'win32'
+        ? { DAWWEN_E2E_LANGUAGE: 'ar-EG', WEBVIEW2_USER_DATA_FOLDER: home }
+        : {}),
     },
   });
   const stop = async () => {
@@ -56,12 +57,7 @@ export async function startApp(): Promise<RunningApp> {
   };
   try {
     await serverOf(app, port);
-    const browser = await remote({
-      hostname: '127.0.0.1',
-      port,
-      logLevel: 'warn',
-      capabilities: { browserName: 'tauri', 'wdio:enforceWebDriverClassic': true },
-    });
+    const browser = await connect(port);
     return {
       browser,
       close: async () => {
@@ -72,6 +68,25 @@ export async function startApp(): Promise<RunningApp> {
   } catch (error) {
     await stop();
     throw error;
+  }
+}
+
+/** The server is there before the window, and refuses a session until then. */
+async function connect(port: number): Promise<Browser> {
+  const end = Date.now() + START_MS;
+  for (;;) {
+    try {
+      return await remote({
+        hostname: '127.0.0.1',
+        port,
+        logLevel: 'silent',
+        capabilities: { browserName: 'tauri', 'wdio:enforceWebDriverClassic': true },
+      });
+    } catch (error) {
+      const hasNoWindow = error instanceof Error && error.message.includes('No window');
+      if (!hasNoWindow || Date.now() > end) throw error;
+      await setTimeout(250);
+    }
   }
 }
 
