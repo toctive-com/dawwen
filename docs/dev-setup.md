@@ -34,8 +34,9 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 
 | Command           | What it does                                          |
 | ----------------- | ----------------------------------------------------- |
-| `pnpm db:migrate` | Migrates the development database                     |
+| `pnpm db:migrate` | Migrates the development database and loads the AI models |
 | `pnpm db:lint` | Checks that every table is isolated by tenant |
+| `pnpm ai:catalog` | Updates the list of AI models ([how models are chosen](ai-models.md)) |
 | `pnpm db:seed` | Adds the sample data again and keeps your changes |
 | `pnpm i18n` | Checks the interface texts and generates their types |
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |

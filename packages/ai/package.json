@@ -19,9 +19,19 @@
     "build": "tsc -b tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration"
   },
   "devDependencies": {
-    "@dawwen/config": "workspace:*"
+    "@dawwen/config": "workspace:*",
+    "@dawwen/testing": "workspace:*",
+    "@types/pg": "catalog:"
+  },
+  "dependencies": {
+    "@dawwen/core": "workspace:*",
+    "@dawwen/db": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "pg": "catalog:",
+    "zod": "catalog:"
   }
 }

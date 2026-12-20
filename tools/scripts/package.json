@@ -15,6 +15,7 @@
     "@dawwen/config": "workspace:*"
   },
   "dependencies": {
+    "@dawwen/ai": "workspace:*",
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
     "@dawwen/ui": "workspace:*",
