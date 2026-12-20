@@ -38,7 +38,7 @@ must never resolve an Open item on their own; they add it to the Open list with 
 | D-018 | **File/audio storage self-hosted on the server** (S3-compatible: Garage or MinIO, engineering choice). | O-A01 |
 | D-019 | **Off-site encrypted backups to Backblaze B2** (Postgres PITR + object storage copies). | O-A02 |
 | D-020 | **Email: Resend for sending, Cloudflare Email Routing for receiving** (email-in capture via a routing Worker/webhook). | O-A03 |
-| D-021 | **Sync engine: PowerSync Open Edition (FSL) accepted**, run as a separate service; revisit before SaaS. | O-A06 |
+| D-021 | **Sync engine: PowerSync Open Edition (FSL) accepted**, run as a separate service; revisit before SaaS. _Note 2026-12-20: Apache-2.0 since 1.28.0 (SPIKE-02)._ | O-A06 |
 | D-022 | **Monitoring: self-hosted GlitchTip** (Sentry SDK) for errors/crashes + a **free external uptime checker**. Combined with D-013, the full metrics/logs/traces stack is also in M0. | O-E0-08, O-Q01 |
 | D-023 | **Staging** runs as a separate Coolify project on the same server (on `dawwen.medisync-solutions.com` or a subdomain); load and chaos tests run only on ephemeral CI stacks, never on the production host. | O-A08, review Q66/89 |
 
