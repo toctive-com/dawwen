@@ -257,8 +257,8 @@ desktop.
   component binds keys itself. `packages/ui` provides the key-matching helper the registry uses: bindings match
   `KeyboardEvent.code` (physical key), not `key`, so letter shortcuts work with the Arabic layout active, and each
   binding declares its platform scope (`web` / `desktop`). Web bindings must avoid browser-reserved combinations
-  (e.g. `Ctrl+Shift+N` new incognito window, `Ctrl+Shift+R` hard reload, `Ctrl+1…9` tab switching in Chromium and
-  Firefox (verify which can be intercepted)); the helper ships the reserved list that the registry's CI conflict test
+  (e.g. `Ctrl+Shift+N` new incognito window; a page in Chromium and Firefox gets `Ctrl+Shift+R` and `Ctrl+1…9` first, so
+  those can be used); the helper ships the reserved list that the registry's CI conflict test
   checks (`T0.2-15`).
 
 **Data.** `user_settings.numerals` (scalar, default `latn`, D-062), `user_settings.theme` (scalar, default
@@ -332,7 +332,7 @@ stories. Eval: none.
 | T0.2-12 | Storybook for `packages/ui` (web) with ar/en × light/dark toolbar; Playwright visual regression + axe in CI | M | T0.2-06, T0.7-01 | M0 |
 | T0.2-13 | Native screenshot tests (Maestro) of key screens in RTL and LTR on iOS and Android | S | T0.2-12, T0.7-03 | M1 |
 | T0.2-14 | `docs/design-system.md`: RTL rules, bidi handling, icon mirroring table, typography rules, accent usage | S | T0.2-07 | M0 |
-| T0.2-15 | Key-matching helper for the F4.7 shortcut registry: `KeyboardEvent.code` matching under Arabic/English layouts, platform scope (web/desktop), browser-reserved combination list + unit tests (verify reserved list per browser) | S | T0.2-11 | M0 |
+| T0.2-15 | Key-matching helper for the F4.7 shortcut registry: `KeyboardEvent.code` matching under Arabic/English layouts, platform scope (web/desktop), browser-reserved combination list (from the source of Chromium and Firefox, `docs/design-system.md`) + unit tests | S | T0.2-11 | M0 |
 | T0.2-16 | Adaptive layout primitives (D-100): `useWindowClass()` (compact/medium/expanded from window size, 600/1024), `ListDetail`/`Pane` (RTL-mirrored, stacked fallback, state kept across class changes), sidebar-vs-tab-bar switch hook, iOS `supportsTablet` + Android large-screen config in the app config, Storybook viewport presets | M | T0.2-07, T0.2-18 | M0 |
 | T0.2-17 | Tablet test coverage (D-100): Playwright layout-class snapshots, Maestro on an iPad simulator and an Android tablet emulator (portrait/landscape, ar/en, Split View resize), AC 9; added to the nightly device matrix | S | T0.2-16, T0.2-13 | M1 |
 | T0.2-18 | **Run SPIKE-16** (02 §10.1, D-100; runs before T0.2-16): Expo config keys for iPad multitasking and Android multi-window/foldable resize, the `useWindowClass()` breakpoints in react-native-web and the Tauri webview, selection/draft preservation across rotation and resize, RTL mirroring of the two-pane layout, Maestro device-size support on an iPad simulator and Android tablet emulator (verify each); note in `research/` | S | — | M0 |

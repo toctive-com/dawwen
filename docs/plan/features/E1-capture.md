@@ -81,9 +81,8 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
 **Behavior.**
 - **Entry points:** the persistent record button (FAB) above every phone tab — Today · Inbox · Workspaces · دوّن ·
   أنا (D-063; placement owned by F4.7 `T4.7-02`); on web/desktop the sidebar record button and the in-app shortcut
-  `Mod+Shift+R`, declared in the F4.7 shortcut registry (`T4.7-15`) and bound by physical key (`T0.2-15`); on web,
-  if the browser does not let a page intercept `Ctrl+Shift+R` (hard reload in Chromium/Firefox, verify), the web
-  binding is `Alt+Shift+R` (global hotkey is F1.8); deep link
+  `Mod+Shift+R`, declared in the F4.7 shortcut registry (`T4.7-15`) and bound by physical key (`T0.2-15`); a page
+  in Chromium and Firefox gets these keys before the browser reloads (`docs/design-system.md`) (global hotkey is F1.8); deep link
   `dawwen://capture/voice?autostart=1&source=<surface>&workspace=<id>` used by capture shortcuts, widgets, App
   Intents and the tray.
 - **Trusted autostart only.** The microphone starts from a deep link only when the link comes from Dawwen's own
@@ -273,7 +272,7 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
 | T1.1-06 | Save path: `capture.create` `core` command (no server-owned fields), file-first ordering via F1.2 store, save toast with "احذف التسجيل" = `capture.delete` soft delete (audio kept, uploads continue, pipeline stops before filing, produced items soft-deleted in the same group) and `capture.restore` (re-enqueue from first unfinished stage) with Recently deleted (`T0.5-11`); AC 11, interruption resume banner, "اسأل دوّن" chip on `intent='query'` captures (D-035) | M | T1.2-01, T0.5-03, T0.5-11 | M1 |
 | T1.1-07 | Optional live captions (display-only) behind a setting using on-device `ar-EG` recognizers, waveform fallback | M | T2.1-94, T1.1-04 | M2 |
 | T1.1-08 | Playback in capture detail: local file or presigned GET, LTR scrubber, speed control | S | T1.2-03 | M1 |
-| T1.1-09 | Accessibility & keyboard: screen-reader toggle semantics and announcements, haptic patterns, `Mod+Shift+R` registered in the F4.7 registry (web fallback `Alt+Shift+R` if not interceptable) | S | T1.1-04, T4.7-15 | M1 |
+| T1.1-09 | Accessibility & keyboard: screen-reader toggle semantics and announcements, haptic patterns, `Mod+Shift+R` registered in the F4.7 registry | S | T1.1-04, T4.7-15 | M1 |
 | T1.1-10 | Tests: recorder state-machine unit tests, file-before-network integration, Maestro + Playwright (fake media) E2E, WebdriverIO desktop smoke, latency benchmark on the reference devices (D-017) with emulator regression baseline in CI | M | T1.1-06, T0.7-22 | M1 |
 | T1.1-11 | Help docs ar/en: "تسجيل فكرة بصوتك" / "Recording a voice note" (gestures, limits, offline) | S | T1.1-04 | M1 |
 | T1.1-14 | Tablet recording adaptation (D-100): gesture geometry from the button position to the window centre line (clamped 48-160 dp), width-capped overlay and hands-free controls, recorder decoupled from the view tree so rotation and Split View/multi-window resize never interrupt a recording, hardware-keyboard shortcut on tablets; AC 15 on an iPad simulator and an Android tablet emulator | M | T1.1-04, T0.2-16 | M1 |
