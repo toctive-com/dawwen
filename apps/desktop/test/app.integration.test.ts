@@ -71,16 +71,25 @@ test('the language changes while the window is open, and stays after a new start
   try {
     expect(await look()).toEqual(arabic);
     await choose('en');
-    await expect.poll(look).toEqual(english);
+    await expect.poll(look, { timeout: 5000 }).toEqual(english);
+    // The old page can still answer for a moment, and it is English too.
     await browser.execute(() => {
+      document.documentElement.dataset['old'] = 'yes';
       window.location.reload();
     });
-    await browser.$('[role="heading"]').waitForExist({ timeout: 30_000 });
-    await expect.poll(look).toEqual(english);
+    const isNew = () =>
+      browser.execute(
+        () =>
+          document.documentElement.dataset['old'] === undefined &&
+          document.querySelector('[role="heading"]') !== null,
+      );
+    await expect.poll(() => isNew().catch(() => false), { timeout: 30_000 }).toBe(true);
+    expect(await look()).toEqual(english);
     await choose('ar');
-    await expect.poll(look).toEqual(arabic);
+    await expect.poll(look, { timeout: 5000 }).toEqual(arabic);
   } finally {
-    // A Mac keeps it for the next run.
+    // For the tests after this one, and a Mac keeps it for the next run.
+    await choose('ar');
     await browser.execute(() => {
       localStorage.removeItem('dawwen.locale');
     });

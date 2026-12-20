@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ItemPriority, ItemStatus } from '@dawwen/core';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
@@ -116,7 +116,12 @@ const putButtonAt = (x: number, y: number) => {
 };
 const openMenu = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'أكتر' }));
-  return screen.findByRole('menu', { name: 'أكتر' });
+  const menu = await screen.findByRole('menu', { name: 'أكتر' });
+  // It takes the focus a moment after it shows.
+  await waitFor(() => {
+    expect(menu.contains(document.activeElement)).toBe(true);
+  });
+  return menu;
 };
 
 test('a menu runs an action and goes away', async () => {
@@ -146,9 +151,7 @@ test('the button has the focus again before an action opens something', async ()
   const button = screen.getByRole('button', { name: 'أكتر' });
   button.focus();
   await openMenu();
-  const item = screen.getByRole('menuitem', { name: 'عدّل' });
-  item.focus();
-  fireEvent.click(item);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'عدّل' }));
   expect(focused).toBe(button);
 });
 
@@ -156,7 +159,7 @@ test('arrows move in a menu without running anything, and the space bar runs it'
   const onPress = vi.fn();
   show(<Menu label="أكتر" items={items(onPress)} />);
   await openMenu();
-  screen.getByRole('menuitem', { name: 'عدّل' }).focus();
+  expect(document.activeElement?.textContent).toBe('عدّل');
   key('ArrowDown');
   expect(document.activeElement?.textContent).toBe('احذف'); // not the one that cannot be used
   key('ArrowDown');
