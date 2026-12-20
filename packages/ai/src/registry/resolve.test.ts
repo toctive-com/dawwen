@@ -13,6 +13,7 @@ const model = (id: string, more: Partial<CatalogModel> = {}): [string, CatalogMo
     path: 'chat',
     capabilities: ['structured', 'tools'],
     price: {},
+    reasoning: null,
     contextLength: 1000,
     dims: null,
     hasBatch: false,

@@ -34,6 +34,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },
+  // An update adds the cost that was not known at first.
+  ai_usage: { dawwen_app: WRITE, dawwen_ops: PURGE },
 };
 
 /** Makes the rights equal to TABLE_ACCESS. Connect as `dawwen_owner`. */

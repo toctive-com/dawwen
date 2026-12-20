@@ -17,6 +17,7 @@ import { migrate } from './migrate.js';
 import {
   ai_model_catalog,
   ai_task_config,
+  ai_usage,
   auth_identities,
   auth_passkeys,
   auth_sessions,
@@ -47,6 +48,7 @@ const tables = {
   workspaces,
   ai_model_catalog,
   ai_task_config,
+  ai_usage,
 };
 
 let postgres: TestPostgres;
@@ -141,6 +143,19 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(ai_task_config)
     .values({ id, tenant_id, task_key: 'extract.items', updated_by: user_id });
+  await db.insert(ai_usage).values({
+    id,
+    tenant_id,
+    user_id,
+    task_key: 'extract.items',
+    config_hash: 'h',
+    prompt_version: '1',
+    requested_chain: ['test/model'],
+    latency_ms: 1,
+    zdr: false,
+    third_party: false,
+    status: 'done',
+  });
 }
 
 const model = {

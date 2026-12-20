@@ -172,7 +172,7 @@ export const TABLES = {
     merge: 'deterministic_id',
     rls: 'system_readable',
     subject: 'none',
-    structural: ['model_id', 'capabilities', 'price'],
+    structural: ['model_id', 'capabilities', 'price', 'reasoning'],
   },
   ai_task_config: {
     ...onServer,
@@ -184,6 +184,23 @@ export const TABLES = {
       'params',
       'provider_prefs',
       'prompt_version',
+    ],
+  },
+  // Numbers and names of models. Never what was asked or answered.
+  ai_usage: {
+    ...onServer,
+    retention: { after: 'created_at', days: 730 },
+    structural: [
+      'task_key',
+      'config_hash',
+      'prompt_version',
+      'requested_chain',
+      'served_model',
+      'served_provider',
+      'generation_id',
+      'override_source',
+      'escalated_from',
+      'error_code',
     ],
   },
 } as const satisfies Record<string, TableEntry>;
