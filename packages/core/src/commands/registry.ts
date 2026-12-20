@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { setFlag } from '../settings/flags.js';
 import { updateSettings } from '../settings/update.js';
 import type { AnyCommand, Touches } from './define.js';
 import { CommandError } from './errors.js';
 import type { OfflineCommand } from './offline-inventory.js';
 
 /** Every command of the product. */
-export const COMMANDS: readonly AnyCommand[] = [updateSettings];
+export const COMMANDS: readonly AnyCommand[] = [updateSettings, setFlag];
 
 /**
  * Finds the command of an upload, or says why a device may not run it. `serverOwned` has the columns that devices

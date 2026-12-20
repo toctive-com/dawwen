@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Workspaces (02-architecture §2.3). Projects, tags and people follow with their features.
-import { workspaceColorSchema, workspaceIconSchema, workspaceKindSchema } from '@dawwen/core';
+import {
+  type WorkHours,
+  workspaceColorSchema,
+  workspaceIconSchema,
+  workspaceKindSchema,
+} from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -29,12 +34,6 @@ export interface Actor {
   ref?: Record<string, unknown>;
 }
 
-export interface WorkHours {
-  days: number[];
-  start: string;
-  end: string;
-}
-
 export const workspaces = pgTable(
   'workspaces',
   {
@@ -56,7 +55,7 @@ export const workspaces = pgTable(
     pulse_enabled: boolean().notNull().default(true),
     /** NULL: the user's work week (D-097). 0 is Sunday. */
     work_days: smallint().array(),
-    work_hours: jsonb().$type<WorkHours[]>(),
+    work_hours: jsonb().$type<WorkHours>(),
     weekend_active: boolean().notNull().default(false),
     sort_key: sortKey().notNull(),
     archived_at: instant(),
