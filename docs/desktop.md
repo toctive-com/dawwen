@@ -52,7 +52,8 @@ pnpm --filter @dawwen/desktop app:e2e
 - On Linux the system needs the language `ar_EG.UTF-8` (`sudo locale-gen ar_EG.UTF-8`), and without a screen `xvfb-run`.
 - On Windows the test names the language itself (`DAWWEN_E2E_LANGUAGE`, only in the `e2e` build), because a web view has the
   display language of Windows there.
-- Hotkeys, the tray and notifications are out of reach of these tests; they get Rust tests and a checklist (T0.7-24).
+- Hotkeys, the tray and notifications are out of reach of these tests; they get Rust tests, and their lines in the
+  [checklist](qa/checklists/desktop.md) come with the features (F1.8).
 
 ## Publish a release
 

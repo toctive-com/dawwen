@@ -14,8 +14,9 @@ const BINARY = resolve(
   process.env['DESKTOP_E2E_BINARY'] ??
     resolve(import.meta.dirname, '../src-tauri/target/release', exe),
 );
-const START_MS = 60_000;
+const START_MS = 45_000;
 const STOP_MS = 10_000;
+const ANSWER_MS = 15_000;
 
 export interface RunningApp {
   browser: Browser;
@@ -80,6 +81,9 @@ async function connect(port: number): Promise<Browser> {
         hostname: '127.0.0.1',
         port,
         logLevel: 'silent',
+        // So that an app that hangs is stopped within the time of the hooks of the tests.
+        connectionRetryTimeout: ANSWER_MS,
+        connectionRetryCount: 0,
         capabilities: { browserName: 'tauri', 'wdio:enforceWebDriverClassic': true },
       });
     } catch (error) {
@@ -106,7 +110,9 @@ async function serverOf(app: ChildProcess, port: number): Promise<void> {
     if (app.exitCode !== null || app.signalCode !== null) {
       throw new Error(`The app stopped with ${app.exitCode ?? app.signalCode}`);
     }
-    const isReady = await fetch(`http://127.0.0.1:${port}/status`).then(
+    const isReady = await fetch(`http://127.0.0.1:${port}/status`, {
+      signal: AbortSignal.timeout(1000),
+    }).then(
       ({ ok }) => ok,
       () => false,
     );
