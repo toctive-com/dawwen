@@ -643,7 +643,7 @@ sheet + image understanding; (d) watch apps; (e) car mode full; (f) email-in.
 
 ### Ramadan lite (D-040)
 
-**Goal.** Before Ramadan 1449 (~28 Jan 2028, verify with SPIKE-09) the owner gets shifted work hours and brief/close
+**Goal.** Before Ramadan 1449 (28 Jan 2028, SPIKE-09) the owner gets shifted work hours and brief/close
 times, suhoor/iftar/taraweeh anchors, quiet windows and — if the planner (F5.1) is live — lighter plans, with the
 dates confirmed by him. Full Ramadan mode stays in M6.
 
@@ -657,15 +657,14 @@ is in the live build**, as decided by the readiness review below. Lite needs onl
 M1) and SPIKE-09 (`T5.6-11`, M0). Behind the religious-features switch (D-038), which is on for the owner.
 
 **Scheduling rule.** The date binds, not the milestone: the slice must be **live on the owner's iPhone and Android by
-2027-12-29** (about 30 days before the expected start, so the confirmation prompt fires; verify the Ramadan date
-with SPIKE-09), as E7 states. Because M1 builds reach the owner continuously from checkpoint (a) (TestFlight, Play
+2027-12-29** (30 days before the expected start, so the confirmation prompt fires; SPIKE-09), as E7 states. Because M1 builds reach the owner continuously from checkpoint (a) (TestFlight, Play
 internal, OTA), the slice ships in the M1 build that is current then, even if M1 has not exited. The post-M0
 forecast and every later forecast check this date. **Readiness review on 2027-11-15** (owner + forecasting agent,
 ~6 weeks before the live date; E7 F7.2): from the forecast and `status.json` it decides (a) which build will be live
 on 2027-12-29 (M1 or M2) and therefore whether `T7.2-26` lighter plans and its checks are in the `T7.2-25` dogfood
 checklist, and (b) whether every M1 lite task is done or on track. If it finds **no owner-facing build live by
 2027-12-29**, that is a new owner question for 00-decisions (not resolved here).
-Ramadan 1448 (~8 Feb 2027, verify) falls during M0/M1 and gets no Ramadan support.
+Ramadan 1448 (8 Feb 2027) falls during M0/M1 and gets no Ramadan support.
 
 **Exit (date gate, not milestone gate).**
 1. Hijri parity tests green against the SPIKE-09 reference; the owner's ±1-day shift propagates to schedules and
@@ -846,9 +845,9 @@ The Ramadan-lite subset runs as an extra stream in whichever milestone carries i
 | R-10 | Native extension targets with Expo (widgets, watch) harder than expected | M / M | SPIKE-12 before M5; isolate in M5; manual checklists where automation is impossible | SPIKE-12 |
 | R-11 | Single server failure / data loss: production, staging, telemetry and GlitchTip share the Coolify host (D-009, D-013, D-023) | L / H | PITR backups with off-site B2 copies (D-019), monthly restore drill run by the owner (~15 min, interactive escrowed keys never stored on the server, D-112), availability-first backup-outage policy (bounded WAL backlog, then archiving pauses with a high-severity alert and a fresh full backup when B2 returns; capture never stops, D-111), external uptime checker (D-022); RPO 5 min / RTO 2 h; staging resource limits; staging on demand if SPIKE-15 finds no headroom (D-091) | Drill report |
 | R-12 | Unsigned desktop builds (D-016): Gatekeeper/SmartScreen friction and no OS-level proof of origin; unsigned macOS updates may lose keychain or microphone grants | M / L | Owner-only distribution via CI artifacts / GitHub Releases with checksums; Tauri updater signature from M1 (`T0.7-10`); if an update loses the keychain or microphone grants, use a stable self-signed code-signing identity on the owner's Macs, not notarized (D-093); signing revisited before any public desktop release | Desktop install issues |
-| R-13 | Prayer times / Hijri dates wrong by minutes or a day | M / M | SPIKE-09 against the official timetable; owner confirmation of Ramadan/Eid; manual offsets | SPIKE-09 report |
+| R-13 | Prayer times / Hijri dates wrong by minutes or a day | M / M | SPIKE-09: within a minute of the printed times; owner confirmation of Ramadan/Eid; manual offsets | SPIKE-09 report |
 | R-14 | Egyptian DST or holiday rule changes at short notice | M / L | tzdata currency check in CI (`T0.6-11`); built-in holiday list with owner-confirmed decree moves (D-041) | CI warning |
-| R-15 | Ramadan lite misses Ramadan 1449 (~28 Jan 2028, verify) because velocity is lower than hoped | M / M | Slice tagged M1 with the 2027-12-29 live date as the binding constraint ([§ Ramadan lite](#ramadan-lite-d-040)); it needs only M1 features; checked at every forecast; prayer anchors exist from M1 | Forecast at each milestone exit |
+| R-15 | Ramadan lite misses Ramadan 1449 (28 Jan 2028, SPIKE-09) because velocity is lower than hoped | M / M | Slice tagged M1 with the 2027-12-29 live date as the binding constraint ([§ Ramadan lite](#ramadan-lite-d-040)); it needs only M1 features; checked at every forecast; prayer anchors exist from M1 | Forecast at each milestone exit |
 | R-16 | Public AGPL repo leaks a secret (incl. Coolify API tokens, D-009) or private eval data (D-028) | L / H | gitleaks hook + CI + GitHub push protection; eval audio only in the private encrypted bucket; masked environment secrets; review checklist | CI |
 | R-17 | Store review delays block mobile fixes | M / M | EAS Update for JS-only fixes (native builds on free GitHub runners first, EAS for credentials, Submit and Updates, D-108); additive API `/v1`; expand/contract migrations | Release log |
 | R-18 | Staging shares the production host (D-023); a staging deploy or migration rehearsal degrades production | M / M | Resource limits on every staging container; load and chaos only on ephemeral CI stacks; separate database, bucket and secrets; latency probe discards overlapping runs; docs-only pushes never rebuild images or redeploy staging (`paths-ignore`; 06-quality §6.1) | Probe discards, container metrics |

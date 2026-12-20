@@ -1663,16 +1663,18 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
 ### 7.3 Prayer times & calendar specifics
 
 - Computed locally and on the server with **`adhan` (adhan-js)**, method **Egyptian General Authority of Survey**
-  (verify parameters: Fajr 19.5°, Isha 17.5°), Shafi Asr, location from `user_settings` (default Cairo
-  30.0444, 31.2357). Wrapped in `core/time/prayer.ts`; no network dependency (works offline, used by the date resolver:
-  "بعد الضهر" → after Dhuhr). SPIKE-09 compares a year of output with the official Egyptian timetable.
-- Hijri dates via `Intl.DateTimeFormat` `islamic-umalqura` (verify Hermes `Intl` calendar support; fallback library
-  in SPIKE-09). Ramadan and Eid dates are computed into `calendar_overrides` rows (`source='computed'`), then
+  (Fajr 19.5°, Isha 17.5°; `methodAdjustments.dhuhr = 0`, because the library adds a minute that Egypt does not print),
+  Shafi Asr, location from `user_settings` (default Cairo 30.0444, 31.2357). Wrapped in `core/time/prayer.ts`; no network dependency (works offline, used by the date resolver:
+  "بعد الضهر" → after Dhuhr). Within a minute of the times printed in Egypt (`docs/spikes/SPIKE-09.md`).
+  The day is passed as year, month and day: `adhan` reads a `Date` in the zone of the process.
+- Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
+  Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
+  (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the sun; the table marks those. Ramadan and Eid dates are computed into `calendar_overrides` rows (`source='computed'`), then
   confirmed or shifted ±1 day by the user (F7.2); every Ramadan-dependent behaviour asks `core/calendar`
   "is Ramadan mode active on date D?" (§2.7) and never reads `seasons`. Ramadan 1448 AH is expected to begin around
-  early-to-mid February 2027 (verify with SPIKE-09 output and the official announcement), so the stub provider must
+  8 February 2027 (computed and forecast in Egypt; the announcement decides), so the stub provider must
   ship with M1 (date understanding such as "بعد رمضان"). Ramadan **lite** (shifted hours, iftar/suhoor anchors,
-  lighter plans) ships in whichever milestone is live before Ramadan 1449 (~28 Jan 2028, verify) (D-040); full mode
+  lighter plans) ships in whichever milestone is live before Ramadan 1449 (28 Jan 2028, SPIKE-09) (D-040); full mode
   stays M6.
 - Egyptian holidays (D-041): curated national rows are maintained under the system tenant in `calendar_overrides`
   (`source='curated'`), Islamic holidays are computed from the Hijri calendar, and a decree that moves a holiday is a
@@ -2727,7 +2729,7 @@ D-094 (OS full-disk encryption, disclosed).
 | SPIKE-14 | Email (D-020): Resend sending domain on `dawwen.toctive.com` (DNS records, deliverability to Gmail/Outlook in Arabic); Cloudflare Email Routing on `in.dawwen.toctive.com` (zone must be on Cloudflare DNS; subdomain + catch-all support), Email Worker raw-MIME access and size limit, available SPF/DKIM/DMARC verdicts, behaviour when the webhook is down (temporary reject vs drop; the §4.4 buffer is the fallback), HMAC-signed POST to the API; `toctive.com` on Cloudflare DNS is already confirmed (D-092) | S | Email-in and magic-link design go/no-go | F0.4, F1.7 |
 | SPIKE-15 | Coolify host and platform (D-009, D-023): host inventory (CPU, RAM, disk, other workloads, provider and region for §9.6), Coolify version, proxy type (Traefik/Caddy) and SSE/stream buffering, per-service domains in a Compose resource (and routing only the object store's S3 port), `depends_on: condition: service_completed_successfully` for the one-shot `migrate` (and whether Coolify restarts an exited one-shot container), pre-deployment commands for Compose resources (migration fallback, §8.1), Compose `profiles` (bridge `profile`; fallback: separate resource on a shared network, §8.1) and cross-resource networking, the `DAWWEN_OPS_PROFILE` switch (§8.1.1), bind mounts onto the LUKS volume, env/secret handling and visibility, team RBAC, API endpoints for env update + deploy + status and token scopes, two projects (prod/staging) on one host under hard limits, Coolify instance-backup encryption, GlitchTip as a separate resource and its memory footprint; **API token isolation (pass criterion, §8.4): the staging token gets 403/404 on every prod resource**, and the fallback ladder if not; whether `oom_score_adj`, `mem_reservation` and `pids_limit` pass through; internal-only networks and an allow-list egress proxy on the shared host (§8.1.2) | S | §8.1.1 fit, deploy pipeline, token isolation, D-091 staging-on-demand trigger | F0.6, F0.7, F0.8 |
 | SPIKE-08 | Arabic search: normalization function, `arabic` text-search config (verify availability), trigram on Franco, hybrid with pgvector; quality on 200 queries (done with 300 invented ones; `docs/spikes/SPIKE-08.md`) | S | Search design | F3.5 |
-| SPIKE-09 | `adhan` Egyptian method vs official timetable (1 year, Cairo/Alexandria/Aswan); Hermes `Intl` Hijri support | S | Prayer-time accuracy | F5.6, F2.4, F7.2 |
+| SPIKE-09 | `adhan` Egyptian method vs official timetable (1 year, Cairo/Alexandria/Aswan); Hermes `Intl` Hijri support (done against 47 dates printed in newspapers; `docs/spikes/SPIKE-09.md`) | S | Prayer-time accuracy | F5.6, F2.4, F7.2 |
 | SPIKE-10 | Expo push (with action buttons), Tauri notifications on 3 OSes, Web Push from an Expo web export service worker | S | Notification matrix | F4.3, F3.7 |
 | SPIKE-11 | WhatsApp Cloud API: webhook signature, media download/expiry, template approval flow for Arabic, 24 h window rules | S | E9 feasibility | F9.2 |
 | SPIKE-12 | Native extension targets with Expo (iOS widgets + watchOS via config plugin, Android widget) and data sharing (app group) with the sync DB | M | Widget/watch approach | F1.4, F1.5 |

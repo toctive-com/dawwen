@@ -37,7 +37,7 @@ Epic-wide rules (apply to every feature below):
   window; `features.jumuah_block` gates the Friday Jumu'ah block.
   E5 defines no religious toggles of its own.
 - **Ramadan lite (D-040).** Ramadan lite (shifted hours, iftar/suhoor anchors, lighter plans) ships in whichever
-  milestone is live before **Ramadan 1449 (~28 Jan 2028, verify)**; full mode stays in M6. E5's share is whatever of
+  milestone is live before **Ramadan 1449 (28 Jan 2028, SPIKE-09)**; full mode stays in M6. E5's share is whatever of
   it exists in that milestone: in M1, iftar (Maghrib) and suhoor (imsak/Fajr) anchors and Ramadan prayer times
   (F5.6, T5.6-01); in M2, the planner's Ramadan work hours, iftar block and capacity factor, the Ramadan brief time,
   energy profile and close-day time. The F7.2 lite slice (season detection, `ramadan_mode`) is the switch these read;
@@ -862,17 +862,17 @@ things done.
 
 **Behavior.**
 1. **Computation** (`core/time/prayer.ts`, wraps `adhan`): method Egyptian General Authority of Survey (Fajr 19.5°,
-   Isha 17.5° (verify, SPIKE-09)), Shafi Asr, high-latitude rule irrelevant for Egypt but defaulted; returns Fajr,
+   Isha 17.5°, no extra minute at Dhuhr; SPIKE-09), Shafi Asr, high-latitude rule irrelevant for Egypt but defaulted; returns Fajr,
    Sunrise, Dhuhr, Asr, Maghrib, Isha instants for a date + location; per-date memo cache. Runs identically on device
    and server (no network).
-2. **Location — city only (D-042).** City picker with Egypt's governorate capitals (27 entries, coordinates in
-   `packages/i18n` data) plus a world-city fallback list; default Cairo (30.0444, 31.2357). Optional device location
+2. **Location — city only (D-042).** City picker with Egypt's governorate capitals and the towns far from them (27 capitals plus at
+   least Shalatin, Siwa, Farafra, Abu Simbel and Sharm El Sheikh; coordinates in `packages/i18n` data) plus a world-city fallback list; default Cairo (30.0444, 31.2357). Optional device location
    (`expo-location`, foreground only, coarse) is used **on device only** to pick the nearest city from that dataset and
    suggest a change when > 50 km away; raw device coordinates are never stored or sent. Settings store the chosen
    city: `user_settings.location_lat/lng` hold **the city's dataset coordinates** (the server needs them for
    scheduling prayer-anchored runs) and `user_settings.location_city` (02 §2.2, the single city setting) names the
-   city for display and for the brief's weather (F5.2). Prayer-time accuracy at city level is within the AC 1 tolerance for Egyptian governorates
-   (verify for large governorates in SPIKE-09).
+   city for display and for the brief's weather (F5.2). A capital alone is up to 18 min off in the large governorates
+   (SPIKE-09), hence the extra towns.
 3. **Anchors.** `AnchorSpec = {prayer, relation: 'after'|'before', offset_min}`; `anchorToInstant(date, spec)`.
    Used by: `reminders.rule='prayer_anchor'` (F4.3), `plan_entries.anchor`, `habits.anchor` (F7.3), F2.4 resolver
    for part-of-day phrases (`after_dhuhr`, `before_maghrib`, …). Default offsets: "بعد X" = X + buffer; "قبل X" =
@@ -900,7 +900,7 @@ things done.
    the Jumu'ah block. The master switch
    `religious_features_enabled=false` turns all of them off; anchors and dialect phrases ("بعد الضهر") still resolve
    using computed times, because they are time-of-day expressions.
-8. **Hijri.** `Intl` `islamic-umalqura` (verify Hermes support, SPIKE-09) for display; Ramadan season dates come from
+8. **Hijri.** `Intl` `islamic-umalqura` for display, where the device has it (SPIKE-09); Ramadan season dates come from
    F7.2 (user-confirmed).
 
 **Data.** `user_settings` (`location_city`, `location_lat`/`location_lng` = city centroid (02 §2.2),
@@ -920,8 +920,8 @@ things done.
 - Prayer features off but a habit anchored to Fajr exists: habit still fires (explicit user choice).
 
 **Acceptance criteria.**
-1. (M1) For Cairo, Alexandria and Aswan over a full year, computed times are within ±2 min of the official Egyptian
-   timetable on ≥ 99 % of days (SPIKE-09 fixture; tolerance to confirm in spike).
+1. (M1) For Cairo, Alexandria and Aswan, computed times are within ±1 min of the times printed in Egypt on the reference
+   dates of SPIKE-09, one in each season. (The official year table may not be copied.)
 2. (M1) Times compute offline on iOS, Android, web and desktop with identical results to the server for the same inputs.
 3. (M1) Given a reminder "بعد العصر" today, it fires at Asr + buffer (default 15 min) ± 1 min.
 4. (M2) Given Friday with Jumu'ah block 60 min, no task slot overlaps Dhuhr − 15 … Dhuhr + 45.
@@ -939,7 +939,7 @@ things done.
    and server logs are `location_city` and the city's centroid in `location_lat/lng` (payload-capture test, D-042).
 
 **Tests.**
-- Unit: golden comparison vs official timetable fixtures; ordering property (Fajr < Sunrise < Dhuhr < Asr < Maghrib <
+- Unit: golden comparison with the SPIKE-09 reference in several process time zones; ordering property (Fajr < Sunrise < Dhuhr < Asr < Maghrib <
   Isha); DST boundary days; anchor math; Friday/Ramadan blocks.
 - Integration: location change → reminder recompute; notify suppression window.
 - E2E: settings city change → Today chip updates (iOS/Android/web/desktop); anchored reminder fires.
@@ -955,8 +955,8 @@ was O-E5-01); location storage follows D-042 (city only).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T5.6-01 | `core/time/prayer.ts`: adhan wrapper (Egyptian method, Shafi Asr), memo cache, Ramadan iftar/imsak helpers; incorporate SPIKE-09 results | M | T5.6-11 | M1 |
-| T5.6-02 | Location (D-042): governorate/city dataset in `packages/i18n`, city picker, optional coarse device location used on device only to suggest the nearest city; store `user_settings.location_city` + city centroid in `location_lat/lng`, never device coordinates; AC 8 | S | T5.6-01 | M1 |
+| T5.6-01 | `core/time/prayer.ts`: adhan wrapper (Egyptian method with `dhuhr` adjustment 0, Shafi Asr), memo cache, Ramadan iftar/imsak helpers; incorporate SPIKE-09 results | M | T5.6-11 | M1 |
+| T5.6-02 | Location (D-042): dataset of governorate capitals and far towns in `packages/i18n`, city picker, optional coarse device location used on device only to suggest the nearest city; store `user_settings.location_city` + city centroid in `location_lat/lng`, never device coordinates; AC 8 | S | T5.6-01 | M1 |
 | T5.6-03 | `AnchorSpec` + `anchorToInstant` helpers used by reminders, plan entries, habits and the F2.4 resolver | S | T5.6-01 | M1 |
 | T5.6-04 | `prayerBlocks(date, prefs)` (single source for F5.1, E6 and E8 capacity): per-prayer buffers, Jumu'ah, iftar, optional Taraweeh, soft vs hard handling | S | T5.1-03 | M2 |
 | T5.6-05 | UI: next-prayer chip + countdown and calendar markers (gated by `features.prayer_display`), "الصلاة والمواسم" settings page (buffers, Jumu'ah minutes, post-adhan minutes, city, method, today's table; links to the F0.9 `T0.9-13` religious switches instead of duplicating them) | M | T5.6-02 | M2 |

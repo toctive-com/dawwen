@@ -354,7 +354,7 @@ error is localized on client and server, switchable at runtime, with Egyptian co
 - **Library.** ICU MessageFormat via FormatJS (`@formatjs/intl`) in `packages/i18n`, shared by `apps/mobile`,
   `apps/api`, `apps/worker` (server-rendered notifications, emails, tool previews). Hermes `Intl` gaps
   (PluralRules for Arabic's six categories, `DateTimeFormat` with `islamic-umalqura`, `numberingSystem`) are filled
-  by FormatJS polyfills loaded only when feature detection fails (verify Hermes coverage; shares SPIKE-09).
+  by FormatJS polyfills loaded only when feature detection fails (Hermes coverage still to verify on a phone, T0.7-25).
   FormatJS has no Hijri calendar: `supportsHijri()` tells whether the engine has its own, and without it the
   secondary Hijri date is not shown.
 - **Catalogs.** `packages/i18n/catalogs/{ar,en}/<namespace>.json`; namespaces per feature area. Keys are typed

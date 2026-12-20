@@ -70,8 +70,8 @@ Task counts per milestone: M0 142 · M1 322 · M2 261 · M3 175 · M4 117 · M5 
 | **M7** | Portability, compliance, public listing | F0.10 (export, import incl. Todoist/Keep/Notion importers per D-069, id-remap, deletion), F0.7 (public store listings, compliance, desktop code signing `T0.7-20` before any public desktop release, D-016), F4.6 Google OAuth verification (`T4.6-18`, D-068) |
 
 **Date-anchored increment.** **Ramadan lite** (shifted work hours, iftar/suhoor anchors, quiet windows; lighter plans
-`T7.2-26` in M2 only if F5.1 is live then; D-040) is tagged M1 in E7 but bound by its date: live on the owner's phones by 2027-12-29, before Ramadan 1449 (~28 Jan 2028,
-verify with SPIKE-09); see
+`T7.2-26` in M2 only if F5.1 is live then; D-040) is tagged M1 in E7 but bound by its date: live on the owner's phones by 2027-12-29, before Ramadan 1449 (28 Jan 2028,
+SPIKE-09); see
 [05-roadmap § Ramadan lite](05-roadmap.md#ramadan-lite-d-040). Full Ramadan mode stays in M6.
 
 ## Feature index

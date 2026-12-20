@@ -22,7 +22,7 @@ Cross-cutting rules for every feature in this epic:
   `planning_prefs.{brief_time, close_day_time, energy_profile}`, `religious_prefs.{ramadan_mode, ramadan_profile,
   prayer_buffer_min, features}`, `notify_prefs.{quiet_hours, nudge_level, long_content_channels}`, and the scalar `address_gender` (**D-101**: where set, addressed copy such as nudges and letters uses the matching grammatical form; unset → neutral). A new field is added to the group's zod schema (`v` bump, upgrade-on-read) through 02
   §2.14.3/§2.14.4, not by a migration.
-- **Hijri dates** come from `Intl.DateTimeFormat` `islamic-umalqura` (Hermes support: SPIKE-09 (verify)); any Hijri
+- **Hijri dates** come from the Umm al-Qura month table in `core/calendar/hijri.ts` (SPIKE-09; `Intl` only displays them); any Hijri
   event that drives behavior (Ramadan, Eid) is **computed, then confirmed by the user** because the official Egyptian
   sighting may differ by a day (02-architecture §2.7).
 - **Numbers never come from the LLM**: generative outputs reference metric keys rendered by code (T6.1-08).
@@ -269,8 +269,8 @@ automatically reshapes work hours, energy, anchors, capacity and nudges during R
 
 *Ramadan mode*
 
-**Ramadan lite (D-040).** A subset ships in whichever milestone is live before **Ramadan 1449 (~28 Jan 2028,
-verify)**: confirmed dates (6), activation (7), **shifted hours** (Ramadan work hours and brief/close times),
+**Ramadan lite (D-040).** A subset ships in whichever milestone is live before **Ramadan 1449 (28 Jan 2028,
+SPIKE-09)**: confirmed dates (6), activation (7), **shifted hours** (Ramadan work hours and brief/close times),
 **iftar/suhoor (and taraweeh) anchors** with their notification quiet windows, the Ramadan date phrases of F2.4, and
 **lighter plans** (the capacity factor applied to the planner's available minutes plus the quiet-window validator)
 **if F5.1 is live in that build**; otherwise lighter plans arrive with F5.1. Everything else in this section
@@ -342,7 +342,9 @@ holiday rows under the system tenant), `user_settings`
   `scheduled_runs`; plans already generated for the shifted day are regenerated as `draft` (never overwriting a
   committed plan without confirmation).
 - DST: Egypt's DST period and Ramadan can overlap (verify current DST rules); anchors are computed from instants.
-- Hermes lacks `islamic-umalqura` (SPIKE-09): fallback library computes the same dates; parity test.
+- Hermes may lack `islamic-umalqura`: the month table in `core` does not need it; only the displayed Hijri date is missing.
+- The moon sets less than 30 min after the sun in Cairo on the evening before the computed date: the table marks it, and the
+  confirmation offers the next day first (SPIKE-09; expected for Eid al-Fitr 1449).
 - Season edited after kickoff (start moved): goals' periods move; budgets re-prorated; warn if goals fall outside.
 - No location set: default Cairo (30.0444, 31.2357) with a banner prompting to set location.
 - Non-Muslim users / owner disables: master switch off, `features.ramadan_mode=false` or `ramadan_mode='off'`
@@ -407,7 +409,7 @@ live; F5.1 is needed only by T7.2-26.
 - **Ramadan lite (D-040)** — T7.2-01, -02, -03, -04, -05, -07, -21, -22, -23, -24, -25 carry milestone **M1** in
   the task table; T7.2-26 (lighter plans) carries F5.1's milestone, **M2**. The binding constraint is the date, not
   the milestone: the slice must be **live on the owner's iPhone and Android by 2027-12-29** (D − 30 of Ramadan 1449
-  ≈ 2028-01-28, verify) so the confirmation prompt fires. No calendar dates are forecast before M0 exits (D-011,
+  = 2028-01-28, SPIKE-09) so the confirmation prompt fires. No calendar dates are forecast before M0 exits (D-011,
   D-012): the slice ships in the build live on 2027-12-29 per the post-M0 re-forecast (05 §Ramadan lite), which is
   an M1 build unless M2 is live by then.
 - **Readiness review, 2027-11-15** (a 05-roadmap checkpoint; run by the owner with the forecasting agent, ~6 weeks
@@ -418,7 +420,7 @@ live; F5.1 is needed only by T7.2-26.
   recommendation, blocks T7.2-25) for the owner; it is not resolved here. Every earlier forecast also checks the date.
 - **M3** — season CRUD and planner (T7.2-12), needed by F7.1 season goals; F6.2 capacity consumes the M1 days-off
   resolver (T7.2-02) and holiday list (T7.2-21).
-- D-040 targets Ramadan 1449; Ramadan 1448 (~8 Feb 2027, verify) precedes any owner-facing build, so no Ramadan
+- D-040 targets Ramadan 1449; Ramadan 1448 (8 Feb 2027) precedes any owner-facing build, so no Ramadan
   behavior is planned for it.
 
 **Open questions.** None. Ramadan timing decided by D-040; religious features by D-038; holiday source by D-041.
@@ -428,7 +430,7 @@ live; F5.1 is needed only by T7.2-26.
 |---|---|---|---|---|
 | T7.2-01 | Migration: `calendar_overrides` table (RLS variant `system_readable`, sync stream), `seasons` CHECK/status/review_id (kinds/status enums already from T0.5-17). Settings: **extend the `religious_prefs` zod schema** (`core/settings/religious_prefs.ts`) with the full `ramadan_profile` field set, defaults and validation (`v` bump + upgrade-on-read if the M0 shape from T0.5-17 differs); `features` flags per D-038; no `user_settings` column migration (master switch from T0.4-02, seeded on for the owner). Moved M3 → M1 for Ramadan lite (D-040); still to update to M1 elsewhere: 02 §2.7 "Until T7.2-01 lands (M3)", the 02 §2.14.3 register row, 04 forward-reference rows (F6.2/F7.1), E2 header/F2.4 Milestone/T2.4-05 stub end date, E8 and E9 dependency notes | M | T0.5-04, T0.4-02, T0.5-17 | M1 |
 | T7.2-02 | `core/calendar/daysOff.ts`: pure workdays/days-off resolver over `work_days` (D-097; default all 7) + `calendar_overrides` (computed, curated, owner-confirmed rows; `user` rows win); used by F2.4 R21 "بعد الإجازة", the `postponeItem` holiday skip (T5.3-01) and later F6.2 capacity and E8/E9. Moved M3 → M1 (Ramadan lite, D-041); depends on the F2.4 rollover/week helpers (T2.4-02), not on `period.ts` (T6.1-02 now consumes it) | S | T7.2-01, T2.4-02 | M1 |
-| T7.2-03 | Extend `core/calendar/hijri.ts` (built once by T2.4-05 in M1, C-5): Ramadan/Eid table for N years via `Intl` `islamic-umalqura` + fallback library; parity tests (SPIKE-09 result) (lite) | S | T7.2-01, T2.4-05, T5.6-11 | M1 |
+| T7.2-03 | Extend `core/calendar/hijri.ts` (built once by T2.4-05 in M1, C-5): Ramadan/Eid dates for N years from its month table, with the mark for a probable day later; parity tests with Node's ICU (SPIKE-09 result) (lite) | S | T7.2-01, T2.4-05, T5.6-11 | M1 |
 | T7.2-04 | Worker job `calendar.hijri.seed`: create/refresh `computed` rows for current + next Hijri year; ±1-day shift command propagating to `scheduled_runs` and (when F5.1 exists) draft plans (lite) | M | T7.2-03 | M1 |
 | T7.2-05 | `ramadan_confirm` prompts (D − 30, 29 Sha'ban evening) via F4.3 notifications + local-notification fallback; moves onto the F3.7 nudge rule when F3.7 is live (lite) | S | T7.2-04, T4.3-05, T4.3-07 | M1 |
 | T7.2-06 | Full-mode extension of `core/ramadan/profile.ts` (T7.2-22): energy profile switch, per-workspace hours, last-ten factor, F6.2 capacity factor | M | T7.2-22, F5.5 | M6 |
@@ -1005,7 +1007,7 @@ All E7 questions were answered by the owner on 2026-12-18; none are open.
 
 | Former ID | Decision | Applied in |
 |---|---|---|
-| O-E7-01 (Ramadan timing) | **D-040**: Ramadan lite ships in whichever milestone is live before Ramadan 1449 (~28 Jan 2028, verify); full mode M6 | F7.2 "Ramadan lite", Milestone (readiness review 2027-11-15), AC 4/10–12, T7.2-01/02/03/04/05/07/21–26 |
+| O-E7-01 (Ramadan timing) | **D-040**: Ramadan lite ships in whichever milestone is live before Ramadan 1449 (28 Jan 2028, SPIKE-09); full mode M6 | F7.2 "Ramadan lite", Milestone (readiness review 2027-11-15), AC 4/10–12, T7.2-01/02/03/04/05/07/21–26 |
 | O-E7-02 (religious features) | **D-038**: one onboarding choice, on for the owner, editable per feature (`religious_prefs.features`) | Header, F7.2, F7.3, F7.6; E6 F6.2/F6.4 |
 | O-E7-03 (future-letter audio) | **D-046**: kept until delivery + 1 year unless pinned | F7.5 Behavior 8, AC 5, T7.5-01, T7.5-07 |
 | O-E7-04 (sharing Wrapped) | **D-049**: images rendered on device, shared via the OS share sheet; nothing through Dawwen's servers | F7.6 Behavior 6, AC 8, T7.6-11/12 |
