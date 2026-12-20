@@ -21,7 +21,7 @@ export interface Uploadable {
   v: number;
   /** The older versions that the server still upgrades. */
   upgrades: number[];
-  /** What a device sends, as JSON Schema. Refinements of zod are not in it. */
+  /** What a device sends, as JSON Schema. Not in it: `refine`, `coerce`, `catch` and what follows a `transform`. */
   args: Schema;
 }
 export type Uploadables = Readonly<Record<string, Uploadable>>;

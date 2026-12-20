@@ -44,7 +44,8 @@ with `main`, and fails when the command refuses something that it accepted befor
 1. Give the command the next `v`, also in `offline-inventory.ts`, and a step in `upcast` from the old version.
 2. Add an example of the old version to `commands/old-uploads.ts`.
 
-CI does not see a `refine()` that got stricter: give that a new `v` too. To remove a command or an old version when no
+CI sees only what JSON Schema can say. It does not see a change of `refine()`, `custom()`, `coerce`, `catch()`, `stringbool()`
+or of what follows a `transform()`. When one of these refuses more than before, give the command a new `v` too. To remove a command or an old version when no
 supported app sends it any more, use the label `contract` ([Development setup](dev-setup.md), "Remove something from the
 schema").
 
