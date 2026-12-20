@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The tables of the database on a device. Every table also has an `id`.
-import type { CommandEnvelope, LocalChange } from '@dawwen/core';
+import type { CommandEnvelope, LocalChange, RejectedCommand } from '@dawwen/core';
 import { SYNCED_TABLES } from './synced-tables.gen.js';
 
 export type ColumnType = 'text' | 'integer' | 'real';
@@ -36,4 +36,10 @@ export const LOCAL_TABLES = {
     after: 'text',
     at: 'text',
   } satisfies ColumnsOf<LocalChange>,
+  local_rejected_commands: {
+    ...UPLOAD_TABLES.client_commands,
+    code: 'text',
+    rejected_at: 'text',
+    rejected_build: 'text',
+  } satisfies ColumnsOf<RejectedCommand>,
 } as const;
