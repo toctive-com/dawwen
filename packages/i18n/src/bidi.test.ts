@@ -13,6 +13,7 @@ test.each([
   ['📞 «Ahmed»', 'ltr'],
   ['- [ ] اتصل', 'rtl'],
   ['שלום', 'rtl'],
+  ['ـــ abc', 'rtl'],
   ['été', 'ltr'],
   ['\u200Fabc', 'rtl'],
   ['\u061C1', 'rtl'],
@@ -39,5 +40,8 @@ test('a value is wrapped, and cannot get out', () => {
   expect(isolate('')).toBe('');
   expect(isolate(`a${PDI}b`)).toBe(`${FSI}ab${PDI}`);
   expect(isolate(`a${RLI}b`)).toBe(`${FSI}a${RLI}b${PDI}${PDI}`);
+  // A new line ends the part, so each line has its own.
+  expect(isolate('a\r\n\nb')).toBe(`${FSI}a${PDI}\r\n\n${FSI}b${PDI}`);
+  expect(isolate(`${RLI}a\u2029`)).toBe(`${FSI}${RLI}a${PDI}${PDI}\u2029`);
   expect(isolate(isolate('a'))).toBe(`${FSI}${FSI}a${PDI}${PDI}`);
 });

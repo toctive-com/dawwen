@@ -55,15 +55,15 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | The direction of the interface | `useDirection()`. Never `I18nManager`: it has the one of the phone |
 | `textAlign` for a text of the interface | `sideOf('start', direction)` |
 | A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
-| A text of the user, or the placeholder of an input | `contentStyle(text, fallback)`: it starts where its own language starts |
+| A text of the user, or the placeholder of an input | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
 | An icon | `mirrorStyle(name, direction)` |
 | A horizontal list | `key={direction}`, or it stays at the wrong end after a change |
 
 **Texts of the user.** The first letter decides, so "عندي meeting" goes from right to left and "Meeting مع حسن" from left to right.
-Digits and signs do not count. A text without letters takes the `fallback`: the language of the item, or else the interface.
+Digits and signs do not count. A text with several lines has one direction. A text without letters takes the `fallback`: the language of the item, or else the interface.
 
-**Values in a sentence.** Without `isolate()`, "مع Ahmed 3:30" can show the time on the wrong side of the name. Wrap every value that
+**Values in a sentence.** Without `isolate()`, "مع Ahmed 3:30" is one English part after "مع", so a reader from the right meets the time before the name. Wrap every value that
 goes into a message. It also keeps `+20 10 1234` in its order.
 
 **Icons.** Those that point along the line turn around: arrows, chevrons, undo, reply, send, indentation. The list is

@@ -38,10 +38,15 @@ test.each([
   }
 });
 
+test('a style outside StyleSheet is known by its position', () => {
+  expect(lint("const a = { position: 'absolute', left: 0 };")).toHaveLength(1);
+});
+
 test.each([
   "{ textAlign: 'left' }",
   "{ textAlign: rtl ? 'right' : 'center' }",
   "{ textAlign: 'right' as const }",
+  "{ textAlign: rtl && 'right' }",
 ])('%s stays on the same side', (style) => {
   expect(lint(`const a = ${style};`)).toEqual([expect.stringContaining('sideOf()')]);
 });
@@ -53,6 +58,9 @@ test.each([
   'const a = { paddingStart: insets.left };',
   'const a = { [left]: 1, marginLeftover: 1, copyright: 1 };',
   'interface Box { left: number }',
+  '<Button hitSlop={{ left: 8, right: 8 }} />',
+  'list.scrollTo({ left: 0 });',
+  'const box = { left, right, ...rest, 1: 2 };',
 ])('fine: %s', (code) => {
   expect(lint(code)).toEqual([]);
 });

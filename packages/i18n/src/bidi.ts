@@ -4,15 +4,17 @@
 export type Direction = 'rtl' | 'ltr';
 
 const LETTER = /\p{L}/u;
-const RTL_LETTER =
-  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+/** Extensions: the stretched line of «ـــ» belongs to several scripts. */
+const RTL_LETTER = /[\p{scx=Arabic}\p{scx=Hebrew}\p{scx=Syriac}\p{scx=Thaana}\p{scx=Nko}]/u;
 const LRM = '\u200E';
 const RTL_MARKS = new Set(['\u200F', '\u061C']);
 /** LRI, RLI and FSI start a part that is ordered for itself, and PDI ends it. */
 const FSI = '\u2068';
 const PDI = '\u2069';
 const STARTS = new Set(['\u2066', '\u2067', FSI]);
-const NEW_PARAGRAPH = /[\n\r\u0085\u2029]/;
+/** They end every part that is still open. */
+// eslint-disable-next-line no-control-regex -- Unicode counts these control characters as ends of a paragraph.
+const NEW_PARAGRAPH = /([\n\r\u001C-\u001E\u0085\u2029]+)/;
 
 /**
  * The direction of a text of the user, which is not always that of the interface: the one of its first letter.
@@ -40,10 +42,16 @@ export function directionOfText<F extends Direction | undefined>(
  * from left to right, so `+20 10 1234` stays as it is in Arabic. `3:30 م` goes from right to left, as it should.
  */
 export function isolate(text: string): string {
-  if (text === '') return '';
+  return text
+    .split(NEW_PARAGRAPH)
+    .map((part) => (part === '' || NEW_PARAGRAPH.test(part) ? part : isolateParagraph(part)))
+    .join('');
+}
+
+/** A name with a single PDI would end our part, and one with a single start would swallow the rest of the sentence. */
+function isolateParagraph(text: string): string {
   let open = 0;
   let balanced = '';
-  // A name with a single PDI would end our part, and one with a single start would swallow the rest of the sentence.
   for (const char of text) {
     if (STARTS.has(char)) open += 1;
     else if (char === PDI) {

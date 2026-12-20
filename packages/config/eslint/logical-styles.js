@@ -14,6 +14,20 @@ function logicalName(name) {
 }
 
 /**
+ * "left" and "right" are also parts of rectangles, scroll positions and `hitSlop`.
+ *
+ * @param {any} object
+ */
+function isStyle(object) {
+  if (object.properties.some((/** @type {any} */ { key }) => key?.name === 'position')) return true;
+  for (let node = object.parent; node; node = node.parent) {
+    if (node.type === 'JSXAttribute') return /style$/i.test(node.name.name);
+    if (node.type === 'CallExpression') return node.callee.object?.name === 'StyleSheet';
+  }
+  return false;
+}
+
+/**
  * Styles must turn around in Arabic, so they say start and end instead of left and right.
  *
  * @type {import('eslint').Rule.RuleModule}
@@ -36,7 +50,8 @@ export const logicalStyles = {
         const physical = node.computed ? undefined : (node.key.name ?? node.key.value);
         if (typeof physical !== 'string') return;
         const logical = logicalName(physical);
-        if (logical)
+        const isShort = physical === 'left' || physical === 'right';
+        if (logical && (!isShort || isStyle(node.parent)))
           context.report({ node: node.key, messageId: 'name', data: { logical, physical } });
         if (physical === 'textAlign') checkAlign(node.value);
       },
@@ -47,7 +62,9 @@ export const logicalStyles = {
       if (value.type === 'ConditionalExpression') {
         checkAlign(value.consequent);
         checkAlign(value.alternate);
-      } else if (value.type === 'TSAsExpression') checkAlign(value.expression);
+      } else if (value.type === 'LogicalExpression') checkAlign(value.right);
+      else if (/^TS(As|Satisfies|NonNull)Expression$/.test(value.type))
+        checkAlign(value.expression);
       else if (value.value === 'left' || value.value === 'right') {
         context.report({ node: value, messageId: 'align' });
       }

@@ -36,7 +36,7 @@ test('start and end change their side, and so do movements', () => {
   expect([towardsEnd('ltr'), towardsEnd('rtl')]).toEqual([1, -1]);
 });
 
-test('[F0.2-AC2] an English title in the Arabic interface starts on the left', () => {
+test('a text of the user starts where its own language starts', () => {
   expect(contentStyle('Call the supplier about invoice 1500', 'rtl')).toEqual({
     writingDirection: 'ltr',
     textAlign: 'left',
@@ -48,7 +48,7 @@ test('[F0.2-AC2] an English title in the Arabic interface starts on the left', (
   expect(contentStyle('1500', 'rtl')).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
 });
 
-test('a value inside a sentence keeps its own order', () => {
+test('a value inside a sentence is isolated', () => {
   const html = renderToStaticMarkup(
     <p>
       اجتماع مع <Bidi>Ahmed</Bidi>
@@ -64,7 +64,16 @@ test('icons that point along the line turn around in Arabic, and no others', () 
   }
   for (const icon of [
     ...['play', 'pause', 'skip-forward', 'rewind', 'audio-lines', 'mic', 'clock', 'history'],
-    ...['check', 'list-checks', 'list-ordered', 'search', 'arrow-up', 'github', 'rotate-ccw'],
+    ...[
+      'check',
+      'list',
+      'list-checks',
+      'list-ordered',
+      'search',
+      'arrow-up',
+      'github',
+      'rotate-ccw',
+    ],
   ]) {
     expect(mirrorStyle(icon, 'rtl')).toBeUndefined();
   }

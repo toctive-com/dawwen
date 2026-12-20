@@ -67,10 +67,7 @@ export function dawwen({ rootDir }) {
     },
     {
       files: ['apps/mobile/{app,src}/**/*.{ts,tsx}', 'packages/ui/src/**/*.{ts,tsx}'],
-      ignores: ['**/*.test.{ts,tsx}'],
-      plugins: { dawwen: plugin },
       rules: {
-        'dawwen/logical-styles': 'error',
         'no-restricted-imports': [
           'error',
           {
@@ -81,6 +78,12 @@ export function dawwen({ rootDir }) {
           },
         ],
       },
+    },
+    {
+      files: ['apps/mobile/{app,src}/**/*.{ts,tsx}', 'packages/ui/src/**/*.{ts,tsx}'],
+      ignores: ['**/*.test.{ts,tsx}'],
+      plugins: { dawwen: plugin },
+      rules: { 'dawwen/logical-styles': 'error' },
     },
     {
       files: ['apps/mobile/{app,src}/**/*.tsx', 'packages/ui/src/**/*.tsx'],

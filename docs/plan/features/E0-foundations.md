@@ -195,8 +195,8 @@ desktop.
   `apps/mobile` (escape hatch with a comment for physical cases such as audio scrubbers).
 - **Content direction is independent of UI direction.** User content (`items.title/body`, transcripts, people
   names) sets `writingDirection` and alignment from the content's first strong character (Unicode bidi P2/P3),
-  falling back to `items.lang`. Mixed runs ("عندي meeting مع الـ supplier") are wrapped with FSI/PDI isolates by the
-  `<Bidi>` component; numbers, phone numbers (`+20 10…`), times and amounts are isolated LTR runs.
+  falling back to `items.lang`. Values inside a sentence (names, titles, times, amounts, phone numbers) are wrapped in FSI…PDI by the `<Bidi>` component or `isolate()`
+  of `packages/i18n`: without letters they go from left to right (`+20 10…`), and `3:30 م` from right to left.
 - **Icon mirroring.** A table in `packages/ui/icons/mirror.ts`: directional icons mirror (back/forward, chevrons,
   undo/redo arrows, reply, list indent, "send"); non-directional never mirror (play/pause, check, clock, mic,
   search, media timeline, brand logos). Progress bars and sliders fill from the start edge, except media/audio
