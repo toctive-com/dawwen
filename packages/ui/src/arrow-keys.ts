@@ -11,6 +11,9 @@ interface Entry {
 }
 interface KeyEvent {
   key: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
   preventDefault: () => void;
   target: unknown;
   currentTarget: { querySelectorAll: (selector: string) => Iterable<Entry> };
@@ -27,6 +30,7 @@ export function arrowKeys(
   const back = role === 'menuitem' ? 'ArrowUp' : direction === 'ltr' ? 'ArrowLeft' : 'ArrowRight';
   return {
     onKeyDown: (event: KeyEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser goes back with Alt and an arrow
       const entries = [
         ...event.currentTarget.querySelectorAll(`[role="${role}"]:not([aria-disabled="true"])`),
       ];

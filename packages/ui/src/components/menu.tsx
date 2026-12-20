@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type ComponentRef, use, useEffect, useRef, useState } from 'react';
 import {
+  Dimensions,
   Platform,
   Pressable,
   ScrollView,
@@ -70,18 +71,20 @@ export function Menu({ label, icon = 'ellipsis', items, testID }: MenuProps) {
   });
 
   return (
-    <View ref={button} collapsable={false} style={styles.button} testID={testID}>
-      <IconButton
-        icon={icon}
-        label={label}
-        opens={isOpen}
-        onPress={() => {
-          button.current?.measureInWindow((x, y, width, height) => {
-            setPlace({ x, y, width, height });
-            setOpen(true);
-          });
-        }}
-      />
+    <View testID={testID}>
+      <View ref={button} collapsable={false} style={styles.button}>
+        <IconButton
+          icon={icon}
+          label={label}
+          opens={isOpen}
+          onPress={() => {
+            button.current?.measureInWindow((x, y, width, height) => {
+              setPlace({ x, y, width, height });
+              setOpen(true);
+            });
+          }}
+        />
+      </View>
       <Window
         isOpen={isOpen}
         onClose={close}
@@ -95,6 +98,7 @@ export function Menu({ label, icon = 'ellipsis', items, testID }: MenuProps) {
             place={place}
             items={items}
             label={label}
+            onClose={close}
             onChoose={(action) => {
               close();
               if (Platform.OS === 'android') action();
@@ -111,17 +115,27 @@ function List({
   place,
   items,
   label,
+  onClose,
   onChoose,
 }: {
   place: Place;
   items: readonly MenuItem[];
   label: string;
+  onClose: () => void;
   onChoose: (action: () => void) => void;
 }) {
   const { colors } = useTheme();
   const direction = useDirection();
   const window = useWindowDimensions();
   const insets = use(SafeAreaInsetsContext) ?? { top: 0, bottom: 0 };
+
+  // The button moves when the phone turns or the window changes its size.
+  useEffect(() => {
+    const listener = Dimensions.addEventListener('change', onClose);
+    return () => {
+      listener.remove();
+    };
+  });
 
   // It opens towards the side with more space, so it does not need to know its own size.
   const isBelow = place.y + place.height / 2 < window.height / 2;

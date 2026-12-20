@@ -42,7 +42,7 @@ export function ProgressRing({
       style={[styles.box, { width: size, height: size }]}
     >
       <Svg width={size} height={size} style={styles.ring}>
-        <Circle {...ring} stroke={colors.border} />
+        <Circle {...ring} stroke={colors.control} strokeWidth={width / 3} />
         {part > 0 && (
           <Circle
             {...ring}

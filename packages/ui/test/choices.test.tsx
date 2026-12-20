@@ -71,6 +71,7 @@ test.each([
   key('End');
   expect(chosen()).toBe('Month');
   key('a');
+  fireEvent.keyDown(document.activeElement!, { key: 'Home', altKey: true });
   expect(chosen()).toBe('Month');
 });
 
@@ -90,6 +91,7 @@ test('a tab names the part of the page that it shows', () => {
   show(<Page />);
   expect(screen.getByRole('tablist', { name: 'الملاحظة' })).toBeDefined();
   expect(screen.getByRole('tabpanel', { name: 'التفاصيل' }).textContent).toBe('a');
+  expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([0, -1]);
   screen.getByRole('tab', { name: 'التفاصيل' }).focus();
   key('ArrowLeft');
   expect(screen.getByRole('tab', { selected: true }).textContent).toBe('السجل');
@@ -131,6 +133,8 @@ test('a menu runs an action and goes away', async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
   expect(button.getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByRole('menu')).toBeNull();
+  await new Promise((done) => setTimeout(done, 700));
+  expect(onPress).toHaveBeenCalledTimes(1); // and not again by the timer
 });
 
 test('the button has the focus again before an action opens something', async () => {
@@ -176,6 +180,15 @@ test.each([
   expect({ right: set(right), left: set(left), top: set(top), bottom: set(bottom) }).toEqual(
     expected,
   );
+});
+
+test('a menu closes when the window changes its size', async () => {
+  putButtonAt(10, 10);
+  show(<Menu label="أكتر" items={items()} />);
+  await openMenu();
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(600);
+  fireEvent(window, new Event('resize'));
+  expect(screen.queryByRole('menu')).toBeNull();
 });
 
 test('every priority and status says what it is and has a shape of its own', () => {
@@ -226,7 +239,11 @@ test.each([
   show(<ProgressRing value={value} label="خلصت" />);
   const ring = screen.getByRole('progressbar', { name: 'خلصت' });
   expect(ring.getAttribute('aria-valuenow')).toBe(percent);
-  expect(ring.querySelectorAll('circle')).toHaveLength(percent === '0' ? 1 : 2);
+  const [, done] = ring.querySelectorAll('circle');
+  const [drawn, whole] = (done?.getAttribute('stroke-dasharray') ?? '0,1')
+    .split(/[ ,]+/)
+    .map(Number);
+  expect(Math.round((drawn! / whole!) * 100)).toBe(Number(percent));
 });
 
 test('a business shows its name, and can be a button', () => {
