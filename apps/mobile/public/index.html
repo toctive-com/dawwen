@@ -23,6 +23,11 @@
         overflow: hidden;
         background: var(--color-background);
       }
+      /* The ring of the keyboard. :where() lets a component move it inside, where something cuts it off. */
+      :where(:focus-visible) {
+        outline: 3px solid var(--color-focus);
+        outline-offset: 1px;
+      }
       #root {
         display: flex;
         height: 100%;

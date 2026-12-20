@@ -3,6 +3,7 @@ import { type ReactNode, useId } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { arrowKeys, tabStop } from '../arrow-keys.js';
 import { useDirection } from '../direction.js';
+import { FOCUS_INSIDE } from '../focus.js';
 import { useAccent, useTheme } from '../theme.js';
 import { SPACING } from '../tokens.js';
 import { Text } from './text.js';
@@ -92,6 +93,7 @@ const styles = StyleSheet.create({
   bar: { flexGrow: 0, flexShrink: 0, borderBottomWidth: 1 },
   tabs: { flexDirection: 'row' },
   tab: {
+    ...FOCUS_INSIDE,
     minHeight: 48,
     minWidth: 48,
     alignItems: 'center',

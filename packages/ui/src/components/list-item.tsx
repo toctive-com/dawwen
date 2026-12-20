@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type ComponentType, lazy, type ReactNode, Suspense, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { FOCUS_INSIDE } from '../focus.js';
 import { useTheme } from '../theme.js';
 import { SPACING } from '../tokens.js';
 import type { SwipeAction, SwipeProps } from './swipe-action.js';
@@ -118,6 +119,7 @@ function Row({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   main: {
+    ...FOCUS_INSIDE,
     flex: 1,
     minHeight: 56,
     flexDirection: 'row',

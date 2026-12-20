@@ -12,6 +12,7 @@ import {
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { arrowKeys } from '../arrow-keys.js';
 import { useDirection } from '../direction.js';
+import { FOCUS_INSIDE } from '../focus.js';
 import { Icon, type IconName } from '../icons/icon.js';
 import { useTheme } from '../theme.js';
 import { ELEVATION, RADII, SPACING } from '../tokens.js';
@@ -202,6 +203,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   item: {
+    ...FOCUS_INSIDE,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
