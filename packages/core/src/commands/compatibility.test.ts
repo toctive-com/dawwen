@@ -3,13 +3,17 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import {
   type AnyCommand,
+  checkOldUploads,
   type CommandEnvelope,
+  COMMANDS,
   defineCommand,
   type ErrorCode,
   isKeptRejection,
   isTooOld,
   type Json,
   keepRejected,
+  OLD_UPLOADS,
+  type OldUpload,
   parseArgs,
   type RejectedCommand,
   replayRejected,
@@ -83,6 +87,23 @@ describe('[F0.5-AC12] commands of older apps', () => {
   test('the oldest versions can go', () => {
     expect(() => defineCommand({ ...base, upcast: { 2: upcast[2] } })).not.toThrow();
   });
+});
+
+test('[F0.7-AC18] every older version has an example that still works', () => {
+  expect(checkOldUploads(COMMANDS, OLD_UPLOADS)).toEqual([]);
+  const becomes = { id: 'n1', title: 'لبن', tags: [] };
+  const first = { name: 'notes.add', v: 1, args: { id: 'n1', text: 'لبن' }, becomes };
+  const second = { name: 'notes.add', v: 2, args: { id: 'n1', title: 'لبن' }, becomes };
+  const check = (...uploads: OldUpload[]) => checkOldUploads([addNote], uploads);
+  expect(check(first, second)).toEqual([]);
+  expect(check(first)).toEqual(['notes.add: version 2 has no example in OLD_UPLOADS']);
+  expect(check(first, { ...second, becomes: {} })).toEqual([
+    'notes.add: the example of version 2 becomes something else',
+  ]);
+  expect(check(first, { ...second, args: { id: 5 } })[0]).toMatch(
+    /version 2 is refused: E_INVALID/,
+  );
+  expect(check(first, second, { ...first, v: 0 })[0]).toMatch(/version 0 is refused: E_UNKNOWN/);
 });
 
 test.each([

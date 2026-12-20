@@ -3,7 +3,9 @@ import { setFlag } from '../settings/flags.js';
 import { updateSettings } from '../settings/update.js';
 import type { AnyCommand, Touches } from './define.js';
 import { CommandError } from './errors.js';
+import { isSame, parseArgs } from './execute.js';
 import type { OfflineCommand } from './offline-inventory.js';
+import type { OldUpload } from './old-uploads.js';
 import type { Json } from './repo.js';
 
 /** Every command of the product. */
@@ -52,6 +54,30 @@ function keysOf(args: unknown): string[] {
   if (typeof args !== 'object' || args === null) return [];
   const { patch } = args as { patch?: unknown };
   return [args, typeof patch === 'object' && patch !== null ? patch : {}].flatMap(Object.keys);
+}
+
+/** The problems between the older versions of the commands and their examples. */
+export function checkOldUploads(
+  commands: readonly AnyCommand[],
+  uploads: readonly OldUpload[],
+): string[] {
+  const missing = commands.flatMap(({ name, upcast = {} }) =>
+    Object.keys(upcast)
+      .filter((v) => !uploads.some((upload) => upload.name === name && upload.v === Number(v)))
+      .map((v) => `${name}: version ${v} has no example in OLD_UPLOADS`),
+  );
+  const failing = uploads.flatMap((upload) => {
+    const what = `${upload.name}: the example of version ${upload.v}`;
+    try {
+      const { command, args } = resolveUpload(upload, {}, commands);
+      parseArgs(command, args);
+      return isSame(args, upload.becomes) ? [] : [`${what} becomes something else`];
+    } catch (error) {
+      if (error instanceof CommandError) return [`${what} is refused: ${error.message}`];
+      throw error;
+    }
+  });
+  return [...missing, ...failing];
 }
 
 /** The problems between the commands, the offline list and the plan. `milestoneOf` reads the plan. */
