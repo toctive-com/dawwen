@@ -89,9 +89,18 @@ about the font, the theme and the direction. Open `/dev/components` in a develop
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |
 | `useToast()` | `show()` a short message. See below |
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
+| `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |
+| `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
+| `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
+| `WorkspacePill` | Which business something belongs to. It always has the icon and the name |
+| `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
+| `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
 | `Icon` | Screen readers skip it, so say its meaning in words next to it |
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
+
+**The keyboard.** Tab reaches `Tabs` and `SegmentedControl` once, and the arrows, Home and End move inside them. Left and right follow what
+the eye sees. In a `Menu`, up and down do it.
 
 **Toasts.** One at a time, and a newer one replaces it. It stays for 8 seconds, waits while somebody points at it, touches it or uses the
 keyboard in it, and then starts again. With VoiceOver or TalkBack it stays until it is closed or the page changes. Browsers do not

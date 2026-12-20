@@ -81,6 +81,21 @@ export const workspaceIconSchema = z.enum([
 ]);
 export type WorkspaceIcon = z.infer<typeof workspaceIconSchema>;
 
+/** Tasks and follow-ups only (§2.3). `inbox` means that nobody has sorted it yet. */
+export const itemStatusSchema = z.enum([
+  'inbox',
+  'todo',
+  'in_progress',
+  'waiting',
+  'done',
+  'cancelled',
+  'someday',
+]);
+export type ItemStatus = z.infer<typeof itemStatusSchema>;
+/** 1 is the most important. */
+export const itemPrioritySchema = z.literal([1, 2, 3, 4]);
+export type ItemPriority = z.infer<typeof itemPrioritySchema>;
+
 /** Who caused a group of changes (§2.9). Set by the server. */
 export const actionSourceSchema = z.enum(['ui', 'agent', 'pipeline', 'whatsapp', 'system']);
 

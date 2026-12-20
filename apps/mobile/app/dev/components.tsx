@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Shows the components in both directions. Open /dev/components in a development build; see docs/design-system.md.
-import { workspaceIconSchema } from '@dawwen/core';
+import { itemPrioritySchema, itemStatusSchema, workspaceIconSchema } from '@dawwen/core';
 import type { Direction } from '@dawwen/i18n';
 import {
   Avatar,
@@ -17,6 +17,13 @@ import {
   INTERFACE_ICONS,
   type InterfaceIcon,
   ListItem,
+  Menu,
+  PriorityIcon,
+  ProgressRing,
+  SegmentedControl,
+  StatusIcon,
+  Tabs,
+  WorkspacePill,
   Sheet,
   Skeleton,
   SPACING,
@@ -57,6 +64,14 @@ const SAMPLE = {
     note: 'ملاحظة',
     email: 'الإيميل',
     error: 'الإيميل ناقص @',
+    view: 'العرض',
+    day: 'اليوم',
+    week: 'الأسبوع',
+    month: 'الشهر',
+    note1: 'التفاصيل',
+    history: 'السجل',
+    progress: 'خلصت النهارده',
+    priorities: ['عاجل جداً', 'مهم', 'عادي', 'منخفض'],
   },
   ltr: {
     heading: 'Components',
@@ -85,6 +100,14 @@ const SAMPLE = {
     note: 'Note',
     email: 'Email',
     error: 'The email has no @',
+    view: 'View',
+    day: 'Day',
+    week: 'Week',
+    month: 'Month',
+    note1: 'Details',
+    history: 'History',
+    progress: 'Done today',
+    priorities: ['Urgent', 'High', 'Normal', 'Low'],
   },
 };
 const TAG = 'suppliers';
@@ -160,6 +183,7 @@ function Components({ direction }: { direction: Direction }) {
           onChangeText={setEmail}
         />
         <Parts direction={direction} />
+        <Choices direction={direction} />
         <View style={styles.row}>
           {(Object.keys(INTERFACE_ICONS) as InterfaceIcon[]).map((icon) => (
             <Icon key={icon} name={icon} />
@@ -300,9 +324,104 @@ function Parts({ direction }: { direction: Direction }) {
   );
 }
 
+function Choices({ direction }: { direction: Direction }) {
+  const texts = SAMPLE[direction];
+  const toast = useToast();
+  const [view, setView] = useState<'day' | 'week' | 'month'>('day');
+  const [tab, setTab] = useState<'details' | 'history'>('details');
+  const [isAsking, setAsking] = useState(false);
+  const close = () => {
+    setAsking(false);
+  };
+  const menu = (
+    <Menu
+      label={texts.more}
+      items={[
+        {
+          label: texts.done,
+          icon: 'check',
+          onPress: () => {
+            toast.show({ message: texts.done, tone: 'success' });
+          },
+        },
+        { label: texts.back, icon: 'undo-2', isDisabled: true, onPress: nothing },
+        {
+          label: texts.remove,
+          icon: 'trash-2',
+          isDanger: true,
+          onPress: () => {
+            setAsking(true);
+          },
+        },
+      ]}
+    />
+  );
+  return (
+    <>
+      <SegmentedControl
+        label={texts.view}
+        options={[
+          { value: 'day', label: texts.day },
+          { value: 'week', label: texts.week },
+          { value: 'month', label: texts.month },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      <View>
+        <Tabs
+          label={texts.details}
+          tabs={[
+            { value: 'details', label: texts.note1 },
+            { value: 'history', label: texts.history },
+          ]}
+          value={tab}
+          onChange={setTab}
+        >
+          <Text>{tab === 'details' ? texts.hint : texts.empty}</Text>
+        </Tabs>
+      </View>
+      <View style={[styles.row, styles.apart]}>
+        {menu}
+        <View style={styles.row}>
+          <WorkspacePill workspace={{ name: 'مطعم النور', color: 'orange', icon: 'utensils' }} />
+          <WorkspacePill workspace={{ name: 'Toy shop', color: 'violet', icon: 'store' }} />
+        </View>
+        {menu}
+      </View>
+      <View style={styles.row}>
+        {[...itemPrioritySchema.values].map((priority) => (
+          <PriorityIcon
+            key={priority}
+            priority={priority}
+            label={texts.priorities[priority - 1] ?? null}
+          />
+        ))}
+        {itemStatusSchema.options.map((status) => (
+          <StatusIcon key={status} status={status} label={status} />
+        ))}
+      </View>
+      <View style={styles.row}>
+        {[0, 0.3, 1].map((value) => (
+          <ProgressRing key={value} value={value} label={texts.progress}>
+            <Text variant="caption">{value * 10}</Text>
+          </ProgressRing>
+        ))}
+      </View>
+      <Dialog
+        isOpen={isAsking}
+        onClose={close}
+        title={texts.question}
+        actions={[{ label: texts.cancel, kind: 'secondary', onPress: close }]}
+      />
+    </>
+  );
+}
+
 const nothing = () => undefined;
 
 const styles = StyleSheet.create({
   part: { padding: SPACING.lg, gap: SPACING.lg },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  apart: { justifyContent: 'space-between' },
 });

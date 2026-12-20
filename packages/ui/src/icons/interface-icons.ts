@@ -7,11 +7,19 @@ import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
+import ChevronsUp from 'lucide-react-native/icons/chevrons-up';
+import Circle from 'lucide-react-native/icons/circle';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
+import CircleDot from 'lucide-react-native/icons/circle-dot';
+import CircleX from 'lucide-react-native/icons/circle-x';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
+import Hourglass from 'lucide-react-native/icons/hourglass';
+import Inbox from 'lucide-react-native/icons/inbox';
 import Info from 'lucide-react-native/icons/info';
 import Mic from 'lucide-react-native/icons/mic';
+import Minus from 'lucide-react-native/icons/minus';
+import Moon from 'lucide-react-native/icons/moon';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Trash2 from 'lucide-react-native/icons/trash-2';
@@ -28,11 +36,19 @@ export const INTERFACE_ICONS = {
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'chevron-up': ChevronUp,
+  'chevrons-up': ChevronsUp,
+  circle: Circle,
   'circle-alert': CircleAlert,
   'circle-check': CircleCheck,
+  'circle-dot': CircleDot,
+  'circle-x': CircleX,
   ellipsis: Ellipsis,
+  hourglass: Hourglass,
+  inbox: Inbox,
   info: Info,
   mic: Mic,
+  minus: Minus,
+  moon: Moon,
   plus: Plus,
   search: Search,
   'trash-2': Trash2,

@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { ItemPriority, ItemStatus } from '@dawwen/core';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  Menu,
+  type MenuItem,
+  PriorityIcon,
+  ProgressRing,
+  SegmentedControl,
+  StatusIcon,
+  Tabs,
+  Text,
+  WorkspacePill,
+} from '../src/index.js';
+import { show } from './show.js';
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+});
+afterEach(cleanup);
+
+const key = (name: string) => {
+  fireEvent.keyDown(document.activeElement!, { key: name });
+};
+
+const DAYS = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+] as const;
+type Day = (typeof DAYS)[number]['value'];
+
+const onChange = vi.fn();
+function View() {
+  const [value, setValue] = useState<Day>('day');
+  const change = (next: Day) => {
+    onChange(next);
+    setValue(next);
+  };
+  return <SegmentedControl label="View" options={DAYS} value={value} onChange={change} />;
+}
+const chosen = () => screen.getByRole('radio', { checked: true }).textContent;
+
+test('a press chooses, and a press on the choice does nothing', () => {
+  onChange.mockClear();
+  show(<View />);
+  expect(screen.getByRole('radiogroup', { name: 'View' })).toBeDefined();
+  fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+  expect(chosen()).toBe('Week');
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['ltr', 'ArrowRight', 'ArrowLeft'],
+  ['rtl', 'ArrowLeft', 'ArrowRight'],
+] as const)('arrows move along the choices as they look (%s)', (direction, next, previous) => {
+  show(<View />, direction);
+  expect(screen.getAllByRole('radio').map((radio) => radio.tabIndex)).toEqual([0, -1, -1]);
+  screen.getByRole('radio', { name: 'Day' }).focus();
+  key(next);
+  expect(chosen()).toBe('Week');
+  expect(document.activeElement?.textContent).toBe('Week');
+  key(previous);
+  key(previous);
+  expect(chosen()).toBe('Month');
+  key('Home');
+  expect(chosen()).toBe('Day');
+  key('End');
+  expect(chosen()).toBe('Month');
+  key('a');
+  expect(chosen()).toBe('Month');
+});
+
+test('a tab names the part of the page that it shows', () => {
+  function Page() {
+    const [value, setValue] = useState<'a' | 'b'>('a');
+    const tabs = [
+      { value: 'a', label: 'التفاصيل' },
+      { value: 'b', label: 'السجل' },
+    ] as const;
+    return (
+      <Tabs label="الملاحظة" tabs={tabs} value={value} onChange={setValue}>
+        <Text>{value}</Text>
+      </Tabs>
+    );
+  }
+  show(<Page />);
+  expect(screen.getByRole('tablist', { name: 'الملاحظة' })).toBeDefined();
+  expect(screen.getByRole('tabpanel', { name: 'التفاصيل' }).textContent).toBe('a');
+  screen.getByRole('tab', { name: 'التفاصيل' }).focus();
+  key('ArrowLeft');
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe('السجل');
+  expect(screen.getByRole('tabpanel', { name: 'السجل' }).textContent).toBe('b');
+  fireEvent.click(screen.getByRole('tab', { name: 'التفاصيل' }));
+  expect(screen.getByRole('tabpanel').textContent).toBe('a');
+});
+
+const items = (onPress: () => void = vi.fn()): [MenuItem, ...MenuItem[]] => [
+  { label: 'عدّل', onPress },
+  { label: 'انقل', isDisabled: true, onPress },
+  { label: 'احذف', icon: 'trash-2', isDanger: true, onPress },
+];
+/** Where the button is in a window of 1024 × 768. jsdom has no layout. */
+const putButtonAt = (x: number, y: number) => {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768);
+  fireEvent(window, new Event('resize'));
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(x, y, 48, 48),
+  );
+};
+const openMenu = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'أكتر' }));
+  return screen.findByRole('menu', { name: 'أكتر' });
+};
+
+test('a menu runs an action and goes away', async () => {
+  const onPress = vi.fn();
+  show(<Menu label="أكتر" items={items(onPress)} />);
+  const button = screen.getByRole('button', { name: 'أكتر' });
+  expect(button.getAttribute('aria-haspopup')).toBe('menu');
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  await openMenu();
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'انقل' }));
+  expect(onPress).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'احذف' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+
+test('the button has the focus again before an action opens something', async () => {
+  let focused: Element | null = null;
+  const onPress = () => {
+    focused = document.activeElement;
+  };
+  show(<Menu label="أكتر" items={items(onPress)} />);
+  const button = screen.getByRole('button', { name: 'أكتر' });
+  button.focus();
+  await openMenu();
+  const item = screen.getByRole('menuitem', { name: 'عدّل' });
+  item.focus();
+  fireEvent.click(item);
+  expect(focused).toBe(button);
+});
+
+test('arrows move in a menu without running anything, and the space bar runs it', async () => {
+  const onPress = vi.fn();
+  show(<Menu label="أكتر" items={items(onPress)} />);
+  await openMenu();
+  screen.getByRole('menuitem', { name: 'عدّل' }).focus();
+  key('ArrowDown');
+  expect(document.activeElement?.textContent).toBe('احذف'); // not the one that cannot be used
+  key('ArrowDown');
+  expect(document.activeElement?.textContent).toBe('عدّل');
+  key('ArrowUp');
+  expect(onPress).not.toHaveBeenCalled();
+  key(' ');
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['rtl', 10, 10, { right: 'auto', left: '10px', top: '62px', bottom: 'auto' }],
+  ['rtl', 966, 10, { right: '10px', left: 'auto', top: '62px', bottom: 'auto' }],
+  ['ltr', 10, 700, { right: 'auto', left: '10px', top: 'auto', bottom: '72px' }],
+  ['ltr', 966, 700, { right: '10px', left: 'auto', top: 'auto', bottom: '72px' }],
+] as const)('a menu opens into the window (%s, %d, %d)', async (direction, x, y, expected) => {
+  putButtonAt(x, y);
+  show(<Menu label="أكتر" items={items()} />, direction);
+  const { right, left, top, bottom } = getComputedStyle(await openMenu());
+  const set = (side: string) => side || 'auto';
+  expect({ right: set(right), left: set(left), top: set(top), bottom: set(bottom) }).toEqual(
+    expected,
+  );
+});
+
+test('every priority and status says what it is and has a shape of its own', () => {
+  // Records, so that a new value must come here too.
+  const priorities = Object.keys({ 1: 0, 2: 0, 3: 0, 4: 0 } satisfies Record<ItemPriority, 0>);
+  const statuses = Object.keys({
+    inbox: 0,
+    todo: 0,
+    in_progress: 0,
+    waiting: 0,
+    done: 0,
+    cancelled: 0,
+    someday: 0,
+  } satisfies Record<ItemStatus, 0>) as ItemStatus[];
+  show(
+    <>
+      {priorities.map((priority) => (
+        <PriorityIcon key={priority} priority={Number(priority) as ItemPriority} label={priority} />
+      ))}
+      {statuses.map((status) => (
+        <StatusIcon key={status} status={status} label={status} />
+      ))}
+    </>,
+  );
+  const images = screen.getAllByRole('img');
+  expect(images.map((image) => image.getAttribute('aria-label'))).toEqual([
+    ...priorities,
+    ...statuses,
+  ]);
+  const shapes = images.map((image) =>
+    image.querySelector('svg')!.innerHTML.replaceAll(/stroke="[^"]*"/g, ''),
+  );
+  expect(new Set(shapes).size).toBe(images.length);
+});
+
+test('an icon next to its words is not said twice', () => {
+  show(<PriorityIcon priority={1} label={null} />);
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
+test.each([
+  [0.3, '30'],
+  [0, '0'],
+  [1.4, '100'],
+  [-1, '0'],
+  [Number.NaN, '0'],
+])('a ring for %d says %s percent', (value, percent) => {
+  show(<ProgressRing value={value} label="خلصت" />);
+  const ring = screen.getByRole('progressbar', { name: 'خلصت' });
+  expect(ring.getAttribute('aria-valuenow')).toBe(percent);
+  expect(ring.querySelectorAll('circle')).toHaveLength(percent === '0' ? 1 : 2);
+});
+
+test('a business shows its name, and can be a button', () => {
+  const onPress = vi.fn();
+  const workspace = { name: 'Toy shop', color: 'violet', icon: 'store' } as const;
+  const { update } = show(<WorkspacePill workspace={workspace} />);
+  expect(screen.getByText('Toy shop')).toBeDefined();
+  expect(screen.queryByRole('button')).toBeNull();
+  update(<WorkspacePill workspace={workspace} onPress={onPress} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Toy shop' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});

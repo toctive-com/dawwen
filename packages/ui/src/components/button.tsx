@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet } from 'react-native';
 import { Icon, type IconName } from '../icons/icon.js';
 import { useAccent, useTheme } from '../theme.js';
 import { RADII, SPACING } from '../tokens.js';
@@ -72,15 +72,28 @@ export interface IconButtonProps extends PressProps {
   icon: IconName;
   /** What it does. Nobody sees it, but screen readers say it. */
   label: string;
+  /** For a button that opens a menu: whether it is open. */
+  opens?: boolean;
 }
 
-export function IconButton({ icon, label, onPress, isDisabled = false, testID }: IconButtonProps) {
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  isDisabled = false,
+  opens,
+  testID,
+}: IconButtonProps) {
   return (
     <Pressable
       role="button"
       aria-label={label}
       aria-disabled={isDisabled}
       disabled={isDisabled}
+      {...(opens !== undefined && {
+        'aria-expanded': opens,
+        ...(Platform.OS === 'web' && { 'aria-haspopup': 'menu' }),
+      })}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [styles.iconButton, (pressed || isDisabled) && styles.faded]}
