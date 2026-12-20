@@ -2514,10 +2514,10 @@ media): checked at 1 h (metadata only, `from_e164_hash` present, no media object
   notification text). `tenant`-scope rows (`people`) are preserved but lose their `person_workspaces` link; the
   owner can then erase a person explicitly (§9.6).
 - AI providers (D-027): every OpenRouter request uses provider routing that excludes providers that train on
-  prompts (`data_collection: "deny"` (verify)), and dedicated STT/TTS vendors are used only on no-training terms.
+  prompts (`data_collection: "deny"`), and dedicated STT/TTS vendors are used only on no-training terms.
   **Third-party content goes only to zero-data-retention endpoints:** `packages/ai` marks a call `external` when its
   input carries any tainted/external-provenance text or audio (§9.3 rule 2: forwarded WhatsApp/email, other people's
-  meeting audio, invitation text) and then forces ZDR routing (`zdr: true` (verify the OpenRouter routing field));
+  meeting audio, invitation text) and then forces ZDR routing (`provider.zdr: true`, with the OpenRouter account set to "ZDR only", 03-ai §7.5);
   if the configured model has no ZDR endpoint the call falls back to the task's ZDR-capable fallback, and if none
   exists the content is not sent and the capture ends `processing_state='failed'` with
   `failure_code='E_NO_ZDR_PROVIDER'`, `failure_stage` set, audio kept and Retry offered **until the failed-capture purge** (`audio_days` from the failure, §9.4.1, with a 7-day warning; never `needs_review`; §2.5,
