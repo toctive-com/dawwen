@@ -756,8 +756,9 @@ checkpoint "SPIKE-01 web/desktop verdict" and the forecast carries the T0.5-20/2
 
 Shape:
 - Postgres `wal_level=logical`; publication `powersync` on synced tables; dedicated `powersync_repl` role
-  (REPLICATION, SELECT on synced tables only, through a policy on each of them). **A published table without that policy is copied as empty, with only a warning, and existing devices then delete their rows** (SPIKE-02), so the codegen writes the policy with the publication
-  and a test reads every published table as `powersync_repl` (T0.5-04).
+  (REPLICATION, SELECT on synced tables only, through a policy on each of them). **A published table without that policy is copied as empty, with only a warning, and existing devices then delete their rows** (SPIKE-02), so every
+  migration run writes the publication, the policies and the rights from the registry (`packages/db/src/replication.ts`),
+  `pnpm db:lint` compares them, and a test reads every published table as `powersync_repl` (T0.5-04).
 - PowerSync bucket storage in a separate database `powersync_storage` on the same Postgres cluster (SPIKE-02). It
   holds **whole rows**, also columns that no stream selects, and keeps deleted text until the service's `compact`
   command runs, every night (§9.4.1).
@@ -794,8 +795,8 @@ Shape:
   `aud=api`. The API rejects any token whose `aud` is not exactly `api`, so a token leaked from the PowerSync service
   (third-party code, its logs or memory) cannot call API routes. PowerSync is configured to accept only
   `aud=powersync` (`client_auth.audience`).
-- Client schema (`sync/client/schema.ts`) is **generated** from the Drizzle schema (`tools/scripts/codegen-sync`) —
-  CI fails on drift.
+- The synced tables of the client (`packages/sync/src/client/synced-tables.gen.ts`) are **generated** with the streams
+  from the Drizzle schema and the registry (`pnpm sync:config`); CI fails on drift (`pnpm check:sync`).
 
 ### 3.4 Write path and conflict resolution (ADR-15: upload commands, not row CRUD; D-072)
 

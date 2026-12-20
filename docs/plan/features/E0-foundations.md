@@ -734,10 +734,11 @@ the server re-executes (ADR-15, D-072).
   `packages/core/commands/offline-inventory.ts` (name, `v`, first milestone, owning task); CI fails if a
   `clientCallable` command is not listed, a listed name does not exist, or its milestone differs from its owning
   task's. The default is online-only.
-- **Codegen.** Drizzle tables carry a `synced` annotation (columns, stream, retention window from §2.13);
-  `tools/scripts/codegen-sync` generates the PowerSync client schema (incl. the upload-only `client_commands` table
-  and local-only tables), the sync-stream config and the publication SQL. CI fails on drift; a synced table without
-  a stream entry or registry entry cannot exist.
+- **Codegen.** The table registry says what syncs (stream, window, §2.13); `pnpm sync:config`
+  (`tools/scripts/sync-config.ts`) generates the synced tables of the client and the sync-stream config from it. The
+  upload-only `client_commands` and the local-only tables are written by hand next to them, checked against the types of
+  `core`. The publication, its policies and rights follow from the registry at every migration. CI fails on drift; a
+  synced table without a stream entry or registry entry cannot exist.
 - **Command executor** (`POST /v1/sync/upload`, `sync/server/apply.ts`): the connector sends only the
   `client_commands` op of each local transaction (batches ≤ 50, in `client_seq` order) and discards the row ops,
   which were the optimistic local effect. The server runs the batch in one transaction inside `withTenant`, each
@@ -827,7 +828,7 @@ publication `powersync`, storage DB `powersync_storage`.
 4. (M0) Given the same upload batch is replayed after a simulated crash between commit and ack, then every command id
    returns its stored `sync_commands` outcome and no duplicate rows or double effects exist.
 5. (M0) Given a second tenant's rows exist, when the first user's device syncs, then none appear in its local DB (CI).
-6. (M0) Given a table is added to Drizzle with `synced` but codegen was not run, when CI runs, then the drift check
+6. (M0) Given a table is added to the registry with `sync` but codegen was not run, when CI runs, then the drift check
    fails.
 7. (M1) Given an item deleted 29 days ago, when the user restores it from Recently deleted, then it returns with its
    tags, people and links, and the restore is undoable.

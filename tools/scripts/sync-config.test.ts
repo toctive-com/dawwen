@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Runs the generated streams in the engine of PowerSync, without its server.
+import { syncedTables } from '@dawwen/db';
+import { LOCAL_TABLES, SYNCED_TABLES, UPLOAD_TABLES } from '@dawwen/sync/client';
+import {
+  DEFAULT_HYDRATION_STATE,
+  nodeSqlite,
+  parseSyncConfig,
+  RequestJwtPayload,
+  RequestParameters,
+  type SqliteRow,
+} from '@powersync/service-sync-rules';
+import * as sqlite from 'node:sqlite';
+import { describe, expect, test } from 'vitest';
+import { renderStreams, renderTables } from './sync-config.js';
+
+const tables = syncedTables();
+const { config, errors } = parseSyncConfig(renderStreams(tables), {
+  defaultSchema: 'public',
+  throwOnError: false,
+});
+const streams = config.hydrate({
+  hydrationState: DEFAULT_HYDRATION_STATE,
+  sqlite: nodeSqlite(sqlite),
+});
+
+const row: SqliteRow = { tenant_id: 'tenant-a', user_id: 'mona', in_window: 1n, secret: 'x' };
+const received = (name: string, change: SqliteRow = {}) =>
+  streams.evaluateRow({
+    sourceTable: { connectionTag: 'default', schema: 'public', name },
+    record: { id: '1', ...row, ...change },
+  });
+
+/** The buckets that a device asks for with this token. */
+const bucketsOf = (claims: { sub: string; tenant_id?: string }) => {
+  const { querier, errors: failed } = streams.getBucketParameterQuerier({
+    globalParameters: new RequestParameters(new RequestJwtPayload(claims), {}),
+    hasDefaultStreams: true,
+    streams: {},
+  });
+  expect(failed).toEqual([]);
+  expect(querier.hasDynamicBuckets).toBe(false);
+  return querier.staticBuckets.map(({ bucket }) => bucket);
+};
+
+test('PowerSync accepts the streams', () => {
+  expect(errors).toEqual([]);
+});
+
+describe.each(tables.map((table) => [table.name, table] as const))('%s', (name, table) => {
+  const own = () => received(name).map(({ bucket }) => bucket);
+
+  test('reaches the devices of its user, with the columns of the device', () => {
+    const [sent, ...more] = received(name);
+    expect(more).toEqual([]);
+    expect(bucketsOf({ sub: 'mona', tenant_id: 'tenant-a' })).toContain(sent?.bucket);
+    expect(sent?.table).toBe(name);
+    const columns = Object.keys(table.columns);
+    expect(Object.keys(sent?.data ?? {}).every((one) => ['id', ...columns].includes(one))).toBe(
+      true,
+    );
+    expect(sent?.data).not.toHaveProperty('secret');
+  });
+
+  test('does not reach another tenant, or a token without a tenant', () => {
+    expect(bucketsOf({ sub: 'mona', tenant_id: 'tenant-b' })).not.toContain(own()[0]);
+    expect(bucketsOf({ sub: 'mona' })).not.toContain(own()[0]);
+  });
+
+  test('reaches another user of the tenant only if it belongs to the tenant', () => {
+    const others = bucketsOf({ sub: 'sara', tenant_id: 'tenant-a' });
+    expect(others.includes(own()[0] ?? '')).toBe(table.bucket === 'tenant');
+  });
+
+  test('leaves the device with its window', () => {
+    expect(received(name, { in_window: 0n })).toHaveLength(table.windowed ? 0 : 1);
+  });
+});
+
+test('no table has the same name twice on a device', () => {
+  const names = [SYNCED_TABLES, UPLOAD_TABLES, LOCAL_TABLES].flatMap(Object.keys);
+  expect(new Set(names).size).toBe(names.length);
+});
+
+test('renders the tables of a device', () => {
+  const rendered = renderTables([
+    { name: 'tags', bucket: 'tenant', windowed: false, columns: { name: 'text', uses: 'integer' } },
+  ]);
+  expect(rendered).toContain(`  tags: {\n    name: 'text',\n    uses: 'integer',\n  },\n`);
+});

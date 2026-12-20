@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What each role may do with each table (02-architecture §9.2). Row-level security then limits the rows.
 import type { ClientBase } from 'pg';
+import { publishSynced, REPLICATION_ROLE, syncedTables } from './replication.js';
 
 type Right = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 type Role = 'dawwen_app' | 'dawwen_auth' | 'dawwen_ops';
@@ -38,19 +39,29 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   ai_usage: { dawwen_app: WRITE, dawwen_ops: PURGE },
 };
 
-/** Makes the rights equal to TABLE_ACCESS. Connect as `dawwen_owner`. */
+/** The rights on a table by role. PowerSync reads the tables that devices receive. */
+export function accessOf(table: string): [role: string, rights: Right[]][] {
+  const synced = syncedTables().some(({ name }) => name === table);
+  return [
+    ...Object.entries(TABLE_ACCESS[table] ?? {}),
+    ...(synced ? [[REPLICATION_ROLE, READ] satisfies [string, Right[]]] : []),
+  ];
+}
+
+/** Makes the rights equal to TABLE_ACCESS and the registry. Connect as `dawwen_owner`. */
 export async function grantAccess(client: ClientBase): Promise<void> {
-  const roles = 'dawwen_app, dawwen_auth, dawwen_ops';
-  const grants = Object.entries(TABLE_ACCESS).flatMap(([table, access]) =>
-    Object.entries(access).map(
+  const roles = `dawwen_app, dawwen_auth, dawwen_ops, ${REPLICATION_ROLE}`;
+  const grants = Object.keys(TABLE_ACCESS).flatMap((table) =>
+    accessOf(table).map(
       ([role, rights]) => `GRANT ${rights.join(', ')} ON public.${table} TO ${role};`,
     ),
   );
   // One transaction, so running services never see a moment without rights.
+  await client.query('BEGIN');
   await client.query(`
-    BEGIN;
     REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, ${roles};
     ${grants.join('\n')}
-    COMMIT;
   `);
+  await publishSynced(client);
+  await client.query('COMMIT');
 }

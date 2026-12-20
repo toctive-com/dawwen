@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Generated from packages/db/src/registry.ts by `pnpm sync:config`. Do not edit.
+# After a change of the queries, every device downloads its data again.
+config:
+  edition: 3
+  timestamp_max_precision: milliseconds
+streams:
+  tenant:
+    auto_subscribe: true
+    queries:
+      - >-
+        SELECT "id", "tenant_id", "name", "name_alt", "kind", "color", "icon", "timezone", "capacity_share_pct", "vocabulary", "pulse_enabled", "work_days", "work_hours", "weekend_active", "sort_key", "archived_at", "created_by", "deleted_at", "created_at", "updated_at"
+        FROM "workspaces"
+        WHERE "tenant_id" = auth.parameter('tenant_id')
+  user:
+    auto_subscribe: true
+    queries:
+      - >-
+        SELECT "id", "tenant_id", "user_id", "actor", "source", "source_ref", "summary", "reversible", "undone_at", "undo_group_id", "created_at", "in_window"
+        FROM "action_groups"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
+        SELECT "id", "tenant_id", "user_id", "group_id", "seq", "command", "entity_type", "entity_id", "before", "after", "inverse", "explanation", "at", "redacted_at", "in_window"
+        FROM "action_log"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
+        SELECT "id", "tenant_id", "user_id", "locale", "timezone", "numerals", "theme", "location_city", "location_lat", "location_lng", "religious_features_enabled", "address_gender", "time_prefs", "planning_prefs", "notify_prefs", "religious_prefs", "ai_prefs", "capture_prefs", "security_prefs", "portfolio_prefs", "shell_prefs", "feature_flags", "created_at", "updated_at"
+        FROM "user_settings"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')
