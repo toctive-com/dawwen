@@ -47,6 +47,46 @@ test('the window opens in Arabic, from right to left, with our font and layout',
   expect(found.isVisible).toBe(true);
 });
 
+test('the language changes while the window is open, and stays after a new start', async () => {
+  const { browser } = open();
+  const look = () =>
+    browser.execute(() => {
+      const title = document.querySelector('[role="heading"]');
+      const { dir, lang } = document.documentElement;
+      return {
+        dir,
+        lang,
+        title: title?.textContent,
+        direction: title && getComputedStyle(title).direction,
+      };
+    });
+  // As if somebody chose it in another window: the settings are not there yet.
+  const choose = (locale: string) =>
+    browser.execute((newValue) => {
+      localStorage.setItem('dawwen.locale', newValue);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'dawwen.locale', newValue }));
+    }, locale);
+  const arabic = { dir: 'rtl', lang: 'ar', title: 'دوّن', direction: 'rtl' };
+  const english = { dir: 'ltr', lang: 'en', title: 'Dawwen', direction: 'ltr' };
+  try {
+    expect(await look()).toEqual(arabic);
+    await choose('en');
+    await expect.poll(look).toEqual(english);
+    await browser.execute(() => {
+      window.location.reload();
+    });
+    await browser.$('[role="heading"]').waitForExist({ timeout: 30_000 });
+    await expect.poll(look).toEqual(english);
+    await choose('ar');
+    await expect.poll(look).toEqual(arabic);
+  } finally {
+    // A Mac keeps it for the next run.
+    await browser.execute(() => {
+      localStorage.removeItem('dawwen.locale');
+    });
+  }
+}, 60_000);
+
 test(
   '[F0.7-AC11] the window stays in the app and reads no files',
   { timeout: 30_000 },
