@@ -6,9 +6,9 @@ import { DirectionProvider, ThemeProvider } from '../src/index.js';
 
 /** Shows something as the app does, in Arabic unless a test asks for English. */
 export function show(children: ReactNode, direction: Direction = 'rtl') {
-  const inApp = (content: ReactNode) => (
+  const inApp = (content: ReactNode, side = direction) => (
     <ThemeProvider choice="light" isSystemDark={false} hasMoreContrast={false}>
-      <DirectionProvider direction={direction}>{content}</DirectionProvider>
+      <DirectionProvider direction={side}>{content}</DirectionProvider>
     </ThemeProvider>
   );
   const { rerender, ...rest } = render(inApp(children));
@@ -16,6 +16,10 @@ export function show(children: ReactNode, direction: Direction = 'rtl') {
     ...rest,
     update: (next: ReactNode) => {
       rerender(inApp(next));
+    },
+    /** Changes the direction while it is visible. */
+    turn: (side: Direction) => {
+      rerender(inApp(children, side));
     },
   };
 }

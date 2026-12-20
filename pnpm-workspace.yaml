@@ -5,6 +5,7 @@ packages:
 
 # One version per dependency across the monorepo. Packages reference these as "catalog:".
 catalog:
+  '@babel/plugin-transform-dynamic-import': 7.29.17
   '@commitlint/cli': 21.3.0
   '@commitlint/config-conventional': 21.3.0
   '@eslint/js': 10.0.1
@@ -109,6 +110,16 @@ allowBuilds:
   lefthook: false # the root `prepare` script installs the hooks
   protobufjs: false
   ssh2: false
+
+# Its swipeable row imports these two, but it does not declare them. Without this, it finds them only by luck.
+packageExtensions:
+  react-native-gesture-handler:
+    peerDependencies:
+      react-native-reanimated: '*'
+      react-native-worklets: '*'
+    peerDependenciesMeta:
+      react-native-reanimated: { optional: true }
+      react-native-worklets: { optional: true }
 
 # nestjs-zod 5.6 declares support up to Nest 11; apps/api's tests cover what we use on Nest 12 (SPIKE-03).
 # The selectors have no ":peer" ending, because Renovate 45 stops with an error on it.

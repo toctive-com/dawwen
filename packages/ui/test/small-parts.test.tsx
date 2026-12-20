@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Avatar, Badge, Chip, COLORS, EmptyState, initialsOf, Skeleton } from '../src/index.js';
 import { show } from './show.js';
@@ -78,4 +79,18 @@ test('screen readers skip the shape of something that is loading', () => {
   const { container } = show(<Skeleton width={120} height={16} />);
   const shape = container.querySelector('[aria-hidden="true"]')!;
   expect(getComputedStyle(shape)).toMatchObject({ width: '120px', height: '16px' });
+});
+
+test('the browser animates a skeleton, and React does not render it on every frame', async () => {
+  const onRender = vi.fn();
+  const { container } = show(
+    <Profiler id="skeleton" onRender={onRender}>
+      <Skeleton />
+    </Profiler>,
+  );
+  const shape = container.querySelector('[aria-hidden="true"]')!;
+  expect(getComputedStyle(shape).animationDuration).toBe('1.8s');
+  const renders = onRender.mock.calls.length;
+  await new Promise((done) => setTimeout(done, 200));
+  expect(onRender.mock.calls.length - renders).toBeLessThan(3);
 });

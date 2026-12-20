@@ -11,10 +11,12 @@ import {
   DirectionProvider,
   directionProps,
   EmptyState,
+  HorizontalList,
   Icon,
   IconButton,
   INTERFACE_ICONS,
   type InterfaceIcon,
+  ListItem,
   Sheet,
   Skeleton,
   SPACING,
@@ -252,6 +254,41 @@ function Parts({ direction }: { direction: Direction }) {
         ))}
         <TextField label={texts.name} value="" onChangeText={nothing} />
       </Sheet>
+      <HorizontalList>
+        {[texts.important, texts.late, texts.done, ...CONTENT].map((label) => (
+          <Chip key={label} label={label} isContent isSelected={false} onPress={nothing} />
+        ))}
+      </HorizontalList>
+      <View>
+        {CONTENT.map((text) => (
+          <ListItem
+            key={text}
+            title={text}
+            subtitle={texts.late}
+            leading={<Avatar name={text} />}
+            trailing={<IconButton icon="ellipsis" label={texts.more} onPress={nothing} />}
+            onPress={() => {
+              toast.show({ message: text });
+            }}
+            startAction={{
+              label: texts.done,
+              icon: 'check',
+              tone: 'success',
+              onAction: () => {
+                toast.show({ message: texts.done, tone: 'success' });
+              },
+            }}
+            endAction={{
+              label: texts.remove,
+              icon: 'trash-2',
+              tone: 'danger',
+              onAction: () => {
+                setOpen('dialog');
+              },
+            }}
+          />
+        ))}
+      </View>
       <Skeleton width="60%" />
       <EmptyState
         icon="mic"

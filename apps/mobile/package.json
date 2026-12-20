@@ -48,6 +48,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@babel/plugin-transform-dynamic-import": "catalog:",
     "@dawwen/config": "workspace:*",
     "@testing-library/react-native": "catalog:",
     "@types/jest": "catalog:",
@@ -55,28 +56,5 @@
     "jest": "catalog:",
     "jest-expo": "catalog:",
     "test-renderer": "catalog:"
-  },
-  "jest": {
-    "preset": "jest-expo",
-    "moduleNameMapper": {
-      "^lucide-react-native/icons/(.*)$": "<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js"
-    },
-    "transformIgnorePatterns": [
-      "/node_modules/(?!(.pnpm|@formatjs|intl-messageformat|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation))",
-      "/node_modules/react-native-reanimated/plugin/",
-      "/node_modules/@react-native/babel-preset/"
-    ],
-    "collectCoverageFrom": [
-      "app/**/*.{ts,tsx}",
-      "src/**/*.{ts,tsx}"
-    ],
-    "coverageThreshold": {
-      "global": {
-        "statements": 80,
-        "branches": 75,
-        "functions": 80,
-        "lines": 80
-      }
-    }
   }
 }

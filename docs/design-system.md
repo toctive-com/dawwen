@@ -58,7 +58,7 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | A text of the user, or the placeholder of an input | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
 | An icon | `<Icon name="arrow-left" />`: it turns around by itself |
-| A horizontal list | `key={direction}`, or it stays at the wrong end after a change |
+| A horizontal list | `<HorizontalList>`. A list of your own needs `key={direction}`, or it stays at the wrong end after a change |
 
 **Texts of the user.** The first letter decides, so "عندي meeting" goes from right to left and "Meeting مع حسن" from left to right.
 Digits and signs do not count. A text with several lines has one direction. A text without letters takes the `fallback`: the language of the item, or else the interface.
@@ -83,6 +83,8 @@ about the font, the theme and the direction. Open `/dev/components` in a develop
 | `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes |
 | `Chip`, `Badge` | A chip is a choice (`isSelected`) or a tag that can be taken away (`onRemove`). A badge only shows a state or a number |
 | `Avatar` | Two initials. Screen readers skip it, unless it `isAlone` without the name next to it |
+| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page |
+| `HorizontalList` | For a few things side by side. It starts again when the direction changes |
 | `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |
 | `useToast()` | `show()` a short message. See below |
@@ -131,6 +133,7 @@ it. A component of the app uses `useTheme()` instead.
 - Never show a meaning by colour alone: add an icon or a label.
 - Arabic text is 1 larger than Latin, and captions 2, because its letters look smaller.
 - Take durations from `motionDuration(speed, isReduced)`. Without motion they are 0.
+- An animation that never ends is CSS in a browser (see `Skeleton`). `Animated` renders with React on every frame there, and a part of the page that loads late then never appears.
 
 ### Themes
 

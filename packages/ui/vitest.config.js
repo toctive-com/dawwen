@@ -3,6 +3,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  define: { __DEV__: 'true' },
   resolve: {
     alias: [
       { find: /^react-native$/, replacement: 'react-native-web' },
@@ -24,7 +25,14 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     server: {
       deps: {
-        inline: [/lucide-react-native/, /react-native-svg/, /react-native-safe-area-context/],
+        inline: [
+          /lucide-react-native/,
+          /react-native-svg/,
+          /react-native-safe-area-context/,
+          /react-native-gesture-handler/,
+          /react-native-reanimated/,
+          /react-native-worklets/,
+        ],
       },
     },
   },
