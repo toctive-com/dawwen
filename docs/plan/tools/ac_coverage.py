@@ -12,7 +12,7 @@ A criterion is covered by a tag at the start of the title of a test, or by a sig
   Python       [F0.5-AC9] on the first line of the docstring of a test
   Rust         /// [F0.5-AC9] The comment above #[test]
   Maestro      name: "[F0.5-AC9] a title"
-  docs/qa/checklists/F0.5-offline.md    - [x] [F0.5-AC1] what to do and to see
+  docs/qa/checklists/F0.5-offline.md    - [x] 2026-12-20, 0.1.0: [F0.5-AC1] what to do
 A file with a skipped test, or with `.only`, covers nothing: from here it is not visible which of its tests run.
 This reads the text of the files, so code inside a string can still fool it.
 
@@ -64,7 +64,9 @@ KINDS = [
 TEST_CALL_RE = re.compile(r"(^|[^\w.])(test|it|describe)(\.\w+)*$")
 JS_COMMENT_RE = re.compile(r"^\s*//.*$|^\s*/\*[\s\S]*?\*/", re.M)
 CHECKLISTS = "docs/qa/checklists/"
-CHECK_RE = re.compile(r"^\s*- \[( |x|X)\] ")
+CHECK_RE = re.compile(r"^\s*- \[[ xX]\] ")
+# Without the day and the version, nobody can see that a check is from an old release.
+SIGNED_RE = re.compile(r"^\s*- \[[xX]\] \d{4}-\d\d-\d\d, \d+\.\d+\.\d+\S*: ")
 # The same files as in tools/scripts/check-fixtures.ts.
 FIXTURE_RE = re.compile(r"(^|/)(fixtures|__fixtures__)/|(^|/)fixtures\.[cm]?[jt]s$")
 FIXTURE_BOX_RE = re.compile(r"^\s*- \[[xX]\] fixture inputs are synthetic and contain no owner or third-party data", re.M | re.I)
@@ -106,8 +108,8 @@ def tagged(files: dict[str, str]) -> tuple[dict[str, set[str]], dict[str, set[st
     for path, text in files.items():
         if path.startswith(CHECKLISTS):
             for line in text.splitlines():
-                if check := CHECK_RE.match(line):
-                    add(unsigned if check[1] == " " else covered, line, path)
+                if CHECK_RE.match(line):
+                    add(covered if SIGNED_RE.match(line) else unsigned, line, path)
         for title in titles(path, text):
             add(covered, title, path)
     return covered, unsigned

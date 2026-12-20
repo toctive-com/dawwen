@@ -227,12 +227,12 @@ class Coverage(unittest.TestCase):
                 f"  run(); // '{tag('F9.1-AC3')}",
                 f"  const data = '{tag('F9.1-AC3')}';",
             ]),
-            "docs/qa/checklists/F9.1.md": f"About {tag('F9.1-AC3')}\n- [x] {tag('F9.1-AC2')} look\n- [ ] {tag('F9.1-AC3')} tap\n",
+            "docs/qa/checklists/F9.1.md": f"About {tag('F9.1-AC3')}\n- [x] 2026-12-20, 0.1.0: {tag('F9.1-AC2')} look\n- [ ] {tag('F9.1-AC3')} tap\n- [x] {tag('F9.1-AC4')} no day\n",
         })
         self.assertEqual(covered, {
             "F9.1-AC1": {"a.test.ts"}, "F9.1-AC2a": {"a.test.ts"}, "F9.1-AC2": {"docs/qa/checklists/F9.1.md"},
         })
-        self.assertEqual(unsigned, {"F9.1-AC3": {"docs/qa/checklists/F9.1.md"}})
+        self.assertEqual(unsigned, {name: {"docs/qa/checklists/F9.1.md"} for name in ("F9.1-AC3", "F9.1-AC4")})
 
     def test_titles(self) -> None:
         name = tag("F9.1-AC1")
