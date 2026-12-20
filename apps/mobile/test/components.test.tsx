@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The components as on a phone. packages/ui/test has the tests for the browser.
+import { Button, DirectionProvider, TextField } from '@dawwen/ui';
+import { fireEvent, render } from '@testing-library/react-native';
+import { AppThemeProvider } from '../src/theme';
+import { AccessibilityInfo } from 'react-native';
+import { renderRouter, screen } from 'expo-router/testing-library';
+
+const open = () => renderRouter('./app', { initialUrl: '/dev/components' });
+
+afterEach(() => {
+  Object.assign(globalThis, { __DEV__: true });
+});
+
+test('a developer can look at the components in both directions', async () => {
+  await open();
+  expect(screen.getByRole('heading', { name: 'المكونات' })).toHaveStyle({ textAlign: 'right' });
+  expect(screen.getByRole('heading', { name: 'Components' })).toHaveStyle({ textAlign: 'left' });
+});
+
+test('[F0.2-AC2] on a phone, an English title in the Arabic interface starts on the left', async () => {
+  await open();
+  for (const title of screen.getAllByText('Call the supplier tomorrow')) {
+    expect(title).toHaveStyle({ writingDirection: 'ltr', textAlign: 'left' });
+  }
+  for (const title of screen.getAllByText('كلّم المورد بكرة الصبح')) {
+    expect(title).toHaveStyle({ writingDirection: 'rtl', textAlign: 'right' });
+  }
+});
+
+test('on a phone, a busy button tells the screen reader and ignores more presses', async () => {
+  await open();
+  const [save] = screen.getAllByRole('button', { name: 'احفظ' });
+  await fireEvent.press(save!);
+  expect(screen.getAllByRole('button', { name: 'احفظ' })[0]).toBeBusy();
+
+  const onPress = jest.fn();
+  const inApp = (isBusy: boolean) => (
+    <AppThemeProvider>
+      <DirectionProvider direction="rtl">
+        <Button label="احفظ" isBusy={isBusy} onPress={onPress} />
+      </DirectionProvider>
+    </AppThemeProvider>
+  );
+  const button = await render(inApp(true));
+  await fireEvent.press(button.getByRole('button'));
+  expect(onPress).not.toHaveBeenCalled();
+  await button.rerender(inApp(false));
+  await fireEvent.press(button.getByRole('button'));
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('an iPhone says a new mistake aloud', async () => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  const field = (error?: string) => (
+    <AppThemeProvider>
+      <DirectionProvider direction="ltr">
+        <TextField label="Email" value="" error={error} onChangeText={jest.fn()} />
+      </DirectionProvider>
+    </AppThemeProvider>
+  );
+  const { rerender } = await render(field());
+  expect(say).not.toHaveBeenCalled();
+  await rerender(field('The email is empty'));
+  expect(say).toHaveBeenCalledWith('The email is empty');
+});
+
+test('on a phone, a field reads its mistake aloud until it is fixed', async () => {
+  await open();
+  const email = screen.getByLabelText('Email');
+  expect(email).toHaveProp('accessibilityHint', 'The email has no @');
+  expect(screen.getByText('The email has no @')).toBeOnTheScreen();
+  await fireEvent.changeText(email, 'ahmed@example.com');
+  expect(screen.getByLabelText('Email')).not.toHaveProp('accessibilityHint');
+  expect(screen.queryByText('The email has no @')).toBeNull();
+});
+
+test('a released app does not have the page', async () => {
+  Object.assign(globalThis, { __DEV__: false });
+  await open();
+  expect(screen).toHavePathname('/');
+});

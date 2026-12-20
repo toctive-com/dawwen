@@ -30,6 +30,8 @@
         "@commitlint/config-conventional",
         "@eslint/js",
         "@testcontainers/postgresql",
+        "@testing-library/dom",
+        "@testing-library/react",
         "@testing-library/react-native",
         "@types/estree",
         "@types/jest",
@@ -41,6 +43,7 @@
         "eslint-plugin-react-hooks",
         "globals",
         "jest",
+        "jsdom",
         "lefthook",
         "prettier",
         "test-renderer",
@@ -61,6 +64,8 @@
       "matchPackageNames": [
         "@commitlint/cli",
         "@commitlint/config-conventional",
+        "@testing-library/dom",
+        "@testing-library/react",
         "@testing-library/react-native",
         "@types/estree",
         "@types/jest",
@@ -69,6 +74,7 @@
         "@vitest/coverage-v8",
         "eslint",
         "jest",
+        "jsdom",
         "lefthook",
         "prettier",
         "test-renderer",
@@ -114,9 +120,13 @@
         "react",
         "react-dom",
         "react-native",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
         "react-native-safe-area-context",
         "react-native-screens",
-        "react-native-web"
+        "react-native-svg",
+        "react-native-web",
+        "react-native-worklets"
       ]
     },
     {

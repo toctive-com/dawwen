@@ -20,7 +20,8 @@ const projects = ['apps', 'packages', 'tools'].flatMap((kind) =>
 export default defineConfig({
   test: {
     projects: projects.map((dir) => ({
-      extends: true,
+      // A package can have settings of its own.
+      extends: existsSync(join(dir, 'vitest.config.js')) ? join(dir, 'vitest.config.js') : true,
       root: dir,
       test: {
         name: dir.slice(root.length + 1),

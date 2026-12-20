@@ -9,12 +9,12 @@ afterEach(() => {
 test('a developer can open the app in a pseudo-locale', async () => {
   process.env.EXPO_PUBLIC_PSEUDO_LOCALE = 'en-XA';
   await renderRouter('./app');
-  expect(screen.getByRole('header', { name: '[Ðåwwéñ···]' })).toBeOnTheScreen();
+  expect(screen.getByRole('heading', { name: '[Ðåwwéñ···]' })).toBeOnTheScreen();
 });
 
 test('a released app ignores the pseudo-locale', async () => {
   process.env.EXPO_PUBLIC_PSEUDO_LOCALE = 'en-XA';
   Object.assign(globalThis, { __DEV__: false });
   await renderRouter('./app');
-  expect(screen.getByRole('header', { name: 'Dawwen' })).toBeOnTheScreen();
+  expect(screen.getByRole('heading', { name: 'Dawwen' })).toBeOnTheScreen();
 });

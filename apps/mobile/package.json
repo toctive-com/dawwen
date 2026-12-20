@@ -38,9 +38,13 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "catalog:",
+    "react-native-gesture-handler": "catalog:",
+    "react-native-reanimated": "catalog:",
     "react-native-safe-area-context": "catalog:",
     "react-native-screens": "catalog:",
+    "react-native-svg": "catalog:",
     "react-native-web": "catalog:",
+    "react-native-worklets": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -54,6 +58,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^lucide-react-native/icons/(.*)$": "<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js"
+    },
     "transformIgnorePatterns": [
       "/node_modules/(?!(.pnpm|@formatjs|intl-messageformat|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation))",
       "/node_modules/react-native-reanimated/plugin/",
