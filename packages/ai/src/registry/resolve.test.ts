@@ -70,6 +70,24 @@ describe('the layers', () => {
     });
   });
 
+  test('the request wins over the tenant, and the tenant over the server', () => {
+    const layer = (name: string) => ({ promptVersion: name, routing: { only: [name] } });
+    const env = layer('env');
+    const tenant = layer('tenant');
+    const request = { source: 'settings_try', override: layer('request') } as const;
+    expect(resolve({ env, tenant, request }).task).toMatchObject(layer('request'));
+    expect(resolve({ env, tenant }).task).toMatchObject(tenant);
+    expect(resolve({ env }).task).toMatchObject(env);
+  });
+
+  test('the last turn of a review has its own params, with the same changes', () => {
+    const tenant = { params: { temperature: 0.3 } };
+    const { task } = resolveTask('review.weekly', { tenant }, options);
+    expect(task.params).toEqual({ reasoning: 'low', temperature: 0.3 });
+    expect(task.commitParams).toEqual({ reasoning: 'medium', temperature: 0.3 });
+    expect(resolve().task).not.toHaveProperty('commitParams');
+  });
+
   test('a fallback that becomes the first model is tried once', () => {
     const [first = ''] = fallbacks;
     const { task } = resolve({ tenant: { primary: first } });
@@ -111,7 +129,7 @@ describe('the check against the catalog', () => {
   test('an empty catalog does not stop the task', () => {
     const { task, problems } = resolve({}, { catalog: new Map() });
     expect(task.models).toEqual(defaults);
-    expect(task.budgetFallback).toBe('pause');
+    expect(task.budgetFallback).toBe(budgetFallback);
     expect(problems).toEqual([
       ...defaults.map((id) => skipped(id, 'unknown_model')),
       { kind: 'default_chain_used' },
@@ -157,13 +175,18 @@ describe('the hash of the configuration', () => {
       hash({ fallbacks: fallbacks.toReversed() }),
       hash({ params: { reasoning: 'high' } }),
       hash({ promptVersion: '9' }),
+      hash({ budgetFallback: 'pause' }),
+      hash({ routing: { sort: 'price' } }),
     ];
     expect(new Set(hashes).size).toBe(hashes.length);
   });
 });
 
-test('the result cannot be changed, and the defaults stay as they are', () => {
-  const { task } = resolve({ tenant: { params: { temperature: 1 } } });
+test('the result cannot be changed, and what it came from stays as it is', () => {
+  const tenant = { params: { temperature: 1 }, routing: { only: ['azure'] } };
+  const { task } = resolve({ tenant });
+  expect(Object.isFrozen(tenant.routing)).toBe(false);
+  expect(Object.isFrozen(tenant.routing.only)).toBe(false);
   expect(() => {
     (task.params as { temperature: number }).temperature = 2;
   }).toThrow(TypeError);

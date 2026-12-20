@@ -49,7 +49,11 @@ export function parseAiEnv(variables: Record<string, string | undefined>): Overr
       if (!key) throw new EnvError('no such task');
       const result = parseField(rest.length > 0 ? undefined : field, value.trim());
       if (!result.success) {
-        throw new EnvError(result.error.issues.map(({ message }) => message).join('; '));
+        // The message about an unknown field repeats it, and it could be a key in the wrong place.
+        const messages = result.error.issues.map(({ code, message }) =>
+          code === 'unrecognized_keys' ? 'has an unknown field' : message,
+        );
+        throw new EnvError(messages.join('; '));
       }
       overrides[key] = { ...overrides[key], ...result.data };
     } catch (error) {

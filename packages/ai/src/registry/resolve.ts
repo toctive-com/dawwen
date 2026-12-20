@@ -35,6 +35,8 @@ export interface ResolvedTask {
   models: readonly string[];
   budgetFallback: string;
   params: Params;
+  /** For the turn that ends a review with its result. */
+  commitParams?: Params;
   routing: Routing;
   promptVersion: string;
   maxInputTokens: number;
@@ -83,22 +85,25 @@ export function resolveTask(key: TaskKey, layers: Layers, options: ResolveOption
     problems.push({ kind: 'default_chain_used' });
     models = defaults.filter(usable);
   }
-  if (models.length === 0) {
+  const unchecked = models.length === 0;
+  if (unchecked) {
     problems.push({ kind: 'default_chain_unchecked' });
     models = defaults;
   }
 
   const usableFallback = (model: string) =>
     WITHOUT_MODEL.some((name) => name === model) || usable(model);
-  const params = { ...def.params, ...merged.params } as Params;
+  const withOverride = (base: Params) => ({ ...base, ...merged.params }) as Params;
+  const params = withOverride(def.params);
   const config = {
     key,
     enabled: merged.enabled ?? true,
     models,
     budgetFallback:
       [merged.budgetFallback, budgetFallback].find((m) => m !== undefined && usableFallback(m)) ??
-      'pause',
+      (unchecked ? budgetFallback : 'pause'),
     params,
+    ...(def.commitParams && { commitParams: withOverride(def.commitParams) }),
     routing: merged.routing ?? {},
     promptVersion: merged.promptVersion ?? def.promptVersion,
     maxInputTokens: def.budget.maxInputTokens,
@@ -111,7 +116,8 @@ export function resolveTask(key: TaskKey, layers: Layers, options: ResolveOption
     overrideSource: layers.request?.source ?? null,
     configHash: hash(config),
   };
-  return { task: freeze(task), problems };
+  // A copy, so that the settings of the caller are not frozen too.
+  return { task: freeze(structuredClone(task)), problems };
 }
 
 /** Field by field, and so inside `params`. */

@@ -23,15 +23,18 @@ export async function startCatalogCache(
   let again = false;
 
   const read = async () => {
-    do {
-      again = false;
-      try {
-        catalog = await readCatalog(db);
-      } catch (error) {
-        onError(error as Error);
-      }
-    } while (again);
-    running = undefined;
+    try {
+      do {
+        again = false;
+        try {
+          catalog = await readCatalog(db);
+        } catch (error) {
+          onError(error as Error);
+        }
+      } while (again);
+    } finally {
+      running = undefined;
+    }
   };
   const refresh = () => {
     // A change during a read may be missing from it.

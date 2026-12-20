@@ -83,6 +83,27 @@ test('a running process sees a change without a restart', async () => {
   expect(onError).not.toHaveBeenCalled();
 });
 
+test('a failed read is reported, and the last catalog stays until the next one', async () => {
+  const onError = vi.fn();
+  let down = false;
+  const db: Database = {
+    ...app,
+    withTenant: (scope, work) =>
+      down ? Promise.reject(new Error('down')) : app.withTenant(scope, work),
+  };
+  const cache = await startCatalogCache(db, urls.appUrl, onError);
+  const before = cache.current();
+  down = true;
+  const all = [...before.values(), { ...(models[0] as CatalogModel), id: 'last/model' }];
+  await sync(5, all);
+  await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(new Error('down')));
+  expect(cache.current().size).toBe(before.size);
+  down = false;
+  await sync(6, all);
+  await vi.waitFor(() => expect(cache.current().has('last/model')).toBe(true));
+  await cache.stop();
+});
+
 test('a tenant reads only its own choice for a task', async () => {
   await owner.query(`INSERT INTO tenants (id, name) VALUES ($1, 'a'), ($2, 'b')`, [A, B]);
   await owner.query(

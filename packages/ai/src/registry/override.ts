@@ -21,7 +21,8 @@ export const budgetFallbackSchema = z.union([z.enum(WITHOUT_MODEL), modelSchema]
 export const paramsSchema = z.strictObject({
   reasoning: z.enum(REASONING).optional(),
   temperature: z.number().min(0).max(2).optional(),
-  max_tokens: z.int().positive().optional(),
+  // The cost limit of the call still holds.
+  max_tokens: z.int().positive().max(128_000).optional(),
 });
 
 /** Which providers of OpenRouter may serve the calls, and in which order. */

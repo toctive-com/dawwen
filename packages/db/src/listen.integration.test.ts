@@ -45,6 +45,14 @@ test('hears a message, also after the connection was lost, and not after it stop
   await app.end();
 });
 
+test('can be stopped while it connects', async () => {
+  const onNotify = vi.fn();
+  const onError = vi.fn();
+  await listen(appUrl, { channel: 'news', onNotify, onError })();
+  expect(onNotify).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+});
+
 test('keeps trying when the database cannot be reached', async () => {
   const onError = vi.fn();
   const stop = listen('postgres://nobody@127.0.0.1:1/none', {

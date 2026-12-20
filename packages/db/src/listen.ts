@@ -22,7 +22,12 @@ export function listen(
   let connecting = connect();
 
   async function connect(): Promise<void> {
-    const current = new pg.Client({ connectionString, keepAlive: true });
+    const current = new pg.Client({
+      connectionString,
+      keepAlive: true,
+      // Without an answer, it would wait for minutes, and so would a shutdown.
+      connectionTimeoutMillis: 10_000,
+    });
     client = current;
     let failed = false;
     const fail = (error: Error) => {

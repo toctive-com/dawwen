@@ -34,6 +34,8 @@ test('names every wrong variable, without its value', () => {
     DAWWEN_AI__EXTRACT_ITEMS__FALLBACKS: 'secret/1,secret/2,secret/3,secret/4',
     DAWWEN_AI__EXTRACT_ITEMS__PARAMS: '{secret',
     DAWWEN_AI__AGENT_CHAT__PARAMS: '{"reasoning":"secret"}',
+    DAWWEN_AI__PLAN_DAILY__PARAMS: '{"secret":1}',
+    DAWWEN_AI__CLOSE_DAY__PARAMS: '{"max_tokens":9999999}',
   };
   let error: unknown;
   try {
