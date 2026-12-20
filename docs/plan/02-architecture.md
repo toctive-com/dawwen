@@ -466,7 +466,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `sync_commands` | down | all | `received_at` within 7 days | user |
 | `meetings`, `meeting_people` | both | `meetings.status`, `summary`, `notice_version` | meetings: `started_at` within 365 days; `meeting_people` copied from the meeting | tenant |
 | `delegations` | both | `last_reply`, `next_follow_up_at`, `outbound_message_id` | open, or closed within 90 days | tenant |
-| `calendars` | both (`workspace_id`, `color` only; `sync_direction`/`is_dawwen_target` change only through the owner-only online calendar commands `calendar.setTarget` and `calendar.setWriteAccess` (E4 owner names the second), which enforce D-068/D-081) | `sync_token`, `external_id`, `push_*` (not synced) | all | user |
+| `calendars` | both (`workspace_id`, `color` only; `sync_direction`/`is_dawwen_target` change only through the owner-only online calendar commands `calendar.setTarget` and `calendar.setWriteAccess` (E4 owner names the second), which enforce D-068/D-081) | (`sync_token`, `external_id`, `push_channel_id`, `push_token_hash`, `push_expires_at` not synced) | all | user |
 | `calendar_links` | down | all | all non-purged | user |
 | `calendar_events` | down | all | `start_at` within −60 … +60 days (F4.6; the sweep turns rows **on** as they enter the forward edge) | user |
 | `whatsapp_templates` | down | all | `approval_status='approved'` (F9.5 offline template confirm) | tenant |
@@ -756,8 +756,9 @@ checkpoint "SPIKE-01 web/desktop verdict" and the forecast carries the T0.5-20/2
 
 Shape:
 - Postgres `wal_level=logical`; publication `powersync` on synced tables; dedicated `powersync_repl` role
-  (REPLICATION, SELECT on synced tables only, through a policy on each of them). **A published table without that policy is copied as empty, with only a warning, and existing devices then delete their rows** (SPIKE-02), so the codegen writes the policy with the publication
-  and a test reads every published table as `powersync_repl` (T0.5-04).
+  (REPLICATION, SELECT on synced tables only, through a policy on each of them). **A published table without that policy is copied as empty, with only a warning, and existing devices then delete their rows** (SPIKE-02), so every
+  migration run writes the publication, the policies and the rights from the registry (`packages/db/src/replication.ts`),
+  `pnpm db:lint` compares them, and a test reads every published table as `powersync_repl` (T0.5-04).
 - PowerSync bucket storage in a separate database `powersync_storage` on the same Postgres cluster (SPIKE-02). It
   holds **whole rows**, also columns that no stream selects, and keeps deleted text until the service's `compact`
   command runs, every night (§9.4.1).
@@ -794,8 +795,8 @@ Shape:
   `aud=api`. The API rejects any token whose `aud` is not exactly `api`, so a token leaked from the PowerSync service
   (third-party code, its logs or memory) cannot call API routes. PowerSync is configured to accept only
   `aud=powersync` (`client_auth.audience`).
-- Client schema (`sync/client/schema.ts`) is **generated** from the Drizzle schema (`tools/scripts/codegen-sync`) —
-  CI fails on drift.
+- The synced tables of the client (`packages/sync/src/client/synced-tables.gen.ts`) are **generated** with the streams
+  from the Drizzle schema and the registry (`pnpm sync:config`); CI fails on drift (`pnpm check:sync`).
 
 ### 3.4 Write path and conflict resolution (ADR-15: upload commands, not row CRUD; D-072)
 

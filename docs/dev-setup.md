@@ -38,6 +38,7 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | `pnpm db:lint` | Checks that every table is isolated by tenant |
 | `pnpm ai:catalog` | Updates the list of AI models ([how models are chosen](ai-models.md)) |
 | `pnpm db:seed` | Adds the sample data again and keeps your changes |
+| `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
 | `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
@@ -55,7 +56,10 @@ Postgres reads it only when it creates the database.
    For triggers and data, add `--custom` and write the SQL yourself.
    A new table needs `tenant_id`, a policy from `schema/policies.ts`, foreign keys that start with the tenant, and an
    entry in `packages/db/src/access.ts` with the rights of each role.
-3. Run `pnpm db:migrate`, then `pnpm db:lint`.
+   With `sync` in `packages/db/src/registry.ts`, the rows also go to the devices of their user or tenant.
+3. Run `pnpm sync:config`. It writes the streams of PowerSync (`infra/powersync/sync.yaml`) and the tables of the
+   database on devices (`packages/sync/src/client/synced-tables.gen.ts`).
+4. Run `pnpm db:migrate`, then `pnpm db:lint`. The migration also lets PowerSync read the tables for devices.
 
 Never edit a migration that is already on `main`: add a new one. A test fails when a schema change has no migration.
 

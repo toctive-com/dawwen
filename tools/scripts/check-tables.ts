@@ -3,9 +3,32 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type TableEntry, TABLES } from '@dawwen/db';
+import { syncedTables, type TableEntry, TABLES } from '@dawwen/db';
 
 const names = (cell: string) => [...cell.matchAll(/`([a-z_]+)`/g)].map(([, name = '']) => name);
+
+/** In a cell with server-owned columns: "(`a`, `b` not synced)". */
+const NOT_SYNCED = /\(([^()]*) not synced\)/;
+
+/** What the plan says about the columns and rows on devices: "columns `a, b`", and conditions such as `a='x'`. */
+function checkContent(table: string, entry: TableEntry, owned: string, window: string): string[] {
+  const [synced] = syncedTables({ [table]: entry });
+  const sent = ['id', ...Object.keys(synced?.columns ?? {})];
+  const hidden = names(NOT_SYNCED.exec(owned)?.[1] ?? '');
+  const only = /columns `([^`]+)`/.exec(window)?.[1]?.split(', ');
+  // With a window, its sweep also decides about the other conditions.
+  const conditions = entry.sync?.window
+    ? []
+    : [...window.matchAll(/`([a-z_]+) ?(?:[=≠≥<>]|IN )/g)].map(([, column = '']) => column);
+  return [
+    ...sent
+      .filter((column) => hidden.includes(column) || (only && !only.includes(column)))
+      .map((column) => `${table}: ${column} goes to devices, but the plan keeps it on the server`),
+    ...conditions
+      .filter((column) => !(column in (synced?.rows ?? {})))
+      .map((column) => `${table}: the plan sends only some rows, by ${column}`),
+  ];
+}
 
 /** The rows `| tables | direction | server-owned columns | window | bucket |`, by table. */
 function readPlan(markdown: string): Map<string, string[]> {
@@ -28,13 +51,16 @@ export function checkTables(
 ): string[] {
   const plan = readPlan(markdown);
   if (plan.size === 0) return ['The table of §2.13 was not found'];
-  return Object.entries(tables).flatMap(([table, { sync }]) => {
+  return Object.entries(tables).flatMap(([table, entry]) => {
+    const { sync } = entry;
     const row = plan.get(table);
     if (!sync || !row) {
       return !sync === !row ? [] : [`${table}: is ${sync ? 'not ' : ''}in the plan for devices`];
     }
     const [direction = '', owned = '', window = '', bucket = ''] = row;
-    const columns = owned.startsWith('all') ? 'all' : names(owned).sort().join();
+    const columns = owned.startsWith('all')
+      ? 'all'
+      : names(owned.replace(NOT_SYNCED, '')).sort().join();
     const own = sync.serverOwned === 'all' ? 'all' : [...sync.serverOwned].sort().join();
     const days = /within (\d+) days/.exec(window)?.[1];
     const pairs = [
@@ -43,12 +69,13 @@ export function checkTables(
       ['window', sync.window?.days.toString(), days],
       ['bucket', sync.bucket, /^\w+/.exec(bucket)?.[0]],
     ];
-    return pairs
+    const differences = pairs
       .filter(([, actual, planned]) => actual !== planned)
       .map(
         ([what, actual, planned]) =>
           `${table}: ${what} "${actual ?? 'none'}", but the plan has "${planned ?? 'none'}"`,
       );
+    return [...differences, ...checkContent(table, entry, owned, window)];
   });
 }
 

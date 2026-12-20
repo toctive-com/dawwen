@@ -12,7 +12,9 @@
     "test:integration": "vitest run integration"
   },
   "devDependencies": {
-    "@dawwen/config": "workspace:*"
+    "@dawwen/config": "workspace:*",
+    "@dawwen/sync": "workspace:*",
+    "@powersync/service-sync-rules": "catalog:"
   },
   "dependencies": {
     "@dawwen/ai": "workspace:*",

@@ -14,7 +14,11 @@ import {
   DatabaseError,
 } from './database.js';
 import { migrate } from './migrate.js';
+import { TABLES } from './registry.js';
+import { syncedTables } from './replication.js';
 import {
+  action_groups,
+  action_log,
   ai_model_catalog,
   ai_task_config,
   ai_usage,
@@ -45,6 +49,8 @@ const tables = {
   idempotency_keys,
   tenant_secrets,
   security_events,
+  action_groups,
+  action_log,
   workspaces,
   ai_model_catalog,
   ai_task_config,
@@ -56,6 +62,7 @@ let owner: pg.Client;
 let app: Database;
 let auth: AuthDatabase;
 let ops: Database;
+let replication: pg.Client;
 let appUrl: string;
 
 beforeAll(async () => {
@@ -71,9 +78,11 @@ beforeAll(async () => {
   app = createDatabase(urls.appUrl, options);
   auth = createAuthDatabase(urls.authUrl, options);
   ops = createDatabase(urls.opsUrl, options);
+  replication = new pg.Client({ connectionString: urls.replicationUrl });
+  await replication.connect();
 }, 120_000);
 afterAll(async () => {
-  await Promise.all([app.close(), auth.close(), ops.close(), owner.end()]);
+  await Promise.all([app.close(), auth.close(), ops.close(), owner.end(), replication.end()]);
   await postgres.stop();
 });
 
@@ -139,6 +148,22 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     sort_key: 'a0',
     created_by: { kind: 'system' },
   });
+  const actor = { kind: 'system' } as const;
+  await db
+    .insert(action_groups)
+    .values({ id, tenant_id, user_id, actor, source: 'ui', created_at: later });
+  await db.insert(action_log).values({
+    id,
+    tenant_id,
+    user_id,
+    group_id: id,
+    seq: 0,
+    command: 'workspace.update',
+    entity_type: 'workspace',
+    entity_id: id,
+    after: {},
+    at: later,
+  });
   await db.insert(ai_model_catalog).values({ ...model, id, tenant_id });
   await db
     .insert(ai_task_config)
@@ -171,6 +196,10 @@ const model = {
 } as const;
 
 const DENIED = '42501';
+
+test('the tests below cover every table', () => {
+  expect(Object.keys(tables).sort()).toEqual(Object.keys(TABLES).sort());
+});
 
 test.each(Object.entries(tables))(
   '%s: no role reads, changes or deletes a row of another tenant',
@@ -364,6 +393,27 @@ test('an error names the constraint, not what the user wrote', async () => {
   expect(error).toMatchObject({ code: '23505', constraint: 'workspaces_tenant_id_name_key' });
   expect(JSON.stringify([String(error), error, (error as Error).stack])).not.toContain('مطعم');
   expect((error as Error).cause).toBeUndefined();
+});
+
+test('PowerSync reads the rows of every tenant in the tables for devices, and no other table', async () => {
+  const synced = syncedTables().map(({ name }) => name);
+  const { rows: published } = await replication.query<{ name: string }>(
+    `SELECT tablename AS name FROM pg_publication_tables WHERE pubname = 'powersync' ORDER BY 1`,
+  );
+  expect(published.map(({ name }) => name)).toEqual(synced);
+  for (const name of Object.keys(tables)) {
+    const all = () => replication.query(`SELECT FROM ${name}`);
+    if (synced.includes(name)) {
+      const { rowCount } = await owner.query(`SELECT FROM ${name}`);
+      expect(rowCount).toBeGreaterThanOrEqual(2);
+      await expect(all(), name).resolves.toMatchObject({ rowCount });
+      await expect(replication.query(`DELETE FROM ${name}`), name).rejects.toMatchObject({
+        code: DENIED,
+      });
+    } else {
+      await expect(all(), name).rejects.toMatchObject({ code: DENIED });
+    }
+  }
 });
 
 test('policies can use the indexes', async () => {

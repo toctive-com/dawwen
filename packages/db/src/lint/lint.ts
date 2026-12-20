@@ -2,7 +2,8 @@
 // `pnpm db:lint`: checks a migrated database against the rules of tenant isolation (02-architecture §2.1.1, §9.2).
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import pg, { type ClientBase } from 'pg';
-import { TABLE_ACCESS } from '../access.js';
+import { accessOf, TABLE_ACCESS } from '../access.js';
+import { PUBLICATION, REPLICATION_POLICY, REPLICATION_ROLE, syncedTables } from '../replication.js';
 import { EXEMPT_SCHEMAS } from './exemptions.js';
 
 interface Policy {
@@ -67,7 +68,9 @@ const LOOKUPS: Record<string, string> = {
 /** The only tables whose rows of the system tenant every tenant may read. */
 const SHARED = ['ai_model_catalog'];
 
-const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing')`;
+const SYNCED = syncedTables().map(({ name }) => name);
+
+const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing', '${REPLICATION_ROLE}')`;
 /** Each query returns the violations of one rule. */
 const RULES = [
   `SELECT rolname || ': can bypass row-level security' AS problem FROM pg_roles
@@ -83,6 +86,14 @@ const RULES = [
   `SELECT p.oid::regprocedure || ': SECURITY DEFINER is not allowed' AS problem FROM pg_proc p
     WHERE p.prosecdef AND p.pronamespace <> 'pg_catalog'::regnamespace
       AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
+  // Devices would miss changes, or whole columns and rows.
+  `SELECT 'the publication ' || pubname || ' does not send every change of its tables' AS problem
+    FROM pg_publication p WHERE pubname = '${PUBLICATION}' AND (
+      pg_get_userbyid(pubowner) <> 'dawwen_owner' OR puballtables
+      OR NOT (pubinsert AND pubupdate AND pubdelete AND pubtruncate)
+      OR EXISTS (SELECT FROM pg_publication_namespace WHERE pnpubid = p.oid)
+      OR EXISTS (SELECT FROM pg_publication_rel
+        WHERE prpubid = p.oid AND (prqual IS NOT NULL OR prattrs IS NOT NULL)))`,
 ];
 
 /** Returns one line per violation. Connect as `dawwen_owner`. */
@@ -113,6 +124,20 @@ export async function findProblems(client: ClientBase): Promise<string[]> {
     const { rows: found } = await client.query<{ problem: string }>(rule);
     problems.push(...found.map(({ problem }) => problem));
   }
+  const { rows: published } = await client.query<{ name: string }>(
+    `SELECT schemaname || '.' || tablename AS name FROM pg_publication_tables WHERE pubname = $1`,
+    [PUBLICATION],
+  );
+  const expected = SYNCED.map((name) => `public.${name}`);
+  const actual = published.map(({ name }) => name);
+  problems.push(
+    ...expected
+      .filter((name) => !actual.includes(name))
+      .map((name) => `${name}: for devices but not in the publication`),
+    ...actual
+      .filter((name) => !expected.includes(name))
+      .map((name) => `${name}: in the publication but not for devices`),
+  );
   return problems;
 }
 
@@ -125,14 +150,20 @@ function lintExempt({ owner, grants }: Table): string[] {
 }
 
 function lintTable(table: Table): string[] {
-  const access = table.schema === 'public' ? TABLE_ACCESS[table.name] : undefined;
-  if (!access) return ['not in TABLE_ACCESS and not exempt'];
+  const known = table.schema === 'public' && Object.hasOwn(TABLE_ACCESS, table.name);
+  if (!known) return ['not in TABLE_ACCESS and not exempt'];
 
   const problems: string[] = [];
   if (table.owner !== 'dawwen_owner') problems.push(`owned by ${table.owner}, not by dawwen_owner`);
   if (!table.tenant_column) problems.push('no tenant_id that is NOT NULL');
   if (!table.rls) problems.push('row-level security is off');
   if (!table.policies.some(({ name }) => name === 'tenant')) problems.push('no policy "tenant"');
+  if (
+    SYNCED.includes(table.name) &&
+    !table.policies.some(({ name }) => name === REPLICATION_POLICY)
+  ) {
+    problems.push('for devices, but PowerSync cannot read its rows');
+  }
   for (const policy of table.policies) {
     if (!isAllowed(table.name, policy)) {
       problems.push(`policy "${policy.name}" is not one of schema/policies.ts`);
@@ -140,7 +171,7 @@ function lintTable(table: Table): string[] {
   }
   problems.push(...table.loose_keys.map((key) => `foreign key ${key} does not include the tenant`));
 
-  const expected = Object.entries(access).flatMap(([role, rights]) =>
+  const expected = accessOf(table.name).flatMap(([role, rights]) =>
     rights.map((right) => `${role}: ${right}`),
   );
   for (const grant of table.grants) {
@@ -165,6 +196,14 @@ function isAllowed(table: string, policy: Policy): boolean {
       roles.join() === 'dawwen_app' &&
       SHARED.includes(table) &&
       using === `(tenant_id = '${SYSTEM_TENANT_ID}'::uuid)`
+    );
+  }
+  if (name === REPLICATION_POLICY) {
+    return (
+      command === 'r' &&
+      roles.join() === REPLICATION_ROLE &&
+      SYNCED.includes(table) &&
+      using === 'true'
     );
   }
   return (

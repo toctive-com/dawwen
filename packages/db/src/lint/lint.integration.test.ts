@@ -137,6 +137,48 @@ test.each([
     ['rights on single columns'],
   ],
   [
+    'a table for devices that PowerSync cannot read',
+    'DROP POLICY replication ON workspaces',
+    ['public.workspaces: for devices, but PowerSync cannot read its rows'],
+  ],
+  [
+    'a table for devices that is not published',
+    'ALTER PUBLICATION powersync DROP TABLE workspaces',
+    ['public.workspaces: for devices but not in the publication'],
+  ],
+  [
+    'a publication without deletions',
+    `ALTER PUBLICATION powersync SET (publish = 'insert, update')`,
+    ['powersync does not send every change'],
+  ],
+  [
+    'a publication without a column',
+    `ALTER PUBLICATION powersync DROP TABLE workspaces;
+      ALTER PUBLICATION powersync ADD TABLE workspaces (id)`,
+    ['powersync does not send every change'],
+  ],
+  [
+    'a published table that is not for devices',
+    'ALTER PUBLICATION powersync ADD TABLE users',
+    ['public.users: in the publication but not for devices'],
+  ],
+  [
+    'PowerSync on a table that is not for devices',
+    `CREATE POLICY replication ON users FOR SELECT TO powersync_repl USING (true);
+      GRANT SELECT ON users TO powersync_repl`,
+    ['policy "replication" is not one of', 'not in TABLE_ACCESS: powersync_repl: SELECT'],
+  ],
+  [
+    'all tenants for another role',
+    'ALTER POLICY replication ON workspaces TO dawwen_app',
+    ['public.workspaces: policy "replication" is not one of'],
+  ],
+  [
+    'PowerSync with a right to write',
+    'GRANT UPDATE ON workspaces TO powersync_repl',
+    ['powersync_repl: UPDATE'],
+  ],
+  [
     'a function with the rights of its owner',
     'CREATE FUNCTION peek() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$',
     ['peek(): SECURITY DEFINER is not allowed'],

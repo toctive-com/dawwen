@@ -11,6 +11,10 @@ interface Sync {
   serverOwned: 'all' | readonly string[];
   /** Only rows with `in_window` are on devices. The server keeps it true for this many days after the moment. */
   window?: { column: string; days: number };
+  /** Columns that never leave the server. Binary columns never do. */
+  onlyOnServer?: readonly string[];
+  /** Only rows with one of these values in the column are on devices. */
+  rows?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface TableEntry {

@@ -33,7 +33,10 @@ const ALLOWED = new Set([
 ]);
 
 /** A person read the licence of exactly these versions, because their package.json does not name it. */
-const READ_BY_HAND = new Map([['css-value@0.0.1', 'MIT']]); // in its Readme.md
+const READ_BY_HAND = new Map([
+  ['css-value@0.0.1', 'MIT'], // in its Readme.md
+  ['ts-codec@1.3.0', 'MIT'], // LICENCE in github.com/julienvincent/ts-codec; only for tests
+]);
 
 /**
  * Evaluates an SPDX expression: one side of OR must be allowed, and both sides of AND. Exceptions

@@ -20,3 +20,5 @@
 /packages/db/src/access.ts @SamehElalfi
 /packages/db/src/lint/exemptions.ts @SamehElalfi
 /packages/db/src/registry.ts @SamehElalfi
+/packages/db/src/replication.ts @SamehElalfi
+/infra/powersync/ @SamehElalfi

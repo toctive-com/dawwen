@@ -30,5 +30,8 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
+  },
+  "dependencies": {
+    "@dawwen/core": "workspace:*"
   }
 }

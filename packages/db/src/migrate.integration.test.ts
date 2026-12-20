@@ -2,6 +2,7 @@
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { lintDatabase } from './lint/lint.js';
 import { migrate } from './migrate.js';
 
 let postgres: TestPostgres;
@@ -33,3 +34,38 @@ test('fails for a role without rights, instead of reporting success', async () =
     cause: { message: expect.stringContaining('permission denied') as string },
   });
 });
+
+test('a migration repairs what PowerSync may read, and leaves the rest alone', async () => {
+  const { ownerUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
+  const owner = new pg.Client({ connectionString: ownerUrl });
+  await owner.connect();
+  const policies = async () =>
+    (
+      await owner.query<{ oid: number }>(
+        `SELECT oid FROM pg_policy WHERE polname = 'replication' ORDER BY 1`,
+      )
+    ).rows;
+  try {
+    const before = await policies();
+    await migrate(ownerUrl);
+    expect(await policies()).toEqual(before);
+
+    for (const damage of [
+      'DROP POLICY replication ON workspaces; ALTER PUBLICATION powersync SET TABLE users',
+      'CREATE POLICY replication ON users FOR SELECT TO powersync_repl USING (true)',
+      'ALTER POLICY replication ON workspaces USING (false)',
+      'ALTER POLICY replication ON workspaces TO dawwen_app',
+      `ALTER PUBLICATION powersync SET (publish = 'insert')`,
+      'ALTER PUBLICATION powersync SET TABLE workspaces (id)',
+      'DROP PUBLICATION powersync',
+    ]) {
+      await owner.query(damage);
+      expect(await lintDatabase(ownerUrl), damage).not.toEqual([]);
+      await migrate(ownerUrl);
+      expect(await lintDatabase(ownerUrl), damage).toEqual([]);
+    }
+  } finally {
+    await owner.end();
+  }
+}, 60_000);
