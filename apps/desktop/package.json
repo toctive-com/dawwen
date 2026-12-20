@@ -8,14 +8,17 @@
   "scripts": {
     "app:dev": "node scripts/tauri.ts dev",
     "app:build": "node scripts/tauri.ts build",
+    "app:build:e2e": "node scripts/tauri.ts build --no-bundle --features e2e",
     "app:lint": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings",
     "app:test": "cargo test --manifest-path src-tauri/Cargo.toml --locked",
+    "app:e2e": "vitest run integration",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\""
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
-    "@tauri-apps/cli": "catalog:"
+    "@tauri-apps/cli": "catalog:",
+    "webdriverio": "catalog:"
   }
 }

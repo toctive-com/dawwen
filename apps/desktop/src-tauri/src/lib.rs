@@ -2,7 +2,10 @@
 use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowResponse};
 
 pub fn run() {
-    configure(tauri::Builder::default())
+    let builder = configure(tauri::Builder::default());
+    #[cfg(feature = "e2e")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    builder
         .run(tauri::generate_context!())
         .expect("error while running the Dawwen desktop app");
 }
@@ -12,13 +15,28 @@ pub fn run() {
 fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.setup(|app| {
         for window in &app.config().app.windows {
-            WebviewWindowBuilder::from_config(app, window)?
+            let window = WebviewWindowBuilder::from_config(app, window)?
                 .on_navigation(is_the_app)
-                .on_new_window(|_, _| NewWindowResponse::Deny)
-                .build()?;
+                .on_new_window(|_, _| NewWindowResponse::Deny);
+            #[cfg(feature = "e2e")]
+            let window = in_the_language_of_the_test(window);
+            window.build()?;
         }
         Ok(())
     })
+}
+
+/// Windows gives a web view its own display language, and changing that needs a new sign-in. So a test names the language.
+#[cfg(feature = "e2e")]
+fn in_the_language_of_the_test<'a, R: Runtime, M: tauri::Manager<R>>(
+    window: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    match std::env::var("DAWWEN_E2E_LANGUAGE") {
+        Ok(language) => window.initialization_script(format!(
+            "Object.defineProperty(navigator, 'languages', {{ get: () => [{language:?}] }})"
+        )),
+        Err(_) => window,
+    }
 }
 
 fn is_the_app(url: &Url) -> bool {

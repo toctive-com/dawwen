@@ -29,9 +29,25 @@ jobs:
       matrix:
         include:
           # The oldest one that GitHub offers: the app needs the glibc of the system that built it, or a newer one.
-          - { name: linux, runner: ubuntu-22.04, arguments: '' }
-          - { name: macos, runner: macos-26, arguments: --target universal-apple-darwin }
-          - { name: windows, runner: windows-2025, arguments: '' }
+          - {
+              name: linux,
+              runner: ubuntu-22.04,
+              arguments: '',
+              test-arguments: '',
+              test-directory: release,
+            }
+          - name: macos
+            runner: macos-26
+            arguments: --target universal-apple-darwin
+            test-arguments: --target aarch64-apple-darwin
+            test-directory: aarch64-apple-darwin/release
+          - {
+              name: windows,
+              runner: windows-2025,
+              arguments: '',
+              test-arguments: '',
+              test-directory: release,
+            }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults:
@@ -46,7 +62,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm xdg-utils
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm xdg-utils xvfb
+          sudo locale-gen ar_EG.UTF-8 # the tests open the app in Arabic
       - name: Add the second kind of Mac
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -74,6 +91,39 @@ jobs:
           path: installers/*
           if-no-files-found: error
           compression-level: 0
+          retention-days: 14
+      - name: Check that the installers have no server for tests
+        run: |
+          apps="$(find apps/desktop/src-tauri/target -type f \( -path '*/release/dawwen-desktop' -o -path '*/release/dawwen-desktop.exe' -o -path '*.app/Contents/MacOS/*' \))"
+          test -n "$apps"
+          while read -r app; do
+            echo "$app"
+            if grep --quiet --text TAURI_WEBDRIVER_PORT "$app"; then echo 'It has the server'; exit 1; fi
+          done <<< "$apps"
+      # After the installers were collected, because it replaces the app that they contain.
+      - name: Build the app for the tests
+        env:
+          ARGUMENTS: ${{ matrix.test-arguments }}
+        run: |
+          read -ra arguments <<< "$ARGUMENTS"
+          pnpm --filter @dawwen/desktop app:build:e2e "${arguments[@]}"
+      - name: Open the app and test it
+        env:
+          TARGET: ${{ matrix.test-directory }}
+        run: |
+          app="$PWD/apps/desktop/src-tauri/target/$TARGET/dawwen-desktop"
+          if [ "$RUNNER_OS" = Windows ]; then app="$(cygpath --windows "$app.exe")"; fi
+          # Otherwise the check above would look for the wrong text.
+          grep --quiet --text TAURI_WEBDRIVER_PORT "$app"
+          run=()
+          if [ "$RUNNER_OS" = Linux ]; then run=(xvfb-run --auto-servernum); fi
+          DESKTOP_E2E_BINARY="$app" "${run[@]}" pnpm --filter @dawwen/desktop app:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: window-${{ matrix.name }}
+          path: apps/desktop/src-tauri/target/e2e/
+          if-no-files-found: ignore
           retention-days: 14
 
   checksums:
