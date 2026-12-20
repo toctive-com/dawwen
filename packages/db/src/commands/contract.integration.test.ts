@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The Repo of the server keeps the same contract as the one of the devices (ADR-02).
+import { COMMAND_CONTRACT, type ContractBench, REPO_CONTRACT } from '@dawwen/core/contract';
+import { testId } from '@dawwen/testing';
+import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { setTimeout } from 'node:timers/promises';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { afterAll, beforeAll, test } from 'vitest';
+import { createDatabase, type Database } from '../database.js';
+import { migrate } from '../migrate.js';
+import { tenants, user_settings, users } from '../schema/index.js';
+import { createRepo } from './repo.js';
+
+let postgres: TestPostgres;
+let db: Database;
+let bench: ContractBench;
+
+beforeAll(async () => {
+  postgres = await startPostgres();
+  const { ownerUrl, appUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
+  const session = { tenantId: testId(1), userId: testId(2) };
+  const owner = new pg.Client({ connectionString: ownerUrl });
+  await owner.connect();
+  await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [session.tenantId]);
+  const all = drizzle(owner);
+  const common = { tenant_id: session.tenantId, locale: 'ar', timezone: 'Africa/Cairo' } as const;
+  await all.insert(tenants).values({ id: session.tenantId, name: 'x' });
+  await all.insert(users).values({
+    ...common,
+    id: session.userId,
+    email: 'a@example.com',
+    display_name: 'x',
+    role: 'owner',
+  });
+  await all.insert(user_settings).values({ ...common, id: testId(3), user_id: session.userId });
+  await owner.end();
+
+  db = createDatabase(appUrl, { max: 2, onError: () => undefined });
+  let count = 100;
+  const actor = { kind: 'user', user_id: session.userId } as const;
+  bench = {
+    session,
+    newId: () => testId(count++),
+    // The time of a row is the one of its transaction, in milliseconds.
+    tick: () => setTimeout(5),
+    transact: (work) =>
+      db.withTenant(session, (tx) => work(createRepo(tx, session.tenantId, actor))),
+  };
+}, 120_000);
+afterAll(async () => {
+  await db.close();
+  await postgres.stop();
+});
+
+test.each([...REPO_CONTRACT, ...COMMAND_CONTRACT])('$name', ({ run }) => run(bench));

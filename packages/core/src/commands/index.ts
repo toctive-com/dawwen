@@ -2,7 +2,7 @@
 export * from './client.js';
 export * from './define.js';
 export * from './errors.js';
-export * from './execute.js';
+export { type Change, type Environment, executeCommand, parseArgs } from './execute.js';
 export * from './offline-inventory.js';
 export * from './registry.js';
 export type * from './repo.js';

@@ -134,30 +134,6 @@ test('a command changes the data and writes its history', async () => {
   expect(rows.map(({ locale }) => locale)).toEqual(['en', 'ar']);
 });
 
-test('values keep their type on the way to Postgres and back', async () => {
-  const id = testId(51);
-  await db.withTenant(session, async (tx) => {
-    await run(tx, addWorkspace, { id, name: 'One' });
-    const repo = createRepo(tx, A, origin.actor);
-    const row = {
-      id,
-      tenant_id: A,
-      name: 'One',
-      vocabulary: ['مورد'],
-      work_days: [0, 6],
-      archived_at: '2026-12-19T10:00:00.123Z',
-      created_by: origin.actor,
-      deleted_at: null,
-      pulse_enabled: true,
-    };
-    expect(await repo.get('workspaces', id)).toMatchObject(row);
-    const where = { archived_at: row.archived_at, deleted_at: null };
-    expect(await repo.find('workspaces', where)).toHaveLength(1);
-    await repo.update('workspaces', id, { archived_at: null, vocabulary: [] });
-    expect(await repo.get('workspaces', id)).toMatchObject({ archived_at: null, vocabulary: [] });
-  });
-});
-
 test('a refused insert does not end the transaction', async () => {
   await db.withTenant(session, async (tx) => {
     const [first, second] = [testId(52), testId(53)];
@@ -267,12 +243,4 @@ test('the application cannot change or delete the history', async () => {
       '42501',
     );
   }
-});
-
-test('unknown tables and columns are mistakes in the code', async () => {
-  await db.withTenant(session, async (tx) => {
-    const repo = createRepo(tx, A, origin.actor);
-    await expect(repo.get('nothing', testId(1))).rejects.toThrow('No table nothing');
-    await expect(repo.find('users', { nothing: 1 })).rejects.toThrow('No column nothing');
-  });
 });
