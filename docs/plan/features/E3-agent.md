@@ -1061,14 +1061,14 @@ grounded answer with citations that open the exact item or the exact moment in a
    the local SQLite. `search_norm` is server-only (02 §2.13), so the client keeps a **local-only derived table**
    `local_search(entity_type, entity_id, workspace_id, norm_text, normalizer_version)` (not synced, not in the sync
    registry; 02 §2.13) filled by `core/text/normalizeArabic` (alef/yaa/taa-marbuta folding,
-   tatweel and harakat removal, Eastern → Western digits, Franco rendering alongside, the same normalizer as the server's
-   SQL function, SPIKE-08) **on every local write and on every sync apply** for items (title, body, tag names, people names),
+   tatweel and harakat removal, Eastern → Western digits, and the stem and sound key of every word, which also finds Franco; the same
+   function that fills `search_norm` on the server, SPIKE-08) **on every local write and on every sync apply** for items (title, body, tag names, people names),
    transcripts (`text_clean`, per segment), people (names + aliases), accepted `memory_facts` and meeting summaries.
    Queries normalize the input the same way and run FTS5 over `norm_text` when the SQLite build has it (verify in
    PowerSync's build), else a normalized `LIKE` on `norm_text` (indexed by `entity_type`/`workspace_id`). Rows are
    removed on tombstone/purge/retention apply and re-written when a person is erased (D-053 placeholder); a
-   `normalizer_version` bump rebuilds the table in the background. A **parity test** runs the shared fixture table
-   through `normalizeArabic` and the server SQL normalizer and fails on any difference (SPIKE-08).
+   `normalizer_version` bump rebuilds the table in the background. Server and client use the
+   same function, so there is no second version to compare (SPIKE-08). A search looks for notes with all words, then (server) with all words nearly, then with any word.
 4. **Hybrid retrieval** (M2): `search.rewrite` turns the question into ≤ 3 queries + filters (time words resolved by
    F2.4: "الشهر اللي فات", "قبل رمضان"); run FTS, trigram and vector top-k; fuse with RRF (k = 60); tenant and
    workspace scope applied **before** ranking; top 12 chunks to the answerer; FTS-only when embeddings lag.
@@ -1127,8 +1127,8 @@ questions ("عملت إيه السنة دي؟") → answer summarizes top result
 Deleted items → excluded; items in "Recently deleted" excluded. Query cue that is really a task ("دوّر على مورد
 جديد للكراتين" = find a new supplier) → the lexicon only matches cue + object patterns of retrieval ("دوّرلي على
 …/فين …"), the eval table covers the ambiguous forms, and the result card always offers "مش سؤال — سجّلها". Question about a person → routed to F3.6 dossier
-first. Huge transcript corpus → HNSW partial index per model; p95 retrieval < 300 ms target at 100k chunks
-(SPIKE-08 measures).
+first. Huge transcript corpus → exact search up to about 50,000 chunks per tenant (p95 249 ms in SPIKE-08), above that a partial HNSW
+index per model; target p95 < 300 ms at 100k chunks.
 
 **Acceptance criteria.**
 1. (M2) Retrieval eval: recall@10 and MRR meet the thresholds set by T3.5-90 on the 200-question Egyptian set.
@@ -1137,8 +1137,8 @@ first. Huge transcript corpus → HNSW partial index per model; p95 retrieval < 
 3. (M2) Given no relevant data, the answer is the no-evidence message (≥ 0.95 on the negative subset).
 4. (M1) Keyword search works offline on iOS, Android, web, desktop over synced items, including Arabic normalization
    (أ/ا, ة/ه, ى/ي) and Franco names, served from `local_search`; given a synced item edited or deleted on another
-   device, then `local_search` reflects it after the sync apply; given the shared normalizer fixture table, then the
-   client and the SQL normalizer produce identical output (parity test, SPIKE-08).
+   device, then `local_search` reflects it after the sync apply; given the 300 searches of SPIKE-08, then at
+   least 85 % find their note among the first ten results, on the client and on the server.
 5. (M1) Tapping a transcript snippet in keyword results plays audio from the cited timestamp (± 1 s).
 5a. (M2) On web and desktop, keyboard-only: `Ctrl/Cmd+K` → type a query → arrow to a result → Enter opens it; Esc returns
    focus to the previously focused element; the same flow runs a command and switches workspace. axe reports no
@@ -1158,7 +1158,7 @@ first. Huge transcript corpus → HNSW partial index per model; p95 retrieval < 
 7. (M2) Tapping a transcript citation in an answer plays audio from the cited timestamp (± 1 s).
 8. (M2) Cross-tenant: no answer, retrieved chunk or citation ever from another tenant (fuzz).
 
-**Tests.** Unit: RRF fusion, filter construction, citation validator, normalizer parity (client vs SQL). Integration:
+**Tests.** Unit: RRF fusion, filter construction, citation validator, search keys of `core/text/normalizeArabic`. Integration:
 seeded corpus retrieval (Testcontainers + pgvector), embed job debounce/hash skip/re-embed, FTS-only degradation.
 E2E: search offline + ask online with citation navigation on phones, tablets, web and desktop; transcript snippet play-from-timestamp;
 keyboard-only palette flow on web and desktop (search, command, workspace switch); voice query from the capture
@@ -1177,7 +1177,7 @@ Q&A, command palette `T3.5-14` per 04 C-13, search-field mic).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T3.5-01 | Server keyword search `GET /v1/search`: FTS on `search_norm` + trigram, filters, grouping, highlights | M | T3.5-30 | M1 |
+| T3.5-01 | Server keyword search `GET /v1/search`: FTS on `search_norm` + trigram in the stages of SPIKE-08, with a time limit for the later ones; filters, grouping, highlights; the 300 searches of SPIKE-08 as a test, and the p95 on realistic notes | M | T3.5-30 | M1 |
 | T3.5-02 | `pipeline.embed` job: debounce, `content_hash` skip, chunking rules, model-versioned storage, backfill/re-embed | M | T3.5-90 | M2 |
 | T3.5-03 | Hybrid retrieval: rewrite → FTS/trigram/vector → RRF, scope-before-rank, FTS-only degradation | M | T3.5-01, T3.5-02 | M2 |
 | T3.5-04 | `POST /v1/ask` SSE + grounded-answer prompt + citation validator; agent `search` tool shares it | M | T3.5-03, T3.1-01 | M2 |
@@ -1195,7 +1195,7 @@ Q&A, command palette `T3.5-14` per 04 C-13, search-field mic).
 | T3.5-16 | Voice query: `core/text/queryCues` lexicon (ar/en/Franco) + table tests, `captures.intent='query'` in cleanup stage, result-card **افتح البحث** action (no auto-navigation, D-035), "مش سؤال — سجّلها" reprocess | M | T2.2-04, T3.5-07, T2.5-05 | M1 |
 | T3.5-17 | E2E: keyboard-only palette (search, command, workspace switch, undo) on web + Tauri; axe checks ar/en | S | T3.5-14, T3.4-14 | M2 |
 | T3.5-18 | Search-field and palette mic: `POST /v1/stt/utterance` (no storage, `stt.utterance`, rate-limited), in-place query fill, on-device recognizer offline path, "مفيش نت — اكتب" + **سجّلها كملاحظة**; E2E on phone and web | M | T3.5-07, T3.1-90, T2.1-94 | M2 |
-| T3.5-20 | Local-only `local_search` table and indexer: schema in the client SQLite registry as local-only (verify PowerSync local-only support), population on local write and sync apply by `core/text/normalizeArabic` for items/transcripts/people/facts/meeting summaries, delete/erase/retention handling, `normalizer_version` rebuild, **parity test against the server SQL normalizer (shared fixture table, SPIKE-08)**, offline E2E with Arabic folding and Franco names | M | T0.5-04, T0.5-07, T2.2-01, T3.5-30 | M1 |
+| T3.5-20 | Local-only `local_search` table and indexer: schema in the client SQLite registry as local-only (verify PowerSync local-only support), population on local write and sync apply by `core/text/normalizeArabic` for items/transcripts/people/facts/meeting summaries, delete/erase/retention handling, `normalizer_version` rebuild, one FTS5 column per key and the 300 searches of SPIKE-08 as a test, offline E2E with Arabic folding and Franco names | M | T0.5-04, T0.5-07, T2.2-01, T3.5-30 | M1 |
 | T3.5-21 | Tablet layout for search and ask (D-100): two-pane results + preview/answer on iPad and Android tablets; E2E extends T3.5-11 on tablet simulators | S | T3.5-07, T3.5-08, T3.5-11 | M2 |
 | T3.5-30 | Run SPIKE-08 (Arabic search / normalization, 02 §10.1); result in `docs/spikes/SPIKE-08.md` | S | T0.1-04 | M0 |
 | T3.5-19 | Audio-retention state in transcript snippets and citations ("الصوت اتمسح", D-046) | S | T3.5-15, T2.1-18 | M1 |
