@@ -152,7 +152,7 @@ phones (D-017), so the tablet legs run on simulators/emulators and are not physi
 | `tenant_id` | `uuid NOT NULL REFERENCES tenants(id)`; first column of every composite index; RLS key (§9). `tenants.id` is its own tenant id. **Every product table has it** (D-002), including reference data (below). The only objects without it are infrastructure schemas listed in the lint exemption registry (§2.1.1). |
 | Reference data | Public, non-user data shared by all tenants (OpenRouter model catalog, curated Egyptian holidays) is stored with `tenant_id` = the reserved **system tenant** (`00000000-…-0000`, §2.2). RLS variant `system_readable`: `dawwen_app` may SELECT rows where `tenant_id IN (current tenant, system tenant)`; INSERT/UPDATE/DELETE of system-tenant rows only by `dawwen_ops` (catalog job, curated-holiday refresh) and `dawwen_owner` (migration-time seeds), §9.2. A tenant may add its own rows (e.g. a company holiday) under its own `tenant_id`. |
 | `workspace_id` | `uuid NOT NULL` on all business-owned objects; nullable only where noted ("portfolio-wide"). |
-| Owner `user_id` | Every table in the sync `user` bucket (§2.13) has `user_id uuid NOT NULL`, composite FK `(tenant_id, user_id)` → `users`. On child tables that would otherwise reach the user only through a parent (`transcripts`, `extraction_items`, `extraction_reviews`, `capture_requests`, `plan_entries`, `habit_logs`, `agent_messages`, `agent_tool_calls`, `action_groups`, `action_log`, `calendars`, `calendar_links`, `calendar_events`) it is a **denormalized owner column**: server-owned, copied from the parent (or the session) by the `core` command that inserts the row, immutable afterwards (command guard + a `BEFORE UPDATE` trigger that rejects changes). PowerSync bucket filters cannot join to a parent row (verify, SPIKE-02), so the column is what the stream and the SaaS-later per-user RLS check filter on. The registry records the choice per table (`owner: 'user_id' \| 'tenant'`). |
+| Owner `user_id` | Every table in the sync `user` bucket (§2.13) has `user_id uuid NOT NULL`, composite FK `(tenant_id, user_id)` → `users`. On child tables that would otherwise reach the user only through a parent (`transcripts`, `extraction_items`, `extraction_reviews`, `capture_requests`, `plan_entries`, `habit_logs`, `agent_messages`, `agent_tool_calls`, `action_groups`, `action_log`, `calendars`, `calendar_links`, `calendar_events`) it is a **denormalized owner column**: server-owned, copied from the parent (or the session) by the `core` command that inserts the row, immutable afterwards (command guard + a `BEFORE UPDATE` trigger that rejects changes). A PowerSync filter that joins to a parent row makes one bucket per parent, with a limit of 1 000 per device (SPIKE-02), so the column is what the stream and the SaaS-later per-user RLS check filter on. The registry records the choice per table (`owner: 'user_id' \| 'tenant'`). |
 | `in_window` | `boolean NOT NULL DEFAULT true` on every table whose sync scope (§2.13) is time-bounded. **Server-maintained**: computed by `core/sync/window.ts` (pure, clock injected) in the command that writes the row, and re-evaluated nightly by the `sync.window_sweep` job (§3.3). Sync streams filter on `in_window = true`, never on `now()`. The `updated_at` trigger does not fire when `in_window` is the only changed column. |
 | `created_at`, `updated_at` | `timestamptz NOT NULL DEFAULT now()`; `updated_at` set by trigger, server time is authoritative. |
 | `deleted_at` | `timestamptz NULL` soft-delete tombstone on synced tables; purged after 30 days by `retention.purge` job. |
@@ -732,8 +732,8 @@ Rejected proposals, with the replacement to cite:
 Rationale: the only mature option with durable offline writes on all three Expo targets that leaves writes in our
 own NestJS API (single validation path, RLS, `core` commands). Postgres logical replication → PowerSync service →
 clients; clients' command outbox → `POST /v1/sync/upload` → `core` command re-executed on Postgres (§3.4). Its licence
-was FSL when it was accepted (D-021) and is **Apache-2.0 since 1.28.0** (SPIKE-02), so pin 1.28.0 or later. PowerSync
-runs as a separate service in the Compose resource. **Fallback if SPIKE-01 fails on web or Tauri (decided here;
+was FSL when it was accepted (D-021) and is **Apache-2.0 since 1.28.0** (SPIKE-02), so never an older one. PowerSync runs as a separate service in
+the Compose resource, not linked into our code. **Fallback if SPIKE-01 fails on web or Tauri (decided here;
 ADR-03): option (a), a custom SQLite client for web and desktop only, behind the same `Repo` and the same command
 outbox.** iOS/Android stay on PowerSync. `core` commands are written against a SQL `Repo` whose client implementation
 sits on a thin `SqlDriver` interface; PowerSync's SQLite and wa-sqlite (OPFS/IndexedDB, with the encryption path of
@@ -756,16 +756,16 @@ checkpoint "SPIKE-01 web/desktop verdict" and the forecast carries the T0.5-20/2
 
 Shape:
 - Postgres `wal_level=logical`; publication `powersync` on synced tables; dedicated `powersync_repl` role
-  (REPLICATION, SELECT on synced tables only, through a policy on each of them). **A published table without that
-  policy is copied as empty, with only a warning** (SPIKE-02), so the codegen writes the policy with the publication
+  (REPLICATION, SELECT on synced tables only, through a policy on each of them). **A published table without that policy is copied as empty, with only a warning, and existing devices then delete their rows** (SPIKE-02), so the codegen writes the policy with the publication
   and a test reads every published table as `powersync_repl` (T0.5-04).
 - PowerSync bucket storage in a separate database `powersync_storage` on the same Postgres cluster (SPIKE-02). It
   holds **whole rows**, also columns that no stream selects, and keeps deleted text until the service's `compact`
   command runs, every night (§9.4.1).
 - **Replication-slot WAL bound.** PowerSync's logical slot pins WAL while the `powersync` service is down, stuck or
   rebuilding, and that WAL sits on the shared LUKS volume with audio and the pgBackRest spool (§9.1); unbounded, it
-  would stop Postgres and capture with it. T0.6-04 sets **`max_slot_wal_keep_size`** (start at 15 GB, sized in
-  SPIKE-06 against the volume and the measured WAL rate), so Postgres invalidates the slot rather than filling the
+  would stop Postgres and capture with it. T0.6-04 sets **`max_slot_wal_keep_size`** (start at 15 GB, sized in SPIKE-06 against the volume
+  and the measured WAL rate; never below 10 times the synced tables, because a full copy writes about 5 times their size
+  as WAL and a limit that cuts it off makes the service copy again for ever, SPIKE-02), so Postgres invalidates the slot rather than filling the
   disk. F0.8 alerts (06-quality owns the rule): retained slot WAL > 2 GB, or slot `active = false` for > 30 min, or
   slot `wal_status` = `unreserved`/`lost`. Runbook "invalidated PowerSync slot" (T0.6-12): start `powersync`: it
   replaces the slot and copies everything again by itself (SPIKE-02); if it does not, stop it, drop the slot, **drop
@@ -1718,7 +1718,7 @@ is **(verify)** in **SPIKE-15**.
 | `sandbox` | `ghcr.io/toctive-com/dawwen-sandbox:${DAWWEN_IMAGE_TAG}` | ffmpeg, image re-encode, MIME parse for attacker-controlled files. **`network_mode: none`, no secrets, no DB or object-store credentials**, read-only root, shares only the `media-spool` volume with `worker` (file-spool protocol, limits and CI checks in §8.1.2). **Short audio lane** (`pipeline.audio`, input ≤ 600 s), images and MIME. |
 | `sandbox-long` | same image as `sandbox`, `SANDBOX_LANE=long` | **Long audio lane** (`pipeline.audio.long`: meetings and files over 600 s, one 10-minute window per job, §6.1). Identical isolation to `sandbox` (`network_mode: none`, no secrets, read-only root); `nice 15`, `cpus: 1.0`, lowest `cpu_shares`; mounts only `media-spool/long/`. Exists so a running 3 h transcode cannot block a short voice note. |
 | `egress-proxy` | squid or equivalent, pinned (verify, SPIKE-15) | Only route to the internet for `api` and `worker`: CONNECT allow-list from `infra/egress/allowlist.txt`, a second listener without allow-list but with the `safeFetch` IP rules for user-supplied hosts (CalDAV, Web Push, §9.5). Target design; enforcement layers, fallback and residual risk in §8.1.2 item 7. |
-| `powersync` | `journeyapps/powersync-service:<pinned>` | Config from `infra/powersync`, secrets via Coolify env. Version 1.28.0 or later (Apache-2.0), usage reports off (`telemetry.disable_telemetry_sharing: true`). The proxy routes only `/sync/stream`, `/sync/checkpoint-request` and `/write-checkpoint2.json` on `sync.`; the admin API (`/api/*`, token `api.tokens`, a Coolify secret) and `/probes/*` share the same port and stay internal (SPIKE-02). CORS per §4.1. |
+| `powersync` | `journeyapps/powersync-service:<pinned>` | Config from `infra/powersync`, secrets via Coolify env. Version 1.31.1, the one tested, or later; usage reports off (`telemetry.disable_telemetry_sharing: true`). The proxy routes only `/sync/stream`, `/sync/checkpoint-request` and `/write-checkpoint2.json` on `sync.`; the admin API (`/api/*`, token `api.tokens`, a Coolify secret) and `/probes/*` share the same port and stay internal (SPIKE-02). CORS per §4.1. |
 | `postgres` | `ghcr.io/toctive-com/dawwen-postgres:<pg17-pgvector-pgbackrest pinned>`: built in CI from `pgvector/pgvector:pg17` (verify tag; pgvector ≥ 0.8, §2.6) plus the **pgBackRest binary of the same version** as the backup runner and its config from `infra/postgres/` (no secrets; repo keys via Coolify env) | `wal_level=logical`, `max_slot_wal_keep_size` (§3.3), `max_connections=60` (budget in §8.1.1), `archive_mode=on`, `archive_command = pgbackrest --stanza=dawwen archive-push %p` pushing **straight to the B2 repo** with **`archive-async=y`, a quota'd spool dir on the LUKS volume and `archive-push-queue-max`** (backlog budget and degradation order: §8.2 "Archive-failure policy"), `archive_timeout=300`; extensions `vector`, `pg_trgm`, `citext`, `pgcrypto`. Data on the encrypted Dawwen data volume (§9.1). No domain, no published port. Image rebuilt and re-pinned by Renovate; CI checks that the pgBackRest versions of `postgres` and `pgbackrest` match. |
 | `pgbackrest` | same `dawwen-postgres` image, entrypoint = scheduler (e.g. `supercronic`) | Scheduled `backup --type=full` (weekly) / `diff` (daily), `expire`, `check`, and a heartbeat to the uptime checker (T0.8-10). It mounts the Postgres data volume **read-only** and the Postgres Unix-socket volume, which is how pgBackRest backs up a co-located cluster without SSH (verify against the pinned version in SPIKE-07; **fallback**: pgBackRest TLS server mode (`tls-server-*`) inside the `postgres` container, with the sidecar as the TLS client). WAL archiving does not depend on this container (it runs inside `postgres`). |
 | `objectstore` | **Garage or MinIO, self-hosted on the server** (D-018; SPIKE-07 picks) | Note: MinIO's community distribution changed in 2025 (binary/console availability) (verify); Garage (AGPL, S3-compatible) is the leading candidate. Data on the encrypted volume. External S3 as primary is ruled out by D-018. **Addressing:** path-style on the single host `s3.<env host>` (no wildcard DNS, no per-bucket TLS), presigned URLs signed against `S3_PUBLIC_ENDPOINT` while the API talks to the store on `S3_ENDPOINT` internally (§3.5); bucket CORS for browser `PUT` is in §4.1. **Disk isolation:** object data sits on its own LUKS volume (`/srv/dawwen/<env>/objects`) or, if only one volume is available, under a filesystem quota (XFS project quota or a fixed-size LUKS file container; verify in SPIKE-15) sized so a full object store cannot exhaust Postgres's disk; F0.8 alerts at 80 % of the object-store quota and separately at 80 % of the Postgres volume (06-quality owns the rules). |
@@ -1810,7 +1810,7 @@ workloads' memory over a week; if their peaks plus this table exceed host RAM, t
 anything else. (The E0 F0.6 edge case "Dawwen containers keep their reserved limits" is replaced by this paragraph;
 E0 owner.)
 
-**Postgres connection budget** (`max_connections=60`, `superuser_reserved_connections=3`, about 10 MB per backend
+**Postgres connection budget** (`max_connections=70`, `superuser_reserved_connections=3`, about 10 MB per backend
 inside the 2.5 GB limit). Pool sizes come from env (`DB_POOL_*`) **per replica**:
 
 | Consumer | Role | Connections |
@@ -1821,12 +1821,12 @@ inside the 2.5 GB limit). Pool sizes come from env (`DB_POOL_*`) **per replica**
 | `worker` main pool (jobs hold a connection only inside a transaction, so this is below the sum of queue concurrencies) | `dawwen_app` | 10 |
 | `worker` pg-boss (fetch, maintenance) | `dawwen_app` | 6 |
 | `worker` ops pool | `dawwen_ops` | 3 |
-| `powersync` (1 replication connection, 1 for the snapshot; storage pool `storage.max_pool_size: 5`, default 8, and `api.parameters.max_data_fetch_concurrency: 5`) | `powersync_repl`, `powersync_storage` | 2 + 5 |
+| `powersync` (highest count in SPIKE-02 with source pool 2, storage pool 5 and `max_data_fetch_concurrency: 5`: it opens more than its pool sizes) | `powersync_repl`, `powersync_storage` | 5 + 11 |
 | Grafana data source | `dawwen_reporting` | 2 |
 | `pgbackrest` sidecar (check, backup control) | backup role (verify) | 2 |
 | `migrate` (deploy time only) | `dawwen_owner` | 1 |
 | Operator `psql`, restore drill | — | 3 |
-| **Total (one `api`, one `worker`)** | | **51 of 57 usable** |
+| **Total (one `api`, one `worker`)** | | **60 of 67 usable** |
 
 A second `worker` replica adds 19, so scaling the worker requires either smaller pools or a pooler: a compose-lint
 check (T0.6-16) sums `DB_POOL_*` over the replica counts and fails if Σ > `max_connections` − 9. **No pooler at launch.**
@@ -2104,10 +2104,12 @@ deletion and export. Presigned URLs are scoped to a single key, ≤ 15 min; GET 
     Refresh tokens are opaque and independent of this key, so rotation never signs anyone out.
   - *Emergency rotation (suspected leak; same runbook):* generate a new pair and replace **both** the signing key
     and `JWT_PUBLIC_KEYS` with only the new key (no overlap), set `JWT_MIN_IAT` to now (the API rejects any token
-    issued earlier even if some key still verifies it), redeploy `api`, **restart `powersync`** so it drops its cached
-    JWKS (it accepts tokens signed with the leaked key for 5 min more, or up to 1 h if it cannot reach the JWKS), then
+    issued earlier even if some key still verifies it), redeploy `api`, then **restart `powersync`**, in this order: that drops its cached JWKS and closes every
+    open stream. Then
     revoke all refresh-token families (`sign out everywhere`, F0.4) if the leak window may have exposed refresh tokens
-    too. Worst-case exposure after a leak is the 10-minute token life plus the PowerSync cache lifetime. A
+    too. **For sync data the leak lasts until that restart:** whoever has the
+    key can sign a token for any user with a life of up to 24 h, PowerSync has no counterpart to `JWT_MIN_IAT`, and an
+    open stream runs until its token expires (SPIKE-02). A
     `security_events` row (`auth.signing_key_rotated`, detail: `kid`, `reason` `scheduled`/`emergency`) is written by
     the `api` startup when it sees a new `kid`.
   - *Escrow / loss (§8.2):* **not escrowed on purpose.** Losing the key costs one rotation (devices keep their opaque
@@ -2442,7 +2444,7 @@ Additional rules, all tiers:
 | Owner samples promoted to the private eval bucket (03-ai §6.2) | explicit per-sample consent; not governed by tenant knobs | until consent withdrawn | removal tool in `tools/evals`; each sample's manifest lists the `people` ids it contains so `person.erase` can purge it (§9.6); removal deletes all versions and enqueues the replica purge (§8.2 item 5) and writes an erasure-ledger row; listed in the privacy page |
 | Orphan capture objects (no row, no manifest, §3.5) | fixed | 7 days | `retention.apply` |
 | Soft-deleted rows (`deleted_at`) | fixed | 30 days | `retention.purge` (hard delete + rule (a)) |
-| PowerSync storage (`powersync_storage`: whole synced rows and their history) | follows the row | ≤ 24 h after the hard delete | nightly `compact` command of the service (§3.3) |
+| PowerSync storage (`powersync_storage`: whole synced rows and their history) | follows the row | ≤ 24 h after the hard delete or the redaction | nightly `compact` command of the service, after the retention jobs (§3.3); its dead rows and WAL age out like those of every table, see the row "pgBackRest backups" |
 | pgBackRest backups | fixed | ≤ 14 days PITR, monthly fulls 6 months | age-out only; stated on the privacy page |
 
 **Cross-copy rules** (implemented once in `retention.*` and reused by `deletion.execute` and `person.erase`):
@@ -2760,7 +2762,7 @@ All questions this file raised are decided in `00-decisions.md`; the sections ab
 | O-A03 email provider | D-020 (Resend out, Cloudflare Email Routing in) | §4.4, §7.1, §9.6, SPIKE-14 |
 | O-A04 raw-audio retention | D-046 (30 days; future letters delivery + 1 year unless pinned); D-089 (meeting audio never pinned) | §2.7, §2.12, §9.4.1 |
 | O-A05 push payload privacy | D-043 (full content by default, minimal as a setting) | §2.14.2, §7.1, §9.6 |
-| O-A06 FSL sync service | D-021 (PowerSync Open Edition accepted, separate service) | §3.3, ADR-03 |
+| O-A06 FSL sync service (Apache-2.0 since 1.28.0) | D-021 (PowerSync Open Edition accepted, separate service) | §3.3, ADR-03 |
 | O-A07 VPS provider/region | D-009 (the owner's existing Coolify server; provider/region recorded by SPIKE-15) | §8, §9.1, §9.6 |
 | O-A08 staging host | D-023 (separate Coolify project on the same host; load/chaos only on ephemeral CI) | §8.1.1, §8.5 |
 | O-A09 headroom shortfall | D-091 (staging on demand, no extra server) | §8.1.1 |
