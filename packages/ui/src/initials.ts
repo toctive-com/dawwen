@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-const LETTER = /\p{L}/u;
+// Without \p{Lm}: ـ and ʿ are letters for Unicode, but not for a name.
+const LETTER = /[\p{Lo}\p{Lu}\p{Ll}\p{Lt}]/u;
 const ARABIC = /\p{Script=Arabic}/u;
 
 /**

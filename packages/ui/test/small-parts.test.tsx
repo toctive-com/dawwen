@@ -13,6 +13,7 @@ test.each([
   ['élodie', 'É'],
   ['  محمد   Smith ', 'م S'],
   ['(أحمد) 2', 'أ'],
+  ['ʿAli ـحسن', 'A ح'],
   ['+20 100', ''],
   ['', ''],
 ])('the initials of "%s" are "%s"', (name, initials) => {

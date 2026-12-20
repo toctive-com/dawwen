@@ -79,6 +79,7 @@ test('a sheet is outside the page but keeps the direction of the place that open
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+const EVENT = { changedTouches: [{ identifier: 1 }], pointerType: 'mouse' };
 let toasts: Toasts;
 function Page({ inset = 0 }: { inset?: number }) {
   const current = useToast();
@@ -129,19 +130,33 @@ test.each([
 );
 
 test.each([
-  ['the mouse', 'mouseEnter', 'mouseLeave'],
+  ['the mouse', 'pointerEnter', 'pointerLeave'],
   ['a finger', 'touchStart', 'touchEnd'],
   ['the keyboard', 'focus', 'blur'],
 ] as const)('[F0.2-AC8] a message waits for %s and then starts again', (_, start, end) => {
   show(page());
   showToast('اتسجّل');
   wait(7000);
-  fireEvent[start](screen.getByTestId('toast'), { changedTouches: [{ identifier: 1 }] });
+  fireEvent[start](screen.getByTestId('toast'), EVENT);
   wait(60_000);
-  fireEvent[end](screen.getByTestId('toast'), { changedTouches: [{ identifier: 1 }] });
+  fireEvent[end](screen.getByTestId('toast'), EVENT);
   wait(TOAST_MILLISECONDS - 1);
   expect(screen.getByTestId('toast')).toBeDefined();
   wait(1);
+  expect(screen.queryByTestId('toast')).toBeNull();
+});
+
+test('a newer message waits too when the mouse is still there, but a tap is not a mouse', () => {
+  show(page());
+  showToast('a');
+  fireEvent.pointerEnter(screen.getByTestId('toast'), { pointerType: 'mouse' });
+  showToast('b');
+  wait(60_000);
+  expect(screen.getByTestId('toast').textContent).toBe('b');
+  fireEvent.click(screen.getByRole('button', { name: 'اقفل' }));
+  showToast('c');
+  fireEvent.pointerEnter(screen.getByTestId('toast'), { pointerType: 'touch' });
+  wait(TOAST_MILLISECONDS);
   expect(screen.queryByTestId('toast')).toBeNull();
 });
 
@@ -182,6 +197,16 @@ test('✕ and Esc close a message', () => {
 test('a message stays above the space that a page keeps free', () => {
   const { container, update } = show(page(80));
   const bottom = () => getComputedStyle(container.querySelector('[aria-live]')!).bottom;
+  expect(bottom()).toBe('96px');
+  const two = (second: boolean) => (
+    <ToastProvider closeLabel="اقفل">
+      <Page inset={80} />
+      {second && <Page inset={120} />}
+    </ToastProvider>
+  );
+  update(two(true));
+  expect(bottom()).toBe('136px');
+  update(two(false));
   expect(bottom()).toBe('96px');
   update(page(0));
   expect(bottom()).toBe('16px');

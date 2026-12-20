@@ -93,10 +93,12 @@ const styles = StyleSheet.create({
   // As large as a finger, and its end is the end of the chip.
   remove: {
     width: 48,
-    minHeight: 46,
+    minHeight: 48,
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
     marginEnd: -SPACING.md,
+    marginVertical: -1, // over the edge of the chip
   },
   pressed: { opacity: 0.6 },
 });

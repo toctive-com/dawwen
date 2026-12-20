@@ -47,6 +47,7 @@ export function Overlay({
       onRequestClose={onClose}
       animationType={isReduced ? 'none' : 'fade'}
       transparent
+      testID="window"
       statusBarTranslucent
       navigationBarTranslucent
       supportedOrientations={['portrait', 'portrait-upside-down', 'landscape']}
@@ -64,11 +65,13 @@ export function Overlay({
         />
         <KeyboardAvoidingView
           behavior="padding"
+          // The keyboard covers the space of the home indicator, which the panel already keeps free.
+          keyboardVerticalOffset={-insets.bottom}
           pointerEvents="box-none"
           style={[
             styles.space,
             place === 'bottom' ? styles.bottom : styles.middle,
-            { paddingTop: insets.top, paddingBottom: place === 'bottom' ? 0 : insets.bottom },
+            { paddingTop: insets.top, paddingHorizontal: Math.max(insets.left, insets.right) },
           ]}
         >
           <Panel

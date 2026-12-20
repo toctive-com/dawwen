@@ -6,6 +6,7 @@ import {
   use,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -33,9 +34,9 @@ export interface Toasts {
   hide: () => void;
 }
 
-const ToastContext = createContext<(Toasts & { setInset: (height: number) => void }) | undefined>(
-  undefined,
-);
+const ToastContext = createContext<
+  (Toasts & { setInset: (id: string, height: number) => void }) | undefined
+>(undefined);
 
 function useToastContext() {
   const toasts = useContext(ToastContext);
@@ -47,15 +48,16 @@ export function useToast(): Toasts {
   return useToastContext();
 }
 
-/** Keeps the space at the bottom free, for example for the tabs and the record button, while the caller is visible. */
+/** Keeps the space at the bottom free, for example for the tabs and the record button. With several, the highest counts. */
 export function useToastInset(height: number): void {
   const { setInset } = useToastContext();
+  const id = useId();
   useEffect(() => {
-    setInset(height);
+    setInset(id, height);
     return () => {
-      setInset(0);
+      setInset(id, 0);
     };
-  }, [height, setInset]);
+  }, [height, id, setInset]);
 }
 
 export function ToastProvider({
@@ -70,7 +72,10 @@ export function ToastProvider({
   children: ReactNode;
 }) {
   const [toast, setToast] = useState<ToastMessage & { id: number }>();
-  const [inset, setInset] = useState(0);
+  const [insetsById, setInsetsById] = useState<Record<string, number>>({});
+  const inset = Math.max(0, ...Object.values(insetsById));
+  // Here and not in the card: the mouse does not move when a newer message comes.
+  const [isHovered, setHovered] = useState(false);
   const lastId = useRef(0);
   const hasScreenReader = useScreenReader();
   const insets = use(SafeAreaInsetsContext);
@@ -83,8 +88,11 @@ export function ToastProvider({
       },
       hide: () => {
         setToast(undefined);
+        setHovered(false);
       },
-      setInset,
+      setInset: (id: string, height: number) => {
+        setInsetsById((all) => ({ ...all, [id]: height }));
+      },
     }),
     [],
   );
@@ -98,9 +106,16 @@ export function ToastProvider({
   return (
     <ToastContext value={toasts}>
       {children}
-      {/* It is there before the message: browsers only read changes of a region that they know. */}
+      {/* It is there before the message: browsers only read changes of a region that they know. Phones use `announce`. */}
       <View
-        aria-live="polite"
+        {...(Platform.OS === 'web' && { 'aria-live': 'polite' as const })}
+        // Not `onMouseEnter`: after a tap, browsers on phones send that too, and the end of it only with the next tap.
+        onPointerEnter={({ nativeEvent }) => {
+          if (nativeEvent.pointerType === 'mouse') setHovered(true);
+        }}
+        onPointerLeave={() => {
+          setHovered(false);
+        }}
         pointerEvents="box-none"
         style={[
           styles.place,
@@ -112,7 +127,7 @@ export function ToastProvider({
           <ToastCard
             key={toast.id}
             {...toast}
-            stays={hasScreenReader}
+            stays={hasScreenReader || isHovered}
             closeLabel={closeLabel}
             onClose={toasts.hide}
           />
@@ -133,10 +148,9 @@ function ToastCard({
   onClose,
 }: ToastMessage & { stays: boolean; closeLabel: string; onClose: () => void }) {
   const { colors } = useTheme();
-  const [isHovered, setHovered] = useState(false);
   const [isFocused, setFocused] = useState(false);
   const [isTouched, setTouched] = useState(false);
-  const isWaiting = stays || isHovered || isFocused || isTouched;
+  const isWaiting = stays || isFocused || isTouched;
   const icon: IconName | undefined = ICONS[tone];
 
   useEffect(() => {
@@ -159,8 +173,6 @@ function ToastCard({
       onTouchEnd={() => setTouched(false)}
       onTouchCancel={() => setTouched(false)}
       {...(Platform.OS === 'web' && {
-        onMouseEnter: () => setHovered(true),
-        onMouseLeave: () => setHovered(false),
         onKeyDown: (event: { nativeEvent: { key: string } }) => {
           if (event.nativeEvent.key === 'Escape') onClose();
         },

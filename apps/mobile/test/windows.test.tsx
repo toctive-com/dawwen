@@ -50,7 +50,7 @@ test('[F0.2-AC8] with a screen reader a message stays until the page changes', a
 test('Back on Android closes a question', async () => {
   await open();
   await press('Open a question');
-  const question = screen.getByRole('heading', { name: 'Delete the recording?' });
-  await fireEvent(question, 'requestClose');
+  expect(screen.getByRole('heading', { name: 'Delete the recording?' })).toBeOnTheScreen();
+  await fireEvent(screen.getByTestId('window'), 'requestClose');
   expect(screen.queryByText('Delete the recording?')).toBeNull();
 });

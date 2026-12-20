@@ -45,7 +45,7 @@ export function Dialog({ isOpen, onClose, title, message, actions, children }: D
 }
 
 const styles = StyleSheet.create({
-  panel: { maxWidth: 420, width: '90%', borderRadius: RADII.lg },
+  panel: { maxWidth: 420, width: '90%', maxHeight: '90%', borderRadius: RADII.lg },
   content: { padding: SPACING.xl, gap: SPACING.md },
   actions: {
     flexDirection: 'row',
