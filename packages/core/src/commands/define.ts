@@ -81,9 +81,10 @@ export function defineCommand<
   };
   if (!NAME.test(command.name)) fail('the name is not of the form family.action');
   if (!Number.isInteger(command.v) || command.v < 1) fail('v is not a positive integer');
-  const older = Object.keys(command.upcast ?? {}).map(Number);
+  const older = Object.keys(command.upcast ?? {});
+  const oldest = command.v - older.length;
   // From the oldest one, every version must lead to the next.
-  if (older.some((v, index) => v !== command.v - older.length + index) || (older[0] ?? 1) < 1) {
+  if (oldest < 1 || older.some((v, index) => v !== String(oldest + index))) {
     fail('upcast has a gap, or a version that does not exist');
   }
   for (const [table, columns] of Object.entries(command.touches)) {

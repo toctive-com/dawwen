@@ -62,7 +62,7 @@ milestone after the feature is done.
   refuses unknown commands, commands of the server and columns that devices may not set.
 - **An app that is too old** is refused by `ClientBuildGuard` of `apps/api` before any command runs. The app sends its
   build in the header `X-Dawwen-Build`, such as `ios-42`; the limits are `MIN_CLIENT_BUILD_*`.
-- **Refused because app and server do not fit together** (`isKeptRejection(code)`): the device keeps the command with
+- **Refused because app and server do not fit together** (`isKeptRejection(code, rootCode)`): the device keeps the command with
   `keepRejected()` and sends it again with `replayRejected()` after the next update.
 
 A failed command must be rolled back by its caller: with the transaction, or with a savepoint in a batch.

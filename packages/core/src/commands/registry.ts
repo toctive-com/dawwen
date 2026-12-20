@@ -32,7 +32,8 @@ export function resolveUpload(
 
 /** A version that is too old, or newer than this server, is as unknown as a name. */
 function upgrade({ v: current, upcast = {} }: AnyCommand, { v, args }: { v: number; args: Json }) {
-  let upgraded = args;
+  // A copy, so that a step cannot change what was uploaded.
+  let upgraded = JSON.parse(JSON.stringify(args)) as Json;
   for (let version = v; version !== current; version += 1) {
     const step = Object.hasOwn(upcast, version) ? upcast[version] : undefined;
     if (!step) throw new CommandError('E_UNKNOWN_COMMAND');

@@ -5,6 +5,7 @@ import {
   type AnyCommand,
   type CommandEnvelope,
   defineCommand,
+  type ErrorCode,
   isKeptRejection,
   isTooOld,
   type Json,
@@ -57,12 +58,27 @@ describe('[F0.5-AC12] commands of older apps', () => {
     expect(() => resolve(v, args)).toThrow(code);
   });
 
-  test.each([{ 1: upcast[1] }, { 3: upcast[2] }, { 0: upcast[1], 1: upcast[1], 2: upcast[2] }])(
-    'a gap in the versions is found when the command is defined',
-    (broken) => {
-      expect(() => defineCommand({ ...base, upcast: broken })).toThrow('upcast');
-    },
-  );
+  test.each([
+    { 1: upcast[1] },
+    { 3: upcast[2] },
+    { 0: upcast[1], 1: upcast[1], 2: upcast[2] },
+    { '02': upcast[2] },
+  ])('a gap in the versions is found when the command is defined', (broken) => {
+    expect(() => defineCommand({ ...base, upcast: broken })).toThrow('upcast');
+  });
+
+  test('an upgrade does not change what was uploaded', () => {
+    const args = { id: 'n1', text: 'x' };
+    const rename = defineCommand({
+      ...base,
+      v: 2,
+      upcast: {
+        1: (old) => Object.assign(old as object, { text: 'changed' }),
+      },
+    }) as AnyCommand;
+    resolveUpload({ name: 'notes.add', v: 1, args }, {}, [rename]);
+    expect(args.text).toBe('x');
+  });
 
   test('the oldest versions can go', () => {
     expect(() => defineCommand({ ...base, upcast: { 2: upcast[2] } })).not.toThrow();
@@ -85,6 +101,9 @@ test('keeps only what the server could not understand', () => {
   expect(isKeptRejection('E_UNKNOWN_COMMAND')).toBe(true);
   expect(isKeptRejection('E_INVALID_ARGS')).toBe(true);
   expect(isKeptRejection('E_NOT_FOUND')).toBe(false);
+  expect(isKeptRejection('E_DEPENDENCY_REJECTED', 'E_UNKNOWN_COMMAND')).toBe(true);
+  expect(isKeptRejection('E_DEPENDENCY_REJECTED', 'E_NOT_FOUND')).toBe(false);
+  expect(isKeptRejection('E_DEPENDENCY_REJECTED')).toBe(false);
 });
 
 describe('[F0.5-AC12] refused commands stay on the device', () => {
@@ -109,9 +128,15 @@ describe('[F0.5-AC12] refused commands stay on the device', () => {
       add: (command: RejectedCommand) => Promise.resolve(void kept.set(command.id, command)),
       remove: (id: string) => Promise.resolve(void kept.delete(id)),
     };
-    const keep = (id: string, seq: number, days: number, buildId = 'ios-39') =>
+    const keep = (
+      id: string,
+      seq: number,
+      days: number,
+      buildId = 'ios-39',
+      code: ErrorCode = 'E_CLIENT_TOO_OLD',
+    ) =>
       keepRejected(rejected, envelope(id, seq), {
-        code: 'E_CLIENT_TOO_OLD',
+        code,
         buildId,
         now: daysAgo(days),
       });
@@ -130,7 +155,7 @@ describe('[F0.5-AC12] refused commands stay on the device', () => {
         now,
         newId: () => `new${(ids += 1)}`,
       });
-    return { kept, sent, start };
+    return { keep, kept, sent, start };
   };
 
   test('the same build waits, and shows what it keeps', async () => {
@@ -160,5 +185,26 @@ describe('[F0.5-AC12] refused commands stay on the device', () => {
       { id: 'first', title: 'لبن', tags: [] },
       { id: 'second', title: 'لبن', tags: [] },
     ]);
+  });
+
+  test('a command that needs a kept one waits for it and goes after it', async () => {
+    const { keep, sent, start } = await bench();
+    // It was still in the queue during the update, so the new build sent it and was refused.
+    await keep('edit', 20, 0, 'ios-41', 'E_DEPENDENCY_REJECTED');
+    expect(await start('ios-41')).toBe(3);
+    expect(sent.map(({ args }) => (args as { id: string }).id)).toEqual([
+      'first',
+      'second',
+      'edit',
+    ]);
+  });
+
+  test('a dependent command alone does not go in circles', async () => {
+    const { keep, start } = await bench();
+    expect(await start('ios-41')).toBe(2);
+    await keep('root', 20, 0, 'ios-41');
+    await keep('edit', 21, 0, 'ios-41', 'E_DEPENDENCY_REJECTED');
+    expect(await start('ios-41')).toBe(0);
+    expect(await start('ios-42')).toBe(2);
   });
 });

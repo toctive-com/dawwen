@@ -837,7 +837,7 @@ The server executor (`sync/server/apply.ts`) runs each batch in one transaction 
    open delegation). Outcome per command: `applied`; `reconciled` (the command's own declared semantics adapted it
    to current state, e.g. `timer.start` ended another device's open session; `capacity.set_share` clamped and raised
    a conflict note); or `rejected` with a typed `error_code`. The outcome is written to `sync_commands` and syncs
-   down; a `sync_rejected` notification is raised only if user-visible data was lost.
+   down; a `sync_rejected` notification is raised only if user-visible data was lost, or when a command waits for an update (rule 15).
 5. **Deletes are soft** (`deleted_at`). Delete vs concurrent edit: delete wins; the edit is kept in `action_log` and
    the entity is restorable from "Recently deleted" for 30 days.
 6. **Human beats machine.** A user edit command adds `item_field_locks` rows for the fields it set (set semantics,
@@ -946,9 +946,8 @@ The server executor (`sync/server/apply.ts`) runs each batch in one transaction 
       response; the shells show a blocking-but-capture-safe "update required" banner (recording and local edits keep
       working and queue; nothing is deleted). The min build is raised only deliberately, never as a side effect of a
       deploy.
-    - **Never drop.** A command rejected with `E_CLIENT_TOO_OLD`, `E_UNKNOWN_COMMAND` or `E_INVALID_ARGS` is **kept
-      on the device**: the client moves it to the local-only `local_rejected_commands` (30 days, shown as "N تعديلات
-      مستنية تحديث"), and replays it after the next app update (a changed `build_id`) through the upcast path, with a new command id, because the server remembers its refusal of the old one. A
+    - **Never drop.** A command rejected with `E_CLIENT_TOO_OLD`, `E_UNKNOWN_COMMAND` or `E_INVALID_ARGS`, or with `E_DEPENDENCY_REJECTED` because of such a command (the outcome carries the code of the root), is **kept on the device**: the client moves it to the local-only `local_rejected_commands` (30 days, shown as "N تعديلات
+      مستنية تحديث"), and replays it after the next app update (a changed `build_id`) through the upcast path, with a new command id, because the server remembers its refusal of the old one, and only when the upload queue is empty, so that a waiting command that needs a kept one joins it and goes after it. A
       `sync_rejected` notification is raised for these (user data is at risk), unlike ordinary invariant rejections.
     - **Tests (E0 F0.5/F0.7):** `T0.5-25` (envelope, upcasters, min-build gate, `local_rejected_commands`), `T0.7-28`
       (the CI diff), and the command leg of `T0.7-23` runs from **M0**: a recorded command-fixture set from the
