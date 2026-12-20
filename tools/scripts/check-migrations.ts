@@ -12,32 +12,52 @@ import { fileURLToPath } from 'node:url';
 const MIGRATIONS = 'packages/db/migrations';
 const SYNCED = 'packages/sync/src/client/synced-tables.gen.ts';
 
-const TOKENS =
-  /(?<comment>--[^\n]*|\/\*[^]*?\*\/)|(?<quoted>'(?:[^']|'')*'|"(?:[^"]|"")*"|(?<tag>\$\w*\$)[^]*?\k<tag>)|(?<end>;)|(?<space>\s+)|(?<text>[^])/g;
+const STREAMS = 'infra/powersync/sync.yaml';
 
-/** The statements of a file without comments, in one line each. Texts become `''`, because they can say anything. */
+const TOKENS = new RegExp(
+  [
+    /(?<comment>--[^\n]*|\/\*[^]*?\*\/)/,
+    // In E'' a backslash hides a quote. A name can contain $$.
+    /(?<value>\b[eE]'(?:[^'\\]|\\[^]|'')*'|'(?:[^']|'')*'|(?<![\w$])(?<tag>\$\w*\$)[^]*?\k<tag>)/,
+    /"(?<name>(?:[^"]|"")*)"/,
+    /(?<end>;)/,
+    /(?<space>\s+)/,
+    /(?<text>[^])/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'g',
+);
+
+/**
+ * The statements of a file without comments, in one line each. Texts become `''`, and names keep only letters, because both
+ * can say anything.
+ */
 export function splitSql(sql: string): string[] {
   let statement = '';
   const statements: string[] = [];
   for (const { groups = {} } of sql.matchAll(TOKENS)) {
-    const { quoted, end, space, text } = groups;
+    const { value, name, end, text } = groups;
     if (end) {
       statements.push(statement);
       statement = '';
-    } else if (quoted) statement += quoted.startsWith('"') ? quoted : `''`;
-    else statement += text ?? (space || groups['comment'] ? ' ' : '');
+    } else if (value !== undefined) statement += `''`;
+    else if (name !== undefined) statement += `"${name.replace(/\W/g, '_')}"`;
+    else statement += text ?? ' ';
   }
   return [...statements, statement].map((one) => one.replace(/ +/g, ' ').trim()).filter(Boolean);
 }
 
-const NAME = String.raw`(?:"?public"?\.)?"?(\w+)"?`;
+const NAME = String.raw`(?:"?(\w+)"?\.)?"?(\w+)"?`;
+const nameOf = (match: RegExpExecArray) =>
+  `${match[1] ?? 'public'}.${match[2] ?? ''}`.toLowerCase();
 const startsWith = (pattern: string) => new RegExp(`^${pattern}`, 'i');
 
-const CREATE_TABLE = startsWith(String.raw`CREATE TABLE (?:IF NOT EXISTS )?${NAME}`);
+const CREATE_TABLE = startsWith(String.raw`CREATE TABLE (?!IF NOT EXISTS)${NAME}`);
 /** A statement that can break old code on a table with data, but not on a table that is new itself. */
 const ON_TABLE = [
   startsWith(String.raw`ALTER TABLE (?:ONLY )?${NAME}`),
-  startsWith(String.raw`CREATE (?:UNIQUE )?INDEX [^(]*? ON (?:ONLY )?${NAME}`),
+  startsWith(String.raw`CREATE (?:UNIQUE )?INDEX (?:[^(]*? )?ON (?:ONLY )?${NAME}`),
   startsWith(String.raw`CREATE (?:CONSTRAINT )?TRIGGER .*? ON ${NAME}`),
 ];
 
@@ -49,7 +69,7 @@ const ADDS = [
   'CREATE SEQUENCE ',
   'CREATE EXTENSION ',
   'CREATE FUNCTION ',
-  'CREATE POLICY ',
+  'CREATE POLICY (?!.* AS RESTRICTIVE )',
   'COMMENT ON ',
   'INSERT INTO ',
   'UPDATE ',
@@ -66,7 +86,7 @@ const RELAXES = [
 /** One action of ALTER TABLE. The old code does not fill a new column. */
 const isHarmless = (action: string) =>
   ADD_COLUMN.test(action)
-    ? !/ NOT NULL/i.test(action) || / (?:DEFAULT|GENERATED) /i.test(action)
+    ? !/ NOT NULL/i.test(action) || / (?:DEFAULT|GENERATED)\b/i.test(action)
     : RELAXES.some((pattern) => pattern.test(action));
 
 /** The parts between the commas that are not inside parentheses. */
@@ -86,11 +106,14 @@ function actionsOf(list: string): string[] {
 export function findContracts(sql: string): string[] {
   const statements = splitSql(sql);
   const created = new Set(
-    statements.flatMap((statement) => CREATE_TABLE.exec(statement)?.[1]?.toLowerCase() ?? []),
+    statements.flatMap((statement) => {
+      const match = CREATE_TABLE.exec(statement);
+      return match ? [nameOf(match)] : [];
+    }),
   );
   return statements.filter((statement) => {
     const target = ON_TABLE.map((pattern) => pattern.exec(statement)).find(Boolean);
-    if (target?.[1] && created.has(target[1].toLowerCase())) return false;
+    if (target && created.has(nameOf(target))) return false;
     if (target && /^ALTER TABLE/i.test(statement)) {
       const actions = actionsOf(statement.slice(target[0].length));
       return !actions.every(isHarmless);
@@ -111,6 +134,8 @@ export function readSynced(source: string): Tables {
     if (table) tables.set(table, (columns = new Map<string, string>()));
     if (column && type) columns.set(column, type);
   }
+  if (tables.size === 0)
+    throw new Error('The synced tables have another form than this check knows');
   return tables;
 }
 
@@ -126,6 +151,22 @@ export function compareSynced(before: Tables, after: Tables): string[] {
     });
   });
 }
+
+/** The filter of every table in the streams of PowerSync. */
+export function readFilters(source: string): Map<string, string> {
+  const queries = [...source.matchAll(/FROM "(\w+)"\s+WHERE (.+)/g)];
+  if (queries.length === 0) throw new Error('The streams have another form than this check knows');
+  return new Map(queries.map(([, table = '', filter = '']) => [table, filter]));
+}
+
+/** Another filter can take rows away from devices. A person decides whether it does. */
+export const compareFilters = (before: Map<string, string>, after: Map<string, string>) =>
+  [...before].flatMap(([table, filter]) => {
+    const now = after.get(table);
+    return now === undefined || now === filter
+      ? []
+      : [`${table}: devices receive other rows: ${now}`];
+  });
 
 function main(base: string, isContract: boolean): number {
   const root = resolve(import.meta.dirname, '../..');
@@ -144,8 +185,9 @@ function main(base: string, isContract: boolean): number {
 
   const added = changes.filter(([status]) => status === 'A').map(([, path]) => path);
   const problems = [
-    ...findContracts(added.map(read).join(';\n')).map((one) => `migration: ${one.slice(0, 200)}`),
+    ...findContracts(added.map(read).join('\n;\n')).map((one) => `migration: ${one.slice(0, 200)}`),
     ...compareSynced(readSynced(git('show', `${base}:${SYNCED}`)), readSynced(read(SYNCED))),
+    ...compareFilters(readFilters(git('show', `${base}:${STREAMS}`)), readFilters(read(STREAMS))),
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) {
