@@ -53,9 +53,9 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | You need | Use |
 |---|---|
 | The direction of the interface | `useDirection()`. Never `I18nManager`: it has the one of the phone |
-| `textAlign` for a text of the interface | `sideOf('start', direction)` |
+| The side of a text | `<Text>` chooses it, with `isContent` for a text of the user. Never write `left` or `right` yourself: phones turn them around in a text, but not in an input |
 | A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
-| A text of the user, or the placeholder of an input | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
+| The text or placeholder of an input of your own | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
 | An icon | `<Icon name="arrow-left" />`: it turns around by itself |
 | A horizontal list | `<HorizontalList>`. A list of your own needs `key={direction}`, or it stays at the wrong end after a change |

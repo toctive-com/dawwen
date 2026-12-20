@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Children, isValidElement, type ReactNode } from 'react';
 import { Platform, type StyleProp, Text as NativeText, type TextStyle } from 'react-native';
-import { contentStyle, sideOf, useDirection } from '../direction.js';
+import { directionOfText } from '@dawwen/i18n';
+import { textAlignOf, useDirection } from '../direction.js';
 import { useTheme } from '../theme.js';
 import { type Colors, textStyle, type TextVariant } from '../tokens.js';
 import { scriptOf } from '../typography.js';
@@ -48,15 +49,14 @@ export function Text({
   const direction = useDirection();
   const letters = lettersOf(children);
   const script = scriptOf(letters, direction === 'rtl' ? 'arabic' : 'latin');
+  const own = isContent ? directionOfText(letters, direction) : direction;
   return (
     <NativeText
       {...rest}
       {...(isHeading && { role: 'heading' as const })}
       style={[
         textStyle(variant, script, Platform.OS === 'web'),
-        isContent
-          ? contentStyle(letters, direction)
-          : { writingDirection: direction, textAlign: sideOf('start', direction) },
+        { writingDirection: own, textAlign: textAlignOf(own, direction) },
         { color: colors[color] },
         style,
       ]}

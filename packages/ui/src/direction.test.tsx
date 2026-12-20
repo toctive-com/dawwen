@@ -9,6 +9,7 @@ import {
   MIRRORED_ICONS,
   mirrorStyle,
   sideOf,
+  textAlignOf,
   towardsEnd,
   useDirection,
 } from './index.js';
@@ -47,6 +48,10 @@ test('a text of the user starts where its own language starts', () => {
     textAlign: 'right',
   });
   expect(contentStyle('1500', 'rtl')).toEqual({ writingDirection: 'rtl', textAlign: 'right' });
+});
+
+test('in a browser, the side of a text does not depend on what is around it', () => {
+  expect([textAlignOf('ltr', 'rtl'), textAlignOf('rtl', 'rtl')]).toEqual(['left', 'right']);
 });
 
 test('a value inside a sentence is isolated', () => {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ExpoConfig } from 'expo/config';
+import type { AndroidConfig, Mod } from 'expo/config-plugins';
+import withKeepOpen from '../plugins/keep-open';
 
 const environment = process.env;
 
@@ -50,5 +52,26 @@ describe('app.config', () => {
       supportsTablet: true,
       requireFullScreen: false,
     });
+  });
+
+  it('keeps the screen of Android open when the density or the letters change', async () => {
+    const config = withKeepOpen({ name: 'test', slug: 'test' }) as {
+      mods?: { android?: { manifest?: Mod<AndroidConfig.Manifest.AndroidManifest> } };
+    };
+    const activity = {
+      $: { 'android:name': '.MainActivity', 'android:configChanges': 'orientation|density' },
+      'intent-filter': [
+        {
+          action: [{ $: { 'android:name': 'android.intent.action.MAIN' } }],
+          category: [{ $: { 'android:name': 'android.intent.category.LAUNCHER' } }],
+        },
+      ],
+    };
+    const modResults = {
+      manifest: { $: {}, application: [{ $: { 'android:name': '.App' }, activity: [activity] }] },
+    };
+    await config.mods?.android?.manifest?.({ modResults, modRequest: {} } as never);
+    expect(activity.$['android:configChanges']).toBe('orientation|density|fontScale');
+    expect(configOf('production').plugins).toContain('./plugins/keep-open.ts');
   });
 });
