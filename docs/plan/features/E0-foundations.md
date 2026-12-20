@@ -188,10 +188,9 @@ desktop.
 - As the owner, each business has its own color, so that I can tell at a glance which business a task belongs to.
 
 **Behavior.**
-- **Direction.** UI direction follows the UI language (D-007). Native: `I18nManager.allowRTL(true)`; switching
-  language applies `forceRTL` and reloads the JS bundle (`expo-updates` `reloadAsync`, ~1 s) unless spike T0.2-01
-  shows a per-root `direction` style works for navigation, gestures, lists and text inputs without reload (verify).
-  Web/Tauri: `<html dir lang>` is switched live. Style code uses logical properties only (`start`/`end`,
+- **Direction.** UI direction follows the UI language (D-007). It changes live everywhere, without a reload (T0.2-01, `docs/spikes/RTL.md`):
+  `DirectionRoot` in `apps/mobile` sets the style `direction` and the `LocaleProvider` of Expo Router, and on web/Tauri also
+  `dir` on the root and `<html dir lang>`. `I18nManager` is not used (lint rule). Style code uses logical properties only (`start`/`end`,
   `marginStart`, `paddingEnd`, `borderStartWidth`); a lint rule bans `left`/`right`/`marginLeft`/… in `ui` and
   `apps/mobile` (escape hatch with a comment for physical cases such as audio scrubbers).
 - **Content direction is independent of UI direction.** User content (`items.title/body`, transcripts, people
@@ -272,7 +271,7 @@ calendar shading and days-off phrases, never availability). `workspaces.color`, 
 - Arabic UI showing an English-only item list: each row aligns by its content, the list chrome stays RTL.
 - Very long Arabic words without spaces (URLs, Franco strings) must wrap/ellipsize without breaking layout.
 - Android devices with a system font override (Samsung) — custom fonts must still apply.
-- Switching language mid-recording (F1.1): the reload is deferred until no recording or upload-in-progress screen
+- Switching language mid-recording (F1.1): the switch is deferred until no recording or upload-in-progress screen
   is active; the user sees "هيتطبّق بعد ما التسجيل يخلص".
 - Right-to-left swipe gestures: "swipe to complete" in LTR is "swipe from start edge"; same semantics, mirrored.
 - Emoji and Arabic in one line on Android older WebView-less text engines — test on the lowest supported Android.
@@ -318,12 +317,12 @@ stories. Eval: none.
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T0.2-01 | Spike: runtime RTL switching on iOS/Android (`forceRTL` + reload vs per-root `direction`), Expo web and Tauri; navigation, gestures, lists, inputs; note in `research/` | S | T0.1-04 | M0 |
+| T0.2-01 | Spike: runtime RTL switching on iOS/Android (`forceRTL` + reload vs per-root `direction`), Expo web and Tauri; navigation, gestures, lists, inputs; note in `docs/spikes/RTL.md` | S | T0.1-04 | M0 |
 | T0.2-02 | IBM Plex Sans Arabic + IBM Plex Sans integration (D-060): test page with dialect text, harakat, both digit sets, mixed bidi; line-height calibration; OFL notice; font loading, subsetting and fallback stack | S | T0.1-04, T0.1-13 | M0 |
 | T0.2-03 | Design tokens (semantic colors light/dark/high-contrast, spacing, radii, per-script type scale, motion, elevation) exported to TS and CSS variables | M | T0.2-02 | M0 |
 | T0.2-04 | 12 workspace accent tokens with automated AA contrast checks and text-on-accent selection; curated workspace icon set | S | T0.2-03 | M0 |
-| T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction, icon mirror map, lint rule banning physical styles | M | T0.2-01 | M0 |
-| T0.2-06 | Components batch 1: Icon (Lucide; draws `workspaceIconSchema` and the interface icons), Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, Toast (Toast rules: 8 s with pause and screen-reader no-auto-dismiss, one-at-a-time queue where newer replaces older, placement above the FAB inset; AC 8 snapshot with 3 rapid captures in ar/en), Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
+| T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction (on iOS also the placeholder of an input, `docs/spikes/RTL.md`), icon mirror map, horizontal lists that start again after a change of direction, lint rule banning physical styles | M | T0.2-01 | M0 |
+| T0.2-06 | Components batch 1: Icon (Lucide; draws `workspaceIconSchema` and the interface icons), Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, Toast (Toast rules: 8 s with pause and screen-reader no-auto-dismiss, one-at-a-time queue where newer replaces older, placement above the FAB inset; AC 8 snapshot with 3 rapid captures in ar/en), Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe by the direction of the language: `ReanimatedSwipeable` uses that of the phone, `docs/spikes/RTL.md`), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
 | T0.2-07 | Components batch 2: Tabs, SegmentedControl, Menu, WorkspacePill, PriorityIcon, StatusIcon, ProgressRing | M | T0.2-06 | M0 |
 | T0.2-08 | DateTimePicker: Gregorian + Hijri secondary label, configurable week start (Sat default for ar-EG), weekend shading (display only, D-097), 12 h with ص/م | M | T0.2-06, T0.3-05 | M1 |
 | T0.2-09 | Capture primitives: RecordButton (hold/toggle/locked states, < 150 ms press feedback, haptics), Waveform (live level), RecordingTimer, CaptureStatusBadge | M | T0.2-06 | M1 |
