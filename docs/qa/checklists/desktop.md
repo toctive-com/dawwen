@@ -1,7 +1,8 @@
 # Desktop app on each system
 
 **For:** each release of the desktop app, and the end of M0 (exit 8 of the [roadmap](../../plan/05-roadmap.md)) ·
-**Time:** 10 minutes for each system · **Devices:** a Mac, a Windows PC and a Linux computer that have never had the app
+**Time:** 10 minutes for each system · **Devices:** a Mac, a Windows PC, and Ubuntu or Debian and Fedora (virtual
+machines are fine for Linux), none of which has had the app
 
 How to sign: [README](README.md). `desktop.yml` already opens the window on all three systems, so this list is about what it
 cannot do: install the real file and meet the warnings of the system. Follow [docs/desktop.md](../../desktop.md), and correct
@@ -27,7 +28,7 @@ that page where it is wrong.
 - [ ] Compare the files with `SHA256SUMS` → the numbers are the same
 - [ ] Install the `.deb` on Ubuntu or Debian → it is in the menu with its icon, and opens
 - [ ] Install the `.rpm` on Fedora → the same
-- [ ] Start the `.AppImage` → it opens
+- [ ] Start the `.AppImage` on Ubuntu or Debian with `libfuse2` → it opens
 
 ## On every system
 
