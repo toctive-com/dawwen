@@ -991,7 +991,8 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   separate encrypted B2 bucket and are never the restore path for Dawwen data.
 - **Time:** containers run in UTC; images carry current `tzdata` and Node ICU tz data so Egypt DST rule changes
   (Egypt re-introduced DST in 2023 and has changed rules at short notice before) are picked up; a CI check compares
-  the bundled tz data version to the latest IANA release and warns when behind.
+  the bundled tz data version to the latest IANA release weekly, warns when behind, and fails when a newer release changes
+  future times in Egypt (`pnpm check:tzdata`, `docs/images.md`).
 - **Staging (D-023)** is a separate Coolify project `dawwen-staging` on the same server from **M0**, using the same
   Compose file with its own Postgres, buckets (object store and B2), secrets, GlitchTip projects and hostnames,
   under a 1.5 GB / 1 CPU hard cap. Always-on if the host headroom allows, otherwise started and stopped by CI through
