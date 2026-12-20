@@ -31,7 +31,18 @@ const config: ExpoConfig = {
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   ios: { bundleIdentifier: bundleId, supportsTablet: true, requireFullScreen: false },
-  android: { package: bundleId },
+  android: {
+    package: bundleId,
+    // Notes and recordings must not end up in a Google backup (02-architecture §9.1).
+    allowBackup: false,
+    // The template asks for these. Debug builds add SYSTEM_ALERT_WINDOW again, for the menu of React Native.
+    blockedPermissions: [
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.VIBRATE',
+    ],
+  },
   // Routes are dynamic and behind sign-in, so the web build is one page with a fallback to it.
   web: { bundler: 'metro', output: 'single' },
   plugins: [

@@ -1171,8 +1171,9 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
 - **Mobile dev builds in M0 (D-013, D-017).** The iOS and Android shells run on the owner's phones from M0, before
   the Toctive store accounts (D-015) are active: `expo prebuild` + a development client. Android: a debug/preview APK
   built locally or on a GitHub runner (no store credentials, D-108) and sideloaded. iOS: the simulator build on a
-  runner or locally, and a device build from Xcode signed with a free **personal team** (provisioning profile expires
-  after ~7 days, limited app ids and no push/App Groups entitlements, verify) until the Toctive Apple account is
+  runner or locally, and a device build from Xcode signed with a free **personal team** (checked 2026-12-20 in Apple's account help:
+  profiles, app ids and devices expire after 7 days, at most 10 app ids, 3 devices and 3 apps per device; App Groups, Keychain
+  sharing, Background modes and Data protection work; push, Time Sensitive Notifications, Associated Domains and Siri do not) until the Toctive Apple account is
   active, then the same build with the organization team. **Interim account rule (D-107):** a paid *personal* Apple
   Developer account is enrolled only if the Toctive organization enrollment is still pending at **M0 exit**; it
   exists solely to unblock device builds with push/App Groups and TestFlight, is never used for the production bundle
