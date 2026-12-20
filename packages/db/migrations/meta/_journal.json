@@ -50,6 +50,13 @@
       "when": 1797734898182,
       "tag": "0006_sync-window",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797736107562,
+      "tag": "0007_ai-models",
+      "breakpoints": true
     }
   ]
 }

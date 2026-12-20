@@ -1,0 +1,49 @@
+# AI models
+
+Every use of AI is a **task** with a key, such as `extract.items`. `packages/ai` decides which model runs it. The reasons
+for each choice are in [03-ai §1.2](plan/03-ai.md#12-task-catalog-with-seed-defaults).
+
+## How a model is chosen
+
+Each layer can change single fields of the one before it:
+
+1. **Defaults**: `packages/ai/src/registry/defaults.ts`.
+2. **Server**: environment variables, for example while a vendor is down. A wrong one stops the start.
+3. **Tenant**: the table `ai_task_config`, which the settings screen will edit.
+4. **One request**: only for evaluations and "Try this model".
+
+| Variable | Value |
+| --- | --- |
+| `DAWWEN_AI__EXTRACT_ITEMS__MODEL` | `openai/gpt-6.1-terra` |
+| `DAWWEN_AI__EXTRACT_ITEMS__FALLBACKS` | `anthropic/claude-haiku-5.5,openai/gpt-6-luna` (at most three) |
+| `DAWWEN_AI__EXTRACT_ITEMS__PARAMS` | `{"reasoning":"low"}`; also `temperature` and `max_tokens` |
+
+The name of the task is in capitals, with `_` for `.`.
+
+```ts
+const catalog = await startCatalogCache(db, env.DATABASE_URL, onError);
+const tenant = await db.withTenant(scope, (tx) => readTenantOverride(tx, 'extract.items'));
+const { task, problems } = resolveTask(
+  'extract.items',
+  { env: overrides['extract.items'], tenant: tenant?.override },
+  { catalog: catalog.current(), now },
+);
+```
+
+`task.models` is the order in which to try the models. A model that does not exist, has ended or cannot do the task is left
+out and listed in `problems`. Log them, and raise an alert for `default_chain_used` and `default_chain_unchecked`.
+
+Privacy is not a setting here: which models may see other people's content is decided in code (03-ai §7.5).
+
+## The catalog
+
+The table `ai_model_catalog` lists OpenRouter's models: abilities, price, context, zero retention and announced end. It
+belongs to the system tenant, and every tenant reads it. `pnpm db:migrate` loads `packages/ai/catalog.snapshot.json`;
+newer rows stay as they are.
+
+Run `pnpm ai:catalog` to update the file. It needs no key. Then run the tests of `packages/ai`: they fail when a default
+model is gone, has an announced end, cannot do its task or costs more than the limit of the task.
+
+## Add a task
+
+Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. The tests check the rest.

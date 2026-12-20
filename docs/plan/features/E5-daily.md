@@ -443,7 +443,7 @@ storage `t/{tenant_id}/tts/`, `ai_usage`.
 **AI.** `brief.morning.script` (L2): input `{plan, waiting_for[], risks[], weather?, tone, form_of_address}` →
 `{script, sections[]}` (≤ 1,900 chars), PII-redacted; the owner's calendar event titles in the plan do not taint the
 run (D-073); failure → repair → chain → template brief; budget `degraded` → cheaper chain, `capped` → template brief
-(D-026). `tts.speak` (L2 for the brief): seed `openai/gpt-audio-mini`, replaced by the winner of the T3.3-90 TTS
+(D-026). `tts.speak` (L2 for the brief): seed `google/gemini-3.8-flash-lite-tts`, replaced by the winner of the T3.3-90 TTS
 bake-off (Azure, ElevenLabs and OpenRouter audio models, best Egyptian voice within budget; voice gender chosen
 there, D-025/D-034); failure or `capped` → text-only. **Cost rule (D-105):** the brief uses an in-envelope voice (one
 that fits the D-026 cap together with every other task); it moves to a premium voice only when a named cost lever

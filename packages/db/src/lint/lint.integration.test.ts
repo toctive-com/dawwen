@@ -74,6 +74,17 @@ test.each([
     'ALTER POLICY lookup ON users TO dawwen_app',
     ['public.users: policy "lookup" is not one of'],
   ],
+  [
+    'shared rows in a table of tenants',
+    `CREATE POLICY system ON workspaces FOR SELECT TO dawwen_app
+      USING (tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)`,
+    ['public.workspaces: policy "system" is not one of'],
+  ],
+  [
+    'more than the shared rows',
+    'ALTER POLICY system ON ai_model_catalog USING (true)',
+    ['public.ai_model_catalog: policy "system" is not one of'],
+  ],
   ['a sequence', 'CREATE SEQUENCE counter', ['public.counter: not in TABLE_ACCESS']],
   [
     'a right that can be passed on',

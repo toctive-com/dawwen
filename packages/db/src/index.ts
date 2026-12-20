@@ -13,6 +13,7 @@ export {
 export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
 export { createRepo } from './commands/repo.js';
 export { lintDatabase } from './lint/lint.js';
+export { listen, type ListenOptions } from './listen.js';
 export { migrate } from './migrate.js';
 export { type TableEntry, TABLES } from './registry.js';
 export * as schema from './schema/index.js';

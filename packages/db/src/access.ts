@@ -31,6 +31,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   action_groups: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   action_log: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   workspaces: { dawwen_app: WRITE, dawwen_auth: READ },
+  ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
+  // Going back to the default deletes the row.
+  ai_task_config: { dawwen_app: ALL },
 };
 
 /** Makes the rights equal to TABLE_ACCESS. Connect as `dawwen_owner`. */

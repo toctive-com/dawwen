@@ -778,8 +778,8 @@ and English terms the way an Egyptian would say them.
    sentence containing a span derived from an `<external_content>` projection (a delegate's WhatsApp reply, a forwarded
    message, a calendar invitation's text), is synthesized only by a `tts.speak` chain entry with `zdr: true`, and the
    03-ai §4.1 round-trip fidelity check on those sentences runs only on ZDR `stt.utterance` / `stt.transcribe`
-   entries. If no ZDR TTS entry exists (the M2 seed `openai/gpt-audio-mini` has no verified ZDR path until T3.4-90
-   records one, so from M2 until a ZDR voice lands the tainted case is always this branch), the sentence is **not
+   entries. If no ZDR TTS entry exists (the seed fallback `elevenlabs/eleven-v4-turbo` is listed with one; T3.4-90
+   verifies it, and until then the tainted case is always this branch), the sentence is **not
    sent to any TTS provider**: the text is shown on screen and the spoken reply says the fixed phrase «التفاصيل على
    الشاشة» (a static owner-neutral string with no third-party text; any adapter may synthesize it). The same rule is
    mirrored by the other TTS consumers: F1.9 car-mode spoken summaries and F5.2 brief sections that quote waiting-for

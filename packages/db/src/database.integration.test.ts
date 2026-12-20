@@ -15,6 +15,8 @@ import {
 } from './database.js';
 import { migrate } from './migrate.js';
 import {
+  ai_model_catalog,
+  ai_task_config,
   auth_identities,
   auth_passkeys,
   auth_sessions,
@@ -43,6 +45,8 @@ const tables = {
   tenant_secrets,
   security_events,
   workspaces,
+  ai_model_catalog,
+  ai_task_config,
 };
 
 let postgres: TestPostgres;
@@ -133,7 +137,23 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     sort_key: 'a0',
     created_by: { kind: 'system' },
   });
+  await db.insert(ai_model_catalog).values({ ...model, id, tenant_id });
+  await db
+    .insert(ai_task_config)
+    .values({ id, tenant_id, task_key: 'extract.items', updated_by: user_id });
 }
+
+const model = {
+  model_id: 'test/model',
+  kind: 'chat',
+  path: 'chat',
+  capabilities: ['chat'] as string[],
+  price: {},
+  has_batch: false,
+  has_zdr: false,
+  first_seen: new Date('2026-12-20T00:00:00Z'),
+  last_seen: new Date('2026-12-20T00:00:00Z'),
+} as const;
 
 const DENIED = '42501';
 
@@ -190,6 +210,25 @@ test('a row cannot be added to another tenant, or moved to it', async () => {
   await expect(
     app.withTenant({ tenantId: A }, (tx) => tx.update(workspaces).set({ tenant_id: B })),
   ).rejects.toMatchObject({ code: DENIED });
+});
+
+test('every tenant reads the models of the system tenant, and only the jobs write them', async () => {
+  const shared = {
+    ...model,
+    id: testId(300),
+    tenant_id: SYSTEM_TENANT_ID,
+  };
+  const system = { tenantId: SYSTEM_TENANT_ID };
+  const insert = (db: Database, scope: { tenantId: string }) =>
+    db.withTenant(scope, (tx) => tx.insert(ai_model_catalog).values(shared));
+  await expect(insert(app, system)).rejects.toMatchObject({ code: DENIED });
+  await expect(insert(ops, { tenantId: A })).rejects.toMatchObject({ code: DENIED });
+  await insert(ops, system);
+
+  const tenants = await app.withTenant({ tenantId: A }, (tx) =>
+    tx.select({ tenant: ai_model_catalog.tenant_id }).from(ai_model_catalog),
+  );
+  expect(tenants.map(({ tenant }) => tenant).sort()).toEqual([SYSTEM_TENANT_ID, A]);
 });
 
 test('a failed transaction writes nothing', async () => {
