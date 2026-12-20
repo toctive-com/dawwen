@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Direction } from './bidi.js';
 
 /** Supported interface languages; Arabic is the default (D-007). */
 export const LOCALES = ['ar', 'en'] as const;
@@ -12,7 +13,7 @@ export const NUMERALS = ['latn', 'arab'] as const;
 
 export type Numerals = (typeof NUMERALS)[number];
 
-export function textDirection(locale: Locale): 'rtl' | 'ltr' {
+export function textDirection(locale: Locale): Direction {
   return locale === 'ar' ? 'rtl' : 'ltr';
 }
 

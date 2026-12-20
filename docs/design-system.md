@@ -41,6 +41,35 @@ and iOS.
 not subset or edit the files. To update them, copy the files again from `@ibm/plex-sans-arabic`
 (`fonts/complete/woff2`) and `@ibm/plex-sans` (`fonts/split/woff2`, `Latin1`).
 
+## Right to left
+
+Everything must work in both directions, and the direction can change while the app runs. How it works on each platform is in
+[the trial](spikes/RTL.md).
+
+**Layout.** Write `start` and `end`, never `left` and `right`: `marginStart`, `paddingEnd`, `borderTopStartRadius`, `start: 0`.
+The lint rule `dawwen/logical-styles` refuses the others. When something really must stay on its side, such as the time line of a
+recording, disable the rule for that line and say why. `flexDirection: 'row'` turns around by itself.
+
+| You need | Use |
+|---|---|
+| The direction of the interface | `useDirection()`. Never `I18nManager`: it has the one of the phone |
+| `textAlign` for a text of the interface | `sideOf('start', direction)` |
+| A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
+| A text of the user, or the placeholder of an input | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
+| A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
+| An icon | `mirrorStyle(name, direction)` |
+| A horizontal list | `key={direction}`, or it stays at the wrong end after a change |
+
+**Texts of the user.** The first letter decides, so "عندي meeting" goes from right to left and "Meeting مع حسن" from left to right.
+Digits and signs do not count. A text with several lines has one direction. A text without letters takes the `fallback`: the language of the item, or else the interface.
+
+**Values in a sentence.** Without `isolate()`, "مع Ahmed 3:30" is one English part after "مع", so a reader from the right meets the time before the name. Wrap every value that
+goes into a message. It also keeps `+20 10 1234` in its order.
+
+**Icons.** Those that point along the line turn around: arrows, chevrons, undo, reply, send, indentation. The list is
+`MIRRORED_ICONS` in `packages/ui/src/icons/mirror.ts`. Play and the other buttons for sound stay, because time in a recording goes
+from left to right, and so do things (clock, microphone), marks (✓), numbers and logos.
+
 ## Tokens
 
 Colours, spaces, corners, text sizes, shadows and durations are in `packages/ui/src/tokens.ts`. A screen uses their names

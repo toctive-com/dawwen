@@ -195,8 +195,8 @@ desktop.
   `apps/mobile` (escape hatch with a comment for physical cases such as audio scrubbers).
 - **Content direction is independent of UI direction.** User content (`items.title/body`, transcripts, people
   names) sets `writingDirection` and alignment from the content's first strong character (Unicode bidi P2/P3),
-  falling back to `items.lang`. Mixed runs ("عندي meeting مع الـ supplier") are wrapped with FSI/PDI isolates by the
-  `<Bidi>` component; numbers, phone numbers (`+20 10…`), times and amounts are isolated LTR runs.
+  falling back to `items.lang`. Values inside a sentence (names, titles, times, amounts, phone numbers) are wrapped in FSI…PDI by the `<Bidi>` component or `isolate()`
+  of `packages/i18n`: without letters they go from left to right (`+20 10…`), and `3:30 م` from right to left.
 - **Icon mirroring.** A table in `packages/ui/icons/mirror.ts`: directional icons mirror (back/forward, chevrons,
   undo/redo arrows, reply, list indent, "send"); non-directional never mirror (play/pause, check, clock, mic,
   search, media timeline, brand logos). Progress bars and sliders fill from the start edge, except media/audio
@@ -321,8 +321,8 @@ stories. Eval: none.
 | T0.2-02 | IBM Plex Sans Arabic + IBM Plex Sans integration (D-060): test page with dialect text, harakat, both digit sets, mixed bidi; line-height calibration; OFL notice; font loading, subsetting and fallback stack | S | T0.1-04, T0.1-13 | M0 |
 | T0.2-03 | Design tokens (semantic colors light/dark/high-contrast, spacing, radii, per-script type scale, motion, elevation) exported to TS and CSS variables | M | T0.2-02 | M0 |
 | T0.2-04 | 12 workspace accent tokens with automated AA contrast checks and text-on-accent selection; curated workspace icon set | S | T0.2-03 | M0 |
-| T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction (on iOS also the placeholder of an input, `docs/spikes/RTL.md`), icon mirror map, horizontal lists that start again after a change of direction, lint rule banning physical styles | M | T0.2-01 | M0 |
-| T0.2-06 | Components batch 1: Icon (Lucide; draws `workspaceIconSchema` and the interface icons), Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, Toast (Toast rules: 8 s with pause and screen-reader no-auto-dismiss, one-at-a-time queue where newer replaces older, placement above the FAB inset; AC 8 snapshot with 3 rapid captures in ar/en), Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe by the direction of the language: `ReanimatedSwipeable` uses that of the phone, `docs/spikes/RTL.md`), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
+| T0.2-05 | RTL utilities: logical style helpers, `useDirection`, `<Bidi>` isolate component, content auto-direction (on iOS also the placeholder of an input, `docs/spikes/RTL.md`), icon mirror map, lint rule banning physical styles | M | T0.2-01 | M0 |
+| T0.2-06 | Components batch 1: Icon (Lucide; draws `workspaceIconSchema` and the interface icons), Text, Button, IconButton, TextField, TextArea (auto-dir), Sheet, Dialog, a horizontal list that starts again after a change of direction (`docs/spikes/RTL.md`), Toast (Toast rules: 8 s with pause and screen-reader no-auto-dismiss, one-at-a-time queue where newer replaces older, placement above the FAB inset; AC 8 snapshot with 3 rapid captures in ar/en), Chip, Badge, Avatar (Arabic initials), ListItem (mirrored swipe by the direction of the language: `ReanimatedSwipeable` uses that of the phone, `docs/spikes/RTL.md`), Skeleton, EmptyState | L | T0.2-03, T0.2-05 | M0 |
 | T0.2-07 | Components batch 2: Tabs, SegmentedControl, Menu, WorkspacePill, PriorityIcon, StatusIcon, ProgressRing | M | T0.2-06 | M0 |
 | T0.2-08 | DateTimePicker: Gregorian + Hijri secondary label, configurable week start (Sat default for ar-EG), weekend shading (display only, D-097), 12 h with ص/م | M | T0.2-06, T0.3-05 | M1 |
 | T0.2-09 | Capture primitives: RecordButton (hold/toggle/locked states, < 150 ms press feedback, haptics), Waveform (live level), RecordingTimer, CaptureStatusBadge | M | T0.2-06 | M1 |

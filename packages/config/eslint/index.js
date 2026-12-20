@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { boundariesPlugin } from './boundaries.js';
+import { logicalStyles } from './logical-styles.js';
 import { rawText } from './raw-text.js';
 
 /**
@@ -14,7 +15,14 @@ import { rawText } from './raw-text.js';
  */
 export function dawwen({ rootDir }) {
   const boundaries = boundariesPlugin({ rootDir });
-  const plugin = { ...boundaries, rules: { ...boundaries.rules, 'raw-text': rawText } };
+  const plugin = {
+    ...boundaries,
+    rules: {
+      ...boundaries.rules,
+      'logical-styles': logicalStyles,
+      'raw-text': rawText,
+    },
+  };
   return defineConfig(
     {
       ignores: [
@@ -66,10 +74,16 @@ export function dawwen({ rootDir }) {
             name: 'react-native',
             importNames: ['I18nManager'],
             message:
-              'It has the direction of the phone. Use the one of the language (docs/spikes/RTL.md).',
+              'It has the direction of the phone. Use useDirection() of packages/ui (docs/spikes/RTL.md).',
           },
         ],
       },
+    },
+    {
+      files: ['apps/mobile/{app,src}/**/*.{ts,tsx}', 'packages/ui/src/**/*.{ts,tsx}'],
+      ignores: ['**/*.test.{ts,tsx}'],
+      plugins: { dawwen: plugin },
+      rules: { 'dawwen/logical-styles': 'error' },
     },
     {
       files: ['apps/mobile/{app,src}/**/*.tsx', 'packages/ui/src/**/*.tsx'],

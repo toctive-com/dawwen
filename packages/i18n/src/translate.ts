@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createIntl, type IntlShape } from '@formatjs/intl';
 import { catalogs, type Messages } from './catalogs.gen.js';
+import type { Direction } from './bidi.js';
 import { intlTag, type Locale, type Numerals, textDirection } from './locale.js';
 
 export type MessageKey = keyof Messages;
@@ -20,7 +21,7 @@ export interface I18nOptions {
 
 export interface I18n {
   locale: Locale;
-  direction: 'rtl' | 'ltr';
+  direction: Direction;
   t: <Key extends MessageKey>(key: Key, ...args: ArgsOf<Messages[Key]>) => string;
 }
 
