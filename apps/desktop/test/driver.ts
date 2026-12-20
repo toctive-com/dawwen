@@ -15,13 +15,17 @@ const BINARY = resolve(
     resolve(import.meta.dirname, '../src-tauri/target/release', exe),
 );
 const START_MS = 60_000;
+const STOP_MS = 10_000;
 
 export interface RunningApp {
   browser: Browser;
   close: () => Promise<void>;
 }
 
-/** Starts the real app in Arabic, with an empty data directory, and connects to the WebDriver server inside it. */
+/**
+ * Starts the real app in Arabic and connects to the WebDriver server inside it. Its data directory is empty, but not
+ * on macOS, where an app cannot be given another one.
+ */
 export async function startApp(): Promise<RunningApp> {
   if (!existsSync(BINARY)) throw new Error(`${BINARY} is missing: run pnpm app:build:e2e first`);
   const port = await freePort();
@@ -43,6 +47,8 @@ export async function startApp(): Promise<RunningApp> {
     if (app.exitCode === null && app.signalCode === null) {
       const exited = once(app, 'exit');
       app.kill();
+      await Promise.race([exited, setTimeout(STOP_MS, undefined, { ref: false })]);
+      app.kill('SIGKILL');
       await exited;
     }
     // On Windows the web view can hold its files a little longer.

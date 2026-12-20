@@ -42,41 +42,47 @@ test('the window opens in Arabic, from right to left, with our font and layout',
   expect(found.isVisible).toBe(true);
 });
 
-test('[F0.7-AC11] the window stays in the app and reads no files', async () => {
-  const { browser } = app;
-  const home = await address();
-  for (const url of ['https://example.com/', 'data:text/html,hello', 'http://localhost:3000/']) {
-    await browser.execute((to) => {
-      window.location.href = to;
-    }, url);
-    await setTimeout(500);
-    expect(await address()).toBe(home);
-  }
-  expect(await browser.execute(() => window.open('https://example.com/') === null)).toBe(true);
+test(
+  '[F0.7-AC11] the window stays in the app and reads no files',
+  { timeout: 30_000 },
+  async () => {
+    const { browser } = app;
+    const home = await address();
+    for (const url of ['https://example.com/', 'data:text/html,hello', 'http://localhost:3000/']) {
+      await browser.execute((to) => {
+        window.location.href = to;
+      }, url);
+      // A browser shows the new address only after the first answer of the site.
+      await setTimeout(2000);
+      expect(await address()).toBe(home);
+    }
+    expect(await browser.execute(() => window.open('https://example.com/') === null)).toBe(true);
+    expect(await browser.getWindowHandles()).toHaveLength(1);
 
-  const refusals = await browser.execute(async () => {
-    const { invoke } = (
-      window as unknown as {
-        __TAURI_INTERNALS__: { invoke: (command: string, args: object) => Promise<unknown> };
-      }
-    ).__TAURI_INTERNALS__;
-    const commands: [string, object][] = [
-      ['plugin:fs|read_text_file', { path: '/etc/hosts' }],
-      ['plugin:shell|open', { path: 'https://example.com' }],
-      ['plugin:window|create', { options: { label: 'second' } }],
-      ['plugin:webview|create_webview_window', { options: { label: 'second' } }],
-    ];
-    return Promise.all(
-      commands.map(([command, args]) =>
-        invoke(command, args).then(
-          () => `${command} worked`,
-          () => 'refused',
+    const refusals = await browser.execute(async () => {
+      const { invoke } = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (command: string, args: object) => Promise<unknown> };
+        }
+      ).__TAURI_INTERNALS__;
+      const commands: [string, object][] = [
+        ['plugin:fs|read_text_file', { path: '/etc/hosts' }],
+        ['plugin:shell|open', { path: 'https://example.com' }],
+        ['plugin:window|create', { options: { label: 'second' } }],
+        ['plugin:webview|create_webview_window', { options: { label: 'second' } }],
+      ];
+      return Promise.all(
+        commands.map(([command, args]) =>
+          invoke(command, args).then(
+            () => `${command} worked`,
+            () => 'refused',
+          ),
         ),
-      ),
-    );
-  });
-  expect(refusals).toEqual(['refused', 'refused', 'refused', 'refused']);
-});
+      );
+    });
+    expect(refusals).toEqual(['refused', 'refused', 'refused', 'refused']);
+  },
+);
 
 test('the rules of csp.json are in force', async () => {
   const blocked = await app.browser.execute(

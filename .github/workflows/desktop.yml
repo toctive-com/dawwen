@@ -94,7 +94,7 @@ jobs:
           retention-days: 14
       - name: Check that the installers have no server for tests
         run: |
-          apps="$(find apps/desktop/src-tauri/target -type f \( -path '*/release/dawwen-desktop' -o -path '*/release/dawwen-desktop.exe' \))"
+          apps="$(find apps/desktop/src-tauri/target -type f \( -path '*/release/dawwen-desktop' -o -path '*/release/dawwen-desktop.exe' -o -path '*.app/Contents/MacOS/*' \))"
           test -n "$apps"
           while read -r app; do
             echo "$app"

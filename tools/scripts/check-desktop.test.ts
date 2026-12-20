@@ -80,10 +80,19 @@ test('refuses the Rust side of other plugins', () => {
 });
 
 test('the server for tests is only in the app that is built for them', () => {
-  const plugin = 'tauri-plugin-wdio-webdriver = { version = "2", optional = true }\n';
-  expect(refusedCrates(plugin)).toEqual([]);
-  expect(refusedCrates(plugin.replace(', optional = true', ''))).toEqual(['wdio-webdriver']);
-  expect(refusedCrates(`${plugin}[features]\ndefault = ["e2e"]`)).toEqual(['wdio-webdriver']);
+  const plugin = 'tauri-plugin-wdio-webdriver = { version = "2", optional = true }';
+  const feature = 'e2e = ["dep:tauri-plugin-wdio-webdriver"]';
+  const good = `[dependencies]\n${plugin}\n[features]\n${feature}`;
+  expect(refusedCrates(good)).toEqual([]);
+  for (const bad of [
+    good.replace(', optional = true', ''),
+    `${good}\ndefault = ["e2e"]`,
+    `${good}\ncustom-protocol = [\n  "e2e",\n]`,
+    `${good}\nother = ["dep:tauri-plugin-wdio-webdriver"]`,
+    `${good}\n[target.'cfg(windows)'.dependencies]\ntauri-plugin-wdio-webdriver = "2"`,
+  ]) {
+    expect(refusedCrates(bad)).toContain('wdio-webdriver');
+  }
 });
 
 test('refuses a second config, which Tauri would prefer', () => {

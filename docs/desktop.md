@@ -46,7 +46,7 @@ pnpm --filter @dawwen/desktop app:e2e
 ```
 
 - The tests use WebdriverIO. It talks to a small server inside the app (`tauri-plugin-wdio-webdriver`), which is only there in
-  a build with the Cargo feature `e2e`. `desktop.yml` checks that the installers do not have it.
+  a build with the Cargo feature `e2e`. `desktop.yml` checks the apps that go into the installers for it, and `pnpm check:desktop` that no other feature turns it on.
 - `@wdio/tauri-service` is not used: it needs `withGlobalTauri` and more rights for the window, and then the tests would
   open another app than the one we ship.
 - On Linux the system needs the language `ar_EG.UTF-8` (`sudo locale-gen ar_EG.UTF-8`), and without a screen `xvfb-run`.

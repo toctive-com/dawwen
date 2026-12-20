@@ -8,7 +8,7 @@ iPhones.
 | Question | Answer |
 |---|---|
 | Can a test drive the real app on macOS, Windows and Linux? | Yes. `desktop.yml` does it on runners of GitHub for every build. A WebDriver server inside the app is needed, because Apple offers none for web views. |
-| Can it stay out of the installers? | Yes. It is behind the Cargo feature `e2e`, and the workflow searches the installed app for it. |
+| Can it stay out of the installers? | Yes. It is behind the Cargo feature `e2e`, and the workflow searches the apps that go into the installers for it. |
 | `@wdio/tauri-service`? | Not used. It needs `withGlobalTauri` and more rights for the window, so the tests would open another app than the one we ship. WebdriverIO talks to the server directly. |
 | Playwright for Windows? | Not needed. |
 

@@ -11,7 +11,11 @@ const PLUGINS = [
 ];
 /** A server that reads and clicks everything, for the end-to-end tests. Only the feature `e2e` may bring it. */
 const TEST_PLUGIN = 'wdio-webdriver';
-const OPTIONAL_TEST_PLUGIN = /^tauri-plugin-wdio-webdriver = \{[^}]*\boptional = true\b[^}]*\}$/m;
+/** The only lines that may name it. */
+const TEST_PLUGIN_LINES = [
+  /^tauri-plugin-wdio-webdriver = \{ version = "[^"]+", optional = true \}$/,
+  /^e2e = \["dep:tauri-plugin-wdio-webdriver"\]$/,
+];
 /** Windows made by a script would not have the rules of `lib.rs`. */
 const REFUSED_CORE = /create|devtools|eval|proxy/;
 /** Others, such as `allow-home-read-recursive`, bring their own directories. */
@@ -98,11 +102,17 @@ export function checkConfig(content: unknown, capabilities: string[]): string[] 
 
 /** The plugins, and the features of Tauri, in Cargo.toml that are not allowed. */
 export function refusedCrates(cargoToml: string): string[] {
-  const isOptional = OPTIONAL_TEST_PLUGIN.test(cargoToml) && !/^\s*default\s*=/m.test(cargoToml);
+  const lines = cargoToml.split('\n').map((line) => line.trim());
+  const named = lines.filter((line) => line.includes(TEST_PLUGIN));
+  // Another feature that contains `e2e` could turn it on in an installer.
+  const isOnlyForTests =
+    named.length === TEST_PLUGIN_LINES.length &&
+    TEST_PLUGIN_LINES.every((allowed) => named.some((line) => allowed.test(line))) &&
+    !lines.some((line) => !line.startsWith('#') && /["'/]e2e["']/.test(line));
   const plugins = [...cargoToml.matchAll(/\btauri-plugin-([\w-]+)/g)]
     .map(([, plugin = '']) => plugin)
     .filter((plugin) => !PLUGINS.includes(plugin))
-    .filter((plugin) => plugin !== TEST_PLUGIN || !isOptional);
+    .filter((plugin) => plugin !== TEST_PLUGIN || !isOnlyForTests);
   const features = [...cargoToml.matchAll(REFUSED_FEATURES)].map(([, feature = '']) => feature);
   return [...plugins, ...features];
 }
