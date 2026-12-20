@@ -77,7 +77,7 @@ If the old code never used the part that you change, such as a column that was a
 
 ## On a phone
 
-`.github/workflows/mobile.yml` builds the phone and tablet app, without accounts of the stores. It runs for changes to the app
+`.github/workflows/mobile-build.yml` builds the phone and tablet app, without accounts of the stores. It runs for changes to the app
 on `main`, for pull requests that change its native part, and by hand with **Run workflow**. The files are at the bottom of the page
 of the run, for 14 days. You must be signed in to GitHub.
 
@@ -106,6 +106,7 @@ pnpm exec turbo run build --filter='@dawwen/mobile^...'
 cd apps/mobile
 pnpm exec expo prebuild --clean --platform android --no-install
 cd android && ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a
+# the file: app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `APP_VARIANT` chooses the variant; run `prebuild --clean` again after you change it. `apps/mobile/android` and
@@ -118,12 +119,14 @@ GitHub cannot build for a real device without a certificate, so this needs a Mac
 1. Xcode → Settings → Accounts: add the Apple account. It gets a "Personal Team".
 2. Connect the device and turn on Settings → Privacy & Security → Developer Mode.
 3. Build the packages as above, then in `apps/mobile` run `pnpm exec expo run:ios --device`, and choose the device and the team.
+4. Start `pnpm dev` with the device in the same Wi-Fi. `localhost` is the phone itself there, so set `EXPO_PUBLIC_API_URL` in
+   `apps/mobile/.env` to the address of the Mac, such as `http://192.168.1.20:8080`.
 
 With a free account [the app stops after 7 days](https://developer.apple.com/support/compare-memberships/) and must be installed
 again, on at most 3 devices. Push notifications, Siri and links from web pages
 [do not work](https://developer.apple.com/help/account/reference/supported-capabilities-ios/); App Groups, for widgets, do.
 
-For the simulator, unpack the `.tar.gz` and run `xcrun simctl install booted Dawwen.app`.
+For the simulator, on a Mac with an Apple processor, unpack the `.tar.gz` and run `xcrun simctl install booted Dawwen.app`.
 
 The steps for real devices follow the documents of Google, Apple and Expo and have not been tried yet.
 

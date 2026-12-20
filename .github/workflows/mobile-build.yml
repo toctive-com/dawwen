@@ -1,5 +1,5 @@
 # Builds the phone and tablet apps without accounts of the stores (docs/dev-setup.md, "On a phone").
-name: Mobile
+name: Mobile build
 
 on:
   push:
@@ -9,21 +9,25 @@ on:
       - packages/core/**
       - packages/i18n/**
       - packages/ui/**
-      - .github/workflows/mobile.yml
+      - .github/workflows/mobile-build.yml
+      - .github/actions/setup/**
+      - pnpm-workspace.yaml # the versions of Expo and React Native
   # Only for changes to the native part and to this file: the builds take long.
   pull_request:
     paths:
       - apps/mobile/app.config.ts
       - apps/mobile/package.json
       - apps/mobile/scripts/**
-      - .github/workflows/mobile.yml
+      - .github/workflows/mobile-build.yml
+      - .github/actions/setup/**
+      - pnpm-workspace.yaml # the versions of Expo and React Native
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  group: mobile-build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:

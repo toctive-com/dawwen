@@ -40,13 +40,14 @@ const config: ExpoConfig = {
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.SYSTEM_ALERT_WINDOW',
-      'android.permission.VIBRATE',
     ],
   },
   // Routes are dynamic and behind sign-in, so the web build is one page with a fallback to it.
   web: { bundler: 'metro', output: 'single' },
   plugins: [
     'expo-router',
+    // The address that opens the app with the code of a computer.
+    ['expo-dev-client', { addGeneratedScheme: variant === VARIANTS.development }],
     [
       'expo-font',
       {
