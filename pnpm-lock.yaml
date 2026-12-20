@@ -957,6 +957,9 @@ importers:
       '@dawwen/core':
         specifier: workspace:*
         version: link:../core
+      '@dawwen/i18n':
+        specifier: workspace:*
+        version: link:../i18n
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*

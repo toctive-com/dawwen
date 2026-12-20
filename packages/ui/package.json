@@ -19,7 +19,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@dawwen/core": "workspace:*"
+    "@dawwen/core": "workspace:*",
+    "@dawwen/i18n": "workspace:*"
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
