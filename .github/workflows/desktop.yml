@@ -107,6 +107,10 @@ jobs:
         run: |
           read -ra arguments <<< "$ARGUMENTS"
           pnpm --filter @dawwen/desktop app:build:e2e "${arguments[@]}"
+      - name: Set Windows to Arabic
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-WinUserLanguageList -LanguageList ar-EG -Force
       - name: Open the app and test it
         env:
           TARGET: ${{ matrix.test-directory }}

@@ -39,7 +39,7 @@ export async function startApp(): Promise<RunningApp> {
       LC_ALL: 'ar_EG.UTF-8',
       XDG_DATA_HOME: home,
       XDG_CACHE_HOME: home,
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--lang=ar',
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--lang=ar-EG --accept-lang=ar-EG',
       WEBVIEW2_USER_DATA_FOLDER: home,
     },
   });
