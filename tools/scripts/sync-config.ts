@@ -11,14 +11,21 @@ const GENERATED = 'Generated from packages/db/src/registry.ts by `pnpm sync:conf
 const OF_USER = `"user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')`;
 const OF_TENANT = `"tenant_id" = auth.parameter('tenant_id')`;
 
-function renderQuery({ name, bucket, windowed, columns }: SyncedTable): string {
+function renderQuery({ name, bucket, windowed, rows, columns }: SyncedTable): string {
   const selected = ['id', ...Object.keys(columns)].map((column) => `"${column}"`).join(', ');
-  const filter = bucket === 'user' ? OF_USER : OF_TENANT;
+  const filters = [
+    bucket === 'user' ? OF_USER : OF_TENANT,
+    ...(windowed ? ['"in_window" = true'] : []),
+    // Not IN: PowerSync reads its right side as JSON.
+    ...Object.entries(rows).map(
+      ([column, values]) => `(${values.map((value) => `"${column}" = '${value}'`).join(' OR ')})`,
+    ),
+  ];
   return [
     '      - >-',
     `        SELECT ${selected}`,
     `        FROM "${name}"`,
-    `        WHERE ${filter}${windowed ? ' AND "in_window" = true' : ''}`,
+    `        WHERE ${filters.join(' AND ')}`,
   ].join('\n');
 }
 

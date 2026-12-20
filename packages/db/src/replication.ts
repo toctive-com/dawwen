@@ -21,7 +21,9 @@ export interface SyncedTable {
   name: string;
   bucket: 'user' | 'tenant';
   windowed: boolean;
-  /** Without `id`, which every table has. Binary columns stay on the server. */
+  /** Only rows with one of these values in the column. */
+  rows: Readonly<Record<string, readonly string[]>>;
+  /** Without `id`, which every table has, and without what stays on the server. */
   columns: Record<string, SqliteType>;
 }
 
@@ -41,22 +43,28 @@ export function sqliteType(column: PgColumn): SqliteType | undefined {
 }
 
 /** The tables on devices, by name. */
-export function syncedTables(): SyncedTable[] {
+export function syncedTables(
+  registry: Readonly<Record<string, TableEntry>> = TABLES,
+): SyncedTable[] {
   const tables = Object.values(schema).filter((value) => is(value, PgTable));
-  return Object.entries<TableEntry>(TABLES)
+  return Object.entries(registry)
     .flatMap(([name, { sync }]): SyncedTable[] => {
       if (!sync) return [];
       const table = tables.find((one) => getTableConfig(one).name === name);
       const columns: Record<string, PgColumn> = table ? getTableColumns(table) : {};
-      const { id, ...others } = columns;
-      if (!id) throw new TypeError(`${name}: devices need a column id`);
+      const { onlyOnServer = [], rows = {} } = sync;
+      for (const column of ['id', ...onlyOnServer, ...Object.keys(rows)]) {
+        if (!(column in columns)) throw new TypeError(`${name}: no column ${column}`);
+      }
       return [
         {
           name,
           bucket: sync.bucket,
           windowed: sync.window !== undefined,
+          rows,
           columns: Object.fromEntries(
-            Object.entries(others).flatMap(([column, definition]) => {
+            Object.entries(columns).flatMap(([column, definition]) => {
+              if (column === 'id' || onlyOnServer.includes(column)) return [];
               const type = sqliteType(definition);
               return type ? [[column, type]] : [];
             }),
@@ -73,28 +81,37 @@ const names = async (client: ClientBase, query: string): Promise<string[]> =>
 /** Makes the publication and its policies equal to the registry. Connect as `dawwen_owner`, inside a transaction. */
 export async function publishSynced(client: ClientBase): Promise<void> {
   const synced = syncedTables().map(({ name }) => name);
-  const readable = await names(
-    client,
-    `SELECT c.relname AS name FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
-      WHERE p.polname = '${REPLICATION_POLICY}' AND c.relnamespace = 'public'::regnamespace`,
-  );
+  const { rows: policies } = await client.query<{ name: string; right: boolean }>(`
+    SELECT c.relname AS name, p.polpermissive AND p.polcmd = 'r' AND p.polroles = ARRAY[r.oid]
+        AND pg_get_expr(p.polqual, p.polrelid) = 'true' AS right
+      FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid, pg_roles r
+      WHERE p.polname = '${REPLICATION_POLICY}' AND c.relnamespace = 'public'::regnamespace
+        AND r.rolname = '${REPLICATION_ROLE}'`);
   // Only what differs: a policy that changes locks its table.
-  for (const table of readable.filter((name) => !synced.includes(name))) {
-    await client.query(`DROP POLICY ${REPLICATION_POLICY} ON public.${table}`);
+  const kept = policies.filter(({ name, right }) => right && synced.includes(name));
+  for (const policy of policies.filter((one) => !kept.includes(one))) {
+    await client.query(`DROP POLICY ${REPLICATION_POLICY} ON public.${policy.name}`);
   }
-  for (const table of synced.filter((name) => !readable.includes(name))) {
+  for (const table of synced.filter((name) => !kept.some((one) => one.name === name))) {
     await client.query(
       `CREATE POLICY ${REPLICATION_POLICY} ON public.${table} FOR SELECT TO ${REPLICATION_ROLE} USING (true)`,
     );
   }
-  const tables = synced.map((name) => `public.${name}`).join(', ');
+
+  // FOR ALL TABLES cannot become a list.
+  const [everything] = await names(
+    client,
+    `SELECT pubname AS name FROM pg_publication WHERE pubname = '${PUBLICATION}' AND puballtables`,
+  );
+  if (everything) await client.query(`DROP PUBLICATION ${PUBLICATION}`);
   const [known] = await names(
     client,
     `SELECT pubname AS name FROM pg_publication WHERE pubname = '${PUBLICATION}'`,
   );
+  if (!known) await client.query(`CREATE PUBLICATION ${PUBLICATION}`);
+  const tables = synced.map((name) => `public.${name}`).join(', ');
+  await client.query(`ALTER PUBLICATION ${PUBLICATION} SET TABLE ${tables}`);
   await client.query(
-    known
-      ? `ALTER PUBLICATION ${PUBLICATION} SET TABLE ${tables}`
-      : `CREATE PUBLICATION ${PUBLICATION} FOR TABLE ${tables}`,
+    `ALTER PUBLICATION ${PUBLICATION} SET (publish = 'insert, update, delete, truncate')`,
   );
 }

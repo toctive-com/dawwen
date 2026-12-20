@@ -2,6 +2,7 @@
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { lintDatabase } from './lint/lint.js';
 import { migrate } from './migrate.js';
 
 let postgres: TestPostgres;
@@ -39,29 +40,32 @@ test('a migration repairs what PowerSync may read, and leaves the rest alone', a
   await migrate(ownerUrl);
   const owner = new pg.Client({ connectionString: ownerUrl });
   await owner.connect();
-  const state = async () =>
+  const policies = async () =>
     (
-      await owner.query<{ published: string[]; readable: string[] }>(`
-        SELECT (SELECT array_agg(tablename ORDER BY tablename) FROM pg_publication_tables
-                 WHERE pubname = 'powersync') AS published,
-               (SELECT array_agg(polrelid::regclass || ' ' || oid ORDER BY oid) FROM pg_policy
-                 WHERE polname = 'replication') AS readable`)
-    ).rows[0];
+      await owner.query<{ oid: number }>(
+        `SELECT oid FROM pg_policy WHERE polname = 'replication' ORDER BY 1`,
+      )
+    ).rows;
   try {
-    const before = await state();
+    const before = await policies();
     await migrate(ownerUrl);
-    expect(await state()).toEqual(before);
+    expect(await policies()).toEqual(before);
 
-    await owner.query(`
-      DROP POLICY replication ON workspaces;
-      CREATE POLICY replication ON users FOR SELECT TO powersync_repl USING (true);
-      ALTER PUBLICATION powersync SET TABLE users`);
-    await migrate(ownerUrl);
-    const after = await state();
-    expect(after?.published).toEqual(before?.published);
-    const names = (policies?: string[]) => policies?.map((one) => one.split(' ')[0]).sort();
-    expect(names(after?.readable)).toEqual(names(before?.readable));
+    for (const damage of [
+      'DROP POLICY replication ON workspaces; ALTER PUBLICATION powersync SET TABLE users',
+      'CREATE POLICY replication ON users FOR SELECT TO powersync_repl USING (true)',
+      'ALTER POLICY replication ON workspaces USING (false)',
+      'ALTER POLICY replication ON workspaces TO dawwen_app',
+      `ALTER PUBLICATION powersync SET (publish = 'insert')`,
+      'ALTER PUBLICATION powersync SET TABLE workspaces (id)',
+      'DROP PUBLICATION powersync',
+    ]) {
+      await owner.query(damage);
+      expect(await lintDatabase(ownerUrl), damage).not.toEqual([]);
+      await migrate(ownerUrl);
+      expect(await lintDatabase(ownerUrl), damage).toEqual([]);
+    }
   } finally {
     await owner.end();
   }
-}, 30_000);
+}, 60_000);

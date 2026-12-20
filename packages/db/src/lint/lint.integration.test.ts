@@ -147,6 +147,17 @@ test.each([
     ['public.workspaces: for devices but not in the publication'],
   ],
   [
+    'a publication without deletions',
+    `ALTER PUBLICATION powersync SET (publish = 'insert, update')`,
+    ['powersync does not send every change'],
+  ],
+  [
+    'a publication without a column',
+    `ALTER PUBLICATION powersync DROP TABLE workspaces;
+      ALTER PUBLICATION powersync ADD TABLE workspaces (id)`,
+    ['powersync does not send every change'],
+  ],
+  [
     'a published table that is not for devices',
     'ALTER PUBLICATION powersync ADD TABLE users',
     ['public.users: in the publication but not for devices'],

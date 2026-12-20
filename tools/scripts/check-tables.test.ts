@@ -36,3 +36,23 @@ test('finds every difference', () => {
 test('does not pass when the plan has another form', () => {
   expect(checkTables('# 02', TABLES)).toEqual(['The table of §2.13 was not found']);
 });
+
+test('finds columns and rows that the plan keeps on the server', () => {
+  const limited = `### 2.13 Sync scope
+| \`workspaces\` | both | \`created_by\` (\`vocabulary\` not synced) | \`kind='business'\`, \`color IN ('red')\` | tenant |
+| \`action_log\` | down | all | 7 days; within 7 days; columns \`id, at, in_window, tenant_id, user_id, seq, command, entity_type, entity_id, group_id, before, after, inverse, redacted_at\` | user |
+### 2.14 Next
+`;
+  expect(checkTables(limited, { workspaces, action_log })).toEqual([
+    'workspaces: vocabulary goes to devices, but the plan keeps it on the server',
+    'workspaces: the plan sends only some rows, by kind',
+    'workspaces: the plan sends only some rows, by color',
+    'action_log: explanation goes to devices, but the plan keeps it on the server',
+  ]);
+  const sync = {
+    ...workspaces.sync,
+    onlyOnServer: ['vocabulary'],
+    rows: { kind: ['business'], color: ['red'] },
+  };
+  expect(checkTables(limited, { workspaces: { ...workspaces, sync } })).toEqual([]);
+});

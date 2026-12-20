@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Runs the generated streams in the engine of PowerSync, without its server.
-import { syncedTables } from '@dawwen/db';
+import { syncedTables, TABLES } from '@dawwen/db';
 import { LOCAL_TABLES, SYNCED_TABLES, UPLOAD_TABLES } from '@dawwen/sync/client';
 import {
   DEFAULT_HYDRATION_STATE,
@@ -84,7 +84,39 @@ test('no table has the same name twice on a device', () => {
 
 test('renders the tables of a device', () => {
   const rendered = renderTables([
-    { name: 'tags', bucket: 'tenant', windowed: false, columns: { name: 'text', uses: 'integer' } },
+    {
+      name: 'tags',
+      bucket: 'tenant',
+      windowed: false,
+      rows: {},
+      columns: { name: 'text', uses: 'integer' },
+    },
   ]);
   expect(rendered).toContain(`  tags: {\n    name: 'text',\n    uses: 'integer',\n  },\n`);
+});
+
+test('sends only the columns and the rows that the registry allows', () => {
+  const { workspaces } = TABLES;
+  const sync = {
+    ...workspaces.sync,
+    onlyOnServer: ['vocabulary'],
+    rows: { kind: ['business', 'side'] },
+  };
+  const [table, ...none] = syncedTables({ workspaces: { ...workspaces, sync } });
+  if (!table) throw new Error('No table');
+  expect(none).toEqual([]);
+  expect(table.columns).not.toHaveProperty('vocabulary');
+  const { config: limited } = parseSyncConfig(renderStreams([table]), { defaultSchema: 'public' });
+  const send = (kind: string) =>
+    limited
+      .hydrate({ hydrationState: DEFAULT_HYDRATION_STATE, sqlite: nodeSqlite(sqlite) })
+      .evaluateRow({
+        sourceTable: { connectionTag: 'default', schema: 'public', name: 'workspaces' },
+        record: { id: '1', tenant_id: 'tenant-a', kind, name: 'x', vocabulary: 'secret' },
+      });
+  expect(send('business').map(({ data }) => data)).toEqual([
+    { id: '1', tenant_id: 'tenant-a', kind: 'business', name: 'x' },
+  ]);
+  expect(send('side')).toHaveLength(1);
+  expect(send('personal')).toEqual([]);
 });

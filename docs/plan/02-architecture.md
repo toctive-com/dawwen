@@ -466,7 +466,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `sync_commands` | down | all | `received_at` within 7 days | user |
 | `meetings`, `meeting_people` | both | `meetings.status`, `summary`, `notice_version` | meetings: `started_at` within 365 days; `meeting_people` copied from the meeting | tenant |
 | `delegations` | both | `last_reply`, `next_follow_up_at`, `outbound_message_id` | open, or closed within 90 days | tenant |
-| `calendars` | both (`workspace_id`, `color` only; `sync_direction`/`is_dawwen_target` change only through the owner-only online calendar commands `calendar.setTarget` and `calendar.setWriteAccess` (E4 owner names the second), which enforce D-068/D-081) | `sync_token`, `external_id`, `push_*` (not synced) | all | user |
+| `calendars` | both (`workspace_id`, `color` only; `sync_direction`/`is_dawwen_target` change only through the owner-only online calendar commands `calendar.setTarget` and `calendar.setWriteAccess` (E4 owner names the second), which enforce D-068/D-081) | (`sync_token`, `external_id`, `push_channel_id`, `push_token_hash`, `push_expires_at` not synced) | all | user |
 | `calendar_links` | down | all | all non-purged | user |
 | `calendar_events` | down | all | `start_at` within −60 … +60 days (F4.6; the sweep turns rows **on** as they enter the forward edge) | user |
 | `whatsapp_templates` | down | all | `approval_status='approved'` (F9.5 offline template confirm) | tenant |

@@ -86,6 +86,14 @@ const RULES = [
   `SELECT p.oid::regprocedure || ': SECURITY DEFINER is not allowed' AS problem FROM pg_proc p
     WHERE p.prosecdef AND p.pronamespace <> 'pg_catalog'::regnamespace
       AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
+  // Devices would miss changes, or whole columns and rows.
+  `SELECT 'the publication ' || pubname || ' does not send every change of its tables' AS problem
+    FROM pg_publication p WHERE pubname = '${PUBLICATION}' AND (
+      pg_get_userbyid(pubowner) <> 'dawwen_owner' OR puballtables
+      OR NOT (pubinsert AND pubupdate AND pubdelete AND pubtruncate)
+      OR EXISTS (SELECT FROM pg_publication_namespace WHERE pnpubid = p.oid)
+      OR EXISTS (SELECT FROM pg_publication_rel
+        WHERE prpubid = p.oid AND (prqual IS NOT NULL OR prattrs IS NOT NULL)))`,
 ];
 
 /** Returns one line per violation. Connect as `dawwen_owner`. */
