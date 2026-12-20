@@ -49,6 +49,7 @@
     "api-client": "turbo run build --filter=@dawwen/api && tsx tools/scripts/api-client.ts",
     "check:api-client": "pnpm api-client --check",
     "check:secrets": "tsx tools/scripts/gitleaks.ts",
+    "check:tzdata": "tsx tools/scripts/check-tzdata.ts",
     "images": "tsx tools/scripts/images.ts",
     "i18n": "tsx tools/scripts/i18n.ts",
     "check:i18n": "tsx tools/scripts/i18n.ts --check",
