@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What is true for a table beyond its columns (02-architecture §2.1). A table arrives here with its migration.
+// registry.test.ts compares this file with the schema, and `pnpm check:tables` with the plan (§2.13).
+
+interface Sync {
+  /** `both`: devices change it through commands. `down`: they only read it. */
+  direction: 'both' | 'down';
+  /** Who gets the rows: one user, or everybody in the tenant. */
+  bucket: 'user' | 'tenant';
+  /** Columns that a device never sets, also not through a command. Besides `id`, `tenant_id`, `user_id` and `in_window`, which no table lets it set. */
+  serverOwned: 'all' | readonly string[];
+  /** Only rows with `in_window` are on devices. The server keeps it true for this many days after the moment. */
+  window?: { column: string; days: number };
+}
+
+export interface TableEntry {
+  /** Null: the rows never leave the server. */
+  sync: Sync | null;
+  /**
+   * When a command creates a row that exists already under its natural key (§3.4 rule 11). `deterministic_id`: the key
+   * gives the id, so it is the same row. `upsert_remap`: the server keeps its row and tells the device the id.
+   */
+  merge: 'deterministic_id' | 'upsert_remap' | 'reject';
+  /** `auth_lookup`: sign-in finds the row before the tenant is known (§2.1.1). */
+  rls: 'tenant' | 'auth_lookup';
+  /** The rows belong to one user, or to the tenant. */
+  owner: 'user_id' | 'tenant';
+  /** Deleting a workspace deletes `direct` rows. `self` is the workspace itself. */
+  workspace: 'direct' | 'self' | 'none';
+  /** Whose personal data it can contain (§9.6). */
+  subject: 'owner' | 'mixed' | 'none';
+  /** When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). */
+  retention: 'account' | 'tombstone' | { after: string; days: number };
+  /** Columns that can hold what a person wrote or is: gone with the `row`, or emptied after some days. */
+  content: Readonly<Record<string, 'row' | { redactAfterDays: number }>>;
+  /** The other text and JSON columns: ids, codes, enums and settings of the system. */
+  structural: readonly string[];
+}
+
+const onServer = {
+  sync: null,
+  merge: 'reject',
+  rls: 'tenant',
+  owner: 'tenant',
+  workspace: 'none',
+  subject: 'owner',
+  retention: 'account',
+  content: {},
+  structural: [],
+} as const satisfies TableEntry;
+
+const signIn = { ...onServer, rls: 'auth_lookup' } as const satisfies TableEntry;
+
+const history = {
+  ...onServer,
+  owner: 'user_id',
+  subject: 'mixed',
+} as const satisfies TableEntry;
+
+const aged = { redactAfterDays: 90 } as const;
+
+export const TABLES = {
+  tenants: { ...onServer, content: { name: 'row' }, structural: ['default_timezone'] },
+  users: {
+    ...signIn,
+    content: { email: 'row', phone_e164: 'row', display_name: 'row' },
+    structural: ['timezone'],
+  },
+  devices: {
+    ...onServer,
+    owner: 'user_id',
+    content: { push_token: 'row', webpush_subscription: 'row' },
+    structural: ['app_version'],
+  },
+  auth_sessions: {
+    ...onServer,
+    owner: 'user_id',
+    retention: { after: 'expires_at', days: 30 },
+    content: { user_agent: 'row' },
+  },
+  auth_passkeys: {
+    ...signIn,
+    owner: 'user_id',
+    content: { name: 'row' },
+    structural: ['transports'],
+  },
+  auth_identities: {
+    ...signIn,
+    owner: 'user_id',
+    content: { email: 'row', provider_subject: 'row' },
+  },
+  // Also has the addresses of people without an account, so it cannot wait for the end of an account.
+  auth_verifications: {
+    ...signIn,
+    subject: 'mixed',
+    retention: { after: 'expires_at', days: 30 },
+    content: { email: 'row' },
+  },
+  user_settings: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'user', serverOwned: [] },
+    merge: 'deterministic_id',
+    owner: 'user_id',
+    content: {
+      location_city: 'row',
+      religious_prefs: 'row',
+      ai_prefs: 'row',
+      capture_prefs: 'row',
+      shell_prefs: 'row',
+    },
+    structural: [
+      'timezone',
+      'time_prefs',
+      'planning_prefs',
+      'notify_prefs',
+      'security_prefs',
+      'portfolio_prefs',
+      'feature_flags',
+    ],
+  },
+  idempotency_keys: {
+    ...onServer,
+    subject: 'mixed',
+    retention: { after: 'created_at', days: 1 },
+    content: { response_body: 'row' },
+    structural: ['key', 'route'],
+  },
+  tenant_secrets: { ...onServer, structural: ['kind'] },
+  security_events: {
+    ...onServer,
+    retention: { after: 'at', days: 365 },
+    content: { user_agent: 'row' },
+    structural: ['detail'],
+  },
+  workspaces: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
+    merge: 'upsert_remap',
+    workspace: 'self',
+    retention: 'tombstone',
+    content: { name: 'row', name_alt: 'row', vocabulary: 'row' },
+    structural: ['timezone', 'work_hours', 'sort_key', 'created_by'],
+  },
+  action_groups: {
+    ...history,
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      window: { column: 'created_at', days: 7 },
+    },
+    content: { summary: aged },
+    structural: ['actor', 'source_ref'],
+  },
+  action_log: {
+    ...history,
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      window: { column: 'at', days: 7 },
+    },
+    content: { before: aged, after: aged, inverse: aged, explanation: aged },
+    structural: ['command', 'entity_type'],
+  },
+} as const satisfies Record<string, TableEntry>;

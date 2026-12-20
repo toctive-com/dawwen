@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { getTableColumns, is } from 'drizzle-orm';
+import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { describe, expect, test } from 'vitest';
+import { TABLE_ACCESS } from './access.js';
+import { type TableEntry, TABLES } from './registry.js';
+import * as schema from './schema/index.js';
+
+const tables = new Map(
+  Object.values(schema)
+    .filter((value) => is(value, PgTable))
+    .map((table) => [getTableConfig(table).name, table]),
+);
+const sorted = (names: Iterable<string>) => [...names].sort();
+
+test('has every table, and no other', () => {
+  expect(sorted(Object.keys(TABLES))).toEqual(sorted(tables.keys()));
+  expect(sorted(Object.keys(TABLES))).toEqual(sorted(Object.keys(TABLE_ACCESS)));
+});
+
+const entries: [string, TableEntry][] = Object.entries(TABLES);
+
+describe.each(entries)('%s', (name, entry) => {
+  const table = tables.get(name);
+  if (!table) throw new Error(`No table ${name}`);
+  const columns: Record<string, PgColumn> = getTableColumns(table);
+
+  test('says for every text whether it is content', () => {
+    const texts = Object.entries(columns)
+      .filter(([, column]) => column.enumValues === undefined)
+      .filter(([, column]) => /^(text|citext|jsonb)/.test(column.getSQLType()))
+      .map(([column]) => column);
+    expect(sorted([...Object.keys(entry.content), ...entry.structural])).toEqual(sorted(texts));
+  });
+
+  test('has the columns that the entry needs', () => {
+    if (entry.owner === 'user_id') expect(columns).toMatchObject({ user_id: { notNull: true } });
+    expect('workspace_id' in columns).toBe(entry.workspace === 'direct');
+    expect('deleted_at' in columns).toBe(entry.retention === 'tombstone');
+    expect('in_window' in columns).toBe(entry.sync?.window !== undefined);
+    const used = [
+      ...(typeof entry.retention === 'object' ? [entry.retention.after] : []),
+      ...(entry.sync?.window ? [entry.sync.window.column] : []),
+      ...(Array.isArray(entry.sync?.serverOwned) ? (entry.sync.serverOwned as string[]) : []),
+    ];
+    for (const column of used) expect(columns).toHaveProperty(column);
+  });
+
+  test('the cleaning job may delete what has an end', () => {
+    const ends = entry.retention !== 'account' && entry.retention !== 'tombstone';
+    if (ends) expect(TABLE_ACCESS[name]?.dawwen_ops).toContain('DELETE');
+  });
+
+  test('has the policies of its kind', () => {
+    const policies = getTableConfig(table).policies.map((policy) => policy.name);
+    expect(policies).toEqual(entry.rls === 'auth_lookup' ? ['tenant', 'lookup'] : ['tenant']);
+  });
+
+  test('a bucket of one user has only rows with a user', () => {
+    if (entry.sync?.bucket === 'user') expect(entry.owner).toBe('user_id');
+  });
+});

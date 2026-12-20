@@ -43,6 +43,13 @@
       "when": 1797662390770,
       "tag": "0005_workspace-colors-and-icons",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797734898182,
+      "tag": "0006_sync-window",
+      "breakpoints": true
     }
   ]
 }

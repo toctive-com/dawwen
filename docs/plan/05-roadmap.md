@@ -176,9 +176,9 @@ calendar-time path; owner + 4 or more consenting volunteer speakers, stored priv
    `T0.2-13` (M1).
 8. Desktop shells for Windows, macOS and Linux build in CI as unsigned artifacts with checksums (D-016) and install
    on the owner's machine with the documented Gatekeeper/SmartScreen step.
-9. **Schema freeze v1** (02-architecture §2.14.4): the `T0.5-17` registry is complete — every table of 02 §2.2–§2.13
-   and §2.14.3 has a registry entry (sync scope, merge policy, RLS variant, owner column, retention row) and the CI
-   check passes; **zero** "Proposed"/"*Proposed*" schema markers remain in 02 or any epic spec (each is merged into
+9. **Schema freeze v1** (02-architecture §2.14.4): 02 §2.2–§2.13 and §2.14.3 are complete, and every table that
+   exists has a registry entry (`T0.5-17`: sync scope, merge policy, RLS variant, owner column, retention row) that
+   agrees with them in CI; **zero** "Proposed"/"*Proposed*" schema markers remain in 02 or any epic spec (each is merged into
    02 or retired; 02 §2.14.4 reports none open, and the epic-side markers are tracked per file in 04-features C-30);
    SPIKE-02 passed including the sync **windows** (e.g. `calendar_events` −60…+60 days,
    `item_postponements` 400 days) and **child-table filters** on the denormalized `user_id` owner column (02 §2.1).

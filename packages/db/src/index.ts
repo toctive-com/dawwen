@@ -14,6 +14,7 @@ export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.
 export { createRepo } from './commands/repo.js';
 export { lintDatabase } from './lint/lint.js';
 export { migrate } from './migrate.js';
+export { type TableEntry, TABLES } from './registry.js';
 export * as schema from './schema/index.js';
 export { Keyring, type Sealed, SecretError } from './secrets/keyring.js';
 export {

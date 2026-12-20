@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Compares what devices receive (packages/db/src/registry.ts) with the plan (02-architecture §2.13).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { type TableEntry, TABLES } from '@dawwen/db';
+
+const names = (cell: string) => [...cell.matchAll(/`([a-z_]+)`/g)].map(([, name = '']) => name);
+
+/** The rows `| tables | direction | server-owned columns | window | bucket |`, by table. */
+function readPlan(markdown: string): Map<string, string[]> {
+  const section = /^### 2\.13 [^]*?(?=^### )/m.exec(markdown)?.[0] ?? '';
+  const rows = section
+    .split('\n')
+    .filter((line) => line.startsWith('| `'))
+    .map((line) =>
+      line
+        .split(/(?<!\\)\|/)
+        .slice(1, -1)
+        .map((cell) => cell.trim()),
+    );
+  return new Map(rows.flatMap(([tables = '', ...rest]) => names(tables).map((n) => [n, rest])));
+}
+
+export function checkTables(
+  markdown: string,
+  tables: Readonly<Record<string, TableEntry>>,
+): string[] {
+  const plan = readPlan(markdown);
+  if (plan.size === 0) return ['The table of §2.13 was not found'];
+  return Object.entries(tables).flatMap(([table, { sync }]) => {
+    const row = plan.get(table);
+    if (!sync || !row) {
+      return !sync === !row ? [] : [`${table}: is ${sync ? 'not ' : ''}in the plan for devices`];
+    }
+    const [direction = '', owned = '', window = '', bucket = ''] = row;
+    const columns = owned.startsWith('all') ? 'all' : names(owned).sort().join();
+    const own = sync.serverOwned === 'all' ? 'all' : [...sync.serverOwned].sort().join();
+    const days = /within (\d+) days/.exec(window)?.[1];
+    const pairs = [
+      ['direction', sync.direction, /^\w+/.exec(direction)?.[0]],
+      ['server-owned columns', own, columns],
+      ['window', sync.window?.days.toString(), days],
+      ['bucket', sync.bucket, /^\w+/.exec(bucket)?.[0]],
+    ];
+    return pairs
+      .filter(([, actual, planned]) => actual !== planned)
+      .map(
+        ([what, actual, planned]) =>
+          `${table}: ${what} "${actual ?? 'none'}", but the plan has "${planned ?? 'none'}"`,
+      );
+  });
+}
+
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const file = resolve(import.meta.dirname, '../../docs/plan/02-architecture.md');
+  const problems = checkTables(readFileSync(file, 'utf8'), TABLES);
+  for (const problem of problems) console.error(problem);
+  if (problems.length > 0) process.exitCode = 1;
+}

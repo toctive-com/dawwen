@@ -16,7 +16,7 @@ Cross-cutting rules for every feature in this epic:
   F7.2), which holds the built-in maintained Egyptian holiday list and Hijri-computed Islamic holidays, with decree
   moves confirmed by the owner (**D-041**).
 - **Settings live in typed groups.** Every `user_settings` field this epic reads or proposes is either a 02 §2.2
-  scalar or a field of a 02 §2.14.2 group (zod schema in `core/settings/<group>.ts`, written only via
+  scalar or a field of a 02 §2.14.2 group (zod schema in `core/settings/groups.ts`, written only via
   `settings.update {group, patch}`); never a new column. Scalars used here: `timezone`, `location_lat`, `location_lng`, `numerals`, `religious_features_enabled` (master
   switch). Group fields: `time_prefs.{week_start, day_rollover, work_days, work_hours, prayer_method}`,
   `planning_prefs.{brief_time, close_day_time, energy_profile}`, `religious_prefs.{ramadan_mode, ramadan_profile,

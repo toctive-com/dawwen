@@ -300,6 +300,30 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
       name: 'refuses an unknown language',
       args: { group: 'general', patch: { locale: 'xx' } },
     },
+    {
+      name: 'adds a field to a group',
+      args: { group: 'time_prefs', patch: { week_start: 0 } },
+      after: [{ time_prefs: { v: 1, week_start: 0 } }],
+    },
+    {
+      name: 'keeps the other fields of the group',
+      args: { group: 'time_prefs', patch: { work_days: [0, 1] } },
+      after: [{ time_prefs: { v: 1, week_start: 0, work_days: [0, 1] } }],
+    },
+    {
+      name: 'goes back to the default',
+      args: { group: 'time_prefs', patch: { week_start: null } },
+      after: [{ time_prefs: { v: 1, work_days: [0, 1] } }],
+    },
+    {
+      name: 'changes one field inside another',
+      args: { group: 'religious_prefs', patch: { features: { jumuah_block: false } } },
+      after: [{ religious_prefs: { v: 1, features: { jumuah_block: false } } }],
+    },
+    {
+      name: 'refuses the settings that need a fresh sign-in',
+      args: { group: 'security_prefs', patch: { app_lock: false } },
+    },
   ],
 };
 
