@@ -11,6 +11,9 @@ export { instantSchema } from './instant.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
 export { updateSettings } from './settings/update.js';
+export { type FeatureFlag, featureFlagSchema } from './flags.js';
+export { readFlags, setFlag } from './settings/flags.js';
+export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   type GroupPatch,
   type GroupSettings,

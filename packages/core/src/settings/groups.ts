@@ -2,6 +2,7 @@
 // Every setting of a user that is not a column of `user_settings`, with its default (02-architecture §2.14.2).
 import { z } from 'zod';
 import type { Json } from '../commands/repo.js';
+import { featureFlagSchema } from '../flags.js';
 import { instantSchema } from '../instant.js';
 import { guarded, map, mergeFields, object, type Patch, patchSchema } from './fields.js';
 import { type Fields, readFields, type Settings, value } from './fields.js';
@@ -240,9 +241,9 @@ const shell_prefs = {
   addressed_name: value(text(100).nullable(), null),
 } as const satisfies Fields;
 
-/** Unfinished features. The names and the way to change them come with T0.5-18. */
+/** Read with `readFlags`, changed with `settings.setFlag`. */
 const feature_flags = {
-  flags: map(z.string().regex(/^[a-z][a-z0-9_.]{0,63}$/), z.boolean()),
+  flags: map(featureFlagSchema, z.boolean()),
 } as const satisfies Fields;
 
 /** The groups by the name of their column. */

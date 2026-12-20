@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { z } from 'zod';
 import { defineCommand } from '../commands/define.js';
-import { CommandError } from '../commands/errors.js';
 import type { Json } from '../commands/repo.js';
 import { addressGenderSchema, localeSchema, numeralsSchema, themeSchema } from '../enums.js';
 import { groupPatchSchema, mergeSettings, type SettingsGroup } from './groups.js';
+import { lockSettings } from './row.js';
 
 const timeZoneSchema = z.string().refine((zone) => {
   // An offset such as "+02:00" does not know about summer time.
@@ -91,17 +91,11 @@ export const updateSettings = defineCommand({
       'shell_prefs',
     ],
   },
-  run: async ({ session, find, lock, update }, args) => {
-    const [found] = await find('user_settings', { user_id: session.userId });
-    const id = found?.['id'];
-    // Locked before the merge, or a change that arrives at the same time would be lost.
-    const settings = typeof id === 'string' ? await lock('user_settings', id) : undefined;
-    if (typeof id !== 'string' || !settings) {
-      throw new CommandError('E_NOT_FOUND', ['user_settings']);
-    }
-    if (args.group === 'general') return update('user_settings', id, args.patch);
+  run: async (context, args) => {
+    const { id, ...settings } = await lockSettings(context);
+    if (args.group === 'general') return context.update('user_settings', id, args.patch);
     const patch = args.patch as Record<string, Json>;
-    await update('user_settings', id, {
+    await context.update('user_settings', id, {
       [args.group]: mergeSettings(args.group, settings[args.group], patch),
     });
   },

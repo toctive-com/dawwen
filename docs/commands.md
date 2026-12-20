@@ -44,6 +44,12 @@ online-only command changes it.
 Read settings with `readSettings(group, row[group])`, never from the column: the column holds only what the user
 changed. `null` in a change means "back to the default", so a setting that can be off needs its own value for that.
 
+## Hide an unfinished feature
+
+Add a name to `flags.ts` of `packages/core`, and show the feature only when `readFlags(row.feature_flags)[name]` is true.
+It is off for everybody until the online command `settings.setFlag` turns it on. Remove the name at the latest one
+milestone after the feature is done.
+
 ## Run a command
 
 - **Device:** `issueCommand()` changes the local data, queues the command for upload and keeps the old values for undo.
