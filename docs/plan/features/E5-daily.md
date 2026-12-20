@@ -85,8 +85,7 @@ Epic-wide rules (apply to every feature below):
 - **Schema.** All E5 tables and columns are in 02: `briefs`, `focus_sessions`, `plans.energy_checkin`,
   `plans.committed_at`, `plans.commit_mode` (02 §2.7, sync scope §2.13, accepted-additions register §2.14.3);
   `planning_prefs` and `religious_prefs` (02 §2.14.2). E5 cites 02 and does not restate column lists. The only
-  `planning_prefs.plan_auto_commit` (F5.1 Behavior 7) is merged as well (02 §2.14.3 "Cycle 3 merges"); E5 carries no
-  *Proposed* marker.
+  `planning_prefs.plan_auto_commit` (F5.1 Behavior 7) is merged as well (02 §2.14.3 "Cycle 3 merges").
 
 E5 settings live in the `user_settings` groups of 02 §2.14.2 (zod in `core/settings/*`; E5 readers in
 `core/planning/prefs.ts`):

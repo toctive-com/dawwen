@@ -62,7 +62,7 @@ conversation_id, user_message_id, channel, status` (`running`/`awaiting_confirma
 (encrypted at rest like `agent_messages`), `pending_tool_call_ids uuid[]`, `tainted bool`, `taint_sources jsonb`,
 `expires_at` (24 h after pausing), `lock_version int`, `created_at, updated_at`; `agent_tool_call_executions`
 (server-only) `id, tenant_id, tool_call_id UNIQUE, action_group_id NULL, result jsonb, executed_at`; `agent_handles`
-(server-only, proposed, F3.2 Behavior 3a) `conversation_id, tenant_id, handle text, entity_kind, entity_id uuid,
+(server-only, 02 §2.9, F3.2 Behavior 3a) `conversation_id, tenant_id, handle text, entity_kind, entity_id uuid,
 issued_turn_id, tainted bool, created_at`, PK `(conversation_id, handle)`.
 
 **Former E3 proposals merged in 02 cycle 3 (cite the section; no private column lists):**
@@ -72,14 +72,9 @@ issued_turn_id, tainted bool, created_at`, PK `(conversation_id, handle)`.
 status `cancelled`, command `actions.cancel_send` (02 §2.9; F3.4 T3.4-06). The former `ai_prefs.agent_deep_per_day`
 proposal is **withdrawn**: the daily escalation cap has one store, `ai_budgets.escalation_cap` (F3.1 Behavior 2a).
 
-**Pending proposals (for 02 §2.14.4 "Pending proposals"; genuinely not merged).**
-
-| Where | Addition | Why | Used by |
-|---|---|---|---|
-| 02 §4.3 | SSE event `turn.restarted {turn_id, tier:'agent.chat.deep'}` — tells the client to replace the cheap steps' streamed text (F3.1 Behavior 2a rule 4) | D-026 tiering; the §4.3 event list has no restart event | F3.1 (T3.1-01) |
-| 02 §2.9 | New server-only table `agent_handles` (columns in the list above): the conversation-scoped handle → UUID map of the agent tool layer (F3.2 Behavior 3a); retained and purged with the conversation (D-047), RLS like `agent_turns`, not synced | Agent tools show the model short handles (`I12`, `P3`) instead of 36-char UUIDs, as extraction already does (03-ai §5.3 rule 1); the map must survive pause/resume and any API replica | F3.2 (T3.2-20) |
-| 02 §2.13 | New **local-only derived table** `local_search` (not synced, not in the sync registry; rebuilt from synced rows): `entity_type, entity_id, workspace_id, norm_text, normalizer_version`, plus an FTS5 virtual table over `norm_text` when the SQLite build has FTS5 (verify) | Offline search needs a normalized index on the client; `search_norm` is server-only (02 §2.13) | F3.5 (T3.5-20) |
-| 02 §2.6 / §3.4 rule 13 | Clarification only, **no CHECK change**: an owner instruction executed by `people.remember` (F3.6 Behavior 3) writes `memory_facts` with `status='accepted'` and `created_by = {kind:'user', user_id, ref:{via:'agent_instruction', turn_id, confirmed:'instruction'\|'tap'}}` — the owner's explicit instruction is a user write carried by the agent, the one stated exception to "`created_by` from the caller". The existing CHECK (`sensitivity='sensitive'` only when `created_by.kind='user'`) and the §2.6 rule "pipeline/agent writers insert `status='suggested'` only" stay as they are | Option (a) of review round 2 finding #9, consistent with D-090 (sensitive facts only by the owner's explicit, confirmed act); no owner question remains. Without it an owner's own "افتكر إن …" is either unstorable or written as an agent-accepted fact | F3.6 (T3.6-03) |
+**Former E3 proposals merged in 02 round 4:** SSE event `turn.restarted` (02 §4.3; T3.1-01); `agent_handles` (02 §2.9;
+T3.2-20); the local-only `local_search` index (02 §2.13, §3.4.2; T3.5-20); the `memory_facts.created_by` shape for a fact
+that the owner tells the agent to keep (`ref.via`, `ref.confirmed`; 02 §2.6; T3.6-03).
 
 **Owner decisions applied (00-decisions, 2026-12-18).** Former E3 open questions O-E3-01…07 are all decided (O-E3-06 by D-077…D-079, O-E3-07 by D-090):
 
@@ -541,7 +536,7 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
      kind with its table row). UUIDs never appear in a model-facing prompt, result or tool definition.
    - **Scope of the map.** Handles are allocated by a **per-conversation monotonic counter per kind and never reused**
      inside the conversation; the handle → UUID rows live server-side in `agent_handles` (columns in the header list;
-     proposed for 02 §2.9), so they survive pause/resume, any API replica and the "last 12 messages" history window.
+     02 §2.9), so they survive pause/resume, any API replica and the "last 12 messages" history window.
      (The review finding asked for per-turn handles; a per-turn reset would let a model reuse `I1` from a previous
      turn's result and silently address a different item, so only the *allocation window* is conversation-wide, while
      each result shows only the entities of that call.) An entity always gets the same handle within a conversation.
@@ -635,7 +630,7 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
    Drizzle Repo (ADR-02).
 
 **Data.** `items`, `item_people`, `item_tags`, `item_links`, `projects`, `tags`, `people`, `memory_facts`, `goals`,
-`reminders`, `plans`, `plan_entries`, `captures`, `agent_turns`, `agent_handles` (proposed, header), `agent_tool_calls`, `agent_tool_call_executions`,
+`reminders`, `plans`, `plan_entries`, `captures`, `agent_turns`, `agent_handles`, `agent_tool_calls`, `agent_tool_call_executions`,
 `agent_conversations.tainted_at`, `action_groups`, `action_log`.
 
 **AI.** Consumed by `agent.chat` and `agent.tool_use`. No own model call.
@@ -734,7 +729,7 @@ M6).
 | T3.2-16 | Dynamic taint: per-result `tainted` + `taint_sources` in every read projection computed from projected free-text fields only (D-073: structured fields and the owner's own calendar events never taint), `<external_content>` wrapping, per-step extension-set and `tools.run` allow-list rebuild (native core array fixed), sticky turn/conversation taint, write→confirm escalation | M | T3.2-03, T3.1-17 | M2 |
 | T3.2-17 | Exactly-once execution: `agent_tool_call_executions` (unique `tool_call_id`), same-transaction insert with command + action group, outbox enqueue for `external` | S | T3.2-03 | M2 |
 | T3.2-18 | Stored-injection eval cases (≥ 15) + fixtures (external items, transcripts, calendar events, delegate replies) in the agent suite | S | T3.2-12, T3.2-16 | M2 |
-| T3.2-20 | Per-conversation handle layer (Behavior 3a): `agent_handles` table + migration (proposed 02 §2.9) and registry entry, monotonic allocator per kind, `HandleOf(kind)` zod type, executor resolution + rejection hints (`malformed_id` / `hallucinated_ref` counters on the F0.8 dashboard), `tainted` flag on first issue, handle-form vs `ui` payloads in SSE tool events; unit + integration tests incl. history-window resolution and rejection table | M | T3.2-03 | M2 |
+| T3.2-20 | Per-conversation handle layer (Behavior 3a): `agent_handles` table + migration (02 §2.9) and registry entry, monotonic allocator per kind, `HandleOf(kind)` zod type, executor resolution + rejection hints (`malformed_id` / `hallucinated_ref` counters on the F0.8 dashboard), `tainted` flag on first issue, handle-form vs `ui` payloads in SSE tool events; unit + integration tests incl. history-window resolution and rejection table | M | T3.2-03 | M2 |
 | T3.2-19 | Pre-turn tool-tier predictor `core/agent/predictTier.ts` (Behavior 5a): bulk-quantifier, planning-verb and external-action lexicons (ar/en/Franco, `packages/i18n/agentCues.ts`) over the owner's message only, people match via F2.6 aliases; ≥ 120-row table test incl. look-alikes; consumed by F3.1 tier selection and the tainted `external` unlock | S | T2.2-01, T2.2-02, T2.6-01 | M2 |
 
 ---
@@ -1065,7 +1060,7 @@ grounded answer with citations that open the exact item or the exact moment in a
    type, status, person, date range, tag), results grouped by workspace, highlights. **Offline**: the same UI queries
    the local SQLite. `search_norm` is server-only (02 §2.13), so the client keeps a **local-only derived table**
    `local_search(entity_type, entity_id, workspace_id, norm_text, normalizer_version)` (not synced, not in the sync
-   registry; proposed for 02 §2.13, header table) filled by `core/text/normalizeArabic` (alef/yaa/taa-marbuta folding,
+   registry; 02 §2.13) filled by `core/text/normalizeArabic` (alef/yaa/taa-marbuta folding,
    tatweel and harakat removal, Eastern → Western digits, Franco rendering alongside, the same normalizer as the server's
    SQL function, SPIKE-08) **on every local write and on every sync apply** for items (title, body, tag names, people names),
    transcripts (`text_clean`, per segment), people (names + aliases), accepted `memory_facts` and meeting summaries.

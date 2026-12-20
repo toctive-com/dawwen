@@ -135,8 +135,8 @@ one-command dev environment, ready for public AGPL contribution.
    `T0.1-13`…`T0.1-18` have landed, then it fails naming the AC (before that it only reports, so the required check never
    turns every PR red while the tag passes are open; 06-quality §1.6).
 9. (M0) Given a spec that cites an `O-*` id that is neither in 00-decisions Open nor in a Replaces column, a task whose
-   Depends-on cell has free text instead of task ids or (M0 and M1 rows; later rows warn) a feature id (`F…`), or (after the M0 schema freeze) a
-   'Proposed' marker outside the Pending list or a Postgres role absent from 02 §9.2, when `plan-lint` runs, then it
+   Depends-on cell has free text instead of task ids or (M0 and M1 rows; later rows warn) a feature id (`F…`), or a
+   'Proposed' marker, or a Postgres role absent from 02 §9.2, when `plan-lint` runs, then it
    fails naming the line; each rule has a violating fixture that must fail.
 
 **Tests.** Unit: env schema parsing, licence/header checkers. Integration: boundary-rule fixtures (expected
@@ -215,7 +215,7 @@ desktop.
 - **Workspace accent.** `workspaces.color` is one of 12 curated accent tokens (not free hex) each validated for
   WCAG AA (≥ 4.5:1 text, ≥ 3:1 UI) in light and dark; text-on-accent auto-chosen. Every color signal is paired with
   an icon or label (color-blind safety). Workspace `icon` from a curated icon set.
-- **Theme.** Light / dark / system, persisted per user (proposed column `user_settings.theme`, see Data).
+- **Theme.** Light / dark / system, persisted per user (`user_settings.theme`, 02 §2.2).
 - **Components** (all RTL-aware, ar/en labels, accessibility props mandatory): Text, Button, IconButton, TextField,
   TextArea (auto-direction per paragraph), Sheet, Dialog, Toast (with optional actions, see **Toast rules** below),
   Chip, Badge, Avatar (Arabic initials take the first letter of the first two words, e.g. "حسن علي" → "ح ع"),
@@ -384,7 +384,7 @@ error is localized on client and server, switchable at runtime, with Egyptian co
   "عاملة إيه؟", "تحب أناديك بإيه؟" / "تحبي…"). Every Arabic catalog message that addresses the user in the second
   person takes a `gender` argument and uses ICU `select` with the branches `m`, `f` and `other`; `other` is a
   **neutral rephrasing** that avoids gendered verbs and pronouns (e.g. "إزّي يومك؟", "الاسم اللي تحب نناديك بيه")
-  and is used when the setting is unset. The value comes from `user_settings.address_gender` (F0.9; optional, never seeded, unset by default (D-101); proposed to 02
+  and is used when the setting is unset. The value comes from `user_settings.address_gender` (F0.9; optional, never seeded, unset by default (D-101); 02
   §2.14.2). English messages accept the argument and ignore it. Catalog keys carry a `second_person: true` marker in
   their metadata; the CI validator (`T0.3-03`) fails a marked Arabic message without all three `select` branches and
   an Arabic message containing a second-person pattern list (إنت/إنتي/عندك/تحب/عامل…) that is not marked.
@@ -398,7 +398,7 @@ error is localized on client and server, switchable at runtime, with Egyptian co
   `core/time` (F2.4) and `core/text/normalizeArabic` (SPIKE-08).
 
 **Data.** `user_settings.locale`, `user_settings.numerals` (default `latn`), `user_settings.timezone`,
-`user_settings.address_gender` (read; proposed, F0.9), `user_settings.time_prefs.day_rollover` (read),
+`user_settings.address_gender` (read, F0.9), `user_settings.time_prefs.day_rollover` (read),
 `users.locale`, `devices.locale`, `tenants.default_locale`.
 
 **AI.** None. (AI outputs carry their own language rules in 03-ai §5.3.)
@@ -524,7 +524,7 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
 - **New-device restriction (D-109).** A device signed in by **email magic link or code alone** (no passkey assertion,
   no push-approve from another `full` device) is registered as `restricted` for **24 h** or until it completes a
   passkey assertion or an approval from an existing `full` device, whichever comes first (`devices.restricted_until`,
-  proposed to 02 §2 devices). While restricted it can capture, sync and read, but the server refuses (`403
+  02 §2.2). While restricted it can capture, sync and read, but the server refuses (`403
   E_DEVICE_RESTRICTED`, a distinct code from step-up) **account export, account deletion and WhatsApp credential
   changes** (Cloud API token, bridge pairing); the app shows what is locked and a one-tap "approve from another device /
   use passkey" action. The owner's first-ever device (bootstrap) and a device that signs in with a passkey are never
@@ -583,9 +583,9 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
 - Emails (magic link) are bilingual by user locale; the link opens the app (universal link) or the web landing screen
   above, and never signs in by itself.
 
-**Data.** `tenants` (+ **proposed** `synthetic boolean default false`, `T0.4-14`; 06-quality §2.2 and 01 glossary
+**Data.** `tenants` (incl. `synthetic`, `T0.4-14`; 06-quality §2.2 and 01 glossary
 rely on it), `users`, `auth_sessions`, `auth_passkeys`, `auth_identities`, `auth_verifications` (with
-`code_hash`, `attempts`, `consumed_at`, `request_nonce_hash` for the code rules above; 02 §2.2), a per-email code-lock counter (rate-limiter state, 24 h window), `devices` (`disabled_at`; + **proposed**
+`code_hash`, `attempts`, `consumed_at`, `request_nonce_hash` for the code rules above; 02 §2.2), a per-email code-lock counter (rate-limiter state, 24 h window), `devices` (`disabled_at`;
 `scope='probe'` for the synthetic-tenant machine credential, `T0.4-16`, 06-quality §2.7.1), `user_settings.security_prefs` (`app_lock`, `app_lock_after_min`: synced defaults, 02 §2.14.2)
 plus a device-local override of the timeout/off switch (not synced), `idempotency_keys`, `tenant_secrets`
 (02-architecture §2.2).
@@ -686,11 +686,11 @@ restriction by D-109.
 | T0.4-11 | Security test suites: RLS per table, cross-tenant route fuzz harness (extended by every later feature), auth rate limits incl. the 20/24 h code lock, nonce-less code refusal and burst alert (AC 7), refresh reuse (AC 2: `wipe:false`, no `disabled_at`; reuse then re-sign-in uploads the pending captures with no wipe, AC 11), bare-GET magic link leaves the row unconsumed (AC 12), step-up Level 1 and Level 2 (an email code is refused on every Level 2 route, push-approve number match, 5-min expiry, Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists, new-device tripwire push; 02 §4.2, AC 13), audience separation (AC 10: `aud=powersync` on every `/v1/*` route → 401, `aud=api` refused by PowerSync), `E_DEVICE_RESTRICTED` gate tests (02's change table assigns them here; the full restriction flow, release paths and AC 14 stay with `T0.4-18`) | M | T0.4-04, T0.4-17 | M0 |
 | T0.4-12 | App lock on by default (D-045): biometrics/passcode after 5 min in background (setting), on iOS/Android/desktop; capture surfaces record without unlock and show no data | M | T0.4-08 | M1 |
 | T0.4-13 | Docs: `docs/auth.md` (architecture, tokens, RLS rules for new tables) + owner bootstrap runbook | S | T0.4-07 | M0 |
-| T0.4-14 | Synthetic tenant: `tenants.synthetic` column (proposed to 02 §2.2), seed/demo synthetic tenant, usage/cost/budget queries exclude synthetic tenants, `fixtures:record` guard reads the flag (06-quality §2.2) | S | T0.4-02 | M0 |
+| T0.4-14 | Synthetic tenant: `tenants.synthetic` column (02 §2.2), seed/demo synthetic tenant, usage/cost/budget queries exclude synthetic tenants, `fixtures:record` guard reads the flag (06-quality §2.2) | S | T0.4-02 | M0 |
 | T0.4-15 | Run SPIKE-14 (02 §10.1, D-020): Resend sending domain on `dawwen.toctive.com` (SPF/DKIM/DMARC records, deliverability of an Arabic magic-link mail to Gmail/Outlook), Cloudflare routing for `in.dawwen.toctive.com` (the `toctive.com` zone is already on Cloudflare DNS, D-092; subdomain catch-all/subaddressing, Email Worker raw-MIME access, size limit, exposed SPF/DKIM/DMARC verdicts, `setReject` semantics (understood to be permanent) and the encrypted R2 buffer + cron retry that keeps mail from bouncing while the webhook is down, 02 §4.4) (verify each); note in `research/` | M | — | M0 |
-| T0.4-16 | Probe machine credential (06-quality §2.7.1; was proposed in 04 as "T0.4-15", renumbered because `T0.4-15` is SPIKE-14): `devices.scope='probe'` (02 §2.2 value to merge) opaque hashed token bound to the synthetic tenant and user, route allow-list (health, sync token, capture create/upload/status, agent turn), 90-day rotation, GitHub environment secret + Coolify env, `security_events` on issue/use/rotate; refusal test for any `synthetic=false` tenant; joins the cross-tenant fuzz suite | S | T0.4-02, T0.4-04, T0.4-14 | M0 |
+| T0.4-16 | Probe machine credential (06-quality §2.7.1; was proposed in 04 as "T0.4-15", renumbered because `T0.4-15` is SPIKE-14): `devices.scope='probe'` (02 §2.2) opaque hashed token bound to the synthetic tenant and user, route allow-list (health, sync token, capture create/upload/status, agent turn), 90-day rotation, GitHub environment secret + Coolify env, `security_events` on issue/use/rotate; refusal test for any `synthetic=false` tenant; joins the cross-tenant fuzz suite | S | T0.4-02, T0.4-04, T0.4-14 | M0 |
 | T0.4-17 | Step-up re-authentication middleware (02 §4.2): `stepUp: true` flag in the command registry and on settings routes, Level 1 (passkey/biometric; email code on web/desktop) and Level 2 (no email code: passkey, device-bound biometric or push-approve with number match on another `full` device; Level 2 for account-scope export download, account deletion and `security_prefs` when a passkey or second `full` device exists), 5-min freshness, `403 E_STEP_UP_REQUIRED`, out-of-band notice (Resend email + push through the notification interface, push delivery arrives with F4.3), `auth.step_up_*` and `auth.new_device_sign_in` `security_events`, new-device tripwire with one-tap revoke | M | T0.4-04, T0.5-03 | M0 |
-| T0.4-18 | New-device restriction (D-109): `devices.restricted_until` (proposed to 02), `E_DEVICE_RESTRICTED` gate on account export download, account deletion and WhatsApp credential routes, release on passkey/approval or after 24 h, `security_prefs.new_device_strong_factor` setting, locked-state UI with the one-tap approve action, `security_events`, tests for AC 14 | M | T0.4-17, T0.4-09 | M1 |
+| T0.4-18 | New-device restriction (D-109): `devices.restricted_until` (02 §2.2), `E_DEVICE_RESTRICTED` gate on account export download, account deletion and WhatsApp credential routes, release on passkey/approval or after 24 h, `security_prefs.new_device_strong_factor` setting, locked-state UI with the one-tap approve action, `security_events`, tests for AC 14 | M | T0.4-17, T0.4-09 | M1 |
 
 ---
 
@@ -756,7 +756,7 @@ the server re-executes (ADR-15, D-072).
 - **Recently deleted.** Soft-deleted items/projects/people **and captures** within 30 days are listed and
   restorable (restore is a `core` command, undoable); `retention.purge` hard-deletes after 30 days and writes an
   `item_purge` row to the erasure ledger (F0.10). A deleted capture (F1.1 "احذف التسجيل", `capture.delete`,
-  proposed to 02 §2.5 with `captures.deleted_at`) keeps its audio (local file and server object) until that purge;
+  02 §3.4, with `captures.deleted_at`, 02 §2.5) keeps its audio (local file and server object) until that purge;
   `capture.restore` brings it back and re-enqueues processing from the first unfinished stage (F1.1 AC 11).
 - **Delete forever (from M1, `T0.5-19`).** Every row in Recently deleted (items, projects, people, captures) has
   «امسح نهائياً / Delete forever» (single row and "فضّي الكل"), and capture detail has «امسح الصوت دلوقتي»
@@ -886,7 +886,7 @@ iOS/Android; Playwright offline (context.setOffline) edit → reconnect on web; 
 | T0.5-14 | Sync telemetry: rejection/conflict counters, initial-sync duration, pending-ops gauge (client events → F0.8) | S | T0.5-06, T0.8-03 | M1 |
 | T0.5-15 | Docs: `docs/sync.md` (command write path, the 14 rules, "how to add a synced table / a command", fallback plan) | S | T0.5-06 | M0 |
 | T0.5-16 | Desktop SQLCipher with the key in the OS keychain (verify Tauri + PowerSync support; desktop leg of SPIKE-01) | M | T0.5-12, T0.5-01 | M1 |
-| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/src/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the proposed scalar `address_gender` (stored `m`/`f`/NULL, API values `male`/`female`/unset; never seeded, D-101) and the groups (`time_prefs` incl. stored `work_days` default all 7 and `work_hours`, with `weekend_days` derived and never written (D-097); `security_prefs` incl. `new_device_strong_factor`; `notify_prefs` incl. `monthly_letter_include_text`; `planning_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …; `devices.form_factor` enum) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
+| T0.5-17 | Schema registry merge (02 §2.14.4, after the merge pass `T0.5-26`): `packages/db/src/registry.ts` (sync scope, merge policy, RLS variant, retention row, bucket/owner column/window rule per table), `core/settings/*` zod schemas for the scalar `address_gender` (stored `m`/`f`/NULL, API values `male`/`female`/unset; never seeded, D-101) and the groups (`time_prefs` incl. stored `work_days` default all 7 and `work_hours`, with `weekend_days` derived and never written (D-097); `security_prefs` incl. `new_device_strong_factor`; `notify_prefs` incl. `monthly_letter_include_text`; `planning_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, …; `devices.form_factor` enum) with D-036/D-037/D-038/D-062 defaults, the full enum sets (incl. `captures.failure_code` `E_MEDIA_REJECTED`, the rule-15 error codes, `security_events.kind`), CI checks that every Drizzle table has a registry entry and that the offline inventory matches the command registry (02 §3.4.1) | M | T0.4-02, T0.5-26 | M0 |
 | T0.5-18 | Per-tenant feature-flag helper (06-quality §7): flags in a `user_settings` group, read through `core`, default-off for unfinished features, test override | S | T0.5-17 | M0 |
 | T0.5-19 | Delete forever + audio-only purge (F0.5, M1): `item.purge`/`capture.purge`/`capture.purge_audio` commands (full session, re-auth not required, confirmation with counts), immediate `retention.purge` path (primary object all versions + B2 replica via the purge helper, local file removal through synced `audio_deleted_at`), bilingual confirmation copy with the backup-lag statement, ledger rows (`owner_request`), "فضّي الكل", ACs 10–11; capture-detail entry is `T1.1-13` | M | T0.5-11, T0.10-19, T0.6-06 | M1 |
 | T0.5-23 | **Conditional** (starts only on a SPIKE-01 web/Tauri no-go; 02 §3.3): checkpointed delta endpoint `GET /v1/sync/pull` on `apps/api` (checkpoint format, bucket/window/projection rules generated from the registry, `withTenant` RLS, write-checkpoint that covers uploaded commands) and tests against the generated rules | L | T0.5-04, T0.5-06, T0.5-01 | M0 |
@@ -1399,7 +1399,7 @@ and AI spend is visible per task and capped by the monthly budget.
   heartbeats, so a dead server still alerts.
 - **AI usage:** every `packages/ai` call writes one `ai_usage` row (02-architecture §2.11; 03-ai's `ai_call` field
   list — `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` — is merged into
-  `ai_usage` as **proposed added columns**; 02-architecture is authoritative on the table name). Cost from
+  `ai_usage`; 02-architecture is authoritative on the table name). Cost from
   OpenRouter `usage.cost` (`cost_source='provider_reported'`), else estimated from catalog prices.
 - **Budget (D-026):** default monthly cap **$50 per tenant**, alerts at 50/80/100 %, then degrade to cheaper models
   per the 03-ai §8.2 ladder; **capture never stops** (principle 2). `ai_budgets` enforcement is built in T0.8-92;
@@ -1416,7 +1416,7 @@ and AI spend is visible per task and capped by the monthly budget.
   cost, p50/p95, error and fallback rates), per-day chart, top captures by cost; capture detail shows its own cost.
   ar/en, RTL charts (time axis stays LTR), Western digits by default (D-062).
 
-**Data.** `ai_usage` (+ proposed columns above), `ai_budgets` (default cap 50 USD), WhatsApp spend from
+**Data.** `ai_usage`, `ai_budgets` (default cap 50 USD), WhatsApp spend from
 `whatsapp_messages` cost fields (F9.x), `capture_events`, `notifications` (alerts to owner),
 `notification_deliveries`, `tenants.synthetic` (exclusion).
 
@@ -1480,7 +1480,7 @@ rollups, Usage UI, native crash reporting, ops spend isolation `T0.8-18`, then t
 | T0.8-04 | Deploy the self-hosted telemetry stack per 06-quality §8.1 inside the 02 §8.1.1 budget (Q-01 footprint check) + dashboards (pipeline, API, sync, queues, AI cost, host headroom); authenticated access only | M | T0.8-03, T0.6-02 | M0 |
 | T0.8-05 | Alert rules in `infra/alerts/*.yaml` (every F0.8 rule incl. archive queue 25/50 %, `failed_count`, B2 key expiry, PowerSync slot WAL, container OOM and Postgres restart, connections > 70 %, host memory < 1.5 GB / swap-in, certificate, budgets, probe-credential misuse) + the security alert class (worker rule over `security_events`, always email plus push, dedupe per kind and device for 1 h) + owner delivery (push/email) with rate limiting, dedupe and a runbook link per alert | L | T0.8-04 | M0 |
 | T0.8-06 | Native crash/error reporting to GlitchTip (D-022) on iOS/Android/desktop with scrubbing; dSYM/source-map upload in mobile (runner)/desktop CI | M | T0.8-16, T0.7-07 | M1 |
-| T0.8-07 | `ai_usage` write path in `packages/ai` (with proposed `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` columns); late usage fetch for cancelled streams | S | T0.9-92 | M0 |
+| T0.8-07 | `ai_usage` write path in `packages/ai` (with the `config_hash`, `fallback_depth`, `cached_tokens`, `ttft_ms`, `override_source` columns); late usage fetch for cancelled streams | S | T0.9-92 | M0 |
 | T0.8-08 | Daily cost rollups per task/day/workspace (Cairo days) + reconciliation against OpenRouter activity | M | T0.8-07 | M1 |
 | T0.8-09 | Usage UI (mobile/web/desktop): MTD vs the $50 cap (D-026), per-task table, per-day chart, top captures, optional EGP display rate; WhatsApp spend line vs $10 cap (D-059) shown once E9 records costs; ar/en | M | T0.8-08, T0.9-01 | M1 |
 | T0.8-10 | Free external uptime checker (D-022) for prod + staging `/healthz` + backup/cron heartbeats (verify service and free-tier limits) | S | T0.6-06 | M0 |
@@ -1604,7 +1604,7 @@ per AI task — which model/provider runs it, with prices and eval scores in vie
   or Ramadan mode emits a `settings.changed` event that recomputes `scheduled_runs` (02-architecture §7.2).
 
 **Data.** `user_settings` scalars (`locale`, `timezone`, `numerals`, `theme`, `religious_features_enabled`, and
-**proposed** `address_gender`, stored `m`/`f`/NULL and exposed as `male`/`female`/unset) and groups
+`address_gender`, stored `m`/`f`/NULL and exposed as `male`/`female`/unset) and groups
 `time_prefs`, `planning_prefs`, `notify_prefs`, `religious_prefs`, `ai_prefs`, `capture_prefs`, `security_prefs` (02 §2.14.2, written
 only by `settings.update {group, patch}`), `ai_task_config`, `ai_budgets`,
 `tenant_secrets`, `retention_policies` (link), `scheduled_runs` (recompute), `action_groups`/`action_log`, and
@@ -1690,7 +1690,7 @@ D-101, D-103.
 | T0.9-03 | Time & prayer section: offline Egyptian city list, on-device location → city (only the city stored/sent, D-042), prayer method/Asr, live prayer preview, weekend days, holidays view (D-041), brief/close times, weekly-review slot link (Friday, D-039), quiet-hours link to Notifications | M | T0.9-01 | M1 |
 | T0.9-04 | Workday & energy section (D-097): `time_prefs.work_days` (default all 7) + work hours per weekday (default 09:00-21:00), per-workspace overrides, hourly energy profile editor; AC 11 | M | T0.9-01 | M2 |
 | T0.9-05 | `settings.changed` event → `scheduled_runs` recompute hook (worker), with tests across DST change dates for Africa/Cairo | S | T0.5-06 | M1 |
-| T0.9-06 | AI config API: `GET /v1/ai/models` (catalog filtered by capability; proposed route), `GET/PUT /v1/ai/config` with validation, eval-score join, owner-only, audit | M | T0.9-91, T0.9-90 | M1 |
+| T0.9-06 | AI config API: `GET /v1/ai/models` (catalog filtered by capability; 02 §4.1), `GET/PUT /v1/ai/config` with validation, eval-score join, owner-only, audit | M | T0.9-91, T0.9-90 | M1 |
 | T0.9-07 | AI models UI: task list, chain badges, capability-filtered picker with price/context/ZDR/batch/eval score, fallback reorder, params, reset, unevaluated-save confirm | L | T0.9-06, T0.9-01 | M1 |
 | T0.9-08 | "Try this model" on stored synthetic samples: server run with per-request override, side-by-side output, cost/latency | M | T0.9-06, T0.9-92 | M1 |
 | T0.9-09 | Speech providers section: enable toggles, write-only keys into `tenant_secrets`, connection test with a 3 s Arabic sample; picker notes the TTS cost rule (D-105: in-envelope voice everywhere, premium morning-brief voice only when a named cost lever pays for it, never silently above the D-026 cap) | M | T0.4-10, T0.9-06 | M1 |
@@ -1742,8 +1742,7 @@ delete a person, a workspace or the whole account completely.
   `GET /v1/exports/:id/download`, which requires a signed-in session plus recent re-authentication (≤ 10 min) for
   account-scope exports, and returns a single-use presigned URL valid ≤ 15 min (02 §8.3). The push and the email
   (Resend, D-020) contain only a deep link to the Export screen, never the object URL. Each download is recorded in
-  `data_exports` (count, `device_id`, at) and shown in the activity log. (02 §9.4 "link valid 7 days" to be reworded
-  by the 02 owner.)
+  `data_exports` (count, `device_id`, at) and shown in the activity log.
 - **Import of Dawwen's format** (D-069) into an **empty** tenant. The archive is untrusted input even when it is the
   owner's own export. **Archive hardening before any write:** entries with absolute paths, `..` segments, symlinks or
   names outside the manifest are rejected (zip-slip); limits per archive (tunable server-side): ≤ 20 GB uncompressed,
@@ -1785,8 +1784,8 @@ delete a person, a workspace or the whole account completely.
   (D-053, D-046). **02 §2.1.1 is the single authoritative definition** of the table (columns, kinds, grants,
   retention); this file does not restate its columns. Every erasing path appends one content-free row per erased
   entity: `retention.apply`/`retention.purge` and the owner's immediate purges (`T0.5-19`, reason `owner_request`)
-  (M1), `person.erase` (M3), workspace and account deletion (M7). `item_purge` (the Recently-deleted purge and items
-  removed by a person full purge) is **not yet in 02 §2.1.1's kind list**; 02 must add it (E0 request to the 02 owner) or the writers use `entity_type='item'` under `retention_purge`/`person_erase`. The table is in
+  (M1), `person.erase` (M3), workspace and account deletion (M7). The kind `item_purge` covers the
+  Recently-deleted purge and items removed by a person full purge. The table is in
   schema `ops`, outside tenant RLS, `dawwen_ops` `INSERT`/`SELECT` only, and is **not** removed by `deletion.execute`.
   Each write is also appended to an off-database JSONL copy (separate B2 bucket per environment, versioned, object
   lock where B2 supports it (verify)), because a PITR rolls the table back too. After any PITR or object restore,
@@ -1839,9 +1838,9 @@ delete a person, a workspace or the whole account completely.
 (merged in 02 §2.5), `ops.erasure_log` (02 §2.1.1, replacing `ops.deleted_tenants`; shape defined there only; `dawwen_ops`
 INSERT/SELECT only, §9.2 grants; register row `T0.10-19`, M1; plus its off-database B2 copy; the 02 merge is
 requested by review r2 #13), `imported_history` (read-only per-tenant copy of an imported archive's audit rows,
-never used by undo; 02 §2.12 merge requested by review r2 #13), `import_jobs` (02 §2.12; each `mapping` entry also
+never used by undo; 02 §2.9), `import_jobs` (02 §2.12; each `mapping` entry also
 carries the source's trust choice `external`/`import`), `items.provenance` (`import`/`external` for app imports,
-02 §2.4), `captures.deleted_at` (**proposed** to 02 §2.5, F0.5 Recently deleted),
+02 §2.4), `captures.deleted_at` (02 §2.5, F0.5 Recently deleted),
 every tenant table (export/delete via the registry), object storage prefixes (02-architecture §8.3), eval bucket
 sample manifests.
 

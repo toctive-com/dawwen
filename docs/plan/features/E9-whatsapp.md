@@ -599,8 +599,8 @@ and one-tap undo back in WhatsApp.
   `known_person` (matches `people`), `unknown`. `capture_allowlist_mode`: `owner_only` (default) → only owner
   messages become captures; `known_people` → also messages from people; `anyone` → all (Cloud only; spam risk
   warning). **Guard for the migrated business number (D-082, D-056).** The Cloud channel set up per D-056 is flagged
-  `whatsapp_channels.health.number_origin='migrated_business'` by the wizard (T9.2-14; jsonb key, no DDL; note for the 02
-  owner to list it in the `health` shape), and D-082 says customer and supplier messages to it are neither stored nor
+  `whatsapp_channels.health.number_origin='migrated_business'` by the wizard (T9.2-14; jsonb key,
+  02 §2.10), and D-082 says customer and supplier messages to it are neither stored nor
   sent to AI. On a flagged channel: `anyone` is **disabled** (greyed, with the reason "الرقم ده رقم الشغل: رسايل
   العملاء مش بتتخزن"), and `known_people` stores and sends to AI only messages from numbers that match a `people` row **and**
   have an open delegation (F8.3) or an explicit per-person owner flag `capture_from_this_person` (set from the person

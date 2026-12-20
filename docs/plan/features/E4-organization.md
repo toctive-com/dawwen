@@ -1638,8 +1638,7 @@ businesses, a working microphone and (from M1) reminders on day one.
    D-064 "< 2-min quick start"), full path ≤ 3 min median. After step 0, works offline (local commands, bundled city
    list).
    **Step 3 test capture does not enter the filing pipeline.** The recording is a real capture with
-   `captures.source='onboarding_test'` (*proposed* enum value, to be merged into 02 §2.2 `captures.source` by the 02 owner with
-   `T4.7-11`), so audio upload and STT run, but the
+   `captures.source='onboarding_test'` (02 §2.5), so audio upload and STT run, but the
    server pipeline stops after transcription: no extraction, no routing, no items, no confirmation push (D-044), no
    Inbox → Processing row and no "اتسجّل مؤخراً" row. The step shows the transcript only ("سمعتك: …") with two
    actions: **تمام** (finish the step; the test capture is purged within 24 h, nothing is filed) and **امسحها

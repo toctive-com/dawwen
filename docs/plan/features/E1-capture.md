@@ -30,7 +30,7 @@ reference devices (D-017); emulator runs only guard against regressions from a s
 Common rules for every capture surface:
 - Every capture gets a client-generated UUIDv7 `captures.id` at the moment recording/typing starts, so retries and
   duplicate deliveries (watch, share extension, email webhooks) dedupe on id.
-- `captures.source` identifies the surface (`app_voice`, `app_text`, `shortcut` (proposed), `widget`, `watch`,
+- `captures.source` identifies the surface (`app_voice`, `app_text`, `shortcut`, `widget`, `watch`,
   `share`, `desktop_hotkey`, `car`, `email`). `provenance` is **server-owned** (02 §2.13): `capture.create` derives it
   from the channel and `parts` — `self` when no part is external, `external` for channels whose content is always
   someone else's (email body, WhatsApp, shared content without a note), `mixed` when an owner note sits next to an
@@ -44,8 +44,8 @@ Common rules for every capture surface:
   `processing_state`, `intent`, `failure_*`); local upload progress lives only in the local-only `local_uploads`.
 - After a capture is saved the user sees a lightweight confirmation (F0.2 Toast rules: 8 s, one at a time, above
   the FAB) with **"احذف التسجيل / Delete recording"** — never a modal, and never labelled "تراجع / Undo" (that label
-  belongs to the non-destructive F2.7 result toast). Delete is a **soft delete** (`capture.delete`, proposed to 02
-  §2.5 with `captures.deleted_at`): the capture moves to Recently deleted (F0.5, `T0.5-11`) for 30 days with its
+  belongs to the non-destructive F2.7 result toast). Delete is a **soft delete** (`capture.delete`, 02
+  §3.4, with `captures.deleted_at`, §2.5): the capture moves to Recently deleted (F0.5, `T0.5-11`) for 30 days with its
   audio kept (local file and, once uploaded, the server object; uploads continue so a lost phone loses nothing),
   processing is not started or is stopped before filing, and any items it already produced are soft-deleted in the
   same action group. `capture.restore` from Recently deleted brings it back and re-enqueues processing from the
@@ -60,11 +60,10 @@ Task-ID note: this file uses `-01`…`-89` (03-ai reserves `-90`…`-99`). The f
 
 **02-architecture status.** Merged in 02: `POST /v1/captures` + capture credentials (§4.2), `GET
 /v1/captures/:id/events`, `devices.scope`, `user_settings.capture_prefs` (§2.14.2), server-owned `upload_state` and
-`captures.parts` (§2.5). Still **proposed** to the 02 owner: `local_uploads.kind` (`capture_audio`/`attachment`)
+`captures.parts` (§2.5), `local_uploads.kind` (`capture_audio`/`attachment`)
 and `local_uploads.attachment_id` (local-only, §2.13 registry row); the intent command
 `capture.reportAudioMissing {capture_id}` (§3.4 rule 12) used by the F1.2 reconciler; the `captures.source` value
-`shortcut` (F1.4 lite quick actions, launcher shortcut, App Shortcut / Action button), to be added to the M0 enum set
-(`T0.5-17`).
+`shortcut` (F1.4 lite quick actions, launcher shortcut, App Shortcut / Action button) (§2.5).
 
 ---
 
@@ -181,7 +180,7 @@ knows, and have the audio safe on disk even if the app crashes or a call comes i
 (no external part));
 local-only `local_uploads` (`state='local'`, F1.2) and `local_action_log` (undo); server-written
 `action_groups`/`action_log`; `user_settings.capture_prefs` (02 §2.14.2); `captures.deleted_at` and the commands
-`capture.delete` / `capture.restore` (**proposed** to 02 §2.5 / §3.4) for the save toast's soft delete.
+`capture.delete` / `capture.restore` (02 §2.5, §3.4) for the save toast's soft delete.
 
 **AI.** None in this feature. Downstream: `stt.transcribe` → `text.cleanup` → `extract.items` (E2). Live captions
 use OS on-device recognizers, not a registry task.
@@ -309,7 +308,7 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
   backoff 2 s → 10 min with jitter, retries forever. Triggers: after each recording, app foreground, connectivity
   regained (NetInfo), OS background task (`expo-background-task`, best effort), iOS background `URLSession` for
   in-flight uploads (verify, SPIKE-05). The same queue uploads share-sheet attachments (`local_uploads.kind`,
-  proposed).
+  02 §2.13).
 - **Cellular policy:** uploads run on any network by default (voice notes are small, ~240 KB/min); a setting
   "large files on Wi-Fi only" (default on for > 20 MB, e.g. long hands-free notes) — data bundles are expensive in
   Egypt.
@@ -324,7 +323,7 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
   version, 02-architecture §6.3).
 - **Startup reconciler:** (a) file without a `captures` row (crash between file and row) → run `capture.create`
   (`source` from the sidecar metadata written at record start); (b) `local_uploads` row in `local` with no file →
-  issue the intent command `capture.reportAudioMissing {capture_id}` (proposed, 02 §3.4 rule 12); the server sets
+  issue the intent command `capture.reportAudioMissing {capture_id}` (02 §3.4 rule 12); the server sets
   `upload_state='failed'`, `failure_code='E_AUDIO_MISSING'` and notifies; the client changes no server-owned column;
   (c) multipart in progress → `ListParts` and resume.
 - **Local deletion:** a local file is deleted only when the synced `processing_state ∈ {filed, needs_review}` **and**
@@ -361,7 +360,7 @@ through the secondary chevron button and the Today chips). F4.7 `T4.7-02` and th
 
 **Data.** `captures` (server-owned and read-only on the client: `upload_state`, `processing_state`,
 `failure_stage`, `failure_code`, `attempt_count`, `audio_object_key`; client-set via `capture.create`:
-`audio_sha256`, `audio_mime`), local-only `local_uploads` (`state`, parts bookkeeping; + proposed `kind`,
+`audio_sha256`, `audio_mime`), local-only `local_uploads` (`state`, parts bookkeeping, `kind`,
 `attachment_id`), `capture_requests` (retry/re-transcribe intents), `capture_events` (server-only; exposed via
 `GET /v1/captures/:id/events`, 02 §4.1), `attachments` (share uploads), object storage keys
 `t/{tenant_id}/captures/{capture_id}/original.{ext}` (02-architecture §8.3).
@@ -449,7 +448,7 @@ storage by D-018 (self-hosted).
 | T1.2-04 | `local_uploads` table (+ `kind`, `attachment_id`) and uploader state machine: single/multipart, backoff with jitter, concurrency, cellular policy, URL refresh | L | T1.2-01, T1.2-03 | M1 |
 | T1.2-05 | Upload triggers (post-record, foreground, NetInfo, background task, iOS background session) and startup reconciler (orphan file → `capture.create`, missing file → `capture.reportAudioMissing` intent, multipart resume) | M | T1.2-04, T1.2-02 | M1 |
 | T1.2-06 | Local deletion policy (`local_keep_days`, never-before-uploaded guard), low-storage warning and early cleanup of processed copies | S | T1.2-04 | M1 |
-| T1.2-07 | Server `capture.create` handler for `kind='text'` (sets `upload_state='stored'`, enqueues `capture.process` in the same transaction) + `capture.reportAudioMissing` intent command (proposed to 02 §3.4 rule 12) | S | T0.5-06 | M1 |
+| T1.2-07 | Server `capture.create` handler for `kind='text'` (sets `upload_state='stored'`, enqueues `capture.process` in the same transaction) + `capture.reportAudioMissing` intent command (02 §3.4 rule 12) | S | T0.5-06 | M1 |
 | T1.2-08 | Processing list content for Inbox → Processing (F4.7 segment): state chips combining `local_uploads` and server states (ar/en) incl. the `E_MEDIA_REJECTED` reason chip (AC 10), retry/play/delete actions, failed-count for the badge | M | T1.2-04, T0.2-09 | M1 |
 | T1.2-09 | Capture timeline: `GET /v1/captures/:id/events` (02 §4.1) + detail screen with stage history, Retry from failed stage, Re-transcribe | M | T1.2-03 | M1 |
 | T1.2-10 | Sign-out guard with pending-upload export (share sheet / Files / desktop save dialog); no export offer on an owner revoke (`wipe:true`, F0.4); refresh-reuse (`wipe:false`) keeps the queue, shows the re-sign-in notice and resumes uploads after sign-in; different-account sign-in with pending uploads hits the guard (AC 9) | S | T1.2-04, T0.4-08 | M1 |
@@ -884,7 +883,7 @@ voice notes — with an optional spoken or typed note, safely treated as externa
   uploads with a capture credential the toggle is a *request*, not a trust change: the credential route always
   stores shared content as `role='external'` and ignores any client-sent role (02 §4.2). A "ده بتاعي" choice made
   there is stored as a pending reclassification that the main app applies through the authenticated
-  `capture.reclassify` command (full session, app unlocked; **proposed** to 02 §3.4). Save → "اتبعت لدوّن ✓".
+  `capture.reclassify` command (full session, app unlocked; 02 §3.4). Save → "اتبعت لدوّن ✓".
 - **Mapping to captures:**
   - Audio → `captures(kind='audio', source='share')`; the provenance toggle sets the shared audio's part role
     (`external` by default, `self` for "ده بتاعي" only when created by a full session; a capture-credential upload
@@ -893,7 +892,7 @@ voice notes — with an optional spoken or typed note, safely treated as externa
   - Text → `kind='text'`; URL → `kind='link'` with the URL and any shared title in `raw_text`. **No server-side URL
     fetching** in v1 (SSRF and injection surface, 02-architecture §9.3).
   - Images/files → `kind='media'` capture with `attachments` rows (`capture_id`), uploaded via the same queue
-    (`local_uploads.kind='attachment'`, proposed). **Image understanding is in scope (D-031):** images go through
+    (`local_uploads.kind='attachment'`). **Image understanding is in scope (D-031):** images go through
     `extract.image` (03-ai §5.9: server-side downscale, EXIF/GPS stripped; output `text` + `summary` + amounts/dates
     feed `text.cleanup` → `extract.items` in quarantine mode). It is gated by eval (flag off until the T1.6-91 floors
     pass) and by the monthly cap (at budget state `degraded` new images wait); while gated, the owner's note (if any)
@@ -920,8 +919,8 @@ voice notes — with an optional spoken or typed note, safely treated as externa
   on prompts are never used.
 
 **Data.** `captures` (`source='share'`, `kind` audio/text/link/media, `provenance`, `raw_text`, `parts`), `attachments`
-(`capture_id`, `object_key`, `mime`, `bytes`, `sha256`, `kind`), local-only `local_uploads` (+ `kind`,
-`attachment_id`, proposed), object keys `t/{tenant_id}/attachments/{id}`.
+(`capture_id`, `object_key`, `mime`, `bytes`, `sha256`, `kind`), local-only `local_uploads` (`kind`,
+`attachment_id`), object keys `t/{tenant_id}/attachments/{id}`.
 
 **AI.** Downstream: `stt.transcribe` for audio; `text.cleanup` + `extract.items` in quarantine mode
 (`untrustedInput`) for external content (03-ai §7.3); `extract.image` for images (D-031, 03-ai §5.9; ZDR unless the
@@ -988,7 +987,7 @@ F2.1, F2.3; 03-ai `extract.image` (D-031, T1.6-90/91).
 | T1.6-09 | Tests: mapping/limits unit, ingest idempotency integration, Maestro/XCUITest/Playwright/WebdriverIO E2E, injection fixtures for 03-ai suite | M | T1.6-02, T1.6-06 | M5 |
 | T1.6-10 | Help docs ar/en: sharing to Dawwen from WhatsApp, Photos and the browser | S | T1.6-04 | M5 |
 | T1.6-11 | Image understanding hand-off (D-031; **M2**, needs 03-ai `T1.6-90/91` in M2): media capture → server downscale/EXIF strip → `extract.image` → capture text for quarantine extraction; flag gate (off until T1.6-91 floors), budget `pause` rung, "صورة من <app>" fallback, re-run when the flag turns on | M | T1.6-05, T1.6-08 |M2 |
-| T1.6-12 | `capture.reclassify {capture_id, part_ix, role}` command (full session only; proposed to 02 §3.4) + pending-reclassification queue written by the Share Extension and applied by the main app; credential-route test that client roles are ignored (AC 7) | S | T1.6-01, T1.5-02 | M5 |
+| T1.6-12 | `capture.reclassify {capture_id, part_ix, role}` command (full session only; 02 §3.4) + pending-reclassification queue written by the Share Extension and applied by the main app; credential-route test that client roles are ignored (AC 7) | S | T1.6-01, T1.5-02 | M5 |
 
 ---
 
@@ -1163,7 +1162,7 @@ pipeline (F2.2, F2.3); F4.3 (notification). Decisions D-014, D-020, D-027, D-050
 - **Offline:** everything local; captures upload via F1.2 when online.
 
 **Data.** `captures` (`source='desktop_hotkey'`), `items` (plain notes), `user_settings.capture_prefs` (hotkeys,
-autostart, close-to-tray; proposed), local drafts.
+autostart, close-to-tray; 02 §2.14.2), local drafts.
 
 **AI.** None.
 

@@ -937,7 +937,7 @@ F7.1, F0.5, F0.10.
 | T6.5-18 | E2E: web + mobile timer, voice retro log, confirm inferred | S | T6.5-09 | M3 |
 | T6.5-19 | Docs: help "Time tracking" (ar/en) incl. privacy statement (no OS activity tracking); dev doc for precedence | S | T6.5-11 | M3 |
 | T6.5-21 | Tablet adaptive two-pane layout for time reports + running-timer bar (iPad / Android tablet, rotation/split-view) and tablet E2E/screenshot tests (D-100, AC 9) | S | T6.5-08, T6.5-11 | M3 |
-| T6.5-20 | One-time backfill review of past notes tagged `kind_hint='time_log'` ("لقيت 12 ملاحظة شكلها تسجيل وقت — أحولها؟"), each conversion undoable (proposed in 04-features from review cycle 1 #6) | M | T6.5-15, T2.3-14 | M3 |
+| T6.5-20 | One-time backfill review of past notes tagged `kind_hint='time_log'` ("لقيت 12 ملاحظة شكلها تسجيل وقت — أحولها؟"), each conversion undoable (review cycle 1 #6) | M | T6.5-15, T2.3-14 | M3 |
 
 ---
 

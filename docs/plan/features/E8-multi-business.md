@@ -442,7 +442,7 @@ date, follow-ups and a clear "who owes me what" view.
   payload, or same 1:1 thread within 72 h) is classified by `intent.whatsapp` (03-ai §5.7 `IntentResult`:
   `reply_kind`, `when`, and `target_delegation` as a `D<n>` handle from the sender's open delegations, mapped to
   `delegations.id` in code) → `acknowledged` (auto, e.g. "تمام"،
-  "حاضر"، "ماشي يا باشا") or `done_claimed` (→ suggestion to owner, never auto-complete), `needs_time` (proposed new
+  "حاضر"، "ماشي يا باشا") or `done_claimed` (→ suggestion to owner, never auto-complete), `needs_time` (suggests a new
   `expected_by`, owner accepts), `question` (forwarded to owner as a notification with the text).
 - **Waiting-for view** ("مستني مين؟"): grouped by person (default) / workspace / overdue; row shows item, days
   waiting ("بقاله 3 أيام"), expected_by, follow-ups sent, last reply snippet; actions: follow up (WhatsApp, confirm),
@@ -671,9 +671,8 @@ smallint` (server-written by `meeting.start`, D-054), `capture_prefs.meeting_rec
 column: the located quote of a meeting row is stored by code inside the existing server-owned
 `extraction_items.resolved` jsonb as `quote: {segment_id, start, end, audio_ms: [start, end] | null}` (offsets in the
 stitched clean transcript, set after locating `source_quote`); no `extraction_items.quote_range` column is added.
-The review screen needs it offline, so the `extraction_items` lean sync projection (02 §2.13) must carry
-`resolved.quote` (offsets only, structural, no text); note for the 02 owner: document the `resolved.quote` shape in
-§2.5 and add it to the §2.13 projection (no DDL, so the M0 freeze and the T0.7-06 expand-only check are unaffected).
+The review screen needs it offline, so the `extraction_items` lean sync projection (02 §2.13) carries
+`resolved.quote` (offsets only, structural, no text; shape in 02 §2.5).
 
 **AI.** `stt.diarize` (chunked; provider chosen by the diarization bake-off, 03-ai §3.5) → deterministic per-segment
 cleanup (`greedy` rules, no LLM; see Behavior → Pipeline) → `summarize.meeting` (L2, untrusted input, no tools). Meeting audio contains other people, so **every stage runs on

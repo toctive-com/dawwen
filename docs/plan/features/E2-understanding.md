@@ -624,8 +624,7 @@ them through `core` commands.
    every chain entry is schema-invalid after repair, the capture ends **`failed`** with `failure_stage='extracting'`,
    transcript (and audio) kept, Retry offered and the transcript shown with "اكتب/عدّل وأنا أفهم تاني" — never
    `needs_review`, which is reserved for successful runs with low-confidence or flagged output (03-ai §2, which is
-   authoritative; note for the 02 owner: §6.4 bullet 2 and 03-ai §5.3 "then `needs_review`" / §5.5 "fail to
-   `needs_review`" still say the opposite and should read `failed`). Unknown or out-of-context
+   authoritative; 02 §6.4 says the same). Unknown or out-of-context
    handles are mapped to `null` and that field's confidence set to 0, so no hallucinated id can reach the database.
 8a. **Title script check (D-065, 03-ai §3.4, §5.3 rule 6).** After schema validation, for every item whose located
    `source_quote` overlaps a `franco_span` (F2.2), code runs the F2.2 Franco detector **with its English guard**
@@ -760,7 +759,7 @@ T2.3-01 calls them), T3.4-92 (M2, brief/nudge output validators; not a dependenc
 | T2.3-12 | Eval: extraction metrics + composite + quote locate-rate + injection subset wired into CI gates | S | T2.3-91 | M1 |
 | T2.3-13 | Docs: extraction schema reference and "how Dawwen decides" user help (ar/en) | S | T2.3-06 | M1 |
 | T2.3-15 | Tests for Behaviors 6 and 8a: integration (reminder exists and is cancelled with a rejected `needs_review` item; ambiguous time → earliest candidate + clarification), unit (Franco title check chain, guard pass-through of `B2B`), E2E (reminder fires with the «لسه ما اتأكدتش» marker and Review action on iOS/Android; payload from F4.3) | M | T2.3-06, T4.3-03 | M1 |
-| T2.3-16 | Sensitive-fact exclusion in the context-pack builder (D-102): facts with the D-090 `sensitive` flag are dropped before any pack is assembled unless the per-fact "AI may use this" opt-in is set (field defined by the 02 owner) (then ZDR-only routing for that request); unit test "no sensitive fact string in any slot" incl. a fixture with the opt-in on and off; integration check that an opted-in fact forces `provider.zdr: true` | S | T2.3-01, T2.6-02 | M1 |
+| T2.3-16 | Sensitive-fact exclusion in the context-pack builder (D-102): facts with the D-090 `sensitive` flag are dropped before any pack is assembled unless the per-fact "AI may use this" opt-in is set (`memory_facts.ai_use_allowed`, 02 §2.6) (then ZDR-only routing for that request); unit test "no sensitive fact string in any slot" incl. a fixture with the opt-in on and off; integration check that an opted-in fact forces `provider.zdr: true` | S | T2.3-01, T2.6-02 | M1 |
 | T2.3-14 | Extractor tags notes with `kind_hint` (`time_log`, `habit_checkin`) so they can be found and converted later (F6.5 backfill `T6.5-20`); needs 03-ai to add `kind_hint` to `ExtractResult` (schema bump via T2.3-92; not in v2 yet) | S | T2.3-02, T2.3-92 | M1 |
 
 ---

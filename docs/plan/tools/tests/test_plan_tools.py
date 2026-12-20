@@ -132,11 +132,21 @@ class Rules(unittest.TestCase):
         self.assert_one(lint(spec="`dawwen_admin`").errors, "`dawwen_admin` is not a Postgres role")
 
     def test_schema_markers(self) -> None:
-        """[F0.1-AC9] An open marker after the schema freeze."""
-        self.assert_one(lint(spec="`x` (proposed)").warnings, "open 'Proposed' schema marker")
-        self.addCleanup(setattr, pl, "SCHEMA_FROZEN", pl.SCHEMA_FROZEN)
-        pl.SCHEMA_FROZEN = True
-        self.assert_one(lint(spec="`x` (proposed)").errors, "open 'Proposed' schema marker")
+        """[F0.1-AC9] An open schema marker, in each form that the plan has used."""
+        for marker in (
+            "`x` (proposed)", "`x` (proposed for 02)", "*Proposed*: `x`", "**proposed** `x`", "`x` (text; proposed)",
+            "`x`, proposed)", "+ proposed `x`", "proposed to 02", "a proposed column",
+            "(Proposed)", "Proposed: `x`", "proposed table `x`", "Note for the 02 owner: `x`", "`x` is not yet in 02",
+        ):
+            with self.subTest(marker=marker):
+                self.assert_one(lint(spec=marker).errors, "open 'Proposed' schema marker")
+
+    def test_proposed_is_also_a_plain_word(self) -> None:
+        """[F0.1-AC9] The assistant proposes items; that is not a schema marker."""
+        for text in ("the proposed items", "status `proposed`", "`extraction_items.proposed`", "a 'Proposed' marker", "(proposed items)",
+                     "(the owner proposed)"):
+            with self.subTest(text=text):
+                self.assertEqual(lint(spec=text).errors, [])
 
 
 class GeneratedNumbers(unittest.TestCase):
