@@ -5,6 +5,7 @@ export * from './define.js';
 export * from './errors.js';
 export { type Change, type Environment, executeCommand, parseArgs } from './execute.js';
 export * from './offline-inventory.js';
+export * from './old-uploads.js';
 export * from './registry.js';
 export * from './rejected.js';
 export type * from './repo.js';

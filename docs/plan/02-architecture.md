@@ -938,8 +938,8 @@ The server executor (`sync/server/apply.ts`) runs each batch in one transaction 
       the handler of every `v` published in the last **3 store releases and ≥ 90 days** (whichever is longer).
     - **Envelope.** Every uploaded command carries `name`, `v` and the client `build_id` (§2.13 `client_commands`; `<channel>-<number>`, such as `ios-42`, where the number goes up with every release of the channel, also over the air);
       `sync_commands` records them next to the outcome, so a rejection can be attributed to a build.
-    - **CI gate (`T0.7-28`, like the `T0.7-06` migration checker):** the zod args of every `clientCallable` command are
-      exported as JSON Schema and diffed against the previous release tag; removed/renamed commands, new required args
+    - **CI gate (`T0.7-31`, like the `T0.7-06` migration checker):** the zod args of every `clientCallable` command are
+      exported as JSON Schema (`packages/core/client-commands.json`) and diffed against `main`, so every release follows from the one before (the label `contract` accepts a difference); removed/renamed commands, new required args
       and narrowed types fail unless `v` is bumped and an `upcast` + fixture exist.
     - **Min-supported client.** The server holds `MIN_CLIENT_BUILD_{IOS,ANDROID,WEB,DESKTOP}` (Coolify env). A batch
       from an older build is answered `426 E_CLIENT_TOO_OLD` **before any command executes** (the build that *sends* it, in the header `X-Dawwen-Build`: an updated app may upload commands that its older build made, and `upcast` upgrades them), as is the sync token

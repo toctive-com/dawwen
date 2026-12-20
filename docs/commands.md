@@ -36,6 +36,19 @@ Rules for `run`:
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.
 
+### Change a command that devices run
+
+Run `pnpm command-schemas`. It writes what apps may upload to `packages/core/client-commands.json`. CI compares that file
+with `main`, and fails when the command refuses something that it accepted before. Then:
+
+1. Give the command the next `v`, also in `offline-inventory.ts`, and a step in `upcast` from the old version.
+2. Add an example of the old version to `commands/old-uploads.ts`.
+
+CI sees only what JSON Schema can say. It does not see a change of `refine()`, `custom()`, `coerce`, `catch()`, `stringbool()`
+or of what follows a `transform()`. When one of these refuses more than before, give the command a new `v` too. To remove a command or an old version when no
+supported app sends it any more, use the label `contract` ([Development setup](dev-setup.md), "Remove something from the
+schema").
+
 ## Add a setting
 
 Describe it in `settings/groups.ts` of `packages/core`: its schema, its default, and who may change it. There is no

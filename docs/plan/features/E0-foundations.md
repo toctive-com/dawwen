@@ -1111,7 +1111,7 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
 
 **Behavior.**
 - **CI (GitHub Actions), workflows per 06-quality §6.1:** `ci.yml` — install with pnpm cache; `turbo run lint
-  typecheck test --affected`; integration tests with Testcontainers; security suites; the command-schema diff against the previous release tag
+  typecheck test --affected`; integration tests with Testcontainers; security suites; the command-schema diff against `main`
   (`T0.7-31`, 02 §3.4 rule 15) and the sandbox, download-header and no-network tests (`T0.7-32`); web E2E (Playwright, ar + en,
   Chromium/WebKit/Firefox) against the ephemeral Compose stack with `AI_FAKE=1`; Android Maestro smoke when mobile
   paths change; size-limit + Lighthouse CI on the web build; the `ac-coverage` report. `desktop.yml` (from **M0**,
@@ -1282,8 +1282,7 @@ the App Store, Google Play and desktop installers (unsigned for now, D-016), wit
 17. (M0) Given `T0.1-13`…`T0.1-18` have not all landed, then `ac-coverage` is not a required check; given they have,
     then an untagged AC fails it naming the AC (06-quality §1.6).
 18. (M0) Given a breaking change to a `clientCallable` command (renamed or removed command, new required arg, narrowed
-    type) without a `v` bump, an `upcast` and a fixture, when `ci.yml` runs the command-schema diff against the previous
-    release tag, then it fails naming the command; given the recorded command-fixture set of the previous tag, then it
+    type) without a `v` bump, an `upcast` and a fixture, when `ci.yml` runs the command-schema diff against `main`, then it fails naming the command; given the recorded command-fixture set of the previous tag, then it
     replays against the new server in CI and every command is applied or upcast.
 19. (M0) Given the built images, then `worker` contains no ffmpeg, ffprobe, image decoder or MIME parser and `sandbox`
     does; given a crafted ffmpeg input with an `http://`, `concat:` or `subfile:` reference, then the sandbox CI test
@@ -1342,7 +1341,7 @@ build strategy by D-074, runner-first mobile builds by D-108.
 | T0.7-28 | CSP conformance check: Playwright job (`ci.yml`, production web build with the real `infra/web/csp.json`) opens the PowerSync database (wasm + workers), syncs an offline-written row, fails on any CSP violation in the console; from M1 also plays a recorded capture's audio; same check in the desktop launch smoke (`T0.7-21`); the sync transport is HTTP streaming | M | T0.7-02, T0.6-03, T0.5-02 | M0 |
 | T0.7-29 | Human ops (D-015): start Apple Developer Program, Google Play Console and D-U-N-S enrollment for the Toctive organization now (lead time unknown, verify); record status, dates and blockers in `docs/ops/store-accounts.md` (no credentials); until active, M0 iOS device builds use the free personal-team path (T0.7-25; M0 exit 2 is proven that way, 7-day profile, no push/App Groups); if the organization enrollment is still pending at M0 exit, enroll the interim paid personal Apple Developer account per D-107 and record the switch-back plan | S | — | M0 |
 | T0.7-30 | Human ops (D-001): trademark/name check for "Dawwen"/"دوّن" (Egypt and EUIPO/USPTO databases, app-store name availability, `dawwen.toctive.com` already decided by D-014); record result and any rename risk in `docs/ops/trademark-check.md` | S | — | M0 |
-| T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against the previous release tag; removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
+| T0.7-31 | Command-schema diff CI check (02 §3.4 rule 15, like `T0.7-06`): export the zod args of every `clientCallable` command as JSON Schema and diff against `main` (which every release comes from); removed/renamed commands, new required args and narrowed types fail unless `v` is bumped with an `upcast` and a fixture; a violating fixture must fail (AC 18) | S | T0.5-25, T0.7-06 | M0 |
 | T0.7-32 | Sandbox CI tests (02 §8.1.2 item 8): crafted ffmpeg inputs with `http://`, `concat:`, `subfile:` (no network attempt), non-allow-listed container, over-cap image, short-lane duration-cap refusal, download-header test (`Content-Disposition: attachment`, `nosniff`), worker-image content check (no ffmpeg, decoder or MIME parser) (AC 19) | S | T0.6-18, T0.7-04, T0.7-02 | M0 |
 | T0.7-33 | Old-client compatibility, build leg: the previous store build (iOS/Android) and the previous desktop build run against the new API/sync schema in nightly | S | T0.7-23, T0.7-03, T0.7-10 | M1 |
 | T0.7-34 | Tablet build targets (D-100; the tablet simulators of the nightly run are part of `T0.7-03`, M1): `supportsTablet=true` for iOS, Android tablet and large-screen manifest settings, tablet entries in the device-test list (06-quality §2.3) | S | T0.2-16 | M0 |
