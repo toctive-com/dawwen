@@ -46,6 +46,7 @@ const config: ExpoConfig = {
   web: { bundler: 'metro', output: 'single' },
   plugins: [
     'expo-router',
+    './plugins/keep-open.ts',
     // The address that opens the app with the code of a computer.
     ['expo-dev-client', { addGeneratedScheme: variant === VARIANTS.development }],
     [

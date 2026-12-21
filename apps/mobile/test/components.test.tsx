@@ -14,18 +14,28 @@ afterEach(() => {
 
 test('a developer can look at the components in both directions', async () => {
   await open();
-  expect(screen.getByRole('heading', { name: 'المكونات' })).toHaveStyle({ textAlign: 'right' });
-  expect(screen.getByRole('heading', { name: 'Components' })).toHaveStyle({ textAlign: 'left' });
+  expect(screen.getByRole('heading', { name: 'المكونات' })).toHaveStyle({ textAlign: 'start' });
+  expect(screen.getByRole('heading', { name: 'Components' })).toHaveStyle({ textAlign: 'start' });
 });
 
 test('[F0.2-AC2] on a phone, an English title in the Arabic interface starts on the left', async () => {
-  await open();
-  for (const title of screen.getAllByText('Call the supplier tomorrow')) {
-    expect(title).toHaveStyle({ writingDirection: 'ltr', textAlign: 'left' });
-  }
-  for (const title of screen.getAllByText('كلّم المورد بكرة الصبح')) {
-    expect(title).toHaveStyle({ writingDirection: 'rtl', textAlign: 'right' });
-  }
+  await render(
+    <AppThemeProvider>
+      <DirectionProvider direction="rtl">
+        <Text isContent>Call the supplier</Text>
+        <Text isContent>كلّم المورد</Text>
+      </DirectionProvider>
+    </AppThemeProvider>,
+  );
+  // A phone turns left and right around in a Text from right to left, so this must not say "left" (docs/spikes/RTL.md).
+  expect(screen.getByText('Call the supplier')).toHaveStyle({
+    writingDirection: 'ltr',
+    textAlign: 'end',
+  });
+  expect(screen.getByText('كلّم المورد')).toHaveStyle({
+    writingDirection: 'rtl',
+    textAlign: 'start',
+  });
 });
 
 test('on a phone, a busy button tells the screen reader and ignores more presses', async () => {

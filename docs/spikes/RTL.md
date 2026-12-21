@@ -4,13 +4,15 @@
 again?
 
 **Result: live, on Android, iPhone and the web.** One root view with the style `direction`, and the `LocaleProvider` of Expo Router around the
-navigation. Forcing the direction of the phone and starting again gave nothing more. Four rules follow:
+navigation. Forcing the direction of the phone and starting again gave nothing more. Five rules follow:
 
 1. **Never read `I18nManager`.** It has the direction from when the app started. A lint rule refuses it.
 2. **On the web, the style is not enough.** `start` and `end` stay on the left until the root also has `dir`, and dialogs,
    which are outside the root, follow `<html dir>`.
 3. **A horizontal list must start again** (`key={direction}`). Otherwise it stays at the wrong end.
 4. **On iOS, an empty input shows its placeholder on the left** in both methods. With `writingDirection` or `textAlign` it is right.
+5. **Phones turn `textAlign: 'left'` and `'right'` around in a `Text`** whose layout goes from right to left, and not in a `TextInput`.
+   This was found later, in the pictures of [SPIKE-16](SPIKE-16.md): the trial here had no text with an alignment. Use `start` and `end`.
 
 ## How
 
