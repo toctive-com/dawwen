@@ -61,7 +61,7 @@ dependency on an earlier-milestone task adds no points); the chains are in [§ C
 | Milestone | Theme | First usable features | Tasks | Size (pts) | Longest task chain inside the milestone (pts) |
 |---|---|---|---|---|---|
 | **M0** | Walking skeleton on all six platforms, full ops | F0.1–F0.8 | 142 | 338 | 43 |
-| **M1** | Capture & inbox → voice → filed items, Today (hard filing-quality gate) | F0.9, F0.10 retention, F1.1–F1.3, F1.4 lite (shortcuts, Android Quick Settings tile, Assistant shortcut), F2.1–F2.9, F3.4 undo, F3.5 keyword, F4.1–F4.5, F4.7, F5.6 core, F7.2 Ramadan lite (date-bound); desktop release pipeline; evals | 322 | 746 | 37 |
+| **M1** | Capture & inbox → voice → filed items, Today (hard filing-quality gate) | F0.9, F0.10 retention, F1.1–F1.3, F1.4 lite (shortcuts, Android Quick Settings tile, Assistant shortcut), F2.1–F2.9, F3.4 undo, F3.5 keyword, F4.1–F4.5, F4.7, F5.6 core, F7.2 Ramadan lite (date-bound); desktop release pipeline; evals | 323 | 747 | 37 |
 | **M2** | Agent + daily loop | F1.9 lite, F3.1–F3.3, F3.6, F3.7, F4.6 read, F5.1–F5.5, F5.7 | 261 | 563 | 30 |
 | **M3** | Week, goals, portfolio | F6.1–F6.3, F6.5, F7.1, F7.3 (breakdown), F7.4, F8.1, F8.2, F8.5; F4.6 write (Dawwen calendar, per-calendar opt-in, CalDAV; D-068, D-081) | 175 | 379 | 27 |
 | **M4** | Delegation, meetings, WhatsApp | F8.3, F8.4, F9.1–F9.6 | 117 | 249 | 20 |
@@ -266,7 +266,7 @@ notifications need no APNs). It has **no remote push**: capture-confirmation pus
 dismissal (D-078) reach the Android phone only, and the iOS legs of SPIKE-10 that need APNs and the F4.3 iOS push
 registration and delivery work wait for `T0.7-07` (they depend on it by id; the E4 owner adds the dependency, and
 splits the SPIKE-10 iOS remote-push leg out of the M0 task `T4.3-20` into an M1 task that depends on `T0.7-07`,
-because an M0 task cannot depend on an M1 task). M1 exit 8's reminder check on the iPhone may be met with local
+because an M0 task cannot depend on an M1 task; the Android push leg and the real phones are `T4.3-23`, M1). M1 exit 8's reminder check on the iPhone may be met with local
 notifications, but remote push to the iPhone is verified through TestFlight **before M1 exit**, so the organization
 account is a hard prerequisite of M1 exit. Whether the owner opens an interim personal Apple Developer account
 meanwhile is decided (D-107): an interim personal Apple Developer account is opened only if the organization enrollment is still pending at M0 exit.

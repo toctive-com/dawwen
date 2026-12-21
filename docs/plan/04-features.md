@@ -45,15 +45,15 @@ milestones therefore stand (the few moves that other decisions require are alrea
 | E1 Capture | [E1-capture.md](features/E1-capture.md) | F1.1–F1.9 (9) | 109 | 277 | M1 107 · M2 19 · M4 4 · M5 147 |
 | E2 Understanding | [E2-understanding.md](features/E2-understanding.md) | F2.1–F2.9 (9) | 152 | 316 | M0 4 · M1 281 · M2 28 · M3 1 · M4 1 · M5 1 |
 | E3 Agent | [E3-agent.md](features/E3-agent.md) | F3.1–F3.7 (7) | 136 | 292 | M0 2 · M1 24 · M2 249 · M3 14 · M4 2 · M5 1 |
-| E4 Organization | [E4-organization.md](features/E4-organization.md) | F4.1–F4.7 (7) | 124 | 316 | M0 1 · M1 177 · M2 99 · M3 34 · M4 1 · M5 1 · M7 3 |
+| E4 Organization | [E4-organization.md](features/E4-organization.md) | F4.1–F4.7 (7) | 125 | 317 | M0 1 · M1 178 · M2 99 · M3 34 · M4 1 · M5 1 · M7 3 |
 | E5 Daily | [E5-daily.md](features/E5-daily.md) | F5.1–F5.7 (7) | 92 | 180 | M0 1 · M1 10 · M2 158 · M3 5 · M5 6 |
 | E6 Week & month | [E6-week-month.md](features/E6-week-month.md) | F6.1–F6.5 (5) | 91 | 181 | M3 140 · M4 1 · M5 7 · M6 33 |
 | E7 Long term | [E7-long-term.md](features/E7-long-term.md) | F7.1–F7.6 (6) | 117 | 267 | M1 27 · M2 1 · M3 91 · M6 148 |
 | E8 Multi-business | [E8-multi-business.md](features/E8-multi-business.md) | F8.1–F8.5 (5) | 78 | 186 | M3 80 · M4 95 · M5 7 · M6 1 · M7 3 |
 | E9 WhatsApp | [E9-whatsapp.md](features/E9-whatsapp.md) | F9.1–F9.6 (6) | 84 | 158 | M3 9 · M4 145 · M6 4 |
-| **Total** | | **71** | **1,190** | **2,686** | M0 338 · M1 746 · M2 563 · M3 379 · M4 249 · M5 170 · M6 186 · M7 55 |
+| **Total** | | **71** | **1,191** | **2,687** | M0 338 · M1 747 · M2 563 · M3 379 · M4 249 · M5 170 · M6 186 · M7 55 |
 
-Task counts per milestone: M0 142 · M1 322 · M2 261 · M3 175 · M4 117 · M5 68 · M6 88 · M7 17. Retired
+Task counts per milestone: M0 142 · M1 323 · M2 261 · M3 175 · M4 117 · M5 68 · M6 88 · M7 17. Retired
 (~~struck~~) rows are not counted. M1 includes the Ramadan-lite slice of F7.2 (27 points, D-040, C-20).
 
 ## Features by milestone (first usable)
@@ -137,7 +137,7 @@ SPIKE-09); see
 |---|---|---|---|---|---|---|
 | F4.1 | [Workspaces (businesses) & switcher](features/E4-organization.md#f41-workspaces-businesses--switcher) | M1 | M2 | 12 | 24 | F0.2, F0.3, F0.4, F0.5, F1.1, F2.6 |
 | F4.2 | [Projects, groups, tags, priorities, statuses](features/E4-organization.md#f42-projects-groups-tags-priorities-statuses) | M1 | M2 | 21 | 47 | F0.5, F2.3, F2.6, F4.1 |
-| F4.3 | [Deadlines, reminders & notifications](features/E4-organization.md#f43-deadlines-reminders--notifications) | M1 | M2 · M4 · M5 | 22 | 52 | F0.5, F0.6, F2.4, F4.2, F5.6 |
+| F4.3 | [Deadlines, reminders & notifications](features/E4-organization.md#f43-deadlines-reminders--notifications) | M1 | M2 · M4 · M5 | 23 | 53 | F0.5, F0.6, F2.4, F4.2, F5.6 |
 | F4.4 | [People directory](features/E4-organization.md#f44-people-directory) | M1 | M2 · M3 | 16 | 32 | F0.5, F2.6, F2.9, F4.1, F4.2 |
 | F4.5 | [Views: list, board, calendar, timeline; sorting & filters](features/E4-organization.md#f45-views-list-board-calendar-timeline-sorting--filters) | M1 | M2 · M3 | 17 | 61 | F0.2, F0.3, F4.1, F4.2, F4.3, F5.6 |
 | F4.6 | [Calendar integration (read/write external calendars)](features/E4-organization.md#f46-calendar-integration-readwrite-external-calendars) | M2 | M1 · M3 · M7 | 18 | 58 | F0.4, F0.6, F3.2, F3.4, F4.2, F4.5, F5.1 |
@@ -356,7 +356,7 @@ file cannot edit the specs. Status is as of this re-run; epic owners were editin
 
 New tasks go straight into the task table of their epic (or 03-ai §9) with an unused id; `plan-lint` fails on a
 duplicate. The four rows once proposed here are live since 2026-12-19: `T2.1-99` (03-ai §9), `T3.5-30` (E3), `T5.6-11`
-(E5) and `T4.3-20` (E4); the iOS remote-push leg of SPIKE-10 became `T4.3-22` (E4, M1).
+(E5) and `T4.3-20` (E4); the remote-push legs of SPIKE-10 became `T4.3-22` (iOS) and `T4.3-23` (Android and real phones; E4, M1).
 
 Changed proposals for existing tasks (owner applies; `T5.3-01` → M1 (C-24) and the `T2.3-01` dependency on `T3.4-93`
 (C-23) are already applied and were removed): `T0.7-05` and `deploy.yml` accept the

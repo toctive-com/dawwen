@@ -7,6 +7,7 @@ release waits until the checks of its part are signed.
 |---|---|
 | Before the end of M0, then for each release of the phone apps | [F0.5-offline-devbuild.md](F0.5-offline-devbuild.md) |
 | Before the end of M1, then for each release of the phone apps | [F0.2-tablets.md](F0.2-tablets.md) |
+| Before the end of M1, then for each release of the phone apps | [F4.3-reminders.md](F4.3-reminders.md) |
 | For each release of the desktop app | [desktop.md](desktop.md) |
 | For each release of the phone apps, from M5 | Widgets: `T1.4-10` writes it with the feature |
 | For each release of the watch apps, from M5 | Watches: `T1.5-10` |
