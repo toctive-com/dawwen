@@ -100,7 +100,8 @@ To add one that points along the line, add its Lucide name to the list too.
 ## Components
 
 Screens use the components of `packages/ui`, not `Text`, `TextInput` and `Pressable` of React Native: these know nothing
-about the font, the theme and the direction. Open `/dev/components` in a development build to see all of them.
+about the font, the theme and the direction. `pnpm gallery` shows all of them in a browser (see "The gallery"), and `/dev/components` in a
+development build shows them on a phone.
 
 | Component | Remember |
 |---|---|
@@ -155,6 +156,23 @@ rows wrap, and let text go on in the next line. Cut it with `numberOfLines` only
 Lucide: it would bring all of them into the app. Lucide is under the ISC licence.
 
 **Tests.** `packages/ui/test` runs the components as in a browser, and `apps/mobile/test/components.test.tsx` as on a phone.
+
+### The gallery
+
+`pnpm gallery` opens Storybook on port 6006. The toolbar changes the language, the theme and the width: compact, medium and expanded. The stories
+are in `packages/ui/stories`. Add one for each new component, with texts in both languages.
+
+`pnpm test:gallery` compares each story with its picture in `packages/ui/stories/pictures`, in Arabic and English, light and dark, 390 wide. It
+also looks for accessibility errors with axe (the rules of WCAG 2.2 A and AA). CI does the same. Two tags change what it does:
+
+- `all-widths`: also 720 and 1024 wide, for what depends on the width of the window.
+- `press-first`: presses the first button before the picture, for example to open a menu.
+
+It needs the browser of Playwright once: `pnpm --filter @dawwen/ui exec playwright install --only-shell chromium`.
+
+When a component changes on purpose, make new pictures with `pnpm test:gallery -- --update-snapshots=changed`, **look at each of them** and commit them
+with the change. The pictures come from Linux: on macOS and Windows letters look a little different, so there take them from the results of CI. When CI finds a
+difference, the artifact `gallery` of the run has the old picture, the new one and what differs.
 
 ## Tokens
 

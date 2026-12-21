@@ -30,6 +30,7 @@ pnpm lint         # licence headers, architecture rules, ESLint
 pnpm typecheck
 pnpm test
 pnpm test:integration  # needs Docker
+pnpm test:gallery      # pictures of the components; docs/design-system.md, "The gallery"
 pnpm test:coverage     # all unit tests, with minimum coverage
 pnpm build
 pnpm api-client       # after a change of the API: updates packages/api-client

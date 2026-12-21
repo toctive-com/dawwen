@@ -30,6 +30,8 @@
     "test": "turbo run test",
     "test:coverage": "turbo run build --filter=\"./packages/*\" && vitest run --coverage && pnpm --filter @dawwen/mobile test --coverage",
     "test:integration": "turbo run test:integration",
+    "gallery": "turbo run build --filter=@dawwen/ui && pnpm --filter @dawwen/ui gallery",
+    "test:gallery": "turbo run test:gallery",
     "e2e": "turbo run e2e",
     "plan": "python3 -I docs/plan/tools/plan_lint.py",
     "plan:coverage": "python3 -I docs/plan/tools/ac_coverage.py",

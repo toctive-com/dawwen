@@ -20,8 +20,11 @@
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p stories",
+    "test": "vitest run",
+    "gallery": "storybook dev --config-dir stories/setup --port 6006 --no-open",
+    "gallery:build": "storybook build --config-dir stories/setup --output-dir build/gallery --quiet",
+    "test:gallery": "pnpm gallery:build && playwright test --config stories"
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
@@ -29,7 +32,10 @@
     "lucide-react-native": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@dawwen/config": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@storybook/react-vite": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
@@ -43,7 +49,9 @@
     "react-native-safe-area-context": "catalog:",
     "react-native-svg": "catalog:",
     "react-native-web": "catalog:",
-    "react-native-worklets": "catalog:"
+    "react-native-worklets": "catalog:",
+    "storybook": "catalog:",
+    "vite": "catalog:"
   },
   "peerDependencies": {
     "react": "catalog:",

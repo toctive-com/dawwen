@@ -16,6 +16,7 @@ import { show } from './show.js';
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -61,6 +62,26 @@ test('a dialog asks a question, and Esc and the dark page are the harmless answe
   expect(onClose).toHaveBeenCalledTimes(1);
   press(screen.getByTestId('backdrop'));
   expect(onClose).toHaveBeenCalledTimes(2);
+});
+
+test('a dialog that is open from the start is ready at once for people who want less motion', () => {
+  const plain = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.assign(plain(query), { matches: query === '(prefers-reduced-motion: reduce)' }),
+  );
+  const onClose = vi.fn();
+  show(
+    <Dialog
+      isOpen
+      onClose={onClose}
+      title="Delete?"
+      message="It will not come back"
+      actions={[{ label: 'Keep it', onPress: onClose }]}
+    />,
+  );
+  expect(screen.getByRole('dialog', { name: 'Delete?' })).toBeTruthy();
+  fireEvent.keyUp(document, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test('a sheet is outside the page but keeps the direction of the place that opened it', () => {

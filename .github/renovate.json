@@ -103,6 +103,17 @@
       "matchPackageNames": ["tauri", "tauri-build", "tauri-plugin-**", "@tauri-apps/**"]
     },
     {
+      "description": "Storybook packages must have matching versions. A new browser of Playwright can change the pictures: docs/design-system.md, \"The gallery\"",
+      "groupName": "component gallery",
+      "groupSlug": "component-gallery",
+      "matchPackageNames": [
+        "storybook",
+        "@storybook/**",
+        "@playwright/test",
+        "@axe-core/playwright"
+      ]
+    },
+    {
       "description": "Expo packages of the current SDK",
       "groupName": "Expo",
       "groupSlug": "expo",

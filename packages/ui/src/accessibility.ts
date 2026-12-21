@@ -10,8 +10,20 @@ const read: Record<Setting, () => Promise<boolean>> = {
   screenReader: () => AccessibilityInfo.isScreenReaderEnabled(),
 };
 
+// The types of a browser are not here, because phones run this package too.
+const browser = globalThis as { matchMedia?: (query: string) => { matches: boolean } };
+
+/**
+ * What is known at once. In a browser, a window that starts to fade and then hears that it must not would never get
+ * ready: react-native-web waits for the end of the fade before it calls it a dialog, listens to Esc and keeps the focus.
+ */
+const atFirst = (setting: Setting) =>
+  setting === 'reduceMotion' &&
+  Platform.OS === 'web' &&
+  browser.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
 function useSetting(setting: Setting): boolean {
-  const [isOn, setOn] = useState(false);
+  const [isOn, setOn] = useState(() => atFirst(setting));
   useEffect(() => {
     // No browser tells whether a screen reader runs. react-native-web answers "yes" for everybody.
     if (setting === 'screenReader' && Platform.OS === 'web') return undefined;
