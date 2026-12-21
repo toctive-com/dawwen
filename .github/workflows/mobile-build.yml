@@ -58,6 +58,16 @@ jobs:
       - run: pnpm exec turbo run build --filter='@dawwen/mobile^...'
       - working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
+      # Downloads Gradle and its plugins. Their server sometimes does not answer, and then the build would fail.
+      - name: Prepare Gradle
+        working-directory: apps/mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          for wait in 20 60 0; do
+            if ./gradlew --no-daemon --console=plain --quiet help; then exit 0; fi
+            sleep "$wait"
+          done
+          exit 1
       - name: Build
         working-directory: apps/mobile/android
         env:
