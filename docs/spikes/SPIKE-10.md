@@ -68,7 +68,7 @@ calendars ([policy](https://support.google.com/googleplay/android-developer/answ
 |---|---|
 | Reminder with the app closed | came 0.6 to 0.9 s before its time in four of four: Expo leaves out the parts of a second |
 | Buttons | all three show after a long press on the notification |
-| "Done", app open behind another one | our code finished only when the app was opened again, 33 s later |
+| "Done", app in the background | our code finished only when the app was opened again, about 30 s later |
 | "Done", app closed, then opened | our code did not run at the press, and the listener never got it. `getLastNotificationResponse()` returned it |
 | "Done", app closed, ended again, then opened | the press is lost: `getLastNotificationResponse()` returned `null` |
 | Many reminders | 64 of 70 kept; the six latest were dropped |
@@ -103,5 +103,5 @@ From [Expo](https://docs.expo.dev/push-notifications/sending-notifications/):
   [the checklist](../qa/checklists/F4.3-reminders.md).
 - **Pushes**, on any system: Android needs a Firebase project (`T4.3-23`), iOS the paid account (`T4.3-22`), and so the messages without text
   that clear a notification on the other phone.
-- The entitlement for `time-sensitive` on iOS, Focus, and a locked phone.
+- On iOS: the entitlement for `time-sensitive`, Focus, a locked phone, and a button that asks to unlock first (`isAuthenticationRequired`).
 - Firefox, Safari and the desktop app (`T4.3-12`).
