@@ -305,7 +305,8 @@ calendar shading and days-off phrases, never availability). `workspaces.color`, 
 
 **Tests.** Unit: bidi helper (first-strong detection, isolate wrapping), mirror table, contrast calculator, token
 export. Integration: Storybook interaction tests. E2E: Playwright visual regression for every story × {ar, en} ×
-{light, dark} and at the three layout classes (viewport widths 390 / 720 / 1024); Maestro screenshots of 5 key screens on
+{light, dark} at the compact class, and at all three layout classes (viewport widths 390 / 720 / 1024) for stories that
+depend on the width; Maestro screenshots of 5 key screens on
 iOS and Android phones **and on an iPad simulator and an Android tablet emulator** in both directions (D-100); axe checks on web
 stories. Eval: none.
 
