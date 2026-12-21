@@ -6,16 +6,18 @@
 **Result: go for reminders that the phone schedules itself, with `expo-notifications`. Buttons work without opening the app on Android, but not on
 iOS** (rule 4). Not measured yet: pushes from our server, and any real phone (see "Not tried"). What follows for the code:
 
-1. **Android needs the permission for exact alarms** (`SCHEDULE_EXACT_ALARM`). People give it in the settings; new installs do not have it.
+1. **Android needs the permission for exact alarms** (`SCHEDULE_EXACT_ALARM`). People give it in the settings; new installs do not have it ([Android](https://developer.android.com/develop/background-work/services/alarms)).
    Without it, a reminder may be late by three quarters of the time until it is due, up to one hour. So the setup card of F4.3 5a is
    needed, and `getExactAlarmPermissionsAsync()` tells whether to show it.
-2. **Keep `delivery: 'bestEffort'`.** With the permission it was as exact as `'alarmClock'`, which shows an alarm clock in the status bar.
+2. **Keep `delivery: 'bestEffort'`.** With the permission it was as exact as `'alarmClock'`, which by its documentation shows an alarm clock in the status
+   bar. Without the permission, Expo treats both in the same way.
 3. **The task for the buttons must be defined before the router**, in a file of our own that is `main` in `apps/mobile/package.json`. When the app
    does not run, Android loads only that file and shows no screen.
-4. **On iOS, a button that does not open the app is not safe.** Expo tells iOS that the press is dealt with before JavaScript has run, and iOS then
-   stops the app. With the app closed, the press was lost. So either the button opens the app (`opensAppToForeground: true`), or a small Swift
-   module of our own keeps the press in a file, and the app carries it out at its next start. `NotificationCenterManager.addDelegate` is public, so
-   the module should not need to change Expo (not tried yet).
+4. **On iOS, a button that does not open the app is not safe with Expo alone.** With the app closed, our code did not run at the press. Expo keeps
+   only the last press, and only in memory: `getLastNotificationResponse()` returned it when the app was opened again, but not when the app had been
+   ended in between, which iOS may do at any time. So either the button opens the app (`opensAppToForeground: true`), or a small Swift module of our
+   own writes each press to a file, and the app carries it out at its next start. `NotificationCenterManager.addDelegate` is public, so the module
+   should not need to change Expo (not tried yet).
 5. **One press can arrive twice** on Android. With the app open behind another one, both the task and
    `addNotificationResponseReceivedListener` got it. Commands need an id made from the notification and the button.
 6. **A pressed button does not take the notification away on Android.** Call `dismissNotificationAsync()`.
@@ -24,7 +26,7 @@ iOS** (rule 4). Not measured yet: pushes from our server, and any real phone (se
 9. **Android has no "unlock first" for buttons** in `expo-notifications` (`isAuthenticationRequired` is for iOS). With app lock on (F2.7), a button that
    changes data must open the app on Android.
 10. **Builds with a free Apple account need `enableRemoteNotifications: false`** in the plugin. Otherwise it asks for `aps-environment`, which only
-   paid accounts may sign.
+   paid accounts may sign. `enableBackgroundRemoteNotifications` must then be off too, or the plugin stops the build.
 11. **The web shows two buttons at most** in Chrome, and a page cannot schedule anything. So the web needs pushes for all reminders, and pressing
    the notification itself has to open the app.
 
@@ -67,15 +69,18 @@ calendars ([policy](https://support.google.com/googleplay/android-developer/answ
 | Reminder with the app closed | came 0.6 to 0.9 s before its time in four of four: Expo leaves out the parts of a second |
 | Buttons | all three show after a long press on the notification |
 | "Done", app open behind another one | our code finished only when the app was opened again, 33 s later |
-| "Done", app closed | nothing ran, also not after the app was opened. The notification goes away, so nobody sees that the press was lost |
+| "Done", app closed, then opened | our code did not run at the press, and the listener never got it. `getLastNotificationResponse()` returned it |
+| "Done", app closed, ended again, then opened | the press is lost: `getLastNotificationResponse()` returned `null` |
 | Many reminders | 64 of 70 kept; the six latest were dropped |
 | The same `identifier` | replaces the notification |
 | `dismissNotificationAsync()` | removes it |
 | `interruptionLevel` | `passive` and `timeSensitive` are kept with the notification. What they do under Focus was not tried |
 
-The cause is in `NotificationCenterManager.swift` and `EmitterModule.swift` (version 58.1.12): both call the `completionHandler` at once, and an event
-for a listener that does not exist yet is not kept. Not tried: whether `getLastNotificationResponse()` still knows the press at the next start. It is only
-in memory, so it cannot be relied on. The simulator closed the app with a command of Maestro.
+One measurement each for the last button rows. The notification goes away at the press, so nobody sees that it was lost.
+
+The cause, from the source of version 58.1.11: `EmitterModule.swift` calls the `completionHandler` at once, so iOS may suspend the app before
+JavaScript runs. It sends the event also when no listener exists yet, and keeps only the last press in a variable. So of two presses with the app
+closed, the first should be lost even when the app stays in memory (not tried). Maestro ended the app in these trials, not iOS itself.
 
 ## Web
 

@@ -63,11 +63,11 @@ jobs:
         working-directory: apps/mobile/android
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          for wait in 20 60 0; do
+          for wait in 20 60; do
             if ./gradlew --no-daemon --console=plain --quiet help; then exit 0; fi
             sleep "$wait"
           done
-          exit 1
+          ./gradlew --no-daemon --console=plain --quiet help
       - name: Build
         working-directory: apps/mobile/android
         env:

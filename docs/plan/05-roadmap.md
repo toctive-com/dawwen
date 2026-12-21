@@ -266,7 +266,7 @@ notifications need no APNs). It has **no remote push**: capture-confirmation pus
 dismissal (D-078) reach the Android phone only, and the iOS legs of SPIKE-10 that need APNs and the F4.3 iOS push
 registration and delivery work wait for `T0.7-07` (they depend on it by id; the E4 owner adds the dependency, and
 splits the SPIKE-10 iOS remote-push leg out of the M0 task `T4.3-20` into an M1 task that depends on `T0.7-07`,
-because an M0 task cannot depend on an M1 task). M1 exit 8's reminder check on the iPhone may be met with local
+because an M0 task cannot depend on an M1 task; the Android push leg and the real phones are `T4.3-23`, M1). M1 exit 8's reminder check on the iPhone may be met with local
 notifications, but remote push to the iPhone is verified through TestFlight **before M1 exit**, so the organization
 account is a hard prerequisite of M1 exit. Whether the owner opens an interim personal Apple Developer account
 meanwhile is decided (D-107): an interim personal Apple Developer account is opened only if the organization enrollment is still pending at M0 exit.

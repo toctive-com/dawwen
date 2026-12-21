@@ -583,9 +583,10 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    (Mirror for other owners: 02 §7.1 "Delivery policy" and F3.7 Behavior 2a state the same target rule.)
 7. **Actions.** Push and local notifications carry actions: **خلصت / Done**, **أجّل / Snooze** (options: 10 min,
    1 hour, "بعد الصلاة الجاية", "بكرة الصبح" = next workday at `brief_time`), **افتح / Open**. Actions run `core`
-   commands locally (work offline, sync later). On Android a headless task runs them with the app closed. On iOS Expo loses
-   the press then (SPIKE-10 rule 4), so a small Swift module of our own keeps it in a file and the app runs it at its next
-   start, before anything else. Snooze sets `reminders.status='snoozed'`, `snoozed_until`.
+   commands locally (work offline, sync later). On Android a headless task runs them with the app closed. On iOS Expo keeps
+   only the last press, in memory (SPIKE-10 rule 4), so a small Swift module of our own writes each press to a file and the app
+   runs them at its next start, before anything else. With app lock on, the buttons open the app on Android and need the phone
+   unlocked on iOS (as in F2.7 Behavior 6). Snooze sets `reminders.status='snoozed'`, `snoozed_until`.
 8. **Inbox.** `notifications` (last 30 days synced) listed newest first, grouped by day, with read/dismiss, deep links,
    unread badge (app icon on iOS/Android, tray on desktop, tab title on web).
 9. **Channels.** Push (iOS/Android via Expo), local notifications, Web Push (web; M2), Tauri notifications fed from the
@@ -653,7 +654,9 @@ F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 ow
 6. (M1) Given an item `due_precision='week'` with `due_date` = Friday (the D-098 target for "الأسبوع الجاي" and the
    D-097 default last workday), then it is shown as "آخر الأسبوع" and becomes overdue at Saturday 00:00 local; given
    days off {Fri, Sat}, the stored `due_date` is Thursday and it becomes overdue at Friday 00:00.
-7. (M1) Done/Snooze notification actions work on iOS and Android without opening the app.
+7. (M1) With app lock off, Done/Snooze in a notification do not open the app on iOS or Android. On Android the change is made at once,
+   also with the app closed; on iOS at the latest when the app is next opened. With app lock on, Android opens the app and iOS asks to
+   unlock the phone first.
 8. (M1) Given a daily recurring task series, then exactly one open occurrence row exists at any time, and a 365-day
    calendar range renders all occurrences from the series + overrides without creating rows.
 9. (M1) Given "عدّي المرة دي" on Tuesday's occurrence of a weekly event, then Tuesday is absent from the calendar, the
@@ -742,7 +745,7 @@ D-078; WhatsApp-channel captures by D-076 (was O-E4-06).
 | T4.3-20 | Run SPIKE-10 (notification matrix: replacing, thread ids, action buttons, delays, per-OS limits). Covers local notifications on an Android emulator and an iOS simulator, and the web; pushes and real phones are `T4.3-22` (iOS) and `T4.3-23` (Android). Result in `docs/spikes/SPIKE-10.md` | S | T0.1-04 | M0 |
 | T4.3-21 | Reminder delivery reliability (Behavior 5a): iOS `time-sensitive` level for priority-1/`exact` reminders (entitlement; verify Expo/App Review), Android high-importance reminder channel separate from nudge/confirmation channels, exact-alarm local fallbacks with permission detection, the one-time exact-alarm / battery-optimisation / OEM auto-start setup card (device-local; registered as an F4.7 device setup step, `T4.7-10`), delay logging for the manual-gated device run; AC 16. The measurement itself is `T4.3-20` on emulators and `T4.3-23` on real phones | M | T4.3-07, T4.3-19, T4.3-22, T4.3-23 | M1 |
 | T4.3-22 | SPIKE-10, iOS remote-push leg: remote push, collapse ids and thread ids over APNs on the reference iPhone (needs the Push Notifications capability of the paid account, so it cannot run in M0); adds its result to `docs/spikes/SPIKE-10.md` | S | T0.7-07, T4.3-20 | M1 |
-| T4.3-23 | SPIKE-10, Android push leg and real phones: pushes over Firebase (needs a Firebase project of Toctive and its key for Expo), `tag`, silent `{type:'clear'}` messages, and the delay of local and push reminders with the app swiped away, in Doze and with battery saver on, on both reference phones (iOS pushes with `T4.3-22`); adds its result to `docs/spikes/SPIKE-10.md` | S | T4.3-20 | M1 |
+| T4.3-23 | SPIKE-10, Android push leg and real phones: pushes over Firebase (needs a Firebase project of Toctive and its key for Expo), `tag`, silent `{type:'clear'}` messages, and the delay of local and push reminders with the app swiped away, in Doze and with battery saver on, on both reference phones (iOS pushes with `T4.3-22`); adds its result to `docs/spikes/SPIKE-10.md` | S | T0.7-07, T4.3-20 | M1 |
 | T4.3-14 | Tests: unit (overdue, formatDue snapshots, RRULE/DST, policy), integration (exactly-once under restart, grace, recompute), E2E reminder → action on iOS/Android/web | M | T4.3-07, T4.3-08 | M1 |
 | T4.3-15 | Docs: help "Deadlines & reminders" (ar/en) with Egyptian phrase examples; ops note on scheduler grace and DST | S | T4.3-14 | M1 |
 | T4.3-16 | Outbound HTTP guard `packages/integrations/http` `safeFetch` implementing 02 §9 "Outbound HTTP policy" (https only; DNS resolve + pin; reject private/loopback/link-local/CGNAT/ULA/metadata ranges and Compose service names; re-check each redirect hop, ≤ 3 redirects; connect/total timeouts; response size cap; no ambient proxy/credential leakage) + unit table of blocked targets; first consumers Web Push (T4.3-11) and CalDAV (T4.6-11). Hand ownership to E0/02 if they adopt it | M | F0.6 | M2 |
