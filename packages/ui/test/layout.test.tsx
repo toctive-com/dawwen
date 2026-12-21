@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import {
   ListDetail,
@@ -49,11 +50,17 @@ test('the class and the place of the navigation follow the window', () => {
   screen.getByText('expanded sidebar');
 });
 
+/** Forgets its text when it goes away. */
+function Field({ label }: { label: string }) {
+  const [value, setValue] = useState('');
+  return <TextField label={label} value={value} onChangeText={setValue} />;
+}
+
 const section = (isChosen: boolean) => (
   <ListDetail
     isChosen={isChosen}
-    list={<TextField label="Search" />}
-    detail={<TextField label="Draft" />}
+    list={<Field label="Search" />}
+    detail={<Field label="Draft" />}
   />
 );
 

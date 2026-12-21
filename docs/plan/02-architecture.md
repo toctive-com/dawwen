@@ -133,7 +133,7 @@ draft or an in-progress recording. (3) Navigation placement, pane order and ever
 direction (D-007): in Arabic the list is on the right and the detail on the left. (4) The record button, capture
 quick actions and the lock-screen capture path (D-067) behave identically in every class. (5) Both iPad orientations
 and Android landscape are supported; `apps/mobile` declares `UIRequiresFullScreen` false and iPad multitasking
-support, and the Android manifest does not lock orientation (verify the Expo config keys, SPIKE-16). (6) Tablet
+support, and the Android manifest does not lock orientation (`docs/spikes/SPIKE-16.md`). (6) Tablet
 widgets, the watch and Wear OS companions are unchanged. Tests (06-quality owns the matrix): Maestro/Detox runs on an
 iPad simulator and an Android tablet emulator at both orientations for the capture, Inbox review, item edit and agent
 chat flows; Playwright runs web at one width per class; visual-regression snapshots per class and per direction

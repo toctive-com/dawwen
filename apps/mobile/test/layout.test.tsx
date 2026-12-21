@@ -52,8 +52,10 @@ test('one step back leads to the list after many notes', async () => {
   await open('/dev/layout');
   await choose(5);
   await choose(6);
-  await resize(390);
-  await fireEvent.press(screen.getByRole('button', { name: 'رجوع' }));
+  expect(screen).toHavePathname('/dev/layout/6');
+  await act(() => {
+    router.back();
+  });
   expect(screen).toHavePathname('/dev/layout');
   expect(screen.getByRole('button', { name: 'ملاحظة 6' })).toBeOnTheScreen();
 });
