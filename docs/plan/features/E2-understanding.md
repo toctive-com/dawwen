@@ -1249,10 +1249,11 @@ sees it.
    SQLite, and uploads **only** `actions.undo {group_id}` (or `capture.returnToReview`) through `client_commands`; it
    never uploads row operations or an inverse payload. When the server's rows sync down they replace the optimistic
    state; if the server's guard applied less than the client did, the partial-undo message is shown then.
-   Notification actions on iOS/Android execute `actions.undo` via `POST /v1/commands` from a headless task (verify
-   Expo notification action background execution — SPIKE-10); if not possible, the action opens the app directly into
+   Notification actions on iOS/Android execute `actions.undo` via `POST /v1/commands` from a headless task on
+   Android. On iOS Expo loses a press when the app is closed (SPIKE-10), so there the action opens the app directly into
    the undo confirmation. With app lock on (default, D-045) the Undo/Review actions are registered as requiring
-   device authentication (iOS `authenticationRequired`, Android lock-screen-hidden actions; verify in SPIKE-10), so a
+   device authentication on iOS (`isAuthenticationRequired`). Expo has no such option on Android (SPIKE-10), so there they
+   open the app and its lock, and a
    locked phone shows the confirmation text (D-043) but cannot change data without unlocking.
 7. **Undo window.** Available for 7 days from the UI (local log); older groups via the activity log's API paging,
    which calls `POST /v1/actions/:groupId/undo`.

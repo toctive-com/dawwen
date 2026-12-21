@@ -501,22 +501,23 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    with server push by reminder id (client drops the second). Local fallback is scheduled **only on devices that are
    delivery targets** for reminders (Behavior 6a); the dedupe-by-id rule works inside one device, and cross-device
    duplicates are prevented by the 6a clear rule, not by dedupe.
-5a. **Delivery reliability (on-time, per OS; verify each item in SPIKE-10).** "Always fire on time" is a measured
+5a. **Delivery reliability (on-time, per OS; measured on emulators in `docs/spikes/SPIKE-10.md`).** "Always fire on time" is a measured
    property, not an assumption. (a) **Interruption level.** Priority-1 reminders and reminders with
    `due_precision='exact'` are sent with iOS `interruption-level: time-sensitive` (needs the Time Sensitive
    Notifications entitlement; verify Expo support and App Store review) so they break through Focus and the silent
    switch; other reminders use `active`, silent capture confirmations stay `passive`. (b) **Android channels.**
    Reminders use a **high-importance** notification channel (heads-up, sound); nudges and confirmations use
    separate lower-importance channels, so the owner can mute those without muting reminders. (c) **Local fallback
-   alarms.** Local reminders use **exact alarms** when the permission is available (`SCHEDULE_EXACT_ALARM` or
-   `USE_EXACT_ALARM`; on Android 14 `SCHEDULE_EXACT_ALARM` is not granted by default to non-alarm apps and
-   `USE_EXACT_ALARM` is Play-policy-restricted: verify which one a reminders app may declare). Otherwise the app falls
-   back to inexact scheduling and shows a **one-time setup card on that device** — "allow exact alarms / exclude
+   alarms.** Local reminders use **exact alarms** when the permission is available (`SCHEDULE_EXACT_ALARM`, which
+   new installs do not have; Play allows `USE_EXACT_ALARM` only to apps such as alarm clocks and calendars and does not
+   name reminders, so we do not declare it). Otherwise the app falls
+   back to inexact scheduling, which is late by up to three quarters of the time ahead and at most about one hour (more in
+   Doze or battery saver), and shows a **one-time setup card on that device** — "allow exact alarms / exclude
    Dawwen from battery optimisation" — with a deep link to the OS screen; it is a device step in the F4.7 "الجهاز ده"
    setup (device-local, never synced). (d) **OEM battery killers** (Samsung, Xiaomi, Oppo are common in Egypt): the
    same card lists the vendor auto-start / "protected apps" screen when the vendor is detected (verify the intents per
    vendor); the server push stays the primary path and the local alarm the fallback, so a killed app still gets the
-   reminder from push. (e) **Measured, not assumed.** SPIKE-10 / `T4.3-20` measures, on both reference phones
+   reminder from push. (e) **Measured, not assumed.** SPIKE-10 / `T4.3-20` measured emulators; `T4.3-23` measures, on both reference phones
    (D-017), the delay of a local reminder and of a push reminder with the app swiped away, in Doze, and with battery
    saver on; the results set the card's wording and whether `T4.3-21` needs vendor-specific steps.
 6. **Delivery policy — owned by F4.3.** F4.3 owns the `packages/notify/policy` engine (one pure function
@@ -582,7 +583,9 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    (Mirror for other owners: 02 §7.1 "Delivery policy" and F3.7 Behavior 2a state the same target rule.)
 7. **Actions.** Push and local notifications carry actions: **خلصت / Done**, **أجّل / Snooze** (options: 10 min,
    1 hour, "بعد الصلاة الجاية", "بكرة الصبح" = next workday at `brief_time`), **افتح / Open**. Actions run `core`
-   commands locally (work offline, sync later). Snooze sets `reminders.status='snoozed'`, `snoozed_until`.
+   commands locally (work offline, sync later). On Android a headless task runs them with the app closed. On iOS Expo loses
+   the press then (SPIKE-10 rule 4), so a small Swift module of our own keeps it in a file and the app runs it at its next
+   start, before anything else. Snooze sets `reminders.status='snoozed'`, `snoozed_until`.
 8. **Inbox.** `notifications` (last 30 days synced) listed newest first, grouped by day, with read/dismiss, deep links,
    unread badge (app icon on iOS/Android, tray on desktop, tab title on web).
 9. **Channels.** Push (iOS/Android via Expo), local notifications, Web Push (web; M2), Tauri notifications fed from the
@@ -686,8 +689,8 @@ F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 ow
     the push has not arrived; the second is suppressed by reminder id), on iOS with `interruption-level: time-sensitive`
     and on Android in the high-importance channel; given exact-alarm permission is not granted on the Android phone,
     then the one-time "allow exact alarms / exclude from battery optimisation" card is shown on that device only
-    (manual-gated device run; the app-killed, Doze and battery-saver delays are recorded from the SPIKE-10 / `T4.3-20`
-    measurements).
+    (manual-gated device run: `docs/qa/checklists/F4.3-reminders.md`; the app-killed, Doze and battery-saver delays come from
+    `T4.3-23`).
 17. (M2) Done/Snooze notification actions work on web (where supported) without opening the app.
 18. (M5) Given the same notification fixture as AC 10, the policy decision is identical for the desktop channel (shared
     table suite).
@@ -727,7 +730,7 @@ D-078; WhatsApp-channel captures by D-076 (was O-E4-06).
 | T4.3-04 | Recurrence: migration for `items.series_id`/`original_start`/`original_date` + `item_occurrence_overrides` (merged, 02 §2.4 / §2.14.3); `core/time/recurrence.ts` `expand()` in user zone, weekend-aware presets, overrides (skip/move/split "this and following"), lazy materialization (one open task occurrence; event occurrence on first Dawwen data), "after completion" rules; DST fixtures (verify `rrule` tz behaviour) | L | T4.2-02 | M1 |
 | T4.3-05 | Worker: reminder → `scheduled_runs` → `notify.send`, singleton keys, grace window, "فاتك" inbox entries | M | T4.3-03, T0.6-02 | M1 |
 | T4.3-06 | `packages/notify/policy` engine (owner): `decide()` contract shared by all channels, reminder rules (quiet hours, urgent override, grouping at quiet-hours end), the single table-driven policy suite that F3.7/F5.6/F5.7/F8.2/F9.5 extend, CI check against send paths bypassing `decide`; Expo push categories Done/Snooze/Open | M | T4.3-05, T4.3-20 | M1 |
-| T4.3-07 | Mobile (iOS/Android): local notification scheduling for next 7 days (earliest 50) only on devices in the reminder's target set (Behavior 6a), dedupe by reminder id, offline action handlers via `core` commands | M | T4.3-03, T4.3-19 | M1 |
+| T4.3-07 | Mobile (iOS/Android): local notification scheduling for next 7 days (earliest 50) only on devices in the reminder's target set (Behavior 6a), dedupe by reminder id, offline action handlers via `core` commands with an id per notification and button (a press can arrive twice), and the Swift module that keeps a press on iOS (`docs/spikes/SPIKE-10.md` rules 3-6) | M | T4.3-03, T4.3-19 | M1 |
 | T4.3-08 | Due/reminder picker UI (quick chips بعد ساعة / بعد الضهر / بكرة الصبح / آخر الأسبوع / custom), recurrence picker with Egyptian presets — ar/en, RTL | M | T4.3-02, T4.3-04 | M1 |
 | T4.3-09 | Notification inbox screen + unread badges (iOS/Android icon, web tab title) | S | T4.3-01 | M1 |
 | T4.3-10 | Travel/zone-change prompt and reminder recompute | S | T4.3-03 | M2 |
@@ -736,9 +739,10 @@ D-078; WhatsApp-channel captures by D-076 (was O-E4-06).
 | T4.3-13 | Daily email digest (opt-in, via Resend, D-020) and WhatsApp-to-self reminder channel (template from the owner's business number, D-056; counted against the $10/month WhatsApp cap with push fallback, D-059) | S | T4.3-06, F9.5 | M4 |
 | T4.3-18 | Push content and volume (D-043, D-044, D-077, D-079): full-content payload builder + "Minimal content" setting; daily push budget (~12 per user-day; per-class split refined by F3.7 `T3.7-14` in M2) with reminder/ritual pushes reserved (D-077) and nudge-window rows (default 09:00–22:00 daily, editable; D-079) in the policy table suite; per-capture confirmation up to the class cap, then one batched "N more saved" notification updated in place or silent in-app (verify Android tag / iOS `apns-collapse-id` via Expo, SPIKE-10); no push for WhatsApp-channel captures (D-076); `capture_result` never-hold row with `silent` + `group(capconf:…)` under focus/quiet/post-adhan/brain-dump conditions and the ≤ 10 min delivery bound; AC 12–14 | S | T4.3-06 | M1 |
 | T4.3-19 | Delivery targets (Behavior 6a): `targets()` step in `packages/notify/policy` (capturing device for `capture_result`, paired phone for watch captures, most recent phone for device-less captures; every active device for other kinds, D-078; no push for WhatsApp-channel captures, D-076), active-device rule, one `notification_deliveries` row per device with `device_id`, cross-device clear (silent data push `{type:'clear'}` + clear-on-sync of read/dismissed ids and cancelled local fallbacks; verify Expo background/data messages, SPIKE-10), per-user-day counting; target rows in the policy table suite; two-device E2E on the reference phones (AC 15) | M | T4.3-06, T4.3-22 | M1 |
-| T4.3-20 | Run SPIKE-10 (push / notification matrix: collapse ids, thread ids, action buttons, per-OS limits). Covers Android, local iOS notifications and web; the iOS leg over APNs needs the paid account and is `T4.3-22`. Result in `docs/spikes/SPIKE-10.md` | S | T0.1-04 | M0 |
-| T4.3-21 | Reminder delivery reliability (Behavior 5a): iOS `time-sensitive` level for priority-1/`exact` reminders (entitlement; verify Expo/App Review), Android high-importance reminder channel separate from nudge/confirmation channels, exact-alarm local fallbacks with permission detection, the one-time exact-alarm / battery-optimisation / OEM auto-start setup card (device-local; registered as an F4.7 device setup step, `T4.7-10`), delay logging for the manual-gated device run; AC 16. The measurement itself is `T4.3-20` (SPIKE-10, to be extended in 04-features to cover on-time delivery: local and push delay with the app killed, in Doze and with battery saver on, on both reference phones) | M | T4.3-07, T4.3-19, T4.3-22 | M1 |
+| T4.3-20 | Run SPIKE-10 (notification matrix: replacing, thread ids, action buttons, delays, per-OS limits). Covers local notifications on an Android emulator and an iOS simulator, and the web; pushes and real phones are `T4.3-22` (iOS) and `T4.3-23` (Android). Result in `docs/spikes/SPIKE-10.md` | S | T0.1-04 | M0 |
+| T4.3-21 | Reminder delivery reliability (Behavior 5a): iOS `time-sensitive` level for priority-1/`exact` reminders (entitlement; verify Expo/App Review), Android high-importance reminder channel separate from nudge/confirmation channels, exact-alarm local fallbacks with permission detection, the one-time exact-alarm / battery-optimisation / OEM auto-start setup card (device-local; registered as an F4.7 device setup step, `T4.7-10`), delay logging for the manual-gated device run; AC 16. The measurement itself is `T4.3-20` on emulators and `T4.3-23` on real phones | M | T4.3-07, T4.3-19, T4.3-22, T4.3-23 | M1 |
 | T4.3-22 | SPIKE-10, iOS remote-push leg: remote push, collapse ids and thread ids over APNs on the reference iPhone (needs the Push Notifications capability of the paid account, so it cannot run in M0); adds its result to `docs/spikes/SPIKE-10.md` | S | T0.7-07, T4.3-20 | M1 |
+| T4.3-23 | SPIKE-10, Android push leg and real phones: pushes over Firebase (needs a Firebase project of Toctive and its key for Expo), `tag`, silent `{type:'clear'}` messages, and the delay of local and push reminders with the app swiped away, in Doze and with battery saver on, on both reference phones (iOS pushes with `T4.3-22`); adds its result to `docs/spikes/SPIKE-10.md` | S | T4.3-20 | M1 |
 | T4.3-14 | Tests: unit (overdue, formatDue snapshots, RRULE/DST, policy), integration (exactly-once under restart, grace, recompute), E2E reminder → action on iOS/Android/web | M | T4.3-07, T4.3-08 | M1 |
 | T4.3-15 | Docs: help "Deadlines & reminders" (ar/en) with Egyptian phrase examples; ops note on scheduler grace and DST | S | T4.3-14 | M1 |
 | T4.3-16 | Outbound HTTP guard `packages/integrations/http` `safeFetch` implementing 02 §9 "Outbound HTTP policy" (https only; DNS resolve + pin; reject private/loopback/link-local/CGNAT/ULA/metadata ranges and Compose service names; re-check each redirect hop, ≤ 3 redirects; connect/total timeouts; response size cap; no ambient proxy/credential leakage) + unit table of blocked targets; first consumers Web Push (T4.3-11) and CalDAV (T4.6-11). Hand ownership to E0/02 if they adopt it | M | F0.6 | M2 |
