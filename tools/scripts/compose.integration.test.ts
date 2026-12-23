@@ -124,6 +124,7 @@ test('the files use exactly the variables of tools/scripts/compose-env.ts, with 
   }
 });
 
+// Importing the env modules of the apps takes several seconds on a busy runner, hence the longer timeout.
 test('api and worker get every variable their schema requires, and no other', async () => {
   for (const service of ['api', 'worker']) {
     // Read like `pnpm env:example` does: tools may not import an app.
@@ -140,7 +141,7 @@ test('api and worker get every variable their schema requires, and no other', as
       service,
     ).toEqual([]);
   }
-});
+}, 30_000);
 
 describe.each([
   ['production', prod],

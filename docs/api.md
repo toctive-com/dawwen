@@ -132,6 +132,37 @@ A refresh token is found before its tenant is known only through the database fu
 | `WEB_ORIGIN` | Origin of the web app, for the cookie. |
 | `AUTH_HASH_KEY` | Secret. Base64 key of the hashes of emails and IP addresses in `security_events`. |
 
+## Browsers
+
+The web app and the desktop app call the API from another origin (`apps/api/src/cors.ts`, 02-architecture §4.1):
+
+| Origin | Allowed | Cookies |
+| --- | --- | --- |
+| `WEB_ORIGIN` | yes | yes: the refresh cookie |
+| `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost` (desktop) | yes | no |
+| any other | no CORS header, so the browser refuses the answer | — |
+
+Phones send no `Origin` and are not affected.
+
+## Sign-in in the apps
+
+`apps/mobile/src/auth` holds the session of a device for the phone, web and desktop apps:
+
+- `SessionManager` (`session.ts`) signs in with the code or the link, keeps the access token in memory and refreshes it
+  10 minutes at a time, one refresh at a time (in a browser also across tabs). Screens use `useSession()` and
+  `useSessionManager()`.
+- Where the refresh token is kept, per platform (`token-store*.ts`): the Keychain or Keystore through `expo-secure-store` on
+  phones (readable after the first unlock, never copied to another device), and nothing on the web, where it is the
+  `HttpOnly` cookie of the API; the browser keeps only the ids. The desktop app sends the refresh token in the body, like a
+  phone, and keeps it in the keychain of the system (`keychain-store.ts`, see [desktop.md](desktop.md)).
+- **The device stays signed in without a network.** A refresh without an answer, a server error or a limit change
+  nothing: the app keeps working and tries again when it is back or every 30 seconds. `E_UNAUTHENTICATED` and
+  `E_SESSION_REVOKED` with `"wipe": false` show the sign-in page with "your files are saved" and delete nothing. Only
+  `"wipe": true` from the server calls `onWipe` (T0.4-09). The device id stays after a sign-out, so the device keeps its row.
+- Give errors of other routes to `handleError()`: a revoked session there ends it the same way.
+- `/sign-in` asks for the email, then the code; `/auth/verify#t=…` is the page of the emailed link. Opening it sends
+  nothing; the tap signs in. In a browser the token then leaves the address bar.
+
 ## Probe credential
 
 CI's smoke test, the rollback drill and the latency probe call the API as a synthetic tenant
