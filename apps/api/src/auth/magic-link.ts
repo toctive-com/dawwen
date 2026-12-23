@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Email sign-in (F0.4 "Magic link and code rules"): one row holds a link and its 6-digit code, valid once for 15 minutes.
-import { SYSTEM_TENANT_ID } from '@dawwen/core';
+import { type localeSchema, SYSTEM_TENANT_ID } from '@dawwen/core';
 import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
-import type { Mail } from '@dawwen/notify';
+import { createWriter, type Mail } from '@dawwen/notify';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { z } from 'zod';
 import { ApiError } from '../problem/api-error.js';
+import {
+  type Account,
+  acceptsInvite,
+  createAccount,
+  DEFAULT_TIMEZONE,
+  type SignupMode,
+} from './accounts.js';
 import { type OwnerAlerts, signInMail, writerFor } from './alerts.js';
 import { recordEvent } from './audit.js';
 import { SlidingWindowLimiter } from './limiter.js';
@@ -27,9 +35,12 @@ const DAY = 24 * HOUR;
 const verifications = schema.auth_verifications;
 const users = schema.users;
 
-interface Account {
-  tenantId: string;
-  userId: string;
+/** What a request may add for an email without an account, when the sign-up mode lets it in. */
+export interface SignupInput {
+  /** From `admin:invite`, for `DAWWEN_SIGNUP_MODE=invite`. */
+  invite?: string | undefined;
+  /** The language of the mail. The account takes the language of the device that signs in. */
+  locale?: z.infer<typeof localeSchema> | undefined;
 }
 
 export type VerifyInput = {
@@ -56,20 +67,25 @@ export class MagicLinkService {
     private readonly clock: () => Date,
     /** The landing page of the link is on the web app. */
     private readonly webOrigin: string,
+    private readonly signup: SignupMode = 'closed',
   ) {}
 
   /**
-   * Sends a link and a code to a known address. The answer is the same for an unknown one, which gets no mail (AC 5).
-   * Returns the nonce that binds the code to this browser or device.
+   * Sends a link and a code to a known address, or to a new one that the sign-up mode lets in. The answer is the same
+   * for every other address, which gets no mail (AC 5). Returns the nonce that binds the code to this browser or device.
    */
-  async request(email: string, requester: Requester): Promise<{ nonce: string }> {
+  async request(
+    email: string,
+    requester: Requester,
+    { invite, locale = 'ar' }: SignupInput = {},
+  ): Promise<{ nonce: string }> {
     const now = this.clock();
     this.limit(this.perIp, `ip:${requester.ip}`, now);
     this.limit(this.perEmail, this.hasher.email(email), now);
     const nonce = newSecret();
     const accounts = await this.accountsOf(email);
     const [first] = accounts;
-    if (!first) return { nonce };
+    if (!first && !this.mayJoin(email, invite, now)) return { nonce };
 
     const token = newSecret();
     const code = newCode();
@@ -102,10 +118,17 @@ export class MagicLinkService {
     });
 
     const url = `${this.webOrigin}/auth/verify#t=${token}`;
-    const mail = await this.db.withTenant({ tenantId: first.tenantId }, async (tx) => {
-      const reader = await writerFor(tx, first.userId);
-      return reader && signInMail(reader.writer, reader.email, code, url);
-    });
+    const mail = first
+      ? await this.db.withTenant({ tenantId: first.tenantId }, async (tx) => {
+          const reader = await writerFor(tx, first.userId);
+          return reader && signInMail(reader.writer, reader.email, code, url);
+        })
+      : signInMail(
+          createWriter({ locale, numerals: 'latn', gender: null, timeZone: DEFAULT_TIMEZONE }),
+          email,
+          code,
+          url,
+        );
     const alerts = burst
       ? await this.raise(accounts, requester, 'rate_limit.exceeded', 'request_burst', {
           limit: 'magic_link_requests',
@@ -142,6 +165,7 @@ export class MagicLinkService {
     if (!found) throw new ApiError('E_UNAUTHENTICATED');
     const accounts = await this.accountsOf(found.email);
     const account = this.choose(accounts, found.tenantId, tenantId);
+    const joining = account === undefined;
 
     const consumed = await this.db.withTenant({ tenantId: found.tenantId }, async (tx) => {
       const now = this.clock();
@@ -172,23 +196,47 @@ export class MagicLinkService {
     });
     if (!consumed) throw new ApiError('E_UNAUTHENTICATED');
 
-    const { tokens, mail } = await this.db.withTenant(
-      { tenantId: account.tenantId },
-      async (tx) => ({
-        tokens: await this.sessions.start(
-          tx,
-          { ...account, device, method: 'magic_link' },
-          requester,
-        ),
-        // Opened elsewhere it works, and the address hears of it ("was this you?").
-        mail:
-          nonce === undefined
-            ? await this.alerts.prepare(tx, account.userId, 'other_device')
-            : undefined,
-      }),
+    const { tokens, mail } = await this.signIn(
+      account,
+      found.email,
+      device,
+      'magic_link',
+      requester,
+      // Opened elsewhere it works, and the address hears of it ("was this you?"). A new account has nothing to lose.
+      (tx, userId) =>
+        nonce === undefined && !joining
+          ? this.alerts.prepare(tx, userId, 'other_device')
+          : Promise.resolve(undefined),
     );
     await this.alerts.send(mail);
     return tokens;
+  }
+
+  /**
+   * Starts the session, in a new tenant when the address has no account yet. The account and its session are made in
+   * one transaction, so a failed sign-in leaves no tenant behind.
+   */
+  private async signIn(
+    account: Account | undefined,
+    email: string,
+    device: DeviceInput,
+    method: 'magic_link' | 'email_code',
+    requester: Requester,
+    notice: (tx: Transaction, userId: string) => Promise<Mail | undefined> = () =>
+      Promise.resolve(undefined),
+  ): Promise<{ tokens: SessionTokens; mail: Mail | undefined }> {
+    const tenantId = account?.tenantId ?? newId();
+    return this.db.withTenant({ tenantId }, async (tx) => {
+      const owner =
+        account ??
+        (await createAccount(tx, tenantId, {
+          email,
+          locale: device.locale,
+          timezone: DEFAULT_TIMEZONE,
+        }));
+      const tokens = await this.sessions.start(tx, { ...owner, device, method }, requester);
+      return { tokens, mail: await notice(tx, owner.userId) };
+    });
   }
 
   private async verifyCode(
@@ -196,7 +244,8 @@ export class MagicLinkService {
     requester: Requester,
   ): Promise<SessionTokens> {
     const accounts = await this.accountsOf(email);
-    if (accounts.length === 0) throw new ApiError('E_UNAUTHENTICATED');
+    // Without an account, a code can only finish a sign-up that the request let in (it then made a row).
+    if (accounts.length === 0 && this.signup === 'closed') throw new ApiError('E_UNAUTHENTICATED');
     const rowTenant = this.rowTenant(accounts);
     const account = this.choose(accounts, rowTenant, tenantId);
 
@@ -219,9 +268,8 @@ export class MagicLinkService {
       }
       throw new ApiError('E_UNAUTHENTICATED');
     }
-    return this.db.withTenant({ tenantId: account.tenantId }, (tx) =>
-      this.sessions.start(tx, { ...account, device, method: 'email_code' }, requester),
-    );
+    const { tokens } = await this.signIn(account, email, device, 'email_code', requester);
+    return tokens;
   }
 
   /**
@@ -241,7 +289,7 @@ export class MagicLinkService {
       code: string;
       nonce: string | undefined;
       rowTenant: string;
-      account: Account;
+      account: Account | undefined;
     },
     requester: Requester,
   ): Promise<CodeCheck> {
@@ -318,7 +366,7 @@ export class MagicLinkService {
   private fail(
     tx: Transaction,
     tenantId: string,
-    account: Account,
+    account: Account | undefined,
     email: string,
     requester: Requester,
     reason: string,
@@ -327,7 +375,7 @@ export class MagicLinkService {
     return recordEvent(tx, tenantId, this.clock(), {
       kind: 'auth.magic_link_verify_failed',
       outcome,
-      ...(tenantId === account.tenantId && { userId: account.userId }),
+      ...(account && tenantId === account.tenantId && { userId: account.userId }),
       ipHash: this.hasher.ip(requester.ip),
       userAgent: requester.userAgent,
       detail: { reason, email: this.hasher.email(email) },
@@ -377,8 +425,18 @@ export class MagicLinkService {
     return accounts.length === 1 && only ? only.tenantId : SYSTEM_TENANT_ID;
   }
 
-  /** The account to sign in. With several tenants for one email, the request names the tenant. */
-  private choose(accounts: Account[], rowTenant: string, tenantId: string | undefined): Account {
+  /**
+   * The account to sign in. With several tenants for one email, the request names the tenant. Undefined: a sign-up,
+   * which only a row of the system tenant for an address without an account can be, while the mode allows it.
+   */
+  private choose(
+    accounts: Account[],
+    rowTenant: string,
+    tenantId: string | undefined,
+  ): Account | undefined {
+    if (accounts.length === 0 && rowTenant === SYSTEM_TENANT_ID && this.signup !== 'closed') {
+      return undefined;
+    }
     const wanted = rowTenant === SYSTEM_TENANT_ID ? tenantId : rowTenant;
     const account = accounts.find((candidate) => candidate.tenantId === wanted);
     if (account) return account;
@@ -386,6 +444,12 @@ export class MagicLinkService {
       throw new ApiError('E_INVALID_REQUEST', { fields: ['tenant_id'] });
     }
     throw new ApiError('E_UNAUTHENTICATED');
+  }
+
+  /** May an address without an account get a link that creates one? */
+  private mayJoin(email: string, invite: string | undefined, now: Date): boolean {
+    if (this.signup === 'open') return true;
+    return this.signup === 'invite' && acceptsInvite(this.hasher, email, invite, now);
   }
 
   private ofEmail(email: string) {

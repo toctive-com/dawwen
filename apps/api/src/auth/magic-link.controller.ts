@@ -29,15 +29,15 @@ export class MagicLinkController {
     operationId: 'requestMagicLink',
     summary: 'Email a sign-in link and code',
     description:
-      'The answer is the same whether or not the email has an account; an unknown one gets no mail. Limits: 5 an hour per email, 20 an hour per address.',
+      'The answer is the same whether or not the email has an account; an unknown one gets no mail unless the sign-up mode lets it in. Limits: 5 an hour per email, 20 an hour per address.',
   })
   @ZodResponse({ status: 202, type: MagicLinkSentDto })
   async request(
-    @Body() { email }: MagicLinkRequestDto,
+    @Body() { email, invite, locale }: MagicLinkRequestDto,
     @Req() request: HttpRequest,
     @Res({ passthrough: true }) reply: HttpReply,
   ) {
-    const { nonce } = await this.links.request(email, requesterOf(request));
+    const { nonce } = await this.links.request(email, requesterOf(request), { invite, locale });
     if (!isWebClient(request)) return { nonce };
     setCookie(reply, NONCE_COOKIE, nonce, LINK_MINUTES * 60);
     return {};

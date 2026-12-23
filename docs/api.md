@@ -87,6 +87,21 @@ Limits: 5 requests an hour per email (the 5th emails the owner and writes `rate_
 address, 10 verifications a minute per address; then `429 E_RATE_LIMITED` with `Retry-After`. Failed codes are counted
 in the database; the other limits are kept in memory, so a restart resets them.
 
+### Sign-up
+
+`DAWWEN_SIGNUP_MODE` decides what happens to an email without an account. The answer is the same in every mode, so it
+never tells whether an address has an account.
+
+| Mode | An unknown email |
+| --- | --- |
+| `closed` (default, and the only value production accepts) | Gets no mail and no row. The owner's account comes from `pnpm dawwen admin:bootstrap`. |
+| `invite` | Gets a link only with `"invite"` from `admin:invite` for that same email, valid 14 days at most. |
+| `open` | Gets a link. |
+
+The request may add `"locale"` (`ar` by default) for the language of that mail. The link or code then creates a tenant,
+its owner and the owner's settings, in the transaction of the first session; the user's language is the device's. The
+row of such a request belongs to the system tenant, and a sign-up stops working at once when the mode is closed again.
+
 ## Sessions
 
 A sign-in answers with a `Session`: an access token (10 minutes), the device id and a refresh token. Send the device id

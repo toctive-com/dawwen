@@ -9,6 +9,7 @@ import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { createApp } from '../../app.js';
+import type { AuthOptions } from '../auth.options.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../keys.js';
 
 export const WEB_ORIGIN = 'https://dawwen.example.com';
@@ -26,10 +27,14 @@ export interface AuthStack {
   keys: TokenKeys;
   /** Runs `work` as the sign-in role in one tenant, like the API does. */
   db: AuthDatabase;
+  /** The key of the hashes and invites of `app`. */
+  hashKey: Uint8Array;
+  /** Another app on the same database, clock, mailer and keys, such as with another sign-up mode. Closed with the stack. */
+  appWith(options: Partial<AuthOptions>): Promise<NestFastifyApplication>;
   close(): Promise<void>;
 }
 
-export async function startAuthStack(): Promise<AuthStack> {
+export async function startAuthStack(options: Partial<AuthOptions> = {}): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, authUrl } = await postgres.createDatabase();
   await migrate(ownerUrl);
@@ -42,16 +47,24 @@ export async function startAuthStack(): Promise<AuthStack> {
   const mailer = createMemoryMailer();
   const keys = await createTokenKeys(await generateSigningKeys());
   const db = createAuthDatabase(authUrl, { max: 4, onError: () => undefined });
-  const app = await createApp(undefined, {
+  const hashKey = options.hashKey ?? randomBytes(32);
+  const base: AuthOptions = {
     keys,
     mailer,
     clock: () => clock.now(),
     db,
     webOrigin: WEB_ORIGIN,
-    hashKey: randomBytes(32),
-  });
-  await app.init();
-  await app.getHttpAdapter().getInstance().ready();
+    hashKey,
+    ...options,
+  };
+  const others: NestFastifyApplication[] = [];
+  const start = async (extra: Partial<AuthOptions>) => {
+    const app = await createApp(undefined, { ...base, ...extra });
+    await app.init();
+    await app.getHttpAdapter().getInstance().ready();
+    return app;
+  };
+  const app = await start({});
   return {
     app,
     owner,
@@ -59,7 +72,18 @@ export async function startAuthStack(): Promise<AuthStack> {
     mailer,
     keys,
     db,
+    hashKey,
+    async appWith(extra) {
+      // Its own pool, so that closing it leaves the stack's database open.
+      const other = await start({
+        db: createAuthDatabase(authUrl, { max: 2, onError: () => undefined }),
+        ...extra,
+      });
+      others.push(other);
+      return other;
+    },
     async close() {
+      for (const other of others) await other.close();
       await app.close();
       await owner.$client.end();
       await postgres.stop();

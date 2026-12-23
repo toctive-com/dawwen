@@ -27,11 +27,20 @@ import { SessionService } from './sessions.js';
 /** Sign-in, sessions and tokens (02-architecture §4.2). Our own module: SPIKE-03 rejected Better Auth. */
 @Module({})
 export class AuthModule {
-  static forRoot({ keys, mailer, clock, db, webOrigin, hashKey, log }: AuthOptions): DynamicModule {
+  static forRoot({
+    keys,
+    mailer,
+    clock,
+    db,
+    webOrigin,
+    hashKey,
+    signupMode,
+    log,
+  }: AuthOptions): DynamicModule {
     const hasher = createHasher(hashKey);
     const alerts = new OwnerAlerts(mailer, log);
     const sessions = new SessionService(db, keys, clock, hasher, alerts);
-    const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin);
+    const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin, signupMode);
     return {
       module: AuthModule,
       controllers: [JwksController, SessionController, MagicLinkController],
