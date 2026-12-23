@@ -171,6 +171,8 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
 - **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
+  PowerSync then cannot read the keys of the API, which it expects on port 8080 (`PS_JWKS_URI` in
+  `infra/compose/compose.dev.yml`), so devices cannot sync.
 - **PowerSync does not become healthy after an update:** your database was created before the Postgres image of
   `infra/postgres/image`, which makes PowerSync's storage database. Run `pnpm dev:reset`, then `pnpm dev`. This deletes the local data, which is only the sample data.
 - **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
@@ -183,11 +185,14 @@ Postgres comes from the same Compose file as production, `infra/compose/docker-c
 Postgres, PowerSync and Garage there; the API, the worker and the app run from the source. `pnpm dev:compose` gives
 PowerSync the settings of `infra/powersync/` in your checkout, so restart it after `pnpm sync:config`:
 `pnpm dev:services powersync`. PowerSync reads the keys that sign the tokens of devices from the API on this computer.
+The nightly `compact` of PowerSync does not run in development; `pnpm dev:services powersync-compact` starts it like
+on the server.
 The whole stack, with the images of a commit, is described in [the server stack](infra.md#run-the-whole-stack-locally).
 
 ## Not there yet
 
 - People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
 - The object store runs but has no layout, bucket or key yet (T0.6-05).
-- The API does not serve the keys for PowerSync yet, so devices cannot sync (T0.4).
+- The API serves the keys for PowerSync, but not yet the token that devices sync with (`GET /v1/sync/token`, T0.5-06 and
+  T0.5-07), so devices cannot sync.
 - The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync.
