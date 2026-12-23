@@ -73,6 +73,7 @@ const SYNCED = syncedTables().map(({ name }) => name);
 /** Functions that find the tenant of a key before any tenant scope exists (§2.1.1), with the roles that may call them. */
 const ROUTING_LOOKUPS: Record<string, string> = {
   'resolve_refresh(bytea)': '{dawwen_auth}',
+  'resolve_capture_credential(bytea)': '{dawwen_auth}',
 };
 
 const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing', '${REPLICATION_ROLE}')`;

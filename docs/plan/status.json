@@ -212,6 +212,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.4-16": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR (stacked on T0.4-07): the credential, its database guard, issue and rotation by `pnpm dawwen admin:probe-credential`, the allow-list gate on every route and the security events are built and tested. Open: storing it as a GitHub `staging`/`production` environment secret and in Coolify (deployment, skipped for now by the owner); the other routes of the allow-list (sync token, captures, agent turn) add `@AllowProbe()` when they are built; it joins the cross-tenant fuzz suite when T0.4-11 builds it."
+    },
     "T0.5-02": {
       "status": "done",
       "updated": "2026-12-20"

@@ -130,6 +130,22 @@ A refresh token is found before its tenant is known only through the database fu
 | `WEB_ORIGIN` | Origin of the web app, for the cookie. |
 | `AUTH_HASH_KEY` | Secret. Base64 key of the hashes of emails and IP addresses in `security_events`. |
 
+## Probe credential
+
+CI's smoke test, the rollback drill and the latency probe call the API as a synthetic tenant
+([06-quality](plan/06-quality.md) §2.7.1), never with a test login or a static key. `pnpm dawwen admin:probe-credential
+--tenant <id>` issues the credential of a synthetic tenant, or rotates it, and prints it once: `dwp_` and 43 characters.
+Store it only as a secret of the GitHub environment and in Coolify. The database keeps its SHA-256 on a `devices` row with
+`scope='probe'`, which it refuses in a tenant that is not synthetic.
+
+- Send it as `Authorization: Bearer dwp_…`. It works only on routes marked `@AllowProbe()`: health now, and sync-token
+  issuance, capture create, upload and status, and the agent turn when they exist. Any other route answers
+  `403 E_FORBIDDEN`.
+- It lives 90 days. After a rotation the old one works 24 more hours, then `401 E_UNAUTHENTICATED`.
+- Every refusal writes `device.probe_credential_rejected` with the reason and the route. Issue and rotation write their
+  own events; uses are counted in the metric `dawwen.auth.probe_uses`.
+- The credential is found before its tenant through `resolve_capture_credential`, which only `dawwen_auth` may call.
+
 ## Mail
 
 `packages/notify` sends mail through a `Mailer`. With `RESEND_API_KEY` set it uses Resend ([D-020](plan/00-decisions.md));
