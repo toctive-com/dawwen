@@ -37,6 +37,16 @@ test('GET /healthz answers without the version prefix', async () => {
   expect((await app.inject({ method: 'GET', url: '/v1/healthz' })).statusCode).toBe(404);
 });
 
+test('GET /.well-known/jwks.json serves the public keys without the version prefix', async () => {
+  const response = await app.inject({ method: 'GET', url: '/.well-known/jwks.json' });
+  expect(response.statusCode).toBe(200);
+  expect(response.headers['cache-control']).toBe('public, max-age=300');
+  const { keys } = response.json<{ keys: Record<string, string>[] }>();
+  expect(keys).toHaveLength(1);
+  expect(keys[0]).toMatchObject({ kty: 'RSA', alg: 'RS256', use: 'sig' });
+  expect(keys[0]).not.toHaveProperty('d');
+});
+
 test('the OpenAPI 3.1 document is generated from the zod DTOs', () => {
   const document = createOpenApiDocument(app);
   expect(document.openapi).toBe('3.1.0');

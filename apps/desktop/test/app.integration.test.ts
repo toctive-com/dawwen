@@ -27,8 +27,9 @@ const address = () => open().browser.execute(() => window.location.href);
 
 test('the window opens in Arabic, from right to left, with our font and layout', async () => {
   const { browser } = open();
+  // A new installation has no session, so the app asks to sign in first.
   const heading = browser.$('[role="heading"]');
-  expect(await heading.getText()).toBe('دوّن');
+  expect(await heading.getText()).toBe('تسجيل الدخول');
   const found = await browser.execute(async () => {
     await document.fonts.ready;
     const title = document.querySelector('[role="heading"]');
@@ -66,8 +67,8 @@ test('the language changes while the window is open, and stays after a new start
       localStorage.setItem('dawwen.locale', newValue);
       window.dispatchEvent(new StorageEvent('storage', { key: 'dawwen.locale', newValue }));
     }, locale);
-  const arabic = { dir: 'rtl', lang: 'ar', title: 'دوّن', direction: 'rtl' };
-  const english = { dir: 'ltr', lang: 'en', title: 'Dawwen', direction: 'ltr' };
+  const arabic = { dir: 'rtl', lang: 'ar', title: 'تسجيل الدخول', direction: 'rtl' };
+  const english = { dir: 'ltr', lang: 'en', title: 'Sign in', direction: 'ltr' };
   try {
     expect(await look()).toEqual(arabic);
     await choose('en');
@@ -155,4 +156,37 @@ test('the rules of csp.json are in force', async () => {
       }),
   );
   expect(blocked).toBe('connect-src');
+});
+
+test('the web view reaches only the entries of the app in the keychain of the system', async () => {
+  const found = await open().browser.execute(async () => {
+    const { invoke } = (
+      window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (command: string, args: object) => Promise<unknown> };
+      }
+    ).__TAURI_INTERNALS__;
+    const attempt = (command: string, args: object) =>
+      invoke(command, args).then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error: String(error) }),
+      );
+    const other = await attempt('keychain_read', { name: 'other' });
+    // A computer with the app installed has a real id here: it is put back afterwards.
+    const before = await attempt('keychain_read', { name: 'device' });
+    const written = await attempt('keychain_write', { name: 'device', value: 'e2e' });
+    const after = await attempt('keychain_read', { name: 'device' });
+    const kept = 'value' in before && typeof before.value === 'string' ? before.value : undefined;
+    await (kept === undefined
+      ? attempt('keychain_delete', { name: 'device' })
+      : attempt('keychain_write', { name: 'device', value: kept }));
+    return { other, written, after };
+  });
+  expect(found.other).toEqual({ error: 'unknown entry' });
+  if ('error' in found.written) {
+    // Linux without a Secret Service, as on CI: the app keeps the session in memory instead (docs/desktop.md).
+    expect(process.platform).toBe('linux');
+    expect(found.written.error).toBe('unavailable');
+  } else {
+    expect(found.after).toEqual({ value: 'e2e' });
+  }
 });

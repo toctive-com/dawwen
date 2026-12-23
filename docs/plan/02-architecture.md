@@ -1898,7 +1898,11 @@ its environment. (The JWT signing key is held by `api` only, never by the `worke
    `Content-Security-Policy: sandbox`, and a `Content-Type` from the server-side allow-list, forced by signed
    `response-*` overrides (§3.5) plus a store or proxy header rule where available (verify, SPIKE-07). The only inline
    types are sandbox re-encoded images and normalized audio, with fixed types and `nosniff`.
-7. **Network egress.** Compose can enforce two things by construction and cannot filter by hostname: (a) `sandbox` and `sandbox-long` have
+7. **Network egress.** **SPIKE-15 result (2026-12-23): on Coolify, (b) below does not hold.** Coolify connects every
+   service, including one without a domain, to the stack network, which has a route out, so an `internal: true`
+   network alone does not stop egress. `network_mode: none` (a) is unaffected. Egress control for `worker` therefore
+   relies on the host-firewall layer (DOCKER-USER rules), which is required, not optional; T0.6-17 checks it with a
+   container that must fail to reach the internet. Compose can enforce two things by construction and cannot filter by hostname: (a) `sandbox` and `sandbox-long` have
    `network_mode: none`; (b) `worker`, `otel-collector` and the ops stack have no domain, so they sit only on
    an `internal: true` backend network and the sole container that can reach the internet from there is `egress-proxy`
    (attached to both networks): `worker` therefore reaches OpenRouter, the speech vendors, Resend, Meta, Google/Microsoft,
@@ -2067,8 +2071,11 @@ deletion and export. Presigned URLs are scoped to a single key, ≤ 15 min; GET 
 - **Coolify API credentials are secrets** (D-009): one API token per environment, stored only as GitHub
   **environment** secrets (`staging`, `production`, the latter with required reviewers), never in the repo, plan
   docs, workflow files or logs. **Token isolation is a SPIKE-15 pass criterion** (also 06-quality §6.1 and `T0.6-15`):
-  Coolify API tokens are, as far as known, team-scoped with read/write/deploy abilities rather than per-resource
-  **(verify)**. The `staging` environment auto-deploys on every push to `main` with no reviewers; if its token can
+  **SPIKE-15 (2026-12-23): Coolify 4.7 tokens can be limited to chosen projects, environments or resources.** A
+  token limited to one project got 404 on every other project's resources and 403 on servers, keys, teams and project
+  creation, so each environment gets a token limited to its own project, with read, write and deploy, and without
+  `read:sensitive` or `root`. Step (1) of the ladder below applies; the deploy leg is checked against a dummy
+  out-of-scope resource in CI. The `staging` environment auto-deploys on every push to `main` with no reviewers; if its token can
   reach the production project it can read or overwrite prod env vars (`DAWWEN_MASTER_KEY`, B2 keys,
   `BRIDGE_SHARED_SECRET`), redeploy prod or the owner's other apps and so bypass the `production` reviewers, and a
   token that can read secrets makes a leaked staging token a full compromise of the Coolify server. **Pass:** the

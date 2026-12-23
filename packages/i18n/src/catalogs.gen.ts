@@ -6,6 +6,25 @@ export interface Messages {
   "app.close": undefined;
   "app.language_later": undefined;
   "app.name": undefined;
+  "auth.burst_body": undefined;
+  "auth.burst_subject": undefined;
+  "auth.change_body": undefined;
+  "auth.change_subject": undefined;
+  "auth.link_action": undefined;
+  "auth.link_code": { "code": string };
+  "auth.link_how": undefined;
+  "auth.link_ignore": undefined;
+  "auth.link_subject": undefined;
+  "auth.locked_body": undefined;
+  "auth.locked_subject": undefined;
+  "auth.other_device_body": undefined;
+  "auth.other_device_subject": undefined;
+  "auth.reuse_body": undefined;
+  "auth.reuse_subject": undefined;
+  "auth.step_up_code": { "code": string };
+  "auth.step_up_how": undefined;
+  "auth.step_up_ignore": undefined;
+  "auth.step_up_subject": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -41,6 +60,29 @@ export interface Messages {
   "format.today": undefined;
   "format.tomorrow": undefined;
   "format.yesterday": undefined;
+  "sign_in.again": undefined;
+  "sign_in.code": undefined;
+  "sign_in.code_hint": undefined;
+  "sign_in.code_invalid": undefined;
+  "sign_in.code_wrong": undefined;
+  "sign_in.email": undefined;
+  "sign_in.email_invalid": undefined;
+  "sign_in.intro": undefined;
+  "sign_in.link_body": undefined;
+  "sign_in.link_missing": undefined;
+  "sign_in.link_title": undefined;
+  "sign_in.link_used": undefined;
+  "sign_in.other_email": undefined;
+  "sign_in.removed": undefined;
+  "sign_in.resend": undefined;
+  "sign_in.resent": undefined;
+  "sign_in.send": undefined;
+  "sign_in.sent_body": { "email": string };
+  "sign_in.sent_title": undefined;
+  "sign_in.sign_out": undefined;
+  "sign_in.submit": undefined;
+  "sign_in.title": undefined;
+  "sign_in.to_sign_in": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -48,6 +90,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "اقفل",
     "app.language_later": "هيتطبّق بعد ما التسجيل يخلص",
     "app.name": "دوّن",
+    "auth.burst_body": "طُلب رابط دخول لهذا الحساب 5 مرات خلال ساعة. إذا لم تكن الطلبات معروفة، يمكن تجاهل رسائلها: لا يمكن الدخول بدون الرابط أو الكود.",
+    "auth.burst_subject": "طلبات دخول كثيرة لهذا الحساب",
+    "auth.change_body": "تم تغيير إعداد أمان في هذا الحساب الآن، بعد تأكيد على أحد أجهزته. إذا لم يكن ذلك معروفًا، يمكن تسجيل الخروج من كل الأجهزة من الإعدادات ومراجعة الأجهزة.",
+    "auth.change_subject": "تم تغيير إعداد أمان",
+    "auth.link_action": "تسجيل الدخول",
+    "auth.link_code": "كود الدخول: {code}",
+    "auth.link_how": "يمكن كتابة الكود في التطبيق، أو الضغط على الزر. الكود والرابط صالحان مرة واحدة لمدة 15 دقيقة.",
+    "auth.link_ignore": "إذا لم يكن الطلب معروفًا، يمكن تجاهل هذه الرسالة.",
+    "auth.link_subject": "تسجيل الدخول إلى دوّن",
+    "auth.locked_body": "حد بيحاول يدخل الحساب بكود — الكود اتقفل 24 ساعة. رابط آخر رسالة دخول ما زال يعمل.",
+    "auth.locked_subject": "الدخول بالكود مقفل 24 ساعة",
+    "auth.other_device_body": "استُخدم رابط الدخول على جهاز غير الذي طلبه. إذا لم يكن ذلك معروفًا، يمكن إلغاء هذا الجهاز من الإعدادات.",
+    "auth.other_device_subject": "تسجيل دخول من جهاز آخر",
+    "auth.reuse_body": "استُخدم رمز دخول قديم لأحد الأجهزة، فأُلغي تسجيل الدخول عليه احتياطًا. البيانات على الجهاز محفوظة، ويلزم تسجيل الدخول عليه مرة أخرى. إذا لم يكن ذلك متوقعًا، يمكن مراجعة الأجهزة من الإعدادات.",
+    "auth.reuse_subject": "أُلغي تسجيل الدخول على أحد الأجهزة",
+    "auth.step_up_code": "كود التأكيد: {code}",
+    "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
+    "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
+    "auth.step_up_subject": "تأكيد تغيير في دوّن",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -83,11 +144,53 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "النهارده",
     "format.tomorrow": "بكرة",
     "format.yesterday": "امبارح",
+    "sign_in.again": "{gender, select, m {لازم تسجّل دخول تاني — ملفاتك محفوظة.} f {لازم تسجّلي دخول تاني — ملفاتك محفوظة.} other {لازم تسجيل الدخول تاني — الملفات اللي على الجهاز محفوظة.}}",
+    "sign_in.code": "الكود (6 أرقام)",
+    "sign_in.code_hint": "الرابط اللي في الرسالة بيشتغل كمان على الجهاز ده.",
+    "sign_in.code_invalid": "الكود 6 أرقام.",
+    "sign_in.code_wrong": "الكود ده غلط أو انتهى. ممكن طلب كود جديد.",
+    "sign_in.email": "البريد الإلكتروني",
+    "sign_in.email_invalid": "يلزم عنوان بريد كامل، مثل name@example.com.",
+    "sign_in.intro": "يصل رابط دخول وكود من 6 أرقام إلى البريد المكتوب هنا.",
+    "sign_in.link_body": "الرابط بيشتغل مرة واحدة. الدخول بيبدأ بعد الضغط على الزر بس.",
+    "sign_in.link_missing": "الرابط ده ناقص. ممكن طلب رابط جديد من صفحة الدخول.",
+    "sign_in.link_title": "تسجيل الدخول على الجهاز ده",
+    "sign_in.link_used": "الرابط ده اتستخدم قبل كده أو انتهى. ممكن طلب رابط جديد من صفحة الدخول.",
+    "sign_in.other_email": "بريد آخر",
+    "sign_in.removed": "{gender, select, m {الجهاز ده اتفصل من حسابك.} f {الجهاز ده اتفصل من حسابك.} other {الجهاز ده اتفصل من الحساب.}}",
+    "sign_in.resend": "إعادة الإرسال",
+    "sign_in.resent": "رابط وكود جداد في الطريق، والقدام مبقوش شغالين.",
+    "sign_in.send": "إرسال الرابط",
+    "sign_in.sent_body": "اتبعت رابط وكود على {email}. بيشتغلوا مرة واحدة لمدة 15 دقيقة.",
+    "sign_in.sent_title": "اتبعت الرابط والكود",
+    "sign_in.sign_out": "تسجيل الخروج",
+    "sign_in.submit": "تسجيل الدخول",
+    "sign_in.title": "تسجيل الدخول",
+    "sign_in.to_sign_in": "صفحة الدخول",
   },
   en: {
     "app.close": "Close",
     "app.language_later": "It will change when the recording ends",
     "app.name": "Dawwen",
+    "auth.burst_body": "A sign-in link for this account was requested 5 times within an hour. If you do not know these requests, ignore their emails: nobody can sign in without the link or the code.",
+    "auth.burst_subject": "Many sign-in requests for this account",
+    "auth.change_body": "A security setting of this account was just changed, after a confirmation on one of its devices. If this was not you, sign out everywhere in Settings and check the devices.",
+    "auth.change_subject": "A security setting was changed",
+    "auth.link_action": "Sign in",
+    "auth.link_code": "Sign-in code: {code}",
+    "auth.link_how": "Type the code in the app, or press the button. The code and the link work once, for 15 minutes.",
+    "auth.link_ignore": "If you did not ask for this, you can ignore this email.",
+    "auth.link_subject": "Sign in to Dawwen",
+    "auth.locked_body": "Someone is trying to sign in to this account with a code, so codes are locked for 24 hours. The link of the latest sign-in email still works.",
+    "auth.locked_subject": "Sign-in codes locked for 24 hours",
+    "auth.other_device_body": "A sign-in link was used on another device than the one that asked for it. If this was not you, revoke that device in Settings.",
+    "auth.other_device_subject": "Sign-in on another device",
+    "auth.reuse_body": "An old sign-in token of one of your devices was used, so that device was signed out to be safe. Its data is kept, and it needs to sign in again. If you did not expect this, check your devices in Settings.",
+    "auth.reuse_subject": "Sign-in ended on one of your devices",
+    "auth.step_up_code": "Confirmation code: {code}",
+    "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
+    "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
+    "auth.step_up_subject": "Confirm a change in Dawwen",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
@@ -123,5 +226,28 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "Today",
     "format.tomorrow": "Tomorrow",
     "format.yesterday": "Yesterday",
+    "sign_in.again": "Please sign in again. Your files on this device are saved.",
+    "sign_in.code": "6-digit code",
+    "sign_in.code_hint": "The link in the email works on this device too.",
+    "sign_in.code_invalid": "The code has 6 digits.",
+    "sign_in.code_wrong": "This code is wrong or no longer works. Check it, or ask for a new one.",
+    "sign_in.email": "Email",
+    "sign_in.email_invalid": "Write a full email address, such as name@example.com.",
+    "sign_in.intro": "Write your email address. We will send a sign-in link and a 6-digit code.",
+    "sign_in.link_body": "The link works once. Signing in starts only after pressing the button.",
+    "sign_in.link_missing": "This link is incomplete. Ask for a new one on the sign-in page.",
+    "sign_in.link_title": "Sign in on this device",
+    "sign_in.link_used": "This link was used already or has expired. Ask for a new one on the sign-in page.",
+    "sign_in.other_email": "Use another email",
+    "sign_in.removed": "This device was removed from the account.",
+    "sign_in.resend": "Send again",
+    "sign_in.resent": "A new link and code are on their way. The old ones no longer work.",
+    "sign_in.send": "Send link",
+    "sign_in.sent_body": "A link and a code went to {email}. They work once, for 15 minutes.",
+    "sign_in.sent_title": "Check your email",
+    "sign_in.sign_out": "Sign out",
+    "sign_in.submit": "Sign in",
+    "sign_in.title": "Sign in",
+    "sign_in.to_sign_in": "Go to sign-in",
   },
 };

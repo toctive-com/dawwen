@@ -13,6 +13,7 @@ catalog:
   '@expo-google-fonts/ibm-plex-sans': 0.4.1
   '@expo-google-fonts/ibm-plex-sans-arabic': 0.4.2
   '@expo/metro-runtime': 58.0.19
+  '@fastify/cors': 11.4.3
   '@formatjs/icu-messageformat-parser': 3.5.23
   '@formatjs/intl': 6.2.1
   '@formatjs/intl-datetimeformat': 8.2.3
@@ -38,6 +39,7 @@ catalog:
   '@playwright/test': 1.66.0
   '@powersync/service-sync-rules': 0.45.3
   '@storybook/react-vite': 11.0.5
+  '@tauri-apps/api': 2.13.0
   '@tauri-apps/cli': 2.13.0
   '@testcontainers/postgresql': 12.2.2
   '@testing-library/react-native': 14.1.1
@@ -61,11 +63,13 @@ catalog:
   expo-linking: 58.0.17
   expo-localization: 58.0.5
   expo-router: 58.0.35
+  expo-secure-store: 58.0.4
   expo-status-bar: 58.0.6
   expo-system-ui: 58.0.7
   expo: 58.1.2
   globals: 17.15.0
   jest-expo: 58.0.16
+  jose: 6.3.1
   jsdom: 31.2.0
   lucide-react-native: 1.90.0
   jest: 30.5.2
@@ -143,3 +147,17 @@ overrides:
   'esbuild@<0.25': ^0.25.0 # drizzle-kit
   'minimatch@>=7 <11.0.10': ^11.0.10
   'css-what@<8.1.0': ^8.1.0 # webdriverio
+  # Expo's iOS project tooling (xcode > simple-plist). simple-plist reads the default export, which Node's require() of the ES module still gives.
+  'plist@<5.0.1': ^5.2.2
+  # jest-environment-jsdom (jsdom 26) and webdriverio (cheerio); both parse only our own pages in tests.
+  'parse5@<8.1.1': ^8.1.1
+  'parse5-htmlparser2-tree-adapter@<8': ^8.0.2
+  'parse5-parser-stream@<8.1.1': ^8.1.1
+  # domutils 4 no longer re-exports isTag. css-select 7 takes it from domhandler, and react-native-svg uses only its
+  # default export. cheerio-select needs css-select 5, so it and css-select 5 get that change in patches/.
+  'react-native-svg>css-select': ^7.0.0
+  'domutils@<4.1.0': ^4.1.2
+
+patchedDependencies:
+  cheerio-select@2.1.0: patches/cheerio-select@2.1.0.patch
+  css-select@5.2.2: patches/css-select@5.2.2.patch

@@ -1,41 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { OldestBuilds } from '@dawwen/core';
 import type { Database } from '@dawwen/db';
-import { type DynamicModule, Global, Module } from '@nestjs/common';
+import { type DynamicModule, Module, type Type } from '@nestjs/common';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
-import { ClientBuildGuard, OLDEST_BUILDS } from './client-build/client-build.guard.js';
+import { AuthModule } from './auth/auth.module.js';
+import type { AuthOptions } from './auth/auth.options.js';
+import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
-import { SESSION_RESOLVER, SessionGuard, type SessionResolver } from './session/session.js';
 import { SyncModule } from './sync/sync.module.js';
 
+/** What the app needs from outside. The app closes both pools when it closes. */
 export interface AppOptions {
+  auth: AuthOptions;
+  /** Connected as `dawwen_app`. */
   database: Database;
-  sessions: SessionResolver;
+  /** The `MIN_CLIENT_BUILD_*` of the environment. */
   oldestBuilds: OldestBuilds;
-}
-
-/** What the guards of every module need. */
-@Global()
-@Module({})
-class RequestModule {
-  static forRoot({ sessions, oldestBuilds }: Omit<AppOptions, 'database'>): DynamicModule {
-    const providers = [
-      { provide: SESSION_RESOLVER, useValue: sessions },
-      { provide: OLDEST_BUILDS, useValue: oldestBuilds },
-      SessionGuard,
-      ClientBuildGuard,
-    ];
-    return { module: RequestModule, providers, exports: providers };
-  }
 }
 
 @Module({})
 export class AppModule {
-  static forRoot({ database, ...request }: AppOptions): DynamicModule {
+  /** `controllers`: for tests only, such as a route behind `@StepUp`. */
+  static forRoot(
+    { auth, database, oldestBuilds }: AppOptions,
+    controllers: Type[] = [],
+  ): DynamicModule {
     return {
       module: AppModule,
-      imports: [RequestModule.forRoot(request), HealthModule, SyncModule.forRoot(database)],
+      imports: [
+        HealthModule,
+        AuthModule.forRoot(auth),
+        DatabaseModule.forRoot(database),
+        SyncModule.forRoot(oldestBuilds),
+      ],
+      controllers,
       providers: [
         { provide: APP_PIPE, useClass: ZodValidationPipe },
         { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },

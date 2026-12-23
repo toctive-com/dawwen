@@ -1,0 +1,124 @@
+# Sign-in and tenant isolation
+
+How the API knows who calls it, and how the database keeps each tenant's rows apart
+([02-architecture](plan/02-architecture.md) §4.2, §9.2, ADR-06). Routes, request bodies and answers are in
+[the API guide](api.md); this page explains how the pieces fit together and the rules for new code.
+
+## Architecture
+
+Everything about sign-in lives in `apps/api/src/auth/` and runs with its own database role:
+
+| Part | File | What it does |
+| --- | --- | --- |
+| Magic link and code | `magic-link.ts` | Mails a link and a code, checks them, creates the account in `invite`/`open` sign-up modes. |
+| Sessions | `sessions.ts` | Creates the device and its session, rotates refresh tokens, detects a copied refresh token, revokes devices, raises the new-device alert. |
+| Tokens | `keys.ts` | Signs and verifies the access tokens (RS256) and publishes the JWKS. |
+| Guards | `session.guard.ts`, `probe.guard.ts`, `step-up.guard.ts` | Check the access token, the probe credential and the freshness of a step-up. |
+| Step-up | `step-up.ts` | Asks for, checks and records a fresh proof of presence; sends the notice of a covered change. |
+| Probe credential | `probe.ts` | The machine credential of a synthetic tenant ([06-quality](plan/06-quality.md) §2.7.1). |
+| Owner mail | `alerts.ts` | Prepares security mails inside a transaction and sends them after it commits. |
+| Security pushes | `push.ts` | The interface to the user's other devices. Nothing is delivered until the push channel exists (F4.3). |
+| Audit | `audit.ts` | Writes `security_events`. |
+| Admin CLI | `admin.ts`, `../cli.ts` | `pnpm dawwen admin:*`: the owner bootstrap, invites and probe credentials. |
+
+The rest of the API connects as `dawwen_app` (`DATABASE_URL`, the `DATABASE` provider of `DatabaseModule`) and never sees
+sign-in data. Sign-in connects as **`dawwen_auth`**
+(`AUTH_DATABASE_URL`) through `createAuthDatabase`, which has two ways in:
+
+- `withTenant({ tenantId, userId }, work)` sets `app.tenant_id` and `app.user_id` for one transaction (`SET LOCAL`), like
+  every other part of the API. Without it, a query on a tenant table fails instead of returning nothing.
+- `withLookup(key, work)` is for the moment before the tenant is known. It is read-only and sets `app.lookup_key`. The
+  `lookup` policy then shows `dawwen_auth` only the rows whose key equals that value: a user by email, a magic link by
+  its token hash, a passkey by its credential id. It cannot list the rows of every tenant.
+
+Some keys must be resolved to a tenant without any visible row: a refresh token (`resolve_refresh`) and a probe
+credential (`resolve_capture_credential`). Each is a `SECURITY DEFINER` function that takes a hash, returns the tenant
+and the row id, and may be called only by `dawwen_auth`. `pnpm db:lint` refuses any other `SECURITY DEFINER` function,
+and refuses these two with other callers or another `search_path`.
+
+A request is identified in this order:
+
+1. `ProbeGate` (global) handles `Bearer dwp_…` and nothing else. The credential works only on routes marked
+   `@AllowProbe()`.
+2. `SessionGuard` checks an access token for the audience `api` and that its device still has a live session, then sets
+   `request.auth` to the token's claims. `AuthModule` is global, so a feature module puts `@UseGuards(SessionGuard)` on
+   its routes without importing it. The handler reads the claims with `@Auth()`, or with `@CurrentDevice()` as the
+   `DeviceSession` that commands take (`POST /v1/sync/upload` does). There is no other way to find who sends a request.
+3. `@StepUp(rule, action)` additionally requires a proof of presence from the last 5 minutes. A command declares the
+   same with `stepUp`, and such a command is never `clientCallable`.
+
+## Tokens and secrets
+
+| What | Lives | Where it is kept | How it is found |
+| --- | --- | --- | --- |
+| Access token (JWT, RS256) | 10 minutes | Not stored | Signature, `aud`, `exp`, then the device's live session |
+| Refresh token | 60 days after its last use; changes at every refresh | SHA-256 in `auth_sessions`; a refresh ends the row and starts the next one | `resolve_refresh` |
+| Magic link token | 15 minutes, once | SHA-256 in `auth_verifications` | `withLookup` on the hash |
+| Sign-in code | 15 minutes, 5 tries | HMAC bound to its link row | With the nonce of its request |
+| Step-up code | 15 minutes, 5 tries, one device | HMAC in an `auth_verifications` row with purpose `step_up` | By user, bound to the device |
+| Probe credential `dwp_…` | 90 days; the old one 24 h more after a rotation | SHA-256 on a `devices` row with `scope='probe'` | `resolve_capture_credential` |
+| Invite (`admin:invite`) | Up to 14 days | Not stored: an HMAC of the email and expiry | Recomputed |
+| New-device revoke token | 7 days | Not stored: an HMAC of tenant, device and expiry | Recomputed |
+
+- A token is 256 random bits (`newSecret`). The database keeps only a hash, so a copy of the database cannot sign in.
+  Hashes are compared in constant time (`sameHash`).
+- `AUTH_HASH_KEY` keys every HMAC: codes, invites, revoke tokens, and the email and IP hashes in `security_events`.
+  Changing it ends unused invites, codes and revoke tokens, and starts new email/IP hashes. Sessions are not affected.
+- `JWT_SIGNING_KEY_PEM`, `JWT_SIGNING_KID` and `JWT_PUBLIC_KEYS` are the signing key and the published keys; see
+  [the API guide](api.md#tokens). PowerSync accepts only tokens with audience `powersync`, and the API only `api`.
+- Never log a token, a code, a hash or an email, and never keep one in clear in the database.
+
+### What a stolen token can do
+
+- **Access token:** at most 10 minutes. Revoking the device ends it at the next request, because `SessionGuard` checks the
+  session too.
+- **Refresh token:** used twice after the 30-second grace, it ends every session of the device and mails the owner. The
+  app signs in again and keeps its data (`wipe: false`).
+- **New device:** a sign-in on a new device alerts the user's other devices, which can revoke it with one tap
+  (`wipe: true`).
+
+## Security events
+
+Every sign-in decision writes one row of `security_events`, with hashed email and IP. A change and its event share a
+transaction. The one exception is `auth.new_device_sign_in`, which is written after the sign-in commits, because it
+records whether the push went out. The kinds are defined in `packages/core` (`securityEventKindSchema`). A new refusal
+or a new security change needs its own event and a test that reads it.
+
+Mails to the owner are prepared in the transaction and sent after the commit, so a rollback never sends a mail about
+something that did not happen. Work after a commit (mails, pushes, the new-device event, the step-up notice) never fails
+the request: a failure is logged.
+
+## Rules for a new table
+
+`pnpm db:lint` runs in CI against a migrated database and fails a table that breaks one of these rules. They also
+apply to sign-in tables.
+
+1. **A tenant.** Every table has `tenant_id uuid NOT NULL` (the table `tenants` uses `id`). Every foreign key to a
+   table with a tenant starts with `tenant_id`, so a row can never point into another tenant.
+2. **Row-level security on, with a policy from `packages/db/src/schema/policies.ts`.** Do not write a policy by hand:
+   - `tenantPolicy`: the usual one. A query without a tenant fails.
+   - `authPolicies(tenant, key, type)`: only for a table that sign-in must read before the tenant is known. It adds the
+     `lookup` policy, which `dawwen_auth` sees only for rows whose key equals `app.lookup_key`. The column joins
+     `LOOKUPS` in `lint.ts`.
+   - `systemReadablePolicies`: reference data shared by all tenants, as rows of the system tenant. The table joins
+     `SHARED` in `lint.ts`.
+3. **Rights in `packages/db/src/access.ts`.** `TABLE_ACCESS` lists what each role may do; the migration applies it and
+   the lint checks that nothing more was granted. `dawwen_app` never gets sign-in tables (`auth_*`), and nobody but
+   `dawwen_ops` may delete from history or audit tables.
+4. **Owned by `dawwen_owner`**, created by a migration. Runtime roles have no `CREATE` and no default privileges.
+5. **No new `SECURITY DEFINER` function**, except a routing lookup reviewed under §2.1.1. Add it to `ROUTING_LOOKUPS` in
+   `lint.ts` with its only caller, `SET search_path = pg_catalog, public`, and `REVOKE … FROM PUBLIC`.
+6. **What reaches devices** is decided only by `packages/db/src/registry.ts`. Sign-in tables never have `sync`.
+7. **Migrations only add.** A new constraint or trigger on an existing table needs the `contract` label; see
+   [Change the database schema](dev-setup.md#change-the-database-schema).
+
+Then write an integration test that a second tenant cannot read or change the rows (the cross-tenant suite of T0.4-11
+will include every table).
+
+## Running it
+
+- Sign-up is `closed` by default, and production accepts nothing else (`DAWWEN_SIGNUP_MODE`, see
+  [Sign-up](api.md#sign-up)). The owner's account is created from the command line: see the
+  [owner bootstrap runbook](ops/owner-bootstrap.md).
+- Settings: `DATABASE_URL` (the rest of the API), `AUTH_DATABASE_URL`, `AUTH_HASH_KEY`, `WEB_ORIGIN`, the `JWT_*` keys and `RESEND_API_KEY` (mail). The full
+  list with defaults is in `apps/api/.env.example`.

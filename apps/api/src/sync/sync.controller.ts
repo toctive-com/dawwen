@@ -3,8 +3,8 @@ import type { DeviceSession, UploadResponse } from '@dawwen/core';
 import { Body, Controller, HttpCode, Inject, Post, UseGuards } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
+import { CurrentDevice, SessionGuard } from '../auth/session.guard.js';
 import { ClientBuildGuard } from '../client-build/client-build.guard.js';
-import { CurrentSession, SessionGuard } from '../session/session.js';
 import { UploadRequestDto, UploadResponseDto } from './sync.dto.js';
 import { UPLOADER, type Uploader } from './uploader.js';
 
@@ -30,7 +30,7 @@ export class SyncController {
   })
   @ZodResponse({ status: 200, type: UploadResponseDto })
   async upload(
-    @CurrentSession() session: DeviceSession,
+    @CurrentDevice() session: DeviceSession,
     @Body() body: UploadRequestDto,
   ): Promise<UploadResponse> {
     return { outcomes: await this.uploader.upload(session, body) };

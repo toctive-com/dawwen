@@ -1,26 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { DeviceSession } from '@dawwen/core';
-import type { Database } from '@dawwen/db';
+import { randomBytes } from 'node:crypto';
+import type { AuthDatabase, Database } from '@dawwen/db';
+import { createMemoryMailer } from '@dawwen/notify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { createApp } from '../app.js';
+import { createTokenKeys, generateSigningKeys, type TokenClaims } from '../auth/keys.js';
 import { createOpenApiDocument } from '../openapi.js';
-import type { SessionResolver } from '../session/session.js';
 
 const id = (n: number) => `01900000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
-const session: DeviceSession = { tenantId: id(1), userId: id(2), deviceId: id(3) };
+const claims: TokenClaims = { tenant_id: id(1), sub: id(2), device_id: id(3) };
 
-/** Test seam until sign-in (T0.4-04): the bearer `phone` is a signed-in device. */
-const sessions: SessionResolver = {
-  resolve: ({ headers }) =>
-    Promise.resolve(headers.authorization === 'Bearer phone' ? session : undefined),
-};
+/** Every device has a live session: the checks against the sign-in tables are in auth/sessions.integration.test.ts. */
+const authDb = {
+  withTenant: () => Promise.resolve('live'),
+  close: () => Promise.resolve(),
+} as unknown as AuthDatabase;
 const withTenant = vi.fn();
 const database = { withTenant, close: () => Promise.resolve() } as unknown as Database;
 
 let app: NestFastifyApplication;
+let phone: string;
 beforeAll(async () => {
-  app = await createApp({ database, sessions, oldestBuilds: { ios: 40 } });
+  const keys = await createTokenKeys(await generateSigningKeys());
+  phone = `Bearer ${await keys.sign('api', claims, new Date())}`;
+  app = await createApp({
+    auth: {
+      keys,
+      mailer: createMemoryMailer(),
+      clock: () => new Date(),
+      db: authDb,
+      webOrigin: 'http://localhost:8081',
+      hashKey: randomBytes(32),
+    },
+    database,
+    oldestBuilds: { ios: 40 },
+  });
   await app.init();
 });
 afterAll(() => app.close());
@@ -49,14 +64,14 @@ test('an upload without a session is refused', async () => {
   const response = await upload({ 'x-dawwen-build': 'ios-41' });
   expect(response.statusCode).toBe(401);
   expect(response.json()).toMatchObject({ code: 'E_UNAUTHENTICATED' });
-  expect((await upload({ authorization: 'Bearer laptop' })).statusCode).toBe(401);
+  expect((await upload({ authorization: 'Bearer not-a-token' })).statusCode).toBe(401);
   // Who is not signed in learns nothing about builds.
   expect((await upload({ 'x-dawwen-build': 'ios-39' })).statusCode).toBe(401);
   expect(withTenant).not.toHaveBeenCalled();
 });
 
 test('[F0.5-AC12] an app that is too old gets 426 before any command runs', async () => {
-  const response = await upload({ authorization: 'Bearer phone', 'x-dawwen-build': 'ios-39' });
+  const response = await upload({ authorization: phone, 'x-dawwen-build': 'ios-39' });
   expect(response.statusCode).toBe(426);
   expect(response.json()).toMatchObject({ code: 'E_CLIENT_TOO_OLD' });
   expect(withTenant).not.toHaveBeenCalled();
@@ -71,10 +86,7 @@ test.each([
   ],
   ['no time of sending', { commands: body.commands }, 'sent_at'],
 ])('a batch with %s is not valid', async (_, payload, field) => {
-  const response = await upload(
-    { authorization: 'Bearer phone', 'x-dawwen-build': 'ios-41' },
-    payload,
-  );
+  const response = await upload({ authorization: phone, 'x-dawwen-build': 'ios-41' }, payload);
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ code: 'E_INVALID_REQUEST', fields: [field] });
   expect(withTenant).not.toHaveBeenCalled();

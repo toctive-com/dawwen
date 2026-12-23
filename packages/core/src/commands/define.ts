@@ -62,8 +62,24 @@ export interface Command<
   touches: T;
   /** Runs offline on devices. Must be in `offline-inventory.ts` (§3.4.1). */
   clientCallable: boolean;
+  /**
+   * Needs a fresh step-up (§4.2), checked by the API before it runs the command. Such a command is online only. A function
+   * decides by the arguments, when one field needs more than the others.
+   */
+  stepUp?: StepUpRule | ((args: z.output<Args>) => StepUpRule);
   run: (context: CommandContext<T>, args: z.output<Args>) => Promise<void>;
 }
+
+/**
+ * A fresh proof of presence that a command needs (02-architecture §4.2): `1` (passkey, biometric, or an email code on
+ * web and desktop), `2` (no email code), or `adaptive`: Level 2 once the account has a passkey or a second signed-in
+ * `full` device, Level 1 before, so that a single-device owner can still act.
+ */
+export type StepUpRule = 1 | 2 | 'adaptive';
+
+/** The rule of a command for its arguments, or undefined when it needs no step-up. */
+export const stepUpOf = (command: AnyCommand, args: unknown): StepUpRule | undefined =>
+  typeof command.stepUp === 'function' ? command.stepUp(args) : command.stepUp;
 
 /** A command of any type, for lists. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the arguments of `run` differ per command
@@ -86,6 +102,9 @@ export function defineCommand<
   };
   if (!NAME.test(command.name)) fail('the name is not of the form family.action');
   if (!Number.isInteger(command.v) || command.v < 1) fail('v is not a positive integer');
+  // An offline device could queue it without the proof, and the server would run it later (§3.4.1).
+  if (command.stepUp !== undefined && command.clientCallable)
+    fail('a step-up command is online only');
   const older = Object.keys(command.upcast ?? {});
   const oldest = command.v - older.length;
   // From the oldest one, every version must lead to the next.

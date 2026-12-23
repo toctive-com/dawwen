@@ -75,8 +75,36 @@
     {
       "idx": 10,
       "version": "7",
-      "when": 1798047966457,
-      "tag": "0010_sync-commands",
+      "when": 1798043100669,
+      "tag": "0010_synthetic-tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798046901890,
+      "tag": "0011_resolve-refresh",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798050035296,
+      "tag": "0012_probe-credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798050927594,
+      "tag": "0013_step-up",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798063510192,
+      "tag": "0014_sync-commands",
       "breakpoints": true
     }
   ]

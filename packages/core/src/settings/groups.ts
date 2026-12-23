@@ -268,8 +268,10 @@ export type GroupPatch<G extends SettingsGroup> = Patch<(typeof SETTINGS_GROUPS)
 export const readSettings = <G extends SettingsGroup>(group: G, stored: unknown) =>
   readFields<Fields>(SETTINGS_GROUPS[group], stored) as GroupSettings<G>;
 
-export const groupPatchSchema = <G extends SettingsGroup>(group: G) =>
-  patchSchema<Fields>(SETTINGS_GROUPS[group]) as unknown as z.ZodType<GroupPatch<G>>;
+export const groupPatchSchema = <G extends SettingsGroup>(
+  group: G,
+  options?: { guarded?: boolean },
+) => patchSchema<Fields>(SETTINGS_GROUPS[group], options) as unknown as z.ZodType<GroupPatch<G>>;
 
 /** The new value of the column. The first group with a version 2 adds the upgrade of older rows here. */
 export const mergeSettings = (

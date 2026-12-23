@@ -199,9 +199,42 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.4-04": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PRs #84, #85 and #88: everything is built and tested. Two parts are open: live delivery through Resend waits on T0.4-15 (SPIKE-14, the sending domain), and the push half of the owner alerts (code lock, request burst, refresh reuse) waits on the push channel (F4.3). Until then the alerts go by email."
+    },
+    "T0.4-07": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
+    "T0.4-08": {
+      "status": "done",
+      "updated": "2026-12-23",
+      "note": "PRs #97 and #98. Built: sign-in pages in Arabic and English, the session of a device (offline-tolerant, wipe only from the server), token storage on the web (HttpOnly cookie), on phones (secure store) and on the desktop (OS keychain), CORS of the API, web E2E. Left to other tasks: the wipe itself (T0.4-09), app links of the emailed link on phones (T0.4-05), tests on real phones (Maestro)."
+    },
     "T0.4-10": {
       "status": "done",
       "updated": "2026-12-19"
+    },
+    "T0.4-13": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
+    "T0.4-14": {
+      "status": "done",
+      "updated": "2026-12-23",
+      "note": "Guard assertSyntheticTenants is built; no task builds the fixtures:record command that must call it"
+    },
+    "T0.4-16": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR (stacked on T0.4-07): the credential, its database guard, issue and rotation by `pnpm dawwen admin:probe-credential`, the allow-list gate on every route and the security events are built and tested. Open: storing it as a GitHub `staging`/`production` environment secret and in Coolify (deployment, skipped for now by the owner); the other routes of the allow-list (sync token, captures, agent turn) add `@AllowProbe()` when they are built; it joins the cross-tenant fuzz suite when T0.4-11 builds it."
+    },
+    "T0.4-17": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR (stacked on T0.4-16): `stepUp` in the command registry (online-only commands), `@StepUp` for routes, the guarded settings commands, 5-minute freshness, `403 E_STEP_UP_REQUIRED` with level and methods, the Level 1 email code on web/desktop, adaptive Level 2, the out-of-band notice (email + push interface), `auth.step_up_*` and `auth.new_device_sign_in` events, and the new-device tripwire with one-tap revoke are built and tested. Open: the Level 2 methods (passkey with T0.4-05, device-bound biometric and push-approve with number match with F4.3) and mobile Level 1 (biometric); push delivery arrives with F4.3; the settings routes and `POST /v1/commands` apply the guard when they are built (account export download and deletion are later features)."
     },
     "T0.5-02": {
       "status": "done",
@@ -218,7 +251,7 @@
     "T0.5-06": {
       "status": "doing",
       "updated": "2026-12-23",
-      "note": "PR #87: server executor and POST /v1/sync/upload done (sync_commands, savepoints, replay, remap, cascade, min-build gate). Missing: session from sign-in (T0.4-04), min-build gate on GET /v1/sync/token (route of T0.4-04), item_field_locks (needs items, M1), sync_rejected notification (needs notifications, T3.7-14), client id-remap rewrite and rollback (with T0.5-07)"
+      "note": "PR #87: server executor and POST /v1/sync/upload done (sync_commands, savepoints, replay, remap, cascade, min-build gate), behind the access token of sign-in. Missing: min-build gate on GET /v1/sync/token (the route does not exist yet), item_field_locks (needs items, M1), sync_rejected notification (needs notifications, T3.7-14), client id-remap rewrite and rollback (with T0.5-07)"
     },
     "T0.5-08": {
       "status": "done",
@@ -248,6 +281,10 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.6-15": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
     "T0.7-01": {
       "status": "done",
       "updated": "2026-12-19",
@@ -270,6 +307,10 @@
       "updated": "2026-12-19",
       "note": "PR #5"
     },
+    "T0.7-16": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
     "T0.7-21": {
       "status": "done",
       "updated": "2026-12-19"
@@ -278,6 +319,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-25": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR #54 and this PR: Android APKs and iOS simulator apps built on GitHub without store accounts. Open until the F0.5-offline-devbuild checklist passes on both phones, which needs sign-in (T0.4-08) and sync (T0.5-07), and the owner installs the APK and builds for the iPhone with Xcode and a free personal team"
+    },
     "T0.7-26": {
       "status": "done",
       "updated": "2026-12-19"
@@ -285,6 +331,11 @@
     "T0.7-27": {
       "status": "done",
       "updated": "2026-12-19"
+    },
+    "T0.7-30": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Web and app-store search done (docs/ops/trademark-check.md): no mark found, nearest conflict is the iPhone journaling app Dawwin. TMview, Egypt ITDA and WIPO register searches still to do."
     },
     "T0.7-31": {
       "status": "done",

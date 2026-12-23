@@ -13,17 +13,22 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration"
+    "test:integration": "vitest run integration",
+    "e2e:server": "tsx --conditions=@dawwen/source src/auth/testing/e2e-server.ts"
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
+    "@dawwen/notify": "workspace:*",
     "@dawwen/observability": "workspace:*",
     "@dawwen/sync": "workspace:*",
+    "@fastify/cors": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-fastify": "catalog:",
     "@nestjs/swagger": "catalog:",
+    "drizzle-orm": "catalog:",
+    "jose": "catalog:",
     "nestjs-zod": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
@@ -36,8 +41,6 @@
     "@nestjs/testing": "catalog:",
     "@opentelemetry/sdk-metrics": "catalog:",
     "@opentelemetry/sdk-trace": "catalog:",
-    "@types/pg": "catalog:",
-    "drizzle-orm": "catalog:",
     "pg": "catalog:"
   }
 }

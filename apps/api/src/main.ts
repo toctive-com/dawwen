@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'reflect-metadata';
 import { parseEnv } from '@dawwen/core';
-import { createLogger, logCrashes, startTelemetry } from '@dawwen/observability';
 import { createDatabase } from '@dawwen/db';
+import { createLogger, logCrashes, startTelemetry } from '@dawwen/observability';
 import { createApp } from './app.js';
+import { authOptionsOf } from './auth/auth.options.js';
 import { envSchema, oldestBuildsOf } from './env.js';
 
-/** The main pool of the connection budget in 02-architecture §8.1.1. */
+/** The main pool of the connection budget in 02-architecture §8.1.1. Sign-in has its own. */
 const CONNECTIONS = 12;
 
 const env = parseEnv(envSchema, process.env);
@@ -21,9 +22,11 @@ const database = createDatabase(env.DATABASE_URL, {
   max: CONNECTIONS,
   onError: (error) => log.warn('Idle database connection failed', { error }),
 });
-// Sign-in (T0.4-04) adds the session resolver. Until then every route that needs a session answers 401.
-const app = await createApp({ log, database, oldestBuilds: oldestBuildsOf(env) });
-const server = app.getHttpAdapter().getInstance();
-server.addHook('onClose', () => database.close());
-server.addHook('onClose', stopTelemetry);
+const app = await createApp({
+  log,
+  auth: await authOptionsOf(env, log),
+  database,
+  oldestBuilds: oldestBuildsOf(env),
+});
+app.getHttpAdapter().getInstance().addHook('onClose', stopTelemetry);
 await app.listen(env.PORT, env.HOST);

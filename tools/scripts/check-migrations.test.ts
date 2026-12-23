@@ -84,6 +84,17 @@ describe('[F0.7-AC3] migrations', () => {
     expect(findContracts(`CREATE TABLE other (id int); ${sql}`)).toHaveLength(1);
   });
 
+  test('a function may lose rights in the migration that creates it, and anything may gain rights', () => {
+    const create = 'CREATE FUNCTION peek(x bytea) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;';
+    expect(
+      findContracts(
+        `${create} REVOKE ALL ON FUNCTION peek(bytea) FROM PUBLIC; GRANT EXECUTE ON FUNCTION peek(bytea) TO dawwen_auth;`,
+      ),
+    ).toEqual([]);
+    expect(findContracts('REVOKE ALL ON FUNCTION old_one(bytea) FROM PUBLIC')).toHaveLength(1);
+    expect(findContracts('REVOKE SELECT ON notes FROM dawwen_app')).toHaveLength(1);
+  });
+
   test('judges the migrations that exist as a person would', () => {
     const found = readdirSync(resolve(root, MIGRATIONS))
       .filter((name) => name.endsWith('.sql'))
@@ -94,6 +105,9 @@ describe('[F0.7-AC3] migrations', () => {
       '0002_row-level-security.sql',
       '0004_owner-is-immutable.sql',
       '0005_workspace-colors-and-icons.sql',
+      '0010_synthetic-tenant.sql',
+      '0012_probe-credential.sql',
+      '0013_step-up.sql',
     ]);
   });
 });

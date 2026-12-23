@@ -42,6 +42,7 @@ export default defineConfig({
         // Entry points, and helpers that need Docker or a download: covered by running them and by integration tests.
         'apps/*/src/main.ts',
         'apps/api/src/write-openapi.ts',
+        'apps/api/src/auth/testing/**',
         'packages/testing/src/postgres/**',
         'tools/scripts/gitleaks.ts',
         'tools/scripts/images.ts',
@@ -52,6 +53,7 @@ export default defineConfig({
         'packages/sync/src/server/apply.ts',
         'packages/ai/src/catalog/{cache,store}.ts',
         'packages/ai/src/usage/store.ts',
+        'apps/api/src/auth/{alerts,audit,magic-link,magic-link.controller,sessions,session.controller,session.guard}.ts',
       ],
       reporter: ['text-summary', 'lcov'],
       thresholds: {
