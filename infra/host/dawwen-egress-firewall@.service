@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Applies the egress rules of one environment (%i: prod or staging); docs/ops/host.md installs it.
+# /etc/dawwen/egress-%i.env holds one line: PROJECT=<uuid of the Coolify resource>.
+[Unit]
+Description=Dawwen egress rules (%i)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/dawwen/egress-%i.env
+ExecStart=/usr/local/sbin/dawwen-egress-firewall.sh apply ${PROJECT} %i
