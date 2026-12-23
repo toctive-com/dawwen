@@ -175,6 +175,8 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
   `infra/compose/compose.dev.yml`), so devices cannot sync.
 - **PowerSync does not become healthy after an update:** your database was created before the Postgres image of
   `infra/postgres/image`, which makes PowerSync's storage database. Run `pnpm dev:reset`, then `pnpm dev`. This deletes the local data, which is only the sample data.
+- **`pnpm db:migrate` says `permission denied to set role "dawwen_reporting_owner"`:** your database is older than the
+  roles of `infra/postgres/image/roles.sql`. Run `pnpm dev:compose exec postgres dawwen-roles`, which keeps your data.
 - **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
   `apps/worker/.env.example`.
 

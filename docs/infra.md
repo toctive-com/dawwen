@@ -180,7 +180,9 @@ change in the directory, the unit test `postgres-image` prints the new tag for `
 **Roles and passwords.** When the data directory is created, `dawwen-roles` makes the roles of 02 §9.2 and sets the
 password of each role whose variable the container has: `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_OPS_PASSWORD`,
 `POWERSYNC_DB_PASSWORD`, `POWERSYNC_STORAGE_DB_PASSWORD`. `dawwen_auth` and `dawwen_reporting` get theirs when a service
-uses them; until then they cannot sign in. After a new password in Coolify, or a change to `roles.sql`, redeploy and run
+uses them; until then they cannot sign in. `dawwen_owner` may become `dawwen_reporting_owner`, without its rights, so
+that `migrate` can make the views of dashboards as their owner ([observability](observability.md#dashboards-that-read-postgres));
+no other role is a member of another. After a new password in Coolify, or a change to `roles.sql`, redeploy and run
 it again; it changes nothing else:
 
 ```sh

@@ -13,7 +13,7 @@ services:
   postgres:
     # Built from infra/postgres/image; the tag is a hash of that directory, so a deploy restarts Postgres only when its
     # image changed. A unit test fails when the tag is behind the files (tools/scripts/postgres-image.ts).
-    image: ghcr.io/toctive-com/dawwen-postgres:17-bc84b03532b7335c
+    image: ghcr.io/toctive-com/dawwen-postgres:17-22b8ebfa4af3141e
     # Tuned to the limit below (02 §8.1.1); staging and development use small.conf.
     command: [postgres, -c, config_file=/etc/postgresql/dawwen/production.conf]
     # The roles get their passwords from here when the data directory is created. After a new password:

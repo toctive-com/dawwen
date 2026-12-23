@@ -4,6 +4,12 @@ import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import pg, { type ClientBase } from 'pg';
 import { accessOf, TABLE_ACCESS } from '../access.js';
 import { PUBLICATION, REPLICATION_POLICY, REPLICATION_ROLE, syncedTables } from '../replication.js';
+import {
+  REPORTING_OWNER,
+  REPORTING_ROLE,
+  REPORTING_SCHEMA,
+  REPORTING_VIEWS,
+} from '../reporting.js';
 import { EXEMPT_SCHEMAS } from './exemptions.js';
 
 interface Policy {
@@ -27,6 +33,9 @@ interface Table {
   /** "role: RIGHT", without the owner. */
   grants: string[];
   column_grants: boolean;
+  kind: string;
+  /** `security_barrier` and the other options of a view. */
+  options: string[] | null;
 }
 
 const TABLES = `
@@ -44,7 +53,8 @@ const TABLES = `
     ARRAY(SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee) END || ': ' || g.privilege_type
         || CASE WHEN g.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
       FROM aclexplode(c.relacl) g WHERE g.grantee <> c.relowner) AS grants,
-    EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attacl IS NOT NULL) AS column_grants
+    EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attacl IS NOT NULL) AS column_grants,
+    c.relkind AS kind, c.reloptions AS options
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') AND n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'
     AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
@@ -76,7 +86,7 @@ const ROUTING_LOOKUPS: Record<string, string> = {
   'resolve_capture_credential(bytea)': '{dawwen_auth}',
 };
 
-const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing', '${REPLICATION_ROLE}')`;
+const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing', '${REPLICATION_ROLE}', '${REPORTING_ROLE}')`;
 /** Each query returns the violations of one rule. */
 const RULES = [
   `SELECT rolname || ': can bypass row-level security' AS problem FROM pg_roles
@@ -103,6 +113,18 @@ const RULES = [
         OR ARRAY(SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee)::text END
           FROM aclexplode(p.proacl) g WHERE g.grantee <> p.proowner ORDER BY 1)
           <> ('${JSON.stringify(ROUTING_LOOKUPS)}'::jsonb ->> (p.oid::regprocedure::text))::text[])`,
+  // Dashboards read the views of the schema reporting and nothing else (02 §9.2, 06-quality §8.1).
+  `SELECT c.oid::regclass || ': ${REPORTING_ROLE} has rights on it' AS problem
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname <> '${REPORTING_SCHEMA}' AND n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'
+      AND has_table_privilege('${REPORTING_ROLE}', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')`,
+  // The owner of the views bypasses row-level security: only dawwen_owner may become it, without its rights.
+  `SELECT member::regrole || ': is a member of ' || roleid::regrole AS problem FROM pg_auth_members
+    WHERE (member = '${REPORTING_OWNER}'::regrole)
+      OR (roleid = '${REPORTING_OWNER}'::regrole
+        AND (member <> 'dawwen_owner'::regrole OR inherit_option OR admin_option))`,
+  `SELECT '${REPORTING_OWNER}: can create objects in the schema ' || n.nspname AS problem FROM pg_namespace n
+    WHERE has_schema_privilege('${REPORTING_OWNER}', n.oid, 'CREATE')`,
   // Devices would miss changes, or whole columns and rows.
   `SELECT 'the publication ' || pubname || ' does not send every change of its tables' AS problem
     FROM pg_publication p WHERE pubname = '${PUBLICATION}' AND (
@@ -127,13 +149,21 @@ export async function lintDatabase(connectionString: string): Promise<string[]> 
 export async function findProblems(client: ClientBase): Promise<string[]> {
   const { rows } = await client.query<Table>(TABLES);
   const problems = rows.flatMap((table) =>
-    (table.schema in EXEMPT_SCHEMAS ? lintExempt(table) : lintTable(table)).map(
-      (problem) => `${table.schema}.${table.name}: ${problem}`,
-    ),
+    (table.schema === REPORTING_SCHEMA
+      ? lintReport(table)
+      : table.schema in EXEMPT_SCHEMAS
+        ? lintExempt(table)
+        : lintTable(table)
+    ).map((problem) => `${table.schema}.${table.name}: ${problem}`),
   );
   for (const name of Object.keys(TABLE_ACCESS)) {
     if (!rows.some((table) => table.schema === 'public' && table.name === name)) {
       problems.push(`public.${name}: in TABLE_ACCESS but not in the database`);
+    }
+  }
+  for (const name of Object.keys(REPORTING_VIEWS)) {
+    if (!rows.some((table) => table.schema === REPORTING_SCHEMA && table.name === name)) {
+      problems.push(`${REPORTING_SCHEMA}.${name}: in REPORTING_VIEWS but not in the database`);
     }
   }
 
@@ -163,6 +193,23 @@ function lintExempt({ owner, grants }: Table): string[] {
   return [
     ...(owner === 'dawwen_owner' ? [] : [`owned by ${owner}, not by dawwen_owner`]),
     ...grants.filter((grant) => grant.startsWith('PUBLIC')).map((grant) => `right for ${grant}`),
+  ];
+}
+
+/** A view of dashboards: read across tenants by its owner, so it must be one of reporting.ts, as reporting.ts makes it. */
+function lintReport({ name, owner, grants, kind, options, column_grants }: Table): string[] {
+  if (!Object.hasOwn(REPORTING_VIEWS, name)) return ['not in REPORTING_VIEWS'];
+  return [
+    ...(kind === 'v' ? [] : ['is not a view']),
+    ...(owner === REPORTING_OWNER ? [] : [`owned by ${owner}, not by ${REPORTING_OWNER}`]),
+    ...(options?.includes('security_barrier=true') ? [] : ['is not a security_barrier view']),
+    ...grants
+      .filter((grant) => grant !== `${REPORTING_ROLE}: SELECT`)
+      .map((grant) => `right that reporting.ts does not give: ${grant}`),
+    ...(grants.includes(`${REPORTING_ROLE}: SELECT`)
+      ? []
+      : [`missing right: ${REPORTING_ROLE}: SELECT`]),
+    ...(column_grants ? ['rights on single columns'] : []),
   ];
 }
 

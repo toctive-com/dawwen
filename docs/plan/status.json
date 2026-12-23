@@ -406,6 +406,11 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.8-15": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Role, schema `reporting`, the views `ai_usage_daily` and `queue_stats` (security_barrier, owned by dawwen_reporting_owner, made by every migrate run), db:lint rules and the permission-denied test are done. Left: `pipeline_stage_stats` needs the stage history of captures (F1.x) and `ai_budgets_current` the table `ai_budgets` (T0.8-92); each joins REPORTING_VIEWS with its table."
     }
   }
 }
