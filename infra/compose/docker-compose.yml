@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The Dawwen stack: one Coolify Docker Compose resource per environment (02-architecture §8.1, docs/infra.md).
+# Production uses this file as it is; staging adds compose.staging.yml, local development compose.dev.yml.
+#
+# Coolify has no build step for Compose resources: every image comes from the registry, and no file of the repository
+# is on the server. Configuration therefore arrives as environment variables or as `configs` written in this file.
+# Every `${VAR}` is described in tools/scripts/compose-env.ts, which generates infra/compose/.env.example.
+#
+# Not here yet: the hardening keys, `egress-proxy` and the `internal: true` layout (T0.6-17), `sandbox` and
+# `sandbox-long` (T0.6-18), `pgbackrest` (T0.6-06), the telemetry services (T0.8-04).
+services:
+  postgres:
+    # TODO(T0.6-04): ghcr.io/toctive-com/dawwen-postgres with pgBackRest, the roles and the tuning of 02 §8.1.1.
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_DB: dawwen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?the password of the postgres superuser}
+    # PowerSync reads changes through logical replication. The connection budget is in 02 §8.1.1.
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_connections=70
+      - -c
+      - superuser_reserved_connections=3
+    # The long form, so a merge without interpolation still knows it is a directory of the host. The directory is not
+    # created here: on a volume that is not mounted it is missing, and the service does not start (02 §9.1).
+    volumes:
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?the directory of the encrypted data volume, /srv/dawwen/<env>}/postgres
+        target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
+    networks: [backend]
+    healthcheck:
+      # Over TCP: the temporary server that runs the init scripts listens on the socket only.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=dawwen]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # Crash recovery after an OOM kill is not flapping (02 §8.1.1).
+      start_period: 60s
+    stop_grace_period: 60s
+    restart: unless-stopped
+    mem_limit: 2560m
+    mem_reservation: 2048m
+    cpu_shares: 2048
+    oom_score_adj: -500
+
+  # Runs the migrations of the image, then exits; `api`, `worker` and `powersync` start only after it succeeded.
+  migrate:
+    image: ghcr.io/toctive-com/dawwen-api:${DAWWEN_IMAGE_TAG:?the commit of the images to run}
+    command: [dist/migrate.js]
+    environment:
+      DATABASE_URL: postgres://dawwen_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/dawwen
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+    # A one-shot: Coolify does not start it again once it has exited (SPIKE-15).
+    restart: 'no'
+    mem_limit: 256m
+    mem_reservation: 128m
+    cpu_shares: 512
+    oom_score_adj: 0
+
+  api:
+    image: ghcr.io/toctive-com/dawwen-api:${DAWWEN_IMAGE_TAG:?}
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:?production or staging}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
+      AI_FAKE: ${AI_FAKE:-0}
+      MIN_CLIENT_BUILD_IOS: ${MIN_CLIENT_BUILD_IOS:-0}
+      MIN_CLIENT_BUILD_ANDROID: ${MIN_CLIENT_BUILD_ANDROID:-0}
+      MIN_CLIENT_BUILD_WEB: ${MIN_CLIENT_BUILD_WEB:-0}
+      MIN_CLIENT_BUILD_DESKTOP: ${MIN_CLIENT_BUILD_DESKTOP:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [backend]
+    # The same check as the image's, so it shows here.
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    # Open requests and streams finish first (02 §6.1).
+    stop_grace_period: 75s
+    restart: unless-stopped
+    mem_limit: 512m
+    mem_reservation: 410m
+    cpu_shares: 1536
+    oom_score_adj: -200
+
+  # Has no port, so no health check: a crash ends the process and Docker starts it again.
+  worker:
+    image: ghcr.io/toctive-com/dawwen-worker:${DAWWEN_IMAGE_TAG:?}
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:?}
+      DATABASE_URL: postgres://dawwen_app:${DB_APP_PASSWORD:?}@postgres:5432/dawwen
+      OPS_DATABASE_URL: postgres://dawwen_ops:${DB_OPS_PASSWORD:?}@postgres:5432/dawwen
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
+      AI_FAKE: ${AI_FAKE:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [backend]
+    # Running jobs finish first (02 §6.1).
+    stop_grace_period: 75s
+    restart: unless-stopped
+    mem_limit: 768m
+    mem_reservation: 384m
+    cpu_shares: 512
+    oom_score_adj: 300
+
+  # Static files on :8080. The image has no program that could make a request, so there is no health check.
+  web:
+    image: ghcr.io/toctive-com/dawwen-web:${DAWWEN_IMAGE_TAG:?}
+    networks: [backend]
+    restart: unless-stopped
+    mem_limit: 64m
+    mem_reservation: 32m
+    cpu_shares: 256
+    oom_score_adj: 0
+
+  # Configuration from infra/powersync, passed in base64 by `pnpm compose:env` (docs/infra.md). Port 8080.
+  powersync:
+    image: journeyapps/powersync-service:1.31.1@sha256:c08305a4f413291589de54b1b0ab08dcf41cac8eeb6bb07c81713271f65db62d
+    environment:
+      POWERSYNC_CONFIG_B64: ${POWERSYNC_CONFIG_B64:?run pnpm compose:env}
+      POWERSYNC_SYNC_CONFIG_B64: ${POWERSYNC_SYNC_CONFIG_B64:?run pnpm compose:env}
+      PS_SOURCE_URI: postgres://powersync_repl:${POWERSYNC_DB_PASSWORD:?}@postgres:5432/dawwen
+      PS_STORAGE_URI: postgres://powersync_storage:${POWERSYNC_STORAGE_DB_PASSWORD:?}@postgres:5432/powersync_storage
+      PS_JWKS_URI: http://api:8080/.well-known/jwks.json
+      PS_ADMIN_TOKEN: ${POWERSYNC_ADMIN_TOKEN:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [backend]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/probes/liveness').then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 512m
+    mem_reservation: 410m
+    cpu_shares: 1536
+    oom_score_adj: -200
+
+  # Garage, the leading candidate of D-018; SPIKE-07 (T0.6-05) confirms it and sets up buckets, keys and CORS.
+  # Only the S3 API (:3900) gets a domain; RPC (:3901) and the admin API (:3903) stay inside.
+  objectstore:
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
+      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN:?}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    volumes:
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/objects/meta
+        target: /var/lib/garage/meta
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/objects/data
+        target: /var/lib/garage/data
+        bind: { create_host_path: false }
+    networks: [backend]
+    healthcheck:
+      test: [CMD, /garage, status]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: 384m
+    mem_reservation: 192m
+    cpu_shares: 512
+    oom_score_adj: -100
+
+  # Off unless the owner enables the profile (D-008). TODO(T9.3-01): the image and its settings come with the bridge.
+  whatsapp-bridge:
+    image: ghcr.io/toctive-com/dawwen-whatsapp-bridge:${DAWWEN_IMAGE_TAG:?}
+    profiles: [bridge]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:?}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend]
+    restart: unless-stopped
+    mem_limit: 256m
+    mem_reservation: 128m
+    cpu_shares: 256
+    oom_score_adj: 600
+
+# No service publishes a port. Coolify's proxy reaches `web`, `api`, `powersync` and `objectstore` through the
+# domains of infra/coolify; everything else is reachable only from inside the stack.
+networks:
+  backend: {}
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "lmdb"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "[::]:3900"
+
+      [admin]
+      api_bind_addr = "[::]:3903"

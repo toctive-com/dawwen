@@ -1,0 +1,20 @@
+{
+  "$comment": "Coolify resource of staging (D-023, 02-architecture §8.5, docs/infra.md). `pnpm coolify:render dawwen-staging` turns it into what the Coolify API receives. ${NAME} is read from the environment of the render, else from `defaults`.",
+  "project": "dawwen-staging",
+  "environment": "staging",
+  "compose": ["docker-compose.yml", "compose.staging.yml"],
+  "domains": {
+    "web": "https://${DAWWEN_HOST}:8080",
+    "api": "https://api.${DAWWEN_HOST}:8080",
+    "powersync": "https://sync.${DAWWEN_HOST}:8080",
+    "objectstore": "https://s3.${DAWWEN_HOST}:3900"
+  },
+  "env": {
+    "ENVIRONMENT": "staging",
+    "DAWWEN_DATA_ROOT": "${DAWWEN_DATA_ROOT}"
+  },
+  "defaults": {
+    "DAWWEN_HOST": "staging.dawwen.medisync-solutions.com",
+    "DAWWEN_DATA_ROOT": "/srv/dawwen/staging"
+  }
+}

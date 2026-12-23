@@ -8,7 +8,10 @@
     ".github/workflows/ci.yml",
     ".nvmrc",
     "eslint.config.js",
+    "infra/compose/**",
+    "infra/coolify/**",
     "infra/postgres/**",
+    "infra/powersync/**",
     "package.json",
     "prettier.config.js"
   ],
