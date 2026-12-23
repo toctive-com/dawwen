@@ -168,10 +168,10 @@ export const sync_commands = pgTable(
       columns: [table.tenant_id, table.action_group_id],
       foreignColumns: [action_groups.tenant_id, action_groups.id],
     }),
-    // The refusals of a device, for the dependent cascade.
-    index('sync_commands_tenant_id_device_id_rejected_idx')
-      .on(table.tenant_id, table.device_id)
-      .where(sql`${table.status} = 'rejected'`),
+    // The refusals and remaps of a device, for its next uploads.
+    index('sync_commands_tenant_id_device_id_received_at_idx')
+      .on(table.tenant_id, table.device_id, table.received_at)
+      .where(sql`${table.status} <> 'applied'`),
     index('sync_commands_tenant_id_user_id_received_at_idx').on(
       table.tenant_id,
       table.user_id,

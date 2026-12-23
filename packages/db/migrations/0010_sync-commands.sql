@@ -31,6 +31,6 @@ ALTER TABLE "sync_commands" ADD CONSTRAINT "sync_commands_tenant_id_tenants_id_f
 ALTER TABLE "sync_commands" ADD CONSTRAINT "sync_commands_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sync_commands" ADD CONSTRAINT "sync_commands_device_fk" FOREIGN KEY ("tenant_id","device_id") REFERENCES "public"."devices"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sync_commands" ADD CONSTRAINT "sync_commands_action_group_fk" FOREIGN KEY ("tenant_id","action_group_id") REFERENCES "public"."action_groups"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "sync_commands_tenant_id_device_id_rejected_idx" ON "sync_commands" USING btree ("tenant_id","device_id") WHERE "sync_commands"."status" = 'rejected';--> statement-breakpoint
+CREATE INDEX "sync_commands_tenant_id_device_id_received_at_idx" ON "sync_commands" USING btree ("tenant_id","device_id","received_at") WHERE "sync_commands"."status" <> 'applied';--> statement-breakpoint
 CREATE INDEX "sync_commands_tenant_id_user_id_received_at_idx" ON "sync_commands" USING btree ("tenant_id","user_id","received_at");--> statement-breakpoint
 CREATE POLICY "tenant" ON "sync_commands" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("sync_commands"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("sync_commands"."tenant_id" = current_setting('app.tenant_id')::uuid);

@@ -1,5 +1,5 @@
 {
-  "id": "607657c7-ceec-4ad7-b9e6-ecdc4d4498fe",
+  "id": "4cd83900-8ce7-4041-b1c3-fa3d0f331acb",
   "prevId": "86c50516-44c4-4cb1-be91-27d540dd6736",
   "version": "7",
   "dialect": "postgresql",
@@ -1131,8 +1131,8 @@
         }
       },
       "indexes": {
-        "sync_commands_tenant_id_device_id_rejected_idx": {
-          "name": "sync_commands_tenant_id_device_id_rejected_idx",
+        "sync_commands_tenant_id_device_id_received_at_idx": {
+          "name": "sync_commands_tenant_id_device_id_received_at_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1145,10 +1145,16 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"sync_commands\".\"status\" = 'rejected'",
+          "where": "\"sync_commands\".\"status\" <> 'applied'",
           "concurrently": false,
           "method": "btree",
           "with": {}

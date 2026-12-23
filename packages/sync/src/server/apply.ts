@@ -26,7 +26,7 @@ import {
   serverOwnedColumns,
   type Transaction,
 } from '@dawwen/db';
-import { and, arrayOverlaps, desc, eq, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
 
 const { sync_commands } = schema;
 
@@ -46,6 +46,12 @@ type SyncCommandRow = typeof sync_commands.$inferInsert;
 /** Separates the uploads of one device from each other, and from the advisory locks of other code. */
 const DEVICE_LOCK = 0x5359_4e43; // "SYNC"
 
+/**
+ * How long earlier outcomes of a device matter for its next uploads: as long as it keeps commands that the server refused
+ * (`replayRejected()` of @dawwen/core), so every command that it can still send meets them.
+ */
+const PENDING_DAYS = 30;
+
 let serverOwned: Touches | undefined;
 
 /**
@@ -62,12 +68,16 @@ export async function applyUpload(
   return db.withTenant({ tenantId, userId }, async (tx) => {
     // Two uploads of one device, such as a retry while the first is still running, take turns.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${DEVICE_LOCK}, hashtext(${deviceId}))`);
-    const batch: Batch = { remap: {}, rejected: new Map() };
+    const since = new Date(now().getTime() - PENDING_DAYS * 86_400_000);
+    // The device may send commands that use its own ids before it has seen the remaps of earlier uploads.
+    const batch: Batch = { remap: await remapsOf(tx, deviceId, since), rejected: new Map(), since };
     const outcomes: CommandOutcome[] = [];
     for (const uploaded of upload.commands) {
       const received = now();
       const stored = await storedOutcome(tx, uploaded.id);
       if (stored) {
+        // A repeated command: its remap still applies to the commands after it.
+        Object.assign(batch.remap, stored.id_remap);
         outcomes.push(stored);
         continue;
       }
@@ -95,10 +105,12 @@ export async function applyUpload(
 }
 
 interface Batch {
-  /** Ids of devices that the server replaced in this batch (rule 11). */
+  /** Ids of the device that the server replaced, in this batch or in earlier uploads (rule 11). */
   remap: Record<string, string>;
-  /** The ids in the arguments of refused commands, with the command that started the refusal (rule 14). */
+  /** The ids in the arguments of commands refused in this batch, with the command that started the refusal (rule 14). */
   rejected: Map<string, Root>;
+  /** The oldest outcome of an earlier upload that still matters. */
+  since: Date;
 }
 
 interface Root {
@@ -216,6 +228,7 @@ async function dependencyOf(
       and(
         eq(sync_commands.device_id, session.deviceId),
         eq(sync_commands.status, 'rejected'),
+        gte(sync_commands.received_at, batch.since),
         arrayOverlaps(sync_commands.arg_ids, [...ids]),
       ),
     )
@@ -225,6 +238,27 @@ async function dependencyOf(
   return earlier.root_command_id && earlier.root_error_code
     ? { commandId: earlier.root_command_id, code: earlier.root_error_code }
     : { commandId: earlier.id, code: earlier.error_code };
+}
+
+/** The remaps of the reconciled commands of a device. */
+async function remapsOf(
+  tx: Transaction,
+  deviceId: string,
+  since: Date,
+): Promise<Record<string, string>> {
+  const rows = await tx
+    .select({ id_remap: sync_commands.id_remap })
+    .from(sync_commands)
+    .where(
+      and(
+        eq(sync_commands.device_id, deviceId),
+        eq(sync_commands.status, 'reconciled'),
+        isNotNull(sync_commands.id_remap),
+        gte(sync_commands.received_at, since),
+      ),
+    )
+    .orderBy(sync_commands.received_at);
+  return Object.assign({}, ...rows.map(({ id_remap }) => id_remap)) as Record<string, string>;
 }
 
 /** Inside the savepoint of an applied command, so its changes and its outcome exist together. */

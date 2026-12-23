@@ -372,6 +372,20 @@ test('[F0.5-AC8] a second create of the same name keeps the first row and remaps
   expect(await upload(phone, [create, rename])).toEqual(outcomes);
 });
 
+test('[F0.5-AC8] a remap of an earlier upload also applies to commands that the device sent before it saw the remap', async () => {
+  const [first, second] = [testId(553), testId(554)];
+  await upload(laptop, [add(first, 'مورّدين')]);
+  const create = add(second, 'مورّدين');
+  await upload(phone, [create]);
+  // The answer was lost: the device sends the create again, with a command that it queued since.
+  const rename = envelope(renameWorkspace.name, { id: second, name: 'الموردين' });
+  expect((await upload(phone, [create, rename]))[1]).toEqual(applied(rename.id));
+  // A later upload still uses the device's id.
+  const again = envelope(renameWorkspace.name, { id: second, name: 'موردين' });
+  expect(await upload(phone, [again])).toEqual([applied(again.id)]);
+  expect(await workspaceNames()).toEqual([{ id: first, name: 'موردين' }]);
+});
+
 test('the same command twice in one batch runs once', async () => {
   const create = add(testId(561), 'Bakery');
   const outcomes = await upload(phone, [create, { ...create, client_seq: create.client_seq + 1 }]);

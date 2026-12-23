@@ -50,6 +50,8 @@ test('an upload without a session is refused', async () => {
   expect(response.statusCode).toBe(401);
   expect(response.json()).toMatchObject({ code: 'E_UNAUTHENTICATED' });
   expect((await upload({ authorization: 'Bearer laptop' })).statusCode).toBe(401);
+  // Who is not signed in learns nothing about builds.
+  expect((await upload({ 'x-dawwen-build': 'ios-39' })).statusCode).toBe(401);
   expect(withTenant).not.toHaveBeenCalled();
 });
 
