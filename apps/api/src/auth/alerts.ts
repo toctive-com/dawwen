@@ -12,7 +12,8 @@ import {
 import type { Logger } from '@dawwen/observability';
 import { eq } from 'drizzle-orm';
 
-export type AlertKind = 'refresh_reuse' | 'code_locked' | 'request_burst' | 'other_device';
+export type AlertKind =
+  'refresh_reuse' | 'code_locked' | 'request_burst' | 'other_device' | 'step_up_change';
 
 const CONTENT: Record<AlertKind, (writer: Writer) => { subject: string; paragraphs: string[] }> = {
   refresh_reuse: ({ t }) => ({
@@ -30,6 +31,10 @@ const CONTENT: Record<AlertKind, (writer: Writer) => { subject: string; paragrap
   other_device: ({ t }) => ({
     subject: t('auth.other_device_subject'),
     paragraphs: [t('auth.other_device_body')],
+  }),
+  step_up_change: ({ t }) => ({
+    subject: t('auth.change_subject'),
+    paragraphs: [t('auth.change_body')],
   }),
 };
 

@@ -260,6 +260,111 @@
           "auth"
         ]
       }
+    },
+    "/v1/auth/step-up/email": {
+      "post": {
+        "description": "Refused (403 E_FORBIDDEN) on iOS and Android, whose proof is the device-bound biometric. A new request ends the previous code.",
+        "operationId": "requestStepUpCode",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Email a code that proves Level 1 on this web or desktop device",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/step-up/email/verify": {
+      "post": {
+        "description": "Right: this device may make Level 1 changes for 5 minutes. Wrong: 400 E_INVALID_REQUEST with fields [\"code\"]; 5 wrong codes use it up. Never enough for Level 2.",
+        "operationId": "verifyStepUpCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpProof_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Prove Level 1 with the emailed code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/new-device/revoke": {
+      "post": {
+        "description": "Needs no session and no step-up: the signed token of the alert is the permission. Invalid or expired: 401 E_UNAUTHENTICATED.",
+        "operationId": "revokeNewDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDeviceRevoke"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The one tap of a new-device alert: sign that device out and disable it",
+        "tags": [
+          "auth"
+        ]
+      }
     }
   },
   "info": {
@@ -544,6 +649,61 @@
         ],
         "additionalProperties": false
       },
+      "StepUpCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "StepUpProof_Output": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 1
+              },
+              {
+                "type": "number",
+                "const": 2
+              }
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Until then this device may make changes of this level"
+          }
+        },
+        "required": [
+          "level",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "NewDeviceRevoke": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From the deep link of the new-device alert"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
       "Problem": {
         "type": "object",
         "properties": {
@@ -595,6 +755,41 @@
             "items": {
               "type": "string"
             }
+          },
+          "step_up": {
+            "description": "Only with E_STEP_UP_REQUIRED: the level to prove and the ways this device can prove it now. Empty methods: none yet (Level 2 needs a passkey or a second signed-in device)",
+            "type": "object",
+            "properties": {
+              "level": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "passkey",
+                    "biometric",
+                    "email_code",
+                    "push_approve"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "level",
+              "methods"
+            ],
+            "additionalProperties": false
           },
           "wipe": {
             "description": "Only with E_SESSION_REVOKED: true when the owner revoked this device, so the app deletes its local data; false when it only has to sign in again",

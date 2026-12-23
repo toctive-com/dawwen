@@ -16,6 +16,15 @@ export const problemSchema = z.object({
     .array(z.string())
     .optional()
     .describe('The parts of the request that are not valid, such as `patch.locale`'),
+  step_up: z
+    .object({
+      level: z.union([z.literal(1), z.literal(2)]),
+      methods: z.array(z.enum(['passkey', 'biometric', 'email_code', 'push_approve'])),
+    })
+    .optional()
+    .describe(
+      'Only with E_STEP_UP_REQUIRED: the level to prove and the ways this device can prove it now. Empty methods: none yet (Level 2 needs a passkey or a second signed-in device)',
+    ),
   wipe: z
     .boolean()
     .optional()

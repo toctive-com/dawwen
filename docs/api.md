@@ -146,6 +146,32 @@ Store it only as a secret of the GitHub environment and in Coolify. The database
   own events; uses are counted in the metric `dawwen.auth.probe_uses`.
 - The credential is found before its tenant through `resolve_capture_credential`, which only `dawwen_auth` may call.
 
+## Step-up
+
+A security change needs a fresh proof of presence on the device that makes it ([02-architecture](plan/02-architecture.md)
+§4.2). A route declares it with `@StepUp(rule, action)`; a command declares `stepUp` in `defineCommand`, and such a
+command is never `clientCallable` (it runs online only). The rule is `1`, `2`, or `'adaptive'`: Level 2 once the account
+has a passkey or another signed-in `full` device, otherwise Level 1. It can depend on the arguments, as with
+`settings.updateSecurity`. Settings fields marked `guarded` are changed only through these commands.
+
+- Without a proof at that level in the last 5 minutes, the answer is `403 E_STEP_UP_REQUIRED` with what to prove:
+  `"step_up": { "level": 1, "methods": ["email_code"] }`. The app proves presence and repeats the request.
+- **Email code (Level 1, web and desktop only).** `POST /v1/auth/step-up/email` mails a 6-digit code (204), and
+  `POST /v1/auth/step-up/email/verify` with `{ "code" }` answers `{ "level": 1, "expires_at": … }`. The code works once,
+  for 15 minutes, only on the device that asked; 5 wrong codes use it up. iOS and Android get `403 E_FORBIDDEN`: their
+  proof is the device-bound biometric. Level 2 never accepts an email code.
+- Passkeys (T0.4-05), the biometric and the push-approve (F4.3) do not exist yet, so `methods` lists only what the
+  server can check, and Level 2 cannot be proven yet. They will record their proof through `StepUpService.recordProof`.
+- After the change succeeds, the account address gets a mail and every other `full` device a push. Neither can be turned
+  off. Probe credentials never pass a covered route.
+- Events: `auth.step_up_verified` (method, level) and `auth.step_up_failed`.
+
+**New-device tripwire.** A sign-in on a new device pushes "not you? revoke" to the user's other `full` devices and
+writes `auth.new_device_sign_in` with the number of devices alerted. The push carries a signed token, valid 7 days:
+`POST /v1/auth/new-device/revoke` with `{ "token" }` (no session, no step-up) disables that device and ends its
+sessions, so its next request gets `E_SESSION_REVOKED` with `"wipe": true`. A second tap changes nothing. Until the
+push channel exists (F4.3) nothing is delivered, and the event says `alert_sent: false`.
+
 ## Mail
 
 `packages/notify` sends mail through a `Mailer`. With `RESEND_API_KEY` set it uses Resend ([D-020](plan/00-decisions.md));

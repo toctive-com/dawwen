@@ -128,6 +128,9 @@ export const devices = pgTable(
     disabled_at: instant(),
     /** Until then the device cannot export or delete the account (D-109). */
     restricted_until: instant(),
+    /** The last proof of presence on this device (§4.2 step-up), which counts for 5 minutes, and its level (1 or 2). */
+    step_up_at: instant(),
+    step_up_level: smallint(),
     scope: deviceScope().notNull().default('full'),
     capture_kind: captureKind(),
     credential_hash: bytea(),
@@ -156,6 +159,10 @@ export const devices = pgTable(
     check(
       'devices_capture_kind_check',
       sql`(${table.scope} = 'capture') = (${table.capture_kind} IS NOT NULL)`,
+    ),
+    check(
+      'devices_step_up_check',
+      sql`(${table.step_up_at} IS NULL) = (${table.step_up_level} IS NULL) AND ${table.step_up_level} BETWEEN 1 AND 2`,
     ),
     check(
       'devices_credential_check',

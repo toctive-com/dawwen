@@ -107,6 +107,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0005_workspace-colors-and-icons.sql',
       '0010_synthetic-tenant.sql',
       '0012_probe-credential.sql',
+      '0013_step-up.sql',
     ]);
   });
 });
