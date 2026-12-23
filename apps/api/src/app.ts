@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomBytes } from 'node:crypto';
+import { createAuthDatabase } from '@dawwen/db';
 import { createMemoryMailer } from '@dawwen/notify';
 import { type Logger, nestLogger, observeRequests } from '@dawwen/observability';
 import { NestFactory } from '@nestjs/core';
@@ -14,6 +16,13 @@ async function offlineAuth(): Promise<AuthOptions> {
     keys: await createTokenKeys(await generateSigningKeys()),
     mailer: createMemoryMailer(),
     clock: () => new Date(),
+    // Connects only when a request needs it, which the export never does.
+    db: createAuthDatabase('postgres://offline@localhost:1/offline', {
+      max: 1,
+      onError: () => undefined,
+    }),
+    webOrigin: 'http://localhost:8081',
+    hashKey: randomBytes(32),
   };
 }
 

@@ -6,6 +6,8 @@ export interface Messages {
   "app.close": undefined;
   "app.language_later": undefined;
   "app.name": undefined;
+  "auth.reuse_body": undefined;
+  "auth.reuse_subject": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -48,6 +50,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "اقفل",
     "app.language_later": "هيتطبّق بعد ما التسجيل يخلص",
     "app.name": "دوّن",
+    "auth.reuse_body": "استُخدم رمز دخول قديم لأحد الأجهزة، فأُلغي تسجيل الدخول عليه احتياطًا. البيانات على الجهاز محفوظة، ويلزم تسجيل الدخول عليه مرة أخرى. إذا لم يكن ذلك متوقعًا، يمكن مراجعة الأجهزة من الإعدادات.",
+    "auth.reuse_subject": "أُلغي تسجيل الدخول على أحد الأجهزة",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -88,6 +92,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "Close",
     "app.language_later": "It will change when the recording ends",
     "app.name": "Dawwen",
+    "auth.reuse_body": "An old sign-in token of one of your devices was used, so that device was signed out to be safe. Its data is kept, and it needs to sign in again. If you did not expect this, check your devices in Settings.",
+    "auth.reuse_subject": "Sign-in ended on one of your devices",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",

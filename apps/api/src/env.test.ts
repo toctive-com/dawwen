@@ -5,8 +5,12 @@ import { authOptionsOf } from './auth/auth.options.js';
 import { generateSigningKeys } from './auth/keys.js';
 import { envSchema, oldestBuildsOf } from './env.js';
 
+const AUTH_DATABASE_URL = 'postgres://dawwen_auth@localhost:5432/dawwen';
+/** The variables without a default. */
+const base = { AUTH_DATABASE_URL };
+
 test('every setting has a development default', () => {
-  expect(parseEnv(envSchema, {})).toEqual({
+  expect(parseEnv(envSchema, base)).toEqual({
     HOST: '0.0.0.0',
     PORT: 8080,
     MIN_CLIENT_BUILD_IOS: 0,
@@ -17,47 +21,52 @@ test('every setting has a development default', () => {
     LOG_LEVEL: 'info',
     ENVIRONMENT: 'development',
     MAIL_FROM: 'Dawwen <signin@dawwen.toctive.com>',
+    AUTH_DATABASE_URL,
+    WEB_ORIGIN: 'http://localhost:8081',
   });
 });
 
 test('reads PORT and AI_FAKE', () => {
-  expect(parseEnv(envSchema, { PORT: '18080', AI_FAKE: '1' })).toMatchObject({
+  expect(parseEnv(envSchema, { ...base, PORT: '18080', AI_FAKE: '1' })).toMatchObject({
     PORT: 18080,
     AI_FAKE: true,
   });
 });
 
 test.each(['0', '0x10', '1e3', '80.0', ' 80', '-1', '65536', 'abc'])('rejects PORT=%s', (PORT) => {
-  expect(() => parseEnv(envSchema, { PORT })).toThrow(/PORT: /);
+  expect(() => parseEnv(envSchema, { ...base, PORT })).toThrow(/PORT: /);
 });
 
 test('rejects an unclear AI_FAKE instead of guessing', () => {
-  expect(() => parseEnv(envSchema, { AI_FAKE: 'maybe' })).toThrow(/AI_FAKE: /);
+  expect(() => parseEnv(envSchema, { ...base, AI_FAKE: 'maybe' })).toThrow(/AI_FAKE: /);
 });
 
 test('reads the oldest build of every app', () => {
   const env = parseEnv(envSchema, {
+    ...base,
     MIN_CLIENT_BUILD_IOS: '1',
     MIN_CLIENT_BUILD_ANDROID: '2',
     MIN_CLIENT_BUILD_WEB: '3',
     MIN_CLIENT_BUILD_DESKTOP: '4',
   });
   expect(oldestBuildsOf(env)).toEqual({ ios: 1, android: 2, web: 3, desktop: 4 });
-  expect(() => parseEnv(envSchema, { MIN_CLIENT_BUILD_IOS: '1e3' })).toThrow(
+  expect(() => parseEnv(envSchema, { ...base, MIN_CLIENT_BUILD_IOS: '1e3' })).toThrow(
     /MIN_CLIENT_BUILD_IOS/,
   );
 });
 
 test('staging and production need the signing key and the mail provider', () => {
-  expect(() => parseEnv(envSchema, { ENVIRONMENT: 'production' })).toThrow(
-    /JWT_SIGNING_KEY_PEM: missing\n {2}JWT_SIGNING_KID: missing\n {2}JWT_PUBLIC_KEYS: missing\n {2}RESEND_API_KEY: missing/,
+  expect(() => parseEnv(envSchema, { ...base, ENVIRONMENT: 'production' })).toThrow(
+    /AUTH_HASH_KEY: missing\n {2}JWT_SIGNING_KEY_PEM: missing\n {2}JWT_SIGNING_KID: missing\n {2}JWT_PUBLIC_KEYS: missing\n {2}RESEND_API_KEY: missing/,
   );
 });
 
 test('reads the signing keys, also as one line, and uses them', async () => {
   const keys = await generateSigningKeys();
   const env = parseEnv(envSchema, {
+    ...base,
     ENVIRONMENT: 'production',
+    AUTH_HASH_KEY: Buffer.alloc(32, 7).toString('base64'),
     JWT_SIGNING_KEY_PEM: keys.privateKeyPem.replaceAll('\n', String.raw`\n`),
     JWT_SIGNING_KID: keys.kid,
     JWT_PUBLIC_KEYS: JSON.stringify(keys.publicKeys),
@@ -72,16 +81,36 @@ test('reads the signing keys, also as one line, and uses them', async () => {
 
 test('refuses keys that are not public RSA keys', () => {
   const jwk = { kty: 'RSA', kid: '202612-0011aabb', n: 'x', e: 'AQAB', d: 'private' };
-  expect(() => parseEnv(envSchema, { JWT_PUBLIC_KEYS: JSON.stringify([jwk]) })).toThrow(
+  expect(() => parseEnv(envSchema, { ...base, JWT_PUBLIC_KEYS: JSON.stringify([jwk]) })).toThrow(
     /JWT_PUBLIC_KEYS/,
   );
-  expect(() => parseEnv(envSchema, { JWT_PUBLIC_KEYS: '{' })).toThrow(/JWT_PUBLIC_KEYS: not JSON/);
-  expect(() => parseEnv(envSchema, { JWT_SIGNING_KID: 'current' })).toThrow(/JWT_SIGNING_KID/);
+  expect(() => parseEnv(envSchema, { ...base, JWT_PUBLIC_KEYS: '{' })).toThrow(
+    /JWT_PUBLIC_KEYS: not JSON/,
+  );
+  expect(() => parseEnv(envSchema, { ...base, JWT_SIGNING_KID: 'current' })).toThrow(
+    /JWT_SIGNING_KID/,
+  );
 });
 
 test('development prints mails instead of sending them', async () => {
   const printed: string[] = [];
-  const { mailer } = await authOptionsOf(parseEnv(envSchema, {}), (text) => printed.push(text));
+  const { mailer } = await authOptionsOf(parseEnv(envSchema, base), undefined, (text) =>
+    printed.push(text),
+  );
   await mailer.send({ to: 'owner@example.com', subject: 'Hi', text: 'Code\n', html: '' });
   expect(printed.join('')).toContain('Email to owner@example.com: Hi');
+});
+
+test('reads the sign-in database, the web origin and the hash key', () => {
+  expect(() => parseEnv(envSchema, {})).toThrow(/AUTH_DATABASE_URL: missing/);
+  const env = parseEnv(envSchema, {
+    ...base,
+    WEB_ORIGIN: 'https://dawwen.toctive.com/',
+    AUTH_HASH_KEY: Buffer.alloc(32, 1).toString('base64'),
+  });
+  expect(env.WEB_ORIGIN).toBe('https://dawwen.toctive.com');
+  expect(env.AUTH_HASH_KEY).toEqual(Buffer.alloc(32, 1));
+  expect(() =>
+    parseEnv(envSchema, { ...base, AUTH_HASH_KEY: Buffer.alloc(16).toString('base64') }),
+  ).toThrow(/AUTH_HASH_KEY: needs 32 bytes/);
 });

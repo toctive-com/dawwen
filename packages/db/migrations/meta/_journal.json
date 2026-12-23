@@ -78,6 +78,13 @@
       "when": 1798043100669,
       "tag": "0010_synthetic-tenant",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798046901890,
+      "tag": "0011_resolve-refresh",
+      "breakpoints": true
     }
   ]
 }

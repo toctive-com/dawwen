@@ -8,7 +8,12 @@ export class ApiError extends Error {
   /** `fields` are names from the code, such as `patch.locale`, never values. */
   constructor(
     readonly code: ErrorCode,
-    readonly options: { fields?: readonly string[]; retryAfterSeconds?: number } = {},
+    readonly options: {
+      fields?: readonly string[];
+      retryAfterSeconds?: number;
+      /** Only with `E_SESSION_REVOKED`: the app deletes its local data only when this is true. */
+      wipe?: boolean;
+    } = {},
   ) {
     super(code);
   }

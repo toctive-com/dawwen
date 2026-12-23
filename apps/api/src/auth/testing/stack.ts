@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// For integration tests of sign-in: a migrated database with two tenants, and the API on top of it. Needs Docker.
+import { randomBytes } from 'node:crypto';
+import { deterministicId } from '@dawwen/core';
+import { type AuthDatabase, createAuthDatabase, migrate, schema } from '@dawwen/db';
+import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
+import { FakeClock, testId } from '@dawwen/testing';
+import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { createApp } from '../../app.js';
+import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../keys.js';
+
+export const WEB_ORIGIN = 'https://dawwen.example.com';
+
+/** Two tenants with one owner each. Their emails differ, except where a test adds a user. */
+export const A = { tenant: testId(101), user: testId(102), email: 'owner-a@example.com' };
+export const B = { tenant: testId(201), user: testId(202), email: 'owner-b@example.com' };
+
+export interface AuthStack {
+  app: NestFastifyApplication;
+  /** Reads and writes everything, for setting up and checking. */
+  owner: NodePgDatabase;
+  clock: FakeClock;
+  mailer: MemoryMailer;
+  keys: TokenKeys;
+  /** Runs `work` as the sign-in role in one tenant, like the API does. */
+  db: AuthDatabase;
+  close(): Promise<void>;
+}
+
+export async function startAuthStack(): Promise<AuthStack> {
+  const postgres: TestPostgres = await startPostgres();
+  const { ownerUrl, authUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
+  const owner = drizzle(ownerUrl);
+  for (const { tenant, user, email } of [A, B]) {
+    await owner.insert(schema.tenants).values({ id: tenant, name: 'x' });
+    await addUser(owner, tenant, user, email);
+  }
+  const clock = new FakeClock('2026-12-23T10:00:00Z');
+  const mailer = createMemoryMailer();
+  const keys = await createTokenKeys(await generateSigningKeys());
+  const db = createAuthDatabase(authUrl, { max: 4, onError: () => undefined });
+  const app = await createApp(undefined, {
+    keys,
+    mailer,
+    clock: () => clock.now(),
+    db,
+    webOrigin: WEB_ORIGIN,
+    hashKey: randomBytes(32),
+  });
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return {
+    app,
+    owner,
+    clock,
+    mailer,
+    keys,
+    db,
+    async close() {
+      await app.close();
+      await owner.$client.end();
+      await postgres.stop();
+    },
+  };
+}
+
+export async function addUser(
+  owner: NodePgDatabase,
+  tenant: string,
+  user: string,
+  email: string,
+): Promise<void> {
+  const common = { tenant_id: tenant, locale: 'en', timezone: 'Africa/Cairo' } as const;
+  await owner
+    .insert(schema.users)
+    .values({ ...common, id: user, email, display_name: 'x', role: 'owner' });
+  await owner
+    .insert(schema.user_settings)
+    .values({ ...common, id: deterministicId(tenant, 'user_settings', user), user_id: user });
+}
