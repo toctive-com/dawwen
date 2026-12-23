@@ -2,15 +2,16 @@
 // Needs Docker. A separate entry point, so unit tests do not load Testcontainers.
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 
-/** The image of the production database: Postgres 17 with pgvector. */
+/** The base of the production image (infra/postgres/image): Postgres 17 with pgvector. */
 const IMAGE = 'pgvector/pgvector:pg17';
 const TEMPLATE = 'dawwen_template';
-/** The same roles and extensions as the local development database. */
-const INIT = resolve(import.meta.dirname, '../../../../infra/postgres/dev-init.sql');
+/** The roles and extensions of production, with the public passwords of local development. */
+const POSTGRES_DIR = resolve(import.meta.dirname, '../../../../infra/postgres');
+const INIT = [join(POSTGRES_DIR, 'image/roles.sql'), join(POSTGRES_DIR, 'dev-init.sql')];
 
 export interface TestDatabase {
   /** For migrations. */
@@ -49,7 +50,7 @@ export async function startPostgres(): Promise<TestPostgres> {
 
   try {
     await run(urlOf('postgres'), `CREATE DATABASE ${TEMPLATE}`);
-    await run(urlOf(TEMPLATE), await readFile(INIT, 'utf8'));
+    for (const file of INIT) await run(urlOf(TEMPLATE), await readFile(file, 'utf8'));
   } catch (error) {
     await stop();
     throw error;

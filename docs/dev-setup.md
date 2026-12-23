@@ -27,7 +27,7 @@ pnpm dev
 | -------- | ---------------------------------------------------------------------- |
 | Web app  | http://localhost:8081                                                  |
 | API      | http://localhost:8080/healthz                                          |
-| Postgres | `postgres://postgres:postgres@localhost:54329/dawwen` (administrator)  |
+| Postgres | `postgres://dawwen_owner:dawwen_owner@localhost:54329/dawwen`; administrator: `pnpm dev:compose exec postgres psql dawwen` |
 | PowerSync | http://localhost:8180/probes/liveness                                 |
 | Object store (S3 API) | http://localhost:3900                                     |
 
@@ -64,9 +64,11 @@ A failed test leaves a trace in `apps/mobile/build/e2e`: `pnpm --filter @dawwen/
 ## Database roles
 
 The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
-Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
-Postgres reads it only when it creates the database. The same holds for `infra/postgres/dev-powersync.sql`, the
-storage database of PowerSync, which only the development database has.
+The roles are those of production, from `infra/postgres/image/roles.sql`, with the public passwords of
+`infra/postgres/dev-init.sql`; tests use the same two files. Postgres runs them only when it creates the database. After a
+change, run `pnpm dev:compose exec postgres dawwen-roles`, or `pnpm dev:reset` to start again with an empty database.
+
+The first `pnpm dev` builds the Postgres image of `infra/postgres/image`, which takes a minute.
 
 ## Synthetic tenants
 
@@ -169,8 +171,8 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
 - **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
-- **PowerSync does not become healthy after an update:** your database is older than `infra/postgres/dev-powersync.sql`.
-  Run `pnpm dev:reset`, then `pnpm dev`. This deletes the local data, which is only the sample data.
+- **PowerSync does not become healthy after an update:** your database was created before the Postgres image of
+  `infra/postgres/image`, which makes PowerSync's storage database. Run `pnpm dev:reset`, then `pnpm dev`. This deletes the local data, which is only the sample data.
 - **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
   `apps/worker/.env.example`.
 

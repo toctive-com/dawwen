@@ -6,13 +6,20 @@ name: dawwen-dev
 
 services:
   postgres:
+    # The image of infra/postgres/image, built here: a change to it shows at the next `pnpm dev`.
+    image: dawwen-postgres:dev
+    build: ../postgres/image
+    pull_policy: build
+    command: [postgres, -c, config_file=/etc/postgresql/dawwen/small.conf]
+    # The public password of the role that production gives none yet (infra/postgres/dev-init.sql).
+    environment:
+      DB_REPORTING_PASSWORD: dawwen_reporting
     ports:
       # Not 5432, which is often taken by another Postgres.
       - 127.0.0.1:54329:5432
     volumes:
       - postgres:/var/lib/postgresql/data
-      - ../postgres/dev-init.sql:/docker-entrypoint-initdb.d/1-init.sql:ro
-      - ../postgres/dev-powersync.sql:/docker-entrypoint-initdb.d/2-powersync.sql:ro
+      - postgres-spool:/var/spool/pgbackrest
     healthcheck:
       interval: 2s
       retries: 30
@@ -48,5 +55,6 @@ services:
 
 volumes:
   postgres:
+  postgres-spool:
   objectstore-meta:
   objectstore-data:

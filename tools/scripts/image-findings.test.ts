@@ -53,9 +53,10 @@ test('programs that open files from outside are recognised', () => {
   const names = [
     ...['ffmpeg', 'ffprobe-static', '@ffprobe-installer/linux-x64', 'libavcodec61'],
     ...['@img/sharp-linux-x64', '@napi-rs/canvas', '@jimp/core', 'libwebp7', 'libopenjp2-7'],
-    ...['heic-decode', 'upng-js', 'postal-mime', 'mailsplit'],
+    ...['heic-decode', 'upng-js', 'postal-mime', 'mailsplit', 'libgd3'],
   ];
-  const artifacts = [...names, 'mime', 'zod', 'libc6', 'avvio'].map((name) => ({ name }));
+  const others = ['mime', 'zod', 'libc6', 'avvio', 'libgdbm6t64', 'libgdbm-compat4t64'];
+  const artifacts = [...names, ...others].map((name) => ({ name }));
   expect(decodersIn({ artifacts })).toEqual(names);
 });
 

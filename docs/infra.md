@@ -13,13 +13,15 @@ nothing that depends on it is fixed in the repository.
 | `infra/compose/compose.dev.yml` | Local development (`pnpm dev:compose`): Postgres on `localhost:54329`, PowerSync on `localhost:8180`, the S3 API on `localhost:3900`, data in Docker volumes |
 | `infra/compose/.env.example` | Every variable of the stack, with the values of local development. Generated |
 | `infra/coolify/dawwen-prod.json`, `dawwen-staging.json` | The two Coolify resources: files, domains, variables that are not secret |
+| `infra/postgres/image/` | The Postgres image: settings, roles, pgBackRest ([below](#postgres)) |
+| `infra/postgres/dev-init.sql` | The public passwords of the roles, for development and tests |
 | `infra/powersync/service.yaml` | Settings of PowerSync; its streams are `sync.yaml` |
 
 ## Services
 
 | Service | Image | Domain and port | Notes |
 |---|---|---|---|
-| `postgres` | `pgvector/pgvector:pg17` | none | Data in `$DAWWEN_DATA_ROOT/postgres`. Our own image follows (T0.6-04) |
+| `postgres` | `ghcr.io/toctive-com/dawwen-postgres` | none | Data in `$DAWWEN_DATA_ROOT/postgres`, WAL spool in `pgbackrest-spool` |
 | `migrate` | `dawwen-api` | none | Runs the migrations and loads the AI catalog, then exits |
 | `api` | `dawwen-api` | `api.` → 8080 | Starts after `migrate` succeeded |
 | `worker` | `dawwen-worker` | none | Starts after `migrate` succeeded |
@@ -33,7 +35,7 @@ restart policy, with the numbers of 02-architecture §8.1.1. `migrate` alone has
 again after it has exited (SPIKE-15).
 
 Not yet in the stack: the hardening settings, `egress-proxy` and the `internal: true` network (T0.6-17), `sandbox` and
-`sandbox-long` (T0.6-18), `pgbackrest` (T0.6-06) and the telemetry services (T0.8-04). Until T0.6-17, `api` and `worker`
+`sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository (T0.6-06) and the telemetry services (T0.8-04). Until T0.6-17, `api` and `worker`
 reach the internet directly. On Coolify an `internal` network does not stop that anyway; the firewall of the host does
 (SPIKE-15).
 
@@ -58,9 +60,45 @@ and a test fails when the Compose files use another one. There are three kinds:
 | `DAWWEN_HOST` | `dawwen.toctive.com`, `staging.dawwen.medisync-solutions.com` | The domains: the host itself, `api.`, `sync.` and `s3.` |
 
 Both are read when the resource is rendered; set them in the environment of `pnpm coolify:render` to change them.
-The data directories are not created by Docker: create `postgres`, `objects/meta` and `objects/data` under
-`$DAWWEN_DATA_ROOT` on the unlocked volume once. A missing directory stops the service instead of writing to the
-unencrypted disk.
+The data directories are not created by Docker: create `postgres`, `pgbackrest-spool`, `objects/meta` and
+`objects/data` under `$DAWWEN_DATA_ROOT` on the unlocked volume once. `postgres` and `pgbackrest-spool` belong to the
+user 999 (`postgres` in the image), and `pgbackrest-spool` needs a quota of 10 GB (02 §8.2; host work, T0.6-19). A
+missing directory stops the service instead of writing to the unencrypted disk.
+
+## Postgres
+
+`infra/postgres/image` builds `ghcr.io/toctive-com/dawwen-postgres`: `pgvector/pgvector:pg17` with pgBackRest, the settings
+and the roles. Its tag is `17-` and a hash of that directory, not the commit: Compose recreates a container whose image
+changed, and Postgres should restart only when its own image did. CI publishes a tag once and never moves it. After a
+change in the directory, the unit test `postgres-image` prints the new tag for `docker-compose.yml`.
+
+| File | What it sets |
+|---|---|
+| `common.conf` | `wal_level=logical`, 70 connections (3 for the superuser), `max_slot_wal_keep_size=15GB` (02 §3.3), `max_wal_size=2GB`, archiving every 5 minutes, UTC |
+| `production.conf` | Memory for the limit of 2.5 GB: `shared_buffers` 768 MB, `work_mem` 16 MB, `maintenance_work_mem` 256 MB (02 §8.1.1) |
+| `small.conf` | Memory for 512 MB: staging, development and tests |
+| `pg_hba.conf` | The superuser only through the socket inside the container; the other roles over the network with a password |
+| `roles.sql` | The roles of 02 §9.2 and the extensions `vector`, `pg_trgm`, `citext`, `pgcrypto` |
+| `dawwen-roles` | Runs `roles.sql`, creates the database `powersync_storage` and sets the passwords |
+| `pgbackrest.conf`, `pgbackrest-archive-push` | WAL archiving: asynchronous, through the spool, at most 8 GB waiting (02 §8.2) |
+
+**Roles and passwords.** When the data directory is created, `dawwen-roles` makes the roles of 02 §9.2 and sets the
+password of each role whose variable the container has: `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_OPS_PASSWORD`,
+`POWERSYNC_DB_PASSWORD`, `POWERSYNC_STORAGE_DB_PASSWORD`. `dawwen_auth` and `dawwen_reporting` get theirs when a service
+uses them; until then they cannot sign in. After a new password in Coolify, or a change to `roles.sql`, redeploy and run
+it again; it changes nothing else:
+
+```sh
+docker compose exec postgres dawwen-roles
+```
+
+The superuser `postgres` cannot sign in over the network, even with its password: use
+`docker compose exec postgres psql dawwen` on the server (`pnpm dev:compose exec postgres psql dawwen` locally).
+
+**WAL archiving.** `archive_command` runs `pgbackrest-archive-push`. Until T0.6-06 sets a repository
+(`PGBACKREST_REPO1_*`), it accepts every segment without keeping it, so `pg_wal` does not grow, and a point-in-time restore is
+not possible yet. Then pgBackRest pushes from the spool in the background, and drops WAL when more than 8 GB waits: the
+backups get a gap, Postgres keeps running (D-111).
 
 ## Coolify
 
@@ -92,6 +130,5 @@ pnpm --silent compose:env > infra/compose/.env
 DAWWEN_IMAGE_TAG=<commit> pnpm dev:compose --env-file infra/compose/.env up --detach --wait
 ```
 
-`infra/compose/.env` is ignored by git. The roles of PowerSync's storage database come with T0.5-05 and T0.6-04;
-until then `powersync` and `migrate` need the roles of `infra/postgres/dev-init.sql` and the `powersync_storage`
-database of `infra/postgres/dev-powersync.sql`, which the development database has.
+`infra/compose/.env` is ignored by git. Postgres is built from `infra/postgres/image` on this computer, so it never
+waits for CI.

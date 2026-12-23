@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Builds the server images, starts them, and looks for known security problems. Needs Docker.
-// pnpm images [api worker sandbox web] [--save <directory>]
+// pnpm images [api worker sandbox web postgres] [--save <directory>]
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import {
   scanSchema,
   waiversSchema,
 } from './image-findings.js';
+import { postgresImageTag } from './postgres-image.js';
 
 const SYFT =
   'anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a';
@@ -83,6 +84,19 @@ async function withServer(
   }
 }
 
+/** Waits until Postgres in the container answers; its own image has no published port. */
+async function untilReady(id: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      docker('exec', id, 'pg_isready', '--host=127.0.0.1', '--username=postgres', '--quiet');
+      return;
+    } catch (error) {
+      if (attempt === 60) throw error;
+      await setTimeout(500);
+    }
+  }
+}
+
 const CHECKS: Record<string, (image: string) => Promise<void> | void> = {
   api: (image) =>
     withServer(
@@ -99,6 +113,29 @@ const CHECKS: Record<string, (image: string) => Promise<void> | void> = {
   },
   sandbox: (image) => {
     expectThat(outputOf(image, 'ffmpeg', '-version').startsWith('ffmpeg'), 'sandbox: no ffmpeg');
+  },
+  postgres: async (image) => {
+    const writable = ['/var/run/postgresql', '/var/spool/pgbackrest', '/var/lib/postgresql/data'];
+    const id = docker(
+      ...['run', '--detach', '--network=none', ...LOCKED],
+      ...writable.map((path) => `--tmpfs=${path}:uid=999,gid=999`),
+      ...['--env=POSTGRES_PASSWORD=image-check', image],
+    ).trim();
+    try {
+      await untilReady(id);
+      const query = ['exec', id, 'psql', '--username=postgres', '--no-psqlrc', '--tuples-only'];
+      const level = docker(...query, '--command=SHOW wal_level').trim();
+      expectThat(level === 'logical', `postgres: wal_level is ${level}`);
+      expectThat(
+        docker('exec', id, 'pgbackrest', 'version').startsWith('pgBackRest'),
+        'postgres: no pgBackRest',
+      );
+    } catch (error) {
+      console.error(execFileSync('docker', ['logs', id], { encoding: 'utf8' }));
+      throw error;
+    } finally {
+      docker('rm', '--force', id);
+    }
   },
   web: (image) =>
     withServer(image, async (get) => {
@@ -161,10 +198,15 @@ try {
     const check = CHECKS[name];
     if (!check) throw new Error(`There is no image "${name}"`);
     const image = `dawwen-${name}:local`;
-    const build = ['build', '--file=infra/docker/Dockerfile', `--target=${name}`, `--tag=${image}`];
-    execFileSync('docker', [...build, '.'], { cwd: root, stdio: 'inherit' });
+    const source =
+      name === 'postgres'
+        ? ['--file=infra/postgres/image/Dockerfile', 'infra/postgres/image']
+        : ['--file=infra/docker/Dockerfile', `--target=${name}`, '.'];
+    execFileSync('docker', ['build', `--tag=${image}`, ...source], { cwd: root, stdio: 'inherit' });
     await check(image);
     if (!scan(name, image, directory)) process.exitCode = 1;
+    // Published next to the commit tag, and only once (tools/scripts/postgres-image.ts).
+    if (name === 'postgres') writeFileSync(join(directory, 'postgres.tag'), postgresImageTag());
   }
 } finally {
   if (!values.save) rmSync(directory, { recursive: true });
