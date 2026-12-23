@@ -281,6 +281,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.7-30": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Web and app-store search done (docs/ops/trademark-check.md): no mark found, nearest conflict is the iPhone journaling app Dawwin. TMview, Egypt ITDA and WIPO register searches still to do."
+    },
     "T0.7-31": {
       "status": "done",
       "updated": "2026-12-20"
