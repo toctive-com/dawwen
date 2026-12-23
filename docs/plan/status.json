@@ -277,6 +277,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-25": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR #54 and this PR: Android APKs and iOS simulator apps built on GitHub without store accounts. Open until the F0.5-offline-devbuild checklist passes on both phones, which needs sign-in (T0.4-08) and sync (T0.5-07), and the owner installs the APK and builds for the iPhone with Xcode and a free personal team"
+    },
     "T0.7-26": {
       "status": "done",
       "updated": "2026-12-19"
