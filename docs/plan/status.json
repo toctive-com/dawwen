@@ -309,6 +309,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.8-90": {
+      "status": "blocked",
+      "updated": "2026-12-23",
+      "note": "Docs re-read 2026-12-23: key limit answers 403 with limit_source openrouter_key_limit. Blocked: no OpenRouter key in the repo .env to spend a tiny-limit key"
+    },
     "T0.9-90": {
       "status": "done",
       "updated": "2026-12-20"
@@ -320,6 +325,31 @@
     "T0.9-92": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.9-93": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Documented answers 2026-12-23 (research/openrouter-zdr-caching-2026-12-23.md §4): reasoning levels, cache TTL and prices. Open, needs the OpenRouter key: models array limit, reasoning obeyed, caching seen in usage"
+    },
+    "T2.1-91": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Audio input prices per model from the catalog 2026-12-23 (research/openrouter-zdr-caching-2026-12-23.md). Open, needs the OpenRouter key: audio tokens per second, accepted input_audio formats, request-body limit"
+    },
+    "T2.1-92": {
+      "status": "blocked",
+      "updated": "2026-12-23",
+      "note": "Blocked: no OpenRouter key in the repo .env. New candidate elevenlabs/scribe-v3 noted (research/openrouter-zdr-caching-2026-12-23.md)"
+    },
+    "T2.3-90": {
+      "status": "blocked",
+      "updated": "2026-12-23",
+      "note": "Blocked: no OpenRouter key in the repo .env; strictSchema output not yet tried on the endpoints"
+    },
+    "T3.4-90": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Documented check 2026-12-23 (research/openrouter-zdr-caching-2026-12-23.md §3): zdr_route, ZDR budget fallback and vendor count per task, strict prices and caching, §8.5 re-price. Open: data_collection deny effect on owner routing and audio input on mimo's strict endpoints; both need the OpenRouter key"
     },
     "T3.5-30": {
       "status": "done",
