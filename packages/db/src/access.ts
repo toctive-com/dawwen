@@ -32,6 +32,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Nobody changes the history. Undo adds the rights that it needs (T3.4-01).
   action_groups: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   action_log: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  // Written once per command and never changed, so a replay gets what the first upload got. The sweep moves `in_window`.
+  sync_commands: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
   workspaces: { dawwen_app: WRITE, dawwen_auth: READ },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.

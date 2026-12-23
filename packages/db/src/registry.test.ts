@@ -3,6 +3,7 @@ import { getTableColumns, is } from 'drizzle-orm';
 import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, test } from 'vitest';
 import { TABLE_ACCESS } from './access.js';
+import { NATURAL_KEYS } from './commands/natural-keys.js';
 import { type TableEntry, TABLES } from './registry.js';
 import * as schema from './schema/index.js';
 
@@ -16,6 +17,13 @@ const sorted = (names: Iterable<string>) => [...names].sort();
 test('has every table, and no other', () => {
   expect(sorted(Object.keys(TABLES))).toEqual(sorted(tables.keys()));
   expect(sorted(Object.keys(TABLES))).toEqual(sorted(Object.keys(TABLE_ACCESS)));
+});
+
+test('every table that merges with upsert_remap says how to find its natural key', () => {
+  const remapped = Object.entries<TableEntry>(TABLES)
+    .filter(([, entry]) => entry.merge === 'upsert_remap')
+    .map(([name]) => name);
+  expect(sorted(Object.keys(NATURAL_KEYS))).toEqual(sorted(remapped));
 });
 
 const entries: [string, TableEntry][] = Object.entries(TABLES);

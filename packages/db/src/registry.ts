@@ -172,6 +172,19 @@ export const TABLES = {
     content: { before: aged, after: aged, inverse: aged, explanation: aged },
     structural: ['command', 'entity_type'],
   },
+  sync_commands: {
+    ...history,
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      window: { column: 'received_at', days: 7 },
+      // Only the executor needs them.
+      onlyOnServer: ['args_hash', 'arg_ids'],
+    },
+    subject: 'owner',
+    structural: ['name', 'build_id', 'args_hash', 'error_code', 'root_error_code', 'id_remap'],
+  },
   // Public facts about models, without an account behind them.
   ai_model_catalog: {
     ...onServer,
