@@ -532,9 +532,15 @@ importers:
 
   apps/api:
     dependencies:
+      '@dawwen/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@dawwen/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@dawwen/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@dawwen/observability':
         specifier: workspace:*
         version: link:../../packages/observability

@@ -9,13 +9,16 @@
     "build": "nest build",
     "dev": "nest start --watch --exec \"node --env-file-if-exists=.env\"",
     "start": "node dist/main.js",
+    "migrate": "node dist/migrate.js",
     "openapi": "node dist/write-openapi.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@dawwen/ai": "workspace:*",
     "@dawwen/core": "workspace:*",
+    "@dawwen/db": "workspace:*",
     "@dawwen/observability": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",

@@ -13,14 +13,15 @@ RUN pnpm install --offline --frozen-lockfile --ignore-scripts
 # TODO(T0.7-09): the web app must learn the address of the API when it runs, because staging uses the same image.
 RUN APP_VARIANT=production EXPO_PUBLIC_API_URL=https://api.dawwen.toctive.com pnpm exec turbo run build \
   --filter=@dawwen/api --filter=@dawwen/worker --filter=@dawwen/sandbox --filter=@dawwen/mobile
-# Each service with its production dependencies. Of our own code only the compiled files stay, so nothing that happens to
-# lie in a directory gets into an image.
+# Each service with its production dependencies. Of our own code only the compiled files, the migrations and the AI
+# catalog of the release (which `migrate` loads) stay, so nothing that happens to lie in a directory gets into an image.
 RUN for app in api worker sandbox; do \
     pnpm --filter "@dawwen/$app" deploy --legacy --prod --ignore-scripts "/out/$app" || exit 1; \
   done \
   && for directory in /out/* /out/*/node_modules/.pnpm/@dawwen*/node_modules/@dawwen/*; do \
     find "$directory" -mindepth 1 -maxdepth 1 \
-      ! -name dist ! -name migrations ! -name node_modules ! -name package.json -exec rm -rf {} + || exit 1; \
+      ! -name dist ! -name migrations ! -name catalog.snapshot.json ! -name node_modules ! -name package.json \
+      -exec rm -rf {} + || exit 1; \
   done \
   && for app in api worker sandbox; do cp LICENSE "/out/$app/"; done
 
