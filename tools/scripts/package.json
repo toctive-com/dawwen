@@ -20,9 +20,11 @@
     "@dawwen/ai": "workspace:*",
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
+    "@dawwen/observability": "workspace:*",
     "@dawwen/ui": "workspace:*",
     "@formatjs/icu-messageformat-parser": "catalog:",
     "openapi-typescript": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   }
 }

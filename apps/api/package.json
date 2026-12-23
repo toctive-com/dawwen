@@ -9,6 +9,7 @@
     "build": "nest build",
     "dev": "nest start --watch --exec \"node --env-file-if-exists=.env\"",
     "start": "node dist/main.js",
+    "migrate": "node dist/migrate.js",
     "openapi": "node dist/write-openapi.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -17,6 +18,7 @@
     "e2e:server": "tsx --conditions=@dawwen/source src/auth/testing/e2e-server.ts"
   },
   "dependencies": {
+    "@dawwen/ai": "workspace:*",
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
     "@dawwen/notify": "workspace:*",

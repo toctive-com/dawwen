@@ -1,0 +1,20 @@
+{
+  "$comment": "Coolify resource of production (02-architecture §8, docs/infra.md). `pnpm coolify:render dawwen-prod` turns it into what the Coolify API receives. ${NAME} is read from the environment of the render, else from `defaults`.",
+  "project": "dawwen-prod",
+  "environment": "production",
+  "compose": ["docker-compose.yml"],
+  "domains": {
+    "web": "https://${DAWWEN_HOST}:8080",
+    "api": "https://api.${DAWWEN_HOST}:8080",
+    "powersync": "https://sync.${DAWWEN_HOST}:8080",
+    "objectstore": "https://s3.${DAWWEN_HOST}:3900"
+  },
+  "env": {
+    "ENVIRONMENT": "production",
+    "DAWWEN_DATA_ROOT": "${DAWWEN_DATA_ROOT}"
+  },
+  "defaults": {
+    "DAWWEN_HOST": "dawwen.toctive.com",
+    "DAWWEN_DATA_ROOT": "/srv/dawwen/prod"
+  }
+}

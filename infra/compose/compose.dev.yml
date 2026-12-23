@@ -1,15 +1,11 @@
-# Services for local development, started by `pnpm dev`. Ports are open on this computer only.
-# The object store and PowerSync follow when SPIKE-07 and SPIKE-02 have chosen and tested them.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Local development on top of docker-compose.yml, with the public values of .env.example. `pnpm dev` starts only
+# `postgres`; `api`, `worker` and the app run from the source. Ports are open on this computer only.
+# Data stays in Docker volumes instead of /srv/dawwen.
 name: dawwen-dev
 
 services:
   postgres:
-    image: pgvector/pgvector:pg17
-    environment:
-      POSTGRES_DB: dawwen
-      POSTGRES_PASSWORD: postgres
-    # PowerSync reads changes through logical replication.
-    command: [postgres, -c, wal_level=logical]
     ports:
       # Not 5432, which is often taken by another Postgres.
       - 127.0.0.1:54329:5432
@@ -17,11 +13,15 @@ services:
       - postgres:/var/lib/postgresql/data
       - ../postgres/dev-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      # Over TCP: the temporary server that runs the init script listens on the socket only.
-      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=dawwen]
       interval: 2s
-      timeout: 5s
       retries: 30
+      start_period: 0s
+  objectstore:
+    volumes:
+      - objectstore-meta:/var/lib/garage/meta
+      - objectstore-data:/var/lib/garage/data
 
 volumes:
   postgres:
+  objectstore-meta:
+  objectstore-data:
