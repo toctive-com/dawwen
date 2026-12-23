@@ -143,3 +143,17 @@ overrides:
   'esbuild@<0.25': ^0.25.0 # drizzle-kit
   'minimatch@>=7 <11.0.10': ^11.0.10
   'css-what@<8.1.0': ^8.1.0 # webdriverio
+  # Expo's iOS project tooling (xcode > simple-plist). simple-plist reads the default export, which Node's require() of the ES module still gives.
+  'plist@<5.0.1': ^5.2.2
+  # jest-environment-jsdom (jsdom 26) and webdriverio (cheerio); both parse only our own pages in tests.
+  'parse5@<8.1.1': ^8.1.1
+  'parse5-htmlparser2-tree-adapter@<8': ^8.0.2
+  'parse5-parser-stream@<8.1.1': ^8.1.1
+  # domutils 4 no longer re-exports isTag. css-select 7 takes it from domhandler, and react-native-svg uses only its
+  # default export. cheerio-select needs css-select 5, so it and css-select 5 get that change in patches/.
+  'react-native-svg>css-select': ^7.0.0
+  'domutils@<4.1.0': ^4.1.2
+
+patchedDependencies:
+  cheerio-select@2.1.0: patches/cheerio-select@2.1.0.patch
+  css-select@5.2.2: patches/css-select@5.2.2.patch
