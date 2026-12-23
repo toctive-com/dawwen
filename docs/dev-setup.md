@@ -20,13 +20,16 @@ pnpm dev
 1. Creates `apps/*/.env` from `.env.example` where it is missing. It never changes an existing file.
 2. Starts Postgres in Docker and waits until it is ready.
 3. Migrates the database and adds sample data: one made-up account with three workspaces.
-4. Starts the API, the worker and the web app, and rebuilds them when you change code.
+4. Starts PowerSync, the sync service, and Garage, the object store, in Docker.
+5. Starts the API, the worker and the web app, and rebuilds them when you change code.
 
 | What     | Address                                                                |
 | -------- | ---------------------------------------------------------------------- |
 | Web app  | http://localhost:8081                                                  |
 | API      | http://localhost:8080/healthz                                          |
 | Postgres | `postgres://postgres:postgres@localhost:54329/dawwen` (administrator)  |
+| PowerSync | http://localhost:8180/probes/liveness                                 |
+| Object store (S3 API) | http://localhost:3900                                     |
 
 AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 
@@ -40,15 +43,16 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | `pnpm db:seed` | Adds the sample data again and keeps your changes |
 | `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
-| `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
-| `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
+| `pnpm dev:stop`   | Stops the services in Docker and keeps the data       |
+| `pnpm dev:reset`  | Removes the services in Docker **and deletes their data** |
 | `pnpm dev:compose <command>` | Runs `docker compose` on the local stack, such as `pnpm dev:compose logs postgres` |
 
 ## Database roles
 
 The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
 Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
-Postgres reads it only when it creates the database.
+Postgres reads it only when it creates the database. The same holds for `infra/postgres/dev-powersync.sql`, the
+storage database of PowerSync, which only the development database has.
 
 ## Change the database schema
 
@@ -136,16 +140,23 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
 - **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
+- **PowerSync does not become healthy after an update:** your database is older than `infra/postgres/dev-powersync.sql`.
+  Run `pnpm dev:reset`, then `pnpm dev`. This deletes the local data, which is only the sample data.
 - **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
   `apps/worker/.env.example`.
 
 ## The local stack
 
 Postgres comes from the same Compose file as production, `infra/compose/docker-compose.yml`, with
-`infra/compose/compose.dev.yml` on top and the public values of `infra/compose/.env.example`. `pnpm dev` starts only
-Postgres. The whole stack, with the images of a commit, is described in [the server stack](infra.md#run-the-whole-stack-locally).
+`infra/compose/compose.dev.yml` on top and the public values of `infra/compose/.env.example`. `pnpm dev` starts
+Postgres, PowerSync and Garage there; the API, the worker and the app run from the source. `pnpm dev:compose` gives
+PowerSync the settings of `infra/powersync/` in your checkout, so restart it after `pnpm sync:config`:
+`pnpm dev:services powersync`. PowerSync reads the keys that sign the tokens of devices from the API on this computer.
+The whole stack, with the images of a commit, is described in [the server stack](infra.md#run-the-whole-stack-locally).
 
 ## Not there yet
 
-People, projects and notes join the sample data with their tables. The object store and the sync service are in the
-Compose file, but `pnpm dev` does not start them before their set-up is done (T0.6-05, T0.5-05).
+- People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
+- The object store runs but has no layout, bucket or key yet (T0.6-05).
+- The API does not serve the keys for PowerSync yet, so devices cannot sync (T0.4).
+- The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync.

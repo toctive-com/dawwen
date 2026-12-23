@@ -10,7 +10,7 @@ nothing that depends on it is fixed in the repository.
 |---|---|
 | `infra/compose/docker-compose.yml` | The stack. Production uses it as it is |
 | `infra/compose/compose.staging.yml` | Smaller limits for staging: 1.5 GB and one CPU in total |
-| `infra/compose/compose.dev.yml` | Local development: Postgres on `localhost:54329`, data in Docker volumes |
+| `infra/compose/compose.dev.yml` | Local development (`pnpm dev:compose`): Postgres on `localhost:54329`, PowerSync on `localhost:8180`, the S3 API on `localhost:3900`, data in Docker volumes |
 | `infra/compose/.env.example` | Every variable of the stack, with the values of local development. Generated |
 | `infra/coolify/dawwen-prod.json`, `dawwen-staging.json` | The two Coolify resources: files, domains, variables that are not secret |
 | `infra/powersync/service.yaml` | Settings of PowerSync; its streams are `sync.yaml` |
@@ -93,4 +93,5 @@ DAWWEN_IMAGE_TAG=<commit> pnpm dev:compose --env-file infra/compose/.env up --de
 ```
 
 `infra/compose/.env` is ignored by git. The roles of PowerSync's storage database come with T0.5-05 and T0.6-04;
-until then `powersync` and `migrate` need the roles of `infra/postgres/dev-init.sql` and a `powersync_storage` database.
+until then `powersync` and `migrate` need the roles of `infra/postgres/dev-init.sql` and the `powersync_storage`
+database of `infra/postgres/dev-powersync.sql`, which the development database has.

@@ -240,15 +240,29 @@ test('staging fits 1.5 GB and one CPU, and is the first the kernel stops', () =>
   }
 });
 
-test('development publishes Postgres on this computer only and keeps its data in Docker volumes', () => {
-  expect(dev.services.postgres?.ports).toEqual([
-    expect.objectContaining({ host_ip: '127.0.0.1', target: 5432, published: '54329' }),
-  ]);
-  for (const [name, s] of Object.entries(dev.services)) {
-    if (name !== 'postgres') expect(s.ports, name).toBeUndefined();
-  }
+test('development publishes Postgres, PowerSync and the S3 API on this computer only, with data in Docker volumes', () => {
+  const published = Object.fromEntries(
+    Object.entries(dev.services)
+      .filter(([, s]) => s.ports !== undefined)
+      .map(([name, s]) => [name, s.ports]),
+  );
+  const local = (target: number, port: string): unknown =>
+    expect.objectContaining({ host_ip: '127.0.0.1', target, published: port });
+  expect(published).toEqual({
+    postgres: [local(5432, '54329')],
+    powersync: [local(8080, '8180')],
+    objectstore: [local(3900, '3900')],
+  });
   const binds = JSON.stringify(dev).match(/"source":"\/srv\/[^"]*"/g);
   expect(binds).toBeNull();
+});
+
+test('in development PowerSync waits only for Postgres and reads the keys of the API on this computer', () => {
+  const powersync = dev.services.powersync;
+  expect(Object.keys(powersync?.depends_on ?? {})).toEqual(['postgres']);
+  expect(powersync?.environment?.PS_JWKS_URI).toBe(
+    'http://host.docker.internal:8080/.well-known/jwks.json',
+  );
 });
 
 describe.each(['dawwen-prod', 'dawwen-staging'])('the resource %s', (name) => {

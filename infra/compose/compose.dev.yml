@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Local development on top of docker-compose.yml, with the public values of .env.example. `pnpm dev` starts only
-# `postgres`; `api`, `worker` and the app run from the source. Ports are open on this computer only.
-# Data stays in Docker volumes instead of /srv/dawwen.
+# Local development on top of docker-compose.yml, with the public values of .env.example (`pnpm dev:compose`).
+# `pnpm dev` starts `postgres`, `powersync` and `objectstore`; `api`, `worker` and the app run from the source.
+# Ports are open on this computer only. Data stays in Docker volumes instead of /srv/dawwen.
 name: dawwen-dev
 
 services:
@@ -11,15 +11,40 @@ services:
       - 127.0.0.1:54329:5432
     volumes:
       - postgres:/var/lib/postgresql/data
-      - ../postgres/dev-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../postgres/dev-init.sql:/docker-entrypoint-initdb.d/1-init.sql:ro
+      - ../postgres/dev-powersync.sql:/docker-entrypoint-initdb.d/2-powersync.sql:ro
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 0s
+  powersync:
+    ports:
+      # Not 8080, where the API runs.
+      - 127.0.0.1:8180:8080
+    environment:
+      # The API runs on this computer, not in the stack.
+      PS_JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    # `pnpm db:migrate` migrates from the source, so there is no `migrate` service to wait for.
+    depends_on: !override
+      postgres:
+        condition: service_healthy
     healthcheck:
       interval: 2s
       retries: 30
       start_period: 0s
   objectstore:
+    ports:
+      # The S3 API only.
+      - 127.0.0.1:3900:3900
     volumes:
       - objectstore-meta:/var/lib/garage/meta
       - objectstore-data:/var/lib/garage/data
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 0s
 
 volumes:
   postgres:
