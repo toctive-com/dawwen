@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker has no memory limit and no reservation.
+services:
+  worker:
+    mem_limit: null
+    mem_reservation: null

@@ -84,7 +84,8 @@ export function findingsOf(scan: Scan, waivers: readonly Waiver[], today: string
  */
 const DECODERS = [
   /ff(mpeg|probe)|^libav|^libsw(scale|resample)|gstreamer/,
-  /sharp|vips|magick|canvas|jimp|^lib(jpeg|png|webp|tiff|heif|gd|gif|raw|openjp2)|^(heic|jpeg|png|upng)/,
+  // libgd, not libgdbm (a key-value store of Perl, in Postgres).
+  /sharp|vips|magick|canvas|jimp|^lib(jpeg|png|webp|tiff|heif|gd(?!bm)|gif|raw|openjp2)|^(heic|jpeg|png|upng)/,
   /^(postal-mime|mailparser|mailsplit|libmime|mimetext)$/,
 ];
 
@@ -102,6 +103,7 @@ const EXPECTED: Record<string, string[]> = {
   worker: ['libc6', '@nestjs/core', 'pg-boss'],
   sandbox: ['libc6', 'ffmpeg', 'zod'],
   web: ['stdlib', 'github.com/caddyserver/caddy/v2', 'golang.org/x/net'],
+  postgres: ['libc6', 'postgresql-17', 'pgbackrest'],
 };
 
 export function missingIn(image: string, sbom: z.infer<typeof sbomSchema>): string[] {

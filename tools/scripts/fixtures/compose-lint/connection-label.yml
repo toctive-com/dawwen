@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The label counts as well: 12 + 3 + 10 + 16 = 41 connections, over max_connections - 9 = 31.
+services:
+  migrate:
+    environment:
+      DATABASE_URL: postgres://dawwen_owner:made-up@postgres:5432/dawwen
+    labels:
+      dawwen.db-connections: '16'

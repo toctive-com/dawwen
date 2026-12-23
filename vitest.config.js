@@ -41,6 +41,7 @@ export default defineConfig({
         'apps/mobile/**',
         // Entry points, and helpers that need Docker or a download: covered by running them and by integration tests.
         'apps/*/src/main.ts',
+        'apps/api/src/migrate.ts',
         'apps/api/src/write-openapi.ts',
         'apps/api/src/auth/testing/**',
         'packages/testing/src/postgres/**',

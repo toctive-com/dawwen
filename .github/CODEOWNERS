@@ -17,6 +17,8 @@
 
 # Lists of exceptions to the data isolation and container hardening rules (docs/plan/02-architecture.md).
 /infra/compose/baseline-exemptions.yml @SamehElalfi
+/infra/egress/ @SamehElalfi
+/infra/host/ @SamehElalfi
 /packages/db/src/access.ts @SamehElalfi
 /packages/db/src/lint/exemptions.ts @SamehElalfi
 /packages/db/migrations/ @SamehElalfi

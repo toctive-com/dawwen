@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker joins the network stack of another container, which the lint cannot follow.
+services:
+  worker:
+    networks: null
+    network_mode: service:egress-proxy

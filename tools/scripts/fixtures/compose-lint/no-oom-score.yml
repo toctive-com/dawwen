@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# postgres has no OOM score.
+services:
+  postgres:
+    oom_score_adj: null

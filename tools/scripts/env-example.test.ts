@@ -28,3 +28,20 @@ test('refuses undocumented variables and required ones without an example', () =
   const required = z.object({ A: z.string().meta({ description: 'A.' }) });
   expect(() => renderEnvExample(required)).toThrow(/A is required/);
 });
+
+test('marks secrets and generated values, under the header it is given', () => {
+  const schema = z.object({
+    TOKEN: z.string().meta({ description: 'Token.', example: 'dev-token', secret: true }),
+    CONFIG: z.string().meta({ description: 'Config.', example: 'x', generated: true }),
+  });
+  expect(renderEnvExample(schema, '# Header.\n\n')).toBe(`# Header.
+
+# Token.
+# Required. Secret.
+TOKEN=dev-token
+
+# Config.
+# Required. Written by \`pnpm compose:env\`.
+CONFIG=x
+`);
+});

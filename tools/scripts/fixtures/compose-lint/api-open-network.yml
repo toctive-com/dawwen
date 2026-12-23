@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# api is on the network that reaches the internet.
+services:
+  api:
+    networks: [backend, egress]

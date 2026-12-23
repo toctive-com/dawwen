@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# postgres publishes its port.
+services:
+  postgres:
+    ports: ['5432:5432']

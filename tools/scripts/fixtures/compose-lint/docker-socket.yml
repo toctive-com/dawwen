@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# api mounts the Docker socket.
+services:
+  api:
+    volumes: [/var/run/docker.sock:/var/run/docker.sock]

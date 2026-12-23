@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Settings of the PowerSync service (SPIKE-02). The streams are in sync.yaml. Both reach the container in base64
+# (`pnpm compose:env`, docs/infra.md). `!env` reads only variables whose names start with PS_.
+# TODO(T0.5-05): pool sizes of 02 §8.1.1, the storage role and database, the nightly `compact`.
+telemetry:
+  disable_telemetry_sharing: true
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_SOURCE_URI
+      sslmode: disable
+storage:
+  type: postgresql
+  uri: !env PS_STORAGE_URI
+  sslmode: disable
+port: 8080
+client_auth:
+  jwks_uri: !env PS_JWKS_URI
+  audience: [powersync]
+api:
+  tokens:
+    - !env PS_ADMIN_TOKEN

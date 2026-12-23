@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# The archive_command of Postgres: pushes one WAL segment to the backup repository (pgbackrest.conf). pgBackRest's
+# `check` wants "pgbackrest" in the archive_command, hence the name.
+# Without a repository there is nothing to keep it for, so the segment counts as archived and Postgres can recycle it.
+# The repository comes with T0.6-06; until then a restore can only start from a dump, not from a point in time.
+set -eu
+if [ -z "${PGBACKREST_REPO1_TYPE:-}" ]; then
+  exit 0
+fi
+exec pgbackrest --stanza=dawwen archive-push "$1"

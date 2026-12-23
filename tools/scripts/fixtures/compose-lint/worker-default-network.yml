@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker has no networks, so it joins the default one, which reaches the internet.
+services:
+  worker:
+    networks: null

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# A second worker replica takes the pools over max_connections - 9 = 31: 12 + 3 + 2 x 10 = 35.
+services:
+  worker:
+    deploy:
+      replicas: 2
