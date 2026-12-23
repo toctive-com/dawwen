@@ -53,12 +53,14 @@ export function fill(
   });
 }
 
-/** The variables that come from files of the repository: the PowerSync settings and streams. */
+/** The variables that come from files of the repository: the PowerSync settings and streams, Squid and its allow-list. */
 export function generatedEnv(root = ROOT): Record<string, string> {
   const base64 = (path: string) => readFileSync(join(root, path)).toString('base64');
   return {
     POWERSYNC_CONFIG_B64: base64('infra/powersync/service.yaml'),
     POWERSYNC_SYNC_CONFIG_B64: base64('infra/powersync/sync.yaml'),
+    EGRESS_SQUID_CONFIG_B64: base64('infra/egress/squid.conf'),
+    EGRESS_ALLOWLIST_B64: base64('infra/egress/allowlist.txt'),
   };
 }
 

@@ -655,7 +655,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `client_commands.v`/`build_id`, `sync_commands.v`/`build_id`, local-only `local_rejected_commands`, error codes `E_CLIENT_TOO_OLD`/`E_UNKNOWN_COMMAND`/`E_INVALID_ARGS` (§3.4 rule 15) | §2.9, §2.13, §3.4 | T0.5-25; T0.5-06 creates `sync_commands` | M0 |
 | `memory_facts.created_by` single shape for owner-instructed facts (`ref.via`, `ref.confirmed`); AI-exclusion rule for sensitive facts | §2.6 | E3 F3.6 migration task, T3.6-03 | M2 |
 | `agent_turns.model_messages` lifecycle (nulled at terminal state) | §9.4.1 | T3.1-17 | M2 |
-| `captures.failure_code` value `E_MEDIA_REJECTED` (sandbox refusal, §8.1.2); `sandbox` and `egress-proxy` services; error codes of §3.4 rule 15 | §2.5, §8.1, §8.1.2 | T0.5-17 (enum), T0.6-16 (Compose) | M0 |
+| `captures.failure_code` value `E_MEDIA_REJECTED` (sandbox refusal, §8.1.2); `sandbox` and `egress-proxy` services; error codes of §3.4 rule 15 | §2.5, §8.1, §8.1.2 | T0.5-17 (enum), T0.6-17/T0.6-18 (Compose) | M0 |
 | **Round-3 owner decisions (D-097…D-119) and merged review items (2026-12-18)** | | | |
 | `time_prefs.work_days` (default all seven, D-097), `time_prefs.work_hours` default 09:00–21:00 every day, `weekend_days` derived (empty by default), `workspaces.work_days`/`work_hours` per-workspace overrides, `week_end_convention` = last workday (Friday by default, D-098) | §2.3, §2.14.2 | T0.4-02 (workspace columns), T0.5-17 (group schema, `effectiveWorkWeek`) | M0 |
 | `devices.form_factor`, layout classes (`useWindowClass()`), SPIKE-16 (D-100) | §1, §2.2, §10.1 | T0.5-17 (enum), `packages/ui` layout primitives (E0 F0.3 owner names the task), SPIKE-16 | M0 |
@@ -1832,7 +1832,7 @@ inside the 2.5 GB limit). Pool sizes come from env (`DB_POOL_*`) **per replica**
 | **Total (one `api`, one `worker`)** | | **60 of 67 usable** |
 
 A second `worker` replica adds 19, so scaling the worker requires either smaller pools or a pooler: a compose-lint
-check (T0.6-16) sums `DB_POOL_*` over the replica counts and fails if Σ > `max_connections` − 9. **No pooler at launch.**
+check (T0.6-17) sums `DB_POOL_*` over the replica counts and fails if Σ > `max_connections` − 9. **No pooler at launch.**
 `withTenant()` uses `SET LOCAL` inside a transaction, which is compatible with pgbouncer **transaction pooling**, so
 pgbouncer can be added in front of the `api`/`worker` main pools without code changes; pg-boss (advisory locks, verify
 LISTEN use) and `powersync_repl` stay direct. Trigger: connections > 70 % of `max_connections` for 15 min (F0.8 alert)
@@ -1868,7 +1868,9 @@ its environment. (The JWT signing key is held by `api` only, never by the `worke
    seccomp/AppArmor (never `privileged`, no Docker socket, no host network or PID namespace), `pids_limit`, `mem_limit`,
    `mem_reservation`, `oom_score_adj`, `restart` (§8.1.1). Exemptions (`infra/compose/baseline-exemptions.yml`, one
    reason each, in CODEOWNERS) are expected for `postgres`, `objectstore`, `pgbackrest` and `whatsapp-bridge` (verify
-   what each needs, SPIKE-15).
+   what each needs, SPIKE-15). **T0.6-17 result:** `postgres` meets the whole baseline (uid 999, socket on a `tmpfs`);
+   `objectstore` needs only `read_only` exempted, because Compose cannot write `configs` content into a read-only
+   container and the Garage image has no shell. Files other services need arrive as base64 variables instead.
 2. **Media sandbox.** `sandbox` (`apps/sandbox`) has `network_mode: none`, no environment secrets, no DB or object-store
    credentials, a read-only root, a `tmpfs` workdir (256 MB short lane, 512 MB long lane), `pids_limit: 128` and a CPU quota. It
    runs as **two containers from one image, one per audio lane** (§6.1): `sandbox` (short lane, normal priority, input
@@ -1906,8 +1908,10 @@ its environment. (The JWT signing key is held by `api` only, never by the `worke
    `network_mode: none`; (b) `worker`, `otel-collector` and the ops stack have no domain, so they sit only on
    an `internal: true` backend network and the sole container that can reach the internet from there is `egress-proxy`
    (attached to both networks): `worker` therefore reaches OpenRouter, the speech vendors, Resend, Meta, Google/Microsoft,
-   Expo push, Open-Meteo, B2 and GlitchTip only through its allow-list (verify that Node's `fetch` honours the proxy via
-   undici's `EnvHttpProxyAgent`, SPIKE-15). (c) `web`, `api`, `powersync` and `objectstore` are attached to the Coolify
+   Expo push, Open-Meteo, B2 and GlitchTip only through its allow-list. **Checked (T0.6-17):** Node 26's `fetch` uses
+   `HTTPS_PROXY` only with `NODE_USE_ENV_PROXY=1`, which `api` and `worker` therefore set; the egress proxy is
+   `ubuntu/squid` (Canonical's maintained image, pinned by digest). The host rules are
+   `infra/host/dawwen-egress-firewall.sh`, run by the owner (`docs/ops/host.md`). (c) `web`, `api`, `powersync` and `objectstore` are attached to the Coolify
    proxy network for inbound traffic, which also routes to the internet, so their egress is restricted by a **host-level
    rule** (DOCKER-USER/nftables on the Dawwen subnets, recorded in `docs/ops/host.md`, T0.6-13): `web` and `powersync`
    none; `api` only to `egress-proxy`; `postgres` (archive push), `pgbackrest`, the replica job and `objectstore` only to the B2
@@ -1915,7 +1919,7 @@ its environment. (The JWT signing key is held by `api` only, never by the `worke
    server and whether the proxy can attach to an `internal` network, which would make (c) unnecessary. **Fallback** if
    neither works: items (a) and (b) only, with open egress for `api`, `web`, `powersync` and `objectstore` recorded as a
    residual risk in 05-roadmap.
-8. **CI checks.** `T0.6-16` (Compose baseline lint over the rendered file: each service has the item 1 keys or an
+8. **CI checks.** `T0.6-17` (Compose baseline lint over the rendered file: each service has the item 1 keys or an
    exemption row; `sandbox` and `sandbox-long` have `network_mode: none`, no secret env and no DB credentials; `Σ DB_POOL_*` budget of
    §8.1.1; egress networks as above). `T0.7-29` (sandbox tests in CI: crafted ffmpeg inputs with an `http://`, a
    `file:///etc/passwd` and a `concat:` reference, a decompression-bomb image and a deeply nested MIME are rejected
@@ -2098,7 +2102,7 @@ deletion and export. Presigned URLs are scoped to a single key, ≤ 15 min; GET 
     listed in `infra/coolify/env.schema` for `api` and for no other service. It cannot be a `tenant_secrets` row (it
     must exist before the database is reachable, and it is not per tenant). It is **never in the `worker`,
     `powersync`, `bridge`, `sandbox*` or `migrate` environment**: the worker does not mint tokens (the probe and capture
-    credentials are opaque, §4.2), and PowerSync only ever sees the **public** JWKS. T0.6-16 (Compose lint) fails if
+    credentials are opaque, §4.2), and PowerSync only ever sees the **public** JWKS. T0.6-17 (Compose lint) fails if
     `JWT_SIGNING_*` appears in any other service's rendered environment, and the `api` container's env is not
     readable from `worker` (separate containers, no shared volume).
   - *Public keys and `kid`:* the JWKS (`/.well-known/jwks.json`, §3.3) serves every key in `JWT_PUBLIC_KEYS` (a
@@ -2820,10 +2824,10 @@ asks the E0 owner to add** (IDs reserved here; sizes relative, D-011): `T0.5-19`
 before T0.5-17, §2.14.4) and T0.5-17 re-sized M; `T0.5-20` and `T0.5-21` conditional web/desktop fallback client (L + L,
 §3.3); `T0.5-22` command envelope `v`/`build_id`, upcasters, min-supported-client gate and `local_rejected_commands`
 (M, M0, §3.4 rule 15); `T0.7-28` command-schema diff CI check (S, M0, depends on T0.5-22 and T0.7-06) and the
-command-fixture leg of `T0.7-23` moved to M0; `T0.6-16` Compose hardening baseline, connection-budget and egress lint,
+command-fixture leg of `T0.7-23` moved to M0; `T0.6-17` Compose hardening baseline, connection-budget and egress lint,
 plus the `sandbox`, `sandbox-long` and `egress-proxy` services in T0.6-02 (M, M0, §8.1.2); `T0.7-29` sandbox, download-header and
 no-network CI tests (S, M0; includes the short-lane duration-cap refusal); T0.6-04/T0.6-06 archive-failure policy and the 48 h chaos test (§8.2); T0.6-05 path-style
-addressing, `S3_PUBLIC_ENDPOINT` and bucket CORS; T0.4-11 step-up Level 2 tests, the new-device alert tests and the unknown/retired-`kid` token tests (§4.2, §8.4); T0.6-08 JWT signing-key rotation and emergency-rotate runbook (§8.4); T0.6-16 also lints that `JWT_SIGNING_*` is in the `api` environment only; T0.10-08/T0.10-13 canaries
+addressing, `S3_PUBLIC_ENDPOINT` and bucket CORS; T0.4-11 step-up Level 2 tests, the new-device alert tests and the unknown/retired-`kid` token tests (§4.2, §8.4); T0.6-08 JWT signing-key rotation and emergency-rotate runbook (§8.4); T0.6-17 also lints that `JWT_SIGNING_*` is in the `api` environment only; T0.10-08/T0.10-13 canaries
 (model_messages, email, export archive, **plus** a failed capture with third-party audio and a tainted tool result, §9.4.1); E2 F2.1 (audio-lane routing, 8a failed-capture purge) and E8 F8.4 (window jobs on `pipeline.audio.long`) tasks and the lane test T2.1-99 (§6.1); the E3 rule-2a clearing cases in T3.4-91 (§9.3; `item.markFieldTrusted` and its task are retired by D-104, the cases that relied on the "ده كلامي" tap are dropped); the SPIKE-01 client-table checklist (§3.4.2); the offline-inventory CI check in T0.5-03/T0.5-17 (§3.4.1). Dependents:
 06-quality §6.1 and T0.6-15 (token isolation), 06-quality §8.3 F0.8 alerts (archive queue at 25/50 %, OOM kills,
 connections > 70 %), 05-roadmap M0 checkpoint "SPIKE-01 web/desktop verdict" and its contingency, 05 risk register

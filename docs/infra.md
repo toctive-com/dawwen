@@ -16,6 +16,9 @@ nothing that depends on it is fixed in the repository.
 | `infra/postgres/image/` | The Postgres image: settings, roles, pgBackRest ([below](#postgres)) |
 | `infra/postgres/dev-init.sql` | The public passwords of the roles, for development and tests |
 | `infra/powersync/service.yaml` | Settings of PowerSync; its streams are `sync.yaml` |
+| `infra/compose/baseline-exemptions.yml` | The reviewed exceptions to the hardening baseline ([below](#hardening)) |
+| `infra/egress/squid.conf`, `allowlist.txt` | The egress proxy and the hosts `api` and `worker` may reach ([below](#egress)) |
+| `infra/host/` | The firewall rules of the host, run by the owner ([docs/ops/host.md](ops/host.md)) |
 
 ## Services
 
@@ -28,16 +31,74 @@ nothing that depends on it is fixed in the repository.
 | `web` | `dawwen-web` | the host itself → 8080 | |
 | `powersync` | `journeyapps/powersync-service:1.31.1` | `sync.` → 8080 | Starts after `migrate` succeeded |
 | `objectstore` | `dxflrs/garage:v2.6.0` | `s3.` → 3900 | Data in `$DAWWEN_DATA_ROOT/objects`. SPIKE-07 confirms the choice (T0.6-05) |
+| `egress-proxy` | `ubuntu/squid:7.2-26.04_stable` | none | The only way out for `api` and `worker` ([below](#egress)) |
 | `whatsapp-bridge` | `dawwen-whatsapp-bridge` | none | Profile `bridge`, off by default. The image does not exist yet (T9.3-01) |
 
 No service publishes a port. Every service has a memory limit and reservation, a CPU weight, an OOM score and a
 restart policy, with the numbers of 02-architecture §8.1.1. `migrate` alone has `restart: "no"`: Coolify must not start it
 again after it has exited (SPIKE-15).
 
-Not yet in the stack: the hardening settings, `egress-proxy` and the `internal: true` network (T0.6-17), `sandbox` and
-`sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository (T0.6-06) and the telemetry services (T0.8-04). Until T0.6-17, `api` and `worker`
-reach the internet directly. On Coolify an `internal` network does not stop that anyway; the firewall of the host does
-(SPIKE-15).
+Not yet in the stack: `sandbox` and `sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository
+(T0.6-06) and the telemetry services (T0.8-04).
+
+## Hardening
+
+Every service has the baseline of 02-architecture §8.1.2 item 1: a `user` that is not root, `read_only: true` with a
+`tmpfs` on `/tmp`, `cap_drop: [ALL]`, `no-new-privileges`, a `pids_limit`, and the limits above. No service is
+privileged, uses a namespace of the host or mounts the Docker socket.
+
+| Service | User | Writable |
+|---|---|---|
+| `postgres` | 999 (`postgres` of the image) | its data and spool directories, `/var/run/postgresql` |
+| `migrate`, `api`, `worker`, `web`, `whatsapp-bridge` | 65532 (`nonroot` of distroless) | `/tmp` |
+| `powersync` | 901 (of the image) | `/tmp` |
+| `objectstore` | 1000 | its data directories, and its root (exemption) |
+| `egress-proxy` | 584792 (of the image) | `/tmp` |
+
+A service may miss a key only with an entry in `infra/compose/baseline-exemptions.yml`: the service, the key and why.
+The owner reviews that file (CODEOWNERS). Today there is one: `objectstore` has a writable root, because Compose can write
+its `configs` only into such a container, and the Garage image has no shell to write the file anywhere else.
+
+```sh
+pnpm compose:lint            # production and staging, as Coolify receives them
+pnpm compose:lint file.yml   # any other Compose file
+```
+
+checks, and names the service:
+
+- the baseline keys, or an exemption; an exemption that is no longer needed fails too;
+- no privileged container, host namespace, Docker socket or published port, with or without an exemption;
+- the connection budget of 02 §8.1.1: the `DB_POOL_*` variables and the label `dawwen.db-connections` of all
+  services, times their replicas, at most `max_connections` − 9 (read from the `-c` of the Postgres command or its
+  config file in `infra/postgres/image`). A service with a `postgres://` URL must declare one or the other. The label
+  holds what no pool variable covers: PowerSync's 16, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
+  (19), which move to `DB_POOL_*` once the apps read their sizes from it. A second `worker` replica fails the check;
+- the egress layout below: only `egress-proxy` on a network with a route out, no `network_mode` other than `none`;
+  a `sandbox` (T0.6-18) has `network_mode: none` and no secret;
+- the signing key (`JWT_SIGNING_*`) reaches `api` only (02 §8.4), under its own name or as `${JWT_SIGNING_…}` in
+  another variable.
+
+`pnpm check` and the `Infra` workflow run it; its tests include one Compose file per rule that must fail
+(`tools/scripts/fixtures/compose-lint`, F0.6 AC 9).
+
+## Egress
+
+`api` and `worker` reach the internet only through `egress-proxy` (02 §8.1.2 item 7). They have `HTTPS_PROXY` and
+`NODE_USE_ENV_PROXY=1`: Node 26's `fetch` ignores the proxy variables without the second one (checked for T0.6-17).
+
+| Port of `egress-proxy` | Reaches |
+|---|---|
+| 3128 | The hosts of `infra/egress/allowlist.txt` |
+| 3129 | Any public host, for addresses users give (CalDAV, Web Push; `safeFetch` of 02 §9.5, T4.3-16) |
+
+Both accept only `CONNECT` to port 443, and never to a private, loopback or link-local address. A new vendor host goes
+into `allowlist.txt` in the pull request that starts using it; a redeploy passes the file on as `EGRESS_ALLOWLIST_B64`.
+
+In plain Docker (CI, a local stack) the networks enforce this: `backend` is `internal: true`, and only `egress-proxy` is
+also on `egress`, which has a route out. A test starts the proxy and checks it from a container on `backend`. **On
+Coolify they do not:** Coolify adds every service to a network of its own that reaches the internet (SPIKE-15). There
+the firewall of the host closes the way around the proxy; the owner sets it up with `infra/host/` as
+[docs/ops/host.md](ops/host.md) describes. `pnpm compose:lint` checks only the layout that Compose declares.
 
 ## Variables
 
@@ -46,9 +107,10 @@ and a test fails when the Compose files use another one. There are three kinds:
 
 - **Secrets** (passwords and tokens): set once per environment in Coolify, marked as secret, and kept in the owner's password
   manager. They never go into the repository, a resource definition or a log.
-- **Generated** (`POWERSYNC_CONFIG_B64`, `POWERSYNC_SYNC_CONFIG_B64`): the files of `infra/powersync` in base64.
-  Coolify has no build step and no copy of the repository, so these files reach PowerSync this way.
-  `pnpm compose:env` prints them.
+- **Generated** (`POWERSYNC_CONFIG_B64`, `POWERSYNC_SYNC_CONFIG_B64`, `EGRESS_SQUID_CONFIG_B64`,
+  `EGRESS_ALLOWLIST_B64`): the files of `infra/powersync` and `infra/egress` in base64. Coolify has no build step and no
+  copy of the repository, and Compose cannot write `configs` into a container with a read-only root, so these files
+  arrive this way. `pnpm compose:env` prints them.
 - **Settings**: `ENVIRONMENT`, `DAWWEN_DATA_ROOT` in the resource definitions, `DAWWEN_IMAGE_TAG` from the deploy,
   the rest optional with a default.
 
@@ -62,7 +124,7 @@ and a test fails when the Compose files use another one. There are three kinds:
 Both are read when the resource is rendered; set them in the environment of `pnpm coolify:render` to change them.
 The data directories are not created by Docker: create `postgres`, `pgbackrest-spool`, `objects/meta` and
 `objects/data` under `$DAWWEN_DATA_ROOT` on the unlocked volume once. `postgres` and `pgbackrest-spool` belong to the
-user 999 (`postgres` in the image), and `pgbackrest-spool` needs a quota of 10 GB (02 §8.2; host work, T0.6-19). A
+user 999 (`postgres` in the image), `objects/meta` and `objects/data` to the user 1000, and `pgbackrest-spool` needs a quota of 10 GB (02 §8.2; host work, T0.6-19). A
 missing directory stops the service instead of writing to the unencrypted disk.
 
 ## Postgres
@@ -119,7 +181,8 @@ The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. 
 yet.
 
 To check on the server, because SPIKE-15 did not try them: `configs` with `content` (the settings of Garage), `cpus`
-(staging), and that services without a domain get none.
+(staging), that services without a domain get none, and the egress firewall (`dawwen-egress-firewall.sh verify`,
+[docs/ops/host.md](ops/host.md)).
 
 ## Run the whole stack locally
 

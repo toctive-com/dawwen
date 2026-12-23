@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker adds a capability.
+services:
+  worker:
+    cap_add: [NET_ADMIN]

@@ -42,6 +42,8 @@ services:
       retries: 30
       start_period: 0s
   objectstore:
+    # Docker creates these volumes for root; on the server the directories belong to the user of the service.
+    user: '0:0'
     ports:
       # The S3 API only.
       - 127.0.0.1:3900:3900
@@ -52,6 +54,12 @@ services:
       interval: 2s
       retries: 30
       start_period: 0s
+
+# Docker publishes no port of a container that is only on an internal network, so the ports above need `backend` open
+# here. On this computer only Postgres, PowerSync and the object store run in Docker.
+networks:
+  backend:
+    internal: false
 
 volumes:
   postgres:

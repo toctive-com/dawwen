@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Exceptions to the hardening baseline of 02-architecture §8.1.2 item 1, one per service and key, each with its reason.
+# `pnpm compose:lint` accepts a missing key only when it is listed here, and fails on an entry that is no longer
+# needed. Keys: user, read_only, cap_drop, cap_add, no-new-privileges, pids_limit, mem_limit, mem_reservation,
+# oom_score_adj, restart. Privileged mode, host namespaces, the Docker socket and published ports have no exception.
+# The owner reviews every change (CODEOWNERS).
+#
+#   - service: objectstore
+#     key: user
+#     reason: why it cannot run otherwise, and what limits the risk
+#
+# 02 §8.1.2 expected exceptions for postgres and objectstore. Both run as the owner of their data directory instead of
+# root (docs/infra.md); postgres meets the whole baseline. pgbackrest (T0.6-06) and whatsapp-bridge (T9.3-01) are
+# checked again when they arrive.
+exemptions:
+  - service: objectstore
+    key: read_only
+    reason: >-
+      Garage reads its settings from a file, which Compose can only write into a container with a writable root
+      (`configs` with `content`; Coolify has no copy of the repository to mount it from). The image has no shell to
+      write it to /tmp instead. Garage runs as an unprivileged user without capabilities, which cannot change the binary
+      or its libraries, and a recreated container starts from the image again.

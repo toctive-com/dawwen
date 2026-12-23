@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker gets the key that signs sessions under another name.
+services:
+  worker:
+    environment:
+      SESSION_KEY: ${JWT_SIGNING_KEY_PEM}
