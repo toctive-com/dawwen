@@ -63,7 +63,7 @@ export interface paths {
         put?: never;
         /**
          * Email a sign-in link and code
-         * @description The answer is the same whether or not the email has an account; an unknown one gets no mail. Limits: 5 an hour per email, 20 an hour per address.
+         * @description The answer is the same whether or not the email has an account; an unknown one gets no mail unless the sign-up mode lets it in. Limits: 5 an hour per email, 20 an hour per address.
          */
         post: operations["requestMagicLink"];
         delete?: never;
@@ -166,6 +166,13 @@ export interface components {
         };
         MagicLinkRequest: {
             email: string;
+            /** @description An invite for this email, when sign-up needs one. Ignored for an existing account. */
+            invite?: string;
+            /**
+             * @description Language of the mail to an email that has no account yet. Default: ar.
+             * @enum {string}
+             */
+            locale?: "ar" | "en";
         };
         MagicLinkSent_Output: {
             /** @description Native and desktop apps keep it in memory and send it with the code or with the link opened on this device. The web app gets the cookie `__Host-dawwen_nonce` instead. */
