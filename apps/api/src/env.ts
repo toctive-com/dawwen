@@ -2,6 +2,8 @@
 import type { OldestBuilds } from '@dawwen/core';
 import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
+import { signupModeSchema } from './auth/accounts.js';
+import { publicJwkSchema } from './auth/keys.js';
 
 /** Digits only: coercion would also accept "0x10" and "1e3". */
 const oldestBuild = (app: string) =>
@@ -12,40 +14,143 @@ const oldestBuild = (app: string) =>
     .transform(Number)
     .meta({ description: `Oldest build of the ${app} that may sync. Raise it only on purpose.` });
 
-export const envSchema = z.object({
-  HOST: z.string().default('0.0.0.0').meta({ description: 'Address to listen on.' }),
-  // Digits only: coercion would also accept "0x10" and "1e3".
-  PORT: z
-    .string()
-    .regex(/^\d+$/)
-    .default('8080')
-    .transform(Number)
-    .pipe(z.int().min(1).max(65535))
-    .meta({ description: 'Public HTTP port.' }),
-  MIN_CLIENT_BUILD_IOS: oldestBuild('iOS app'),
-  MIN_CLIENT_BUILD_ANDROID: oldestBuild('Android app'),
-  MIN_CLIENT_BUILD_WEB: oldestBuild('web app'),
-  MIN_CLIENT_BUILD_DESKTOP: oldestBuild('desktop app'),
-  AI_FAKE: z.stringbool().default(false).meta({
-    description: 'Use deterministic fake AI providers: no network, no cost.',
-    example: '1',
-  }),
-  LOG_LEVEL: z
-    .enum(LOG_LEVELS)
-    .default('info')
-    .meta({ description: 'Least important log lines to write.' }),
-  ENVIRONMENT: z
-    .enum(['development', 'staging', 'production'])
-    .default('development')
-    .meta({ description: 'Where this runs. Labels traces and metrics.' }),
-  OTLP_ENDPOINT: z
-    .url({ protocol: /^https?$/ })
-    .optional()
-    .meta({
-      description:
-        'Address of the OpenTelemetry collector. Empty: traces and metrics are not sent.',
+/** Without these, staging and production do not start. Development makes its own key and prints its mails. */
+const NEEDED_OUTSIDE_DEVELOPMENT = [
+  'AUTH_HASH_KEY',
+  'JWT_SIGNING_KEY_PEM',
+  'JWT_SIGNING_KID',
+  'JWT_PUBLIC_KEYS',
+  'RESEND_API_KEY',
+] as const;
+
+export const envSchema = z
+  .object({
+    HOST: z.string().default('0.0.0.0').meta({ description: 'Address to listen on.' }),
+    // Digits only: coercion would also accept "0x10" and "1e3".
+    PORT: z
+      .string()
+      .regex(/^\d+$/)
+      .default('8080')
+      .transform(Number)
+      .pipe(z.int().min(1).max(65535))
+      .meta({ description: 'Public HTTP port.' }),
+    MIN_CLIENT_BUILD_IOS: oldestBuild('iOS app'),
+    MIN_CLIENT_BUILD_ANDROID: oldestBuild('Android app'),
+    MIN_CLIENT_BUILD_WEB: oldestBuild('web app'),
+    MIN_CLIENT_BUILD_DESKTOP: oldestBuild('desktop app'),
+    AI_FAKE: z.stringbool().default(false).meta({
+      description: 'Use deterministic fake AI providers: no network, no cost.',
+      example: '1',
     }),
-});
+    LOG_LEVEL: z
+      .enum(LOG_LEVELS)
+      .default('info')
+      .meta({ description: 'Least important log lines to write.' }),
+    ENVIRONMENT: z
+      .enum(['development', 'staging', 'production'])
+      .default('development')
+      .meta({ description: 'Where this runs. Labels traces and metrics.' }),
+    OTLP_ENDPOINT: z
+      .url({ protocol: /^https?$/ })
+      .optional()
+      .meta({
+        description:
+          'Address of the OpenTelemetry collector. Empty: traces and metrics are not sent.',
+      }),
+    JWT_SIGNING_KEY_PEM: z
+      .string()
+      // One line is easier to store in some secret stores.
+      .transform((pem) => pem.replaceAll(String.raw`\n`, '\n'))
+      .pipe(z.string().regex(/^-----BEGIN PRIVATE KEY-----\n[^]+\n-----END PRIVATE KEY-----\s*$/))
+      .optional()
+      .meta({
+        description:
+          'Secret. PKCS#8 PEM of the RSA key that signs access and sync tokens. Empty in development: a new key at each start.',
+      }),
+    JWT_SIGNING_KID: z
+      .string()
+      .regex(/^\d{6}-[0-9a-f]{8}$/)
+      .optional()
+      .meta({
+        description: 'Id of the signing key: <YYYYMM>-<first 8 hex of its JWK thumbprint>.',
+      }),
+    JWT_PUBLIC_KEYS: z
+      .string()
+      .transform((text, context) => {
+        try {
+          return JSON.parse(text) as unknown;
+        } catch {
+          context.addIssue({ code: 'custom', message: 'not JSON' });
+          return z.NEVER;
+        }
+      })
+      .pipe(z.array(publicJwkSchema).min(1))
+      .optional()
+      .meta({
+        description:
+          'JSON array of the public JWKs (with kid) that tokens may be signed with: the current key and, during a rotation, the old one.',
+      }),
+    JWT_MIN_IAT: z.iso
+      .datetime({ offset: true })
+      .transform((at) => new Date(at))
+      .optional()
+      .meta({
+        description:
+          'Tokens issued before this moment are refused. Set it to now in an emergency rotation (02-architecture §8.4).',
+      }),
+    RESEND_API_KEY: z
+      .string()
+      .regex(/^re_\w+$/)
+      .optional()
+      .meta({
+        description:
+          'Secret. Resend key for sending mail. Empty in development: mails are printed in the terminal.',
+      }),
+    AUTH_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).meta({
+      description: 'Postgres connection string of the sign-in role.',
+      example: 'postgres://dawwen_auth:dawwen_auth@localhost:54329/dawwen',
+    }),
+    WEB_ORIGIN: z
+      .url({ protocol: /^https?$/ })
+      .transform((url) => new URL(url).origin)
+      .default('http://localhost:8081')
+      .meta({
+        description: 'Origin of the web app: the only one that may use the refresh cookie.',
+      }),
+    AUTH_HASH_KEY: z
+      .base64()
+      .refine((text) => Buffer.from(text, 'base64').length >= 32, 'needs 32 bytes or more')
+      .transform((text): Uint8Array => Buffer.from(text, 'base64'))
+      .optional()
+      .meta({
+        description:
+          'Secret. Base64 key (32 bytes or more) of the hashes of emails and addresses in the security trail. Empty in development: a new key at each start.',
+      }),
+    DAWWEN_SIGNUP_MODE: signupModeSchema.default('closed').meta({
+      description:
+        'Who may create an account by email: closed (nobody; the owner comes from admin:bootstrap), invite (with an invite of admin:invite) or open. Production is always closed.',
+    }),
+    MAIL_FROM: z
+      .string()
+      .default('Dawwen <signin@dawwen.toctive.com>')
+      .meta({ description: 'Sender of the mails.' }),
+  })
+  .superRefine((env, context) => {
+    // Sign-up exists for SaaS later (F0.4). Until then production has one owner, and E9 relies on it.
+    if (env.ENVIRONMENT === 'production' && env.DAWWEN_SIGNUP_MODE !== 'closed') {
+      context.addIssue({
+        code: 'custom',
+        path: ['DAWWEN_SIGNUP_MODE'],
+        message: 'must be closed in production',
+      });
+    }
+    if (env.ENVIRONMENT === 'development') return;
+    for (const name of NEEDED_OUTSIDE_DEVELOPMENT) {
+      if (env[name] === undefined) {
+        context.addIssue({ code: 'custom', path: [name], message: `needed in ${env.ENVIRONMENT}` });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

@@ -188,6 +188,26 @@ test.each([
     'CREATE FUNCTION peek() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$',
     ['peek(): SECURITY DEFINER is not allowed'],
   ],
+  [
+    'a routing lookup that the application may call',
+    'GRANT EXECUTE ON FUNCTION resolve_refresh(bytea) TO dawwen_app',
+    ['resolve_refresh(bytea): wrong callers or settings for a routing lookup'],
+  ],
+  [
+    'a routing lookup that everybody may call',
+    'GRANT EXECUTE ON FUNCTION resolve_refresh(bytea) TO PUBLIC',
+    ['resolve_refresh(bytea): wrong callers or settings for a routing lookup'],
+  ],
+  [
+    'a routing lookup without its search path',
+    'ALTER FUNCTION resolve_refresh(bytea) RESET search_path',
+    ['resolve_refresh(bytea): wrong callers or settings for a routing lookup'],
+  ],
+  [
+    'a credential lookup that the application may call before it needs it',
+    'GRANT EXECUTE ON FUNCTION resolve_capture_credential(bytea) TO dawwen_app',
+    ['resolve_capture_credential(bytea): wrong callers or settings for a routing lookup'],
+  ],
 ])('[F0.4-AC4] finds %s', async (_, change, expected) => {
   await client.query('BEGIN');
   try {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { setFlag } from '../settings/flags.js';
+import { enableDebugBodies, updateSecurity } from '../settings/guarded.js';
 import { updateSettings } from '../settings/update.js';
 import type { AnyCommand, Touches } from './define.js';
 import { CommandError } from './errors.js';
@@ -9,7 +10,12 @@ import type { OldUpload } from './old-uploads.js';
 import type { Json } from './repo.js';
 
 /** Every command of the product. */
-export const COMMANDS: readonly AnyCommand[] = [updateSettings, setFlag];
+export const COMMANDS: readonly AnyCommand[] = [
+  updateSettings,
+  setFlag,
+  updateSecurity,
+  enableDebugBodies,
+];
 
 /**
  * Finds the command of an upload and brings its arguments to the current version, or says why a device may not run it.
