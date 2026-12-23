@@ -54,6 +54,29 @@ export interface Messages {
   "format.today": undefined;
   "format.tomorrow": undefined;
   "format.yesterday": undefined;
+  "sign_in.again": undefined;
+  "sign_in.code": undefined;
+  "sign_in.code_hint": undefined;
+  "sign_in.code_invalid": undefined;
+  "sign_in.code_wrong": undefined;
+  "sign_in.email": undefined;
+  "sign_in.email_invalid": undefined;
+  "sign_in.intro": undefined;
+  "sign_in.link_body": undefined;
+  "sign_in.link_missing": undefined;
+  "sign_in.link_title": undefined;
+  "sign_in.link_used": undefined;
+  "sign_in.other_email": undefined;
+  "sign_in.removed": undefined;
+  "sign_in.resend": undefined;
+  "sign_in.resent": undefined;
+  "sign_in.send": undefined;
+  "sign_in.sent_body": { "email": string };
+  "sign_in.sent_title": undefined;
+  "sign_in.sign_out": undefined;
+  "sign_in.submit": undefined;
+  "sign_in.title": undefined;
+  "sign_in.to_sign_in": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -109,6 +132,29 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "النهارده",
     "format.tomorrow": "بكرة",
     "format.yesterday": "امبارح",
+    "sign_in.again": "{gender, select, m {لازم تسجّل دخول تاني — ملفاتك محفوظة.} f {لازم تسجّلي دخول تاني — ملفاتك محفوظة.} other {لازم تسجيل الدخول تاني — الملفات اللي على الجهاز محفوظة.}}",
+    "sign_in.code": "الكود (6 أرقام)",
+    "sign_in.code_hint": "الرابط اللي في الرسالة بيشتغل كمان على الجهاز ده.",
+    "sign_in.code_invalid": "الكود 6 أرقام.",
+    "sign_in.code_wrong": "الكود ده غلط أو انتهى. ممكن طلب كود جديد.",
+    "sign_in.email": "البريد الإلكتروني",
+    "sign_in.email_invalid": "يلزم عنوان بريد كامل، مثل name@example.com.",
+    "sign_in.intro": "يصل رابط دخول وكود من 6 أرقام إلى البريد المكتوب هنا.",
+    "sign_in.link_body": "الرابط بيشتغل مرة واحدة. الدخول بيبدأ بعد الضغط على الزر بس.",
+    "sign_in.link_missing": "الرابط ده ناقص. ممكن طلب رابط جديد من صفحة الدخول.",
+    "sign_in.link_title": "تسجيل الدخول على الجهاز ده",
+    "sign_in.link_used": "الرابط ده اتستخدم قبل كده أو انتهى. ممكن طلب رابط جديد من صفحة الدخول.",
+    "sign_in.other_email": "بريد آخر",
+    "sign_in.removed": "{gender, select, m {الجهاز ده اتفصل من حسابك.} f {الجهاز ده اتفصل من حسابك.} other {الجهاز ده اتفصل من الحساب.}}",
+    "sign_in.resend": "إعادة الإرسال",
+    "sign_in.resent": "رابط وكود جداد في الطريق، والقدام مبقوش شغالين.",
+    "sign_in.send": "إرسال الرابط",
+    "sign_in.sent_body": "اتبعت رابط وكود على {email}. بيشتغلوا مرة واحدة لمدة 15 دقيقة.",
+    "sign_in.sent_title": "اتبعت الرابط والكود",
+    "sign_in.sign_out": "تسجيل الخروج",
+    "sign_in.submit": "تسجيل الدخول",
+    "sign_in.title": "تسجيل الدخول",
+    "sign_in.to_sign_in": "صفحة الدخول",
   },
   en: {
     "app.close": "Close",
@@ -162,5 +208,28 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "Today",
     "format.tomorrow": "Tomorrow",
     "format.yesterday": "Yesterday",
+    "sign_in.again": "Please sign in again. Your files on this device are saved.",
+    "sign_in.code": "6-digit code",
+    "sign_in.code_hint": "The link in the email works on this device too.",
+    "sign_in.code_invalid": "The code has 6 digits.",
+    "sign_in.code_wrong": "This code is wrong or no longer works. Check it, or ask for a new one.",
+    "sign_in.email": "Email",
+    "sign_in.email_invalid": "Write a full email address, such as name@example.com.",
+    "sign_in.intro": "Write your email address. We will send a sign-in link and a 6-digit code.",
+    "sign_in.link_body": "The link works once. Signing in starts only after pressing the button.",
+    "sign_in.link_missing": "This link is incomplete. Ask for a new one on the sign-in page.",
+    "sign_in.link_title": "Sign in on this device",
+    "sign_in.link_used": "This link was used already or has expired. Ask for a new one on the sign-in page.",
+    "sign_in.other_email": "Use another email",
+    "sign_in.removed": "This device was removed from the account.",
+    "sign_in.resend": "Send again",
+    "sign_in.resent": "A new link and code are on their way. The old ones no longer work.",
+    "sign_in.send": "Send link",
+    "sign_in.sent_body": "A link and a code went to {email}. They work once, for 15 minutes.",
+    "sign_in.sent_title": "Check your email",
+    "sign_in.sign_out": "Sign out",
+    "sign_in.submit": "Sign in",
+    "sign_in.title": "Sign in",
+    "sign_in.to_sign_in": "Go to sign-in",
   },
 };

@@ -27,8 +27,9 @@ const address = () => open().browser.execute(() => window.location.href);
 
 test('the window opens in Arabic, from right to left, with our font and layout', async () => {
   const { browser } = open();
+  // A new installation has no session, so the app asks to sign in first.
   const heading = browser.$('[role="heading"]');
-  expect(await heading.getText()).toBe('دوّن');
+  expect(await heading.getText()).toBe('تسجيل الدخول');
   const found = await browser.execute(async () => {
     await document.fonts.ready;
     const title = document.querySelector('[role="heading"]');
@@ -66,8 +67,8 @@ test('the language changes while the window is open, and stays after a new start
       localStorage.setItem('dawwen.locale', newValue);
       window.dispatchEvent(new StorageEvent('storage', { key: 'dawwen.locale', newValue }));
     }, locale);
-  const arabic = { dir: 'rtl', lang: 'ar', title: 'دوّن', direction: 'rtl' };
-  const english = { dir: 'ltr', lang: 'en', title: 'Dawwen', direction: 'ltr' };
+  const arabic = { dir: 'rtl', lang: 'ar', title: 'تسجيل الدخول', direction: 'rtl' };
+  const english = { dir: 'ltr', lang: 'en', title: 'Sign in', direction: 'ltr' };
   try {
     expect(await look()).toEqual(arabic);
     await choose('en');
