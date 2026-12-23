@@ -213,6 +213,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.4-14": {
+      "status": "done",
+      "updated": "2026-12-23",
+      "note": "Guard assertSyntheticTenants is built; no task builds the fixtures:record command that must call it"
+    },
     "T0.5-02": {
       "status": "done",
       "updated": "2026-12-20"
@@ -253,6 +258,10 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.6-15": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
     "T0.7-01": {
       "status": "done",
       "updated": "2026-12-19",
@@ -275,6 +284,10 @@
       "updated": "2026-12-19",
       "note": "PR #5"
     },
+    "T0.7-16": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
     "T0.7-21": {
       "status": "done",
       "updated": "2026-12-19"
@@ -283,6 +296,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-25": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR #54 and this PR: Android APKs and iOS simulator apps built on GitHub without store accounts. Open until the F0.5-offline-devbuild checklist passes on both phones, which needs sign-in (T0.4-08) and sync (T0.5-07), and the owner installs the APK and builds for the iPhone with Xcode and a free personal team"
+    },
     "T0.7-26": {
       "status": "done",
       "updated": "2026-12-19"
@@ -290,6 +308,11 @@
     "T0.7-27": {
       "status": "done",
       "updated": "2026-12-19"
+    },
+    "T0.7-30": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Web and app-store search done (docs/ops/trademark-check.md): no mark found, nearest conflict is the iPhone journaling app Dawwin. TMview, Egypt ITDA and WIPO register searches still to do."
     },
     "T0.7-31": {
       "status": "done",
