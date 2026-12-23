@@ -26,7 +26,7 @@ pnpm dev
 | -------- | ---------------------------------------------------------------------- |
 | Web app  | http://localhost:8081                                                  |
 | API      | http://localhost:8080/healthz                                          |
-| Postgres | `postgres://postgres:postgres@localhost:54329/dawwen` (administrator)  |
+| Postgres | `postgres://dawwen_owner:dawwen_owner@localhost:54329/dawwen`; administrator: `pnpm dev:compose exec postgres psql dawwen` |
 
 AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 
@@ -47,8 +47,11 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 ## Database roles
 
 The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
-Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
-Postgres reads it only when it creates the database.
+The roles are those of production, from `infra/postgres/image/roles.sql`, with the public passwords of
+`infra/postgres/dev-init.sql`; tests use the same two files. Postgres runs them only when it creates the database. After a
+change, run `pnpm dev:compose exec postgres dawwen-roles`, or `pnpm dev:reset` to start again with an empty database.
+
+The first `pnpm dev` builds the Postgres image of `infra/postgres/image`, which takes a minute.
 
 ## Change the database schema
 

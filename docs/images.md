@@ -7,6 +7,7 @@
 | `api`, `worker` | Node and the production dependencies, without a shell or package manager |
 | `sandbox` | The only image with ffmpeg and, later, the image and mail parsers (02-architecture §8.1.2) |
 | `web` | The web app and Caddy, on port 8080 without TLS: the proxy in front adds it |
+| `postgres` | Postgres 17 with pgvector and pgBackRest, from its own `infra/postgres/image/Dockerfile` ([docs/infra.md](infra.md#postgres)) |
 
 All run as a user without rights, with a read-only file system, no capabilities and a temporary `/tmp`.
 
@@ -16,7 +17,7 @@ pnpm images api        # only one
 ```
 
 The check runs each image with the rights it has in production. It calls `api` and `web`; `worker` must ask for its
-database, and `sandbox` must have ffmpeg. Then it lists the packages and fails when
+database, `sandbox` must have ffmpeg, and `postgres` must start with logical replication and have pgBackRest. Then it lists the packages and fails when
 
 - the list is incomplete;
 - `api`, `worker` or `web` contains a program that opens files from outside, or `sandbox` has none;
@@ -51,7 +52,7 @@ Remove both when Node has caught up. Phones and browsers use the data of their o
 ## Publishing
 
 `.github/workflows/images.yml` runs for `main` and for pull requests, except when only documents change. From `main` it
-publishes `ghcr.io/toctive-com/dawwen-<image>:<commit>`, the same files that were scanned, with signed statements of where
+publishes `ghcr.io/toctive-com/dawwen-<image>:<commit>`, and `postgres` also under the tag of its files (once), the same files that were scanned, with signed statements of where
 they were built and what they contain:
 
 ```sh
