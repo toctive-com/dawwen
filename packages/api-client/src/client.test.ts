@@ -56,6 +56,38 @@ test('a refusal becomes an error with its code', async () => {
   });
 });
 
+test.each([
+  ['an owner revoke', { wipe: true }, true],
+  ['a reused refresh token', { wipe: false }, false],
+  ['an answer without the flag', {}, false],
+  ['a flag that is not a boolean', { wipe: 'true' }, false],
+])(
+  '[F0.4-AC11] wipe of E_SESSION_REVOKED comes only from the server: %s',
+  async (_name, flag, wipe) => {
+    const problem = { type: 'about:blank', title: 'Unauthorized', status: 401 };
+    const { api } = clientOf(() => json({ ...problem, code: 'E_SESSION_REVOKED', ...flag }, 401));
+    const error = await failure(answerOf(api.GET('/healthz')));
+    expect(error.details.wipe).toBe(wipe);
+  },
+);
+
+test('other refusals carry no wipe, and every request can carry headers and cookies', async () => {
+  const requests: Request[] = [];
+  const api = createApiClient({
+    baseUrl: 'https://api.example.com',
+    headers: { 'x-dawwen-client': 'web' },
+    credentials: 'include',
+    fetch: (request) => {
+      requests.push(request);
+      return Promise.resolve(json({ code: 'E_UNAUTHENTICATED', wipe: true }, 401));
+    },
+  });
+  const error = await failure(answerOf(api.GET('/healthz')));
+  expect(error.details).not.toHaveProperty('wipe');
+  expect(requests[0]?.headers.get('x-dawwen-client')).toBe('web');
+  expect(requests[0]?.credentials).toBe('include');
+});
+
 const html = (status: number, headers: Record<string, string> = {}) =>
   new Response('<h1>Sign in to the Wi-Fi</h1>', { status, headers });
 

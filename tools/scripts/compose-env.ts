@@ -68,6 +68,10 @@ export const composeEnvSchema = z.object({
     'Password of dawwen_app, the role of the API and the worker.',
     'dawwen_app',
   ),
+  DB_AUTH_PASSWORD: secret(
+    'Password of dawwen_auth, the role of sign-in (02-architecture §2.1.1).',
+    'dawwen_auth',
+  ),
   DB_OPS_PASSWORD: secret('Password of dawwen_ops, the role of nightly jobs.', 'dawwen_ops'),
   POWERSYNC_DB_PASSWORD: secret(
     'Password of powersync_repl, which reads the changes.',

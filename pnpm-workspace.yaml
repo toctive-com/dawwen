@@ -13,6 +13,7 @@ catalog:
   '@expo-google-fonts/ibm-plex-sans': 0.4.1
   '@expo-google-fonts/ibm-plex-sans-arabic': 0.4.2
   '@expo/metro-runtime': 58.0.19
+  '@fastify/cors': 11.4.3
   '@formatjs/icu-messageformat-parser': 3.5.23
   '@formatjs/intl': 6.2.1
   '@formatjs/intl-datetimeformat': 8.2.3
@@ -38,6 +39,7 @@ catalog:
   '@playwright/test': 1.66.0
   '@powersync/service-sync-rules': 0.45.3
   '@storybook/react-vite': 11.0.5
+  '@tauri-apps/api': 2.13.0
   '@tauri-apps/cli': 2.13.0
   '@testcontainers/postgresql': 12.2.2
   '@testing-library/react-native': 14.1.1
@@ -61,6 +63,7 @@ catalog:
   expo-linking: 58.0.17
   expo-localization: 58.0.5
   expo-router: 58.0.35
+  expo-secure-store: 58.0.4
   expo-status-bar: 58.0.6
   expo-system-ui: 58.0.7
   expo: 58.1.2

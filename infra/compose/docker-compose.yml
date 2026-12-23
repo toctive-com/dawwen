@@ -23,6 +23,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?the password of the postgres superuser}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      DB_AUTH_PASSWORD: ${DB_AUTH_PASSWORD:?}
       DB_OPS_PASSWORD: ${DB_OPS_PASSWORD:?}
       POWERSYNC_DB_PASSWORD: ${POWERSYNC_DB_PASSWORD:?}
       POWERSYNC_STORAGE_DB_PASSWORD: ${POWERSYNC_STORAGE_DB_PASSWORD:?}
@@ -103,6 +104,7 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:?production or staging}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      AUTH_DATABASE_URL: postgres://dawwen_auth:${DB_AUTH_PASSWORD:?}@postgres:5432/dawwen
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
       AI_FAKE: ${AI_FAKE:-0}
       MIN_CLIENT_BUILD_IOS: ${MIN_CLIENT_BUILD_IOS:-0}
