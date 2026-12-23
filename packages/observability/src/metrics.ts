@@ -60,6 +60,7 @@ interface Instruments {
   captures: Histogram;
   speech: Counter;
   rejections: Counter;
+  probeUses: Counter;
   windowFlips: Counter;
   uploads: Histogram;
   uploadAge: Histogram;
@@ -137,6 +138,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
     rejections: meter.createCounter('dawwen.sync.rejections', {
       description: 'Uploaded commands that the server refused',
     }),
+    probeUses: meter.createCounter('dawwen.auth.probe_uses', {
+      unit: '{request}',
+      description:
+        'Requests with the probe credential (06-quality §2.7.1): uses are counted, not logged',
+    }),
     windowFlips: meter.createCounter('dawwen.sync.window_flips', {
       unit: '{row}',
       description: 'Rows that entered or left the window of the devices by their age',
@@ -199,6 +205,9 @@ export const measure = {
   speech: ({ seconds, ...rest }: { provider: string; model_id: string; seconds: number }) =>
     add(seconds, DAY, (value) => instruments?.speech.add(value, labels(rest))),
   syncRejection: (code: string) => instruments?.rejections.add(1, labels({ code })),
+  /** A request with the probe credential, by route; `failed` when it was refused. */
+  probeUse: ({ route, outcome }: { route: string; outcome: Outcome }) =>
+    instruments?.probeUses.add(1, labels({ route, outcome })),
   windowFlips: ({ rows, table }: { table: string; rows: number }) =>
     instruments?.windowFlips.add(rows, labels({ table })),
   /** What a device says about its recordings that are not uploaded yet (F1.2). */

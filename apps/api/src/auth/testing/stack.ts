@@ -6,6 +6,7 @@ import { type AuthDatabase, createAuthDatabase, migrate, schema } from '@dawwen/
 import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
 import { FakeClock, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { createApp } from '../../app.js';
@@ -34,7 +35,10 @@ export interface AuthStack {
   close(): Promise<void>;
 }
 
-export async function startAuthStack(options: Partial<AuthOptions> = {}): Promise<AuthStack> {
+export async function startAuthStack(
+  options: Partial<AuthOptions> = {},
+  testControllers: Type[] = [],
+): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, authUrl } = await postgres.createDatabase();
   await migrate(ownerUrl);
@@ -59,7 +63,7 @@ export async function startAuthStack(options: Partial<AuthOptions> = {}): Promis
   };
   const others: NestFastifyApplication[] = [];
   const start = async (extra: Partial<AuthOptions>) => {
-    const app = await createApp(undefined, { ...base, ...extra });
+    const app = await createApp(undefined, { ...base, ...extra }, testControllers);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     return app;

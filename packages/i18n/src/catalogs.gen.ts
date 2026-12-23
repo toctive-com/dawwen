@@ -8,6 +8,8 @@ export interface Messages {
   "app.name": undefined;
   "auth.burst_body": undefined;
   "auth.burst_subject": undefined;
+  "auth.change_body": undefined;
+  "auth.change_subject": undefined;
   "auth.link_action": undefined;
   "auth.link_code": { "code": string };
   "auth.link_how": undefined;
@@ -19,6 +21,10 @@ export interface Messages {
   "auth.other_device_subject": undefined;
   "auth.reuse_body": undefined;
   "auth.reuse_subject": undefined;
+  "auth.step_up_code": { "code": string };
+  "auth.step_up_how": undefined;
+  "auth.step_up_ignore": undefined;
+  "auth.step_up_subject": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -86,6 +92,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.name": "دوّن",
     "auth.burst_body": "طُلب رابط دخول لهذا الحساب 5 مرات خلال ساعة. إذا لم تكن الطلبات معروفة، يمكن تجاهل رسائلها: لا يمكن الدخول بدون الرابط أو الكود.",
     "auth.burst_subject": "طلبات دخول كثيرة لهذا الحساب",
+    "auth.change_body": "تم تغيير إعداد أمان في هذا الحساب الآن، بعد تأكيد على أحد أجهزته. إذا لم يكن ذلك معروفًا، يمكن تسجيل الخروج من كل الأجهزة من الإعدادات ومراجعة الأجهزة.",
+    "auth.change_subject": "تم تغيير إعداد أمان",
     "auth.link_action": "تسجيل الدخول",
     "auth.link_code": "كود الدخول: {code}",
     "auth.link_how": "يمكن كتابة الكود في التطبيق، أو الضغط على الزر. الكود والرابط صالحان مرة واحدة لمدة 15 دقيقة.",
@@ -97,6 +105,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.other_device_subject": "تسجيل دخول من جهاز آخر",
     "auth.reuse_body": "استُخدم رمز دخول قديم لأحد الأجهزة، فأُلغي تسجيل الدخول عليه احتياطًا. البيانات على الجهاز محفوظة، ويلزم تسجيل الدخول عليه مرة أخرى. إذا لم يكن ذلك متوقعًا، يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.reuse_subject": "أُلغي تسجيل الدخول على أحد الأجهزة",
+    "auth.step_up_code": "كود التأكيد: {code}",
+    "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
+    "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
+    "auth.step_up_subject": "تأكيد تغيير في دوّن",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -162,6 +174,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.name": "Dawwen",
     "auth.burst_body": "A sign-in link for this account was requested 5 times within an hour. If you do not know these requests, ignore their emails: nobody can sign in without the link or the code.",
     "auth.burst_subject": "Many sign-in requests for this account",
+    "auth.change_body": "A security setting of this account was just changed, after a confirmation on one of its devices. If this was not you, sign out everywhere in Settings and check the devices.",
+    "auth.change_subject": "A security setting was changed",
     "auth.link_action": "Sign in",
     "auth.link_code": "Sign-in code: {code}",
     "auth.link_how": "Type the code in the app, or press the button. The code and the link work once, for 15 minutes.",
@@ -173,6 +187,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.other_device_subject": "Sign-in on another device",
     "auth.reuse_body": "An old sign-in token of one of your devices was used, so that device was signed out to be safe. Its data is kept, and it needs to sign in again. If you did not expect this, check your devices in Settings.",
     "auth.reuse_subject": "Sign-in ended on one of your devices",
+    "auth.step_up_code": "Confirmation code: {code}",
+    "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
+    "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
+    "auth.step_up_subject": "Confirm a change in Dawwen",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",

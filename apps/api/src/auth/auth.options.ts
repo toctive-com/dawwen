@@ -6,6 +6,7 @@ import { createConsoleMailer, createResendMailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
 import type { Env } from '../env.js';
 import type { SignupMode } from './accounts.js';
+import type { SecurityPushes } from './push.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from './keys.js';
 
 export const TOKEN_KEYS = Symbol('TokenKeys');
@@ -31,6 +32,8 @@ export interface AuthOptions {
   hashKey: Uint8Array;
   /** Who may create an account by email. `closed` when absent. */
   signupMode?: SignupMode | undefined;
+  /** Security pushes to the owner's devices. None are delivered until F4.3. */
+  pushes?: SecurityPushes | undefined;
   log?: Logger | undefined;
 }
 

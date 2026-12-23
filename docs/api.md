@@ -44,6 +44,8 @@ Every error has one format, `application/problem+json` (RFC 9457), described by 
 
 ## Tokens
 
+How sign-in, tokens and tenant isolation fit together, and the rules for a new table, are in [auth.md](auth.md).
+
 The API signs two kinds of RS256 JWT, each valid for 10 minutes ([02-architecture](plan/02-architecture.md) §4.2):
 
 | Audience | Claims | Accepted by |
@@ -160,6 +162,49 @@ Phones send no `Origin` and are not affected.
 - Give errors of other routes to `handleError()`: a revoked session there ends it the same way.
 - `/sign-in` asks for the email, then the code; `/auth/verify#t=…` is the page of the emailed link. Opening it sends
   nothing; the tap signs in. In a browser the token then leaves the address bar.
+
+## Probe credential
+
+CI's smoke test, the rollback drill and the latency probe call the API as a synthetic tenant
+([06-quality](plan/06-quality.md) §2.7.1), never with a test login or a static key. `pnpm dawwen admin:probe-credential
+--tenant <id>` issues the credential of a synthetic tenant, or rotates it, and prints it once: `dwp_` and 43 characters.
+Store it only as a secret of the GitHub environment and in Coolify. The database keeps its SHA-256 on a `devices` row with
+`scope='probe'`, which it refuses in a tenant that is not synthetic.
+
+- Send it as `Authorization: Bearer dwp_…`. It works only on routes marked `@AllowProbe()`: health now, and sync-token
+  issuance, capture create, upload and status, and the agent turn when they exist. Any other route answers
+  `403 E_FORBIDDEN`.
+- It lives 90 days. After a rotation the old one works 24 more hours, then `401 E_UNAUTHENTICATED`.
+- Every refusal writes `device.probe_credential_rejected` with the reason and the route. Issue and rotation write their
+  own events; uses are counted in the metric `dawwen.auth.probe_uses`.
+- The credential is found before its tenant through `resolve_capture_credential`, which only `dawwen_auth` may call.
+
+## Step-up
+
+A security change needs a fresh proof of presence on the device that makes it ([02-architecture](plan/02-architecture.md)
+§4.2). A route declares it with `@StepUp(rule, action)`; a command declares `stepUp` in `defineCommand`, and such a
+command is never `clientCallable` (it runs online only). The rule is `1`, `2`, or `'adaptive'`: Level 2 once the account
+has a passkey or another signed-in `full` device, otherwise Level 1. It can depend on the arguments, as with
+`settings.updateSecurity`. Settings fields marked `guarded` are changed only through these commands.
+
+- Without a proof at that level in the last 5 minutes, the answer is `403 E_STEP_UP_REQUIRED` with what to prove:
+  `"step_up": { "level": 1, "methods": ["email_code"] }`. The app proves presence and repeats the request.
+- **Email code (Level 1, web and desktop only).** `POST /v1/auth/step-up/email` mails a 6-digit code (204), and
+  `POST /v1/auth/step-up/email/verify` with `{ "code" }` answers `{ "level": 1, "expires_at": … }`. The code works once,
+  for 15 minutes, only on the device that asked; 5 wrong codes use it up. iOS and Android get `403 E_FORBIDDEN`: their
+  proof is the device-bound biometric. Level 2 never accepts an email code.
+- Passkeys (T0.4-05), the biometric and the push-approve (F4.3) do not exist yet, so `methods` lists only what the
+  server can check, and Level 2 cannot be proven yet. They will record their proof through `StepUpService.recordProof`.
+- After the change succeeds, the account address gets a mail and every other `full` device a push. Neither can be turned
+  off. Probe credentials never pass a covered route.
+- Events: `auth.step_up_verified` (method, level) and `auth.step_up_failed`.
+
+**New-device tripwire.** A sign-in on a new device, or on a known device that has no live session, pushes "not you? revoke" to the user's other `full` devices and
+writes `auth.new_device_sign_in` with the number of devices alerted. The push carries a signed token, valid 7 days:
+`POST /v1/auth/new-device/revoke` with `{ "token" }` (no session, no step-up) disables that device and ends its
+sessions, so its next request gets `E_SESSION_REVOKED` with `"wipe": true`. A second tap changes nothing. Until the
+push channel exists (F4.3) nothing is delivered, and the event says `alert_sent: false`. A sign-in never keeps the
+device's earlier step-up proof.
 
 ## Mail
 
