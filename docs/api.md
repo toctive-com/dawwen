@@ -44,6 +44,8 @@ Every error has one format, `application/problem+json` (RFC 9457), described by 
 
 ## Tokens
 
+How sign-in, tokens and tenant isolation fit together, and the rules for a new table, are in [auth.md](auth.md).
+
 The API signs two kinds of RS256 JWT, each valid for 10 minutes ([02-architecture](plan/02-architecture.md) §4.2):
 
 | Audience | Claims | Accepted by |
@@ -166,11 +168,12 @@ has a passkey or another signed-in `full` device, otherwise Level 1. It can depe
   off. Probe credentials never pass a covered route.
 - Events: `auth.step_up_verified` (method, level) and `auth.step_up_failed`.
 
-**New-device tripwire.** A sign-in on a new device pushes "not you? revoke" to the user's other `full` devices and
+**New-device tripwire.** A sign-in on a new device, or on a known device that has no live session, pushes "not you? revoke" to the user's other `full` devices and
 writes `auth.new_device_sign_in` with the number of devices alerted. The push carries a signed token, valid 7 days:
 `POST /v1/auth/new-device/revoke` with `{ "token" }` (no session, no step-up) disables that device and ends its
 sessions, so its next request gets `E_SESSION_REVOKED` with `"wipe": true`. A second tap changes nothing. Until the
-push channel exists (F4.3) nothing is delivered, and the event says `alert_sent: false`.
+push channel exists (F4.3) nothing is delivered, and the event says `alert_sent: false`. A sign-in never keeps the
+device's earlier step-up proof.
 
 ## Mail
 
