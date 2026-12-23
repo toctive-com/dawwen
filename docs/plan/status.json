@@ -208,6 +208,11 @@
       "status": "done",
       "updated": "2026-12-23"
     },
+    "T0.4-08": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "Part 1 of 2: sign-in pages in Arabic and English, the session of a device (offline-tolerant, wipe only from the server), token storage on the web (HttpOnly cookie) and on phones (secure store), CORS of the API, web E2E. Part 2: the OS keychain of the desktop app."
+    },
     "T0.4-10": {
       "status": "done",
       "updated": "2026-12-19"

@@ -7,3 +7,8 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
   SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
   default: ({ children }: { children: unknown }) => children,
 }));
+
+jest.mock('expo-secure-store', () => jest.requireActual<object>('./secure-store'));
+
+// No test reaches a server: a refresh finds the device offline and keeps the session.
+globalThis.fetch = () => Promise.reject(new TypeError('Network request failed'));

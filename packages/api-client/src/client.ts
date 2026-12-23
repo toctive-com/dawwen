@@ -11,13 +11,28 @@ export interface ApiClientOptions {
   accessToken?: () => Promise<string | undefined>;
   /** `expo/fetch` on phones. */
   fetch?: (request: Request) => Promise<Response>;
+  /** Sent with every request, such as `X-Dawwen-Client: web`. */
+  headers?: Record<string, string>;
+  /** `include` for the web app, whose refresh token is a cookie of the API (02-architecture §4.2). */
+  credentials?: RequestCredentials;
 }
 
 /** Give every request to `answerOf()`: `await answerOf(api.GET('/healthz'))`. */
 export type ApiClient = Client<paths>;
 
-export function createApiClient({ baseUrl, accessToken, fetch }: ApiClientOptions): ApiClient {
-  const client = createFetchClient<paths>({ baseUrl, ...(fetch ? { fetch } : {}) });
+export function createApiClient({
+  baseUrl,
+  accessToken,
+  fetch,
+  headers,
+  credentials,
+}: ApiClientOptions): ApiClient {
+  const client = createFetchClient<paths>({
+    baseUrl,
+    ...(fetch ? { fetch } : {}),
+    ...(headers ? { headers } : {}),
+    ...(credentials ? { credentials } : {}),
+  });
   client.use({
     onRequest: async ({ request }) => {
       const token = await accessToken?.().catch((error: unknown) => {
@@ -56,6 +71,11 @@ export class RequestError extends Error {
       requestId?: string;
       fields?: readonly string[];
       retryAfterSeconds?: number;
+      /**
+       * Only with `E_SESSION_REVOKED`, and only from the server: `true` when the owner revoked this device, so the app
+       * deletes its local data; otherwise the app only signs in again and keeps everything (F0.4).
+       */
+      wipe?: boolean;
       cause?: unknown;
     } = {},
   ) {
@@ -68,6 +88,7 @@ const answerSchema = z.object({
   code: z.string(),
   request_id: z.string().optional().catch(undefined),
   fields: z.array(z.string()).optional().catch(undefined),
+  wipe: z.boolean().optional().catch(undefined),
 });
 
 /** Only for answers that the API did not write: those of a proxy, or of the sign-in page of a public network. */
@@ -116,6 +137,8 @@ export async function answerOf<Data>(request: Promise<Result<Data>>): Promise<Da
     status: response.status,
     ...(problem?.request_id === undefined ? {} : { requestId: problem.request_id }),
     ...(problem?.fields === undefined ? {} : { fields: problem.fields }),
+    // Anything but a real `true` keeps the data: a wipe that never happens can be repeated, a wrong one cannot be undone.
+    ...(problem?.code === 'E_SESSION_REVOKED' ? { wipe: problem.wipe === true } : {}),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
   });
 }
