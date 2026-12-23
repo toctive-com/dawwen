@@ -6,9 +6,9 @@
 # is on the server. Configuration therefore arrives as environment variables or as `configs` written in this file.
 # Every `${VAR}` is described in tools/scripts/compose-env.ts, which generates infra/compose/.env.example.
 #
-# Not here yet: the hardening keys, `egress-proxy` and the `internal: true` layout (T0.6-17), `sandbox` and
-# `sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository (T0.6-06), the telemetry services
-# (T0.8-04).
+# Every service has the hardening baseline of 02 §8.1.2 (T0.6-17), and `pnpm compose:lint` checks it on the file Coolify
+# receives. Not here yet: `sandbox` and `sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository
+# (T0.6-06), the telemetry services (T0.8-04).
 services:
   postgres:
     # Built from infra/postgres/image; the tag is a hash of that directory, so a deploy restarts Postgres only when its
@@ -50,6 +50,16 @@ services:
       # Crash recovery after an OOM kill is not flapping (02 §8.1.1).
       start_period: 60s
     stop_grace_period: 60s
+    # The baseline of 02 §8.1.2 item 1; infra/compose/baseline-exemptions.yml lists the exceptions, the lint of
+    # tools/scripts/compose-lint.ts checks it. The data directories on the host belong to these users (docs/infra.md).
+    user: '999:999'
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:uid=999,gid=999,mode=0775
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
     restart: unless-stopped
     mem_limit: 2560m
     mem_reservation: 2048m
@@ -68,6 +78,13 @@ services:
         condition: service_healthy
     networks: [backend]
     # A one-shot: Coolify does not start it again once it has exited (SPIKE-15).
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
     restart: 'no'
     mem_limit: 256m
     mem_reservation: 128m
@@ -85,6 +102,11 @@ services:
       MIN_CLIENT_BUILD_ANDROID: ${MIN_CLIENT_BUILD_ANDROID:-0}
       MIN_CLIENT_BUILD_WEB: ${MIN_CLIENT_BUILD_WEB:-0}
       MIN_CLIENT_BUILD_DESKTOP: ${MIN_CLIENT_BUILD_DESKTOP:-0}
+      # The internet only through egress-proxy (02 §8.1.2 item 7). Node's fetch reads these only with NODE_USE_ENV_PROXY.
+      NODE_USE_ENV_PROXY: '1'
+      HTTPS_PROXY: http://egress-proxy:3128
+      HTTP_PROXY: http://egress-proxy:3128
+      NO_PROXY: localhost,127.0.0.1,postgres,api,powersync,objectstore
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,6 +126,13 @@ services:
       start_period: 20s
     # Open requests and streams finish first (02 §6.1).
     stop_grace_period: 75s
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
     restart: unless-stopped
     mem_limit: 512m
     mem_reservation: 410m
@@ -120,6 +149,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
       AI_FAKE: ${AI_FAKE:-0}
+      # The internet only through egress-proxy (02 §8.1.2 item 7). Node's fetch reads these only with NODE_USE_ENV_PROXY.
+      NODE_USE_ENV_PROXY: '1'
+      HTTPS_PROXY: http://egress-proxy:3128
+      HTTP_PROXY: http://egress-proxy:3128
+      NO_PROXY: localhost,127.0.0.1,postgres,api,powersync,objectstore
     depends_on:
       postgres:
         condition: service_healthy
@@ -128,6 +162,13 @@ services:
     networks: [backend]
     # Running jobs finish first (02 §6.1).
     stop_grace_period: 75s
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
     restart: unless-stopped
     mem_limit: 768m
     mem_reservation: 384m
@@ -138,6 +179,13 @@ services:
   web:
     image: ghcr.io/toctive-com/dawwen-web:${DAWWEN_IMAGE_TAG:?}
     networks: [backend]
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
     restart: unless-stopped
     mem_limit: 64m
     mem_reservation: 32m
@@ -170,6 +218,13 @@ services:
       timeout: 3s
       retries: 3
       start_period: 30s
+    user: '901:901'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
     restart: unless-stopped
     mem_limit: 512m
     mem_reservation: 410m
@@ -203,11 +258,57 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    user: '1000:1000'
+    # Writable: Compose writes the configs above into the container (infra/compose/baseline-exemptions.yml).
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
     restart: unless-stopped
     mem_limit: 384m
     mem_reservation: 192m
     cpu_shares: 512
     oom_score_adj: -100
+
+  # The only way out for `api` and `worker` (02 §8.1.2 item 7): port 3128 reaches the hosts of infra/egress/allowlist.txt,
+  # port 3129 any public host, for addresses users give (CalDAV, Web Push; `safeFetch`, §9.5). Both refuse plain HTTP,
+  # ports other than 443 and private, loopback and link-local addresses. On Coolify the networks alone do not stop a
+  # service from going around it (SPIKE-15); the firewall of the host does (docs/ops/host.md).
+  egress-proxy:
+    image: ubuntu/squid:7.2-26.04_stable@sha256:ce85cbfd7261f87b3679b2972e65e275cbf32676219b3bd01ba4039f1fb6fd44
+    # Both files arrive in base64 (`pnpm compose:env`): Compose cannot write `configs` into a read-only container, and
+    # the image has no base64, but Perl.
+    entrypoint:
+      - /usr/bin/sh
+      - -c
+      - >-
+        perl -MMIME::Base64 -e 'print decode_base64($$ENV{EGRESS_SQUID_CONFIG_B64})' > /tmp/squid.conf
+        && perl -MMIME::Base64 -e 'print decode_base64($$ENV{EGRESS_ALLOWLIST_B64})' > /tmp/allowlist.txt
+        && exec /usr/sbin/squid-gnutls -N -f /tmp/squid.conf
+    environment:
+      EGRESS_SQUID_CONFIG_B64: ${EGRESS_SQUID_CONFIG_B64:?run pnpm compose:env}
+      EGRESS_ALLOWLIST_B64: ${EGRESS_ALLOWLIST_B64:?run pnpm compose:env}
+    networks: [backend, egress]
+    healthcheck:
+      test: [CMD, perl, -MIO::Socket::INET, -e, 'exit !IO::Socket::INET->new("127.0.0.1:3128")']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    user: '584792:584792'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    restart: unless-stopped
+    mem_limit: 128m
+    mem_reservation: 64m
+    cpu_shares: 256
+    # Not in the list of 02 §8.1.1: like `web`, neither first nor last.
+    oom_score_adj: 0
 
   # Off unless the owner enables the profile (D-008). TODO(T9.3-01): the image and its settings come with the bridge.
   whatsapp-bridge:
@@ -220,6 +321,13 @@ services:
       api:
         condition: service_healthy
     networks: [backend]
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
     restart: unless-stopped
     mem_limit: 256m
     mem_reservation: 128m
@@ -228,8 +336,14 @@ services:
 
 # No service publishes a port. Coolify's proxy reaches `web`, `api`, `powersync` and `objectstore` through the
 # domains of infra/coolify; everything else is reachable only from inside the stack.
+#
+# `backend` has no route out: only `egress-proxy` is also on `egress`, which has one. That holds in plain Docker (CI,
+# development). Coolify adds every service to a network of its own that does reach the internet, so there the
+# firewall of the host blocks the way around the proxy (SPIKE-15, docs/ops/host.md).
 networks:
-  backend: {}
+  backend:
+    internal: true
+  egress: {}
 
 configs:
   garage:

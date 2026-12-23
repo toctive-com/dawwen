@@ -80,6 +80,8 @@ export const composeEnvSchema = z.object({
   POWERSYNC_ADMIN_TOKEN: secret('Token of the PowerSync admin API.', 'dev-powersync-admin'),
   POWERSYNC_CONFIG_B64: generated('infra/powersync/service.yaml in base64.'),
   POWERSYNC_SYNC_CONFIG_B64: generated('infra/powersync/sync.yaml in base64.'),
+  EGRESS_SQUID_CONFIG_B64: generated('infra/egress/squid.conf in base64.'),
+  EGRESS_ALLOWLIST_B64: generated('infra/egress/allowlist.txt in base64.'),
   GARAGE_RPC_SECRET: secret(
     'Shared secret of the object store nodes: 64 hex digits.',
     '0000000000000000000000000000000000000000000000000000000000000000',

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The hosts `api` and `worker` may reach through egress-proxy, port 3128 (02-architecture §8.1.2 item 7). One per line;
+# a leading dot also allows the subdomains. Add a host in the pull request that starts using it, with its vendor.
+# `pnpm compose:env` passes this file to the proxy as EGRESS_ALLOWLIST_B64; redeploy after a change.
+
+# OpenRouter: every language and audio model (D-005).
+openrouter.ai

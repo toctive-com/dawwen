@@ -26,6 +26,8 @@ services:
       retries: 30
       start_period: 0s
   objectstore:
+    # Docker creates these volumes for root; on the server the directories belong to the user of the service.
+    user: '0:0'
     volumes:
       - objectstore-meta:/var/lib/garage/meta
       - objectstore-data:/var/lib/garage/data

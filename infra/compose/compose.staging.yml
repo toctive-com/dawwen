@@ -3,7 +3,7 @@
 # and one CPU for the services that run all the time, and the kernel's first choice when memory runs out (+800).
 # `pnpm coolify:render dawwen-staging` merges both files into the one Compose file Coolify receives.
 #
-# Room left under the cap: about 160 MB, for `sandbox` and `sandbox-long` (T0.6-18); T0.6-09 measures it.
+# Room left under the cap: about 110 MB, for `sandbox` and `sandbox-long` (T0.6-18); T0.6-09 measures it.
 # `migrate` is not counted: it exits before `api` and `worker` start.
 services:
   postgres:
@@ -11,7 +11,7 @@ services:
     shm_size: 128m
     mem_limit: 512m
     mem_reservation: 256m
-    cpus: 0.4
+    cpus: 0.35
     cpu_shares: 256
     oom_score_adj: 800
   migrate:
@@ -47,6 +47,12 @@ services:
   objectstore:
     mem_limit: 128m
     mem_reservation: 64m
+    cpus: 0.05
+    cpu_shares: 256
+    oom_score_adj: 800
+  egress-proxy:
+    mem_limit: 48m
+    mem_reservation: 24m
     cpus: 0.05
     cpu_shares: 256
     oom_score_adj: 800

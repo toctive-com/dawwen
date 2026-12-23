@@ -83,6 +83,7 @@ function config(files: string[], extra: Record<string, string> = {}): Config {
 }
 
 const MB = 1024 * 1024;
+const PROXY_VARIABLES = ['NODE_USE_ENV_PROXY', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'];
 const prod = config(FILES.prod);
 const staging = config(FILES.staging);
 const dev = config(FILES.dev);
@@ -94,6 +95,7 @@ test('the production, staging and development files are valid Compose', () => {
   for (const { services } of [prod, staging, dev]) {
     expect(Object.keys(services).sort()).toEqual([
       'api',
+      'egress-proxy',
       'migrate',
       'objectstore',
       'postgres',
@@ -129,7 +131,10 @@ test('api and worker get every variable their schema requires, and no other', as
     // Read like `pnpm env:example` does: tools may not import an app.
     const source = pathToFileURL(join(COMPOSE_DIR, `../../apps/${service}/src/env.ts`)).href;
     const { envSchema: schema } = (await import(source)) as { envSchema: z.ZodType };
-    const given = Object.keys(prod.services[service]?.environment ?? {});
+    // The proxy settings are read by Node itself, not by the app (02-architecture §8.1.2 item 7).
+    const given = Object.keys(prod.services[service]?.environment ?? {}).filter(
+      (key) => !PROXY_VARIABLES.includes(key),
+    );
     const json = z.toJSONSchema(schema, { io: 'input' });
     expect(
       given.filter((key) => !(key in (json.properties ?? {}))),
@@ -201,9 +206,20 @@ describe.each([
     }
   });
 
-  test('every service is on the internal network only', () => {
+  test('every service is on the internal network only, and egress-proxy also on the one with a route out', () => {
     for (const [name, s] of Object.entries(services)) {
-      expect(Object.keys(s.networks ?? {}), name).toEqual(['backend']);
+      expect(Object.keys(s.networks ?? {}), name).toEqual(
+        name === 'egress-proxy' ? ['backend', 'egress'] : ['backend'],
+      );
+    }
+  });
+
+  test('api and worker send their requests through egress-proxy', () => {
+    for (const name of ['api', 'worker']) {
+      expect(services[name]?.environment, name).toMatchObject({
+        NODE_USE_ENV_PROXY: '1',
+        HTTPS_PROXY: 'http://egress-proxy:3128',
+      });
     }
   });
 });
@@ -218,6 +234,7 @@ test('production has the limits, weights and OOM scores of 02-architecture §8.1
     objectstore: [384, 192, 512, -100],
     'whatsapp-bridge': [256, 128, 256, 600],
     migrate: [256, 128, 512, 0],
+    'egress-proxy': [128, 64, 256, 0],
   };
   const actual = Object.fromEntries(
     Object.entries(prod.services).map(([name, s]) => [
