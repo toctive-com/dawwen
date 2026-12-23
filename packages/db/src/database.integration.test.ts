@@ -29,6 +29,7 @@ import {
   devices,
   idempotency_keys,
   security_events,
+  sync_commands,
   tenant_secrets,
   tenants,
   user_settings,
@@ -51,6 +52,7 @@ const tables = {
   security_events,
   action_groups,
   action_log,
+  sync_commands,
   workspaces,
   ai_model_catalog,
   ai_task_config,
@@ -163,6 +165,23 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     entity_id: id,
     after: {},
     at: later,
+  });
+  await db.insert(sync_commands).values({
+    id,
+    tenant_id,
+    user_id,
+    device_id: id,
+    name: 'settings.update',
+    v: 1,
+    build_id: 'ios-1',
+    args_hash: 'h',
+    client_seq: 1,
+    issued_at: later,
+    sent_at: later,
+    received_at: later,
+    offline_delay_ms: 0,
+    status: 'applied',
+    action_group_id: id,
   });
   await db.insert(ai_model_catalog).values({ ...model, id, tenant_id });
   await db

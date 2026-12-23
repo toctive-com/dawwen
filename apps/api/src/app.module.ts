@@ -1,18 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { OldestBuilds } from '@dawwen/core';
+import type { Database } from '@dawwen/db';
 import { type DynamicModule, Module, type Type } from '@nestjs/common';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { AuthModule } from './auth/auth.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
+import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { SyncModule } from './sync/sync.module.js';
+
+/** What the app needs from outside. The app closes both pools when it closes. */
+export interface AppOptions {
+  auth: AuthOptions;
+  /** Connected as `dawwen_app`. */
+  database: Database;
+  /** The `MIN_CLIENT_BUILD_*` of the environment. */
+  oldestBuilds: OldestBuilds;
+}
 
 @Module({})
 export class AppModule {
   /** `controllers`: for tests only, such as a route behind `@StepUp`. */
-  static forRoot(auth: AuthOptions, controllers: Type[] = []): DynamicModule {
+  static forRoot(
+    { auth, database, oldestBuilds }: AppOptions,
+    controllers: Type[] = [],
+  ): DynamicModule {
     return {
       module: AppModule,
-      imports: [HealthModule, AuthModule.forRoot(auth)],
+      imports: [
+        HealthModule,
+        AuthModule.forRoot(auth),
+        DatabaseModule.forRoot(database),
+        SyncModule.forRoot(oldestBuilds),
+      ],
       controllers,
       providers: [
         { provide: APP_PIPE, useClass: ZodValidationPipe },

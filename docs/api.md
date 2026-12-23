@@ -128,7 +128,7 @@ A refresh token is found before its tenant is known only through the database fu
 
 | Variable | Meaning |
 | --- | --- |
-| `AUTH_DATABASE_URL` | Connection of the role `dawwen_auth`. |
+| `AUTH_DATABASE_URL` | Connection of the role `dawwen_auth`, in a pool of its own. |
 | `WEB_ORIGIN` | Origin of the web app, for the cookie. |
 | `AUTH_HASH_KEY` | Secret. Base64 key of the hashes of emails and IP addresses in `security_events`. |
 
@@ -223,3 +223,40 @@ Paths, bodies and answers are typed. `answerOf()` returns the data or throws a `
 `errorText(i18n, error.code)`. The code is `E_UNAVAILABLE` when the API did not answer: without a connection there is no
 `status`; behind the sign-in page of a public network there is one. A request that the app stops with its signal throws an
 error with the name `AbortError`. A route without an answer returns status 204.
+
+## Sync upload
+
+`POST /v1/sync/upload` takes the commands that a device ran offline and runs them again on the server
+([02-architecture](plan/02-architecture.md) §3.4). The code is `applyUpload()` in `packages/sync/src/server/apply.ts`; the
+schemas are `uploadRequestSchema` and `uploadResponseSchema` in `packages/core`.
+
+```json
+{
+  "sent_at": "2026-12-23T09:30:00.000Z",
+  "commands": [
+    {
+      "id": "0193f1c2-…",
+      "name": "settings.update",
+      "v": 1,
+      "args": { "group": "general", "patch": { "numerals": "arab" } },
+      "client_seq": 12,
+      "issued_at": "2026-12-23T09:00:00.000Z",
+      "device_id": "0193f1a0-…",
+      "build_id": "ios-42"
+    }
+  ]
+}
+```
+
+- It needs an access token (`Authorization: Bearer …`, see [Sessions](#sessions)) and the header `X-Dawwen-Build`. The token
+  is checked first, so a request without a live session gets `401` and learns nothing about builds; a revoked device gets
+  `401 E_SESSION_REVOKED` like on every other route. Then a build below `MIN_CLIENT_BUILD_*` gets `426 E_CLIENT_TOO_OLD`
+  before any command runs. The probe credential is refused here (`403`).
+- At most 50 commands, in `client_seq` order. The tenant, the user and the device come from the token
+  (`@CurrentDevice()`); `device_id` in the body is not used.
+- The answer is `200` with one outcome per command, in order, also when commands are refused:
+  `{ id, status, error_code, root_command_id, root_error_code, id_remap }`. `status` is `applied`, `reconciled` (the server
+  kept its own row and `id_remap` names it) or `rejected` with an error code. `E_DEPENDENCY_REJECTED` names the first
+  refused command of the chain in `root_command_id` and its code in `root_error_code`.
+- Sending the same batch again is safe: every command id gets its stored outcome. A 5xx means nothing of the batch was
+  kept; send it again.

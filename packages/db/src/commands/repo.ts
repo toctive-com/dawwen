@@ -5,6 +5,7 @@ import { getTableConfig, PgArray, type PgColumn, PgTable } from 'drizzle-orm/pg-
 import type { Transaction } from '../database.js';
 import * as schema from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
+import { NATURAL_KEYS, NaturalKeyMatch } from './natural-keys.js';
 
 const TABLES = new Map(
   Object.values(schema)
@@ -107,7 +108,14 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
         .returning({ id: table.id });
       if (inserted.length > 0) return;
       const [known] = await select(name, { id: row.id }, false);
-      throw new CommandError(known ? 'E_ALREADY_EXISTS' : 'E_CONFLICT_NATURAL_KEY', [name]);
+      if (known) throw new CommandError('E_ALREADY_EXISTS', [name]);
+      // Without a condition, the query would find any row.
+      const key = Object.hasOwn(NATURAL_KEYS, name) ? NATURAL_KEYS[name]?.(row) : undefined;
+      if (key) {
+        const [existing] = await tx.select({ id: table.id }).from(table.table).where(key);
+        if (existing) throw new NaturalKeyMatch(name, row.id, String(existing.id));
+      }
+      throw new CommandError('E_CONFLICT_NATURAL_KEY', [name]);
     },
     update: async (name, id, patch) => {
       const table = tableOf(name);

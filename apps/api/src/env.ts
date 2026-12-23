@@ -34,6 +34,10 @@ export const envSchema = z
       .transform(Number)
       .pipe(z.int().min(1).max(65535))
       .meta({ description: 'Public HTTP port.' }),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).meta({
+      description: 'Postgres connection string of the application role.',
+      example: 'postgres://dawwen_app:dawwen_app@localhost:54329/dawwen',
+    }),
     MIN_CLIENT_BUILD_IOS: oldestBuild('iOS app'),
     MIN_CLIENT_BUILD_ANDROID: oldestBuild('Android app'),
     MIN_CLIENT_BUILD_WEB: oldestBuild('web app'),

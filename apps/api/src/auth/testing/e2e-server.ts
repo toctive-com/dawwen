@@ -8,7 +8,7 @@
 //   POST /clock {minutes}         moves the clock of the API forward
 import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
-import { createAuthDatabase, migrate, schema } from '@dawwen/db';
+import { createAuthDatabase, createDatabase, migrate, schema } from '@dawwen/db';
 import { createMemoryMailer } from '@dawwen/notify';
 import { testId } from '@dawwen/testing';
 import { startPostgres } from '@dawwen/testing/postgres';
@@ -25,20 +25,23 @@ const WEB_ORIGIN = process.env['WEB_ORIGIN'] ?? 'http://localhost:8081';
 const TENANT = testId(901);
 
 const postgres = await startPostgres();
-const { ownerUrl, authUrl } = await postgres.createDatabase();
+const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
 await migrate(ownerUrl);
 const owner = drizzle(ownerUrl);
 await owner.insert(schema.tenants).values({ id: TENANT, name: 'e2e' });
 
 let offsetMs = 0;
 const mailer = createMemoryMailer();
-const app = await createApp(undefined, {
-  keys: await createTokenKeys(await generateSigningKeys()),
-  mailer,
-  clock: () => new Date(Date.now() + offsetMs),
-  db: createAuthDatabase(authUrl, { max: 4, onError: () => undefined }),
-  webOrigin: WEB_ORIGIN,
-  hashKey: randomBytes(32),
+const app = await createApp({
+  auth: {
+    keys: await createTokenKeys(await generateSigningKeys()),
+    mailer,
+    clock: () => new Date(Date.now() + offsetMs),
+    db: createAuthDatabase(authUrl, { max: 4, onError: () => undefined }),
+    webOrigin: WEB_ORIGIN,
+    hashKey: randomBytes(32),
+  },
+  database: createDatabase(appUrl, { max: 4, onError: () => undefined }),
 });
 await app.listen(API_PORT, '127.0.0.1');
 

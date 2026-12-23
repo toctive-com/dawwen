@@ -21,7 +21,8 @@ Everything about sign-in lives in `apps/api/src/auth/` and runs with its own dat
 | Audit | `audit.ts` | Writes `security_events`. |
 | Admin CLI | `admin.ts`, `../cli.ts` | `pnpm dawwen admin:*`: the owner bootstrap, invites and probe credentials. |
 
-The rest of the API connects as `dawwen_app` and never sees sign-in data. Sign-in connects as **`dawwen_auth`**
+The rest of the API connects as `dawwen_app` (`DATABASE_URL`, the `DATABASE` provider of `DatabaseModule`) and never sees
+sign-in data. Sign-in connects as **`dawwen_auth`**
 (`AUTH_DATABASE_URL`) through `createAuthDatabase`, which has two ways in:
 
 - `withTenant({ tenantId, userId }, work)` sets `app.tenant_id` and `app.user_id` for one transaction (`SET LOCAL`), like
@@ -40,7 +41,9 @@ A request is identified in this order:
 1. `ProbeGate` (global) handles `Bearer dwp_…` and nothing else. The credential works only on routes marked
    `@AllowProbe()`.
 2. `SessionGuard` checks an access token for the audience `api` and that its device still has a live session, then sets
-   `request.auth` to the token's claims.
+   `request.auth` to the token's claims. `AuthModule` is global, so a feature module puts `@UseGuards(SessionGuard)` on
+   its routes without importing it. The handler reads the claims with `@Auth()`, or with `@CurrentDevice()` as the
+   `DeviceSession` that commands take (`POST /v1/sync/upload` does). There is no other way to find who sends a request.
 3. `@StepUp(rule, action)` additionally requires a proof of presence from the last 5 minutes. A command declares the
    same with `stepUp`, and such a command is never `clientCallable`.
 
@@ -117,5 +120,5 @@ will include every table).
 - Sign-up is `closed` by default, and production accepts nothing else (`DAWWEN_SIGNUP_MODE`, see
   [Sign-up](api.md#sign-up)). The owner's account is created from the command line: see the
   [owner bootstrap runbook](ops/owner-bootstrap.md).
-- Settings: `AUTH_DATABASE_URL`, `AUTH_HASH_KEY`, `WEB_ORIGIN`, the `JWT_*` keys and `RESEND_API_KEY` (mail). The full
+- Settings: `DATABASE_URL` (the rest of the API), `AUTH_DATABASE_URL`, `AUTH_HASH_KEY`, `WEB_ORIGIN`, the `JWT_*` keys and `RESEND_API_KEY` (mail). The full
   list with defaults is in `apps/api/.env.example`.

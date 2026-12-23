@@ -52,6 +52,8 @@ export class AuthModule {
     const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin, signupMode);
     return {
       module: AuthModule,
+      // Every feature module guards its routes with `SessionGuard`, which needs `SessionService`.
+      global: true,
       controllers: [JwksController, SessionController, MagicLinkController, StepUpController],
       providers: [
         { provide: TOKEN_KEYS, useValue: keys },

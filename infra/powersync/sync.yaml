@@ -24,6 +24,10 @@ streams:
         FROM "action_log"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
+        SELECT "id", "tenant_id", "user_id", "device_id", "name", "v", "build_id", "client_seq", "issued_at", "sent_at", "received_at", "offline_delay_ms", "status", "error_code", "root_command_id", "root_error_code", "id_remap", "action_group_id", "in_window"
+        FROM "sync_commands"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "user_id", "locale", "timezone", "numerals", "theme", "location_city", "location_lat", "location_lng", "religious_features_enabled", "address_gender", "time_prefs", "planning_prefs", "notify_prefs", "religious_prefs", "ai_prefs", "capture_prefs", "security_prefs", "portfolio_prefs", "shell_prefs", "feature_flags", "created_at", "updated_at"
         FROM "user_settings"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')

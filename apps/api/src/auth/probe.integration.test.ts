@@ -116,6 +116,8 @@ test.each([
   ['POST', '/v1/auth/refresh'],
   ['POST', '/v1/auth/logout'],
   ['POST', '/v1/auth/magic-link'],
+  // Not on the allow-list of 06-quality §2.7.1.
+  ['POST', '/v1/sync/upload'],
   ['GET', '/.well-known/jwks.json'],
 ] as const)(
   'every other route, such as %s %s, answers 403 and writes the refusal',

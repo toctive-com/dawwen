@@ -104,6 +104,7 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:?production or staging}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://dawwen_app:${DB_APP_PASSWORD:?}@postgres:5432/dawwen
       AUTH_DATABASE_URL: postgres://dawwen_auth:${DB_AUTH_PASSWORD:?}@postgres:5432/dawwen
       OTLP_ENDPOINT: ${OTLP_ENDPOINT:-}
       AI_FAKE: ${AI_FAKE:-0}

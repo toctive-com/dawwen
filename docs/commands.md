@@ -32,6 +32,9 @@ Rules for `run`:
 - Read a row with `lock` when the decision depends on it, so that it cannot change in between.
 - Use `instantSchema` for a moment in `args`. The server refuses to store any other form.
 - Refuse with a `CommandError`. It names fields, never values: errors reach the logs.
+- A command that creates a row in a table that merges with `upsert_remap` (registry.ts, such as `workspaces`) creates only
+  that row. When the name exists already, the server keeps its row, rolls the command back and answers with `id_remap`;
+  anything else the command did would be lost. Such a table also needs its entry in `NATURAL_KEYS` of `packages/db`.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.
@@ -71,8 +74,10 @@ milestone after the feature is done.
 - **Server:** `runCommand(tx, command, args, { session, origin, … })` of `@dawwen/db`, inside
   `withTenant(session, …)`. It writes one row in `action_groups` and one in `action_log` for each change, in the same
   transaction. `origin` says who did it; take it from the session or the job, never from the request.
-- **Uploads** go through `resolveUpload()` first. It returns the command and its arguments in the current version, and
-  refuses unknown commands, commands of the server and columns that devices may not set.
+- **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload)). It
+  runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and
+  its arguments in the current version and refuses unknown commands, commands of the server and columns that devices may
+  not set. The outcome of each command is a row of `sync_commands`, so a repeated upload gets the same answer.
 - **An app that is too old** is refused by `ClientBuildGuard` of `apps/api` before any command runs. The app sends its
   build in the header `X-Dawwen-Build`, such as `ios-42`; the limits are `MIN_CLIENT_BUILD_*`.
 - **Refused because app and server do not fit together** (`isKeptRejection(code, rootCode)`): the device keeps the command with

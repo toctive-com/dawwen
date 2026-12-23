@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { DeviceSession } from '@dawwen/core';
 import {
   type CanActivate,
   createParamDecorator,
@@ -41,3 +42,15 @@ export const Auth = createParamDecorator((_: unknown, context: ExecutionContext)
   if (!auth) throw new ApiError('E_UNAUTHENTICATED');
   return auth;
 });
+
+/**
+ * The signed-in device of a request that passed `SessionGuard`, as commands see it (`@dawwen/core`). Every value comes
+ * from the token, never from what the device sends.
+ */
+export const CurrentDevice = createParamDecorator(
+  (_: unknown, context: ExecutionContext): DeviceSession => {
+    const { auth } = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (!auth) throw new ApiError('E_UNAUTHENTICATED');
+    return { tenantId: auth.tenant_id, userId: auth.sub, deviceId: auth.device_id };
+  },
+);

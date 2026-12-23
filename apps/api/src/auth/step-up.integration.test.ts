@@ -35,7 +35,7 @@ let people = 0;
 let addresses = 0;
 
 beforeAll(async () => {
-  stack = await startAuthStack({ pushes }, [CoveredController]);
+  stack = await startAuthStack({ pushes }, { testControllers: [CoveredController] });
 }, 180_000);
 afterAll(() => stack.close());
 

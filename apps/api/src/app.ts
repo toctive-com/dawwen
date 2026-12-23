@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomBytes } from 'node:crypto';
-import { createAuthDatabase } from '@dawwen/db';
+import { createAuthDatabase, createDatabase } from '@dawwen/db';
 import { createMemoryMailer } from '@dawwen/notify';
 import { type Logger, nestLogger, observeRequests } from '@dawwen/observability';
 import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { AppModule } from './app.module.js';
+import { AppModule, type AppOptions } from './app.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
 import { generateSigningKeys, createTokenKeys } from './auth/keys.js';
 import { corsOf } from './cors.js';
 import { ProblemFilter, refuseBadAddress } from './problem/problem.filter.js';
+
+/** Pools that connect only when a request needs them, which the OpenAPI export never does. */
+const OFFLINE_URL = 'postgres://offline@localhost:1/offline';
+const OFFLINE_POOL = { max: 1, onError: () => undefined };
 
 /** For the OpenAPI export and tests: a key of its own, and mails that go nowhere. */
 async function offlineAuth(): Promise<AuthOptions> {
@@ -18,27 +22,33 @@ async function offlineAuth(): Promise<AuthOptions> {
     keys: await createTokenKeys(await generateSigningKeys()),
     mailer: createMemoryMailer(),
     clock: () => new Date(),
-    // Connects only when a request needs it, which the export never does.
-    db: createAuthDatabase('postgres://offline@localhost:1/offline', {
-      max: 1,
-      onError: () => undefined,
-    }),
+    db: createAuthDatabase(OFFLINE_URL, OFFLINE_POOL),
     webOrigin: 'http://localhost:8081',
     hashKey: randomBytes(32),
   };
 }
 
+export interface CreateAppOptions extends Partial<AppOptions> {
+  log?: Logger | undefined;
+  /** Routes that only tests have. */
+  testControllers?: Type[];
+}
+
 /**
- * Creates the configured app without listening, for the server, the OpenAPI export and tests. `testControllers` adds
- * routes that only tests have.
+ * Creates the configured app without listening, for the server, the OpenAPI export and tests. What is not given works
+ * offline: its own signing key, mails that go nowhere, databases that are never reached, and every build may sync.
  */
-export async function createApp(
-  log?: Logger,
-  auth?: AuthOptions,
-  testControllers: Type[] = [],
-): Promise<NestFastifyApplication> {
+export async function createApp({
+  log,
+  testControllers = [],
+  ...given
+}: CreateAppOptions = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ frameworkErrors: refuseBadAddress });
-  const options = auth ?? (await offlineAuth());
+  const options: AppOptions = {
+    auth: given.auth ?? (await offlineAuth()),
+    database: given.database ?? createDatabase(OFFLINE_URL, OFFLINE_POOL),
+    oldestBuilds: given.oldestBuilds ?? {},
+  };
   const module = AppModule.forRoot(options, testControllers);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {
     abortOnError: false,
@@ -46,7 +56,7 @@ export async function createApp(
   });
   if (log) observeRequests(app.getHttpAdapter().getInstance(), log);
   app.useGlobalFilters(new ProblemFilter(log));
-  app.enableCors({ delegator: corsOf(options.webOrigin) });
+  app.enableCors({ delegator: corsOf(options.auth.webOrigin) });
   // Probes and the public keys stay unversioned; everything else is served under /v1.
   app.setGlobalPrefix('v1', { exclude: ['healthz', '.well-known/jwks.json'] });
   app.enableShutdownHooks();

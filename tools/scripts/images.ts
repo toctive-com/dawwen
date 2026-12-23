@@ -104,8 +104,11 @@ const CHECKS: Record<string, (image: string) => Promise<void> | void> = {
       async (get) => {
         expectThat((await get('/healthz')).ok, 'api: /healthz does not answer');
       },
-      // The pool connects on first use, and /healthz never uses it: no database is needed here.
-      { AUTH_DATABASE_URL: 'postgres://none@127.0.0.1:1/none' },
+      // The pools connect on first use, and /healthz never uses them: no database is needed here.
+      {
+        DATABASE_URL: 'postgres://none@127.0.0.1:1/none',
+        AUTH_DATABASE_URL: 'postgres://none@127.0.0.1:1/none',
+      },
     ),
   worker: (image) => {
     // It has no database here: it must say which setting is missing.

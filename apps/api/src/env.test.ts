@@ -5,14 +5,16 @@ import { authOptionsOf } from './auth/auth.options.js';
 import { generateSigningKeys } from './auth/keys.js';
 import { envSchema, oldestBuildsOf } from './env.js';
 
+const DATABASE_URL = 'postgres://dawwen_app@localhost:5432/dawwen';
 const AUTH_DATABASE_URL = 'postgres://dawwen_auth@localhost:5432/dawwen';
 /** The variables without a default. */
-const base = { AUTH_DATABASE_URL };
+const base = { DATABASE_URL, AUTH_DATABASE_URL };
 
 test('every setting has a development default', () => {
   expect(parseEnv(envSchema, base)).toEqual({
     HOST: '0.0.0.0',
     PORT: 8080,
+    DATABASE_URL,
     MIN_CLIENT_BUILD_IOS: 0,
     MIN_CLIENT_BUILD_ANDROID: 0,
     MIN_CLIENT_BUILD_WEB: 0,
@@ -103,8 +105,13 @@ test('development prints mails instead of sending them', async () => {
   expect(printed.join('')).toContain('Email to owner@example.com: Hi');
 });
 
-test('reads the sign-in database, the web origin and the hash key', () => {
-  expect(() => parseEnv(envSchema, {})).toThrow(/AUTH_DATABASE_URL: missing/);
+test('reads both databases, the web origin and the hash key', () => {
+  expect(() => parseEnv(envSchema, {})).toThrow(
+    /DATABASE_URL: missing\n {2}AUTH_DATABASE_URL: missing/,
+  );
+  expect(() => parseEnv(envSchema, { ...base, DATABASE_URL: 'https://example.com' })).toThrow(
+    /DATABASE_URL/,
+  );
   const env = parseEnv(envSchema, {
     ...base,
     WEB_ORIGIN: 'https://dawwen.toctive.com/',
