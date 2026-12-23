@@ -37,7 +37,7 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | `pnpm db:migrate` | Migrates the development database and loads the AI models |
 | `pnpm db:lint` | Checks that every table is isolated by tenant |
 | `pnpm ai:catalog` | Updates the list of AI models ([how models are chosen](ai-models.md)) |
-| `pnpm db:seed` | Adds the sample data again and keeps your changes |
+| `pnpm db:seed` | Adds the sample data again and keeps your changes ([synthetic tenant](#synthetic-tenants)) |
 | `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
@@ -48,6 +48,21 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
 Tests use the same roles, from `infra/postgres/dev-init.sql`. After a change to that file, run `pnpm dev:reset`:
 Postgres reads it only when it creates the database.
+
+## Synthetic tenants
+
+A tenant with `synthetic = true` holds only made-up data: the sample data of `pnpm db:seed`, demos, the probes on
+production and recorded fixtures (02-architecture §2.2). The database keeps it that way:
+
+- Only `dawwen_owner` creates a synthetic tenant, so sign-up never can. `pnpm db:seed` adds the demo tenant to the
+  database of `DATABASE_OWNER_URL`, or to the development database when it is not set, and refuses to write into a
+  tenant with its id that is not synthetic.
+- The flag never changes after the tenant exists, not even for `dawwen_owner`.
+
+Usage, costs and budgets of the `ai` and `whatsapp` scopes leave synthetic tenants out; the `ops` scope reads only them
+(06-quality §2.7.1). A job that adds up spend over tenants gets them from `spendTenants(db, scope)` of `@dawwen/db`, as
+`dawwen_ops`. Code that may read only made-up data, such as `fixtures:record`, first calls
+`assertSyntheticTenants(db, tenantIds)`, which throws `SyntheticTenantError` for a real or unknown tenant.
 
 ## Change the database schema
 

@@ -94,6 +94,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0002_row-level-security.sql',
       '0004_owner-is-immutable.sql',
       '0005_workspace-colors-and-icons.sql',
+      '0010_synthetic-tenant.sql',
     ]);
   });
 });
