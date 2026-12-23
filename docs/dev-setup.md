@@ -30,6 +30,9 @@ pnpm dev
 
 AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 
+**Sign in** with the email of the sample account, `owner@example.com`. Without `RESEND_API_KEY` the API sends no mail: it
+prints it in its terminal, with the 6-digit code and the link.
+
 ## Commands
 
 | Command           | What it does                                          |
@@ -43,6 +46,17 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
 | `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
 | `pnpm dev:compose <command>` | Runs `docker compose` on the local stack, such as `pnpm dev:compose logs postgres` |
+
+## End-to-end tests
+
+`pnpm --filter @dawwen/mobile e2e` signs in on the web app in Chromium, in Arabic and in English
+(`apps/mobile/e2e`). It starts its own API on port 8090, with a new database in Docker and mails in memory
+(`pnpm --filter @dawwen/api e2e:server`), and its own web export on port 8091, so a running `pnpm dev` does not matter. The
+tests read the code and the link from the mails through a third port, 8099, which also adds users and moves the clock of
+the API past its limits.
+
+It needs the browser of Playwright once: `pnpm --filter @dawwen/mobile exec playwright install --only-shell chromium`.
+A failed test leaves a trace in `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
 
 ## Database roles
 

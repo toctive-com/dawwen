@@ -208,6 +208,11 @@
       "status": "done",
       "updated": "2026-12-23"
     },
+    "T0.4-08": {
+      "status": "done",
+      "updated": "2026-12-23",
+      "note": "PRs #97 and #98. Built: sign-in pages in Arabic and English, the session of a device (offline-tolerant, wipe only from the server), token storage on the web (HttpOnly cookie), on phones (secure store) and on the desktop (OS keychain), CORS of the API, web E2E. Left to other tasks: the wipe itself (T0.4-09), app links of the emailed link on phones (T0.4-05), tests on real phones (Maestro)."
+    },
     "T0.4-10": {
       "status": "done",
       "updated": "2026-12-19"

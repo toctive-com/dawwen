@@ -16,6 +16,8 @@ export default {
   // The first test that shows a list row also compiles the libraries for gestures.
   testTimeout: 60_000,
   setupFiles: ['<rootDir>/test/setup.ts'],
+  // Playwright runs e2e/ in a browser (docs/dev-setup.md).
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/'],
   moduleNameMapper: {
     '^lucide-react-native/icons/(.*)$':
       '<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
@@ -25,7 +27,8 @@ export default {
     '/node_modules/react-native-reanimated/plugin/',
     '/node_modules/@react-native/babel-preset/',
   ],
-  collectCoverageFrom: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+  // Files with types only have no code to count.
+  collectCoverageFrom: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}', '!src/**/types.ts'],
   coverageThreshold: {
     global: {
       statements: 80,
