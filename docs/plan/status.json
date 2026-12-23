@@ -218,7 +218,7 @@
     "T0.5-06": {
       "status": "doing",
       "updated": "2026-12-23",
-      "note": "Server executor and POST /v1/sync/upload done (sync_commands, savepoints, replay, remap, cascade, min-build gate). Missing: session from sign-in (T0.4-04), min-build gate on GET /v1/sync/token (route of T0.4-04), item_field_locks (needs items, M1), sync_rejected notification (needs notifications, T3.7-14), client id-remap rewrite and rollback (with T0.5-07)"
+      "note": "PR #87: server executor and POST /v1/sync/upload done (sync_commands, savepoints, replay, remap, cascade, min-build gate). Missing: session from sign-in (T0.4-04), min-build gate on GET /v1/sync/token (route of T0.4-04), item_field_locks (needs items, M1), sync_rejected notification (needs notifications, T3.7-14), client id-remap rewrite and rollback (with T0.5-07)"
     },
     "T0.5-08": {
       "status": "done",
