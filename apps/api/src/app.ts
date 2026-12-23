@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createAuthDatabase } from '@dawwen/db';
 import { createMemoryMailer } from '@dawwen/notify';
 import { type Logger, nestLogger, observeRequests } from '@dawwen/observability';
+import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
@@ -27,11 +28,18 @@ async function offlineAuth(): Promise<AuthOptions> {
   };
 }
 
-/** Creates the configured app without listening, for the server, the OpenAPI export and tests. */
-export async function createApp(log?: Logger, auth?: AuthOptions): Promise<NestFastifyApplication> {
+/**
+ * Creates the configured app without listening, for the server, the OpenAPI export and tests. `testControllers` adds
+ * routes that only tests have.
+ */
+export async function createApp(
+  log?: Logger,
+  auth?: AuthOptions,
+  testControllers: Type[] = [],
+): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ frameworkErrors: refuseBadAddress });
   const options = auth ?? (await offlineAuth());
-  const module = AppModule.forRoot(options);
+  const module = AppModule.forRoot(options, testControllers);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {
     abortOnError: false,
     logger: log ? nestLogger(log) : false,

@@ -7,6 +7,7 @@ import { schema } from '@dawwen/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createAccount, INVITE_DAYS, isTimeZone, issueInvite, type Account } from './accounts.js';
+import { OVERLAP_HOURS, PROBE_DAYS, ProbeCredentials, ProbeIssueError } from './probe.js';
 import { type Hasher, newId } from './secrets.js';
 
 export interface AdminContext {
@@ -22,7 +23,10 @@ const USAGE = `Usage:
   dawwen admin:bootstrap --email <address> --locale <ar|en> --timezone <IANA zone>
       Creates the owner's tenant and user. Does nothing when the email already has an account.
   dawwen admin:invite --email <address> [--days <1-${INVITE_DAYS}>]
-      Prints an invite for DAWWEN_SIGNUP_MODE=invite. Needs AUTH_HASH_KEY.`;
+      Prints an invite for DAWWEN_SIGNUP_MODE=invite. Needs AUTH_HASH_KEY.
+  dawwen admin:probe-credential --tenant <synthetic tenant id>
+      Issues the probe credential of a synthetic tenant, or rotates it (the old one works ${OVERLAP_HOURS} more hours).
+      Prints it once: store it only as a secret of the GitHub environment and in Coolify.`;
 
 /** A mistake of the operator: printed with the usage, exit code 2. */
 export class UsageError extends Error {
@@ -41,6 +45,9 @@ export async function runAdmin(argv: readonly string[], context: AdminContext): 
         return 0;
       case 'admin:invite':
         inviteCommand(rest, context);
+        return 0;
+      case 'admin:probe-credential':
+        await probeCommand(rest, context);
         return 0;
       default:
         throw new UsageError(command ? `Unknown command ${command}` : 'No command');
@@ -108,6 +115,23 @@ function inviteCommand(args: readonly string[], context: AdminContext): void {
   if (!context.hasher)
     throw new UsageError('AUTH_HASH_KEY is not set: the API could not check the invite');
   context.print(issueInvite(context.hasher, email, context.clock(), days));
+}
+
+async function probeCommand(args: readonly string[], context: AdminContext): Promise<void> {
+  const values = parse(args, { tenant: { type: 'string' } });
+  const tenantId = required('tenant', values.tenant, z.uuid());
+  try {
+    const { token, deviceId, rotated } = await new ProbeCredentials(
+      context.db,
+      context.clock,
+    ).issue(tenantId);
+    context.print(
+      `${rotated ? 'Rotated' : 'Issued'} the probe credential of device ${deviceId}, valid ${PROBE_DAYS} days:\n${token}`,
+    );
+  } catch (error) {
+    if (error instanceof ProbeIssueError) throw new UsageError(error.message);
+    throw error;
+  }
 }
 
 /**

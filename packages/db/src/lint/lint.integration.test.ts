@@ -203,6 +203,11 @@ test.each([
     'ALTER FUNCTION resolve_refresh(bytea) RESET search_path',
     ['resolve_refresh(bytea): wrong callers or settings for a routing lookup'],
   ],
+  [
+    'a credential lookup that the application may call before it needs it',
+    'GRANT EXECUTE ON FUNCTION resolve_capture_credential(bytea) TO dawwen_app',
+    ['resolve_capture_credential(bytea): wrong callers or settings for a routing lookup'],
+  ],
 ])('[F0.4-AC4] finds %s', async (_, change, expected) => {
   await client.query('BEGIN');
   try {

@@ -217,10 +217,24 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.4-13": {
+      "status": "done",
+      "updated": "2026-12-23"
+    },
     "T0.4-14": {
       "status": "done",
       "updated": "2026-12-23",
       "note": "Guard assertSyntheticTenants is built; no task builds the fixtures:record command that must call it"
+    },
+    "T0.4-16": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR (stacked on T0.4-07): the credential, its database guard, issue and rotation by `pnpm dawwen admin:probe-credential`, the allow-list gate on every route and the security events are built and tested. Open: storing it as a GitHub `staging`/`production` environment secret and in Coolify (deployment, skipped for now by the owner); the other routes of the allow-list (sync token, captures, agent turn) add `@AllowProbe()` when they are built; it joins the cross-tenant fuzz suite when T0.4-11 builds it."
+    },
+    "T0.4-17": {
+      "status": "doing",
+      "updated": "2026-12-23",
+      "note": "PR (stacked on T0.4-16): `stepUp` in the command registry (online-only commands), `@StepUp` for routes, the guarded settings commands, 5-minute freshness, `403 E_STEP_UP_REQUIRED` with level and methods, the Level 1 email code on web/desktop, adaptive Level 2, the out-of-band notice (email + push interface), `auth.step_up_*` and `auth.new_device_sign_in` events, and the new-device tripwire with one-tap revoke are built and tested. Open: the Level 2 methods (passkey with T0.4-05, device-bound biometric and push-approve with number match with F4.3) and mobile Level 1 (biometric); push delivery arrives with F4.3; the settings routes and `POST /v1/commands` apply the guard when they are built (account export download and deletion are later features)."
     },
     "T0.5-02": {
       "status": "done",
