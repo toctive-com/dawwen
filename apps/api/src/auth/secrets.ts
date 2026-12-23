@@ -37,6 +37,8 @@ export interface Hasher {
   code(tokenHash: Uint8Array, code: string): Buffer;
   /** Signs an invite for one email until a moment in seconds (`DAWWEN_SIGNUP_MODE=invite`). */
   invite(email: string, expiresAt: number): Buffer;
+  /** Signs the one-tap revoke of a new device, sent in the new-device alert (§4.2). */
+  revoke(tenantId: string, deviceId: string, expiresAt: number): Buffer;
 }
 
 export function createHasher(key: Uint8Array): Hasher {
@@ -47,5 +49,7 @@ export function createHasher(key: Uint8Array): Hasher {
     ip: (ip) => mac('ip', ip),
     code: (tokenHash, code) => mac('code', `${Buffer.from(tokenHash).toString('hex')}:${code}`),
     invite: (email, expiresAt) => mac('invite', `${email.trim().toLowerCase()}:${expiresAt}`),
+    revoke: (tenantId, deviceId, expiresAt) =>
+      mac('revoke', `${tenantId}:${deviceId}:${expiresAt}`),
   };
 }

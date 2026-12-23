@@ -21,11 +21,15 @@ import { JwksController } from './jwks.controller.js';
 import { MagicLinkController } from './magic-link.controller.js';
 import { MagicLinkService } from './magic-link.js';
 import { ProbeCredentials } from './probe.js';
+import { noPushes } from './push.js';
 import { ProbeGate } from './probe.guard.js';
 import { createHasher } from './secrets.js';
 import { SessionController } from './session.controller.js';
 import { SessionGuard } from './session.guard.js';
 import { SessionService } from './sessions.js';
+import { StepUpController } from './step-up.controller.js';
+import { StepUpInterceptor } from './step-up.guard.js';
+import { StepUpService } from './step-up.js';
 
 /** Sign-in, sessions and tokens (02-architecture §4.2). Our own module: SPIKE-03 rejected Better Auth. */
 @Module({})
@@ -38,15 +42,17 @@ export class AuthModule {
     webOrigin,
     hashKey,
     signupMode,
+    pushes = noPushes,
     log,
   }: AuthOptions): DynamicModule {
     const hasher = createHasher(hashKey);
     const alerts = new OwnerAlerts(mailer, log);
-    const sessions = new SessionService(db, keys, clock, hasher, alerts);
+    const sessions = new SessionService(db, keys, clock, hasher, alerts, pushes);
+    const stepUp = new StepUpService(db, clock, hasher, alerts, pushes);
     const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin, signupMode);
     return {
       module: AuthModule,
-      controllers: [JwksController, SessionController, MagicLinkController],
+      controllers: [JwksController, SessionController, MagicLinkController, StepUpController],
       providers: [
         { provide: TOKEN_KEYS, useValue: keys },
         { provide: MAILER, useValue: mailer },
@@ -57,11 +63,22 @@ export class AuthModule {
         { provide: SessionService, useValue: sessions },
         { provide: MagicLinkService, useValue: links },
         { provide: ProbeCredentials, useValue: new ProbeCredentials(db, clock) },
+        { provide: StepUpService, useValue: stepUp },
+        StepUpInterceptor,
         // Every route, so that a probe credential is refused wherever it is not allowed.
         { provide: APP_GUARD, useClass: ProbeGate },
         SessionGuard,
       ],
-      exports: [TOKEN_KEYS, MAILER, CLOCK, AUTH_DATABASE, SessionService, SessionGuard],
+      exports: [
+        TOKEN_KEYS,
+        MAILER,
+        CLOCK,
+        AUTH_DATABASE,
+        SessionService,
+        SessionGuard,
+        StepUpService,
+        StepUpInterceptor,
+      ],
     };
   }
 }

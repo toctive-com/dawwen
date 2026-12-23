@@ -3,18 +3,21 @@
 // changes at each use, and revokes the device's sessions when an old one comes back.
 import { type devicePlatformSchema, type formFactorSchema, type localeSchema } from '@dawwen/core';
 import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError } from '../problem/api-error.js';
 import type { OwnerAlerts } from './alerts.js';
 import { recordEvent } from './audit.js';
 import { type TokenClaims, TOKEN_SECONDS, type TokenKeys } from './keys.js';
-import { type Hasher, hashSecret, newId, newSecret } from './secrets.js';
+import { noPushes, type SecurityPushes } from './push.js';
+import { type Hasher, hashSecret, newId, newSecret, sameHash } from './secrets.js';
 
 /** A refresh token stays valid this long after its last use. */
 export const REFRESH_DAYS = 60;
 /** Two refreshes that race after a resume both succeed if the second comes this soon after the first (F0.4). */
 export const GRACE_SECONDS = 30;
+/** How long the one-tap revoke of a new-device alert works. */
+export const REVOKE_DAYS = 7;
 
 const DAY = 86_400_000;
 
@@ -51,6 +54,22 @@ export interface SignIn {
   method: 'magic_link' | 'email_code';
 }
 
+/** A sign-in that registered a device, for the new-device alert after the commit (§4.2). */
+export interface NewDevice {
+  tenantId: string;
+  userId: string;
+  deviceId: string;
+  platform: DeviceInput['platform'];
+  method: SignIn['method'];
+  /** The user's other signed-in `full` devices, which get the alert. */
+  others: string[];
+}
+
+export interface SignedIn {
+  tokens: SessionTokens;
+  newDevice?: NewDevice | undefined;
+}
+
 const sessions = schema.auth_sessions;
 const devices = schema.devices;
 
@@ -67,14 +86,18 @@ export class SessionService {
     private readonly clock: () => Date,
     private readonly hasher: Hasher,
     private readonly alerts: OwnerAlerts,
+    private readonly pushes: SecurityPushes = noPushes,
   ) {}
 
-  /** Signs a user in on a device. Runs in the transaction of the proof, so a failed sign-in leaves no session. */
+  /**
+   * Signs a user in on a device. Runs in the transaction of the proof, so a failed sign-in leaves no session. Pass a
+   * `newDevice` of the result to `alertNewDevice` once that transaction has committed.
+   */
   async start(
     tx: Transaction,
     { tenantId, userId, device, method }: SignIn,
     requester: Requester,
-  ): Promise<SessionTokens> {
+  ): Promise<SignedIn> {
     const now = this.clock();
     const { id: deviceId, created } = await this.registerDevice(tx, userId, tenantId, device, now);
     const refreshToken = await this.insertSession(
@@ -92,11 +115,93 @@ export class SessionService {
       userAgent: requester.userAgent,
       detail: { method, new_device: created },
     });
-    return this.tokens(
+    const tokens = await this.tokens(
       { sub: userId, tenant_id: tenantId, device_id: deviceId },
       refreshToken,
       now,
     );
+    if (!created) return { tokens };
+    const others = await otherFullDevices(tx, { sub: userId, device_id: deviceId }, now);
+    return {
+      tokens,
+      newDevice: { tenantId, userId, deviceId, platform: device.platform, method, others },
+    };
+  }
+
+  /**
+   * The mailbox-takeover tripwire (§4.2): a new device signed in by email alone, while other `full` devices are signed
+   * in, pushes "not you? revoke" to each of them with a one-tap revoke. Every new device writes
+   * `auth.new_device_sign_in`, which says whether an alert went out. The owner's first device alerts nobody.
+   */
+  async alertNewDevice(newDevice: NewDevice | undefined, requester: Requester): Promise<void> {
+    if (!newDevice) return;
+    const { tenantId, userId, deviceId, platform, method, others } = newDevice;
+    const now = this.clock();
+    const sent =
+      others.length > 0 &&
+      (await this.pushes.send(
+        { tenantId, userId, deviceIds: others },
+        { kind: 'new_device_sign_in', platform, revokeToken: this.revokeToken(newDevice, now) },
+      ));
+    await this.db.withTenant({ tenantId }, (tx) =>
+      recordEvent(tx, tenantId, now, {
+        kind: 'auth.new_device_sign_in',
+        outcome: 'success',
+        userId,
+        deviceId,
+        ipHash: this.hasher.ip(requester.ip),
+        userAgent: requester.userAgent,
+        detail: { method, platform, alerted_devices: others.length, alert_sent: sent },
+      }),
+    );
+  }
+
+  /**
+   * The one tap of the alert: ends the new device's sessions and disables it, without a step-up (§4.2). It is the
+   * owner's revoke of a device they do not know, so its next request answers `wipe: true`. Unknown, forged or expired
+   * tokens are `401 E_UNAUTHENTICATED`; a second tap changes nothing.
+   */
+  async revokeByAlert(token: string, requester: Requester): Promise<void> {
+    const now = this.clock();
+    const match = /^([\da-f-]{36})\.([\da-f-]{36})\.(\d{1,12})\.([\w-]{43})$/.exec(token);
+    const [, tenantId = '', deviceId = '', expiry = '0', signature = ''] = match ?? [];
+    const valid =
+      match !== null &&
+      Number(expiry) * 1000 > now.getTime() &&
+      sameHash(
+        Buffer.from(signature, 'base64url'),
+        this.hasher.revoke(tenantId, deviceId, Number(expiry)),
+      );
+    if (!valid) throw new ApiError('E_UNAUTHENTICATED');
+    await this.db.withTenant({ tenantId }, async (tx) => {
+      const [device] = await tx
+        .update(devices)
+        .set({
+          disabled_at: now,
+          push_provider: 'none',
+          push_token: null,
+          webpush_subscription: null,
+        })
+        .where(and(eq(devices.id, deviceId), isNull(devices.disabled_at)))
+        .returning({ userId: devices.user_id });
+      if (!device) return;
+      await this.revokeDevice(tx, deviceId, now);
+      await recordEvent(tx, tenantId, now, {
+        kind: 'device.revoked',
+        outcome: 'success',
+        userId: device.userId,
+        deviceId,
+        ipHash: this.hasher.ip(requester.ip),
+        userAgent: requester.userAgent,
+        detail: { via: 'new_device_alert' },
+      });
+    });
+  }
+
+  private revokeToken({ tenantId, deviceId }: NewDevice, now: Date): string {
+    const expiry = Math.floor(now.getTime() / 1000) + REVOKE_DAYS * 86_400;
+    const signature = this.hasher.revoke(tenantId, deviceId, expiry).toString('base64url');
+    return `${tenantId}.${deviceId}.${expiry}.${signature}`;
   }
 
   /**
@@ -353,4 +458,28 @@ export class SessionService {
       tenant_id: claims.tenant_id,
     };
   }
+}
+
+/** The user's other `full` devices with a live session: the ones that hear of a change and could approve one. */
+export async function otherFullDevices(
+  tx: Transaction,
+  { sub, device_id }: Pick<TokenClaims, 'sub' | 'device_id'>,
+  now: Date,
+): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ id: schema.devices.id })
+    .from(schema.devices)
+    .innerJoin(schema.auth_sessions, eq(schema.auth_sessions.device_id, schema.devices.id))
+    .where(
+      and(
+        eq(schema.devices.user_id, sub),
+        eq(schema.devices.scope, 'full'),
+        ne(schema.devices.id, device_id),
+        isNull(schema.devices.disabled_at),
+        isNull(schema.auth_sessions.revoked_at),
+        gt(schema.auth_sessions.expires_at, now),
+      ),
+    )
+    .orderBy(sql`${schema.devices.id}`);
+  return rows.map(({ id }) => id);
 }

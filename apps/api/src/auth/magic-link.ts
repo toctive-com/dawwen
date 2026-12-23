@@ -226,7 +226,7 @@ export class MagicLinkService {
       Promise.resolve(undefined),
   ): Promise<{ tokens: SessionTokens; mail: Mail | undefined }> {
     const tenantId = account?.tenantId ?? newId();
-    return this.db.withTenant({ tenantId }, async (tx) => {
+    const { tokens, newDevice, mail } = await this.db.withTenant({ tenantId }, async (tx) => {
       const owner =
         account ??
         (await createAccount(tx, tenantId, {
@@ -234,9 +234,11 @@ export class MagicLinkService {
           locale: device.locale,
           timezone: DEFAULT_TIMEZONE,
         }));
-      const tokens = await this.sessions.start(tx, { ...owner, device, method }, requester);
-      return { tokens, mail: await notice(tx, owner.userId) };
+      const signedIn = await this.sessions.start(tx, { ...owner, device, method }, requester);
+      return { ...signedIn, mail: await notice(tx, owner.userId) };
     });
+    await this.sessions.alertNewDevice(newDevice, requester);
+    return { tokens, mail };
   }
 
   private async verifyCode(

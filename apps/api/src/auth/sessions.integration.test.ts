@@ -23,13 +23,14 @@ const requester = { ip: '203.0.113.7', userAgent: 'test' };
 /** What a successful magic link does at its end. */
 async function signIn(who = A, device: DeviceInput = phone): Promise<SessionTokens> {
   const sessions = stack.app.get(SessionService);
-  return stack.db.withTenant({ tenantId: who.tenant }, (tx) =>
+  const { tokens } = await stack.db.withTenant({ tenantId: who.tenant }, (tx) =>
     sessions.start(
       tx,
       { tenantId: who.tenant, userId: who.user, device, method: 'magic_link' },
       requester,
     ),
   );
+  return tokens;
 }
 
 const refresh = (token: string) =>

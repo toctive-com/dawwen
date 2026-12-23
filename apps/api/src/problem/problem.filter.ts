@@ -5,7 +5,7 @@ import type { Logger } from '@dawwen/observability';
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException } from '@nestjs/common';
 import { ZodValidationException } from 'nestjs-zod';
 import { z } from 'zod';
-import { ApiError } from './api-error.js';
+import { ApiError, type StepUpNeed } from './api-error.js';
 
 /** The part of Fastify's reply that is used here. */
 interface Reply {
@@ -59,6 +59,7 @@ interface Refusal {
   fields?: readonly string[];
   retryAfterSeconds?: number;
   wipe?: boolean;
+  stepUp?: StepUpNeed;
 }
 
 function refusalOf(error: unknown): Refusal {
@@ -104,7 +105,10 @@ function invalidFields(error: unknown): string[] {
   ];
 }
 
-function send(reply: Reply, { code, status, fields = [], retryAfterSeconds, wipe }: Refusal): void {
+function send(
+  reply: Reply,
+  { code, status, fields = [], retryAfterSeconds, wipe, stepUp }: Refusal,
+): void {
   const requestId = reply.getHeader('x-request-id');
   const problem: Problem = {
     type: 'about:blank',
@@ -114,6 +118,7 @@ function send(reply: Reply, { code, status, fields = [], retryAfterSeconds, wipe
     ...(typeof requestId === 'string' ? { request_id: requestId } : {}),
     ...(fields.length > 0 ? { fields: [...fields] } : {}),
     ...(code === 'E_SESSION_REVOKED' ? { wipe: wipe ?? false } : {}),
+    ...(code === 'E_STEP_UP_REQUIRED' && stepUp ? { step_up: stepUp } : {}),
   };
   if (retryAfterSeconds !== undefined) reply.header('retry-after', Math.ceil(retryAfterSeconds));
   reply.statusCode = status;

@@ -85,6 +85,13 @@
       "when": 1798050035296,
       "tag": "0011_probe-credential",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798050927594,
+      "tag": "0012_step-up",
+      "breakpoints": true
     }
   ]
 }
