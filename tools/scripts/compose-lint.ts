@@ -43,6 +43,12 @@ const PROXY_URL = `http://${EGRESS_PROXY}:3128`;
 const SANDBOXES = ['sandbox', 'sandbox-long'];
 /** Connections kept apart from the pools: 3 for the superuser, 3 for an operator, 3 of margin (02 §8.1.1). */
 const RESERVED_CONNECTIONS = 9;
+/**
+ * Connections a service opens outside `DB_POOL_*`: PowerSync's own pools, a one-shot, a pool fixed in code. Every
+ * service that connects to Postgres declares one or the other, so the budget counts all of them.
+ */
+export const CONNECTIONS_LABEL = 'dawwen.db-connections';
+const POSTGRES_URL = /postgres(ql)?:\/\//;
 
 const exemptionsSchema = z.strictObject({
   exemptions: z
@@ -86,6 +92,7 @@ interface Service {
   command?: string | string[];
   deploy?: { replicas?: number };
   scale?: number;
+  labels?: Record<string, string | number> | string[];
 }
 
 export interface ComposeFile {
@@ -126,6 +133,15 @@ const environmentOf = (service: Service): Record<string, string> => {
   return Object.fromEntries(
     Object.entries(environment).map(([key, value]) => [key, String(value ?? '')]),
   );
+};
+
+const labelOf = (service: Service, name: string): string | undefined => {
+  const { labels } = service;
+  if (Array.isArray(labels)) {
+    return labels.find((label) => label.startsWith(`${name}=`))?.slice(name.length + 1);
+  }
+  const value = labels?.[name];
+  return value === undefined ? undefined : String(value);
 };
 
 const networksOf = (service: Service): string[] =>
@@ -207,13 +223,15 @@ const KEY_PROBLEMS: Record<BaselineKey, string> = {
 
 export interface LintOptions {
   exemptions?: Exemption[];
+  /** The file before its variables were filled, to see which variables a value passes on. */
+  raw?: ComposeFile;
   /** Where the config_file of the postgres service is found. */
   postgresConfigDir?: string;
 }
 
 /** Every problem of the file, each starting with the name of its service. */
 export function lintCompose(file: ComposeFile, options: LintOptions = {}): string[] {
-  const { exemptions = [], postgresConfigDir = POSTGRES_CONFIG_DIR } = options;
+  const { exemptions = [], postgresConfigDir = POSTGRES_CONFIG_DIR, raw } = options;
   const problems: string[] = [];
   const services = file.services;
   const internal = (network: string) => file.networks?.[network]?.internal === true;
@@ -281,6 +299,11 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
       );
       if (secrets.length > 0)
         problems.push(`${name}: gets secrets (${secrets.join(', ')}); a sandbox gets none`);
+    } else if (service.network_mode !== undefined && service.network_mode !== 'none') {
+      // Another container's network stack, or a network named outside `networks:`: the lint cannot see where it leads.
+      problems.push(
+        `${name}: uses network_mode: ${service.network_mode}; only \`networks:\` the lint can check, or none`,
+      );
     } else if (name !== EGRESS_PROXY) {
       const open = networks.filter((network) => !internal(network));
       if (open.length > 0) {
@@ -291,9 +314,10 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
     }
     // The key that signs sessions stays in `api` (02 §8.4).
     if (name !== 'api') {
-      const signing = Object.keys(environmentOf(service)).filter((key) =>
-        key.startsWith('JWT_SIGNING_'),
-      );
+      // Under any name: a value of `${JWT_SIGNING_KEY}` hands over the key as well.
+      const signing = Object.entries(environmentOf(raw?.services[name] ?? service))
+        .filter(([key, value]) => key.startsWith('JWT_SIGNING_') || value.includes('JWT_SIGNING_'))
+        .map(([key]) => key);
       if (signing.length > 0)
         problems.push(`${name}: gets ${signing.join(', ')}; only api may hold the signing key`);
     }
@@ -323,9 +347,20 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
     const max = maxConnectionsOf(postgres, postgresConfigDir);
     const pools = Object.entries(services).flatMap(([name, service]) => {
       const replicas = service.deploy?.replicas ?? service.scale ?? 1;
-      return Object.entries(environmentOf(service))
+      const env = Object.entries(environmentOf(service));
+      const declared = env
         .filter(([key]) => key.startsWith('DB_POOL_'))
         .map(([key, value]) => ({ name, key, replicas, size: Number(value) }));
+      const label = labelOf(service, CONNECTIONS_LABEL);
+      if (label !== undefined) {
+        declared.push({ name, key: CONNECTIONS_LABEL, replicas, size: Number(label) });
+      }
+      if (declared.length === 0 && env.some(([, value]) => POSTGRES_URL.test(value))) {
+        problems.push(
+          `${name}: connects to Postgres but declares no connections (DB_POOL_* or the label ${CONNECTIONS_LABEL})`,
+        );
+      }
+      return declared;
     });
     for (const pool of pools.filter(({ size }) => !Number.isInteger(size) || size < 0)) {
       problems.push(`${pool.name}: ${pool.key} is not a number of connections`);
@@ -336,7 +371,7 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
     } else if (total > max - RESERVED_CONNECTIONS) {
       const users = [...new Set(pools.map(({ name }) => name))].join(', ');
       problems.push(
-        `${users}: the pools (DB_POOL_*) need ${total} connections over all replicas, more than max_connections - ${RESERVED_CONNECTIONS} = ${max - RESERVED_CONNECTIONS}`,
+        `${users}: need ${total} connections (DB_POOL_* and ${CONNECTIONS_LABEL}) over all replicas, more than max_connections - ${RESERVED_CONNECTIONS} = ${max - RESERVED_CONNECTIONS}`,
       );
     }
   }
@@ -355,14 +390,24 @@ function interpolateValues(value: unknown, env: Record<string, string | undefine
   return value;
 }
 
+/** Parses a Compose file as written; Compose supports YAML merge keys (`<<: *anchor`). */
+export const parseComposeText = (text: string): ComposeFile =>
+  parse(text, { merge: true }) as ComposeFile;
+
 /** Parses a Compose file the way Coolify will run it: variables filled from `env`. */
 export function readComposeText(
   text: string,
   env: Record<string, string | undefined> = {},
 ): ComposeFile {
-  // Compose supports YAML merge keys (`<<: *anchor`).
-  return interpolateValues(parse(text, { merge: true }), env) as ComposeFile;
+  return interpolateValues(parseComposeText(text), env) as ComposeFile;
 }
+
+/** The problems of a Compose file, its variables filled from `env`. */
+export const lintComposeText = (
+  text: string,
+  env: Record<string, string | undefined> = {},
+  exemptions: Exemption[] = loadExemptions(),
+): string[] => lintCompose(readComposeText(text, env), { exemptions, raw: parseComposeText(text) });
 
 /** The problems of each resource of infra/coolify, as rendered for the Coolify API. */
 export function lintResources(): Record<string, string[]> {
@@ -370,10 +415,7 @@ export function lintResources(): Record<string, string[]> {
   return Object.fromEntries(
     RESOURCES.map((resource) => {
       const rendered = renderResource(resource);
-      return [
-        resource,
-        lintCompose(readComposeText(rendered.compose, rendered.env), { exemptions }),
-      ];
+      return [resource, lintComposeText(rendered.compose, rendered.env, exemptions)];
     }),
   );
 }
@@ -381,14 +423,7 @@ export function lintResources(): Record<string, string[]> {
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = process.argv.slice(2);
   const results = files.length
-    ? Object.fromEntries(
-        files.map((file) => [
-          file,
-          lintCompose(readComposeText(readFileSync(file, 'utf8')), {
-            exemptions: loadExemptions(),
-          }),
-        ]),
-      )
+    ? Object.fromEntries(files.map((file) => [file, lintComposeText(readFileSync(file, 'utf8'))]))
     : lintResources();
   for (const [name, problems] of Object.entries(results)) {
     console.log(problems.length === 0 ? `${name}: no problems` : `${name}:`);

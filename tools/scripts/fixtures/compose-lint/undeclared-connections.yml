@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# migrate connects to Postgres but declares no connections, so the budget would not count it.
+services:
+  migrate:
+    environment:
+      DATABASE_URL: postgres://dawwen_owner:made-up@postgres:5432/dawwen

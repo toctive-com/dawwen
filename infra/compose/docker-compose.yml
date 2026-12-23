@@ -69,6 +69,10 @@ services:
   # Runs the migrations of the image, then exits; `api`, `worker` and `powersync` start only after it succeeded.
   migrate:
     image: ghcr.io/toctive-com/dawwen-api:${DAWWEN_IMAGE_TAG:?the commit of the images to run}
+    # The connections of each Postgres client, counted by the budget check of `pnpm compose:lint` (02 §8.1.1).
+    # api and worker move theirs to DB_POOL_* once they read their pool sizes from it.
+    labels:
+      dawwen.db-connections: '1'
     command: [dist/migrate.js]
     environment:
       DATABASE_URL: postgres://dawwen_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/dawwen
@@ -93,6 +97,9 @@ services:
 
   api:
     image: ghcr.io/toctive-com/dawwen-api:${DAWWEN_IMAGE_TAG:?}
+    # main 12, auth 3, pg-boss 2 (02 §8.1.1)
+    labels:
+      dawwen.db-connections: '17'
     environment:
       ENVIRONMENT: ${ENVIRONMENT:?production or staging}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -142,6 +149,9 @@ services:
   # Has no port, so no health check: a crash ends the process and Docker starts it again.
   worker:
     image: ghcr.io/toctive-com/dawwen-worker:${DAWWEN_IMAGE_TAG:?}
+    # main 10, pg-boss 6, ops 3 (02 §8.1.1)
+    labels:
+      dawwen.db-connections: '19'
     environment:
       ENVIRONMENT: ${ENVIRONMENT:?}
       DATABASE_URL: postgres://dawwen_app:${DB_APP_PASSWORD:?}@postgres:5432/dawwen
@@ -195,6 +205,9 @@ services:
   # Configuration from infra/powersync, passed in base64 by `pnpm compose:env` (docs/infra.md). Port 8080.
   powersync:
     image: journeyapps/powersync-service:1.31.1@sha256:c08305a4f413291589de54b1b0ab08dcf41cac8eeb6bb07c81713271f65db62d
+    # source 5 and storage 11, more than its pool sizes (SPIKE-02)
+    labels:
+      dawwen.db-connections: '16'
     environment:
       POWERSYNC_CONFIG_B64: ${POWERSYNC_CONFIG_B64:?run pnpm compose:env}
       POWERSYNC_SYNC_CONFIG_B64: ${POWERSYNC_SYNC_CONFIG_B64:?run pnpm compose:env}

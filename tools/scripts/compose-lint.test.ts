@@ -8,6 +8,7 @@ import {
   type Exemption,
   interpolate,
   lintCompose,
+  lintComposeText,
   lintResources,
   loadExemptions,
   maxConnectionsOf,
@@ -49,13 +50,18 @@ describe('[F0.6-AC9] a service that breaks a rule fails the lint, naming the ser
     ['privileged', 'worker: is privileged'],
     ['docker-socket', 'api: mounts the Docker socket'],
     ['postgres-port', 'postgres: publishes a port'],
-    ['pool-budget', 'api, worker: the pools (DB_POOL_*) need 35 connections'],
+    ['pool-budget', 'api, worker: need 35 connections'],
+    ['connection-label', 'migrate, api, worker: need 41 connections'],
+    ['second-worker', 'migrate, api, worker: need 72 connections'],
+    ['undeclared-connections', 'migrate: connects to Postgres but declares no connections'],
+    ['network-mode', 'worker: uses network_mode: service:egress-proxy'],
     ['api-open-network', 'api: is on egress, a network with a route to the internet'],
     ['worker-default-network', 'worker: is on default, a network with a route to the internet'],
     ['worker-no-proxy', 'worker: does not send its requests through egress-proxy'],
     ['sandbox-network', 'sandbox: has a network'],
     ['sandbox-secret', 'sandbox: gets secrets (DATABASE_URL)'],
     ['worker-signing-key', 'worker: gets JWT_SIGNING_KEY_PEM; only api may hold the signing key'],
+    ['worker-signing-key-renamed', 'worker: gets SESSION_KEY; only api may hold the signing key'],
   ])('%s', (name, problem) => {
     const problems = lintCompose(fixture(name));
     expect(
@@ -103,6 +109,16 @@ describe('exemptions', () => {
 
 test('[F0.6-AC9] production and staging, as Coolify receives them, pass', () => {
   expect(lintResources()).toEqual({ 'dawwen-prod': [], 'dawwen-staging': [] });
+});
+
+test('a signing key passed on under another name is found before the variables are filled', () => {
+  const text = readFileSync(join(FIXTURES, 'valid.yml'), 'utf8').replace(
+    "DB_POOL_MAIN: '10'",
+    "DB_POOL_MAIN: '10'\n      SESSION_KEY: ${JWT_SIGNING_KEY_PEM}",
+  );
+  expect(lintComposeText(text, { JWT_SIGNING_KEY_PEM: 'made-up' }, [])).toEqual([
+    'worker: gets SESSION_KEY; only api may hold the signing key',
+  ]);
 });
 
 test('max_connections comes from a -c of the command or from the config file of the image', () => {

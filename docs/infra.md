@@ -68,11 +68,15 @@ checks, and names the service:
 
 - the baseline keys, or an exemption; an exemption that is no longer needed fails too;
 - no privileged container, host namespace, Docker socket or published port, with or without an exemption;
-- the connection budget of 02 §8.1.1: the `DB_POOL_*` variables of all services, times their replicas, at most
-  `max_connections` − 9 (read from the `-c` of the Postgres command or its config file in `infra/postgres/image`).
-  No service sets `DB_POOL_*` yet: the pools are fixed in code until the apps read them;
-- the egress layout below; a `sandbox` (T0.6-18) has `network_mode: none` and no secret;
-- `JWT_SIGNING_*` is in the environment of `api` only (02 §8.4).
+- the connection budget of 02 §8.1.1: the `DB_POOL_*` variables and the label `dawwen.db-connections` of all
+  services, times their replicas, at most `max_connections` − 9 (read from the `-c` of the Postgres command or its
+  config file in `infra/postgres/image`). A service with a `postgres://` URL must declare one or the other. The label
+  holds what no pool variable covers: PowerSync's 16, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
+  (19), which move to `DB_POOL_*` once the apps read their sizes from it. A second `worker` replica fails the check;
+- the egress layout below: only `egress-proxy` on a network with a route out, no `network_mode` other than `none`;
+  a `sandbox` (T0.6-18) has `network_mode: none` and no secret;
+- the signing key (`JWT_SIGNING_*`) reaches `api` only (02 §8.4), under its own name or as `${JWT_SIGNING_…}` in
+  another variable.
 
 `pnpm check` and the `Infra` workflow run it; its tests include one Compose file per rule that must fail
 (`tools/scripts/fixtures/compose-lint`, F0.6 AC 9).

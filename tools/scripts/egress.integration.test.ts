@@ -86,5 +86,8 @@ describe('a container on the internal network', { timeout: 60_000 }, () => {
     expect(fetchFrom('https://169.254.169.254/latest/meta-data', open)).toMatch(/^failed/);
     expect(fetchFrom('https://10.0.0.1/', open)).toMatch(/^failed/);
     expect(fetchFrom('https://egress-proxy:3129/', open)).toMatch(/^failed/);
+    expect(fetchFrom('https://[::]/', open)).toMatch(/^failed/);
+    expect(fetchFrom('https://[::1]/', open)).toMatch(/^failed/);
+    expect(fetchFrom('https://[64:ff9b::a00:1]/', open)).toMatch(/^failed/);
   });
 });

@@ -259,7 +259,7 @@
     "T0.6-17": {
       "status": "done",
       "updated": "2026-12-23",
-      "note": "Not deployed. The owner sets up the host firewall of docs/ops/host.md and runs its verify on the server. No service sets DB_POOL_* yet, so the budget check binds once the apps read their pool sizes from it."
+      "note": "Not deployed. The owner sets up the host firewall of docs/ops/host.md and runs its verify on the server. The budget check counts the pools of 02 §8.1.1 from the label dawwen.db-connections until the apps read DB_POOL_*."
     },
     "T0.7-01": {
       "status": "done",

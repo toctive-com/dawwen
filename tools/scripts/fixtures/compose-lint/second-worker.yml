@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The budget of 02 §8.1.1 with a second worker: api 17 + 2 x worker 19 + 17 (powersync 16 and migrate 1, on migrate to
+# keep the fixture small) = 72 connections, over max_connections - 9 = 61.
+services:
+  postgres:
+    command: [postgres, -c, max_connections=70]
+  migrate:
+    labels: ['dawwen.db-connections=17']
+  api:
+    environment:
+      DB_POOL_BOSS: '2'
+  worker:
+    deploy:
+      replicas: 2
+    environment:
+      DB_POOL_BOSS: '6'
+      DB_POOL_OPS: '3'
