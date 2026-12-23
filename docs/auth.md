@@ -112,8 +112,61 @@ apply to sign-in tables.
 7. **Migrations only add.** A new constraint or trigger on an existing table needs the `contract` label; see
    [Change the database schema](dev-setup.md#change-the-database-schema).
 
-Then write an integration test that a second tenant cannot read or change the rows (the cross-tenant suite of T0.4-11
-will include every table).
+The row-level security suite then covers the table by itself (see [Security test suites](#security-test-suites)).
+
+## Security test suites
+
+Three suites prove tenant isolation and the rules of sign-in (T0.4-11). They run in CI's integration job with the
+other `*.integration.test.ts` files, each on its own throwaway Postgres (about 10 seconds each).
+
+| Suite | File | What it proves |
+| --- | --- | --- |
+| Row-level security | `packages/db/src/rls.integration.test.ts` | For every table and every runtime role: tenant A cannot read, change, delete, add or move rows of tenant B; sign-in lookups find only the row of their key; each routing lookup (`resolve_*`) maps a key to its own tenant only. |
+| Cross-tenant routes | `apps/api/src/security/route-fuzz.integration.test.ts` | Every route, attacked by tenant B with tenant A's ids: nothing of A leaks or changes. Session routes refuse a PowerSync token, forged tokens and mixed claims; the probe credential works only on `@AllowProbe()` routes; `@StepUp` routes need a fresh proof, and Level 2 never takes an email code. |
+| Sign-in abuse | `apps/api/src/security/auth-abuse.integration.test.ts` | What the suites next to the code in `apps/api/src/auth` do not cover yet, and a `todo` for every case that waits for another task. |
+
+The suites next to the code cover the rest of T0.4-11: code limits, the 24-hour code lock and the nonce
+(`magic-link.integration.test.ts`), refresh reuse without a wipe (`sessions.integration.test.ts`), the bare GET of a link
+(`magic-link.integration.test.ts`), step-up and the new-device alert (`step-up.integration.test.ts`), and the probe
+credential (`probe.integration.test.ts`).
+
+### A new table
+
+Nothing to do. The suite reads the tables, columns and foreign keys from the migrated database and makes one row per
+tenant from them. If a CHECK constraint or trigger refuses the made-up values, the suite fails with the name of the
+constraint: add the few values it needs to `OVERRIDES` in `rls.integration.test.ts`. A table that sign-in finds before the
+tenant (`authPolicies`) also needs its key column in `LOOKUP_KEYS`, and a new routing lookup an entry in `ROUTING`; the
+suite fails until they are there.
+
+### A new route
+
+The route suite lists every route from Nest's own routing metadata and fails until the route has an entry in
+`apps/api/src/security/testing/routes.ts`, keyed by method and path as Fastify serves it:
+
+```ts
+'GET /v1/items/:id': {
+  access: 'session',
+  // The attacker's request, naming the victim's things wherever the route takes an id.
+  attack: ({ victimIds }) => ({ params: { id: victimIds[0] ?? '' } }),
+  answers: [404], // the default: a foreign id is not found (AC 3)
+},
+```
+
+- `access` must match the route: `session` when it has `SessionGuard` (or `@StepUp`), otherwise `public` with a `why`.
+  A route without a session is a decision that the entry records.
+- `attack(world)` returns `params`, `query`, `payload` and `headers`. `world` has the victim (tenant A) and the
+  attacker (tenant B), each with a signed-in device, `victimIds` (every `id` of every row of tenant A, read from the
+  database, so ids of a new feature's tables are there once a row exists) and `signInCode()` for a route that needs a
+  fresh code. Seed the rows your route reads in the suite's `beforeAll`, so that `victimIds` contains them.
+- The harness sends the attack and its variants: each UUID of the request in turn replaced by each id of tenant A, and
+  the request with `tenant_id`, `user_id` and `device_id` of tenant A added. The attack must get one of `answers`; a
+  variant may also get 400, 401 or 404. No answer may contain an id or the email of tenant A that the request did not
+  send, and no row of tenant A may change.
+- A route that refuses a foreign id inside a `200`, like the per-command outcomes of `POST /v1/sync/upload`, lists `200`
+  in `answers`: the leak and change checks prove the refusal.
+
+Agent tools and sync streams join the same way when they exist (06-quality §1): an agent tool through the agent's
+route, a sync stream through a test that a second tenant's rows never reach the first device.
 
 ## Running it
 

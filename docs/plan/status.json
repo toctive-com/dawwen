@@ -217,6 +217,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.4-11": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Built and tested: the row-level security suite over every table (discovered from the migrated database), the cross-tenant route fuzz harness over every route (discovered from Nest; new routes fail until registered in apps/api/src/security/testing/routes.ts), PowerSync tokens and forged or mixed tokens refused on every session route, the probe credential only on @AllowProbe routes, step-up freshness and Level 2 refusing an email code on every @StepUp route, security_prefs at Level 2 with a passkey or a second full device (service level), guarded commands refused through the sync upload, reuse then re-sign-in uploading the pending commands (AC 11 server side), step-up code limits, PowerSync's audience setting. Open, as test.todo with their blockers: passkey Level 2 (T0.4-05); push-approve number match, the new-device push delivery and the push halves of the AC 7 alerts (F4.3); the security_prefs route (settings route / POST /v1/commands, T0.4-17); Level 2 on account export download (T0.10-03) and account deletion (T0.10-05); GET /v1/sync/token issuing aud=powersync (T0.5-06/T0.5-07) and a running PowerSync refusing aud=api and unknown or retired kids (T0.5-05); captures uploading after re-sign-in (T1.2-03); the E_DEVICE_RESTRICTED gate tests (T0.4-18)."
+    },
     "T0.4-13": {
       "status": "done",
       "updated": "2026-12-23"
