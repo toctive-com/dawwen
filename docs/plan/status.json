@@ -203,6 +203,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.4-14": {
+      "status": "done",
+      "updated": "2026-12-23",
+      "note": "Guard assertSyntheticTenants is built; no task builds the fixtures:record command that must call it"
+    },
     "T0.5-02": {
       "status": "done",
       "updated": "2026-12-20"
