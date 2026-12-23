@@ -991,10 +991,28 @@ importers:
       '@dawwen/core':
         specifier: workspace:*
         version: link:../core
+      '@dawwen/db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../config
+      '@dawwen/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/testing:
     dependencies:
