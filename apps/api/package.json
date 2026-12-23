@@ -16,11 +16,13 @@
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
+    "@dawwen/notify": "workspace:*",
     "@dawwen/observability": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-fastify": "catalog:",
     "@nestjs/swagger": "catalog:",
+    "jose": "catalog:",
     "nestjs-zod": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",

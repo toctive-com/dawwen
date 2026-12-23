@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { parseEnv } from '@dawwen/core';
 import { createLogger, logCrashes, startTelemetry } from '@dawwen/observability';
 import { createApp } from './app.js';
+import { authOptionsOf } from './auth/auth.options.js';
 import { envSchema } from './env.js';
 
 const env = parseEnv(envSchema, process.env);
@@ -13,6 +14,6 @@ const stopTelemetry = startTelemetry({
   environment: env.ENVIRONMENT,
   endpoint: env.OTLP_ENDPOINT,
 });
-const app = await createApp(log);
+const app = await createApp(log, await authOptionsOf(env));
 app.getHttpAdapter().getInstance().addHook('onClose', stopTelemetry);
 await app.listen(env.PORT, env.HOST);
