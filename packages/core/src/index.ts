@@ -14,6 +14,7 @@ export { isInWindow, type SyncWindow, windowEdges } from './sync/window.js';
 export { updateSettings } from './settings/update.js';
 export { type FeatureFlag, featureFlagSchema } from './flags.js';
 export { readFlags, setFlag } from './settings/flags.js';
+export { enableDebugBodies, updateSecurity } from './settings/guarded.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   type GroupPatch,
