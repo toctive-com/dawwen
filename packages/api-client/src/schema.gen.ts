@@ -52,6 +52,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/magic-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a sign-in link and code
+         * @description The answer is the same whether or not the email has an account; an unknown one gets no mail. Limits: 5 an hour per email, 20 an hour per address.
+         */
+        post: operations["requestMagicLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/magic-link/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with the link (after a tap) or with the code
+         * @description Nothing happens on GET: only this POST uses up the link, so a mail scanner cannot. A code needs the nonce of its request; 5 wrong codes use up the row, and 20 failures in 24 hours lock code entry for 24 hours. Every refusal is 401 E_UNAUTHENTICATED.
+         */
+        post: operations["verifyMagicLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -93,6 +133,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DeviceInput: {
+            app_version?: string;
+            /** @enum {string} */
+            form_factor: "phone" | "tablet" | "desktop" | "watch" | "web";
+            /**
+             * Format: uuid
+             * @description The device id of an earlier sign-in on this device
+             */
+            id?: string;
+            /** @enum {string} */
+            locale: "ar" | "en";
+            /** @enum {string} */
+            platform: "ios" | "android" | "web" | "macos" | "windows" | "linux" | "watchos" | "wearos";
+        };
         Health_Output: {
             /** @constant */
             status: "ok";
@@ -109,6 +163,27 @@ export interface components {
                 /** @constant */
                 use: "sig";
             }[];
+        };
+        MagicLinkRequest: {
+            email: string;
+        };
+        MagicLinkSent_Output: {
+            /** @description Native and desktop apps keep it in memory and send it with the code or with the link opened on this device. The web app gets the cookie `__Host-dawwen_nonce` instead. */
+            nonce?: string;
+        };
+        MagicLinkVerify: {
+            code?: string;
+            device: components["schemas"]["DeviceInput"];
+            email?: string;
+            /** @description From the request, when this is the device that asked */
+            nonce?: string;
+            /**
+             * Format: uuid
+             * @description Only when the email has an account in several tenants
+             */
+            tenant_id?: string;
+            /** @description From `#t=` of the link. Or send `email` and `code`. */
+            token?: string;
         };
         Problem: {
             /** @enum {string} */
@@ -237,6 +312,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    requestMagicLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicLinkRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MagicLinkSent_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    verifyMagicLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicLinkVerify"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session_Output"];
+                };
             };
             /** @description Refused or failed */
             default: {

@@ -6,6 +6,17 @@ export interface Messages {
   "app.close": undefined;
   "app.language_later": undefined;
   "app.name": undefined;
+  "auth.burst_body": undefined;
+  "auth.burst_subject": undefined;
+  "auth.link_action": undefined;
+  "auth.link_code": { "code": string };
+  "auth.link_how": undefined;
+  "auth.link_ignore": undefined;
+  "auth.link_subject": undefined;
+  "auth.locked_body": undefined;
+  "auth.locked_subject": undefined;
+  "auth.other_device_body": undefined;
+  "auth.other_device_subject": undefined;
   "auth.reuse_body": undefined;
   "auth.reuse_subject": undefined;
   "errors.already_exists": undefined;
@@ -50,6 +61,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "اقفل",
     "app.language_later": "هيتطبّق بعد ما التسجيل يخلص",
     "app.name": "دوّن",
+    "auth.burst_body": "طُلب رابط دخول لهذا الحساب 5 مرات خلال ساعة. إذا لم تكن الطلبات معروفة، يمكن تجاهل رسائلها: لا يمكن الدخول بدون الرابط أو الكود.",
+    "auth.burst_subject": "طلبات دخول كثيرة لهذا الحساب",
+    "auth.link_action": "تسجيل الدخول",
+    "auth.link_code": "كود الدخول: {code}",
+    "auth.link_how": "يمكن كتابة الكود في التطبيق، أو الضغط على الزر. الكود والرابط صالحان مرة واحدة لمدة 15 دقيقة.",
+    "auth.link_ignore": "إذا لم يكن الطلب معروفًا، يمكن تجاهل هذه الرسالة.",
+    "auth.link_subject": "تسجيل الدخول إلى دوّن",
+    "auth.locked_body": "حد بيحاول يدخل الحساب بكود — الكود اتقفل 24 ساعة. رابط آخر رسالة دخول ما زال يعمل.",
+    "auth.locked_subject": "الدخول بالكود مقفل 24 ساعة",
+    "auth.other_device_body": "استُخدم رابط الدخول على جهاز غير الذي طلبه. إذا لم يكن ذلك معروفًا، يمكن إلغاء هذا الجهاز من الإعدادات.",
+    "auth.other_device_subject": "تسجيل دخول من جهاز آخر",
     "auth.reuse_body": "استُخدم رمز دخول قديم لأحد الأجهزة، فأُلغي تسجيل الدخول عليه احتياطًا. البيانات على الجهاز محفوظة، ويلزم تسجيل الدخول عليه مرة أخرى. إذا لم يكن ذلك متوقعًا، يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.reuse_subject": "أُلغي تسجيل الدخول على أحد الأجهزة",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
@@ -92,6 +114,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "Close",
     "app.language_later": "It will change when the recording ends",
     "app.name": "Dawwen",
+    "auth.burst_body": "A sign-in link for this account was requested 5 times within an hour. If you do not know these requests, ignore their emails: nobody can sign in without the link or the code.",
+    "auth.burst_subject": "Many sign-in requests for this account",
+    "auth.link_action": "Sign in",
+    "auth.link_code": "Sign-in code: {code}",
+    "auth.link_how": "Type the code in the app, or press the button. The code and the link work once, for 15 minutes.",
+    "auth.link_ignore": "If you did not ask for this, you can ignore this email.",
+    "auth.link_subject": "Sign in to Dawwen",
+    "auth.locked_body": "Someone is trying to sign in to this account with a code, so codes are locked for 24 hours. The link of the latest sign-in email still works.",
+    "auth.locked_subject": "Sign-in codes locked for 24 hours",
+    "auth.other_device_body": "A sign-in link was used on another device than the one that asked for it. If this was not you, revoke that device in Settings.",
+    "auth.other_device_subject": "Sign-in on another device",
     "auth.reuse_body": "An old sign-in token of one of your devices was used, so that device was signed out to be safe. Its data is kept, and it needs to sign in again. If you did not expect this, check your devices in Settings.",
     "auth.reuse_subject": "Sign-in ended on one of your devices",
     "errors.already_exists": "This item already exists.",

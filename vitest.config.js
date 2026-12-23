@@ -52,7 +52,7 @@ export default defineConfig({
         'packages/db/src/secrets/store.ts',
         'packages/ai/src/catalog/{cache,store}.ts',
         'packages/ai/src/usage/store.ts',
-        'apps/api/src/auth/{alerts,audit,sessions,session.controller,session.guard}.ts',
+        'apps/api/src/auth/{alerts,audit,magic-link,magic-link.controller,sessions,session.controller,session.guard}.ts',
       ],
       reporter: ['text-summary', 'lcov'],
       thresholds: {

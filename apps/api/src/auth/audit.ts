@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The security trail (02-architecture §2.2, §4.2). Success events go in the transaction of the action; failures in their
 // own, so that a refused request still leaves a record.
-import { randomBytes } from 'node:crypto';
-import { createIdGenerator, type securityEventKindSchema } from '@dawwen/core';
+import type { securityEventKindSchema } from '@dawwen/core';
 import { schema, type Transaction } from '@dawwen/db';
 import type { z } from 'zod';
+import { newId } from './secrets.js';
 
 export interface SecurityEvent {
   kind: z.infer<typeof securityEventKindSchema>;
@@ -16,11 +16,6 @@ export interface SecurityEvent {
   /** Ids, codes and counts. Never content, tokens, addresses or full numbers. */
   detail?: Record<string, string | number | boolean | null>;
 }
-
-const newId = createIdGenerator({
-  now: () => Date.now(),
-  randomBytes: (length) => randomBytes(length),
-});
 
 /** The user agent is cut, because a client chooses it and could fill the trail with it. */
 const USER_AGENT_LENGTH = 200;
