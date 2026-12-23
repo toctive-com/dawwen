@@ -285,6 +285,9 @@ catalogs:
     '@storybook/react-vite':
       specifier: 11.0.5
       version: 11.0.5
+    '@tauri-apps/api':
+      specifier: 2.13.0
+      version: 2.13.0
     '@tauri-apps/cli':
       specifier: 2.13.0
       version: 2.13.0
@@ -662,6 +665,9 @@ importers:
       '@formatjs/intl-pluralrules':
         specifier: 'catalog:'
         version: 7.2.1
+      '@tauri-apps/api':
+        specifier: 'catalog:'
+        version: 2.13.0
       expo:
         specifier: 'catalog:'
         version: 58.1.2(@babel/core@7.29.19)(@expo/metro-runtime@58.0.19)(expo-router@58.0.35)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
@@ -3922,6 +3928,9 @@ packages:
 
   '@syncpoint/wkx@0.5.2':
     resolution: {integrity: sha512-o3gaGp38Gg31Pl2jULfLmOpSEyg2gcgrccCZ5kdEjKwhjV+lC38s0p2fLpDijpoL6JsCYSmgNSJ6JJBuN67YDQ==}
+
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     resolution: {integrity: sha512-xqWG7E1j6HEcU0ZMXIxNP5MqtR3LKfvb+6iH5bvG6e3QgpaEP1Syz/j1fnX7M55Raqi6Rs4FJGTHlsG8C65Mtg==}
@@ -11456,6 +11465,8 @@ snapshots:
   '@syncpoint/wkx@0.5.2':
     dependencies:
       '@types/node': 15.14.9
+
+  '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     optional: true

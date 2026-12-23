@@ -37,7 +37,7 @@ The steps for macOS and Windows follow the documents of Apple and Microsoft and 
 ## Tests of the real app
 
 `apps/desktop/test/app.integration.test.ts` opens the app and looks at its window: Arabic, right to left, with our font, and
-without a way to other sites or files. `desktop.yml` runs it on macOS, Windows and Linux, and keeps a picture of the window
+without a way to other sites or files, and that it reaches only its own entries of the keychain. `desktop.yml` runs it on macOS, Windows and Linux, and keeps a picture of the window
 (`window-*`).
 
 ```sh
@@ -74,6 +74,12 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
   local server, as the installers from `main` do for now.
 - **It uses single permissions of a few plugins.** `pnpm check:desktop` fails for the shell plugin, for wildcards and
   `default` sets, for making windows, for files outside the data of the app, and for links that are not `https:` or `mailto:`.
+
+- **It keeps the session in the keychain of the system** (Keychain on macOS, Credential Manager on Windows, the Secret
+  Service on Linux), under `com.toctive.dawwen`. The window reaches it only through `keychain_read`, `keychain_write` and
+  `keychain_delete` (`src-tauri/src/keychain.rs`), and only for the entries `session` and `device`, up to 2 KB each. A Linux
+  without a Secret Service (no GNOME Keyring or KWallet) keeps the session in memory: the app then asks to sign in at each
+  start. It never writes the token to a file.
 
 The address for crash reports joins `csp.json` with F0.8. After a change of `csp.json`, copy it to `src-tauri/tauri.conf.json` with the local servers; a test shows the difference.
 

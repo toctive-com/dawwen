@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The browser keeps no token: the refresh token is the HttpOnly cookie `__Host-dawwen_rt` of the API, and the access
-// token lives in memory. Here are only the ids, which say that this browser has a session to refresh.
-// Phones use token-store.native.ts.
+// A browser keeps no token: the refresh token is the HttpOnly cookie `__Host-dawwen_rt` of the API, and the access token
+// lives in memory. Here are only the ids, which say that this browser has a session to refresh. The desktop app runs the
+// same bundle and uses its keychain (keychain-store.ts). Phones use token-store.native.ts.
+import { isTauri } from '@tauri-apps/api/core';
+import { createKeychainStore } from './keychain-store';
 import { deviceIdSchema, parseStored } from './stored';
 import type { StoredSession, TokenStore } from './types';
 
 const SESSION = 'dawwen.session';
 const DEVICE = 'dawwen.device';
 
-/** `cookie`: the API keeps the refresh token. */
-export const TOKEN_MODE = 'cookie';
+/** `cookie`: the API keeps the refresh token. `body`: the desktop app sends it from its keychain. */
+export const tokenMode = (): 'cookie' | 'body' => (isTauri() ? 'body' : 'cookie');
 
-export function createTokenStore(storage: Storage | undefined = browserStorage()): TokenStore {
+export function createTokenStore(): TokenStore {
+  return isTauri() ? createKeychainStore() : createBrowserStore();
+}
+
+export function createBrowserStore(storage: Storage | undefined = browserStorage()): TokenStore {
   const read = (key: string) => {
     try {
       return storage?.getItem(key) ?? null;

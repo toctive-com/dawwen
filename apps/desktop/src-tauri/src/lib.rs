@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowResponse};
 
+mod keychain;
+
 pub fn run() {
     let builder = configure(tauri::Builder::default());
     #[cfg(feature = "e2e")]
@@ -13,17 +15,23 @@ pub fn run() {
 /// The window holds all notes and may start commands on this computer, so it never shows another site (02-architecture
 /// §9.7). Tauri can only refuse that for a window made here, not for one made from the config.
 fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
-    builder.setup(|app| {
-        for window in &app.config().app.windows {
-            let window = WebviewWindowBuilder::from_config(app, window)?
-                .on_navigation(is_the_app)
-                .on_new_window(|_, _| NewWindowResponse::Deny);
-            #[cfg(feature = "e2e")]
-            let window = in_the_language_of_the_test(window);
-            window.build()?;
-        }
-        Ok(())
-    })
+    builder
+        .invoke_handler(tauri::generate_handler![
+            keychain::keychain_read,
+            keychain::keychain_write,
+            keychain::keychain_delete
+        ])
+        .setup(|app| {
+            for window in &app.config().app.windows {
+                let window = WebviewWindowBuilder::from_config(app, window)?
+                    .on_navigation(is_the_app)
+                    .on_new_window(|_, _| NewWindowResponse::Deny);
+                #[cfg(feature = "e2e")]
+                let window = in_the_language_of_the_test(window);
+                window.build()?;
+            }
+            Ok(())
+        })
 }
 
 /// Windows gives a web view its own display language, and changing that needs a new sign-in. So a test names the language.

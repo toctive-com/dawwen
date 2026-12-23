@@ -205,9 +205,9 @@
       "note": "PRs #84, #85 and #88: everything is built and tested. Two parts are open: live delivery through Resend waits on T0.4-15 (SPIKE-14, the sending domain), and the push half of the owner alerts (code lock, request burst, refresh reuse) waits on the push channel (F4.3). Until then the alerts go by email."
     },
     "T0.4-08": {
-      "status": "doing",
+      "status": "done",
       "updated": "2026-12-23",
-      "note": "Part 1 of 2: sign-in pages in Arabic and English, the session of a device (offline-tolerant, wipe only from the server), token storage on the web (HttpOnly cookie) and on phones (secure store), CORS of the API, web E2E. Part 2: the OS keychain of the desktop app."
+      "note": "PRs #97 and #98. Built: sign-in pages in Arabic and English, the session of a device (offline-tolerant, wipe only from the server), token storage on the web (HttpOnly cookie), on phones (secure store) and on the desktop (OS keychain), CORS of the API, web E2E. Left to other tasks: the wipe itself (T0.4-09), app links of the emailed link on phones (T0.4-05), tests on real phones (Maestro)."
     },
     "T0.4-10": {
       "status": "done",
