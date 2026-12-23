@@ -6,6 +6,8 @@ FROM node:26-trixie-slim@sha256:93330489917cc57bb5e8a42bed374e39b892d93bb7b8389b
 ENV CI=1 EXPO_NO_TELEMETRY=1 TURBO_TELEMETRY_DISABLED=1
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm applies these patches while it fetches (patchedDependencies in pnpm-workspace.yaml).
+COPY patches ./patches
 RUN npm install --global "$(node --print 'require("./package.json").packageManager')" && pnpm fetch
 COPY . .
 # The scripts of the repository only install git hooks.

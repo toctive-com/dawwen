@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { deterministicId } from '@dawwen/core';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { tenants, user_settings, users, workspaces } from './schema/index.js';
@@ -8,7 +9,8 @@ const TENANT = '01900000-0000-7000-9000-000000000001';
 const OWNER = '01900000-0000-7000-9000-000000000002';
 
 /**
- * Adds made-up sample data for development; existing rows stay as they are. Connect as `dawwen_owner`.
+ * Adds the synthetic demo tenant with made-up sample data, for development and demos; existing rows stay as they are.
+ * Connect as `dawwen_owner`, the only role that may create a synthetic tenant.
  * Projects, people and items follow with their tables.
  */
 export async function seed(connectionString: string): Promise<void> {
@@ -20,6 +22,12 @@ export async function seed(connectionString: string): Promise<void> {
         .insert(tenants)
         .values({ id: TENANT, name: 'دوّن — بيانات تجريبية', synthetic: true })
         .onConflictDoNothing();
+      // The sample data is the synthetic demo tenant (02-architecture §2.2). It never goes into a real tenant.
+      const [tenant] = await tx
+        .select({ synthetic: tenants.synthetic })
+        .from(tenants)
+        .where(eq(tenants.id, TENANT));
+      if (!tenant?.synthetic) throw new Error(`Tenant ${TENANT} exists and is not synthetic`);
       await tx
         .insert(users)
         .values({
