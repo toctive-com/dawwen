@@ -5,6 +5,7 @@ import type { Mailer } from '@dawwen/notify';
 import { createConsoleMailer, createResendMailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
 import type { Env } from '../env.js';
+import type { SignupMode } from './accounts.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from './keys.js';
 
 export const TOKEN_KEYS = Symbol('TokenKeys');
@@ -26,8 +27,10 @@ export interface AuthOptions {
   db: AuthDatabase;
   /** The only origin whose requests may use the refresh cookie. */
   webOrigin: string;
-  /** Key of the hashes of emails and addresses in the security trail. */
+  /** Key of the hashes of emails and addresses in the security trail, and of invites. */
   hashKey: Uint8Array;
+  /** Who may create an account by email. `closed` when absent. */
+  signupMode?: SignupMode | undefined;
   log?: Logger | undefined;
 }
 
@@ -63,6 +66,7 @@ export async function authOptionsOf(
     webOrigin: env.WEB_ORIGIN,
     // Development only: hashes then differ after each start. env.ts requires the key elsewhere.
     hashKey: env.AUTH_HASH_KEY ?? randomBytes(32),
+    signupMode: env.DAWWEN_SIGNUP_MODE,
     log,
   };
 }

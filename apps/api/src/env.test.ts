@@ -23,6 +23,7 @@ test('every setting has a development default', () => {
     MAIL_FROM: 'Dawwen <signin@dawwen.toctive.com>',
     AUTH_DATABASE_URL,
     WEB_ORIGIN: 'http://localhost:8081',
+    DAWWEN_SIGNUP_MODE: 'closed',
   });
 });
 
@@ -73,6 +74,7 @@ test('reads the signing keys, also as one line, and uses them', async () => {
     JWT_MIN_IAT: '2026-12-23T10:00:00Z',
     RESEND_API_KEY: 're_test_key',
   });
+  expect(env.DAWWEN_SIGNUP_MODE).toBe('closed');
   expect(env.JWT_SIGNING_KEY_PEM).toBe(keys.privateKeyPem);
   expect(env.JWT_MIN_IAT).toEqual(new Date('2026-12-23T10:00:00Z'));
   const { keys: tokenKeys } = await authOptionsOf(env);
@@ -113,4 +115,19 @@ test('reads the sign-in database, the web origin and the hash key', () => {
   expect(() =>
     parseEnv(envSchema, { ...base, AUTH_HASH_KEY: Buffer.alloc(16).toString('base64') }),
   ).toThrow(/AUTH_HASH_KEY: needs 32 bytes/);
+});
+
+test('production never lets anybody sign up, staging and development may', () => {
+  const production = { ...base, ENVIRONMENT: 'production' };
+  for (const DAWWEN_SIGNUP_MODE of ['invite', 'open']) {
+    expect(() => parseEnv(envSchema, { ...production, DAWWEN_SIGNUP_MODE })).toThrow(
+      /DAWWEN_SIGNUP_MODE: must be closed in production/,
+    );
+    expect(parseEnv(envSchema, { ...base, DAWWEN_SIGNUP_MODE }).DAWWEN_SIGNUP_MODE).toBe(
+      DAWWEN_SIGNUP_MODE,
+    );
+  }
+  expect(() => parseEnv(envSchema, { ...base, DAWWEN_SIGNUP_MODE: 'everyone' })).toThrow(
+    /DAWWEN_SIGNUP_MODE/,
+  );
 });

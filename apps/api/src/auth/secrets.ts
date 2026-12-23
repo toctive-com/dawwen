@@ -35,6 +35,8 @@ export interface Hasher {
    * Keyed, and bound to its row.
    */
   code(tokenHash: Uint8Array, code: string): Buffer;
+  /** Signs an invite for one email until a moment in seconds (`DAWWEN_SIGNUP_MODE=invite`). */
+  invite(email: string, expiresAt: number): Buffer;
 }
 
 export function createHasher(key: Uint8Array): Hasher {
@@ -44,5 +46,6 @@ export function createHasher(key: Uint8Array): Hasher {
     email: (email) => mac('email', email.trim().toLowerCase()).toString('base64url'),
     ip: (ip) => mac('ip', ip),
     code: (tokenHash, code) => mac('code', `${Buffer.from(tokenHash).toString('hex')}:${code}`),
+    invite: (email, expiresAt) => mac('invite', `${email.trim().toLowerCase()}:${expiresAt}`),
   };
 }
