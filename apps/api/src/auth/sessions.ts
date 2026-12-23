@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Device sessions (02-architecture §4.2): a 10-minute access token and an opaque refresh token that lives 60 days,
 // changes at each use, and revokes the device's sessions when an old one comes back.
-import { randomBytes } from 'node:crypto';
-import {
-  createIdGenerator,
-  type devicePlatformSchema,
-  type formFactorSchema,
-  type localeSchema,
-} from '@dawwen/core';
+import { type devicePlatformSchema, type formFactorSchema, type localeSchema } from '@dawwen/core';
 import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { z } from 'zod';
@@ -15,7 +9,7 @@ import { ApiError } from '../problem/api-error.js';
 import type { OwnerAlerts } from './alerts.js';
 import { recordEvent } from './audit.js';
 import { type TokenClaims, TOKEN_SECONDS, type TokenKeys } from './keys.js';
-import { type Hasher, hashSecret, newSecret } from './secrets.js';
+import { type Hasher, hashSecret, newId, newSecret } from './secrets.js';
 
 /** A refresh token stays valid this long after its last use. */
 export const REFRESH_DAYS = 60;
@@ -67,11 +61,6 @@ type Refresh =
   | { kind: 'expired' };
 
 export class SessionService {
-  private readonly newId = createIdGenerator({
-    now: () => Date.now(),
-    randomBytes: (length) => randomBytes(length),
-  });
-
   constructor(
     private readonly db: AuthDatabase,
     private readonly keys: TokenKeys,
@@ -297,7 +286,7 @@ export class SessionService {
   ): Promise<string> {
     const refreshToken = newSecret();
     await tx.insert(sessions).values({
-      id: this.newId(),
+      id: newId(),
       tenant_id: tenantId,
       user_id: userId,
       device_id: deviceId,
@@ -343,9 +332,11 @@ export class SessionService {
       if (known) return { id: known.id, created: false };
     }
     // The server chooses the id: an id chosen by the client could collide with a row of another tenant.
-    const newId = this.newId();
-    await tx.insert(devices).values({ id: newId, tenant_id: tenantId, user_id: userId, ...values });
-    return { id: newId, created: true };
+    const deviceId = newId();
+    await tx
+      .insert(devices)
+      .values({ id: deviceId, tenant_id: tenantId, user_id: userId, ...values });
+    return { id: deviceId, created: true };
   }
 
   private async tokens(

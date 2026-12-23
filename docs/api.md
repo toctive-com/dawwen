@@ -64,6 +64,29 @@ The API signs two kinds of RS256 JWT, each valid for 10 minutes ([02-architectur
 Staging and production do not start without the first three. In development the API makes a new key at each start, so
 tokens do not survive a restart.
 
+## Sign in by email
+
+`POST /v1/auth/magic-link` with `{ "email": … }` answers `202` the same way for every address. A known address gets a
+mail with a link to `WEB_ORIGIN/auth/verify#t=<token>` and a 6-digit code. Both belong to one row of `auth_verifications`
+and work once, for 15 minutes; a new request ends the previous row. The answer carries a `nonce`. Native and desktop apps
+keep it in memory; the web app gets it as the cookie `__Host-dawwen_nonce` (send `X-Dawwen-Client: web`).
+
+`POST /v1/auth/magic-link/verify` signs in with `{ "token" }` or `{ "email", "code" }`, plus `device` (and `device.id`
+from an earlier sign-in). It answers with a `Session`:
+
+- **Link.** Only this POST uses up the row: a GET does nothing, so mail scanners cannot use the link. The landing page
+  sends the POST after a tap. On the requesting device it sends the nonce too, and a different nonce is refused; opened
+  on another device it works without one, and the address gets a "was this you?" mail.
+- **Code.** It counts only with the nonce of its request. 5 wrong codes use up the row, whatever their addresses. After
+  10 failures in an hour, or 20 in 24 hours, a code is refused like a wrong one; the 20th locks codes for 24 hours,
+  writes `auth.magic_link_verify_failed` and emails the owner. The link keeps working.
+- Every refusal is `401 E_UNAUTHENTICATED`. An email that has users in two tenants needs `tenant_id`, otherwise
+  `400 E_INVALID_REQUEST` with `fields: ["tenant_id"]`.
+
+Limits: 5 requests an hour per email (the 5th emails the owner and writes `rate_limit.exceeded`), 20 an hour per IP
+address, 10 verifications a minute per address; then `429 E_RATE_LIMITED` with `Retry-After`. Failed codes are counted
+in the database; the other limits are kept in memory, so a restart resets them.
+
 ## Sessions
 
 A sign-in answers with a `Session`: an access token (10 minutes), the device id and a refresh token. Send the device id

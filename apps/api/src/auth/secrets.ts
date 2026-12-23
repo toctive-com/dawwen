@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Opaque tokens and the hashes that are stored instead of them.
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createIdGenerator } from '@dawwen/core';
+
+/** UUIDv7 for rows that the server creates (02-architecture §2.1). */
+export const newId = createIdGenerator({
+  now: () => Date.now(),
+  randomBytes: (length) => randomBytes(length),
+});
 
 /** 256 random bits, as text for a URL, a cookie or a JSON body. */
 export const newSecret = (): string => randomBytes(32).toString('base64url');
+
+/** Six digits, with leading zeros. */
+export const newCode = (): string => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 /** What the database keeps of a token: it cannot be turned back into the token. */
 export const hashSecret = (secret: string): Buffer => createHash('sha256').update(secret).digest();
@@ -20,6 +30,11 @@ export function sameHash(a: Uint8Array | null | undefined, b: Uint8Array): boole
 export interface Hasher {
   email(email: string): string;
   ip(ip: string): Buffer;
+  /**
+   * A 6-digit code has only a million values, so a plain hash would be read back from a copy of the database at once.
+   * Keyed, and bound to its row.
+   */
+  code(tokenHash: Uint8Array, code: string): Buffer;
 }
 
 export function createHasher(key: Uint8Array): Hasher {
@@ -28,5 +43,6 @@ export function createHasher(key: Uint8Array): Hasher {
   return {
     email: (email) => mac('email', email.trim().toLowerCase()).toString('base64url'),
     ip: (ip) => mac('ip', ip),
+    code: (tokenHash, code) => mac('code', `${Buffer.from(tokenHash).toString('hex')}:${code}`),
   };
 }

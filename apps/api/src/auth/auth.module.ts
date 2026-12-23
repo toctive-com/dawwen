@@ -17,6 +17,8 @@ import {
   WEB_ORIGIN,
 } from './auth.options.js';
 import { JwksController } from './jwks.controller.js';
+import { MagicLinkController } from './magic-link.controller.js';
+import { MagicLinkService } from './magic-link.js';
 import { createHasher } from './secrets.js';
 import { SessionController } from './session.controller.js';
 import { SessionGuard } from './session.guard.js';
@@ -29,9 +31,10 @@ export class AuthModule {
     const hasher = createHasher(hashKey);
     const alerts = new OwnerAlerts(mailer, log);
     const sessions = new SessionService(db, keys, clock, hasher, alerts);
+    const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin);
     return {
       module: AuthModule,
-      controllers: [JwksController, SessionController],
+      controllers: [JwksController, SessionController, MagicLinkController],
       providers: [
         { provide: TOKEN_KEYS, useValue: keys },
         { provide: MAILER, useValue: mailer },
@@ -40,6 +43,7 @@ export class AuthModule {
         { provide: AUTH_DATABASE, useValue: db },
         AuthDatabaseLifecycle,
         { provide: SessionService, useValue: sessions },
+        { provide: MagicLinkService, useValue: links },
         SessionGuard,
       ],
       exports: [TOKEN_KEYS, MAILER, CLOCK, AUTH_DATABASE, SessionService, SessionGuard],
