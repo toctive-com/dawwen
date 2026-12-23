@@ -7,6 +7,7 @@ import {
   Module,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { OwnerAlerts } from './alerts.js';
 import {
   AUTH_DATABASE,
@@ -19,6 +20,8 @@ import {
 import { JwksController } from './jwks.controller.js';
 import { MagicLinkController } from './magic-link.controller.js';
 import { MagicLinkService } from './magic-link.js';
+import { ProbeCredentials } from './probe.js';
+import { ProbeGate } from './probe.guard.js';
 import { createHasher } from './secrets.js';
 import { SessionController } from './session.controller.js';
 import { SessionGuard } from './session.guard.js';
@@ -53,6 +56,9 @@ export class AuthModule {
         AuthDatabaseLifecycle,
         { provide: SessionService, useValue: sessions },
         { provide: MagicLinkService, useValue: links },
+        { provide: ProbeCredentials, useValue: new ProbeCredentials(db, clock) },
+        // Every route, so that a probe credential is refused wherever it is not allowed.
+        { provide: APP_GUARD, useClass: ProbeGate },
         SessionGuard,
       ],
       exports: [TOKEN_KEYS, MAILER, CLOCK, AUTH_DATABASE, SessionService, SessionGuard],
