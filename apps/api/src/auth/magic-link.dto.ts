@@ -7,7 +7,21 @@ import { secretSchema } from './session.dto.js';
 const emailSchema = z.string().trim().max(254).pipe(z.email());
 
 export class MagicLinkRequestDto extends createZodDto(
-  z.strictObject({ email: emailSchema }).meta({ id: 'MagicLinkRequest' }),
+  z
+    .strictObject({
+      email: emailSchema,
+      invite: z
+        .string()
+        .max(80)
+        .optional()
+        .describe(
+          'An invite for this email, when sign-up needs one. Ignored for an existing account.',
+        ),
+      locale: localeSchema
+        .optional()
+        .describe('Language of the mail to an email that has no account yet. Default: ar.'),
+    })
+    .meta({ id: 'MagicLinkRequest' }),
 ) {}
 
 export class MagicLinkSentDto extends createZodDto(

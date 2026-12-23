@@ -177,7 +177,7 @@
     },
     "/v1/auth/magic-link": {
       "post": {
-        "description": "The answer is the same whether or not the email has an account; an unknown one gets no mail. Limits: 5 an hour per email, 20 an hour per address.",
+        "description": "The answer is the same whether or not the email has an account; an unknown one gets no mail unless the sign-up mode lets it in. Limits: 5 an hour per email, 20 an hour per address.",
         "operationId": "requestMagicLink",
         "parameters": [],
         "requestBody": {
@@ -426,6 +426,19 @@
           "email": {
             "type": "string",
             "maxLength": 254
+          },
+          "invite": {
+            "type": "string",
+            "description": "An invite for this email, when sign-up needs one. Ignored for an existing account.",
+            "maxLength": 80
+          },
+          "locale": {
+            "type": "string",
+            "description": "Language of the mail to an email that has no account yet. Default: ar.",
+            "enum": [
+              "ar",
+              "en"
+            ]
           }
         },
         "required": [

@@ -2,6 +2,7 @@
 import type { OldestBuilds } from '@dawwen/core';
 import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
+import { signupModeSchema } from './auth/accounts.js';
 import { publicJwkSchema } from './auth/keys.js';
 
 /** Digits only: coercion would also accept "0x10" and "1e3". */
@@ -125,12 +126,24 @@ export const envSchema = z
         description:
           'Secret. Base64 key (32 bytes or more) of the hashes of emails and addresses in the security trail. Empty in development: a new key at each start.',
       }),
+    DAWWEN_SIGNUP_MODE: signupModeSchema.default('closed').meta({
+      description:
+        'Who may create an account by email: closed (nobody; the owner comes from admin:bootstrap), invite (with an invite of admin:invite) or open. Production is always closed.',
+    }),
     MAIL_FROM: z
       .string()
       .default('Dawwen <signin@dawwen.toctive.com>')
       .meta({ description: 'Sender of the mails.' }),
   })
   .superRefine((env, context) => {
+    // Sign-up exists for SaaS later (F0.4). Until then production has one owner, and E9 relies on it.
+    if (env.ENVIRONMENT === 'production' && env.DAWWEN_SIGNUP_MODE !== 'closed') {
+      context.addIssue({
+        code: 'custom',
+        path: ['DAWWEN_SIGNUP_MODE'],
+        message: 'must be closed in production',
+      });
+    }
     if (env.ENVIRONMENT === 'development') return;
     for (const name of NEEDED_OUTSIDE_DEVELOPMENT) {
       if (env[name] === undefined) {

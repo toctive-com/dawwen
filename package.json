@@ -17,6 +17,7 @@
     "dev:services": "docker compose --file infra/compose/compose.dev.yml up --detach --wait",
     "dev:stop": "docker compose --file infra/compose/compose.dev.yml stop",
     "dev:reset": "docker compose --file infra/compose/compose.dev.yml down --volumes",
+    "dawwen": "tsx --conditions=@dawwen/source --env-file-if-exists=apps/api/.env apps/api/src/cli.ts",
     "db:migrate": "tsx --conditions=@dawwen/source tools/scripts/db-migrate.ts",
     "db:lint": "tsx --conditions=@dawwen/source tools/scripts/db-lint.ts",
     "db:seed": "tsx --conditions=@dawwen/source tools/scripts/db-seed.ts",
