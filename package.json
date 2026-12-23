@@ -12,10 +12,10 @@
   "scripts": {
     "prepare": "node tools/scripts/install-hooks.js",
     "dev": "pnpm dev:setup && turbo run dev watch:packages",
-    "dev:setup": "pnpm dev:env && pnpm dev:services && pnpm db:migrate && pnpm db:seed",
+    "dev:setup": "pnpm dev:env && pnpm dev:services postgres && pnpm db:migrate && pnpm db:seed && pnpm dev:services powersync objectstore",
     "dev:env": "tsx tools/scripts/dev-env.ts",
-    "dev:compose": "docker compose --env-file infra/compose/.env.example --file infra/compose/docker-compose.yml --file infra/compose/compose.dev.yml",
-    "dev:services": "pnpm --silent dev:compose up --detach --wait postgres",
+    "dev:compose": "tsx tools/scripts/dev-compose.ts",
+    "dev:services": "pnpm --silent dev:compose up --detach --wait",
     "dev:stop": "pnpm --silent dev:compose stop",
     "dev:reset": "pnpm --silent dev:compose down --volumes",
     "dawwen": "tsx --conditions=@dawwen/source --env-file-if-exists=apps/api/.env apps/api/src/cli.ts",
