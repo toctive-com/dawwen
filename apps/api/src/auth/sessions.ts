@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Device sessions (02-architecture §4.2): a 10-minute access token and an opaque refresh token that lives 60 days,
+// changes at each use, and revokes the device's sessions when an old one comes back.
+import { randomBytes } from 'node:crypto';
+import {
+  createIdGenerator,
+  type devicePlatformSchema,
+  type formFactorSchema,
+  type localeSchema,
+} from '@dawwen/core';
+import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { ApiError } from '../problem/api-error.js';
+import type { OwnerAlerts } from './alerts.js';
+import { recordEvent } from './audit.js';
+import { type TokenClaims, TOKEN_SECONDS, type TokenKeys } from './keys.js';
+import { type Hasher, hashSecret, newSecret } from './secrets.js';
+
+/** A refresh token stays valid this long after its last use. */
+export const REFRESH_DAYS = 60;
+/** Two refreshes that race after a resume both succeed if the second comes this soon after the first (F0.4). */
+export const GRACE_SECONDS = 30;
+
+const DAY = 86_400_000;
+
+export interface DeviceInput {
+  /** The id the API gave this device at an earlier sign-in. Unknown or revoked ids get a new device. */
+  id?: string | undefined;
+  platform: z.infer<typeof devicePlatformSchema>;
+  form_factor: z.infer<typeof formFactorSchema>;
+  app_version?: string | undefined;
+  locale: z.infer<typeof localeSchema>;
+}
+
+/** Who is asking: the address is only kept as a keyed hash. */
+export interface Requester {
+  ip: string;
+  userAgent?: string | undefined;
+}
+
+export interface SessionTokens {
+  access_token: string;
+  /** Seconds. */
+  expires_in: number;
+  refresh_token: string;
+  device_id: string;
+  user_id: string;
+  tenant_id: string;
+}
+
+export interface SignIn {
+  tenantId: string;
+  userId: string;
+  device: DeviceInput;
+  /** How the user proved who they are, for the security trail. */
+  method: 'magic_link' | 'email_code';
+}
+
+const sessions = schema.auth_sessions;
+const devices = schema.devices;
+
+type Refresh =
+  | { kind: 'issued'; tokens: SessionTokens }
+  | { kind: 'reused'; alert: Awaited<ReturnType<OwnerAlerts['prepare']>> }
+  | { kind: 'revoked'; wipe: boolean }
+  | { kind: 'expired' };
+
+export class SessionService {
+  private readonly newId = createIdGenerator({
+    now: () => Date.now(),
+    randomBytes: (length) => randomBytes(length),
+  });
+
+  constructor(
+    private readonly db: AuthDatabase,
+    private readonly keys: TokenKeys,
+    private readonly clock: () => Date,
+    private readonly hasher: Hasher,
+    private readonly alerts: OwnerAlerts,
+  ) {}
+
+  /** Signs a user in on a device. Runs in the transaction of the proof, so a failed sign-in leaves no session. */
+  async start(
+    tx: Transaction,
+    { tenantId, userId, device, method }: SignIn,
+    requester: Requester,
+  ): Promise<SessionTokens> {
+    const now = this.clock();
+    const { id: deviceId, created } = await this.registerDevice(tx, userId, tenantId, device, now);
+    const refreshToken = await this.insertSession(
+      tx,
+      { tenantId, userId, deviceId },
+      requester,
+      now,
+    );
+    await recordEvent(tx, tenantId, now, {
+      kind: 'auth.sign_in',
+      outcome: 'success',
+      userId,
+      deviceId,
+      ipHash: this.hasher.ip(requester.ip),
+      userAgent: requester.userAgent,
+      detail: { method, new_device: created },
+    });
+    return this.tokens(
+      { sub: userId, tenant_id: tenantId, device_id: deviceId },
+      refreshToken,
+      now,
+    );
+  }
+
+  /**
+   * Exchanges a refresh token for new tokens. Throws `E_UNAUTHENTICATED` for an unknown or expired token and
+   * `E_SESSION_REVOKED` for one that was revoked or reused; `wipe` is true only when the owner revoked the device.
+   */
+  async refresh(token: string, requester: Requester): Promise<SessionTokens> {
+    const found = await this.resolve(token);
+    if (!found) throw new ApiError('E_UNAUTHENTICATED');
+    const outcome = await this.db.withTenant({ tenantId: found.tenantId }, (tx) =>
+      this.rotate(tx, found, requester),
+    );
+    switch (outcome.kind) {
+      case 'issued':
+        return outcome.tokens;
+      case 'reused':
+        await this.alerts.send(outcome.alert);
+        throw new ApiError('E_SESSION_REVOKED', { wipe: false });
+      case 'revoked':
+        throw new ApiError('E_SESSION_REVOKED', { wipe: outcome.wipe });
+      case 'expired':
+        throw new ApiError('E_UNAUTHENTICATED');
+    }
+  }
+
+  /** Ends every session of the token's device. An unknown or already ended token is not an error. */
+  async logout(token: string, requester: Requester): Promise<void> {
+    const found = await this.resolve(token);
+    if (!found) return;
+    await this.db.withTenant({ tenantId: found.tenantId }, async (tx) => {
+      const now = this.clock();
+      const [row] = await tx
+        .select({ userId: sessions.user_id, deviceId: sessions.device_id })
+        .from(sessions)
+        .where(eq(sessions.id, found.id));
+      if (!row) return;
+      const ended = await this.revokeDevice(tx, row.deviceId, now);
+      if (ended === 0) return;
+      await recordEvent(tx, found.tenantId, now, {
+        kind: 'auth.logout',
+        outcome: 'success',
+        userId: row.userId,
+        deviceId: row.deviceId,
+        ipHash: this.hasher.ip(requester.ip),
+        userAgent: requester.userAgent,
+      });
+    });
+  }
+
+  /**
+   * For every authenticated request: the token is valid, and its device still has a live session. A revoked device
+   * learns it at its next request, not when its access token expires (AC 2, AC 6).
+   */
+  async authenticate(token: string): Promise<TokenClaims> {
+    const now = this.clock();
+    let claims: TokenClaims;
+    try {
+      claims = await this.keys.verify(token, 'api', now);
+    } catch {
+      throw new ApiError('E_UNAUTHENTICATED');
+    }
+    const state = await this.db.withTenant({ tenantId: claims.tenant_id }, async (tx) => {
+      const [device] = await tx
+        .select({ disabledAt: devices.disabled_at, userId: devices.user_id })
+        .from(devices)
+        .where(eq(devices.id, claims.device_id));
+      if (!device || device.userId !== claims.sub) return 'unknown' as const;
+      if (device.disabledAt) return 'wipe' as const;
+      const [live] = await tx
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.device_id, claims.device_id),
+            isNull(sessions.revoked_at),
+            gt(sessions.expires_at, now),
+          ),
+        )
+        .limit(1);
+      return live ? ('live' as const) : ('revoked' as const);
+    });
+    if (state === 'unknown') throw new ApiError('E_UNAUTHENTICATED');
+    if (state !== 'live') throw new ApiError('E_SESSION_REVOKED', { wipe: state === 'wipe' });
+    return claims;
+  }
+
+  /** The tenant and row of a refresh token, through the only lookup that works before the tenant is known. */
+  private async resolve(token: string): Promise<{ tenantId: string; id: string } | undefined> {
+    const hash = hashSecret(token);
+    const { rows } = await this.db.withLookup('', (tx) =>
+      tx.execute<{ tenant_id: string; id: string }>(
+        sql`SELECT tenant_id, id FROM resolve_refresh(${hash})`,
+      ),
+    );
+    const [row] = rows;
+    return row && { tenantId: row.tenant_id, id: row.id };
+  }
+
+  private async rotate(
+    tx: Transaction,
+    { tenantId, id }: { tenantId: string; id: string },
+    requester: Requester,
+  ): Promise<Refresh> {
+    const now = this.clock();
+    const [first] = await tx
+      .select({ deviceId: sessions.device_id })
+      .from(sessions)
+      .where(eq(sessions.id, id));
+    if (!first) return { kind: 'expired' };
+    // Locks the device's sessions, so two refreshes of one device run one after the other.
+    const family = await tx
+      .select()
+      .from(sessions)
+      .where(eq(sessions.device_id, first.deviceId))
+      .for('update');
+    const row = family.find((session) => session.id === id);
+    if (!row) return { kind: 'expired' };
+    const [device] = await tx
+      .select({ disabledAt: devices.disabled_at })
+      .from(devices)
+      .where(eq(devices.id, row.device_id));
+    if (!device || device.disabledAt) return { kind: 'revoked', wipe: true };
+
+    const claims = { sub: row.user_id, tenant_id: tenantId, device_id: row.device_id };
+    const issue = async (): Promise<Refresh> => {
+      const refreshToken = await this.insertSession(
+        tx,
+        { tenantId, userId: row.user_id, deviceId: row.device_id },
+        requester,
+        now,
+      );
+      await tx.update(devices).set({ last_seen_at: now }).where(eq(devices.id, row.device_id));
+      return { kind: 'issued', tokens: await this.tokens(claims, refreshToken, now) };
+    };
+
+    if (row.revoked_at === null) {
+      if (row.expires_at <= now) return { kind: 'expired' };
+      // The new token replaces every live one of the device; a sibling made during the grace ends here too.
+      await tx
+        .update(sessions)
+        .set({ revoked_at: now })
+        .where(and(eq(sessions.device_id, row.device_id), isNull(sessions.revoked_at)));
+      return issue();
+    }
+
+    // A rotated token has a successor that was created at the moment it was revoked; a logout or a revocation has none.
+    const revokedAt = row.revoked_at.getTime();
+    const rotated = family.some(
+      (session) => session.id !== row.id && session.created_at.getTime() === revokedAt,
+    );
+    if (!rotated) return { kind: 'revoked', wipe: false };
+    if (now.getTime() - revokedAt <= GRACE_SECONDS * 1000) {
+      // The response to the first refresh may be lost: the second one gets tokens too, and the next use of either
+      // ends the other.
+      return issue();
+    }
+
+    // Reuse: the token may have been copied. The device signs in again but keeps its data (wipe: false, AC 2, AC 11).
+    await this.revokeDevice(tx, row.device_id, now);
+    await recordEvent(tx, tenantId, now, {
+      kind: 'auth.refresh_reuse_revoked',
+      outcome: 'blocked',
+      userId: row.user_id,
+      deviceId: row.device_id,
+      ipHash: this.hasher.ip(requester.ip),
+      userAgent: requester.userAgent,
+      detail: { seconds_since_rotation: Math.round((now.getTime() - revokedAt) / 1000) },
+    });
+    return { kind: 'reused', alert: await this.alerts.prepare(tx, row.user_id, 'refresh_reuse') };
+  }
+
+  /** Returns how many sessions ended. `devices.disabled_at` stays unset: only the owner's revoke sets it. */
+  private async revokeDevice(tx: Transaction, deviceId: string, now: Date): Promise<number> {
+    const ended = await tx
+      .update(sessions)
+      .set({ revoked_at: now })
+      .where(and(eq(sessions.device_id, deviceId), isNull(sessions.revoked_at)))
+      .returning({ id: sessions.id });
+    return ended.length;
+  }
+
+  private async insertSession(
+    tx: Transaction,
+    { tenantId, userId, deviceId }: { tenantId: string; userId: string; deviceId: string },
+    { ip, userAgent }: Requester,
+    now: Date,
+  ): Promise<string> {
+    const refreshToken = newSecret();
+    await tx.insert(sessions).values({
+      id: this.newId(),
+      tenant_id: tenantId,
+      user_id: userId,
+      device_id: deviceId,
+      refresh_token_hash: hashSecret(refreshToken),
+      expires_at: new Date(now.getTime() + REFRESH_DAYS * DAY),
+      last_seen_at: now,
+      ip_hash: this.hasher.ip(ip),
+      user_agent: userAgent?.slice(0, 200) ?? null,
+      // The successor of a rotated token is recognised by this moment (see `rotate`).
+      created_at: now,
+    });
+    return refreshToken;
+  }
+
+  /** Updates the device the client names, if it is this user's and not revoked; otherwise registers a new one. */
+  private async registerDevice(
+    tx: Transaction,
+    userId: string,
+    tenantId: string,
+    { id, platform, form_factor, app_version, locale }: DeviceInput,
+    now: Date,
+  ): Promise<{ id: string; created: boolean }> {
+    const values = {
+      platform,
+      form_factor,
+      app_version: app_version ?? null,
+      locale,
+      last_seen_at: now,
+    };
+    if (id) {
+      const [known] = await tx
+        .update(devices)
+        .set(values)
+        .where(
+          and(
+            eq(devices.id, id),
+            eq(devices.user_id, userId),
+            eq(devices.scope, 'full'),
+            isNull(devices.disabled_at),
+          ),
+        )
+        .returning({ id: devices.id });
+      if (known) return { id: known.id, created: false };
+    }
+    // The server chooses the id: an id chosen by the client could collide with a row of another tenant.
+    const newId = this.newId();
+    await tx.insert(devices).values({ id: newId, tenant_id: tenantId, user_id: userId, ...values });
+    return { id: newId, created: true };
+  }
+
+  private async tokens(
+    claims: TokenClaims,
+    refreshToken: string,
+    now: Date,
+  ): Promise<SessionTokens> {
+    return {
+      access_token: await this.keys.sign('api', claims, now),
+      expires_in: TOKEN_SECONDS,
+      refresh_token: refreshToken,
+      device_id: claims.device_id,
+      user_id: claims.sub,
+      tenant_id: claims.tenant_id,
+    };
+  }
+}

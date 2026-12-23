@@ -15,6 +15,7 @@ const oldestBuild = (app: string) =>
 
 /** Without these, staging and production do not start. Development makes its own key and prints its mails. */
 const NEEDED_OUTSIDE_DEVELOPMENT = [
+  'AUTH_HASH_KEY',
   'JWT_SIGNING_KEY_PEM',
   'JWT_SIGNING_KID',
   'JWT_PUBLIC_KEYS',
@@ -103,6 +104,26 @@ export const envSchema = z
       .meta({
         description:
           'Secret. Resend key for sending mail. Empty in development: mails are printed in the terminal.',
+      }),
+    AUTH_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).meta({
+      description: 'Postgres connection string of the sign-in role.',
+      example: 'postgres://dawwen_auth:dawwen_auth@localhost:54329/dawwen',
+    }),
+    WEB_ORIGIN: z
+      .url({ protocol: /^https?$/ })
+      .transform((url) => new URL(url).origin)
+      .default('http://localhost:8081')
+      .meta({
+        description: 'Origin of the web app: the only one that may use the refresh cookie.',
+      }),
+    AUTH_HASH_KEY: z
+      .base64()
+      .refine((text) => Buffer.from(text, 'base64').length >= 32, 'needs 32 bytes or more')
+      .transform((text): Uint8Array => Buffer.from(text, 'base64'))
+      .optional()
+      .meta({
+        description:
+          'Secret. Base64 key (32 bytes or more) of the hashes of emails and addresses in the security trail. Empty in development: a new key at each start.',
       }),
     MAIL_FROM: z
       .string()

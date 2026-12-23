@@ -54,6 +54,8 @@ const nameOf = (match: RegExpExecArray) =>
 const startsWith = (pattern: string) => new RegExp(`^${pattern}`, 'i');
 
 const CREATE_TABLE = startsWith(String.raw`CREATE TABLE (?!IF NOT EXISTS)${NAME}`);
+const CREATE_FUNCTION = startsWith(String.raw`CREATE FUNCTION ${NAME}`);
+const REVOKE_ON_FUNCTION = startsWith(String.raw`REVOKE .*? ON FUNCTION ${NAME}`);
 /** A statement that can break old code on a table with data, but not on a table that is new itself. */
 const ON_TABLE = [
   startsWith(String.raw`ALTER TABLE (?:ONLY )?${NAME}`),
@@ -71,6 +73,8 @@ const ADDS = [
   'CREATE FUNCTION ',
   'CREATE POLICY (?!.* AS RESTRICTIVE )',
   'COMMENT ON ',
+  // A right more takes nothing away.
+  'GRANT (?!.* FROM )',
   'INSERT INTO ',
   'UPDATE ',
   `ALTER TYPE \\S+ ADD VALUE `,
@@ -111,7 +115,16 @@ export function findContracts(sql: string): string[] {
       return match ? [nameOf(match)] : [];
     }),
   );
+  const functions = new Set(
+    statements.flatMap((statement) => {
+      const match = CREATE_FUNCTION.exec(statement);
+      return match ? [nameOf(match)] : [];
+    }),
+  );
   return statements.filter((statement) => {
+    // Old code cannot have used a function that did not exist before.
+    const revoked = REVOKE_ON_FUNCTION.exec(statement);
+    if (revoked && functions.has(nameOf(revoked))) return false;
     const target = ON_TABLE.map((pattern) => pattern.exec(statement)).find(Boolean);
     if (target && created.has(nameOf(target))) return false;
     if (target && /^ALTER TABLE/i.test(statement)) {

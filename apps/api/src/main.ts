@@ -14,6 +14,6 @@ const stopTelemetry = startTelemetry({
   environment: env.ENVIRONMENT,
   endpoint: env.OTLP_ENDPOINT,
 });
-const app = await createApp(log, await authOptionsOf(env));
+const app = await createApp(log, await authOptionsOf(env, log));
 app.getHttpAdapter().getInstance().addHook('onClose', stopTelemetry);
 await app.listen(env.PORT, env.HOST);

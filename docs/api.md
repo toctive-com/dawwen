@@ -64,6 +64,34 @@ The API signs two kinds of RS256 JWT, each valid for 10 minutes ([02-architectur
 Staging and production do not start without the first three. In development the API makes a new key at each start, so
 tokens do not survive a restart.
 
+## Sessions
+
+A sign-in answers with a `Session`: an access token (10 minutes), the device id and a refresh token. Send the device id
+at the next sign-in on the same device, so it keeps its row. The refresh token lives 60 days after its last use and
+changes at every `POST /v1/auth/refresh`:
+
+- Native and desktop apps send `{ "refresh_token": "…" }` in the body and keep the new one from the answer.
+- The web app sends no body token. Its token is the cookie `__Host-dawwen_rt`, which counts only with `Origin` equal to
+  `WEB_ORIGIN` and the header `X-Dawwen-Client: web`; the answer sets the new cookie and has no `refresh_token`.
+
+Two refreshes with one token within 30 seconds both succeed (an app resumed twice). Later, an old token is taken as a
+copy: every session of the device ends, the owner gets an email, and the answer is `401 E_SESSION_REVOKED` with
+`"wipe": false`. The app then asks for a new sign-in and keeps its local data. `wipe` is `true` only when the owner
+revoked the device; only then does the app delete its data. Every route behind `SessionGuard` answers the same as soon
+as the device has no live session, not only when its access token expires.
+
+`POST /v1/auth/logout` takes the token the same way and ends the sessions of the device (204). `GET /v1/auth/session`
+says whom an access token belongs to.
+
+A refresh token is found before its tenant is known only through the database function `resolve_refresh`, which only
+`dawwen_auth` may call (§2.1.1). The other settings of the sign-in module:
+
+| Variable | Meaning |
+| --- | --- |
+| `AUTH_DATABASE_URL` | Connection of the role `dawwen_auth`. |
+| `WEB_ORIGIN` | Origin of the web app, for the cookie. |
+| `AUTH_HASH_KEY` | Secret. Base64 key of the hashes of emails and IP addresses in `security_events`. |
+
 ## Mail
 
 `packages/notify` sends mail through a `Mailer`. With `RESEND_API_KEY` set it uses Resend ([D-020](plan/00-decisions.md));

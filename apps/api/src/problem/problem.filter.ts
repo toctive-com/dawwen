@@ -58,6 +58,7 @@ interface Refusal {
   status: number;
   fields?: readonly string[];
   retryAfterSeconds?: number;
+  wipe?: boolean;
 }
 
 function refusalOf(error: unknown): Refusal {
@@ -103,7 +104,7 @@ function invalidFields(error: unknown): string[] {
   ];
 }
 
-function send(reply: Reply, { code, status, fields = [], retryAfterSeconds }: Refusal): void {
+function send(reply: Reply, { code, status, fields = [], retryAfterSeconds, wipe }: Refusal): void {
   const requestId = reply.getHeader('x-request-id');
   const problem: Problem = {
     type: 'about:blank',
@@ -112,6 +113,7 @@ function send(reply: Reply, { code, status, fields = [], retryAfterSeconds }: Re
     code,
     ...(typeof requestId === 'string' ? { request_id: requestId } : {}),
     ...(fields.length > 0 ? { fields: [...fields] } : {}),
+    ...(code === 'E_SESSION_REVOKED' ? { wipe: wipe ?? false } : {}),
   };
   if (retryAfterSeconds !== undefined) reply.header('retry-after', Math.ceil(retryAfterSeconds));
   reply.statusCode = status;

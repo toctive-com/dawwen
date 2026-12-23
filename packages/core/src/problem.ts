@@ -16,6 +16,12 @@ export const problemSchema = z.object({
     .array(z.string())
     .optional()
     .describe('The parts of the request that are not valid, such as `patch.locale`'),
+  wipe: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only with E_SESSION_REVOKED: true when the owner revoked this device, so the app deletes its local data; false when it only has to sign in again',
+    ),
 });
 
 export type Problem = z.infer<typeof problemSchema>;

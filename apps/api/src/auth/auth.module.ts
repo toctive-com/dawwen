@@ -1,21 +1,58 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type DynamicModule, Module } from '@nestjs/common';
-import { type AuthOptions, CLOCK, MAILER, TOKEN_KEYS } from './auth.options.js';
+import type { AuthDatabase } from '@dawwen/db';
+import {
+  type DynamicModule,
+  Inject,
+  Injectable,
+  Module,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { OwnerAlerts } from './alerts.js';
+import {
+  AUTH_DATABASE,
+  type AuthOptions,
+  CLOCK,
+  MAILER,
+  TOKEN_KEYS,
+  WEB_ORIGIN,
+} from './auth.options.js';
 import { JwksController } from './jwks.controller.js';
+import { createHasher } from './secrets.js';
+import { SessionController } from './session.controller.js';
+import { SessionGuard } from './session.guard.js';
+import { SessionService } from './sessions.js';
 
 /** Sign-in, sessions and tokens (02-architecture §4.2). Our own module: SPIKE-03 rejected Better Auth. */
 @Module({})
 export class AuthModule {
-  static forRoot({ keys, mailer, clock }: AuthOptions): DynamicModule {
+  static forRoot({ keys, mailer, clock, db, webOrigin, hashKey, log }: AuthOptions): DynamicModule {
+    const hasher = createHasher(hashKey);
+    const alerts = new OwnerAlerts(mailer, log);
+    const sessions = new SessionService(db, keys, clock, hasher, alerts);
     return {
       module: AuthModule,
-      controllers: [JwksController],
+      controllers: [JwksController, SessionController],
       providers: [
         { provide: TOKEN_KEYS, useValue: keys },
         { provide: MAILER, useValue: mailer },
         { provide: CLOCK, useValue: clock },
+        { provide: WEB_ORIGIN, useValue: webOrigin },
+        { provide: AUTH_DATABASE, useValue: db },
+        AuthDatabaseLifecycle,
+        { provide: SessionService, useValue: sessions },
+        SessionGuard,
       ],
-      exports: [TOKEN_KEYS, MAILER, CLOCK],
+      exports: [TOKEN_KEYS, MAILER, CLOCK, AUTH_DATABASE, SessionService, SessionGuard],
     };
+  }
+}
+
+/** Closes the pool of `dawwen_auth` with the app. */
+@Injectable()
+class AuthDatabaseLifecycle implements OnApplicationShutdown {
+  constructor(@Inject(AUTH_DATABASE) private readonly db: AuthDatabase) {}
+
+  onApplicationShutdown(): Promise<void> {
+    return this.db.close();
   }
 }
