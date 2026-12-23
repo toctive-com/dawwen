@@ -105,8 +105,9 @@ describe('[F0.7-AC3] migrations', () => {
       '0002_row-level-security.sql',
       '0004_owner-is-immutable.sql',
       '0005_workspace-colors-and-icons.sql',
-      '0011_probe-credential.sql',
-      '0012_step-up.sql',
+      '0010_synthetic-tenant.sql',
+      '0012_probe-credential.sql',
+      '0013_step-up.sql',
     ]);
   });
 });

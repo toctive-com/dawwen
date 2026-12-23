@@ -49,6 +49,8 @@ The [README](README.md#development) lists the tools and commands. `pnpm install`
 
 - Source files start with the line `SPDX-License-Identifier: AGPL-3.0-only`.
 - Packages import each other only as [the architecture](docs/plan/02-architecture.md) allows.
+- Prompts, AI schemas, AI context builders and model defaults stay inside the eval-trigger paths of
+  [06-quality §3](docs/plan/06-quality.md#3-ai-eval-gating), so a change to them runs the AI eval (`pnpm check:eval-paths`).
 - Test data is made up. Egyptian mobile numbers, national ids and real email addresses fail the check.
 - Dependencies need a licence that is compatible with the AGPL. The list is in `tools/scripts/check-licences.ts` for
   npm and `apps/desktop/src-tauri/deny.toml` for Rust.
