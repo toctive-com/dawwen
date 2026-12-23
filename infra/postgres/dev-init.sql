@@ -1,20 +1,11 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- Roles and extensions for local development and tests; the passwords are public. Production gets its own roles
--- (T0.6-04). The rights of each role are defined in docs/plan/02-architecture.md §9.2.
-CREATE ROLE dawwen_owner LOGIN PASSWORD 'dawwen_owner';
-CREATE ROLE dawwen_app LOGIN PASSWORD 'dawwen_app';
-CREATE ROLE dawwen_auth LOGIN PASSWORD 'dawwen_auth';
-CREATE ROLE dawwen_ops LOGIN PASSWORD 'dawwen_ops';
-CREATE ROLE dawwen_routing NOLOGIN;
-CREATE ROLE powersync_repl LOGIN REPLICATION PASSWORD 'powersync_repl';
-
-DO $$
-BEGIN
-  EXECUTE format('ALTER DATABASE %I OWNER TO dawwen_owner', current_database());
-END
-$$;
-
-CREATE EXTENSION vector;
-CREATE EXTENSION pg_trgm;
-CREATE EXTENSION citext;
-CREATE EXTENSION pgcrypto;
+-- The public passwords of local development and tests. The roles themselves come from infra/postgres/image/roles.sql:
+-- tests run both files (packages/testing), the development database gets the same values from
+-- infra/compose/.env.example and compose.dev.yml.
+ALTER ROLE dawwen_owner PASSWORD 'dawwen_owner';
+ALTER ROLE dawwen_app PASSWORD 'dawwen_app';
+ALTER ROLE dawwen_auth PASSWORD 'dawwen_auth';
+ALTER ROLE dawwen_ops PASSWORD 'dawwen_ops';
+ALTER ROLE dawwen_reporting PASSWORD 'dawwen_reporting';
+ALTER ROLE powersync_repl PASSWORD 'powersync_repl';
+ALTER ROLE powersync_storage PASSWORD 'powersync_storage';

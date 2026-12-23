@@ -7,6 +7,8 @@
 # `migrate` is not counted: it exits before `api` and `worker` start.
 services:
   postgres:
+    command: postgres -c config_file=/etc/postgresql/dawwen/small.conf
+    shm_size: 128m
     mem_limit: 512m
     mem_reservation: 256m
     cpus: 0.4

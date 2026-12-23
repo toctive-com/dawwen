@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Renders the Compose files with `docker compose config` (the Docker CLI only, no running Docker) and checks what
-// T0.6-02 promises: 02-architecture §8.1 and §8.1.1. The hardening lint of §8.1.2 is T0.6-17.
+// T0.6-02 and T0.6-04 promise: 02-architecture §8.1 and §8.1.1. The hardening lint of §8.1.2 is T0.6-17.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -146,7 +146,7 @@ describe.each([
   ['production', prod],
   ['staging', staging],
 ])('%s', (environment, { services }) => {
-  test('no service publishes a port; Postgres least of all', () => {
+  test('[F0.6-AC5] no service publishes a port; Postgres least of all', () => {
     for (const [name, service] of Object.entries(services))
       expect(service.ports, name).toBeUndefined();
   });
@@ -226,6 +226,16 @@ test('production has the limits, weights and OOM scores of 02-architecture §8.1
     ]),
   );
   expect(actual).toEqual(table);
+});
+
+test('Postgres runs the settings that fit its memory limit', () => {
+  const config = (services: Config['services']) => services.postgres?.command?.at(-1);
+  expect(config(prod.services)).toBe('config_file=/etc/postgresql/dawwen/production.conf');
+  expect(config(staging.services)).toBe('config_file=/etc/postgresql/dawwen/small.conf');
+  expect(config(dev.services)).toBe('config_file=/etc/postgresql/dawwen/small.conf');
+  expect(prod.services.postgres?.image).toMatch(
+    /^ghcr\.io\/toctive-com\/dawwen-postgres:17-[0-9a-f]{16}$/,
+  );
 });
 
 test('staging fits 1.5 GB and one CPU, and is the first the kernel stops', () => {

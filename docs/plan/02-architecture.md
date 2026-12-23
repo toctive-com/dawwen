@@ -2277,6 +2277,7 @@ and desktop artifacts never go through Coolify.
   | `dawwen_reporting` | yes | no | nothing | `SELECT` only on views in schema `reporting` (`ai_usage_daily`, `pipeline_stage_stats`, `queue_stats`, `ai_budgets_current`; columns in 06-quality §8.1; ids, enums and numbers only); no table grant (CI asserts `permission denied`, T0.8-15) | Grafana data source (06-quality §8.1) |
   | `dawwen_reporting_owner` | **no** | **yes** | the `reporting` views (`security_barrier`, no user-content text column) | `SELECT` on the base tables the views read | nobody logs in; views run with its rights |
   | `powersync_repl` | yes | no (a policy serves its snapshot, SPIKE-02; the service's warning `PSYNC_S1145` is expected) | nothing | `REPLICATION`; `SELECT` on synced tables only, through a permissive RLS policy `TO powersync_repl`; publication `powersync` | `powersync` service |
+  | `powersync_storage` | yes | no | the database `powersync_storage` (bucket storage, SPIKE-02); nothing in the Dawwen database | none in the Dawwen database; `CONNECT` to its own database is revoked from everyone else | `powersync` service (storage pool) |
 
   `plan-lint` (T0.1-11) fails if a plan file names a Postgres role that is not in this table (§2.14.4).
 - Composite FKs `(tenant_id, x_id)` prevent cross-tenant references even for buggy code.

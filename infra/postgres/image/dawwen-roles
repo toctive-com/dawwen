@@ -1,0 +1,41 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Makes the roles, extensions and databases equal to roles.sql (02-architecture §9.2), and sets the password of each role
+# whose variable is set in the container. A role without one has no password and cannot sign in.
+#
+# Runs when the data directory is created. After a change to roles.sql or a new password:
+#   docker compose exec postgres dawwen-roles
+# Passwords are read by psql from the environment, so they never appear in a command line or a log.
+set -euo pipefail
+
+database="${POSTGRES_DB:?}"
+run() { psql --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --username=postgres "$@"; }
+
+run --dbname="$database" --file=/usr/share/dawwen/roles.sql
+
+# PowerSync keeps its buckets in a database of its own (02 §8.2, SPIKE-02). CREATE DATABASE cannot run in roles.sql,
+# which is one transaction.
+run --dbname="$database" <<'SQL'
+SELECT 'CREATE DATABASE powersync_storage OWNER powersync_storage'
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'powersync_storage')
+\gexec
+-- Only its owner may connect to it.
+REVOKE ALL ON DATABASE powersync_storage FROM PUBLIC;
+SQL
+
+declare -A passwords=(
+  [dawwen_owner]=DB_OWNER_PASSWORD
+  [dawwen_app]=DB_APP_PASSWORD
+  [dawwen_auth]=DB_AUTH_PASSWORD
+  [dawwen_ops]=DB_OPS_PASSWORD
+  [dawwen_reporting]=DB_REPORTING_PASSWORD
+  [powersync_repl]=POWERSYNC_DB_PASSWORD
+  [powersync_storage]=POWERSYNC_STORAGE_DB_PASSWORD
+)
+for role in "${!passwords[@]}"; do
+  variable="${passwords[$role]}"
+  if [ -n "${!variable:-}" ]; then
+    printf '\\getenv password %s\nALTER ROLE %s PASSWORD :'"'"'password'"'"';\n' "$variable" "$role" \
+      | run --dbname="$database"
+  fi
+done

@@ -7,29 +7,38 @@
 # Every `${VAR}` is described in tools/scripts/compose-env.ts, which generates infra/compose/.env.example.
 #
 # Not here yet: the hardening keys, `egress-proxy` and the `internal: true` layout (T0.6-17), `sandbox` and
-# `sandbox-long` (T0.6-18), `pgbackrest` (T0.6-06), the telemetry services (T0.8-04).
+# `sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository (T0.6-06), the telemetry services
+# (T0.8-04).
 services:
   postgres:
-    # TODO(T0.6-04): ghcr.io/toctive-com/dawwen-postgres with pgBackRest, the roles and the tuning of 02 §8.1.1.
-    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    # Built from infra/postgres/image; the tag is a hash of that directory, so a deploy restarts Postgres only when its
+    # image changed. A unit test fails when the tag is behind the files (tools/scripts/postgres-image.ts).
+    image: ghcr.io/toctive-com/dawwen-postgres:17-bc84b03532b7335c
+    # Tuned to the limit below (02 §8.1.1); staging and development use small.conf.
+    command: [postgres, -c, config_file=/etc/postgresql/dawwen/production.conf]
+    # The roles get their passwords from here when the data directory is created. After a new password:
+    # `docker compose exec postgres dawwen-roles` (docs/infra.md).
     environment:
       POSTGRES_DB: dawwen
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?the password of the postgres superuser}
-    # PowerSync reads changes through logical replication. The connection budget is in 02 §8.1.1.
-    command:
-      - postgres
-      - -c
-      - wal_level=logical
-      - -c
-      - max_connections=70
-      - -c
-      - superuser_reserved_connections=3
-    # The long form, so a merge without interpolation still knows it is a directory of the host. The directory is not
-    # created here: on a volume that is not mounted it is missing, and the service does not start (02 §9.1).
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      DB_OPS_PASSWORD: ${DB_OPS_PASSWORD:?}
+      POWERSYNC_DB_PASSWORD: ${POWERSYNC_DB_PASSWORD:?}
+      POWERSYNC_STORAGE_DB_PASSWORD: ${POWERSYNC_STORAGE_DB_PASSWORD:?}
+    # Parallel queries keep their shared memory here; Docker gives 64 MB unless told otherwise.
+    shm_size: 256m
+    # The long form, so a merge without interpolation still knows it is a directory of the host. The directories are not
+    # created here: on a volume that is not mounted they are missing, and the service does not start (02 §9.1).
     volumes:
       - type: bind
         source: ${DAWWEN_DATA_ROOT:?the directory of the encrypted data volume, /srv/dawwen/<env>}/postgres
         target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
+      # WAL waiting for the backup repository; the host limits it to 10 GB (02 §8.2).
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/pgbackrest-spool
+        target: /var/spool/pgbackrest
         bind: { create_host_path: false }
     networks: [backend]
     healthcheck:
