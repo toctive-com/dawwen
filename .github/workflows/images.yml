@@ -81,11 +81,15 @@ jobs:
           # deploy restarts Postgres only when its image really changed (tools/scripts/postgres-image.ts).
           if [ -f "$NAME.tag" ]; then
             tag="$(cat "$NAME.tag")"
-            if docker manifest inspect "$IMAGE:$tag" > /dev/null 2>&1; then
+            # Pushed only when the registry says it does not exist: any other error stops, so the tag never moves.
+            if found="$(docker manifest inspect "$IMAGE:$tag" 2>&1)"; then
               echo "$IMAGE:$tag exists already"
-            else
+            elif grep -qiE 'no such manifest|manifest unknown|not found' <<< "$found"; then
               docker tag "dawwen-$NAME:local" "$IMAGE:$tag"
               docker push "$IMAGE:$tag"
+            else
+              echo "$found" >&2
+              exit 1
             fi
           fi
       - name: Attest where it was built
