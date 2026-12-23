@@ -202,7 +202,7 @@
     "T0.4-04": {
       "status": "doing",
       "updated": "2026-12-23",
-      "note": "PRs #84, #85 and the magic-link PR: everything is built and tested. Two parts are open: live delivery through Resend waits on T0.4-15 (SPIKE-14, the sending domain), and the push half of the owner alerts (code lock, request burst, refresh reuse) waits on the push channel (F4.3). Until then the alerts go by email."
+      "note": "PRs #84, #85 and #88: everything is built and tested. Two parts are open: live delivery through Resend waits on T0.4-15 (SPIKE-14, the sending domain), and the push half of the owner alerts (code lock, request burst, refresh reuse) waits on the push channel (F4.3). Until then the alerts go by email."
     },
     "T0.4-10": {
       "status": "done",
