@@ -8,6 +8,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { AppModule } from './app.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
 import { generateSigningKeys, createTokenKeys } from './auth/keys.js';
+import { corsOf } from './cors.js';
 import { ProblemFilter, refuseBadAddress } from './problem/problem.filter.js';
 
 /** For the OpenAPI export and tests: a key of its own, and mails that go nowhere. */
@@ -29,13 +30,15 @@ async function offlineAuth(): Promise<AuthOptions> {
 /** Creates the configured app without listening, for the server, the OpenAPI export and tests. */
 export async function createApp(log?: Logger, auth?: AuthOptions): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ frameworkErrors: refuseBadAddress });
-  const module = AppModule.forRoot(auth ?? (await offlineAuth()));
+  const options = auth ?? (await offlineAuth());
+  const module = AppModule.forRoot(options);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {
     abortOnError: false,
     logger: log ? nestLogger(log) : false,
   });
   if (log) observeRequests(app.getHttpAdapter().getInstance(), log);
   app.useGlobalFilters(new ProblemFilter(log));
+  app.enableCors({ delegator: corsOf(options.webOrigin) });
   // Probes and the public keys stay unversioned; everything else is served under /v1.
   app.setGlobalPrefix('v1', { exclude: ['healthz', '.well-known/jwks.json'] });
   app.enableShutdownHooks();
