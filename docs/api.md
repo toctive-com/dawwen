@@ -42,6 +42,34 @@ Every error has one format, `application/problem+json` (RFC 9457), described by 
 - A new code goes into `ERROR_CODES` and needs its text in both languages: see [i18n](i18n.md).
 - An error after a stream has started cuts the connection, because the status is already sent.
 
+## Tokens
+
+The API signs two kinds of RS256 JWT, each valid for 10 minutes ([02-architecture](plan/02-architecture.md) §4.2):
+
+| Audience | Claims | Accepted by |
+| --- | --- | --- |
+| `api` | `sub` (user), `tenant_id`, `device_id` | `/v1/*` routes |
+| `powersync` | the same | PowerSync only |
+
+`aud` is compared as text: a token for both audiences is refused by both. The public keys are at
+`GET /.well-known/jwks.json` (no `/v1`, cached 5 minutes). The settings:
+
+| Variable | Meaning |
+| --- | --- |
+| `JWT_SIGNING_KEY_PEM` | Secret. PKCS#8 PEM of the RSA key that signs. Newlines may be written as `\n`. |
+| `JWT_SIGNING_KID` | `<YYYYMM>-<first 8 hex of the JWK thumbprint>` of that key. |
+| `JWT_PUBLIC_KEYS` | JSON array of public JWKs, each with its `kid`: the signing key and, during a rotation, the old one. |
+| `JWT_MIN_IAT` | Optional. Tokens issued before this moment are refused (emergency rotation, §8.4). |
+
+Staging and production do not start without the first three. In development the API makes a new key at each start, so
+tokens do not survive a restart.
+
+## Mail
+
+`packages/notify` sends mail through a `Mailer`. With `RESEND_API_KEY` set it uses Resend ([D-020](plan/00-decisions.md));
+without it, in development, the API prints each mail in its terminal; tests use `createMemoryMailer()` and read `sent`.
+Staging and production refuse to start without the key. The sending domain is set up in SPIKE-14 (`T0.4-15`).
+
 ## Call the API
 
 ```ts

@@ -32,6 +32,38 @@
           "health"
         ]
       }
+    },
+    "/.well-known/jwks.json": {
+      "get": {
+        "operationId": "getJwks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Jwks_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public keys of access and sync tokens",
+        "tags": [
+          "auth"
+        ]
+      }
     }
   },
   "info": {
@@ -58,6 +90,56 @@
         },
         "required": [
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "Jwks_Output": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kty": {
+                  "type": "string",
+                  "const": "RSA"
+                },
+                "kid": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "n": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "e": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "alg": {
+                  "type": "string",
+                  "const": "RS256"
+                },
+                "use": {
+                  "type": "string",
+                  "const": "sig"
+                }
+              },
+              "required": [
+                "kty",
+                "kid",
+                "n",
+                "e",
+                "alg",
+                "use"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "keys"
         ],
         "additionalProperties": false
       },
