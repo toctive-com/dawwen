@@ -2,7 +2,7 @@
 // Where each platform keeps the session (02-architecture §4.2).
 import * as SecureStore from 'expo-secure-store';
 import { createTokenStore as phoneStore } from '../src/auth/token-store';
-import { createTokenStore as browserStore } from '../src/auth/token-store.ts';
+import { createBrowserStore as browserStore } from '../src/auth/token-store.ts';
 import { items, SIGNED_IN } from './secure-store';
 
 const { refreshToken, ...ids } = SIGNED_IN;

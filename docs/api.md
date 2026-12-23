@@ -153,7 +153,8 @@ Phones send no `Origin` and are not affected.
   `useSessionManager()`.
 - Where the refresh token is kept, per platform (`token-store*.ts`): the Keychain or Keystore through `expo-secure-store` on
   phones (readable after the first unlock, never copied to another device), and nothing on the web, where it is the
-  `HttpOnly` cookie of the API; the browser keeps only the ids.
+  `HttpOnly` cookie of the API; the browser keeps only the ids. The desktop app sends the refresh token in the body, like a
+  phone, and keeps it in the keychain of the system (`keychain-store.ts`, see [desktop.md](desktop.md)).
 - **The device stays signed in without a network.** A refresh without an answer, a server error or a limit change
   nothing: the app keeps working and tries again when it is back or every 30 seconds. `E_UNAUTHENTICATED` and
   `E_SESSION_REVOKED` with `"wipe": false` show the sign-in page with "your files are saved" and delete nothing. Only

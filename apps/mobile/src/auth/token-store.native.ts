@@ -9,7 +9,7 @@ const SESSION = 'dawwen.session';
 const DEVICE = 'dawwen.device';
 
 /** `body`: the app sends the refresh token itself. */
-export const TOKEN_MODE = 'body';
+export const tokenMode = (): 'cookie' | 'body' => 'body';
 
 /** Readable after the first unlock, so a refresh in the background works; never copied to another device. */
 const OPTIONS: SecureStore.SecureStoreOptions = {

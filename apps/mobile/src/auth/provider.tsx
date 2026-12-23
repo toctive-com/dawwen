@@ -12,7 +12,7 @@ import { API_URL } from '../api-url';
 import { createAuthApi } from './api';
 import { deviceOf } from './device';
 import { SessionManager, type SessionOptions, type SessionState } from './session';
-import { createTokenStore, TOKEN_MODE } from './token-store';
+import { createTokenStore, tokenMode } from './token-store';
 
 /** How often a device that is offline tries to refresh again. */
 const RETRY_MS = 30_000;
@@ -38,7 +38,7 @@ export function SessionProvider({
     () =>
       given ??
       new SessionManager({
-        api: createAuthApi(API_URL, TOKEN_MODE),
+        api: createAuthApi(API_URL, tokenMode()),
         store: createTokenStore(),
         device: deviceOf,
         exclusive: exclusiveOf(),

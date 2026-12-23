@@ -39,6 +39,7 @@ catalog:
   '@playwright/test': 1.66.0
   '@powersync/service-sync-rules': 0.45.3
   '@storybook/react-vite': 11.0.5
+  '@tauri-apps/api': 2.13.0
   '@tauri-apps/cli': 2.13.0
   '@testcontainers/postgresql': 12.2.2
   '@testing-library/react-native': 14.1.1
