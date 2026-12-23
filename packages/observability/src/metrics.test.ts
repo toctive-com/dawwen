@@ -88,6 +88,16 @@ test('measures captures, speech, refused commands and the devices', async () => 
   expect(await pointsOf('dawwen.client.upload_oldest')).toEqual([[{}, { count: 1, sum: 120 }]]);
 });
 
+test('counts the uses of the probe credential by route', async () => {
+  measure.probeUse({ route: '/healthz', outcome: 'done' });
+  measure.probeUse({ route: '/healthz', outcome: 'done' });
+  measure.probeUse({ route: '/v1/auth/session', outcome: 'failed' });
+  expect(await pointsOf('dawwen.auth.probe_uses')).toEqual([
+    [{ route: '/healthz', outcome: 'done' }, 2],
+    [{ route: '/v1/auth/session', outcome: 'failed' }, 1],
+  ]);
+});
+
 test('ignores impossible numbers from a device, and limits large ones', async () => {
   for (const waiting of [Number.NaN, Infinity, -1, 1e300]) {
     measure.uploadQueue({ waiting, oldest_seconds: waiting });

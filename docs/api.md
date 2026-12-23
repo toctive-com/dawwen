@@ -42,6 +42,145 @@ Every error has one format, `application/problem+json` (RFC 9457), described by 
 - A new code goes into `ERROR_CODES` and needs its text in both languages: see [i18n](i18n.md).
 - An error after a stream has started cuts the connection, because the status is already sent.
 
+## Tokens
+
+How sign-in, tokens and tenant isolation fit together, and the rules for a new table, are in [auth.md](auth.md).
+
+The API signs two kinds of RS256 JWT, each valid for 10 minutes ([02-architecture](plan/02-architecture.md) §4.2):
+
+| Audience | Claims | Accepted by |
+| --- | --- | --- |
+| `api` | `sub` (user), `tenant_id`, `device_id` | `/v1/*` routes |
+| `powersync` | the same | PowerSync only |
+
+`aud` is compared as text: a token for both audiences is refused by both. The public keys are at
+`GET /.well-known/jwks.json` (no `/v1`, cached 5 minutes). The settings:
+
+| Variable | Meaning |
+| --- | --- |
+| `JWT_SIGNING_KEY_PEM` | Secret. PKCS#8 PEM of the RSA key that signs. Newlines may be written as `\n`. |
+| `JWT_SIGNING_KID` | `<YYYYMM>-<first 8 hex of the JWK thumbprint>` of that key. |
+| `JWT_PUBLIC_KEYS` | JSON array of public JWKs, each with its `kid`: the signing key and, during a rotation, the old one. |
+| `JWT_MIN_IAT` | Optional. Tokens issued before this moment are refused (emergency rotation, §8.4). |
+
+Staging and production do not start without the first three. In development the API makes a new key at each start, so
+tokens do not survive a restart.
+
+## Sign in by email
+
+`POST /v1/auth/magic-link` with `{ "email": … }` answers `202` the same way for every address. A known address gets a
+mail with a link to `WEB_ORIGIN/auth/verify#t=<token>` and a 6-digit code. Both belong to one row of `auth_verifications`
+and work once, for 15 minutes; a new request ends the previous row. The answer carries a `nonce`. Native and desktop apps
+keep it in memory; the web app gets it as the cookie `__Host-dawwen_nonce` (send `X-Dawwen-Client: web`).
+
+`POST /v1/auth/magic-link/verify` signs in with `{ "token" }` or `{ "email", "code" }`, plus `device` (and `device.id`
+from an earlier sign-in). It answers with a `Session`:
+
+- **Link.** Only this POST uses up the row: a GET does nothing, so mail scanners cannot use the link. The landing page
+  sends the POST after a tap. On the requesting device it sends the nonce too, and a different nonce is refused; opened
+  on another device it works without one, and the address gets a "was this you?" mail.
+- **Code.** It counts only with the nonce of its request. 5 wrong codes use up the row, whatever their addresses. After
+  10 failures in an hour, or 20 in 24 hours, a code is refused like a wrong one; the 20th locks codes for 24 hours,
+  writes `auth.magic_link_verify_failed` and emails the owner. The link keeps working.
+- Every refusal is `401 E_UNAUTHENTICATED`. An email that has users in two tenants needs `tenant_id`, otherwise
+  `400 E_INVALID_REQUEST` with `fields: ["tenant_id"]`.
+
+Limits: 5 requests an hour per email (the 5th emails the owner and writes `rate_limit.exceeded`), 20 an hour per IP
+address, 10 verifications a minute per address; then `429 E_RATE_LIMITED` with `Retry-After`. Failed codes are counted
+in the database; the other limits are kept in memory, so a restart resets them.
+
+### Sign-up
+
+`DAWWEN_SIGNUP_MODE` decides what happens to an email without an account. The answer is the same in every mode, so it
+never tells whether an address has an account.
+
+| Mode | An unknown email |
+| --- | --- |
+| `closed` (default, and the only value production accepts) | Gets no mail and no row. The owner's account comes from `pnpm dawwen admin:bootstrap`. |
+| `invite` | Gets a link only with `"invite"` from `admin:invite` for that same email, valid 14 days at most. |
+| `open` | Gets a link. |
+
+The request may add `"locale"` (`ar` by default) for the language of that mail. The link or code then creates a tenant,
+its owner and the owner's settings, in the transaction of the first session; the user's language is the device's. The
+row of such a request belongs to the system tenant, and a sign-up stops working at once when the mode is closed again.
+
+## Sessions
+
+A sign-in answers with a `Session`: an access token (10 minutes), the device id and a refresh token. Send the device id
+at the next sign-in on the same device, so it keeps its row. The refresh token lives 60 days after its last use and
+changes at every `POST /v1/auth/refresh`:
+
+- Native and desktop apps send `{ "refresh_token": "…" }` in the body and keep the new one from the answer.
+- The web app sends no body token. Its token is the cookie `__Host-dawwen_rt`, which counts only with `Origin` equal to
+  `WEB_ORIGIN` and the header `X-Dawwen-Client: web`; the answer sets the new cookie and has no `refresh_token`.
+
+Two refreshes with one token within 30 seconds both succeed (an app resumed twice). Later, an old token is taken as a
+copy: every session of the device ends, the owner gets an email, and the answer is `401 E_SESSION_REVOKED` with
+`"wipe": false`. The app then asks for a new sign-in and keeps its local data. `wipe` is `true` only when the owner
+revoked the device; only then does the app delete its data. Every route behind `SessionGuard` answers the same as soon
+as the device has no live session, not only when its access token expires.
+
+`POST /v1/auth/logout` takes the token the same way and ends the sessions of the device (204). `GET /v1/auth/session`
+says whom an access token belongs to.
+
+A refresh token is found before its tenant is known only through the database function `resolve_refresh`, which only
+`dawwen_auth` may call (§2.1.1). The other settings of the sign-in module:
+
+| Variable | Meaning |
+| --- | --- |
+| `AUTH_DATABASE_URL` | Connection of the role `dawwen_auth`. |
+| `WEB_ORIGIN` | Origin of the web app, for the cookie. |
+| `AUTH_HASH_KEY` | Secret. Base64 key of the hashes of emails and IP addresses in `security_events`. |
+
+## Probe credential
+
+CI's smoke test, the rollback drill and the latency probe call the API as a synthetic tenant
+([06-quality](plan/06-quality.md) §2.7.1), never with a test login or a static key. `pnpm dawwen admin:probe-credential
+--tenant <id>` issues the credential of a synthetic tenant, or rotates it, and prints it once: `dwp_` and 43 characters.
+Store it only as a secret of the GitHub environment and in Coolify. The database keeps its SHA-256 on a `devices` row with
+`scope='probe'`, which it refuses in a tenant that is not synthetic.
+
+- Send it as `Authorization: Bearer dwp_…`. It works only on routes marked `@AllowProbe()`: health now, and sync-token
+  issuance, capture create, upload and status, and the agent turn when they exist. Any other route answers
+  `403 E_FORBIDDEN`.
+- It lives 90 days. After a rotation the old one works 24 more hours, then `401 E_UNAUTHENTICATED`.
+- Every refusal writes `device.probe_credential_rejected` with the reason and the route. Issue and rotation write their
+  own events; uses are counted in the metric `dawwen.auth.probe_uses`.
+- The credential is found before its tenant through `resolve_capture_credential`, which only `dawwen_auth` may call.
+
+## Step-up
+
+A security change needs a fresh proof of presence on the device that makes it ([02-architecture](plan/02-architecture.md)
+§4.2). A route declares it with `@StepUp(rule, action)`; a command declares `stepUp` in `defineCommand`, and such a
+command is never `clientCallable` (it runs online only). The rule is `1`, `2`, or `'adaptive'`: Level 2 once the account
+has a passkey or another signed-in `full` device, otherwise Level 1. It can depend on the arguments, as with
+`settings.updateSecurity`. Settings fields marked `guarded` are changed only through these commands.
+
+- Without a proof at that level in the last 5 minutes, the answer is `403 E_STEP_UP_REQUIRED` with what to prove:
+  `"step_up": { "level": 1, "methods": ["email_code"] }`. The app proves presence and repeats the request.
+- **Email code (Level 1, web and desktop only).** `POST /v1/auth/step-up/email` mails a 6-digit code (204), and
+  `POST /v1/auth/step-up/email/verify` with `{ "code" }` answers `{ "level": 1, "expires_at": … }`. The code works once,
+  for 15 minutes, only on the device that asked; 5 wrong codes use it up. iOS and Android get `403 E_FORBIDDEN`: their
+  proof is the device-bound biometric. Level 2 never accepts an email code.
+- Passkeys (T0.4-05), the biometric and the push-approve (F4.3) do not exist yet, so `methods` lists only what the
+  server can check, and Level 2 cannot be proven yet. They will record their proof through `StepUpService.recordProof`.
+- After the change succeeds, the account address gets a mail and every other `full` device a push. Neither can be turned
+  off. Probe credentials never pass a covered route.
+- Events: `auth.step_up_verified` (method, level) and `auth.step_up_failed`.
+
+**New-device tripwire.** A sign-in on a new device, or on a known device that has no live session, pushes "not you? revoke" to the user's other `full` devices and
+writes `auth.new_device_sign_in` with the number of devices alerted. The push carries a signed token, valid 7 days:
+`POST /v1/auth/new-device/revoke` with `{ "token" }` (no session, no step-up) disables that device and ends its
+sessions, so its next request gets `E_SESSION_REVOKED` with `"wipe": true`. A second tap changes nothing. Until the
+push channel exists (F4.3) nothing is delivered, and the event says `alert_sent: false`. A sign-in never keeps the
+device's earlier step-up proof.
+
+## Mail
+
+`packages/notify` sends mail through a `Mailer`. With `RESEND_API_KEY` set it uses Resend ([D-020](plan/00-decisions.md));
+without it, in development, the API prints each mail in its terminal; tests use `createMemoryMailer()` and read `sent`.
+Staging and production refuse to start without the key. The sending domain is set up in SPIKE-14 (`T0.4-15`).
+
 ## Call the API
 
 ```ts

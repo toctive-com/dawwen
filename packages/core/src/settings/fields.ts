@@ -101,11 +101,17 @@ export function readFields<F extends Fields>(fields: F, stored: unknown): Settin
   ) as Settings<F>;
 }
 
-/** The schema of a change. Unknown and guarded fields are refused. */
-export function patchSchema<F extends Fields>(fields: F): z.ZodType<Patch<F>> {
+/**
+ * The schema of a change. Unknown fields are refused, and so are guarded ones unless `guarded`: then the command that
+ * accepts them needs a step-up (§4.2).
+ */
+export function patchSchema<F extends Fields>(
+  fields: F,
+  { guarded = false }: { guarded?: boolean } = {},
+): z.ZodType<Patch<F>> {
   const schemaOf = (field: Fields[string]): z.ZodType | undefined => {
-    if (field.kind === 'value') return field.change?.nullable();
-    if (field.kind === 'object') return patchSchema(field.fields);
+    if (field.kind === 'value') return (guarded ? field.schema : field.change)?.nullable();
+    if (field.kind === 'object') return patchSchema(field.fields, { guarded });
     return z.record(field.key, field.value.nullable()).refine(hasEntries);
   };
   const shape = Object.entries(fields).flatMap(([name, field]) => {

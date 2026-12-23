@@ -32,6 +32,339 @@
           "health"
         ]
       }
+    },
+    "/.well-known/jwks.json": {
+      "get": {
+        "operationId": "getJwks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Jwks_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public keys of access and sync tokens",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "description": "A token used twice outside the 30-second grace ends every session of its device: 401 E_SESSION_REVOKED with wipe=false.",
+        "operationId": "refreshSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "New tokens for a refresh token, which is used up",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End the sessions of this device",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/session": {
+      "get": {
+        "operationId": "getSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoAmI_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Who this access token belongs to",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/magic-link": {
+      "post": {
+        "description": "The answer is the same whether or not the email has an account; an unknown one gets no mail unless the sign-up mode lets it in. Limits: 5 an hour per email, 20 an hour per address.",
+        "operationId": "requestMagicLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagicLinkRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagicLinkSent_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Email a sign-in link and code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/magic-link/verify": {
+      "post": {
+        "description": "Nothing happens on GET: only this POST uses up the link, so a mail scanner cannot. A code needs the nonce of its request; 5 wrong codes use up the row, and 20 failures in 24 hours lock code entry for 24 hours. Every refusal is 401 E_UNAUTHENTICATED.",
+        "operationId": "verifyMagicLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagicLinkVerify"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with the link (after a tap) or with the code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/step-up/email": {
+      "post": {
+        "description": "Refused (403 E_FORBIDDEN) on iOS and Android, whose proof is the device-bound biometric. A new request ends the previous code.",
+        "operationId": "requestStepUpCode",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Email a code that proves Level 1 on this web or desktop device",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/step-up/email/verify": {
+      "post": {
+        "description": "Right: this device may make Level 1 changes for 5 minutes. Wrong: 400 E_INVALID_REQUEST with fields [\"code\"]; 5 wrong codes use it up. Never enough for Level 2.",
+        "operationId": "verifyStepUpCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpProof_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Prove Level 1 with the emailed code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/new-device/revoke": {
+      "post": {
+        "description": "Needs no session and no step-up: the signed token of the alert is the permission. Invalid or expired: 401 E_UNAUTHENTICATED.",
+        "operationId": "revokeNewDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDeviceRevoke"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The one tap of a new-device alert: sign that device out and disable it",
+        "tags": [
+          "auth"
+        ]
+      }
     }
   },
   "info": {
@@ -58,6 +391,316 @@
         },
         "required": [
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "Jwks_Output": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kty": {
+                  "type": "string",
+                  "const": "RSA"
+                },
+                "kid": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "n": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "e": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "alg": {
+                  "type": "string",
+                  "const": "RS256"
+                },
+                "use": {
+                  "type": "string",
+                  "const": "sig"
+                }
+              },
+              "required": [
+                "kty",
+                "kid",
+                "n",
+                "e",
+                "alg",
+                "use"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "properties": {
+          "refresh_token": {
+            "description": "Native and desktop apps. The web app sends the cookie instead.",
+            "type": "string",
+            "pattern": "^[\\w-]{43}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Session_Output": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "JWT with aud=api, sent as `Authorization: Bearer`"
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Seconds until the access token expires"
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "Absent for the web app, which gets it as the cookie `__Host-dawwen_rt`",
+            "pattern": "^[\\w-]{43}$"
+          },
+          "device_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Send it at the next sign-in on this device"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "device_id",
+          "user_id",
+          "tenant_id"
+        ],
+        "additionalProperties": false
+      },
+      "WhoAmI_Output": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "device_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "user_id",
+          "tenant_id",
+          "device_id"
+        ],
+        "additionalProperties": false
+      },
+      "MagicLinkRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "invite": {
+            "type": "string",
+            "description": "An invite for this email, when sign-up needs one. Ignored for an existing account.",
+            "maxLength": 80
+          },
+          "locale": {
+            "type": "string",
+            "description": "Language of the mail to an email that has no account yet. Default: ar.",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "MagicLinkSent_Output": {
+        "type": "object",
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "description": "Native and desktop apps keep it in memory and send it with the code or with the link opened on this device. The web app gets the cookie `__Host-dawwen_nonce` instead.",
+            "pattern": "^[\\w-]{43}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeviceInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "The device id of an earlier sign-in on this device",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "web",
+              "macos",
+              "windows",
+              "linux",
+              "watchos",
+              "wearos"
+            ]
+          },
+          "form_factor": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "tablet",
+              "desktop",
+              "watch",
+              "web"
+            ]
+          },
+          "app_version": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "platform",
+          "form_factor",
+          "locale"
+        ],
+        "additionalProperties": false
+      },
+      "MagicLinkVerify": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "From `#t=` of the link. Or send `email` and `code`.",
+            "pattern": "^[\\w-]{43}$"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "nonce": {
+            "type": "string",
+            "description": "From the request, when this is the device that asked",
+            "pattern": "^[\\w-]{43}$"
+          },
+          "tenant_id": {
+            "type": "string",
+            "description": "Only when the email has an account in several tenants",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceInput"
+          }
+        },
+        "required": [
+          "device"
+        ],
+        "additionalProperties": false
+      },
+      "StepUpCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "StepUpProof_Output": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 1
+              },
+              {
+                "type": "number",
+                "const": 2
+              }
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "Until then this device may make changes of this level"
+          }
+        },
+        "required": [
+          "level",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
+      "NewDeviceRevoke": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From the deep link of the new-device alert"
+          }
+        },
+        "required": [
+          "token"
         ],
         "additionalProperties": false
       },
@@ -112,6 +755,45 @@
             "items": {
               "type": "string"
             }
+          },
+          "step_up": {
+            "description": "Only with E_STEP_UP_REQUIRED: the level to prove and the ways this device can prove it now. Empty methods: none yet (Level 2 needs a passkey or a second signed-in device)",
+            "type": "object",
+            "properties": {
+              "level": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "passkey",
+                    "biometric",
+                    "email_code",
+                    "push_approve"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "level",
+              "methods"
+            ],
+            "additionalProperties": false
+          },
+          "wipe": {
+            "description": "Only with E_SESSION_REVOKED: true when the owner revoked this device, so the app deletes its local data; false when it only has to sign in again",
+            "type": "boolean"
           }
         },
         "required": [

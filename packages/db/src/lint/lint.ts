@@ -70,6 +70,12 @@ const SHARED = ['ai_model_catalog'];
 
 const SYNCED = syncedTables().map(({ name }) => name);
 
+/** Functions that find the tenant of a key before any tenant scope exists (§2.1.1), with the roles that may call them. */
+const ROUTING_LOOKUPS: Record<string, string> = {
+  'resolve_refresh(bytea)': '{dawwen_auth}',
+  'resolve_capture_credential(bytea)': '{dawwen_auth}',
+};
+
 const RUNTIME_ROLES = `('dawwen_app', 'dawwen_auth', 'dawwen_ops', 'dawwen_routing', '${REPLICATION_ROLE}')`;
 /** Each query returns the violations of one rule. */
 const RULES = [
@@ -82,10 +88,21 @@ const RULES = [
     WHERE r.rolname IN ${RUNTIME_ROLES} AND has_schema_privilege(r.oid, n.oid, 'CREATE')`,
   `SELECT 'default privileges of ' || defaclrole::regrole || ' give rights to new objects' AS problem
     FROM pg_default_acl`,
-  // Such a function runs with the rights of its owner. The first allowed ones are the lookups of T0.4-04.
+  // Such a function runs with the rights of its owner, so only the routing lookups of §2.1.1 may, each with its callers.
   `SELECT p.oid::regprocedure || ': SECURITY DEFINER is not allowed' AS problem FROM pg_proc p
     WHERE p.prosecdef AND p.pronamespace <> 'pg_catalog'::regnamespace
-      AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')`,
+      AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+      AND p.oid::regprocedure::text NOT IN (${Object.keys(ROUTING_LOOKUPS)
+        .map((name) => `'${name}'`)
+        .join(', ')})`,
+  `SELECT p.oid::regprocedure || ': wrong callers or settings for a routing lookup' AS problem FROM pg_proc p
+    WHERE p.oid::regprocedure::text IN (${Object.keys(ROUTING_LOOKUPS)
+      .map((name) => `'${name}'`)
+      .join(', ')})
+      AND (NOT p.prosecdef OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, public']
+        OR ARRAY(SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee)::text END
+          FROM aclexplode(p.proacl) g WHERE g.grantee <> p.proowner ORDER BY 1)
+          <> ('${JSON.stringify(ROUTING_LOOKUPS)}'::jsonb ->> (p.oid::regprocedure::text))::text[])`,
   // Devices would miss changes, or whole columns and rows.
   `SELECT 'the publication ' || pubname || ' does not send every change of its tables' AS problem
     FROM pg_publication p WHERE pubname = '${PUBLICATION}' AND (

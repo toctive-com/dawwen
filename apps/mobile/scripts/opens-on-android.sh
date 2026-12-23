@@ -21,7 +21,21 @@ adb logcat -c
 adb shell am start -W -n "$id/.MainActivity"
 for _ in {1..30}; do
   # Fails while the screen is still moving.
-  if screen="$(adb exec-out uiautomator dump /dev/tty 2> /dev/null)" && grep --quiet --fixed-strings "$expected" <<< "$screen"; then
+  screen="$(adb exec-out uiautomator dump /dev/tty 2> /dev/null)" || { sleep 3; continue; }
+  # A new emulator is slow, and Android then may say that another app, such as the launcher, "isn't responding".
+  # Its window covers our app, so press Wait. When it is our app, that is a failure.
+  if button="$(grep --only-matching '<node [^>]*resource-id="android:id/aerr_wait"[^>]*>' <<< "$screen")"; then
+    if grep --quiet 'text="دوّن[^"]*responding' <<< "$screen"; then
+      echo "Android says that the app is not responding"
+      exit 1
+    fi
+    read -r left top right bottom < <(sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<< "$button")
+    echo "Android says that another app is not responding; pressing Wait"
+    adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+    sleep 3
+    continue
+  fi
+  if grep --quiet --fixed-strings "$expected" <<< "$screen"; then
     sleep 5 # the system draws the bars again after the app asks for it
     adb shell pidof "$id"
     window="$(adb shell dumpsys window windows | grep --after-context 20 "Window{.* $id/")"

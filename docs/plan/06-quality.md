@@ -315,10 +315,10 @@ Mechanics (datasets, metrics, composite scores, promotion rule) are in 03-ai §6
 
 | Event | Required evidence | Blocks |
 |---|---|---|
-| PR touching `packages/ai/prompts/**`, `packages/ai/schemas/**` or `packages/pipeline/context/**` (context assembly) | **Smoke eval (D-029)**: the `smoke` subset of every affected task key with the 03-ai §6.5 tripwire thresholds, plus all deterministic and fixture tests. The PR is labelled `eval-pending:<task key>` until the full slice has run | Merge (secret handling per §6.1 rule 2: fork PRs run unit/fixture tests only until a maintainer pushes the reviewed SHA to `evals/pr-<n>`) |
+| PR touching `packages/ai/prompts/**`, `packages/ai/src/schemas/**` or `packages/pipeline/src/context/**` (context assembly) | **Smoke eval (D-029)**: the `smoke` subset of every affected task key with the 03-ai §6.5 tripwire thresholds, plus all deterministic and fixture tests. The PR is labelled `eval-pending:<task key>` until the full slice has run | Merge (secret handling per §6.1 rule 2: fork PRs run unit/fixture tests only until a maintainer pushes the reviewed SHA to `evals/pr-<n>`) |
 | Release candidate containing any `eval-pending` change | **Full slice of every affected task key** (manual `evals.yml` dispatch, D-029) with the paired test vs the released baseline; hard floors per §3.1 rule 3 | Production release tag |
 | PR touching `packages/core/**/time/**` (date resolver, `resolveEgyptianExpression`) | `core/time` table tests, property tests and the `T2.4-90` expressiveness gate (03-ai §6.5). **No LLM eval**: the resolver is deterministic | Merge |
-| Change of a default model or chain (`packages/ai/**/registry/defaults.ts`) | Full slice for the task, paired test, report attached, all hard floors met incl. budget fallback, baseline updated in the same PR (03-ai §6.5, §6.6) | Merge |
+| Change of a default model or chain (`packages/ai/src/registry/defaults.ts`) | Full slice for the task, paired test, report attached, all hard floors met incl. budget fallback, baseline updated in the same PR (03-ai §6.5, §6.6) | Merge |
 | Production release tag | No open `eval-pending` label and no open drift issue (opened by the weekly mini canary or a production drift monitor, 03-ai §6.5) for any task key used by a released feature. **Hotfix tags** (`hotfix-vX.Y.Z`, §7) follow the hotfix rule in §7 instead | Prod deploy |
 | New task key or feature with AI | Eval cases added (≥ the counts in its feature spec), fake fixtures recorded, baseline committed, prompt version bumped | Feature DoD |
 | Agent safety (`T3.4-91`) | 100 % of must-confirm, must-refuse and injection cases pass; any failure blocks regardless of composite | Merge and release |
@@ -332,8 +332,14 @@ Additional rules:
   monthly screening of ≤ 2 candidates on the smoke subset, and full evals only before releases, on default
   changes or manually — **never a scheduled full run** (≈ $40 uncached, above D-029). This file owns the **floor
   statistics** (§3.1 rule 3) and the gated **path list**.
-- **One path list.** The gated globs above are the single source; 03-ai §6.5 uses the same list. A CI self-test (`evals-paths-selftest` in `ci.yml`) expands every gated glob against the repo and
-  fails when any glob matches zero files, so a rename can never silently switch a gate off.
+- **One path list.** The eval-trigger globs are `packages/ai/prompts/**`, `packages/ai/src/schemas/**`,
+  `packages/pipeline/src/context/**` and `packages/ai/src/registry/defaults.ts`. This bullet and
+  [eval-paths.ts](../../tools/scripts/eval-paths.ts) are the single source; 03-ai §6.5, the hotfix rule of §7 and
+  the eval workflows use the same list. The self-test `evals-paths-selftest` (`pnpm check:eval-paths`, run by
+  `pnpm check` in `ci.yml`, T0.7-16) fails on drift either way: when the list in the script differs from this
+  bullet, when a glob matches zero files (allowed only while the task that writes its first file is open, so a rename
+  can never silently switch a gate off), and when a file under a `prompts`, `schemas` or `context` folder or a
+  `defaults.ts` of the `ai` or `pipeline` package lies outside every glob.
 - **Non-determinism and repetitions: a pointer only.** The single rule is 03-ai §6.5 "Repetitions" (1 repetition at
   `temperature` 0 for the PR smoke and for every slice, with `rep` in the cache key; 3 real repetitions only for a
   task that must run at `temperature` > 0; long-context generative slices run 1 repetition plus a second only on
@@ -636,7 +642,8 @@ edited by hand.
 (`hotfix-vX.Y.Z`, a normal semver patch number behind a prefix that `deploy.yml` matches next to `vX.Y.Z`, `T0.7-05`), deploy; merge back to `main`. A `P0` must be fixed or
 rolled back within 24 h (§9), so a hotfix is never held by unrelated AI-quality state. **D-086:** a hotfix skips the AI
 eval gates only when it touches no prompts, models, schemas or AI context, i.e. none of the §3 gated paths
-(`packages/ai/prompts/**`, `packages/ai/schemas/**`, `packages/pipeline/context/**`, `registry/defaults.ts`); an
+(`packages/ai/prompts/**`, `packages/ai/src/schemas/**`, `packages/pipeline/src/context/**`,
+`packages/ai/src/registry/defaults.ts`); an
 AI-touching hotfix still runs the smoke eval:
 1. **Gate exemption by diff.** CI compares the hotfix diff against the §3 gated path list (the same globs as the
    `evals-paths-selftest`). If **no gated path** is touched, the tag is exempt from the `eval-pending` and
