@@ -5,7 +5,8 @@
 # Usage: opens-on-android.sh <apk> <application id> <directory for the picture and the log>
 set -euo pipefail
 apk="$1" id="$2" out="$3"
-expected='text="دوّن"'
+# A new installation has no session, so the app opens on the sign-in page.
+expected='text="تسجيل الدخول"'
 mkdir -p "$out"
 
 keep() {
