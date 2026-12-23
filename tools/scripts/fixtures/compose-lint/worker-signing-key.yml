@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker gets the key that signs sessions.
+services:
+  worker:
+    environment:
+      JWT_SIGNING_KEY_PEM: made-up

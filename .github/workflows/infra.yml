@@ -1,0 +1,44 @@
+# Checks of the server stack (F0.6). Runs without secrets and never reaches the server: the deploy is T0.7-05.
+name: Infra
+
+on:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - 'tools/scripts/compose*'
+      - 'tools/scripts/coolify*'
+      - 'tools/scripts/fixtures/compose-lint/**'
+      - '.github/workflows/infra.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'infra/**'
+      - 'tools/scripts/compose*'
+      - 'tools/scripts/coolify*'
+      - 'tools/scripts/fixtures/compose-lint/**'
+      - '.github/workflows/infra.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  compose-lint:
+    name: Compose lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # The hardening baseline, the connection budget and the egress layout of the file Coolify receives
+      # (02-architecture §8.1.2 item 8). It names each service that breaks a rule.
+      - name: Production and staging
+        run: pnpm compose:lint
+      # Every fixture that breaks a rule must fail (F0.6 AC 9).
+      - name: Fixtures that must fail
+        run: pnpm --filter @dawwen/scripts exec vitest run compose-lint
