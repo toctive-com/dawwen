@@ -32,6 +32,12 @@ services:
       - objectstore-meta:/var/lib/garage/meta
       - objectstore-data:/var/lib/garage/data
 
+# Docker publishes no port of a container that is only on an internal network, so the ports above need `backend` open
+# here. On this computer nothing but Postgres and the object store run in Docker.
+networks:
+  backend:
+    internal: false
+
 volumes:
   postgres:
   postgres-spool:

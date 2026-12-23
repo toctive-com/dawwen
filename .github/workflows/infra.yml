@@ -39,6 +39,9 @@ jobs:
       # (02-architecture §8.1.2 item 8). It names each service that breaks a rule.
       - name: Production and staging
         run: pnpm compose:lint
+      # The tests import the packages that the scripts use as they are built.
+      - name: Packages
+        run: pnpm exec turbo run build --filter='@dawwen/scripts^...'
       # Every fixture that breaks a rule must fail (F0.6 AC 9).
       - name: Fixtures that must fail
         run: pnpm --filter @dawwen/scripts exec vitest run compose-lint
