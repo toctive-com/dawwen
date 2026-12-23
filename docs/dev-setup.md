@@ -42,6 +42,7 @@ AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
 | `pnpm i18n` | Checks the interface texts and generates their types |
 | `pnpm dev:stop`   | Stops Postgres and keeps the data                     |
 | `pnpm dev:reset`  | Removes Postgres **and deletes its data**             |
+| `pnpm dev:compose <command>` | Runs `docker compose` on the local stack, such as `pnpm dev:compose logs postgres` |
 
 ## Database roles
 
@@ -138,7 +139,13 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
 - **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
   `apps/worker/.env.example`.
 
+## The local stack
+
+Postgres comes from the same Compose file as production, `infra/compose/docker-compose.yml`, with
+`infra/compose/compose.dev.yml` on top and the public values of `infra/compose/.env.example`. `pnpm dev` starts only
+Postgres. The whole stack, with the images of a commit, is described in [the server stack](infra.md#run-the-whole-stack-locally).
+
 ## Not there yet
 
-People, projects and notes join the sample data with their tables. The object store and the sync service follow after
-their trials (SPIKE-07, SPIKE-02).
+People, projects and notes join the sample data with their tables. The object store and the sync service are in the
+Compose file, but `pnpm dev` does not start them before their set-up is done (T0.6-05, T0.5-05).
