@@ -49,6 +49,7 @@ export default defineConfig({
         'packages/db/src/{access,database,listen,migrate,seed}.ts',
         'packages/db/src/{commands,lint}/**',
         'packages/db/src/secrets/store.ts',
+        'packages/sync/src/server/apply.ts',
         'packages/ai/src/catalog/{cache,store}.ts',
         'packages/ai/src/usage/store.ts',
       ],

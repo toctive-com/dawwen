@@ -7,6 +7,7 @@ import {
   COMMANDS,
   CommandError,
   type CommandOutcome,
+  type DeviceSession,
   type ErrorCode,
   idsIn,
   type Json,
@@ -29,15 +30,9 @@ import { and, arrayOverlaps, desc, eq, sql } from 'drizzle-orm';
 
 const { sync_commands } = schema;
 
-/** Who uploads. From the session, never from the request (§3.4 rule 13). */
-export interface DeviceSession {
-  tenantId: string;
-  userId: string;
-  deviceId: string;
-}
-
 export interface UploadOptions {
   db: Database;
+  /** Who uploads. From the session, never from the request (§3.4 rule 13). */
   session: DeviceSession;
   /** The server's clock: `received_at`, and `now` of the commands. */
   now: () => Date;

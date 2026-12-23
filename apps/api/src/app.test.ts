@@ -60,9 +60,9 @@ test('the OpenAPI 3.1 document is generated from the zod DTOs', () => {
 test('each request has one log line and an id, without its address', async () => {
   let output = '';
   const write = (line: string) => void (output += line);
-  const observed = await createApp(
-    createLogger({ service: 'api', level: 'info', destination: { write } }),
-  );
+  const observed = await createApp({
+    log: createLogger({ service: 'api', level: 'info', destination: { write } }),
+  });
   await observed.init();
   output = '';
 

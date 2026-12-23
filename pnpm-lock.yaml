@@ -535,9 +535,15 @@ importers:
       '@dawwen/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@dawwen/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@dawwen/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@dawwen/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@nestjs/common':
         specifier: 'catalog:'
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -581,6 +587,15 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: 'catalog:'
         version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@types/pg':
+        specifier: 'catalog:'
+        version: 8.23.1
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      pg:
+        specifier: 'catalog:'
+        version: 8.23.1
 
   apps/desktop:
     devDependencies:

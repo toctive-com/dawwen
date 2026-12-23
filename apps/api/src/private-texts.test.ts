@@ -16,7 +16,9 @@ let stopTelemetry: () => Promise<void>;
 beforeAll(async () => {
   stopTelemetry = startTelemetry({ service: 'api', environment: 'development', exporter });
   const write = (line: string) => void (output += line);
-  app = await createApp(createLogger({ service: 'api', level: 'debug', destination: { write } }));
+  app = await createApp({
+    log: createLogger({ service: 'api', level: 'debug', destination: { write } }),
+  });
   const server = app.getHttpAdapter().getInstance();
   server.post('/echo/:text', (request) => request.body);
   server.post('/fails/:text', (request) => {

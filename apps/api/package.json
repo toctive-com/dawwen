@@ -12,11 +12,14 @@
     "openapi": "node dist/write-openapi.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration"
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
+    "@dawwen/db": "workspace:*",
     "@dawwen/observability": "workspace:*",
+    "@dawwen/sync": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-fastify": "catalog:",
@@ -32,6 +35,9 @@
     "@nestjs/cli": "catalog:",
     "@nestjs/testing": "catalog:",
     "@opentelemetry/sdk-metrics": "catalog:",
-    "@opentelemetry/sdk-trace": "catalog:"
+    "@opentelemetry/sdk-trace": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-orm": "catalog:",
+    "pg": "catalog:"
   }
 }

@@ -24,14 +24,17 @@ test('an upload has the commands of a device in their order', () => {
   });
   expect(parsed.sent_at).toBe('2026-12-23T08:00:01.000Z');
   expect(parsed.commands[0]?.issued_at).toBe('2026-12-23T08:00:00.000Z');
-  const refused = (commands: unknown[]) =>
+  const accepted = (commands: unknown[]) =>
     uploadRequestSchema.safeParse({ sent_at: '2026-12-23T08:00:01Z', commands }).success;
-  expect(refused([command(2), command(1)])).toBe(false);
-  expect(refused([command(1), command(1)])).toBe(false);
-  expect(refused([])).toBe(false);
-  expect(refused(Array.from({ length: UPLOAD_BATCH_MAX + 1 }, (_, i) => command(i)))).toBe(false);
-  expect(refused([{ ...command(1), build_id: 'nokia-1' }])).toBe(false);
-  expect(refused([{ ...command(1), extra: true }])).toBe(false);
+  expect(accepted([command(2), command(1)])).toBe(false);
+  expect(accepted([command(1), command(1)])).toBe(false);
+  expect(accepted([])).toBe(false);
+  expect(accepted(Array.from({ length: UPLOAD_BATCH_MAX + 1 }, (_, i) => command(i)))).toBe(false);
+  expect(accepted([{ ...command(1), build_id: 'nokia-1' }])).toBe(false);
+  expect(accepted([{ ...command(1), extra: true }])).toBe(false);
+  const { args: _, ...withoutArgs } = command(1);
+  expect(accepted([withoutArgs])).toBe(false);
+  expect(accepted([{ ...command(1), args: null }])).toBe(true);
 });
 
 test('idsIn finds every id once, at any depth, and nothing else', () => {

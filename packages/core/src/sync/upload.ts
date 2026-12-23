@@ -9,12 +9,18 @@ import { instantSchema } from '../instant.js';
 /** The most commands in one upload. The device sends more in the next one. */
 export const UPLOAD_BATCH_MAX = 50;
 
+/**
+ * Anything that JSON can hold: the body of a request is JSON already. Not `z.json()`, whose recursive schema the generated API
+ * client cannot type.
+ */
+const jsonValue = z.unknown().refine((value) => value !== undefined, 'Required') as z.ZodType<Json>;
+
 /** A row of `client_commands`. The arguments are JSON, not the text that the device stores. */
 export const uploadedCommandSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().min(1).max(100),
   v: z.int().min(1),
-  args: z.json(),
+  args: jsonValue,
   client_seq: z.int().min(0),
   issued_at: instantSchema,
   /** Informative only: the server takes the device from the session. */

@@ -14,6 +14,11 @@ export interface Session {
   userId: string;
 }
 
+/** A signed-in device. Every value comes from its credential, never from what it sends. */
+export interface DeviceSession extends Session {
+  deviceId: string;
+}
+
 /** What a command can do. It can read every table, and write only what it declared. */
 export interface CommandContext<T extends Touches = Touches> {
   session: Session;

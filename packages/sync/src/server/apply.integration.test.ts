@@ -5,6 +5,7 @@ import {
   COMMANDS,
   type CommandOutcome,
   defineCommand,
+  type DeviceSession,
   type UploadedCommand,
   uploadRequestSchema,
 } from '@dawwen/core';
@@ -16,7 +17,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { z } from 'zod';
-import { applyUpload, type DeviceSession } from './apply.js';
+import { applyUpload } from './apply.js';
 
 const { action_groups, devices, sync_commands, tenants, user_settings, users, workspaces } = schema;
 
@@ -180,10 +181,8 @@ const rejected = (id: string, error_code: string, root?: { id: string; code: str
   root_error_code: root?.code ?? null,
 });
 
-const asOwner = async <T>(query: (all: NodePgDatabase) => Promise<T>, tenant = A) => {
-  await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [tenant]);
-  return query(drizzle(owner));
-};
+/** The owner of the tables is not subject to the policies, so it sees every tenant. */
+const asOwner = <T>(query: (all: NodePgDatabase) => Promise<T>) => query(drizzle(owner));
 const workspaceNames = () =>
   asOwner((all) =>
     all
@@ -410,13 +409,11 @@ describe('tenants', () => {
     const copy = add(testId(593), 'Copy', { share: 10 });
     const outcomes = await upload(stranger, [{ ...copy, id: create.id }]);
     expect(outcomes).toEqual([rejected(create.id, 'E_ALREADY_EXISTS')]);
-    const theirs = await asOwner(
-      (all) =>
-        all
-          .select()
-          .from(workspaces)
-          .where(inArray(workspaces.id, [testId(593)])),
-      B,
+    const theirs = await asOwner((all) =>
+      all
+        .select()
+        .from(workspaces)
+        .where(inArray(workspaces.id, [testId(593)])),
     );
     expect(theirs).toEqual([]);
   });
