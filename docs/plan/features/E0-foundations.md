@@ -537,7 +537,7 @@ database (RLS + composite FKs) from the first migration, while only the owner's 
   authenticated session ("ربط حساب جوجل"), or (b) at sign-in when the provider asserts `email_verified=true` for the
   user's verified email. No user is ever auto-created by OAuth while the sign-up mode is `closed`.
 - **Sign-up gate.** `DAWWEN_SIGNUP_MODE=closed|invite|open` (default `closed`). The owner's tenant is created by a
-  CLI (`pnpm dawwen admin:bootstrap --email … --locale ar --timezone Africa/Cairo --address-gender m`); `invite` and `open` exist for
+  CLI (`pnpm dawwen admin:bootstrap --email … --locale ar --timezone Africa/Cairo`; no address-gender flag: the owner answers that in the app, D-101); `invite` and `open` exist for
   SaaS-later and are covered by tests but disabled in prod.
 - **Tenancy.** Tables per 02-architecture §2.2; tenant-scoped identity (ADR-06); reserved system tenant for
   pre-resolution magic links. `withTenant(tenantId, fn)` sets `app.tenant_id`/`app.user_id` with `SET LOCAL`; app

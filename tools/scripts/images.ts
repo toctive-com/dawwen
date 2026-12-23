@@ -51,8 +51,17 @@ function expectThat(condition: boolean, message: string): void {
 async function withServer(
   image: string,
   check: (get: (path: string) => Promise<Response>) => Promise<void>,
+  env: Record<string, string> = {},
 ): Promise<void> {
-  const id = docker('run', '--detach', ...LOCKED, '--publish=127.0.0.1::8080', image).trim();
+  const settings = Object.entries(env).map(([name, value]) => `--env=${name}=${value}`);
+  const id = docker(
+    'run',
+    '--detach',
+    ...LOCKED,
+    ...settings,
+    '--publish=127.0.0.1::8080',
+    image,
+  ).trim();
   try {
     const address = docker('port', id, '8080').trim().split('\n')[0] ?? '';
     const get = async (path: string): Promise<Response> => {
@@ -76,9 +85,14 @@ async function withServer(
 
 const CHECKS: Record<string, (image: string) => Promise<void> | void> = {
   api: (image) =>
-    withServer(image, async (get) => {
-      expectThat((await get('/healthz')).ok, 'api: /healthz does not answer');
-    }),
+    withServer(
+      image,
+      async (get) => {
+        expectThat((await get('/healthz')).ok, 'api: /healthz does not answer');
+      },
+      // The pool connects on first use, and /healthz never uses it: no database is needed here.
+      { AUTH_DATABASE_URL: 'postgres://none@127.0.0.1:1/none' },
+    ),
   worker: (image) => {
     // It has no database here: it must say which setting is missing.
     expectThat(outputOf(image).includes('DATABASE_URL'), 'worker: does not start');
