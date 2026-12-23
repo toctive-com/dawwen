@@ -5,6 +5,7 @@
 import type { devicePlatformSchema, StepUpRule } from '@dawwen/core';
 import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
 import { renderEmail } from '@dawwen/notify';
+import type { Logger } from '@dawwen/observability';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError, type StepUpNeed } from '../problem/api-error.js';
@@ -43,6 +44,7 @@ export class StepUpService {
     private readonly hasher: Hasher,
     private readonly alerts: OwnerAlerts,
     private readonly pushes: SecurityPushes,
+    private readonly log?: Logger,
   ) {}
 
   /**
@@ -215,21 +217,25 @@ export class StepUpService {
 
   /**
    * The out-of-band notice of a covered change (§4.2): an email to the account address and a push to every other `full`
-   * device. Not suppressible. A mail or push that is not delivered does not fail the change it reports.
+   * device. Not suppressible. It runs after the change has committed, so it never fails it: a failure is logged.
    */
   async notice(claims: TokenClaims, action: string): Promise<void> {
-    const { mail, others } = await this.db.withTenant(
-      { tenantId: claims.tenant_id },
-      async (tx) => ({
-        mail: await this.alerts.prepare(tx, claims.sub, 'step_up_change'),
-        others: await otherFullDevices(tx, claims, this.clock()),
-      }),
-    );
-    await this.alerts.send(mail);
-    await this.pushes.send(
-      { tenantId: claims.tenant_id, userId: claims.sub, deviceIds: others },
-      { kind: 'step_up_change', action },
-    );
+    try {
+      const { mail, others } = await this.db.withTenant(
+        { tenantId: claims.tenant_id },
+        async (tx) => ({
+          mail: await this.alerts.prepare(tx, claims.sub, 'step_up_change'),
+          others: await otherFullDevices(tx, claims, this.clock()),
+        }),
+      );
+      await this.alerts.send(mail);
+      await this.pushes.send(
+        { tenantId: claims.tenant_id, userId: claims.sub, deviceIds: others },
+        { kind: 'step_up_change', action },
+      );
+    } catch (error) {
+      this.log?.error('Step-up notice not sent', { error });
+    }
   }
 
   /** `adaptive` is Level 2 once the account has a passkey or a second signed-in `full` device (§4.2). */

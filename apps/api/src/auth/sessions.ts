@@ -6,6 +6,7 @@ import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
 import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError } from '../problem/api-error.js';
+import type { Logger } from '@dawwen/observability';
 import type { OwnerAlerts } from './alerts.js';
 import { recordEvent } from './audit.js';
 import { type TokenClaims, TOKEN_SECONDS, type TokenKeys } from './keys.js';
@@ -87,6 +88,7 @@ export class SessionService {
     private readonly hasher: Hasher,
     private readonly alerts: OwnerAlerts,
     private readonly pushes: SecurityPushes = noPushes,
+    private readonly log?: Logger,
   ) {}
 
   /**
@@ -99,7 +101,11 @@ export class SessionService {
     requester: Requester,
   ): Promise<SignedIn> {
     const now = this.clock();
-    const { id: deviceId, created } = await this.registerDevice(tx, userId, tenantId, device, now);
+    const {
+      id: deviceId,
+      created,
+      alert,
+    } = await this.registerDevice(tx, userId, tenantId, device, now);
     const refreshToken = await this.insertSession(
       tx,
       { tenantId, userId, deviceId },
@@ -120,7 +126,7 @@ export class SessionService {
       refreshToken,
       now,
     );
-    if (!created) return { tokens };
+    if (!alert) return { tokens };
     const others = await otherFullDevices(tx, { sub: userId, device_id: deviceId }, now);
     return {
       tokens,
@@ -132,28 +138,33 @@ export class SessionService {
    * The mailbox-takeover tripwire (§4.2): a new device signed in by email alone, while other `full` devices are signed
    * in, pushes "not you? revoke" to each of them with a one-tap revoke. Every new device writes
    * `auth.new_device_sign_in`, which says whether an alert went out. The owner's first device alerts nobody.
+   * Runs after the sign-in has committed, so it never fails it: a failure is logged.
    */
   async alertNewDevice(newDevice: NewDevice | undefined, requester: Requester): Promise<void> {
     if (!newDevice) return;
     const { tenantId, userId, deviceId, platform, method, others } = newDevice;
     const now = this.clock();
-    const sent =
-      others.length > 0 &&
-      (await this.pushes.send(
-        { tenantId, userId, deviceIds: others },
-        { kind: 'new_device_sign_in', platform, revokeToken: this.revokeToken(newDevice, now) },
-      ));
-    await this.db.withTenant({ tenantId }, (tx) =>
-      recordEvent(tx, tenantId, now, {
-        kind: 'auth.new_device_sign_in',
-        outcome: 'success',
-        userId,
-        deviceId,
-        ipHash: this.hasher.ip(requester.ip),
-        userAgent: requester.userAgent,
-        detail: { method, platform, alerted_devices: others.length, alert_sent: sent },
-      }),
-    );
+    try {
+      const sent =
+        others.length > 0 &&
+        (await this.pushes.send(
+          { tenantId, userId, deviceIds: others },
+          { kind: 'new_device_sign_in', platform, revokeToken: this.revokeToken(newDevice, now) },
+        ));
+      await this.db.withTenant({ tenantId }, (tx) =>
+        recordEvent(tx, tenantId, now, {
+          kind: 'auth.new_device_sign_in',
+          outcome: 'success',
+          userId,
+          deviceId,
+          ipHash: this.hasher.ip(requester.ip),
+          userAgent: requester.userAgent,
+          detail: { method, platform, alerted_devices: others.length, alert_sent: sent },
+        }),
+      );
+    } catch (error) {
+      this.log?.error('New-device alert not recorded', { error });
+    }
   }
 
   /**
@@ -406,14 +417,18 @@ export class SessionService {
     return refreshToken;
   }
 
-  /** Updates the device the client names, if it is this user's and not revoked; otherwise registers a new one. */
+  /**
+   * Updates the device the client names, if it is this user's and not revoked; otherwise registers a new one. A device
+   * id is not a secret, so a sign-in never inherits the device's step-up proof, and a known device without a live
+   * session alerts the other devices like a new one (`alert`).
+   */
   private async registerDevice(
     tx: Transaction,
     userId: string,
     tenantId: string,
     { id, platform, form_factor, app_version, locale }: DeviceInput,
     now: Date,
-  ): Promise<{ id: string; created: boolean }> {
+  ): Promise<{ id: string; created: boolean; alert: boolean }> {
     const values = {
       platform,
       form_factor,
@@ -422,9 +437,20 @@ export class SessionService {
       last_seen_at: now,
     };
     if (id) {
+      const [live] = await tx
+        .select({ id: schema.auth_sessions.id })
+        .from(schema.auth_sessions)
+        .where(
+          and(
+            eq(schema.auth_sessions.device_id, id),
+            isNull(schema.auth_sessions.revoked_at),
+            gt(schema.auth_sessions.expires_at, now),
+          ),
+        )
+        .limit(1);
       const [known] = await tx
         .update(devices)
-        .set(values)
+        .set({ ...values, step_up_at: null, step_up_level: null })
         .where(
           and(
             eq(devices.id, id),
@@ -434,14 +460,14 @@ export class SessionService {
           ),
         )
         .returning({ id: devices.id });
-      if (known) return { id: known.id, created: false };
+      if (known) return { id: known.id, created: false, alert: !live };
     }
     // The server chooses the id: an id chosen by the client could collide with a row of another tenant.
     const deviceId = newId();
     await tx
       .insert(devices)
       .values({ id: deviceId, tenant_id: tenantId, user_id: userId, ...values });
-    return { id: deviceId, created: true };
+    return { id: deviceId, created: true, alert: true };
   }
 
   private async tokens(

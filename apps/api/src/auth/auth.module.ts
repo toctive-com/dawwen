@@ -47,8 +47,8 @@ export class AuthModule {
   }: AuthOptions): DynamicModule {
     const hasher = createHasher(hashKey);
     const alerts = new OwnerAlerts(mailer, log);
-    const sessions = new SessionService(db, keys, clock, hasher, alerts, pushes);
-    const stepUp = new StepUpService(db, clock, hasher, alerts, pushes);
+    const sessions = new SessionService(db, keys, clock, hasher, alerts, pushes, log);
+    const stepUp = new StepUpService(db, clock, hasher, alerts, pushes, log);
     const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin, signupMode);
     return {
       module: AuthModule,

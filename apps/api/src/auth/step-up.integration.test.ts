@@ -52,7 +52,11 @@ async function newPerson(): Promise<{ user: string; email: string }> {
 }
 
 /** Signs in with the emailed link, on a new device of `platform`. */
-async function signIn(email: string, platform: Platform = 'web'): Promise<SessionTokens> {
+async function signIn(
+  email: string,
+  platform: Platform = 'web',
+  id?: string,
+): Promise<SessionTokens> {
   const asked = await stack.app.inject({
     method: 'POST',
     url: '/v1/auth/magic-link',
@@ -65,7 +69,11 @@ async function signIn(email: string, platform: Platform = 'web'): Promise<Sessio
   const response = await stack.app.inject({
     method: 'POST',
     url: '/v1/auth/magic-link/verify',
-    payload: { token, nonce, device: { platform, form_factor: formOf[platform], locale: 'en' } },
+    payload: {
+      token,
+      nonce,
+      device: { id, platform, form_factor: formOf[platform], locale: 'en' },
+    },
     remoteAddress: newIp(),
   });
   expect(response.statusCode).toBe(200);
@@ -181,6 +189,27 @@ describe('step-up', () => {
     expect((await post(first, '/v1/auth/step-up/email/verify', { code })).statusCode).toBe(400);
   });
 
+  test('the notice of a covered change is pushed to the other full devices', async () => {
+    const { email } = await newPerson();
+    const web = await signIn(email, 'web');
+    const desktop = await signIn(email, 'macos');
+    expect((await proveByEmail(web, email)).statusCode).toBe(200);
+    expect((await post(web, '/v1/test-covered/one')).statusCode).toBe(204);
+    expect(pushes.sent.at(-1)).toEqual({
+      deviceIds: [desktop.device_id],
+      push: { kind: 'step_up_change', action: 'test.one' },
+    });
+  });
+
+  test('a new sign-in on a known device does not keep its proof', async () => {
+    const { email } = await newPerson();
+    const web = await signIn(email, 'web');
+    expect((await proveByEmail(web, email)).statusCode).toBe(200);
+    const again = await signIn(email, 'web', web.device_id);
+    expect(again.device_id).toBe(web.device_id);
+    expect((await post(again, '/v1/test-covered/one')).statusCode).toBe(403);
+  });
+
   test('iOS and Android never prove presence with a code from the mailbox', async () => {
     const { email } = await newPerson();
     const phone = await signIn(email, 'ios');
@@ -243,6 +272,31 @@ describe('new-device tripwire', () => {
       headers: { authorization: `Bearer ${first.access_token}` },
     });
     expect(still.statusCode).toBe(200);
+  });
+
+  test('a known device id alerts like a new device once that device has no live session', async () => {
+    const { user, email } = await newPerson();
+    const phone = await signIn(email, 'ios');
+    const web = await signIn(email, 'web');
+    const alerts = async () => (await eventsOf(user, 'auth.new_device_sign_in')).length;
+    expect(await alerts()).toBe(2);
+    // Signed in again on a device that still has its session: nothing new.
+    await signIn(email, 'web', web.device_id);
+    expect(await alerts()).toBe(2);
+
+    const out = await stack.app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      payload: { refresh_token: web.refresh_token },
+    });
+    expect(out.statusCode).toBe(204);
+    const pushed = pushes.sent.length;
+    const back = await signIn(email, 'web', web.device_id);
+    expect(back.device_id).toBe(web.device_id);
+    expect(await alerts()).toBe(3);
+    expect(pushes.sent.slice(pushed).map(({ deviceIds }) => deviceIds)).toEqual([
+      [phone.device_id],
+    ]);
   });
 
   test('a forged, changed or expired revoke is refused', async () => {
