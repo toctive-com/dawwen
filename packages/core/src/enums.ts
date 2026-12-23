@@ -177,3 +177,9 @@ export const aiCallStatusSchema = z.enum(['done', 'failed', 'cancelled']);
 export type AiCallStatus = z.infer<typeof aiCallStatusSchema>;
 export const aiCostSourceSchema = z.enum(['provider_reported', 'estimated']);
 export type AiCostSource = z.infer<typeof aiCostSourceSchema>;
+/**
+ * What a spend cap covers (02-architecture §2.11): the AI of a tenant, its WhatsApp messages, or the ops traffic of the
+ * synthetic tenants (probes, smoke, demos; 06-quality §2.7.1).
+ */
+export const spendScopeSchema = z.enum(['ai', 'whatsapp', 'ops']);
+export type SpendScope = z.infer<typeof spendScopeSchema>;
