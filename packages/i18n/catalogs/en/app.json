@@ -3,9 +3,5 @@
   "language_later": "It will change when the recording ends",
   "name": "Dawwen",
   "safari_storage": "Safari deletes a site’s data after 7 days without a visit, including changes that are not sent yet. Install Dawwen as an app (Share → Add to Home Screen, or File → Add to Dock), or use the desktop app.",
-  "safari_storage_hide": "Got it",
-  "theme": "Theme",
-  "theme_dark": "Dark",
-  "theme_light": "Light",
-  "theme_system": "Like the device"
+  "safari_storage_hide": "Got it"
 }

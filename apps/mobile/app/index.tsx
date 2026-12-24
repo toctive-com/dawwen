@@ -15,9 +15,9 @@ export default function HomeScreen() {
   const session = useSessionManager();
   const { choice, setChoice } = useThemeSetting();
   const themes: { value: ThemeChoice; label: string }[] = [
-    { value: 'system', label: t('app.theme_system') },
-    { value: 'light', label: t('app.theme_light') },
-    { value: 'dark', label: t('app.theme_dark') },
+    { value: 'light', label: t('settings.theme_light') },
+    { value: 'dark', label: t('settings.theme_dark') },
+    { value: 'system', label: t('settings.theme_system') },
   ];
   return (
     <SafeAreaView style={styles.screen}>
@@ -25,9 +25,9 @@ export default function HomeScreen() {
         {t('app.name')}
       </Text>
       <StorageNotice />
-      {/* Until Settings → General (T0.9-01): the account's theme, synced to every device and tab (T0.5-07). */}
+      {/* Until Settings → Language & region (T0.9-02). The choice syncs to the other devices of the account. */}
       <SegmentedControl
-        label={t('app.theme')}
+        label={t('settings.theme')}
         options={themes}
         value={choice}
         onChange={setChoice}

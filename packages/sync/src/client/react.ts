@@ -8,7 +8,8 @@ import {
   useContext,
   useSyncExternalStore,
 } from 'react';
-import type { SyncClient, SyncState } from './client.js';
+import type { SyncClient } from './client.js';
+import { IDLE_SYNC_STATE, type SyncState } from './status.js';
 
 const SyncContext = createContext<SyncClient | undefined>(undefined);
 
@@ -35,23 +36,11 @@ export function useSyncClient(): SyncClient | undefined {
   return useContext(SyncContext);
 }
 
-const NOTHING: SyncState = {
-  connected: false,
-  connecting: false,
-  uploading: false,
-  downloading: false,
-  hasSynced: false,
-  lastSyncedAt: undefined,
-  pending: 0,
-  kept: 0,
-  updateRequired: false,
-};
-
 export function useSyncStatus(): SyncState {
   const client = useSyncClient();
   return useSyncExternalStore(
     (listener) => client?.status$.subscribe(listener) ?? (() => undefined),
-    () => client?.status$.get() ?? NOTHING,
+    () => client?.status$.get() ?? IDLE_SYNC_STATE,
   );
 }
 

@@ -7,9 +7,5 @@
     "second_person": true,
     "note": "Safari in a browser tab only (not installed): its 7-day rule for script-written storage, verified 2026-12 (T0.5-13)."
   },
-  "safari_storage_hide": "تمام",
-  "theme": "المظهر",
-  "theme_dark": "داكن",
-  "theme_light": "فاتح",
-  "theme_system": "زي الجهاز"
+  "safari_storage_hide": "تمام"
 }

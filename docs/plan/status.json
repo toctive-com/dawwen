@@ -249,7 +249,7 @@
     "T0.5-01": {
       "status": "doing",
       "updated": "2026-12-24",
-      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s over IndexedDB, not yet measured on OPFS), and since T0.5-13 the desktop app on Linux (go: the failure was PowerSync's shared worker, not the origin; the app opens its database without one and the desktop CSP names ws:/wss:). Left: iOS, Android, macOS and Windows legs, Safari, SQLCipher, and the first sync on OPFS with a 4G profile: the owner's checklist in the spike doc."
+      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s over IndexedDB, not yet measured on OPFS), and since T0.5-13 the desktop app on Linux (go: the failure was PowerSync's shared worker, not the origin; the app opens its database without one, and infra/web/csp.ts gives {sync} its ws:/wss: twin). Left: iOS, Android, macOS and Windows legs, Safari, SQLCipher, and the first sync on OPFS with a 4G profile: the owner's checklist in the spike doc."
     },
     "T0.5-02": {
       "status": "done",
@@ -287,10 +287,15 @@
       "updated": "2026-12-24",
       "note": "Built: the conflict matrix of rules 1-14 through POST /v1/sync/upload with two devices and a pipeline writer, checking server rows, sync_commands and the stream views; the command fuzz over every clientCallable command. Left as todo until their tables exist: rule 6 (item_field_locks, T4.2-01), rule 12 (intents, T2.9-04, T2.9-13, T1.1-06, T1.2-07, T2.7-07, F9.5), AC1 and AC8 on items and tags (T4.2-01), AC2 on captures (T1.1-06), the append-only tables of rule 7, reconciled commands of rule 4 (M2), actions.undo (T3.4-01). The device half (id remap rewrite, rollback, convergence within 10 s through PowerSync) waits for T0.5-07."
     },
+    "T0.5-10": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "Indicator, details sheet (Cairo time, pending ops, sync now), update-required banner, the N تعديلات مستنية تحديث row and the sync_rejected toast, on the web and the desktop app. Phones show them once they sync (T0.5-07). Pending uploads join the sheet with F1.2; the sync_rejected push to the OS comes with the server's notifications (T3.7-14)."
+    },
     "T0.5-13": {
       "status": "done",
       "updated": "2026-12-24",
-      "note": "Web: SimpleOpfsVFS where OPFS exists (no COOP/COEP or CSP change needed), IndexedDB otherwise and for databases already there; navigator.storage.persist(); Safari 7-day warning on the home screen (rule checked 2026-12). Tabs share one database (E2E: a choice in one tab shows in the other with PowerSync stopped, in Chromium, Firefox and Playwright's WebKit, all on the shared-worker path; real Safari's lock path is on the owner's checklist). Desktop: no shared worker (WebKitGTK refuses its chunk imports on tauri://localhost) and ws:/wss: for {sync} in the desktop CSP; sync verified on Linux (apps/desktop/test/sync.integration.test.ts), database in the app's local data directory (docs/desktop.md). macOS, Windows and Safari runs are the owner's checklist in SPIKE-01."
+      "note": "Web: SimpleOpfsVFS where OPFS exists (no COOP/COEP or CSP change needed), IndexedDB otherwise and for databases already there; navigator.storage.persist(); Safari 7-day warning on the home screen (rule checked 2026-12). Tabs share one database (E2E: a choice in one tab shows in the other with PowerSync stopped, in Chromium, Firefox and Playwright's WebKit, all on the shared-worker path; real Safari's lock path is on the owner's checklist). Desktop: no shared worker (WebKitGTK refuses its chunk imports on tauri://localhost) and {sync} resolved to its ws:/wss: twin by infra/web/csp.ts; sync verified on Linux (apps/desktop/test/sync.integration.test.ts), database in the app's local data directory (docs/desktop.md). macOS, Windows and Safari runs are the owner's checklist in SPIKE-01."
     },
     "T0.5-15": {
       "status": "done",
@@ -406,6 +411,11 @@
     "T0.7-27": {
       "status": "done",
       "updated": "2026-12-19"
+    },
+    "T0.7-28": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "The web check runs in CI in Chromium, Firefox and WebKit (web-e2e.yml): the web image sends infra/web/csp.json, every browser test fails on a CSP violation (the page's own reports and, through a report-uri of the test stack only, the browser's, including those from workers; WebKit sends none from workers, so there a violation in PowerSync's shared worker shows only as a failed sync), and csp.spec.ts opens PowerSync's database and syncs a row written offline. The desktop launch smoke (app:e2e) fails on any CSP report but runs before sign-in, so PowerSync's worker, WebAssembly and WebSocket are not exercised there; the desktop check with sync running is the opt-in T0.5-13 test (DESKTOP_E2E_SYNC=1, not in CI). M1 adds audio playback (F0.7 AC 20)."
     },
     "T0.7-30": {
       "status": "doing",

@@ -37,6 +37,10 @@ services:
       args:
         API_URL: https://localhost:8090
         POWERSYNC_URL: https://localhost:8092
+        # Nothing in the browser tests reaches the object store yet; the policy of the web app names it anyway.
+        STORAGE_URL: https://localhost:8093
+        # Every violation of the security policy, also one inside a worker, goes to `csp-reports` (T0.7-28).
+        CSP_REPORT_URI: https://localhost:8091/csp-report
     environment:
       ENVIRONMENT: development
       AI_FAKE: '1'
@@ -93,6 +97,8 @@ services:
         condition: service_healthy
       web:
         condition: service_started
+      csp-reports:
+        condition: service_started
       powersync:
         condition: service_healthy
     networks: [backend, published]
@@ -107,6 +113,23 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 64
+    restart: unless-stopped
+    mem_limit: 64m
+
+  # Keeps the reports of violations of the security policy in memory, for apps/mobile/e2e/fixtures.ts: POST adds one,
+  # GET lists them, DELETE forgets them. Behind `edge` on the origin of the web app, so a report is never mixed content.
+  csp-reports:
+    image: dawwen-api:e2e
+    command: [/csp-reports.cjs]
+    configs:
+      - source: csp-reports
+        target: /csp-reports.cjs
+    networks: [backend]
+    user: '65532:65532'
+    # Writable, like `edge`: Compose writes the script above into the container.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
     restart: unless-stopped
     mem_limit: 64m
 
@@ -131,6 +154,31 @@ networks:
   published: {}
 
 configs:
+  csp-reports:
+    content: |
+      const http = require('node:http');
+      let reports = [];
+      http
+        .createServer((request, response) => {
+          if (request.method === 'POST') {
+            let body = '';
+            request.setEncoding('utf8');
+            request.on('data', (chunk) => {
+              if (body.length < 65536) body += chunk;
+            });
+            request.on('end', () => {
+              reports.push(body);
+              response.writeHead(204).end();
+            });
+          } else if (request.method === 'DELETE') {
+            reports = [];
+            response.writeHead(204).end();
+          } else {
+            response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reports));
+          }
+        })
+        .listen(8080);
+
   edge:
     content: |
       {
@@ -146,7 +194,12 @@ configs:
       }
 
       https://localhost:8091 {
-      	reverse_proxy web:8080
+      	handle /csp-report {
+      		reverse_proxy csp-reports:8080
+      	}
+      	handle {
+      		reverse_proxy web:8080
+      	}
       }
 
       https://localhost:8092 {

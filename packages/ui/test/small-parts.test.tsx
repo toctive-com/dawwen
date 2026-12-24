@@ -3,7 +3,16 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Profiler } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { afterEach, expect, test, vi } from 'vitest';
-import { Avatar, Badge, Chip, COLORS, EmptyState, initialsOf, Skeleton } from '../src/index.js';
+import {
+  Avatar,
+  Badge,
+  Chip,
+  COLORS,
+  EmptyState,
+  initialsOf,
+  Skeleton,
+  StatusButton,
+} from '../src/index.js';
 import { show } from './show.js';
 
 afterEach(() => {
@@ -39,6 +48,17 @@ test('a badge has the colours of its tone', () => {
   show(<Badge label="متأخر" tone="warning" icon="triangle-alert" />);
   expect(COLORS.light.onWarning).toBe('#ffffff');
   expect(getComputedStyle(screen.getByText('متأخر')).color).toBe('rgb(255, 255, 255)');
+});
+
+test('a state that opens its details says it in words, and colours only its icon', () => {
+  const onPress = vi.fn();
+  show(<StatusButton label="غير متصل" icon="cloud-off" tone="danger" onPress={onPress} />);
+  const status = screen.getByRole('button', { name: 'غير متصل' });
+  expect(getComputedStyle(screen.getByText('غير متصل')).color).not.toBe(
+    getComputedStyle(status.querySelector('svg') as Element).color,
+  );
+  fireEvent.click(status);
+  expect(onPress).toHaveBeenCalledTimes(1);
 });
 
 test('a chip can be switched on and shows it with a mark, not only with a colour', () => {

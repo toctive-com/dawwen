@@ -28,10 +28,6 @@ export interface Messages {
   "app.name": undefined;
   "app.safari_storage": undefined;
   "app.safari_storage_hide": undefined;
-  "app.theme": undefined;
-  "app.theme_dark": undefined;
-  "app.theme_light": undefined;
-  "app.theme_system": undefined;
   "auth.burst_body": undefined;
   "auth.burst_subject": undefined;
   "auth.change_body": undefined;
@@ -108,6 +104,10 @@ export interface Messages {
   "passkeys.removed": undefined;
   "passkeys.title": undefined;
   "passkeys.unsupported": undefined;
+  "settings.theme": undefined;
+  "settings.theme_dark": undefined;
+  "settings.theme_light": undefined;
+  "settings.theme_system": undefined;
   "sign_in.again": undefined;
   "sign_in.code": undefined;
   "sign_in.code_hint": undefined;
@@ -135,6 +135,23 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "sync.count": { "count": number };
+  "sync.details": undefined;
+  "sync.error": undefined;
+  "sync.last_synced": undefined;
+  "sync.never_synced": undefined;
+  "sync.offline": undefined;
+  "sync.offline_pending": { "count": number };
+  "sync.pending": undefined;
+  "sync.rejected_notice": { "count": number };
+  "sync.status": undefined;
+  "sync.sync_now": undefined;
+  "sync.synced": undefined;
+  "sync.syncing": undefined;
+  "sync.title": undefined;
+  "sync.update_required": undefined;
+  "sync.waiting_for_update": { "count": number };
+  "sync.waiting_for_update_hint": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -164,10 +181,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.name": "دوّن",
     "app.safari_storage": "{gender, select, m {سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام، ومعاها التعديلات اللي لسه متبعتتش. ثبّت دوّن كتطبيق (مشاركة ← إضافة إلى الشاشة الرئيسية، أو ملف ← إضافة إلى Dock)، أو استخدم تطبيق الكمبيوتر.} f {سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام، ومعاها التعديلات اللي لسه متبعتتش. ثبّتي دوّن كتطبيق (مشاركة ← إضافة إلى الشاشة الرئيسية، أو ملف ← إضافة إلى Dock)، أو استخدمي تطبيق الكمبيوتر.} other {سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام، ومعاها التعديلات اللي لسه متبعتتش. الأفضل تثبيت دوّن كتطبيق (مشاركة ← إضافة إلى الشاشة الرئيسية، أو ملف ← إضافة إلى Dock)، أو استخدام تطبيق الكمبيوتر.}}",
     "app.safari_storage_hide": "تمام",
-    "app.theme": "المظهر",
-    "app.theme_dark": "داكن",
-    "app.theme_light": "فاتح",
-    "app.theme_system": "زي الجهاز",
     "auth.burst_body": "طُلب رابط دخول لهذا الحساب 5 مرات خلال ساعة. إذا لم تكن الطلبات معروفة، يمكن تجاهل رسائلها: لا يمكن الدخول بدون الرابط أو الكود.",
     "auth.burst_subject": "طلبات دخول كثيرة لهذا الحساب",
     "auth.change_body": "تم تغيير إعداد أمان في هذا الحساب الآن، بعد تأكيد على أحد أجهزته. إذا لم يكن ذلك معروفًا، يمكن تسجيل الخروج من كل الأجهزة من الإعدادات ومراجعة الأجهزة.",
@@ -244,6 +257,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "اتشال مفتاح المرور",
     "passkeys.title": "مفاتيح المرور",
     "passkeys.unsupported": "المتصفح أو التطبيق ده مش بيدعم مفاتيح المرور لسه.",
+    "settings.theme": "المظهر",
+    "settings.theme_dark": "داكن",
+    "settings.theme_light": "فاتح",
+    "settings.theme_system": "حسب الجهاز",
     "sign_in.again": "{gender, select, m {لازم تسجّل دخول تاني — ملفاتك محفوظة.} f {لازم تسجّلي دخول تاني — ملفاتك محفوظة.} other {لازم تسجيل الدخول تاني — الملفات اللي على الجهاز محفوظة.}}",
     "sign_in.code": "الكود (6 أرقام)",
     "sign_in.code_hint": "الرابط اللي في الرسالة بيشتغل كمان على الجهاز ده.",
@@ -271,6 +288,23 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "sync.count": "{count, number}",
+    "sync.details": "التفاصيل",
+    "sync.error": "مشكلة في المزامنة",
+    "sync.last_synced": "آخر مزامنة",
+    "sync.never_synced": "لسه ما حصلتش",
+    "sync.offline": "غير متصل",
+    "sync.offline_pending": "{count, plural, zero {غير متصل} one {غير متصل · تعديل واحد مستني} two {غير متصل · تعديلين مستنيين} few {غير متصل · # تعديلات مستنية} many {غير متصل · # تعديل مستني} other {غير متصل · # تعديل مستني}}",
+    "sync.pending": "تعديلات مستنية الرفع",
+    "sync.rejected_notice": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث التطبيق، ومحفوظ على الجهاز.} two {تعديلين مستنيين تحديث التطبيق، ومحفوظين على الجهاز.} few {# تعديلات مستنية تحديث التطبيق، ومحفوظة على الجهاز.} many {# تعديل مستني تحديث التطبيق، ومحفوظ على الجهاز.} other {# تعديل مستني تحديث التطبيق، ومحفوظ على الجهاز.}}",
+    "sync.status": "الحالة",
+    "sync.sync_now": "مزامنة الآن",
+    "sync.synced": "متزامن",
+    "sync.syncing": "جاري المزامنة…",
+    "sync.title": "المزامنة",
+    "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
+    "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
+    "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
   },
   en: {
     "alerts.action": "Check devices",
@@ -298,10 +332,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.name": "Dawwen",
     "app.safari_storage": "Safari deletes a site’s data after 7 days without a visit, including changes that are not sent yet. Install Dawwen as an app (Share → Add to Home Screen, or File → Add to Dock), or use the desktop app.",
     "app.safari_storage_hide": "Got it",
-    "app.theme": "Theme",
-    "app.theme_dark": "Dark",
-    "app.theme_light": "Light",
-    "app.theme_system": "Like the device",
     "auth.burst_body": "A sign-in link for this account was requested 5 times within an hour. If you do not know these requests, ignore their emails: nobody can sign in without the link or the code.",
     "auth.burst_subject": "Many sign-in requests for this account",
     "auth.change_body": "A security setting of this account was just changed, after a confirmation on one of its devices. If this was not you, sign out everywhere in Settings and check the devices.",
@@ -378,6 +408,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "Passkey removed",
     "passkeys.title": "Passkeys",
     "passkeys.unsupported": "This browser or app cannot use passkeys yet.",
+    "settings.theme": "Theme",
+    "settings.theme_dark": "Dark",
+    "settings.theme_light": "Light",
+    "settings.theme_system": "Like the device",
     "sign_in.again": "Please sign in again. Your files on this device are saved.",
     "sign_in.code": "6-digit code",
     "sign_in.code_hint": "The link in the email works on this device too.",
@@ -405,5 +439,22 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "sync.count": "{count, number}",
+    "sync.details": "Details",
+    "sync.error": "Sync problem",
+    "sync.last_synced": "Last sync",
+    "sync.never_synced": "Not yet",
+    "sync.offline": "Offline",
+    "sync.offline_pending": "{count, plural, one {Offline · # change waiting} other {Offline · # changes waiting}}",
+    "sync.pending": "Changes waiting to upload",
+    "sync.rejected_notice": "{count, plural, one {# change is waiting for an app update. It is kept on this device.} other {# changes are waiting for an app update. They are kept on this device.}}",
+    "sync.status": "Status",
+    "sync.sync_now": "Sync now",
+    "sync.synced": "Synced",
+    "sync.syncing": "Syncing…",
+    "sync.title": "Sync",
+    "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
+    "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
+    "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
   },
 };

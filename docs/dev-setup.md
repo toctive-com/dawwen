@@ -77,6 +77,17 @@ pnpm e2e:compose logs api                 # any `docker compose` command on that
 Without `E2E_KEEP=1` the run removes the stack and its data at the end. A failed test leaves a trace in
 `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
 
+**The security policy (F0.7 AC 13, T0.7-28).** The `web` image sends the policy of `infra/web/csp.json`, so every test
+runs under it. The stack builds the image with `CSP_REPORT_URI`, so browsers also send a report of every violation,
+including one inside PowerSync's workers, which no page hears, to `csp-reports` behind `edge`
+(`https://localhost:8091/csp-report`). `cspGuard` of `e2e/fixtures.ts` fails a test when a page reports a violation or
+the collector got a report. `e2e/csp.spec.ts` checks that the header is exactly that policy, that a violation inside a
+worker reaches the collector, that PowerSync's worker opens its database, and that a theme chosen offline (the page
+offline, `powersync` stopped) reaches Postgres once the device is back. WebKit sends no report from a worker: a
+dedicated worker's refusal still reaches the page's console, which the guard reads, but one in a shared worker, where
+PowerSync runs, reaches neither, so in WebKit it shows only as a sync that never completes. When a test fails on a violation, change the code
+that needs it, or `csp.json` with a reason in the pull request.
+
 In CI, `web-e2e.yml` builds the images once and runs one job for each engine and language, each with a stack of its own;
 `ci.yml` calls it for every change and `nightly.yml` every night. A failed job uploads the traces, the HTML report and the
 log of the stack.

@@ -69,9 +69,11 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
 
 - **It shows only the app.** Links to other sites do not open in it, and it opens no second window
   (`src-tauri/src/lib.rs`). Opening links in the browser comes with the first feature that has them.
-- **It calls only our servers.** The rules are in `infra/web/csp.json`. The web server will send the same rules; it does not do that yet. `app:build` fills in the servers
-  of `EXPO_PUBLIC_API_URL`: for `https://api.example.com` also `sync.` and `s3.`. Without it, the app works only with a
-  local server, as the installers from `main` do for now.
+- **It calls only our servers.** The rules are in `infra/web/csp.json`, which the `web` image sends too ([images](images.md)).
+  `app:build` fills in the servers of `EXPO_PUBLIC_API_URL` (`infra/web/csp.ts`): for `https://api.example.com` also
+  `sync.` and `s3.`, and PowerSync's stream as `wss://sync.`. Without it, the app works only with a local server, as the
+  installers from `main` do for now. The build for the tests records every violation of these rules, and the last test of
+  `app:e2e` fails on any (F0.7 AC 13).
 - **It uses single permissions of a few plugins.** `pnpm check:desktop` fails for the shell plugin, for wildcards and
   `default` sets, for making windows, for files outside the data of the app, and for links that are not `https:` or `mailto:`.
 
@@ -101,7 +103,8 @@ macOS and Linux, `http://tauri.localhost` on Windows. No local HTTP server and n
   (`tauri-plugin-single-instance`), so two processes never open the database at once. Test builds (feature `e2e`) leave
   it out: they run beside an installed app and beside each other, each with a data directory of its own.
 - **`ws:` and `wss:` in the CSP.** The stream then runs under the page's CSP, and WebKit does not let an `http:` or
-  `https:` source cover a WebSocket, so `scripts/csp.ts` turns `{sync}` of `infra/web/csp.json` into both addresses.
+  `https:` source cover a WebSocket, so `resolveCsp` of `infra/web/csp.ts` turns `{sync}` of `infra/web/csp.json` into
+  both addresses in `connect-src`, for the desktop and the web alike.
 
 **Where the database lies.** The web view keeps it with its other data in the app's local data directory, which Tauri
 gives it (`app_local_data_dir`, identifier `com.toctive.dawwen`):
@@ -124,5 +127,7 @@ pnpm dev                                   # or the API alone, with its output i
 DESKTOP_E2E_SYNC=1 DESKTOP_E2E_API_LOG=<file with the API's output> pnpm --filter @dawwen/desktop app:e2e
 ```
 
-Without `DESKTOP_E2E_SYNC=1` it is skipped, as on CI. It signs out at its end: the session stays in the keyring of your
+Without `DESKTOP_E2E_SYNC=1` it is skipped, as on CI, so the CSP check of `app:e2e` there covers what the app does
+before sign-in; this test adds PowerSync's worker, its WebAssembly and the stream, and prints any CSP refusal of the
+page when the theme does not arrive. It signs out at its end: the session stays in the keyring of your
 user, not in the temporary home that `test/driver.ts` gives the app.
