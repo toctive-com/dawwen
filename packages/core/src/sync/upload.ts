@@ -19,8 +19,14 @@ const jsonValue = z.unknown().refine((value) => value !== undefined, 'Required')
 /** A row of `client_commands`. The arguments are JSON, not the text that the device stores. */
 export const uploadedCommandSchema = z.strictObject({
   id: z.uuid(),
-  name: z.string().min(1).max(100),
-  v: z.int().min(1),
+  // Stored in `sync_commands` also when refused, outside the savepoint of the command: only what Postgres can hold, or
+  // the whole upload would fail and be sent again forever. `text` has no NUL; `v` is an `integer`.
+  name: z
+    .string()
+    .min(1)
+    .max(100)
+    .refine((name) => !name.includes('\u0000')),
+  v: z.int().min(1).max(2_147_483_647),
   args: jsonValue,
   client_seq: z.int().min(0),
   issued_at: instantSchema,

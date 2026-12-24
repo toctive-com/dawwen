@@ -93,3 +93,16 @@ test('arguments nested far deeper than any schema are refused, never a stack ove
   // Only what a command could accept is looked at.
   expect(idsIn({ id: B, deep: hostile })).toEqual([B]);
 });
+
+// Regressions of T0.5-09: both passed the schema and failed the whole upload when the refusal was stored.
+test.each([
+  ['a version beyond a Postgres integer', { v: 2_147_483_648 }],
+  ['a NUL in the name', { name: 'x\u0000y' }],
+])('an upload with %s is malformed', (_, change) => {
+  const upload = { sent_at: '2026-12-23T10:30:00Z', commands: [{ ...command(1), ...change }] };
+  expect(uploadRequestSchema.safeParse(upload).success).toBe(false);
+  expect(
+    uploadRequestSchema.safeParse({ ...upload, commands: [{ ...command(1), v: 2_147_483_647 }] })
+      .success,
+  ).toBe(true);
+});
