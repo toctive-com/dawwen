@@ -118,8 +118,9 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   - **Several tabs** share one database. PowerSync's default runs it and the one stream of all tabs in a shared worker;
     where PowerSync does not use one (Safari, browsers on phones), each tab opens the file in turn under navigator
     locks, and one tab at a time streams. A choice in one tab shows in the other without the server
-    (`e2e/sync.spec.ts`).
-  - The app asks for `navigator.storage.persist()` once per database (Firefox shows the question; Chromium decides
+    (`e2e/sync.spec.ts`). That test runs the shared-worker path in all three engines, Playwright's WebKit included
+    (it has no `window.safari`); the path of real Safari is on the owner's checklist of SPIKE-01.
+  - The app asks for `navigator.storage.persist()` once per device, also on the desktop (Firefox shows the question; Chromium decides
     alone), so the browser does not drop the database under storage pressure.
   - **Safari** deletes all script-written storage of a site, OPFS and IndexedDB included, after 7 days of Safari use
     without a visit to it (WebKit's tracking prevention, checked 2026-12). A web app on the Home Screen or in the Dock

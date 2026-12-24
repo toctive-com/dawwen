@@ -290,7 +290,7 @@
     "T0.5-13": {
       "status": "done",
       "updated": "2026-12-24",
-      "note": "Web: SimpleOpfsVFS where OPFS exists (no COOP/COEP or CSP change needed), IndexedDB otherwise and for databases already there; navigator.storage.persist(); Safari 7-day warning on the home screen (rule checked 2026-12). Tabs share one database (E2E: a choice in one tab shows in the other with PowerSync stopped, Chromium, Firefox, WebKit). Desktop: no shared worker (WebKitGTK refuses its chunk imports on tauri://localhost) and ws:/wss: for {sync} in the desktop CSP; sync verified on Linux (apps/desktop/test/sync.integration.test.ts), database in the app's local data directory (docs/desktop.md). macOS, Windows and Safari runs are the owner's checklist in SPIKE-01."
+      "note": "Web: SimpleOpfsVFS where OPFS exists (no COOP/COEP or CSP change needed), IndexedDB otherwise and for databases already there; navigator.storage.persist(); Safari 7-day warning on the home screen (rule checked 2026-12). Tabs share one database (E2E: a choice in one tab shows in the other with PowerSync stopped, in Chromium, Firefox and Playwright's WebKit, all on the shared-worker path; real Safari's lock path is on the owner's checklist). Desktop: no shared worker (WebKitGTK refuses its chunk imports on tauri://localhost) and ws:/wss: for {sync} in the desktop CSP; sync verified on Linux (apps/desktop/test/sync.integration.test.ts), database in the app's local data directory (docs/desktop.md). macOS, Windows and Safari runs are the owner's checklist in SPIKE-01."
     },
     "T0.5-15": {
       "status": "done",
