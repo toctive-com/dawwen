@@ -30,6 +30,8 @@ export interface AuthStack {
   db: AuthDatabase;
   /** The key of the hashes and invites of `app`. */
   hashKey: Uint8Array;
+  /** Every route that Fastify registered for `app`, as `METHOD /path`, HEAD and OPTIONS left out. */
+  served: string[];
   /** Another app on the same database, clock, mailer and keys, such as with another sign-up mode. Closed with the stack. */
   appWith(options: Partial<AuthOptions>): Promise<NestFastifyApplication>;
   close(): Promise<void>;
@@ -68,8 +70,13 @@ export async function startAuthStack(
     ...options,
   };
   const others: NestFastifyApplication[] = [];
-  const start = async (extra: Partial<AuthOptions>) => {
+  const served: string[] = [];
+  const start = async (
+    extra: Partial<AuthOptions>,
+    onRoute?: (route: { method: string; url: string }) => void,
+  ) => {
     const app = await createApp({
+      ...(onRoute && { onRoute }),
       auth: { ...base, ...extra },
       // Its own pool for each app: an app closes its pools.
       database: createDatabase(appUrl, { max: 2, onError: () => undefined }),
@@ -80,7 +87,9 @@ export async function startAuthStack(
     await app.getHttpAdapter().getInstance().ready();
     return app;
   };
-  const app = await start({});
+  const app = await start({}, ({ method, url }) => {
+    if (method !== 'HEAD' && method !== 'OPTIONS') served.push(`${method} ${url}`);
+  });
   return {
     app,
     owner,
@@ -89,6 +98,7 @@ export async function startAuthStack(
     keys,
     db,
     hashKey,
+    served: served.sort(),
     async appWith(extra) {
       // Its own pool, so that closing it leaves the stack's database open.
       const other = await start({
