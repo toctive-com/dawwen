@@ -52,14 +52,29 @@ prints it in its terminal, with the 6-digit code and the link.
 
 ## End-to-end tests
 
-`pnpm --filter @dawwen/mobile e2e` signs in on the web app in Chromium, in Arabic and in English
-(`apps/mobile/e2e`). It starts its own API on port 8090, with a new database in Docker and mails in memory
-(`pnpm --filter @dawwen/api e2e:server`), and its own web export on port 8091, so a running `pnpm dev` does not matter. The
-tests read the code and the link from the mails through a third port, 8099, which also adds users and moves the clock of
-the API past its limits.
+`pnpm e2e` signs in on the web app in Chromium, Firefox and WebKit, each in Arabic and in English (`apps/mobile/e2e`).
+It runs against the stack of production on this computer, `infra/compose/compose.e2e.yml`: every service, from images
+built from the checkout, with the fake AI providers (`AI_FAKE=1`). An `edge` service in front stands in for the proxy of
+Coolify, with HTTPS on `https://localhost:8090` (API) and `https://localhost:8091` (web) and a certificate that only the
+tests accept. Its ports and the Compose project `dawwen-e2e` differ from those of `pnpm dev`, so both can run at once.
 
-It needs the browser of Playwright once: `pnpm --filter @dawwen/mobile exec playwright install --only-shell chromium`.
-A failed test leaves a trace in `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
+The tests add each owner with `admin:bootstrap` in the `api` container, read the code and the link from the mails that the
+API prints in its log, and restart `api` once per browser and language, because its sign-in limits count per address
+and are kept in memory.
+
+```sh
+pnpm --filter @dawwen/mobile exec playwright install chromium firefox webkit  # once; on Linux add --with-deps
+pnpm e2e                                  # builds the images (about 5 minutes the first time), runs every project
+pnpm e2e --project chromium-ar            # one engine in one language: <chromium|firefox|webkit>-<ar|en>
+E2E_BUILD=0 E2E_KEEP=1 pnpm e2e           # the images that are there; leave the stack running afterwards
+pnpm e2e:compose logs api                 # any `docker compose` command on that stack; `down --volumes` removes it
+```
+
+Without `E2E_KEEP=1` the run removes the stack and its data at the end. A failed test leaves a trace in
+`apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
+
+In CI, `ci.yml` builds the images once ("Images for the browser tests") and runs one job for each engine and language,
+each with a stack of its own. A failed job uploads the traces, the HTML report and the log of the stack.
 
 ## Database roles
 
