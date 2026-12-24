@@ -77,20 +77,44 @@ test(`[T0.5-13] two tabs share one database: a choice in one shows in the other 
   else await expect(notice).toHaveCount(0);
 });
 
-test(`[T0.5-13] the browser keeps the database in OPFS`, async ({ page, words, language }) => {
+test(`[T0.5-13] the database is in OPFS where the browser has it, otherwise in IndexedDB`, async ({
+  page,
+  words,
+  language,
+  browserName,
+}) => {
   const email = await newOwner(language);
   await signInByCode(page, words, email);
   await changeSettings(email, { theme: 'dark', locale: language });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // SimpleOpfsVFS keeps each database as a folder of two files below `powersync/`.
   const found = await page.evaluate(async () => {
-    const names: string[] = [];
-    const root = await navigator.storage.getDirectory();
-    for await (const name of (root as unknown as { keys: () => AsyncIterable<string> }).keys()) {
-      names.push(name);
-    }
+    const list = async (folder: FileSystemDirectoryHandle) => {
+      const names: string[] = [];
+      for await (const name of folder.keys()) names.push(name);
+      return names;
+    };
     const databases = (await indexedDB.databases()).map(({ name }) => name ?? '');
-    return { names, databases };
+    let root: FileSystemDirectoryHandle;
+    try {
+      root = await navigator.storage.getDirectory();
+    } catch {
+      return { hasOpfs: false, names: [], files: [], databases };
+    }
+    const folder = await root.getDirectoryHandle('powersync');
+    const names = await list(folder);
+    const first = names.find((name) => name.startsWith('dawwen-'));
+    const files = first ? await list(await folder.getDirectoryHandle(first)) : [];
+    return { hasOpfs: true, names, files, databases };
   });
-  expect(found.names.some((name) => /^dawwen-[\w-]+\.db$/.test(name))).toBe(true);
-  expect(found.databases.some((name) => name.startsWith('dawwen-'))).toBe(false);
+  const inIndexedDb = found.databases.some((name) => /^dawwen-[\w-]+\.db$/.test(name));
+  // Playwright's WebKit refuses OPFS; Safari has it (the owner's checklist of SPIKE-01).
+  if (browserName !== 'webkit') expect(found.hasOpfs).toBe(true);
+  if (found.hasOpfs) {
+    expect(found.names).toContainEqual(expect.stringMatching(/^dawwen-[\w-]+\.db$/));
+    expect(found.files.toSorted()).toEqual(['database', 'journal']);
+    expect(inIndexedDb).toBe(false);
+  } else {
+    expect(inIndexedDb).toBe(true);
+  }
 });
