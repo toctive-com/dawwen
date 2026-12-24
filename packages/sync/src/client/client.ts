@@ -9,7 +9,7 @@ import {
   type Session,
   type Touches,
 } from '@dawwen/core';
-import type { CommonPowerSyncDatabase } from '@powersync/common';
+import { type CommonPowerSyncDatabase, SyncStreamConnectionMethod } from '@powersync/common';
 import type { z } from 'zod';
 import { createAuthenticator, createUploader, type SyncApi } from './connector.js';
 import { createOutbox, createRejectedStore } from './outbox.js';
@@ -48,6 +48,11 @@ export interface SyncClientOptions {
   deviceId: string;
   /** This build (`buildIdSchema`), such as `web-3`. */
   buildId: string;
+  /**
+   * How the stream reaches PowerSync. `web-socket` where a reset HTTP/2 stream is never reported to the page (WebKit):
+   * there the device would not notice that PowerSync went away, and would never connect again. Default `http`.
+   */
+  transport?: 'http' | 'web-socket';
   clock?: () => Date;
   newId?: () => string;
 }
@@ -130,6 +135,10 @@ export class SyncClient {
     };
     await this.db.connect({
       powerSyncEndpoint: powerSyncUrl,
+      connectionMethod:
+        this.options.transport === 'web-socket'
+          ? SyncStreamConnectionMethod.WEB_SOCKET
+          : SyncStreamConnectionMethod.HTTP,
       authenticator: createAuthenticator(api, { clock: this.clock, onTooOld }),
       upload: createUploader({
         api,

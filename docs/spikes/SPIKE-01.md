@@ -68,7 +68,13 @@ one-off browser run of the same 50 000 workspaces against the E2E stack.
 | Each device gets only its tenant; `aud=api` and tokens of other keys refused | integration (F0.5-AC5, F0.4-AC10) | Pass |
 | `@dawwen/core` Repo and command contract on PowerSync's schema | `packages/sync/src/client/contract.test.ts` | Pass |
 | Client-table checklist of §3.4.2 (views, no upsert/unique/AFTER trigger, raw table + FTS5, local-only tables) | `packages/sync/src/client/views.test.ts` | Pass |
-| The web app: token, worker, SQLite, stream; a change of the account arrives, also after PowerSync was gone | `apps/mobile/e2e/sync.spec.ts`, Chromium and Firefox | Pass; WebKit runs in CI |
+| The web app: token, worker, SQLite, stream; a change of the account arrives, also after PowerSync was gone | `apps/mobile/e2e/sync.spec.ts`, Chromium, Firefox and WebKit | Pass, over a WebSocket (below) |
+
+**WebKit and the HTTP stream.** Over HTTP (PowerSync's default), WebKit never reported to the page that the HTTP/2
+stream was reset when PowerSync stopped: the page stayed on the dead stream, asked for no new token and never connected
+again, until a reload. Chromium and Firefox reconnected within seconds. Over a WebSocket, PowerSync's other transport,
+all three reconnect and catch up, so the web app streams over a WebSocket (`transport: 'web-socket'` of `SyncClient`).
+Safari and the desktop app on macOS are the same WebKit; check them on the owner's run.
 | SQLCipher on native | — | Not run: needs the phones |
 
 ## Desktop on Linux

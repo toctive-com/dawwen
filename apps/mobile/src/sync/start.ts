@@ -33,6 +33,9 @@ export const startSync: StartSync = ({ userId, tenantId, deviceId }, session) =>
     session: { tenantId, userId },
     deviceId,
     buildId,
+    // Over HTTP, WebKit (Safari, the desktop app) never learns that PowerSync reset the stream, for example in a restart,
+    // and stays on a dead stream until a reload. A WebSocket's close reaches every browser (SPIKE-01).
+    transport: 'web-socket',
   });
   return { client, api };
 };

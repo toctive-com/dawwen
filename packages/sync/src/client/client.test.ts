@@ -337,6 +337,29 @@ describe('id remap (§3.4 rule 11)', () => {
   });
 });
 
+describe('connect()', () => {
+  test.each([
+    [undefined, 'http'],
+    ['http', 'http'],
+    ['web-socket', 'web-socket'],
+  ] as const)('with the transport %s streams over %s', async (transport, method) => {
+    const connect = vi.spyOn(device.db, 'connect').mockResolvedValue(undefined);
+    const options = { db: device.db, api, powerSyncUrl: 'http://localhost:8180', session };
+    await new SyncClient({
+      ...options,
+      deviceId,
+      buildId: 'web-3',
+      ...(transport && { transport }),
+    }).connect();
+    expect(connect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        powerSyncEndpoint: 'http://localhost:8180',
+        connectionMethod: method,
+      }),
+    );
+  });
+});
+
 describe('the token for PowerSync', () => {
   test('is fetched once while it is valid, and again after PowerSync refused it', async () => {
     const token = vi.fn(api.token);

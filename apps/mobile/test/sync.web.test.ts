@@ -48,7 +48,7 @@ test('[SPIKE-01] the desktop app on tauri://localhost opens no database, because
   expect(PowerSyncDatabase).not.toHaveBeenCalled();
 });
 
-test('[T0.5-07] the client of a signed-in browser syncs as its user and device, with the build of the web', () => {
+test('[T0.5-07] the client of a signed-in browser syncs as its user and device, with the build of the web, over a WebSocket', () => {
   const who = { userId: USER, tenantId: 't', deviceId: 'd' };
   const started = startSync(who, {} as SessionManager);
   expect(started?.client).toBeInstanceOf(SyncClient);
@@ -58,6 +58,8 @@ test('[T0.5-07] the client of a signed-in browser syncs as its user and device, 
       session: { tenantId: 't', userId: USER },
       deviceId: 'd',
       buildId: 'web-0',
+      // WebKit never reports a reset HTTP/2 stream, so it would not connect again after PowerSync restarts (SPIKE-01).
+      transport: 'web-socket',
     }),
   );
 });
