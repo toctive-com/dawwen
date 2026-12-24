@@ -25,3 +25,4 @@ export {
   SETTINGS_GROUPS,
   type SettingsGroup,
 } from './settings/groups.js';
+export * from './media/spool.js';
