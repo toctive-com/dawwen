@@ -410,11 +410,12 @@
     "T0.8-05": {
       "status": "doing",
       "updated": "2026-12-24",
-      "note": "Built and tested: every F0.8 metric alert as Prometheus rules in infra/alerts/*.rules.yaml (29 rules, each with a runbook section in docs/ops/alerts.md, checked by promtool in CI), the security alert class (worker job alerts.security every minute over security_events with infra/alerts/security.yaml, dedupe per kind and device for 1 h, tables security_alerts and security_alert_cursors in migration 0015) and owner delivery: email through the Resend mailer with hourly limits and a summary email, one push per run behind the AlertPushes interface. Left: the push channel itself (F4.3; alerts record push unavailable until then); evaluating the metric rules and routing them to the owner needs the telemetry stack (T0.8-04, not deployed), and the backup and budget gauges they read come from T0.6-06 and T0.8-92; RESEND_API_KEY and ALERT_EMAIL are not yet passed to the worker in the Compose file (the api lacks RESEND_API_KEY there too)."
+      "note": "Built and tested: every F0.8 metric alert as Prometheus rules in infra/alerts/*.rules.yaml (29 rules, each with a runbook section in docs/ops/alerts.md, checked by promtool in CI), the security alert class (worker job alerts.security every minute over security_events with infra/alerts/security.yaml, dedupe per kind and device for 1 h, a cursor 2 min behind the clock so late-committing events are read, tables security_alerts, security_alert_cursors and the outbox security_alert_messages in migration 0015) and owner delivery: email through the Resend mailer with hourly limits and a summary email, one push per run behind the AlertPushes interface, written as pending and retried with the same idempotency key and backoff for 24 h. Left: the push channel itself (F4.3; alerts record push unavailable until then); evaluating the metric rules and routing them to the owner needs the telemetry stack (T0.8-04, not deployed), and the backup and budget gauges they read come from T0.6-06 and T0.8-92; RESEND_API_KEY and ALERT_EMAIL are not yet passed to the worker in the Compose file (the api lacks RESEND_API_KEY there too)."
     },
     "T0.8-12": {
-      "status": "done",
-      "updated": "2026-12-24"
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Written: docs/ops/observability.md (what each dashboard will show, the metric alerts with their producers and runbooks, the security alert class, GlitchTip projects and how to read a trace), docs/ops/alerts.md and docs/ops/security-alerts.md. Left: the dashboards themselves, which the row asks for, are only planned: they come with the telemetry stack (T0.8-04, not started), and the doc's dashboard section is to be checked against them then."
     },
     "T0.8-15": {
       "status": "doing",
