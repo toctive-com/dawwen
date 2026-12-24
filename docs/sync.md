@@ -62,7 +62,8 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
 | 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done. The gate on the sync token waits for `GET /v1/sync/token`; keeping and replaying on the device for T0.5-07; the banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
 
-The conflict matrix of all rules with two simulated devices is T0.5-09.
+The conflict matrix (T0.5-09) runs every rule with two devices of one user and a pipeline writer: see
+[Try it](#try-it). A rule that needs a table of a later milestone is a `todo` there that names the task bringing it.
 
 ## What reaches a device
 
@@ -112,6 +113,13 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
 - Run `pnpm command-schemas`. Its arguments are now a public interface ([rule 15](#the-rules)).
 - Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
   and `apply.integration.test.ts` shows how an upload is tested.
+- Give it an entry in `apps/api/src/security/testing/commands.ts`: arguments that the server applies, and either an
+  attack that names another tenant's rows wherever it takes an id, or `noIds` saying why it takes none. The command
+  fuzz (`apps/api/src/security/command-fuzz.integration.test.ts`) fails until the entry is there, then sends the command
+  with malformed arguments, foreign ids, every server-owned column, oversized and deeply nested payloads and replayed
+  ids.
+- If it creates, changes or deletes rows that devices hold, add its case to the conflict matrix
+  (`apps/api/src/sync/conflict-matrix.integration.test.ts`) and turn the matching `todo` into a test.
 
 Online-only commands (`stepUp`, erasure, export, credentials, everything the pipeline and the agent do) are never
 `clientCallable`; they run through the API or the worker.
@@ -141,8 +149,9 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
   command, and keeping and replaying refused commands. Today `@dawwen/sync/client` has only the table definitions.
 - **`GET /v1/sync/token`** with `aud=powersync` and the build gate: until it exists, no device can open a stream. The
   key side works: the API serves its keys at `/.well-known/jwks.json` and PowerSync reads them.
-- **The status indicator and the "update required" banner** (T0.5-10), the conflict matrix (T0.5-09) and the sync
-  counters (T0.5-14).
+- **The status indicator and the "update required" banner** (T0.5-10) and the sync counters (T0.5-14). The conflict
+  matrix runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence through
+  PowerSync within 10 s) waits for T0.5-07.
 - `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
 
 ## Try it
@@ -153,5 +162,7 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 | Test | Shows |
 | --- | --- |
 | `packages/sync/src/server/apply.integration.test.ts` | The executor: savepoints, replay, remap, cascade |
+| `apps/api/src/sync/conflict-matrix.integration.test.ts` | Rules 1–14 with two devices and a pipeline writer through `POST /v1/sync/upload`: server rows, outcomes, and what the streams of the registry send each device |
+| `apps/api/src/security/command-fuzz.integration.test.ts` | Every `clientCallable` command attacked by another tenant; commands that are not `clientCallable` refused |
 | `packages/db/src/database.integration.test.ts` | The publication: `powersync_repl` reads every tenant in the tables for devices, and no other table |
 | `tools/scripts/powersync.integration.test.ts` | The service of `infra/compose`: a stream per tenant through the JWKS, `aud=api` refused, `compact` |

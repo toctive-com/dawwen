@@ -116,7 +116,8 @@ The row-level security suite then covers the table by itself (see [Security test
 
 ## Security test suites
 
-Three suites prove tenant isolation and the rules of sign-in (T0.4-11). They run in CI's integration job with the
+Three suites prove tenant isolation and the rules of sign-in (T0.4-11), and a fourth the commands that devices upload
+(T0.5-09). They run in CI's integration job with the
 other `*.integration.test.ts` files, each on its own throwaway Postgres (about 10 seconds each).
 
 | Suite | File | What it proves |
@@ -124,6 +125,7 @@ other `*.integration.test.ts` files, each on its own throwaway Postgres (about 1
 | Row-level security | `packages/db/src/rls.integration.test.ts` | For every table and every runtime role: tenant A cannot read, change, delete, add or move rows of tenant B; sign-in lookups find only the row of their key; each routing lookup (`resolve_*`) maps a key to its own tenant only. |
 | Cross-tenant routes | `apps/api/src/security/route-fuzz.integration.test.ts` | Every route, attacked by tenant B with tenant A's ids: nothing of A leaks or changes. Session routes refuse a PowerSync token, forged tokens and mixed claims; the probe credential works only on `@AllowProbe()` routes; `@StepUp` routes need a fresh proof, and Level 2 never takes an email code. |
 | Sign-in abuse | `apps/api/src/security/auth-abuse.integration.test.ts` | What the suites next to the code in `apps/api/src/auth` do not cover yet, and a `todo` for every case that waits for another task. |
+| Uploaded commands | `apps/api/src/security/command-fuzz.integration.test.ts` | Every `clientCallable` command of the registry, sent by tenant B with malformed arguments, tenant A's ids, server-owned columns, oversized and deeply nested payloads and replayed ids: nothing of A changes or leaks, and a bad command is refused alone. A new command needs an entry in `testing/commands.ts` ([sync](sync.md#add-a-command-that-runs-offline)). |
 
 The suites next to the code cover the rest of T0.4-11: code limits, the 24-hour code lock and the nonce
 (`magic-link.integration.test.ts`), refresh reuse without a wipe (`sessions.integration.test.ts`), the bare GET of a link

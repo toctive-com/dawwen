@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // For integration tests of the API: a migrated database with two tenants, and the API on top of it. Needs Docker.
 import { randomBytes } from 'node:crypto';
-import { deterministicId, type OldestBuilds } from '@dawwen/core';
+import { type AnyCommand, deterministicId, type OldestBuilds } from '@dawwen/core';
 import { type AuthDatabase, createAuthDatabase, createDatabase, migrate, schema } from '@dawwen/db';
 import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
 import { FakeClock, testId } from '@dawwen/testing';
@@ -41,11 +41,13 @@ export interface StackApp {
   /** Routes that only tests have, such as one behind `@StepUp`. */
   testControllers?: Type[];
   oldestBuilds?: OldestBuilds;
+  /** The commands that uploads may run, such as test commands beside those of the product. */
+  commands?: readonly AnyCommand[];
 }
 
 export async function startAuthStack(
   options: Partial<AuthOptions> = {},
-  { testControllers = [], oldestBuilds = {} }: StackApp = {},
+  { testControllers = [], oldestBuilds = {}, commands }: StackApp = {},
 ): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
@@ -81,6 +83,7 @@ export async function startAuthStack(
       // Its own pool for each app: an app closes its pools.
       database: createDatabase(appUrl, { max: 2, onError: () => undefined }),
       oldestBuilds,
+      commands,
       testControllers,
     });
     await app.init();
