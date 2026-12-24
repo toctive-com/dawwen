@@ -213,8 +213,9 @@ test('the web view reaches only the entries of the app in the keychain of the sy
   }
 });
 
-// Last: everything the tests above made the app do. Sync does not start here yet: WebKit refuses PowerSync's worker on
-// `tauri://localhost` (SPIKE-01), so the worker, its WebAssembly and the stream join this check with T0.5-13.
+// Last: everything the tests above made the app do. They run before sign-in, so PowerSync's worker, its WebAssembly and
+// its WebSocket do not run here. The desktop test with sync running comes with T0.5-13: opt-in (`DESKTOP_E2E_SYNC=1`),
+// not in CI, and it asserts that the app recorded no violation either.
 test('[F0.7-AC13] the app ran without a violation of the security policy', async () => {
   expect(await cspReports()).toEqual([]);
 });
