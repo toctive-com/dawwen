@@ -1,47 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Sign-in on the web with the emailed code and link (F0.4), in each language and browser engine of
 // playwright.config.ts. The API prints its mails in its log, where stack.ts reads them.
-import type { Browser, Page } from '@playwright/test';
+import type { Browser } from '@playwright/test';
+import { askForMail, newOwner, nthMail } from './account';
 import { expect, test } from './fixtures';
-import type { Language, Words } from './languages';
-import { API, WEB } from './ports';
-import { addOwner, mailsTo } from './stack';
-
-let users = 0;
-
-/** A new owner, in a tenant of its own, for each test. */
-async function newOwner(language: Language): Promise<string> {
-  users += 1;
-  const email = `owner-${String(users)}-${String(Date.now())}@example.com`;
-  await addOwner(email, language);
-  return email;
-}
-
-/** The code and the link of the `nth` mail to `email`, once it has arrived. */
-async function nthMail(email: string, nth = 1): Promise<{ code: string; link: string }> {
-  let text = '';
-  await expect
-    .poll(async () => {
-      const mails = await mailsTo(email);
-      text = mails[nth - 1]?.text ?? '';
-      return mails.length;
-    })
-    .toBeGreaterThanOrEqual(nth);
-  const code = /\b(\d{6})\b/.exec(text)?.[1];
-  const link = new RegExp(`(${WEB}/auth/verify#t=[\\w-]{43})`).exec(text)?.[1];
-  if (!code || !link) throw new Error('The mail has no code or link');
-  return { code, link };
-}
-
-async function askForMail(page: Page, words: Words, email: string) {
-  await page.goto('/');
-  await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole('heading', { name: words.title })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
-  await page.getByLabel(words.email).fill(email);
-  await page.getByRole('button', { name: words.send }).click();
-  await expect(page.getByLabel(words.code)).toBeVisible();
-}
+import { API } from './ports';
 
 const inBrowser = async (browser: Browser, locale: string) => {
   const context = await browser.newContext({ locale });
