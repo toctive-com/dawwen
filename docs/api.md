@@ -224,6 +224,18 @@ Paths, bodies and answers are typed. `answerOf()` returns the data or throws a `
 `status`; behind the sign-in page of a public network there is one. A request that the app stops with its signal throws an
 error with the name `AbortError`. A route without an answer returns status 204.
 
+## Device language
+
+`PATCH /v1/devices/current` with `{ "locale": "ar" | "en" }` sets `devices.locale` of the signed-in device and answers
+`204`. The server writes mails and pushes to that device in this language; it overrides `user_settings.locale`, the
+default that every device of the user follows ([E0](plan/features/E0-foundations.md) T0.3-04). The app calls it when the
+user changes the language, next to the synced `settings.update`.
+
+- It needs an access token. The device is the one of the token; the body names no id, so a device can change no other.
+- It runs the command `devices.setLocale` (`packages/core/src/settings/device-locale.ts`, not for uploads) and writes its
+  history like every change. The same language again changes nothing.
+- An unknown language or any other field is `400`.
+
 ## Sync token
 
 `GET /v1/sync/token` gives a device the token that opens its PowerSync stream ([02-architecture](plan/02-architecture.md)

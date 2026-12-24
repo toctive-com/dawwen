@@ -189,6 +189,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/devices/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change what the server keeps about the signed-in device
+         * @description The language that the server uses for what it sends to this device. The app also writes `user_settings.locale`, which the other devices follow.
+         */
+        patch: operations["updateCurrentDevice"];
+        trace?: never;
+    };
     "/v1/sync/token": {
         parameters: {
             query?: never;
@@ -233,6 +253,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DeviceChange: {
+            /**
+             * @description The language of the app on this device
+             * @enum {string}
+             */
+            locale: "ar" | "en";
+        };
         DeviceInput: {
             app_version?: string;
             /** @enum {string} */
@@ -691,6 +718,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepUpProof_Output"];
                 };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateCurrentDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceChange"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Refused or failed */
             default: {

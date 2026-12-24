@@ -461,6 +461,42 @@
           "sync"
         ]
       }
+    },
+    "/v1/devices/current": {
+      "patch": {
+        "description": "The language that the server uses for what it sends to this device. The app also writes `user_settings.locale`, which the other devices follow.",
+        "operationId": "updateCurrentDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change what the server keeps about the signed-in device",
+        "tags": [
+          "devices"
+        ]
+      }
     }
   },
   "info": {
@@ -1023,6 +1059,23 @@
         },
         "required": [
           "outcomes"
+        ],
+        "additionalProperties": false
+      },
+      "DeviceChange": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "description": "The language of the app on this device"
+          }
+        },
+        "required": [
+          "locale"
         ],
         "additionalProperties": false
       },
