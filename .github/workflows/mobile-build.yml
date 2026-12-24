@@ -59,16 +59,39 @@ jobs:
       - run: pnpm exec turbo run build --filter='@dawwen/mobile^...'
       - working-directory: apps/mobile
         run: pnpm exec expo prebuild --platform android --no-install
-      # Downloads Gradle and its plugins. Their server sometimes does not answer, and then the build would fail.
+      # Gradle and its plugins. Some plugins (foojay-resolver-convention, spotless) are only on
+      # plugins.gradle.org, which has no mirror and sometimes does not answer for minutes. With these
+      # two folders kept, `gradlew help` works offline (about 500 MB), so the server is only asked
+      # when the versions change.
+      - name: Restore Gradle downloads
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      # Downloads what is missing, waiting out the plugin server for about seven minutes.
       - name: Prepare Gradle
         working-directory: apps/mobile/android
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          for wait in 20 60; do
+          for wait in 30 120 300; do
             if ./gradlew --no-daemon --console=plain --quiet help; then exit 0; fi
             sleep "$wait"
           done
           ./gradlew --no-daemon --console=plain --quiet help
+      # Before the build, so the cache holds only what `help` needs. Both variants need the same
+      # files; the second one to finish is told the key is taken, which is not an error.
+      - name: Keep Gradle downloads
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: Build
         working-directory: apps/mobile/android
         env:
