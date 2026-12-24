@@ -73,6 +73,30 @@ A client that leaves before the answer is logged with status 499.
 - Devices are a histogram of their reports and not a gauge, because one device would overwrite another.
 - A label has few values. Ids belong in logs and spans. The list is `LABELS` in `src/metrics.ts`.
 
+## Dashboards that read Postgres
+
+Month-scale numbers (AI cost, queues) come from Postgres, not from Prometheus ([06-quality](plan/06-quality.md) §8.1).
+Grafana signs in as `dawwen_reporting`, which may read only the views of the schema `reporting` and gets
+`permission denied` on every table. The views add up rows of every tenant and return ids, enums and numbers, never
+text that a user wrote. They belong to `dawwen_reporting_owner`, which nobody signs in as and which bypasses row-level
+security; they are `security_barrier`.
+
+| View | One row per | Columns |
+| --- | --- | --- |
+| `reporting.ai_usage_daily` | tenant, Cairo day, task and model | `synthetic`, `calls`, `failed`, `cancelled`, `fallbacks`, `hedged`, the tokens, `audio_seconds`, `cost_usd` and `cost_unknown`, `latency_p50_ms`, `latency_p95_ms` |
+| `reporting.queue_stats` | pg-boss queue | the counts that pg-boss keeps (`queued_count`, `active_count`, `failed_count`, …), `ready_oldest_seconds`, `paused`, `counted_at` |
+
+`pipeline_stage_stats` follows with the stage history of captures, and `ai_budgets_current` with the table
+`ai_budgets` (T0.8-92). The connection of the data source counts 2 in the budget of 02 §8.1.1 (T0.8-04).
+
+**Add a view.** Write its query in `REPORTING_VIEWS` of `packages/db/src/reporting.ts`, give `dawwen_reporting_owner`
+`SELECT` on the tables it reads (`TABLE_ACCESS` in `access.ts`, or the grants in `createReports()` outside `public`), and
+add its text columns to the list in `reporting.integration.test.ts`: only names that the code gives may be text.
+`pnpm db:migrate` makes it; `pnpm db:lint` fails on a view that is not in the list, not `security_barrier`, owned by
+another role or readable by more than `dawwen_reporting`, and on any right of `dawwen_reporting` outside the schema.
+The views are not in a migration on purpose: a view stops Drizzle and pg-boss from changing the columns it reads, so
+`migrate()` removes them before the migrations and makes them again afterwards.
+
 ## Settings
 
 | Variable        | Meaning                                                                     |

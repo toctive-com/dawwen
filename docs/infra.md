@@ -30,7 +30,8 @@ nothing that depends on it is fixed in the repository.
 | `api` | `dawwen-api` | `api.` → 8080 | Starts after `migrate` succeeded |
 | `worker` | `dawwen-worker` | none | Starts after `migrate` succeeded |
 | `web` | `dawwen-web` | the host itself → 8080 | |
-| `powersync` | `journeyapps/powersync-service:1.31.1` | `sync.` → 8080 | Starts after `migrate` succeeded |
+| `powersync` | `journeyapps/powersync-service:1.31.1` | `sync.` → 8080 | Starts after `migrate` succeeded ([below](#powersync)) |
+| `powersync-compact` | the same | none | Runs PowerSync's `compact` every night at 04:30 Africa/Cairo ([below](#powersync)) |
 | `objectstore` | `dxflrs/garage:v2.6.0` | `s3.` → 3900 | Data in `$DAWWEN_DATA_ROOT/objects`. SPIKE-07 confirms the choice (T0.6-05) |
 | `egress-proxy` | `ubuntu/squid:7.2-26.04_stable` | none | The only way out for `api` and `worker` ([below](#egress)) |
 | `whatsapp-bridge` | `dawwen-whatsapp-bridge` | none | Profile `bridge`, off by default. The image does not exist yet (T9.3-01) |
@@ -52,7 +53,7 @@ privileged, uses a namespace of the host or mounts the Docker socket.
 |---|---|---|
 | `postgres` | 999 (`postgres` of the image) | its data and spool directories, `/var/run/postgresql` |
 | `migrate`, `api`, `worker`, `web`, `whatsapp-bridge` | 65532 (`nonroot` of distroless) | `/tmp` |
-| `powersync` | 901 (of the image) | `/tmp` |
+| `powersync`, `powersync-compact` | 901 (of the image) | `/tmp` |
 | `objectstore` | 1000 | its data directories, and its root (exemption) |
 | `egress-proxy` | 584792 (of the image) | `/tmp` |
 
@@ -72,7 +73,7 @@ checks, and names the service:
 - the connection budget of 02 §8.1.1: the `DB_POOL_*` variables and the label `dawwen.db-connections` of all
   services, times their replicas, at most `max_connections` − 9 (read from the `-c` of the Postgres command or its
   config file in `infra/postgres/image`). A service with a `postgres://` URL must declare one or the other. The label
-  holds what no pool variable covers: PowerSync's 16, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
+  holds what no pool variable covers: PowerSync's 16, the 5 of its `compact`, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
   (19), which move to `DB_POOL_*` once the apps read their sizes from it. A second `worker` replica fails the check;
 - the egress layout below: only `egress-proxy` on a network with a route out, no `network_mode` other than `none`;
   a `sandbox` (T0.6-18) has `network_mode: none` and no secret;
@@ -100,6 +101,41 @@ also on `egress`, which has a route out. A test starts the proxy and checks it f
 Coolify they do not:** Coolify adds every service to a network of its own that reaches the internet (SPIKE-15). There
 the firewall of the host closes the way around the proxy; the owner sets it up with `infra/host/` as
 [docs/ops/host.md](ops/host.md) describes. `pnpm compose:lint` checks only the layout that Compose declares.
+
+## PowerSync
+
+`infra/powersync/service.yaml` holds the settings of the service and `sync.yaml` its streams, which `pnpm sync:config`
+generates from `packages/db/src/registry.ts` (02 §3.3, [sync.md](sync.md)). Both arrive in base64 ([variables](#variables)).
+
+| What | Where it comes from |
+|---|---|
+| The replication role `powersync_repl` (`REPLICATION`, no `BYPASSRLS`) and the database `powersync_storage` with its owner | `infra/postgres/image` ([below](#postgres)) |
+| The publication `powersync`, and for each synced table the policy that lets `powersync_repl` read it | Every run of `migrate` (`packages/db/src/replication.ts`); `pnpm db:lint` compares them with the registry |
+| The public keys of device tokens | `PS_JWKS_URI`: `http://api:8080/.well-known/jwks.json` inside the stack, `http://host.docker.internal:8080/…` in development, where the API runs on the computer. Only `aud=powersync` is accepted; the API's own tokens (`aud=api`) get 401 |
+| Usage reports to the vendor | Off (`telemetry.disable_telemetry_sharing`); the log says `Anonymous telemetry is currently: disabled` |
+| Pools | Source 2, storage 5, `max_data_fetch_concurrency` 5 (SPIKE-02). The service opens more than its pools, up to 5 and 11, which the label `dawwen.db-connections: 16` counts in the budget |
+
+Only `/sync/stream`, `/sync/checkpoint-request` and `/write-checkpoint2.json` belong on `sync.`; the admin API
+(`/api/*`, token `POWERSYNC_ADMIN_TOKEN`) and the probes (`/probes/*`) share the port and are closed at the proxy
+(T0.6-03). The token comes from `GET /v1/sync/token` of the API, which does not exist yet (T0.5-06, T0.5-07); until then
+nothing on a device can open a stream.
+
+**`compact`.** PowerSync keeps the old text of a changed or deleted row in its storage until `compact` runs (SPIKE-02,
+02 §9.4.1). `powersync-compact` runs it every night at 04:30 Africa/Cairo, after `sync.window_sweep` (03:30) and the
+retention jobs, in its own container (512 MB; 160 MB in staging, where starting it alone takes about 120 MB), so a
+large compaction cannot take memory from `powersync`. A shell waits and reads the clock of Cairo at least every hour,
+so a change of daylight saving time still runs it at 04:30. It gets the storage only: the replication role and the
+admin token are placeholders there. Each run writes one log line `powersync.compact` with `code` and `duration_s`; a
+failed run waits for the next night. To run it now:
+
+```sh
+docker compose exec powersync-compact \
+  node service/lib/entry.js --rust-addon rust/open_edition_js_entrypoint.node compact
+```
+
+`tools/scripts/powersync.integration.test.ts` starts `postgres`, `powersync` and `powersync-compact` with these files and
+checks a sync per tenant, the refused audience, the usage reports, the connections of both services against their
+labels, `compact` with the memory of staging, and the time the scheduler counts to 04:30.
 
 ## Variables
 
@@ -148,7 +184,9 @@ change in the directory, the unit test `postgres-image` prints the new tag for `
 **Roles and passwords.** When the data directory is created, `dawwen-roles` makes the roles of 02 §9.2 and sets the
 password of each role whose variable the container has: `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_OPS_PASSWORD`,
 `POWERSYNC_DB_PASSWORD`, `POWERSYNC_STORAGE_DB_PASSWORD`. `dawwen_auth` and `dawwen_reporting` get theirs when a service
-uses them; until then they cannot sign in. After a new password in Coolify, or a change to `roles.sql`, redeploy and run
+uses them; until then they cannot sign in. `dawwen_owner` may become `dawwen_reporting_owner`, without its rights, so
+that `migrate` can make the views of dashboards as their owner ([observability](observability.md#dashboards-that-read-postgres));
+no other role is a member of another. After a new password in Coolify, or a change to `roles.sql`, redeploy and run
 it again; it changes nothing else:
 
 ```sh

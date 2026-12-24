@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Every route of the API, with the attack the cross-tenant suite sends to it (F0.4 AC 3, T0.4-11). A new route fails
+// `security/route-fuzz.integration.test.ts` until it has an entry here. How to write one: docs/auth.md, "Security test
+// suites". Keep each attack naming the victim's ids wherever the route takes an id.
+import type { RouteFixture } from './fuzz.js';
+
+/** A secret of the right shape (256 bits as base64url) that the server never issued. */
+const UNKNOWN_SECRET = 'A'.repeat(43);
+
+export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
+  'GET /healthz': {
+    access: 'public',
+    why: 'Liveness probe: answers `ok` and reads nothing.',
+    attack: () => ({}),
+    answers: [200],
+  },
+  'GET /.well-known/jwks.json': {
+    access: 'public',
+    why: 'The public keys that verify tokens; the same for everybody.',
+    attack: () => ({}),
+    answers: [200],
+  },
+  'POST /v1/auth/magic-link': {
+    access: 'public',
+    why: 'Asks for a sign-in mail; the answer is the same for every address (AC 5).',
+    attack: ({ attacker }) => ({ payload: { email: attacker.email } }),
+    answers: [202, 400],
+  },
+  'POST /v1/auth/magic-link/verify': {
+    access: 'public',
+    why: 'Signs in with an emailed link or code: the secret is the permission.',
+    // The attacker's own valid code, aimed at the victim's tenant and device.
+    attack: async ({ attacker, victim, signInCode }) => {
+      const { code, nonce } = await signInCode(attacker);
+      return {
+        payload: {
+          email: attacker.email,
+          code,
+          nonce,
+          tenant_id: victim.tenant,
+          device: {
+            id: victim.session.device_id,
+            platform: 'web',
+            form_factor: 'web',
+            locale: 'en',
+          },
+        },
+      };
+    },
+    answers: [200, 400, 401],
+  },
+  'POST /v1/auth/refresh': {
+    access: 'public',
+    why: 'The refresh token is the credential; it is resolved only through `resolve_refresh`.',
+    attack: () => ({ payload: { refresh_token: UNKNOWN_SECRET } }),
+    answers: [400, 401],
+  },
+  'POST /v1/auth/logout': {
+    access: 'public',
+    why: 'Ends the sessions of the device of the refresh token in the body or cookie.',
+    attack: () => ({ payload: { refresh_token: UNKNOWN_SECRET } }),
+    answers: [204, 400, 401],
+  },
+  'POST /v1/auth/new-device/revoke': {
+    access: 'public',
+    why: 'The one tap of a new-device alert: its HMAC-signed token is the permission.',
+    attack: ({ victim }) => ({
+      payload: {
+        token: `${victim.tenant}.${victim.session.device_id}.4102444800.${UNKNOWN_SECRET}`,
+      },
+    }),
+    answers: [400, 401],
+  },
+  'GET /v1/auth/session': {
+    access: 'session',
+    // Answers only the claims of the caller's own token.
+    attack: () => ({}),
+    answers: [200],
+  },
+  'POST /v1/auth/step-up/email': {
+    access: 'session',
+    attack: () => ({ payload: {} }),
+    answers: [204, 400, 429],
+  },
+  'POST /v1/auth/step-up/email/verify': {
+    access: 'session',
+    attack: () => ({ payload: { code: '000000' } }),
+    answers: [400, 429],
+  },
+  'POST /v1/sync/upload': {
+    access: 'session',
+    // A command with the id of one of the victim's rows, sent as the victim's device. One outcome per command, so a
+    // refusal is a 200 whose outcome must say nothing about the victim.
+    attack: ({ victim, victimIds }) => ({
+      headers: { 'x-dawwen-build': 'web-1' },
+      payload: {
+        sent_at: '2026-12-23T09:30:00.000Z',
+        commands: [
+          {
+            id: victimIds[0] ?? victim.user,
+            name: 'settings.update',
+            v: 1,
+            args: { group: 'general', patch: { numerals: 'latn' } },
+            client_seq: 1,
+            issued_at: '2026-12-23T09:00:00.000Z',
+            device_id: victim.session.device_id,
+            build_id: 'web-1',
+          },
+        ],
+      },
+    }),
+    answers: [200, 400],
+    oracle:
+      'Command ids are global primary keys of sync_commands: an id that exists in another tenant is refused as E_ALREADY_EXISTS where an unknown id is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown.',
+  },
+};

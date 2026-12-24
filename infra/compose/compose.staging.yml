@@ -3,8 +3,8 @@
 # and one CPU for the services that run all the time, and the kernel's first choice when memory runs out (+800).
 # `pnpm coolify:render dawwen-staging` merges both files into the one Compose file Coolify receives.
 #
-# Room left under the cap: about 110 MB, for `sandbox` and `sandbox-long` (T0.6-18); T0.6-09 measures it.
-# `migrate` is not counted: it exits before `api` and `worker` start.
+# Room left under the cap: about 16 MB, too little for `sandbox` and `sandbox-long` (T0.6-18), which must take theirs from
+# the others; T0.6-09 measures it. `migrate` is not counted: it exits before `api` and `worker` start.
 services:
   postgres:
     command: postgres -c config_file=/etc/postgresql/dawwen/small.conf
@@ -26,10 +26,11 @@ services:
     cpus: 0.2
     cpu_shares: 256
     oom_score_adj: 800
+  # 64 MB and 0.05 CPU went to `powersync-compact` (T0.5-05); T0.6-09 measures whether that holds.
   worker:
-    mem_limit: 256m
-    mem_reservation: 128m
-    cpus: 0.15
+    mem_limit: 192m
+    mem_reservation: 96m
+    cpus: 0.1
     cpu_shares: 256
     oom_score_adj: 800
   web:
@@ -42,6 +43,13 @@ services:
     mem_limit: 192m
     mem_reservation: 96m
     cpus: 0.15
+    cpu_shares: 256
+    oom_score_adj: 800
+  # Starting `compact` alone takes about 120 MB (T0.5-05); staging holds little data. It runs at night.
+  powersync-compact:
+    mem_limit: 160m
+    mem_reservation: 16m
+    cpus: 0.05
     cpu_shares: 256
     oom_score_adj: 800
   objectstore:

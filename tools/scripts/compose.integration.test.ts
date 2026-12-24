@@ -103,6 +103,7 @@ test('the production, staging and development files are valid Compose', () => {
       'objectstore',
       'postgres',
       'powersync',
+      'powersync-compact',
       'web',
       'whatsapp-bridge',
       'worker',
@@ -179,7 +180,7 @@ describe.each([
     expect(services.migrate?.depends_on?.postgres?.condition).toBe('service_healthy');
     expect(services.migrate?.image).toBe(services.api?.image);
     expect(services.migrate?.command).toEqual(['dist/migrate.js']);
-    for (const name of ['api', 'worker', 'powersync']) {
+    for (const name of ['api', 'worker', 'powersync', 'powersync-compact']) {
       expect(services[name]?.depends_on?.migrate?.condition, name).toBe(
         'service_completed_successfully',
       );
@@ -201,6 +202,20 @@ describe.each([
       expect(services[name]?.healthcheck?.test, name).toBeDefined();
       expect(services[name]?.healthcheck?.disable, name).not.toBe(true);
     }
+  });
+
+  test('the nightly compact runs the image of powersync, with the storage only', () => {
+    const [service, compact] = [services.powersync, services['powersync-compact']];
+    expect(compact?.image).toBe(service?.image);
+    // The same settings, so the same storage and streams.
+    for (const key of ['POWERSYNC_CONFIG_B64', 'POWERSYNC_SYNC_CONFIG_B64', 'PS_STORAGE_URI']) {
+      expect(compact?.environment?.[key], key).toBe(service?.environment?.[key]);
+    }
+    // Neither the replication role nor the admin token.
+    const given = JSON.stringify(compact?.environment);
+    expect(given).not.toContain('powersync_repl');
+    expect(given).not.toContain(service?.environment?.PS_ADMIN_TOKEN ?? 'no token');
+    expect(compact?.healthcheck).toBeUndefined();
   });
 
   test('the WhatsApp bridge stays off unless its profile is chosen', () => {
@@ -232,6 +247,7 @@ test('production has the limits, weights and OOM scores of 02-architecture §8.1
   const table = {
     postgres: [2560, 2048, 2048, -500],
     powersync: [512, 410, 1536, -200],
+    'powersync-compact': [512, 256, 256, 300],
     api: [512, 410, 1536, -200],
     worker: [768, 384, 512, 300],
     web: [64, 32, 256, 0],
