@@ -42,11 +42,11 @@ export const IDLE_SYNC_STATE: SyncState = Object.freeze({
 });
 
 /**
- * Commands that only an update of the app can send: the kept ones, and, while the server refuses this build, everything in
- * the queue ("N تعديلات مستنية تحديث", §3.4 rule 15).
+ * Commands that only an update of the app can send ("N تعديلات مستنية تحديث", §3.4 rule 15). A `426` moves the queue into
+ * `local_rejected_commands` as it is refused (F0.5 AC 12), so these are the kept ones; what still waits in the queue has
+ * not been refused yet.
  */
-export const waitingForUpdate = (state: SyncState): number =>
-  state.kept + (state.updateRequired ? state.pending : 0);
+export const waitingForUpdate = (state: SyncState): number => state.kept;
 
 export type SyncIndicator = 'synced' | 'syncing' | 'offline' | 'error';
 
@@ -67,12 +67,13 @@ export function syncIndicator(state: SyncState): SyncIndicator {
 }
 
 /**
- * Whether the device raises `sync_rejected` (§3.4 rules 4 and 15) between two states: when the server kept a command
- * back, or when commands begin to wait for an update. Not for what was kept before this start (`previous` is the idle
- * state then), and not for ordinary refusals, whose change the screen undoes in front of the user.
+ * Whether the device raises `sync_rejected` (§3.4 rules 4 and 15) between two states: when commands begin to wait for an
+ * update, refused by the server one by one or as a batch of a refused build. Once while the server refuses this build:
+ * the banner already says why every further change waits. Not for what was kept before this start (`previous` is the
+ * idle state then), and not for ordinary refusals, whose change the screen undoes in front of the user.
  */
 export function isRejectedNoticeDue(previous: SyncState, next: SyncState): boolean {
   if (previous === IDLE_SYNC_STATE) return false;
-  if (next.kept > previous.kept) return true;
-  return waitingForUpdate(previous) === 0 && waitingForUpdate(next) > 0;
+  if (waitingForUpdate(next) <= waitingForUpdate(previous)) return false;
+  return !(previous.updateRequired && waitingForUpdate(previous) > 0);
 }
