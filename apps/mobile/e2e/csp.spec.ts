@@ -114,15 +114,24 @@ test(`[F0.7-AC13] a violation inside a worker, which no page hears, still fails 
   );
   expect(heardByPage).toBe(false);
 
+  // Whether a console line names `origin`: the URLs in it are parsed and compared by origin, never by substring.
+  const names = (text: string, origin: string) =>
+    (text.match(/https?:\/\/[^\s'"`)]+/g) ?? []).some((found) => {
+      try {
+        return new URL(found).origin === origin;
+      } catch {
+        return false;
+      }
+    });
   const reported = async () =>
     (await readCspReports()).map(({ blocked }) => blocked.replace(/\/$/, ''));
   if (browserName === 'webkit') {
-    await expect.poll(() => logged.some((text) => text.includes(dedicated))).toBe(true);
+    await expect.poll(() => logged.some((text) => names(text, dedicated))).toBe(true);
     // Nothing of the shared worker reaches the guard: if this starts to fail, WebKit reports it now, and the comment
     // above, the docs and the note of T0.7-28 should say so.
     await page.waitForTimeout(2_000);
     expect(await reported()).toEqual([]);
-    expect(logged.filter((text) => text.includes(shared))).toEqual([]);
+    expect(logged.filter((text) => names(text, shared))).toEqual([]);
   } else {
     await expect
       .poll(reported, { timeout: 10_000 })
