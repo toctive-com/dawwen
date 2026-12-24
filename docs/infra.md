@@ -72,7 +72,7 @@ checks, and names the service:
 - the connection budget of 02 §8.1.1: the `DB_POOL_*` variables and the label `dawwen.db-connections` of all
   services, times their replicas, at most `max_connections` − 9 (read from the `-c` of the Postgres command or its
   config file in `infra/postgres/image`). A service with a `postgres://` URL must declare one or the other. The label
-  holds what no pool variable covers: PowerSync's 16, the 4 of its `compact`, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
+  holds what no pool variable covers: PowerSync's 16, the 5 of its `compact`, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
   (19), which move to `DB_POOL_*` once the apps read their sizes from it. A second `worker` replica fails the check;
 - the egress layout below: only `egress-proxy` on a network with a route out, no `network_mode` other than `none`;
   a `sandbox` (T0.6-18) has `network_mode: none` and no secret;
@@ -121,9 +121,11 @@ nothing on a device can open a stream.
 
 **`compact`.** PowerSync keeps the old text of a changed or deleted row in its storage until `compact` runs (SPIKE-02,
 02 §9.4.1). `powersync-compact` runs it every night at 04:30 Africa/Cairo, after `sync.window_sweep` (03:30) and the
-retention jobs, in its own container with 512 MB, so a large compaction cannot take memory from `powersync`. It gets
-the storage only: the replication role and the admin token are placeholders there. Each run writes one log line
-`powersync.compact` with `code` and `duration_ms`; a failed run waits for the next night. To run it now:
+retention jobs, in its own container (512 MB; 160 MB in staging, where starting it alone takes about 120 MB), so a
+large compaction cannot take memory from `powersync`. A shell waits and reads the clock of Cairo at least every hour,
+so a change of daylight saving time still runs it at 04:30. It gets the storage only: the replication role and the
+admin token are placeholders there. Each run writes one log line `powersync.compact` with `code` and `duration_s`; a
+failed run waits for the next night. To run it now:
 
 ```sh
 docker compose exec powersync-compact \
@@ -131,7 +133,8 @@ docker compose exec powersync-compact \
 ```
 
 `tools/scripts/powersync.integration.test.ts` starts `postgres`, `powersync` and `powersync-compact` with these files and
-checks a sync per tenant, the refused audience, the usage reports, the connections and `compact`.
+checks a sync per tenant, the refused audience, the usage reports, the connections of both services against their
+labels, `compact` with the memory of staging, and the time the scheduler counts to 04:30.
 
 ## Variables
 

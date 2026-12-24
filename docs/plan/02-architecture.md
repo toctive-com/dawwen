@@ -1827,12 +1827,12 @@ inside the 2.5 GB limit). Pool sizes come from env (`DB_POOL_*`) **per replica**
 | `worker` pg-boss (fetch, maintenance) | `dawwen_app` | 6 |
 | `worker` ops pool | `dawwen_ops` | 3 |
 | `powersync` (highest count in SPIKE-02 with source pool 2, storage pool 5 and `max_data_fetch_concurrency: 5`: it opens more than its pool sizes) | `powersync_repl`, `powersync_storage` | 5 + 11 |
-| `powersync-compact` (one bucket at a time; 3 measured in T0.5-05) | `powersync_storage` | 4 |
+| `powersync-compact` (one bucket at a time on a storage pool of 5; a test measures its peak against this, T0.5-05) | `powersync_storage` | 5 |
 | Grafana data source | `dawwen_reporting` | 2 |
 | `pgbackrest` sidecar (check, backup control) | backup role (verify) | 2 |
 | `migrate` (deploy time only) | `dawwen_owner` | 1 |
 | Operator `psql`, restore drill | — | 3 |
-| **Total (one `api`, one `worker`)** | | **64 of 67 usable** |
+| **Total (one `api`, one `worker`)** | | **65 of 67 usable** (the compose-lint check leaves 61 for the services: with Grafana and `pgbackrest` they need 62, so one of them must shrink when they arrive) |
 
 A second `worker` replica adds 19, so scaling the worker requires either smaller pools or a pooler: a compose-lint
 check (T0.6-17) sums `DB_POOL_*` over the replica counts and fails if Σ > `max_connections` − 9. **No pooler at launch.**

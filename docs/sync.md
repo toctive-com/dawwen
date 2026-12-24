@@ -23,14 +23,14 @@ local rows replaced  ◄── PowerSync stream ◄── publication `powersync
 1. **On the device** a screen calls `issueCommand()` of `@dawwen/core`. In one local transaction it runs the command
    against the local `Repo`, keeps the old values in `local_action_log`, and adds one row to `client_commands`: `id`,
    `name`, `v`, `args`, `client_seq`, `issued_at`, `device_id`, `build_id`. The screen shows the change at once.
-2. **The upload connector** sends the rows of `client_commands` to `POST /v1/sync/upload`, at most 50 in `client_seq`
+2. **The upload connector** (T0.5-07) sends the rows of `client_commands` to `POST /v1/sync/upload`, at most 50 in `client_seq`
    order, and drops the other row changes of the same transaction: they were only the local effect.
    [The API guide](api.md#sync-upload) has the request and the answer.
 3. **The server** checks the access token, then the build of the app (`X-Dawwen-Build`, `MIN_CLIENT_BUILD_*`; too old is
    `426 E_CLIENT_TOO_OLD` before any command runs). `applyUpload()` of `@dawwen/sync/server` runs the batch in one
    transaction under row-level security, and each command in its own savepoint. `resolveUpload()` of `@dawwen/core`
    finds the command, upcasts old arguments to the current `v`, and refuses unknown commands, commands that are not
-   `clientCallable`, invalid arguments and columns that only the server sets. Then the same `core` command runs again,
+   `clientCallable` and columns that only the server sets; the command checks its arguments when it runs. Then the same `core` command runs again,
    on Postgres, through `runCommand()` of `@dawwen/db`, which also writes `action_groups` and `action_log`.
 4. **The outcome** of each command is a row of `sync_commands`: `applied`, `reconciled` (the server kept its own row
    and says which in `id_remap`) or `rejected` with an error code. A repeated upload gets the stored outcome.

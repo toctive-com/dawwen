@@ -26,9 +26,10 @@ services:
     cpus: 0.2
     cpu_shares: 256
     oom_score_adj: 800
+  # 64 MB and 0.05 CPU went to `powersync-compact` (T0.5-05); T0.6-09 measures whether that holds.
   worker:
-    mem_limit: 256m
-    mem_reservation: 128m
+    mem_limit: 192m
+    mem_reservation: 96m
     cpus: 0.1
     cpu_shares: 256
     oom_score_adj: 800
@@ -44,9 +45,9 @@ services:
     cpus: 0.15
     cpu_shares: 256
     oom_score_adj: 800
-  # Enough for the little data of staging (T0.5-05: the sample data of `pnpm db:seed`). It runs at night, when the others idle.
+  # Starting `compact` alone takes about 120 MB (T0.5-05); staging holds little data. It runs at night.
   powersync-compact:
-    mem_limit: 96m
+    mem_limit: 160m
     mem_reservation: 16m
     cpus: 0.05
     cpu_shares: 256

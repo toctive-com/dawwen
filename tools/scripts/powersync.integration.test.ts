@@ -6,7 +6,7 @@
 // computer and signs the tokens itself. Needs Docker; its ports are chosen by Docker, so `pnpm dev` may run meanwhile.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { migrate, seed } from '@dawwen/db';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
 import { CONNECTIONS_LABEL } from './compose-lint.ts';
 import { COMPOSE_DIR, generatedEnv } from './coolify.ts';
 
@@ -136,6 +137,27 @@ const workspaceNames = (lines: StreamLine[]) =>
     .filter(({ op, object_type }) => op === 'PUT' && object_type === 'workspaces')
     .map(({ data }) => (JSON.parse(data ?? '{}') as { name: string }).name);
 
+/** The limits of `powersync-compact` in staging, the smallest it runs with. */
+function stagingCompact(): { mem_limit: string; mem_reservation: string } {
+  const staging = parse(readFileSync(join(COMPOSE_DIR, 'compose.staging.yml'), 'utf8')) as {
+    services: Record<string, { mem_limit: string; mem_reservation: string }>;
+  };
+  const limits = staging.services['powersync-compact'];
+  if (!limits) throw new Error('compose.staging.yml has no powersync-compact');
+  return limits;
+}
+
+/** The services of the Compose files as this test runs them. */
+const configured = () =>
+  (
+    JSON.parse(compose('config', '--format', 'json')) as {
+      services: Record<
+        string,
+        { labels?: Record<string, string>; entrypoint?: string[] } | undefined
+      >;
+    }
+  ).services;
+
 async function waitFor<T>(what: string, probe: () => Promise<T | undefined> | T | undefined) {
   const until = Date.now() + 60_000;
   for (;;) {
@@ -161,7 +183,9 @@ beforeAll(async () => {
       .map(([key, value]) => `${key}=${value}\n`)
       .join(''),
   );
-  // Ports that Docker picks, an image name of its own, and the JWKS of this test.
+  // Ports that Docker picks, an image name of its own, the JWKS of this test, and the smallest memory that `compact` gets
+  // anywhere: that of staging.
+  const { mem_limit, mem_reservation } = stagingCompact();
   writeFileSync(
     overlay,
     `services:
@@ -172,6 +196,9 @@ beforeAll(async () => {
     ports: !override ['127.0.0.1::8080']
     environment:
       PS_JWKS_URI: http://host.docker.internal:${port}/.well-known/jwks.json
+  powersync-compact:
+    mem_limit: ${mem_limit}
+    mem_reservation: ${mem_reservation}
 `,
   );
   compose('up', '--detach', '--wait', 'postgres');
@@ -234,10 +261,7 @@ describe('PowerSync in Compose', { timeout: 120_000 }, () => {
     await stream(token('powersync'));
     const count = (role: string) =>
       Number(superuser(`SELECT count(*) FROM pg_stat_activity WHERE usename = '${role}'`));
-    const label = compose('config', '--format', 'json');
-    const declared = (
-      JSON.parse(label) as { services: Record<string, { labels?: Record<string, string> }> }
-    ).services.powersync?.labels?.[CONNECTIONS_LABEL];
+    const declared = configured().powersync?.labels?.[CONNECTIONS_LABEL];
     // SPIKE-02 measured up to 5 to the source and 11 to the storage with these pools.
     expect(count('powersync_repl')).toBeLessThanOrEqual(5);
     expect(count('powersync_storage')).toBeLessThanOrEqual(11);
@@ -264,7 +288,7 @@ describe('PowerSync in Compose', { timeout: 120_000 }, () => {
     );
     expect(inStorage()).toBeGreaterThan(0);
 
-    // The container of the nightly run, with its user, read-only root and limits, run now.
+    // The container of the nightly run, with its user, read-only root and the memory of staging, run now.
     compose(
       'run',
       '--rm',
@@ -280,18 +304,69 @@ describe('PowerSync in Compose', { timeout: 120_000 }, () => {
     expect(workspaceNames((await stream(token('powersync'))).lines)).toContain('مطعم زايد');
   });
 
-  test('the nightly container waits for its hour and stops at once when asked', () => {
+  test('compact opens no more connections than the budget counts for it', async () => {
+    // Alone, so every connection of powersync_storage is its own; the log of Postgres sees the short ones too.
+    compose('stop', 'powersync');
+    superuser('ALTER SYSTEM SET log_connections = on');
+    superuser('SELECT pg_reload_conf()');
+    const since = new Date().toISOString();
+    try {
+      compose(
+        ...['run', '--rm', '--no-deps', '--entrypoint', 'node', 'powersync-compact'],
+        ...[...ENTRY, 'compact'],
+      );
+      await sleep(1000);
+    } finally {
+      superuser('ALTER SYSTEM RESET log_connections');
+      superuser('SELECT pg_reload_conf()');
+      compose('up', '--detach', '--wait', 'powersync');
+    }
+    let open = 0;
+    let peak = 0;
+    for (const line of compose('logs', '--no-log-prefix', '--since', since, 'postgres').split(
+      '\n',
+    )) {
+      if (!line.includes('powersync_storage@powersync_storage')) continue;
+      if (line.includes('connection authorized')) peak = Math.max(peak, (open += 1));
+      if (line.includes('disconnection:')) open -= 1;
+    }
+    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeLessThanOrEqual(
+      Number(configured()['powersync-compact']?.labels?.[CONNECTIONS_LABEL]),
+    );
+  });
+
+  test('the nightly container waits for its hour and stops at once when asked', async () => {
     compose('up', '--detach', 'powersync-compact');
-    const state = () =>
-      JSON.parse(compose('ps', '--all', '--format', 'json', 'powersync-compact')) as {
-        State: string;
-        ExitCode: number;
-      };
-    expect(state().State).toBe('running');
+    await sleep(5000);
+    const id = compose('ps', '--quiet', 'powersync-compact').trim();
+    const inspect = (format: string) =>
+      execFileSync('docker', ['inspect', '--format', format, id], { encoding: 'utf8' }).trim();
+    // A scheduler that failed would have been started again.
+    expect(inspect('{{.State.Status}} {{.RestartCount}}')).toBe('running 0');
+    expect(compose('logs', 'powersync-compact')).not.toMatch(/error|not found|syntax/i);
     const started = Date.now();
     compose('stop', '--timeout', '20', 'powersync-compact');
-    // As PID 1, a Node without a handler would ignore SIGTERM and be killed after the timeout.
+    // As PID 1, a shell without a trap would ignore SIGTERM and be killed after the timeout.
     expect(Date.now() - started).toBeLessThan(10_000);
-    expect(state().ExitCode).toBe(0);
+    expect(inspect('{{.State.ExitCode}}')).toBe('0');
   });
+});
+
+test.each([
+  ['in winter, 04:00 in Cairo', '2026-12-24T02:00:00Z', 1800],
+  ['in summer time, 04:00 in Cairo', '2026-07-01T01:00:00Z', 1800],
+  ['just after the run', '2026-12-24T02:30:01Z', 86_399],
+  ['at the moment of the run', '2026-12-24T02:30:00Z', 0],
+])('the nightly container counts the seconds to 04:30 in Cairo: %s', (_, now, seconds) => {
+  // The JavaScript that the shell of powersync-compact gives to `node -e`.
+  const script = configured()['powersync-compact']?.entrypoint?.at(-1) ?? '';
+  const code = /^ *left='(.*)'$/m.exec(script)?.[1];
+  expect(code).toBeDefined();
+  // Run by Node like in the container, with a clock that stands still.
+  const clock = `const Real = Date; globalThis.Date = class extends Real { constructor() { super(${JSON.stringify(now)}); } };`;
+  const printed = execFileSync(process.execPath, ['-e', `${clock}\n${code ?? ''}`], {
+    encoding: 'utf8',
+  });
+  expect(Number(printed.trim())).toBe(seconds);
 });
