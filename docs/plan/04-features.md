@@ -41,7 +41,7 @@ milestones therefore stand (the few moves that other decisions require are alrea
 
 | Epic | Spec | Features | Tasks | Size (pts) | Size by milestone (pts) |
 |---|---|---|---|---|---|
-| E0 Foundations | [E0-foundations.md](features/E0-foundations.md) | F0.1–F0.10 (10) | 207 | 513 | M0 330 · M1 120 · M2 9 · M3 5 · M7 49 |
+| E0 Foundations | [E0-foundations.md](features/E0-foundations.md) | F0.1–F0.10 (10) | 208 | 516 | M0 330 · M1 123 · M2 9 · M3 5 · M7 49 |
 | E1 Capture | [E1-capture.md](features/E1-capture.md) | F1.1–F1.9 (9) | 109 | 277 | M1 107 · M2 19 · M4 4 · M5 147 |
 | E2 Understanding | [E2-understanding.md](features/E2-understanding.md) | F2.1–F2.9 (9) | 152 | 316 | M0 4 · M1 281 · M2 28 · M3 1 · M4 1 · M5 1 |
 | E3 Agent | [E3-agent.md](features/E3-agent.md) | F3.1–F3.7 (7) | 136 | 292 | M0 2 · M1 24 · M2 249 · M3 14 · M4 2 · M5 1 |
@@ -51,9 +51,9 @@ milestones therefore stand (the few moves that other decisions require are alrea
 | E7 Long term | [E7-long-term.md](features/E7-long-term.md) | F7.1–F7.6 (6) | 117 | 267 | M1 27 · M2 1 · M3 91 · M6 148 |
 | E8 Multi-business | [E8-multi-business.md](features/E8-multi-business.md) | F8.1–F8.5 (5) | 78 | 186 | M3 80 · M4 95 · M5 7 · M6 1 · M7 3 |
 | E9 WhatsApp | [E9-whatsapp.md](features/E9-whatsapp.md) | F9.1–F9.6 (6) | 84 | 158 | M3 9 · M4 145 · M6 4 |
-| **Total** | | **71** | **1,191** | **2,687** | M0 338 · M1 747 · M2 563 · M3 379 · M4 249 · M5 170 · M6 186 · M7 55 |
+| **Total** | | **71** | **1,192** | **2,690** | M0 338 · M1 750 · M2 563 · M3 379 · M4 249 · M5 170 · M6 186 · M7 55 |
 
-Task counts per milestone: M0 142 · M1 323 · M2 261 · M3 175 · M4 117 · M5 68 · M6 88 · M7 17. Retired
+Task counts per milestone: M0 142 · M1 324 · M2 261 · M3 175 · M4 117 · M5 68 · M6 88 · M7 17. Retired
 (~~struck~~) rows are not counted. M1 includes the Ramadan-lite slice of F7.2 (27 points, D-040, C-20).
 
 ## Features by milestone (first usable)
@@ -83,7 +83,7 @@ SPIKE-09); see
 | F0.1 | [Monorepo & tooling](features/E0-foundations.md#f01-monorepo--tooling) | M0 | — | 20 | 46 | — |
 | F0.2 | [Design system (RTL/LTR, theming, Arabic typography)](features/E0-foundations.md#f02-design-system-rtlltr-theming-arabic-typography) | M0 | M1 | 18 | 40 | F0.1, F0.3 |
 | F0.3 | [i18n (ar/en)](features/E0-foundations.md#f03-i18n-aren) | M0 | — | 10 | 18 | F0.1 |
-| F0.4 | [Auth & tenancy (multi-tenant ready, single user)](features/E0-foundations.md#f04-auth--tenancy-multi-tenant-ready-single-user) | M0 | M1 | 18 | 54 | F0.1, F0.3, F0.6 |
+| F0.4 | [Auth & tenancy (multi-tenant ready, single user)](features/E0-foundations.md#f04-auth--tenancy-multi-tenant-ready-single-user) | M0 | M1 | 19 | 57 | F0.1, F0.3, F0.6 |
 | F0.5 | [Local-first sync](features/E0-foundations.md#f05-local-first-sync) | M0 | M1 | 24 | 70 | F0.1, F0.4, F0.6 |
 | F0.6 | [Infra (Coolify, Docker Compose, backups)](features/E0-foundations.md#f06-infra-coolify-docker-compose-backups) | M0 | M1 | 17 | 51 | F0.1 |
 | F0.7 | [CI/CD & releases (web, stores, desktop)](features/E0-foundations.md#f07-cicd--releases-web-stores-desktop) | M0 | M1 · M7 | 34 | 70 | F0.1, F0.6 |

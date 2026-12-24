@@ -61,7 +61,7 @@ dependency on an earlier-milestone task adds no points); the chains are in [§ C
 | Milestone | Theme | First usable features | Tasks | Size (pts) | Longest task chain inside the milestone (pts) |
 |---|---|---|---|---|---|
 | **M0** | Walking skeleton on all six platforms, full ops | F0.1–F0.8 | 142 | 338 | 43 |
-| **M1** | Capture & inbox → voice → filed items, Today (hard filing-quality gate) | F0.9, F0.10 retention, F1.1–F1.3, F1.4 lite (shortcuts, Android Quick Settings tile, Assistant shortcut), F2.1–F2.9, F3.4 undo, F3.5 keyword, F4.1–F4.5, F4.7, F5.6 core, F7.2 Ramadan lite (date-bound); desktop release pipeline; evals | 323 | 747 | 37 |
+| **M1** | Capture & inbox → voice → filed items, Today (hard filing-quality gate) | F0.9, F0.10 retention, F1.1–F1.3, F1.4 lite (shortcuts, Android Quick Settings tile, Assistant shortcut), F2.1–F2.9, F3.4 undo, F3.5 keyword, F4.1–F4.5, F4.7, F5.6 core, F7.2 Ramadan lite (date-bound); desktop release pipeline; evals | 324 | 750 | 37 |
 | **M2** | Agent + daily loop | F1.9 lite, F3.1–F3.3, F3.6, F3.7, F4.6 read, F5.1–F5.5, F5.7 | 261 | 563 | 30 |
 | **M3** | Week, goals, portfolio | F6.1–F6.3, F6.5, F7.1, F7.3 (breakdown), F7.4, F8.1, F8.2, F8.5; F4.6 write (Dawwen calendar, per-calendar opt-in, CalDAV; D-068, D-081) | 175 | 379 | 27 |
 | **M4** | Delegation, meetings, WhatsApp | F8.3, F8.4, F9.1–F9.6 | 117 | 249 | 20 |

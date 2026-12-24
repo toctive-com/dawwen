@@ -89,6 +89,8 @@ A passkey is a WebAuthn credential of the relying party `WEBAUTHN_RP_ID` (by def
 - The sign counter must grow. A conditional update also refuses two uses of one counter value at the same moment.
 - Adding the first passkey needs Level 1 (the emailed code on the web); adding another and removing one need Level 2,
   so a stolen mailbox cannot replace the passkeys. Once a passkey exists, every `'adaptive'` change needs it too.
+  A web-only user who loses their only passkey can therefore not remove it or pass Level 2 until push-approve (F4.3)
+  or the recovery path of T0.4-19 exists.
 - Events: `auth.passkey_registered`, `auth.passkey_removed`, `auth.sign_in` with `method: "passkey"`,
   `auth.sign_in_failed` (`reason`: `challenge`, `assertion` or `counter`) and `auth.step_up_verified`/`_failed` with
   `method: "passkey"`.
