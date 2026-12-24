@@ -80,6 +80,8 @@ export class SyncClient {
   private readonly clock: () => Date;
   private readonly newId: () => string;
   private readonly stopListening: () => void;
+  /** The last refresh started: an older one that ends later would publish counts from before a write. */
+  private refreshes = 0;
 
   constructor(private readonly options: SyncClientOptions) {
     this.db = options.db;
@@ -122,7 +124,8 @@ export class SyncClient {
         newId: this.newId,
       }),
     );
-    void this.refresh();
+    // The command is stored: `status$` counts it before this returns. A failed count is corrected by the next one.
+    await this.refresh().catch(() => undefined);
     return id;
   }
 
@@ -170,7 +173,7 @@ export class SyncClient {
         newId: this.newId,
       });
     });
-    void this.refresh();
+    await this.refresh().catch(() => undefined);
     return queued;
   }
 
@@ -183,7 +186,7 @@ export class SyncClient {
 
   private async refresh(): Promise<void> {
     if (this.db.closed) return;
-    const status = this.db.currentStatus;
+    const refresh = (this.refreshes += 1);
     let pending: { n: number } | undefined;
     let kept: { n: number } | undefined;
     try {
@@ -196,6 +199,8 @@ export class SyncClient {
       if (this.db.closed) return;
       throw error;
     }
+    if (refresh !== this.refreshes) return;
+    const status = this.db.currentStatus;
     this.publish({
       connected: status.connected,
       connecting: status.connecting,

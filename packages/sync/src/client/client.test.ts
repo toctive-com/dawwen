@@ -125,6 +125,17 @@ describe('write(command)', () => {
     expect(client.status$.get().pending).toBeGreaterThanOrEqual(0);
   });
 
+  test('status$ counts the command when write() returns, also while other changes of the status run', async () => {
+    const counts: number[] = [];
+    client.status$.subscribe(({ pending }) => counts.push(pending));
+    for (let n = 1; n <= 5; n += 1) {
+      await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+      expect(client.status$.get().pending).toBe(n);
+    }
+    // Never back to an older count.
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
+  });
+
   test('a refused command changes nothing and queues nothing', async () => {
     await expect(
       client.write(updateSettings, { group: 'general', patch: { locale: 'xx' as 'en' } }),
