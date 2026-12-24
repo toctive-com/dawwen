@@ -32,6 +32,7 @@ test('a build may call only the servers of its environment', () => {
     "'self'",
     'https://api.example.com',
     'https://sync.example.com',
+    'wss://sync.example.com',
     'https://s3.example.com',
     'ipc:',
     'http://ipc.localhost',
