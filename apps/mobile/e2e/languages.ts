@@ -25,6 +25,8 @@ export const LANGUAGES = {
     passkeyAdded: 'اتضاف مفتاح المرور ✓',
     passkey: 'مفتاح مرور',
     signInWithPasskey: 'الدخول بمفتاح المرور',
+    theme: 'المظهر',
+    lightTheme: 'فاتح',
   },
   en: {
     locale: 'en-US',
@@ -49,6 +51,8 @@ export const LANGUAGES = {
     passkeyAdded: 'Passkey added ✓',
     passkey: 'Passkey',
     signInWithPasskey: 'Sign in with a passkey',
+    theme: 'Theme',
+    lightTheme: 'Light',
   },
 } as const;
 

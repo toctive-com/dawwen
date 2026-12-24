@@ -102,6 +102,10 @@ export interface Messages {
   "passkeys.removed": undefined;
   "passkeys.title": undefined;
   "passkeys.unsupported": undefined;
+  "settings.theme": undefined;
+  "settings.theme_dark": undefined;
+  "settings.theme_light": undefined;
+  "settings.theme_system": undefined;
   "sign_in.again": undefined;
   "sign_in.code": undefined;
   "sign_in.code_hint": undefined;
@@ -232,6 +236,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "اتشال مفتاح المرور",
     "passkeys.title": "مفاتيح المرور",
     "passkeys.unsupported": "المتصفح أو التطبيق ده مش بيدعم مفاتيح المرور لسه.",
+    "settings.theme": "المظهر",
+    "settings.theme_dark": "داكن",
+    "settings.theme_light": "فاتح",
+    "settings.theme_system": "حسب الجهاز",
     "sign_in.again": "{gender, select, m {لازم تسجّل دخول تاني — ملفاتك محفوظة.} f {لازم تسجّلي دخول تاني — ملفاتك محفوظة.} other {لازم تسجيل الدخول تاني — الملفات اللي على الجهاز محفوظة.}}",
     "sign_in.code": "الكود (6 أرقام)",
     "sign_in.code_hint": "الرابط اللي في الرسالة بيشتغل كمان على الجهاز ده.",
@@ -360,6 +368,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "Passkey removed",
     "passkeys.title": "Passkeys",
     "passkeys.unsupported": "This browser or app cannot use passkeys yet.",
+    "settings.theme": "Theme",
+    "settings.theme_dark": "Dark",
+    "settings.theme_light": "Light",
+    "settings.theme_system": "Like the device",
     "sign_in.again": "Please sign in again. Your files on this device are saved.",
     "sign_in.code": "6-digit code",
     "sign_in.code_hint": "The link in the email works on this device too.",

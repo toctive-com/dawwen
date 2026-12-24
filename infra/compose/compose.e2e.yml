@@ -37,6 +37,8 @@ services:
       args:
         API_URL: https://localhost:8090
         POWERSYNC_URL: https://localhost:8092
+        # Nothing in the browser tests reaches the object store yet; the policy of the web app names it anyway.
+        STORAGE_URL: https://localhost:8093
     environment:
       ENVIRONMENT: development
       AI_FAKE: '1'

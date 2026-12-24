@@ -41,6 +41,17 @@ test('the app follows the device until the user chooses a theme', async () => {
   expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('auto');
 });
 
+test('the theme can be chosen on the home screen until the settings are there', async () => {
+  await renderRouter('./app');
+  expect(screen.getByLabelText('Theme')).toBeOnTheScreen();
+  expect(screen.getByRole('radio', { name: 'Like the device' })).toBeChecked();
+
+  await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
+  expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('dark');
+  expect(rendered()).toMatch(new RegExp(`^.*?"backgroundColor":"${COLORS.dark.background}"`));
+});
+
 test('the home screen gets stronger colours when the device asks for them', async () => {
   await renderRouter('./app');
   expect(rendered()).toContain(COLORS.light.background);

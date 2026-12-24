@@ -33,6 +33,7 @@
           "'self'",
           "http://localhost:8080",
           "http://localhost:*",
+          "ws://localhost:*",
           "ipc:",
           "http://ipc.localhost"
         ],

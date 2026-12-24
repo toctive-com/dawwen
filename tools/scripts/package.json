@@ -6,7 +6,7 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . ../../infra/web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
     "test:integration": "vitest run integration"
