@@ -141,7 +141,11 @@ type Tables = Map<string, Map<string, string>>;
 export function readSynced(source: string): Tables {
   const tables: Tables = new Map();
   let columns = new Map<string, string>();
-  for (const line of source.split('\n')) {
+  // Only `SYNCED_TABLES`: the file goes on with other maps of the same tables, such as `SYNCED_DECODING`.
+  const start = source.indexOf('export const SYNCED_TABLES = {');
+  const end = source.indexOf('\n}', start);
+  const block = start === -1 || end === -1 ? '' : source.slice(start, end);
+  for (const line of block.split('\n')) {
     const [, table] = /^ {2}(\w+): \{$/.exec(line) ?? [];
     const [, column, type] = /^ {4}(\w+): '(\w+)',$/.exec(line) ?? [];
     if (table) tables.set(table, (columns = new Map<string, string>()));

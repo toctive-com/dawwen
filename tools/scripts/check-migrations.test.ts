@@ -116,6 +116,8 @@ test('[F0.7-AC3] finds what installed apps would miss', () => {
   const source = readFileSync(resolve(root, SYNCED), 'utf8');
   const before = readSynced(source);
   expect(before.get('workspaces')?.get('name')).toBe('text');
+  // The decoding of the same column, further down in the file, is not its type.
+  expect(before.get('workspaces')?.get('work_days')).toBe('text');
   expect(compareSynced(before, before)).toEqual([]);
   expect(compareSynced(new Map(), before)).toEqual([]);
   expect(() => readSynced('export const SYNCED_TABLES = {}')).toThrow('another form');
