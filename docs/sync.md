@@ -104,14 +104,36 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
 - **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. Local-only tables:
   `local_action_log`, `local_rejected_commands`, `local_id_remap` and `local_counters` (the next `client_seq`).
 - **The app** (`apps/mobile/src/sync/`) starts one client per signed-in user and closes it at sign-out; the rows stay on
-  the device. The web app and the desktop app use `@powersync/web` with one IndexedDB database per user
-  (`dawwen-<user id>.db`) and the worker that `powersync-web copy-assets` puts into `public/@powersync/` before every
-  build. They stream over a WebSocket: over HTTP, WebKit never notices that PowerSync reset the stream, and would not
-  connect again after a restart of PowerSync ([SPIKE-01](spikes/SPIKE-01.md#what-was-tested)); the proxy in front of
-  PowerSync must pass WebSocket upgrades, which Coolify's Traefik and Caddy do by default, and the security policy
-  names PowerSync's server as `https://` (write checkpoints) and `wss://` (the stream) (`infra/web/csp.ts`). Phones have no sync yet: the React Native SDK, its SQLite and SQLCipher come with the device leg of SPIKE-01.
-  Neither has the desktop app on macOS and Linux, where WebKit refuses the worker on `tauri://localhost`
-  ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)).
+  the device. The web app and the desktop app use `@powersync/web` with one database per user (`dawwen-<user id>.db`)
+  and the worker that `powersync-web copy-assets` puts into `public/@powersync/` before every build. They stream over a
+  WebSocket: over HTTP, WebKit never notices that PowerSync reset the stream, and would not connect again after a
+  restart of PowerSync ([SPIKE-01](spikes/SPIKE-01.md#what-was-tested)); the proxy in front of PowerSync must pass
+  WebSocket upgrades, which Coolify's Traefik and Caddy do by default, and the security policy names PowerSync's server as
+  `https://` (write checkpoints) and `wss://` (the stream), because WebKit does not let an `https:` source cover a
+  WebSocket (`infra/web/csp.ts`, for the web and the desktop alike). Phones have no sync yet: the React Native SDK, its
+  SQLite and SQLCipher come with the device leg of SPIKE-01.
+- **Web and desktop storage** (`src/sync/database.ts`, T0.5-13):
+  - **OPFS** where the browser has it (PowerSync's `SimpleOpfsVFS`: the database and its journal as two files,
+    `powersync/dawwen-<user id>.db/database` and `…/journal` in the origin private file system, held by a dedicated
+    worker). It needs no cross-origin isolation, so no
+    `Cross-Origin-Opener-Policy` or `-Embedder-Policy` header and no change of the CSP beyond `worker-src 'self'`.
+  - **IndexedDB** (`IDBBatchAtomicVFS`) where OPFS is missing or refused: private windows of Firefox and Safari, and the
+    desktop app on Linux. A database never moves: a file that is already in IndexedDB stays there, because a new one
+    would start empty and lose the commands that wait for upload. Neither store is encrypted (F0.5).
+  - **Several tabs** share one database. PowerSync's default runs it and the one stream of all tabs in a shared worker;
+    where PowerSync does not use one (Safari, browsers on phones), each tab opens the file in turn under navigator
+    locks, and one tab at a time streams. A choice in one tab shows in the other without the server
+    (`e2e/sync.spec.ts`). That test runs the shared-worker path in all three engines, Playwright's WebKit included
+    (it has no `window.safari`); the path of real Safari is on the owner's checklist of SPIKE-01.
+  - The app asks for `navigator.storage.persist()` once per device, also on the desktop (Firefox shows the question; Chromium decides
+    alone), so the browser does not drop the database under storage pressure.
+  - **Safari** deletes all script-written storage of a site, OPFS and IndexedDB included, after 7 days of Safari use
+    without a visit to it (WebKit's tracking prevention, checked 2026-12). A web app on the Home Screen or in the Dock
+    has its own count; `persist()` is not known to change the rule. The home screen warns Safari in a tab and points to
+    those and the desktop app (`src/storage-notice.tsx`), until the user hides it.
+  - **The desktop app** opens the database without a shared worker: it has one window, and WebKitGTK refuses the
+    `import()` of PowerSync's parts inside a shared worker on `tauri://localhost`. Where the file lies:
+    [docs/desktop.md](desktop.md#sync).
 - **What the user sees** (`src/sync/status.tsx`, T0.5-10), above every screen of a signed-in user. Nothing of it
   blocks the screen below.
   - An indicator at the top end: `synced` (✓), `syncing` (connecting, transferring, or commands in the queue),
@@ -196,8 +218,8 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 
 - **Sync on phones** (T0.5-07, with the device leg of SPIKE-01): `@powersync/react-native` with op-sqlite, and SQLCipher
   (T0.5-12). Until then each phone keeps its own theme and language.
-- **OPFS and several tabs** on the web, and the place of the database in the desktop app (T0.5-13), which also needs
-  an origin for its pages that may start workers (SPIKE-01).
+- **The desktop app on macOS and Windows** has not run sync yet: the owner's checklist of
+  [SPIKE-01](spikes/SPIKE-01.md#checklist-for-the-owner).
 - The sync counters (T0.5-14), and the `sync_rejected` push of the server (T3.7-14). The conflict
   matrix (T0.5-09) runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence
   through PowerSync within 10 s) runs once the phones sync.
@@ -216,7 +238,7 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 | `packages/db/src/database.integration.test.ts` | The publication: `powersync_repl` reads every tenant in the tables for devices, and no other table |
 | `tools/scripts/powersync.integration.test.ts` | The service of `infra/compose`: a stream per tenant through the JWKS, `aud=api` refused, `compact` |
 | `apps/api/src/sync/powersync.integration.test.ts` | Devices on PowerSync's SQLite against the real API and PowerSync: first sync, offline writes, two devices, kept refusals, a too-old build. `SPIKE_ROWS=50000` sizes the large first sync |
-| `apps/mobile/e2e/sync.spec.ts` (`pnpm e2e`) | The web app in a browser: the account's theme and language arrive, also after PowerSync was gone |
+| `apps/mobile/e2e/sync.spec.ts` (`pnpm e2e`) | The web app in a browser: the account's theme and language arrive, also after PowerSync was gone; two tabs share one database, and where it lies (OPFS or IndexedDB) |
 | `apps/mobile/e2e/sync-status.spec.ts` (`pnpm e2e`) | The indicator offline and back, "Sync now", and the "update required" banner for a `426` on the token |
 
 Without Docker, `packages/sync/src/client/*.test.ts` run the client on PowerSync's SQLite in Node: the `Repo` contract,
