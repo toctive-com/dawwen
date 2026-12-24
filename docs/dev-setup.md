@@ -52,14 +52,29 @@ prints it in its terminal, with the 6-digit code and the link.
 
 ## End-to-end tests
 
-`pnpm --filter @dawwen/mobile e2e` signs in on the web app in Chromium, in Arabic and in English
-(`apps/mobile/e2e`). It starts its own API on port 8090, with a new database in Docker and mails in memory
-(`pnpm --filter @dawwen/api e2e:server`), and its own web export on port 8091, so a running `pnpm dev` does not matter. The
-tests read the code and the link from the mails through a third port, 8099, which also adds users and moves the clock of
-the API past its limits.
+`pnpm e2e` signs in on the web app in Chromium, Firefox and WebKit, each in Arabic and in English (`apps/mobile/e2e`).
+It runs against the stack of production on this computer, `infra/compose/compose.e2e.yml`: every service, from images
+built from the checkout, with the fake AI providers (`AI_FAKE=1`). An `edge` service in front stands in for the proxy of
+Coolify, with HTTPS on `https://localhost:8090` (API) and `https://localhost:8091` (web) and a certificate that only the
+tests accept. Its ports and the Compose project `dawwen-e2e` differ from those of `pnpm dev`, so both can run at once.
 
-It needs the browser of Playwright once: `pnpm --filter @dawwen/mobile exec playwright install --only-shell chromium`.
-A failed test leaves a trace in `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
+The tests add each owner with `admin:bootstrap` in the `api` container, read the code and the link from the mails that the
+API prints in its log, and restart `api` once per browser and language, because its sign-in limits count per address
+and are kept in memory.
+
+```sh
+pnpm --filter @dawwen/mobile exec playwright install chromium firefox webkit  # once; on Linux add --with-deps
+pnpm e2e                                  # builds the images (about 5 minutes the first time), runs every project
+pnpm e2e --project chromium-ar            # one engine in one language: <chromium|firefox|webkit>-<ar|en>
+E2E_BUILD=0 E2E_KEEP=1 pnpm e2e           # the images that are there; leave the stack running afterwards
+pnpm e2e:compose logs api                 # any `docker compose` command on that stack; `down --volumes` removes it
+```
+
+Without `E2E_KEEP=1` the run removes the stack and its data at the end. A failed test leaves a trace in
+`apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
+
+In CI, `ci.yml` builds the images once ("Images for the browser tests") and runs one job for each engine and language,
+each with a stack of its own. A failed job uploads the traces, the HTML report and the log of the stack.
 
 ## Database roles
 
@@ -171,8 +186,12 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
 
 - **Port 8081 is in use:** set the variable `RCT_METRO_PORT` to another port, for example `8090`, before `pnpm dev`.
 - **Port 8080 is in use:** set `PORT` in `apps/api/.env`, and `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to match.
+  PowerSync then cannot read the keys of the API, which it expects on port 8080 (`PS_JWKS_URI` in
+  `infra/compose/compose.dev.yml`), so devices cannot sync.
 - **PowerSync does not become healthy after an update:** your database was created before the Postgres image of
   `infra/postgres/image`, which makes PowerSync's storage database. Run `pnpm dev:reset`, then `pnpm dev`. This deletes the local data, which is only the sample data.
+- **`pnpm db:migrate` says `permission denied to set role "dawwen_reporting_owner"`:** your database is older than the
+  roles of `infra/postgres/image/roles.sql`. Run `pnpm dev:compose exec postgres dawwen-roles`, which keeps your data.
 - **The worker does not start, or cannot connect to the database:** compare `DATABASE_URL` and `OPS_DATABASE_URL` in `apps/worker/.env` with
   `apps/worker/.env.example`.
 
@@ -183,11 +202,14 @@ Postgres comes from the same Compose file as production, `infra/compose/docker-c
 Postgres, PowerSync and Garage there; the API, the worker and the app run from the source. `pnpm dev:compose` gives
 PowerSync the settings of `infra/powersync/` in your checkout, so restart it after `pnpm sync:config`:
 `pnpm dev:services powersync`. PowerSync reads the keys that sign the tokens of devices from the API on this computer.
+The nightly `compact` of PowerSync does not run in development; `pnpm dev:services powersync-compact` starts it like
+on the server.
 The whole stack, with the images of a commit, is described in [the server stack](infra.md#run-the-whole-stack-locally).
 
 ## Not there yet
 
 - People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
 - The object store runs but has no layout, bucket or key yet (T0.6-05).
-- The API does not serve the keys for PowerSync yet, so devices cannot sync (T0.4).
+- The API serves the keys for PowerSync, but not yet the token that devices sync with (`GET /v1/sync/token`, T0.5-06 and
+  T0.5-07), so devices cannot sync.
 - The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync.

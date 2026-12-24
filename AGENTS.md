@@ -20,6 +20,8 @@ people and agents. This file adds what an agent tends to miss.
 - Every product table has `tenant_id`, row-level security and composite foreign keys that include the tenant.
 - Mutations go through commands in `packages/core`, so people, the agent and sync share one path.
   [docs/commands.md](docs/commands.md) says how to add one.
+- What reaches devices is decided by `packages/db/src/registry.ts`. [docs/sync.md](docs/sync.md) says how to add a synced
+  table or an offline command, and which sync rules hold.
 - All interface text comes from `packages/i18n`, in Arabic and English. Styles use `start` and `end`, never `left` and
   `right`. [docs/i18n.md](docs/i18n.md) says how to add and word a message.
 - Put the acceptance criterion in the test title when a test covers it: `[F0.4-AC3]`.

@@ -12,7 +12,7 @@ services:
   postgres:
     # Built from infra/postgres/image; the tag is a hash of that directory, so a deploy restarts Postgres only when its
     # image changed. A unit test fails when the tag is behind the files (tools/scripts/postgres-image.ts).
-    image: ghcr.io/toctive-com/dawwen-postgres:17-bc84b03532b7335c
+    image: ghcr.io/toctive-com/dawwen-postgres:17-22b8ebfa4af3141e
     # Tuned to the limit below (02 §8.1.1); staging and development use small.conf.
     command: [postgres, -c, config_file=/etc/postgresql/dawwen/production.conf]
     # The roles get their passwords from here when the data directory is created. After a new password:
@@ -332,6 +332,64 @@ services:
     mem_reservation: 410m
     cpu_shares: 1536
     oom_score_adj: -200
+
+  # PowerSync keeps deleted and overwritten text in its storage until `compact` runs (SPIKE-02, 02 §3.3, §9.4.1). This
+  # runs it every night at 04:30 Africa/Cairo, after `sync.window_sweep` (03:30) and the retention jobs, in a container
+  # of its own so a large compaction cannot take memory from `powersync`. Run it now:
+  #   docker compose exec powersync-compact node service/lib/entry.js --rust-addon rust/open_edition_js_entrypoint.node compact
+  # Each run logs one JSON line `powersync.compact` with its exit code and duration; a failure waits for the next night.
+  powersync-compact:
+    image: journeyapps/powersync-service:1.31.1@sha256:c08305a4f413291589de54b1b0ab08dcf41cac8eeb6bb07c81713271f65db62d
+    # One bucket at a time on the storage pool of service.yaml (5); tools/scripts/powersync.integration.test.ts measures it.
+    labels:
+      dawwen.db-connections: '5'
+    # A shell waits, so only `compact` itself costs memory. It reads the clock of Cairo at least every hour, so a change of
+    # daylight saving time still runs it at 04:30. `$$` is one `$` for the shell, because Compose reads `$`.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |-
+        trap 'kill $$child 2>/dev/null; exit 0' TERM INT
+        left='const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hourCycle: "h23", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(new Date()).map(({ type, value }) => [type, Number(value)])); console.log((16200 - (p.hour * 3600 + p.minute * 60 + p.second) + 86400) % 86400)'
+        while :; do
+          seconds=$$(node -e "$$left")
+          if [ "$$seconds" -gt 3600 ]; then sleep 3600 & child=$$!; wait $$child; continue; fi
+          sleep "$$seconds" & child=$$!; wait $$child
+          started=$$(date +%s)
+          node service/lib/entry.js --rust-addon rust/open_edition_js_entrypoint.node compact & child=$$!
+          wait $$child; code=$$?
+          level=info; [ "$$code" -eq 0 ] || level=error
+          echo "{\"message\":\"powersync.compact\",\"level\":\"$$level\",\"code\":$$code,\"duration_s\":$$(($$(date +%s) - started))}"
+          sleep 60 & child=$$!; wait $$child
+        done
+    environment:
+      POWERSYNC_CONFIG_B64: ${POWERSYNC_CONFIG_B64:?run pnpm compose:env}
+      POWERSYNC_SYNC_CONFIG_B64: ${POWERSYNC_SYNC_CONFIG_B64:?run pnpm compose:env}
+      PS_STORAGE_URI: postgres://powersync_storage:${POWERSYNC_STORAGE_DB_PASSWORD:?}@postgres:5432/powersync_storage
+      # `compact` reads only the storage, but service.yaml names these too. It gets neither the replication role nor the
+      # admin token: nothing here connects to them, and the process serves no port.
+      PS_SOURCE_URI: postgres://unused:unused@unused.invalid/unused
+      PS_JWKS_URI: http://unused.invalid/
+      PS_ADMIN_TOKEN: unused
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks: [backend]
+    user: '901:901'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    restart: unless-stopped
+    # SPIKE-02 compacted 50 000 overwritten rows within 512 MB in 9 s.
+    mem_limit: 512m
+    mem_reservation: 256m
+    cpu_shares: 256
+    oom_score_adj: 300
 
   # Garage, the leading candidate of D-018; SPIKE-07 (T0.6-05) confirms it and sets up buckets, keys and CORS.
   # Only the S3 API (:3900) gets a domain; RPC (:3901) and the admin API (:3903) stay inside.

@@ -39,12 +39,14 @@ interface Service {
 
 interface Config {
   services: Record<string, Service>;
+  networks?: Record<string, { internal?: boolean }>;
 }
 
 const FILES = {
   prod: ['docker-compose.yml'],
   staging: ['docker-compose.yml', 'compose.staging.yml'],
   dev: ['docker-compose.yml', 'compose.dev.yml'],
+  e2e: ['docker-compose.yml', 'compose.e2e.yml'],
 };
 
 const scratch = mkdtempSync(join(tmpdir(), 'dawwen-compose-'));
@@ -95,6 +97,7 @@ const SANDBOXES = ['sandbox', 'sandbox-long'];
 const prod = config(FILES.prod);
 const staging = config(FILES.staging);
 const dev = config(FILES.dev);
+const e2e = config(FILES.e2e);
 /** Services that run all the time: not the one-shot and not those behind a profile. */
 const running = ({ services }: Config) =>
   Object.entries(services).filter(([name, s]) => name !== 'migrate' && !s.profiles?.length);
@@ -108,6 +111,7 @@ test('the production, staging and development files are valid Compose', () => {
       'objectstore',
       'postgres',
       'powersync',
+      'powersync-compact',
       'sandbox',
       'sandbox-long',
       'web',
@@ -186,7 +190,7 @@ describe.each([
     expect(services.migrate?.depends_on?.postgres?.condition).toBe('service_healthy');
     expect(services.migrate?.image).toBe(services.api?.image);
     expect(services.migrate?.command).toEqual(['dist/migrate.js']);
-    for (const name of ['api', 'worker', 'powersync']) {
+    for (const name of ['api', 'worker', 'powersync', 'powersync-compact']) {
       expect(services[name]?.depends_on?.migrate?.condition, name).toBe(
         'service_completed_successfully',
       );
@@ -208,6 +212,20 @@ describe.each([
       expect(services[name]?.healthcheck?.test, name).toBeDefined();
       expect(services[name]?.healthcheck?.disable, name).not.toBe(true);
     }
+  });
+
+  test('the nightly compact runs the image of powersync, with the storage only', () => {
+    const [service, compact] = [services.powersync, services['powersync-compact']];
+    expect(compact?.image).toBe(service?.image);
+    // The same settings, so the same storage and streams.
+    for (const key of ['POWERSYNC_CONFIG_B64', 'POWERSYNC_SYNC_CONFIG_B64', 'PS_STORAGE_URI']) {
+      expect(compact?.environment?.[key], key).toBe(service?.environment?.[key]);
+    }
+    // Neither the replication role nor the admin token.
+    const given = JSON.stringify(compact?.environment);
+    expect(given).not.toContain('powersync_repl');
+    expect(given).not.toContain(service?.environment?.PS_ADMIN_TOKEN ?? 'no token');
+    expect(compact?.healthcheck).toBeUndefined();
   });
 
   test('the WhatsApp bridge stays off unless its profile is chosen', () => {
@@ -279,6 +297,7 @@ test('production has the limits, weights and OOM scores of 02-architecture §8.1
   const table = {
     postgres: [2560, 2048, 2048, -500],
     powersync: [512, 410, 1536, -200],
+    'powersync-compact': [512, 256, 256, 300],
     api: [512, 410, 1536, -200],
     worker: [768, 384, 512, 300],
     sandbox: [512, 256, 512, 300],
@@ -308,11 +327,11 @@ test('Postgres runs the settings that fit its memory limit', () => {
   );
 });
 
-test('staging fits 1.5 GB and one CPU, and is the first the kernel stops', () => {
+test('staging fits 1.75 GB and one CPU, and is the first the kernel stops', () => {
   const services = running(staging);
   const memory = services.reduce((sum, [, s]) => sum + (s.mem_limit ?? 0), 0);
   const cpus = services.reduce((sum, [, s]) => sum + (s.cpus ?? 1), 0);
-  expect(memory).toBeLessThanOrEqual(1536 * MB);
+  expect(memory).toBeLessThanOrEqual(1792 * MB);
   expect(cpus).toBeCloseTo(1, 5);
   for (const [name, s] of Object.entries(staging.services)) {
     expect(s.oom_score_adj, name).toBe(800);
@@ -359,6 +378,46 @@ test('in development PowerSync waits only for Postgres and reads the keys of the
   expect(powersync?.environment?.PS_JWKS_URI).toBe(
     'http://host.docker.internal:8080/.well-known/jwks.json',
   );
+});
+
+test('the stack of the browser tests runs every service of production from images of this checkout', () => {
+  expect(Object.keys(e2e.services).sort()).toEqual([...Object.keys(prod.services), 'edge'].sort());
+  for (const name of [
+    'api',
+    'migrate',
+    'worker',
+    'sandbox',
+    'sandbox-long',
+    'web',
+    'postgres',
+    'edge',
+  ]) {
+    expect(e2e.services[name]?.image, name).toMatch(/^dawwen-[a-z]+:e2e$/);
+  }
+  for (const name of ['api', 'worker']) {
+    expect(e2e.services[name]?.environment, name).toMatchObject({
+      AI_FAKE: '1',
+      ENVIRONMENT: 'development',
+    });
+  }
+  expect(JSON.stringify(e2e).match(/"source":"\/srv\/[^"]*"/g)).toBeNull();
+});
+
+test('the stack of the browser tests publishes only `edge`, on this computer, and keeps `backend` closed', () => {
+  const published = Object.entries(e2e.services).filter(([, s]) => s.ports !== undefined);
+  expect(published.map(([name]) => name)).toEqual(['edge']);
+  const local = (port: number): unknown =>
+    expect.objectContaining({ host_ip: '127.0.0.1', target: port, published: String(port) });
+  expect(e2e.services.edge?.ports).toEqual([local(8090), local(8091)]);
+  expect(e2e.networks?.backend?.internal).toBe(true);
+  for (const [name, s] of Object.entries(e2e.services)) {
+    if (name === 'edge' || name === 'egress-proxy') continue;
+    if (name === 'sandbox' || name === 'sandbox-long') {
+      expect(s.network_mode, name).toBe('none');
+      continue;
+    }
+    expect(Object.keys(s.networks ?? {}), name).toEqual(['backend']);
+  }
 });
 
 describe.each(['dawwen-prod', 'dawwen-staging'])('the resource %s', (name) => {

@@ -2,7 +2,8 @@
 -- The roles and extensions of the Dawwen database, as in the table of 02-architecture §9.2. Safe to run again: it makes
 -- the attributes of each role equal to this file. Passwords are not here: dawwen-roles sets them in the container,
 -- infra/postgres/dev-init.sql for development and tests. Grants on tables come from the migrations
--- (packages/db/src/access.ts), so no role gets any here, and no role is a member of another (db:lint checks it).
+-- (packages/db/src/access.ts), so no role gets any here, and no role is a member of another (db:lint checks it), except
+-- the one membership below that makes the views of dashboards.
 CREATE OR REPLACE FUNCTION pg_temp.ensure_role(name text, attributes text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -35,6 +36,11 @@ SELECT pg_temp.ensure_role('dawwen_reporting_owner', 'NOLOGIN NOREPLICATION BYPA
 SELECT pg_temp.ensure_role('powersync_repl', 'LOGIN REPLICATION NOBYPASSRLS');
 -- PowerSync's own database, powersync_storage (created by dawwen-roles).
 SELECT pg_temp.ensure_role('powersync_storage', 'LOGIN NOREPLICATION NOBYPASSRLS');
+
+-- `migrate` makes the views of the schema `reporting` as their owner (packages/db/src/reporting.ts). dawwen_owner may
+-- therefore become dawwen_reporting_owner, but does not inherit its rights; role attributes such as BYPASSRLS are never
+-- inherited, and as the owner of the tables dawwen_owner reads every row already.
+GRANT dawwen_reporting_owner TO dawwen_owner WITH INHERIT FALSE, SET TRUE;
 
 DO $$
 BEGIN

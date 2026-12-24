@@ -54,6 +54,11 @@ services:
       interval: 2s
       retries: 30
       start_period: 0s
+  # Not started by `pnpm dev`; `pnpm dev:services powersync-compact` runs it like on the server.
+  powersync-compact:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
   objectstore:
     # Docker creates these volumes for root; on the server the directories belong to the user of the service.
     user: '0:0'

@@ -13,7 +13,9 @@ COPY . .
 # The scripts of the repository only install git hooks.
 RUN pnpm install --offline --frozen-lockfile --ignore-scripts
 # TODO(T0.7-09): the web app must learn the address of the API when it runs, because staging uses the same image.
-RUN APP_VARIANT=production EXPO_PUBLIC_API_URL=https://api.dawwen.toctive.com pnpm exec turbo run build \
+# Until then only the browser tests change it (infra/compose/compose.e2e.yml).
+ARG API_URL=https://api.dawwen.toctive.com
+RUN APP_VARIANT=production EXPO_PUBLIC_API_URL="$API_URL" pnpm exec turbo run build \
   --filter=@dawwen/api --filter=@dawwen/worker --filter=@dawwen/sandbox --filter=@dawwen/mobile
 # Each service with its production dependencies. Of our own code only the compiled files, the migrations and the AI
 # catalog of the release (which `migrate` loads) stay, so nothing that happens to lie in a directory gets into an image.

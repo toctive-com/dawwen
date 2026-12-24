@@ -109,9 +109,9 @@ ffmpeg. They run on the short lane only.
 **Memory, measured for T0.6-18** (cgroup peak of the container, `sharp.concurrency(1)`, sequential read): the idle
 service takes about 25 MiB; a voice note of 590 s at 48 kHz stereo peaks at about 31 MiB; re-encoding a photo of 24 or
 40 MP peaks at about 116 MiB, whatever the pixel count, because libvips keeps its strip buffers and node with sharp
-already holds about 40 MiB. Production (512 MB) has room for both. The staging limits (64 MB and 48 MB, the 112 MB the
-1.5 GB cap leaves) fit audio but not a photo: the kernel then kills the image child, the service stays up and the job
-ends `decode_failed`. A photo on staging needs about 128 MB for `sandbox`, which the staging budget does not have.
+already holds about 40 MiB. Production (512 MB) has room for both, and so has staging (160 MB for `sandbox`, 96 MB for
+`sandbox-long`; the staging cap went from 1.5 to 1.75 GB for them). Below about 128 MB the kernel kills the image child:
+the service stays up and the job ends `decode_failed`.
 
 ## ffmpeg
 

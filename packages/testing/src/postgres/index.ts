@@ -24,6 +24,8 @@ export interface TestDatabase {
   opsUrl: string;
   /** For PowerSync: reads what devices receive. */
   replicationUrl: string;
+  /** For dashboards: reads only the views of the schema `reporting`. */
+  reportingUrl: string;
 }
 
 export interface TestPostgres extends AsyncDisposable {
@@ -37,7 +39,7 @@ export async function startPostgres(): Promise<TestPostgres> {
   const container = await new PostgreSqlContainer(IMAGE).withDatabase('postgres').start();
   const urlOf = (
     database: string,
-    role?: `dawwen_${'owner' | 'app' | 'auth' | 'ops'}` | 'powersync_repl',
+    role?: `dawwen_${'owner' | 'app' | 'auth' | 'ops' | 'reporting'}` | 'powersync_repl',
   ) => {
     const url = new URL(container.getConnectionUri());
     url.pathname = `/${database}`;
@@ -69,6 +71,7 @@ export async function startPostgres(): Promise<TestPostgres> {
         authUrl: urlOf(name, 'dawwen_auth'),
         opsUrl: urlOf(name, 'dawwen_ops'),
         replicationUrl: urlOf(name, 'powersync_repl'),
+        reportingUrl: urlOf(name, 'dawwen_reporting'),
       };
     },
     stop,

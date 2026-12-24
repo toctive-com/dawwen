@@ -136,35 +136,78 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  e2e:
-    name: Apps in a browser
+  # The images of the stack of the browser tests, built once for all jobs below (infra/compose/compose.e2e.yml).
+  e2e-images:
+    name: Images for the browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - run: pnpm e2e:compose build
+      - name: Save
+        run: |
+          mkdir -p e2e-images
+          docker save dawwen-api:e2e dawwen-worker:e2e dawwen-sandbox:e2e dawwen-web:e2e dawwen-postgres:e2e \
+            | zstd -T0 -3 -o e2e-images/images.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-images
+          path: e2e-images/images.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  # One stack per engine and language: the limits of sign-in count per address, and the jobs run side by side
+  # (06-quality §2.2, docs/dev-setup.md "End-to-end tests").
+  e2e:
+    name: Browser tests (${{ matrix.engine }}, ${{ matrix.language }})
+    needs: e2e-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+        language: [ar, en]
+    env:
+      E2E_BUILD: '0'
+      E2E_KEEP: '1'
+      PROJECT: ${{ matrix.engine }}-${{ matrix.language }}
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-images
+      - name: Images
+        run: zstd --decompress --stdout images.tar.zst | docker load
       - name: Browser
-        run: pnpm --filter @dawwen/mobile exec playwright install --only-shell chromium
-      # The API and its database in Docker, the web export and Chromium (docs/dev-setup.md, "End-to-end tests").
-      - run: pnpm exec turbo run e2e ${AFFECTED:+"--affected"}
+        run: pnpm --filter @dawwen/mobile exec playwright install --with-deps "$ENGINE"
+      - run: pnpm e2e --project "$PROJECT"
+      - name: Logs of the stack
+        if: ${{ failure() }}
+        run: pnpm --silent e2e:compose logs --no-color > apps/mobile/build/stack.log
       - name: Traces
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: e2e
+          name: e2e-${{ matrix.engine }}-${{ matrix.language }}
           path: |
             apps/mobile/build/e2e
             apps/mobile/build/e2e-report
+            apps/mobile/build/stack.log
           retention-days: 7
           if-no-files-found: ignore
 
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, gallery, e2e]
+    needs: [static, unit, integration, gallery, e2e-images, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

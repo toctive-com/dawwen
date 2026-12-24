@@ -43,7 +43,7 @@ export default defineConfig({
         'apps/*/src/main.ts',
         'apps/api/src/migrate.ts',
         'apps/api/src/write-openapi.ts',
-        'apps/api/src/auth/testing/**',
+        'apps/api/src/*/testing/**',
         'packages/testing/src/postgres/**',
         'tools/scripts/gitleaks.ts',
         'tools/scripts/images.ts',

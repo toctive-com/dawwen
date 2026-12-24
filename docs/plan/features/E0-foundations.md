@@ -996,7 +996,7 @@ off-site backups to Backblaze B2 (D-019), and restore drills that actually run.
   future times in Egypt (`pnpm check:tzdata`, `docs/images.md`).
 - **Staging (D-023)** is a separate Coolify project `dawwen-staging` on the same server from **M0**, using the same
   Compose file with its own Postgres, buckets (object store and B2), secrets, GlitchTip projects and hostnames,
-  under a 1.5 GB / 1 CPU hard cap. Always-on if the host headroom allows, otherwise started and stopped by CI through
+  under a 1.75 GB / 1 CPU hard cap. Always-on if the host headroom allows, otherwise started and stopped by CI through
   the Coolify API. Used for deploy rehearsal, smoke tests, manual checks against real external services, demos and a
   low-rate latency probe. **Never** used for E2E, load or chaos: those run only on ephemeral CI Compose stacks
   (06-quality §2.7).
@@ -1086,7 +1086,7 @@ SPIKE-06 numbers recorded on the ephemeral CI stack and a one-off low-rate run o
 | T0.6-06 | Backups to Backblaze B2 (D-019): pgBackRest (WAL archive, full/diff schedules, repo encryption, per-env bucket and scoped keys) + nightly delete-propagating client-side-encrypted object replica + version-aware purge helper; the archive-failure policy of 02 §8.2 (bounded async queue, named disk budgets, 25/50 % alerts, forced full backup after a gap, daily and post-key-change `pgbackrest check`) | L | T0.6-04, T0.6-05 | M0 |
 | T0.6-07 | Restore drill `tools/scripts/restore-drill.sh`: `--prod` mode for the monthly owner-run drill in a capped scratch container on the Coolify host with interactively entered escrow keys, reporting only counts, checksums and timings, monthly heartbeat and a > 35-day alert; CI mode on a tiny synthetic dataset with throwaway keys and a disposable bucket in `infra.yml`; both check per-`key_version` decrypt, one replica object by hash, the erasure-ledger replay step and measured RPO/RTO; a workflow scan proves no escrow key is a GitHub secret (AC 2) | M | T0.6-06 | M0 |
 | T0.6-08 | Secrets: `infra/coolify/env.schema`, Coolify env setup per environment, key escrow (two off-server copies), generation/rotation runbook incl. Coolify API token rotation; CI check that no workflow echoes secrets | S | T0.6-02 | M0 |
-| T0.6-09 | Staging Coolify project `dawwen-staging` (D-023): same Compose file, isolated DB/buckets/secrets/hostnames, 1.5 GB / 1 CPU cap, on-demand start/stop via Coolify API if headroom is short | S | T0.6-02, T0.6-13 | M0 |
+| T0.6-09 | Staging Coolify project `dawwen-staging` (D-023): same Compose file, isolated DB/buckets/secrets/hostnames, 1.75 GB / 1 CPU cap, on-demand start/stop via Coolify API if headroom is short | S | T0.6-02, T0.6-13 | M0 |
 | T0.6-10 | Run SPIKE-06 on the ephemeral CI stack and a one-off low-rate check on staging (pg-boss latency, 60 s note end-to-end with fake + real AI); confirm per-service limits | S | T0.6-02 | M1 |
 | T0.6-11 | tz-data currency: base images with current tzdata/ICU, CI check against latest IANA release | S | T0.7-04 | M0 |
 | T0.6-12 | Runbooks (`docs/ops/`): deploy/rollback via Coolify API, restore, disk full, cert failure, LUKS unlock after reboot, Coolify upgrade checklist, erasure-ledger replay step after any restore (no-op until `T0.10-19`, M1; the restored API stays closed until it has run), invalidated PowerSync slot, WAL archive gap (forced full backup) | S | T0.6-07 | M0 |
