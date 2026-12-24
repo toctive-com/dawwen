@@ -407,6 +407,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.7-28": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "The web check runs in CI in Chromium, Firefox and WebKit (web-e2e.yml): the web image sends infra/web/csp.json, every browser test fails on a CSP violation (the page's own reports and, through a report-uri of the test stack only, the browser's, including those from workers; WebKit sends none from workers, so there a violation in PowerSync's shared worker shows only as a failed sync), and csp.spec.ts opens PowerSync's database and syncs a row written offline. The desktop launch smoke (app:e2e) fails on any CSP report but runs before sign-in, so PowerSync's worker, WebAssembly and WebSocket are not exercised there; the desktop check with sync running is the opt-in T0.5-13 test (DESKTOP_E2E_SYNC=1, not in CI). M1 adds audio playback (F0.7 AC 20)."
+    },
     "T0.7-30": {
       "status": "doing",
       "updated": "2026-12-23",

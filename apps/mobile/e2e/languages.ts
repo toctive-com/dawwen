@@ -31,6 +31,8 @@ export const LANGUAGES = {
     syncTitle: 'المزامنة',
     syncNow: 'مزامنة الآن',
     updateRequired: 'المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.',
+    theme: 'المظهر',
+    lightTheme: 'فاتح',
   },
   en: {
     locale: 'en-US',
@@ -62,6 +64,8 @@ export const LANGUAGES = {
     syncNow: 'Sync now',
     updateRequired:
       'Update the app to keep syncing. Your recordings and edits are kept on this device.',
+    theme: 'Theme',
+    lightTheme: 'Light',
   },
 } as const;
 
