@@ -20,8 +20,12 @@ import { migrate } from './migrate.js';
 import { TABLES } from './registry.js';
 
 /** Two tenants; every test acts as A on the rows of B. */
-const TENANTS = [uuidOf('rls tenant 1'), uuidOf('rls tenant 2')] as const;
+const TENANTS = [uuidOf('rls tenant 1'), uuidOf('rls tenant 2'), SYSTEM_TENANT_ID] as const;
 const [A, B] = TENANTS;
+/** Tables whose system-tenant rows every tenant reads: they also get a row of the system tenant (n = 3). */
+const SHARED = Object.entries(TABLES)
+  .filter(([, entry]) => entry.rls === 'system_readable')
+  .map(([name]) => name);
 const DENIED = '42501';
 /** No privilege; no tenant set (not a UUID); a lookup key that is not hex. */
 const REFUSALS = [DENIED, '22P02', '22023'];
@@ -76,30 +80,34 @@ const LOOKUP_KEYS: Record<string, { column: string; hex: boolean }> = {
  * The key of each routing lookup (§2.1.1) in a row of the tenant, made by `prepare` as the owner. A new `SECURITY
  * DEFINER` function fails the coverage test until it is added here.
  */
-const ROUTING: Record<string, { prepare(owner: pg.Client, n: number): Promise<Buffer> }> = {
+const ROUTING: Record<string, { prepare(owner: pg.Client, n: number): Promise<Buffer[]> }> = {
   'resolve_refresh(bytea)': {
     prepare: async (owner, n) => {
       const { rows } = await owner.query<{ hash: Buffer }>(
         'SELECT refresh_token_hash AS hash FROM auth_sessions WHERE tenant_id = $1',
         [TENANTS[n - 1]],
       );
-      return rows[0]?.hash ?? Buffer.alloc(0);
+      return [rows[0]?.hash ?? Buffer.alloc(0)];
     },
   },
   'resolve_capture_credential(bytea)': {
     prepare: async (owner, n) => {
-      const hash = createHash('sha256').update(`capture ${n}`).digest();
+      // The current credential and the one before a rotation, which still works for 24 hours.
+      const [hash, previous] = ['current', 'previous'].map((which) =>
+        createHash('sha256').update(`capture ${n} ${which}`).digest(),
+      );
       const [user] = (
         await owner.query<{ id: string }>('SELECT id FROM users WHERE tenant_id = $1', [
           TENANTS[n - 1],
         ])
       ).rows;
       await owner.query(
-        `INSERT INTO devices (id, tenant_id, user_id, platform, form_factor, locale, scope, capture_kind, credential_hash)
-         VALUES ($1, $2, $3, 'watchos', 'watch', 'ar', 'capture', 'watch', $4)`,
-        [uuidOf(`capture device ${n}`), TENANTS[n - 1], user?.id, hash],
+        `INSERT INTO devices (id, tenant_id, user_id, platform, form_factor, locale, scope, capture_kind,
+           credential_hash, credential_prev_hash)
+         VALUES ($1, $2, $3, 'watchos', 'watch', 'ar', 'capture', 'watch', $4, $5)`,
+        [uuidOf(`capture device ${n}`), TENANTS[n - 1], user?.id, hash, previous],
       );
-      return hash;
+      return [hash ?? Buffer.alloc(0), previous ?? Buffer.alloc(0)];
     },
   },
 };
@@ -129,7 +137,7 @@ beforeAll(async () => {
   for (const shape of order(shapes)) {
     if (shape.partition) continue;
     const made: Row[] = [];
-    for (const n of [1, 2]) {
+    for (const n of SHARED.includes(shape.name) ? [1, 2, 3] : [1, 2]) {
       const row = rowOf(shape, n, 0);
       await insert(shape, row).catch((error: unknown) => {
         throw new Error(
@@ -336,7 +344,7 @@ test('the suite discovers every table of the registry, and nothing hides from it
   expect(tableNames().sort()).toEqual(Object.keys(TABLES).sort());
   for (const shape of shapes) {
     if (shape.partition) continue;
-    expect(rows.get(shape.name), shape.name).toHaveLength(2);
+    expect(rows.get(shape.name), shape.name).toHaveLength(SHARED.includes(shape.name) ? 3 : 2);
   }
 });
 
@@ -405,15 +413,34 @@ describe.each(Object.keys(TABLES).sort())('[F0.4-AC3] %s', (name) => {
         db,
         `UPDATE ${name} SET tenant_id = $1 WHERE tenant_id = $2 RETURNING tenant_id AS tenant`,
         [B, A],
-      ).catch((error: unknown) => {
-        // A trigger that refuses the change first (an immutable column) is a refusal too.
-        if (error instanceof DatabaseError) return { kind: 'denied' } as const;
-        throw error;
-      });
+      );
+      // Only the policy (or a missing right) may refuse: a foreign key failing first would hide a missing WITH CHECK.
       expect(outcome.kind === 'denied' || outcome.tenants.length === 0, role).toBe(true);
     }
     expect([await snapshot(shape, A), await snapshot(shape, B)]).toEqual([ownA, ownB]);
   });
+
+  test.runIf(SHARED.includes(name))(
+    'no runtime role changes, deletes or adds a shared row of the system tenant',
+    async () => {
+      const shape = shapeOf();
+      const before = await snapshot(shape, SYSTEM_TENANT_ID);
+      expect(before).toHaveLength(1);
+      const column = shape.tenantColumn;
+      for (const { name: role, db } of roles) {
+        for (const statement of [
+          `UPDATE ${name} SET ${column} = ${column} WHERE ${column} = $1 RETURNING ${column} AS tenant`,
+          `DELETE FROM ${name} WHERE ${column} = $1 RETURNING ${column} AS tenant`,
+        ]) {
+          const outcome = await asA(db, statement, [SYSTEM_TENANT_ID]);
+          if (outcome.kind === 'rows') expect(outcome.tenants, `${role}: ${statement}`).toEqual([]);
+        }
+        const { statement, values } = insertSql(shape, rowOf(shape, 3, 1));
+        expect(await asA(db, statement, values), role).toEqual({ kind: 'denied' });
+      }
+      expect(await snapshot(shape, SYSTEM_TENANT_ID)).toEqual(before);
+    },
+  );
 
   test('sign-in lookups never list a table, and find only the row of their key', async () => {
     const shape = shapeOf();
@@ -471,15 +498,16 @@ describe('[F0.4-AC3] routing lookups (02-architecture §2.1.1)', () => {
         );
         return found.map(({ tenant_id }) => tenant_id);
       };
-      expect(await resolve(keys[0] ?? Buffer.alloc(0))).toEqual([A]);
-      expect(await resolve(keys[1] ?? Buffer.alloc(0))).toEqual([B]);
+      for (const [n, tenant] of [A, B].entries()) {
+        for (const key of keys[n] ?? []) expect(await resolve(key)).toEqual([tenant]);
+      }
       expect(await resolve(createHash('sha256').update('unknown').digest())).toEqual([]);
       expect(await resolve(Buffer.alloc(0))).toEqual([]);
       for (const { name: role, db } of roles) {
         if (role === 'dawwen_auth') continue;
         await expect(
           db.withTenant({ tenantId: A }, (tx) =>
-            tx.execute(sql`SELECT * FROM ${sql.identifier(name)}(${keys[1] ?? null})`),
+            tx.execute(sql`SELECT * FROM ${sql.identifier(name)}(${keys[1]?.[0] ?? null})`),
           ),
           role,
         ).rejects.toMatchObject({ code: DENIED });
