@@ -32,6 +32,8 @@ export interface CreateAppOptions extends Partial<AppOptions> {
   log?: Logger | undefined;
   /** Routes that only tests have. */
   testControllers?: Type[];
+  /** Sees every route that Fastify registers, also those outside Nest's controllers: for the cross-tenant suite. */
+  onRoute?: (route: { method: string; url: string }) => void;
 }
 
 /**
@@ -41,9 +43,15 @@ export interface CreateAppOptions extends Partial<AppOptions> {
 export async function createApp({
   log,
   testControllers = [],
+  onRoute,
   ...given
 }: CreateAppOptions = {}): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter({ frameworkErrors: refuseBadAddress });
+  if (onRoute) {
+    adapter.getInstance().addHook('onRoute', ({ method, url }) => {
+      for (const one of [method].flat()) onRoute({ method: one, url });
+    });
+  }
   const options: AppOptions = {
     auth: given.auth ?? (await offlineAuth()),
     database: given.database ?? createDatabase(OFFLINE_URL, OFFLINE_POOL),

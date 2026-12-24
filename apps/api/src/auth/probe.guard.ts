@@ -11,7 +11,8 @@ import { measure } from '@dawwen/observability';
 import { ApiError } from '../problem/api-error.js';
 import { PROBE_PREFIX, ProbeCredentials, type ProbeClaims, type ProbeRefusal } from './probe.js';
 
-const ALLOW_PROBE = 'dawwen:allow-probe';
+/** The metadata key of `@AllowProbe`, for the cross-tenant route suite. */
+export const ALLOW_PROBE = 'dawwen:allow-probe';
 
 /**
  * Lets the probe credential call this route (06-quality §2.7.1). The allow-list: health, sync-token issuance, capture

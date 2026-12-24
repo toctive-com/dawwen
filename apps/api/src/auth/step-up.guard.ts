@@ -20,9 +20,10 @@ import type { ProbeClaims } from './probe.js';
 import { SessionGuard } from './session.guard.js';
 import { StepUpService } from './step-up.js';
 
-const STEP_UP = 'dawwen:step-up';
+/** The metadata key of `@StepUp`, for the cross-tenant route suite that lists covered routes. */
+export const STEP_UP = 'dawwen:step-up';
 
-interface Covered {
+export interface Covered {
   rule: StepUpRule;
   /** The code of the change in the notice, such as `settings.updateSecurity`. */
   action: string;
