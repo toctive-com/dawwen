@@ -68,7 +68,8 @@ test('refuses a config that opens the web view', () => {
 });
 
 test('refuses the Rust side of other plugins', () => {
-  const cargo = 'tauri-plugin-opener = "2"\ntauri-plugin-shell = { version = "2" }\n';
+  const cargo =
+    'tauri-plugin-opener = "2"\ntauri-plugin-single-instance = "2.5.5"\ntauri-plugin-shell = { version = "2" }\n';
   expect(refusedCrates(cargo)).toEqual(['shell']);
   for (const features of [
     'features = ["devtools"]',

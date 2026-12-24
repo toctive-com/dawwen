@@ -34,7 +34,7 @@ async function openApp(language: 'en-US' | 'ar-EG' = 'en-US') {
     .mocked(getLocales)
     .mockReturnValue([{ languageTag: language }] as unknown as ReturnType<typeof getLocales>);
   fake = createFakeClient();
-  jest.mocked(startSync).mockReturnValue({ client: fake.client, api: {} } as never);
+  jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
   await renderRouter('./app');
   await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
 }
@@ -138,7 +138,7 @@ test('[F0.5-AC12] what was kept before this start shows in the details, without 
 test('signed out, there is no indicator', async () => {
   items.delete('dawwen.session');
   fake = createFakeClient();
-  jest.mocked(startSync).mockReturnValue({ client: fake.client, api: {} } as never);
+  jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
   await renderRouter('./app');
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(screen.queryByTestId('sync-status')).toBeNull();

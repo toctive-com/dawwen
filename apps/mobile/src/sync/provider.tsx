@@ -19,6 +19,8 @@ import { type StartSync, type Sync, startSync } from './start';
 export class SyncSlot {
   private sync: Sync | undefined;
   private key: string | undefined;
+  /** Counts starts and stops, so that a start that ends after the next one is dropped. */
+  private generation = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly start: StartSync) {}
@@ -39,7 +41,7 @@ export class SyncSlot {
       if (key === this.key) return;
       this.stop();
       this.key = key;
-      if (who) this.begin(this.start(who, session));
+      if (who) void this.begin(this.start(who, session));
     };
     const unsubscribe = session.subscribe(update);
     update();
@@ -50,8 +52,15 @@ export class SyncSlot {
     };
   }
 
-  private begin(sync: Sync | undefined): void {
+  /** Opening the database takes a moment; a session that changed meanwhile closes what it opened. */
+  private async begin(starting: Promise<Sync | undefined>): Promise<void> {
+    const generation = ++this.generation;
+    const sync = await starting.catch(() => undefined);
     if (!sync) return;
+    if (generation !== this.generation) {
+      void sync.client.close().catch(() => undefined);
+      return;
+    }
     this.set(sync);
     // Offline, PowerSync keeps trying by itself. What an older build could not send goes again after an update.
     void sync.client
@@ -61,6 +70,7 @@ export class SyncSlot {
   }
 
   private stop(): void {
+    this.generation += 1;
     const sync = this.sync;
     if (!sync) return;
     this.set(undefined);

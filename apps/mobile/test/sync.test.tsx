@@ -21,7 +21,7 @@ function startWith(state: Partial<FakeState> = {}) {
     upload: jest.fn(),
     setLocale: jest.fn((_locale: 'ar' | 'en') => Promise.resolve()),
   };
-  jest.mocked(startSync).mockReturnValue({ client: fake.client, api } as never);
+  jest.mocked(startSync).mockResolvedValue({ client: fake.client, api } as never);
 }
 
 const settings = (theme: string, locale: string) => ({ rows: [{ theme, locale }] });
@@ -130,7 +130,7 @@ test('[T0.5-07] a choice made before the first sync is written once the settings
 });
 
 test('a platform without sync keeps the choice of the device', async () => {
-  jest.mocked(startSync).mockReturnValue(undefined);
+  jest.mocked(startSync).mockResolvedValue(undefined);
   await renderRouter('./app', { initialUrl: '/dev/tokens' });
   await fireEvent.press(screen.getByRole('radio', { name: 'use dark' }));
   expect(radio('use dark')).toBeChecked();

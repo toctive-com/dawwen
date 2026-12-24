@@ -6,6 +6,7 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSessionManager } from '../src/auth/provider';
 import { useI18n } from '../src/i18n';
+import { StorageNotice } from '../src/storage-notice';
 import { useThemeSetting } from '../src/theme';
 
 /** Placeholder until the Today screen lands (F4.7). */
@@ -23,6 +24,7 @@ export default function HomeScreen() {
       <Text variant="display" isHeading>
         {t('app.name')}
       </Text>
+      <StorageNotice />
       {/* Until Settings → Language & region (T0.9-02). The choice syncs to the other devices of the account. */}
       <SegmentedControl
         label={t('settings.theme')}
