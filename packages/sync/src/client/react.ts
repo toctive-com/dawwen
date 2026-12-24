@@ -12,12 +12,21 @@ import type { SyncClient, SyncState } from './client.js';
 
 const SyncContext = createContext<SyncClient | undefined>(undefined);
 
-/** Above the screens of a signed-in user. */
-export function SyncProvider({ client, children }: { client: SyncClient; children?: ReactNode }) {
+/**
+ * Above the screens. Without a client, such as while signed out, `useSyncClient()` is `undefined`; the screens below stay
+ * mounted when one arrives.
+ */
+export function SyncProvider({
+  client,
+  children,
+}: {
+  client: SyncClient | undefined;
+  children?: ReactNode;
+}) {
   return createElement(
     SyncContext.Provider,
     { value: client },
-    createElement(PowerSyncContext.Provider, { value: client.db }, children),
+    createElement(PowerSyncContext.Provider, { value: client?.db ?? null }, children),
   );
 }
 

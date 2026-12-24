@@ -291,6 +291,9 @@ catalogs:
     '@powersync/service-sync-rules':
       specifier: 0.45.3
       version: 0.45.3
+    '@powersync/web':
+      specifier: 2.7.2
+      version: 2.7.2
     '@storybook/react-vite':
       specifier: 11.0.5
       version: 11.0.5
@@ -672,6 +675,9 @@ importers:
       '@dawwen/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@dawwen/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@dawwen/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -702,6 +708,9 @@ importers:
       '@formatjs/intl-pluralrules':
         specifier: 'catalog:'
         version: 7.2.1
+      '@powersync/web':
+        specifier: 'catalog:'
+        version: 2.7.2(@powersync/common@2.5.1)(@powersync/shared-internals@1.6.1(@powersync/common@2.5.1))
       '@tauri-apps/api':
         specifier: 'catalog:'
         version: 2.13.0
@@ -3033,6 +3042,9 @@ packages:
     resolution: {integrity: sha512-LvVYn83nnXPl+Rg98nvcFgjx6nRMTArhSn6RAX/w3ELn54S8A42TYZvsCMdGUqTM8S0wyXbtlQdU6Hi6dykj9g==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
+  '@journeyapps/wa-sqlite@2.0.11':
+    resolution: {integrity: sha512-Q512rHgtqc9yjJW64T7gqmZc214lgAw9TdT6VrbeYn4MA2fmvKoyrLOZv7NT7NlJBPX2MDM+dF2pLnLLEaJW2w==}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -3700,6 +3712,13 @@ packages:
     peerDependenciesMeta:
       '@powersync/common':
         optional: true
+
+  '@powersync/web@2.7.2':
+    resolution: {integrity: sha512-5tjw1l7605WxqqboaNCDl+fmM8pchOEESALhCtKCfaea/xJy6sCwFnBv7hgsrUHNoHKAakMuhFZZORSGeOVhBQ==}
+    hasBin: true
+    peerDependencies:
+      '@powersync/common': ^2.5.1
+      '@powersync/shared-internals': ^1.6.1
 
   '@promptbook/utils@0.69.5':
     resolution: {integrity: sha512-xm5Ti/Hp3o4xHrsK9Yy3MS6KbDxYbq485hDsFvxqaNA7equHLPdo8H8faTitTeb14QCDfLW4iwCxdVYu5sn6YQ==}
@@ -10978,6 +10997,8 @@ snapshots:
       '@types/yargs': 17.0.35
       chalk: 4.1.2
 
+  '@journeyapps/wa-sqlite@2.0.11': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -11445,6 +11466,14 @@ snapshots:
   '@powersync/shared-internals@1.6.1(@powersync/common@2.5.1)':
     optionalDependencies:
       '@powersync/common': 2.5.1
+
+  '@powersync/web@2.7.2(@powersync/common@2.5.1)(@powersync/shared-internals@1.6.1(@powersync/common@2.5.1))':
+    dependencies:
+      '@journeyapps/wa-sqlite': 2.0.11
+      '@powersync/common': 2.5.1
+      '@powersync/shared-internals': 1.6.1(@powersync/common@2.5.1)
+      comlink: 4.4.2
+      commander: 12.1.0
 
   '@promptbook/utils@0.69.5':
     dependencies:
