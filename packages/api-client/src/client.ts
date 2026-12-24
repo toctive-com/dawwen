@@ -76,6 +76,8 @@ export class RequestError extends Error {
        * deletes its local data; otherwise the app only signs in again and keeps everything (F0.4).
        */
       wipe?: boolean;
+      /** Only with `E_STEP_UP_REQUIRED`: the level to prove and the ways this device can, most preferred first. */
+      stepUp?: { level: number; methods: readonly string[] };
       cause?: unknown;
     } = {},
   ) {
@@ -89,6 +91,10 @@ const answerSchema = z.object({
   request_id: z.string().optional().catch(undefined),
   fields: z.array(z.string()).optional().catch(undefined),
   wipe: z.boolean().optional().catch(undefined),
+  step_up: z
+    .object({ level: z.number(), methods: z.array(z.string()) })
+    .optional()
+    .catch(undefined),
 });
 
 /** Only for answers that the API did not write: those of a proxy, or of the sign-in page of a public network. */
@@ -139,6 +145,9 @@ export async function answerOf<Data>(request: Promise<Result<Data>>): Promise<Da
     ...(problem?.fields === undefined ? {} : { fields: problem.fields }),
     // Anything but a real `true` keeps the data: a wipe that never happens can be repeated, a wrong one cannot be undone.
     ...(problem?.code === 'E_SESSION_REVOKED' ? { wipe: problem.wipe === true } : {}),
+    ...(problem?.code === 'E_STEP_UP_REQUIRED' && problem.step_up
+      ? { stepUp: problem.step_up }
+      : {}),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
   });
 }

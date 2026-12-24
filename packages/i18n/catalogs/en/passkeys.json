@@ -1,0 +1,23 @@
+{
+  "add": "Add a passkey",
+  "added": "Passkey added ✓",
+  "added_on": "Added {date}",
+  "back": "Back",
+  "cancelled": "Cancelled. Nothing was changed.",
+  "code": "Code from the email",
+  "code_sent": "A code went to the account's email. It works for 15 minutes.",
+  "confirm_body": "This change needs a fresh confirmation, valid for 5 minutes.",
+  "confirm_passkey": "Confirm with a passkey",
+  "confirm_send_code": "Send a code by email",
+  "confirm_submit": "Confirm",
+  "confirm_title": "Confirm it is you",
+  "confirm_unavailable": "This change needs a passkey or another signed-in device, which this device cannot use yet.",
+  "empty": "No passkey yet.",
+  "failed": "The passkey was not accepted. Try again.",
+  "intro": "A passkey signs in with the fingerprint, face or screen lock of a device, without an email. It also confirms security changes.",
+  "item": "Passkey",
+  "remove": "Remove",
+  "removed": "Passkey removed",
+  "title": "Passkeys",
+  "unsupported": "This browser or app cannot use passkeys yet."
+}

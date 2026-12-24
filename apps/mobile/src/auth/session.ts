@@ -4,7 +4,15 @@
 // server's `wipe: true` reaches `onWipe` (T0.4-09).
 import { RequestError } from '@dawwen/api-client';
 import type { Locale } from '@dawwen/i18n';
-import type { DeviceInput, SessionTokens, StoredSession, TokenStore } from './types';
+import type {
+  DeviceInput,
+  PasskeyAssertion,
+  PasskeyRequestOptions,
+  Passkeys,
+  SessionTokens,
+  StoredSession,
+  TokenStore,
+} from './types';
 
 /** Why the sign-in screen shows: the user signed out, or the server ended the session. */
 export type SignedOutReason =
@@ -35,6 +43,12 @@ export interface AuthApi {
     email?: string;
     code?: string;
     nonce?: string | undefined;
+    device: DeviceInput;
+  }) => Promise<SessionTokens>;
+  /** A challenge for signing in with any passkey of the site. */
+  passkeyOptions: () => Promise<PasskeyRequestOptions>;
+  passkeySignIn: (input: {
+    credential: PasskeyAssertion;
     device: DeviceInput;
   }) => Promise<SessionTokens>;
   refresh: (refreshToken: string | undefined) => Promise<SessionTokens>;
@@ -134,6 +148,20 @@ export class SessionManager {
   }
 
   /**
+   * Signs in with a passkey of this site: no email, the passkey names its account. The browser asks for the fingerprint,
+   * face or screen lock; a cancel rejects with its `NotAllowedError`.
+   */
+  async signInWithPasskey(locale: Locale, passkeys: Passkeys): Promise<void> {
+    const credential = await passkeys.get(await this.options.api.passkeyOptions());
+    const tokens = await this.options.api.passkeySignIn({
+      credential,
+      device: await this.deviceInput(locale),
+    });
+    this.pending = undefined;
+    await this.keep(tokens);
+  }
+
+  /**
    * A valid access token, refreshed when needed. Throws a `RequestError`: `E_UNAVAILABLE` offline, or the code of the
    * refusal after the state has changed.
    */
@@ -167,11 +195,18 @@ export class SessionManager {
     input: { token?: string; email?: string; code?: string; nonce?: string | undefined },
     locale: Locale,
   ) {
-    const deviceId = await this.options.store.readDeviceId().catch(() => undefined);
-    const device = { ...this.options.device(locale), ...(deviceId ? { id: deviceId } : {}) };
-    const tokens = await this.options.api.verify({ ...input, device });
+    const tokens = await this.options.api.verify({
+      ...input,
+      device: await this.deviceInput(locale),
+    });
     this.pending = undefined;
     await this.keep(tokens);
+  }
+
+  /** This device, with the id of its earlier sign-in so the server keeps its row. */
+  private async deviceInput(locale: Locale): Promise<DeviceInput> {
+    const deviceId = await this.options.store.readDeviceId().catch(() => undefined);
+    return { ...this.options.device(locale), ...(deviceId ? { id: deviceId } : {}) };
   }
 
   private async refresh(): Promise<string> {

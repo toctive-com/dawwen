@@ -167,3 +167,14 @@ test('a token that cannot be read is not mistaken for being offline', async () =
   const revoked = new RequestError('E_SESSION_REVOKED', { status: 401 });
   expect(await failure(answerOf(clientWith(revoked).GET('/healthz')))).toBe(revoked);
 });
+
+test('[F0.4-AC13] E_STEP_UP_REQUIRED says what to prove and how', async () => {
+  const problem = { type: 'about:blank', title: 'Forbidden', status: 403 };
+  const step_up = { level: 2, methods: ['passkey'] };
+  const { api } = clientOf(() => json({ ...problem, code: 'E_STEP_UP_REQUIRED', step_up }, 403));
+  const error = await failure(answerOf(api.GET('/healthz')));
+  expect(error).toMatchObject({ code: 'E_STEP_UP_REQUIRED', details: { stepUp: step_up } });
+
+  const other = clientOf(() => json({ ...problem, code: 'E_FORBIDDEN', step_up }, 403));
+  expect((await failure(answerOf(other.api.GET('/healthz')))).details).not.toHaveProperty('stepUp');
+});

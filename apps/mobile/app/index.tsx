@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Button, SPACING, Text } from '@dawwen/ui';
+import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSessionManager } from '../src/auth/provider';
@@ -15,6 +16,14 @@ export default function HomeScreen() {
         {t('app.name')}
       </Text>
       {/* Until Settings → Account (T0.9-01) and its guard for pending uploads (F1.2). */}
+      <Button
+        kind="secondary"
+        label={t('sign_in.passkeys')}
+        onPress={() => {
+          router.push('/passkeys');
+        }}
+        testID="open-passkeys"
+      />
       <Button
         kind="secondary"
         label={t('sign_in.sign_out')}
