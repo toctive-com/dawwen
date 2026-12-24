@@ -5,10 +5,13 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { newOwner, signInByCode } from './steps';
-import { losePowerSync, restartPowerSync } from './stack';
+import { losePowerSync, restartApi, restartPowerSync } from './stack';
 
-// After `freshApi` of fixtures.ts, which gave the API new keys.
-test.beforeAll(restartPowerSync);
+// Two more sign-ins than one API process allows next to the other specs: a new process, then PowerSync for its new keys.
+test.beforeAll(async () => {
+  await restartApi();
+  await restartPowerSync();
+});
 
 const indicator = (page: Page) => page.getByTestId('sync-status');
 
