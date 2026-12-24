@@ -4,7 +4,7 @@
   "description": "The Dawwen app for iOS, Android and the web",
   "private": true,
   "license": "AGPL-3.0-only",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "scripts": {
     "build": "powersync-web copy-assets --output public && expo export --platform web --output-dir dist",
     "dev": "powersync-web copy-assets --output public && expo start --web",
