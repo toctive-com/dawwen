@@ -10,7 +10,9 @@ import {
   type DeviceSession,
   type ErrorCode,
   idsIn,
+  isTooDeep,
   type Json,
+  MAX_ARGS_DEPTH,
   remapIds,
   resolveUpload,
   type Touches,
@@ -141,9 +143,11 @@ async function applyOne(
   uploaded: UploadedCommand,
 ): Promise<CommandOutcome> {
   const { tx, session, commands, owned, newId, received, batch, row } = context;
-  // A row that an earlier command of this batch merged into an existing one now has the id of the server.
-  const args = remapIds(uploaded.args, batch.remap);
+  let args = uploaded.args;
   try {
+    // A row that an earlier command of this batch merged into an existing one now has the id of the server. Inside the
+    // try: arguments that cannot be walked are a refusal of this command, not a failure of the batch.
+    args = remapIds(uploaded.args, batch.remap);
     return await tx.transaction(async (savepoint) => {
       const resolved = resolveUpload({ name: uploaded.name, v: uploaded.v, args }, owned, commands);
       const group = await runCommand(savepoint, resolved.command, resolved.args, {
@@ -324,7 +328,12 @@ function outcomeOf(row: Pick<SyncCommandRow, keyof CommandOutcome>): CommandOutc
   };
 }
 
-/** The arguments as uploaded. To see whether a repeated id carries the same command; the arguments are not kept here. */
+/**
+ * The arguments as uploaded. To see whether a repeated id carries the same command; the arguments are not kept here.
+ * Arguments too deep for any command are refused, and `JSON.stringify` could overflow the stack on them: they get one
+ * hash for all.
+ */
 function hashOf(args: Json): string {
-  return createHash('sha256').update(JSON.stringify(args)).digest('hex');
+  const text = isTooDeep(args) ? `nested deeper than ${MAX_ARGS_DEPTH}` : JSON.stringify(args);
+  return createHash('sha256').update(text).digest('hex');
 }

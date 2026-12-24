@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { idsIn, remapIds, UPLOAD_BATCH_MAX, uploadRequestSchema } from './upload.js';
+import { CommandError } from '../commands/errors.js';
+import type { Json } from '../commands/repo.js';
+import {
+  idsIn,
+  isTooDeep,
+  MAX_ARGS_DEPTH,
+  remapIds,
+  UPLOAD_BATCH_MAX,
+  uploadRequestSchema,
+} from './upload.js';
 
 const A = '01900000-0000-7000-8000-00000000000a';
 const B = '01900000-0000-7000-8000-00000000000b';
@@ -57,4 +66,30 @@ test('remapIds replaces ids in values, not in keys', () => {
     z: null,
   });
   expect(remapIds('plain', remap)).toBe('plain');
+});
+
+/** `depth` levels of arrays around `inner`, built without recursion like a parser would. */
+function nested(depth: number, inner: Json = A): Json {
+  let value = inner;
+  for (let level = 0; level < depth; level += 1) value = [value];
+  return value;
+}
+
+test('arguments may nest MAX_ARGS_DEPTH levels deep, and no deeper', () => {
+  expect(isTooDeep(nested(MAX_ARGS_DEPTH))).toBe(false);
+  expect(isTooDeep(nested(MAX_ARGS_DEPTH + 1))).toBe(true);
+  expect(isTooDeep({ a: { b: nested(MAX_ARGS_DEPTH - 2) } })).toBe(false);
+  expect(isTooDeep({ a: { b: nested(MAX_ARGS_DEPTH - 1) } })).toBe(true);
+  expect(isTooDeep('plain')).toBe(false);
+  expect(remapIds(nested(MAX_ARGS_DEPTH), { [A]: C })).toEqual(nested(MAX_ARGS_DEPTH, C));
+});
+
+// A body of 600 kB, under the limit of the API, used to throw a RangeError outside the savepoint of its command, so the
+// whole upload failed and the device sent it again forever (T0.5-09).
+test('arguments nested far deeper than any schema are refused, never a stack overflow', () => {
+  const hostile = nested(300_000);
+  expect(isTooDeep(hostile)).toBe(true);
+  expect(() => remapIds(hostile, {})).toThrow(new CommandError('E_INVALID_ARGS'));
+  // Only what a command could accept is looked at.
+  expect(idsIn({ id: B, deep: hostile })).toEqual([B]);
 });

@@ -2,6 +2,7 @@
 // What a device sends to `POST /v1/sync/upload`, and what the server answers for each command (02-architecture §3.4).
 import { z } from 'zod';
 import { buildIdSchema } from '../commands/client-build.js';
+import { CommandError } from '../commands/errors.js';
 import type { Json } from '../commands/repo.js';
 import { ERROR_CODES } from '../errors.js';
 import { instantSchema } from '../instant.js';
@@ -77,33 +78,57 @@ export type UploadResponse = z.infer<typeof uploadResponseSchema>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Every id in the arguments of a command, at any depth, in lower case and once each. */
+/**
+ * How deep the arguments of a command may nest, objects and arrays counted. Far beyond any schema; it bounds the code that
+ * walks the arguments, which a hostile upload could otherwise drive past the stack with a small body.
+ */
+export const MAX_ARGS_DEPTH = 32;
+
+/** Arguments nested deeper than `MAX_ARGS_DEPTH`. Walks without recursion, so any upload can be asked. */
+export function isTooDeep(args: Json): boolean {
+  const stack: [Json, number][] = [[args, 0]];
+  for (let next = stack.pop(); next; next = stack.pop()) {
+    const [value, depth] = next;
+    if (value === null || typeof value !== 'object') continue;
+    if (depth >= MAX_ARGS_DEPTH) return true;
+    for (const child of Object.values(value)) stack.push([child, depth + 1]);
+  }
+  return false;
+}
+
+/**
+ * Every id in the arguments of a command, at any depth up to `MAX_ARGS_DEPTH`, in lower case and once each. Deeper
+ * values are not looked at: such arguments are refused (`remapIds`).
+ */
 export function idsIn(args: Json): string[] {
   const ids = new Set<string>();
-  const visit = (value: Json): void => {
+  const visit = (value: Json, depth: number): void => {
     if (typeof value === 'string') {
       if (UUID.test(value)) ids.add(value.toLowerCase());
-    } else if (Array.isArray(value)) {
-      value.forEach(visit);
-    } else if (value !== null && typeof value === 'object') {
-      Object.values(value).forEach(visit);
+    } else if (value !== null && typeof value === 'object' && depth < MAX_ARGS_DEPTH) {
+      for (const child of Object.values(value)) visit(child, depth + 1);
     }
   };
-  visit(args);
+  visit(args, 0);
   return [...ids];
 }
 
-/** The arguments with every id of `remap` replaced, at any depth. Keys stay: they are names, not references. */
+/**
+ * The arguments with every id of `remap` replaced, at any depth. Keys stay: they are names, not references. Arguments
+ * nested deeper than `MAX_ARGS_DEPTH` are refused with `E_INVALID_ARGS`, like any other arguments no command accepts.
+ */
 export function remapIds(args: Json, remap: Readonly<Record<string, string>>): Json {
-  if (typeof args === 'string') {
-    const key = args.toLowerCase();
-    return Object.hasOwn(remap, key) ? (remap[key] ?? args) : args;
-  }
-  if (Array.isArray(args)) return args.map((value) => remapIds(value, remap));
-  if (args !== null && typeof args === 'object') {
-    return Object.fromEntries(
-      Object.entries(args).map(([key, value]) => [key, remapIds(value, remap)]),
-    );
-  }
-  return args;
+  if (isTooDeep(args)) throw new CommandError('E_INVALID_ARGS');
+  const walk = (value: Json): Json => {
+    if (typeof value === 'string') {
+      const key = value.toLowerCase();
+      return Object.hasOwn(remap, key) ? (remap[key] ?? value) : value;
+    }
+    if (Array.isArray(value)) return value.map(walk);
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item)]));
+    }
+    return value;
+  };
+  return walk(args);
 }
