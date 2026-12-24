@@ -316,7 +316,7 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
     ];
     // One per batch: each is close to the body limit.
     for (const args of attempts) refusedOrApplied(await attack([{ name, args }]), [args]);
-  });
+  }, 60_000); // Each request is close to the body limit of 1 MiB.
 });
 
 describe('every command that is not clientCallable', () => {
