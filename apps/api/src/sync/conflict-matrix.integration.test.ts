@@ -128,15 +128,13 @@ const logOf = (entity: string) =>
     .where(eq(action_log.entity_id, entity))
     .orderBy(asc(action_log.at), asc(action_log.seq));
 
-/** Both devices of the owner hold the same data, and it is the server's (§3.3: the server's rows replace local ones). */
-async function bothConverge() {
-  const [onPhone, onLaptop] = await Promise.all([
-    viewOf(stack.owner, ownerA),
-    viewOf(stack.owner, ownerA),
-  ]);
-  expect(onLaptop).toEqual(onPhone);
-  return onPhone;
-}
+/**
+ * What PowerSync sends to the devices of the owner. Its streams are per user, so the phone and the laptop receive the
+ * same rows: these are the rows that replace their optimistic state (§3.3). Applying them on a device, rolling back
+ * refused commands and rewriting the outbox from `id_remap` is the client's part (T0.5-07); these tests stop at what
+ * the server sends.
+ */
+const ownersView = () => viewOf(stack.owner, ownerA);
 
 const statusOf = (outcomes: readonly CommandOutcome[]): OutcomeStatus[] =>
   outcomes.map(({ status }) => status);
@@ -185,13 +183,13 @@ describe('rule 1: ids come from the device', () => {
       rename.id,
       edit.id,
     ]);
-    const view = await bothConverge();
+    const view = await ownersView();
     expect(view['workspaces']).toMatchObject([{ id, name: 'Atelier' }]);
   });
 });
 
 describe('rule 2: field-level last writer wins, in the order the server receives them', () => {
-  test('[§3.4-2] [F0.5-AC1] two devices offline edit different fields of one row: both changes survive and both devices converge', async () => {
+  test('[§3.4-2] [F0.5-AC1] two devices offline edit different fields of one row: both changes survive and both devices receive the result', async () => {
     const id = await sharedWorkspace();
     phone.issue(updateWorkspace.name, { id, patch: { name: 'Atelier' } });
     laptop.issue(updateWorkspace.name, { id, patch: { name_alt: 'ورشة' } });
@@ -209,7 +207,7 @@ describe('rule 2: field-level last writer wins, in the order the server receives
     expect(settings).toMatchObject({ numerals: 'arab', theme: 'dark' });
     // Inside a JSON group too: each device changed only its own key.
     expect(settings?.time_prefs).toMatchObject({ work_days: [0, 1, 2, 3, 4], week_start: 0 });
-    const view = await bothConverge();
+    const view = await ownersView();
     expect(view['user_settings']).toMatchObject([{ numerals: 'arab', theme: 'dark' }]);
   });
 
@@ -246,7 +244,6 @@ describe('rule 2: field-level last writer wins, in the order the server receives
     const updated = await stamp();
     expect(updated).toBeGreaterThan(created);
     expect(updated).toBeGreaterThanOrEqual(started.getTime() - 1000);
-    await bothConverge();
   });
 
   test('[§3.4-2] a device cannot send updated_at: it is not an argument', async () => {
@@ -270,7 +267,6 @@ describe('rule 2: field-level last writer wins, in the order the server receives
       .from(action_groups)
       .orderBy(asc(action_groups.created_at));
     expect(groups.map(({ source }) => source)).toEqual(['ui', 'pipeline', 'ui']);
-    await bothConverge();
   });
 
   test.todo(
@@ -310,7 +306,7 @@ describe('rule 3: the command registry is the allow-list', () => {
     expect(await settingsOf(A.user)).toMatchObject({ numerals: 'latn' });
 
     // The outcome syncs down, so the device rolls its optimistic value back to the server's row, which it also has.
-    const view = await bothConverge();
+    const view = await ownersView();
     const outcomes = view['sync_commands'] ?? [];
     expect(outcomes.filter(({ status }) => status === 'rejected')).toHaveLength(7);
     expect(view['workspaces']).toMatchObject([{ id, name: 'Bakery' }]);
@@ -337,7 +333,6 @@ describe('rule 4: invariants run on the current state of the server', () => {
       { id: bakery, name: 'Studio' },
       { id: clinic, name: 'Clinic', name_alt: 'عيادة' },
     ]);
-    await bothConverge();
   });
 
   test('[§3.4-4] a check of the database is an invariant like the others: rejected, not a failure of the batch', async () => {
@@ -381,7 +376,7 @@ describe('rule 5: deletes are soft, and a delete wins over a concurrent edit', (
       expect(row?.deleted_at).not.toBeNull();
       // The edit is not lost: the history has it, and so has the row behind the tombstone.
       expect((await logOf(id)).map(({ after }) => after)).toContainEqual({ name: 'Atelier' });
-      const view = await bothConverge();
+      const view = await ownersView();
       expect(view['workspaces']?.[0]?.['deleted_at']).not.toBeNull();
 
       // Recently deleted: restored with the edit.
@@ -433,7 +428,8 @@ describe('rule 7: append-only where history matters', () => {
     expect(await history()).toBe(before);
   });
 
-  test('[§3.4-7] a set-once column keeps its first value: a second delete from the other device changes nothing', async () => {
+  // The set-once rule lives in each command (here the stand-in delete); this shows the outcome both devices then get.
+  test('[§3.4-7] a set-once column keeps its first value: a second delete from the other device is applied and changes nothing', async () => {
     const id = await sharedWorkspace();
     phone.issue(deleteWorkspace.name, { id });
     laptop.issue(deleteWorkspace.name, { id });
@@ -476,7 +472,6 @@ describe('rule 8: order by fractional sort_key', () => {
       .orderBy(asc(workspaces.id));
     const unchanged = (rows: typeof now) => rows.filter(({ id }) => id === first || id === last);
     expect(unchanged(now)).toEqual(unchanged(untouched));
-    await bothConverge();
   });
 });
 
@@ -491,7 +486,6 @@ describe('rule 9: long text is last writer wins, and earlier versions stay in th
     expect((await workspaceRows())[0]?.name_alt).toBe(long('laptop'));
     const versions = (await logOf(id)).map(({ before }) => before?.['name_alt']);
     expect(versions).toContain(long('phone'));
-    await bothConverge();
   });
 
   test.todo(
@@ -575,7 +569,7 @@ describe('rule 11: natural keys merge by the policy of the registry', () => {
     expect(await workspaceRows()).toMatchObject([
       { id: mine, name: 'مورّدين', name_alt: 'Suppliers', sort_key: 'a1' },
     ]);
-    const view = await bothConverge();
+    const view = await ownersView();
     expect(view['workspaces']).toHaveLength(1);
     // The laptop learns the remap from its outcome, which it receives with the rows.
     const remaps = (view['sync_commands'] ?? []).filter(({ status }) => status === 'reconciled');
@@ -600,7 +594,7 @@ describe('rule 11: natural keys merge by the policy of the registry', () => {
 
   test('[§3.4-11] deterministic_id: both devices compute the id of the settings row from its key, and it is the server row', async () => {
     const id = deterministicId(A.tenant, 'user_settings', A.user);
-    const view = await bothConverge();
+    const view = await ownersView();
     expect(view['user_settings']).toMatchObject([{ id }]);
     expect((await settingsOf(A.user))?.id).toBe(id);
   });
@@ -624,7 +618,7 @@ describe('rule 11: natural keys merge by the policy of the registry', () => {
 
 describe('rule 12: intents against server-owned state', () => {
   test.todo(
-    '[§3.4-12] `review.decide`, `capture.returnToReview`, `capture.reprocess`, `capture.reportAudioMissing`, `capture.delete`/`restore`, `capture.reclassify`, `outbound.confirm` change server-owned state only through the server (needs their tables: T1.1-06, T1.2-07, T2.7-07 M1; F9.5 M4)',
+    '[§3.4-12] `review.decide`, `capture.returnToReview`, `capture.reprocess`, `capture.reportAudioMissing`, `capture.delete`/`restore`, `capture.reclassify`, `outbound.confirm` change server-owned state only through the server (needs their commands and tables: T2.9-04 and T2.9-13 for `review.decide`, T1.1-06, T1.2-07, T2.7-07 M1; F9.5 M4)',
   );
 });
 
@@ -667,7 +661,7 @@ describe('rule 13: only the server writes the history', () => {
       device_id: phone.session.device_id,
     });
     // Devices receive the history read-only; it is in the user's stream.
-    const view = await bothConverge();
+    const view = await ownersView();
     expect(view['action_groups']).toHaveLength(3);
   });
 
@@ -716,7 +710,7 @@ describe('rule 14: failure isolation and the dependent cascade', () => {
     expect((await workspaceRows()).map(({ id }) => id)).toEqual([w1, w3]);
     expect((await settingsOf(A.user))?.numerals).toBe('arab');
     // What the UI groups the cascade by reaches the device with the outcomes (T0.5-10 draws it).
-    const view = await bothConverge();
+    const view = await ownersView();
     const cascade = (view['sync_commands'] ?? []).filter(
       ({ root_command_id }) => root_command_id === ids[1],
     );

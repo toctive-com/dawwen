@@ -482,6 +482,15 @@ describe('malformed uploads are refused as a whole, before any command runs', ()
       'a sent_at that an offset moves into year 10000',
       () => ({ sent_at: '9999-12-31T23:00:00-02:00', commands: [valid()] }),
     ],
+    // Both are stored with the refusal, outside any savepoint: they failed the whole upload with a 500 (fixed in T0.5-09).
+    [
+      'a version beyond a Postgres integer',
+      () => ({ sent_at: sentAt, commands: [{ ...valid(), v: 2_147_483_648 }] }),
+    ],
+    [
+      'a NUL in the name',
+      () => ({ sent_at: sentAt, commands: [{ ...valid(), name: 'settings.update\u0000' }] }),
+    ],
     ['not JSON', () => '{"sent_at":'],
   ];
 
