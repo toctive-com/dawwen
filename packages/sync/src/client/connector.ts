@@ -70,7 +70,10 @@ const envelopeOf = (id: string, data: Record<string, unknown> | undefined): Comm
   return { ...row, id, args: JSON.parse(row.args) as CommandEnvelope['args'] };
 };
 
-/** The commands of the oldest transactions in the queue: at most one batch, never a transaction cut in two. */
+/**
+ * The commands of the oldest transactions in the queue: at most one batch, never two transactions of which one would be
+ * cut. A single transaction may hold more (a replay of kept commands); the uploader then sends it in several batches.
+ */
 async function nextBatch(
   db: CommonPowerSyncDatabase,
 ): Promise<{ commands: CommandEnvelope[]; last: CrudTransaction } | undefined> {
@@ -139,10 +142,11 @@ export function createUploader({ api, buildId, clock, onTooOld, onSettled }: Upl
       const batch = await nextBatch(database);
       if (!batch) return;
       const { commands, last } = batch;
-      if (commands.length > 0) {
+      for (let start = 0; start < commands.length; start += UPLOAD_BATCH_MAX) {
+        const part = commands.slice(start, start + UPLOAD_BATCH_MAX);
         let outcomes: CommandOutcome[];
         try {
-          outcomes = await api.upload({ sent_at: clock().toISOString(), commands });
+          outcomes = await api.upload({ sent_at: clock().toISOString(), commands: part });
           onTooOld(false);
         } catch (error) {
           // The commands stay in the queue; PowerSync tries again.
@@ -150,11 +154,12 @@ export function createUploader({ api, buildId, clock, onTooOld, onSettled }: Upl
           throw error;
         }
         const settled = await database.writeTransaction((tx) =>
-          settleOutcomes(tx, commands, outcomes, { buildId, now: clock() }),
+          settleOutcomes(tx, part, outcomes, { buildId, now: clock() }),
         );
         onSettled?.(settled);
       }
-      // Repeating a batch after a crash here is safe: the server answers with the stored outcomes (§3.4 rule 10).
+      // Repeating a batch after a crash here, or the first part of a long transaction, is safe: the server answers with the
+      // stored outcomes (§3.4 rule 10), and a kept command is kept once.
       await last.complete();
     }
   };

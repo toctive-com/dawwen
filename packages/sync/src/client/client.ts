@@ -175,10 +175,18 @@ export class SyncClient {
   private async refresh(): Promise<void> {
     if (this.db.closed) return;
     const status = this.db.currentStatus;
-    const [[pending], [kept]] = await Promise.all([
-      this.db.getAll<{ n: number }>(PENDING),
-      this.db.getAll<{ n: number }>('SELECT count(*) AS n FROM local_rejected_commands'),
-    ]);
+    let pending: { n: number } | undefined;
+    let kept: { n: number } | undefined;
+    try {
+      [[pending], [kept]] = await Promise.all([
+        this.db.getAll<{ n: number }>(PENDING),
+        this.db.getAll<{ n: number }>('SELECT count(*) AS n FROM local_rejected_commands'),
+      ]);
+    } catch (error) {
+      // The database closed meanwhile (sign-out): there is nobody left to tell.
+      if (this.db.closed) return;
+      throw error;
+    }
     this.publish({
       connected: status.connected,
       connecting: status.connecting,

@@ -237,6 +237,35 @@ describe('the upload', () => {
     expect(await count('SELECT count(*) AS n FROM local_rejected_commands')).toBe(0);
   });
 
+  test('[F0.5-AC12] more kept commands than one batch are sent again in batches of 50', async () => {
+    for (let n = 0; n < 60; n += 1) {
+      await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    }
+    answer = (request) =>
+      applied(request).map((outcome) => ({
+        ...outcome,
+        status: 'rejected',
+        error_code: 'E_UNKNOWN_COMMAND',
+      }));
+    await upload();
+    expect(await count('SELECT count(*) AS n FROM local_rejected_commands')).toBe(60);
+    const updated = new SyncClient({
+      db: device.db,
+      api,
+      powerSyncUrl: 'http://localhost:8180',
+      session,
+      deviceId,
+      buildId: 'web-4',
+    });
+    expect(await updated.replayRejected()).toBe(60);
+    uploads = [];
+    answer = applied;
+    await upload();
+    expect(uploads.map(({ commands }) => commands.length)).toEqual([50, 10]);
+    expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
+    expect(await count('SELECT count(*) AS n FROM local_rejected_commands')).toBe(0);
+  });
+
   test('a repeated answer keeps one row', async () => {
     const id = await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
     const outcome: CommandOutcome = {
