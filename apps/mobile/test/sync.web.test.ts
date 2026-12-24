@@ -25,18 +25,73 @@ const USER = '00000000-0000-4000-8000-000000000001';
 const FILE = `dawwen-${USER}.db`;
 
 interface Browser {
-  /** The names `indexedDB.databases()` lists; `undefined` for a browser without that function. */
+  /** The databases in IndexedDB. */
   databases?: string[];
+  /** False for a browser without `indexedDB.databases()` (Firefox before 126): the choice then opens the name. */
+  canList?: boolean;
   /** Whether `navigator.storage.getDirectory()` works (no OPFS, or a private window, when false). */
   opfs?: boolean;
+  /** The databases that SimpleOpfsVFS keeps below `powersync/` in OPFS. */
+  inOpfs?: string[];
   persisted?: boolean;
   grants?: boolean;
+}
+
+/** The upgrades that `indexedDB.open` began for a database that did not exist, and that the choice must abort. */
+const aborted = jest.fn();
+
+const notFound = () => Promise.reject(new DOMException('No', 'NotFoundError'));
+
+/** `indexedDB.open(name)` without a version: opens a database that exists, or begins to create it. */
+function openOf(databases: string[]) {
+  return (name: string) => {
+    const request = {} as {
+      result?: { close: () => void };
+      transaction?: { abort: () => void };
+      onsuccess?: (event: Event) => void;
+      onupgradeneeded?: (event: Event) => void;
+      onerror?: (event: Event) => void;
+    };
+    setTimeout(() => {
+      if (databases.includes(name)) {
+        request.result = { close: () => undefined };
+        request.onsuccess?.(new Event('success'));
+        return;
+      }
+      request.transaction = { abort: aborted };
+      request.onupgradeneeded?.(new Event('upgradeneeded'));
+      request.onerror?.(new Event('error'));
+    });
+    return request;
+  };
+}
+
+/** The root of OPFS, with a folder below `powersync/` for each database there. */
+function opfsRoot(inOpfs: string[]) {
+  const database = {
+    getFileHandle: (name: string) => (name === 'database' ? Promise.resolve({}) : notFound()),
+  };
+  const powersync = {
+    getDirectoryHandle: (name: string) =>
+      inOpfs.includes(name) ? Promise.resolve(database) : notFound(),
+  };
+  return {
+    getDirectoryHandle: (name: string) =>
+      name === 'powersync' && inOpfs.length > 0 ? Promise.resolve(powersync) : notFound(),
+  };
 }
 
 const persist = jest.fn<Promise<boolean>, []>();
 
 /** Replaces the parts of the browser that the storage choice reads, until `restore`. */
-function browser({ databases, opfs = true, persisted = false, grants = true }: Browser) {
+function browser({
+  databases = [],
+  canList = true,
+  opfs = true,
+  inOpfs = [],
+  persisted = false,
+  grants = true,
+}: Browser) {
   const replaced: [object, string, PropertyDescriptor | undefined][] = [];
   const define = (target: object, key: string, value: unknown) => {
     replaced.push([target, key, Object.getOwnPropertyDescriptor(target, key)]);
@@ -50,13 +105,18 @@ function browser({ databases, opfs = true, persisted = false, grants = true }: B
   });
   define(globalThis, 'Worker', class {});
   define(globalThis, 'FileSystemFileHandle', class {});
+  aborted.mockReset();
   define(globalThis, 'indexedDB', {
-    databases:
-      databases && (() => Promise.resolve(databases.map((name) => ({ name, version: 1 })))),
+    databases: canList
+      ? () => Promise.resolve(databases.map((name) => ({ name, version: 1 })))
+      : undefined,
+    open: openOf(databases),
   });
   define(globalThis.navigator, 'storage', {
     getDirectory: () =>
-      opfs ? Promise.resolve({}) : Promise.reject(new DOMException('No', 'SecurityError')),
+      opfs
+        ? Promise.resolve(opfsRoot(inOpfs))
+        : Promise.reject(new DOMException('No', 'SecurityError')),
     persisted: () => Promise.resolve(persisted),
     persist,
   });
@@ -111,12 +171,33 @@ test.each<[string, Browser]>([
   );
 });
 
-test('[T0.5-13] a browser that cannot list its databases, or another user’s, still uses OPFS', async () => {
-  restore = browser({});
+test('[T0.5-13] another user’s database does not keep a new one out of OPFS', async () => {
+  restore = browser({ databases: ['dawwen-someone-else.db'], inOpfs: ['dawwen-other.db'] });
   expect(await chooseStorage(FILE)).toBe('opfs');
-  restore();
-  restore = browser({ databases: ['dawwen-someone-else.db'] });
+});
+
+test('[T0.5-13] a database in OPFS stays there, even after a start that put an empty one in IndexedDB', async () => {
+  // OPFS failed at one start, so PowerSync made the file in IndexedDB; the rows and the queue are still in OPFS.
+  restore = browser({ databases: [FILE], inOpfs: [FILE] });
   expect(await chooseStorage(FILE)).toBe('opfs');
+});
+
+test('[T0.5-13] without databases(), a database in IndexedDB is found by opening it, and stays there', async () => {
+  restore = browser({ canList: false, databases: [FILE] });
+  expect(await chooseStorage(FILE)).toBe('indexeddb');
+  expect(aborted).not.toHaveBeenCalled();
+});
+
+test('[T0.5-13] without databases(), a new database goes to OPFS, and the look into IndexedDB creates nothing', async () => {
+  restore = browser({ canList: false });
+  expect(await chooseStorage(FILE)).toBe('opfs');
+  // The upgrade of the probe is aborted, so no empty database is left in IndexedDB.
+  expect(aborted).toHaveBeenCalledTimes(1);
+});
+
+test('[T0.5-13] a browser without OPFS and without databases() keeps a new database in IndexedDB', async () => {
+  restore = browser({ canList: false, opfs: false });
+  expect(await chooseStorage(FILE)).toBe('indexeddb');
 });
 
 test('[T0.5-13] the browser is asked once to keep the storage', async () => {

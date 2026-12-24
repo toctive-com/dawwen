@@ -113,8 +113,10 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
     worker). It needs no cross-origin isolation, so no
     `Cross-Origin-Opener-Policy` or `-Embedder-Policy` header and no change of the CSP beyond `worker-src 'self'`.
   - **IndexedDB** (`IDBBatchAtomicVFS`) where OPFS is missing or refused: private windows of Firefox and Safari, and the
-    desktop app on Linux. A database never moves: a file that is already in IndexedDB stays there, because a new one
-    would start empty and lose the commands that wait for upload. Neither store is encrypted (F0.5).
+    desktop app on Linux. A database never moves, because a new one would start empty and lose the commands that wait
+    for upload: at each start the app looks for the file in OPFS first (where an empty one in IndexedDB may sit beside
+    it, after a start on which OPFS failed), then in IndexedDB (opening the name without creating it where
+    `indexedDB.databases()` is missing, Firefox before 126). Neither store is encrypted (F0.5).
   - **Several tabs** share one database. PowerSync's default runs it and the one stream of all tabs in a shared worker;
     where PowerSync does not use one (Safari, browsers on phones), each tab opens the file in turn under navigator
     locks, and one tab at a time streams. A choice in one tab shows in the other without the server

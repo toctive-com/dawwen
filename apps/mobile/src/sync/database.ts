@@ -23,23 +23,63 @@ const VFS: Record<Storage, WASQLiteVFS> = {
 export const fileOf = (userId: string) => `dawwen-${userId}.db`;
 
 /**
- * OPFS where the browser has it, otherwise IndexedDB. The choice never moves a database: a file that is already in
- * IndexedDB stays there, because a new one would start empty and lose the commands that wait for upload. The desktop
- * app on Linux (WebKitGTK) has no OPFS, so it keeps IndexedDB in its data directory (docs/desktop.md).
+ * The store that already holds `file`, otherwise OPFS where the browser has it, otherwise IndexedDB. A database never
+ * moves: a new one would start empty and lose the commands that wait for upload. Both stores are looked at, because
+ * either may hold the file:
+ * - OPFS first: when OPFS failed once at a start, PowerSync made an empty database in IndexedDB, and the one in OPFS
+ *   still holds the rows and the queue.
+ * - Then IndexedDB, where every database of a browser without OPFS lies, and those of the first web builds.
+ *
+ * The desktop app on Linux (WebKitGTK) has no OPFS, so it keeps IndexedDB in its data directory (docs/desktop.md).
  */
 export async function chooseStorage(file: string): Promise<Storage> {
+  if (await isInOpfs(file)) return 'opfs';
   if (await isInIndexedDb(file)) return 'indexeddb';
   return (await hasOpfs()) ? 'opfs' : 'indexeddb';
 }
 
-async function isInIndexedDb(file: string): Promise<boolean> {
+/** SimpleOpfsVFS keeps a database as the folder `powersync/<file>` with the file `database` in it. */
+async function isInOpfs(file: string): Promise<boolean> {
   try {
-    // Firefox before 126 cannot list them; its database is then new or already in OPFS.
-    const databases = (await globalThis.indexedDB?.databases?.()) ?? [];
-    return databases.some(({ name }) => name === file);
+    const root = await globalThis.navigator.storage.getDirectory();
+    const folder = await (await root.getDirectoryHandle('powersync')).getDirectoryHandle(file);
+    await folder.getFileHandle('database');
+    return true;
   } catch {
     return false;
   }
+}
+
+async function isInIndexedDb(file: string): Promise<boolean> {
+  const indexedDb = globalThis.indexedDB as IDBFactory | undefined;
+  if (!indexedDb) return false;
+  try {
+    // Firefox before 126 cannot list them.
+    if (typeof indexedDb.databases !== 'function')
+      return await opensWithoutCreating(indexedDb, file);
+    return (await indexedDb.databases()).some(({ name }) => name === file);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Opens `file` without a version: a database that exists opens, and a new one would be created with version 1, so its
+ * upgrade is aborted, which leaves nothing behind.
+ */
+function opensWithoutCreating(indexedDb: IDBFactory, file: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const request = indexedDb.open(file);
+    request.onupgradeneeded = () => {
+      request.transaction?.abort();
+      resolve(false);
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve(true);
+    };
+    request.onerror = () => resolve(false);
+  });
 }
 
 async function hasOpfs(): Promise<boolean> {
