@@ -206,6 +206,13 @@ export const TABLES = {
     ],
   },
   // Numbers and names of models. Never what was asked or answered.
+  // Ids, kinds and counts of what the owner was told. Never the content of an event.
+  security_alerts: {
+    ...onServer,
+    retention: { after: 'fired_at', days: 365 },
+    structural: ['rule'],
+  },
+  security_alert_cursors: onServer,
   ai_usage: {
     ...onServer,
     retention: { after: 'created_at', days: 730 },
