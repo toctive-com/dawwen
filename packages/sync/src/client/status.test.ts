@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What the indicator, the row "N تعديلات مستنية تحديث" and the `sync_rejected` notice make of a state (T0.5-10).
+import { describe, expect, test } from 'vitest';
+import {
+  IDLE_SYNC_STATE,
+  isRejectedNoticeDue,
+  syncIndicator,
+  type SyncState,
+  waitingForUpdate,
+} from './status.js';
+
+const SYNCED: SyncState = {
+  ...IDLE_SYNC_STATE,
+  connected: true,
+  hasSynced: true,
+  lastSyncedAt: '2026-12-24T10:00:00.000Z',
+};
+const state = (change: Partial<SyncState>): SyncState => ({ ...SYNCED, ...change });
+
+describe('syncIndicator', () => {
+  test.each<[string, Partial<SyncState>, ReturnType<typeof syncIndicator>]>([
+    ['everything arrived and nothing waits', {}, 'synced'],
+    ['a command waits for its upload', { pending: 2 }, 'syncing'],
+    ['an upload runs', { uploading: true }, 'syncing'],
+    ['a download runs', { downloading: true }, 'syncing'],
+    ['the first download has not ended', { hasSynced: false }, 'syncing'],
+    ['the first attempt to connect runs', { connected: false, connecting: true }, 'syncing'],
+    ['nothing connects', { connected: false }, 'offline'],
+    [
+      'an attempt runs again after one failed',
+      { connected: false, connecting: true, downloadFailed: true },
+      'offline',
+    ],
+    ['offline with commands waiting', { connected: false, pending: 3 }, 'offline'],
+    ['the stream works but the uploads fail', { uploadFailed: true, pending: 1 }, 'error'],
+    ['the server refuses this build', { updateRequired: true }, 'error'],
+    ['the server refuses this build, offline', { connected: false, updateRequired: true }, 'error'],
+  ])('%s: %s', (_, change, expected) => {
+    expect(syncIndicator(state(change))).toBe(expected);
+  });
+
+  test('a device that has not reported anything yet is offline', () => {
+    expect(syncIndicator(IDLE_SYNC_STATE)).toBe('offline');
+  });
+});
+
+describe('waitingForUpdate', () => {
+  test('[F0.5-AC12] counts the kept commands', () => {
+    expect(waitingForUpdate(state({ kept: 2, pending: 4 }))).toBe(2);
+  });
+
+  test('[F0.5-AC12] counts the whole queue too while the server refuses this build', () => {
+    expect(waitingForUpdate(state({ kept: 2, pending: 4, updateRequired: true }))).toBe(6);
+  });
+});
+
+describe('isRejectedNoticeDue', () => {
+  test('[F0.5-AC12] when the server keeps a command back', () => {
+    expect(isRejectedNoticeDue(state({ kept: 1 }), state({ kept: 2 }))).toBe(true);
+  });
+
+  test('[F0.5-AC12] when commands begin to wait for an update', () => {
+    const refused = state({ updateRequired: true, pending: 1 });
+    expect(isRejectedNoticeDue(state({ pending: 1 }), refused)).toBe(true);
+    expect(isRejectedNoticeDue(state({ updateRequired: true }), refused)).toBe(true);
+  });
+
+  test('once: not for every further command while the build is refused', () => {
+    const refused = state({ updateRequired: true, pending: 1 });
+    expect(isRejectedNoticeDue(refused, { ...refused, pending: 2 })).toBe(false);
+  });
+
+  test('not for what was kept before this start', () => {
+    expect(isRejectedNoticeDue(IDLE_SYNC_STATE, state({ kept: 3 }))).toBe(false);
+  });
+
+  test('not when kept commands go again after an update, nor for other changes', () => {
+    expect(isRejectedNoticeDue(state({ kept: 3 }), state({ kept: 0, pending: 3 }))).toBe(false);
+    expect(isRejectedNoticeDue(state({}), state({ connected: false, pending: 5 }))).toBe(false);
+  });
+});

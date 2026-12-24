@@ -14,24 +14,7 @@ import type { z } from 'zod';
 import { createAuthenticator, createUploader, type SyncApi } from './connector.js';
 import { createOutbox, createRejectedStore } from './outbox.js';
 import { createDeviceRepo } from './repo.js';
-
-/** What a screen may know about sync (T0.5-10 shows it). */
-export interface SyncState {
-  /** A stream to PowerSync is open. */
-  connected: boolean;
-  connecting: boolean;
-  uploading: boolean;
-  downloading: boolean;
-  /** The device has had all its data at least once. */
-  hasSynced: boolean;
-  lastSyncedAt: string | undefined;
-  /** Commands that wait for their upload. */
-  pending: number;
-  /** Commands that this build could not send; they go again after an update (§3.4 rule 15). */
-  kept: number;
-  /** The server refused this build (`426 E_CLIENT_TOO_OLD`): show "update required" (T0.5-10). */
-  updateRequired: boolean;
-}
+import { IDLE_SYNC_STATE, type SyncState } from './status.js';
 
 export interface Observable<T> {
   get: () => T;
@@ -57,31 +40,21 @@ export interface SyncClientOptions {
   newId?: () => string;
 }
 
-const INITIAL: SyncState = {
-  connected: false,
-  connecting: false,
-  uploading: false,
-  downloading: false,
-  hasSynced: false,
-  lastSyncedAt: undefined,
-  pending: 0,
-  kept: 0,
-  updateRequired: false,
-};
-
 /** Commands in the upload queue: PowerSync's `ps_crud`, whose rows of other tables are only local effects. */
 const PENDING = `SELECT count(*) AS n FROM ps_crud WHERE json_extract(data, '$.type') = 'client_commands'`;
 
 export class SyncClient {
   readonly db: CommonPowerSyncDatabase;
   readonly status$: Observable<SyncState>;
-  private state: SyncState = INITIAL;
+  private state: SyncState = IDLE_SYNC_STATE;
   private readonly listeners = new Set<(state: SyncState) => void>();
   private readonly clock: () => Date;
   private readonly newId: () => string;
   private readonly stopListening: () => void;
   /** The last refresh started: an older one that ends later would publish counts from before a write. */
   private refreshes = 0;
+  /** `connect()` was called and `disconnect()` was not. */
+  private isStarted = false;
 
   constructor(private readonly options: SyncClientOptions) {
     this.db = options.db;
@@ -131,6 +104,7 @@ export class SyncClient {
 
   /** Opens the stream and uploads what waits. Offline, PowerSync keeps trying; nothing is lost meanwhile. */
   async connect(): Promise<void> {
+    this.isStarted = true;
     const { api, buildId, powerSyncUrl } = this.options;
     const onTooOld = (updateRequired: boolean) => {
       if (updateRequired === this.state.updateRequired) return;
@@ -154,7 +128,17 @@ export class SyncClient {
   }
 
   disconnect(): Promise<void> {
+    this.isStarted = false;
     return this.db.disconnect();
+  }
+
+  /**
+   * "Sync now" (T0.5-10): opens the stream again at once instead of after PowerSync's next delay, which also uploads what
+   * waits. Does nothing before `connect()` or after `disconnect()`.
+   */
+  async syncNow(): Promise<void> {
+    if (!this.isStarted || this.db.closed) return;
+    await this.connect();
   }
 
   /**
@@ -179,6 +163,7 @@ export class SyncClient {
 
   /** Stops the stream and closes the database. */
   async close(): Promise<void> {
+    this.isStarted = false;
     this.stopListening();
     this.listeners.clear();
     await this.db.close();
@@ -211,6 +196,8 @@ export class SyncClient {
       pending: pending?.n ?? 0,
       kept: kept?.n ?? 0,
       updateRequired: this.state.updateRequired,
+      uploadFailed: status.dataFlowStatus.uploadError !== undefined,
+      downloadFailed: status.dataFlowStatus.downloadError !== undefined,
     });
   }
 
