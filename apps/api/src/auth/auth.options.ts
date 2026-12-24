@@ -4,8 +4,9 @@ import { type AuthDatabase, createAuthDatabase } from '@dawwen/db';
 import type { Mailer } from '@dawwen/notify';
 import { createConsoleMailer, createResendMailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
-import type { Env } from '../env.js';
+import { type Env, passkeyPartyOf } from '../env.js';
 import type { SignupMode } from './accounts.js';
+import type { PasskeyParty } from './passkeys.js';
 import type { SecurityPushes } from './push.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from './keys.js';
 
@@ -32,6 +33,8 @@ export interface AuthOptions {
   hashKey: Uint8Array;
   /** Who may create an account by email. `closed` when absent. */
   signupMode?: SignupMode | undefined;
+  /** The relying party of passkeys. Default: the host of `webOrigin`, for that origin. */
+  passkeyParty?: PasskeyParty | undefined;
   /** Security pushes to the owner's devices. None are delivered until F4.3. */
   pushes?: SecurityPushes | undefined;
   log?: Logger | undefined;
@@ -70,6 +73,7 @@ export async function authOptionsOf(
     // Development only: hashes then differ after each start. env.ts requires the key elsewhere.
     hashKey: env.AUTH_HASH_KEY ?? randomBytes(32),
     signupMode: env.DAWWEN_SIGNUP_MODE,
+    passkeyParty: passkeyPartyOf(env),
     log,
   };
 }

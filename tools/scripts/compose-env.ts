@@ -59,6 +59,29 @@ export const composeEnvSchema = z.object({
   MIN_CLIENT_BUILD_ANDROID: oldestBuild('Android app'),
   MIN_CLIENT_BUILD_WEB: oldestBuild('web app'),
   MIN_CLIENT_BUILD_DESKTOP: oldestBuild('desktop app'),
+  WELL_KNOWN_APPLE_APP_IDS: z
+    .string()
+    .regex(/^[A-Z0-9]{10}\.[\w.-]+(,[A-Z0-9]{10}\.[\w.-]+)*$/)
+    .optional()
+    .meta({
+      description:
+        'Apps of apple-app-site-association (passkeys and links, D-014): comma-separated <Team ID>.<bundle id> from the Apple Developer account. Empty: a placeholder.',
+    }),
+  WELL_KNOWN_ANDROID_PACKAGE: z
+    .string()
+    .regex(/^[a-z][\w]*(\.[a-z][\w]*)+$/)
+    .optional()
+    .meta({
+      description: 'Package name in assetlinks.json (D-014). Empty: com.toctive.dawwen.',
+    }),
+  WELL_KNOWN_ANDROID_CERT_SHA256: z
+    .string()
+    .regex(/^[0-9A-F]{2}(:[0-9A-F]{2}){31}(,[0-9A-F]{2}(:[0-9A-F]{2}){31})*$/)
+    .optional()
+    .meta({
+      description:
+        'Comma-separated SHA-256 fingerprints of the Android signing certificates (Play app signing and upload key) in assetlinks.json. Empty: a placeholder.',
+    }),
   POSTGRES_PASSWORD: secret('Password of the postgres superuser.', 'postgres'),
   DB_OWNER_PASSWORD: secret(
     'Password of dawwen_owner, which only the migrate service uses.',

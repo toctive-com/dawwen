@@ -2,7 +2,7 @@
 // Sync in the browser (T0.5-07, SPIKE-01 web leg): PowerSync's worker and SQLite in the page, the token of the API, the
 // stream through `edge`. Another device changes the settings of the account, and the page follows, also after it lost
 // the connection to PowerSync for a while.
-import { newOwner, signIn } from './account';
+import { newOwner, signInByCode } from './steps';
 import { expect, test } from './fixtures';
 import { LANGUAGES } from './languages';
 import { changeSettings, losePowerSync, restartPowerSync } from './stack';
@@ -17,7 +17,7 @@ test(`[T0.5-07] the theme and the language of the account reach the browser, als
 }) => {
   const other = language === 'ar' ? 'en' : 'ar';
   const email = await newOwner(language);
-  await signIn(page, words, email);
+  await signInByCode(page, words, email);
   const html = page.locator('html');
 
   await changeSettings(email, { theme: 'dark', locale: other });

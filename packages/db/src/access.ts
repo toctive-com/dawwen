@@ -30,6 +30,7 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   devices: { dawwen_app: WRITE, dawwen_auth: WRITE },
   auth_sessions: { dawwen_auth: ALL, dawwen_ops: PURGE },
   auth_passkeys: { dawwen_auth: ALL },
+  auth_challenges: { dawwen_auth: WRITE, dawwen_ops: PURGE },
   auth_identities: { dawwen_auth: ALL },
   auth_verifications: { dawwen_auth: ALL, dawwen_ops: PURGE },
   user_settings: { dawwen_app: WRITE, dawwen_auth: ADD },

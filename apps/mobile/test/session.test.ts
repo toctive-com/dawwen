@@ -4,7 +4,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RequestError } from '@dawwen/api-client';
 import { type AuthApi, SessionManager, type SessionOptions } from '../src/auth/session';
-import type { DeviceInput, SessionTokens, StoredSession, TokenStore } from '../src/auth/types';
+import type {
+  DeviceInput,
+  PasskeyAssertion,
+  PasskeyRequestOptions,
+  Passkeys,
+  SessionTokens,
+  StoredSession,
+  TokenStore,
+} from '../src/auth/types';
 
 const USER = '00000000-0000-4000-8000-000000000001';
 const TENANT = '00000000-0000-4000-8000-000000000002';
@@ -19,6 +27,23 @@ const tokens = (n: number, refresh = true): SessionTokens => ({
   tenant_id: TENANT,
   ...(refresh ? { refresh_token: `refresh-${String(n)}` } : {}),
 });
+
+const REQUEST_OPTIONS: PasskeyRequestOptions = { challenge: 'c'.repeat(43), rpId: 'localhost' };
+const ASSERTION: PasskeyAssertion = {
+  id: 'cred',
+  rawId: 'cred',
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: { authenticatorData: 'a', clientDataJSON: 'b', signature: 's', userHandle: 'u' },
+};
+
+function fakePasskeys(get: Passkeys['get'] = () => Promise.resolve(ASSERTION)): Passkeys {
+  return {
+    isSupported: () => true,
+    create: () => Promise.reject(new Error('not used')),
+    get: jest.fn(get),
+  };
+}
 
 const revoked = (wipe: boolean) => new RequestError('E_SESSION_REVOKED', { status: 401, wipe });
 const offline = () => new RequestError('E_UNAVAILABLE');
@@ -48,6 +73,8 @@ function fakeApi(): jest.Mocked<AuthApi> {
   return {
     requestLink: jest.fn().mockResolvedValue({ nonce: 'nonce-1' }),
     verify: jest.fn().mockResolvedValue(tokens(1)),
+    passkeyOptions: jest.fn().mockResolvedValue(REQUEST_OPTIONS),
+    passkeySignIn: jest.fn().mockResolvedValue(tokens(3)),
     refresh: jest.fn().mockResolvedValue(tokens(2)),
     logout: jest.fn().mockResolvedValue(undefined),
   };
@@ -220,6 +247,49 @@ test('[F0.4-AC7] a code is sent with the email and nonce of its request, and the
   expect(state.session).toEqual({ ...signedIn, refreshToken: 'refresh-1' });
   expect(manager.pendingEmail).toBeUndefined();
   await expect(manager.accessToken()).resolves.toBe('access-1');
+});
+
+test('[T0.4-05] a passkey signs in without an email, answering the challenge of the API from this device', async () => {
+  const { api, manager, state } = setUp();
+  state.deviceId = OLD_DEVICE;
+  await manager.start();
+  await manager.requestLink('owner@example.com');
+  const passkeys = fakePasskeys();
+  await manager.signInWithPasskey('ar', passkeys);
+  expect(passkeys.get).toHaveBeenCalledWith(REQUEST_OPTIONS);
+  expect(api.passkeySignIn).toHaveBeenCalledWith({
+    credential: ASSERTION,
+    device: { ...device('ar'), id: OLD_DEVICE },
+  });
+  expect(api.verify).not.toHaveBeenCalled();
+  expect(state.session).toEqual({ ...signedIn, refreshToken: 'refresh-3' });
+  expect(manager.current).toMatchObject({ status: 'signed_in', userId: USER });
+  // The emailed code of the earlier request is no longer needed.
+  expect(manager.pendingEmail).toBeUndefined();
+  await expect(manager.accessToken()).resolves.toBe('access-3');
+});
+
+test('[T0.4-05] a cancelled or refused passkey leaves the device signed out and the emailed code usable', async () => {
+  const { api, manager } = setUp();
+  await manager.start();
+  await manager.requestLink('owner@example.com');
+  const cancel = Object.assign(new Error('The operation was cancelled'), {
+    name: 'NotAllowedError',
+  });
+  await expect(
+    manager.signInWithPasskey(
+      'en',
+      fakePasskeys(() => Promise.reject(cancel)),
+    ),
+  ).rejects.toBe(cancel);
+  expect(api.passkeySignIn).not.toHaveBeenCalled();
+
+  api.passkeySignIn.mockRejectedValueOnce(new RequestError('E_UNAUTHENTICATED', { status: 401 }));
+  await expect(manager.signInWithPasskey('en', fakePasskeys())).rejects.toMatchObject({
+    code: 'E_UNAUTHENTICATED',
+  });
+  expect(manager.current.status).toBe('signed_out');
+  expect(manager.pendingEmail).toBe('owner@example.com');
 });
 
 test('a wrong code keeps the request, so the next code can be tried', async () => {

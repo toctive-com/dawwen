@@ -8,6 +8,8 @@ export type SecurityPush =
       kind: 'new_device_sign_in';
       /** The device that signed in, and how. */
       platform: string;
+      /** `passkey`: an informational notice. An email-only method: "not you? revoke" (§4.2). */
+      method: 'magic_link' | 'email_code' | 'passkey';
       /** Revokes that device in one tap, without a step-up (`POST /v1/auth/new-device/revoke`). */
       revokeToken: string;
     }

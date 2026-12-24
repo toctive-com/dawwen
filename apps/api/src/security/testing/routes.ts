@@ -7,6 +7,34 @@ import type { RouteFixture } from './fuzz.js';
 /** A secret of the right shape (256 bits as base64url) that the server never issued. */
 const UNKNOWN_SECRET = 'A'.repeat(43);
 
+const base64url = (text: string) => Buffer.from(text).toString('base64url');
+/** Client data for a challenge the server never issued. */
+const clientData = (type: string) =>
+  base64url(JSON.stringify({ type, challenge: UNKNOWN_SECRET, origin: 'https://example.com' }));
+
+/** A WebAuthn registration of the right shape that no authenticator made. */
+const madeUpRegistration = (seed: string) => ({
+  id: base64url(seed),
+  rawId: base64url(seed),
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: { clientDataJSON: clientData('webauthn.create'), attestationObject: base64url('none') },
+});
+
+/** A WebAuthn assertion of the right shape, naming `user` as its owner, that no authenticator signed. */
+const madeUpAssertion = (user: string) => ({
+  id: base64url(user),
+  rawId: base64url(user),
+  type: 'public-key',
+  clientExtensionResults: {},
+  response: {
+    clientDataJSON: clientData('webauthn.get'),
+    authenticatorData: base64url('made-up'),
+    signature: base64url('made-up'),
+    userHandle: Buffer.from(user.replaceAll('-', ''), 'hex').toString('base64url'),
+  },
+});
+
 export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
   'GET /healthz': {
     access: 'public',
@@ -98,6 +126,60 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     // Signs the claims of the caller's own session; it takes no id, so there is nothing of the victim to name.
     attack: () => ({ headers: { 'x-dawwen-build': 'web-1' } }),
     answers: [200],
+  },
+  'POST /v1/auth/passkey/register/options': {
+    access: 'session',
+    // The attacker has no fresh step-up, so it is refused before anything is issued.
+    attack: () => ({ payload: {} }),
+    answers: [403],
+  },
+  'POST /v1/auth/passkey/register/verify': {
+    access: 'session',
+    attack: ({ victim }) => ({
+      payload: { credential: madeUpRegistration(victim.session.device_id) },
+    }),
+    answers: [403],
+  },
+  'POST /v1/auth/passkey/authenticate/options': {
+    access: 'public',
+    why: 'A challenge for a passkey sign-in, before the tenant is known; it names no account.',
+    attack: () => ({ payload: {} }),
+    answers: [200],
+  },
+  'POST /v1/auth/passkey/authenticate/verify': {
+    access: 'public',
+    why: 'Signs in with a passkey assertion: the signature over a single-use challenge is the permission.',
+    // A credential id and user handle of the victim's shape, signed by nobody.
+    attack: ({ victim }) => ({
+      payload: {
+        credential: madeUpAssertion(victim.user),
+        device: { id: victim.session.device_id, platform: 'web', form_factor: 'web', locale: 'en' },
+      },
+    }),
+    answers: [401],
+  },
+  'POST /v1/auth/step-up/passkey/options': {
+    access: 'session',
+    // The attacker has no passkey.
+    attack: () => ({ payload: {} }),
+    answers: [403],
+  },
+  'POST /v1/auth/step-up/passkey/verify': {
+    access: 'session',
+    attack: ({ victim }) => ({ payload: { credential: madeUpAssertion(victim.user) } }),
+    answers: [400],
+  },
+  'GET /v1/auth/passkeys': {
+    access: 'session',
+    // Lists only the caller's own passkeys.
+    attack: () => ({}),
+    answers: [200],
+  },
+  'DELETE /v1/auth/passkeys/:id': {
+    access: 'session',
+    // Level 2 first: without it, a victim's id and an unknown id are refused alike.
+    attack: ({ victimIds }) => ({ params: { id: victimIds[0] ?? '' } }),
+    answers: [403],
   },
   'POST /v1/sync/upload': {
     access: 'session',

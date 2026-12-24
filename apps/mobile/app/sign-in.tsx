@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Sign in with the emailed code (F0.4). Passkeys join with T0.4-05, Google and Apple with T0.4-06.
+// Sign in with the emailed code (F0.4) or a passkey of this browser (T0.4-05). Google and Apple join with T0.4-06.
 import { isolate } from '@dawwen/i18n';
 import { Button, Text, TextField } from '@dawwen/ui';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AuthPage, Notice } from '../src/auth/auth-page';
-import { failureText, isEmail, reasonText, westernDigits } from '../src/auth/messages';
+import { failureText, isCancelled, isEmail, reasonText, westernDigits } from '../src/auth/messages';
+import { passkeys } from '../src/auth/passkey';
 import { useSession, useSessionManager } from '../src/auth/provider';
 import { useI18n, useLanguageSetting } from '../src/i18n';
 
@@ -62,6 +63,24 @@ export default function SignInScreen() {
     void run(() => manager.verifyCode(digits, locale), t('sign_in.code_wrong'));
   };
 
+  const signInWithPasskey = () => {
+    setBusy(true);
+    setError(undefined);
+    // On success the session changes, and the layout leaves this page.
+    manager
+      .signInWithPasskey(locale, passkeys)
+      .catch((failure: unknown) => {
+        setError(
+          isCancelled(failure)
+            ? t('sign_in.passkey_cancelled')
+            : failureText(i18n, failure, t('sign_in.passkey_failed')),
+        );
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+
   const otherEmail = () => {
     manager.forgetRequest();
     setError(undefined);
@@ -100,6 +119,15 @@ export default function SignInScreen() {
           }}
           testID="sign-in-send"
         />
+        {passkeys.isSupported() && (
+          <Button
+            kind="secondary"
+            label={t('sign_in.passkey')}
+            isDisabled={isBusy}
+            onPress={signInWithPasskey}
+            testID="sign-in-passkey"
+          />
+        )}
       </AuthPage>
     );
   }

@@ -2,9 +2,9 @@
 // Sign-in on the web with the emailed code and link (F0.4), in each language and browser engine of
 // playwright.config.ts. The API prints its mails in its log, where stack.ts reads them.
 import type { Browser } from '@playwright/test';
-import { askForMail, newOwner, nthMail } from './account';
 import { expect, test } from './fixtures';
 import { API } from './ports';
+import { askForMail, newOwner, nthMail } from './steps';
 
 const inBrowser = async (browser: Browser, locale: string) => {
   const context = await browser.newContext({ locale });

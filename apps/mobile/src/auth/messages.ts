@@ -21,6 +21,19 @@ export function failureText(i18n: Pick<I18n, 't'>, error: unknown, refused: stri
   return errorText(i18n, code);
 }
 
+/** The user closed the browser's passkey prompt, or it timed out: nothing happened. */
+export const isCancelled = (error: unknown) =>
+  error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError');
+
+/** What a refused change has to prove first: the `step_up` of `E_STEP_UP_REQUIRED`. */
+export function stepUpOf(
+  error: unknown,
+): { level: number; methods: readonly string[] } | undefined {
+  return error instanceof RequestError && error.code === 'E_STEP_UP_REQUIRED'
+    ? (error.details.stepUp ?? { level: 2, methods: [] })
+    : undefined;
+}
+
 export function reasonText({ t }: Pick<I18n, 't'>, reason: SignedOutReason | undefined) {
   if (reason === 'removed') return t('sign_in.removed');
   if (reason === 'expired' || reason === 'revoked') return t('sign_in.again');

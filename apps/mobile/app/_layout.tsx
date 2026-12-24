@@ -41,6 +41,7 @@ function Screens() {
         <Stack screenOptions={{ headerShown: false, contentStyle: background }}>
           <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
             <Stack.Screen name="index" />
+            <Stack.Screen name="passkeys" />
           </Stack.Protected>
           <Stack.Protected guard={!isSignedIn} redirectTo="/">
             <Stack.Screen name="sign-in" />

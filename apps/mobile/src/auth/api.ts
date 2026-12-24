@@ -23,6 +23,8 @@ export function createAuthApi(baseUrl: string, mode: 'cookie' | 'body'): AuthApi
           body: { ...input, ...(web || nonce === undefined ? {} : { nonce }) },
         }),
       ),
+    passkeyOptions: () => answerOf(api.POST('/v1/auth/passkey/authenticate/options')),
+    passkeySignIn: (body) => answerOf(api.POST('/v1/auth/passkey/authenticate/verify', { body })),
     refresh: (refreshToken) =>
       answerOf(api.POST('/v1/auth/refresh', { body: tokenBody(refreshToken) })),
     logout: async (refreshToken) => {

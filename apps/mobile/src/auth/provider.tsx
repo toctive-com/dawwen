@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { API_URL } from '../api-url';
+import { type AccountApi, createAccountApi } from './account';
 import { createAuthApi } from './api';
 import { deviceOf } from './device';
 import { SessionManager, type SessionOptions, type SessionState } from './session';
@@ -18,6 +19,7 @@ import { createTokenStore, tokenMode } from './token-store';
 const RETRY_MS = 30_000;
 
 const SessionContext = createContext<SessionManager | undefined>(undefined);
+const AccountContext = createContext<AccountApi | undefined>(undefined);
 
 /** Only one refresh at a time in all tabs of a browser: the second then uses the new cookie. */
 function exclusiveOf(): SessionOptions['exclusive'] {
@@ -34,11 +36,12 @@ export function SessionProvider({
   /** For tests. */
   manager?: SessionManager;
 }) {
+  const [mode] = useState(tokenMode);
   const [manager] = useState(
     () =>
       given ??
       new SessionManager({
-        api: createAuthApi(API_URL, tokenMode()),
+        api: createAuthApi(API_URL, mode),
         store: createTokenStore(),
         device: deviceOf,
         exclusive: exclusiveOf(),
@@ -51,8 +54,20 @@ export function SessionProvider({
     (listener) => manager.subscribe(listener),
     () => manager.current,
   );
+  const [account] = useState(() =>
+    createAccountApi({
+      baseUrl: API_URL,
+      mode,
+      accessToken: () => manager.accessToken(),
+      onError: (error) => manager.handleError(error),
+    }),
+  );
   useRefreshWhenBack(manager, state);
-  return <SessionContext value={manager}>{children}</SessionContext>;
+  return (
+    <SessionContext value={manager}>
+      <AccountContext value={account}>{children}</AccountContext>
+    </SessionContext>
+  );
 }
 
 /** Back in the app, or still offline: refresh silently, never show the sign-in screen for it (AC 1). */
@@ -83,4 +98,11 @@ export function useSession(): SessionState {
     (listener) => manager.subscribe(listener),
     () => manager.current,
   );
+}
+
+/** The sign-in routes of the signed-in account: passkeys and step-up. */
+export function useAccountApi(): AccountApi {
+  const account = useContext(AccountContext);
+  if (!account) throw new Error('useAccountApi needs a SessionProvider above it');
+  return account;
 }

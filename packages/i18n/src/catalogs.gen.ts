@@ -80,6 +80,28 @@ export interface Messages {
   "format.today": undefined;
   "format.tomorrow": undefined;
   "format.yesterday": undefined;
+  "passkeys.add": undefined;
+  "passkeys.added": undefined;
+  "passkeys.added_on": { "date": string };
+  "passkeys.back": undefined;
+  "passkeys.cancelled": undefined;
+  "passkeys.code": undefined;
+  "passkeys.code_sent": undefined;
+  "passkeys.confirm_body": undefined;
+  "passkeys.confirm_passkey": undefined;
+  "passkeys.confirm_send_code": undefined;
+  "passkeys.confirm_submit": undefined;
+  "passkeys.confirm_title": undefined;
+  "passkeys.confirm_unavailable": undefined;
+  "passkeys.confirmed": undefined;
+  "passkeys.empty": undefined;
+  "passkeys.failed": undefined;
+  "passkeys.intro": undefined;
+  "passkeys.item": undefined;
+  "passkeys.remove": undefined;
+  "passkeys.removed": undefined;
+  "passkeys.title": undefined;
+  "passkeys.unsupported": undefined;
   "sign_in.again": undefined;
   "sign_in.code": undefined;
   "sign_in.code_hint": undefined;
@@ -93,6 +115,10 @@ export interface Messages {
   "sign_in.link_title": undefined;
   "sign_in.link_used": undefined;
   "sign_in.other_email": undefined;
+  "sign_in.passkey": undefined;
+  "sign_in.passkey_cancelled": undefined;
+  "sign_in.passkey_failed": undefined;
+  "sign_in.passkeys": undefined;
   "sign_in.removed": undefined;
   "sign_in.resend": undefined;
   "sign_in.resent": undefined;
@@ -184,6 +210,28 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "النهارده",
     "format.tomorrow": "بكرة",
     "format.yesterday": "امبارح",
+    "passkeys.add": "إضافة مفتاح مرور",
+    "passkeys.added": "اتضاف مفتاح المرور ✓",
+    "passkeys.added_on": "اتضاف {date}",
+    "passkeys.back": "رجوع",
+    "passkeys.cancelled": "اتلغت العملية، ومفيش حاجة اتغيّرت.",
+    "passkeys.code": "الكود اللي في البريد",
+    "passkeys.code_sent": "اتبعت كود على بريد الحساب، بيشتغل 15 دقيقة.",
+    "passkeys.confirm_body": "التغيير ده لازمه تأكيد جديد، بيفضل شغال 5 دقايق.",
+    "passkeys.confirm_passkey": "التأكيد بمفتاح المرور",
+    "passkeys.confirm_send_code": "إرسال كود على البريد",
+    "passkeys.confirm_submit": "تأكيد",
+    "passkeys.confirm_title": "تأكيد الهوية",
+    "passkeys.confirm_unavailable": "التغيير ده لازمه مفتاح مرور أو جهاز تاني مسجّل دخوله، والجهاز ده مش بيقدر يستخدمهم لسه.",
+    "passkeys.confirmed": "تم التأكيد. الخطوة الجاية: «إضافة مفتاح مرور».",
+    "passkeys.empty": "مفيش مفتاح مرور لسه.",
+    "passkeys.failed": "مفتاح المرور ما اتقبلش. ممكن المحاولة تاني.",
+    "passkeys.intro": "مفتاح المرور بيسجّل الدخول ببصمة الإصبع أو الوجه أو قفل الشاشة على الجهاز، من غير بريد، وبيأكّد التغييرات الأمنية.",
+    "passkeys.item": "مفتاح مرور",
+    "passkeys.remove": "إزالة",
+    "passkeys.removed": "اتشال مفتاح المرور",
+    "passkeys.title": "مفاتيح المرور",
+    "passkeys.unsupported": "المتصفح أو التطبيق ده مش بيدعم مفاتيح المرور لسه.",
     "sign_in.again": "{gender, select, m {لازم تسجّل دخول تاني — ملفاتك محفوظة.} f {لازم تسجّلي دخول تاني — ملفاتك محفوظة.} other {لازم تسجيل الدخول تاني — الملفات اللي على الجهاز محفوظة.}}",
     "sign_in.code": "الكود (6 أرقام)",
     "sign_in.code_hint": "الرابط اللي في الرسالة بيشتغل كمان على الجهاز ده.",
@@ -197,6 +245,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.link_title": "تسجيل الدخول على الجهاز ده",
     "sign_in.link_used": "الرابط ده اتستخدم قبل كده أو انتهى. ممكن طلب رابط جديد من صفحة الدخول.",
     "sign_in.other_email": "بريد آخر",
+    "sign_in.passkey": "الدخول بمفتاح المرور",
+    "sign_in.passkey_cancelled": "اتلغى الدخول بمفتاح المرور.",
+    "sign_in.passkey_failed": "مفتاح المرور ده ما اشتغلش. ممكن المحاولة تاني، أو الدخول بالكود اللي في البريد.",
+    "sign_in.passkeys": "مفاتيح المرور",
     "sign_in.removed": "{gender, select, m {الجهاز ده اتفصل من حسابك.} f {الجهاز ده اتفصل من حسابك.} other {الجهاز ده اتفصل من الحساب.}}",
     "sign_in.resend": "إعادة الإرسال",
     "sign_in.resent": "رابط وكود جداد في الطريق، والقدام مبقوش شغالين.",
@@ -286,6 +338,28 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "Today",
     "format.tomorrow": "Tomorrow",
     "format.yesterday": "Yesterday",
+    "passkeys.add": "Add a passkey",
+    "passkeys.added": "Passkey added ✓",
+    "passkeys.added_on": "Added {date}",
+    "passkeys.back": "Back",
+    "passkeys.cancelled": "Cancelled. Nothing was changed.",
+    "passkeys.code": "Code from the email",
+    "passkeys.code_sent": "A code went to the account's email. It works for 15 minutes.",
+    "passkeys.confirm_body": "This change needs a fresh confirmation, valid for 5 minutes.",
+    "passkeys.confirm_passkey": "Confirm with a passkey",
+    "passkeys.confirm_send_code": "Send a code by email",
+    "passkeys.confirm_submit": "Confirm",
+    "passkeys.confirm_title": "Confirm it is you",
+    "passkeys.confirm_unavailable": "This change needs a passkey or another signed-in device, which this device cannot use yet.",
+    "passkeys.confirmed": "Confirmed. Tap “Add a passkey” to make it now.",
+    "passkeys.empty": "No passkey yet.",
+    "passkeys.failed": "The passkey was not accepted. Try again.",
+    "passkeys.intro": "A passkey signs in with the fingerprint, face or screen lock of a device, without an email. It also confirms security changes.",
+    "passkeys.item": "Passkey",
+    "passkeys.remove": "Remove",
+    "passkeys.removed": "Passkey removed",
+    "passkeys.title": "Passkeys",
+    "passkeys.unsupported": "This browser or app cannot use passkeys yet.",
     "sign_in.again": "Please sign in again. Your files on this device are saved.",
     "sign_in.code": "6-digit code",
     "sign_in.code_hint": "The link in the email works on this device too.",
@@ -299,6 +373,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.link_title": "Sign in on this device",
     "sign_in.link_used": "This link was used already or has expired. Ask for a new one on the sign-in page.",
     "sign_in.other_email": "Use another email",
+    "sign_in.passkey": "Sign in with a passkey",
+    "sign_in.passkey_cancelled": "Signing in with a passkey was cancelled.",
+    "sign_in.passkey_failed": "That passkey did not work. Try again, or sign in with the emailed code.",
+    "sign_in.passkeys": "Passkeys",
     "sign_in.removed": "This device was removed from the account.",
     "sign_in.resend": "Send again",
     "sign_in.resent": "A new link and code are on their way. The old ones no longer work.",

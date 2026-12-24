@@ -109,6 +109,7 @@ COPY --from=caddy /caddy /usr/bin/caddy
 COPY --from=caddy /licenses /usr/share/licenses
 COPY LICENSE /usr/share/licenses/dawwen/LICENSE
 COPY infra/web/Caddyfile /etc/caddy/Caddyfile
+COPY infra/web/well-known /etc/caddy/.well-known
 COPY --from=build /repo/apps/mobile/dist /srv
 ENV XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp
 EXPOSE 8080

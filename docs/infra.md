@@ -33,7 +33,7 @@ nothing that depends on it is fixed in the repository.
 | `worker` | `dawwen-worker` | none | Starts after `migrate` succeeded. Both spools in `$DAWWEN_DATA_ROOT/media-spool` |
 | `sandbox` | `dawwen-sandbox` | none, `network_mode: none` | Opens files from outside: voice notes up to 600 s, images, mail ([docs/sandbox.md](sandbox.md)) |
 | `sandbox-long` | `dawwen-sandbox` | none, `network_mode: none` | The same for meetings and long files, at the lowest priority |
-| `web` | `dawwen-web` | the host itself → 8080 | |
+| `web` | `dawwen-web` | the host itself → 8080 | Also serves the app-association files of `/.well-known` ([below](#app-association-files)) |
 | `powersync` | `journeyapps/powersync-service:1.31.1` | `sync.` → 8080 | Starts after `migrate` succeeded ([below](#powersync)) |
 | `powersync-compact` | the same | none | Runs PowerSync's `compact` every night at 04:30 Africa/Cairo ([below](#powersync)) |
 | `objectstore` | `dxflrs/garage:v2.6.0` | `s3.` → 3900 | Data in `$DAWWEN_DATA_ROOT/objects`. SPIKE-07 confirms the choice (T0.6-05) |
@@ -188,6 +188,22 @@ done
 
 Stop `worker`, `sandbox` and `sandbox-long` while you do it. Old entries in `in/` and `out/` keep their owner 65532;
 the worker's sweep deletes them within the hour. `pnpm images sandbox worker` checks the same owners in the images.
+
+### App-association files
+
+`web` serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` as `application/json`, with no
+redirect, for the passkeys of the apps and the emailed link opening them (D-014, T0.4-05). Caddy fills
+`infra/web/well-known/` from three optional variables when it serves them, so one image works for every environment:
+
+| Variable | Default (a placeholder) | Real value |
+|---|---|---|
+| `WELL_KNOWN_APPLE_APP_IDS` | `TEAMID0000.com.toctive.dawwen` | `<Team ID>.<bundle id>`, comma-separated. The Team ID is in the Apple Developer account (Membership details), the bundle ids in its Identifiers. |
+| `WELL_KNOWN_ANDROID_PACKAGE` | `com.toctive.dawwen` | The application id in the Play Console. |
+| `WELL_KNOWN_ANDROID_CERT_SHA256` | 32 zero bytes | The SHA-256 fingerprints of the app signing key and of the upload key, comma-separated: Play Console → Test and release → App integrity. |
+
+The store accounts do not exist yet (D-015), so every environment serves the placeholders and no app can claim the
+domain. Set the real values in Coolify when the accounts exist; they are public, not secrets. `pnpm images web` and the
+web E2E check both files.
 
 ## Postgres
 

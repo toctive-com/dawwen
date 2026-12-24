@@ -142,15 +142,61 @@ const CHECKS: Record<string, (image: string) => Promise<void> | void> = {
     }
   },
   web: (image) =>
-    withServer(image, async (get) => {
-      const page = await (await get('/any/route')).text();
-      expectThat(page.includes('<div id="root">'), 'web: a route of the app is not the app');
-      expectThat((await get('/fonts/fonts.css')).ok, 'web: the fonts are missing');
-      for (const path of ['/_expo/none.js', '/robots.txt', '/.well-known/none']) {
-        expectThat((await get(path)).status === 404, `web: ${path} is missing and not 404`);
-      }
-    }),
+    withServer(
+      image,
+      async (get) => {
+        const page = await (await get('/any/route')).text();
+        expectThat(page.includes('<div id="root">'), 'web: a route of the app is not the app');
+        expectThat((await get('/fonts/fonts.css')).ok, 'web: the fonts are missing');
+        for (const path of ['/_expo/none.js', '/robots.txt', '/.well-known/none']) {
+          expectThat((await get(path)).status === 404, `web: ${path} is missing and not 404`);
+        }
+        await checkAssociations(get);
+      },
+      WELL_KNOWN,
+    ),
 };
+
+/** Made-up values of the associated-domain files (D-014); the real ones come from the store accounts (docs/infra.md). */
+const WELL_KNOWN = {
+  WELL_KNOWN_APPLE_APP_IDS: 'ABCDE12345.com.example.app,ABCDE12345.com.example.app.dev',
+  WELL_KNOWN_ANDROID_PACKAGE: 'com.example.app',
+  WELL_KNOWN_ANDROID_CERT_SHA256: Array.from({ length: 32 }, () => 'AB').join(':'),
+};
+
+/**
+ * Apple and Google fetch these without following a redirect and want JSON (F0.4 "Associated domains"): each answers
+ * 200 itself, as application/json, with the values of the environment.
+ */
+async function checkAssociations(get: (path: string) => Promise<Response>): Promise<void> {
+  const fetchJson = async (path: string): Promise<unknown> => {
+    const response = await get(path);
+    expectThat(response.status === 200 && !response.redirected, `web: ${path} is not a 200`);
+    const type = response.headers.get('content-type') ?? '';
+    expectThat(type.startsWith('application/json'), `web: ${path} is served as ${type}`);
+    return response.json();
+  };
+  const apple = (await fetchJson('/.well-known/apple-app-site-association')) as {
+    webcredentials?: { apps?: string[] };
+    applinks?: { details?: { appIDs?: string[] }[] };
+  };
+  const apps = WELL_KNOWN.WELL_KNOWN_APPLE_APP_IDS.split(',');
+  expectThat(
+    JSON.stringify(apple.webcredentials?.apps) === JSON.stringify(apps) &&
+      JSON.stringify(apple.applinks?.details?.[0]?.appIDs) === JSON.stringify(apps),
+    'web: apple-app-site-association does not name the apps of WELL_KNOWN_APPLE_APP_IDS',
+  );
+  const [android] = (await fetchJson('/.well-known/assetlinks.json')) as {
+    relation?: string[];
+    target?: { package_name?: string; sha256_cert_fingerprints?: string[] };
+  }[];
+  expectThat(
+    android?.target?.package_name === WELL_KNOWN.WELL_KNOWN_ANDROID_PACKAGE &&
+      android.target.sha256_cert_fingerprints?.[0] === WELL_KNOWN.WELL_KNOWN_ANDROID_CERT_SHA256 &&
+      (android.relation ?? []).includes('delegate_permission/common.get_login_creds'),
+    'web: assetlinks.json does not name the app of WELL_KNOWN_ANDROID_*',
+  );
+}
 
 /** Every path in the image, from its file system rather than its package lists. */
 function filesOf(image: string): string[] {

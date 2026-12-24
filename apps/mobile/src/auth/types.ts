@@ -23,3 +23,20 @@ export interface TokenStore {
   clearSession: () => Promise<void>;
   readDeviceId: () => Promise<string | undefined>;
 }
+
+export type PasskeyCreationOptions = components['schemas']['PasskeyCreationOptions_Output'];
+export type PasskeyRequestOptions = components['schemas']['PasskeyRequestOptions_Output'];
+export type PasskeyRegistration = components['schemas']['PasskeyRegistrationResponse'];
+export type PasskeyAssertion = components['schemas']['PasskeyAuthenticationResponse'];
+export type Passkey = components['schemas']['Passkey_Output'];
+
+/**
+ * The passkeys of this platform (WebAuthn, T0.4-05). The browser has them through `navigator.credentials`; the phones
+ * and the desktop app do not yet (passkey.native.ts). A refusal or a cancel by the user rejects with the browser's
+ * `NotAllowedError` or `AbortError`.
+ */
+export interface Passkeys {
+  isSupported: () => boolean;
+  create: (options: PasskeyCreationOptions) => Promise<PasskeyRegistration>;
+  get: (options: PasskeyRequestOptions) => Promise<PasskeyAssertion>;
+}

@@ -3,7 +3,7 @@ import { parseEnv } from '@dawwen/core';
 import { expect, test } from 'vitest';
 import { authOptionsOf } from './auth/auth.options.js';
 import { generateSigningKeys } from './auth/keys.js';
-import { envSchema, oldestBuildsOf } from './env.js';
+import { envSchema, oldestBuildsOf, passkeyPartyOf } from './env.js';
 
 const DATABASE_URL = 'postgres://dawwen_app@localhost:5432/dawwen';
 const AUTH_DATABASE_URL = 'postgres://dawwen_auth@localhost:5432/dawwen';
@@ -137,4 +137,22 @@ test('production never lets anybody sign up, staging and development may', () =>
   expect(() => parseEnv(envSchema, { ...base, DAWWEN_SIGNUP_MODE: 'everyone' })).toThrow(
     /DAWWEN_SIGNUP_MODE/,
   );
+});
+
+test('the passkey RP id is the host of the web app or a parent domain of it (D-014)', () => {
+  const production = { ...base, WEB_ORIGIN: 'https://dawwen.toctive.com' };
+  expect(passkeyPartyOf(parseEnv(envSchema, production))).toEqual({
+    rpId: 'dawwen.toctive.com',
+    origin: 'https://dawwen.toctive.com',
+  });
+  expect(passkeyPartyOf(parseEnv(envSchema, base))).toEqual({
+    rpId: 'localhost',
+    origin: 'http://localhost:8081',
+  });
+  expect(
+    passkeyPartyOf(parseEnv(envSchema, { ...production, WEBAUTHN_RP_ID: 'toctive.com' })).rpId,
+  ).toBe('toctive.com');
+  for (const WEBAUTHN_RP_ID of ['example.com', 'octive.com', 'https://dawwen.toctive.com']) {
+    expect(() => parseEnv(envSchema, { ...production, WEBAUTHN_RP_ID })).toThrow(/WEBAUTHN_RP_ID/);
+  }
 });

@@ -51,8 +51,8 @@ export interface SignIn {
   tenantId: string;
   userId: string;
   device: DeviceInput;
-  /** How the user proved who they are, for the security trail. */
-  method: 'magic_link' | 'email_code';
+  /** How the user proved who they are, for the security trail and the wording of the new-device alert. */
+  method: 'magic_link' | 'email_code' | 'passkey';
 }
 
 /** A sign-in that registered a device, for the new-device alert after the commit (§4.2). */
@@ -136,7 +136,8 @@ export class SessionService {
 
   /**
    * The mailbox-takeover tripwire (§4.2): a new device signed in by email alone, while other `full` devices are signed
-   * in, pushes "not you? revoke" to each of them with a one-tap revoke. Every new device writes
+   * in, pushes "not you? revoke" to each of them with a one-tap revoke. A device signed in with a passkey gets the same
+   * push as a notice: `method` tells the app to word it without urgency. Every new device writes
    * `auth.new_device_sign_in`, which says whether an alert went out. The owner's first device alerts nobody.
    * Runs after the sign-in has committed, so it never fails it: a failure is logged.
    */
@@ -149,7 +150,12 @@ export class SessionService {
         others.length > 0 &&
         (await this.pushes.send(
           { tenantId, userId, deviceIds: others },
-          { kind: 'new_device_sign_in', platform, revokeToken: this.revokeToken(newDevice, now) },
+          {
+            kind: 'new_device_sign_in',
+            platform,
+            method,
+            revokeToken: this.revokeToken(newDevice, now),
+          },
         ));
       await this.db.withTenant({ tenantId }, (tx) =>
         recordEvent(tx, tenantId, now, {

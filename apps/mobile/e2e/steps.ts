@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// A new owner and the way in: the mail that the API prints in its log, where stack.ts reads it.
+// Steps of signing in that several specs take: a new owner, the mails to it, the first page of sign-in.
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
 import type { Language, Words } from './languages';
@@ -16,8 +16,8 @@ export async function newOwner(language: Language): Promise<string> {
   return email;
 }
 
-/** The code and the link of the `nth` mail to `email`, once it has arrived. */
-export async function nthMail(email: string, nth = 1): Promise<{ code: string; link: string }> {
+/** The text of the `nth` mail to `email`, once it has arrived. */
+async function nthText(email: string, nth: number): Promise<string> {
   let text = '';
   await expect
     .poll(async () => {
@@ -26,10 +26,23 @@ export async function nthMail(email: string, nth = 1): Promise<{ code: string; l
       return mails.length;
     })
     .toBeGreaterThanOrEqual(nth);
+  return text;
+}
+
+/** The code and the link of the `nth` mail to `email`, once it has arrived. */
+export async function nthMail(email: string, nth = 1): Promise<{ code: string; link: string }> {
+  const text = await nthText(email, nth);
   const code = /\b(\d{6})\b/.exec(text)?.[1];
   const link = new RegExp(`(${WEB}/auth/verify#t=[\\w-]{43})`).exec(text)?.[1];
   if (!code || !link) throw new Error('The mail has no code or link');
   return { code, link };
+}
+
+/** The code of the `nth` mail to `email`, such as the code of a step-up, which has no link. */
+export async function nthCode(email: string, nth: number): Promise<string> {
+  const code = /\b(\d{6})\b/.exec(await nthText(email, nth))?.[1];
+  if (!code) throw new Error('The mail has no code');
+  return code;
 }
 
 export async function askForMail(page: Page, words: Words, email: string) {
@@ -42,8 +55,8 @@ export async function askForMail(page: Page, words: Words, email: string) {
   await expect(page.getByLabel(words.code)).toBeVisible();
 }
 
-/** Signs in with the emailed code and waits for the home screen. */
-export async function signIn(page: Page, words: Words, email: string): Promise<void> {
+/** Signs `email` in with the code of its first mail and waits for the home screen. */
+export async function signInByCode(page: Page, words: Words, email: string) {
   await askForMail(page, words, email);
   const { code } = await nthMail(email);
   await page.getByLabel(words.code).fill(code);

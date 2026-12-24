@@ -204,6 +204,11 @@
       "updated": "2026-12-23",
       "note": "PRs #84, #85 and #88: everything is built and tested. Two parts are open: live delivery through Resend waits on T0.4-15 (SPIKE-14, the sending domain), and the push half of the owner alerts (code lock, request burst, refresh reuse) waits on the push channel (F4.3). Until then the alerts go by email."
     },
+    "T0.4-05": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Built and tested: WebAuthn registration and sign-in with the RP ID of config (dawwen.toctive.com in production, the WEB_ORIGIN host by default), single-use 5-minute challenges in auth_challenges, sign counter and transports, passkey sign-in creating a session like the magic link, passkeys as step-up Level 2 (first passkey at Level 1, further ones and removal at Level 2), security events, route-fuzz fixtures; AASA and assetlinks.json from the web container with placeholder values; the web app's passkey sign-in and passkeys screen (ar/en) with a Chromium virtual-authenticator E2E. Open: native passkeys on iOS/Android (a native module plus the real Team ID and signing fingerprints, which need the store accounts, D-015) and verification on the real domain (T0.6-03)."
+    },
     "T0.4-07": {
       "status": "done",
       "updated": "2026-12-23"
@@ -220,7 +225,7 @@
     "T0.4-11": {
       "status": "doing",
       "updated": "2026-12-24",
-      "note": "Built and tested: the row-level security suite over every table (discovered from the migrated database), the cross-tenant route fuzz harness over every route (discovered from Nest; new routes fail until registered in apps/api/src/security/testing/routes.ts), PowerSync tokens and forged or mixed tokens refused on every session route, the probe credential only on @AllowProbe routes, step-up freshness and Level 2 refusing an email code on every @StepUp route, security_prefs at Level 2 with a passkey or a second full device (service level), guarded commands refused through the sync upload, reuse then re-sign-in uploading the pending commands (AC 11 server side), step-up code limits, PowerSync's audience setting. Open, as test.todo with their blockers: passkey Level 2 (T0.4-05); push-approve number match, the new-device push delivery and the push halves of the AC 7 alerts (F4.3); the security_prefs route (settings route / POST /v1/commands, T0.4-17); Level 2 on account export download (T0.10-03) and account deletion (T0.10-05); a running PowerSync refusing a retired kid (key rotation, T0.5-05); captures uploading after re-sign-in (T1.2-03); the E_DEVICE_RESTRICTED gate tests (T0.4-18). Done since: GET /v1/sync/token issues aud=powersync (auth-abuse suite) and a running PowerSync opens that token and refuses aud=api and tokens of an unknown key (apps/api/src/sync/powersync.integration.test.ts)."
+      "note": "Built and tested: the row-level security suite over every table (discovered from the migrated database), the cross-tenant route fuzz harness over every route (discovered from Nest; new routes fail until registered in apps/api/src/security/testing/routes.ts), PowerSync tokens and forged or mixed tokens refused on every session route, the probe credential only on @AllowProbe routes, step-up freshness and Level 2 refusing an email code on every @StepUp route, security_prefs at Level 2 with a passkey or a second full device (service level), guarded commands refused through the sync upload, reuse then re-sign-in uploading the pending commands (AC 11 server side), step-up code limits, PowerSync's audience setting. Passkey Level 2 (AC 13) is tested since T0.4-05. GET /v1/sync/token issues aud=powersync (auth-abuse suite) and a running PowerSync opens that token and refuses aud=api and tokens of an unknown key (apps/api/src/sync/powersync.integration.test.ts). Open, as test.todo with their blockers: push-approve number match, the new-device push delivery and the push halves of the AC 7 alerts (F4.3); the security_prefs route (settings route / POST /v1/commands, T0.4-17); Level 2 on account export download (T0.10-03) and account deletion (T0.10-05); a running PowerSync refusing a retired kid (key rotation, T0.5-05); captures uploading after re-sign-in (T1.2-03); the E_DEVICE_RESTRICTED gate tests (T0.4-18)."
     },
     "T0.4-13": {
       "status": "done",
@@ -238,8 +243,8 @@
     },
     "T0.4-17": {
       "status": "doing",
-      "updated": "2026-12-23",
-      "note": "PR (stacked on T0.4-16): `stepUp` in the command registry (online-only commands), `@StepUp` for routes, the guarded settings commands, 5-minute freshness, `403 E_STEP_UP_REQUIRED` with level and methods, the Level 1 email code on web/desktop, adaptive Level 2, the out-of-band notice (email + push interface), `auth.step_up_*` and `auth.new_device_sign_in` events, and the new-device tripwire with one-tap revoke are built and tested. Open: the Level 2 methods (passkey with T0.4-05, device-bound biometric and push-approve with number match with F4.3) and mobile Level 1 (biometric); push delivery arrives with F4.3; the settings routes and `POST /v1/commands` apply the guard when they are built (account export download and deletion are later features)."
+      "updated": "2026-12-24",
+      "note": "PR (stacked on T0.4-16): `stepUp` in the command registry (online-only commands), `@StepUp` for routes, the guarded settings commands, 5-minute freshness, `403 E_STEP_UP_REQUIRED` with level and methods, the Level 1 email code on web/desktop, adaptive Level 2, the out-of-band notice (email + push interface), `auth.step_up_*` and `auth.new_device_sign_in` events, and the new-device tripwire with one-tap revoke are built and tested. The passkey proves Level 2 since T0.4-05. Open: the other Level 2 methods (device-bound biometric and push-approve with number match, F4.3) and mobile Level 1 (biometric); push delivery arrives with F4.3; the settings routes and `POST /v1/commands` apply the guard when they are built (account export download and deletion are later features)."
     },
     "T0.5-01": {
       "status": "doing",

@@ -20,6 +20,8 @@ import {
 import { JwksController } from './jwks.controller.js';
 import { MagicLinkController } from './magic-link.controller.js';
 import { MagicLinkService } from './magic-link.js';
+import { PasskeyController } from './passkeys.controller.js';
+import { PasskeyService } from './passkeys.js';
 import { ProbeCredentials } from './probe.js';
 import { noPushes } from './push.js';
 import { ProbeGate } from './probe.guard.js';
@@ -43,6 +45,7 @@ export class AuthModule {
     hashKey,
     signupMode,
     pushes = noPushes,
+    passkeyParty = { rpId: new URL(webOrigin).hostname, origin: webOrigin },
     log,
   }: AuthOptions): DynamicModule {
     const hasher = createHasher(hashKey);
@@ -50,11 +53,18 @@ export class AuthModule {
     const sessions = new SessionService(db, keys, clock, hasher, alerts, pushes, log);
     const stepUp = new StepUpService(db, clock, hasher, alerts, pushes, log);
     const links = new MagicLinkService(db, sessions, alerts, hasher, clock, webOrigin, signupMode);
+    const passkeys = new PasskeyService(db, sessions, stepUp, hasher, clock, passkeyParty, log);
     return {
       module: AuthModule,
       // Every feature module guards its routes with `SessionGuard`, which needs `SessionService`.
       global: true,
-      controllers: [JwksController, SessionController, MagicLinkController, StepUpController],
+      controllers: [
+        JwksController,
+        SessionController,
+        MagicLinkController,
+        StepUpController,
+        PasskeyController,
+      ],
       providers: [
         { provide: TOKEN_KEYS, useValue: keys },
         { provide: MAILER, useValue: mailer },
@@ -64,6 +74,7 @@ export class AuthModule {
         AuthDatabaseLifecycle,
         { provide: SessionService, useValue: sessions },
         { provide: MagicLinkService, useValue: links },
+        { provide: PasskeyService, useValue: passkeys },
         { provide: ProbeCredentials, useValue: new ProbeCredentials(db, clock) },
         { provide: StepUpService, useValue: stepUp },
         StepUpInterceptor,

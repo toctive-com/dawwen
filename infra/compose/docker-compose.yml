@@ -277,6 +277,11 @@ services:
   # Static files on :8080. The image has no program that could make a request, so there is no health check.
   web:
     image: ghcr.io/toctive-com/dawwen-web:${DAWWEN_IMAGE_TAG:?}
+    # The associated-domain files of /.well-known (D-014). Empty: placeholders, so no app is associated yet.
+    environment:
+      WELL_KNOWN_APPLE_APP_IDS: ${WELL_KNOWN_APPLE_APP_IDS:-}
+      WELL_KNOWN_ANDROID_PACKAGE: ${WELL_KNOWN_ANDROID_PACKAGE:-}
+      WELL_KNOWN_ANDROID_CERT_SHA256: ${WELL_KNOWN_ANDROID_CERT_SHA256:-}
     networks: [backend]
     user: '65532:65532'
     read_only: true
