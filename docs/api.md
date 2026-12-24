@@ -222,14 +222,14 @@ WebAuthn through `@simplewebauthn/server` (`apps/api/src/auth/passkeys.ts`, D-01
 `WEBAUTHN_RP_ID` and the only accepted origin is `WEB_ORIGIN`. Every ceremony starts with an options route that stores a
 challenge in `auth_challenges` (its SHA-256, 5 minutes, used once, also when the answer is wrong), and ends with a
 verify route that takes the browser's JSON as `credential`. User verification is required. The options of adding a
-passkey and of a step-up count 20 an hour per device; over a limit the answer is `429 E_RATE_LIMITED`.
+passkey and of a step-up, and the step-up answer, count 20 an hour per device; over a limit the answer is `429 E_RATE_LIMITED`.
 
 | Route | Needs | Does |
 | --- | --- | --- |
 | `POST /v1/auth/passkey/register/options` | session, step-up `'until_passkey'` | Options for `navigator.credentials.create()`: a discoverable credential, the user's passkeys excluded. The challenge works only on this device. |
 | `POST /v1/auth/passkey/register/verify` | session, step-up `'until_passkey'` | `{ "credential", "name"? }` → the `Passkey`. Writes `auth.passkey_registered` and sends the notice of a covered change. A credential id that exists anywhere: `400` with `fields: ["credential"]`. |
 | `POST /v1/auth/passkey/authenticate/options` | nothing (20 a minute per address) | Options for `navigator.credentials.get()` with no `allowCredentials`: the passkey names its account. |
-| `POST /v1/auth/passkey/authenticate/verify` | nothing (20 a minute per address) | `{ "credential", "device" }` → a `Session`, like the magic link (`X-Dawwen-Client: web` gets the cookie). `auth.sign_in` has `method: "passkey"`; a new device alerts the others. Every refusal is `401 E_UNAUTHENTICATED` and writes `auth.sign_in_failed`. |
+| `POST /v1/auth/passkey/authenticate/verify` | nothing (20 a minute per address) | `{ "credential", "device" }` → a `Session`, like the magic link (`X-Dawwen-Client: web` gets the cookie). `auth.sign_in` has `method: "passkey"`; a new device alerts the others. Every refusal is `401 E_UNAUTHENTICATED`; one for a known passkey also writes `auth.sign_in_failed` (an unknown credential id has no tenant to write it to). Over the limit: `429 E_RATE_LIMITED`. |
 | `GET /v1/auth/passkeys` | session | The user's passkeys: id, name, created, last used. |
 | `DELETE /v1/auth/passkeys/:id` | session, step-up Level 2 | Removes it (204) and writes `auth.passkey_removed`. Another user's id: `404`. |
 

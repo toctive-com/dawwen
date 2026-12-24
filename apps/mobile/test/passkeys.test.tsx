@@ -97,7 +97,7 @@ beforeEach(() => {
   speak('en-US');
 });
 
-test('[F0.4-AC13] the first passkey is added after the emailed code, and removing it needs a passkey (Level 2)', async () => {
+test('[F0.4-AC13] the first passkey is added after the emailed code and a new tap, and removing it needs a passkey (Level 2)', async () => {
   const calls = serve({
     'POST /v1/auth/refresh': [json(SESSION)],
     'GET /v1/auth/passkeys': [
@@ -140,8 +140,16 @@ test('[F0.4-AC13] the first passkey is added after the emailed code, and removin
   await fireEvent.changeText(code, '٢٢٢٢٢٢');
   await fireEvent.press(screen.getByTestId('step-up-submit'));
 
-  // Proved: the change runs again by itself.
+  // Proved: the options are fetched, and the next tap calls WebAuthn without waiting for the network (Safari).
+  expect(await screen.findByTestId('passkeys-confirmed')).toHaveTextContent(/Confirmed/);
+  expect(mockAuthenticator.create).not.toHaveBeenCalled();
+  const optionCalls = calls.filter((call) => call.route.endsWith('/register/options')).length;
+  await fireEvent.press(screen.getByTestId('passkeys-add'));
   expect(await screen.findByText('Passkey added ✓')).toBeOnTheScreen();
+  expect(calls.filter((call) => call.route.endsWith('/register/options'))).toHaveLength(
+    optionCalls,
+  );
+  expect(screen.queryByTestId('passkeys-confirmed')).toBeNull();
   expect(await screen.findByTestId('passkey')).toHaveTextContent(
     /Passkey.*Added December 20, 2026/,
   );

@@ -73,6 +73,7 @@ export interface Messages {
   "passkeys.confirm_submit": undefined;
   "passkeys.confirm_title": undefined;
   "passkeys.confirm_unavailable": undefined;
+  "passkeys.confirmed": undefined;
   "passkeys.empty": undefined;
   "passkeys.failed": undefined;
   "passkeys.intro": undefined;
@@ -182,6 +183,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.confirm_submit": "تأكيد",
     "passkeys.confirm_title": "تأكيد الهوية",
     "passkeys.confirm_unavailable": "التغيير ده لازمه مفتاح مرور أو جهاز تاني مسجّل دخوله، والجهاز ده مش بيقدر يستخدمهم لسه.",
+    "passkeys.confirmed": "تم التأكيد. الخطوة الجاية: «إضافة مفتاح مرور».",
     "passkeys.empty": "مفيش مفتاح مرور لسه.",
     "passkeys.failed": "مفتاح المرور ما اتقبلش. ممكن المحاولة تاني.",
     "passkeys.intro": "مفتاح المرور بيسجّل الدخول ببصمة الإصبع أو الوجه أو قفل الشاشة على الجهاز، من غير بريد، وبيأكّد التغييرات الأمنية.",
@@ -289,6 +291,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.confirm_submit": "Confirm",
     "passkeys.confirm_title": "Confirm it is you",
     "passkeys.confirm_unavailable": "This change needs a passkey or another signed-in device, which this device cannot use yet.",
+    "passkeys.confirmed": "Confirmed. Tap “Add a passkey” to make it now.",
     "passkeys.empty": "No passkey yet.",
     "passkeys.failed": "The passkey was not accepted. Try again.",
     "passkeys.intro": "A passkey signs in with the fingerprint, face or screen lock of a device, without an email. It also confirms security changes.",

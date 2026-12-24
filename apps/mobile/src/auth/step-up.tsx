@@ -18,10 +18,13 @@ export interface StepUpRequest {
 
 export function StepUpPanel({
   request,
+  isWorking = false,
   onProved,
   onCancel,
 }: {
   request: StepUpRequest;
+  /** The change runs again after the proof: nothing here may start a second one meanwhile. */
+  isWorking?: boolean;
   onProved: () => void;
   onCancel: () => void;
 }) {
@@ -31,19 +34,20 @@ export function StepUpPanel({
   const [isCodeSent, setCodeSent] = useState(false);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
-  const [isBusy, setBusy] = useState(false);
+  const [isRunning, setRunning] = useState(false);
+  const isBusy = isRunning || isWorking;
   const withPasskey = request.methods.includes('passkey') && passkeys.isSupported();
   const withCode = request.methods.includes('email_code');
 
   const run = async (work: () => Promise<void>) => {
-    setBusy(true);
+    setRunning(true);
     setError(undefined);
     try {
       await work();
     } catch (failure) {
       setError(textOf(failure));
     } finally {
-      setBusy(false);
+      setRunning(false);
     }
   };
 

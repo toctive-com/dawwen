@@ -8,7 +8,7 @@ import { Button, ListItem, Text, useToast } from '@dawwen/ui';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import type { Passkey } from '../src/auth/types';
+import type { Passkey, PasskeyCreationOptions } from '../src/auth/types';
 import { AuthPage, Notice } from '../src/auth/auth-page';
 import { isCancelled, stepUpOf } from '../src/auth/messages';
 import { passkeys as platformPasskeys } from '../src/auth/passkey';
@@ -16,10 +16,10 @@ import { useAccountApi, useSession } from '../src/auth/provider';
 import { StepUpPanel, type StepUpRequest } from '../src/auth/step-up';
 import { useI18n } from '../src/i18n';
 
-/** A change that waits for step-up, to run again once it is proved. */
+/** A change that waits for step-up, and what runs once it is proved. */
 interface Waiting {
   request: StepUpRequest;
-  retry: () => Promise<void>;
+  afterProof: () => Promise<void>;
 }
 
 export default function PasskeysScreen() {
@@ -32,6 +32,8 @@ export default function PasskeysScreen() {
   const [error, setError] = useState<string>();
   const [isBusy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<Waiting>();
+  /** The options of adding a passkey, fetched after the step-up so the next tap calls WebAuthn at once. */
+  const [prepared, setPrepared] = useState<PasskeyCreationOptions>();
   const isSupported = platformPasskeys.isSupported();
   const format = useMemo(
     () => createFormat({ locale, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
@@ -68,8 +70,8 @@ export default function PasskeysScreen() {
     });
   }, [isSignedIn, account, textOf]);
 
-  /** Runs a change; a refusal for step-up shows "Confirm it is you" and runs it again after. */
-  const change = async (work: () => Promise<void>) => {
+  /** Runs a change; a refusal for step-up shows "Confirm it is you", then runs `afterProof` (the change again). */
+  const change = async (work: () => Promise<void>, afterProof = work) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -77,7 +79,7 @@ export default function PasskeysScreen() {
       setWaiting(undefined);
     } catch (failure) {
       const request = stepUpOf(failure);
-      if (request) setWaiting({ request, retry: work });
+      if (request) setWaiting({ request, afterProof });
       else {
         setWaiting(undefined);
         setError(textOf(failure));
@@ -87,14 +89,24 @@ export default function PasskeysScreen() {
     }
   };
 
-  const add = () =>
-    void change(async () => {
-      const options = await account.registerOptions();
-      const credential = await platformPasskeys.create(options);
-      await account.register({ credential });
-      toast.show({ message: t('passkeys.added'), tone: 'success' });
-      await load();
-    });
+  // Browsers (Safari above all) let WebAuthn start only soon after a tap. After a step-up the change does not run by
+  // itself: the options are fetched, and the next tap on "Add a passkey" calls WebAuthn without waiting for the network.
+  const add = () => {
+    const ready = prepared;
+    setPrepared(undefined);
+    void change(
+      async () => {
+        const options = ready ?? (await account.registerOptions());
+        const credential = await platformPasskeys.create(options);
+        await account.register({ credential });
+        toast.show({ message: t('passkeys.added'), tone: 'success' });
+        await load();
+      },
+      async () => {
+        setPrepared(await account.registerOptions());
+      },
+    );
+  };
 
   const remove = (id: string) =>
     void change(async () => {
@@ -108,7 +120,8 @@ export default function PasskeysScreen() {
       <AuthPage title={t('passkeys.title')}>
         <StepUpPanel
           request={waiting.request}
-          onProved={() => void change(waiting.retry)}
+          isWorking={isBusy}
+          onProved={() => void change(waiting.afterProof)}
           onCancel={() => {
             setWaiting(undefined);
           }}
@@ -122,6 +135,9 @@ export default function PasskeysScreen() {
       <Text color="muted">{t('passkeys.intro')}</Text>
       {!isSupported && <Notice testID="passkeys-unsupported">{t('passkeys.unsupported')}</Notice>}
       {error !== undefined && <Notice testID="passkeys-error">{error}</Notice>}
+      {prepared !== undefined && (
+        <Notice testID="passkeys-confirmed">{t('passkeys.confirmed')}</Notice>
+      )}
       {list?.length === 0 && (
         <Text color="muted" testID="passkeys-empty">
           {t('passkeys.empty')}

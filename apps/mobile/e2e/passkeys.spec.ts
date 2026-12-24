@@ -45,6 +45,9 @@ test('[T0.4-05] a passkey added after the emailed code signs in again without an
   await page.getByRole('button', { name: words.sendStepUpCode }).click();
   await page.getByLabel(words.stepUpCode).fill(await nthCode(email, 2));
   await page.getByRole('button', { name: words.confirm, exact: true }).click();
+  // Confirmed: a new tap starts WebAuthn, which browsers allow only soon after a tap.
+  await expect(page.getByText(words.confirmed)).toBeVisible();
+  await page.getByRole('button', { name: words.addPasskey }).click();
   await expect(page.getByText(words.passkeyAdded)).toBeVisible();
   await expect(page.getByText(words.passkey, { exact: true })).toBeVisible();
 

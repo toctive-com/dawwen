@@ -12,6 +12,7 @@
   "confirm_submit": "Confirm",
   "confirm_title": "Confirm it is you",
   "confirm_unavailable": "This change needs a passkey or another signed-in device, which this device cannot use yet.",
+  "confirmed": "Confirmed. Tap “Add a passkey” to make it now.",
   "empty": "No passkey yet.",
   "failed": "The passkey was not accepted. Try again.",
   "intro": "A passkey signs in with the fingerprint, face or screen lock of a device, without an email. It also confirms security changes.",
