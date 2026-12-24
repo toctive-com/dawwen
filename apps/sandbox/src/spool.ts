@@ -45,6 +45,11 @@ export interface SpoolOptions {
   tools: AudioTools;
   runChild?: ChildRunner | undefined;
   log?: ((line: Record<string, unknown>) => void) | undefined;
+  /**
+   * Ends every other process of the sandbox's user after each job, before its result is written: a decoder taken over
+   * by its file may have left its process group to outlive the job, read the next input or change an output.
+   */
+  reap?: (() => void) | undefined;
 }
 
 const CHILD_SCRIPT = fileURLToPath(new URL('./child.js', import.meta.url));
@@ -153,6 +158,7 @@ export class Spool {
       }
       result = { v: 1, job, status: 'rejected', code: MEDIA_REJECTED, reason };
     }
+    this.#options.reap?.();
     await rm(workDir, { recursive: true, force: true });
     if (interrupted) {
       // Not this file's fault: it is tried again after the restart.

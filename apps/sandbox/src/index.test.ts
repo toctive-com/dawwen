@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DEFAULT_LIMITS } from '@dawwen/core';
 import { expect, test, vi } from 'vitest';
 import { envSchema } from './env.js';
-import { LANE_NICENESS, serve } from './index.js';
+import { inContainer, LANE_NICENESS, reapStrays, serve } from './index.js';
 
 test('serves the spool until it is stopped, and writes a heartbeat', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dawwen-serve-'));
@@ -45,4 +45,19 @@ test('serves the spool until it is stopped, and writes a heartbeat', async () =>
 test('the long lane runs at nice 15', () => {
   expect(LANE_NICENESS).toEqual({ short: 0, long: 15 });
   expect(envSchema.parse({}).SANDBOX_LANE).toBe('short');
+});
+
+test('strays are killed with kill(-1) only in the container, where init is the parent', () => {
+  const kill = vi.fn<typeof process.kill>(() => true);
+  reapStrays(kill);
+  expect(kill).toHaveBeenCalledWith(-1, 'SIGKILL');
+  // ESRCH when nothing else runs.
+  expect(() =>
+    reapStrays(() => {
+      throw Object.assign(new Error('no such process'), { code: 'ESRCH' });
+    }),
+  ).not.toThrow();
+  expect(inContainer(1)).toBe(true);
+  expect(inContainer(4242)).toBe(false);
+  expect(inContainer()).toBe(process.ppid === 1);
 });

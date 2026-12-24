@@ -90,6 +90,22 @@ test('a job runs, writes its output and then result.json, and its input is delet
   expect(readdirSync(join(root, 'work'))).toEqual([]);
 });
 
+test('other processes of the user are ended after each job, before its result exists', async () => {
+  submit('job-1', audio());
+  const seen: boolean[] = [];
+  const reap = vi.fn(() => {
+    seen.push(existsSync(join(root, 'spool/out/job-1/result.json')));
+  });
+  await new Spool({
+    lane: 'short',
+    spoolDir: join(root, 'spool'),
+    workDir: join(root, 'work'),
+    tools,
+    reap,
+  }).process('job-1', never);
+  expect(seen).toEqual([false]);
+});
+
 test('jobs wait oldest first; drafts, links and other names are not jobs', async () => {
   submit('b', audio());
   submit('a', audio());

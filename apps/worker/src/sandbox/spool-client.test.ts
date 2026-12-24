@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DEFAULT_LIMITS, type SandboxRequest } from '@dawwen/core';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   captureFailure,
   hasSignature,
@@ -31,6 +31,9 @@ import {
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'dawwen-spool-client-'));
+  for (const lane of ['short', 'long']) {
+    for (const side of ['in', 'out']) mkdirSync(join(root, lane, side), { recursive: true });
+  }
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -371,4 +374,95 @@ test('the types and first bytes the worker expects', () => {
   expect(hasSignature('image/jpeg', Buffer.from('<svg'))).toBe(false);
   expect(hasSignature('application/json', Buffer.from('{}'))).toBe(true);
   expect(hasSignature('application/octet-stream', Buffer.alloc(0))).toBe(true);
+});
+
+describe('one job per lane at a time, so a taken-over decoder finds no other file', () => {
+  const client = () =>
+    new SpoolClient({ spoolDir: root, pollMs: 10, claimTimeoutMs: 2000, deadlineMs: () => 2000 });
+  const jobsIn = (lane: string) =>
+    readdirSync(join(root, lane, 'in')).filter((name) => !name.endsWith('.tmp'));
+
+  test('the next job is written only after the outputs of the last one are released', async () => {
+    const shared = client();
+    const first = await runWith(audioAnswer(), audio, Buffer.from('input bytes'), shared);
+    expect(first.ok).toBe(true);
+    const second = shared.run({
+      lane: 'short',
+      request: audio,
+      input: Readable.from([Buffer.from('next')]),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(jobsIn('short')).toEqual([]);
+    if (first.ok) await first.release();
+    await vi.waitFor(() => expect(jobsIn('short')).toHaveLength(1));
+    // Nobody answers the second job: it ends when its input disappears.
+    rmSync(join(root, 'short/in', jobsIn('short')[0] ?? ''), { recursive: true });
+    expect(rejection(await second)).toBe('timeout');
+  });
+
+  test('a refused job frees its lane at once, and the other lane never waits', async () => {
+    const shared = client();
+    const refused = await runWith(
+      (job, outDir) => {
+        writeResult(outDir, {
+          v: 1,
+          job,
+          status: 'rejected',
+          code: 'E_MEDIA_REJECTED',
+          reason: 'timeout',
+        });
+      },
+      audio,
+      Buffer.from('input bytes'),
+      shared,
+    );
+    expect(rejection(refused)).toBe('timeout');
+    const accepted = await runWith(audioAnswer(), audio, Buffer.from('input bytes'), shared);
+    expect(accepted.ok).toBe(true);
+    // The short lane is held, the long one is not.
+    const long = shared.run({
+      lane: 'long',
+      request: audio,
+      input: Readable.from([Buffer.from('x')]),
+    });
+    await vi.waitFor(() => expect(jobsIn('long')).toHaveLength(1));
+    rmSync(join(root, 'long/in', jobsIn('long')[0] ?? ''), { recursive: true });
+    expect(rejection(await long)).toBe('timeout');
+    if (accepted.ok) await accepted.release();
+  });
+
+  test('a lane whose outputs are never released frees itself after holdMs', async () => {
+    const shared = new SpoolClient({
+      spoolDir: root,
+      pollMs: 10,
+      claimTimeoutMs: 2000,
+      deadlineMs: () => 2000,
+      holdMs: 30,
+    });
+    expect((await runWith(audioAnswer(), audio, Buffer.from('input bytes'), shared)).ok).toBe(true);
+    expect((await runWith(audioAnswer(), audio, Buffer.from('input bytes'), shared)).ok).toBe(true);
+  });
+
+  test('an aborted run frees its lane', async () => {
+    const shared = client();
+    const stop = new AbortController();
+    stop.abort(new Error('stopped'));
+    await expect(
+      shared.run({
+        lane: 'short',
+        request: audio,
+        input: Readable.from([Buffer.from('x')]),
+        signal: stop.signal,
+      }),
+    ).rejects.toThrow('stopped');
+    expect((await runWith(audioAnswer(), audio, Buffer.from('input bytes'), shared)).ok).toBe(true);
+  });
+});
+
+test('a spool directory that is a link is refused before anything is written', async () => {
+  rmSync(join(root, 'short/in'), { recursive: true });
+  mkdirSync(join(root, 'elsewhere'));
+  symlinkSync(join(root, 'elsewhere'), join(root, 'short/in'));
+  await expect(runWith(audioAnswer())).rejects.toThrow('is not a directory');
+  expect(readdirSync(join(root, 'elsewhere'))).toEqual([]);
 });

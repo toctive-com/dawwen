@@ -17,6 +17,20 @@ const log = (line: Record<string, unknown>) =>
     `${JSON.stringify({ time: new Date().toISOString(), service: 'sandbox', ...line })}\n`,
   );
 
+/**
+ * Kills every process of this user but this one (Linux leaves out the caller and PID 1). Only in the container, where
+ * PID 1 is Compose's init and the parent of this process: anywhere else it would end the user's other programs.
+ */
+export function reapStrays(kill: typeof process.kill = process.kill.bind(process)): void {
+  try {
+    kill(-1, 'SIGKILL');
+  } catch {
+    // ESRCH: nothing else runs.
+  }
+}
+
+export const inContainer = (ppid = process.ppid) => ppid === 1;
+
 export async function serve(env: Env, signal: AbortSignal): Promise<void> {
   setPriority(LANE_NICENESS[env.SANDBOX_LANE]);
   const spool = new Spool({
@@ -25,6 +39,7 @@ export async function serve(env: Env, signal: AbortSignal): Promise<void> {
     workDir: env.WORK_DIR,
     tools: { ffmpeg: env.FFMPEG_PATH, ffprobe: env.FFPROBE_PATH },
     log,
+    reap: inContainer() ? () => reapStrays() : undefined,
   });
   const heartbeat = join(env.WORK_DIR, 'heartbeat');
   await writeHeartbeat(heartbeat);

@@ -81,8 +81,8 @@ export type SandboxOutcome =
       op: SandboxRequest['op'];
       outputs: VerifiedOutput[];
       meta: AudioMeta | ImageMeta | MimeMeta;
-      /** Deletes `out/<job>/`; call it after the upload. */
-      release(): Promise<void>;
+      /** Deletes `out/<job>/` and frees the lane; call it after the upload. */
+      release: () => Promise<void>;
     }
   | { ok: false; job: string; error: MediaRejectedError };
 
@@ -94,6 +94,8 @@ export interface SpoolClientOptions {
   claimTimeoutMs?: number;
   /** For tests; seconds the sandbox has once it started a job. Defaults to `resultDeadlineSeconds` of the request. */
   deadlineMs?: (request: SandboxRequest) => number;
+  /** How long an accepted job keeps its lane when `release` is never called. */
+  holdMs?: number;
 }
 
 export interface RunOptions {
@@ -148,19 +150,78 @@ export class SpoolClient {
   readonly #pollMs: number;
   readonly #claimTimeoutMs: number;
   readonly #deadlineMs: (request: SandboxRequest) => number;
+  readonly #holdMs: number;
+  /** The end of the last job handed to each lane. */
+  readonly #lanes = new Map<SandboxLane, Promise<void>>();
 
   constructor(options: SpoolClientOptions) {
     this.#spoolDir = options.spoolDir;
     this.#pollMs = options.pollMs ?? 200;
     this.#claimTimeoutMs = options.claimTimeoutMs ?? 15 * 60 * 1000;
     this.#deadlineMs = options.deadlineMs ?? ((request) => resultDeadlineSeconds(request) * 1000);
+    this.#holdMs = options.holdMs ?? 15 * 60 * 1000;
   }
 
   /** Hands one file to the sandbox and waits for its answer. Never throws for a refused file: it returns `ok: false`. */
   async run(options: RunOptions): Promise<SandboxOutcome> {
     const request = sandboxRequestSchema.parse(options.request);
+    // One job per lane in the spool, from submission until its outputs are released: a decoder taken over by its file
+    // then finds no other file to read, and the sandbox has ended it before the next job is written (docs/sandbox.md).
+    const free = await this.#acquire(options.lane);
+    let outcome: SandboxOutcome;
+    try {
+      options.signal?.throwIfAborted();
+      outcome = await this.#run(options, request);
+    } catch (error) {
+      free();
+      throw error;
+    }
+    if (!outcome.ok) {
+      free();
+      return outcome;
+    }
+    const release = outcome.release;
+    return {
+      ...outcome,
+      release: async () => {
+        try {
+          await release();
+        } finally {
+          free();
+        }
+      },
+    };
+  }
+
+  /** Waits for the lane; returns the function that frees it, which also runs on its own after `holdMs`. */
+  async #acquire(lane: SandboxLane): Promise<() => void> {
+    const previous = this.#lanes.get(lane) ?? Promise.resolve();
+    let resolve!: () => void;
+    const mine = new Promise<void>((done) => {
+      resolve = done;
+    });
+    this.#lanes.set(
+      lane,
+      previous.then(() => mine),
+    );
+    await previous;
+    const timer = setTimeout(resolve, this.#holdMs);
+    timer.unref();
+    return () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  }
+
+  async #run(options: RunOptions, request: SandboxRequest): Promise<SandboxOutcome> {
     const job = randomUUID();
     const lane = join(this.#spoolDir, options.lane);
+    // The sandbox can write here too: its directories must be the real ones, not links into the worker.
+    for (const side of ['in', 'out']) {
+      const entry = await lstat(join(lane, side));
+      if (!entry.isDirectory())
+        throw new Error(`The spool directory ${side}/ of ${options.lane} is not a directory`);
+    }
     const reject = (reason: MediaRejectionReason): SandboxOutcome => ({
       ok: false,
       job,
@@ -170,7 +231,7 @@ export class SpoolClient {
     // Built under a name that is not a job id, then renamed: the sandbox sees the whole job or none of it.
     const draft = join(lane, 'in', `${job}.tmp`);
     const jobIn = join(lane, 'in', job);
-    await mkdir(draft, { recursive: true, mode: 0o700 });
+    await mkdir(draft, { mode: 0o700 });
     try {
       const written = await this.#writeInput(
         join(draft, 'input'),
@@ -181,7 +242,10 @@ export class SpoolClient {
         await rm(draft, { recursive: true, force: true });
         return reject('input_too_large');
       }
-      await writeFile(join(draft, 'request.json'), JSON.stringify(request), { mode: 0o600 });
+      await writeFile(join(draft, 'request.json'), JSON.stringify(request), {
+        flag: 'wx',
+        mode: 0o600,
+      });
       await rename(draft, jobIn);
     } catch (error) {
       await rm(draft, { recursive: true, force: true });
