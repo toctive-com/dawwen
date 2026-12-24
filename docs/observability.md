@@ -97,6 +97,17 @@ another role or readable by more than `dawwen_reporting`, and on any right of `d
 The views are not in a migration on purpose: a view stops Drizzle and pg-boss from changing the columns it reads, so
 `migrate()` removes them before the migrations and makes them again afterwards.
 
+## Alerts
+
+The rules are in `infra/alerts/`: metric alerts in the Prometheus format (`*.rules.yaml`) and the security alert class
+(`security.yaml`), which the worker checks against `security_events` every minute and sends to the owner. What each
+alert means, its runbook, delivery and the settings of the worker: [ops/observability.md](ops/observability.md).
+
+- A new metric that should alert: add a rule with a `runbook_url` to a section of `docs/ops/alerts.md`, and a case that
+  fires and one that stays silent to `infra/alerts/tests/metrics.yaml`. `pnpm test:alerts` runs them in promtool.
+- A new security event kind that should alert: add it to a row of `security.yaml` (a kind in one row only). The replay
+  test covers every kind of every row by itself; add a fixture stream when the row is new.
+
 ## Settings
 
 | Variable        | Meaning                                                                     |
