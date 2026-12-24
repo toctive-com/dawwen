@@ -56,6 +56,7 @@ export async function createApp({
     auth: given.auth ?? (await offlineAuth()),
     database: given.database ?? createDatabase(OFFLINE_URL, OFFLINE_POOL),
     oldestBuilds: given.oldestBuilds ?? {},
+    commands: given.commands,
   };
   const module = AppModule.forRoot(options, testControllers);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {
