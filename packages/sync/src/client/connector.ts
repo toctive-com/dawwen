@@ -128,10 +128,12 @@ export async function settleOutcomes(
   return settled;
 }
 
-/** The commands that the server refused as a whole batch, before it ran any (`426 E_CLIENT_TOO_OLD`). */
+/**
+ * The commands that the server refused as a whole batch, before it ran any (`426 E_CLIENT_TOO_OLD`), and those the device
+ * held back behind them without sending: the server has no outcome of either, so they go again under their own ids
+ * (`replayRejected()` of @dawwen/core).
+ */
 const TOO_OLD = 'E_CLIENT_TOO_OLD' satisfies ErrorCode;
-/** A command held back behind one of those: the server knows nothing of them, so it cannot cascade (§3.4 rule 14). */
-const HELD = 'E_DEPENDENCY_REJECTED' satisfies ErrorCode;
 
 /**
  * Moves the commands to `local_rejected_commands` and takes the queue up to `last` away, in the caller's transaction: no
@@ -185,12 +187,18 @@ export function createUploader({
       if (!batch) return;
       const { commands, last } = batch;
       const isHeld = await database.writeTransaction(async (tx) => {
-        const [blocking] = await tx.getAll<{ n: number }>(
-          'SELECT count(*) AS n FROM local_rejected_commands WHERE code = ?',
+        const [blocking] = await tx.getAll<{ rejected_build: string }>(
+          `SELECT rejected_build FROM local_rejected_commands WHERE code = ?
+           ORDER BY rejected_at DESC LIMIT 1`,
           [TOO_OLD],
         );
-        if ((blocking?.n ?? 0) === 0) return false;
-        await keepAll(tx, commands, last, { code: HELD, buildId, now: clock() });
+        if (!blocking) return false;
+        // Held for the build that was refused, so they are due with it: on any other build, and in their order.
+        await keepAll(tx, commands, last, {
+          code: TOO_OLD,
+          buildId: blocking.rejected_build,
+          now: clock(),
+        });
         // A new build that started with commands in the queue sends what it kept once the queue is empty, behind them.
         const [waiting] = await tx.getAll<{ n: number }>(PENDING_COMMANDS);
         if ((waiting?.n ?? 0) === 0) {

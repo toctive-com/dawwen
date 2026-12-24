@@ -172,11 +172,14 @@ export class SyncClient {
     if (this.db.closed) return;
     const refresh = (this.refreshes += 1);
     let pending: { n: number } | undefined;
-    let kept: { n: number } | undefined;
+    let kept: { n: number; held: number } | undefined;
     try {
       [[pending], [kept]] = await Promise.all([
         this.db.getAll<{ n: number }>(PENDING_COMMANDS),
-        this.db.getAll<{ n: number }>('SELECT count(*) AS n FROM local_rejected_commands'),
+        this.db.getAll<{ n: number; held: number }>(
+          `SELECT count(*) AS n, coalesce(sum(code = 'E_CLIENT_TOO_OLD'), 0) AS held
+           FROM local_rejected_commands`,
+        ),
       ]);
     } catch (error) {
       // The database closed meanwhile (sign-out): there is nobody left to tell.
@@ -195,6 +198,7 @@ export class SyncClient {
       pending: pending?.n ?? 0,
       kept: kept?.n ?? 0,
       updateRequired: this.state.updateRequired,
+      heldForUpdate: (kept?.held ?? 0) > 0,
       uploadFailed: status.dataFlowStatus.uploadError !== undefined,
       downloadFailed: status.dataFlowStatus.downloadError !== undefined,
     });

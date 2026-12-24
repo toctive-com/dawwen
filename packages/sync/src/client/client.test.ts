@@ -228,22 +228,30 @@ describe('the upload', () => {
     await client.write(updateSettings, { group: 'general', patch: { theme: 'light' } });
     await upload();
     expect(uploads).toHaveLength(1);
-    expect((await kept()).map(({ code, client_seq }) => [code, client_seq])).toEqual([
-      ['E_CLIENT_TOO_OLD', 1],
-      ['E_DEPENDENCY_REJECTED', 2],
+    // Held for the build that was refused, under the same code: the server has no outcome of either.
+    expect(
+      (await kept()).map(({ code, client_seq, rejected_build }) => [
+        code,
+        client_seq,
+        rejected_build,
+      ]),
+    ).toEqual([
+      ['E_CLIENT_TOO_OLD', 1, 'web-3'],
+      ['E_CLIENT_TOO_OLD', 2, 'web-3'],
     ]);
     expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
     // The same build would be refused again.
     expect(await client.replayRejected()).toBe(0);
   });
 
-  test('[F0.5-AC12] the next build sends what a 426 kept, in its order, and nothing is lost', async () => {
+  test('[F0.5-AC12] the next build sends what a 426 kept, in its order, under the same ids, and nothing is lost', async () => {
+    const ids: string[] = [];
     for (const theme of ['dark', 'light'] as const) {
-      await client.write(updateSettings, { group: 'general', patch: { theme } });
+      ids.push(await client.write(updateSettings, { group: 'general', patch: { theme } }));
     }
     answer = tooOld;
     await upload();
-    await client.write(updateSettings, { group: 'general', patch: { theme: 'system' } });
+    ids.push(await client.write(updateSettings, { group: 'general', patch: { theme: 'system' } }));
     await upload();
     const updated = new SyncClient({ ...clientOptions(), buildId: 'web-4' });
     expect(await updated.replayRejected()).toBe(3);
@@ -251,6 +259,8 @@ describe('the upload', () => {
     answer = applied;
     await upload(vi.fn(), 'web-4');
     expect(sentThemes()).toEqual(['dark', 'light', 'system']);
+    // The server never ran them; a command whose answer was lost before the 426 gets its stored outcome (rule 10).
+    expect(uploads[0]?.commands.map(({ id }) => id)).toEqual(ids);
     expect(uploads[0]?.commands.map(({ build_id }) => build_id)).toEqual([
       'web-3',
       'web-3',
@@ -275,6 +285,50 @@ describe('the upload', () => {
     expect(uploads.at(-1)?.commands.map(({ client_seq }) => client_seq)).toEqual([3, 4]);
     expect(await kept()).toEqual([]);
     expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
+  });
+
+  test('[F0.5-AC12] held commands are never dropped and never overtaken, also when their root is 31 days old', async () => {
+    const now = Date.now();
+    const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
+    const keep = (id: string, seq: number, at: string) =>
+      device.db.execute(
+        `INSERT INTO local_rejected_commands
+           (id, name, v, args, client_seq, issued_at, device_id, build_id, code, rejected_at, rejected_build)
+         VALUES (?, 'settings.update', 1, ?, ?, ?, ?, 'web-3', 'E_CLIENT_TOO_OLD', ?, 'web-3')`,
+        [id, JSON.stringify({ group: 'general', patch: { theme: 'dark' } }), seq, at, deviceId, at],
+      );
+    await keep('root', 1, daysAgo(31));
+    const held = ['held-1', 'held-2', 'held-3', 'held-4', 'held-5'];
+    for (const [n, id] of held.entries()) await keep(id, 2 + n, daysAgo(5));
+    await device.db.execute("INSERT INTO local_counters (id, value) VALUES ('client_seq', 6)");
+    // The old build still holds a new edit behind them, without sending it.
+    const later = await client.write(updateSettings, {
+      group: 'general',
+      patch: { theme: 'light' },
+    });
+    await upload();
+    expect(uploads).toEqual([]);
+    expect(await client.replayRejected()).toBe(0);
+    // The update sends them all, oldest first, under their ids.
+    const updated = new SyncClient({ ...clientOptions(), buildId: 'web-4' });
+    expect(await updated.replayRejected()).toBe(7);
+    await upload(vi.fn(), 'web-4');
+    expect(uploads.flatMap(({ commands }) => commands.map(({ id }) => id))).toEqual([
+      'root',
+      ...held,
+      later,
+    ]);
+    expect(await kept()).toEqual([]);
+  });
+
+  test('[F0.5-AC12] status$ knows that changes are held for an update, so the notice comes once', async () => {
+    await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    answer = tooOld;
+    await upload();
+    await client.write(updateSettings, { group: 'general', patch: { theme: 'light' } });
+    await upload();
+    await client.replayRejected();
+    expect(client.status$.get()).toMatchObject({ kept: 2, pending: 0, heldForUpdate: true });
   });
 
   test('[F0.5-AC12] a 426 in the middle of a long replay keeps the rest, and the parts before keep their outcomes', async () => {

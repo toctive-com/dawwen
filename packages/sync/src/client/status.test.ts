@@ -75,6 +75,14 @@ describe('isRejectedNoticeDue', () => {
     expect(isRejectedNoticeDue(refused, { ...refused, kept: 2 })).toBe(false);
   });
 
+  test('[F0.5-AC12] once while changes are held for an update, also before the server says the build is refused', () => {
+    const held = state({ kept: 1, heldForUpdate: true });
+    expect(isRejectedNoticeDue(state({ pending: 1 }), held)).toBe(true);
+    expect(isRejectedNoticeDue(held, { ...held, kept: 2 })).toBe(false);
+    // A refusal of the server on its own is told each time.
+    expect(isRejectedNoticeDue(state({ kept: 1 }), state({ kept: 2 }))).toBe(true);
+  });
+
   test('not for what was kept before this start', () => {
     expect(isRejectedNoticeDue(IDLE_SYNC_STATE, state({ kept: 3 }))).toBe(false);
   });

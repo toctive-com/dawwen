@@ -125,7 +125,7 @@ function apiOf(session: SessionTokens, build = BUILD): SyncApi & { uploads: Uplo
 }
 
 /** A device of the user of `session` with its own database. */
-async function newDevice(session: SessionTokens, build = BUILD) {
+async function newDevice(session: SessionTokens, build = BUILD, api?: SyncApi) {
   const db = new PowerSyncDatabase({
     schema: APP_SCHEMA,
     database: {
@@ -138,7 +138,7 @@ async function newDevice(session: SessionTokens, build = BUILD) {
   const remote = apiOf(session, build);
   const client = new SyncClient({
     db,
-    api: remote,
+    api: api ?? remote,
     powerSyncUrl: stack.powerSyncUrl,
     session: { tenantId: session.tenant_id, userId: session.user_id },
     deviceId: session.device_id,
@@ -364,6 +364,60 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
     await until('the theme on the device', async () =>
       (await localSettings(db))?.theme === 'light' ? true : undefined,
     );
+  });
+
+  test('[F0.5-AC12] a command that ran, whose answer was lost before the build was refused, does not run again after the update', async () => {
+    const person = await newPerson();
+    const session = await signIn(person.email);
+    const accepted = apiOf(session, 'web-7');
+    // The server raised its oldest build between the first upload and the retry.
+    const refused = apiOf(session, 'web-4');
+    let isLost = false;
+    const api: SyncApi = {
+      token: accepted.token,
+      upload: async (request) => {
+        if (isLost) return refused.upload(request);
+        isLost = true;
+        await accepted.upload(request);
+        throw new Error('The connection broke before the answer arrived');
+      },
+    };
+    const { client, db } = await newDevice(session, 'web-7', api);
+    await client.connect();
+    await db.waitForFirstSync();
+    const id = await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    await until('the kept command', () =>
+      Promise.resolve(client.status$.get().kept === 1 ? true : undefined),
+    );
+    const runs = async () =>
+      (
+        await owner
+          .select({ id: schema.sync_commands.id })
+          .from(schema.sync_commands)
+          .where(eq(schema.sync_commands.user_id, person.user))
+      ).map((row) => row.id);
+    expect(await runs()).toEqual([id]);
+
+    // The update sends it again under its id, and the server answers with what it stored (rule 10).
+    await client.disconnect();
+    const remote = apiOf(session, 'web-8');
+    const updated = new SyncClient({
+      db,
+      api: remote,
+      powerSyncUrl: stack.powerSyncUrl,
+      session: { tenantId: session.tenant_id, userId: session.user_id },
+      deviceId: session.device_id,
+      buildId: 'web-8',
+    });
+    await updated.connect();
+    expect(await updated.replayRejected()).toBe(1);
+    await settled(updated);
+    expect(remote.uploads.flatMap(({ commands }) => commands.map((command) => command.id))).toEqual(
+      [id],
+    );
+    expect(await runs()).toEqual([id]);
+    expect(updated.status$.get()).toMatchObject({ kept: 0, pending: 0 });
+    expect((await serverSettings(person.user))?.theme).toBe('dark');
   });
 });
 

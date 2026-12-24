@@ -23,6 +23,7 @@ const SYNCED: SyncState = {
   pending: 0,
   kept: 0,
   updateRequired: false,
+  heldForUpdate: false,
   uploadFailed: false,
   downloadFailed: false,
 };
