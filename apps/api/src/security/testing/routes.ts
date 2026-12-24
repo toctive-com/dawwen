@@ -110,5 +110,7 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
       },
     }),
     answers: [200, 400],
+    oracle:
+      'Command ids are global primary keys of sync_commands: an id that exists in another tenant is refused as E_ALREADY_EXISTS where an unknown id is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown.',
   },
 };

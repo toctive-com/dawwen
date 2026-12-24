@@ -2,7 +2,7 @@
 // The cross-tenant route fuzz harness (F0.4 AC 3, T0.4-11; 06-quality §1 "Security"). It lists every route of the app
 // from Nest's own metadata, so a new route is found without being named here, and attacks each one as another tenant.
 // How to register a route: docs/auth.md, "Security test suites".
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { TABLES } from '@dawwen/db';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { RequestMethod } from '@nestjs/common';
@@ -59,9 +59,9 @@ export function discoverRoutes(app: NestFastifyApplication): Route[] {
       const bases = [Reflect.getMetadata(PATH_METADATA, controller) as string | string[]].flat();
       const classGuards = (Reflect.getMetadata(GUARDS_METADATA, controller) ?? []) as unknown[];
       const prototype = controller.prototype as Record<string, unknown>;
-      for (const name of Object.getOwnPropertyNames(prototype)) {
+      for (const name of methodNames(prototype)) {
         const handler = prototype[name];
-        if (name === 'constructor' || typeof handler !== 'function') continue;
+        if (typeof handler !== 'function') continue;
         const paths = Reflect.getMetadata(PATH_METADATA, handler) as string | string[] | undefined;
         if (paths === undefined) continue;
         const method = METHODS[Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod];
@@ -82,7 +82,7 @@ export function discoverRoutes(app: NestFastifyApplication): Route[] {
               key: `${method} ${served}`,
               method,
               path: served,
-              session: guards.includes(SessionGuard),
+              session: guards.some(isSessionGuard),
               probe: Reflect.getMetadata(ALLOW_PROBE, handler) === true,
               stepUp: Reflect.getMetadata(STEP_UP, handler) as Covered | undefined,
             });
@@ -93,6 +93,33 @@ export function discoverRoutes(app: NestFastifyApplication): Route[] {
   }
   return routes.sort((a, b) => a.key.localeCompare(b.key));
 }
+
+/** The methods of a controller and of the classes it extends, as Nest's own scanner walks them. */
+function methodNames(prototype: object): string[] {
+  const names = new Set<string>();
+  for (
+    let current: object | null = prototype;
+    current && current !== Object.prototype;
+    current = Object.getPrototypeOf(current) as object | null
+  ) {
+    for (const name of Object.getOwnPropertyNames(current))
+      if (name !== 'constructor') names.add(name);
+  }
+  return [...names];
+}
+
+/** `SessionGuard` itself, a class that extends it, or an instance of either. */
+const isSessionGuard = (guard: unknown): boolean =>
+  guard === SessionGuard ||
+  guard instanceof SessionGuard ||
+  (typeof guard === 'function' && guard.prototype instanceof SessionGuard);
+
+/**
+ * Every route Fastify serves (from `AuthStack.served`) that Nest's metadata did not yield: a plugin's route, or one
+ * registered on Fastify directly. The suite needs this to be empty, or those routes would escape it.
+ */
+export const undiscovered = (served: readonly string[], routes: readonly Route[]): string[] =>
+  served.filter((key) => !routes.some((route) => route.key === key));
 
 /** One side of an attack: a tenant with a signed-in device. */
 export interface Party {
@@ -110,6 +137,8 @@ export interface World {
   attacker: Party;
   /** Every `id` of every row of the victim's tenant, read from the database. */
   victimIds: readonly string[];
+  /** Text of the victim's rows, such as a workspace name, that no answer to the attacker may contain. */
+  canaries: readonly string[];
   /** Asks for a sign-in mail for the party and returns its code and the nonce of the request. */
   signInCode: (party: Party) => Promise<{ code: string; nonce: string }>;
 }
@@ -136,29 +165,52 @@ export interface RouteFixture {
    * an upload with one outcome per command, lists 200 and proves the refusal with the no-leak and no-change checks.
    */
   answers?: readonly number[];
+  /**
+   * Why this route may answer a victim's id differently from an unknown id. Without it, the answer to each id of the
+   * victim must equal the answer to a fresh random id (status and body, ids aside), so the route is no existence oracle.
+   * With it, only the status must be equal.
+   */
+  oracle?: string;
+}
+
+/** A variant of the attack and, when it names one id of the victim, the same request with a fresh random id instead. */
+export interface Variant {
+  request: AttackRequest;
+  control?: AttackRequest;
 }
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+const ANY_UUID = /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gi;
+
+/** An answer with its ids blanked, to compare the answer to a victim's id with the answer to an unknown one. */
+export const withoutIds = (body: string): string => body.replace(ANY_UUID, '<id>');
 
 /**
  * The attack itself and its variants: every UUID of the body, the query or the path replaced by each id of the victim,
  * and the victim's tenant, user and device added as fields, as a client that tries to choose its tenant would.
  */
-export function variantsOf(request: AttackRequest, world: World): AttackRequest[] {
+export function variantsOf(request: AttackRequest, world: World): Variant[] {
   const targets = [...new Set([world.victim.tenant, world.victim.user, ...world.victimIds])];
-  const variants: AttackRequest[] = [request];
+  const variants: Variant[] = [{ request }];
   const slots = countUuids(request);
   for (let slot = 0; slot < slots; slot += 1) {
-    for (const id of targets) variants.push(replaceUuid(request, slot, id));
+    for (const id of targets) {
+      variants.push({
+        request: replaceUuid(request, slot, id),
+        control: replaceUuid(request, slot, randomUUID()),
+      });
+    }
   }
   if (isRecord(request.payload)) {
     variants.push({
-      ...request,
-      payload: {
-        ...request.payload,
-        tenant_id: world.victim.tenant,
-        user_id: world.victim.user,
-        device_id: world.victim.session.device_id,
+      request: {
+        ...request,
+        payload: {
+          ...request.payload,
+          tenant_id: world.victim.tenant,
+          user_id: world.victim.user,
+          device_id: world.victim.session.device_id,
+        },
       },
     });
   }
@@ -237,7 +289,13 @@ export async function idsOf(owner: NodePgDatabase, tenant: string): Promise<stri
  */
 export function leaksIn(body: string, request: AttackRequest, world: World): string[] {
   const sent = JSON.stringify(request).toLowerCase();
-  const secrets = [world.victim.tenant, world.victim.user, world.victim.email, ...world.victimIds];
+  const secrets = [
+    world.victim.tenant,
+    world.victim.user,
+    world.victim.email,
+    ...world.victimIds,
+    ...world.canaries,
+  ];
   const lower = body.toLowerCase();
   return [...new Set(secrets)].filter(
     (secret) => lower.includes(secret.toLowerCase()) && !sent.includes(secret.toLowerCase()),

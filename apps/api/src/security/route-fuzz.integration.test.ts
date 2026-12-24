@@ -36,8 +36,10 @@ import {
   type Route,
   type RouteFixture,
   tenantSnapshot,
+  undiscovered,
   urlOf,
   variantsOf,
+  withoutIds,
   type World,
 } from './testing/fuzz.js';
 import { ROUTE_FIXTURES } from './testing/routes.js';
@@ -171,12 +173,17 @@ beforeAll(async () => {
     },
   });
   expect(uploaded.statusCode).toBe(200);
+  await stack.owner
+    .update(schema.users)
+    .set({ display_name: 'victim-display-name' })
+    .where(eq(schema.users.id, A.user));
   // The workspace first, so that `victimIds[0]` is an id that a feature route would look up.
   const ids = await idsOf(stack.owner, A.tenant);
   world = {
     victim,
     attacker,
     victimIds: [testId(150), ...ids.filter((id) => id !== testId(150))],
+    canaries: ['victim-workspace', 'victim-display-name'],
     signInCode,
   };
 
@@ -205,6 +212,13 @@ const send = (route: Route, request: AttackRequest, authorization?: string) =>
     ...(route.method !== 'GET' && { payload: request.payload ?? {} }),
   });
 
+/** What went out to the victim: mails to the address and pushes to its devices. */
+const victimReach = () => ({
+  mails: stack.mailer.sent.filter(({ to }) => to === world.victim.email).length,
+  pushes: pushes.sent.filter(({ deviceIds }) => deviceIds.includes(world.victim.session.device_id))
+    .length,
+});
+
 const routeOf = (key: string): Route => {
   const route = routes.find((candidate) => candidate.key === key);
   if (!route) throw new Error(`${key}: not served`);
@@ -213,6 +227,12 @@ const routeOf = (key: string): Route => {
 
 test('[F0.4-AC3] every route of the app has a fixture, and every fixture a route', () => {
   expect(routes.map(({ key }) => key)).toEqual(Object.keys(FIXTURES).sort());
+});
+
+test('[F0.4-AC3] Fastify serves no route that the harness did not discover', () => {
+  // `OPTIONS *` is the CORS preflight of @fastify/cors: it answers headers only, from corsOf() (cors.test.ts).
+  expect(undiscovered(stack.served, routes)).toEqual([]);
+  expect(stack.served.length).toBe(routes.length);
 });
 
 test('[F0.4-AC3] a route without a session says why, and no route needs a session it does not check', () => {
@@ -258,8 +278,10 @@ describe.each(Object.keys(FIXTURES).sort())('%s', (key) => {
       fixture.access === 'session' ? `Bearer ${world.attacker.session.access_token}` : undefined;
     const base = await fixture.attack(world);
     const answers = fixture.answers ?? [404];
-    const variants = variantsOf(base, world);
-    for (const [n, request] of variants.entries()) {
+    const reached = victimReach();
+    for (const [n, { request, control }] of variantsOf(base, world).entries()) {
+      // The unknown id first: on a route that writes, the victim's id then meets the same state.
+      const unknown = control && (await send(route, control, authorization));
       const response = await send(route, request, authorization);
       const where = `variant ${n}: ${JSON.stringify(request)}`;
       // The attack as written gets its declared answer; a variant may also be refused as malformed.
@@ -269,8 +291,16 @@ describe.each(Object.keys(FIXTURES).sort())('%s', (key) => {
         leaksIn(response.body + JSON.stringify(response.headers), request, world),
         where,
       ).toEqual([]);
+      // A victim's id is answered like an id that exists nowhere: no existence oracle.
+      if (unknown) {
+        expect(response.statusCode, where).toBe(unknown.statusCode);
+        if (!fixture.oracle)
+          expect(withoutIds(response.body), where).toBe(withoutIds(unknown.body));
+      }
     }
     expect(await tenantSnapshot(stack.owner, A.tenant)).toBe(before);
+    // Nothing reached the victim either: no mail to the address, no push to the devices.
+    expect(victimReach()).toEqual(reached);
   });
 });
 
