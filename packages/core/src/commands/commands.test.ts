@@ -138,6 +138,21 @@ test.each(['2026-12-19T10:00:00Z', '2026-12-19T12:00:00+02:00', '2026-12-19T10:0
   },
 );
 
+// A regression of T0.5-09: year 0 passed, and the upload that carried it failed as a whole when Postgres refused it.
+test.each([
+  '0000-01-01T00:00:00Z',
+  '0001-01-01T01:00:00+02:00',
+  '9999-12-31T23:00:00-02:00',
+  '+010000-01-01T00:00:00Z',
+])('%s is not a moment that every platform stores', (text) => {
+  expect(instantSchema.safeParse(text).success).toBe(false);
+});
+
+test('the first and the last moment that every platform stores are moments', () => {
+  expect(instantSchema.parse('0001-01-01T00:00:00Z')).toBe('0001-01-01T00:00:00.000Z');
+  expect(instantSchema.parse('9999-12-31T23:59:59.999Z')).toBe('9999-12-31T23:59:59.999Z');
+});
+
 test.each([
   [{ name: 'Notes' }, 'family.action'],
   [{ v: 0 }, 'positive integer'],
