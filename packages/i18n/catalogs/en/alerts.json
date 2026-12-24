@@ -1,0 +1,22 @@
+{
+  "action": "Check devices",
+  "count": "Events: {count, number}",
+  "device": "Device: {device}",
+  "device_none": "Device: not one device",
+  "intro": "Dawwen noticed a security event. The details below are codes and times only.",
+  "kind": "What: {kind}",
+  "network": "Network: {network}",
+  "runbook": "What to do: {url}",
+  "subject_capture_credential_reuse": "A copied capture credential was used",
+  "subject_grants": "New access to this account",
+  "subject_other": "Security alert",
+  "subject_probe_credential_misuse": "The probe credential was refused",
+  "subject_rate_limit": "Many requests were refused",
+  "subject_rejected_inbound": "Messages from outside were rejected",
+  "subject_sign_in_failures": "Many failed sign-ins",
+  "subject_token_reuse": "An old sign-in token was used",
+  "summary_intro": "More security alerts arrived than one email each can show. They are listed below, and all of them are in the security activity.",
+  "summary_line": "{kind}: {time}",
+  "summary_subject": "{count, plural, one {# more security alert} other {# more security alerts}}",
+  "when": "When: {time}"
+}

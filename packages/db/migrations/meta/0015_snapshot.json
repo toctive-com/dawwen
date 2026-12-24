@@ -1,5 +1,5 @@
 {
-  "id": "b1ed3df0-a546-4004-a05e-71c6bdc8dbc5",
+  "id": "6e09dcae-98da-4503-b793-d7846cdb0020",
   "prevId": "6547aba0-e93d-434f-b2d9-4ea100a3ffb0",
   "version": "7",
   "dialect": "postgresql",
@@ -606,6 +606,373 @@
         "ai_usage_cost_check": {
           "name": "ai_usage_cost_check",
           "value": "(\"ai_usage\".\"cost_usd\" IS NULL) = (\"ai_usage\".\"cost_source\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.security_alert_cursors": {
+      "name": "security_alert_cursors",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "evaluated_until": {
+          "name": "evaluated_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "security_alert_cursors_tenant_id_tenants_id_fk": {
+          "name": "security_alert_cursors_tenant_id_tenants_id_fk",
+          "tableFrom": "security_alert_cursors",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"security_alert_cursors\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"security_alert_cursors\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.security_alert_messages": {
+      "name": "security_alert_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "alert_channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alerts": {
+          "name": "alerts",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "alert_delivery",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "security_alert_messages_tenant_id_next_attempt_at_idx": {
+          "name": "security_alert_messages_tenant_id_next_attempt_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "security_alert_messages_tenant_id_channel_created_at_idx": {
+          "name": "security_alert_messages_tenant_id_channel_created_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "security_alert_messages_tenant_id_tenants_id_fk": {
+          "name": "security_alert_messages_tenant_id_tenants_id_fk",
+          "tableFrom": "security_alert_messages",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"security_alert_messages\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"security_alert_messages\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "security_alert_messages_status_check": {
+          "name": "security_alert_messages_status_check",
+          "value": "\"security_alert_messages\".\"status\" IN ('pending', 'sent', 'failed') AND \"security_alert_messages\".\"attempts\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.security_alerts": {
+      "name": "security_alerts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule": {
+          "name": "rule",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "security_event_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_event_at": {
+          "name": "first_event_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_event_at": {
+          "name": "last_event_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "events": {
+          "name": "events",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repeats": {
+          "name": "repeats",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "email": {
+          "name": "email",
+          "type": "alert_delivery",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "push": {
+          "name": "push",
+          "type": "alert_delivery",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fired_at": {
+          "name": "fired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "security_alerts_tenant_id_kind_fired_at_idx": {
+          "name": "security_alerts_tenant_id_kind_fired_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fired_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "security_alerts_tenant_id_tenants_id_fk": {
+          "name": "security_alerts_tenant_id_tenants_id_fk",
+          "tableFrom": "security_alerts",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "security_alerts_device_fk": {
+          "name": "security_alerts_device_fk",
+          "tableFrom": "security_alerts",
+          "tableTo": "devices",
+          "columnsFrom": [
+            "tenant_id",
+            "device_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"security_alerts\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"security_alerts\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "security_alerts_events_check": {
+          "name": "security_alerts_events_check",
+          "value": "\"security_alerts\".\"events\" > 0 AND \"security_alerts\".\"repeats\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -1280,160 +1647,6 @@
         "sync_commands_root_check": {
           "name": "sync_commands_root_check",
           "value": "(coalesce(\"sync_commands\".\"error_code\", '') = 'E_DEPENDENCY_REJECTED') = (\"sync_commands\".\"root_command_id\" IS NOT NULL AND \"sync_commands\".\"root_error_code\" IS NOT NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.auth_challenges": {
-      "name": "auth_challenges",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "device_id": {
-          "name": "device_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ceremony": {
-          "name": "ceremony",
-          "type": "passkey_ceremony",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "challenge_hash": {
-          "name": "challenge_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "consumed_at": {
-          "name": "consumed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "auth_challenges_challenge_hash_key": {
-          "name": "auth_challenges_challenge_hash_key",
-          "columns": [
-            {
-              "expression": "challenge_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "auth_challenges_tenant_id_tenants_id_fk": {
-          "name": "auth_challenges_tenant_id_tenants_id_fk",
-          "tableFrom": "auth_challenges",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "auth_challenges_user_fk": {
-          "name": "auth_challenges_user_fk",
-          "tableFrom": "auth_challenges",
-          "tableTo": "users",
-          "columnsFrom": [
-            "tenant_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "auth_challenges_device_fk": {
-          "name": "auth_challenges_device_fk",
-          "tableFrom": "auth_challenges",
-          "tableTo": "devices",
-          "columnsFrom": [
-            "tenant_id",
-            "device_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant": {
-          "name": "tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "dawwen_app",
-            "dawwen_auth",
-            "dawwen_ops"
-          ],
-          "using": "\"auth_challenges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
-          "withCheck": "\"auth_challenges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "auth_challenges_owner_check": {
-          "name": "auth_challenges_owner_check",
-          "value": "(\"auth_challenges\".\"ceremony\" = 'sign_in') = (\"auth_challenges\".\"user_id\" IS NULL) AND (\"auth_challenges\".\"user_id\" IS NULL) = (\"auth_challenges\".\"device_id\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -3599,6 +3812,27 @@
         "job"
       ]
     },
+    "public.alert_channel": {
+      "name": "alert_channel",
+      "schema": "public",
+      "values": [
+        "email",
+        "push"
+      ]
+    },
+    "public.alert_delivery": {
+      "name": "alert_delivery",
+      "schema": "public",
+      "values": [
+        "pending",
+        "sent",
+        "collapsed",
+        "rate_limited",
+        "failed",
+        "no_recipient",
+        "unavailable"
+      ]
+    },
     "public.action_source": {
       "name": "action_source",
       "schema": "public",
@@ -3692,15 +3926,6 @@
       "values": [
         "arab",
         "latn"
-      ]
-    },
-    "public.passkey_ceremony": {
-      "name": "passkey_ceremony",
-      "schema": "public",
-      "values": [
-        "register",
-        "sign_in",
-        "step_up"
       ]
     },
     "public.push_provider": {

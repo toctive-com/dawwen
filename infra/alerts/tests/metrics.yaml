@@ -1,0 +1,441 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Cases for the metric alerts of infra/alerts/*.rules.yaml (T0.8-20). `pnpm check:alerts` turns them into promtool
+# unit tests (the labels and annotations of each alert come from its rule) and, with --promtool, runs them in the
+# Prometheus image; CI does both. Every alert needs a case that fires and one just below its threshold that does not.
+#
+# `series` uses promtool's notation (`0+10x30`: 0, 10, … 31 values; `5x30`: 5 repeated). Samples are `interval`
+# apart (default 1m) from time 0. `at`: when to evaluate. `labels`: the labels of the alert besides those of its rule.
+
+cases:
+  # --- app ----------------------------------------------------------------------------------------------------------
+  - alert: DeadLetterJob
+    fires: true
+    title: a job that lands in the dead-letter queue
+    series:
+      'dawwen_queue_ready{env="production", queue="dead_letters"}': '0 0 0 1 1 1 1'
+    at: 5m
+    labels: { env: production }
+  - alert: DeadLetterJob
+    fires: false
+    title: old dead letters that nobody added to
+    series:
+      'dawwen_queue_ready{env="production", queue="dead_letters"}': '2x10'
+    at: 5m
+
+  - alert: HighErrorRate
+    fires: true
+    title: 3 % of requests fail
+    series:
+      'http_server_request_duration_seconds_count{env="production", status="500"}': '0+3x20'
+      'http_server_request_duration_seconds_count{env="production", status="200"}': '0+97x20'
+    at: 15m
+    labels: { env: production }
+  - alert: HighErrorRate
+    fires: false
+    title: 2 % of requests fail
+    series:
+      'http_server_request_duration_seconds_count{env="production", status="503"}': '0+2x20'
+      'http_server_request_duration_seconds_count{env="production", status="200"}': '0+98x20'
+    at: 15m
+
+  - alert: PipelineSlow
+    fires: true
+    title: captures take about 30 s for an hour
+    series:
+      'dawwen_capture_duration_seconds_bucket{env="production", le="10"}': '0x70'
+      'dawwen_capture_duration_seconds_bucket{env="production", le="25"}': '0x70'
+      'dawwen_capture_duration_seconds_bucket{env="production", le="30"}': '0+10x70'
+      'dawwen_capture_duration_seconds_bucket{env="production", le="+Inf"}': '0+10x70'
+    at: 65m
+    labels: { env: production }
+  - alert: PipelineSlow
+    fires: false
+    title: captures take under 25 s
+    series:
+      'dawwen_capture_duration_seconds_bucket{env="production", le="10"}': '0+9x70'
+      'dawwen_capture_duration_seconds_bucket{env="production", le="25"}': '0+10x70'
+      'dawwen_capture_duration_seconds_bucket{env="production", le="30"}': '0+10x70'
+      'dawwen_capture_duration_seconds_bucket{env="production", le="+Inf"}': '0+10x70'
+    at: 65m
+
+  - alert: WindowSweepLate
+    fires: true
+    title: no sweep finished for 27 hours
+    interval: 1h
+    series:
+      'dawwen_job_duration_seconds_count{env="production", queue="sync.window_sweep", outcome="done"}': '5x30'
+    at: 27h
+    labels: { env: production }
+  - alert: WindowSweepLate
+    fires: false
+    title: the nightly sweep finished within 26 hours
+    interval: 1h
+    series:
+      'dawwen_job_duration_seconds_count{env="production", queue="sync.window_sweep", outcome="done"}': '5x10 6x20'
+    at: 27h
+
+  # --- host ---------------------------------------------------------------------------------------------------------
+  - alert: DiskAlmostFull
+    fires: true
+    title: the Postgres volume is 85 % full for 10 minutes
+    series:
+      'node_filesystem_avail_bytes{env="production", mountpoint="/srv/dawwen/prod", fstype="ext4"}': '15x20'
+      'node_filesystem_size_bytes{env="production", mountpoint="/srv/dawwen/prod", fstype="ext4"}': '100x20'
+    at: 12m
+    labels: { env: production, mountpoint: /srv/dawwen/prod, fstype: ext4 }
+  - alert: DiskAlmostFull
+    fires: false
+    title: the volume is 79 % full
+    series:
+      'node_filesystem_avail_bytes{env="production", mountpoint="/srv/dawwen/prod", fstype="ext4"}': '21x20'
+      'node_filesystem_size_bytes{env="production", mountpoint="/srv/dawwen/prod", fstype="ext4"}': '100x20'
+    at: 12m
+
+  - alert: HostMemoryLow
+    fires: true
+    title: 5 % of memory is free for 5 minutes
+    series:
+      'node_memory_MemAvailable_bytes{env="production"}': '5x10'
+      'node_memory_MemTotal_bytes{env="production"}': '100x10'
+    at: 7m
+    labels: { env: production }
+  - alert: HostMemoryLow
+    fires: false
+    title: 11 % of memory is free
+    series:
+      'node_memory_MemAvailable_bytes{env="production"}': '11x10'
+      'node_memory_MemTotal_bytes{env="production"}': '100x10'
+    at: 7m
+
+  - alert: HostMemoryHeadroom
+    fires: true
+    title: 1 GiB available for 15 minutes
+    series:
+      'node_memory_MemAvailable_bytes{env="production"}': '1073741824x20'
+    at: 17m
+    labels: { env: production }
+  - alert: HostMemoryHeadroom
+    fires: false
+    title: 1.6 GiB available
+    series:
+      'node_memory_MemAvailable_bytes{env="production"}': '1717986918x20'
+    at: 17m
+
+  - alert: HostSwapIn
+    fires: true
+    title: swap-in for 15 minutes
+    series:
+      'node_vmstat_pswpin{env="production"}': '0+10x30'
+    at: 21m
+    labels: { env: production }
+  - alert: HostSwapIn
+    fires: false
+    title: no swap-in
+    series:
+      'node_vmstat_pswpin{env="production"}': '100x30'
+    at: 21m
+
+  - alert: ContainerOomKilled
+    fires: true
+    title: one OOM kill
+    series:
+      'node_vmstat_oom_kill{env="production"}': '0 0 1 1 1'
+    at: 3m
+    labels: { env: production }
+  - alert: ContainerOomKilled
+    fires: false
+    title: no OOM kill
+    series:
+      'node_vmstat_oom_kill{env="production"}': '3x10'
+    at: 3m
+
+  - alert: CertificateExpiring
+    fires: true
+    title: a certificate expires in 10 days
+    series:
+      'probe_ssl_earliest_cert_expiry{env="production", instance="https://dawwen.example.com"}': '864000x5'
+    at: 1m
+    labels: { env: production, instance: 'https://dawwen.example.com' }
+  - alert: CertificateExpiring
+    fires: false
+    title: a certificate expires in 15 days
+    series:
+      'probe_ssl_earliest_cert_expiry{env="production", instance="https://dawwen.example.com"}': '1296000x5'
+    at: 1m
+
+  # --- postgres -----------------------------------------------------------------------------------------------------
+  - alert: PostgresRestarted
+    fires: true
+    title: the start time changed
+    series:
+      'pg_postmaster_start_time_seconds{env="production"}': '100 100 400 400'
+    at: 3m
+    labels: { env: production }
+  - alert: PostgresRestarted
+    fires: false
+    title: Postgres keeps running
+    series:
+      'pg_postmaster_start_time_seconds{env="production"}': '100x10'
+    at: 3m
+
+  - alert: PostgresConnectionsHigh
+    fires: true
+    title: 50 of 70 connections for 15 minutes
+    series:
+      'pg_stat_activity_count{env="production", datname="dawwen", state="idle"}': '30x20'
+      'pg_stat_activity_count{env="production", datname="dawwen", state="active"}': '20x20'
+      'pg_settings_max_connections{env="production"}': '70x20'
+    at: 16m
+    labels: { env: production }
+  - alert: PostgresConnectionsHigh
+    fires: false
+    title: 49 of 70 connections
+    series:
+      'pg_stat_activity_count{env="production", datname="dawwen", state="idle"}': '29x20'
+      'pg_stat_activity_count{env="production", datname="dawwen", state="active"}': '20x20'
+      'pg_settings_max_connections{env="production"}': '70x20'
+    at: 16m
+
+  - alert: PowerSyncSlotWalRetained
+    fires: true
+    title: the slot retains 2.5 GB
+    series:
+      'pg_replication_slot_slot_current_wal_lsn{env="production", slot_name="powersync", slot_type="logical"}': '3000000000x5'
+      'pg_replication_slot_slot_confirmed_flush_lsn{env="production", slot_name="powersync", slot_type="logical"}': '500000000x5'
+    at: 1m
+    labels: { env: production, slot_name: powersync, slot_type: logical }
+  - alert: PowerSyncSlotWalRetained
+    fires: false
+    title: the slot retains 2 GiB
+    series:
+      'pg_replication_slot_slot_current_wal_lsn{env="production", slot_name="powersync", slot_type="logical"}': '2147483648x5'
+      'pg_replication_slot_slot_confirmed_flush_lsn{env="production", slot_name="powersync", slot_type="logical"}': '0x5'
+    at: 1m
+
+  - alert: PowerSyncSlotInactive
+    fires: true
+    title: inactive for 30 minutes
+    series:
+      'pg_replication_slot_slot_is_active{env="production", slot_name="powersync", slot_type="logical"}': '0x40'
+    at: 31m
+    labels: { env: production, slot_name: powersync, slot_type: logical }
+  - alert: PowerSyncSlotInactive
+    fires: false
+    title: inactive for 20 minutes, while PowerSync restarts
+    series:
+      'pg_replication_slot_slot_is_active{env="production", slot_name="powersync", slot_type="logical"}': '1x10 0x30'
+    at: 31m
+
+  - alert: PowerSyncSlotWalLost
+    fires: true
+    title: the slot is lost
+    series:
+      'pg_replication_slot_wal_status{env="production", slot_name="powersync", wal_status="lost"}': '1x5'
+    at: 1m
+    labels: { env: production, slot_name: powersync, wal_status: lost }
+  - alert: PowerSyncSlotWalLost
+    fires: false
+    title: the slot is extended, which is still safe
+    series:
+      'pg_replication_slot_wal_status{env="production", slot_name="powersync", wal_status="extended"}': '1x5'
+    at: 1m
+
+  - alert: WalArchiveFailing
+    fires: true
+    title: failed_count rose
+    series:
+      'pg_stat_archiver_failed_count{env="production"}': '0 0 1 1'
+    at: 3m
+    labels: { env: production }
+  - alert: WalArchiveFailing
+    fires: false
+    title: failed_count unchanged
+    series:
+      'pg_stat_archiver_failed_count{env="production"}': '4x20'
+    at: 3m
+
+  - alert: WalArchiveLag
+    fires: true
+    title: 16 minutes since the last archived segment
+    series:
+      'pg_stat_archiver_last_archive_age{env="production"}': '960x5'
+    at: 1m
+    labels: { env: production }
+  - alert: WalArchiveLag
+    fires: false
+    title: 15 minutes since the last archived segment
+    series:
+      'pg_stat_archiver_last_archive_age{env="production"}': '900x5'
+    at: 1m
+
+  # --- backups ------------------------------------------------------------------------------------------------------
+  - alert: BackupTooOld
+    fires: true
+    title: the last backup is 27 hours old
+    series:
+      'dawwen_backup_last_success_timestamp_seconds{env="production"}': '-97200x5'
+    at: 0m
+    labels: { env: production }
+  - alert: BackupTooOld
+    fires: false
+    title: the last backup is 25 hours old
+    series:
+      'dawwen_backup_last_success_timestamp_seconds{env="production"}': '-90000x5'
+    at: 0m
+
+  - alert: ArchiveQueueFilling
+    fires: true
+    title: the queue is at 30 %
+    series:
+      'dawwen_backup_archive_queue_bytes{env="production"}': '30x5'
+      'dawwen_backup_archive_queue_max_bytes{env="production"}': '100x5'
+    at: 1m
+    labels: { env: production }
+  - alert: ArchiveQueueFilling
+    fires: false
+    title: the queue is at 24 %
+    series:
+      'dawwen_backup_archive_queue_bytes{env="production"}': '24x5'
+      'dawwen_backup_archive_queue_max_bytes{env="production"}': '100x5'
+    at: 1m
+  - alert: ArchiveQueueFilling
+    fires: false
+    title: at 60 % only the critical alert fires
+    series:
+      'dawwen_backup_archive_queue_bytes{env="production"}': '60x5'
+      'dawwen_backup_archive_queue_max_bytes{env="production"}': '100x5'
+    at: 1m
+
+  - alert: ArchiveQueueCritical
+    fires: true
+    title: the queue is at 60 %
+    series:
+      'dawwen_backup_archive_queue_bytes{env="production"}': '60x5'
+      'dawwen_backup_archive_queue_max_bytes{env="production"}': '100x5'
+    at: 1m
+    labels: { env: production }
+  - alert: ArchiveQueueCritical
+    fires: false
+    title: the queue is at 49 %
+    series:
+      'dawwen_backup_archive_queue_bytes{env="production"}': '49x5'
+      'dawwen_backup_archive_queue_max_bytes{env="production"}': '100x5'
+    at: 1m
+
+  - alert: WalArchivingPaused
+    fires: true
+    title: archiving is paused
+    series:
+      'dawwen_backup_archive_paused{env="production"}': '1x5'
+    at: 1m
+    labels: { env: production }
+  - alert: WalArchivingPaused
+    fires: false
+    title: archiving runs
+    series:
+      'dawwen_backup_archive_paused{env="production"}': '0x5'
+    at: 1m
+
+  - alert: B2KeyExpiring
+    fires: true
+    title: the key expires in 13 days
+    series:
+      'dawwen_backup_b2_key_expiry_timestamp_seconds{env="production", key="backups"}': '1123200x5'
+    at: 0m
+    labels: { env: production, key: backups }
+  - alert: B2KeyExpiring
+    fires: false
+    title: the key expires in 15 days
+    series:
+      'dawwen_backup_b2_key_expiry_timestamp_seconds{env="production", key="backups"}': '1296000x5'
+    at: 0m
+
+  # --- budgets ------------------------------------------------------------------------------------------------------
+  - alert: AiBudget50
+    fires: true
+    title: AI spend at 60 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.6x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: AiBudget50
+    fires: false
+    title: AI spend at 49 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.49x5' }
+    at: 1m
+  - alert: AiBudget50
+    fires: false
+    title: at 85 % only the 80 % alert fires
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.85x5' }
+    at: 1m
+
+  - alert: AiBudget80
+    fires: true
+    title: AI spend at 85 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.85x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: AiBudget80
+    fires: false
+    title: AI spend at 79 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.79x5' }
+    at: 1m
+
+  - alert: AiBudget100
+    fires: true
+    title: AI spend at the cap
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '1x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: AiBudget100
+    fires: false
+    title: AI spend at 99 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.99x5' }
+    at: 1m
+
+  - alert: OpsBudget80
+    fires: true
+    title: ops spend at 90 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ops"}': '0.9x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: OpsBudget80
+    fires: false
+    title: AI spend at 90 % is not ops spend
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ai"}': '0.9x5' }
+    at: 1m
+
+  - alert: OpsBudget100
+    fires: true
+    title: ops spend over the cap
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ops"}': '1.2x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: OpsBudget100
+    fires: false
+    title: ops spend at 99 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="ops"}': '0.99x5' }
+    at: 1m
+
+  - alert: WhatsAppBudget80
+    fires: true
+    title: WhatsApp spend at 80 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="whatsapp"}': '0.8x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: WhatsAppBudget80
+    fires: false
+    title: WhatsApp spend at 79 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="whatsapp"}': '0.79x5' }
+    at: 1m
+
+  - alert: WhatsAppBudget100
+    fires: true
+    title: WhatsApp spend at the cap
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="whatsapp"}': '1x5' }
+    at: 1m
+    labels: { env: production }
+  - alert: WhatsAppBudget100
+    fires: false
+    title: WhatsApp spend at 95 %
+    series: { 'dawwen_budget_spent_ratio{env="production", scope="whatsapp"}': '0.95x5' }
+    at: 1m

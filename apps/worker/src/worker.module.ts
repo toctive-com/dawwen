@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createDatabase } from '@dawwen/db';
+import { createConsoleMailer, createResendMailer, type Mailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { PgBoss } from 'pg-boss';
+import { type AlertPushes, noAlertPushes } from './alerts/delivery.js';
+import { loadSecurityRules } from './alerts/rules.js';
+import { SecurityAlerts } from './alerts/security-alerts.js';
 import { BossModule } from './boss.module.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
@@ -10,24 +14,60 @@ import { SpoolClient } from './sandbox/spool-client.js';
 import { SpoolSweeper } from './sandbox/spool-sweeper.js';
 
 /** The connection budget is in 02-architecture §8.1.1. */
+const MAIN_CONNECTIONS = 10;
 const OPS_CONNECTIONS = 3;
+
+/** Where the owner revokes a device (T0.4-09). */
+const DEVICES_PATH = '/settings/devices';
+
+type WorkerEnv = Pick<Env, 'DATABASE_URL' | 'OPS_DATABASE_URL'> &
+  Partial<
+    Pick<
+      Env,
+      | 'MEDIA_SPOOL_DIR'
+      | 'RESEND_API_KEY'
+      | 'MAIL_FROM'
+      | 'ALERT_EMAIL'
+      | 'ALERT_LOCALE'
+      | 'ALERT_RULES_DIR'
+      | 'WEB_ORIGIN'
+      | 'RUNBOOK_BASE_URL'
+    >
+  >;
+
+/** For tests: channels and a clock instead of the real ones. */
+export interface WorkerOverrides {
+  mailer?: Mailer;
+  pushes?: AlertPushes;
+  clock?: () => Date;
+}
 
 @Module({})
 export class WorkerModule {
   /** `onStopped` runs after the last job has finished. */
   static forRoot(
-    env: Pick<Env, 'DATABASE_URL' | 'OPS_DATABASE_URL'> & Partial<Pick<Env, 'MEDIA_SPOOL_DIR'>>,
+    env: WorkerEnv,
     log: Logger,
     onStopped?: () => Promise<void>,
+    overrides: WorkerOverrides = {},
   ): DynamicModule {
-    const ops = createDatabase(env.OPS_DATABASE_URL, {
-      max: OPS_CONNECTIONS,
-      onError: (error) => log.warn('Idle database connection failed', { error }),
-    });
+    const onError = (error: Error) => log.warn('Idle database connection failed', { error });
+    const app = createDatabase(env.DATABASE_URL, { max: MAIN_CONNECTIONS, onError });
+    const ops = createDatabase(env.OPS_DATABASE_URL, { max: OPS_CONNECTIONS, onError });
     const stopped = async () => {
-      await ops.close();
+      await Promise.all([app.close(), ops.close()]);
       await onStopped?.();
     };
+    const mailer =
+      overrides.mailer ??
+      (env.RESEND_API_KEY
+        ? createResendMailer({
+            apiKey: env.RESEND_API_KEY,
+            from: env.MAIL_FROM ?? 'Dawwen <alerts@dawwen.toctive.com>',
+          })
+        : // Development: printed where the worker runs, never into the collected logs.
+          createConsoleMailer((text) => process.stdout.write(text)));
+    const webOrigin = env.WEB_ORIGIN ?? 'http://localhost:8081';
     return {
       module: WorkerModule,
       imports: [BossModule.forRoot(env.DATABASE_URL, log, stopped)],
@@ -36,6 +76,26 @@ export class WorkerModule {
           provide: NightlyJobs,
           inject: [PgBoss],
           useFactory: (boss: PgBoss) => new NightlyJobs(boss, ops, log),
+        },
+        {
+          provide: SecurityAlerts,
+          inject: [PgBoss],
+          useFactory: async (boss: PgBoss) =>
+            new SecurityAlerts(boss, app, ops, {
+              rules: await loadSecurityRules(env.ALERT_RULES_DIR),
+              mailer,
+              pushes: overrides.pushes ?? noAlertPushes,
+              operator: env.ALERT_EMAIL
+                ? { email: env.ALERT_EMAIL, locale: env.ALERT_LOCALE ?? 'ar' }
+                : undefined,
+              links: {
+                devices: new URL(DEVICES_PATH, webOrigin).href,
+                runbooks:
+                  env.RUNBOOK_BASE_URL ?? 'https://github.com/toctive-com/dawwen/blob/main/',
+              },
+              clock: overrides.clock ?? (() => new Date()),
+              log,
+            }),
         },
         // The only way the worker opens files from outside: through the sandbox (02-architecture §8.1.2).
         {

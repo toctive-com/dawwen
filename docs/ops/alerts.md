@@ -1,0 +1,178 @@
+# Runbook: metric alerts
+
+One section per alert of `infra/alerts/*.rules.yaml`; each alert links here with `runbook_url`. What each alert
+means and where it comes from is in [Observability](observability.md). The security alerts have their own runbook:
+[security-alerts.md](security-alerts.md).
+
+Some steps name runbooks that other tasks write (backups and restore: T0.6-12; key rotation: T0.6-08). Until they
+exist, the section of 02-architecture that the step names is the reference. Nothing here asks for a secret in a
+command line or a chat; read keys from the password manager into the Coolify UI.
+
+## App
+
+### DeadLetterJob
+
+A job failed its last try and waits in the queue `dead_letters` for 90 days (02-architecture §6.1).
+
+1. In Grafana (Queues), or with `psql` as the operator: `SELECT name, data->>'queue', created_on FROM pgboss.job WHERE
+   name = 'dead_letters' ORDER BY created_on DESC LIMIT 20;` The job data holds ids only.
+2. Find the cause in the logs of the worker by `job_id` (Loki: `{service="worker"} | json | job_id="<id>"`).
+3. Fix the cause, then send the job again to its queue, or delete it when the work is no longer needed.
+
+### HighErrorRate
+
+More than 2 % of API requests answered 5xx over 10 minutes.
+
+1. Grafana (API): which routes, since when. A deploy at that time? Roll back through Coolify (D-009).
+2. Loki: `{service="api"} | json | status >= 500`, then follow a `trace_id` to Tempo.
+3. Postgres down or out of connections shows as 5xx on every route: see [PostgresRestarted](#postgresrestarted) and
+   [PostgresConnectionsHigh](#postgresconnectionshigh).
+
+### PipelineSlow
+
+The p95 of a capture, from the stored recording to its filed items, was above 25 s over the last hour (the NFR,
+06-quality §8.4).
+
+1. Grafana (Capture pipeline): which stage is slow. STT and extraction latency are the provider's; a fallback rate
+   that rose points at one provider.
+2. Queue age (Queues dashboard): jobs that wait are a worker problem, not a provider problem. Check the worker's memory
+   and CPU, and the sandbox lanes.
+3. If one provider is slow for long, change the model chain (03-ai §1); the capture never stops.
+
+### WindowSweepLate
+
+The nightly `sync.window_sweep` (03:30 Cairo) has not completed for 26 hours (02-architecture §3.3). Devices then keep
+rows that should have left their window, or miss rows that should have entered it.
+
+1. Look for the job in `dead_letters` ([DeadLetterJob](#deadletterjob)) and in the worker's logs (`queue="sync.window_sweep"`).
+2. Run it again by sending a job to the queue once the cause is fixed. It continues where it stopped.
+
+## Host
+
+### DiskAlmostFull
+
+A disk of the host is more than 80 % full: the Postgres volume or the object-store quota (02-architecture §8.1).
+
+1. `df -h` on the host. Which directory grew: `du -xsh /srv/dawwen/<env>/*`.
+2. The usual causes: the pgBackRest spool while B2 fails ([archive queue](#archivequeue)), WAL held by the PowerSync
+   slot ([PowerSyncSlot](#powersyncslot)), audio of captures that did not process (02 §9.4.1).
+3. Never delete files under the Postgres data directory by hand.
+
+### HostMemoryLow
+
+Less than 10 % of the host's memory is available. The kernel may soon kill a container; the ops stack and staging go
+first, Postgres last (02-architecture §8.1.1).
+
+1. `docker stats --no-stream`: which container uses more than its usual share. Other workloads on the host count too.
+2. Follow [HostMemoryHeadroom](#hostmemoryheadroom).
+
+### HostMemoryHeadroom
+
+The host has had less than 1.5 GiB available, or has been reading memory back from swap, for 15 minutes. This is the
+trigger of the `degraded` profile (02-architecture §8.1.1). It is never switched automatically.
+
+1. Stop staging if it runs (it runs on demand, §8.5).
+2. Set `DAWWEN_OPS_PROFILE=degraded` on the prod resource in Coolify and redeploy: Tempo off, Loki and Prometheus
+   smaller. About 0.6–0.8 GB comes free.
+3. If that is still short, the ladder of 02 §8.1.1 continues (Loki → rotated JSON files → OpenObserve), and the owner
+   decides about the host (D-091).
+
+### ContainerOomKilled
+
+The kernel killed a process for lack of memory. Containers restart by themselves (`restart: unless-stopped`).
+
+1. `journalctl -k | grep -i 'killed process'` on the host names the process; `docker ps -a` shows which container
+   restarted.
+2. A container that hits its own `mem_limit` again and again needs a new limit in the Compose file, inside the budget of
+   02 §8.1.1. A host-wide shortage is [HostMemoryHeadroom](#hostmemoryheadroom).
+
+### CertificateExpiring
+
+A TLS certificate of prod or staging expires within 14 days. Coolify's proxy renews them by itself, so renewal has
+failed.
+
+1. Coolify: the proxy's logs for the domain. Usually DNS (Cloudflare) or a blocked HTTP challenge.
+2. Fix it, then restart the proxy from Coolify and check the expiry date with the external uptime checker.
+
+## Postgres
+
+### PostgresRestarted
+
+Postgres started again: an OOM kill, a crash or a deploy. It recovers by itself (`start_period: 60s`).
+
+1. Was it a deploy? Then nothing to do.
+2. Otherwise: [ContainerOomKilled](#containeroomkilled), and the Postgres log of the minute before.
+3. After an unexpected restart, check that the API answers `/healthz` and that PowerSync reconnected (Sync dashboard).
+
+### PostgresConnectionsHigh
+
+More than 70 % of `max_connections` has been in use for 15 minutes. The budget is 65 of 67 usable connections
+(02-architecture §8.1.1).
+
+1. `SELECT usename, application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2, 3 ORDER BY 4 DESC;`
+2. Idle-in-transaction connections point at a bug; a second worker replica needs smaller pools.
+3. The lasting fix is pgbouncer in transaction mode in front of the `api` and `worker` main pools (02 §8.1.1).
+
+### PowerSyncSlot
+
+The PowerSync replication slot retains more than 2 GiB of WAL, has had no reader for 30 minutes, or its `wal_status` is
+`unreserved` or `lost` (02-architecture §3.3). WAL it holds sits on the volume with audio and the backup spool.
+
+1. Is `powersync` running and healthy (Coolify, Sync dashboard)? Start it: it reads the slot again.
+2. `lost`: Postgres invalidated the slot. Start `powersync`: it replaces the slot and copies everything again. If it
+   does not, stop it, drop the slot, drop and recreate the database `powersync_storage`, and start it. Devices sync
+   again; their pending commands stay in their upload queues.
+
+### WalArchive
+
+Postgres failed to archive WAL (`pg_stat_archiver.failed_count` rose), or no segment was archived for 15 minutes.
+
+1. pgBackRest's log in the `pgbackrest` sidecar. The usual cause is B2: an expired or wrong key, or B2 down.
+2. Watch the archive queue ([archive queue](#archivequeue)); Postgres keeps running either way (D-111).
+3. Run `pgbackrest check` after the fix.
+
+## Backups
+
+### BackupTooOld
+
+The last successful backup is older than 26 hours.
+
+1. The `pgbackrest` sidecar's log of the last scheduled run.
+2. Fix the cause (B2 key, disk, a stopped sidecar), then start a backup by hand and wait for it.
+
+### ArchiveQueue
+
+The asynchronous WAL archive queue is at 25 % (warning) or 50 % (critical, repeated every 15 minutes) of
+`archive-push-queue-max` (02-architecture §8.2). WAL is not reaching B2.
+
+1. Usually a failed B2 key: rotate it (T0.6-08) and check with `pgbackrest check`.
+2. At 100 % archiving pauses: [WalArchivingPaused](#walarchivingpaused).
+
+### WalArchivingPaused
+
+The archive queue reached its maximum: pgBackRest drops WAL so that Postgres and capture keep running (D-111). Point-in-
+time recovery has a gap from now on.
+
+1. Fix the cause ([archive queue](#archivequeue)).
+2. Force a new full backup at once: the chain before the gap cannot be continued. Then `pgbackrest check`.
+3. Note the gap (from, to) in `docs/ops/incidents/`: a PITR target inside it is refused.
+
+### B2KeyExpiring
+
+A Backblaze B2 application key expires within 14 days.
+
+1. Create the new key in B2 with the same capabilities and bucket scope (02 §8.2).
+2. Put it in Coolify (and the password manager), redeploy the sidecar, run `pgbackrest check`, then delete the old key.
+
+## Budgets
+
+### Budgets
+
+Spend reached a threshold of its monthly cap: AI 50/80/100 % of $50 (D-026), ops 80/100 % of $10 (D-084), WhatsApp
+80/100 % of its cap (D-059).
+
+1. The AI cost dashboard: which task, model or capture spent it.
+2. AI at 100 %: the cheaper model chain is in use (03-ai §8.2) and capture keeps working. Raise the cap only as an owner
+   decision (`settings.budget_changed`).
+3. Ops at 100 %: probes and smoke skip AI calls until the month ends (06-quality §2.7.1). WhatsApp at 100 %: outbound
+   sends are held; inbound capture continues.
