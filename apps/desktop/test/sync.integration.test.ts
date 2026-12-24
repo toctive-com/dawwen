@@ -52,11 +52,17 @@ async function signOut({ browser }: RunningApp): Promise<void> {
   await email.waitForExist({ timeout: 30_000 });
 }
 
-/** Keeps what the page prints from now on, for `printedBy`. */
+/**
+ * Keeps what the page prints from now on, for `printedBy`, and the violations of the security policy, for
+ * `violationsOf`. Installed before sign-in, so it sees everything that sync does in the window: the worker, its
+ * WebAssembly (which fails the theme check if refused) and the stream, which runs in the page without a shared worker.
+ * What the app does before sign-in is the launch smoke's (app.integration.test.ts).
+ */
 async function keepConsole({ browser }: RunningApp): Promise<void> {
   await browser.execute(() => {
     const kept: string[] = [];
-    (window as unknown as { printed: string[] }).printed = kept;
+    const violations: string[] = [];
+    Object.assign(window, { printed: kept, violations });
     for (const level of ['info', 'warn', 'error'] as const) {
       const original = console[level].bind(console);
       console[level] = (...args: unknown[]) => {
@@ -67,9 +73,11 @@ async function keepConsole({ browser }: RunningApp): Promise<void> {
     window.addEventListener('unhandledrejection', ({ reason }) =>
       kept.push(`rejection ${String(reason)}`),
     );
-    document.addEventListener('securitypolicyviolation', (event) =>
-      kept.push(`csp ${event.effectiveDirective} ${event.blockedURI}`),
-    );
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const violation = `${event.effectiveDirective} ${event.blockedURI}`;
+      violations.push(violation);
+      kept.push(`csp ${violation}`);
+    });
   });
 }
 
@@ -77,6 +85,10 @@ async function printedBy({ browser }: RunningApp): Promise<string> {
   return (await browser.execute(() => (window as unknown as { printed: string[] }).printed)).join(
     '\n',
   );
+}
+
+async function violationsOf({ browser }: RunningApp): Promise<string[]> {
+  return browser.execute(() => (window as unknown as { violations: string[] }).violations);
 }
 
 function files(directory: string): string[] {
@@ -144,5 +156,7 @@ describe.skipIf(process.env['DESKTOP_E2E_SYNC'] !== '1')('sync', () => {
         ),
       );
     }
+    // Sync ran under the desktop's policy without a single refusal (T0.7-28 checks the launch the same way).
+    expect(await violationsOf(running)).toEqual([]);
   }, 120_000);
 });
