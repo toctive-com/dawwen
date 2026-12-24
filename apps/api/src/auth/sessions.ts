@@ -323,11 +323,15 @@ export class SessionService {
       .where(eq(sessions.id, id));
     if (!first) return { kind: 'expired' };
     // Locks the device's sessions, so two refreshes of one device run one after the other.
-    const family = await tx
-      .select()
+    await tx
+      .select({ id: sessions.id })
       .from(sessions)
       .where(eq(sessions.device_id, first.deviceId))
       .for('update');
+    // Read again once the lock is held. A locking SELECT picks its rows when it starts, so a refresh that waited for
+    // the lock would not see the session the other one just made, take the rotated token for a revoked one, and answer
+    // 401 inside the grace. A new statement sees what was committed while it waited.
+    const family = await tx.select().from(sessions).where(eq(sessions.device_id, first.deviceId));
     const row = family.find((session) => session.id === id);
     if (!row) return { kind: 'expired' };
     const [device] = await tx
