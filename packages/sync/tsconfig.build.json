@@ -7,5 +7,6 @@
     {
       "path": "../db/tsconfig.build.json"
     }
-  ]
+  ],
+  "exclude": ["src/**/*.test.ts", "src/**/test/**"]
 }

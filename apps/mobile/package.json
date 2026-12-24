@@ -6,18 +6,20 @@
   "license": "AGPL-3.0-only",
   "main": "expo-router/entry",
   "scripts": {
-    "build": "expo export --platform web --output-dir dist",
-    "dev": "expo start --web",
+    "build": "powersync-web copy-assets --output public && expo export --platform web --output-dir dist",
+    "dev": "powersync-web copy-assets --output public && expo start --web",
     "start": "expo start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "e2e": "playwright test --config e2e"
+    "e2e": "playwright test --config e2e",
+    "e2e:pseudo": "node pseudo/run.ts"
   },
   "dependencies": {
     "@dawwen/api-client": "workspace:*",
     "@dawwen/core": "workspace:*",
     "@dawwen/i18n": "workspace:*",
+    "@dawwen/sync": "workspace:*",
     "@dawwen/ui": "workspace:*",
     "@expo-google-fonts/ibm-plex-sans": "catalog:",
     "@expo-google-fonts/ibm-plex-sans-arabic": "catalog:",
@@ -28,6 +30,7 @@
     "@formatjs/intl-locale": "catalog:",
     "@formatjs/intl-numberformat": "catalog:",
     "@formatjs/intl-pluralrules": "catalog:",
+    "@powersync/web": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tauri-apps/api": "catalog:",
     "expo": "catalog:",

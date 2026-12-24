@@ -3,9 +3,15 @@ import { randomBytes } from 'node:crypto';
 import type { AuthDatabase, Database } from '@dawwen/db';
 import { createMemoryMailer } from '@dawwen/notify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { decodeJwt, decodeProtectedHeader } from 'jose';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp } from '../app.js';
-import { createTokenKeys, generateSigningKeys, type TokenClaims } from '../auth/keys.js';
+import {
+  createTokenKeys,
+  generateSigningKeys,
+  type TokenClaims,
+  type TokenKeys,
+} from '../auth/keys.js';
 import { createOpenApiDocument } from '../openapi.js';
 
 const id = (n: number) => `01900000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -19,16 +25,19 @@ const authDb = {
 const withTenant = vi.fn();
 const database = { withTenant, close: () => Promise.resolve() } as unknown as Database;
 
+const NOW = new Date('2026-12-24T09:00:00.000Z');
+
 let app: NestFastifyApplication;
 let phone: string;
+let keys: TokenKeys;
 beforeAll(async () => {
-  const keys = await createTokenKeys(await generateSigningKeys());
-  phone = `Bearer ${await keys.sign('api', claims, new Date())}`;
+  keys = await createTokenKeys(await generateSigningKeys());
+  phone = `Bearer ${await keys.sign('api', claims, NOW)}`;
   app = await createApp({
     auth: {
       keys,
       mailer: createMemoryMailer(),
-      clock: () => new Date(),
+      clock: () => NOW,
       db: authDb,
       webOrigin: 'http://localhost:8081',
       hashKey: randomBytes(32),
@@ -103,4 +112,59 @@ test('the route is in the OpenAPI document with its body and answer', () => {
   expect(operation?.parameters).toEqual(
     expect.arrayContaining([expect.objectContaining({ name: 'X-Dawwen-Build', in: 'header' })]),
   );
+});
+
+const syncToken = (headers: Record<string, string>) =>
+  app.inject({ method: 'GET', url: '/v1/sync/token', headers });
+
+describe('GET /v1/sync/token', () => {
+  test('[F0.4-AC10] issues a token for PowerSync alone, with the claims of the session', async () => {
+    const response = await syncToken({ authorization: phone, 'x-dawwen-build': 'ios-41' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const { token, expires_at } = response.json<{ token: string; expires_at: string }>();
+    expect(expires_at).toBe('2026-12-24T09:10:00.000Z');
+    const [header, payload] = [decodeProtectedHeader(token), decodeJwt(token)];
+    expect(header).toMatchObject({ alg: 'RS256', kid: keys.jwks.keys[0]?.kid });
+    expect(payload).toEqual({
+      aud: 'powersync',
+      sub: claims.sub,
+      tenant_id: claims.tenant_id,
+      device_id: claims.device_id,
+      iat: NOW.getTime() / 1000,
+      exp: NOW.getTime() / 1000 + 600,
+    });
+    expect(await keys.verify(token, 'powersync', NOW)).toEqual(claims);
+    await expect(keys.verify(token, 'api', NOW)).rejects.toThrow();
+  });
+
+  test('[F0.4-AC10] the token it issues opens no API route', async () => {
+    const response = await syncToken({ authorization: phone, 'x-dawwen-build': 'ios-41' });
+    const { token } = response.json<{ token: string }>();
+    const again = await syncToken({ authorization: `Bearer ${token}`, 'x-dawwen-build': 'ios-41' });
+    expect(again.statusCode).toBe(401);
+  });
+
+  test('needs a session, and says nothing about builds without one', async () => {
+    expect((await syncToken({ 'x-dawwen-build': 'ios-41' })).statusCode).toBe(401);
+    expect((await syncToken({ 'x-dawwen-build': 'ios-39' })).statusCode).toBe(401);
+  });
+
+  test('[F0.5-AC12] an app that is too old gets 426 and no token', async () => {
+    const response = await syncToken({ authorization: phone, 'x-dawwen-build': 'ios-39' });
+    expect(response.statusCode).toBe(426);
+    expect(response.json()).toMatchObject({ code: 'E_CLIENT_TOO_OLD' });
+    const unnamed = await syncToken({ authorization: phone });
+    expect(unnamed.statusCode).toBe(400);
+  });
+
+  test('is in the OpenAPI document', () => {
+    const operation = createOpenApiDocument(app).paths['/v1/sync/token']?.get;
+    expect(operation?.operationId).toBe('getSyncToken');
+    expect(operation?.responses['200']).toMatchObject({
+      content: {
+        'application/json': { schema: { $ref: '#/components/schemas/SyncToken_Output' } },
+      },
+    });
+  });
 });

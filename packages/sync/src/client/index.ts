@@ -1,3 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Client side of sync. Runs on devices, so it may not import server code or Node built-ins.
-export { type ColumnType, LOCAL_TABLES, SYNCED_TABLES, UPLOAD_TABLES } from './tables.js';
+export { type Observable, SyncClient, type SyncClientOptions, type SyncState } from './client.js';
+export { decodeRow, decodeValue, encodeValue } from './codec.js';
+export {
+  createAuthenticator,
+  createUploader,
+  isTooOld,
+  type Settled,
+  settleOutcomes,
+  type SyncApi,
+} from './connector.js';
+export { createOutbox, createRejectedStore } from './outbox.js';
+export { SyncProvider, useQuery, useSyncClient, useSyncStatus } from './react.js';
+export { applyRemap, resolveId } from './remap.js';
+export { createDeviceRepo, type DeviceRepoOptions, type SqlExecutor } from './repo.js';
+export { APP_SCHEMA } from './schema.js';
+export {
+  type ColumnType,
+  type Counter,
+  type IdRemap,
+  LOCAL_TABLES,
+  SYNCED_DECODING,
+  SYNCED_TABLES,
+  type SyncedTable,
+  UPLOAD_TABLES,
+} from './tables.js';

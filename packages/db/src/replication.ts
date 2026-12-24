@@ -17,6 +17,9 @@ export const REPLICATION_POLICY = 'replication';
 /** A column of the database on a device (§3.4.2). */
 export type SqliteType = 'text' | 'integer' | 'real';
 
+/** What a device makes of a column's text or number when it reads it (§3.4.2). Other columns keep their value. */
+export type DeviceDecoding = 'boolean' | 'json';
+
 export interface SyncedTable {
   name: string;
   bucket: 'user' | 'tenant';
@@ -25,6 +28,8 @@ export interface SyncedTable {
   rows: Readonly<Record<string, readonly string[]>>;
   /** Without `id`, which every table has, and without what stays on the server. */
   columns: Record<string, SqliteType>;
+  /** The columns whose stored value is not the value: booleans as 0 or 1, JSON and lists as text. */
+  decoding: Record<string, DeviceDecoding>;
 }
 
 const SQLITE_TYPES: [RegExp, SqliteType | undefined][] = [
@@ -40,6 +45,14 @@ export function sqliteType(column: PgColumn): SqliteType | undefined {
   const known = SQLITE_TYPES.find(([pattern]) => pattern.test(type));
   if (!known) throw new TypeError(`${column.name}: no type on devices for ${type}`);
   return known[1];
+}
+
+/** Booleans arrive as 0 or 1, and `jsonb` and arrays as JSON text (SPIKE-02). */
+export function deviceDecoding(column: PgColumn): DeviceDecoding | undefined {
+  if (is(column, PgArray)) return 'json';
+  const type = column.getSQLType();
+  if (type === 'boolean') return 'boolean';
+  return type === 'jsonb' ? 'json' : undefined;
 }
 
 /** The tables on devices, by name. */
@@ -67,6 +80,13 @@ export function syncedTables(
               if (column === 'id' || onlyOnServer.includes(column)) return [];
               const type = sqliteType(definition);
               return type ? [[column, type]] : [];
+            }),
+          ),
+          decoding: Object.fromEntries(
+            Object.entries(columns).flatMap(([column, definition]) => {
+              if (onlyOnServer.includes(column)) return [];
+              const decoding = deviceDecoding(definition);
+              return decoding ? [[column, decoding]] : [];
             }),
           ),
         },

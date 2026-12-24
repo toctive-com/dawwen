@@ -115,6 +115,18 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     attack: () => ({ payload: { code: '000000' } }),
     answers: [400, 429],
   },
+  'PATCH /v1/devices/current': {
+    access: 'session',
+    // Changes the caller's own device, from the session; it takes no id, so there is nothing of the victim to name.
+    attack: () => ({ payload: { locale: 'en' } }),
+    answers: [204],
+  },
+  'GET /v1/sync/token': {
+    access: 'session',
+    // Signs the claims of the caller's own session; it takes no id, so there is nothing of the victim to name.
+    attack: () => ({ headers: { 'x-dawwen-build': 'web-1' } }),
+    answers: [200],
+  },
   'POST /v1/auth/passkey/register/options': {
     access: 'session',
     // The attacker has no fresh step-up, so it is refused before anything is issued.

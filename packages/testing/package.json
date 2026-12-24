@@ -15,6 +15,11 @@
       "@dawwen/source": "./src/postgres/index.ts",
       "types": "./dist/postgres/index.d.ts",
       "default": "./dist/postgres/index.js"
+    },
+    "./powersync": {
+      "@dawwen/source": "./src/powersync/index.ts",
+      "types": "./dist/powersync/index.d.ts",
+      "default": "./dist/powersync/index.js"
     }
   },
   "scripts": {

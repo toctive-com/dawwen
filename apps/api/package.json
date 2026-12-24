@@ -43,6 +43,7 @@
     "@nestjs/testing": "catalog:",
     "@opentelemetry/sdk-metrics": "catalog:",
     "@opentelemetry/sdk-trace": "catalog:",
+    "@powersync/node": "catalog:",
     "pg": "catalog:"
   }
 }

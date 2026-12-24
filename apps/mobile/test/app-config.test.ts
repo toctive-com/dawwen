@@ -10,6 +10,7 @@ function configOf(variant: string): ExpoConfig {
     ...environment,
     APP_VARIANT: variant,
     EXPO_PUBLIC_API_URL: 'https://api.example.com',
+    EXPO_PUBLIC_POWERSYNC_URL: 'https://sync.example.com',
   };
   let config: ExpoConfig | undefined;
   jest.isolateModules(() => {

@@ -18,7 +18,12 @@ export { lintDatabase } from './lint/lint.js';
 export { listen, type ListenOptions } from './listen.js';
 export { migrate } from './migrate.js';
 export { type TableEntry, TABLES } from './registry.js';
-export { type SqliteType, type SyncedTable, syncedTables } from './replication.js';
+export {
+  type DeviceDecoding,
+  type SqliteType,
+  type SyncedTable,
+  syncedTables,
+} from './replication.js';
 export * as schema from './schema/index.js';
 export { Keyring, type Sealed, SecretError } from './secrets/keyring.js';
 export {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { OldestBuilds } from '@dawwen/core';
+import type { AnyCommand, OldestBuilds } from '@dawwen/core';
 import type { Database } from '@dawwen/db';
 import { type DynamicModule, Module, type Type } from '@nestjs/common';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
@@ -7,6 +7,7 @@ import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { AuthModule } from './auth/auth.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
 import { DatabaseModule } from './database/database.module.js';
+import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
@@ -17,13 +18,15 @@ export interface AppOptions {
   database: Database;
   /** The `MIN_CLIENT_BUILD_*` of the environment. */
   oldestBuilds: OldestBuilds;
+  /** The commands that uploads may run. Default: every command of the product. Tests add their own. */
+  commands?: readonly AnyCommand[] | undefined;
 }
 
 @Module({})
 export class AppModule {
   /** `controllers`: for tests only, such as a route behind `@StepUp`. */
   static forRoot(
-    { auth, database, oldestBuilds }: AppOptions,
+    { auth, database, oldestBuilds, commands }: AppOptions,
     controllers: Type[] = [],
   ): DynamicModule {
     return {
@@ -32,7 +35,8 @@ export class AppModule {
         HealthModule,
         AuthModule.forRoot(auth),
         DatabaseModule.forRoot(database),
-        SyncModule.forRoot(oldestBuilds),
+        SyncModule.forRoot(oldestBuilds, commands),
+        DevicesModule,
       ],
       controllers,
       providers: [

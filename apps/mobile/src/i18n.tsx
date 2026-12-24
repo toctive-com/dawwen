@@ -9,6 +9,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
 } from 'react';
 import { keepLocaleChoice, onLocaleChoice, readLocaleChoice } from './device-locale';
 
@@ -32,7 +33,16 @@ interface LanguageSetting extends Pick<Language, 'locale' | 'chosen'> {
   setLocale: (locale: Locale) => void;
 }
 
+/** How the synced `user_settings.locale` reaches this device, and a choice here reaches it (T0.5-07). */
+export interface LanguageSync {
+  /** A value of the account: spoken (once nothing holds the language), kept for the first paint, not written back. */
+  adopt: (locale: Locale) => void;
+  /** Called with every choice of the user, until it is replaced. `undefined` while nothing syncs. */
+  setWriter: (writer: ((locale: Locale) => void) | undefined) => void;
+}
+
 const I18nContext = createContext<I18n | undefined>(undefined);
+const LanguageSyncContext = createContext<LanguageSync | undefined>(undefined);
 const LanguageContext = createContext<LanguageSetting | undefined>(undefined);
 const HoldContext = createContext<Dispatch<Change> | undefined>(undefined);
 
@@ -47,22 +57,37 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [{ locale, chosen }, change] = useReducer(changeLanguage, undefined, firstLanguage);
   useEffect(() => onLocaleChoice((choose) => change({ choose })), []);
   const i18n = useMemo(() => createAppI18n(locale), [locale]);
+  const writer = useRef<(locale: Locale) => void>(undefined);
+  const sync = useMemo<LanguageSync>(
+    () => ({
+      adopt: (next) => {
+        keepLocaleChoice(next);
+        change({ choose: next });
+      },
+      setWriter: (next) => {
+        writer.current = next;
+      },
+    }),
+    [],
+  );
   const setting = useMemo(
     () => ({
       locale,
       chosen,
       setLocale: (next: Locale) => {
-        keepLocaleChoice(next);
-        change({ choose: next });
+        sync.adopt(next);
+        writer.current?.(next);
       },
     }),
-    [locale, chosen],
+    [locale, chosen, sync],
   );
   return (
     <HoldContext value={change}>
-      <LanguageContext value={setting}>
-        <I18nContext value={i18n}>{children}</I18nContext>
-      </LanguageContext>
+      <LanguageSyncContext value={sync}>
+        <LanguageContext value={setting}>
+          <I18nContext value={i18n}>{children}</I18nContext>
+        </LanguageContext>
+      </LanguageSyncContext>
     </HoldContext>
   );
 }
@@ -100,4 +125,10 @@ export function useHoldLanguage(isActive: boolean): void {
       change({ hold: -1 });
     };
   }, [change, isActive]);
+}
+
+export function useLanguageSync(): LanguageSync {
+  const sync = useContext(LanguageSyncContext);
+  if (!sync) throw new Error('useLanguageSync needs an I18nProvider above it');
+  return sync;
 }

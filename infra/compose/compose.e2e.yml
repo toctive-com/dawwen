@@ -3,8 +3,8 @@
 # production, from images built from this checkout, with the fake AI providers (`pnpm e2e:compose`, docs/dev-setup.md).
 # It never runs on the server. Ports and names differ from compose.dev.yml, so both stacks can run at the same time.
 #
-# `edge` stands in for the proxy of Coolify: HTTPS on https://localhost:8090 (api) and https://localhost:8091 (web), with
-# a certificate of its own that the browsers of the tests accept. WebKit stores no `Secure` cookie of a plain-HTTP
+# `edge` stands in for the proxy of Coolify: HTTPS on https://localhost:8090 (api), https://localhost:8091 (web) and
+# https://localhost:8092 (powersync), with a certificate of its own that the browsers of the tests accept. WebKit stores no `Secure` cookie of a plain-HTTP
 # page, not even on localhost, and sign-in needs two.
 #
 # `api` runs as ENVIRONMENT=development: it makes its own signing keys and prints its mails, which the tests read from
@@ -36,6 +36,7 @@ services:
       target: api
       args:
         API_URL: https://localhost:8090
+        POWERSYNC_URL: https://localhost:8092
     environment:
       ENVIRONMENT: development
       AI_FAKE: '1'
@@ -92,10 +93,13 @@ services:
         condition: service_healthy
       web:
         condition: service_started
+      powersync:
+        condition: service_healthy
     networks: [backend, published]
     ports:
       - 127.0.0.1:8090:8090
       - 127.0.0.1:8091:8091
+      - 127.0.0.1:8092:8092
     user: '65532:65532'
     # Writable: Compose writes the configuration above into the container.
     tmpfs:
@@ -143,6 +147,13 @@ configs:
 
       https://localhost:8091 {
       	reverse_proxy web:8080
+      }
+
+      https://localhost:8092 {
+      	reverse_proxy powersync:8080 {
+      		# The stream of a device: every line at once.
+      		flush_interval -1
+      	}
       }
 
 volumes:

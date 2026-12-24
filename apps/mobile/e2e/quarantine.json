@@ -1,0 +1,4 @@
+{
+  "$comment": "Browser tests that fail now and then (06-quality §2.6, docs/dev-setup.md \"Flaky tests\"). CI skips them in the jobs that block and runs them in a job that does not. Fix or delete each one by its `until` date; nightly.yml opens an issue for an entry past it.",
+  "tests": []
+}

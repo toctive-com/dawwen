@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
+import { AppSyncProvider } from '../src/sync/provider';
 import { AppThemeProvider } from '../src/theme';
 
 export default function RootLayout() {
@@ -16,7 +17,9 @@ export default function RootLayout() {
       <AppThemeProvider>
         <I18nProvider>
           <SessionProvider>
-            <Screens />
+            <AppSyncProvider>
+              <Screens />
+            </AppSyncProvider>
           </SessionProvider>
         </I18nProvider>
       </AppThemeProvider>
