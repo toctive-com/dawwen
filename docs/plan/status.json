@@ -220,7 +220,7 @@
     "T0.4-11": {
       "status": "doing",
       "updated": "2026-12-24",
-      "note": "Built and tested: the row-level security suite over every table (discovered from the migrated database), the cross-tenant route fuzz harness over every route (discovered from Nest; new routes fail until registered in apps/api/src/security/testing/routes.ts), PowerSync tokens and forged or mixed tokens refused on every session route, the probe credential only on @AllowProbe routes, step-up freshness and Level 2 refusing an email code on every @StepUp route, security_prefs at Level 2 with a passkey or a second full device (service level), guarded commands refused through the sync upload, reuse then re-sign-in uploading the pending commands (AC 11 server side), step-up code limits, PowerSync's audience setting. Open, as test.todo with their blockers: passkey Level 2 (T0.4-05); push-approve number match, the new-device push delivery and the push halves of the AC 7 alerts (F4.3); the security_prefs route (settings route / POST /v1/commands, T0.4-17); Level 2 on account export download (T0.10-03) and account deletion (T0.10-05); GET /v1/sync/token issuing aud=powersync (T0.5-06/T0.5-07) and a running PowerSync refusing aud=api and unknown or retired kids (T0.5-05); captures uploading after re-sign-in (T1.2-03); the E_DEVICE_RESTRICTED gate tests (T0.4-18)."
+      "note": "Built and tested: the row-level security suite over every table (discovered from the migrated database), the cross-tenant route fuzz harness over every route (discovered from Nest; new routes fail until registered in apps/api/src/security/testing/routes.ts), PowerSync tokens and forged or mixed tokens refused on every session route, the probe credential only on @AllowProbe routes, step-up freshness and Level 2 refusing an email code on every @StepUp route, security_prefs at Level 2 with a passkey or a second full device (service level), guarded commands refused through the sync upload, reuse then re-sign-in uploading the pending commands (AC 11 server side), step-up code limits, PowerSync's audience setting. Open, as test.todo with their blockers: passkey Level 2 (T0.4-05); push-approve number match, the new-device push delivery and the push halves of the AC 7 alerts (F4.3); the security_prefs route (settings route / POST /v1/commands, T0.4-17); Level 2 on account export download (T0.10-03) and account deletion (T0.10-05); a running PowerSync refusing a retired kid (key rotation, T0.5-05); captures uploading after re-sign-in (T1.2-03); the E_DEVICE_RESTRICTED gate tests (T0.4-18). Done since: GET /v1/sync/token issues aud=powersync (auth-abuse suite) and a running PowerSync opens that token and refuses aud=api and tokens of an unknown key (apps/api/src/sync/powersync.integration.test.ts)."
     },
     "T0.4-13": {
       "status": "done",
@@ -233,13 +233,18 @@
     },
     "T0.4-16": {
       "status": "doing",
-      "updated": "2026-12-23",
-      "note": "PR (stacked on T0.4-07): the credential, its database guard, issue and rotation by `pnpm dawwen admin:probe-credential`, the allow-list gate on every route and the security events are built and tested. Open: storing it as a GitHub `staging`/`production` environment secret and in Coolify (deployment, skipped for now by the owner); the other routes of the allow-list (sync token, captures, agent turn) add `@AllowProbe()` when they are built; it joins the cross-tenant fuzz suite when T0.4-11 builds it."
+      "updated": "2026-12-24",
+      "note": "PR (stacked on T0.4-07): the credential, its database guard, issue and rotation by `pnpm dawwen admin:probe-credential`, the allow-list gate on every route and the security events are built and tested. Open: storing it as a GitHub `staging`/`production` environment secret and in Coolify (deployment, skipped for now by the owner); the other routes of the allow-list (captures, agent turn) add `@AllowProbe()` when they are built (the sync token has it); it joins the cross-tenant fuzz suite when T0.4-11 builds it."
     },
     "T0.4-17": {
       "status": "doing",
       "updated": "2026-12-23",
       "note": "PR (stacked on T0.4-16): `stepUp` in the command registry (online-only commands), `@StepUp` for routes, the guarded settings commands, 5-minute freshness, `403 E_STEP_UP_REQUIRED` with level and methods, the Level 1 email code on web/desktop, adaptive Level 2, the out-of-band notice (email + push interface), `auth.step_up_*` and `auth.new_device_sign_in` events, and the new-device tripwire with one-tap revoke are built and tested. Open: the Level 2 methods (passkey with T0.4-05, device-bound biometric and push-approve with number match with F4.3) and mobile Level 1 (biometric); push delivery arrives with F4.3; the settings routes and `POST /v1/commands` apply the guard when they are built (account export download and deletion are later features)."
+    },
+    "T0.5-01": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s). Left: the desktop app on Linux fails because WebKit refuses PowerSync's worker on tauri://localhost (needs a worker-capable origin in the shell, T0.5-13); iOS, Android, macOS and Windows legs and SQLCipher are the owner's checklist in the spike doc."
     },
     "T0.5-02": {
       "status": "done",
@@ -256,12 +261,17 @@
     "T0.5-05": {
       "status": "done",
       "updated": "2026-12-24",
-      "note": "Not deployed. The sync token `GET /v1/sync/token` (aud=powersync), which devices need to open a stream, is no part of this task: T0.5-06 gates it and T0.5-07 fetches it, and no task row names who builds it. The test plays the API with its own JWKS."
+      "note": "Not deployed. The test plays the API with its own JWKS. The sync token route `GET /v1/sync/token` came with the T0.5-06/T0.5-07 work."
     },
     "T0.5-06": {
       "status": "doing",
-      "updated": "2026-12-23",
-      "note": "PR #87: server executor and POST /v1/sync/upload done (sync_commands, savepoints, replay, remap, cascade, min-build gate), behind the access token of sign-in. Missing: min-build gate on GET /v1/sync/token (the route does not exist yet), item_field_locks (needs items, M1), sync_rejected notification (needs notifications, T3.7-14), client id-remap rewrite and rollback (with T0.5-07)"
+      "updated": "2026-12-24",
+      "note": "PR #87 and the T0.5-07 PR: server executor and POST /v1/sync/upload (sync_commands, savepoints, replay, remap, cascade, min-build gate), GET /v1/sync/token with the same session and min-build gate, and the device side of id remap and rollback are done. Missing: item_field_locks (needs items, M1) and the sync_rejected notification (needs notifications, T3.7-14)."
+    },
+    "T0.5-07": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Built: @dawwen/sync/client (connector with token and upload, SyncClient.write, status$, useQuery, device Repo on PowerSync's SQLite, local-only tables, kept and replayed refusals, id remap and rollback) passing the core contract on the real schema; the web app syncs, and user_settings.theme and locale replace the device's choice, a new language also writing devices.locale (PATCH /v1/devices/current). Left: phones (needs @powersync/react-native with op-sqlite, with the device leg of SPIKE-01) and the desktop app on macOS and Linux (worker origin, see SPIKE-01)."
     },
     "T0.5-08": {
       "status": "done",
