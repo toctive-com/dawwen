@@ -3,3 +3,6 @@
 // can run at once. HTTPS with a certificate of the stack, which playwright.config.ts accepts.
 export const API = 'https://localhost:8090';
 export const WEB = 'https://localhost:8091';
+export const POWERSYNC = 'https://localhost:8092';
+/** No service of the stack answers here: the browser tests do not reach the object store yet. */
+export const STORAGE = 'https://localhost:8093';
