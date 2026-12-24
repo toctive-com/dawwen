@@ -267,6 +267,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.5-09": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Built: the conflict matrix of rules 1-14 through POST /v1/sync/upload with two devices and a pipeline writer, checking server rows, sync_commands and the stream views; the command fuzz over every clientCallable command. Left as todo until their tables exist: rule 6 (item_field_locks, T4.2-01), rule 12 (intents, T2.9-04, T2.9-13, T1.1-06, T1.2-07, T2.7-07, F9.5), AC1 and AC8 on items and tags (T4.2-01), AC2 on captures (T1.1-06), the append-only tables of rule 7, reconciled commands of rule 4 (M2), actions.undo (T3.4-01). The device half (id remap rewrite, rollback, convergence within 10 s through PowerSync) waits for T0.5-07."
+    },
     "T0.5-15": {
       "status": "done",
       "updated": "2026-12-24"
