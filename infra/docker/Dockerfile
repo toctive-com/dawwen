@@ -60,6 +60,9 @@ CMD ["dist/main.js"]
 FROM node AS worker
 COPY --from=spool /dirs/worker /
 COPY --from=build /out/worker ./
+# The thresholds of the security alert class (06-quality §8.3), read at start.
+COPY infra/alerts/security.yaml ./alerts/security.yaml
+ENV ALERT_RULES_DIR=/app/alerts
 CMD ["dist/main.js"]
 
 # ffmpeg and ffprobe for `sandbox`: built from source, static, LGPL, with the file protocol only and the allowed

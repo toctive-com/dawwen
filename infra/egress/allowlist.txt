@@ -5,3 +5,6 @@
 
 # OpenRouter: every language and audio model (D-005).
 openrouter.ai
+
+# Resend: mail (D-020): sign-in mails of the api, alert mails of the worker.
+api.resend.com

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The security alert class (06-quality §8.3, F0.8, T0.8-05). Not a Prometheus file: the worker reads it
+# (apps/worker/src/alerts) and checks `security_events` against it every minute. Each alert goes to the owner by email
+# (the channel a session thief does not hold) and by push, and names the kind, the time and the device.
+#
+# A row fires `each` event, or when `count` events of one kind arrive within `within` for one tenant. `system_count`
+# replaces `count` for the system tenant, where failures land before a tenant is known; its alerts go to the
+# operator (ALERT_EMAIL). `or_first_after` also fires on the first event of a kind after that long without one.
+# `match` keeps only events whose `detail` has these values.
+#
+# After an alert, the same kind of the same device (or of the tenant, for counted rows) stays quiet for `dedupe`.
+# Changing a threshold? The replay tests (infra/alerts/tests/security-streams.yaml) must still pass; CI runs them.
+
+dedupe: 1h
+delivery:
+  # Alert emails to one recipient in an hour. The last one before the limit lists the rest.
+  email_per_hour: 20
+  # Pushes in an hour. All alerts of one run share one push (D-044 counts system pushes like any other).
+  push_per_hour: 3
+
+rows:
+  - id: token-reuse
+    kinds: [auth.refresh_reuse_revoked]
+    fire: each
+    runbook: docs/ops/security-alerts.md#token-reuse
+
+  - id: capture-credential-reuse
+    kinds: [device.capture_credential_revoked]
+    # Only a revocation because a copied credential was used (02-architecture §4.2), not one by the owner.
+    match: { reason: reuse }
+    fire: each
+    runbook: docs/ops/security-alerts.md#token-reuse
+
+  - id: probe-credential-misuse
+    # Every refusal: a route outside the allow-list, a tenant that is not synthetic, a rotated, expired or disabled
+    # credential (06-quality §2.7.1).
+    kinds: [device.probe_credential_rejected]
+    fire: each
+    runbook: docs/ops/security-alerts.md#probe-credential-misuse
+
+  - id: grants
+    kinds:
+      - auth.passkey_registered
+      - auth.oauth_linked
+      - auth.email_changed
+      - device.capture_credential_issued
+      - device.probe_credential_issued
+      - device.probe_credential_rotated
+      - whatsapp.bridge_paired
+      - whatsapp.bridge_repaired
+      - whatsapp.bridge_enabled
+      - whatsapp.owner_number_changed
+      - email.inbox_created
+      - email.inbox_rotated
+      - calendar.account_connected
+    fire: each
+    runbook: docs/ops/security-alerts.md#new-grant
+
+  - id: sign-in-failures
+    kinds: [auth.magic_link_verify_failed, auth.sign_in_failed, auth.step_up_failed]
+    fire: { count: 5, within: 15m, system_count: 20 }
+    runbook: docs/ops/security-alerts.md#sign-in-failures
+
+  - id: rejected-inbound
+    kinds:
+      - whatsapp.webhook_signature_failed
+      - whatsapp.webhook_channel_mismatch
+      - whatsapp.button_payload_rejected
+      - email.suspicious_rejected
+    fire: { count: 10, within: 10m, or_first_after: 7d }
+    runbook: docs/ops/security-alerts.md#rejected-inbound
+
+  - id: rate-limit
+    kinds: [rate_limit.exceeded]
+    fire: { count: 50, within: 10m }
+    runbook: docs/ops/security-alerts.md#rate-limit

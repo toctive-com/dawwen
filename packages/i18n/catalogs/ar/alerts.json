@@ -1,0 +1,22 @@
+{
+  "action": "مراجعة الأجهزة",
+  "count": "عدد الأحداث: {count, number}",
+  "device": "الجهاز: {device}",
+  "device_none": "الجهاز: ليس جهازًا واحدًا",
+  "intro": "رصد دوّن حدثًا أمنيًا. التفاصيل أدناه رموز وأوقات فقط.",
+  "kind": "الحدث: {kind}",
+  "network": "الشبكة: {network}",
+  "runbook": "الخطوات: {url}",
+  "subject_capture_credential_reuse": "استُخدمت بيانات التقاط منسوخة",
+  "subject_grants": "صلاحية جديدة على هذا الحساب",
+  "subject_other": "تنبيه أمني",
+  "subject_probe_credential_misuse": "رُفضت بيانات المسبار",
+  "subject_rate_limit": "رُفضت طلبات كثيرة",
+  "subject_rejected_inbound": "رُفضت رسائل من الخارج",
+  "subject_sign_in_failures": "محاولات دخول فاشلة كثيرة",
+  "subject_token_reuse": "استُخدم رمز دخول قديم",
+  "summary_intro": "وصلت تنبيهات أمنية أكثر مما يمكن إرساله في رسالة لكل تنبيه. هي مدرجة أدناه، وكلها في سجل النشاط الأمني.",
+  "summary_line": "{kind}: {time}",
+  "summary_subject": "{count, plural, zero {لا تنبيهات أمنية أخرى} one {تنبيه أمني آخر} two {تنبيهان أمنيان آخران} few {# تنبيهات أمنية أخرى} many {# تنبيهًا أمنيًا آخر} other {# تنبيه أمني آخر}}",
+  "when": "الوقت: {time}"
+}

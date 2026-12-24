@@ -55,6 +55,7 @@ export default defineConfig({
         'packages/ai/src/catalog/{cache,store}.ts',
         'packages/ai/src/usage/store.ts',
         'apps/api/src/auth/{alerts,audit,magic-link,magic-link.controller,sessions,session.controller,session.guard}.ts',
+        'apps/worker/src/alerts/security-alerts.ts',
       ],
       reporter: ['text-summary', 'lcov'],
       thresholds: {
