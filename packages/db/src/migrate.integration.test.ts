@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -9,7 +10,7 @@ let postgres: TestPostgres;
 beforeAll(async () => {
   postgres = await startPostgres();
 }, 120_000);
-afterAll(() => postgres.stop());
+afterAll(() => postgres.stop(), CONTAINER_STOP_MS);
 
 test('migrates twice, and the application role cannot change the schema', async () => {
   const database = await postgres.createDatabase();

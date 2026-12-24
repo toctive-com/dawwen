@@ -10,7 +10,7 @@ import {
   uploadRequestSchema,
 } from '@dawwen/core';
 import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -132,7 +132,7 @@ afterAll(async () => {
   await db.close();
   await owner.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await owner.query('TRUNCATE sync_commands, action_log, action_groups, workspaces CASCADE');

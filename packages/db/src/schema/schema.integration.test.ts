@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -42,7 +42,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 /** Drizzle wraps the database's error, which names the violated constraint. */
 const violates = async (query: PromiseLike<unknown>, constraint: string) => {

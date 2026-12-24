@@ -12,7 +12,7 @@ import {
 import { type CommonPowerSyncDatabase, SyncStreamConnectionMethod } from '@powersync/common';
 import type { z } from 'zod';
 import { createAuthenticator, createUploader, type SyncApi } from './connector.js';
-import { createOutbox, createRejectedStore } from './outbox.js';
+import { createOutbox, createRejectedStore, PENDING_COMMANDS } from './outbox.js';
 import { createDeviceRepo } from './repo.js';
 import { IDLE_SYNC_STATE, type SyncState } from './status.js';
 
@@ -39,9 +39,6 @@ export interface SyncClientOptions {
   clock?: () => Date;
   newId?: () => string;
 }
-
-/** Commands in the upload queue: PowerSync's `ps_crud`, whose rows of other tables are only local effects. */
-const PENDING = `SELECT count(*) AS n FROM ps_crud WHERE json_extract(data, '$.type') = 'client_commands'`;
 
 export class SyncClient {
   readonly db: CommonPowerSyncDatabase;
@@ -121,6 +118,7 @@ export class SyncClient {
         api,
         buildId,
         clock: this.clock,
+        newId: this.newId,
         onTooOld,
         onSettled: () => void this.refresh(),
       }),
@@ -143,11 +141,12 @@ export class SyncClient {
 
   /**
    * Queues again the commands that an older build could not send (§3.4 rule 15). Call it after the start of the app; it does
-   * nothing while commands wait in the queue. Returns how many it queued.
+   * nothing while commands wait in the queue, which can need kept ones: then the uploader sends them after the kept ones
+   * (`createUploader`). Returns how many it queued.
    */
   async replayRejected(): Promise<number> {
     const queued = await this.db.writeTransaction(async (tx) => {
-      const [waiting] = await tx.getAll<{ n: number }>(PENDING);
+      const [waiting] = await tx.getAll<{ n: number }>(PENDING_COMMANDS);
       if ((waiting?.n ?? 0) > 0) return 0;
       return replayRejected({
         rejected: createRejectedStore(tx),
@@ -173,11 +172,14 @@ export class SyncClient {
     if (this.db.closed) return;
     const refresh = (this.refreshes += 1);
     let pending: { n: number } | undefined;
-    let kept: { n: number } | undefined;
+    let kept: { n: number; held: number } | undefined;
     try {
       [[pending], [kept]] = await Promise.all([
-        this.db.getAll<{ n: number }>(PENDING),
-        this.db.getAll<{ n: number }>('SELECT count(*) AS n FROM local_rejected_commands'),
+        this.db.getAll<{ n: number }>(PENDING_COMMANDS),
+        this.db.getAll<{ n: number; held: number }>(
+          `SELECT count(*) AS n, coalesce(sum(code = 'E_CLIENT_TOO_OLD'), 0) AS held
+           FROM local_rejected_commands`,
+        ),
       ]);
     } catch (error) {
       // The database closed meanwhile (sign-out): there is nobody left to tell.
@@ -196,6 +198,7 @@ export class SyncClient {
       pending: pending?.n ?? 0,
       kept: kept?.n ?? 0,
       updateRequired: this.state.updateRequired,
+      heldForUpdate: (kept?.held ?? 0) > 0,
       uploadFailed: status.dataFlowStatus.uploadError !== undefined,
       downloadFailed: status.dataFlowStatus.downloadError !== undefined,
     });

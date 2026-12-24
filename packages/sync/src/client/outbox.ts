@@ -13,6 +13,9 @@ import type { SqlExecutor } from './repo.js';
 
 const CLIENT_SEQ = 'client_seq';
 
+/** Commands in the upload queue: PowerSync's `ps_crud`, whose rows of other tables are only local effects. */
+export const PENDING_COMMANDS = `SELECT count(*) AS n FROM ps_crud WHERE json_extract(data, '$.type') = 'client_commands'`;
+
 const COMMAND_COLUMNS = [
   'id',
   'name',

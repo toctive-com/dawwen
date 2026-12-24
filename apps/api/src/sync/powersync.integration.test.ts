@@ -125,7 +125,7 @@ function apiOf(session: SessionTokens, build = BUILD): SyncApi & { uploads: Uplo
 }
 
 /** A device of the user of `session` with its own database. */
-async function newDevice(session: SessionTokens, build = BUILD) {
+async function newDevice(session: SessionTokens, build = BUILD, api?: SyncApi) {
   const db = new PowerSyncDatabase({
     schema: APP_SCHEMA,
     database: {
@@ -138,7 +138,7 @@ async function newDevice(session: SessionTokens, build = BUILD) {
   const remote = apiOf(session, build);
   const client = new SyncClient({
     db,
-    api: remote,
+    api: api ?? remote,
     powerSyncUrl: stack.powerSyncUrl,
     session: { tenantId: session.tenant_id, userId: session.user_id },
     deviceId: session.device_id,
@@ -315,9 +315,10 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
     expect(kept).toMatchObject({ code: 'E_UNKNOWN_COMMAND', name: 'settings.renamed' });
   });
 
-  test('[F0.5-AC12] an app below the oldest build gets neither a stream nor an upload, and keeps its changes', async () => {
+  test('[F0.5-AC12] an app below the oldest build gets no stream, keeps its refused upload, and the update sends it', async () => {
     const person = await newPerson();
-    const { client, db } = await newDevice(await signIn(person.email), 'web-4');
+    const session = await signIn(person.email);
+    const { client, db } = await newDevice(session, 'web-4');
     // Never synced, so it has no row to change: only the command waits.
     await db.execute(
       `INSERT INTO client_commands (id, name, v, args, client_seq, issued_at, device_id, build_id)
@@ -326,7 +327,7 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
         newId(),
         JSON.stringify({ group: 'general', patch: { theme: 'light' } }),
         new Date().toISOString(),
-        newId(),
+        session.device_id,
       ],
     );
     await client.connect();
@@ -334,7 +335,89 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
       Promise.resolve(client.status$.get().updateRequired ? true : undefined),
     );
     expect(db.currentStatus.connected).toBe(false);
-    expect(client.status$.get().pending).toBe(1);
+    // The 426 of the upload moved the command out of the queue, into the kept ones.
+    await until('the kept command', () =>
+      Promise.resolve(client.status$.get().kept === 1 ? true : undefined),
+    );
+    expect(client.status$.get().pending).toBe(0);
+    const [kept] = await db.getAll<{ code: string; rejected_build: string }>(
+      'SELECT code, rejected_build FROM local_rejected_commands',
+    );
+    expect(kept).toEqual({ code: 'E_CLIENT_TOO_OLD', rejected_build: 'web-4' });
+    expect((await serverSettings(person.user))?.theme).toBe('system');
+
+    // The update: the same database, a build that the server accepts.
+    await client.disconnect();
+    const updated = new SyncClient({
+      db,
+      api: apiOf(session, BUILD),
+      powerSyncUrl: stack.powerSyncUrl,
+      session: { tenantId: session.tenant_id, userId: session.user_id },
+      deviceId: session.device_id,
+      buildId: BUILD,
+    });
+    await updated.connect();
+    expect(await updated.replayRejected()).toBe(1);
+    await settled(updated);
+    expect(updated.status$.get()).toMatchObject({ kept: 0, pending: 0, updateRequired: false });
+    expect((await serverSettings(person.user))?.theme).toBe('light');
+    await until('the theme on the device', async () =>
+      (await localSettings(db))?.theme === 'light' ? true : undefined,
+    );
+  });
+
+  test('[F0.5-AC12] a command that ran, whose answer was lost before the build was refused, does not run again after the update', async () => {
+    const person = await newPerson();
+    const session = await signIn(person.email);
+    const accepted = apiOf(session, 'web-7');
+    // The server raised its oldest build between the first upload and the retry.
+    const refused = apiOf(session, 'web-4');
+    let isLost = false;
+    const api: SyncApi = {
+      token: accepted.token,
+      upload: async (request) => {
+        if (isLost) return refused.upload(request);
+        isLost = true;
+        await accepted.upload(request);
+        throw new Error('The connection broke before the answer arrived');
+      },
+    };
+    const { client, db } = await newDevice(session, 'web-7', api);
+    await client.connect();
+    await db.waitForFirstSync();
+    const id = await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    await until('the kept command', () =>
+      Promise.resolve(client.status$.get().kept === 1 ? true : undefined),
+    );
+    const runs = async () =>
+      (
+        await owner
+          .select({ id: schema.sync_commands.id })
+          .from(schema.sync_commands)
+          .where(eq(schema.sync_commands.user_id, person.user))
+      ).map((row) => row.id);
+    expect(await runs()).toEqual([id]);
+
+    // The update sends it again under its id, and the server answers with what it stored (rule 10).
+    await client.disconnect();
+    const remote = apiOf(session, 'web-8');
+    const updated = new SyncClient({
+      db,
+      api: remote,
+      powerSyncUrl: stack.powerSyncUrl,
+      session: { tenantId: session.tenant_id, userId: session.user_id },
+      deviceId: session.device_id,
+      buildId: 'web-8',
+    });
+    await updated.connect();
+    expect(await updated.replayRejected()).toBe(1);
+    await settled(updated);
+    expect(remote.uploads.flatMap(({ commands }) => commands.map((command) => command.id))).toEqual(
+      [id],
+    );
+    expect(await runs()).toEqual([id]);
+    expect(updated.status$.get()).toMatchObject({ kept: 0, pending: 0 });
+    expect((await serverSettings(person.user))?.theme).toBe('dark');
   });
 });
 

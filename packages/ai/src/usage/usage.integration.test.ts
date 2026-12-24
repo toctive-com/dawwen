@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createDatabase, type Database, migrate } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -34,7 +34,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([app.close(), owner.end()]);
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 function clientFor(...replies: Response[]) {
   const onError = vi.fn();

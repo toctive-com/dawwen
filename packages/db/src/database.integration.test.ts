@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -66,7 +66,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([app.close(), auth.close(), ops.close(), owner.end(), replication.end()]);
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 /** One row in every table, as the owner of the tables, who is not subject to the policies. */
 async function addTenant(n: number, tenant_id: string): Promise<void> {

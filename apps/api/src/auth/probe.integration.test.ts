@@ -2,7 +2,7 @@
 // The probe credential (06-quality §2.7.1, T0.4-16) on real Postgres, with the API as `dawwen_auth`.
 import { createHash } from 'node:crypto';
 import { schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { runAdmin } from './admin.js';
@@ -22,7 +22,7 @@ beforeAll(async () => {
     .values({ id: PROBE.tenant, name: 'probe', synthetic: true });
   await addUser(stack.owner, PROBE.tenant, PROBE.user, PROBE.email);
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 async function issue(
   tenant = PROBE.tenant,

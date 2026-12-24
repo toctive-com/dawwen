@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Passkeys (F0.4, 02-architecture §4.2, T0.4-05) on real Postgres as `dawwen_auth`, with a software authenticator.
 import { schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { Controller, HttpCode, Post } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -35,7 +35,7 @@ let addresses = 0;
 beforeAll(async () => {
   stack = await startAuthStack({ pushes }, { testControllers: [CoveredController] });
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const newIp = () => `198.18.0.${(addresses = (addresses % 250) + 1)}`;
 const newKey = (options?: { counts?: boolean }) =>

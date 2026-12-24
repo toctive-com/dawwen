@@ -154,7 +154,7 @@ describe('[F0.5-AC12] refused commands stay on the device', () => {
       seq: number,
       days: number,
       buildId = 'ios-39',
-      code: ErrorCode = 'E_CLIENT_TOO_OLD',
+      code: ErrorCode = 'E_UNKNOWN_COMMAND',
     ) =>
       keepRejected(rejected, envelope(id, seq), {
         code,
@@ -186,7 +186,7 @@ describe('[F0.5-AC12] refused commands stay on the device', () => {
     expect([...kept.keys()]).toEqual(['second', 'first']);
     expect(kept.get('first')).toEqual({
       ...envelope('first', 3),
-      code: 'E_CLIENT_TOO_OLD',
+      code: 'E_UNKNOWN_COMMAND',
       rejected_at: '2026-11-20T10:00:00.000Z',
       rejected_build: 'ios-39',
     });
@@ -218,6 +218,28 @@ describe('[F0.5-AC12] refused commands stay on the device', () => {
       'second',
       'edit',
     ]);
+  });
+
+  test('a command the server never ran goes again under its own id, so a lost answer does not run it twice', async () => {
+    const { keep, kept, sent, start } = await bench();
+    kept.clear();
+    await keep('refused', 3, 1, 'ios-39', 'E_CLIENT_TOO_OLD');
+    await keep('known', 4, 1, 'ios-39', 'E_INVALID_ARGS');
+    expect(await start('ios-41')).toBe(2);
+    expect(sent.map(({ id }) => id)).toEqual(['refused', 'new1']);
+  });
+
+  test('a command the server never ran is never dropped, however old its root', async () => {
+    const { keep, kept, sent, start } = await bench();
+    kept.clear();
+    await keep('root', 1, 31, 'ios-39', 'E_CLIENT_TOO_OLD');
+    for (let n = 0; n < 3; n += 1) await keep(`held${n}`, 2 + n, 5, 'ios-39', 'E_CLIENT_TOO_OLD');
+    // The same build keeps them all.
+    expect(await start('ios-39')).toBe(0);
+    expect(kept.size).toBe(4);
+    expect(await start('ios-41')).toBe(4);
+    expect(sent.map(({ id }) => id)).toEqual(['root', 'held0', 'held1', 'held2']);
+    expect(kept.size).toBe(0);
   });
 
   test('a dependent command alone does not go in circles', async () => {

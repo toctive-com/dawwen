@@ -4,6 +4,7 @@ import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
 import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
 import { createLogger } from '@dawwen/observability';
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -39,7 +40,7 @@ beforeAll(async () => {
   postgres = await startPostgres();
   rules = await loadSecurityRules();
 }, 120_000);
-afterAll(() => postgres.stop());
+afterAll(() => postgres.stop(), CONTAINER_STOP_MS);
 
 let owner: NodePgDatabase;
 let app: Database;

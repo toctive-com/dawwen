@@ -16,7 +16,7 @@ import {
   InMemoryMetricExporter,
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
-import { findPrivateTexts, PRIVATE_TEXTS } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, findPrivateTexts, PRIVATE_TEXTS } from '@dawwen/testing';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace';
 import { startPostgres, type TestDatabase, type TestPostgres } from '@dawwen/testing/postgres';
 import { PgBoss } from 'pg-boss';
@@ -34,7 +34,7 @@ let postgres: TestPostgres;
 beforeAll(async () => {
   postgres = await startPostgres();
 }, 120_000);
-afterAll(() => postgres.stop());
+afterAll(() => postgres.stop(), CONTAINER_STOP_MS);
 
 const createWorker = ({ appUrl, opsUrl }: TestDatabase) =>
   NestFactory.createApplicationContext(

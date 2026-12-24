@@ -34,6 +34,8 @@ export const LANGUAGES = {
     syncTitle: 'المزامنة',
     syncNow: 'مزامنة الآن',
     updateRequired: 'المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.',
+    oneWaitingForUpdate: 'تعديل واحد مستني تحديث',
+    oneWaitingNotice: 'تعديل واحد مستني تحديث التطبيق، ومحفوظ على الجهاز.',
     safariStorage: 'سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام',
   },
   en: {
@@ -69,6 +71,8 @@ export const LANGUAGES = {
     syncNow: 'Sync now',
     updateRequired:
       'Update the app to keep syncing. Your recordings and edits are kept on this device.',
+    oneWaitingForUpdate: '1 change waiting for an update',
+    oneWaitingNotice: '1 change is waiting for an app update. It is kept on this device.',
     safariStorage: 'Safari deletes a site’s data after 7 days without a visit',
   },
 } as const;

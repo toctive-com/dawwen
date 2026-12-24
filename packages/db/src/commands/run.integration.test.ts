@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type AnyCommand, defineCommand, updateSettings } from '@dawwen/core';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -65,7 +65,7 @@ afterAll(async () => {
   await db.close();
   await owner.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 const run = (tx: Transaction, command: AnyCommand, args: unknown, scope = session) =>
   runCommand(tx, command, args, { session: scope, origin, now, newId });

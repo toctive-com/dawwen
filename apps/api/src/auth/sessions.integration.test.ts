@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { schema } from '@dawwen/db';
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { type DeviceInput, SessionService, type SessionTokens } from './sessions.js';
@@ -10,7 +11,7 @@ let stack: AuthStack;
 beforeAll(async () => {
   stack = await startAuthStack();
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const phone: DeviceInput = {
   platform: 'ios',

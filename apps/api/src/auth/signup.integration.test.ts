@@ -2,6 +2,7 @@
 // The sign-up gate and the owner's bootstrap (F0.4 "Sign-up gate", T0.4-07), on real Postgres as `dawwen_auth`.
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { schema } from '@dawwen/db';
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -21,7 +22,7 @@ beforeAll(async () => {
   open = await stack.appWith({ signupMode: 'open' });
   invite = await stack.appWith({ signupMode: 'invite' });
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const device = { platform: 'android', form_factor: 'phone', locale: 'ar' } as const;
 const newIp = () => `203.0.113.${(addresses += 1) % 250}`;

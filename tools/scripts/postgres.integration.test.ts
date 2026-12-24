@@ -93,9 +93,11 @@ async function start(config: string, env: Record<string, string>): Promise<void>
 beforeAll(() => {
   execFileSync('docker', ['build', `--tag=${IMAGE}`, POSTGRES_IMAGE_DIR], { stdio: 'inherit' });
 }, 600_000);
+// Removing the container can take longer than vitest's default 10 s on a busy CI runner; the reason and the value are
+// CONTAINER_STOP_MS of @dawwen/testing, which this root package does not depend on.
 afterAll(() => {
   docker('rm', '--force', NAME);
-});
+}, 60_000);
 
 // Each test runs a few `docker exec`; on a busy computer that takes longer than the default 5 s.
 describe('with the settings of production', { timeout: 30_000 }, () => {

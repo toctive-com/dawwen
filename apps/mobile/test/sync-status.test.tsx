@@ -23,6 +23,7 @@ const SYNCED: SyncState = {
   pending: 0,
   kept: 0,
   updateRequired: false,
+  heldForUpdate: false,
   uploadFailed: false,
   downloadFailed: false,
 };
@@ -89,7 +90,7 @@ test('[T0.5-10] before the first sync the details say so', async () => {
   expect(screen.getByTestId('sync-detail-last')).toHaveTextContent(/Not yet/);
 });
 
-test('[F0.5-AC12] a refused build shows the banner, counts the queue as waiting for an update, and the app keeps working', async () => {
+test('[F0.5-AC12] a refused build shows the banner, counts what it kept as waiting for an update, and the app keeps working', async () => {
   await openApp();
   await show({ pending: 2 });
   await show({ pending: 2, updateRequired: true });
@@ -97,10 +98,19 @@ test('[F0.5-AC12] a refused build shows the banner, counts the queue as waiting 
     'Update the app to keep syncing. Your recordings and edits are kept on this device.',
   );
   expect(indicator()).toHaveAccessibleName('Sync problem');
-  // The notice, once.
+  // Not refused yet, so not kept: no notice.
+  expect(screen.queryByTestId('toast')).toBeNull();
+  // The 426 of the upload moves the queue to the kept commands, and the notice comes, once.
+  await show({ pending: 0, kept: 2, updateRequired: true });
   expect(screen.getByTestId('toast')).toHaveTextContent(/2 changes are waiting for an app update/);
-  await show({ pending: 3, updateRequired: true });
+  await show({ pending: 0, kept: 3, updateRequired: true });
   expect(screen.getByTestId('toast')).toHaveTextContent(/2 changes are waiting/);
+  await fireEvent.press(screen.getByRole('button', { name: 'Details' }));
+  expect(screen.getByTestId('sync-detail-pending')).toHaveTextContent(/0/);
+  expect(screen.getByTestId('sync-waiting-for-update')).toHaveTextContent(
+    /3 changes waiting for an update/,
+  );
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
 
   // The screen below still works.
   await fireEvent.press(screen.getByTestId('sign-out'));

@@ -50,8 +50,8 @@ describe('waitingForUpdate', () => {
     expect(waitingForUpdate(state({ kept: 2, pending: 4 }))).toBe(2);
   });
 
-  test('[F0.5-AC12] counts the whole queue too while the server refuses this build', () => {
-    expect(waitingForUpdate(state({ kept: 2, pending: 4, updateRequired: true }))).toBe(6);
+  test('[F0.5-AC12] not the queue while the server refuses this build: a 426 moves it to the kept ones', () => {
+    expect(waitingForUpdate(state({ kept: 2, pending: 4, updateRequired: true }))).toBe(2);
   });
 });
 
@@ -60,15 +60,27 @@ describe('isRejectedNoticeDue', () => {
     expect(isRejectedNoticeDue(state({ kept: 1 }), state({ kept: 2 }))).toBe(true);
   });
 
-  test('[F0.5-AC12] when commands begin to wait for an update', () => {
-    const refused = state({ updateRequired: true, pending: 1 });
+  test('[F0.5-AC12] when a refused build moves its commands to the kept ones', () => {
+    const refused = state({ updateRequired: true, kept: 1 });
     expect(isRejectedNoticeDue(state({ pending: 1 }), refused)).toBe(true);
-    expect(isRejectedNoticeDue(state({ updateRequired: true }), refused)).toBe(true);
+    // The 426 is reported before the queue has moved.
+    expect(isRejectedNoticeDue(state({ updateRequired: true, pending: 1 }), refused)).toBe(true);
   });
 
-  test('once: not for every further command while the build is refused', () => {
-    const refused = state({ updateRequired: true, pending: 1 });
-    expect(isRejectedNoticeDue(refused, { ...refused, pending: 2 })).toBe(false);
+  test('not while the build is refused and its queue waits, or before anything was kept', () => {
+    expect(
+      isRejectedNoticeDue(state({ pending: 1 }), state({ pending: 1, updateRequired: true })),
+    ).toBe(false);
+    const refused = state({ updateRequired: true, kept: 1 });
+    expect(isRejectedNoticeDue(refused, { ...refused, kept: 2 })).toBe(false);
+  });
+
+  test('[F0.5-AC12] once while changes are held for an update, also before the server says the build is refused', () => {
+    const held = state({ kept: 1, heldForUpdate: true });
+    expect(isRejectedNoticeDue(state({ pending: 1 }), held)).toBe(true);
+    expect(isRejectedNoticeDue(held, { ...held, kept: 2 })).toBe(false);
+    // A refusal of the server on its own is told each time.
+    expect(isRejectedNoticeDue(state({ kept: 1 }), state({ kept: 2 }))).toBe(true);
   });
 
   test('not for what was kept before this start', () => {

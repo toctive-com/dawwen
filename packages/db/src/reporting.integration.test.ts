@@ -2,6 +2,7 @@
 // The role of dashboards (T0.8-15, 02-architecture §9.2, 06-quality §8.1): `dawwen_reporting` reads the views of the
 // schema `reporting`, across tenants, and is refused every table.
 import { randomUUID } from 'node:crypto';
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { PgBoss } from 'pg-boss';
@@ -78,7 +79,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([owner?.end(), reporting?.end()]);
   await postgres?.stop();
-});
+}, CONTAINER_STOP_MS);
 
 describe('dawwen_reporting', () => {
   test('is refused every table and view outside the schema reporting', async () => {

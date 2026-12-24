@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -36,7 +36,7 @@ afterAll(async () => {
   await db.close();
   await owner.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 const add = (id: number, { tenantId }: typeof A, value: string, keys = old) =>
   db.withTenant({ tenantId }, (tx) =>

@@ -14,7 +14,7 @@ import {
   UPLOAD_BATCH_MAX,
 } from '@dawwen/core';
 import { schema, serverOwnedColumns } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
@@ -95,7 +95,7 @@ beforeAll(async () => {
     'web-3',
   );
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 /**
  * Sends the attacker's commands in batches and checks what every attack must leave: the victim's tenant as it was, and
