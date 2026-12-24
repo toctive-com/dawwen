@@ -189,6 +189,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sync/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A token for the PowerSync stream (02-architecture §3.3, §4.2)
+         * @description Valid 10 minutes, only for PowerSync (`aud=powersync`): every API route refuses it. Ask again before it expires.
+         */
+        get: operations["getSyncToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sync/upload": {
         parameters: {
             query?: never;
@@ -327,6 +347,15 @@ export interface components {
              */
             expires_at: string;
             level: 1 | 2;
+        };
+        SyncToken_Output: {
+            /**
+             * Format: date-time
+             * @description When PowerSync stops accepting it
+             */
+            expires_at: string;
+            /** @description A JWT for PowerSync alone (`aud=powersync`) */
+            token: string;
         };
         Upload: {
             commands: {
@@ -661,6 +690,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpProof_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSyncToken: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The build that asks, such as `ios-42` */
+                "X-Dawwen-Build": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncToken_Output"];
                 };
             };
             /** @description Refused or failed */

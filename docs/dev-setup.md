@@ -210,6 +210,4 @@ The whole stack, with the images of a commit, is described in [the server stack]
 
 - People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
 - The object store runs but has no layout, bucket or key yet (T0.6-05).
-- The API serves the keys for PowerSync, but not yet the token that devices sync with (`GET /v1/sync/token`, T0.5-06 and
-  T0.5-07), so devices cannot sync.
 - The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync.

@@ -60,7 +60,7 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
-| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done. The gate on the sync token waits for `GET /v1/sync/token`; keeping and replaying on the device for T0.5-07; the banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
+| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Keeping and replaying on the device for T0.5-07; the banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
 
 The conflict matrix of all rules with two simulated devices is T0.5-09.
 
@@ -77,7 +77,8 @@ The conflict matrix of all rules with two simulated devices is T0.5-09.
 - `onlyOnServer`: columns that never leave the server. `rows`: only rows with these values.
 
 Stream filters use only the row's own columns and the claims of the token: no joins and no `now()`. The token comes
-from `GET /v1/sync/token` with `aud=powersync` (02 §3.3, §4.2); PowerSync refuses the API's own tokens. How PowerSync
+from `GET /v1/sync/token` with `aud=powersync` (02 §3.3, §4.2, [the API guide](api.md#sync-token)); PowerSync refuses
+the API's own tokens. How PowerSync
 runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
 
 ## Add a synced table
@@ -139,8 +140,6 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 - **The device side (T0.5-07):** the connector that fetches the token and uploads, `useQuery`, `db.write(command)`,
   `status$`, the `Repo` on PowerSync's SQLite, rewriting ids after `id_remap`, rolling back the local effect of a refused
   command, and keeping and replaying refused commands. Today `@dawwen/sync/client` has only the table definitions.
-- **`GET /v1/sync/token`** with `aud=powersync` and the build gate: until it exists, no device can open a stream. The
-  key side works: the API serves its keys at `/.well-known/jwks.json` and PowerSync reads them.
 - **The status indicator and the "update required" banner** (T0.5-10), the conflict matrix (T0.5-09) and the sync
   counters (T0.5-14).
 - `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
