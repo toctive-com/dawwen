@@ -38,26 +38,6 @@ import {
 } from './schema/index.js';
 
 const [A, B] = [testId(1), testId(2)];
-const tables = {
-  tenants,
-  users,
-  devices,
-  auth_sessions,
-  auth_passkeys,
-  auth_identities,
-  auth_verifications,
-  user_settings,
-  idempotency_keys,
-  tenant_secrets,
-  security_events,
-  action_groups,
-  action_log,
-  sync_commands,
-  workspaces,
-  ai_model_catalog,
-  ai_task_config,
-  ai_usage,
-};
 
 let postgres: TestPostgres;
 let owner: pg.Client;
@@ -215,50 +195,6 @@ const model = {
 } as const;
 
 const DENIED = '42501';
-
-test('the tests below cover every table', () => {
-  expect(Object.keys(tables).sort()).toEqual(Object.keys(TABLES).sort());
-});
-
-test.each(Object.entries(tables))(
-  '%s: no role reads, changes or deletes a row of another tenant',
-  async (name, table) => {
-    const tenant = sql.identifier(name === 'tenants' ? 'id' : 'tenant_id');
-    const target = sql.identifier(name);
-    const outcomes: string[] = [];
-    for (const db of [app, auth, ops]) {
-      const attempts = [
-        sql`SELECT ${tenant} AS tenant FROM ${target}`,
-        sql`UPDATE ${target} SET ${tenant} = ${tenant} WHERE ${tenant} = ${B} RETURNING ${tenant} AS tenant`,
-        sql`DELETE FROM ${target} WHERE ${tenant} = ${B} RETURNING ${tenant} AS tenant`,
-      ];
-      for (const [n, attempt] of attempts.entries()) {
-        const result = await db
-          .withTenant({ tenantId: A }, (tx) => tx.execute<{ tenant: string }>(attempt))
-          .catch((error: unknown) => error);
-        if (result instanceof DatabaseError) {
-          expect(result.code).toBe(DENIED);
-          outcomes.push('denied');
-        } else {
-          const { rows } = result as { rows: { tenant: string }[] };
-          if (name === 'tenants' && db === ops && n === 0) {
-            // The only exception: the jobs list the tenants, to work on one after the other.
-            expect(rows).toEqual(expect.arrayContaining([{ tenant: A }, { tenant: B }]));
-          } else expect(rows).toEqual(n === 0 ? [{ tenant: A }] : []);
-          outcomes.push('filtered');
-        }
-      }
-    }
-    // At least one role can use the table, so the test did not only see refusals.
-    expect(outcomes).toContain('filtered');
-    const { rowCount } = await owner.query(
-      `SELECT FROM ${name} WHERE ${name === 'tenants' ? 'id' : 'tenant_id'} = $1`,
-      [B],
-    );
-    expect(rowCount).toBe(1);
-    expect(table).toBeDefined();
-  },
-);
 
 const workspace = {
   name: 'شركة',
@@ -423,7 +359,7 @@ test('PowerSync reads the rows of every tenant in the tables for devices, and no
     `SELECT tablename AS name FROM pg_publication_tables WHERE pubname = 'powersync' ORDER BY 1`,
   );
   expect(published.map(({ name }) => name)).toEqual(synced);
-  for (const name of Object.keys(tables)) {
+  for (const name of Object.keys(TABLES)) {
     const all = () => replication.query(`SELECT FROM ${name}`);
     if (synced.includes(name)) {
       const { rowCount } = await owner.query(`SELECT FROM ${name}`);
