@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { SANDBOX_UID, SPOOL_GID, SPOOL_UID } from '@dawwen/core';
 import { COMPOSE_DIR, RESOURCES, renderResource } from './coolify.ts';
 import { SECRET_VARIABLES } from './compose-env.ts';
 
@@ -41,6 +42,24 @@ const EGRESS_PROXY = 'egress-proxy';
 const PROXY_URL = `http://${EGRESS_PROXY}:3128`;
 /** Services that open files from outside and must have no network and no secrets (02 §8.1.2 item 2). */
 const SANDBOXES = ['sandbox', 'sandbox-long'];
+/** All a sandbox may be told (apps/sandbox/src/env.ts); none of it is a secret. */
+const SANDBOX_SETTINGS = [
+  'SANDBOX_LANE',
+  'SPOOL_DIR',
+  'WORK_DIR',
+  'POLL_MS',
+  'FFMPEG_PATH',
+  'FFPROBE_PATH',
+];
+/** The one mount of a sandbox: the spool of its lane. */
+const SANDBOX_SPOOL = '/spool';
+/**
+ * The users of the spool (docs/sandbox.md): the worker owns `in/`, each sandbox runs as its own user in the worker's
+ * group, and no other service shares that user, so the sandbox's `kill(-1)` and its writes reach only itself.
+ */
+const WORKER = 'worker';
+const WORKER_USER = `${SPOOL_UID}:${SPOOL_GID}`;
+const SANDBOX_USER = `${SANDBOX_UID}:${SPOOL_GID}`;
 /** Connections kept apart from the pools: 3 for the superuser, 3 for an operator, 3 of margin (02 §8.1.1). */
 const RESERVED_CONNECTIONS = 9;
 /**
@@ -85,7 +104,10 @@ interface Service {
   ipc?: string;
   userns_mode?: string;
   ports?: unknown[];
-  volumes?: (string | { source?: string })[];
+  volumes?: (string | { source?: string; target?: string })[];
+  env_file?: unknown;
+  secrets?: unknown[];
+  cpus?: number | string;
   networks?: string[] | Record<string, unknown>;
   environment?: Record<string, string | number | null> | string[];
   depends_on?: string[] | Record<string, { condition?: string }>;
@@ -288,6 +310,22 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
       );
     }
 
+    // The users of the spool.
+    const user = service.user === undefined ? undefined : String(service.user);
+    if (SANDBOXES.includes(name)) {
+      if (user !== SANDBOX_USER)
+        problems.push(
+          `${name}: runs as ${user ?? 'the user of the image'}; a sandbox runs as ${SANDBOX_USER}, its own user in the group of the spool`,
+        );
+    } else if (user?.split(':')[0] === String(SANDBOX_UID)) {
+      problems.push(`${name}: runs as ${SANDBOX_UID}, the user of the sandboxes; only they may`);
+    }
+    if (name === WORKER && user !== WORKER_USER) {
+      problems.push(
+        `${name}: runs as ${user ?? 'the user of the image'}; the worker runs as ${WORKER_USER}, the owner of in/ of the spool`,
+      );
+    }
+
     // Egress (02 §8.1.2 item 7).
     const networks = networksOf(service);
     if (SANDBOXES.includes(name)) {
@@ -299,6 +337,24 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
       );
       if (secrets.length > 0)
         problems.push(`${name}: gets secrets (${secrets.join(', ')}); a sandbox gets none`);
+      const others = Object.keys(environmentOf(service)).filter(
+        (key) => !SANDBOX_SETTINGS.includes(key) && !secrets.includes(key),
+      );
+      if (others.length > 0 || service.env_file !== undefined || service.secrets !== undefined) {
+        problems.push(
+          `${name}: gets ${[...others, ...(service.env_file === undefined ? [] : ['an env_file']), ...(service.secrets === undefined ? [] : ['secrets'])].join(', ')}; a sandbox gets only ${SANDBOX_SETTINGS.join(', ')}`,
+        );
+      }
+      const mounts = (service.volumes ?? []).map((volume) =>
+        typeof volume === 'string' ? volume.split(':')[1] : volume.target,
+      );
+      if (mounts.some((target) => target !== SANDBOX_SPOOL) || mounts.length > 1) {
+        problems.push(
+          `${name}: mounts ${mounts.join(', ')}; a sandbox mounts only the spool of its lane at ${SANDBOX_SPOOL}`,
+        );
+      }
+      if (!(Number(service.cpus) > 0))
+        problems.push(`${name}: has no CPU quota (\`cpus\`); a sandbox needs one`);
     } else if (service.network_mode !== undefined && service.network_mode !== 'none') {
       // Another container's network stack, or a network named outside `networks:`: the lint cannot see where it leads.
       problems.push(

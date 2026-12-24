@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# sandbox runs as the worker's user, so it could change the jobs in in/.
+services:
+  sandbox:
+    user: '65532:65532'

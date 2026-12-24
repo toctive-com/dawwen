@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# sandbox mounts more than its spool.
+services:
+  sandbox:
+    volumes:
+      - /srv/dawwen/prod/media-spool/short:/spool
+      - /srv/dawwen/prod/objects/data:/data

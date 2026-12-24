@@ -29,6 +29,21 @@ RUN for app in api worker sandbox; do \
   done \
   && for app in api worker sandbox; do cp LICENSE "/out/$app/"; done
 
+# The spool directories with the owners and modes of production (docs/sandbox.md, docs/infra.md): the lane's directory
+# and `in/` belong to the worker (65532) and are only readable by the group; `out/` belongs to the sandbox (65533), with
+# the group 65532 and setgid, so the worker reads and deletes what the sandbox writes. COPY --from keeps owners and
+# modes, and Docker copies them into an empty volume mounted there, so the dev volumes start right whichever of `worker`
+# and `sandbox` mounts them first (compose.dev.yml). In production the host's directories are mounted over them. The
+# numbers are SPOOL_UID, SPOOL_GID and SANDBOX_UID of packages/core/src/media/spool.ts; `pnpm images` checks them.
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS spool
+RUN for lane in /dirs/worker/spool/short /dirs/worker/spool/long /dirs/sandbox/spool; do \
+    mkdir -p "$lane/in" "$lane/out" \
+    && chown 65532:65532 "$lane" "$lane/in" && chmod 0750 "$lane" "$lane/in" \
+    && chown 65533:65532 "$lane/out" && chmod 2770 "$lane/out" || exit 1; \
+  done \
+  && chown 65532:65532 /dirs/worker/spool && chmod 0750 /dirs/worker/spool \
+  && mkdir /dirs/sandbox/work && chown 65533:65532 /dirs/sandbox/work && chmod 0700 /dirs/sandbox/work
+
 FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS node
 LABEL org.opencontainers.image.source=https://github.com/toctive-com/dawwen org.opencontainers.image.licenses=AGPL-3.0-only
 ENV NODE_ENV=production
@@ -43,22 +58,33 @@ CMD ["dist/main.js"]
 
 # No ffmpeg, image decoder or MIME parser: files from outside are opened only in `sandbox`.
 FROM node AS worker
+COPY --from=spool /dirs/worker /
 COPY --from=build /out/worker ./
 CMD ["dist/main.js"]
 
-# The only image that opens files from outside. It runs without a network and without secrets.
-FROM node:26-trixie-slim@sha256:93330489917cc57bb5e8a42bed374e39b892d93bb7b8389b61e2a139f434016c AS sandbox
-# Debian's ffmpeg is built with GPL parts (docs/images.md).
-LABEL org.opencontainers.image.source=https://github.com/toctive-com/dawwen \
-  org.opencontainers.image.licenses="AGPL-3.0-only AND GPL-2.0-or-later"
-ENV NODE_ENV=production
-RUN apt-get update \
-  && apt-get install --yes --no-install-recommends ffmpeg \
-  && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules /opt/yarn-*
-WORKDIR /app
+# ffmpeg and ffprobe for `sandbox`: built from source, static, LGPL, with the file protocol only and the allowed
+# containers and codecs only (infra/sandbox/build-ffmpeg.sh, docs/sandbox.md).
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS ffmpeg
+ARG OPUS_VERSION=1.6.1 FFMPEG_VERSION=9.1
+RUN apk add --no-cache build-base nasm pkgconf
+ADD --checksum=sha256:6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1 \
+  https://downloads.xiph.org/releases/opus/opus-${OPUS_VERSION}.tar.gz /src/
+ADD --checksum=sha256:1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 \
+  https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz /src/
+COPY infra/sandbox/build-ffmpeg.sh /usr/local/bin/
+RUN OPUS_VERSION="$OPUS_VERSION" FFMPEG_VERSION="$FFMPEG_VERSION" build-ffmpeg.sh
+
+# The only image that opens files from outside. It runs without a network and without secrets, so it has no shell and
+# no package manager either: Node, the code, and the two programs above.
+FROM node AS sandbox
+# Our code is AGPL; ffmpeg as built here is LGPL, and Opus BSD (docs/images.md).
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only AND LGPL-2.1-or-later AND BSD-3-Clause"
+COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
+COPY --from=ffmpeg /opt/licenses /usr/share/licenses
+COPY --from=spool /dirs/sandbox /
 COPY --from=build /out/sandbox ./
-USER node
-CMD ["node", "dist/index.js"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s CMD ["/nodejs/bin/node", "dist/health.js"]
+CMD ["dist/index.js"]
 
 FROM golang:1.27-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS caddy
 WORKDIR /src

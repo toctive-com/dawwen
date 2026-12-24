@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker runs as the user of the sandboxes, whose kill(-1) would then reach it.
+services:
+  worker:
+    user: '65533:65532'

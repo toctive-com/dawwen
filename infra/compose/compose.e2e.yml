@@ -46,6 +46,8 @@ services:
       retries: 30
       start_period: 0s
 
+  # The spool of both lanes in Docker volumes instead of the host's directories. The image gives their directories the
+  # owners and modes of production (docs/sandbox.md), and a new volume copies them.
   worker:
     image: dawwen-worker:e2e
     build:
@@ -54,6 +56,22 @@ services:
     environment:
       ENVIRONMENT: development
       AI_FAKE: '1'
+    volumes:
+      - media-spool-short:/spool/short
+      - media-spool-long:/spool/long
+
+  sandbox:
+    image: dawwen-sandbox:e2e
+    build:
+      <<: *build
+      target: sandbox
+    volumes:
+      - media-spool-short:/spool
+
+  sandbox-long:
+    image: dawwen-sandbox:e2e
+    volumes:
+      - media-spool-long:/spool
 
   web:
     image: dawwen-web:e2e
@@ -132,3 +150,5 @@ volumes:
   postgres-spool:
   objectstore-meta:
   objectstore-data:
+  media-spool-short:
+  media-spool-long:

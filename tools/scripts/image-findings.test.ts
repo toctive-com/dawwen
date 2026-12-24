@@ -2,7 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { decodersIn, findingsOf, missingIn, waiversSchema } from './image-findings.js';
+import {
+  decoderFilesIn,
+  decodersIn,
+  findingsOf,
+  missingIn,
+  waiversSchema,
+} from './image-findings.js';
 
 const match = (id: string, severity: string, state: string) => ({
   vulnerability: { id, severity, fix: { state, versions: state === 'fixed' ? ['2.0'] : [] } },
@@ -65,4 +71,24 @@ test('an incomplete list of packages is noticed', () => {
   const artifacts = ['libc6', '@nestjs/core', 'zod'].map((name) => ({ name }));
   expect(missingIn('api', { artifacts })).toEqual([]);
   expect(missingIn('new', { artifacts })).not.toEqual([]);
+});
+
+test('[F0.7-AC19] decoders are found by their files too, also those no package names', () => {
+  const decoders = [
+    'usr/local/bin/ffmpeg',
+    'usr/local/bin/ffprobe',
+    'usr/lib/x86_64-linux-gnu/libavcodec.so.61',
+    'usr/lib/x86_64-linux-gnu/libvips.so.42.17.1',
+    'app/node_modules/.pnpm/sharp@0.35.6/node_modules/sharp/lib/index.js',
+    'app/node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so.8.18.8',
+    'app/node_modules/.pnpm/postal-mime@4.2.1/node_modules/postal-mime/dist/esm/index.js',
+  ];
+  const others = [
+    'nodejs/bin/node',
+    'usr/share/doc/ffmpeg-docs/README',
+    'app/node_modules/pg-boss/package.json',
+    'usr/lib/x86_64-linux-gnu/libgdbm.so.6',
+    'app/dist/sandbox/spool-client.js',
+  ];
+  expect(decoderFilesIn([...decoders, ...others])).toEqual(decoders);
 });

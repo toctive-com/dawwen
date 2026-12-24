@@ -89,6 +89,19 @@ const DECODERS = [
   /^(postal-mime|mailparser|mailsplit|libmime|mimetext)$/,
 ];
 
+/**
+ * The same programs found by their files, for what no package list names: our own static ffmpeg, the libraries of an npm
+ * package, a binary copied in by hand.
+ */
+const DECODER_FILES = [
+  /(^|\/)(ffmpeg|ffprobe|avconv|gst-launch-[^/]*)$/,
+  /(^|\/)lib(avcodec|avformat|avfilter|swresample|vips|heif|magick|jpeg|png16|webp|tiff|gif)[^/]*\.(so|a)(\.[\d.]+)?$/,
+  /(^|\/)node_modules\/(sharp|@img|jimp|canvas|postal-mime|mailparser|mailsplit|libmime)\//,
+];
+
+export const decoderFilesIn = (files: readonly string[]): string[] =>
+  files.filter((file) => DECODER_FILES.some((pattern) => pattern.test(file)));
+
 export const decodersIn = (sbom: z.infer<typeof sbomSchema>): string[] => [
   ...new Set(
     sbom.artifacts
@@ -101,7 +114,7 @@ export const decodersIn = (sbom: z.infer<typeof sbomSchema>): string[] => [
 const EXPECTED: Record<string, string[]> = {
   api: ['libc6', '@nestjs/core', 'zod'],
   worker: ['libc6', '@nestjs/core', 'pg-boss'],
-  sandbox: ['libc6', 'ffmpeg', 'zod'],
+  sandbox: ['libc6', 'sharp', 'zod'],
   web: ['stdlib', 'github.com/caddyserver/caddy/v2', 'golang.org/x/net'],
   postgres: ['libc6', 'postgresql-17', 'pgbackrest'],
 };

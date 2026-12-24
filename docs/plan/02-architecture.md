@@ -1788,11 +1788,11 @@ weight in Compose. Numbers are starting points, re-measured by SPIKE-06, SPIKE-1
 | `whatsapp-bridge` (profile `bridge`) | 256 MB | 256 | Off by default. |
 | **Prod resource total** | **≈ 8.2 GB** (≈ 7.7 GB before `powersync-compact`, ≈ 7.2 GB before the second sandbox lane) | | |
 | GlitchTip resource | ≈ 1.0 GB (verify) | 256 | Separate resource, D-022. |
-| Staging resource (D-023) | **1.5 GB hard cap** total (`cpus: 1.0`, `blkio` weight 100) | 256 | Smaller limits per service; runs only while needed (below). |
+| Staging resource (D-023) | **1.75 GB hard cap** total (1.5 GB before the sandboxes) (`cpus: 1.0`, `blkio` weight 100) | 256 | Smaller limits per service; runs only while needed (below). |
 | Coolify itself (proxy, Coolify app, its DB/Redis) | measured by SPIKE-15 (≈ 1 GB, verify) | — | Not ours to limit; counted for headroom. |
 | OS + page cache | ≥ 0.8 GB | — | |
 
-**Host requirement:** free RAM on the Coolify host ≥ prod + GlitchTip + staging + Coolify + OS ≈ **12.5 GB** (12 GB before `powersync-compact`, whose 512 MB are used only at night) (≈ 6 vCPU
+**Host requirement:** free RAM on the Coolify host ≥ prod + GlitchTip + staging + Coolify + OS ≈ **12.75 GB** (12 GB before `powersync-compact`, whose 512 MB are used only at night, and the 0.25 GB staging gained for the sandboxes) (≈ 6 vCPU
 and ≥ 200 GB disk for audio, backups spool and images), on top of any other workloads already there. SPIKE-15
 inventories the host (CPU, RAM, disk, other workloads, Coolify version, proxy, volume-encryption options). If the
 headroom is short, staging runs **on demand only** (stopped by default; CI starts it through the Coolify API for a
@@ -1891,7 +1891,10 @@ its environment. (The JWT signing key is held by `api` only, never by the `worke
    verify against the formats real clients and WhatsApp send) else reject; no user-supplied filters or options;
    fixed output (`-map 0:a:0 -vn -sn -dn -ac 1 -ar 16000`, Opus); caps: input ≤ 2 GB (§3.5), probed duration ≤ 4 h,
    output size cap (`-fs`), wall time ≤ max(60 s, 0.5 × media duration) per chunk under `timeout --kill-after=5` (a long-lane window is 10 minutes, so ≤ 300 s),
-   `-threads 2`, `ulimit -t`.
+   `-threads 2`, `ulimit -t`. **T0.6-18 result:** the image builds ffmpeg itself (static, LGPL-2.1-or-later, no GPL
+   parts) with the `file` protocol, the allowed demuxers and audio decoders only, so `http`, `concat`, `subfile` and
+   playlists cannot be opened at all and the whitelist is `file` alone; `ulimit -t` is ffmpeg's own `-timelimit`
+   (`RLIMIT_CPU`), and `timeout --kill-after=5` a kill of the process group by the sandbox (`docs/sandbox.md`).
 4. **Images.** Decode and **re-encode every image** (libvips/sharp, verify) to JPEG/WebP with metadata stripped,
    `limitInputPixels` ≤ 40 MP, input ≤ 25 MB, first frame only. Only the re-encoded derivative is ever rendered inline;
    originals are never served inline. SVG, HTML, PDF and any other non-raster type are never decoded or rendered:
@@ -2152,7 +2155,7 @@ deletion and export. Presigned URLs are scoped to a single key, ≤ 15 min; GET 
 | Env | Where | Data | Notes |
 |---|---|---|---|
 | `dev` | Developer machine: `docker compose -f compose.yml -f compose.dev.yml up` (postgres, powersync, objectstore, otel) + `pnpm dev` for api/worker/mobile | Seed data, fake STT/LLM providers by default (`AI_FAKE=1`), real OpenRouter key optional | Expo dev client; Tauri dev pointing at Metro web. |
-| `staging` | **Separate Coolify project `dawwen-staging` on the same host** (D-023), same Compose file, its own Postgres, object-store bucket, B2 buckets, secrets, GlitchTip projects and hostnames (§8.1, `staging.dawwen.medisync-solutions.com`), under the 1.5 GB / 1 CPU hard cap (§8.1.1). Stood up in **M0** together with prod (`T0.6-09`, M0): with D-013's all-platform M0 there is a store/desktop release path from the start and it needs a rehearsal target. Runs always-on if §8.1.1 headroom allows, otherwise on demand (CI starts/stops it via the Coolify API). Used for deploy rehearsal, smoke tests, manual pre-release checks with real external services (Google Calendar sandbox account F4.6, WhatsApp test number F9.2/F9.6), a low-rate latency probe while running, and demos. **Never used for E2E, load or chaos**, which run on the ephemeral CI stack (D-023, 06-quality §2.7). | Synthetic + anonymized eval data only, never prod copies | EAS `preview` channel, Tauri pre-release channel. |
+| `staging` | **Separate Coolify project `dawwen-staging` on the same host** (D-023), same Compose file, its own Postgres, object-store bucket, B2 buckets, secrets, GlitchTip projects and hostnames (§8.1, `staging.dawwen.medisync-solutions.com`), under the 1.75 GB / 1 CPU hard cap (§8.1.1). Stood up in **M0** together with prod (`T0.6-09`, M0): with D-013's all-platform M0 there is a store/desktop release path from the start and it needs a rehearsal target. Runs always-on if §8.1.1 headroom allows, otherwise on demand (CI starts/stops it via the Coolify API). Used for deploy rehearsal, smoke tests, manual pre-release checks with real external services (Google Calendar sandbox account F4.6, WhatsApp test number F9.2/F9.6), a low-rate latency probe while running, and demos. **Never used for E2E, load or chaos**, which run on the ephemeral CI stack (D-023, 06-quality §2.7). | Synthetic + anonymized eval data only, never prod copies | EAS `preview` channel, Tauri pre-release channel. |
 | `prod` | Coolify project `dawwen-prod` on the owner's Coolify server (D-009) | Real | EAS `production` channel; desktop builds unsigned for now (D-016), Tauri updater manifests still signed with the Tauri updater key (§9.7). |
 
 Mobile app variants: bundle ids `com.toctive.dawwen` / `.preview` / `.dev` so all three can be installed side by side.

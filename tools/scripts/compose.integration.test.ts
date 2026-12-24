@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
+import { SANDBOX_UID, SPOOL_GID, SPOOL_UID } from '@dawwen/core';
 import { composeEnvSchema, SECRET_VARIABLES } from './compose-env.ts';
 import { parse } from 'yaml';
 import { COMPOSE_DIR, generatedEnv, renderResource } from './coolify.ts';
@@ -28,6 +29,12 @@ interface Service {
   cpus?: number;
   oom_score_adj?: number;
   networks?: Record<string, unknown>;
+  network_mode?: string;
+  volumes?: { type: string; source: string; target: string }[];
+  read_only?: boolean;
+  pids_limit?: number;
+  tmpfs?: string[];
+  user?: string;
 }
 
 interface Config {
@@ -86,6 +93,7 @@ function config(files: string[], extra: Record<string, string> = {}): Config {
 
 const MB = 1024 * 1024;
 const PROXY_VARIABLES = ['NODE_USE_ENV_PROXY', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'];
+const SANDBOXES = ['sandbox', 'sandbox-long'];
 const prod = config(FILES.prod);
 const staging = config(FILES.staging);
 const dev = config(FILES.dev);
@@ -104,6 +112,8 @@ test('the production, staging and development files are valid Compose', () => {
       'postgres',
       'powersync',
       'powersync-compact',
+      'sandbox',
+      'sandbox-long',
       'web',
       'whatsapp-bridge',
       'worker',
@@ -227,10 +237,50 @@ describe.each([
 
   test('every service is on the internal network only, and egress-proxy also on the one with a route out', () => {
     for (const [name, s] of Object.entries(services)) {
+      if (SANDBOXES.includes(name)) continue;
       expect(Object.keys(s.networks ?? {}), name).toEqual(
         name === 'egress-proxy' ? ['backend', 'egress'] : ['backend'],
       );
     }
+  });
+
+  test('[F0.6-AC10] the sandboxes have no network, no secret and only the spool of their lane', () => {
+    for (const lane of ['short', 'long'] as const) {
+      const sandbox = services[lane === 'short' ? 'sandbox' : 'sandbox-long'];
+      expect(sandbox?.network_mode, lane).toBe('none');
+      expect(sandbox?.networks, lane).toBeUndefined();
+      expect(sandbox?.image, lane).toMatch(/^ghcr\.io\/toctive-com\/dawwen-sandbox:/);
+      expect(sandbox?.environment, lane).toEqual({ SANDBOX_LANE: lane });
+      const volumes = sandbox?.volumes ?? [];
+      expect(
+        volumes.map(({ type, target }) => ({ type, target })),
+        lane,
+      ).toEqual([{ type: 'bind', target: '/spool' }]);
+      expect(volumes[0]?.source, lane).toMatch(new RegExp(`/media-spool/${lane}$`));
+      expect(sandbox?.read_only, lane).toBe(true);
+      expect(sandbox?.pids_limit, lane).toBe(128);
+      expect(sandbox?.cpus, lane).toBeGreaterThan(0);
+      expect(sandbox?.tmpfs, lane).toContainEqual(expect.stringMatching(/^\/work:size=/));
+      expect(sandbox?.healthcheck?.test, lane).toEqual([
+        'CMD',
+        '/nodejs/bin/node',
+        'dist/health.js',
+      ]);
+    }
+    // The sandbox's own user in the worker's group: it reads in/ and cannot change it (docs/sandbox.md).
+    for (const name of SANDBOXES) {
+      expect(services[name]?.user, name).toBe(`${SANDBOX_UID}:${SPOOL_GID}`);
+      expect(services[name]?.tmpfs, name).toContainEqual(
+        expect.stringContaining(`uid=${SANDBOX_UID},gid=${SPOOL_GID},mode=0700`),
+      );
+    }
+    expect(services.worker?.user).toBe(`${SPOOL_UID}:${SPOOL_GID}`);
+    expect(SANDBOX_UID).not.toBe(SPOOL_UID);
+    // The worker reaches both spools, and nothing else of the sandboxes.
+    expect(services.worker?.volumes?.map(({ source, target }) => [source, target])).toEqual([
+      [expect.stringMatching(/\/media-spool\/short$/), '/spool/short'],
+      [expect.stringMatching(/\/media-spool\/long$/), '/spool/long'],
+    ]);
   });
 
   test('api and worker send their requests through egress-proxy', () => {
@@ -250,6 +300,8 @@ test('production has the limits, weights and OOM scores of 02-architecture §8.1
     'powersync-compact': [512, 256, 256, 300],
     api: [512, 410, 1536, -200],
     worker: [768, 384, 512, 300],
+    sandbox: [512, 256, 512, 300],
+    'sandbox-long': [768, 384, 128, 300],
     web: [64, 32, 256, 0],
     objectstore: [384, 192, 512, -100],
     'whatsapp-bridge': [256, 128, 256, 600],
@@ -275,11 +327,11 @@ test('Postgres runs the settings that fit its memory limit', () => {
   );
 });
 
-test('staging fits 1.5 GB and one CPU, and is the first the kernel stops', () => {
+test('staging fits 1.75 GB and one CPU, and is the first the kernel stops', () => {
   const services = running(staging);
   const memory = services.reduce((sum, [, s]) => sum + (s.mem_limit ?? 0), 0);
   const cpus = services.reduce((sum, [, s]) => sum + (s.cpus ?? 1), 0);
-  expect(memory).toBeLessThanOrEqual(1536 * MB);
+  expect(memory).toBeLessThanOrEqual(1792 * MB);
   expect(cpus).toBeCloseTo(1, 5);
   for (const [name, s] of Object.entries(staging.services)) {
     expect(s.oom_score_adj, name).toBe(800);
@@ -304,6 +356,22 @@ test('development publishes Postgres, PowerSync and the S3 API on this computer 
   expect(binds).toBeNull();
 });
 
+test('in development the worker and each sandbox share one Docker volume per lane, as the users of production', () => {
+  const mounts = (name: string) =>
+    (dev.services[name]?.volumes ?? []).map(({ type, source, target }) => [type, source, target]);
+  expect(mounts('worker')).toEqual([
+    ['volume', 'media-spool-short', '/spool/short'],
+    ['volume', 'media-spool-long', '/spool/long'],
+  ]);
+  expect(mounts('sandbox')).toEqual([['volume', 'media-spool-short', '/spool']]);
+  expect(mounts('sandbox-long')).toEqual([['volume', 'media-spool-long', '/spool']]);
+  // The images, not Compose, give a new volume its owners (infra/docker/Dockerfile, `pnpm images`).
+  for (const name of SANDBOXES) {
+    expect(dev.services[name]?.user, name).toBe(`${SANDBOX_UID}:${SPOOL_GID}`);
+  }
+  expect(dev.services.worker?.user).toBe(`${SPOOL_UID}:${SPOOL_GID}`);
+});
+
 test('in development PowerSync waits only for Postgres and reads the keys of the API on this computer', () => {
   const powersync = dev.services.powersync;
   expect(Object.keys(powersync?.depends_on ?? {})).toEqual(['postgres']);
@@ -314,7 +382,16 @@ test('in development PowerSync waits only for Postgres and reads the keys of the
 
 test('the stack of the browser tests runs every service of production from images of this checkout', () => {
   expect(Object.keys(e2e.services).sort()).toEqual([...Object.keys(prod.services), 'edge'].sort());
-  for (const name of ['api', 'migrate', 'worker', 'web', 'postgres', 'edge']) {
+  for (const name of [
+    'api',
+    'migrate',
+    'worker',
+    'sandbox',
+    'sandbox-long',
+    'web',
+    'postgres',
+    'edge',
+  ]) {
     expect(e2e.services[name]?.image, name).toMatch(/^dawwen-[a-z]+:e2e$/);
   }
   for (const name of ['api', 'worker']) {
@@ -335,6 +412,10 @@ test('the stack of the browser tests publishes only `edge`, on this computer, an
   expect(e2e.networks?.backend?.internal).toBe(true);
   for (const [name, s] of Object.entries(e2e.services)) {
     if (name === 'edge' || name === 'egress-proxy') continue;
+    if (name === 'sandbox' || name === 'sandbox-long') {
+      expect(s.network_mode, name).toBe('none');
+      continue;
+    }
     expect(Object.keys(s.networks ?? {}), name).toEqual(['backend']);
   }
 });

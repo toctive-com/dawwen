@@ -5,7 +5,7 @@
 | Image | Contents |
 |---|---|
 | `api`, `worker` | Node and the production dependencies, without a shell or package manager |
-| `sandbox` | The only image with ffmpeg and, later, the image and mail parsers (02-architecture §8.1.2) |
+| `sandbox` | The only image that opens files from outside (02-architecture §8.1.2): Node, our own static ffmpeg and ffprobe, sharp (libvips) and postal-mime. No shell or package manager ([docs/sandbox.md](sandbox.md)) |
 | `web` | The web app and Caddy, on port 8080 without TLS: the proxy in front adds it |
 | `postgres` | Postgres 17 with pgvector and pgBackRest, from its own `infra/postgres/image/Dockerfile` ([docs/infra.md](infra.md#postgres)) |
 
@@ -21,13 +21,22 @@ pnpm images api        # only one
 ```
 
 The check runs each image with the rights it has in production. It calls `api` and `web`; `worker` must ask for its
-database, `sandbox` must have ffmpeg, and `postgres` must start with logical replication and have pgBackRest. Then it lists the packages and fails when
+database, and `postgres` must start with logical replication and have pgBackRest. `sandbox` runs without a network as
+Compose runs it, as its own user 65533 in the group 65532: its ffmpeg must list the file protocol only, Node must fail
+to reach the internet, a recording must go through a new Docker volume of the spool and a playlist with a URL must be
+refused. A container of the worker's user (65532) writes the jobs and clears the spool, the sandbox must fail to change
+anything in `in/`, and the spool directories of `sandbox` and `worker` must have the owners and modes of
+[docs/sandbox.md](sandbox.md). Then it lists the packages and fails when
 
 - the list is incomplete;
-- `api`, `worker` or `web` contains a program that opens files from outside, or `sandbox` has none;
+- `api`, `worker` or `web` contains a program that opens files from outside, or `sandbox` has none, by the package lists
+  and by the files of the image (`ffmpeg`, `ffprobe`, `libav*`, `libvips`, `sharp`, `postal-mime` and the like), so a
+  program without a package is found too;
 - a package has a high, critical or unrated security problem **and a fixed version exists**.
 
-Problems without a fix are only counted. The sandbox has many, from ffmpeg, which is why it has no network and no secrets.
+Problems without a fix are only counted. Our own ffmpeg and Opus in `sandbox` have no package entry, so the scan cannot
+see their problems; [docs/sandbox.md](sandbox.md#ffmpeg) says how they are followed. The sandbox has no network and no secrets, so that a problem in a decoder
+reaches nothing.
 
 ## When the scan fails
 
@@ -68,5 +77,8 @@ gh attestation verify oci://ghcr.io/toctive-com/dawwen-api:<commit> --repo tocti
 Our code is AGPL-3.0-only; `LICENSE` is in every image. Dependencies keep their own licence files: npm packages next to
 their code, Debian packages in `/usr/share/doc`, and the Go modules of Caddy in `/usr/share/licenses`.
 
-ffmpeg in `sandbox` is Debian's unchanged package, built with GPL parts. Its source, and that of every other Debian package,
-is at [snapshot.debian.org](https://snapshot.debian.org) under the version that the image's package list names.
+ffmpeg in `sandbox` is built by us from the unchanged release, without its GPL and non-free parts: LGPL-2.1-or-later,
+with Opus (BSD-3-Clause). `/usr/share/licenses/ffmpeg/SOURCE` names the archives and the configuration
+([docs/sandbox.md](sandbox.md#ffmpeg)). libvips in sharp is LGPL-3.0-or-later, as an unchanged npm package. The source
+of the Debian packages of the base images is at [snapshot.debian.org](https://snapshot.debian.org) under the version that
+the image's package list names.

@@ -9,7 +9,7 @@ nothing that depends on it is fixed in the repository.
 | File | What it is |
 |---|---|
 | `infra/compose/docker-compose.yml` | The stack. Production uses it as it is |
-| `infra/compose/compose.staging.yml` | Smaller limits for staging: 1.5 GB and one CPU in total |
+| `infra/compose/compose.staging.yml` | Smaller limits for staging: 1.75 GB and one CPU in total |
 | `infra/compose/compose.dev.yml` | Local development (`pnpm dev:compose`): Postgres on `localhost:54329`, PowerSync on `localhost:8180`, the S3 API on `localhost:3900`, data in Docker volumes |
 | `infra/compose/compose.e2e.yml` | The stack of the browser tests (`pnpm e2e:compose`): every service, built from the checkout, with `AI_FAKE=1`, behind an HTTPS `edge` on `localhost:8090` (API) and `localhost:8091` (web) ([dev-setup](dev-setup.md#end-to-end-tests)) |
 | `infra/compose/.env.example` | Every variable of the stack, with the values of local development. Generated |
@@ -19,6 +19,7 @@ nothing that depends on it is fixed in the repository.
 | `infra/powersync/service.yaml` | Settings of PowerSync; its streams are `sync.yaml` |
 | `infra/compose/baseline-exemptions.yml` | The reviewed exceptions to the hardening baseline ([below](#hardening)) |
 | `infra/egress/squid.conf`, `allowlist.txt` | The egress proxy and the hosts `api` and `worker` may reach ([below](#egress)) |
+| `infra/sandbox/build-ffmpeg.sh` | The ffmpeg of the `sandbox` image: file protocol only, the allowed formats only ([docs/sandbox.md](sandbox.md)) |
 | `infra/host/` | The firewall rules of the host, run by the owner ([docs/ops/host.md](ops/host.md)) |
 
 ## Services
@@ -28,7 +29,9 @@ nothing that depends on it is fixed in the repository.
 | `postgres` | `ghcr.io/toctive-com/dawwen-postgres` | none | Data in `$DAWWEN_DATA_ROOT/postgres`, WAL spool in `pgbackrest-spool` |
 | `migrate` | `dawwen-api` | none | Runs the migrations and loads the AI catalog, then exits |
 | `api` | `dawwen-api` | `api.` → 8080 | Starts after `migrate` succeeded |
-| `worker` | `dawwen-worker` | none | Starts after `migrate` succeeded |
+| `worker` | `dawwen-worker` | none | Starts after `migrate` succeeded. Both spools in `$DAWWEN_DATA_ROOT/media-spool` |
+| `sandbox` | `dawwen-sandbox` | none, `network_mode: none` | Opens files from outside: voice notes up to 600 s, images, mail ([docs/sandbox.md](sandbox.md)) |
+| `sandbox-long` | `dawwen-sandbox` | none, `network_mode: none` | The same for meetings and long files, at the lowest priority |
 | `web` | `dawwen-web` | the host itself → 8080 | |
 | `powersync` | `journeyapps/powersync-service:1.31.1` | `sync.` → 8080 | Starts after `migrate` succeeded ([below](#powersync)) |
 | `powersync-compact` | the same | none | Runs PowerSync's `compact` every night at 04:30 Africa/Cairo ([below](#powersync)) |
@@ -40,8 +43,7 @@ No service publishes a port. Every service has a memory limit and reservation, a
 restart policy, with the numbers of 02-architecture §8.1.1. `migrate` alone has `restart: "no"`: Coolify must not start it
 again after it has exited (SPIKE-15).
 
-Not yet in the stack: `sandbox` and `sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository
-(T0.6-06) and the telemetry services (T0.8-04).
+Not yet in the stack: the `pgbackrest` service and the backup repository (T0.6-06) and the telemetry services (T0.8-04).
 
 ## Hardening
 
@@ -52,7 +54,9 @@ privileged, uses a namespace of the host or mounts the Docker socket.
 | Service | User | Writable |
 |---|---|---|
 | `postgres` | 999 (`postgres` of the image) | its data and spool directories, `/var/run/postgresql` |
-| `migrate`, `api`, `worker`, `web`, `whatsapp-bridge` | 65532 (`nonroot` of distroless) | `/tmp` |
+| `migrate`, `api`, `web`, `whatsapp-bridge` | 65532 (`nonroot` of distroless) | `/tmp` |
+| `worker` | 65532 | `/tmp`, `in/` of both spools, and what it deletes in `out/` |
+| `sandbox`, `sandbox-long` | 65533, in the group 65532 of `worker` | `/tmp`, `/work` (a tmpfs of 256 or 512 MB), `out/` of the spool of its lane |
 | `powersync`, `powersync-compact` | 901 (of the image) | `/tmp` |
 | `objectstore` | 1000 | its data directories, and its root (exemption) |
 | `egress-proxy` | 584792 (of the image) | `/tmp` |
@@ -76,7 +80,8 @@ checks, and names the service:
   holds what no pool variable covers: PowerSync's 16, the 5 of its `compact`, `migrate`'s 1, and for now the pools of `api` (17) and `worker`
   (19), which move to `DB_POOL_*` once the apps read their sizes from it. A second `worker` replica fails the check;
 - the egress layout below: only `egress-proxy` on a network with a route out, no `network_mode` other than `none`;
-  a `sandbox` (T0.6-18) has `network_mode: none` and no secret;
+- `sandbox` and `sandbox-long`: `network_mode: none`, no secret, no variable but their own settings, no `env_file` or
+  `secrets`, one mount (the spool at `/spool`) and a CPU quota ([docs/sandbox.md](sandbox.md));
 - the signing key (`JWT_SIGNING_*`) reaches `api` only (02 §8.4), under its own name or as `${JWT_SIGNING_…}` in
   another variable.
 
@@ -159,10 +164,29 @@ and a test fails when the Compose files use another one. There are three kinds:
 | `DAWWEN_HOST` | `dawwen.toctive.com`, `staging.dawwen.medisync-solutions.com` | The domains: the host itself, `api.`, `sync.` and `s3.` |
 
 Both are read when the resource is rendered; set them in the environment of `pnpm coolify:render` to change them.
-The data directories are not created by Docker: create `postgres`, `pgbackrest-spool`, `objects/meta` and
-`objects/data` under `$DAWWEN_DATA_ROOT` on the unlocked volume once. `postgres` and `pgbackrest-spool` belong to the
-user 999 (`postgres` in the image), `objects/meta` and `objects/data` to the user 1000, and `pgbackrest-spool` needs a quota of 10 GB (02 §8.2; host work, T0.6-19). A
-missing directory stops the service instead of writing to the unencrypted disk.
+The data directories are not created by Docker: create `postgres`, `pgbackrest-spool`, `objects/meta`,
+`objects/data`, `media-spool/short` and `media-spool/long` under `$DAWWEN_DATA_ROOT` on the unlocked volume once.
+`postgres` and `pgbackrest-spool` belong to the user 999 (`postgres` in the image), `objects/meta` and `objects/data` to
+the user 1000, and `pgbackrest-spool` needs a quota of 10 GB (02 §8.2; host work, T0.6-19). A missing directory stops
+the service instead of writing to the unencrypted disk; the media spool holds recordings and mail while they are
+converted, so it belongs on the encrypted volume as well ([docs/ops/host.md](ops/host.md)).
+
+The media spool is one-way ([docs/sandbox.md](sandbox.md)): `in/` belongs to `worker` (65532) and the sandboxes only
+read it through the group 65532; `out/` belongs to the sandboxes (65533), with the group's read and write and the
+setgid bit, so the worker reads and deletes the outputs. As root on the host, once, and again on a spool made while
+both ran as 65532:
+
+```sh
+cd "$DAWWEN_DATA_ROOT/media-spool"
+for lane in short long; do
+  mkdir -p "$lane/in" "$lane/out"
+  chown 65532:65532 . "$lane" "$lane/in" && chmod 0750 . "$lane" "$lane/in"
+  chown 65533:65532 "$lane/out" && chmod 2770 "$lane/out"
+done
+```
+
+Stop `worker`, `sandbox` and `sandbox-long` while you do it. Old entries in `in/` and `out/` keep their owner 65532;
+the worker's sweep deletes them within the hour. `pnpm images sandbox worker` checks the same owners in the images.
 
 ## Postgres
 
