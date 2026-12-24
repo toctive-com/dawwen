@@ -54,6 +54,11 @@ services:
     image: sandbox
     user: '1000:1000'
     network_mode: none
+    environment:
+      SANDBOX_LANE: short
+    volumes:
+      - /srv/dawwen/prod/media-spool/short:/spool
+    cpus: 2
 networks:
   backend:
     internal: true

@@ -41,6 +41,17 @@ const EGRESS_PROXY = 'egress-proxy';
 const PROXY_URL = `http://${EGRESS_PROXY}:3128`;
 /** Services that open files from outside and must have no network and no secrets (02 §8.1.2 item 2). */
 const SANDBOXES = ['sandbox', 'sandbox-long'];
+/** All a sandbox may be told (apps/sandbox/src/env.ts); none of it is a secret. */
+const SANDBOX_SETTINGS = [
+  'SANDBOX_LANE',
+  'SPOOL_DIR',
+  'WORK_DIR',
+  'POLL_MS',
+  'FFMPEG_PATH',
+  'FFPROBE_PATH',
+];
+/** The one mount of a sandbox: the spool of its lane. */
+const SANDBOX_SPOOL = '/spool';
 /** Connections kept apart from the pools: 3 for the superuser, 3 for an operator, 3 of margin (02 §8.1.1). */
 const RESERVED_CONNECTIONS = 9;
 /**
@@ -85,7 +96,10 @@ interface Service {
   ipc?: string;
   userns_mode?: string;
   ports?: unknown[];
-  volumes?: (string | { source?: string })[];
+  volumes?: (string | { source?: string; target?: string })[];
+  env_file?: unknown;
+  secrets?: unknown[];
+  cpus?: number | string;
   networks?: string[] | Record<string, unknown>;
   environment?: Record<string, string | number | null> | string[];
   depends_on?: string[] | Record<string, { condition?: string }>;
@@ -299,6 +313,24 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
       );
       if (secrets.length > 0)
         problems.push(`${name}: gets secrets (${secrets.join(', ')}); a sandbox gets none`);
+      const others = Object.keys(environmentOf(service)).filter(
+        (key) => !SANDBOX_SETTINGS.includes(key) && !secrets.includes(key),
+      );
+      if (others.length > 0 || service.env_file !== undefined || service.secrets !== undefined) {
+        problems.push(
+          `${name}: gets ${[...others, ...(service.env_file === undefined ? [] : ['an env_file']), ...(service.secrets === undefined ? [] : ['secrets'])].join(', ')}; a sandbox gets only ${SANDBOX_SETTINGS.join(', ')}`,
+        );
+      }
+      const mounts = (service.volumes ?? []).map((volume) =>
+        typeof volume === 'string' ? volume.split(':')[1] : volume.target,
+      );
+      if (mounts.some((target) => target !== SANDBOX_SPOOL) || mounts.length > 1) {
+        problems.push(
+          `${name}: mounts ${mounts.join(', ')}; a sandbox mounts only the spool of its lane at ${SANDBOX_SPOOL}`,
+        );
+      }
+      if (!(Number(service.cpus) > 0))
+        problems.push(`${name}: has no CPU quota (\`cpus\`); a sandbox needs one`);
     } else if (service.network_mode !== undefined && service.network_mode !== 'none') {
       // Another container's network stack, or a network named outside `networks:`: the lint cannot see where it leads.
       problems.push(

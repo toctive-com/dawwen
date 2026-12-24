@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# sandbox gets a setting that is not one of its own.
+services:
+  sandbox:
+    environment:
+      SANDBOX_LANE: short
+      S3_ENDPOINT: http://objectstore:3900

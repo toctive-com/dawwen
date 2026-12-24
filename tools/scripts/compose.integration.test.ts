@@ -28,6 +28,11 @@ interface Service {
   cpus?: number;
   oom_score_adj?: number;
   networks?: Record<string, unknown>;
+  network_mode?: string;
+  volumes?: { type: string; source: string; target: string }[];
+  read_only?: boolean;
+  pids_limit?: number;
+  tmpfs?: string[];
 }
 
 interface Config {
@@ -84,6 +89,7 @@ function config(files: string[], extra: Record<string, string> = {}): Config {
 
 const MB = 1024 * 1024;
 const PROXY_VARIABLES = ['NODE_USE_ENV_PROXY', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'];
+const SANDBOXES = ['sandbox', 'sandbox-long'];
 const prod = config(FILES.prod);
 const staging = config(FILES.staging);
 const dev = config(FILES.dev);
@@ -100,6 +106,8 @@ test('the production, staging and development files are valid Compose', () => {
       'objectstore',
       'postgres',
       'powersync',
+      'sandbox',
+      'sandbox-long',
       'web',
       'whatsapp-bridge',
       'worker',
@@ -209,10 +217,41 @@ describe.each([
 
   test('every service is on the internal network only, and egress-proxy also on the one with a route out', () => {
     for (const [name, s] of Object.entries(services)) {
+      if (SANDBOXES.includes(name)) continue;
       expect(Object.keys(s.networks ?? {}), name).toEqual(
         name === 'egress-proxy' ? ['backend', 'egress'] : ['backend'],
       );
     }
+  });
+
+  test('[F0.6-AC10] the sandboxes have no network, no secret and only the spool of their lane', () => {
+    for (const lane of ['short', 'long'] as const) {
+      const sandbox = services[lane === 'short' ? 'sandbox' : 'sandbox-long'];
+      expect(sandbox?.network_mode, lane).toBe('none');
+      expect(sandbox?.networks, lane).toBeUndefined();
+      expect(sandbox?.image, lane).toMatch(/^ghcr\.io\/toctive-com\/dawwen-sandbox:/);
+      expect(sandbox?.environment, lane).toEqual({ SANDBOX_LANE: lane });
+      const volumes = sandbox?.volumes ?? [];
+      expect(
+        volumes.map(({ type, target }) => ({ type, target })),
+        lane,
+      ).toEqual([{ type: 'bind', target: '/spool' }]);
+      expect(volumes[0]?.source, lane).toMatch(new RegExp(`/media-spool/${lane}$`));
+      expect(sandbox?.read_only, lane).toBe(true);
+      expect(sandbox?.pids_limit, lane).toBe(128);
+      expect(sandbox?.cpus, lane).toBeGreaterThan(0);
+      expect(sandbox?.tmpfs, lane).toContainEqual(expect.stringMatching(/^\/work:size=/));
+      expect(sandbox?.healthcheck?.test, lane).toEqual([
+        'CMD',
+        '/nodejs/bin/node',
+        'dist/health.js',
+      ]);
+    }
+    // The worker reaches both spools, and nothing else of the sandboxes.
+    expect(services.worker?.volumes?.map(({ source, target }) => [source, target])).toEqual([
+      [expect.stringMatching(/\/media-spool\/short$/), '/spool/short'],
+      [expect.stringMatching(/\/media-spool\/long$/), '/spool/long'],
+    ]);
   });
 
   test('api and worker send their requests through egress-proxy', () => {
@@ -231,6 +270,8 @@ test('production has the limits, weights and OOM scores of 02-architecture §8.1
     powersync: [512, 410, 1536, -200],
     api: [512, 410, 1536, -200],
     worker: [768, 384, 512, 300],
+    sandbox: [512, 256, 512, 300],
+    'sandbox-long': [768, 384, 128, 300],
     web: [64, 32, 256, 0],
     objectstore: [384, 192, 512, -100],
     'whatsapp-bridge': [256, 128, 256, 600],

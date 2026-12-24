@@ -7,8 +7,7 @@
 # Every `${VAR}` is described in tools/scripts/compose-env.ts, which generates infra/compose/.env.example.
 #
 # Every service has the hardening baseline of 02 §8.1.2 (T0.6-17), and `pnpm compose:lint` checks it on the file Coolify
-# receives. Not here yet: `sandbox` and `sandbox-long` (T0.6-18), the `pgbackrest` service and the backup repository
-# (T0.6-06), the telemetry services (T0.8-04).
+# receives. Not here yet: the `pgbackrest` service and the backup repository (T0.6-06), the telemetry services (T0.8-04).
 services:
   postgres:
     # Built from infra/postgres/image; the tag is a hash of that directory, so a deploy restarts Postgres only when its
@@ -167,6 +166,16 @@ services:
       HTTPS_PROXY: http://egress-proxy:3128
       HTTP_PROXY: http://egress-proxy:3128
       NO_PROXY: localhost,127.0.0.1,postgres,api,powersync,objectstore
+    # The file spool of both sandbox lanes (02 §8.1.2 item 2): the worker writes the jobs and takes back the outputs.
+    volumes:
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/media-spool/short
+        target: /spool/short
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/media-spool/long
+        target: /spool/long
+        bind: { create_host_path: false }
     depends_on:
       postgres:
         condition: service_healthy
@@ -186,6 +195,82 @@ services:
     mem_limit: 768m
     mem_reservation: 384m
     cpu_shares: 512
+    oom_score_adj: 300
+
+  # Opens the files that come from outside: ffmpeg, the image decoder and the MIME parser (02 §8.1.2 item 2,
+  # docs/sandbox.md). No network at all, no secrets, nothing of the database or the object store: only the spool of its
+  # lane, shared with `worker`. The short lane: voice notes up to 600 s, images and mail, one job at a time.
+  sandbox:
+    image: ghcr.io/toctive-com/dawwen-sandbox:${DAWWEN_IMAGE_TAG:?}
+    environment:
+      SANDBOX_LANE: short
+    network_mode: none
+    # Reaps what the programs it runs leave behind; Node does not as process 1.
+    init: true
+    volumes:
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/media-spool/short
+        target: /spool
+        bind: { create_host_path: false }
+    # The same check as the image's: the heartbeat of the spool loop is fresh.
+    healthcheck:
+      test: [CMD, /nodejs/bin/node, dist/health.js]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    # A job that runs on is killed, and its file is tried again after the start (docs/sandbox.md).
+    stop_grace_period: 10s
+    # The same user as `worker`, which writes and deletes the jobs in the spool.
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /work:size=256m,uid=65532,gid=65532,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    restart: unless-stopped
+    mem_limit: 512m
+    mem_reservation: 256m
+    # ffmpeg runs with two threads.
+    cpus: 2
+    cpu_shares: 512
+    oom_score_adj: 300
+
+  # The long lane: meetings and files over 600 s, one window of 10 minutes per job, at the lowest priority, so it never
+  # holds up a voice note (02 §6.1, §8.1.1). It runs itself at nice 15. Isolated exactly like `sandbox`.
+  sandbox-long:
+    image: ghcr.io/toctive-com/dawwen-sandbox:${DAWWEN_IMAGE_TAG:?}
+    environment:
+      SANDBOX_LANE: long
+    network_mode: none
+    init: true
+    volumes:
+      - type: bind
+        source: ${DAWWEN_DATA_ROOT:?}/media-spool/long
+        target: /spool
+        bind: { create_host_path: false }
+    healthcheck:
+      test: [CMD, /nodejs/bin/node, dist/health.js]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 10s
+    user: '65532:65532'
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /work:size=512m,uid=65532,gid=65532,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    restart: unless-stopped
+    mem_limit: 768m
+    mem_reservation: 384m
+    cpus: 1
+    cpu_shares: 128
     oom_score_adj: 300
 
   # Static files on :8080. The image has no program that could make a request, so there is no health check.

@@ -24,6 +24,17 @@ services:
       interval: 2s
       retries: 30
       start_period: 0s
+  # The spool lives in Docker volumes; the images create its directories for the user of the services.
+  worker:
+    volumes:
+      - media-spool-short:/spool/short
+      - media-spool-long:/spool/long
+  sandbox:
+    volumes:
+      - media-spool-short:/spool
+  sandbox-long:
+    volumes:
+      - media-spool-long:/spool
   powersync:
     ports:
       # Not 8080, where the API runs.
@@ -66,3 +77,5 @@ volumes:
   postgres-spool:
   objectstore-meta:
   objectstore-data:
+  media-spool-short:
+  media-spool-long:

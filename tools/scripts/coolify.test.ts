@@ -164,6 +164,6 @@ test('the staging resource is the production file with the staging limits', () =
       .services;
   const [prod, staging] = [services('dawwen-prod'), services('dawwen-staging')];
   expect(Object.keys(staging)).toEqual(Object.keys(prod));
-  expect(staging.postgres).toMatchObject({ mem_limit: '512m', oom_score_adj: 800, cpus: 0.35 });
+  expect(staging.postgres).toMatchObject({ mem_limit: '512m', oom_score_adj: 800, cpus: 0.3 });
   expect(staging.postgres?.image).toBe(prod.postgres?.image);
 });
