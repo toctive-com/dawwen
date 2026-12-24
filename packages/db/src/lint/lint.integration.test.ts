@@ -109,7 +109,8 @@ test.each([
   [
     'a public copy in an exempt schema',
     'CREATE TABLE pgboss.copy AS TABLE users; GRANT SELECT ON pgboss.copy TO PUBLIC',
-    ['pgboss.copy: right for PUBLIC: SELECT'],
+    // PUBLIC includes the role of dashboards.
+    ['pgboss.copy: right for PUBLIC: SELECT', 'pgboss.copy: dawwen_reporting has rights on it'],
   ],
   [
     'a function with the rights of its owner in another schema',
@@ -129,7 +130,11 @@ test.each([
   [
     'an extra right',
     'GRANT DELETE ON workspaces TO dawwen_app; GRANT SELECT ON users TO PUBLIC',
-    ['right that is not in TABLE_ACCESS: PUBLIC: SELECT', 'TABLE_ACCESS: dawwen_app: DELETE'],
+    [
+      'right that is not in TABLE_ACCESS: PUBLIC: SELECT',
+      'TABLE_ACCESS: dawwen_app: DELETE',
+      'users: dawwen_reporting has rights on it',
+    ],
   ],
   [
     'a missing right',
@@ -217,6 +222,66 @@ test.each([
     expected.forEach((part, n) => {
       expect(problems[n]).toContain(part);
     });
+  } finally {
+    await client.query('ROLLBACK');
+  }
+});
+
+test.each([
+  [
+    'a right on a table',
+    'GRANT SELECT ON users TO dawwen_reporting',
+    [
+      'public.users: right that is not in TABLE_ACCESS: dawwen_reporting: SELECT',
+      'users: dawwen_reporting has rights on it',
+    ],
+  ],
+  [
+    'a right on a table of another schema',
+    'GRANT USAGE ON SCHEMA pgboss TO dawwen_reporting; GRANT SELECT ON pgboss.job TO dawwen_reporting',
+    ['pgboss.job: dawwen_reporting has rights on it'],
+  ],
+  [
+    'a view that is not a security barrier',
+    `SET LOCAL ROLE dawwen_reporting_owner;
+      ALTER VIEW reporting.queue_stats RESET (security_barrier); RESET ROLE`,
+    ['reporting.queue_stats: is not a security_barrier view'],
+  ],
+  [
+    'a right to write',
+    `SET LOCAL ROLE dawwen_reporting_owner;
+      GRANT UPDATE ON reporting.queue_stats TO dawwen_reporting; RESET ROLE`,
+    ['reporting.queue_stats: right that reporting.ts does not give: dawwen_reporting: UPDATE'],
+  ],
+  [
+    'a view that is not in REPORTING_VIEWS',
+    'CREATE VIEW reporting.names AS SELECT name FROM tenants',
+    ['reporting.names: not in REPORTING_VIEWS'],
+  ],
+  [
+    'a view of another owner',
+    `DROP VIEW reporting.queue_stats;
+      CREATE VIEW reporting.queue_stats WITH (security_barrier) AS SELECT 1 AS queued_count;
+      GRANT SELECT ON reporting.queue_stats TO dawwen_reporting`,
+    ['reporting.queue_stats: owned by dawwen_owner, not by dawwen_reporting_owner'],
+  ],
+  [
+    'a missing view',
+    'DROP VIEW reporting.ai_usage_daily',
+    ['reporting.ai_usage_daily: in REPORTING_VIEWS but not in the database'],
+  ],
+  [
+    'an owner of the views that can create more',
+    'GRANT CREATE ON SCHEMA reporting TO dawwen_reporting_owner',
+    ['dawwen_reporting_owner: can create objects in the schema reporting'],
+  ],
+])('finds %s for dashboards (06-quality §8.1)', async (_, change, expected) => {
+  await client.query('BEGIN');
+  try {
+    await client.query(change);
+    const problems = await findProblems(client);
+    expect(problems).toHaveLength(expected.length);
+    for (const part of expected) expect(problems).toContainEqual(expect.stringContaining(part));
   } finally {
     await client.query('ROLLBACK');
   }

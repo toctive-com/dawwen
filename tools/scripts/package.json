@@ -14,7 +14,9 @@
   "devDependencies": {
     "@dawwen/config": "workspace:*",
     "@dawwen/sync": "workspace:*",
-    "@powersync/service-sync-rules": "catalog:"
+    "@powersync/service-sync-rules": "catalog:",
+    "@types/pg": "catalog:",
+    "pg": "catalog:"
   },
   "dependencies": {
     "@dawwen/ai": "workspace:*",

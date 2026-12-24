@@ -2,9 +2,11 @@
 // What each role may do with each table (02-architecture §9.2). Row-level security then limits the rows.
 import type { ClientBase } from 'pg';
 import { publishSynced, REPLICATION_ROLE, syncedTables } from './replication.js';
+import { REPORTING_OWNER, REPORTING_ROLE } from './reporting.js';
 
 type Right = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
-type Role = 'dawwen_app' | 'dawwen_auth' | 'dawwen_ops';
+/** `dawwen_reporting_owner` reads for the views of reporting.ts, which add up rows and never show text. */
+type Role = 'dawwen_app' | 'dawwen_auth' | 'dawwen_ops' | typeof REPORTING_OWNER;
 
 const READ: Right[] = ['SELECT'];
 const ADD: Right[] = ['SELECT', 'INSERT'];
@@ -18,7 +20,12 @@ const PURGE: Right[] = ['SELECT', 'DELETE'];
  */
 export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // The nightly jobs list the tenants, then work on one at a time.
-  tenants: { dawwen_app: ['SELECT', 'UPDATE'], dawwen_auth: ADD, dawwen_ops: READ },
+  tenants: {
+    dawwen_app: ['SELECT', 'UPDATE'],
+    dawwen_auth: ADD,
+    dawwen_ops: READ,
+    [REPORTING_OWNER]: READ,
+  },
   users: { dawwen_app: ['SELECT', 'UPDATE'], dawwen_auth: WRITE },
   devices: { dawwen_app: WRITE, dawwen_auth: WRITE },
   auth_sessions: { dawwen_auth: ALL, dawwen_ops: PURGE },
@@ -39,7 +46,7 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },
   // An update adds the cost that was not known at first.
-  ai_usage: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  ai_usage: { dawwen_app: WRITE, dawwen_ops: PURGE, [REPORTING_OWNER]: READ },
 };
 
 /** The rights on a table by role. PowerSync reads the tables that devices receive. */
@@ -53,7 +60,7 @@ export function accessOf(table: string): [role: string, rights: Right[]][] {
 
 /** Makes the rights equal to TABLE_ACCESS and the registry. Connect as `dawwen_owner`. */
 export async function grantAccess(client: ClientBase): Promise<void> {
-  const roles = `dawwen_app, dawwen_auth, dawwen_ops, ${REPLICATION_ROLE}`;
+  const roles = `dawwen_app, dawwen_auth, dawwen_ops, ${REPLICATION_ROLE}, ${REPORTING_OWNER}, ${REPORTING_ROLE}`;
   const grants = Object.keys(TABLE_ACCESS).flatMap((table) =>
     accessOf(table).map(
       ([role, rights]) => `GRANT ${rights.join(', ')} ON public.${table} TO ${role};`,

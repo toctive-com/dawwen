@@ -74,7 +74,8 @@ milestone after the feature is done.
 - **Server:** `runCommand(tx, command, args, { session, origin, … })` of `@dawwen/db`, inside
   `withTenant(session, …)`. It writes one row in `action_groups` and one in `action_log` for each change, in the same
   transaction. `origin` says who did it; take it from the session or the job, never from the request.
-- **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload)). It
+- **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
+  and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and
   its arguments in the current version and refuses unknown commands, commands of the server and columns that devices may
   not set. The outcome of each command is a row of `sync_commands`, so a repeated upload gets the same answer.

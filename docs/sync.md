@@ -1,0 +1,157 @@
+# Sync
+
+Dawwen works offline. Every device has its own SQLite database, changes it at once, and sends what it did to the server
+when it can. The server decides, and PowerSync brings its rows back to every device of the user. This page says how,
+which rules hold, and what to do when you add a table or a command. The decisions are in
+[02-architecture](plan/02-architecture.md) §3.3 (PowerSync, ADR-03) and §3.4 (commands, ADR-15, D-072).
+
+## The way of a change
+
+```text
+device                                   server
+──────                                   ──────
+issueCommand()                           POST /v1/sync/upload
+  ├─ changes the local rows                ├─ access token, X-Dawwen-Build (426 when too old)
+  ├─ local_action_log (for undo)           └─ applyUpload(): one transaction of the tenant
+  └─ client_commands (the outbox)               └─ each command in a savepoint:
+        │                                          resolveUpload() → runCommand() → sync_commands
+        └── upload connector ── batch ≤ 50 ──►      (applied, reconciled or rejected)
+                                                     │
+local rows replaced  ◄── PowerSync stream ◄── publication `powersync` ◄── the rows it wrote
+```
+
+1. **On the device** a screen calls `issueCommand()` of `@dawwen/core`. In one local transaction it runs the command
+   against the local `Repo`, keeps the old values in `local_action_log`, and adds one row to `client_commands`: `id`,
+   `name`, `v`, `args`, `client_seq`, `issued_at`, `device_id`, `build_id`. The screen shows the change at once.
+2. **The upload connector** (T0.5-07) sends the rows of `client_commands` to `POST /v1/sync/upload`, at most 50 in `client_seq`
+   order, and drops the other row changes of the same transaction: they were only the local effect.
+   [The API guide](api.md#sync-upload) has the request and the answer.
+3. **The server** checks the access token, then the build of the app (`X-Dawwen-Build`, `MIN_CLIENT_BUILD_*`; too old is
+   `426 E_CLIENT_TOO_OLD` before any command runs). `applyUpload()` of `@dawwen/sync/server` runs the batch in one
+   transaction under row-level security, and each command in its own savepoint. `resolveUpload()` of `@dawwen/core`
+   finds the command, upcasts old arguments to the current `v`, and refuses unknown commands, commands that are not
+   `clientCallable` and columns that only the server sets; the command checks its arguments when it runs. Then the same `core` command runs again,
+   on Postgres, through `runCommand()` of `@dawwen/db`, which also writes `action_groups` and `action_log`.
+4. **The outcome** of each command is a row of `sync_commands`: `applied`, `reconciled` (the server kept its own row
+   and says which in `id_remap`) or `rejected` with an error code. A repeated upload gets the stored outcome.
+5. **PowerSync** reads the changes of the published tables from Postgres and sends them to the devices of the user or
+   the tenant (`infra/powersync/sync.yaml`). They replace the local values once the device has nothing left to upload.
+
+Nothing on a device writes the history (`action_groups`, `action_log`) or a column that the server owns: devices
+receive those.
+
+## The rules
+
+The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names the task that brings what is missing.
+
+| # | Rule | In the code | State |
+| --- | --- | --- | --- |
+| 1 | **Ids come from the device.** A command carries the UUIDv7 of every row it creates, so later commands can name it offline. A command is known by its own id. | `args` of `defineCommand`; `createIdGenerator()` of `core/ids.ts` | Done |
+| 2 | **Last writer wins per field, in the order the server receives them.** An update carries only the fields that changed. The server stamps `updated_at`. | `update()` of the `Repo` writes only changed values | Done |
+| 3 | **The registry is the allow-list.** Only `clientCallable` commands of `offline-inventory.ts`, with valid arguments, and never a server-owned column. | `resolveUpload()`, `serverOwnedColumns()`, `pnpm check:commands` | Done |
+| 4 | **Invariants on the current state of the server**, inside the transaction. Outcome `applied`, `reconciled` or `rejected`. | `run` of each command, `lock()`; `applyUpload()` | Done. The `sync_rejected` notification waits for notifications (T3.7-14) |
+| 5 | **Deletes are soft** (`deleted_at`). Delete wins over a concurrent edit; the edit stays in `action_log`. | `deleted_at` columns, retention `tombstone` in `registry.ts` | Done for `workspaces`; each table with its migration |
+| 6 | **A person beats a machine.** A user's edit locks its fields (`item_field_locks`); the pipeline and the agent then only suggest. | — | Waits for items (M1, T4.2-01) |
+| 7 | **Append-only where history matters.** Only set-once columns (`deleted_at`, `confirmed_at`) change. | The rights of `access.ts` (no `UPDATE` or `DELETE` for `dawwen_app`) | Done for the history tables; each new table with its migration |
+| 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column | Done for `workspaces` |
+| 9 | **Long text is last writer wins** in v1; old versions stay in `action_log.before` for 90 days. | `action_log`, retention | Done; items arrive in M1 |
+| 10 | **Uploads are idempotent.** The stored outcome answers a repeated command, so a crash between commit and answer is harmless. | `sync_commands`, `applyUpload()` | Done |
+| 11 | **Natural keys have a merge policy:** `deterministic_id` (the key gives the id), `upsert_remap` (the server keeps its row and answers `id_remap`), or `reject`. | `merge` in `registry.ts`, `NATURAL_KEYS` of `@dawwen/db`, `remapIds()` | Server done. The device rewriting its commands and rows waits for T0.5-07 |
+| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
+| 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
+| 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
+| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done. The gate on the sync token waits for `GET /v1/sync/token`; keeping and replaying on the device for T0.5-07; the banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
+
+The conflict matrix of all rules with two simulated devices is T0.5-09.
+
+## What reaches a device
+
+`packages/db/src/registry.ts` decides, table by table. Only a table with `sync` leaves the server:
+
+- `bucket`: `user` sends the rows of the user (`user_id` = the token's `sub`), `tenant` the rows of the tenant. Both
+  filter on the `tenant_id` of the token too, so another tenant's rows never reach a device.
+- `direction`: `both` when devices change it through commands, `down` when they only read it.
+- `serverOwned`: columns that no command from a device may set; `'all'` for tables that only the server writes.
+- `window`: only rows with `in_window` are on devices. The writing command sets it with `core/sync/window.ts`, and the
+  nightly job `sync.window_sweep` (03:30 Africa/Cairo) moves it when a row ages out or comes in.
+- `onlyOnServer`: columns that never leave the server. `rows`: only rows with these values.
+
+Stream filters use only the row's own columns and the claims of the token: no joins and no `now()`. The token comes
+from `GET /v1/sync/token` with `aud=powersync` (02 §3.3, §4.2); PowerSync refuses the API's own tokens. How PowerSync
+runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
+
+## Add a synced table
+
+1. Write the table in `packages/db/src/schema/` with `tenant_id`, the tenant policy and foreign keys that start with the
+   tenant ([dev setup](dev-setup.md#change-the-database-schema)). Keep `user_id` on child tables of a `user` bucket:
+   a stream cannot join its parent.
+2. Give it an entry in `registry.ts` with `sync`. Name every column that a device must not set in `serverOwned`, and
+   every column that must not leave the server in `onlyOnServer`. Decide `merge` if it has a natural key, and add the
+   key to `NATURAL_KEYS` for `upsert_remap`.
+3. Add its rights to `TABLE_ACCESS` in `access.ts`. PowerSync's right and policy follow from the registry.
+4. Run `pnpm --filter @dawwen/db generate --name <what>`, then `pnpm sync:config`. It writes `infra/powersync/sync.yaml`
+   and `packages/sync/src/client/synced-tables.gen.ts`; `pnpm check:sync` fails in CI when you forget it.
+5. Run `pnpm db:migrate` and `pnpm db:lint`. Every migration run makes the publication `powersync` and a policy
+   `replication` for each synced table. Without that policy PowerSync would copy the table as empty, with only a
+   warning, and devices would then delete their rows (SPIKE-02); `db:lint` and a test catch it.
+6. Restart PowerSync: `pnpm dev:services powersync`.
+
+**A change of the streams makes every device download all its data again.** Ship it with a release, never on the side.
+Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arrays arrive as text.
+
+## Add a command that runs offline
+
+[Commands](commands.md) says how to write one. For sync, in addition:
+
+- Set `clientCallable: true` and add it to `OFFLINE_INVENTORY` of `packages/core/src/commands/offline-inventory.ts` with
+  its milestone and task. Only commands with an offline story belong there: each costs a second implementation, tests
+  on both sides and support for old apps.
+- Declare in `touches` every column it writes. `resolveUpload()` refuses a command whose arguments would set a
+  server-owned column, so keep those out of `args`.
+- Ids of new rows come from `args`. A create in an `upsert_remap` table creates only that row (rule 11).
+- Run `pnpm command-schemas`. Its arguments are now a public interface ([rule 15](#the-rules)).
+- Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
+  and `apply.integration.test.ts` shows how an upload is tested.
+
+Online-only commands (`stepUp`, erasure, export, credentials, everything the pipeline and the agent do) are never
+`clientCallable`; they run through the API or the worker.
+
+## If PowerSync fails on the web or the desktop
+
+SPIKE-01 tests PowerSync on every platform. If its web or Tauri leg is a no-go, phones keep PowerSync and only the web
+and the desktop app change (02 §3.3, conditional tasks T0.5-23 and T0.5-24):
+
+- The same `Repo`, `client_commands` outbox, local tables and upload connector stay. Only the half that brings rows down
+  is replaced.
+- A wa-sqlite `SqlDriver` (OPFS or IndexedDB) sits under the same client `Repo`, so there are still two `Repo`s: the
+  device's and the server's.
+- `GET /v1/sync/pull` on the API sends changes from a checkpoint, with the bucket, window and column rules generated from
+  the same registry, under `withTenant`. A device replaces its optimistic rows when the checkpoint that covers its
+  uploads arrives.
+- The contract suite and the conflict matrix run on that driver too.
+
+Electric with TanStack DB was rejected: it would need a third `Repo` and a different outbox. A no-go of PowerSync on
+the phones is outside this plan and reopens ADR-03. Code only through `useQuery`, `db.write(command)` and `status$` of
+`sync/client`, so a screen does not notice the difference.
+
+## Not there yet
+
+- **The device side (T0.5-07):** the connector that fetches the token and uploads, `useQuery`, `db.write(command)`,
+  `status$`, the `Repo` on PowerSync's SQLite, rewriting ids after `id_remap`, rolling back the local effect of a refused
+  command, and keeping and replaying refused commands. Today `@dawwen/sync/client` has only the table definitions.
+- **`GET /v1/sync/token`** with `aud=powersync` and the build gate: until it exists, no device can open a stream. The
+  key side works: the API serves its keys at `/.well-known/jwks.json` and PowerSync reads them.
+- **The status indicator and the "update required" banner** (T0.5-10), the conflict matrix (T0.5-09) and the sync
+  counters (T0.5-14).
+- `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
+
+## Try it
+
+`pnpm dev` starts Postgres and PowerSync and fills the sample tenant; PowerSync answers on
+`http://localhost:8180/probes/liveness`. Tests that need Docker:
+
+| Test | Shows |
+| --- | --- |
+| `packages/sync/src/server/apply.integration.test.ts` | The executor: savepoints, replay, remap, cascade |
+| `packages/db/src/database.integration.test.ts` | The publication: `powersync_repl` reads every tenant in the tables for devices, and no other table |
+| `tools/scripts/powersync.integration.test.ts` | The service of `infra/compose`: a stream per tenant through the JWKS, `aud=api` refused, `compact` |

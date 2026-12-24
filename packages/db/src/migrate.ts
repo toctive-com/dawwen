@@ -5,6 +5,7 @@ import { migrate as migrateTables } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { PgBoss } from 'pg-boss';
 import { grantAccess } from './access.js';
+import { createReports, dropReports } from './reporting.js';
 
 const MIGRATIONS = resolve(import.meta.dirname, '../migrations');
 /** Any fixed number: two migrations at the same time wait for each other. */
@@ -19,6 +20,8 @@ export async function migrate(connectionString: string): Promise<void> {
   await client.connect();
   try {
     await client.query('SELECT pg_advisory_lock($1)', [LOCK]);
+    // The views of dashboards would stop migrations from changing the columns they read.
+    await dropReports(client);
     await migrateTables(drizzle(client), { migrationsFolder: MIGRATIONS });
     await migrateJobQueue(connectionString);
     await client.query(`
@@ -27,6 +30,7 @@ export async function migrate(connectionString: string): Promise<void> {
       GRANT USAGE ON ALL SEQUENCES IN SCHEMA pgboss TO dawwen_app;
     `);
     await grantAccess(client);
+    await createReports(client);
   } finally {
     // Closing the session also releases the lock.
     await client.end();

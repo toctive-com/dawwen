@@ -253,6 +253,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.5-05": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "Not deployed. The sync token `GET /v1/sync/token` (aud=powersync), which devices need to open a stream, is no part of this task: T0.5-06 gates it and T0.5-07 fetches it, and no task row names who builds it. The test plays the API with its own JWKS."
+    },
     "T0.5-06": {
       "status": "doing",
       "updated": "2026-12-23",
@@ -261,6 +266,10 @@
     "T0.5-08": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.5-15": {
+      "status": "done",
+      "updated": "2026-12-24"
     },
     "T0.5-17": {
       "status": "done",
@@ -383,6 +392,11 @@
     "T0.8-11": {
       "status": "done",
       "updated": "2026-12-19"
+    },
+    "T0.8-15": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Role, schema `reporting`, the views `ai_usage_daily` and `queue_stats` (security_barrier, owned by dawwen_reporting_owner, made by every migrate run), db:lint rules and the permission-denied test are done. Left: `pipeline_stage_stats` needs the stage history of captures (F1.x) and `ai_budgets_current` the table `ai_budgets` (T0.8-92); each joins REPORTING_VIEWS with its table."
     },
     "T0.9-90": {
       "status": "done",
