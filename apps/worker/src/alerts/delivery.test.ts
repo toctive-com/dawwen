@@ -6,10 +6,10 @@ const limits = { emailPerHour: 5, pushPerHour: 2 };
 const ready = { hasRecipient: true, pushAvailable: true };
 
 describe('[F0.8-AC9] owner delivery', () => {
-  test('an email per alert and one push for the run', () => {
+  test('an email per alert and one push for the run, pending until they go out', () => {
     expect(planDelivery(3, limits, { emails: 0, pushes: 0 }, ready)).toEqual({
-      email: ['sent', 'sent', 'sent'],
-      push: ['sent', 'collapsed', 'collapsed'],
+      email: ['pending', 'pending', 'pending'],
+      push: ['pending', 'collapsed', 'collapsed'],
       single: [0, 1, 2],
       summary: [],
       pushOnce: true,
@@ -20,12 +20,12 @@ describe('[F0.8-AC9] owner delivery', () => {
     const plan = planDelivery(4, limits, { emails: 3, pushes: 0 }, ready);
     expect(plan.single).toEqual([0]);
     expect(plan.summary).toEqual([1, 2, 3]);
-    expect(plan.email).toEqual(['sent', 'sent', 'collapsed', 'collapsed']);
+    expect(plan.email).toEqual(['pending', 'pending', 'collapsed', 'collapsed']);
   });
 
   test('with one email left, it lists all', () => {
     const plan = planDelivery(2, limits, { emails: 4, pushes: 0 }, ready);
-    expect(plan).toMatchObject({ single: [], summary: [0, 1], email: ['sent', 'collapsed'] });
+    expect(plan).toMatchObject({ single: [], summary: [0, 1], email: ['pending', 'collapsed'] });
   });
 
   test('past the limits nothing more goes out', () => {

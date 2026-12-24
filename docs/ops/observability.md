@@ -127,10 +127,17 @@ tenant and fires by the rows of `infra/alerts/security.yaml` (06-quality §8.3):
 - **Delivery.** Alerts of a tenant go to its owner in the owner's language; those of the system tenant and of synthetic
   tenants go to the operator, `ALERT_EMAIL`. Every alert gets its own email, up to 20 an hour per recipient; the last
   email before the limit lists the rest, and past it the Security activity screen still has them. All alerts of one run
-  share one push, up to 3 pushes an hour. Every row of `security_alerts` records what happened to each channel (`sent`,
-  `collapsed`, `rate_limited`, `failed`, `no_recipient`, `unavailable`); push is `unavailable` until F4.3.
-- **Catch-up.** The worker keeps where it stopped per tenant (`security_alert_cursors`). After a stop it reads what it
-  missed, up to 24 hours back.
+  share one push, up to 3 pushes an hour. Every row of `security_alerts` records what happened to each channel
+  (`pending`, `sent`, `collapsed`, `rate_limited`, `failed`, `no_recipient`, `unavailable`); push is `unavailable` until
+  F4.3.
+- **Outbox and retries.** Each email and push is written to `security_alert_messages` as `pending` in the transaction
+  that records its alerts, and becomes `sent` only once the provider took it. A failed or interrupted send is tried again
+  by later runs with the same idempotency key (`security-alert/<message id>`), after 2, 4, 8 … 128 minutes, at most 8
+  times and for 24 hours; then the message stays `failed` and its address and text are emptied. The hourly limits count
+  messages, not attempts, so retries never exceed them. See
+  [security-alerts.md#delivery-and-timing](security-alerts.md#delivery-and-timing).
+- **Catch-up.** The worker keeps where it stopped per tenant (`security_alert_cursors`), 2 minutes behind the clock.
+  After a stop it reads what it missed, up to 24 hours back.
 
 The first sign-in failures land in the system tenant, so set `ALERT_EMAIL` in production.
 

@@ -160,10 +160,12 @@ export const securityEventKindSchema = z.enum([
 ]);
 
 /**
- * What happened to one channel of a security alert (06-quality §8.3). `collapsed`: it went out inside another alert of
- * the same run. `unavailable`: the channel does not exist yet (push, F4.3).
+ * What happened to one channel of a security alert (06-quality §8.3). `pending`: written before the send, and `sent` only
+ * once the provider took it. `failed`: the worker tries again for 24 hours. `collapsed`: it went out inside another
+ * alert of the same run. `unavailable`: the channel does not exist yet (push, F4.3).
  */
 export const alertDeliverySchema = z.enum([
+  'pending',
   'sent',
   'collapsed',
   'rate_limited',
@@ -172,6 +174,9 @@ export const alertDeliverySchema = z.enum([
   'unavailable',
 ]);
 export type AlertDelivery = z.infer<typeof alertDeliverySchema>;
+/** How a security alert reaches its recipient. */
+export const alertChannelSchema = z.enum(['email', 'push']);
+export type AlertChannel = z.infer<typeof alertChannelSchema>;
 
 // AI models (03-ai §1).
 export const aiModelKindSchema = z.enum(['chat', 'embedding', 'transcription', 'speech']);

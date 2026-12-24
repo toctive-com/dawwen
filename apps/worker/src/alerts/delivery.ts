@@ -9,7 +9,7 @@ export interface Limits {
   pushPerHour: number;
 }
 
-/** What went out to this recipient in the last hour. */
+/** The messages to this recipient in the last hour, whether they went out yet or not. */
 export interface SentLastHour {
   emails: number;
   pushes: number;
@@ -44,14 +44,14 @@ export function planDelivery(
   const summary = !hasRecipient || fits || left === 0 ? [] : indexes.slice(single.length);
   const email = indexes.map((index): AlertDelivery => {
     if (!hasRecipient) return 'no_recipient';
-    if (single.includes(index) || summary[0] === index) return 'sent';
+    if (single.includes(index) || summary[0] === index) return 'pending';
     return summary.includes(index) ? 'collapsed' : 'rate_limited';
   });
   const pushOnce = pushAvailable && count > 0 && sent.pushes < pushPerHour;
   const push = indexes.map((index): AlertDelivery => {
     if (!pushAvailable) return 'unavailable';
     if (!pushOnce) return 'rate_limited';
-    return index === 0 ? 'sent' : 'collapsed';
+    return index === 0 ? 'pending' : 'collapsed';
   });
   return { email, push, single, summary, pushOnce };
 }

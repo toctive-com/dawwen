@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The security alert class (06-quality §8.3, F0.8): what the worker rule over `security_events` sent to the owner, so
 // that it sends a kind of one device at most once an hour, and where it stopped reading.
-import { alertDeliverySchema } from '@dawwen/core';
-import { check, foreignKey, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { alertChannelSchema, alertDeliverySchema } from '@dawwen/core';
+import { check, foreignKey, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { enumFrom, id, instant } from './columns.js';
 import { devices, securityEventKind, tenants } from './identity.js';
 import { tenantPolicy } from './policies.js';
 
 export const alertDelivery = enumFrom('alert_delivery', alertDeliverySchema);
+export const alertChannel = enumFrom('alert_channel', alertChannelSchema);
 
 const tenantId = () =>
   uuid()
@@ -51,6 +52,46 @@ export const security_alerts = pgTable(
       table.tenant_id,
       table.kind,
       table.fired_at,
+    ),
+  ],
+);
+
+/**
+ * One email or push of security alerts, written in the transaction that records its alerts and sent after the commit:
+ * an outbox, so that a crash before the send or a provider that fails does not lose it. The worker tries again with the
+ * same idempotency key for 24 hours, then empties `payload`, which holds the address and the text.
+ */
+export const security_alert_messages = pgTable(
+  'security_alert_messages',
+  {
+    id: id(),
+    tenant_id: tenantId(),
+    channel: alertChannel().notNull(),
+    /** The alerts that it carries. The first one's channel status follows the message; the others are `collapsed`. */
+    alerts: uuid().array().notNull(),
+    /** The mail or the push as it goes out. Null once it is sent or given up. */
+    payload: jsonb().$type<Record<string, unknown>>(),
+    /** `pending`, `sent` or `failed`. */
+    status: alertDelivery().notNull(),
+    attempts: integer().notNull().default(0),
+    /** When the worker tries again. Null: no more attempts. */
+    next_attempt_at: instant(),
+    created_at: instant().notNull(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    check(
+      'security_alert_messages_status_check',
+      sql`${table.status} IN ('pending', 'sent', 'failed') AND ${table.attempts} >= 0`,
+    ),
+    index('security_alert_messages_tenant_id_next_attempt_at_idx').on(
+      table.tenant_id,
+      table.next_attempt_at,
+    ),
+    index('security_alert_messages_tenant_id_channel_created_at_idx').on(
+      table.tenant_id,
+      table.channel,
+      table.created_at,
     ),
   ],
 );

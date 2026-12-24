@@ -10,6 +10,29 @@ tenants (the probe) go to the operator, `ALERT_EMAIL` of the worker. After an al
 is quiet for an hour; later events count as `repeats` of that alert in the table `security_alerts`. See
 [Observability](observability.md#security-alerts) for the delivery limits.
 
+## Delivery and timing
+
+- **Alerts arrive 2 to 3 minutes after the event.** `security_events.at` is the API's clock when it wrote the row, and
+  the row is visible only once its transaction commits, which can be later. A cursor at the worker's clock would skip a
+  row stamped before the cursor but committed after it, and that event would never alert. So each run decides the
+  events up to 2 minutes ago (`EVALUATION_LAG_MS`), from where the last run stopped. The spans of two runs touch and do
+  not overlap, so each event is decided exactly once and dedupe is unchanged. The cost is the delay. An event is still
+  missed if its transaction commits more than 2 minutes after its `at`, or if the clocks of the API and the worker drift
+  apart by more than that; API transactions take well under a second and the containers share the host clock, but a
+  long-held lock in the API would show here first.
+- **No email is lost to a crash or a failing provider.** Each email and push goes to the outbox
+  `security_alert_messages` as `pending` with its alerts, and only a successful send marks it `sent`. A failed send, or
+  one the worker never made because it stopped after the commit, is tried again by a later run with the same
+  idempotency key, after 2, 4, 8 … 128 minutes, at most 8 times and for at most 24 hours (Resend keeps a key that long,
+  so a message that did go out is not sent twice). After that it stays `failed` and the address and text are removed
+  from the row. A push has no such key, so a worker that stops right after a push can send it a second time.
+- **Limits hold across retries.** The 20 emails and 3 pushes an hour count messages, not attempts.
+
+To see what is stuck: `SELECT channel, status, attempts, next_attempt_at FROM security_alert_messages WHERE status <>
+'sent' ORDER BY created_at DESC` (as the tenant). Many `failed` emails at once point at Resend or `RESEND_API_KEY`.
+
+## What to do first
+
 The first step is the same everywhere: open Settings → Account & devices → Security activity (the devices screen of
 T0.4-09) and look at what happened around that time.
 

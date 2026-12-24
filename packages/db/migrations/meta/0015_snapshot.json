@@ -1,5 +1,5 @@
 {
-  "id": "52eab91e-bdde-4576-b71b-bb71626a853f",
+  "id": "6e09dcae-98da-4503-b793-d7846cdb0020",
   "prevId": "6547aba0-e93d-434f-b2d9-4ea100a3ffb0",
   "version": "7",
   "dialect": "postgresql",
@@ -660,6 +660,157 @@
         }
       },
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.security_alert_messages": {
+      "name": "security_alert_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "alert_channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alerts": {
+          "name": "alerts",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "alert_delivery",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "security_alert_messages_tenant_id_next_attempt_at_idx": {
+          "name": "security_alert_messages_tenant_id_next_attempt_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "security_alert_messages_tenant_id_channel_created_at_idx": {
+          "name": "security_alert_messages_tenant_id_channel_created_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "security_alert_messages_tenant_id_tenants_id_fk": {
+          "name": "security_alert_messages_tenant_id_tenants_id_fk",
+          "tableFrom": "security_alert_messages",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"security_alert_messages\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"security_alert_messages\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "security_alert_messages_status_check": {
+          "name": "security_alert_messages_status_check",
+          "value": "\"security_alert_messages\".\"status\" IN ('pending', 'sent', 'failed') AND \"security_alert_messages\".\"attempts\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.security_alerts": {
@@ -3661,10 +3812,19 @@
         "job"
       ]
     },
+    "public.alert_channel": {
+      "name": "alert_channel",
+      "schema": "public",
+      "values": [
+        "email",
+        "push"
+      ]
+    },
     "public.alert_delivery": {
       "name": "alert_delivery",
       "schema": "public",
       "values": [
+        "pending",
         "sent",
         "collapsed",
         "rate_limited",

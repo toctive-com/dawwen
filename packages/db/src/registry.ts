@@ -213,6 +213,13 @@ export const TABLES = {
     structural: ['rule'],
   },
   security_alert_cursors: onServer,
+  // The outbox of the alerts: the address and the text stay until the message is sent or given up, at most a day.
+  security_alert_messages: {
+    ...onServer,
+    retention: { after: 'created_at', days: 2 },
+    content: { payload: 'row' },
+    structural: [],
+  },
   ai_usage: {
     ...onServer,
     retention: { after: 'created_at', days: 730 },
