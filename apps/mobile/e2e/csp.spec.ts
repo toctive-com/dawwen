@@ -9,6 +9,7 @@ import { expect, test } from './fixtures';
 import { API, POWERSYNC, STORAGE } from './ports';
 import { changeSettings, losePowerSync, restartPowerSync, themeOnServer } from './stack';
 import { newOwner, signInByCode } from './steps';
+import { DATABASE, stores } from './storage';
 
 const rules = JSON.parse(
   readFileSync(resolve(__dirname, '../../../infra/web/csp.json'), 'utf8'),
@@ -36,10 +37,9 @@ test(`[F0.7-AC13] under the policy of csp.json the database opens and a change m
   // The stream works: a change of another device arrives.
   await changeSettings(email, { theme: 'dark', locale: language });
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  const databases = await page.evaluate(async () =>
-    (await indexedDB.databases()).map(({ name }) => name),
-  );
-  expect(databases).toContainEqual(expect.stringMatching(/^dawwen-[\w-]+\.db$/));
+  // The database opened under the policy, in whichever store the browser offers (T0.5-13).
+  const { opfs, indexedDb } = await stores(page);
+  expect([...opfs, ...indexedDb]).toContainEqual(expect.stringMatching(DATABASE));
 
   // Offline: the page reaches no server, and the stream of PowerSync's worker, which `setOffline` leaves open, ends.
   await context.setOffline(true);

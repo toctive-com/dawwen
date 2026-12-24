@@ -6,6 +6,7 @@ import { newOwner, signInByCode } from './steps';
 import { expect, test } from './fixtures';
 import { LANGUAGES } from './languages';
 import { changeSettings, losePowerSync, restartPowerSync } from './stack';
+import { DATABASE, stores } from './storage';
 
 // After `freshApi` of fixtures.ts, which gave the API new keys.
 test.beforeAll(restartPowerSync);
@@ -90,31 +91,12 @@ test(`[T0.5-13] the database is in OPFS where the browser has it, otherwise in I
   await signInByCode(page, words, email);
   await changeSettings(email, { theme: 'dark', locale: language });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  // SimpleOpfsVFS keeps each database as a folder of two files below `powersync/`.
-  const found = await page.evaluate(async () => {
-    const list = async (folder: FileSystemDirectoryHandle) => {
-      const names: string[] = [];
-      for await (const name of folder.keys()) names.push(name);
-      return names;
-    };
-    const databases = (await indexedDB.databases()).map(({ name }) => name ?? '');
-    let root: FileSystemDirectoryHandle;
-    try {
-      root = await navigator.storage.getDirectory();
-    } catch {
-      return { hasOpfs: false, names: [], files: [], databases };
-    }
-    const folder = await root.getDirectoryHandle('powersync');
-    const names = await list(folder);
-    const first = names.find((name) => name.startsWith('dawwen-'));
-    const files = first ? await list(await folder.getDirectoryHandle(first)) : [];
-    return { hasOpfs: true, names, files, databases };
-  });
-  const inIndexedDb = found.databases.some((name) => /^dawwen-[\w-]+\.db$/.test(name));
+  const found = await stores(page);
+  const inIndexedDb = found.indexedDb.some((name) => DATABASE.test(name));
   // Playwright's WebKit refuses OPFS; Safari has it (the owner's checklist of SPIKE-01).
   if (browserName !== 'webkit') expect(found.hasOpfs).toBe(true);
   if (found.hasOpfs) {
-    expect(found.names).toContainEqual(expect.stringMatching(/^dawwen-[\w-]+\.db$/));
+    expect(found.opfs).toContainEqual(expect.stringMatching(DATABASE));
     expect(found.files.toSorted()).toEqual(['database', 'journal']);
     expect(inIndexedDb).toBe(false);
   } else {
