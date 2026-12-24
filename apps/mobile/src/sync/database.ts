@@ -54,15 +54,22 @@ async function hasOpfs(): Promise<boolean> {
   }
 }
 
+/** Set once the browser was asked, so that Firefox, which asks the user, does not ask again at every start. */
+const ASKED = 'dawwen.storage_persist_asked';
+
 /**
- * Asks the browser to keep the database under storage pressure (F0.5 "On-device protection"). Chromium decides by
- * itself, Firefox asks the user once. Safari's 7-day rule is separate: see `storage-notice.tsx`.
+ * Asks the browser once per device to keep the database under storage pressure (F0.5 "On-device protection").
+ * Chromium and WebView2 decide by themselves, Firefox asks the user. Safari's 7-day rule is separate: see
+ * `storage-notice.tsx`.
  */
 export async function keepStorage(): Promise<boolean> {
   const storage = globalThis.navigator?.storage;
   if (typeof storage?.persist !== 'function') return false;
   try {
-    return (await storage.persisted()) || (await storage.persist());
+    if (await storage.persisted()) return true;
+    if (localStorage.getItem(ASKED) === 'yes') return false;
+    localStorage.setItem(ASKED, 'yes');
+    return await storage.persist();
   } catch {
     return false;
   }
@@ -81,8 +88,9 @@ export async function keepStorage(): Promise<boolean> {
 export async function openDatabase(userId: string): Promise<CommonPowerSyncDatabase> {
   const dbFilename = fileOf(userId);
   const storage = await chooseStorage(dbFilename);
+  // The desktop's web view can evict its data on a full disk too (WebView2 is Chromium).
+  void keepStorage();
   const isDesktop = isTauri();
-  if (!isDesktop) void keepStorage();
   return new PowerSyncDatabase({
     schema: APP_SCHEMA,
     database: {

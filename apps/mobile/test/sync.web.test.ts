@@ -43,6 +43,11 @@ function browser({ databases, opfs = true, persisted = false, grants = true }: B
     Object.defineProperty(target, key, { value, configurable: true, writable: true });
   };
   persist.mockReset().mockResolvedValue(grants);
+  const stored = new Map<string, string>();
+  define(globalThis, 'localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+  });
   define(globalThis, 'Worker', class {});
   define(globalThis, 'FileSystemFileHandle', class {});
   define(globalThis, 'indexedDB', {
@@ -119,13 +124,35 @@ test('[T0.5-13] the browser is asked once to keep the storage', async () => {
   expect(await keepStorage()).toBe(true);
   expect(persist).toHaveBeenCalledTimes(1);
   restore();
-  // Already kept: no second question, which Firefox would show to the user.
+  // Already kept: no question, which Firefox would show to the user.
   restore = browser({ persisted: true });
   expect(await keepStorage()).toBe(true);
   expect(persist).not.toHaveBeenCalled();
   restore();
+  // Refused or dismissed: not asked again at the next start.
   restore = browser({ grants: false });
   expect(await keepStorage()).toBe(false);
+  expect(await keepStorage()).toBe(false);
+  expect(persist).toHaveBeenCalledTimes(1);
+});
+
+test('[T0.5-13] the desktop app opens its database without a shared worker, which WebKitGTK refuses', async () => {
+  restore = browser({ databases: [], opfs: false });
+  jest.mocked(isTauri).mockReturnValue(true);
+  try {
+    await openDatabase(USER);
+  } finally {
+    jest.mocked(isTauri).mockReturnValue(false);
+  }
+  expect(PowerSyncDatabase).toHaveBeenCalledWith(
+    expect.objectContaining({
+      database: expect.objectContaining({
+        enableMultiTabs: false,
+        vfs: 'IDBBatchAtomicVFS',
+      }) as object,
+    }),
+  );
+  expect(persist).toHaveBeenCalled();
 });
 
 test('[T0.5-07] the client of a signed-in browser syncs as its user and device, with the build of the web, over a WebSocket', async () => {
