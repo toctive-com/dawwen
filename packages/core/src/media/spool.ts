@@ -4,12 +4,51 @@
 //
 //   <spool>/<lane>/in/<job>/input          the file to open, written by the worker
 //   <spool>/<lane>/in/<job>/request.json   what to do with it (a `SandboxRequest`)
+//   <spool>/<lane>/out/<job>.claimed       written by the sandbox when it starts the job, removed when it ends
 //   <spool>/<lane>/out/<job>/…             the outputs, then `result.json` (a `SandboxResult`), written last
 //
-// The worker builds `in/<job>.tmp/` and renames it to `in/<job>/`, so the sandbox never sees half a job. The sandbox
-// deletes `in/<job>/` when it is done, and renames `result.json` into place after the outputs, so a `result.json` means
-// the job is complete. No path or URL inside a request ever points anywhere else: the sandbox opens `input` only.
+// The spool is one-way. `in/` belongs to the worker (`SPOOL_UID`), and the sandbox (`SANDBOX_UID`) only reads it
+// through the shared group: it can create, rename or delete nothing there. `out/` belongs to the sandbox, with the
+// group's read and write and the setgid bit, so the worker can read and delete what the sandbox wrote. The worker
+// builds `in/<job>.tmp/` and renames it to `in/<job>/`, so the sandbox never sees half a job; the sandbox renames
+// `result.json` into place after the outputs, so a `result.json` means the job is complete. The worker deletes
+// `in/<job>/` once it has read the result or withdrawn the job. No path or URL inside a request ever points anywhere
+// else: the sandbox opens `input` only.
 import { z } from 'zod';
+
+/** The user of `worker`, which owns `in/` (and the lane's directory) of each spool. */
+export const SPOOL_UID = 65532;
+/** The group of the spool, shared by `worker` and the sandboxes. */
+export const SPOOL_GID = 65532;
+/**
+ * The user of `sandbox` and `sandbox-long`: not the worker's, so a decoder taken over by its file cannot change a job
+ * in `in/`, and the reaper's `kill(-1)` can only ever reach the sandbox's own processes.
+ */
+export const SANDBOX_UID = 65533;
+
+/** The modes of the spool. What is in `in/` the group may read, never write; what is in `out/` it may read and delete. */
+export const SPOOL_MODES = {
+  /** `<lane>/`, `<lane>/in/` and each `in/<job>/`, owned by `SPOOL_UID`. */
+  inDir: 0o750,
+  /** `input` and `request.json`. */
+  inFile: 0o640,
+  /** `<lane>/out/` and each `out/<job>/`, owned by `SANDBOX_UID`; setgid, so all of it has the spool's group. */
+  outDir: 0o2770,
+  /** `result.json`, the claimed marker and the outputs. */
+  outFile: 0o640,
+} as const;
+
+export const SPOOL_FILES = {
+  input: 'input',
+  request: 'request.json',
+  result: 'result.json',
+} as const;
+
+/**
+ * The sandbox's marker of a started job, next to its outputs in `out/` (the sandbox cannot write in `in/`). Found again
+ * without a result after a restart, it means the job stopped the sandbox. Not a job id, so never taken for one.
+ */
+export const claimMarkerName = (job: string) => `${job}.claimed`;
 
 /** The two audio lanes of 02 §6.1, one `sandbox` container each. Images and mail use the short lane. */
 export const SANDBOX_LANES = ['short', 'long'] as const;

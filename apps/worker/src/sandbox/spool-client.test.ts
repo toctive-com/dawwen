@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -16,7 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { DEFAULT_LIMITS, type SandboxRequest } from '@dawwen/core';
+import { claimMarkerName, DEFAULT_LIMITS, type SandboxRequest, SPOOL_MODES } from '@dawwen/core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   captureFailure,
@@ -68,7 +69,13 @@ function audioAnswer(change: (job: string, outDir: string) => void = () => undef
   };
 }
 
-/** A stand-in sandbox for the short lane: claims the job, answers, deletes the input. */
+/** The modes of the last job the stand-in sandbox found, as it found them. */
+let seenModes: Record<string, number> = {};
+
+/**
+ * A stand-in sandbox for the short lane, as docs/sandbox.md describes it: claims the job with a marker in `out/`,
+ * answers, and removes its marker. It never touches `in/`.
+ */
 async function runWith(
   answer: Answer | null,
   request: SandboxRequest = audio,
@@ -91,11 +98,18 @@ async function runWith(
         const jobIn = join(lane, 'in', job);
         expect(readFileSync(join(jobIn, 'input'))).toEqual(input);
         expect(JSON.parse(readFileSync(join(jobIn, 'request.json'), 'utf8'))).toEqual(request);
+        seenModes = Object.fromEntries(
+          ['', 'input', 'request.json'].map((name) => [
+            name || job,
+            statSync(join(jobIn, name)).mode & 0o7777,
+          ]),
+        );
         if (answer === null) return;
-        writeFileSync(join(jobIn, 'claimed'), '1');
+        const marker = join(lane, 'out', claimMarkerName(job));
+        writeFileSync(marker, '1');
         const outDir = join(lane, 'out', job);
         mkdirSync(outDir, { recursive: true });
-        if (answer(job, outDir, jobIn) !== 'hang') rmSync(jobIn, { recursive: true, force: true });
+        if (answer(job, outDir, jobIn) !== 'hang') rmSync(marker);
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 5));
@@ -130,6 +144,9 @@ test('hands the file over and returns the checked output, to upload from out/ on
   const handle = await output?.open();
   expect(await handle?.readFile()).toEqual(OPUS);
   await handle?.close();
+  // The worker deleted the input as soon as it had the answer; the outputs stay until they are released.
+  expect(readdirSync(join(root, 'short/in'))).toEqual([]);
+  expect(readdirSync(join(root, 'short/out'))).toEqual([outcome.job]);
   await outcome.release();
   expect(readdirSync(join(root, 'short/out'))).toEqual([]);
   expect(readdirSync(join(root, 'short/in'))).toEqual([]);
@@ -227,9 +244,41 @@ describe('[F0.6-AC10] a refusal ends the capture failed with E_MEDIA_REJECTED, o
     expect(readdirSync(join(root, 'short/in'))).toEqual([]);
   });
 
-  test('a sandbox that vanished with the input and no result', async () => {
-    expect(rejection(await runWith(() => undefined))).toBe('timeout');
+  test('a sandbox that stopped after its claim and never answers', async () => {
+    const slow = new SpoolClient({ spoolDir: root, pollMs: 10, deadlineMs: () => 100 });
+    const outcome = await runWith(
+      (job) => {
+        // Its marker stays: the next start of the sandbox refuses the job as crashed.
+        writeFileSync(join(root, 'short/out', claimMarkerName(job)), '1');
+        return 'hang';
+      },
+      audio,
+      Buffer.from('input bytes'),
+      slow,
+    );
+    expect(rejection(outcome)).toBe('timeout');
+    expect(readdirSync(join(root, 'short/in'))).toEqual([]);
   });
+});
+
+test('the job is readable by the group and writable by nobody but the worker', async () => {
+  const outcome = await runWith(audioAnswer());
+  expect(seenModes).toEqual({
+    [outcome.job]: SPOOL_MODES.inDir,
+    input: SPOOL_MODES.inFile,
+    'request.json': SPOOL_MODES.inFile,
+  });
+  if (outcome.ok) await outcome.release();
+  // The release clears out/ of the job, a marker left behind included.
+  expect(readdirSync(join(root, 'short/out'))).toEqual([]);
+});
+
+test('a marker the sandbox left after its result is cleared with the outputs', async () => {
+  const outcome = await runWith(audioAnswer());
+  // The stand-in removes its marker; put it back as if the sandbox had stopped before it could.
+  writeFileSync(join(root, 'short/out', claimMarkerName(outcome.job)), '1');
+  if (outcome.ok) await outcome.release();
+  expect(readdirSync(join(root, 'short/out'))).toEqual([]);
 });
 
 describe('an answer that fails a check is refused as invalid_result, and nothing is uploaded', () => {
@@ -354,11 +403,13 @@ test('old jobs and answers are swept, current ones stay', async () => {
   for (const path of ['short/in/old', 'short/out/old', 'long/out/new']) {
     mkdirSync(join(root, path), { recursive: true });
   }
+  writeFileSync(join(root, 'short/out/old.claimed'), '1');
   const past = (Date.now() - STALE_AFTER_MS - 60_000) / 1000;
-  utimesSync(join(root, 'short/in/old'), past, past);
-  utimesSync(join(root, 'short/out/old'), past, past);
+  for (const path of ['short/in/old', 'short/out/old', 'short/out/old.claimed']) {
+    utimesSync(join(root, path), past, past);
+  }
   const client = new SpoolClient({ spoolDir: root });
-  expect(await client.sweep()).toBe(2);
+  expect(await client.sweep()).toBe(3);
   expect(existsSync(join(root, 'long/out/new'))).toBe(true);
   expect(await new SpoolClient({ spoolDir: join(root, 'none') }).sweep()).toBe(0);
 });
@@ -381,6 +432,17 @@ describe('one job per lane at a time, so a taken-over decoder finds no other fil
     new SpoolClient({ spoolDir: root, pollMs: 10, claimTimeoutMs: 2000, deadlineMs: () => 2000 });
   const jobsIn = (lane: string) =>
     readdirSync(join(root, lane, 'in')).filter((name) => !name.endsWith('.tmp'));
+  /** Answers a job by hand, as a sandbox that ran out of time. */
+  const refuse = (lane: string, job: string) => {
+    mkdirSync(join(root, lane, 'out', job));
+    writeResult(join(root, lane, 'out', job), {
+      v: 1,
+      job,
+      status: 'rejected',
+      code: 'E_MEDIA_REJECTED',
+      reason: 'timeout',
+    });
+  };
 
   test('the next job is written only after the outputs of the last one are released', async () => {
     const shared = client();
@@ -395,8 +457,7 @@ describe('one job per lane at a time, so a taken-over decoder finds no other fil
     expect(jobsIn('short')).toEqual([]);
     if (first.ok) await first.release();
     await vi.waitFor(() => expect(jobsIn('short')).toHaveLength(1));
-    // Nobody answers the second job: it ends when its input disappears.
-    rmSync(join(root, 'short/in', jobsIn('short')[0] ?? ''), { recursive: true });
+    refuse('short', jobsIn('short')[0] ?? '');
     expect(rejection(await second)).toBe('timeout');
   });
 
@@ -426,7 +487,7 @@ describe('one job per lane at a time, so a taken-over decoder finds no other fil
       input: Readable.from([Buffer.from('x')]),
     });
     await vi.waitFor(() => expect(jobsIn('long')).toHaveLength(1));
-    rmSync(join(root, 'long/in', jobsIn('long')[0] ?? ''), { recursive: true });
+    refuse('long', jobsIn('long')[0] ?? '');
     expect(rejection(await long)).toBe('timeout');
     if (accepted.ok) await accepted.release();
   });

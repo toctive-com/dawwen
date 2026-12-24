@@ -27,11 +27,20 @@ RUN for app in api worker sandbox; do \
   done \
   && for app in api worker sandbox; do cp LICENSE "/out/$app/"; done
 
-# The spool directories, owned by the user of the services, so that a Docker volume mounted there starts writable for
-# them (compose.dev.yml). In production the host's directories are mounted over them (docs/infra.md).
+# The spool directories with the owners and modes of production (docs/sandbox.md, docs/infra.md): the lane's directory
+# and `in/` belong to the worker (65532) and are only readable by the group; `out/` belongs to the sandbox (65533), with
+# the group 65532 and setgid, so the worker reads and deletes what the sandbox writes. COPY --from keeps owners and
+# modes, and Docker copies them into an empty volume mounted there, so the dev volumes start right whichever of `worker`
+# and `sandbox` mounts them first (compose.dev.yml). In production the host's directories are mounted over them. The
+# numbers are SPOOL_UID, SPOOL_GID and SANDBOX_UID of packages/core/src/media/spool.ts; `pnpm images` checks them.
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS spool
-RUN mkdir -p /dirs/worker/spool/short/in /dirs/worker/spool/short/out /dirs/worker/spool/long/in \
-    /dirs/worker/spool/long/out /dirs/sandbox/spool/in /dirs/sandbox/spool/out /dirs/sandbox/work
+RUN for lane in /dirs/worker/spool/short /dirs/worker/spool/long /dirs/sandbox/spool; do \
+    mkdir -p "$lane/in" "$lane/out" \
+    && chown 65532:65532 "$lane" "$lane/in" && chmod 0750 "$lane" "$lane/in" \
+    && chown 65533:65532 "$lane/out" && chmod 2770 "$lane/out" || exit 1; \
+  done \
+  && chown 65532:65532 /dirs/worker/spool && chmod 0750 /dirs/worker/spool \
+  && mkdir /dirs/sandbox/work && chown 65533:65532 /dirs/sandbox/work && chmod 0700 /dirs/sandbox/work
 
 FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS node
 LABEL org.opencontainers.image.source=https://github.com/toctive-com/dawwen org.opencontainers.image.licenses=AGPL-3.0-only
@@ -47,7 +56,7 @@ CMD ["dist/main.js"]
 
 # No ffmpeg, image decoder or MIME parser: files from outside are opened only in `sandbox`.
 FROM node AS worker
-COPY --from=spool --chown=65532:65532 /dirs/worker /
+COPY --from=spool /dirs/worker /
 COPY --from=build /out/worker ./
 CMD ["dist/main.js"]
 
@@ -70,7 +79,7 @@ FROM node AS sandbox
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only AND LGPL-2.1-or-later AND BSD-3-Clause"
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 COPY --from=ffmpeg /opt/licenses /usr/share/licenses
-COPY --from=spool --chown=65532:65532 /dirs/sandbox /
+COPY --from=spool /dirs/sandbox /
 COPY --from=build /out/sandbox ./
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s CMD ["/nodejs/bin/node", "dist/health.js"]
 CMD ["dist/index.js"]

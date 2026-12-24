@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   audioWallSeconds,
+  claimMarkerName,
   DEFAULT_LIMITS,
   isSandboxOperation,
   jobIdSchema,
@@ -9,8 +10,12 @@ import {
   SANDBOX_CAPS,
   SANDBOX_OPERATIONS,
   SANDBOX_OUTPUTS,
+  SANDBOX_UID,
   sandboxRequestSchema,
   sandboxResultSchema,
+  SPOOL_GID,
+  SPOOL_MODES,
+  SPOOL_UID,
 } from './spool.js';
 
 describe('a request', () => {
@@ -106,4 +111,26 @@ test('the worker waits for the probes, the wall time, the kill and a margin', ()
 test('only the three operations exist', () => {
   expect(isSandboxOperation('image.reencode')).toBe(true);
   expect(isSandboxOperation('shell.exec')).toBe(false);
+});
+
+describe('the users of the spool', () => {
+  test('the sandbox has its own user, in the group of the worker', () => {
+    expect(SANDBOX_UID).not.toBe(SPOOL_UID);
+    expect(SANDBOX_UID).not.toBe(0);
+    expect(SPOOL_GID).toBe(SPOOL_UID);
+  });
+
+  test('in/ is never writable by the group, out/ is, with setgid', () => {
+    expect(SPOOL_MODES.inDir & 0o022).toBe(0);
+    expect(SPOOL_MODES.inFile & 0o022).toBe(0);
+    expect(SPOOL_MODES.outDir & 0o2070).toBe(0o2070);
+    expect(SPOOL_MODES.outFile & 0o040).toBe(0o040);
+    // Nobody outside the user and the group reads anything.
+    for (const mode of Object.values(SPOOL_MODES)) expect(mode & 0o007).toBe(0);
+  });
+
+  test('a claimed marker is never a job id', () => {
+    expect(claimMarkerName('job-1')).toBe('job-1.claimed');
+    expect(jobIdSchema.safeParse(claimMarkerName('job-1')).success).toBe(false);
+  });
 });

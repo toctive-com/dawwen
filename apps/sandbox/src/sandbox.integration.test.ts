@@ -3,7 +3,15 @@
 // infra/docker/Dockerfile is built, its static programs are taken out, and the spool runs them on crafted files while a
 // listener on this computer waits for any connection. Needs Docker; the first build takes a few minutes.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -54,6 +62,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise((done) => listener?.close(done));
+  // The jobs were read-only, as in/ is for the sandbox.
+  for (const spool of readdirSync(scratch).filter((name) => name.startsWith('spool-'))) {
+    const inDir = join(scratch, spool, 'in');
+    chmodSync(inDir, 0o755);
+    for (const job of readdirSync(inDir)) chmodSync(join(inDir, job), 0o755);
+  }
   rmSync(scratch, { recursive: true, force: true });
 });
 
@@ -67,6 +81,9 @@ async function run(lane: SandboxLane, request: SandboxRequest, input: Buffer | s
   mkdirSync(join(spoolDir, 'work'));
   writeFileSync(join(spoolDir, 'in', job, 'input'), input);
   writeFileSync(join(spoolDir, 'in', job, 'request.json'), JSON.stringify(request));
+  // in/ belongs to the worker: the sandbox, ffmpeg and the child process can read it and change nothing in it.
+  for (const name of ['input', 'request.json']) chmodSync(join(spoolDir, 'in', job, name), 0o444);
+  for (const path of [join(spoolDir, 'in', job), join(spoolDir, 'in')]) chmodSync(path, 0o555);
   const spool = new Spool({
     lane,
     spoolDir,
@@ -75,6 +92,8 @@ async function run(lane: SandboxLane, request: SandboxRequest, input: Buffer | s
     runChild: childProcessRunner(join(ROOT, 'apps/sandbox/dist/child.js')),
   });
   const result = await spool.process(job, new AbortController().signal);
+  // The input stays for the worker to delete.
+  expect(readdirSync(join(spoolDir, 'in', job)).sort()).toEqual(['input', 'request.json']);
   return { result, outDir: join(spoolDir, 'out', job) };
 }
 
@@ -105,7 +124,7 @@ test('the build has the file protocol only, the allowed containers only, and is 
   expect(build).not.toMatch(/--enable-(gpl|nonfree)/);
 });
 
-test('a recording becomes 16 kHz mono Opus in Ogg, and its input is deleted', async () => {
+test('a recording becomes 16 kHz mono Opus in Ogg, and its input stays for the worker', async () => {
   const { result, outDir } = await run('short', audio(), wav(3));
   expect(result).toMatchObject({
     status: 'ok',

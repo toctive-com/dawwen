@@ -52,7 +52,7 @@ services:
   sandbox:
     <<: *baseline
     image: sandbox
-    user: '1000:1000'
+    user: '65533:65532'
     network_mode: none
     environment:
       SANDBOX_LANE: short

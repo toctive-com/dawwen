@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# worker runs outside the group of the spool, so the sandbox could not read its jobs.
+services:
+  worker:
+    user: '65532:1000'

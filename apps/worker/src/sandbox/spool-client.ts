@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { constants, createWriteStream } from 'node:fs';
 import {
+  chmod,
   type FileHandle,
   lstat,
   mkdir,
@@ -25,6 +26,7 @@ import { pipeline } from 'node:stream/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   type AudioMeta,
+  claimMarkerName,
   type ImageMeta,
   MEDIA_REJECTED,
   type MimeMeta,
@@ -37,6 +39,8 @@ import {
   type SandboxRequest,
   sandboxRequestSchema,
   sandboxResultSchema,
+  SPOOL_FILES,
+  SPOOL_MODES,
 } from '@dawwen/core';
 
 /** Why a job ended without outputs: the sandbox's reason, or `invalid_result` when its answer failed a check here. */
@@ -216,7 +220,7 @@ export class SpoolClient {
   async #run(options: RunOptions, request: SandboxRequest): Promise<SandboxOutcome> {
     const job = randomUUID();
     const lane = join(this.#spoolDir, options.lane);
-    // The sandbox can write here too: its directories must be the real ones, not links into the worker.
+    // The sandbox writes in out/: the directories must be the real ones, not links into the worker.
     for (const side of ['in', 'out']) {
       const entry = await lstat(join(lane, side));
       if (!entry.isDirectory())
@@ -228,24 +232,25 @@ export class SpoolClient {
       error: new MediaRejectedError(reason, job),
     });
 
-    // Built under a name that is not a job id, then renamed: the sandbox sees the whole job or none of it.
+    // Built under a name that is not a job id, then renamed: the sandbox sees the whole job or none of it. The sandbox
+    // reads it through the group and can change none of it, whatever the umask (docs/sandbox.md).
     const draft = join(lane, 'in', `${job}.tmp`);
     const jobIn = join(lane, 'in', job);
-    await mkdir(draft, { mode: 0o700 });
+    await mkdir(draft, { mode: SPOOL_MODES.inDir });
     try {
-      const written = await this.#writeInput(
-        join(draft, 'input'),
-        options.input,
-        request.limits.input_bytes,
-      );
+      await chmod(draft, SPOOL_MODES.inDir);
+      const input = join(draft, SPOOL_FILES.input);
+      const written = await this.#writeInput(input, options.input, request.limits.input_bytes);
       if (!written) {
         await rm(draft, { recursive: true, force: true });
         return reject('input_too_large');
       }
-      await writeFile(join(draft, 'request.json'), JSON.stringify(request), {
+      const requestFile = join(draft, SPOOL_FILES.request);
+      await writeFile(requestFile, JSON.stringify(request), {
         flag: 'wx',
-        mode: 0o600,
+        mode: SPOOL_MODES.inFile,
       });
+      for (const file of [input, requestFile]) await chmod(file, SPOOL_MODES.inFile);
       await rename(draft, jobIn);
     } catch (error) {
       await rm(draft, { recursive: true, force: true });
@@ -253,17 +258,25 @@ export class SpoolClient {
     }
 
     const outDir = join(lane, 'out', job);
-    const answer = await this.#wait(jobIn, outDir, request, options.signal);
+    const marker = join(lane, 'out', claimMarkerName(job));
+    const answer = await this.#wait(marker, outDir, request, options.signal);
+    // The input is deleted once the sandbox answered or the job was withdrawn (02 §8.1.2 item 2). Only the worker can:
+    // in/ is its own.
+    await rm(jobIn, { recursive: true, force: true });
     if (answer === 'aborted' || answer === 'timeout') {
       // The sandbox may still be on it; its late answer is swept with the rest (`sweep`).
-      await rm(jobIn, { recursive: true, force: true });
       if (answer === 'aborted') throw options.signal?.reason ?? new Error('aborted');
       return reject('timeout');
     }
-    try {
-      return await this.#accept(job, outDir, request);
-    } catch (error) {
+    const clear = async () => {
       await rm(outDir, { recursive: true, force: true });
+      // Normally gone already; left behind if the sandbox stopped between its result and the marker.
+      await rm(marker, { force: true });
+    };
+    try {
+      return await this.#accept(job, outDir, request, clear);
+    } catch (error) {
+      await clear();
       if (error instanceof MediaRejectedError) return { ok: false, job, error };
       throw error;
     }
@@ -305,17 +318,20 @@ export class SpoolClient {
         yield chunk;
       }
     }
-    await pipeline(counted(input), createWriteStream(path, { flags: 'wx', mode: 0o600 }));
+    await pipeline(
+      counted(input),
+      createWriteStream(path, { flags: 'wx', mode: SPOOL_MODES.inFile }),
+    );
     return !tooLarge;
   }
 
   async #wait(
-    jobIn: string,
+    marker: string,
     outDir: string,
     request: SandboxRequest,
     signal: AbortSignal | undefined,
   ): Promise<'result' | 'timeout' | 'aborted'> {
-    const result = join(outDir, 'result.json');
+    const result = join(outDir, SPOOL_FILES.result);
     const submitted = Date.now();
     let claimed: number | null = null;
     for (;;) {
@@ -323,29 +339,34 @@ export class SpoolClient {
       if (await exists(result)) return 'result';
       const now = Date.now();
       if (claimed === null) {
-        if (await exists(join(jobIn, 'claimed'))) claimed = now;
-        else if (!(await exists(jobIn))) {
-          // The sandbox writes the result before it deletes the input: look once more.
-          return (await exists(result)) ? 'result' : 'timeout';
-        } else if (now - submitted > this.#claimTimeoutMs) return 'timeout';
+        // The sandbox removes its marker only after the result, which was looked for first.
+        if (await exists(marker)) claimed = now;
+        else if (now - submitted > this.#claimTimeoutMs) return 'timeout';
       }
       if (claimed !== null && now - claimed > this.#deadlineMs(request)) return 'timeout';
       await sleep(this.#pollMs, undefined, { signal }).catch(() => undefined);
     }
   }
 
-  async #accept(job: string, outDir: string, request: SandboxRequest): Promise<SandboxOutcome> {
+  async #accept(
+    job: string,
+    outDir: string,
+    request: SandboxRequest,
+    clear: () => Promise<void>,
+  ): Promise<SandboxOutcome> {
     const invalid = () => new MediaRejectedError('invalid_result', job);
     // out/<job> must be the directory it claims to be, not a link to somewhere else.
     const directory = await lstat(outDir);
     if (!directory.isDirectory()) throw invalid();
     const expectedDir = join(await realpath(join(outDir, '..')), job);
 
-    const text = await readVerified(join(expectedDir, 'result.json'), RESULT_MAX_BYTES, null).catch(
-      () => {
-        throw invalid();
-      },
-    );
+    const text = await readVerified(
+      join(expectedDir, SPOOL_FILES.result),
+      RESULT_MAX_BYTES,
+      null,
+    ).catch(() => {
+      throw invalid();
+    });
     let parsed;
     try {
       parsed = sandboxResultSchema.parse(JSON.parse(text.toString('utf8')));
@@ -392,7 +413,7 @@ export class SpoolClient {
       op: parsed.op,
       outputs,
       meta: parsed.meta,
-      release: () => rm(outDir, { recursive: true, force: true }),
+      release: clear,
     };
   }
 }

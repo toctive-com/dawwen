@@ -63,6 +63,10 @@ describe('[F0.6-AC9] a service that breaks a rule fails the lint, naming the ser
     ['sandbox-env', 'sandbox: gets S3_ENDPOINT; a sandbox gets only'],
     ['sandbox-volume', 'sandbox: mounts /spool, /data; a sandbox mounts only the spool'],
     ['sandbox-cpus', 'sandbox: has no CPU quota'],
+    ['sandbox-user', 'sandbox: runs as 65532:65532; a sandbox runs as 65533:65532'],
+    ['worker-sandbox-user', 'worker: runs as 65533, the user of the sandboxes; only they may'],
+    ['api-sandbox-user', 'api: runs as 65533, the user of the sandboxes; only they may'],
+    ['worker-user', 'worker: runs as 65532:1000; the worker runs as 65532:65532'],
     ['worker-signing-key', 'worker: gets JWT_SIGNING_KEY_PEM; only api may hold the signing key'],
     ['worker-signing-key-renamed', 'worker: gets SESSION_KEY; only api may hold the signing key'],
   ])('%s', (name, problem) => {

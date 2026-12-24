@@ -24,7 +24,9 @@ services:
       interval: 2s
       retries: 30
       start_period: 0s
-  # The spool lives in Docker volumes; the images create its directories for the user of the services.
+  # The spool lives in Docker volumes. The worker and sandbox images carry its directories with the owners and modes of
+  # production (in/ the worker's, out/ the sandbox's), so a new volume starts right whichever service mounts it first. A
+  # volume made while both ran as 65532 keeps its old owners: remove it once (docs/sandbox.md).
   worker:
     volumes:
       - media-spool-short:/spool/short

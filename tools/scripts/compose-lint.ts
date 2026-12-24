@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { SANDBOX_UID, SPOOL_GID, SPOOL_UID } from '@dawwen/core';
 import { COMPOSE_DIR, RESOURCES, renderResource } from './coolify.ts';
 import { SECRET_VARIABLES } from './compose-env.ts';
 
@@ -52,6 +53,13 @@ const SANDBOX_SETTINGS = [
 ];
 /** The one mount of a sandbox: the spool of its lane. */
 const SANDBOX_SPOOL = '/spool';
+/**
+ * The users of the spool (docs/sandbox.md): the worker owns `in/`, each sandbox runs as its own user in the worker's
+ * group, and no other service shares that user, so the sandbox's `kill(-1)` and its writes reach only itself.
+ */
+const WORKER = 'worker';
+const WORKER_USER = `${SPOOL_UID}:${SPOOL_GID}`;
+const SANDBOX_USER = `${SANDBOX_UID}:${SPOOL_GID}`;
 /** Connections kept apart from the pools: 3 for the superuser, 3 for an operator, 3 of margin (02 §8.1.1). */
 const RESERVED_CONNECTIONS = 9;
 /**
@@ -299,6 +307,22 @@ export function lintCompose(file: ComposeFile, options: LintOptions = {}): strin
         name === 'postgres'
           ? `${name}: publishes a port; Postgres is never reachable from outside the stack (F0.6 AC 5)`
           : `${name}: publishes a port; Coolify's proxy reaches services through their domain`,
+      );
+    }
+
+    // The users of the spool.
+    const user = service.user === undefined ? undefined : String(service.user);
+    if (SANDBOXES.includes(name)) {
+      if (user !== SANDBOX_USER)
+        problems.push(
+          `${name}: runs as ${user ?? 'the user of the image'}; a sandbox runs as ${SANDBOX_USER}, its own user in the group of the spool`,
+        );
+    } else if (user?.split(':')[0] === String(SANDBOX_UID)) {
+      problems.push(`${name}: runs as ${SANDBOX_UID}, the user of the sandboxes; only they may`);
+    }
+    if (name === WORKER && user !== WORKER_USER) {
+      problems.push(
+        `${name}: runs as ${user ?? 'the user of the image'}; the worker runs as ${WORKER_USER}, the owner of in/ of the spool`,
       );
     }
 

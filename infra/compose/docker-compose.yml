@@ -221,12 +221,13 @@ services:
       start_period: 10s
     # A job that runs on is killed, and its file is tried again after the start (docs/sandbox.md).
     stop_grace_period: 10s
-    # The same user as `worker`, which writes and deletes the jobs in the spool.
-    user: '65532:65532'
+    # Its own user, in the group of `worker`: it reads the jobs in in/ and cannot change them, and writes out/, which the
+    # worker reads and clears through the group (docs/sandbox.md). `pnpm compose:lint` checks both users.
+    user: '65533:65532'
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
-      - /work:size=256m,uid=65532,gid=65532,mode=0700
+      - /work:size=256m,uid=65533,gid=65532,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 128
@@ -258,11 +259,11 @@ services:
       retries: 3
       start_period: 10s
     stop_grace_period: 10s
-    user: '65532:65532'
+    user: '65533:65532'
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
-      - /work:size=512m,uid=65532,gid=65532,mode=0700
+      - /work:size=512m,uid=65533,gid=65532,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 128

@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
+import { SANDBOX_UID, SPOOL_GID, SPOOL_UID } from '@dawwen/core';
 import { composeEnvSchema, SECRET_VARIABLES } from './compose-env.ts';
 import { parse } from 'yaml';
 import { COMPOSE_DIR, generatedEnv, renderResource } from './coolify.ts';
@@ -33,6 +34,7 @@ interface Service {
   read_only?: boolean;
   pids_limit?: number;
   tmpfs?: string[];
+  user?: string;
 }
 
 interface Config {
@@ -247,6 +249,15 @@ describe.each([
         'dist/health.js',
       ]);
     }
+    // The sandbox's own user in the worker's group: it reads in/ and cannot change it (docs/sandbox.md).
+    for (const name of SANDBOXES) {
+      expect(services[name]?.user, name).toBe(`${SANDBOX_UID}:${SPOOL_GID}`);
+      expect(services[name]?.tmpfs, name).toContainEqual(
+        expect.stringContaining(`uid=${SANDBOX_UID},gid=${SPOOL_GID},mode=0700`),
+      );
+    }
+    expect(services.worker?.user).toBe(`${SPOOL_UID}:${SPOOL_GID}`);
+    expect(SANDBOX_UID).not.toBe(SPOOL_UID);
     // The worker reaches both spools, and nothing else of the sandboxes.
     expect(services.worker?.volumes?.map(({ source, target }) => [source, target])).toEqual([
       [expect.stringMatching(/\/media-spool\/short$/), '/spool/short'],
@@ -324,6 +335,22 @@ test('development publishes Postgres, PowerSync and the S3 API on this computer 
   });
   const binds = JSON.stringify(dev).match(/"source":"\/srv\/[^"]*"/g);
   expect(binds).toBeNull();
+});
+
+test('in development the worker and each sandbox share one Docker volume per lane, as the users of production', () => {
+  const mounts = (name: string) =>
+    (dev.services[name]?.volumes ?? []).map(({ type, source, target }) => [type, source, target]);
+  expect(mounts('worker')).toEqual([
+    ['volume', 'media-spool-short', '/spool/short'],
+    ['volume', 'media-spool-long', '/spool/long'],
+  ]);
+  expect(mounts('sandbox')).toEqual([['volume', 'media-spool-short', '/spool']]);
+  expect(mounts('sandbox-long')).toEqual([['volume', 'media-spool-long', '/spool']]);
+  // The images, not Compose, give a new volume its owners (infra/docker/Dockerfile, `pnpm images`).
+  for (const name of SANDBOXES) {
+    expect(dev.services[name]?.user, name).toBe(`${SANDBOX_UID}:${SPOOL_GID}`);
+  }
+  expect(dev.services.worker?.user).toBe(`${SPOOL_UID}:${SPOOL_GID}`);
 });
 
 test('in development PowerSync waits only for Postgres and reads the keys of the API on this computer', () => {
