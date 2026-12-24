@@ -3,7 +3,7 @@
 Recordings, photos and mail come from outside, and the programs that open them (ffmpeg, an image decoder, a MIME
 parser) have had many security holes. So they run only in `apps/sandbox`, in two containers without a network, without
 secrets and without access to the database or the object store (02-architecture §8.1.2). A hole in a decoder then reaches
-nothing but the file it was given. The `worker` image contains none of these programs; the image check fails if one
+nothing but the file it was given and the spool of its lane, which holds no other file while it runs (below). The `worker` image contains none of these programs; the image check fails if one
 appears there ([docs/images.md](images.md)).
 
 | Service | Lane | Takes | Limits (production) |
@@ -37,6 +37,21 @@ A `claimed` marker found when a job starts means the file stopped the sandbox on
 opened again. A shutdown removes the marker of the running job, which then runs again after the start. The worker
 withdraws a job that no sandbox started within 15 minutes, or that has no result by its deadline (probes, wall time,
 kill and a margin); it deletes spool entries older than an hour every 15 minutes, since they hold people's recordings.
+
+**A decoder taken over by its file.** The worker and the sandboxes run as the same user (65532), so code that runs in a
+decoder can do in the spool what the sandbox can. Three rules keep that to its own job:
+
+- The worker hands a lane one job at a time and holds the lane until the outputs are released (or 15 minutes pass), so
+  no other person's file is in the spool while a decoder runs. One worker process does this in memory; a second worker
+  replica needs a lock across processes first.
+- After each job, before `result.json`, the sandbox kills every other process of its user (`kill(-1)`, which leaves out
+  itself and Compose's init). A process that left its group to outlive the wall clock is gone before the worker reads an
+  output or writes the next job.
+- The worker writes jobs with exclusive creates, refuses `in/` or `out/` that are links, and opens outputs without
+  following links.
+
+The spool has no quota of its own yet: until the host gives `media-spool` its own file system or quota (with the
+encrypted volume, T0.6-19), a decoder could fill the data volume of Postgres while it runs.
 
 `apps/worker/src/sandbox/spool-client.ts` is the worker's side: `SpoolClient.run()` returns either the checked outputs
 or a `MediaRejectedError` (`code: 'E_MEDIA_REJECTED'`, with the reason). The capture pipeline of M1 calls it from
