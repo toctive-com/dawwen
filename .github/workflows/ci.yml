@@ -112,6 +112,25 @@ jobs:
       - name: Development database of `pnpm dev`
         run: pnpm dev:setup
 
+  # F0.8 AC 10: a rule-file edit that breaks a replay fails here. Always, not only when a package is affected: the rules
+  # are YAML outside the packages.
+  alerts:
+    name: Alert rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Metric alerts in promtool (infra/alerts/*.rules.yaml)
+        run: pnpm test:alerts
+      - name: Rule files and security replays (infra/alerts/security.yaml)
+        run: |
+          pnpm exec turbo run build --filter=@dawwen/worker^... --filter=@dawwen/scripts^...
+          pnpm --filter @dawwen/scripts exec vitest run check-alerts
+          pnpm --filter @dawwen/worker exec vitest run src/alerts --exclude "**/*.integration.test.ts"
+
   gallery:
     name: Pictures of the components
     runs-on: ubuntu-latest
@@ -207,7 +226,7 @@ jobs:
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, gallery, e2e-images, e2e]
+    needs: [static, unit, integration, alerts, gallery, e2e-images, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

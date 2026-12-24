@@ -27,7 +27,7 @@
     "secrets:rotate": "tsx --conditions=@dawwen/source tools/scripts/rotate-master-key.ts",
     "build": "turbo run build",
     "codegen": "turbo run codegen",
-    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:i18n && pnpm check:commands && pnpm command-schemas --check && pnpm check:tables && pnpm check:sync && pnpm check:desktop && pnpm check:eval-paths && pnpm check:graph && pnpm compose:lint",
+    "check": "pnpm check:spdx && pnpm check:files && pnpm check:fixtures && pnpm check:env && pnpm check:i18n && pnpm check:commands && pnpm command-schemas --check && pnpm check:tables && pnpm check:alerts && pnpm check:sync && pnpm check:desktop && pnpm check:eval-paths && pnpm check:graph && pnpm compose:lint",
     "lint": "pnpm check && turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -66,6 +66,8 @@
     "check:commands": "tsx --conditions=@dawwen/source tools/scripts/check-commands.ts",
     "check:migrations": "tsx tools/scripts/check-migrations.ts",
     "check:tables": "tsx --conditions=@dawwen/source tools/scripts/check-tables.ts",
+    "check:alerts": "tsx tools/scripts/check-alerts.ts",
+    "test:alerts": "tsx tools/scripts/check-alerts.ts --promtool",
     "sync:config": "tsx --conditions=@dawwen/source tools/scripts/sync-config.ts",
     "check:sync": "pnpm sync:config --check"
   },
