@@ -380,8 +380,16 @@ test('in development PowerSync waits only for Postgres and reads the keys of the
   );
 });
 
+/**
+ * The only services of the browser tests that production lacks: `edge` stands in for the proxy of Coolify, and
+ * `csp-reports` collects the reports of violations of the security policy (T0.7-28), which production sends nowhere.
+ */
+const TEST_ONLY_SERVICES = ['edge', 'csp-reports'];
+
 test('the stack of the browser tests runs every service of production from images of this checkout', () => {
-  expect(Object.keys(e2e.services).sort()).toEqual([...Object.keys(prod.services), 'edge'].sort());
+  expect(Object.keys(e2e.services).sort()).toEqual(
+    [...Object.keys(prod.services), ...TEST_ONLY_SERVICES].sort(),
+  );
   for (const name of [
     'api',
     'migrate',
@@ -390,7 +398,7 @@ test('the stack of the browser tests runs every service of production from image
     'sandbox-long',
     'web',
     'postgres',
-    'edge',
+    ...TEST_ONLY_SERVICES,
   ]) {
     expect(e2e.services[name]?.image, name).toMatch(/^dawwen-[a-z]+:e2e$/);
   }

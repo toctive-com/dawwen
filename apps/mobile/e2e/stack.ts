@@ -82,18 +82,8 @@ export async function mailsTo(to: string): Promise<Mail[]> {
 /** The container of `postgres` in the project `dawwen-e2e`. */
 const POSTGRES_CONTAINER = 'dawwen-e2e-postgres-1';
 
-/**
- * Changes the settings of the owner of `email` like another device would, straight in Postgres, from where PowerSync
- * streams them to every signed-in device. Only values that this file checks reach the SQL.
- */
-export async function changeSettings(
-  email: string,
-  { theme, locale }: { theme: 'light' | 'dark' | 'system'; locale: 'ar' | 'en' },
-): Promise<void> {
-  if (!/^[\w.+-]+@example\.com$/.test(email)) throw new Error('Not an address of the tests');
-  const sql =
-    `UPDATE user_settings SET theme = '${theme}', locale = '${locale}', updated_at = now() ` +
-    `WHERE user_id = (SELECT id FROM users WHERE email = '${email}')`;
+/** Runs one statement in the database of the stack, as the operator would. Only values that this file checks reach it. */
+async function psql(sql: string): Promise<string> {
   const { stdout } = await docker(
     'exec',
     POSTGRES_CONTAINER,
@@ -104,5 +94,31 @@ export async function changeSettings(
     '--tuples-only',
     `--command=${sql}`,
   );
-  if (stdout.trim() !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${stdout}`);
+  return stdout.trim();
+}
+
+/** The condition for the row of the owner of `email`. */
+function rowOfOwner(email: string): string {
+  if (!/^[\w.+-]+@example\.com$/.test(email)) throw new Error('Not an address of the tests');
+  return `user_id = (SELECT id FROM users WHERE email = '${email}')`;
+}
+
+/**
+ * Changes the settings of the owner of `email` like another device would, straight in Postgres, from where PowerSync
+ * streams them to every signed-in device.
+ */
+export async function changeSettings(
+  email: string,
+  { theme, locale }: { theme: 'light' | 'dark' | 'system'; locale: 'ar' | 'en' },
+): Promise<void> {
+  const result = await psql(
+    `UPDATE user_settings SET theme = '${theme}', locale = '${locale}', updated_at = now() ` +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+  if (result !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${result}`);
+}
+
+/** The theme of the owner of `email` that the server has, which only an upload of a device changes. */
+export async function themeOnServer(email: string): Promise<string> {
+  return psql(`SELECT theme FROM user_settings WHERE ${rowOfOwner(email)}`);
 }

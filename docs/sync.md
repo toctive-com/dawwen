@@ -104,7 +104,8 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   (`dawwen-<user id>.db`) and the worker that `powersync-web copy-assets` puts into `public/@powersync/` before every
   build. They stream over a WebSocket: over HTTP, WebKit never notices that PowerSync reset the stream, and would not
   connect again after a restart of PowerSync ([SPIKE-01](spikes/SPIKE-01.md#what-was-tested)); the proxy in front of
-  PowerSync must pass WebSocket upgrades, which Coolify's Traefik and Caddy do by default. Phones have no sync yet: the React Native SDK, its SQLite and SQLCipher come with the device leg of SPIKE-01.
+  PowerSync must pass WebSocket upgrades, which Coolify's Traefik and Caddy do by default, and the security policy
+  names PowerSync's server as `https://` (write checkpoints) and `wss://` (the stream) (`infra/web/csp.ts`). Phones have no sync yet: the React Native SDK, its SQLite and SQLCipher come with the device leg of SPIKE-01.
   Neither has the desktop app on macOS and Linux, where WebKit refuses the worker on `tauri://localhost`
   ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)).
 - **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others.

@@ -27,7 +27,7 @@ fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
                     .on_navigation(is_the_app)
                     .on_new_window(|_, _| NewWindowResponse::Deny);
                 #[cfg(feature = "e2e")]
-                let window = in_the_language_of_the_test(window);
+                let window = with_csp_reports(in_the_language_of_the_test(window));
                 window.build()?;
             }
             Ok(())
@@ -45,6 +45,22 @@ fn in_the_language_of_the_test<'a, R: Runtime, M: tauri::Manager<R>>(
         )),
         Err(_) => window,
     }
+}
+
+/// Keeps every violation of the security policy for `app:e2e`, from the first script of each page on, also across a
+/// reload (F0.7 AC 13). The list is in the session storage under `dawwen.e2e.csp`.
+#[cfg(feature = "e2e")]
+fn with_csp_reports<'a, R: Runtime, M: tauri::Manager<R>>(
+    window: WebviewWindowBuilder<'a, R, M>,
+) -> WebviewWindowBuilder<'a, R, M> {
+    window.initialization_script(
+        "document.addEventListener('securitypolicyviolation', (event) => {
+            const key = 'dawwen.e2e.csp';
+            const reports = JSON.parse(sessionStorage.getItem(key) ?? '[]');
+            reports.push({ directive: event.effectiveDirective, blocked: event.blockedURI });
+            sessionStorage.setItem(key, JSON.stringify(reports));
+        });",
+    )
 }
 
 fn is_the_app(url: &Url) -> bool {

@@ -402,6 +402,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.7-28": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "The web check runs in CI in Chromium, Firefox and WebKit (web-e2e.yml): the web image sends infra/web/csp.json, every browser test fails on a CSP violation (the page's own reports and, through a report-uri of the test stack only, the browser's, including those from workers; WebKit sends none from workers, so there a violation in PowerSync's shared worker shows only as a failed sync), and csp.spec.ts opens PowerSync's database and syncs a row written offline. The desktop launch smoke (app:e2e) fails on any CSP report but runs before sign-in, so PowerSync's worker, WebAssembly and WebSocket are not exercised there; the desktop check with sync running is the opt-in T0.5-13 test (DESKTOP_E2E_SYNC=1, not in CI). M1 adds audio playback (F0.7 AC 20)."
+    },
     "T0.7-30": {
       "status": "doing",
       "updated": "2026-12-23",
@@ -432,6 +437,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.8-05": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Built and tested: every F0.8 metric alert as Prometheus rules in infra/alerts/*.rules.yaml (29 rules, each with a runbook section in docs/ops/alerts.md, checked by promtool in CI), the security alert class (worker job alerts.security every minute over security_events with infra/alerts/security.yaml, dedupe per kind and device for 1 h, a cursor 2 min behind the clock so late-committing events are read, tables security_alerts, security_alert_cursors and the outbox security_alert_messages in migration 0015) and owner delivery: email through the Resend mailer with hourly limits and a summary email, one push per run behind the AlertPushes interface, written as pending and retried with the same idempotency key and backoff for 24 h. Left: the push channel itself (F4.3; alerts record push unavailable until then); evaluating the metric rules and routing them to the owner needs the telemetry stack (T0.8-04, not deployed), and the backup and budget gauges they read come from T0.6-06 and T0.8-92; RESEND_API_KEY and ALERT_EMAIL are not yet passed to the worker in the Compose file (the api lacks RESEND_API_KEY there too)."
+    },
     "T0.8-07": {
       "status": "done",
       "updated": "2026-12-20"
@@ -439,11 +449,6 @@
     "T0.8-11": {
       "status": "done",
       "updated": "2026-12-19"
-    },
-    "T0.8-05": {
-      "status": "doing",
-      "updated": "2026-12-24",
-      "note": "Built and tested: every F0.8 metric alert as Prometheus rules in infra/alerts/*.rules.yaml (29 rules, each with a runbook section in docs/ops/alerts.md, checked by promtool in CI), the security alert class (worker job alerts.security every minute over security_events with infra/alerts/security.yaml, dedupe per kind and device for 1 h, a cursor 2 min behind the clock so late-committing events are read, tables security_alerts, security_alert_cursors and the outbox security_alert_messages in migration 0015) and owner delivery: email through the Resend mailer with hourly limits and a summary email, one push per run behind the AlertPushes interface, written as pending and retried with the same idempotency key and backoff for 24 h. Left: the push channel itself (F4.3; alerts record push unavailable until then); evaluating the metric rules and routing them to the owner needs the telemetry stack (T0.8-04, not deployed), and the backup and budget gauges they read come from T0.6-06 and T0.8-92; RESEND_API_KEY and ALERT_EMAIL are not yet passed to the worker in the Compose file (the api lacks RESEND_API_KEY there too)."
     },
     "T0.8-12": {
       "status": "doing",
