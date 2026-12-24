@@ -1,30 +1,96 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // PowerSync's database in a browser and in the desktop app. Phones use database.native.ts.
 import { APP_SCHEMA } from '@dawwen/sync/client';
-import { type CommonPowerSyncDatabase, PowerSyncDatabase } from '@powersync/web';
+import { type CommonPowerSyncDatabase, PowerSyncDatabase, WASQLiteVFS } from '@powersync/web';
+import { isTauri } from '@tauri-apps/api/core';
 
 /**
  * Metro cannot bundle PowerSync's worker, so `powersync-web copy-assets` puts the built one into public/ before every
- * build (package.json). One worker runs both SQLite and the stream.
+ * build (package.json). One worker runs SQLite, the stream and, for OPFS, the nested worker that holds the files.
  */
 const WORKER = '/@powersync/worker.js';
 
-/**
- * The desktop app on macOS and Linux serves its pages from `tauri://localhost`, where WebKit refuses PowerSync's worker
- * as a cross-origin module (SPIKE-01, docs/spikes/SPIKE-01.md). Until the shell serves them from an origin that allows
- * workers, the app there keeps its own theme and language. Windows uses `http://tauri.localhost` and syncs.
- */
-const canRunWorkers = () => globalThis.location?.protocol !== 'tauri:';
+/** Where the SQLite file lives: the origin private file system, or IndexedDB where a browser has no OPFS. */
+export type Storage = 'opfs' | 'indexeddb';
+
+const VFS: Record<Storage, WASQLiteVFS> = {
+  // Two pre-opened files in a dedicated worker; needs no cross-origin isolation (docs/sync.md, "Web and desktop").
+  opfs: WASQLiteVFS.SimpleOpfsVFS,
+  indexeddb: WASQLiteVFS.IDBBatchAtomicVFS,
+};
+
+/** One file per user, so that another account on the same browser never sees these rows. */
+export const fileOf = (userId: string) => `dawwen-${userId}.db`;
 
 /**
- * One file per user, so that another account on the same browser never sees these rows. IndexedDB until T0.5-13 moves
- * it to OPFS; signing out keeps it (F0.4: a session that ends never deletes local data).
+ * OPFS where the browser has it, otherwise IndexedDB. The choice never moves a database: a file that is already in
+ * IndexedDB stays there, because a new one would start empty and lose the commands that wait for upload. The desktop
+ * app on Linux (WebKitGTK) has no OPFS, so it keeps IndexedDB in its data directory (docs/desktop.md).
  */
-export function openDatabase(userId: string): CommonPowerSyncDatabase | undefined {
-  if (!canRunWorkers()) return undefined;
+export async function chooseStorage(file: string): Promise<Storage> {
+  if (await isInIndexedDb(file)) return 'indexeddb';
+  return (await hasOpfs()) ? 'opfs' : 'indexeddb';
+}
+
+async function isInIndexedDb(file: string): Promise<boolean> {
+  try {
+    // Firefox before 126 cannot list them; its database is then new or already in OPFS.
+    const databases = (await globalThis.indexedDB?.databases?.()) ?? [];
+    return databases.some(({ name }) => name === file);
+  } catch {
+    return false;
+  }
+}
+
+async function hasOpfs(): Promise<boolean> {
+  if (typeof Worker === 'undefined' || typeof globalThis.FileSystemFileHandle === 'undefined')
+    return false;
+  try {
+    // Refused in private windows of Firefox and Safari.
+    await globalThis.navigator.storage.getDirectory();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Asks the browser to keep the database under storage pressure (F0.5 "On-device protection"). Chromium decides by
+ * itself, Firefox asks the user once. Safari's 7-day rule is separate: see `storage-notice.tsx`.
+ */
+export async function keepStorage(): Promise<boolean> {
+  const storage = globalThis.navigator?.storage;
+  if (typeof storage?.persist !== 'function') return false;
+  try {
+    return (await storage.persisted()) || (await storage.persist());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The database of `userId`. Signing out keeps it (F0.4: a session that ends never deletes local data).
+ *
+ * In a browser every tab of the user opens the same file, and PowerSync's defaults coordinate them: a shared worker
+ * holds the database and the one stream of all tabs; where PowerSync does not use one (Safari, phones' browsers), each
+ * tab opens the file in turn under navigator locks, and one tab at a time streams.
+ *
+ * The desktop app has one window and no shared worker: WebKitGTK refuses the `import()` of PowerSync's chunks inside a
+ * shared worker on `tauri://localhost`, while a dedicated worker loads them (SPIKE-01, "Desktop on Linux").
+ */
+export async function openDatabase(userId: string): Promise<CommonPowerSyncDatabase> {
+  const dbFilename = fileOf(userId);
+  const storage = await chooseStorage(dbFilename);
+  const isDesktop = isTauri();
+  if (!isDesktop) void keepStorage();
   return new PowerSyncDatabase({
     schema: APP_SCHEMA,
-    database: { dbFilename: `dawwen-${userId}.db`, worker: WORKER },
+    database: {
+      dbFilename,
+      worker: WORKER,
+      vfs: VFS[storage],
+      ...(isDesktop ? { enableMultiTabs: false } : {}),
+    },
     sync: { worker: WORKER },
   });
 }

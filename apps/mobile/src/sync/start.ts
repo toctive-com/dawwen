@@ -19,10 +19,10 @@ export interface Sync {
 }
 
 /** `undefined` where the platform has no sync yet (database.native.ts). */
-export type StartSync = (who: SignedIn, session: SessionManager) => Sync | undefined;
+export type StartSync = (who: SignedIn, session: SessionManager) => Promise<Sync | undefined>;
 
-export const startSync: StartSync = ({ userId, tenantId, deviceId }, session) => {
-  const db = openDatabase(userId);
+export const startSync: StartSync = async ({ userId, tenantId, deviceId }, session) => {
+  const db = await openDatabase(userId);
   if (!db) return undefined;
   const buildId = `${channelOf()}-${BUILD_NUMBER}`;
   const api = createDeviceApi(API_URL, session, buildId);
