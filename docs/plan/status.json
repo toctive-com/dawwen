@@ -249,7 +249,7 @@
     "T0.5-01": {
       "status": "doing",
       "updated": "2026-12-24",
-      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s). Left: the desktop app on Linux fails because WebKit refuses PowerSync's worker on tauri://localhost (needs a worker-capable origin in the shell, T0.5-13); iOS, Android, macOS and Windows legs and SQLCipher are the owner's checklist in the spike doc."
+      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s over IndexedDB, not yet measured on OPFS), and since T0.5-13 the desktop app on Linux (go: the failure was PowerSync's shared worker, not the origin; the app opens its database without one and the desktop CSP names ws:/wss:). Left: iOS, Android, macOS and Windows legs, Safari, SQLCipher, and the first sync on OPFS with a 4G profile: the owner's checklist in the spike doc."
     },
     "T0.5-02": {
       "status": "done",
@@ -286,6 +286,11 @@
       "status": "doing",
       "updated": "2026-12-24",
       "note": "Built: the conflict matrix of rules 1-14 through POST /v1/sync/upload with two devices and a pipeline writer, checking server rows, sync_commands and the stream views; the command fuzz over every clientCallable command. Left as todo until their tables exist: rule 6 (item_field_locks, T4.2-01), rule 12 (intents, T2.9-04, T2.9-13, T1.1-06, T1.2-07, T2.7-07, F9.5), AC1 and AC8 on items and tags (T4.2-01), AC2 on captures (T1.1-06), the append-only tables of rule 7, reconciled commands of rule 4 (M2), actions.undo (T3.4-01). The device half (id remap rewrite, rollback, convergence within 10 s through PowerSync) waits for T0.5-07."
+    },
+    "T0.5-13": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "Web: SimpleOpfsVFS where OPFS exists (no COOP/COEP or CSP change needed), IndexedDB otherwise and for databases already there; navigator.storage.persist(); Safari 7-day warning on the home screen (rule checked 2026-12). Tabs share one database (E2E: a choice in one tab shows in the other with PowerSync stopped, Chromium, Firefox, WebKit). Desktop: no shared worker (WebKitGTK refuses its chunk imports on tauri://localhost) and ws:/wss: for {sync} in the desktop CSP; sync verified on Linux (apps/desktop/test/sync.integration.test.ts), database in the app's local data directory (docs/desktop.md). macOS, Windows and Safari runs are the owner's checklist in SPIKE-01."
     },
     "T0.5-15": {
       "status": "done",
@@ -432,6 +437,11 @@
       "status": "done",
       "updated": "2026-12-19"
     },
+    "T0.8-05": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "Built and tested: every F0.8 metric alert as Prometheus rules in infra/alerts/*.rules.yaml (29 rules, each with a runbook section in docs/ops/alerts.md, checked by promtool in CI), the security alert class (worker job alerts.security every minute over security_events with infra/alerts/security.yaml, dedupe per kind and device for 1 h, a cursor 2 min behind the clock so late-committing events are read, tables security_alerts, security_alert_cursors and the outbox security_alert_messages in migration 0015) and owner delivery: email through the Resend mailer with hourly limits and a summary email, one push per run behind the AlertPushes interface, written as pending and retried with the same idempotency key and backoff for 24 h. Left: the push channel itself (F4.3; alerts record push unavailable until then); evaluating the metric rules and routing them to the owner needs the telemetry stack (T0.8-04, not deployed), and the backup and budget gauges they read come from T0.6-06 and T0.8-92; RESEND_API_KEY and ALERT_EMAIL are not yet passed to the worker in the Compose file (the api lacks RESEND_API_KEY there too)."
+    },
     "T0.8-07": {
       "status": "done",
       "updated": "2026-12-20"
@@ -439,11 +449,6 @@
     "T0.8-11": {
       "status": "done",
       "updated": "2026-12-19"
-    },
-    "T0.8-05": {
-      "status": "doing",
-      "updated": "2026-12-24",
-      "note": "Built and tested: every F0.8 metric alert as Prometheus rules in infra/alerts/*.rules.yaml (29 rules, each with a runbook section in docs/ops/alerts.md, checked by promtool in CI), the security alert class (worker job alerts.security every minute over security_events with infra/alerts/security.yaml, dedupe per kind and device for 1 h, a cursor 2 min behind the clock so late-committing events are read, tables security_alerts, security_alert_cursors and the outbox security_alert_messages in migration 0015) and owner delivery: email through the Resend mailer with hourly limits and a summary email, one push per run behind the AlertPushes interface, written as pending and retried with the same idempotency key and backoff for 24 h. Left: the push channel itself (F4.3; alerts record push unavailable until then); evaluating the metric rules and routing them to the owner needs the telemetry stack (T0.8-04, not deployed), and the backup and budget gauges they read come from T0.6-06 and T0.8-92; RESEND_API_KEY and ALERT_EMAIL are not yet passed to the worker in the Compose file (the api lacks RESEND_API_KEY there too)."
     },
     "T0.8-12": {
       "status": "doing",
