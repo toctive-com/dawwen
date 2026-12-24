@@ -1,20 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Button, SPACING, Text } from '@dawwen/ui';
+import type { ThemeChoice } from '@dawwen/core';
+import { Button, SegmentedControl, SPACING, Text } from '@dawwen/ui';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSessionManager } from '../src/auth/provider';
 import { useI18n } from '../src/i18n';
+import { StorageNotice } from '../src/storage-notice';
+import { useThemeSetting } from '../src/theme';
 
 /** Placeholder until the Today screen lands (F4.7). */
 export default function HomeScreen() {
   const { t } = useI18n();
   const session = useSessionManager();
+  const { choice, setChoice } = useThemeSetting();
+  const themes: { value: ThemeChoice; label: string }[] = [
+    { value: 'system', label: t('app.theme_system') },
+    { value: 'light', label: t('app.theme_light') },
+    { value: 'dark', label: t('app.theme_dark') },
+  ];
   return (
     <SafeAreaView style={styles.screen}>
       <Text variant="display" isHeading>
         {t('app.name')}
       </Text>
+      <StorageNotice />
+      {/* Until Settings → General (T0.9-01): the account's theme, synced to every device and tab (T0.5-07). */}
+      <SegmentedControl
+        label={t('app.theme')}
+        options={themes}
+        value={choice}
+        onChange={setChoice}
+        testID="theme"
+      />
       {/* Until Settings → Account (T0.9-01) and its guard for pending uploads (F1.2). */}
       <Button
         kind="secondary"
