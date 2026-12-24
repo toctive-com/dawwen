@@ -11,6 +11,10 @@ export const envSchema = z.object({
     description: 'Postgres connection string of the role for retention and other nightly jobs.',
     example: 'postgres://dawwen_ops:dawwen_ops@localhost:54329/dawwen',
   }),
+  MEDIA_SPOOL_DIR: z.string().startsWith('/').default('/spool').meta({
+    description:
+      'The file spool shared with the sandbox containers: `short/` and `long/`, each with `in/` and `out/`.',
+  }),
   AI_FAKE: z.stringbool().default(false).meta({
     description: 'Use deterministic fake AI providers: no network, no cost.',
     example: '1',

@@ -6,6 +6,8 @@ import { PgBoss } from 'pg-boss';
 import { BossModule } from './boss.module.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
+import { SpoolClient } from './sandbox/spool-client.js';
+import { SpoolSweeper } from './sandbox/spool-sweeper.js';
 
 /** The connection budget is in 02-architecture §8.1.1. */
 const OPS_CONNECTIONS = 3;
@@ -14,7 +16,7 @@ const OPS_CONNECTIONS = 3;
 export class WorkerModule {
   /** `onStopped` runs after the last job has finished. */
   static forRoot(
-    env: Pick<Env, 'DATABASE_URL' | 'OPS_DATABASE_URL'>,
+    env: Pick<Env, 'DATABASE_URL' | 'OPS_DATABASE_URL'> & Partial<Pick<Env, 'MEDIA_SPOOL_DIR'>>,
     log: Logger,
     onStopped?: () => Promise<void>,
   ): DynamicModule {
@@ -34,6 +36,16 @@ export class WorkerModule {
           provide: NightlyJobs,
           inject: [PgBoss],
           useFactory: (boss: PgBoss) => new NightlyJobs(boss, ops, log),
+        },
+        // The only way the worker opens files from outside: through the sandbox (02-architecture §8.1.2).
+        {
+          provide: SpoolClient,
+          useValue: new SpoolClient({ spoolDir: env.MEDIA_SPOOL_DIR ?? '/spool' }),
+        },
+        {
+          provide: SpoolSweeper,
+          inject: [SpoolClient],
+          useFactory: (spool: SpoolClient) => new SpoolSweeper(spool, log),
         },
       ],
     };
