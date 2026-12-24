@@ -214,7 +214,9 @@ beforeAll(async () => {
      VALUES ($1, $2, 'ورشة النجارة', 'business', 'a0', '{"kind":"system"}')`,
     [randomUUID(), OTHER_TENANT],
   );
-  compose('up', '--detach', '--wait', 'powersync');
+  // Without its dependencies: Compose would build the image of Postgres again, and on some machines (CI) start a new
+  // container from it, which ends every connection and the log of the old one.
+  compose('up', '--detach', '--wait', '--no-deps', 'powersync');
   powersync = portOf('powersync', 8080);
 }, 600_000);
 
@@ -310,22 +312,22 @@ describe('PowerSync in Compose', { timeout: 120_000 }, () => {
     superuser('ALTER SYSTEM SET log_connections = on');
     superuser('SELECT pg_reload_conf()');
     const since = new Date().toISOString();
+    let log: string;
     try {
       compose(
         ...['run', '--rm', '--no-deps', '--entrypoint', 'node', 'powersync-compact'],
         ...[...ENTRY, 'compact'],
       );
       await sleep(1000);
+      log = compose('logs', '--no-log-prefix', '--since', since, 'postgres');
     } finally {
       superuser('ALTER SYSTEM RESET log_connections');
       superuser('SELECT pg_reload_conf()');
-      compose('up', '--detach', '--wait', 'powersync');
+      compose('up', '--detach', '--wait', '--no-deps', 'powersync');
     }
     let open = 0;
     let peak = 0;
-    for (const line of compose('logs', '--no-log-prefix', '--since', since, 'postgres').split(
-      '\n',
-    )) {
+    for (const line of log.split('\n')) {
       if (!line.includes('powersync_storage@powersync_storage')) continue;
       if (line.includes('connection authorized')) peak = Math.max(peak, (open += 1));
       if (line.includes('disconnection:')) open -= 1;
@@ -337,7 +339,7 @@ describe('PowerSync in Compose', { timeout: 120_000 }, () => {
   });
 
   test('the nightly container waits for its hour and stops at once when asked', async () => {
-    compose('up', '--detach', 'powersync-compact');
+    compose('up', '--detach', '--no-deps', 'powersync-compact');
     await sleep(5000);
     const id = compose('ps', '--quiet', 'powersync-compact').trim();
     const inspect = (format: string) =>
