@@ -8,15 +8,17 @@ import { testId } from '@dawwen/testing';
 import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { SessionTokens } from '../auth/sessions.js';
+import { createMemoryPushes } from '../auth/push.js';
 import { StepUpService } from '../auth/step-up.js';
-import { A, addUser, type AuthStack, startAuthStack } from '../auth/testing/stack.js';
+import { A, addUser, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 
+const pushes = createMemoryPushes();
 let stack: AuthStack;
 let people = 0;
 let addresses = 0;
 
 beforeAll(async () => {
-  stack = await startAuthStack({}, { oldestBuilds: {} });
+  stack = await startAuthStack({ pushes });
 }, 180_000);
 afterAll(() => stack.close());
 
@@ -248,6 +250,70 @@ describe('[F0.4-AC13] Level 2 for security_prefs (02-architecture §4.2)', () =>
   test.todo(
     '[F0.4-AC13] the new-device tripwire push reaches the other devices (blocked: push delivery, F4.3; the push interface is proven in auth/step-up.integration.test.ts)',
   );
+});
+
+describe('[F0.4-AC3] secrets of one tenant never open another', () => {
+  test("the attacker's own valid code, sent with the victim's email, signs nobody in", async () => {
+    const { email } = await newPerson();
+    const asked = await stack.app.inject({
+      method: 'POST',
+      url: '/v1/auth/magic-link',
+      payload: { email },
+      remoteAddress: newIp(),
+    });
+    const { nonce } = asked.json<{ nonce: string }>();
+    const text = stack.mailer.sent.findLast(({ to }) => to === email)?.text ?? '';
+    const code = /\b(\d{6})\b/.exec(text)?.[1] ?? '';
+    const sessionsOfB = () =>
+      stack.owner.$count(schema.auth_sessions, eq(schema.auth_sessions.user_id, B.user));
+    const before = await sessionsOfB();
+    for (const tenant_id of [undefined, B.tenant]) {
+      const response = await stack.app.inject({
+        method: 'POST',
+        url: '/v1/auth/magic-link/verify',
+        payload: {
+          email: B.email,
+          code,
+          nonce,
+          ...(tenant_id && { tenant_id }),
+          device: { platform: 'web', form_factor: 'web', locale: 'en' },
+        },
+        remoteAddress: newIp(),
+      });
+      expect(response.statusCode).toBe(401);
+    }
+    expect(await sessionsOfB()).toBe(before);
+  });
+
+  test("the attacker's own revoke token, with the victim's tenant or device in it, is refused", async () => {
+    const victim = await signIn(B.email, 'ios');
+    const { email } = await newPerson();
+    await signIn(email, 'ios');
+    await signIn(email, 'web');
+    const alert = pushes.sent.at(-1)?.push;
+    const token = alert?.kind === 'new_device_sign_in' ? alert.revokeToken : '';
+    const [tenant, device, expiry, signature] = token.split('.');
+    expect(tenant).toBe(A.tenant);
+    for (const forged of [
+      `${B.tenant}.${device}.${expiry}.${signature}`,
+      `${B.tenant}.${victim.device_id}.${expiry}.${signature}`,
+      `${tenant}.${victim.device_id}.${expiry}.${signature}`,
+    ]) {
+      const response = await stack.app.inject({
+        method: 'POST',
+        url: '/v1/auth/new-device/revoke',
+        payload: { token: forged },
+        remoteAddress: newIp(),
+      });
+      expect(response.statusCode).toBe(401);
+    }
+    const still = await stack.app.inject({
+      method: 'GET',
+      url: '/v1/auth/session',
+      headers: { authorization: `Bearer ${victim.access_token}` },
+    });
+    expect(still.statusCode).toBe(200);
+  });
 });
 
 describe('step-up code limits', () => {

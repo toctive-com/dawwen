@@ -140,7 +140,8 @@ suite fails until they are there.
 
 ### A new route
 
-The route suite lists every route from Nest's own routing metadata and fails until the route has an entry in
+The route suite lists every route from Nest's own routing metadata, checks that Fastify serves no other route (one that a
+plugin or `fastify.get` adds would escape the suite), and fails until the route has an entry in
 `apps/api/src/security/testing/routes.ts`, keyed by method and path as Fastify serves it:
 
 ```ts
@@ -160,8 +161,14 @@ The route suite lists every route from Nest's own routing metadata and fails unt
   fresh code. Seed the rows your route reads in the suite's `beforeAll`, so that `victimIds` contains them.
 - The harness sends the attack and its variants: each UUID of the request in turn replaced by each id of tenant A, and
   the request with `tenant_id`, `user_id` and `device_id` of tenant A added. The attack must get one of `answers`; a
-  variant may also get 400, 401 or 404. No answer may contain an id or the email of tenant A that the request did not
-  send, and no row of tenant A may change.
+  variant may also get 400, 401 or 404.
+- No answer may contain an id, the email or a canary text of tenant A (a workspace name, a display name) that the
+  request did not send; no row of tenant A may change; no mail or push may go to tenant A.
+- **No existence oracle.** Each variant with an id of tenant A is sent beside the same request with a random id that
+  exists nowhere, and both must get the same status and the same body, ids aside. A route that cannot avoid answering
+  differently says why in `oracle`; then only the status is compared. The only one today is `POST /v1/sync/upload`:
+  command ids are global primary keys, so another tenant's command id is `E_ALREADY_EXISTS` where an unknown id is
+  applied (ids are random UUIDv7, and nothing of the other row is shown).
 - A route that refuses a foreign id inside a `200`, like the per-command outcomes of `POST /v1/sync/upload`, lists `200`
   in `answers`: the leak and change checks prove the refusal.
 
