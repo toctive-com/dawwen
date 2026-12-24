@@ -366,6 +366,304 @@
         ]
       }
     },
+    "/v1/auth/passkey/register/options": {
+      "post": {
+        "description": "Needs the step-up of \"adding a passkey\" (403 E_STEP_UP_REQUIRED): Level 1 for the first passkey, Level 2 once the account has one. The challenge works once, for 5 minutes, on this device.",
+        "operationId": "passkeyRegisterOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyCreationOptions_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start adding a passkey to this account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/register/verify": {
+      "post": {
+        "description": "Writes auth.passkey_registered and sends the out-of-band notice of a covered change. A credential that does not answer its challenge: 400 E_INVALID_REQUEST with fields [\"credential\"].",
+        "operationId": "passkeyRegisterVerify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegister"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passkey_Output"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "E_STEP_UP_REQUIRED: prove presence, then repeat"
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Keep the passkey the browser made",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/authenticate/options": {
+      "post": {
+        "description": "No email needed: the passkey names its account. 20 a minute per address.",
+        "operationId": "passkeySignInOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRequestOptions_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A challenge for signing in with a passkey",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkey/authenticate/verify": {
+      "post": {
+        "description": "Creates a session like the magic link (auth.sign_in with method passkey). Every refusal is 401 E_UNAUTHENTICATED. The web app (X-Dawwen-Client: web) gets the refresh token as the cookie.",
+        "operationId": "passkeySignIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeySignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with a passkey",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/step-up/passkey/options": {
+      "post": {
+        "description": "403 E_FORBIDDEN when the account has no passkey.",
+        "operationId": "passkeyStepUpOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRequestOptions_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A challenge for proving presence with one of the user's passkeys",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/step-up/passkey/verify": {
+      "post": {
+        "description": "Right: this device may make Level 1 and Level 2 changes for 5 minutes. Wrong: 400 E_INVALID_REQUEST with fields [\"credential\"].",
+        "operationId": "passkeyStepUp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyAssertion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpProof_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Prove Level 2 with a passkey",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkeys": {
+      "get": {
+        "operationId": "listPasskeys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The user's passkeys",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/passkeys/{id}": {
+      "delete": {
+        "description": "Level 2: otherwise a mailbox takeover could remove the passkeys and then pass every adaptive step-up with an email code. Not this user’s: 404 E_NOT_FOUND.",
+        "operationId": "removePasskey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "403": {
+            "description": "E_STEP_UP_REQUIRED: prove presence, then repeat"
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove a passkey",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/sync/upload": {
       "post": {
         "description": "One outcome per command, in order. A refused command is an outcome, not an error. Sending the same batch again is safe.",
@@ -754,6 +1052,438 @@
         },
         "required": [
           "token"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyCreationOptions_Output": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "rp": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "displayName"
+            ],
+            "additionalProperties": false
+          },
+          "pubKeyCredParams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "alg": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "alg",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "excludeCredentials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "public-key"
+                },
+                "transports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "authenticatorSelection": {},
+          "attestation": {
+            "type": "string"
+          },
+          "extensions": {},
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "challenge",
+          "rp",
+          "user",
+          "pubKeyCredParams"
+        ],
+        "description": "Pass to navigator.credentials.create() (PublicKeyCredentialCreationOptionsJSON)",
+        "additionalProperties": false
+      },
+      "PasskeyRegistrationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1364,
+            "pattern": "^[\\w-]*$"
+          },
+          "rawId": {
+            "type": "string",
+            "maxLength": 1364,
+            "pattern": "^[\\w-]*$"
+          },
+          "type": {
+            "type": "string",
+            "const": "public-key"
+          },
+          "authenticatorAttachment": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "cross-platform"
+            ]
+          },
+          "clientExtensionResults": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "clientDataJSON": {
+                "type": "string",
+                "maxLength": 5462,
+                "pattern": "^[\\w-]*$"
+              },
+              "attestationObject": {
+                "type": "string",
+                "maxLength": 21846,
+                "pattern": "^[\\w-]*$"
+              },
+              "authenticatorData": {
+                "type": "string",
+                "maxLength": 21846,
+                "pattern": "^[\\w-]*$"
+              },
+              "transports": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ble",
+                    "cable",
+                    "hybrid",
+                    "internal",
+                    "nfc",
+                    "smart-card",
+                    "usb"
+                  ]
+                }
+              },
+              "publicKeyAlgorithm": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "publicKey": {
+                "type": "string",
+                "maxLength": 5462,
+                "pattern": "^[\\w-]*$"
+              }
+            },
+            "required": [
+              "clientDataJSON",
+              "attestationObject"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "clientExtensionResults",
+          "response"
+        ]
+      },
+      "PasskeyRegister": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/PasskeyRegistrationResponse"
+          },
+          "name": {
+            "type": "string",
+            "description": "How the owner recognises it, such as the device it was made on",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "credential"
+        ],
+        "additionalProperties": false
+      },
+      "Passkey_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyRequestOptions_Output": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "rpId": {
+            "type": "string"
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "allowCredentials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "public-key"
+                },
+                "transports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "userVerification": {
+            "type": "string"
+          },
+          "extensions": {},
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "challenge"
+        ],
+        "description": "Pass to navigator.credentials.get() (PublicKeyCredentialRequestOptionsJSON)",
+        "additionalProperties": false
+      },
+      "PasskeyAuthenticationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1364,
+            "pattern": "^[\\w-]*$"
+          },
+          "rawId": {
+            "type": "string",
+            "maxLength": 1364,
+            "pattern": "^[\\w-]*$"
+          },
+          "type": {
+            "type": "string",
+            "const": "public-key"
+          },
+          "authenticatorAttachment": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "cross-platform"
+            ]
+          },
+          "clientExtensionResults": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "clientDataJSON": {
+                "type": "string",
+                "maxLength": 5462,
+                "pattern": "^[\\w-]*$"
+              },
+              "authenticatorData": {
+                "type": "string",
+                "maxLength": 5462,
+                "pattern": "^[\\w-]*$"
+              },
+              "signature": {
+                "type": "string",
+                "maxLength": 1366,
+                "pattern": "^[\\w-]*$"
+              },
+              "userHandle": {
+                "type": "string",
+                "maxLength": 86,
+                "pattern": "^[\\w-]*$"
+              }
+            },
+            "required": [
+              "clientDataJSON",
+              "authenticatorData",
+              "signature"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "clientExtensionResults",
+          "response"
+        ]
+      },
+      "PasskeySignIn": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/PasskeyAuthenticationResponse"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceInput"
+          }
+        },
+        "required": [
+          "credential",
+          "device"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyAssertion": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/PasskeyAuthenticationResponse"
+          }
+        },
+        "required": [
+          "credential"
+        ],
+        "additionalProperties": false
+      },
+      "PasskeyList_Output": {
+        "type": "object",
+        "properties": {
+          "passkeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Passkey_Output"
+            }
+          }
+        },
+        "required": [
+          "passkeys"
         ],
         "additionalProperties": false
       },

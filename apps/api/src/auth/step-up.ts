@@ -33,6 +33,7 @@ const verifications = schema.auth_verifications;
 
 /** Web and desktop have no device-bound key yet, so their Level 1 is the email code (§4.2). */
 const EMAIL_CODE_PLATFORMS: readonly Platform[] = ['web', 'macos', 'windows', 'linux'];
+const DESKTOP_PLATFORMS: readonly Platform[] = ['macos', 'windows', 'linux'];
 
 export class StepUpService {
   private readonly verifyPerDevice = new SlidingWindowLimiter({ max: 10, windowSeconds: 60 });
@@ -53,7 +54,7 @@ export class StepUpService {
    */
   async require(claims: TokenClaims, rule: StepUpRule): Promise<StepUpLevel> {
     const now = this.clock();
-    const { level, proof, platform } = await this.db.withTenant(
+    const { level, proof, platform, passkey } = await this.db.withTenant(
       { tenantId: claims.tenant_id },
       async (tx) => {
         const [device] = await tx
@@ -64,10 +65,12 @@ export class StepUpService {
           })
           .from(devices)
           .where(eq(devices.id, claims.device_id));
+        const hasPasskey = await this.hasPasskey(tx, claims);
         return {
-          level: await this.levelOf(tx, claims, rule),
+          level: await this.levelOf(tx, claims, rule, hasPasskey),
           proof: device,
           platform: device?.platform,
+          passkey: hasPasskey,
         };
       },
     );
@@ -77,7 +80,7 @@ export class StepUpService {
       now.getTime() - proof.at.getTime() <= FRESH_MINUTES * MINUTE;
     if (fresh && (proof.level ?? 0) >= level) return level;
     throw new ApiError('E_STEP_UP_REQUIRED', {
-      stepUp: { level, methods: platform ? methodsFor(platform, level) : [] },
+      stepUp: { level, methods: platform ? methodsFor(platform, level, passkey) : [] },
     });
   }
 
@@ -189,8 +192,8 @@ export class StepUpService {
   }
 
   /**
-   * Marks the device as proven at `level` now, and writes `auth.step_up_verified`. The passkey (T0.4-05) and the
-   * push-approve (F4.3) paths call this too, with level 2.
+   * Marks the device as proven at `level` now, and writes `auth.step_up_verified`. The passkey path (`passkeys.ts`) and
+   * the push-approve (F4.3) call this too, with level 2.
    */
   async recordProof(
     tx: Transaction,
@@ -238,20 +241,29 @@ export class StepUpService {
     }
   }
 
-  /** `adaptive` is Level 2 once the account has a passkey or a second signed-in `full` device (§4.2). */
+  /**
+   * `adaptive` is Level 2 once the account has a passkey or a second signed-in `full` device; `until_passkey` once it
+   * has a passkey (§4.2).
+   */
   private async levelOf(
     tx: Transaction,
     claims: TokenClaims,
     rule: StepUpRule,
+    hasPasskey: boolean,
   ): Promise<StepUpLevel> {
-    if (rule !== 'adaptive') return rule;
+    if (rule === 1 || rule === 2) return rule;
+    if (hasPasskey) return 2;
+    if (rule === 'until_passkey') return 1;
+    return (await otherFullDevices(tx, claims, this.clock())).length > 0 ? 2 : 1;
+  }
+
+  private async hasPasskey(tx: Transaction, claims: TokenClaims): Promise<boolean> {
     const [passkey] = await tx
       .select({ id: schema.auth_passkeys.id })
       .from(schema.auth_passkeys)
       .where(eq(schema.auth_passkeys.user_id, claims.sub))
       .limit(1);
-    if (passkey) return 2;
-    return (await otherFullDevices(tx, claims, this.clock())).length > 0 ? 2 : 1;
+    return passkey !== undefined;
   }
 
   /** On iOS and Android the proof is the device-bound biometric, never a code from the mailbox. */
@@ -276,9 +288,18 @@ export class StepUpService {
 }
 
 /**
- * What this server can verify for a level on a platform. Passkeys (T0.4-05), the device-bound biometric and the
- * push-approve with a number (F4.3) join the list when they exist; Level 2 is unavailable until then.
+ * What this server can verify for a level on a platform, most preferred first. A passkey proves either level wherever
+ * the app can use one (not yet in the desktop app, whose web view is unreliable with WebAuthn, §4.2). The device-bound
+ * biometric and the push-approve with a number (F4.3) join the list when they exist; until then Level 2 without a
+ * passkey has no method.
  */
-export function methodsFor(platform: Platform, level: StepUpLevel): StepUpMethod[] {
-  return level === 1 && EMAIL_CODE_PLATFORMS.includes(platform) ? ['email_code'] : [];
+export function methodsFor(
+  platform: Platform,
+  level: StepUpLevel,
+  hasPasskey: boolean,
+): StepUpMethod[] {
+  return [
+    ...(hasPasskey && !DESKTOP_PLATFORMS.includes(platform) ? ['passkey' as const] : []),
+    ...(level === 1 && EMAIL_CODE_PLATFORMS.includes(platform) ? ['email_code' as const] : []),
+  ];
 }

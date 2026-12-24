@@ -11,6 +11,8 @@ export const userStatusSchema = z.enum(['active', 'disabled']);
 
 export const identityProviderSchema = z.enum(['google', 'apple', 'microsoft']);
 export const verificationPurposeSchema = z.enum(['magic_link', 'email_change', 'step_up']);
+/** What a WebAuthn challenge was issued for (`auth_challenges`, T0.4-05). Sign-in starts before the tenant is known. */
+export const passkeyCeremonySchema = z.enum(['register', 'sign_in', 'step_up']);
 
 export const devicePlatformSchema = z.enum([
   'ios',

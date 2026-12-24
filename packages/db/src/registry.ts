@@ -93,6 +93,12 @@ export const TABLES = {
     content: { name: 'row' },
     structural: ['transports'],
   },
+  // Ids and hashes only; a challenge is useless after its 5 minutes.
+  auth_challenges: {
+    ...onServer,
+    subject: 'none',
+    retention: { after: 'expires_at', days: 1 },
+  },
   auth_identities: {
     ...signIn,
     owner: 'user_id',

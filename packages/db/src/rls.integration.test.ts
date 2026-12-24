@@ -63,6 +63,7 @@ type Row = Record<string, string>;
  */
 const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   auth_verifications: () => ({ purpose: 'magic_link' }),
+  auth_challenges: () => ({ ceremony: 'sign_in' }),
   workspaces: () => ({ created_by: '{"kind":"system"}' }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),

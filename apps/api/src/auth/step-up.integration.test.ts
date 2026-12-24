@@ -155,7 +155,7 @@ describe('step-up', () => {
     expect((await proveByEmail(web, email)).statusCode).toBe(200);
     const response = await post(web, '/v1/test-covered/two');
     expect(response.statusCode).toBe(403);
-    // Level 2 needs a passkey, a device-bound biometric or a push-approve, which this server cannot check yet.
+    // Without a passkey, Level 2 needs a device-bound biometric or a push-approve, which this server cannot check yet.
     expect(response.json()).toMatchObject({ step_up: { level: 2, methods: [] } });
   });
 

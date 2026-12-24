@@ -121,6 +121,15 @@ export const envSchema = z
       .meta({
         description: 'Origin of the web app: the only one that may use the refresh cookie.',
       }),
+    WEBAUTHN_RP_ID: z
+      .string()
+      .regex(/^(localhost|([a-z\d]([a-z\d-]*[a-z\d])?\.)+[a-z]{2,})$/)
+      .optional()
+      .meta({
+        description:
+          'Relying party id of passkeys: the host of WEB_ORIGIN or a parent domain of it. Production: dawwen.toctive.com (D-014); staging has its own. Empty: the host of WEB_ORIGIN.',
+        example: 'localhost',
+      }),
     AUTH_HASH_KEY: z
       .base64()
       .refine((text) => Buffer.from(text, 'base64').length >= 32, 'needs 32 bytes or more')
@@ -140,6 +149,19 @@ export const envSchema = z
       .meta({ description: 'Sender of the mails.' }),
   })
   .superRefine((env, context) => {
+    // A browser refuses a passkey whose RP id is not the page's host or a parent domain of it.
+    const host = new URL(env.WEB_ORIGIN).hostname;
+    if (
+      env.WEBAUTHN_RP_ID &&
+      host !== env.WEBAUTHN_RP_ID &&
+      !host.endsWith(`.${env.WEBAUTHN_RP_ID}`)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['WEBAUTHN_RP_ID'],
+        message: `must be ${host} or a parent domain of it`,
+      });
+    }
     // Sign-up exists for SaaS later (F0.4). Until then production has one owner, and E9 relies on it.
     if (env.ENVIRONMENT === 'production' && env.DAWWEN_SIGNUP_MODE !== 'closed') {
       context.addIssue({
@@ -157,6 +179,12 @@ export const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+/** The relying party of passkeys (D-014): its id, and the origin that may use them. */
+export const passkeyPartyOf = (env: Env): { rpId: string; origin: string } => ({
+  rpId: env.WEBAUTHN_RP_ID ?? new URL(env.WEB_ORIGIN).hostname,
+  origin: env.WEB_ORIGIN,
+});
 
 export const oldestBuildsOf = (env: Env): OldestBuilds => ({
   ios: env.MIN_CLIENT_BUILD_IOS,

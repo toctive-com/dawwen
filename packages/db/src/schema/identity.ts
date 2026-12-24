@@ -10,6 +10,7 @@ import {
   identityProviderSchema,
   localeSchema,
   numeralsSchema,
+  passkeyCeremonySchema,
   pushProviderSchema,
   securityEventKindSchema,
   securityOutcomeSchema,
@@ -49,6 +50,7 @@ export const userRole = enumFrom('user_role', userRoleSchema);
 export const userStatus = enumFrom('user_status', userStatusSchema);
 export const identityProvider = enumFrom('identity_provider', identityProviderSchema);
 export const verificationPurpose = enumFrom('verification_purpose', verificationPurposeSchema);
+export const passkeyCeremony = enumFrom('passkey_ceremony', passkeyCeremonySchema);
 export const devicePlatform = enumFrom('device_platform', devicePlatformSchema);
 export const formFactor = enumFrom('form_factor', formFactorSchema);
 export const pushProvider = enumFrom('push_provider', pushProviderSchema);
@@ -228,6 +230,44 @@ export const auth_passkeys = pgTable(
     }),
     uniqueIndex('auth_passkeys_credential_id_key').on(table.credential_id),
     index('auth_passkeys_tenant_id_user_id_idx').on(table.tenant_id, table.user_id),
+  ],
+);
+
+/**
+ * WebAuthn challenges (T0.4-05): each one is used once, within 5 minutes. A sign-in starts before the tenant is known, so
+ * its challenge belongs to the system tenant and names no user; registration and step-up are bound to the user and the
+ * device that asked. Only the SHA-256 of the challenge is kept.
+ */
+export const auth_challenges = pgTable(
+  'auth_challenges',
+  {
+    id: id(),
+    tenant_id: tenantId(),
+    user_id: uuid(),
+    device_id: uuid(),
+    ceremony: passkeyCeremony().notNull(),
+    challenge_hash: bytea().notNull(),
+    expires_at: instant().notNull(),
+    consumed_at: instant(),
+    ...timestamps(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    foreignKey({
+      name: 'auth_challenges_user_fk',
+      columns: [table.tenant_id, table.user_id],
+      foreignColumns: [users.tenant_id, users.id],
+    }),
+    foreignKey({
+      name: 'auth_challenges_device_fk',
+      columns: [table.tenant_id, table.device_id],
+      foreignColumns: [devices.tenant_id, devices.id],
+    }),
+    uniqueIndex('auth_challenges_challenge_hash_key').on(table.challenge_hash),
+    check(
+      'auth_challenges_owner_check',
+      sql`(${table.ceremony} = 'sign_in') = (${table.user_id} IS NULL) AND (${table.user_id} IS NULL) = (${table.device_id} IS NULL)`,
+    ),
   ],
 );
 

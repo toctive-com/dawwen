@@ -10,7 +10,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { SessionTokens } from '../auth/sessions.js';
 import { createMemoryPushes } from '../auth/push.js';
 import { StepUpService } from '../auth/step-up.js';
-import { A, addUser, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
+import { type Ceremony, SoftAuthenticator } from '../auth/testing/authenticator.js';
+import {
+  A,
+  addUser,
+  type AuthStack,
+  B,
+  startAuthStack,
+  WEB_ORIGIN,
+} from '../auth/testing/stack.js';
 
 const pushes = createMemoryPushes();
 let stack: AuthStack;
@@ -232,9 +240,31 @@ describe('[F0.4-AC13] Level 2 for security_prefs (02-architecture §4.2)', () =>
     expect(settings?.ai).not.toMatchObject({ debug_bodies: true });
   });
 
-  test.todo(
-    '[F0.4-AC13] a passkey assertion proves Level 2 and the covered change succeeds (blocked: passkeys, T0.4-05)',
-  );
+  test('[F0.4-AC13] a passkey assertion proves Level 2 and the covered change succeeds', async () => {
+    const { user, email } = await newPerson();
+    const web = await signIn(email, 'web');
+    // The first passkey is added at Level 1; from then on security_prefs is Level 2.
+    await proveByEmail(web, email);
+    const key = new SoftAuthenticator(new URL(WEB_ORIGIN).hostname, WEB_ORIGIN);
+    const creation = await post(web, '/v1/auth/passkey/register/options');
+    const added = await post(web, '/v1/auth/passkey/register/verify', {
+      credential: key.register(creation.json<Ceremony>()),
+    });
+    expect(added.statusCode).toBe(200);
+    await proveByEmail(web, email);
+    await expect(requireFor(web, user, { app_lock: false })).rejects.toMatchObject({
+      code: 'E_STEP_UP_REQUIRED',
+      options: { stepUp: { level: 2, methods: ['passkey'] } },
+    });
+
+    const request = await post(web, '/v1/auth/step-up/passkey/options');
+    const proof = await post(web, '/v1/auth/step-up/passkey/verify', {
+      credential: key.assert(request.json<Ceremony>()),
+    });
+    expect(proof.json()).toMatchObject({ level: 2 });
+    await expect(requireFor(web, user, { app_lock: false })).resolves.toBe(2);
+    await expect(requireFor(web, user, { new_device_strong_factor: true })).resolves.toBe(2);
+  });
   test.todo(
     '[F0.4-AC13] a push-approve with the right number on another full device proves Level 2; a wrong number is refused (blocked: push-approve, F4.3; the open part of T0.4-17)',
   );

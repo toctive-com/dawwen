@@ -36,7 +36,7 @@ export class MagicLinkSentDto extends createZodDto(
     .meta({ id: 'MagicLinkSent' }),
 ) {}
 
-const deviceSchema = z
+export const deviceSchema = z
   .strictObject({
     id: z.uuid().optional().describe('The device id of an earlier sign-in on this device'),
     platform: devicePlatformSchema,

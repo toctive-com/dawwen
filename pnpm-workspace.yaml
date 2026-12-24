@@ -38,6 +38,8 @@ catalog:
   '@opentelemetry/sdk-trace': 3.1.2
   '@playwright/test': 1.66.0
   '@powersync/service-sync-rules': 0.45.3
+  '@simplewebauthn/browser': 14.2.0
+  '@simplewebauthn/server': 14.2.1
   '@storybook/react-vite': 11.0.5
   '@tauri-apps/api': 2.13.0
   '@tauri-apps/cli': 2.13.0

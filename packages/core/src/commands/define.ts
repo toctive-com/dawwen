@@ -72,10 +72,12 @@ export interface Command<
 
 /**
  * A fresh proof of presence that a command needs (02-architecture §4.2): `1` (passkey, biometric, or an email code on
- * web and desktop), `2` (no email code), or `adaptive`: Level 2 once the account has a passkey or a second signed-in
- * `full` device, Level 1 before, so that a single-device owner can still act.
+ * web and desktop), `2` (no email code), `adaptive`: Level 2 once the account has a passkey or a second signed-in
+ * `full` device, Level 1 before, so that a single-device owner can still act, or `until_passkey`: Level 1 while the
+ * account has no passkey and Level 2 after, for adding a passkey (the first one is allowed at Level 1 because nothing
+ * stronger exists yet; a later one would otherwise let a mailbox take over the strongest factor).
  */
-export type StepUpRule = 1 | 2 | 'adaptive';
+export type StepUpRule = 1 | 2 | 'adaptive' | 'until_passkey';
 
 /** The rule of a command for its arguments, or undefined when it needs no step-up. */
 export const stepUpOf = (command: AnyCommand, args: unknown): StepUpRule | undefined =>
