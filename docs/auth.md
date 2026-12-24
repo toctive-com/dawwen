@@ -15,6 +15,7 @@ Everything about sign-in lives in `apps/api/src/auth/` and runs with its own dat
 | Tokens | `keys.ts` | Signs and verifies the access tokens (RS256) and publishes the JWKS. |
 | Guards | `session.guard.ts`, `probe.guard.ts`, `step-up.guard.ts` | Check the access token, the probe credential and the freshness of a step-up. |
 | Step-up | `step-up.ts` | Asks for, checks and records a fresh proof of presence; sends the notice of a covered change. |
+| Passkeys | `passkeys.ts` | WebAuthn: registers passkeys, signs in with them and proves Level 2 with them. |
 | Probe credential | `probe.ts` | The machine credential of a synthetic tenant ([06-quality](plan/06-quality.md) §2.7.1). |
 | Owner mail | `alerts.ts` | Prepares security mails inside a transaction and sends them after it commits. |
 | Security pushes | `push.ts` | The interface to the user's other devices. Nothing is delivered until the push channel exists (F4.3). |
@@ -56,6 +57,8 @@ A request is identified in this order:
 | Magic link token | 15 minutes, once | SHA-256 in `auth_verifications` | `withLookup` on the hash |
 | Sign-in code | 15 minutes, 5 tries | HMAC bound to its link row | With the nonce of its request |
 | Step-up code | 15 minutes, 5 tries, one device | HMAC in an `auth_verifications` row with purpose `step_up` | By user, bound to the device |
+| Passkey challenge | 5 minutes, once, also when the answer is wrong | SHA-256 in `auth_challenges` | By hash; adding a passkey and step-up are bound to the user and device, sign-in belongs to the system tenant |
+| Passkey | Until removed | The public key, sign counter and transports in `auth_passkeys` | `withLookup` on the credential id |
 | Probe credential `dwp_…` | 90 days; the old one 24 h more after a rotation | SHA-256 on a `devices` row with `scope='probe'` | `resolve_capture_credential` |
 | Invite (`admin:invite`) | Up to 14 days | Not stored: an HMAC of the email and expiry | Recomputed |
 | New-device revoke token | 7 days | Not stored: an HMAC of tenant, device and expiry | Recomputed |
@@ -76,6 +79,19 @@ A request is identified in this order:
   app signs in again and keeps its data (`wipe: false`).
 - **New device:** a sign-in on a new device alerts the user's other devices, which can revoke it with one tap
   (`wipe: true`).
+
+### Passkeys
+
+A passkey is a WebAuthn credential of the relying party `WEBAUTHN_RP_ID` (by default the host of `WEB_ORIGIN`;
+`dawwen.toctive.com` in production, D-014). The database keeps only its public key, so a copy of it signs nobody in.
+
+- A challenge is consumed in its own transaction before the answer is checked, so a wrong answer uses it up too.
+- The sign counter must grow. A conditional update also refuses two uses of one counter value at the same moment.
+- Adding the first passkey needs Level 1 (the emailed code on the web); adding another and removing one need Level 2,
+  so a stolen mailbox cannot replace the passkeys. Once a passkey exists, every `'adaptive'` change needs it too.
+- Events: `auth.passkey_registered`, `auth.passkey_removed`, `auth.sign_in` with `method: "passkey"`,
+  `auth.sign_in_failed` (`reason`: `challenge`, `assertion` or `counter`) and `auth.step_up_verified`/`_failed` with
+  `method: "passkey"`.
 
 ## Security events
 

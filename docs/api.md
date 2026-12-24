@@ -131,6 +131,7 @@ A refresh token is found before its tenant is known only through the database fu
 | `AUTH_DATABASE_URL` | Connection of the role `dawwen_auth`, in a pool of its own. |
 | `WEB_ORIGIN` | Origin of the web app, for the cookie. |
 | `AUTH_HASH_KEY` | Secret. Base64 key of the hashes of emails and IP addresses in `security_events`. |
+| `WEBAUTHN_RP_ID` | Optional. The relying-party id of passkeys: the host of `WEB_ORIGIN` (the default) or a domain above it. Production uses `dawwen.toctive.com` (D-014). |
 
 ## Browsers
 
@@ -162,6 +163,9 @@ Phones send no `Origin` and are not affected.
 - Give errors of other routes to `handleError()`: a revoked session there ends it the same way.
 - `/sign-in` asks for the email, then the code; `/auth/verify#t=…` is the page of the emailed link. Opening it sends
   nothing; the tap signs in. In a browser the token then leaves the address bar.
+- Where the browser has WebAuthn, `/sign-in` also offers "Sign in with a passkey" (`signInWithPasskey()`). `/passkeys`
+  lists, adds and removes passkeys through `useAccountApi()`; a `403 E_STEP_UP_REQUIRED` there shows "Confirm it is
+  you" with the methods of the answer that this device can use, then repeats the change.
 
 ## Probe credential
 
@@ -193,8 +197,14 @@ has a passkey or another signed-in `full` device, otherwise Level 1. It can depe
   `POST /v1/auth/step-up/email/verify` with `{ "code" }` answers `{ "level": 1, "expires_at": … }`. The code works once,
   for 15 minutes, only on the device that asked; 5 wrong codes use it up. iOS and Android get `403 E_FORBIDDEN`: their
   proof is the device-bound biometric. Level 2 never accepts an email code.
-- Passkeys (T0.4-05), the biometric and the push-approve (F4.3) do not exist yet, so `methods` lists only what the
-  server can check, and Level 2 cannot be proven yet. They will record their proof through `StepUpService.recordProof`.
+- **Passkey (Level 2, also enough for Level 1).** `POST /v1/auth/step-up/passkey/options` gives a challenge for the
+  user's own passkeys (`403 E_FORBIDDEN` without one); `POST /v1/auth/step-up/passkey/verify` with `{ "credential" }`
+  answers `{ "level": 2, "expires_at": … }`. A wrong answer is `400 E_INVALID_REQUEST` with `fields: ["credential"]`.
+  `methods` lists `passkey` once the account has one, on every platform except the desktop app.
+- The device-bound biometric and the push-approve (F4.3) do not exist yet. They will record their proof through
+  `StepUpService.recordProof`.
+- The rule `'until_passkey'` asks Level 1 while the account has no passkey and Level 2 after; adding a passkey uses it,
+  so a stolen mailbox cannot add one to an account that has one.
 - After the change succeeds, the account address gets a mail and every other `full` device a push. Neither can be turned
   off. Probe credentials never pass a covered route.
 - Events: `auth.step_up_verified` (method, level) and `auth.step_up_failed`.
@@ -205,6 +215,31 @@ writes `auth.new_device_sign_in` with the number of devices alerted. The push ca
 sessions, so its next request gets `E_SESSION_REVOKED` with `"wipe": true`. A second tap changes nothing. Until the
 push channel exists (F4.3) nothing is delivered, and the event says `alert_sent: false`. A sign-in never keeps the
 device's earlier step-up proof.
+
+## Passkeys
+
+WebAuthn through `@simplewebauthn/server` (`apps/api/src/auth/passkeys.ts`, D-014). The relying party is
+`WEBAUTHN_RP_ID` and the only accepted origin is `WEB_ORIGIN`. Every ceremony starts with an options route that stores a
+challenge in `auth_challenges` (its SHA-256, 5 minutes, used once, also when the answer is wrong), and ends with a
+verify route that takes the browser's JSON as `credential`. User verification is required. The options of adding a
+passkey and of a step-up count 20 an hour per device; over a limit the answer is `429 E_RATE_LIMITED`.
+
+| Route | Needs | Does |
+| --- | --- | --- |
+| `POST /v1/auth/passkey/register/options` | session, step-up `'until_passkey'` | Options for `navigator.credentials.create()`: a discoverable credential, the user's passkeys excluded. The challenge works only on this device. |
+| `POST /v1/auth/passkey/register/verify` | session, step-up `'until_passkey'` | `{ "credential", "name"? }` → the `Passkey`. Writes `auth.passkey_registered` and sends the notice of a covered change. A credential id that exists anywhere: `400` with `fields: ["credential"]`. |
+| `POST /v1/auth/passkey/authenticate/options` | nothing (20 a minute per address) | Options for `navigator.credentials.get()` with no `allowCredentials`: the passkey names its account. |
+| `POST /v1/auth/passkey/authenticate/verify` | nothing (20 a minute per address) | `{ "credential", "device" }` → a `Session`, like the magic link (`X-Dawwen-Client: web` gets the cookie). `auth.sign_in` has `method: "passkey"`; a new device alerts the others. Every refusal is `401 E_UNAUTHENTICATED` and writes `auth.sign_in_failed`. |
+| `GET /v1/auth/passkeys` | session | The user's passkeys: id, name, created, last used. |
+| `DELETE /v1/auth/passkeys/:id` | session, step-up Level 2 | Removes it (204) and writes `auth.passkey_removed`. Another user's id: `404`. |
+
+The step-up routes of a passkey are [above](#step-up). The sign counter is kept: an answer whose counter does not grow
+(a cloned authenticator) is refused, unless the authenticator counts nothing (always 0), as synced passkeys do. A
+passkey sign-in never counts as a step-up proof.
+
+Apps: the web app uses the browser's WebAuthn (`apps/mobile/src/auth/passkey.ts`). The desktop app's web view and the
+phones offer no passkey yet: phones need a native module and the associated domains of the store accounts
+([infra](infra.md#app-association-files)); `passkey.native.ts` is the interface it will fill.
 
 ## Mail
 
