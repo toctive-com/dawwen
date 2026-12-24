@@ -1888,7 +1888,10 @@ its environment. (The JWT signing key is held by `api` only, never by the `worke
    verify against the formats real clients and WhatsApp send) else reject; no user-supplied filters or options;
    fixed output (`-map 0:a:0 -vn -sn -dn -ac 1 -ar 16000`, Opus); caps: input ≤ 2 GB (§3.5), probed duration ≤ 4 h,
    output size cap (`-fs`), wall time ≤ max(60 s, 0.5 × media duration) per chunk under `timeout --kill-after=5` (a long-lane window is 10 minutes, so ≤ 300 s),
-   `-threads 2`, `ulimit -t`.
+   `-threads 2`, `ulimit -t`. **T0.6-18 result:** the image builds ffmpeg itself (static, LGPL-2.1-or-later, no GPL
+   parts) with the `file` protocol, the allowed demuxers and audio decoders only, so `http`, `concat`, `subfile` and
+   playlists cannot be opened at all and the whitelist is `file` alone; `ulimit -t` is ffmpeg's own `-timelimit`
+   (`RLIMIT_CPU`), and `timeout --kill-after=5` a kill of the process group by the sandbox (`docs/sandbox.md`).
 4. **Images.** Decode and **re-encode every image** (libvips/sharp, verify) to JPEG/WebP with metadata stripped,
    `limitInputPixels` ≤ 40 MP, input ≤ 25 MB, first frame only. Only the re-encoded derivative is ever rendered inline;
    originals are never served inline. SVG, HTML, PDF and any other non-raster type are never decoded or rendered:

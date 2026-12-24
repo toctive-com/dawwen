@@ -299,6 +299,11 @@
       "updated": "2026-12-23",
       "note": "Not deployed. The owner sets up the host firewall of docs/ops/host.md and runs its verify on the server. The budget check counts the pools of 02 §8.1.1 from the label dawwen.db-connections until the apps read DB_POOL_*."
     },
+    "T0.6-18": {
+      "status": "done",
+      "updated": "2026-12-24",
+      "note": "feat/m0-sandbox: apps/sandbox (short and long lane, own static LGPL ffmpeg with the file protocol only, sharp, postal-mime), the spool protocol in @dawwen/core and the worker's SpoolClient with E_MEDIA_REJECTED. Waits for M1: the capture pipeline calls SpoolClient (normalize, extract.image, email-in) and writes captures.failure_code; the allowed formats are checked against real clients. Not deployed: the host needs media-spool/{short,long} (docs/ops/host.md). On staging a photo does not fit the 64 MB sandbox (docs/sandbox.md)"
+    },
     "T0.7-01": {
       "status": "done",
       "updated": "2026-12-19",
@@ -402,6 +407,11 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.7-32": {
+      "status": "doing",
+      "updated": "2026-12-24",
+      "note": "feat/m0-sandbox: crafted ffmpeg inputs (http://, concat:, subfile:, ffconcat, SDP) refused with no connection, a non-allowed container, an over-cap image, the short-lane duration cap, and the worker image without decoders (pnpm images). Left: the download-header test waits for the download route (T0.6-05); T0.7-02"
     }
   }
 }

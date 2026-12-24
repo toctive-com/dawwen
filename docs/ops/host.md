@@ -22,6 +22,7 @@ On the unlocked encrypted volume (02 §9.1, T0.6-19), once per environment:
 root=/srv/dawwen/prod   # or /srv/dawwen/staging
 install -d -o 999 -g 999 -m 0700 "$root/postgres" "$root/pgbackrest-spool"
 install -d -o 1000 -g 1000 -m 0700 "$root/objects/meta" "$root/objects/data"
+install -d -o 65532 -g 65532 -m 0700 "$root/media-spool" "$root/media-spool/short" "$root/media-spool/long"
 ```
 
 The services run as these users and cannot change the owner themselves (docs/infra.md#hardening). The spool needs a
