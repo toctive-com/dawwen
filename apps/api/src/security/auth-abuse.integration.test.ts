@@ -399,9 +399,7 @@ describe('[F0.4-AC10] audience separation on the PowerSync side', () => {
     });
     expect(response.statusCode).toBe(401);
   });
-  test.todo(
-    '[F0.4-AC10] the running PowerSync service refuses an aud=api token, and tokens with an unknown or retired kid (blocked: PowerSync in the integration stack, T0.5-05; its configuration is checked in tools/scripts/powersync-auth.test.ts)',
-  );
+  // The running PowerSync refusing aud=api and keys that the JWKS does not serve: sync/powersync.integration.test.ts.
 });
 
 describe('E_DEVICE_RESTRICTED gate (D-109; 02-architecture §4.2)', () => {
