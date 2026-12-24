@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
-import { caddyHeader, webServers } from '../../infra/web/caddy-csp.ts';
+import { caddyHeader, reportUriOf, webServers } from '../../infra/web/caddy-csp.ts';
 import { type Csp, resolveCsp } from '../../infra/web/csp.ts';
 
 const rules = JSON.parse(
@@ -57,4 +57,19 @@ test('an unknown server name stops the build', () => {
   expect(() => resolveCsp({ 'connect-src': ['{other}'] }, webServers(production))).toThrow(
     '{other}',
   );
+});
+
+test('production sends no reports: csp.json names no place for them', () => {
+  expect(reportUriOf(production)).toBeUndefined();
+  expect(caddyHeader(rules, webServers(production), reportUriOf(production))).not.toContain(
+    'report-uri',
+  );
+});
+
+test('the stack of the browser tests has every violation reported to its collector', () => {
+  const env = { ...production, CSP_REPORT_URI: 'https://localhost:8091/csp-report' };
+  expect(caddyHeader(rules, webServers(env), reportUriOf(env))).toContain(
+    `; report-uri https://localhost:8091/csp-report"`,
+  );
+  expect(() => reportUriOf({ CSP_REPORT_URI: 'http://reports.example.com/' })).toThrow('https://');
 });

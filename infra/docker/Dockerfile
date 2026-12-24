@@ -30,10 +30,10 @@ RUN for app in api worker sandbox; do \
   done \
   && for app in api worker sandbox; do cp LICENSE "/out/$app/"; done
 # The security policy of the web app for the servers it was built for (infra/web/caddy-csp.ts). After the build, so
-# another storage address does not build everything again.
-ARG STORAGE_URL=https://s3.dawwen.toctive.com
+# another storage address does not build everything again. Only the browser tests set CSP_REPORT_URI.
+ARG STORAGE_URL=https://s3.dawwen.toctive.com CSP_REPORT_URI=
 RUN mkdir /csp && API_URL="$API_URL" POWERSYNC_URL="$POWERSYNC_URL" STORAGE_URL="$STORAGE_URL" \
-  node infra/web/caddy-csp.ts > /csp/csp.caddy
+  CSP_REPORT_URI="$CSP_REPORT_URI" node infra/web/caddy-csp.ts > /csp/csp.caddy
 
 # The spool directories with the owners and modes of production (docs/sandbox.md, docs/infra.md): the lane's directory
 # and `in/` belong to the worker (65532) and are only readable by the group; `out/` belongs to the sandbox (65533), with

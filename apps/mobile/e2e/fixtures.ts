@@ -2,6 +2,7 @@
 // The `test` of every spec: the language of the project, an API without counted requests for each worker, and a
 // failure on every violation of the security policy that the `web` image sends (T0.7-28).
 import { test as base, expect } from '@playwright/test';
+import { forgetCspReports, readCspReports } from './csp-reports';
 import { type Language, LANGUAGES, type Words } from './languages';
 import { quarantined, skipReason, testName } from './quarantine';
 import { restartApi } from './stack';
@@ -16,8 +17,13 @@ export interface Options {
 /** What Chromium logs for a refused load, and what the listener of `cspGuard` logs in every engine. */
 const VIOLATION = /Content Security Policy|CSP violation/i;
 
+export interface CspGuard {
+  /** A violation that the test causes on purpose, recognised by the address it tried to reach. */
+  excuse: (blocked: string) => void;
+}
+
 export const test = base.extend<
-  { words: Words; quarantine: void; cspGuard: void },
+  { words: Words; quarantine: void; cspGuard: CspGuard },
   Options & { freshApi: void }
 >({
   language: ['ar', { scope: 'worker', option: true }],
@@ -32,10 +38,12 @@ export const test = base.extend<
     },
     { scope: 'worker', auto: true, timeout: 60_000 },
   ],
-  // F0.7 AC 13. Firefox and WebKit log no refusal that Playwright sees, so every page reports them itself. A violation
-  // in PowerSync's shared worker reaches no page: there the sync of csp.spec.ts fails instead.
+  // F0.7 AC 13. Each page reports what it refused to the console (Firefox and WebKit log no refusal that Playwright sees),
+  // and the browser reports every violation, also one inside PowerSync's workers, to `csp-reports` (csp-reports.ts).
   cspGuard: [
     async ({ context }, run) => {
+      await forgetCspReports();
+      const excused: string[] = [];
       const violations: string[] = [];
       await context.addInitScript(() => {
         document.addEventListener('securitypolicyviolation', (event) => {
@@ -48,8 +56,19 @@ export const test = base.extend<
       context.on('console', (message) => {
         if (VIOLATION.test(message.text())) violations.push(message.text());
       });
-      await run();
-      expect(violations, 'infra/web/csp.json refused something the app does').toEqual([]);
+      await run({ excuse: (blocked) => excused.push(blocked) });
+      // A report leaves the browser shortly after the violation.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const reports = (await readCspReports()).map(
+        ({ directive, blocked, source }) =>
+          `CSP report: ${directive} refused ${blocked} (${source})`,
+      );
+      const isExcused = (violation: string) =>
+        excused.some((blocked) => violation.includes(blocked));
+      expect(
+        [...violations, ...reports].filter((violation) => !isExcused(violation)),
+        'infra/web/csp.json refused something the app does',
+      ).toEqual([]);
     },
     { auto: true },
   ],

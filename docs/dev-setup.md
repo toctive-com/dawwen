@@ -78,10 +78,12 @@ Without `E2E_KEEP=1` the run removes the stack and its data at the end. A failed
 `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
 
 **The security policy (F0.7 AC 13, T0.7-28).** The `web` image sends the policy of `infra/web/csp.json`, so every test
-runs under it, and `cspGuard` of `e2e/fixtures.ts` fails a test when a page reports a violation. `e2e/csp.spec.ts`
-checks that the header is exactly that policy, that PowerSync's worker opens its database, and that a theme chosen
-offline (the page offline, `powersync` stopped) reaches Postgres once the device is back. A violation inside PowerSync's
-shared worker reaches no page; it shows as a sync that never happens. When a test fails on a violation, change the code
+runs under it. The stack builds the image with `CSP_REPORT_URI`, so browsers also send a report of every violation,
+including one inside PowerSync's workers, which no page hears, to `csp-reports` behind `edge`
+(`https://localhost:8091/csp-report`). `cspGuard` of `e2e/fixtures.ts` fails a test when a page reports a violation or
+the collector got a report. `e2e/csp.spec.ts` checks that the header is exactly that policy, that a violation inside a
+worker reaches the collector, that PowerSync's worker opens its database, and that a theme chosen offline (the page
+offline, `powersync` stopped) reaches Postgres once the device is back. When a test fails on a violation, change the code
 that needs it, or `csp.json` with a reason in the pull request.
 
 In CI, `web-e2e.yml` builds the images once and runs one job for each engine and language, each with a stack of its own;

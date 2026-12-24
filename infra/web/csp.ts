@@ -35,6 +35,14 @@ export function resolveCsp(rules: Csp, servers: Servers): Csp {
   return csp;
 }
 
+/**
+ * Adds where browsers send a report of each violation, also one inside a worker, which no page hears. Only the stack of
+ * the browser tests sets it (T0.7-28); production has no collector, so csp.json names none.
+ */
+export function withReportUri(csp: Csp, uri: string | undefined): Csp {
+  return uri ? { ...csp, 'report-uri': [uri] } : csp;
+}
+
 /** The value of a `Content-Security-Policy` header. */
 export function serializeCsp(csp: Csp): string {
   return Object.entries(csp)
