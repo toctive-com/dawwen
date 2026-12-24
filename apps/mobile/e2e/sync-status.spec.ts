@@ -43,10 +43,12 @@ async function refuseTheBuild(route: Route): Promise<void> {
 async function updateTheBuild(page: Page, number: string): Promise<{ rewritten: () => number }> {
   let rewritten = 0;
   await page.route('**/_expo/static/js/**/*.js', async (route) => {
-    const response = await route.fetch();
+    // Plain text: Firefox asks for zstd, which Playwright's fetch does not decode.
+    const headers = { ...route.request().headers(), 'accept-encoding': 'identity' };
+    const response = await route.fetch({ headers });
     const code = await response.text();
     const updated = code.replace(/\$\{\w+\.BUILD_NUMBER\}/g, number);
-    if (updated === code) return route.fulfill({ response });
+    if (updated === code) return route.continue();
     rewritten += 1;
     return route.fulfill({ response, body: updated });
   });
