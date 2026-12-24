@@ -25,6 +25,8 @@ export const LANGUAGES = {
     passkeyAdded: 'اتضاف مفتاح المرور ✓',
     passkey: 'مفتاح مرور',
     signInWithPasskey: 'الدخول بمفتاح المرور',
+    dark: 'داكن',
+    safariStorage: 'سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام',
   },
   en: {
     locale: 'en-US',
@@ -49,6 +51,8 @@ export const LANGUAGES = {
     passkeyAdded: 'Passkey added ✓',
     passkey: 'Passkey',
     signInWithPasskey: 'Sign in with a passkey',
+    dark: 'Dark',
+    safariStorage: 'Safari deletes a site’s data after 7 days without a visit',
   },
 } as const;
 
