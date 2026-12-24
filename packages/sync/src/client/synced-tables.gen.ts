@@ -97,3 +97,45 @@ export const SYNCED_TABLES = {
     updated_at: 'text',
   },
 } as const;
+
+/** Booleans are stored as 0 or 1, JSON and lists as text (02-architecture §3.4.2). */
+export const SYNCED_DECODING = {
+  action_groups: {
+    actor: 'json',
+    source_ref: 'json',
+    summary: 'json',
+    reversible: 'boolean',
+    in_window: 'boolean',
+  },
+  action_log: {
+    before: 'json',
+    after: 'json',
+    inverse: 'json',
+    in_window: 'boolean',
+  },
+  sync_commands: {
+    id_remap: 'json',
+    in_window: 'boolean',
+  },
+  user_settings: {
+    religious_features_enabled: 'boolean',
+    time_prefs: 'json',
+    planning_prefs: 'json',
+    notify_prefs: 'json',
+    religious_prefs: 'json',
+    ai_prefs: 'json',
+    capture_prefs: 'json',
+    security_prefs: 'json',
+    portfolio_prefs: 'json',
+    shell_prefs: 'json',
+    feature_flags: 'json',
+  },
+  workspaces: {
+    vocabulary: 'json',
+    pulse_enabled: 'boolean',
+    work_days: 'json',
+    work_hours: 'json',
+    weekend_active: 'boolean',
+    created_by: 'json',
+  },
+} as const;

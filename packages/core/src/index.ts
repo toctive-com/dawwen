@@ -26,3 +26,9 @@ export {
   type SettingsGroup,
 } from './settings/groups.js';
 export * from './media/spool.js';
+export {
+  AUTHORED_TABLES,
+  DEVICE_NATURAL_KEYS,
+  DEVICE_ROWS,
+  type DeviceTable,
+} from './sync/rows.js';

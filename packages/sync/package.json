@@ -32,13 +32,21 @@
   "devDependencies": {
     "@dawwen/config": "workspace:*",
     "@dawwen/testing": "workspace:*",
+    "@powersync/node": "catalog:",
     "@types/pg": "catalog:",
+    "@types/react": "catalog:",
     "pg": "catalog:",
+    "react": "catalog:",
     "zod": "catalog:"
   },
   "dependencies": {
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
+    "@powersync/common": "catalog:",
+    "@powersync/react": "catalog:",
     "drizzle-orm": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }
