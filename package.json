@@ -64,6 +64,7 @@
     "i18n": "tsx tools/scripts/i18n.ts",
     "check:i18n": "tsx tools/scripts/i18n.ts --check",
     "command-schemas": "tsx --conditions=@dawwen/source tools/scripts/command-schemas.ts",
+    "command-fixtures": "tsx --conditions=@dawwen/source tools/scripts/command-fixtures.ts",
     "check:commands": "tsx --conditions=@dawwen/source tools/scripts/check-commands.ts",
     "check:migrations": "tsx tools/scripts/check-migrations.ts",
     "check:tables": "tsx --conditions=@dawwen/source tools/scripts/check-tables.ts",

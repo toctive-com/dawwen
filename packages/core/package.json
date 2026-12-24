@@ -15,6 +15,11 @@
       "@dawwen/source": "./src/commands/contract.ts",
       "types": "./dist/commands/contract.d.ts",
       "default": "./dist/commands/contract.js"
+    },
+    "./old-clients": {
+      "@dawwen/source": "./src/commands/old-clients.ts",
+      "types": "./dist/commands/old-clients.d.ts",
+      "default": "./dist/commands/old-clients.js"
     }
   },
   "scripts": {
