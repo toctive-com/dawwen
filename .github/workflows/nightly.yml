@@ -8,6 +8,8 @@ on:
     # 02:00 in Cairo in winter (UTC+2), 03:00 in summer time.
     - cron: '0 0 * * *'
   workflow_dispatch:
+  push:
+    branches: [feat/m0-nightly] # temporary: one test run before merge
 
 permissions:
   contents: read
