@@ -6,13 +6,18 @@
 |---|---|
 | `api`, `worker` | Node and the production dependencies, without a shell or package manager |
 | `sandbox` | The only image that opens files from outside (02-architecture §8.1.2): Node, our own static ffmpeg and ffprobe, sharp (libvips) and postal-mime. No shell or package manager ([docs/sandbox.md](sandbox.md)) |
-| `web` | The web app and Caddy, on port 8080 without TLS: the proxy in front adds it |
+| `web` | The web app and Caddy, on port 8080 without TLS: the proxy in front adds it. Caddy sends the security policy of `infra/web/csp.json` |
 | `postgres` | Postgres 17 with pgvector and pgBackRest, from its own `infra/postgres/image/Dockerfile` ([docs/infra.md](infra.md#postgres)) |
 
 The addresses of the API and of PowerSync are built into `web` (the build arguments `API_URL` and `POWERSYNC_URL`,
 production's by default) until the app reads them when it runs (T0.7-09). Only the browser tests build it with others,
 `https://localhost:8090` and `https://localhost:8092` ([dev-setup](dev-setup.md#end-to-end-tests)). The build copies
 PowerSync's worker and SQLite into `/@powersync/` of the site.
+
+The security policy names the same servers: `infra/web/caddy-csp.ts` writes it at the build from `infra/web/csp.json`,
+`API_URL`, `POWERSYNC_URL` (also as `wss://`, for PowerSync's stream) and `STORAGE_URL` (`https://s3.dawwen.toctive.com` by
+default), and the `Caddyfile` sends it with every answer. The browser tests check that the app runs under it
+([dev-setup](dev-setup.md#end-to-end-tests)).
 
 All run as a user without rights, with a read-only file system, no capabilities and a temporary `/tmp`.
 
