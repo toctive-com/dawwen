@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The ephemeral stack of the browser tests on top of docker-compose.yml (06-quality §2.7, T0.7-02): every service of
+# production, from images built from this checkout, with the fake AI providers (`pnpm e2e:compose`, docs/dev-setup.md).
+# It never runs on the server. Ports and names differ from compose.dev.yml, so both stacks can run at the same time.
+#
+# `edge` stands in for the proxy of Coolify: HTTPS on https://localhost:8090 (api) and https://localhost:8091 (web), with
+# a certificate of its own that the browsers of the tests accept. WebKit stores no `Secure` cookie of a plain-HTTP
+# page, not even on localhost, and sign-in needs two.
+#
+# `api` runs as ENVIRONMENT=development: it makes its own signing keys and prints its mails, which the tests read from
+# its log (apps/mobile/e2e/stack.ts). Nothing here needs a secret; the values are the public ones of .env.example.
+name: dawwen-e2e
+
+services:
+  postgres:
+    image: dawwen-postgres:e2e
+    build: ../postgres/image
+    command: [postgres, -c, config_file=/etc/postgresql/dawwen/small.conf]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - postgres-spool:/var/spool/pgbackrest
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 0s
+
+  migrate:
+    image: dawwen-api:e2e
+
+  api:
+    # The address of the API is built into the web app, so all images of the stack are built with the same value.
+    image: dawwen-api:e2e
+    build: &build
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: api
+      args:
+        API_URL: https://localhost:8090
+    environment:
+      ENVIRONMENT: development
+      AI_FAKE: '1'
+      # The links of the mails lead to the web app behind `edge`.
+      WEB_ORIGIN: https://localhost:8091
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 0s
+
+  worker:
+    image: dawwen-worker:e2e
+    build:
+      <<: *build
+      target: worker
+    environment:
+      ENVIRONMENT: development
+      AI_FAKE: '1'
+
+  web:
+    image: dawwen-web:e2e
+    build:
+      <<: *build
+      target: web
+
+  # The Caddy of the `web` image with another configuration. Docker publishes no port of an internal network, so only
+  # `edge` is also on `published`, and `backend` stays without a way out.
+  edge:
+    image: dawwen-web:e2e
+    command: [/usr/bin/caddy, run, --config, /etc/caddy/edge, --adapter, caddyfile]
+    configs:
+      - source: edge
+        target: /etc/caddy/edge
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks: [backend, published]
+    ports:
+      - 127.0.0.1:8090:8090
+      - 127.0.0.1:8091:8091
+    user: '65532:65532'
+    # Writable: Compose writes the configuration above into the container.
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    restart: unless-stopped
+    mem_limit: 64m
+
+  powersync:
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 0s
+
+  objectstore:
+    # Docker creates these volumes for root; on the server the directories belong to the user of the service.
+    user: '0:0'
+    volumes:
+      - objectstore-meta:/var/lib/garage/meta
+      - objectstore-data:/var/lib/garage/data
+    healthcheck:
+      interval: 2s
+      retries: 30
+      start_period: 0s
+
+networks:
+  published: {}
+
+configs:
+  edge:
+    content: |
+      {
+      	admin off
+      	persist_config off
+      	local_certs
+      	skip_install_trust
+      	auto_https disable_redirects
+      }
+
+      https://localhost:8090 {
+      	reverse_proxy api:8080
+      }
+
+      https://localhost:8091 {
+      	reverse_proxy web:8080
+      }
+
+volumes:
+  postgres:
+  postgres-spool:
+  objectstore-meta:
+  objectstore-data:

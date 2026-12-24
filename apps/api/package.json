@@ -14,8 +14,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration",
-    "e2e:server": "tsx --conditions=@dawwen/source src/auth/testing/e2e-server.ts"
+    "test:integration": "vitest run integration"
   },
   "dependencies": {
     "@dawwen/ai": "workspace:*",
