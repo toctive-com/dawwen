@@ -371,6 +371,90 @@ describe('connect()', () => {
   });
 });
 
+describe('syncNow() (T0.5-10)', () => {
+  test('connects again at once, which also uploads what waits', async () => {
+    const connect = vi.spyOn(device.db, 'connect').mockResolvedValue(undefined);
+    await client.connect();
+    await client.syncNow();
+    expect(connect).toHaveBeenCalledTimes(2);
+  });
+
+  test('does nothing before connect() and after disconnect()', async () => {
+    const connect = vi.spyOn(device.db, 'connect').mockResolvedValue(undefined);
+    vi.spyOn(device.db, 'disconnect').mockResolvedValue(undefined);
+    await client.syncNow();
+    expect(connect).not.toHaveBeenCalled();
+    await client.connect();
+    await client.disconnect();
+    await client.syncNow();
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('status$ (T0.5-10)', () => {
+  /** PowerSync reports a new status, as its stream would. */
+  const report = (status: { connected: boolean; uploadError?: Error; downloadError?: Error }) => {
+    const current = {
+      connected: status.connected,
+      connecting: false,
+      hasSynced: true,
+      lastSyncedAt: new Date('2026-12-24T08:30:00.000Z'),
+      dataFlowStatus: {
+        uploading: false,
+        downloading: false,
+        uploadError: status.uploadError,
+        downloadError: status.downloadError,
+      },
+    };
+    Object.defineProperty(device.db, 'currentStatus', { value: current, configurable: true });
+    // `BaseObserver`'s, which the Node SDK's types leave out.
+    const observer = device.db as unknown as {
+      iterateListeners: (
+        each: (listener: { statusChanged?: (status: never) => void }) => void,
+      ) => void;
+    };
+    observer.iterateListeners((listener) => listener.statusChanged?.(current as never));
+  };
+  const next = () =>
+    new Promise<ReturnType<typeof client.status$.get>>((resolve) => {
+      const stop = client.status$.subscribe((state) => {
+        stop();
+        resolve(state);
+      });
+    });
+
+  test('says when the last upload or download failed, and when it works again', async () => {
+    let state = next();
+    report({ connected: true, uploadError: new Error('502') });
+    expect(await state).toMatchObject({
+      connected: true,
+      uploadFailed: true,
+      downloadFailed: false,
+      lastSyncedAt: '2026-12-24T08:30:00.000Z',
+    });
+    state = next();
+    report({ connected: false, downloadError: new Error('offline') });
+    expect(await state).toMatchObject({ uploadFailed: false, downloadFailed: true });
+    state = next();
+    report({ connected: true });
+    expect(await state).toMatchObject({ uploadFailed: false, downloadFailed: false });
+  });
+
+  test('[F0.5-AC12] counts the commands kept for the next build', async () => {
+    await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    answer = (request) =>
+      applied(request).map((outcome) => ({
+        ...outcome,
+        status: 'rejected',
+        error_code: 'E_UNKNOWN_COMMAND',
+      }));
+    await upload();
+    const state = next();
+    report({ connected: true });
+    expect(await state).toMatchObject({ kept: 1, pending: 0 });
+  });
+});
+
 describe('the token for PowerSync', () => {
   test('is fetched once while it is valid, and again after PowerSync refused it', async () => {
     const token = vi.fn(api.token);

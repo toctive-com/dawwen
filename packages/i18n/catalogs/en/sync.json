@@ -1,0 +1,19 @@
+{
+  "synced": "Synced",
+  "syncing": "Syncing…",
+  "offline": "Offline",
+  "offline_pending": "{count, plural, one {Offline · # change waiting} other {Offline · # changes waiting}}",
+  "error": "Sync problem",
+  "title": "Sync",
+  "status": "Status",
+  "last_synced": "Last sync",
+  "never_synced": "Not yet",
+  "pending": "Changes waiting to upload",
+  "count": "{count, number}",
+  "waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
+  "waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+  "sync_now": "Sync now",
+  "update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
+  "rejected_notice": "{count, plural, one {# change is waiting for an app update. It is kept on this device.} other {# changes are waiting for an app update. They are kept on this device.}}",
+  "details": "Details"
+}

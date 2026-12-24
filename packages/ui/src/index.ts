@@ -15,6 +15,7 @@ export * from './components/progress-ring.js';
 export * from './components/segmented-control.js';
 export * from './components/sheet.js';
 export * from './components/skeleton.js';
+export * from './components/status-button.js';
 export * from './components/swipe-action.js';
 export * from './components/tabs.js';
 export * from './components/text-field.js';

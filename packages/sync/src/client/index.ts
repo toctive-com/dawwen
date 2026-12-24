@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Client side of sync. Runs on devices, so it may not import server code or Node built-ins.
-export { type Observable, SyncClient, type SyncClientOptions, type SyncState } from './client.js';
+export { type Observable, SyncClient, type SyncClientOptions } from './client.js';
 export { decodeRow, decodeValue, encodeValue } from './codec.js';
 export {
   createAuthenticator,
@@ -15,6 +15,14 @@ export { SyncProvider, useQuery, useSyncClient, useSyncStatus } from './react.js
 export { applyRemap, resolveId } from './remap.js';
 export { createDeviceRepo, type DeviceRepoOptions, type SqlExecutor } from './repo.js';
 export { APP_SCHEMA } from './schema.js';
+export {
+  IDLE_SYNC_STATE,
+  isRejectedNoticeDue,
+  syncIndicator,
+  type SyncIndicator,
+  type SyncState,
+  waitingForUpdate,
+} from './status.js';
 export {
   type ColumnType,
   type Counter,
