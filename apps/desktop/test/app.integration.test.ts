@@ -143,6 +143,18 @@ test(
   },
 );
 
+/** The violations of the security policy that the app had, kept by `with_csp_reports` of lib.rs (feature `e2e`). */
+interface CspReport {
+  directive: string;
+  blocked: string;
+}
+const CSP_REPORTS = 'dawwen.e2e.csp';
+const cspReports = () =>
+  open().browser.execute(
+    (key) => JSON.parse(sessionStorage.getItem(key) ?? '[]') as CspReport[],
+    CSP_REPORTS,
+  );
+
 test('the rules of csp.json are in force', async () => {
   const blocked = await open().browser.execute(
     () =>
@@ -156,6 +168,16 @@ test('the rules of csp.json are in force', async () => {
       }),
   );
   expect(blocked).toBe('connect-src');
+  // Kept like every other violation: this one was on purpose, so the last test must not count it.
+  const reports = await cspReports();
+  expect(reports).toContainEqual({ directive: 'connect-src', blocked: 'https://example.com/' });
+  await open().browser.execute(
+    (key, rest) => {
+      sessionStorage.setItem(key, JSON.stringify(rest));
+    },
+    CSP_REPORTS,
+    reports.filter(({ blocked: address }) => address !== 'https://example.com/'),
+  );
 });
 
 test('the web view reaches only the entries of the app in the keychain of the system', async () => {
@@ -189,4 +211,10 @@ test('the web view reaches only the entries of the app in the keychain of the sy
   } else {
     expect(found.after).toEqual({ value: 'e2e' });
   }
+});
+
+// Last: everything the tests above made the app do. Sync does not start here yet: WebKit refuses PowerSync's worker on
+// `tauri://localhost` (SPIKE-01), so the worker, its WebAssembly and the stream join this check with T0.5-13.
+test('[F0.7-AC13] the app ran without a violation of the security policy', async () => {
+  expect(await cspReports()).toEqual([]);
 });

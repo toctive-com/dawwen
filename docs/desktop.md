@@ -69,9 +69,11 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
 
 - **It shows only the app.** Links to other sites do not open in it, and it opens no second window
   (`src-tauri/src/lib.rs`). Opening links in the browser comes with the first feature that has them.
-- **It calls only our servers.** The rules are in `infra/web/csp.json`. The web server will send the same rules; it does not do that yet. `app:build` fills in the servers
-  of `EXPO_PUBLIC_API_URL`: for `https://api.example.com` also `sync.` and `s3.`. Without it, the app works only with a
-  local server, as the installers from `main` do for now.
+- **It calls only our servers.** The rules are in `infra/web/csp.json`, which the `web` image sends too ([images](images.md)).
+  `app:build` fills in the servers of `EXPO_PUBLIC_API_URL` (`infra/web/csp.ts`): for `https://api.example.com` also
+  `sync.` and `s3.`, and PowerSync's stream as `wss://sync.`. Without it, the app works only with a local server, as the
+  installers from `main` do for now. The build for the tests records every violation of these rules, and the last test of
+  `app:e2e` fails on any (F0.7 AC 13).
 - **It uses single permissions of a few plugins.** `pnpm check:desktop` fails for the shell plugin, for wildcards and
   `default` sets, for making windows, for files outside the data of the app, and for links that are not `https:` or `mailto:`.
 
@@ -92,5 +94,6 @@ The app runs the sync of the web app ([docs/sync.md](sync.md#on-the-device)), bu
 ordinary origin: Windows (`http://tauri.localhost`). On macOS and Linux they come from `tauri://localhost`, where WebKit
 refuses PowerSync's worker as a cross-origin module, so the app opens no database there and keeps its own theme and
 language ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)). Serving the pages from an origin that may start workers comes
-with T0.5-13. A test that signs in must sign out at its end: the session stays in the keyring of your user, not in the
+with T0.5-13. The check of the security rules in `app:e2e` therefore covers what the app does before sign-in; PowerSync's worker, its
+WebAssembly and the stream join it with T0.5-13. A test that signs in must sign out at its end: the session stays in the keyring of your user, not in the
 temporary home that `test/driver.ts` gives the app.
