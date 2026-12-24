@@ -20,6 +20,8 @@ const ANSWER_MS = 15_000;
 
 export interface RunningApp {
   browser: Browser;
+  /** `XDG_DATA_HOME` of the app on Linux: the web view keeps its storage in `com.toctive.dawwen/` below it. */
+  dataHome: string;
   close: () => Promise<void>;
 }
 
@@ -61,6 +63,7 @@ export async function startApp(): Promise<RunningApp> {
     const browser = await connect(port);
     return {
       browser,
+      dataHome: home,
       close: async () => {
         await browser.deleteSession().catch(() => undefined);
         await stop();

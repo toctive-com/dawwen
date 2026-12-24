@@ -90,10 +90,44 @@ each path and parameter, and a link only opens a screen. The app registers for t
 
 ## Sync
 
-The app runs the sync of the web app ([docs/sync.md](sync.md#on-the-device)), but only where its pages come from an
-ordinary origin: Windows (`http://tauri.localhost`). On macOS and Linux they come from `tauri://localhost`, where WebKit
-refuses PowerSync's worker as a cross-origin module, so the app opens no database there and keeps its own theme and
-language ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)). Serving the pages from an origin that may start workers comes
-with T0.5-13. The check of the security rules in `app:e2e` therefore covers what the app does before sign-in; PowerSync's worker, its
-WebAssembly and the stream join it with T0.5-13. A test that signs in must sign out at its end: the session stays in the keyring of your user, not in the
-temporary home that `test/driver.ts` gives the app.
+The app runs the sync of the web app ([docs/sync.md](sync.md#on-the-device)) from its own pages: `tauri://localhost` on
+macOS and Linux, `http://tauri.localhost` on Windows. No local HTTP server and no protocol of our own is needed
+(02-architecture §9.7 stays as it is), but two things differ from a browser:
+
+- **No shared worker.** WebKitGTK refuses the `import()` of PowerSync's parts inside a shared worker on
+  `tauri://localhost` ("Cross-origin script load denied by Cross-Origin Resource Sharing policy"), while a dedicated
+  worker loads them. The app has one window, so it opens the database in a dedicated worker and streams from the page
+  (`enableMultiTabs: false`, `apps/mobile/src/sync/database.ts`). A second window (quick capture, T1.8-02) must share the
+  database of the main window instead of opening it again.
+- **One instance.** A second start of the app only brings the running window to the front
+  (`tauri-plugin-single-instance`), so two processes never open the database at once. Test builds (feature `e2e`) leave
+  it out: they run beside an installed app and beside each other, each with a data directory of its own.
+- **`ws:` and `wss:` in the CSP.** The stream then runs under the page's CSP, and WebKit does not let an `http:` or
+  `https:` source cover a WebSocket, so `resolveCsp` of `infra/web/csp.ts` turns `{sync}` of `infra/web/csp.json` into
+  both addresses in `connect-src`, for the desktop and the web alike.
+
+**Where the database lies.** The web view keeps it with its other data in the app's local data directory, which Tauri
+gives it (`app_local_data_dir`, identifier `com.toctive.dawwen`):
+
+| System | Store | Folder |
+| --- | --- | --- |
+| Linux | IndexedDB (WebKitGTK has no OPFS) | `$XDG_DATA_HOME/com.toctive.dawwen/databases/indexeddb/v1/tauri_localhost_0/<hash>/IndexedDB.sqlite3`, `~/.local/share` without `XDG_DATA_HOME` |
+| Windows | OPFS of WebView2 | `%LOCALAPPDATA%\com.toctive.dawwen\EBWebView\` (to confirm on the owner's run) |
+| macOS | OPFS of WKWebView, else IndexedDB | WebKit's store of the app, `~/Library/WebKit/com.toctive.dawwen/WebsiteData/` (to confirm on the owner's run) |
+
+The folder goes with the app's other data when the app is removed with its data. Nothing in it is encrypted by the app;
+the disk encryption of the system protects it until T0.5-16 (D-094).
+
+`test/sync.integration.test.ts` signs in to the API and PowerSync of `pnpm dev`, changes the account's theme in
+Postgres and waits for it in the window, then looks for the file above. It fails on any CSP violation that the window
+reports from sign-in on:
+
+```sh
+pnpm dev                                   # or the API alone, with its output in a file
+DESKTOP_E2E_SYNC=1 DESKTOP_E2E_API_LOG=<file with the API's output> pnpm --filter @dawwen/desktop app:e2e
+```
+
+Without `DESKTOP_E2E_SYNC=1` it is skipped, as on CI, so the CSP check of `app:e2e` there covers what the app does
+before sign-in; this test adds PowerSync's worker, its WebAssembly and the stream, and prints any CSP refusal of the
+page when the theme does not arrive. It signs out at its end: the session stays in the keyring of your
+user, not in the temporary home that `test/driver.ts` gives the app.

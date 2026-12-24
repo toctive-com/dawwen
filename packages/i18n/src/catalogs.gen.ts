@@ -26,6 +26,8 @@ export interface Messages {
   "app.close": undefined;
   "app.language_later": undefined;
   "app.name": undefined;
+  "app.safari_storage": undefined;
+  "app.safari_storage_hide": undefined;
   "auth.burst_body": undefined;
   "auth.burst_subject": undefined;
   "auth.change_body": undefined;
@@ -177,6 +179,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "اقفل",
     "app.language_later": "هيتطبّق بعد ما التسجيل يخلص",
     "app.name": "دوّن",
+    "app.safari_storage": "{gender, select, m {سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام، ومعاها التعديلات اللي لسه متبعتتش. ثبّت دوّن كتطبيق (مشاركة ← إضافة إلى الشاشة الرئيسية، أو ملف ← إضافة إلى Dock)، أو استخدم تطبيق الكمبيوتر.} f {سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام، ومعاها التعديلات اللي لسه متبعتتش. ثبّتي دوّن كتطبيق (مشاركة ← إضافة إلى الشاشة الرئيسية، أو ملف ← إضافة إلى Dock)، أو استخدمي تطبيق الكمبيوتر.} other {سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام، ومعاها التعديلات اللي لسه متبعتتش. الأفضل تثبيت دوّن كتطبيق (مشاركة ← إضافة إلى الشاشة الرئيسية، أو ملف ← إضافة إلى Dock)، أو استخدام تطبيق الكمبيوتر.}}",
+    "app.safari_storage_hide": "تمام",
     "auth.burst_body": "طُلب رابط دخول لهذا الحساب 5 مرات خلال ساعة. إذا لم تكن الطلبات معروفة، يمكن تجاهل رسائلها: لا يمكن الدخول بدون الرابط أو الكود.",
     "auth.burst_subject": "طلبات دخول كثيرة لهذا الحساب",
     "auth.change_body": "تم تغيير إعداد أمان في هذا الحساب الآن، بعد تأكيد على أحد أجهزته. إذا لم يكن ذلك معروفًا، يمكن تسجيل الخروج من كل الأجهزة من الإعدادات ومراجعة الأجهزة.",
@@ -326,6 +330,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "app.close": "Close",
     "app.language_later": "It will change when the recording ends",
     "app.name": "Dawwen",
+    "app.safari_storage": "Safari deletes a site’s data after 7 days without a visit, including changes that are not sent yet. Install Dawwen as an app (Share → Add to Home Screen, or File → Add to Dock), or use the desktop app.",
+    "app.safari_storage_hide": "Got it",
     "auth.burst_body": "A sign-in link for this account was requested 5 times within an hour. If you do not know these requests, ignore their emails: nobody can sign in without the link or the code.",
     "auth.burst_subject": "Many sign-in requests for this account",
     "auth.change_body": "A security setting of this account was just changed, after a confirmation on one of its devices. If this was not you, sign out everywhere in Settings and check the devices.",

@@ -5,9 +5,13 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-/** Not `shell`: it starts programs. `fs` and `opener` have rules of their own below. */
+/**
+ * Not `shell`: it starts programs. `fs` and `opener` have rules of their own below. `single-instance` gives the web view
+ * no commands: it only ends a second start of the app.
+ */
 const PLUGINS = [
-  ...['autostart', 'deep-link', 'fs', 'global-shortcut', 'notification', 'opener', 'updater'],
+  ...['autostart', 'deep-link', 'fs', 'global-shortcut', 'notification', 'opener'],
+  ...['single-instance', 'updater'],
 ];
 /** A server that reads and clicks everything, for the end-to-end tests. Only the feature `e2e` may bring it. */
 const TEST_PLUGIN = 'wdio-webdriver';

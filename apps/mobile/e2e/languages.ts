@@ -25,14 +25,16 @@ export const LANGUAGES = {
     passkeyAdded: 'اتضاف مفتاح المرور ✓',
     passkey: 'مفتاح مرور',
     signInWithPasskey: 'الدخول بمفتاح المرور',
+    theme: 'المظهر',
+    lightTheme: 'فاتح',
+    darkTheme: 'داكن',
     synced: 'متزامن',
     offline: 'غير متصل',
     syncProblem: 'مشكلة في المزامنة',
     syncTitle: 'المزامنة',
     syncNow: 'مزامنة الآن',
     updateRequired: 'المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.',
-    theme: 'المظهر',
-    lightTheme: 'فاتح',
+    safariStorage: 'سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام',
   },
   en: {
     locale: 'en-US',
@@ -57,6 +59,9 @@ export const LANGUAGES = {
     passkeyAdded: 'Passkey added ✓',
     passkey: 'Passkey',
     signInWithPasskey: 'Sign in with a passkey',
+    theme: 'Theme',
+    lightTheme: 'Light',
+    darkTheme: 'Dark',
     synced: 'Synced',
     offline: 'Offline',
     syncProblem: 'Sync problem',
@@ -64,8 +69,7 @@ export const LANGUAGES = {
     syncNow: 'Sync now',
     updateRequired:
       'Update the app to keep syncing. Your recordings and edits are kept on this device.',
-    theme: 'Theme',
-    lightTheme: 'Light',
+    safariStorage: 'Safari deletes a site’s data after 7 days without a visit',
   },
 } as const;
 

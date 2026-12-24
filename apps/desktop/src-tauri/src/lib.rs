@@ -4,12 +4,30 @@ use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowRespo
 mod keychain;
 
 pub fn run() {
-    let builder = configure(tauri::Builder::default());
+    // First, as the plugin asks: a second start ends before it opens anything.
+    #[cfg(not(feature = "e2e"))]
+    let builder = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(
+        |app, _arguments, _directory| show_the_window(app),
+    ));
+    // A test build runs beside an installed app and beside other tests, each with a data directory of its own.
     #[cfg(feature = "e2e")]
-    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    let builder = tauri::Builder::default().plugin(tauri_plugin_wdio_webdriver::init());
+    let builder = configure(builder);
     builder
         .run(tauri::generate_context!())
         .expect("error while running the Dawwen desktop app");
+}
+
+/// The window of the app that already runs, brought to the front when someone starts the app again. Two instances would
+/// open the same database, each with a worker of its own and no lock between them (docs/desktop.md, "Sync").
+#[cfg(not(feature = "e2e"))]
+fn show_the_window<R: Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager as _;
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 /// The window holds all notes and may start commands on this computer, so it never shows another site (02-architecture

@@ -12,9 +12,9 @@ export interface Servers {
 }
 
 /**
- * The WebSocket twin of an HTTP source. The web app streams from PowerSync over a WebSocket (SPIKE-01, docs/sync.md),
- * and asks it for write checkpoints over HTTPS, so `connect-src` needs both. Browsers do not agree whether an `https:`
- * source also allows `wss:`, so the policy names it.
+ * The WebSocket twin of an HTTP source. The web and desktop apps stream from PowerSync over a WebSocket (SPIKE-01,
+ * docs/sync.md) and ask it for write checkpoints over HTTP(S), so `connect-src` needs both. WebKit (Safari and the
+ * desktop app's web view) does not let an `http:` or `https:` source cover `ws:` or `wss:`, so the policy names it.
  */
 const webSocketOf = (source: string) => source.replace(/^http(s?):/, 'ws$1:');
 

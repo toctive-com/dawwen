@@ -6,12 +6,12 @@ covering checkpoint? Do the conflict cases hold, how long does a first sync of 5
 tables behave as §3.4.2 assumes? The web and desktop legs decide between PowerSync and the fallback client of §3.3
 (`T0.5-23`/`T0.5-24`).
 
-**Result so far: go for the web; the desktop app on Linux needs a change in its shell first.** PowerSync's SQLite in
-Node (the same core as every platform) passed every case that a Linux computer with Docker can run, and the web app in
-Chromium and Firefox passed the stream and the first sync; its writes have no browser test yet. In the desktop app on Linux, WebKit refuses PowerSync's worker because the app's pages come from
-`tauri://localhost` ([Desktop on Linux](#desktop-on-linux)); the fallback client of §3.3 would meet the same wall, so
-it is not a reason to leave PowerSync. iOS, Android, macOS and Windows need a person with those devices:
-[the checklist](#checklist-for-the-owner). T0.5-01 stays open until both are done.
+**Result so far: go for the web and for the desktop app on Linux.** PowerSync's SQLite in Node (the same core as every
+platform) passed every case that a Linux computer with Docker can run, and the web app in Chromium and Firefox passed
+the stream and the first sync; a write in one tab shows in another with PowerSync stopped (T0.5-13). The desktop app on
+Linux syncs since T0.5-13, without a shell change: it opens the database without a shared worker and lets the CSP name
+the WebSocket ([Desktop on Linux](#desktop-on-linux)). iOS, Android, macOS and Windows need a person with those
+devices: [the checklist](#checklist-for-the-owner). T0.5-01 stays open until they are done.
 
 1. **The write path works as planned.** A command runs in one local transaction, its row in `client_commands` is the
    only thing uploaded, and PowerSync replaces the optimistic rows with the server's once nothing waits for upload.
@@ -32,7 +32,8 @@ it is not a reason to leave PowerSync. iOS, Android, macOS and Windows need a pe
    for an unknown one only now and then: after an API restart with new keys (development makes them at each start) it
    answered 401 `PSYNC_S2101`. Production keys are stable; a rotation must publish the new key in `JWT_PUBLIC_KEYS`
    well before the API signs with it.
-8. **Workers need an ordinary origin.** See [Desktop on Linux](#desktop-on-linux).
+8. **On `tauri://localhost` a shared worker cannot load PowerSync's parts; a dedicated worker can.** See
+   [Desktop on Linux](#desktop-on-linux).
 9. **Tests cannot take a browser offline with its emulation:** the stream in the shared worker stays open. The browser
    test stops PowerSync instead.
 
@@ -79,21 +80,30 @@ Safari and the desktop app on macOS are the same WebKit; check them on the owner
 
 ## Desktop on Linux
 
-The desktop app is the web build in WebKitGTK 2.52 (Tauri 2.13, the `app:build:e2e` build driven over WebDriver), with
-the API and PowerSync of `pnpm dev`.
+The desktop app is the web build in WebKitGTK 2.52.6 (Tauri 2.13, the `app:build:e2e` build driven over WebDriver),
+with the API and PowerSync of `pnpm dev`.
 
 - Sign-in works, and the session is kept in the system keyring.
-- **Sync does not start.** WebKit answers the start of PowerSync's worker with "Cross-origin script load denied by
-  Cross-Origin Resource Sharing policy": the page's origin is `tauri://localhost`, a module worker is always loaded
-  with CORS, and Tauri's protocol sends no `Access-Control-Allow-Origin` (its `security.headers` cannot set one).
-- The webview has `SharedWorker`, IndexedDB and WebAssembly, but no OPFS (`navigator.storage.getDirectory`).
-- macOS serves the app from `tauri://localhost` too, so it most likely fails the same way. Windows serves it from
-  `http://tauri.localhost`, an ordinary origin, so it should work: the owner's checklist tests it.
-
-**What it needs:** the desktop shell must serve the pages from an origin that may start module workers: a custom
-protocol handler of ours that adds the CORS header for the app's own files, or a local HTTP origin, each checked against
-the rules of 02 §9.7 (T0.5-13, which decides the desktop's database location, is the natural place). Until then the app
-opens no database on `tauri:` (`apps/mobile/src/sync/database.ts`) and keeps its own theme and language there.
+- **First run (T0.5-01): sync did not start.** The page reported "Cross-origin script load denied by Cross-Origin
+  Resource Sharing policy". The spike read it as the worker itself being refused on `tauri://localhost`, and proposed
+  serving the pages from another origin.
+- **What it really is (T0.5-13).** Tauri answers every file with `Access-Control-Allow-Origin: tauri://localhost`, and
+  WebKitGTK starts a module worker, dedicated or shared, from `/@powersync/worker.js`. The refusal comes later, inside
+  the **shared** worker: its `import()` of PowerSync's parts (`wa-sqlite-*.js`, `IDBBatchAtomicVFS-*.js`) is refused
+  before the request reaches Tauri. A dedicated worker imports the same files. PowerSync picks the shared worker by
+  default wherever `SharedWorker` exists and `window.safari` does not, which is the case in WebKitGTK; with an earlier
+  start it sometimes won the race, so one run in four synced.
+- **The change:** the desktop app opens the database with `enableMultiTabs: false` (a dedicated worker for SQLite, the
+  stream in the page). It has one window, so it loses nothing. The stream then runs under the page's CSP, where WebKit
+  refused `ws://localhost:8180` under `http://localhost:*`; `scripts/csp.ts` now gives `{sync}` its `ws:`/`wss:`
+  address too. No custom protocol, no `tauri-plugin-localhost` (which would serve all notes to any local program on a
+  port), and 02 §9.7 unchanged.
+- **Result:** `apps/desktop/test/sync.integration.test.ts` signs in, changes the account's theme in Postgres, and the
+  window shows it within 2 s, in every run. The database lies in
+  `$XDG_DATA_HOME/com.toctive.dawwen/databases/indexeddb/v1/tauri_localhost_0/<hash>/IndexedDB.sqlite3`: the webview
+  has no OPFS (`navigator.storage.getDirectory`), so it is IndexedDB.
+- macOS serves the app from `tauri://localhost` too, so it most likely needs the same change, which it now has. Windows
+  serves it from `http://tauri.localhost`, an ordinary origin; WebView2 has OPFS. Both are on the owner's checklist.
 
 ## Checklist for the owner
 
@@ -115,10 +125,18 @@ in `apps/mobile`, which this change does not add yet; T0.5-07 stays open for it)
 - [ ] `pnpm --filter @dawwen/desktop app:dev` against `pnpm dev`: sign in, the theme set on the web arrives.
 - [ ] Quit, go offline, start again: the app opens with the stored rows; back online it catches up.
 - [ ] 50 000 workspaces: time the first sync.
-- [ ] Note the folder of the database (T0.5-13 decides it).
+- [ ] The database is in OPFS below `%LOCALAPPDATA%\com.toctive.dawwen\EBWebView\` (docs/desktop.md, "Where the
+      database lies"); correct the doc if it is elsewhere.
 
-**macOS desktop** (WKWebView, `tauri://localhost`): after the shell change above, the same four lines. Before it,
-confirm that the console shows the same CORS refusal, so the fix is known to cover macOS.
+**macOS desktop** (WKWebView, `tauri://localhost`): the same four lines; the database is expected below
+`~/Library/WebKit/com.toctive.dawwen/WebsiteData/`. If sync does not start, copy the console of the window (Safari →
+Develop → the app): a refusal of a worker or of `wss:` there is the case of [Desktop on Linux](#desktop-on-linux).
+
+**Safari on macOS and iOS** (T0.5-13):
+
+- [ ] Signed in in a Safari tab, the home screen shows the 7-day warning; after "Add to Dock" or "Add to Home Screen" the
+      installed app does not, and syncs.
+- [ ] Two Safari tabs: change the theme in one, the other follows.
 
 ## Go or no-go for the web
 
@@ -129,6 +147,5 @@ ran on PowerSync's SQLite in Node, not yet in a browser: a browser test that wri
 come (T0.5-07). The fallback client (`T0.5-23`, `T0.5-24`) does not start. Watch the first-sync time with OPFS and a 4G
 profile (T0.5-13).
 
-**Desktop: not yet decided.** The Linux failure is the origin of the shell's pages, which a wa-sqlite client would need
-to fix as well, so it does not trigger the fallback. Decide after the shell serves the pages from a worker-capable
-origin and the Linux run above passes.
+**Desktop: go on Linux.** The failure was the shared worker, not the origin of the pages, and the app works around it
+without a change to the shell (above). macOS and Windows: the owner's checklist.
