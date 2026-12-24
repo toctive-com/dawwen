@@ -61,7 +61,7 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
-| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, a `426` on the upload moves its whole batch there and holds every later command behind it, and `SyncClient.replayRejected()` (or the uploader, when the queue was not empty at the start) queues them again after an update. The banner and the "N تعديلات مستنية تحديث" row: `src/sync/status.tsx` of the app (T0.5-10) |
+| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, a `426` on the upload moves its whole batch there and holds every later command behind it (never expired before it is sent, replayed under its own id for rule 10), and `SyncClient.replayRejected()` (or the uploader, when the queue was not empty at the start) queues them again after an update. The banner and the "N تعديلات مستنية تحديث" row: `src/sync/status.tsx` of the app (T0.5-10) |
 
 The conflict matrix (T0.5-09) runs every rule with two devices of one user and a pipeline writer: see
 [Try it](#try-it). A rule that needs a table of a later milestone is a `todo` there that names the task bringing it.
@@ -103,12 +103,20 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
 - **A refused build** (`426 E_CLIENT_TOO_OLD` on the upload, F0.5 AC 12). The server ran none of the batch, so the
   uploader moves every command of it to `local_rejected_commands` (`E_CLIENT_TOO_OLD`, the build that sent it) and
   deletes it from `ps_crud` in the same local transaction: no command is ever both queued and kept, and none is in
-  neither. While such a row exists, every later command follows it there without being sent, as
-  `E_DEPENDENCY_REJECTED`: the server knows nothing of the kept ones, so it could not cascade a dependent command (rule
-  14), which would otherwise run first and fail for good. After an update (another `build_id`), `replayRejected()`
-  queues them all again in `client_seq` order with new ids and their `v`, so the server upcasts them. When the new
-  build starts with commands still in the queue, the uploader holds those too and queues everything once the queue is
-  empty. A server that lowers `MIN_CLIENT_BUILD_*` without an update does not release them: only a new build does.
+  neither. While such a row exists, every later command follows it there without being sent, under the same code and
+  for the same refused build: the server knows nothing of the kept ones, so it could not cascade a dependent command
+  (rule 14), which would otherwise run first and fail for good. After an update (another `build_id`), `replayRejected()`
+  queues them all again in `client_seq` order with their `v`, so the server upcasts them, and **with their own ids**: a
+  command that ran but whose answer was lost before the refusal then gets its stored outcome instead of running twice
+  (rule 10). Commands the server refused itself (`E_UNKNOWN_COMMAND`, `E_INVALID_ARGS` and their cascade) go with new
+  ids, since the server keeps their refusal. When the new build starts with commands still in the queue, the uploader
+  holds those too and queues everything once the queue is empty. A server that lowers `MIN_CLIENT_BUILD_*` without an
+  update does not release them: only a new build does.
+- **Kept for how long.** A command the server refused itself is removed after 30 days, the time the server keeps the
+  outcomes that its dependents are checked against. A command kept for a `426` is never removed before it is sent:
+  the server has never seen it, and AC 12's "nothing is dropped" wins over its "kept 30 days". Only an update releases
+  it. Its protection against running twice is the server's row of it in `sync_commands`, so that row must outlive
+  it: a retention rule for `sync_commands` has to keep the rows of commands that may still be replayed.
 - **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. Local-only tables:
   `local_action_log`, `local_rejected_commands`, `local_id_remap` and `local_counters` (the next `client_seq`).
 - **The app** (`apps/mobile/src/sync/`) starts one client per signed-in user and closes it at sign-out; the rows stay on
@@ -155,7 +163,9 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   - The "update required" banner while the API answers `426 E_CLIENT_TOO_OLD`. It is not modal and has no button that
     leaves the page, so a recording or an edit is never interrupted (capture-safe); the changes wait on the device.
   - `sync_rejected` on the device is a toast with "Details": when commands begin to wait for an update, one by one
-    (rule 15) or as the batch of a refused build; once while the build is refused, since the banner says why. Not at start for what was kept before, and not for ordinary refusals (rule 4).
+    (rule 15) or as the batch of a refused build; once while the build is refused or its changes are held for an update
+    (`heldForUpdate`, known from the device's own rows, also offline), since every further change waits for the same
+    update. Not at start for what was kept before, and not for ordinary refusals (rule 4).
     A push to the device's OS comes with notifications (T3.7-14), raised by the server.
 - **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others.
   The device keeps the last value only for the first paint (`device-theme.ts`, `device-locale.ts`). A new language also
