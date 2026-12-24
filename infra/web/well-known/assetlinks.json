@@ -1,0 +1,16 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-only */ -}}
+{{- /* Android app links and passkeys (D-014). WELL_KNOWN_ANDROID_PACKAGE and WELL_KNOWN_ANDROID_CERT_SHA256 (comma-separated SHA-256 fingerprints of the signing certificates); the defaults are placeholders. docs/infra.md says where the real values come from. */ -}}
+{{- $fingerprints := splitList "," (env "WELL_KNOWN_ANDROID_CERT_SHA256" | default "00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00") -}}
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": {{ env "WELL_KNOWN_ANDROID_PACKAGE" | default "com.toctive.dawwen" | toJson }},
+      "sha256_cert_fingerprints": {{ toJson $fingerprints }}
+    }
+  }
+]

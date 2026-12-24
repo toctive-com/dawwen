@@ -1,0 +1,9 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-only */ -}}
+{{- /* iOS associated domains (D-014): passkeys of the app (webcredentials) and the emailed link opening the app (applinks). WELL_KNOWN_APPLE_APP_IDS: comma-separated <Team ID>.<bundle id>; the default is a placeholder. docs/infra.md says where the real values come from. */ -}}
+{{- $apps := splitList "," (env "WELL_KNOWN_APPLE_APP_IDS" | default "TEAMID0000.com.toctive.dawwen") -}}
+{
+  "applinks": {
+    "details": [{ "appIDs": {{ toJson $apps }}, "components": [{ "/": "/auth/*" }] }]
+  },
+  "webcredentials": { "apps": {{ toJson $apps }} }
+}

@@ -7,3 +7,5 @@ apps/mobile/public/tokens.css
 packages/api-client/openapi.json
 packages/core/client-commands.json
 packages/ai/catalog.snapshot.json
+# Go templates of Caddy that render to JSON (infra/web/Caddyfile).
+infra/web/well-known/
