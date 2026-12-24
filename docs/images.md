@@ -9,6 +9,10 @@
 | `web` | The web app and Caddy, on port 8080 without TLS: the proxy in front adds it |
 | `postgres` | Postgres 17 with pgvector and pgBackRest, from its own `infra/postgres/image/Dockerfile` ([docs/infra.md](infra.md#postgres)) |
 
+The address of the API is built into `web` (the build argument `API_URL`, production's by default) until the app reads it
+when it runs (T0.7-09). Only the browser tests build it with another, `https://localhost:8090`
+([dev-setup](dev-setup.md#end-to-end-tests)).
+
 All run as a user without rights, with a read-only file system, no capabilities and a temporary `/tmp`.
 
 ```sh

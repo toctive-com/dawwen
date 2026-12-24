@@ -32,12 +32,14 @@ interface Service {
 
 interface Config {
   services: Record<string, Service>;
+  networks?: Record<string, { internal?: boolean }>;
 }
 
 const FILES = {
   prod: ['docker-compose.yml'],
   staging: ['docker-compose.yml', 'compose.staging.yml'],
   dev: ['docker-compose.yml', 'compose.dev.yml'],
+  e2e: ['docker-compose.yml', 'compose.e2e.yml'],
 };
 
 const scratch = mkdtempSync(join(tmpdir(), 'dawwen-compose-'));
@@ -87,6 +89,7 @@ const PROXY_VARIABLES = ['NODE_USE_ENV_PROXY', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_
 const prod = config(FILES.prod);
 const staging = config(FILES.staging);
 const dev = config(FILES.dev);
+const e2e = config(FILES.e2e);
 /** Services that run all the time: not the one-shot and not those behind a profile. */
 const running = ({ services }: Config) =>
   Object.entries(services).filter(([name, s]) => name !== 'migrate' && !s.profiles?.length);
@@ -307,6 +310,33 @@ test('in development PowerSync waits only for Postgres and reads the keys of the
   expect(powersync?.environment?.PS_JWKS_URI).toBe(
     'http://host.docker.internal:8080/.well-known/jwks.json',
   );
+});
+
+test('the stack of the browser tests runs every service of production from images of this checkout', () => {
+  expect(Object.keys(e2e.services).sort()).toEqual([...Object.keys(prod.services), 'edge'].sort());
+  for (const name of ['api', 'migrate', 'worker', 'web', 'postgres', 'edge']) {
+    expect(e2e.services[name]?.image, name).toMatch(/^dawwen-[a-z]+:e2e$/);
+  }
+  for (const name of ['api', 'worker']) {
+    expect(e2e.services[name]?.environment, name).toMatchObject({
+      AI_FAKE: '1',
+      ENVIRONMENT: 'development',
+    });
+  }
+  expect(JSON.stringify(e2e).match(/"source":"\/srv\/[^"]*"/g)).toBeNull();
+});
+
+test('the stack of the browser tests publishes only `edge`, on this computer, and keeps `backend` closed', () => {
+  const published = Object.entries(e2e.services).filter(([, s]) => s.ports !== undefined);
+  expect(published.map(([name]) => name)).toEqual(['edge']);
+  const local = (port: number): unknown =>
+    expect.objectContaining({ host_ip: '127.0.0.1', target: port, published: String(port) });
+  expect(e2e.services.edge?.ports).toEqual([local(8090), local(8091)]);
+  expect(e2e.networks?.backend?.internal).toBe(true);
+  for (const [name, s] of Object.entries(e2e.services)) {
+    if (name === 'edge' || name === 'egress-proxy') continue;
+    expect(Object.keys(s.networks ?? {}), name).toEqual(['backend']);
+  }
 });
 
 describe.each(['dawwen-prod', 'dawwen-staging'])('the resource %s', (name) => {

@@ -1,41 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The web app in a browser against the real API (docs/dev-setup.md, "End-to-end tests"). Needs Docker for the database.
+// The web app in three browser engines, in Arabic and in English, against the stack of infra/compose/compose.e2e.yml
+// (docs/dev-setup.md, "End-to-end tests"). global-setup.ts starts the stack; CI runs one project per job.
 import { defineConfig, devices } from '@playwright/test';
-import { API, CONTROL, portOf, WEB } from './ports';
+import type { Options } from './fixtures';
+import { LANGUAGES, type Language } from './languages';
+import { WEB } from './ports';
 
 const isCI = process.env['CI'] !== undefined;
 
-export default defineConfig({
+const ENGINES = {
+  chromium: devices['Desktop Chrome'],
+  firefox: devices['Desktop Firefox'],
+  webkit: devices['Desktop Safari'],
+};
+
+export default defineConfig<Options>({
   testDir: '.',
   outputDir: '../build/e2e',
   reporter: isCI
     ? [['github'], ['html', { open: 'never', outputFolder: '../build/e2e-report' }]]
     : 'line',
   forbidOnly: isCI,
+  globalSetup: './global-setup.ts',
   // One API with limits per address: the tests take turns.
   workers: 1,
   retries: isCI ? 1 : 0,
   use: {
-    ...devices['Desktop Chrome'],
     baseURL: WEB,
+    // The certificate of `edge` in compose.e2e.yml, which no browser knows.
+    ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
   },
-  webServer: [
-    {
-      command: 'pnpm --filter @dawwen/api e2e:server',
-      url: `${API}/healthz`,
-      env: { PORT: portOf(API), E2E_CONTROL_PORT: portOf(CONTROL), WEB_ORIGIN: WEB },
-      timeout: 180_000,
-      reuseExistingServer: false,
-    },
-    {
-      // A web export of its own, which calls the API above.
-      command: `pnpm exec expo export --platform web --output-dir build/e2e-web && pnpm exec vite preview --outDir build/e2e-web --port ${portOf(WEB)} --strictPort`,
-      cwd: '..',
-      env: { EXPO_PUBLIC_API_URL: API },
-      url: WEB,
-      timeout: 300_000,
-      reuseExistingServer: false,
-    },
-  ],
+  projects: Object.entries(ENGINES).flatMap(([engine, device]) =>
+    Object.entries(LANGUAGES).map(([language, { locale }]) => ({
+      name: `${engine}-${language}`,
+      use: { ...device, locale, language: language as Language },
+    })),
+  ),
 });

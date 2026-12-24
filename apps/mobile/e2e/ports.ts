@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Ports of their own, so the tests never meet a running `pnpm dev`.
-export const API = 'http://localhost:8090';
-export const WEB = 'http://localhost:8091';
-/** The side door of apps/api/src/auth/testing/e2e-server.ts: mails, users and the clock. */
-export const CONTROL = 'http://localhost:8099';
-
-export const portOf = (origin: string) => new URL(origin).port;
+// The addresses that `edge` of infra/compose/compose.e2e.yml publishes: other ports than those of `pnpm dev`, so both
+// can run at once. HTTPS with a certificate of the stack, which playwright.config.ts accepts.
+export const API = 'https://localhost:8090';
+export const WEB = 'https://localhost:8091';

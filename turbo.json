@@ -67,11 +67,6 @@
       "dependsOn": ["^build"],
       "cache": false,
       "passThroughEnv": ["CI", "GITHUB_*"]
-    },
-    "e2e": {
-      "dependsOn": ["^build"],
-      "cache": false,
-      "passThroughEnv": ["CI"]
     }
   }
 }
