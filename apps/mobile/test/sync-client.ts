@@ -8,10 +8,16 @@ import {
   useContext,
   useSyncExternalStore,
 } from 'react';
+import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/status';
+
+// What has no PowerSync in it is the real code.
+export * from '@dawwen/sync/status';
 
 export interface FakeState {
   connected: boolean;
   rows: Record<string, unknown>[];
+  /** The whole status, for the screens of sync. Without it, the idle state with `connected`. */
+  sync?: SyncState;
 }
 
 export interface FakeClient {
@@ -20,6 +26,7 @@ export interface FakeClient {
   listeners: Set<() => void>;
   write: (command: { name: string }, args: unknown) => Promise<string>;
   connect: () => Promise<void>;
+  syncNow: () => Promise<void>;
   replayRejected: () => Promise<number>;
   close: () => Promise<void>;
 }
@@ -32,6 +39,7 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),
     connect: jest.fn(() => Promise.resolve()),
+    syncNow: jest.fn(() => Promise.resolve()),
     replayRejected: jest.fn(() => Promise.resolve(0)),
     close: jest.fn(() => Promise.resolve()),
   };
@@ -61,8 +69,11 @@ function useFakeState(): FakeState | undefined {
   );
 }
 
-export function useSyncStatus() {
-  return { connected: useFakeState()?.connected ?? false };
+const CONNECTED: SyncState = { ...IDLE_SYNC_STATE, connected: true };
+
+export function useSyncStatus(): SyncState {
+  const state = useFakeState();
+  return state?.sync ?? (state?.connected ? CONNECTED : IDLE_SYNC_STATE);
 }
 
 export function useQuery() {

@@ -61,7 +61,7 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
-| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, `SyncClient.replayRejected()` queues it again at the next start. The banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
+| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, `SyncClient.replayRejected()` queues it again at the next start. The banner and the "N تعديلات مستنية تحديث" row: `src/sync/status.tsx` of the app (T0.5-10) |
 
 The conflict matrix (T0.5-09) runs every rule with two devices of one user and a pipeline writer: see
 [Try it](#try-it). A rule that needs a table of a later milestone is a `todo` there that names the task bringing it.
@@ -91,8 +91,12 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   address, the session, the device id and the build. `write(command, args)` runs `issueCommand()` in one local
   transaction on `createDeviceRepo()`, which checks every row with `DEVICE_ROWS` of `@dawwen/core` (the views have no
   constraints, §3.4.2). `connect()` opens the stream: the token is fetched again a minute before it expires, a `426`
-  sets `updateRequired` and keeps the queue. `status$` has `connected`, `hasSynced`, `pending` (commands in the queue),
-  `kept` (refused for this build) and `updateRequired`.
+  sets `updateRequired` and keeps the queue. `status$` has `connected`, `hasSynced`, `lastSyncedAt`, `pending`
+  (commands in the queue), `kept` (refused for this build), `updateRequired`, and `uploadFailed`/`downloadFailed` (the
+  last attempt failed; PowerSync tries again). `syncNow()` opens the stream again at once, which also uploads the queue.
+- **`@dawwen/sync/status`** reads a `SyncState` without PowerSync, so the app's tests use it as it is:
+  `syncIndicator()` (below), `waitingForUpdate()` (`kept`, plus the whole queue while the build is refused) and
+  `isRejectedNoticeDue()`.
 - **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
   the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
   row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app
@@ -107,6 +111,19 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   PowerSync must pass WebSocket upgrades, which Coolify's Traefik and Caddy do by default. Phones have no sync yet: the React Native SDK, its SQLite and SQLCipher come with the device leg of SPIKE-01.
   Neither has the desktop app on macOS and Linux, where WebKit refuses the worker on `tauri://localhost`
   ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)).
+- **What the user sees** (`src/sync/status.tsx`, T0.5-10), above every screen of a signed-in user. Nothing of it
+  blocks the screen below.
+  - An indicator at the top end: `synced` (✓), `syncing` (connecting, transferring, or commands in the queue),
+    `offline` with the number of waiting changes (no stream to PowerSync, whatever the reason), or `error` (the server
+    refuses this build, or the stream works but uploads fail).
+  - Tapping it opens a sheet: the state, the last complete sync in Cairo time, the commands waiting for their upload,
+    the row "N تعديلات مستنية تحديث" / "N changes waiting for an update" when `waitingForUpdate()` is above 0, and
+    "Sync now". Pending recordings join the sheet with F1.2 (`local_uploads`); until then the row is not shown.
+  - The "update required" banner while the API answers `426 E_CLIENT_TOO_OLD`. It is not modal and has no button that
+    leaves the page, so a recording or an edit is never interrupted (capture-safe); everything stays queued.
+  - `sync_rejected` on the device is a toast with "Details": when the server keeps a command back (rule 15), or when
+    commands begin to wait for an update. Not at start for what was kept before, and not for ordinary refusals (rule 4).
+    A push to the device's OS comes with notifications (T3.7-14), raised by the server.
 - **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others.
   The device keeps the last value only for the first paint (`device-theme.ts`, `device-locale.ts`). A new language also
   sets `devices.locale` through `PATCH /v1/devices/current` ([API](api.md#device-language)), and so does taking the
@@ -180,7 +197,7 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
   (T0.5-12). Until then each phone keeps its own theme and language.
 - **OPFS and several tabs** on the web, and the place of the database in the desktop app (T0.5-13), which also needs
   an origin for its pages that may start workers (SPIKE-01).
-- **The status indicator and the "update required" banner** (T0.5-10) and the sync counters (T0.5-14). The conflict
+- The sync counters (T0.5-14), and the `sync_rejected` push of the server (T3.7-14). The conflict
   matrix (T0.5-09) runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence
   through PowerSync within 10 s) runs once the phones sync.
 - `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
@@ -199,6 +216,7 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 | `tools/scripts/powersync.integration.test.ts` | The service of `infra/compose`: a stream per tenant through the JWKS, `aud=api` refused, `compact` |
 | `apps/api/src/sync/powersync.integration.test.ts` | Devices on PowerSync's SQLite against the real API and PowerSync: first sync, offline writes, two devices, kept refusals, a too-old build. `SPIKE_ROWS=50000` sizes the large first sync |
 | `apps/mobile/e2e/sync.spec.ts` (`pnpm e2e`) | The web app in a browser: the account's theme and language arrive, also after PowerSync was gone |
+| `apps/mobile/e2e/sync-status.spec.ts` (`pnpm e2e`) | The indicator offline and back, "Sync now", and the "update required" banner for a `426` on the token |
 
 Without Docker, `packages/sync/src/client/*.test.ts` run the client on PowerSync's SQLite in Node: the `Repo` contract,
 writes, uploads, remaps, kept refusals and the view rules of §3.4.2.
