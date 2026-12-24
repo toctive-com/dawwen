@@ -16,8 +16,8 @@ export default {
   // The first test that shows a list row also compiles the libraries for gestures.
   testTimeout: 60_000,
   setupFiles: ['<rootDir>/test/setup.ts'],
-  // Playwright runs e2e/ in a browser (docs/dev-setup.md).
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/'],
+  // Playwright runs e2e/ and pseudo/ in a browser (docs/dev-setup.md, docs/i18n.md).
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/', '<rootDir>/pseudo/'],
   moduleNameMapper: {
     '^lucide-react-native/icons/(.*)$':
       '<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
