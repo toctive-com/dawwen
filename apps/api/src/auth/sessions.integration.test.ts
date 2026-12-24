@@ -169,6 +169,19 @@ describe('refresh', () => {
     expect(late.json()).toMatchObject({ code: 'E_SESSION_REVOKED', wipe: false });
   });
 
+  test('two refreshes that race keep getting tokens, every time', async () => {
+    // The race above depends on which refresh takes the lock first; a few rounds make the waiting one certain.
+    for (let round = 0; round < 10; round += 1) {
+      const first = await signIn();
+      const answers = await Promise.all([
+        refresh(first.refresh_token),
+        refresh(first.refresh_token),
+        refresh(first.refresh_token),
+      ]);
+      expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200, 200]);
+    }
+  });
+
   test('[F0.4-AC2] a token used twice outside the grace revokes the device, without a wipe, and alerts', async () => {
     const first = await signIn();
     const rotated = (await refresh(first.refresh_token)).json<SessionTokens>();
