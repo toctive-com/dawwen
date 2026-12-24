@@ -9,7 +9,10 @@ import { WEB } from './ports';
 const isCI = process.env['CI'] !== undefined;
 
 const ENGINES = {
-  chromium: devices['Desktop Chrome'],
+  chromium: {
+    ...devices['Desktop Chrome'],
+    launchOptions: { args: ['--ignore-certificate-errors'] },
+  },
   firefox: devices['Desktop Firefox'],
   webkit: devices['Desktop Safari'],
 };

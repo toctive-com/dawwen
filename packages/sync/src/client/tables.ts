@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The tables of the database on a device. Every table also has an `id`.
 import type { CommandEnvelope, LocalChange, RejectedCommand } from '@dawwen/core';
-import { SYNCED_TABLES } from './synced-tables.gen.js';
+import { SYNCED_DECODING, SYNCED_TABLES } from './synced-tables.gen.js';
 
 export type ColumnType = 'text' | 'integer' | 'real';
 
@@ -9,7 +9,9 @@ export type ColumnType = 'text' | 'integer' | 'real';
 type ColumnsOf<Fields> = Record<Exclude<keyof Fields, 'id'>, ColumnType>;
 
 /** Received from the server. The server's values replace what a command wrote here. */
-export { SYNCED_TABLES };
+export { SYNCED_DECODING, SYNCED_TABLES };
+
+export type SyncedTable = keyof typeof SYNCED_TABLES;
 
 /** Commands that wait for their upload. Never received, so a row goes when the server has it. */
 export const UPLOAD_TABLES = {
@@ -23,6 +25,21 @@ export const UPLOAD_TABLES = {
     build_id: 'text',
   } satisfies ColumnsOf<CommandEnvelope>,
 } as const;
+
+/** A row of `local_id_remap`: the server kept its own row for an id that this device made (§3.4 rule 11). */
+export interface IdRemap {
+  /** The id that this device made. */
+  id: string;
+  /** The id of the row that the server kept. */
+  server_id: string;
+  at: string;
+}
+
+/** A row of `local_counters`, such as the next `client_seq`. */
+export interface Counter {
+  id: string;
+  value: number;
+}
 
 /** Never leave the device. */
 export const LOCAL_TABLES = {
@@ -42,4 +59,6 @@ export const LOCAL_TABLES = {
     rejected_at: 'text',
     rejected_build: 'text',
   } satisfies ColumnsOf<RejectedCommand>,
+  local_id_remap: { server_id: 'text', at: 'text' } satisfies ColumnsOf<IdRemap>,
+  local_counters: { value: 'integer' } satisfies ColumnsOf<Counter>,
 } as const;

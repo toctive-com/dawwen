@@ -19,6 +19,8 @@ export default {
   // Playwright runs e2e/ and pseudo/ in a browser (docs/dev-setup.md, docs/i18n.md).
   testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/', '<rootDir>/pseudo/'],
   moduleNameMapper: {
+    // PowerSync ships ES modules only, which Jest cannot require.
+    '^@dawwen/sync/client$': '<rootDir>/test/sync-client.ts',
     '^lucide-react-native/icons/(.*)$':
       '<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
   },

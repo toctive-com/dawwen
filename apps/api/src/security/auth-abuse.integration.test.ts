@@ -6,6 +6,7 @@ import { stepUpOf, updateSecurity } from '@dawwen/core';
 import { schema } from '@dawwen/db';
 import { testId } from '@dawwen/testing';
 import { and, eq, isNull } from 'drizzle-orm';
+import { decodeJwt } from 'jose';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { SessionTokens } from '../auth/sessions.js';
 import { createMemoryPushes } from '../auth/push.js';
@@ -349,12 +350,56 @@ describe('[F0.4-AC7] owner alerts by push', () => {
 });
 
 describe('[F0.4-AC10] audience separation on the PowerSync side', () => {
-  test.todo(
-    '[F0.4-AC10] GET /v1/sync/token issues a token whose aud is exactly powersync, with no API scope (blocked: the sync-token route, T0.5-06/T0.5-07)',
-  );
-  test.todo(
-    '[F0.4-AC10] the running PowerSync service refuses an aud=api token, and tokens with an unknown or retired kid (blocked: PowerSync in the integration stack, T0.5-05; its configuration is checked in tools/scripts/powersync-auth.test.ts)',
-  );
+  test('[F0.4-AC10] GET /v1/sync/token issues a token whose aud is exactly powersync, with no API scope', async () => {
+    const { email } = await newPerson();
+    const phone = await signIn(email, 'ios');
+    const response = await stack.app.inject({
+      method: 'GET',
+      url: '/v1/sync/token',
+      headers: { authorization: `Bearer ${phone.access_token}`, 'x-dawwen-build': 'ios-1' },
+    });
+    expect(response.statusCode).toBe(200);
+    const { token } = response.json<{ token: string }>();
+    const claims = decodeJwt(token);
+    expect(claims.aud).toBe('powersync');
+    expect(Object.keys(claims).sort()).toEqual([
+      'aud',
+      'device_id',
+      'exp',
+      'iat',
+      'sub',
+      'tenant_id',
+    ]);
+    expect(claims).toMatchObject({
+      sub: phone.user_id,
+      tenant_id: A.tenant,
+      device_id: phone.device_id,
+    });
+    // Every session route refuses it.
+    const session = await stack.app.inject({
+      method: 'GET',
+      url: '/v1/auth/session',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(session.statusCode).toBe(401);
+  });
+
+  test('a device without a live session gets no sync token (02-architecture §4.2)', async () => {
+    const { email } = await newPerson();
+    const phone = await signIn(email, 'ios');
+    await stack.app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      payload: { refresh_token: phone.refresh_token },
+    });
+    const response = await stack.app.inject({
+      method: 'GET',
+      url: '/v1/sync/token',
+      headers: { authorization: `Bearer ${phone.access_token}`, 'x-dawwen-build': 'ios-1' },
+    });
+    expect(response.statusCode).toBe(401);
+  });
+  // The running PowerSync refusing aud=api and keys that the JWKS does not serve: sync/powersync.integration.test.ts.
 });
 
 describe('E_DEVICE_RESTRICTED gate (D-109; 02-architecture §4.2)', () => {

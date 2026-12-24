@@ -1,72 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// A Repo for the tests of `core`, until the one of the devices exists (T0.5-07). It passes the contract.
-import { z } from 'zod';
+// A Repo in memory for the tests of `core`. It passes the contract, like the Repo of the devices in `@dawwen/sync`.
 import type { ContractBench } from '../src/commands/contract.js';
 import {
-  addressGenderSchema,
+  AUTHORED_TABLES,
   CommandError,
+  DEVICE_NATURAL_KEYS,
+  DEVICE_ROWS,
+  type DeviceTable,
   type Json,
-  localeSchema,
-  numeralsSchema,
   type Repo,
   type Row,
-  SETTINGS_GROUPS,
-  themeSchema,
   type Where,
-  workspaceColorSchema,
-  workspaceIconSchema,
-  workspaceKindSchema,
 } from '../src/index.js';
 
-const instant = z.iso.datetime({ precision: 3 });
-const stamps = { id: z.uuid(), tenant_id: z.uuid(), created_at: instant, updated_at: instant };
-const settingsGroups = Object.fromEntries(
-  Object.keys(SETTINGS_GROUPS).map((group) => [group, z.json().default({ v: 1 })]),
-);
-const TABLES = {
-  workspaces: z.strictObject({
-    ...stamps,
-    name: z.string(),
-    name_alt: z.string().nullable().default(null),
-    kind: workspaceKindSchema,
-    color: workspaceColorSchema.nullable().default(null),
-    icon: workspaceIconSchema.nullable().default(null),
-    timezone: z.string().nullable().default(null),
-    capacity_share_pct: z.int().min(0).max(100).nullable().default(null),
-    vocabulary: z.array(z.string()).default([]),
-    pulse_enabled: z.boolean().default(true),
-    work_days: z.array(z.int().min(0).max(6)).min(1).nullable().default(null),
-    work_hours: z.array(z.json()).nullable().default(null),
-    weekend_active: z.boolean().default(false),
-    sort_key: z.string(),
-    archived_at: instant.nullable().default(null),
-    created_by: z.strictObject({ kind: z.literal('user'), user_id: z.uuid() }),
-    deleted_at: instant.nullable().default(null),
-  }),
-  user_settings: z.strictObject({
-    ...stamps,
-    user_id: z.uuid(),
-    locale: localeSchema,
-    timezone: z.string(),
-    numerals: numeralsSchema.default('latn'),
-    theme: themeSchema.default('system'),
-    address_gender: addressGenderSchema.nullable().default(null),
-    location_lat: z.number().nullable().default(null),
-    location_lng: z.number().nullable().default(null),
-    location_city: z.string().nullable().default(null),
-    religious_features_enabled: z.boolean().nullable().default(null),
-    ...settingsGroups,
-  }),
-};
+const TABLES = DEVICE_ROWS;
 type Tables = Record<string, Row[]>;
 
 function schemaOf(table: string) {
   if (!Object.hasOwn(TABLES, table)) throw new TypeError(`No table ${table}`);
   return TABLES[table as keyof typeof TABLES];
 }
-
-const isActive = (row: Row) => row['deleted_at'] === null;
-const nameOf = (row: Row) => (row['name'] as string).toLowerCase();
 
 function createRepo(tables: Tables, tenantId: string, userId: string, now: () => string): Repo {
   const rowsOf = (table: string) => {
@@ -92,12 +45,16 @@ function createRepo(tables: Tables, tenantId: string, userId: string, now: () =>
         tenant_id: tenantId,
         created_at: now(),
         updated_at: now(),
-        ...(table === 'workspaces' && { created_by: { kind: 'user', user_id: userId } }),
+        ...(AUTHORED_TABLES.includes(table as DeviceTable) && {
+          created_by: { kind: 'user', user_id: userId },
+        }),
       }) as Row;
       if (find(table, { id: row.id }).length > 0) throw new CommandError('E_ALREADY_EXISTS');
+      const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
+      const fold = (other: Row) => (other[key?.column ?? ''] as string).toLowerCase();
       if (
-        table === 'workspaces' &&
-        rowsOf(table).some((other) => isActive(other) && nameOf(other) === nameOf(full))
+        key &&
+        rowsOf(table).some((other) => other[key.live] === null && fold(other) === fold(full))
       ) {
         throw new CommandError('E_CONFLICT_NATURAL_KEY');
       }

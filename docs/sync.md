@@ -23,8 +23,9 @@ local rows replaced  ◄── PowerSync stream ◄── publication `powersync
 1. **On the device** a screen calls `issueCommand()` of `@dawwen/core`. In one local transaction it runs the command
    against the local `Repo`, keeps the old values in `local_action_log`, and adds one row to `client_commands`: `id`,
    `name`, `v`, `args`, `client_seq`, `issued_at`, `device_id`, `build_id`. The screen shows the change at once.
-2. **The upload connector** (T0.5-07) sends the rows of `client_commands` to `POST /v1/sync/upload`, at most 50 in `client_seq`
-   order, and drops the other row changes of the same transaction: they were only the local effect.
+2. **The upload connector** (`createUploader()` of `@dawwen/sync/client`) sends the rows of `client_commands` to
+   `POST /v1/sync/upload`, at most 50 in `client_seq` order and never half a transaction, and drops the other row changes
+   of the same transaction: they were only the local effect.
    [The API guide](api.md#sync-upload) has the request and the answer.
 3. **The server** checks the access token, then the build of the app (`X-Dawwen-Build`, `MIN_CLIENT_BUILD_*`; too old is
    `426 E_CLIENT_TOO_OLD` before any command runs). `applyUpload()` of `@dawwen/sync/server` runs the batch in one
@@ -56,11 +57,11 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column | Done for `workspaces` |
 | 9 | **Long text is last writer wins** in v1; old versions stay in `action_log.before` for 90 days. | `action_log`, retention | Done; items arrive in M1 |
 | 10 | **Uploads are idempotent.** The stored outcome answers a repeated command, so a crash between commit and answer is harmless. | `sync_commands`, `applyUpload()` | Done |
-| 11 | **Natural keys have a merge policy:** `deterministic_id` (the key gives the id), `upsert_remap` (the server keeps its row and answers `id_remap`), or `reject`. | `merge` in `registry.ts`, `NATURAL_KEYS` of `@dawwen/db`, `remapIds()` | Server done. The device rewriting its commands and rows waits for T0.5-07 |
+| 11 | **Natural keys have a merge policy:** `deterministic_id` (the key gives the id), `upsert_remap` (the server keeps its row and answers `id_remap`), or `reject`. | `merge` in `registry.ts`, `NATURAL_KEYS` of `@dawwen/db`, `remapIds()`; `applyRemap()` of `@dawwen/sync/client` | Done. The server rewrites the later commands of the device; the device moves its row to the server's id and rewrites its local tables |
 | 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
-| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done. The gate on the sync token waits for `GET /v1/sync/token`; keeping and replaying on the device for T0.5-07; the banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
+| 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, `SyncClient.replayRejected()` queues it again at the next start. The banner and the "N تعديلات مستنية تحديث" row for T0.5-10 |
 
 The conflict matrix (T0.5-09) runs every rule with two devices of one user and a pipeline writer: see
 [Try it](#try-it). A rule that needs a table of a later milestone is a `todo` there that names the task bringing it.
@@ -78,8 +79,39 @@ The conflict matrix (T0.5-09) runs every rule with two devices of one user and a
 - `onlyOnServer`: columns that never leave the server. `rows`: only rows with these values.
 
 Stream filters use only the row's own columns and the claims of the token: no joins and no `now()`. The token comes
-from `GET /v1/sync/token` with `aud=powersync` (02 §3.3, §4.2); PowerSync refuses the API's own tokens. How PowerSync
+from `GET /v1/sync/token` with `aud=powersync` (02 §3.3, §4.2, [the API guide](api.md#sync-token)); PowerSync refuses
+the API's own tokens. How PowerSync
 runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
+
+## On the device
+
+`@dawwen/sync/client` is the device half, the same on every platform; only opening the database differs.
+
+- **`SyncClient`** takes PowerSync's database with `APP_SCHEMA`, the API (`SyncApi`: token and upload), the PowerSync
+  address, the session, the device id and the build. `write(command, args)` runs `issueCommand()` in one local
+  transaction on `createDeviceRepo()`, which checks every row with `DEVICE_ROWS` of `@dawwen/core` (the views have no
+  constraints, §3.4.2). `connect()` opens the stream: the token is fetched again a minute before it expires, a `426`
+  sets `updateRequired` and keeps the queue. `status$` has `connected`, `hasSynced`, `pending` (commands in the queue),
+  `kept` (refused for this build) and `updateRequired`.
+- **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
+  the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
+  row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app
+  can fix are kept (rule 15).
+- **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. Local-only tables:
+  `local_action_log`, `local_rejected_commands`, `local_id_remap` and `local_counters` (the next `client_seq`).
+- **The app** (`apps/mobile/src/sync/`) starts one client per signed-in user and closes it at sign-out; the rows stay on
+  the device. The web app and the desktop app use `@powersync/web` with one IndexedDB database per user
+  (`dawwen-<user id>.db`) and the worker that `powersync-web copy-assets` puts into `public/@powersync/` before every
+  build. They stream over a WebSocket: over HTTP, WebKit never notices that PowerSync reset the stream, and would not
+  connect again after a restart of PowerSync ([SPIKE-01](spikes/SPIKE-01.md#what-was-tested)); the proxy in front of
+  PowerSync must pass WebSocket upgrades, which Coolify's Traefik and Caddy do by default. Phones have no sync yet: the React Native SDK, its SQLite and SQLCipher come with the device leg of SPIKE-01.
+  Neither has the desktop app on macOS and Linux, where WebKit refuses the worker on `tauri://localhost`
+  ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)).
+- **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others.
+  The device keeps the last value only for the first paint (`device-theme.ts`, `device-locale.ts`). A new language also
+  sets `devices.locale` through `PATCH /v1/devices/current` ([API](api.md#device-language)), and so does taking the
+  account's language. A refused send is tried again with a growing pause, at once when the stream is back, and after a
+  reload (`src/sync/device-language.ts`).
 
 ## Add a synced table
 
@@ -144,14 +176,13 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 
 ## Not there yet
 
-- **The device side (T0.5-07):** the connector that fetches the token and uploads, `useQuery`, `db.write(command)`,
-  `status$`, the `Repo` on PowerSync's SQLite, rewriting ids after `id_remap`, rolling back the local effect of a refused
-  command, and keeping and replaying refused commands. Today `@dawwen/sync/client` has only the table definitions.
-- **`GET /v1/sync/token`** with `aud=powersync` and the build gate: until it exists, no device can open a stream. The
-  key side works: the API serves its keys at `/.well-known/jwks.json` and PowerSync reads them.
+- **Sync on phones** (T0.5-07, with the device leg of SPIKE-01): `@powersync/react-native` with op-sqlite, and SQLCipher
+  (T0.5-12). Until then each phone keeps its own theme and language.
+- **OPFS and several tabs** on the web, and the place of the database in the desktop app (T0.5-13), which also needs
+  an origin for its pages that may start workers (SPIKE-01).
 - **The status indicator and the "update required" banner** (T0.5-10) and the sync counters (T0.5-14). The conflict
-  matrix runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence through
-  PowerSync within 10 s) waits for T0.5-07.
+  matrix (T0.5-09) runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence
+  through PowerSync within 10 s) runs once the phones sync.
 - `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
 
 ## Try it
@@ -166,3 +197,8 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 | `apps/api/src/security/command-fuzz.integration.test.ts` | Every `clientCallable` command attacked by another tenant; commands that are not `clientCallable` refused |
 | `packages/db/src/database.integration.test.ts` | The publication: `powersync_repl` reads every tenant in the tables for devices, and no other table |
 | `tools/scripts/powersync.integration.test.ts` | The service of `infra/compose`: a stream per tenant through the JWKS, `aud=api` refused, `compact` |
+| `apps/api/src/sync/powersync.integration.test.ts` | Devices on PowerSync's SQLite against the real API and PowerSync: first sync, offline writes, two devices, kept refusals, a too-old build. `SPIKE_ROWS=50000` sizes the large first sync |
+| `apps/mobile/e2e/sync.spec.ts` (`pnpm e2e`) | The web app in a browser: the account's theme and language arrive, also after PowerSync was gone |
+
+Without Docker, `packages/sync/src/client/*.test.ts` run the client on PowerSync's SQLite in Node: the `Repo` contract,
+writes, uploads, remaps, kept refusals and the view rules of §3.4.2.

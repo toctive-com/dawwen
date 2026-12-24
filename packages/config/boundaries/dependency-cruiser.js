@@ -57,7 +57,10 @@ export function dependencyCruiser({ rootDir }) {
     options: {
       baseDir: rootDir,
       doNotFollow: { path: 'node_modules' },
-      exclude: { path: '^[^/]+/[^/]+/(dist|build|coverage|\\.expo|\\.turbo|src-tauri)/' },
+      // `public/@powersync`: PowerSync's built worker, copied in by the build of the web app.
+      exclude: {
+        path: '^[^/]+/[^/]+/(dist|build|coverage|\\.expo|\\.turbo|src-tauri|public/@powersync)/',
+      },
       tsPreCompilationDeps: true,
       enhancedResolveOptions: {
         exportsFields: ['exports'],

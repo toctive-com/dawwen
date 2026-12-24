@@ -52,15 +52,19 @@ prints it in its terminal, with the 6-digit code and the link.
 
 ## End-to-end tests
 
-`pnpm e2e` signs in on the web app in Chromium, Firefox and WebKit, each in Arabic and in English (`apps/mobile/e2e`).
+`pnpm e2e` signs in on the web app in Chromium, Firefox and WebKit, each in Arabic and in English, and checks that the
+account's settings reach the page through PowerSync (`apps/mobile/e2e`).
 It runs against the stack of production on this computer, `infra/compose/compose.e2e.yml`: every service, from images
 built from the checkout, with the fake AI providers (`AI_FAKE=1`). An `edge` service in front stands in for the proxy of
-Coolify, with HTTPS on `https://localhost:8090` (API) and `https://localhost:8091` (web) and a certificate that only the
-tests accept. Its ports and the Compose project `dawwen-e2e` differ from those of `pnpm dev`, so both can run at once.
+Coolify, with HTTPS on `https://localhost:8090` (API), `https://localhost:8091` (web) and `https://localhost:8092`
+(PowerSync) and a certificate that only the tests accept. Chromium starts with `--ignore-certificate-errors`, because
+the shared worker that holds PowerSync's stream does not follow Playwright's `ignoreHTTPSErrors`. Its ports and the Compose project `dawwen-e2e` differ from those of `pnpm dev`, so both can run at once.
 
 The tests add each owner with `admin:bootstrap` in the `api` container, read the code and the link from the mails that the
 API prints in its log, and restart `api` once per browser and language, because its sign-in limits count per address
-and are kept in memory.
+and are kept in memory. The restarted API has new signing keys, so the sync spec restarts `powersync` too, which would
+otherwise wait a while before it asks for unknown keys. It changes settings straight in Postgres, as another device
+would, and stops `powersync` to take the connection away: the browser's offline mode leaves an open stream alone.
 
 ```sh
 pnpm --filter @dawwen/mobile exec playwright install chromium firefox webkit  # once; on Linux add --with-deps
@@ -228,6 +232,5 @@ The whole stack, with the images of a commit, is described in [the server stack]
 
 - People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
 - The object store runs but has no layout, bucket or key yet (T0.6-05).
-- The API serves the keys for PowerSync, but not yet the token that devices sync with (`GET /v1/sync/token`, T0.5-06 and
-  T0.5-07), so devices cannot sync.
-- The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync.
+- The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync. Signed in
+  on the web, the app syncs; its theme and language follow `user_settings` of the sample user.

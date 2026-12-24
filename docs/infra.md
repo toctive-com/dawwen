@@ -123,8 +123,7 @@ generates from `packages/db/src/registry.ts` (02 §3.3, [sync.md](sync.md)). Bot
 
 Only `/sync/stream`, `/sync/checkpoint-request` and `/write-checkpoint2.json` belong on `sync.`; the admin API
 (`/api/*`, token `POWERSYNC_ADMIN_TOKEN`) and the probes (`/probes/*`) share the port and are closed at the proxy
-(T0.6-03). The token comes from `GET /v1/sync/token` of the API, which does not exist yet (T0.5-06, T0.5-07); until then
-nothing on a device can open a stream.
+(T0.6-03). Devices get their token from `GET /v1/sync/token` of the API ([api.md](api.md#sync-token)).
 
 **`compact`.** PowerSync keeps the old text of a changed or deleted row in its storage until `compact` runs (SPIKE-02,
 02 §9.4.1). `powersync-compact` runs it every night at 04:30 Africa/Cairo, after `sync.window_sweep` (03:30) and the

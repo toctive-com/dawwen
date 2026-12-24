@@ -8,7 +8,10 @@ const KEY = 'dawwen.locale';
 
 const parse = (value: string | null): Locale | undefined => localeSchema.safeParse(value).data;
 
-/** The choice on this device, until the setting of the user is synced (T0.5-07). `undefined` before anyone chose. */
+/**
+ * The last choice on this device, for the first paint; signed in on the web, `user_settings.locale` replaces it.
+ * `undefined` before anyone chose.
+ */
 export function readLocaleChoice(): Locale | undefined {
   try {
     return parse(localStorage.getItem(KEY));

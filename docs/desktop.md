@@ -85,3 +85,12 @@ The address for crash reports joins `csp.json` with F0.8. After a change of `csp
 
 Links such as `dawwen://capture/text` are read by `parseDeepLink` in `packages/core`. Any website can open one, so it knows
 each path and parameter, and a link only opens a screen. The app registers for them with T0.4-06.
+
+## Sync
+
+The app runs the sync of the web app ([docs/sync.md](sync.md#on-the-device)), but only where its pages come from an
+ordinary origin: Windows (`http://tauri.localhost`). On macOS and Linux they come from `tauri://localhost`, where WebKit
+refuses PowerSync's worker as a cross-origin module, so the app opens no database there and keeps its own theme and
+language ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)). Serving the pages from an origin that may start workers comes
+with T0.5-13. A test that signs in must sign out at its end: the session stays in the keyring of your user, not in the
+temporary home that `test/driver.ts` gives the app.

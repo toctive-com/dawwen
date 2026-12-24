@@ -408,7 +408,8 @@ test('the stack of the browser tests publishes only `edge`, on this computer, an
   expect(published.map(([name]) => name)).toEqual(['edge']);
   const local = (port: number): unknown =>
     expect.objectContaining({ host_ip: '127.0.0.1', target: port, published: String(port) });
-  expect(e2e.services.edge?.ports).toEqual([local(8090), local(8091)]);
+  // The web app, the API and the PowerSync service.
+  expect(e2e.services.edge?.ports).toEqual([local(8090), local(8091), local(8092)]);
   expect(e2e.networks?.backend?.internal).toBe(true);
   for (const [name, s] of Object.entries(e2e.services)) {
     if (name === 'edge' || name === 'egress-proxy') continue;

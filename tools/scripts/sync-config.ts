@@ -53,18 +53,25 @@ ${tables
 `;
 }
 
-/** The tables on devices, without `id`, which PowerSync adds. */
+const renderRecord = (values: Record<string, string>) =>
+  Object.entries(values)
+    .map(([column, type]) => `    ${column}: '${type}',\n`)
+    .join('');
+
+/** The tables on devices, without `id`, which PowerSync adds, and how a device reads their values. */
 export function renderTables(tables: SyncedTable[]): string {
-  const entries = tables.map(
-    ({ name, columns }) =>
-      `  ${name}: {\n${Object.entries(columns)
-        .map(([column, type]) => `    ${column}: '${type}',\n`)
-        .join('')}  },\n`,
-  );
+  const entries = tables.map(({ name, columns }) => `  ${name}: {\n${renderRecord(columns)}  },\n`);
+  const decoding = tables
+    .filter((table) => Object.keys(table.decoding).length > 0)
+    .map(({ name, decoding: columns }) => `  ${name}: {\n${renderRecord(columns)}  },\n`);
   return `// SPDX-License-Identifier: AGPL-3.0-only
 // ${GENERATED}
 export const SYNCED_TABLES = {
 ${entries.join('')}} as const;
+
+/** Booleans are stored as 0 or 1, JSON and lists as text (02-architecture §3.4.2). */
+export const SYNCED_DECODING = {
+${decoding.join('')}} as const;
 `;
 }
 

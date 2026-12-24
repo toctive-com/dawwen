@@ -89,10 +89,29 @@ test('renders the tables of a device', () => {
       bucket: 'tenant',
       windowed: false,
       rows: {},
-      columns: { name: 'text', uses: 'integer' },
+      columns: { name: 'text', uses: 'integer', pinned: 'integer' },
+      decoding: { pinned: 'boolean' },
     },
   ]);
-  expect(rendered).toContain(`  tags: {\n    name: 'text',\n    uses: 'integer',\n  },\n`);
+  expect(rendered).toContain(
+    `  tags: {\n    name: 'text',\n    uses: 'integer',\n    pinned: 'integer',\n  },\n`,
+  );
+  // How a device reads what SQLite stores (§3.4.2).
+  expect(rendered).toContain(`SYNCED_DECODING = {\n  tags: {\n    pinned: 'boolean',\n  },\n}`);
+});
+
+test('a device decodes booleans, JSON and lists, and nothing that stays on the server', () => {
+  const { workspaces } = TABLES;
+  const [table] = syncedTables({
+    workspaces: { ...workspaces, sync: { ...workspaces.sync, onlyOnServer: ['vocabulary'] } },
+  });
+  expect(table?.decoding).toMatchObject({
+    pulse_enabled: 'boolean',
+    work_days: 'json',
+    created_by: 'json',
+  });
+  expect(table?.decoding).not.toHaveProperty('vocabulary');
+  expect(table?.decoding).not.toHaveProperty('name');
 });
 
 test('sends only the columns and the rows that the registry allows', () => {

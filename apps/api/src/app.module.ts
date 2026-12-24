@@ -7,6 +7,7 @@ import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { AuthModule } from './auth/auth.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
 import { DatabaseModule } from './database/database.module.js';
+import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
 import { SyncModule } from './sync/sync.module.js';
 
@@ -35,6 +36,7 @@ export class AppModule {
         AuthModule.forRoot(auth),
         DatabaseModule.forRoot(database),
         SyncModule.forRoot(oldestBuilds, commands),
+        DevicesModule,
       ],
       controllers,
       providers: [

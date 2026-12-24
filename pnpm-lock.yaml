@@ -279,9 +279,21 @@ catalogs:
     '@playwright/test':
       specifier: 1.66.0
       version: 1.66.0
+    '@powersync/common':
+      specifier: 2.5.1
+      version: 2.5.1
+    '@powersync/node':
+      specifier: 1.4.1
+      version: 1.4.1
+    '@powersync/react':
+      specifier: 2.3.1
+      version: 2.3.1
     '@powersync/service-sync-rules':
       specifier: 0.45.3
       version: 0.45.3
+    '@powersync/web':
+      specifier: 2.7.2
+      version: 2.7.2
     '@storybook/react-vite':
       specifier: 11.0.5
       version: 11.0.5
@@ -633,6 +645,9 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: 'catalog:'
         version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@powersync/node':
+        specifier: 'catalog:'
+        version: 1.4.1(@powersync/common@2.5.1)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -660,6 +675,9 @@ importers:
       '@dawwen/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@dawwen/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@dawwen/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -690,6 +708,9 @@ importers:
       '@formatjs/intl-pluralrules':
         specifier: 'catalog:'
         version: 7.2.1
+      '@powersync/web':
+        specifier: 'catalog:'
+        version: 2.7.2(@powersync/common@2.5.1)(@powersync/shared-internals@1.6.1(@powersync/common@2.5.1))
       '@tauri-apps/api':
         specifier: 'catalog:'
         version: 2.13.0
@@ -1070,6 +1091,12 @@ importers:
       '@dawwen/db':
         specifier: workspace:*
         version: link:../db
+      '@powersync/common':
+        specifier: 'catalog:'
+        version: 2.5.1
+      '@powersync/react':
+        specifier: 'catalog:'
+        version: 2.3.1(@powersync/common@2.5.1)(react@19.3.0)
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
@@ -1080,12 +1107,21 @@ importers:
       '@dawwen/testing':
         specifier: workspace:*
         version: link:../testing
+      '@powersync/node':
+        specifier: 'catalog:'
+        version: 1.4.1(@powersync/common@2.5.1)
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
       pg:
         specifier: 'catalog:'
         version: 8.23.1
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3006,6 +3042,9 @@ packages:
     resolution: {integrity: sha512-LvVYn83nnXPl+Rg98nvcFgjx6nRMTArhSn6RAX/w3ELn54S8A42TYZvsCMdGUqTM8S0wyXbtlQdU6Hi6dykj9g==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
+  '@journeyapps/wa-sqlite@2.0.11':
+    resolution: {integrity: sha512-Q512rHgtqc9yjJW64T7gqmZc214lgAw9TdT6VrbeYn4MA2fmvKoyrLOZv7NT7NlJBPX2MDM+dF2pLnLLEaJW2w==}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -3639,6 +3678,24 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  '@powersync/common@2.5.1':
+    resolution: {integrity: sha512-u9ZmcW3X1IIQz5OGGDViEXhDejbrWnepYkb0HWriLxravaAdookVizvVa7UrXDVChkyqztdwM13cCEHn+VD2BA==}
+
+  '@powersync/node@1.4.1':
+    resolution: {integrity: sha512-uWu2zj9VgsjQ2KFLUcYleG3lb2Csyg68Ee6OikFm/zCu1yO6KNl3L8qUoLLTa08N8SNNZcCATQPzUJWdwXsN4A==}
+    peerDependencies:
+      '@powersync/common': ^2.5.1
+      better-sqlite3: 12.x || 13.x
+    peerDependenciesMeta:
+      better-sqlite3:
+        optional: true
+
+  '@powersync/react@2.3.1':
+    resolution: {integrity: sha512-jrr7oNLu3ngJWbNu+Z46vIRwPYFaQFNJS4vUzFPSlEZgf7RT9X5UIZXzptqgiWRG0ZRL9EyKq8ZxMEJ+Hi8KRw==}
+    peerDependencies:
+      '@powersync/common': ^2.5.1
+      react: '*'
+
   '@powersync/service-jsonbig@0.18.0':
     resolution: {integrity: sha512-vjpSckI5dyPzDrrQhUaBM99x7m5VgNu3AyKA1c5iBn/q4qdH9KZOuPYJ2wZNMSqZX9hAPHBtT1fiEHkyuPrdtA==}
 
@@ -3647,6 +3704,21 @@ packages:
 
   '@powersync/service-sync-rules@0.45.3':
     resolution: {integrity: sha512-B4RzP/UT0FY0tURHzTcYjiQH+S4aB1jOS6xvaE20nG1fV3PARbGJCeqZW2/vl3Qex4ugqUyhLWLbxBV0itmmLw==}
+
+  '@powersync/shared-internals@1.6.1':
+    resolution: {integrity: sha512-ynrF6g9mrBSnYfcsNX54WL3vaSuAkm2jAvMbKnrZ82PlReU467xP4nyJ+TB4ikgJJztXSVmswS2UQtzU3FirLQ==}
+    peerDependencies:
+      '@powersync/common': ^2.5.1
+    peerDependenciesMeta:
+      '@powersync/common':
+        optional: true
+
+  '@powersync/web@2.7.2':
+    resolution: {integrity: sha512-5tjw1l7605WxqqboaNCDl+fmM8pchOEESALhCtKCfaea/xJy6sCwFnBv7hgsrUHNoHKAakMuhFZZORSGeOVhBQ==}
+    hasBin: true
+    peerDependencies:
+      '@powersync/common': ^2.5.1
+      '@powersync/shared-internals': ^1.6.1
 
   '@promptbook/utils@0.69.5':
     resolution: {integrity: sha512-xm5Ti/Hp3o4xHrsK9Yy3MS6KbDxYbq485hDsFvxqaNA7equHLPdo8H8faTitTeb14QCDfLW4iwCxdVYu5sn6YQ==}
@@ -5256,6 +5328,9 @@ packages:
 
   colorette@1.4.0:
     resolution: {integrity: sha512-Y2oEozpomLn7Q3HFP7dpww7AtMJplbM9lGZP6RDfHqmbeRjiwRg4n6VM6j4KLmRke85uWEI7JqF17f3pqdRA0g==}
+
+  comlink@4.4.2:
+    resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
 
   commander@12.1.0:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
@@ -10922,6 +10997,8 @@ snapshots:
       '@types/yargs': 17.0.35
       chalk: 4.1.2
 
+  '@journeyapps/wa-sqlite@2.0.11': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -11351,6 +11428,20 @@ snapshots:
     dependencies:
       playwright: 1.66.0
 
+  '@powersync/common@2.5.1': {}
+
+  '@powersync/node@1.4.1(@powersync/common@2.5.1)':
+    dependencies:
+      '@powersync/common': 2.5.1
+      '@powersync/shared-internals': 1.6.1(@powersync/common@2.5.1)
+      comlink: 4.4.2
+      undici: 8.14.1
+
+  '@powersync/react@2.3.1(@powersync/common@2.5.1)(react@19.3.0)':
+    dependencies:
+      '@powersync/common': 2.5.1
+      react: 19.3.0
+
   '@powersync/service-jsonbig@0.18.0':
     dependencies:
       lossless-json: 2.0.11
@@ -11371,6 +11462,18 @@ snapshots:
       uuid: 14.0.3
       yaml: 2.9.1
       zod: 4.6.7
+
+  '@powersync/shared-internals@1.6.1(@powersync/common@2.5.1)':
+    optionalDependencies:
+      '@powersync/common': 2.5.1
+
+  '@powersync/web@2.7.2(@powersync/common@2.5.1)(@powersync/shared-internals@1.6.1(@powersync/common@2.5.1))':
+    dependencies:
+      '@journeyapps/wa-sqlite': 2.0.11
+      '@powersync/common': 2.5.1
+      '@powersync/shared-internals': 1.6.1(@powersync/common@2.5.1)
+      comlink: 4.4.2
+      commander: 12.1.0
 
   '@promptbook/utils@0.69.5':
     dependencies:
@@ -12967,6 +13070,8 @@ snapshots:
       color-string: 2.1.4
 
   colorette@1.4.0: {}
+
+  comlink@4.4.2: {}
 
   commander@12.1.0: {}
 
