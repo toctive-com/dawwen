@@ -97,6 +97,9 @@ macOS and Linux, `http://tauri.localhost` on Windows. No local HTTP server and n
   worker loads them. The app has one window, so it opens the database in a dedicated worker and streams from the page
   (`enableMultiTabs: false`, `apps/mobile/src/sync/database.ts`). A second window (quick capture, T1.8-02) must share the
   database of the main window instead of opening it again.
+- **One instance.** A second start of the app only brings the running window to the front
+  (`tauri-plugin-single-instance`), so two processes never open the database at once. Test builds (feature `e2e`) leave
+  it out: they run beside an installed app and beside each other, each with a data directory of its own.
 - **`ws:` and `wss:` in the CSP.** The stream then runs under the page's CSP, and WebKit does not let an `http:` or
   `https:` source cover a WebSocket, so `scripts/csp.ts` turns `{sync}` of `infra/web/csp.json` into both addresses.
 
@@ -113,7 +116,8 @@ The folder goes with the app's other data when the app is removed with its data.
 the disk encryption of the system protects it until T0.5-16 (D-094).
 
 `test/sync.integration.test.ts` signs in to the API and PowerSync of `pnpm dev`, changes the account's theme in
-Postgres and waits for it in the window, then looks for the file above:
+Postgres and waits for it in the window, then looks for the file above. It fails on any CSP violation that the window
+reports from sign-in on:
 
 ```sh
 pnpm dev                                   # or the API alone, with its output in a file
