@@ -52,6 +52,29 @@ or of what follows a `transform()`. When one of these refuses more than before, 
 supported app sends it any more, use the label `contract` ([Development setup](dev-setup.md), "Remove something from the
 schema").
 
+### What released apps upload
+
+`packages/sync/fixtures/old-clients/` holds one recorded set per release: the commands that its apps can upload, made
+from the accepted runs of `COMMAND_RUNS` and the examples of `OLD_UPLOADS`, for every `clientCallable` command. The
+test `old-clients` of `packages/sync` uploads each set, in order, to `applyUpload` on a fresh tenant and fails unless
+every command is applied (02-architecture §3.4 rule 15, F0.7 AC 18). It runs with the integration tests of CI and in
+`nightly.yml`. When it fails, the change refuses what installed apps queued offline: give the command a new `v` with an
+`upcast` (above) instead.
+
+`baseline.json` was recorded before the first release. At every release tag (`vX.Y.Z`, `mobile-vX.Y.Z`,
+`desktop-vX.Y.Z`), record the set of the tag and commit it on `main`:
+
+```sh
+git worktree add ../dawwen-release v1.2.0 && cd ../dawwen-release
+pnpm install --frozen-lockfile
+pnpm command-fixtures record --release v1.2.0 --build ios-42   # the build number of the release
+cp packages/sync/fixtures/old-clients/v1.2.0.json ../dawwen/packages/sync/fixtures/old-clients/
+```
+
+The recorder refuses a checkout with changes and an existing set, because a set is what the released apps do and never
+changes afterwards. Delete a set, with the label `contract`, only when no supported app of that release is left (the
+last 3 store releases and at least 90 days); delete `baseline.json` with the first release's set.
+
 ## Add a setting
 
 Describe it in `settings/groups.ts` of `packages/core`: its schema, its default, and who may change it. There is no

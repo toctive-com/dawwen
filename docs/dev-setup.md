@@ -73,8 +73,26 @@ pnpm e2e:compose logs api                 # any `docker compose` command on that
 Without `E2E_KEEP=1` the run removes the stack and its data at the end. A failed test leaves a trace in
 `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
 
-In CI, `ci.yml` builds the images once ("Images for the browser tests") and runs one job for each engine and language,
-each with a stack of its own. A failed job uploads the traces, the HTML report and the log of the stack.
+In CI, `web-e2e.yml` builds the images once and runs one job for each engine and language, each with a stack of its own;
+`ci.yml` calls it for every change and `nightly.yml` every night. A failed job uploads the traces, the HTML report and the
+log of the stack.
+
+### Flaky tests
+
+A test that fails and then passes on the retry is flaky (06-quality §2.6). CI retries a browser test once; unit and
+integration tests are never retried. Every night, `nightly.yml` collects the tests that passed only on the retry
+(`pnpm quarantine flaky`) and opens an issue with the label `flaky` for each, or comments on its open issue. The issue
+proposes an entry for `apps/mobile/e2e/quarantine.json`:
+
+```json
+{ "test": "sign-in.spec.ts › [F0.4-AC7] the emailed code signs in on the browser that asked", "issue": 123, "since": "2027-01-04", "until": "2027-01-11" }
+```
+
+`test` is the file and the titles, as in the report. Add the entry in a pull request to quarantine the test: the jobs
+that block skip it (`QUARANTINE=skip`), and the job "Quarantined tests" of `web-e2e.yml` runs it without blocking
+(`QUARANTINE=only`). Locally, without `QUARANTINE`, every test runs. Fix or delete the test by `until`, at most 7 days
+later, and remove the entry; from the day after, `nightly.yml` reports the entry as a failure. `pnpm check` checks the
+file.
 
 ## Database roles
 

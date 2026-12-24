@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Generates apps/*/.env.example from each app's env schema, and infra/compose/.env.example from the variables of the
-// Compose file. With --check it fails on drift instead.
+// Generates apps/*/.env.example from each app's env schema, and infra/compose/.env.example and infra/coolify/env.schema
+// from the variables of the Compose file. With --check it fails on drift instead.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { composeEnvSchema } from './compose-env.ts';
+import { ENV_SCHEMA, envSchemaOf } from './env-schema.ts';
 
 interface Property {
   description?: string;
@@ -52,6 +53,7 @@ async function main(check: boolean): Promise<void> {
       target: join(root, 'infra/compose/.env.example'),
       content: renderEnvExample(composeEnvSchema, COMPOSE_HEADER),
     },
+    { target: join(root, ENV_SCHEMA), content: envSchemaOf(root, composeEnvSchema) },
   ];
   for (const app of readdirSync(join(root, 'apps'))) {
     const source = join(root, 'apps', app, 'src/env.ts');
