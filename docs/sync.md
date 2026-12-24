@@ -106,8 +106,9 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   ([SPIKE-01](spikes/SPIKE-01.md#desktop-on-linux)).
 - **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others.
   The device keeps the last value only for the first paint (`device-theme.ts`, `device-locale.ts`). A new language also
-  sets `devices.locale` through `PATCH /v1/devices/current` ([API](api.md#device-language)), sent again when the device
-  was offline.
+  sets `devices.locale` through `PATCH /v1/devices/current` ([API](api.md#device-language)), and so does taking the
+  account's language. A refused send is tried again with a growing pause, at once when the stream is back, and after a
+  reload (`src/sync/device-language.ts`).
 
 ## Add a synced table
 

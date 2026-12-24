@@ -77,13 +77,17 @@ test('[T0.5-07] the theme and the language of the account replace what this devi
   await act(() => fake.set(settings('light', 'ar')));
   expect(radio('use light')).toBeChecked();
   expect(direction()).toBe('rtl');
-  // What arrives is not sent back.
+  // What arrives is not sent back to the account, but this device now gets its mails in that language.
   expect(writes()).toEqual([]);
+  expect(api.setLocale).toHaveBeenLastCalledWith('ar');
 });
 
 test('[T0.5-07] a theme chosen here becomes the one of the account', async () => {
   startWith(settings('system', 'ar'));
   await open('/dev/tokens');
+  // Taking the account's language told the server already.
+  await waitFor(() => expect(api.setLocale).toHaveBeenCalledWith('ar'));
+  api.setLocale.mockClear();
   await fireEvent.press(screen.getByRole('radio', { name: 'use dark' }));
   expect(writes()).toEqual([['settings.update', { group: 'general', patch: { theme: 'dark' } }]]);
   expect(api.setLocale).not.toHaveBeenCalled();
@@ -91,8 +95,10 @@ test('[T0.5-07] a theme chosen here becomes the one of the account', async () =>
 
 test('[T0.3-04] a language chosen here goes to the account and to this device, also after a time offline', async () => {
   startWith(settings('system', 'ar'));
-  api.setLocale.mockRejectedValueOnce(new Error('offline'));
   await open('/dev/language');
+  await waitFor(() => expect(api.setLocale).toHaveBeenCalledWith('ar'));
+  api.setLocale.mockClear();
+  api.setLocale.mockRejectedValueOnce(new Error('offline'));
   await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
   expect(writes()).toEqual([['settings.update', { group: 'general', patch: { locale: 'en' } }]]);
   expect(api.setLocale).toHaveBeenCalledWith('en');

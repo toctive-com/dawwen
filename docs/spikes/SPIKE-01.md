@@ -7,8 +7,8 @@ tables behave as §3.4.2 assumes? The web and desktop legs decide between PowerS
 (`T0.5-23`/`T0.5-24`).
 
 **Result so far: go for the web; the desktop app on Linux needs a change in its shell first.** PowerSync's SQLite in
-Node (the same core as every platform) and the web app in Chromium and Firefox passed every case that a Linux computer
-with Docker can run. In the desktop app on Linux, WebKit refuses PowerSync's worker because the app's pages come from
+Node (the same core as every platform) passed every case that a Linux computer with Docker can run, and the web app in
+Chromium and Firefox passed the stream and the first sync; its writes have no browser test yet. In the desktop app on Linux, WebKit refuses PowerSync's worker because the app's pages come from
 `tauri://localhost` ([Desktop on Linux](#desktop-on-linux)); the fallback client of §3.3 would meet the same wall, so
 it is not a reason to leave PowerSync. iOS, Android, macOS and Windows need a person with those devices:
 [the checklist](#checklist-for-the-owner). T0.5-01 stays open until both are done.
@@ -116,9 +116,11 @@ confirm that the console shows the same CORS refusal, so the fix is known to cov
 
 ## Go or no-go for the web
 
-**Go for the web.** PowerSync's web SDK carries the whole write path of §3.4 in Chromium and Firefox, with the same
-`Repo`, outbox and contract as the other platforms, and a first sync of 50 000 rows within the budget on a local
-network. The fallback client (`T0.5-23`, `T0.5-24`) does not start. Watch the first-sync time with OPFS and a 4G
+**Go for the web.** In Chromium and Firefox, PowerSync's web SDK opens its SQLite in the worker, takes the token, follows
+the stream across a loss of PowerSync, and syncs 50 000 rows within the budget on a local network. The write path of §3.4
+(the same `Repo`, outbox and contract as the other platforms: offline writes, upload, rollback, id remap, kept commands)
+ran on PowerSync's SQLite in Node, not yet in a browser: a browser test that writes offline and uploads is still to
+come (T0.5-07). The fallback client (`T0.5-23`, `T0.5-24`) does not start. Watch the first-sync time with OPFS and a 4G
 profile (T0.5-13).
 
 **Desktop: not yet decided.** The Linux failure is the origin of the shell's pages, which a wa-sqlite client would need
