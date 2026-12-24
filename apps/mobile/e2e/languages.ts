@@ -33,6 +33,9 @@ export const LANGUAGES = {
     updateRequired: 'المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.',
     theme: 'المظهر',
     lightTheme: 'فاتح',
+    darkTheme: 'داكن',
+    oneWaitingForUpdate: 'تعديل واحد مستني تحديث',
+    oneWaitingNotice: 'تعديل واحد مستني تحديث التطبيق، ومحفوظ على الجهاز.',
   },
   en: {
     locale: 'en-US',
@@ -66,6 +69,9 @@ export const LANGUAGES = {
       'Update the app to keep syncing. Your recordings and edits are kept on this device.',
     theme: 'Theme',
     lightTheme: 'Light',
+    darkTheme: 'Dark',
+    oneWaitingForUpdate: '1 change waiting for an update',
+    oneWaitingNotice: '1 change is waiting for an app update. It is kept on this device.',
   },
 } as const;
 
