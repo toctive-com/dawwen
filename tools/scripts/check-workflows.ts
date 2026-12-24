@@ -18,6 +18,11 @@ export interface Problem {
 
 /** An expression that gives a secret: `secrets.X`, `secrets['X']`, the token of the run. */
 const SECRET_EXPRESSION = /\$\{\{[^}]*\b(secrets\b|github\.token\b)[^}]*\}\}/;
+/**
+ * In a composite action, also every input: a caller passes its secrets as inputs, and the action cannot tell which. So an
+ * input reaches a script only through `env:`, and a variable set from an input counts as holding a secret.
+ */
+const ACTION_SECRET_EXPRESSION = /\$\{\{[^}]*\b(secrets\b|github\.token\b|inputs\b)[^}]*\}\}/;
 /** Every secret at once, which no masking can follow. */
 const ALL_SECRETS = /toJSON\(\s*secrets\s*\)/;
 /** `set -x`, `set -ex`, `set -o xtrace`, `bash -x`: the shell prints each command with its values. */
@@ -49,9 +54,9 @@ interface Job {
 }
 
 /** The variables of `env` whose value comes from a secret. */
-const secretNames = (env: Env | undefined): string[] =>
+const secretNames = (env: Env | undefined, secret = SECRET_EXPRESSION): string[] =>
   Object.entries(env ?? {})
-    .filter(([, value]) => typeof value === 'string' && SECRET_EXPRESSION.test(value))
+    .filter(([, value]) => typeof value === 'string' && secret.test(value))
     .map(([name]) => name);
 
 /** A line that writes `$NAME` or `${NAME}` to the log or to a file of the run. */
@@ -71,16 +76,19 @@ function checkSteps(
   inherited: { secrets: string[]; shell?: string },
   report: (where: string, message: string) => void,
   prefix: string,
+  secret = SECRET_EXPRESSION,
 ): void {
   steps.forEach((step, index) => {
     const where = `${prefix}${step.name ?? step.id ?? `step ${index + 1}`}`;
-    const secrets = [...inherited.secrets, ...secretNames(step.env)];
+    const secrets = [...inherited.secrets, ...secretNames(step.env, secret)];
     if (step.run === undefined) return;
     const script = step.run;
-    if (SECRET_EXPRESSION.test(script)) {
+    if (secret.test(script)) {
       report(
         where,
-        'uses a secret inside `run:`; pass it through `env:` and refer to the variable',
+        secret === SECRET_EXPRESSION
+          ? 'uses a secret inside `run:`; pass it through `env:` and refer to the variable'
+          : 'uses an input or a secret inside `run:`; pass it through `env:` and refer to the variable',
       );
     }
     if (secrets.length === 0) return;
@@ -117,9 +125,10 @@ export function checkWorkflow(text: string, file: string): Problem[] {
       `${id}/`,
     );
   }
-  // A composite action gets its secrets as inputs, which a step can only reach through an expression.
-  if (document.runs?.using === 'composite')
-    checkSteps(document.runs.steps ?? [], { secrets: [] }, report, '');
+  // A composite action gets its secrets as inputs (ACTION_SECRET_EXPRESSION).
+  if (document.runs?.using === 'composite') {
+    checkSteps(document.runs.steps ?? [], { secrets: [] }, report, '', ACTION_SECRET_EXPRESSION);
+  }
   return problems;
 }
 

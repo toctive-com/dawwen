@@ -126,7 +126,8 @@ check that the offline copy opens and matches.
 
 - `pnpm check:workflows` (in `pnpm check`): no workflow or composite action puts a secret inside `run:` instead of
   `env:`, prints a variable that holds one, prints every variable, or traces its commands (`set -x`) while it holds one.
-  Pass a secret only through `env:` to the one step that needs it.
+  Pass a secret only through `env:` to the one step that needs it. In a composite action every input counts as a
+  secret, because a caller may pass one: use it through `env:` too.
 - `pnpm check:env`: `infra/coolify/env.schema` and the `.env.example` files match the schemas.
 - `pnpm check:secrets` and the pre-commit hook: gitleaks over the whole history ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 

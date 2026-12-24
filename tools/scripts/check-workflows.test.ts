@@ -73,15 +73,56 @@ describe('[F0.6-AC7] no workflow writes a secret to the log', () => {
     }
   });
 
-  test('a composite action that puts an input into `run:`', () => {
-    const action = `
+  describe('a composite action, whose inputs may be secrets of the caller', () => {
+    const action = (steps: string) => `
+inputs:
+  token:
+    required: true
 runs:
   using: composite
   steps:
-    - run: echo \${{ secrets.X }}
-      shell: bash
+${steps}
 `;
-    expect(messages(action)).toHaveLength(1);
+
+    test('an input or a secret inside `run:`', () => {
+      const message =
+        'uses an input or a secret inside `run:`; pass it through `env:` and refer to the variable';
+      expect(messages(action('    - run: echo "${{ inputs.token }}"\n      shell: bash'))).toEqual([
+        message,
+      ]);
+      expect(
+        messages(action('    - run: curl -H "${{ inputs[\'token\'] }}" x\n      shell: bash')),
+      ).toEqual([message]);
+      expect(messages(action('    - run: echo ${{ secrets.X }}\n      shell: bash'))).toEqual([
+        message,
+      ]);
+    });
+
+    test('printing or tracing a variable set from an input', () => {
+      const step = (run: string) =>
+        action(
+          `    - env:\n        T: \${{ inputs.token }}\n      shell: bash\n      run: ${JSON.stringify(run)}`,
+        );
+      expect(messages(step('echo $T'))).toEqual(['prints T, which holds a secret']);
+      expect(messages(step('set -x; curl -H "$T" x'))).toEqual([
+        'traces its commands while it holds T',
+      ]);
+      expect(messages(step('printenv'))).toEqual(['prints every variable while it holds T']);
+    });
+
+    test('accepts an input passed through env and used without printing it', () => {
+      const steps = `    - env:
+        T: \${{ inputs.token }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "::add-mask::$T"
+        curl --fail -H "Authorization: Bearer $T" https://example.com
+    - uses: actions/setup-node@0000000000000000000000000000000000000000
+      with:
+        token: \${{ inputs.token }}`;
+      expect(messages(action(steps))).toEqual([]);
+    });
   });
 
   test('accepts a secret passed through env and used without printing it', () => {
