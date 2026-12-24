@@ -18,8 +18,11 @@ pnpm images api        # only one
 
 The check runs each image with the rights it has in production. It calls `api` and `web`; `worker` must ask for its
 database, and `postgres` must start with logical replication and have pgBackRest. `sandbox` runs without a network as
-Compose runs it: its ffmpeg must list the file protocol only, Node must fail to reach the internet, a recording must go
-through the spool and a playlist with a URL must be refused. Then it lists the packages and fails when
+Compose runs it, as its own user 65533 in the group 65532: its ffmpeg must list the file protocol only, Node must fail
+to reach the internet, a recording must go through a new Docker volume of the spool and a playlist with a URL must be
+refused. A container of the worker's user (65532) writes the jobs and clears the spool, the sandbox must fail to change
+anything in `in/`, and the spool directories of `sandbox` and `worker` must have the owners and modes of
+[docs/sandbox.md](sandbox.md). Then it lists the packages and fails when
 
 - the list is incomplete;
 - `api`, `worker` or `web` contains a program that opens files from outside, or `sandbox` has none, by the package lists

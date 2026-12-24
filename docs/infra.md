@@ -53,8 +53,8 @@ privileged, uses a namespace of the host or mounts the Docker socket.
 |---|---|---|
 | `postgres` | 999 (`postgres` of the image) | its data and spool directories, `/var/run/postgresql` |
 | `migrate`, `api`, `web`, `whatsapp-bridge` | 65532 (`nonroot` of distroless) | `/tmp` |
-| `worker` | 65532 | `/tmp`, both spools |
-| `sandbox`, `sandbox-long` | 65532, the user of the spool | `/tmp`, `/work` (a tmpfs of 256 or 512 MB), the spool of its lane |
+| `worker` | 65532 | `/tmp`, `in/` of both spools, and what it deletes in `out/` |
+| `sandbox`, `sandbox-long` | 65533, in the group 65532 of `worker` | `/tmp`, `/work` (a tmpfs of 256 or 512 MB), `out/` of the spool of its lane |
 | `powersync` | 901 (of the image) | `/tmp` |
 | `objectstore` | 1000 | its data directories, and its root (exemption) |
 | `egress-proxy` | 584792 (of the image) | `/tmp` |
@@ -130,10 +130,26 @@ Both are read when the resource is rendered; set them in the environment of `pnp
 The data directories are not created by Docker: create `postgres`, `pgbackrest-spool`, `objects/meta`,
 `objects/data`, `media-spool/short` and `media-spool/long` under `$DAWWEN_DATA_ROOT` on the unlocked volume once.
 `postgres` and `pgbackrest-spool` belong to the user 999 (`postgres` in the image), `objects/meta` and `objects/data` to
-the user 1000, the two spools to the user 65532 (`worker` and the sandboxes), and `pgbackrest-spool` needs a quota of
-10 GB (02 §8.2; host work, T0.6-19). A missing directory stops the service instead of writing to the unencrypted disk;
-the media spool holds recordings and mail while they are converted, so it belongs on the encrypted volume as well
-([docs/ops/host.md](ops/host.md)).
+the user 1000, and `pgbackrest-spool` needs a quota of 10 GB (02 §8.2; host work, T0.6-19). A missing directory stops
+the service instead of writing to the unencrypted disk; the media spool holds recordings and mail while they are
+converted, so it belongs on the encrypted volume as well ([docs/ops/host.md](ops/host.md)).
+
+The media spool is one-way ([docs/sandbox.md](sandbox.md)): `in/` belongs to `worker` (65532) and the sandboxes only
+read it through the group 65532; `out/` belongs to the sandboxes (65533), with the group's read and write and the
+setgid bit, so the worker reads and deletes the outputs. As root on the host, once, and again on a spool made while
+both ran as 65532:
+
+```sh
+cd "$DAWWEN_DATA_ROOT/media-spool"
+for lane in short long; do
+  mkdir -p "$lane/in" "$lane/out"
+  chown 65532:65532 . "$lane" "$lane/in" && chmod 0750 . "$lane" "$lane/in"
+  chown 65533:65532 "$lane/out" && chmod 2770 "$lane/out"
+done
+```
+
+Stop `worker`, `sandbox` and `sandbox-long` while you do it. Old entries in `in/` and `out/` keep their owner 65532;
+the worker's sweep deletes them within the hour. `pnpm images sandbox worker` checks the same owners in the images.
 
 ## Postgres
 

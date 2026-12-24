@@ -11,42 +11,66 @@ appears there ([docs/images.md](images.md)).
 | `sandbox` | short | voice notes up to 600 s, images, mail | 512 MB, 2 CPUs, 128 processes, `/work` 256 MB |
 | `sandbox-long` | long | meetings and files over 600 s, up to 4 h, one window of 10 minutes per job | 768 MB, 1 CPU at the lowest weight and nice 15, 128 processes, `/work` 512 MB |
 
-Both run the same image as user 65532 with `network_mode: none`, a read-only root, no capabilities and
-`no-new-privileges`. Each mounts only the spool of its lane at `/spool`. Their only settings are `SANDBOX_LANE` and, for
-tests, the paths and the poll interval of `apps/sandbox/src/env.ts`; `pnpm compose:lint` fails on any other variable,
-on a second mount, on a network and on a missing CPU quota.
+Both run the same image as their own user, 65533 in the group 65532 of `worker`, with `network_mode: none`, a read-only
+root, no capabilities and `no-new-privileges`. Each mounts only the spool of its lane at `/spool`. Their only settings
+are `SANDBOX_LANE` and, for tests, the paths and the poll interval of `apps/sandbox/src/env.ts`; `pnpm compose:lint`
+fails on any other variable, on a second mount, on a network, on a missing CPU quota, and on a sandbox user other than
+`65533:65532` or a worker user other than `65532:65532`. The numbers are `SANDBOX_UID`, `SPOOL_UID` and `SPOOL_GID` of
+`packages/core/src/media/spool.ts`.
 
 ## The file spool
 
 The worker and a sandbox share a directory per lane, `$DAWWEN_DATA_ROOT/media-spool/{short,long}` (the worker has both,
-at `/spool/short` and `/spool/long`). The schemas are in `packages/core/src/media/spool.ts`.
+at `/spool/short` and `/spool/long`). The schemas, users and modes are in `packages/core/src/media/spool.ts`.
 
-1. The worker writes the file as `in/<job>.tmp/input` and the request as `in/<job>.tmp/request.json`, then renames the
-   directory to `in/<job>/`. The sandbox never sees half a job.
-2. The sandbox takes the oldest job, writes `in/<job>/claimed`, and checks the request: an operation
-   (`audio.normalize`, `image.reencode` or `mime.parse`) and its limits, which can lower the caps below but never raise
-   them. A request has no field for a path, a URL or an option.
+The spool is one-way. Each side owns one directory and the other side only reads it through the group 65532:
+
+| Path | Owner | Mode | The other side |
+|---|---|---|---|
+| `<lane>/`, `in/`, `in/<job>/` | `worker` (65532:65532) | 0750 | the sandbox lists and reads |
+| `in/<job>/input`, `request.json` | `worker` | 0640 | the sandbox reads |
+| `out/`, `out/<job>/` | the sandbox (65533:65532) | 2770 (setgid) | the worker reads and deletes |
+| `out/<job>.claimed`, `result.json`, outputs | the sandbox | 0640, or 0660 under its umask 0007 | the worker reads and deletes |
+
+1. The worker writes the file as `in/<job>.tmp/input` and the request as `in/<job>.tmp/request.json`, with the modes
+   above whatever its umask, then renames the directory to `in/<job>/`. The sandbox never sees half a job.
+2. The sandbox takes the oldest job that has no `out/<job>/result.json` yet, writes its marker `out/<job>.claimed`, and
+   checks the request: an operation (`audio.normalize`, `image.reencode` or `mime.parse`) and its limits, which can
+   lower the caps below but never raise them. A request has no field for a path, a URL or an option.
 3. It writes the outputs into `out/<job>/`, then `result.json` in one rename: `status: ok` with the outputs and their
-   sizes, or `status: rejected`, `code: E_MEDIA_REJECTED` and a reason. Then it deletes `in/<job>/`, whatever the
-   outcome.
-4. The worker reads `result.json` and checks every output before it uploads anything: a name the operation may write,
-   a regular file (not a link, FIFO or device; the descriptor it opened must be the path it expected), the size the
-   result states, within the cap, and the first bytes of its type. Then it deletes `out/<job>/`.
+   sizes, or `status: rejected`, `code: E_MEDIA_REJECTED` and a reason. Then it removes its marker. It changes nothing
+   in `in/`: it cannot.
+4. The worker sees `result.json` and deletes `in/<job>/` at once. It checks every output before it uploads anything: a
+   name the operation may write, a regular file (not a link, FIFO or device; the descriptor it opened must be the path
+   it expected), the size the result states, within the cap, and the first bytes of its type. Then it deletes
+   `out/<job>/` and a marker the sandbox may have left.
 
-A `claimed` marker found when a job starts means the file stopped the sandbox once: it is refused as `crashed` and not
-opened again. A shutdown removes the marker of the running job, which then runs again after the start. The worker
-withdraws a job that no sandbox started within 15 minutes, or that has no result by its deadline (probes, wall time,
-kill and a margin); it deletes spool entries older than an hour every 15 minutes, since they hold people's recordings.
+A marker without a result, found when a job starts, means the file stopped the sandbox once: the job is refused as
+`crashed` and not opened again. A shutdown removes the outputs and the marker of the running job, which then runs again
+after the start. Until the worker has deleted `in/<job>/`, the result keeps the sandbox from running the job twice. The
+worker withdraws a job that no sandbox started within 15 minutes, or that has no result by its deadline (probes, wall
+time, kill and a margin), and deletes its input; it deletes spool entries older than an hour every 15 minutes, since
+they hold people's recordings.
 
-**A decoder taken over by its file.** The worker and the sandboxes run as the same user (65532), so code that runs in a
-decoder can do in the spool what the sandbox can. Three rules keep that to its own job:
+The images carry `/spool` (sandbox) and `/spool/{short,long}` (worker) with these owners and modes, and Docker copies
+them into an empty volume, so the dev volumes of `compose.dev.yml` start right whichever service mounts them first. A
+dev volume made while both ran as 65532 keeps its old owners: remove it once with `docker volume rm
+dawwen-dev_media-spool-short dawwen-dev_media-spool-long`. On the server the host's directories are set up by hand
+([docs/infra.md](infra.md)).
 
+**A decoder taken over by its file.** Code that runs in a decoder can do in the spool what the sandbox's user can. Four
+rules keep that to its own job:
+
+- The sandbox has its own user. It can read the jobs in `in/` and write only `out/`, so it cannot change or delete a
+  job, plant a file the worker would take for its own, or touch anything of the worker's outside the spool.
 - The worker hands a lane one job at a time and holds the lane until the outputs are released (or 15 minutes pass), so
   no other person's file is in the spool while a decoder runs. One worker process does this in memory; a second worker
   replica needs a lock across processes first.
 - After each job, before `result.json`, the sandbox kills every other process of its user (`kill(-1)`, which leaves out
   itself and Compose's init). A process that left its group to outlive the wall clock is gone before the worker reads an
-  output or writes the next job.
+  output or writes the next job. It does so only when it runs as user 65533, is not root, and its parent is process 1
+  (Compose's `init: true`); otherwise, for example as another user under systemd, `kill(-1)` could end that user's
+  other programs, so it skips the reaper and says why once at the start (`Sandbox will not reap stray processes`).
 - The worker writes jobs with exclusive creates, refuses `in/` or `out/` that are links, and opens outputs without
   following links.
 
