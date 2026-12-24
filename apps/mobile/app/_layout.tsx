@@ -10,6 +10,7 @@ import { SessionProvider, useSession } from '../src/auth/provider';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { AppSyncProvider } from '../src/sync/provider';
+import { SyncStatus } from '../src/sync/status';
 import { AppThemeProvider } from '../src/theme';
 
 export default function RootLayout() {
@@ -50,6 +51,7 @@ function Screens() {
           {/* The emailed link opens in either state; the pages for development need no account. */}
           <Stack.Screen name="auth/verify" />
         </Stack>
+        {session.status === 'signed_in' && <SyncStatus />}
         {session.status === 'loading' && <View style={[StyleSheet.absoluteFill, background]} />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

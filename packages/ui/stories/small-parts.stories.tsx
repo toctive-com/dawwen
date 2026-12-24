@@ -11,6 +11,7 @@ import {
   PriorityIcon,
   ProgressRing,
   Skeleton,
+  StatusButton,
   StatusIcon,
   Text,
   WORKSPACE_COLORS,
@@ -56,6 +57,26 @@ export function LabelsAndPeople() {
         <Chip label={texts.important} isSelected onPress={nothing} />
         <Chip label={texts.late} isSelected={false} onPress={nothing} />
         <Chip label="suppliers" isContent removeLabel={texts.remove} onRemove={nothing} />
+      </Row>
+    </Column>
+  );
+}
+
+export function States() {
+  const texts = useTexts({
+    ar: { synced: 'متزامن', offline: 'غير متصل · 3 تعديلات مستنية', error: 'مشكلة في المزامنة' },
+    en: { synced: 'Synced', offline: 'Offline · 3 changes waiting', error: 'Sync problem' },
+  });
+  return (
+    <Column>
+      <Row>
+        <StatusButton label={texts.synced} icon="cloud-check" tone="success" onPress={nothing} />
+      </Row>
+      <Row>
+        <StatusButton label={texts.offline} icon="cloud-off" onPress={nothing} />
+      </Row>
+      <Row>
+        <StatusButton label={texts.error} icon="cloud-alert" tone="danger" onPress={nothing} />
       </Row>
     </Column>
   );

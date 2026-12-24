@@ -27,6 +27,12 @@ export const LANGUAGES = {
     signInWithPasskey: 'الدخول بمفتاح المرور',
     theme: 'المظهر',
     lightTheme: 'فاتح',
+    synced: 'متزامن',
+    offline: 'غير متصل',
+    syncProblem: 'مشكلة في المزامنة',
+    syncTitle: 'المزامنة',
+    syncNow: 'مزامنة الآن',
+    updateRequired: 'المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.',
   },
   en: {
     locale: 'en-US',
@@ -53,6 +59,13 @@ export const LANGUAGES = {
     signInWithPasskey: 'Sign in with a passkey',
     theme: 'Theme',
     lightTheme: 'Light',
+    synced: 'Synced',
+    offline: 'Offline',
+    syncProblem: 'Sync problem',
+    syncTitle: 'Sync',
+    syncNow: 'Sync now',
+    updateRequired:
+      'Update the app to keep syncing. Your recordings and edits are kept on this device.',
   },
 } as const;
 

@@ -133,6 +133,23 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "sync.count": { "count": number };
+  "sync.details": undefined;
+  "sync.error": undefined;
+  "sync.last_synced": undefined;
+  "sync.never_synced": undefined;
+  "sync.offline": undefined;
+  "sync.offline_pending": { "count": number };
+  "sync.pending": undefined;
+  "sync.rejected_notice": { "count": number };
+  "sync.status": undefined;
+  "sync.sync_now": undefined;
+  "sync.synced": undefined;
+  "sync.syncing": undefined;
+  "sync.title": undefined;
+  "sync.update_required": undefined;
+  "sync.waiting_for_update": { "count": number };
+  "sync.waiting_for_update_hint": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -267,6 +284,23 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "sync.count": "{count, number}",
+    "sync.details": "التفاصيل",
+    "sync.error": "مشكلة في المزامنة",
+    "sync.last_synced": "آخر مزامنة",
+    "sync.never_synced": "لسه ما حصلتش",
+    "sync.offline": "غير متصل",
+    "sync.offline_pending": "{count, plural, zero {غير متصل} one {غير متصل · تعديل واحد مستني} two {غير متصل · تعديلين مستنيين} few {غير متصل · # تعديلات مستنية} many {غير متصل · # تعديل مستني} other {غير متصل · # تعديل مستني}}",
+    "sync.pending": "تعديلات مستنية الرفع",
+    "sync.rejected_notice": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث التطبيق، ومحفوظ على الجهاز.} two {تعديلين مستنيين تحديث التطبيق، ومحفوظين على الجهاز.} few {# تعديلات مستنية تحديث التطبيق، ومحفوظة على الجهاز.} many {# تعديل مستني تحديث التطبيق، ومحفوظ على الجهاز.} other {# تعديل مستني تحديث التطبيق، ومحفوظ على الجهاز.}}",
+    "sync.status": "الحالة",
+    "sync.sync_now": "مزامنة الآن",
+    "sync.synced": "متزامن",
+    "sync.syncing": "جاري المزامنة…",
+    "sync.title": "المزامنة",
+    "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
+    "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
+    "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
   },
   en: {
     "alerts.action": "Check devices",
@@ -399,5 +433,22 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "sync.count": "{count, number}",
+    "sync.details": "Details",
+    "sync.error": "Sync problem",
+    "sync.last_synced": "Last sync",
+    "sync.never_synced": "Not yet",
+    "sync.offline": "Offline",
+    "sync.offline_pending": "{count, plural, one {Offline · # change waiting} other {Offline · # changes waiting}}",
+    "sync.pending": "Changes waiting to upload",
+    "sync.rejected_notice": "{count, plural, one {# change is waiting for an app update. It is kept on this device.} other {# changes are waiting for an app update. They are kept on this device.}}",
+    "sync.status": "Status",
+    "sync.sync_now": "Sync now",
+    "sync.synced": "Synced",
+    "sync.syncing": "Syncing…",
+    "sync.title": "Sync",
+    "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
+    "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
+    "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
   },
 };

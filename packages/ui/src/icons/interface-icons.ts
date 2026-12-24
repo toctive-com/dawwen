@@ -13,6 +13,10 @@ import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
 import CircleDot from 'lucide-react-native/icons/circle-dot';
 import CircleX from 'lucide-react-native/icons/circle-x';
+import CloudAlert from 'lucide-react-native/icons/cloud-alert';
+import CloudCheck from 'lucide-react-native/icons/cloud-check';
+import CloudOff from 'lucide-react-native/icons/cloud-off';
+import CloudSync from 'lucide-react-native/icons/cloud-sync';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Hourglass from 'lucide-react-native/icons/hourglass';
 import Inbox from 'lucide-react-native/icons/inbox';
@@ -42,6 +46,10 @@ export const INTERFACE_ICONS = {
   'circle-check': CircleCheck,
   'circle-dot': CircleDot,
   'circle-x': CircleX,
+  'cloud-alert': CloudAlert,
+  'cloud-check': CloudCheck,
+  'cloud-off': CloudOff,
+  'cloud-sync': CloudSync,
   ellipsis: Ellipsis,
   hourglass: Hourglass,
   inbox: Inbox,

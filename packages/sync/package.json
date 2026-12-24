@@ -7,7 +7,8 @@
   "license": "AGPL-3.0-only",
   "dawwen": {
     "clientEntries": [
-      "client"
+      "client",
+      "status"
     ]
   },
   "exports": {
@@ -15,6 +16,11 @@
       "@dawwen/source": "./src/client/index.ts",
       "types": "./dist/client/index.d.ts",
       "default": "./dist/client/index.js"
+    },
+    "./status": {
+      "@dawwen/source": "./src/client/status.ts",
+      "types": "./dist/client/status.d.ts",
+      "default": "./dist/client/status.js"
     },
     "./server": {
       "@dawwen/source": "./src/server/index.ts",
