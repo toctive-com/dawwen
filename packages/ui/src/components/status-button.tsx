@@ -50,7 +50,6 @@ const styles = StyleSheet.create({
   status: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-end',
     gap: SPACING.xs,
     minHeight: 32,
     paddingHorizontal: SPACING.md,
