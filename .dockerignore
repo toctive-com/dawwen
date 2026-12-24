@@ -11,6 +11,7 @@
 !apps/sandbox
 !apps/worker
 !packages
+!infra/alerts/security.yaml
 !infra/sandbox
 !infra/web
 !LICENSE

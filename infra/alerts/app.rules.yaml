@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Alerts on what the api and the worker measure (packages/observability, docs/observability.md). Prometheus rule
+# format (06-quality §8.1); the telemetry stack of T0.8-04 loads infra/alerts/*.rules.yaml. Thresholds: F0.8 and
+# 06-quality §8.3. Every alert names its runbook section; `pnpm check:alerts` and infra/alerts/tests check them.
+groups:
+  - name: dawwen-app
+    rules:
+      - alert: DeadLetterJob
+        # Every worker reports the same queues: the maximum, not the sum (docs/observability.md).
+        expr: delta(max by (env) (dawwen_queue_ready{queue="dead_letters"})[10m:1m]) > 0
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: A job failed its last try and waits in the dead-letter queue.
+          producer: worker (dawwen.queue.ready)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#deadletterjob
+
+      - alert: HighErrorRate
+        # More than 2 % of API requests answered 5xx over 10 minutes.
+        expr: |
+          sum by (env) (rate(http_server_request_duration_seconds_count{status=~"5.."}[10m]))
+            / sum by (env) (rate(http_server_request_duration_seconds_count[10m])) > 0.02
+        labels:
+          severity: critical
+          area: app
+        annotations:
+          summary: More than 2 % of API requests failed over 10 minutes.
+          producer: api (http.server.request.duration)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#higherrorrate
+
+      - alert: PipelineSlow
+        # The NFR: p95 of a capture, from the stored recording to its filed items, under 25 s (06-quality §8.4).
+        expr: |
+          histogram_quantile(0.95, sum by (env, le) (rate(dawwen_capture_duration_seconds_bucket[1h]))) > 25
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: The capture pipeline p95 was above 25 s over the last hour.
+          producer: worker (dawwen.capture.duration)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#pipelineslow
+
+      - alert: WindowSweepLate
+        # 02-architecture §3.3: the nightly sync.window_sweep has not completed in 26 hours.
+        expr: |
+          sum by (env) (increase(dawwen_job_duration_seconds_count{queue="sync.window_sweep", outcome="done"}[26h])) < 1
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: The nightly sync window sweep has not completed for 26 hours.
+          producer: worker (dawwen.job.duration)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#windowsweeplate

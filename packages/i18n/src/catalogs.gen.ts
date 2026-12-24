@@ -3,6 +3,26 @@
 
 /** The values that each message needs. */
 export interface Messages {
+  "alerts.action": undefined;
+  "alerts.count": { "count": number };
+  "alerts.device": { "device": string };
+  "alerts.device_none": undefined;
+  "alerts.intro": undefined;
+  "alerts.kind": { "kind": string };
+  "alerts.network": { "network": string };
+  "alerts.runbook": { "url": string };
+  "alerts.subject_capture_credential_reuse": undefined;
+  "alerts.subject_grants": undefined;
+  "alerts.subject_other": undefined;
+  "alerts.subject_probe_credential_misuse": undefined;
+  "alerts.subject_rate_limit": undefined;
+  "alerts.subject_rejected_inbound": undefined;
+  "alerts.subject_sign_in_failures": undefined;
+  "alerts.subject_token_reuse": undefined;
+  "alerts.summary_intro": undefined;
+  "alerts.summary_line": { "kind": string; "time": string };
+  "alerts.summary_subject": { "count": number };
+  "alerts.when": { "time": string };
   "app.close": undefined;
   "app.language_later": undefined;
   "app.name": undefined;
@@ -87,6 +107,26 @@ export interface Messages {
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
   ar: {
+    "alerts.action": "مراجعة الأجهزة",
+    "alerts.count": "عدد الأحداث: {count, number}",
+    "alerts.device": "الجهاز: {device}",
+    "alerts.device_none": "الجهاز: ليس جهازًا واحدًا",
+    "alerts.intro": "رصد دوّن حدثًا أمنيًا. التفاصيل أدناه رموز وأوقات فقط.",
+    "alerts.kind": "الحدث: {kind}",
+    "alerts.network": "الشبكة: {network}",
+    "alerts.runbook": "الخطوات: {url}",
+    "alerts.subject_capture_credential_reuse": "استُخدمت بيانات التقاط منسوخة",
+    "alerts.subject_grants": "صلاحية جديدة على هذا الحساب",
+    "alerts.subject_other": "تنبيه أمني",
+    "alerts.subject_probe_credential_misuse": "رُفضت بيانات المسبار",
+    "alerts.subject_rate_limit": "رُفضت طلبات كثيرة",
+    "alerts.subject_rejected_inbound": "رُفضت رسائل من الخارج",
+    "alerts.subject_sign_in_failures": "محاولات دخول فاشلة كثيرة",
+    "alerts.subject_token_reuse": "استُخدم رمز دخول قديم",
+    "alerts.summary_intro": "وصلت تنبيهات أمنية أكثر مما يمكن إرساله في رسالة لكل تنبيه. هي مدرجة أدناه، وكلها في سجل النشاط الأمني.",
+    "alerts.summary_line": "{kind}: {time}",
+    "alerts.summary_subject": "{count, plural, zero {لا تنبيهات أمنية أخرى} one {تنبيه أمني آخر} two {تنبيهان أمنيان آخران} few {# تنبيهات أمنية أخرى} many {# تنبيهًا أمنيًا آخر} other {# تنبيه أمني آخر}}",
+    "alerts.when": "الوقت: {time}",
     "app.close": "اقفل",
     "app.language_later": "هيتطبّق بعد ما التسجيل يخلص",
     "app.name": "دوّن",
@@ -169,6 +209,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.to_sign_in": "صفحة الدخول",
   },
   en: {
+    "alerts.action": "Check devices",
+    "alerts.count": "Events: {count, number}",
+    "alerts.device": "Device: {device}",
+    "alerts.device_none": "Device: not one device",
+    "alerts.intro": "Dawwen noticed a security event. The details below are codes and times only.",
+    "alerts.kind": "What: {kind}",
+    "alerts.network": "Network: {network}",
+    "alerts.runbook": "What to do: {url}",
+    "alerts.subject_capture_credential_reuse": "A copied capture credential was used",
+    "alerts.subject_grants": "New access to this account",
+    "alerts.subject_other": "Security alert",
+    "alerts.subject_probe_credential_misuse": "The probe credential was refused",
+    "alerts.subject_rate_limit": "Many requests were refused",
+    "alerts.subject_rejected_inbound": "Messages from outside were rejected",
+    "alerts.subject_sign_in_failures": "Many failed sign-ins",
+    "alerts.subject_token_reuse": "An old sign-in token was used",
+    "alerts.summary_intro": "More security alerts arrived than one email each can show. They are listed below, and all of them are in the security activity.",
+    "alerts.summary_line": "{kind}: {time}",
+    "alerts.summary_subject": "{count, plural, one {# more security alert} other {# more security alerts}}",
+    "alerts.when": "When: {time}",
     "app.close": "Close",
     "app.language_later": "It will change when the recording ends",
     "app.name": "Dawwen",

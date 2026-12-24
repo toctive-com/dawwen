@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Alerts on the Coolify host (node_exporter, blackbox_exporter; T0.8-04). Thresholds: F0.8, 06-quality §8.3 and the
+# headroom guard of 02-architecture §8.1.1.
+groups:
+  - name: dawwen-host
+    rules:
+      - alert: DiskAlmostFull
+        # The Postgres volume and the object-store quota alike (02-architecture §8.1).
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} > 0.80
+        for: 10m
+        labels:
+          severity: warning
+          area: host
+        annotations:
+          summary: A disk of the host is more than 80 % full.
+          producer: node_exporter
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#diskalmostfull
+
+      - alert: HostMemoryLow
+        # F0.8: host free RAM under 10 %.
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels:
+          severity: critical
+          area: host
+        annotations:
+          summary: Less than 10 % of the host's memory is available.
+          producer: node_exporter
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#hostmemorylow
+
+      - alert: HostMemoryHeadroom
+        # 02 §8.1.1: available memory under 1.5 GiB for 15 minutes is the trigger of the `degraded` profile.
+        expr: node_memory_MemAvailable_bytes < 1.5 * 1024 * 1024 * 1024
+        for: 15m
+        labels:
+          severity: warning
+          area: host
+        annotations:
+          summary: The host has had less than 1.5 GiB of available memory for 15 minutes.
+          producer: node_exporter
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#hostmemoryheadroom
+
+      - alert: HostSwapIn
+        # 02 §8.1.1: any swap-in for 15 minutes is the same trigger.
+        expr: rate(node_vmstat_pswpin[5m]) > 0
+        for: 15m
+        labels:
+          severity: warning
+          area: host
+        annotations:
+          summary: The host has been reading memory back from swap for 15 minutes.
+          producer: node_exporter
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#hostmemoryheadroom
+
+      - alert: ContainerOomKilled
+        # 02 §8.1.1: any OOM kill on the host. The kernel counts them; the log of the kill names the container.
+        expr: increase(node_vmstat_oom_kill[5m]) > 0
+        labels:
+          severity: critical
+          area: host
+        annotations:
+          summary: The kernel killed a process for lack of memory.
+          producer: node_exporter
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#containeroomkilled
+
+      - alert: CertificateExpiring
+        # F0.8: a TLS certificate of prod or staging expires within 14 days.
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        labels:
+          severity: warning
+          area: host
+        annotations:
+          summary: A TLS certificate expires within 14 days.
+          producer: blackbox_exporter
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#certificateexpiring

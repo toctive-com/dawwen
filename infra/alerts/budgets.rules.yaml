@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Spend thresholds (F0.8, D-026, D-084, D-059). `dawwen_budget_spent_ratio{scope}` is spent ÷ cap of the `ai_budgets`
+# row of the scope (synthetic tenants only in `ops`), measured by the worker once `ai_budgets` exists (T0.8-92 for
+# `ai`, T0.8-18 for `ops`, E9 for `whatsapp`). Bands, so that crossing 80 % is one alert, not two.
+groups:
+  - name: dawwen-budgets
+    rules:
+      - alert: AiBudget50
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="ai"}) >= 0.50 < 0.80
+        labels:
+          severity: info
+          area: budgets
+        annotations:
+          summary: AI spend reached 50 % of the monthly cap.
+          producer: worker (T0.8-92)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: AiBudget80
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="ai"}) >= 0.80 < 1
+        labels:
+          severity: warning
+          area: budgets
+        annotations:
+          summary: AI spend reached 80 % of the monthly cap.
+          producer: worker (T0.8-92)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: AiBudget100
+        # Capture never stops; the models degrade (03-ai §8.2).
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="ai"}) >= 1
+        labels:
+          severity: critical
+          area: budgets
+        annotations:
+          summary: AI spend reached the monthly cap; the cheaper models are in use.
+          producer: worker (T0.8-92)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: OpsBudget80
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="ops"}) >= 0.80 < 1
+        labels:
+          severity: warning
+          area: budgets
+        annotations:
+          summary: Ops spend (probes, smoke, staging demos) reached 80 % of its $10 cap.
+          producer: worker (T0.8-18)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: OpsBudget100
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="ops"}) >= 1
+        labels:
+          severity: critical
+          area: budgets
+        annotations:
+          summary: Ops spend reached its $10 cap; probes and smoke skip AI.
+          producer: worker (T0.8-18)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: WhatsAppBudget80
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="whatsapp"}) >= 0.80 < 1
+        labels:
+          severity: warning
+          area: budgets
+        annotations:
+          summary: WhatsApp spend reached 80 % of its monthly cap.
+          producer: worker (E9)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: WhatsAppBudget100
+        expr: max by (env) (dawwen_budget_spent_ratio{scope="whatsapp"}) >= 1
+        labels:
+          severity: critical
+          area: budgets
+        annotations:
+          summary: WhatsApp spend reached its monthly cap; outbound sends are held.
+          producer: worker (E9)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets

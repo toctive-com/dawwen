@@ -1,0 +1,297 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Replay fixtures for infra/alerts/security.yaml (T0.8-20, F0.8 AC 10, 06-quality §8.3). The worker test
+# apps/worker/src/alerts/replay.test.ts runs every stream through the rule, one run a minute from 0 to `run`, and
+# compares the alerts with `fires` exactly. Every row needs a stream that proves each of: it fires once, dedupe holds
+# for an hour per kind and device, and a stream below its threshold stays silent.
+#
+# Events: `at` from the start (negative: history before the first run), `kind` (default: the stream's), `device` (a
+# letter), `detail`, and `repeat`/`every` for a series. Fires: the minute of the run, the device, and optionally the
+# events that made it fire and the `repeats` deduped into it.
+
+streams:
+  # --- token-reuse: each event -------------------------------------------------------------------------------------
+  - row: token-reuse
+    proves: fires-once
+    title: one reuse fires at the next run
+    kind: auth.refresh_reuse_revoked
+    run: 30m
+    events:
+      - { at: 30s, device: a }
+    fires:
+      - { at: 1m, device: a, events: 1 }
+
+  - row: token-reuse
+    proves: dedupe
+    title: a device is quiet for an hour after its alert; another device is not
+    kind: auth.refresh_reuse_revoked
+    run: 2h
+    events:
+      - { at: 30s, device: a }
+      - { at: 10m, device: a }
+      - { at: 59m30s, device: a }
+      - { at: 20m10s, device: b }
+      - { at: 61m30s, device: a }
+    fires:
+      - { at: 1m, device: a, repeats: 2 }
+      - { at: 21m, device: b }
+      - { at: 62m, device: a }
+
+  - row: token-reuse
+    proves: silent
+    title: ordinary sign-ins and sign-outs say nothing
+    kind: auth.sign_in
+    run: 1h
+    events:
+      - { at: 30s, device: a, repeat: 30, every: 1m }
+      - { at: 45s, device: a, kind: auth.logout }
+    fires: []
+
+  # --- capture-credential-reuse: each event with reason reuse -------------------------------------------------------
+  - row: capture-credential-reuse
+    proves: fires-once
+    title: a revocation for reuse fires
+    kind: device.capture_credential_revoked
+    run: 30m
+    events:
+      - { at: 2m10s, device: w, detail: { reason: reuse } }
+    fires:
+      - { at: 3m, device: w }
+
+  - row: capture-credential-reuse
+    proves: dedupe
+    title: a second reuse of the same credential within the hour is a repeat
+    kind: device.capture_credential_revoked
+    run: 90m
+    events:
+      - { at: 30s, device: w, detail: { reason: reuse } }
+      - { at: 30m, device: w, detail: { reason: reuse } }
+    fires:
+      - { at: 1m, device: w, repeats: 1 }
+
+  - row: capture-credential-reuse
+    proves: silent
+    title: a revocation by the owner is not an alert
+    kind: device.capture_credential_revoked
+    run: 30m
+    events:
+      - { at: 30s, device: w, detail: { reason: owner } }
+      - { at: 40s, device: w }
+    fires: []
+
+  # --- probe-credential-misuse: each refusal -------------------------------------------------------------------------
+  - row: probe-credential-misuse
+    proves: fires-once
+    title: the probe credential on a route outside its allow-list fires
+    kind: device.probe_credential_rejected
+    run: 30m
+    events:
+      - { at: 5s, device: p, detail: { reason: route, route: /v1/items } }
+    fires:
+      - { at: 1m, device: p }
+
+  - row: probe-credential-misuse
+    proves: dedupe
+    title: repeated refusals of one probe within the hour are one alert
+    kind: device.probe_credential_rejected
+    run: 70m
+    events:
+      - { at: 5s, device: p, detail: { reason: not_synthetic }, repeat: 5, every: 5m }
+    fires:
+      - { at: 1m, device: p, repeats: 4 }
+
+  - row: probe-credential-misuse
+    proves: silent
+    title: issuing and using the credential as intended says nothing here
+    kind: auth.step_up_verified
+    run: 30m
+    events:
+      - { at: 5s, device: p }
+    fires: []
+
+  # --- grants: each event --------------------------------------------------------------------------------------------
+  - row: grants
+    proves: fires-once
+    title: a new passkey fires
+    kind: auth.passkey_registered
+    run: 30m
+    events:
+      - { at: 1m5s, device: a }
+    fires:
+      - { at: 2m, device: a }
+
+  - row: grants
+    proves: dedupe
+    title: dedupe is per kind and device
+    kind: auth.passkey_registered
+    run: 2h
+    events:
+      - { at: 5s, device: a }
+      - { at: 15m, device: a }
+      - { at: 20s, device: a, kind: email.inbox_created }
+      - { at: 30m10s, device: b }
+    fires:
+      - { at: 1m, device: a, repeats: 1 }
+      - { at: 1m, device: a, kind: email.inbox_created }
+      - { at: 31m, device: b }
+
+  - row: grants
+    proves: silent
+    title: removing access is not a grant
+    kind: auth.passkey_removed
+    run: 30m
+    events:
+      - { at: 5s, device: a }
+      - { at: 6s, device: a, kind: calendar.account_disconnected }
+    fires: []
+
+  # --- sign-in-failures: 5 in 15 minutes per tenant, 20 for the system tenant -----------------------------------------
+  - row: sign-in-failures
+    proves: fires-once
+    title: the fifth failure within 15 minutes fires once
+    kind: auth.sign_in_failed
+    run: 30m
+    events:
+      - { at: 30s, repeat: 5, every: 1m }
+    fires:
+      - { at: 5m, events: 5 }
+
+  - row: sign-in-failures
+    proves: dedupe
+    title: a burst that goes on is one alert for an hour, then fires again
+    kind: auth.sign_in_failed
+    run: 2h
+    events:
+      - { at: 30s, repeat: 5, every: 1m }
+      - { at: 10m30s, repeat: 10, every: 1m }
+      - { at: 70m30s, repeat: 5, every: 1m }
+    fires:
+      - { at: 5m, events: 5, repeats: 10 }
+      - { at: 75m, events: 5 }
+
+  - row: sign-in-failures
+    proves: dedupe
+    title: each kind of the row has its own alert
+    kind: auth.sign_in_failed
+    run: 30m
+    events:
+      - { at: 30s, repeat: 5, every: 1m }
+      - { at: 40s, repeat: 5, every: 1m, kind: auth.magic_link_verify_failed }
+    fires:
+      # In the order of the row's kinds.
+      - { at: 5m, events: 5, kind: auth.magic_link_verify_failed }
+      - { at: 5m, events: 5 }
+
+  - row: sign-in-failures
+    proves: silent
+    title: four failures, or five spread over half an hour, stay silent
+    kind: auth.sign_in_failed
+    run: 1h
+    events:
+      - { at: 30s, repeat: 4, every: 1m }
+      - { at: 20m, repeat: 5, every: 7m, kind: auth.step_up_failed }
+    fires: []
+
+  - row: sign-in-failures
+    proves: silent
+    title: the system tenant stays silent at 19 failures in 15 minutes
+    kind: auth.magic_link_verify_failed
+    system: true
+    run: 30m
+    events:
+      - { at: 10s, repeat: 19, every: 30s }
+    fires: []
+
+  - row: sign-in-failures
+    proves: fires-once
+    title: the system tenant fires at 20 failures in 15 minutes
+    kind: auth.magic_link_verify_failed
+    system: true
+    run: 30m
+    events:
+      - { at: 10s, repeat: 20, every: 30s }
+    fires:
+      - { at: 10m, events: 20 }
+
+  # --- rejected-inbound: 10 in 10 minutes, or the first after 7 quiet days -------------------------------------------
+  - row: rejected-inbound
+    proves: fires-once
+    title: the first rejection after 8 quiet days fires
+    kind: whatsapp.webhook_signature_failed
+    run: 30m
+    events:
+      - { at: -8d }
+      - { at: 30s }
+    fires:
+      - { at: 1m, events: 1 }
+
+  - row: rejected-inbound
+    proves: fires-once
+    title: the very first rejection fires
+    kind: email.suspicious_rejected
+    run: 30m
+    events:
+      - { at: 4m30s }
+    fires:
+      - { at: 5m, events: 1 }
+
+  - row: rejected-inbound
+    proves: fires-once
+    title: ten within 10 minutes fire, though the kind was seen yesterday
+    kind: whatsapp.button_payload_rejected
+    run: 30m
+    events:
+      - { at: -1d }
+      - { at: 30s, repeat: 10, every: 30s }
+    fires:
+      - { at: 5m, events: 10 }
+
+  - row: rejected-inbound
+    proves: dedupe
+    title: a burst right after a first rejection is a repeat of it, from the run that crosses the threshold
+    kind: whatsapp.webhook_channel_mismatch
+    run: 90m
+    events:
+      - { at: 30s }
+      - { at: 20m30s, repeat: 10, every: 30s }
+    fires:
+      - { at: 1m, events: 1, repeats: 2 }
+
+  - row: rejected-inbound
+    proves: silent
+    title: a few rejections two days after the last one stay silent
+    kind: whatsapp.webhook_signature_failed
+    run: 1h
+    events:
+      - { at: -2d }
+      - { at: 30s, repeat: 9, every: 1m }
+    fires: []
+
+  # --- rate-limit: 50 in 10 minutes ----------------------------------------------------------------------------------
+  - row: rate-limit
+    proves: fires-once
+    title: the fiftieth refusal within 10 minutes fires
+    kind: rate_limit.exceeded
+    run: 30m
+    events:
+      - { at: 5s, repeat: 50, every: 10s }
+    fires:
+      - { at: 9m, events: 50 }
+
+  - row: rate-limit
+    proves: dedupe
+    title: twenty minutes of refusals are one alert
+    kind: rate_limit.exceeded
+    run: 1h
+    events:
+      - { at: 5s, repeat: 120, every: 10s }
+    fires:
+      - { at: 9m, events: 54, repeats: 66 }
+
+  - row: rate-limit
+    proves: silent
+    title: 49 refusals within 10 minutes stay silent
+    kind: rate_limit.exceeded
+    run: 30m
+    events:
+      - { at: 5s, repeat: 49, every: 10s }
+    fires: []

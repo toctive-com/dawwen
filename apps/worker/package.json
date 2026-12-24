@@ -17,12 +17,16 @@
   "dependencies": {
     "@dawwen/core": "workspace:*",
     "@dawwen/db": "workspace:*",
+    "@dawwen/i18n": "workspace:*",
+    "@dawwen/notify": "workspace:*",
     "@dawwen/observability": "workspace:*",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
+    "drizzle-orm": "catalog:",
     "pg-boss": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -31,6 +35,8 @@
     "@nestjs/cli": "catalog:",
     "@nestjs/testing": "catalog:",
     "@opentelemetry/sdk-metrics": "catalog:",
-    "@opentelemetry/sdk-trace": "catalog:"
+    "@opentelemetry/sdk-trace": "catalog:",
+    "@types/pg": "catalog:",
+    "pg": "catalog:"
   }
 }

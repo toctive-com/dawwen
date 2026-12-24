@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { localeSchema } from '@dawwen/core';
 import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
 
@@ -19,6 +20,39 @@ export const envSchema = z.object({
     description: 'Use deterministic fake AI providers: no network, no cost.',
     example: '1',
   }),
+  RESEND_API_KEY: z
+    .string()
+    .regex(/^re_\w+$/)
+    .optional()
+    .meta({
+      description:
+        'Secret. Resend key for the alert mails. Empty in development: mails are printed in the terminal.',
+    }),
+  MAIL_FROM: z
+    .string()
+    .default('Dawwen <alerts@dawwen.toctive.com>')
+    .meta({ description: 'Sender of the alert mails.' }),
+  ALERT_EMAIL: z.email().optional().meta({
+    description:
+      'The operator: receives the security alerts of the system tenant and of synthetic tenants. Empty: they are only logged.',
+    example: 'operator@example.com',
+  }),
+  ALERT_LOCALE: localeSchema
+    .default('ar')
+    .meta({ description: 'Language of the alerts to the operator: ar or en.' }),
+  ALERT_RULES_DIR: z.string().startsWith('/').optional().meta({
+    description:
+      'Folder with security.yaml (infra/alerts). Empty: the folder of the repository. The image sets /app/alerts.',
+  }),
+  WEB_ORIGIN: z
+    .url({ protocol: /^https?$/ })
+    .transform((url) => new URL(url).origin)
+    .default('http://localhost:8081')
+    .meta({ description: 'Origin of the web app: alerts link to its devices screen.' }),
+  RUNBOOK_BASE_URL: z
+    .url({ protocol: /^https$/ })
+    .default('https://github.com/toctive-com/dawwen/blob/main/')
+    .meta({ description: 'Where the runbooks of docs/ops are read; alerts link to them.' }),
   LOG_LEVEL: z
     .enum(LOG_LEVELS)
     .default('info')

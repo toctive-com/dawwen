@@ -47,6 +47,10 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   ai_task_config: { dawwen_app: ALL },
   // An update adds the cost that was not known at first.
   ai_usage: { dawwen_app: WRITE, dawwen_ops: PURGE, [REPORTING_OWNER]: READ },
+  // The worker rule of the security alert class adds alerts, counts repeats and moves its cursor (06-quality §8.3).
+  security_alerts: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  security_alert_cursors: { dawwen_app: WRITE },
+  security_alert_messages: { dawwen_app: WRITE, dawwen_ops: PURGE },
 };
 
 /** The rights on a table by role. PowerSync reads the tables that devices receive. */

@@ -66,6 +66,7 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   workspaces: () => ({ created_by: '{"kind":"system"}' }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
+  security_alerts: () => ({ events: '1', repeats: '0' }),
 };
 
 /** The column of the `lookup` policy of each sign-in table (02-architecture §2.1.1) and how its key is written. */

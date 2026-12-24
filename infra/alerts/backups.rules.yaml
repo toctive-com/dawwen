@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Alerts on backups (02-architecture §8.2, D-111). The `dawwen_backup_*` gauges are written by the pgBackRest sidecar
+# (T0.6-06) for node_exporter's textfile collector; until it does, these rules have nothing to read.
+groups:
+  - name: dawwen-backups
+    rules:
+      - alert: BackupTooOld
+        # F0.8: the last successful backup is older than 26 hours.
+        expr: time() - dawwen_backup_last_success_timestamp_seconds > 26 * 3600
+        labels:
+          severity: critical
+          area: backups
+        annotations:
+          summary: The last successful backup is older than 26 hours.
+          producer: pgbackrest sidecar (T0.6-06)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#backuptooold
+
+      - alert: ArchiveQueueFilling
+        # 02 §8.2: the async archive queue at 25 % of archive-push-queue-max (warning; usually a failed B2 key).
+        expr: |
+          dawwen_backup_archive_queue_bytes / dawwen_backup_archive_queue_max_bytes >= 0.25 < 0.50
+        labels:
+          severity: warning
+          area: backups
+        annotations:
+          summary: The WAL archive queue is at 25 % of its maximum.
+          producer: pgbackrest sidecar (T0.6-06)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#archivequeue
+
+      - alert: ArchiveQueueCritical
+        # 02 §8.2: at 50 % (critical); the route repeats it every 15 minutes.
+        expr: dawwen_backup_archive_queue_bytes / dawwen_backup_archive_queue_max_bytes >= 0.50
+        labels:
+          severity: critical
+          area: backups
+          repeat: 15m
+        annotations:
+          summary: The WAL archive queue is at 50 % of its maximum.
+          producer: pgbackrest sidecar (T0.6-06)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#archivequeue
+
+      - alert: WalArchivingPaused
+        # D-111: the queue reached its maximum and pgBackRest drops WAL: the PITR chain has a gap until a new full backup.
+        expr: dawwen_backup_archive_paused == 1
+        labels:
+          severity: critical
+          area: backups
+        annotations:
+          summary: WAL archiving is paused; point-in-time recovery has a gap.
+          producer: pgbackrest sidecar (T0.6-06)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#walarchivingpaused
+
+      - alert: B2KeyExpiring
+        # 02 §8.2: a B2 application key expires within 14 days.
+        expr: dawwen_backup_b2_key_expiry_timestamp_seconds - time() < 14 * 86400
+        labels:
+          severity: warning
+          area: backups
+        annotations:
+          summary: A Backblaze B2 application key expires within 14 days.
+          producer: pgbackrest sidecar (T0.6-06)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#b2keyexpiring
