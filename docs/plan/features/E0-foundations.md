@@ -730,8 +730,11 @@ the server re-executes (ADR-15, D-072).
   `426 E_CLIENT_TOO_OLD` **before any command executes** (as it does the sync-token response); the shells show a
   capture-safe "update required" banner (recording and local edits keep working). A command rejected with
   `E_CLIENT_TOO_OLD`, `E_UNKNOWN_COMMAND` or `E_INVALID_ARGS` is never dropped: the client moves it to the local-only
-  `local_rejected_commands` (30 days, "N تعديلات مستنية تحديث"), raises `sync_rejected`, and replays it through the upcast
-  path after the next update (changed `build_id`). The CI diff of the command schemas is `T0.7-31`.
+  `local_rejected_commands` ("N تعديلات مستنية تحديث"), raises `sync_rejected`, and replays it through the upcast
+  path after the next update (changed `build_id`). A command the server never saw (`E_CLIENT_TOO_OLD`, and the later
+  commands held behind it) is kept until it is replayed, under its original id so that rule 10 stops a second run; a
+  refusal the server recorded (`E_UNKNOWN_COMMAND`, `E_INVALID_ARGS` and its cascade) is kept 30 days. The CI diff of
+  the command schemas is `T0.7-31`.
 - **Offline-write inventory (02 §3.4.1; `T0.5-03`, `T0.5-17`).** A command is `clientCallable` only if listed in
   `packages/core/commands/offline-inventory.ts` (name, `v`, first milestone, owning task); CI fails if a
   `clientCallable` command is not listed, a listed name does not exist, or its milestone differs from its owning
@@ -849,9 +852,10 @@ publication `powersync`, storage DB `powersync_storage`.
     next nightly run.
 12. (M0) Given an app build older than `MIN_CLIENT_BUILD_<channel>`, when it uploads a batch of commands, then
     the response is `426 E_CLIENT_TOO_OLD` before any command executes, the command moves to the local-only
-    `local_rejected_commands` (shown as "N تعديلات مستنية تحديث", kept 30 days, a `sync_rejected` notification raised),
-    and after an update (changed `build_id`) it is replayed through its `upcast` and applied; a command of an unknown
-    name or with invalid args takes the same path (`E_UNKNOWN_COMMAND` / `E_INVALID_ARGS`) and nothing is dropped.
+    `local_rejected_commands` (shown as "N تعديلات مستنية تحديث", kept until it is replayed, a `sync_rejected`
+    notification raised), and after an update (changed `build_id`) it is replayed through its `upcast` under its
+    original id and applied once; a command of an unknown name or with invalid args takes the same path
+    (`E_UNKNOWN_COMMAND` / `E_INVALID_ARGS`, kept 30 days) and nothing is dropped.
 13. (M0) Given a `clientCallable: true` command that is not listed in `offline-inventory.ts` (or a listed name that
     does not exist, or a milestone that differs from its owning task's), when CI runs, then it fails naming the command.
 14. (M0, conditional on a SPIKE-01 web/Tauri no-go) Given `T0.5-23`/`T0.5-24` have landed, then the `core` command
