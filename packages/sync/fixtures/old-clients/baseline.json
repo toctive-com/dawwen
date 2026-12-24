@@ -1,0 +1,101 @@
+{
+  "$comment": "Recorded by `pnpm command-fixtures record` (docs/commands.md). Replayed against the server by packages/sync/src/server/old-clients.integration.test.ts; every command must still be applied. Never edit by hand.",
+  "format": 1,
+  "release": "baseline",
+  "commit": "abb415daaf5f9046106ec9f2991622742c8cc4d8",
+  "build_id": "web-0",
+  "commands": [
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "general",
+        "patch": {
+          "locale": "en",
+          "theme": "system",
+          "numerals": "arab"
+        }
+      },
+      "source": "COMMAND_RUNS: changes the given fields"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "general",
+        "patch": {
+          "locale": "en"
+        }
+      },
+      "source": "COMMAND_RUNS: changes nothing the second time"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "general",
+        "patch": {
+          "address_gender": "f"
+        }
+      },
+      "source": "COMMAND_RUNS: fills an empty field"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "general",
+        "patch": {
+          "address_gender": null
+        }
+      },
+      "source": "COMMAND_RUNS: empties it again"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "time_prefs",
+        "patch": {
+          "week_start": 0
+        }
+      },
+      "source": "COMMAND_RUNS: adds a field to a group"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "time_prefs",
+        "patch": {
+          "work_days": [0, 1]
+        }
+      },
+      "source": "COMMAND_RUNS: keeps the other fields of the group"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "time_prefs",
+        "patch": {
+          "week_start": null
+        }
+      },
+      "source": "COMMAND_RUNS: goes back to the default"
+    },
+    {
+      "name": "settings.update",
+      "v": 1,
+      "args": {
+        "group": "religious_prefs",
+        "patch": {
+          "features": {
+            "jumuah_block": false
+          }
+        }
+      },
+      "source": "COMMAND_RUNS: changes one field inside another"
+    }
+  ]
+}

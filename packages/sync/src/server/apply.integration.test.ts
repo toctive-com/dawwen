@@ -386,6 +386,24 @@ test('[F0.5-AC8] a remap of an earlier upload also applies to commands that the 
   expect(await workspaceNames()).toEqual([{ id: first, name: 'موردين' }]);
 });
 
+// A regression of T0.5-09: the remap walked these arguments recursively before the savepoint and overflowed the stack.
+test('arguments nested deeper than any schema refuse their command, not the batch', async () => {
+  let deep: unknown = [];
+  for (let level = 0; level < 200_000; level += 1) deep = [deep];
+  const list = [
+    envelope(renameWorkspace.name, deep),
+    envelope(addWorkspace.name, { id: testId(565), name: 'Bakery', deep }, { v: 2 }),
+    add(testId(566), 'Clinic'),
+  ];
+  const outcomes = await upload(phone, list);
+  expect(outcomes).toEqual([
+    rejected(list[0]?.id ?? '', 'E_INVALID_ARGS'),
+    rejected(list[1]?.id ?? '', 'E_INVALID_ARGS'),
+    applied(list[2]?.id ?? ''),
+  ]);
+  expect(await workspaceNames()).toEqual([{ id: testId(566), name: 'Clinic' }]);
+});
+
 test('the same command twice in one batch runs once', async () => {
   const create = add(testId(561), 'Bakery');
   const outcomes = await upload(phone, [create, { ...create, client_seq: create.client_seq + 1 }]);

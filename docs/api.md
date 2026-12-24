@@ -283,7 +283,10 @@ schemas are `uploadRequestSchema` and `uploadResponseSchema` in `packages/core`.
   `401 E_SESSION_REVOKED` like on every other route. Then a build below `MIN_CLIENT_BUILD_*` gets `426 E_CLIENT_TOO_OLD`
   before any command runs. The probe credential is refused here (`403`).
 - At most 50 commands, in `client_seq` order. The tenant, the user and the device come from the token
-  (`@CurrentDevice()`); `device_id` in the body is not used.
+  (`@CurrentDevice()`); `device_id` in the body is not used. Moments (`sent_at`, `issued_at`) must fall in the years
+  0001 to 9999 in UTC; anything else is a `400` for the whole request.
+- `args` may nest objects and arrays at most 32 levels deep (`MAX_ARGS_DEPTH` of `packages/core`). A deeper command is
+  `rejected` with `E_INVALID_ARGS`, alone: the other commands of the batch still run.
 - The answer is `200` with one outcome per command, in order, also when commands are refused:
   `{ id, status, error_code, root_command_id, root_error_code, id_remap }`. `status` is `applied`, `reconciled` (the server
   kept its own row and `id_remap` names it) or `rejected` with an error code. `E_DEPENDENCY_REJECTED` names the first

@@ -36,7 +36,8 @@ afterAll(async () => {
 const sync = (hours: number, list: readonly CatalogModel[]) =>
   syncCatalog(ops, { now: at(hours), fetchModels: () => Promise.resolve([...list]) });
 
-test('the catalog of the release can be loaded again and again', async () => {
+// Two full loads of the catalog: about 2 s alone, but more than 5 s on a busy CI runner.
+test('the catalog of the release can be loaded again and again', { timeout: 30_000 }, async () => {
   await seedCatalog(urls.ownerUrl);
   await seedCatalog(urls.ownerUrl);
   expect([...(await readCatalog(app)).values()].sort((a, b) => (a.id < b.id ? -1 : 1))).toEqual(

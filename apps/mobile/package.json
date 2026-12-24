@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "e2e": "playwright test --config e2e"
+    "e2e": "playwright test --config e2e",
+    "e2e:pseudo": "node pseudo/run.ts"
   },
   "dependencies": {
     "@dawwen/api-client": "workspace:*",

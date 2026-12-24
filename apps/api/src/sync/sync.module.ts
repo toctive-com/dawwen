@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { getRandomValues } from 'node:crypto';
-import { createIdGenerator, type OldestBuilds } from '@dawwen/core';
+import { type AnyCommand, createIdGenerator, type OldestBuilds } from '@dawwen/core';
 import type { Database } from '@dawwen/db';
 import { applyUpload } from '@dawwen/sync/server';
 import { type DynamicModule, Module } from '@nestjs/common';
@@ -12,7 +12,7 @@ import { UPLOADER, type Uploader } from './uploader.js';
 /** The upload of commands (02-architecture §3.4). The session comes from the global `AuthModule`. */
 @Module({})
 export class SyncModule {
-  static forRoot(oldestBuilds: OldestBuilds): DynamicModule {
+  static forRoot(oldestBuilds: OldestBuilds, commands?: readonly AnyCommand[]): DynamicModule {
     const newId = createIdGenerator({
       now: Date.now,
       randomBytes: (length) => getRandomValues(new Uint8Array(length)),
@@ -28,7 +28,10 @@ export class SyncModule {
           inject: [DATABASE],
           useFactory: (db: Database): Uploader => ({
             upload: (session, request) =>
-              applyUpload({ db, session, now: () => new Date(), newId }, request),
+              applyUpload(
+                { db, session, now: () => new Date(), newId, ...(commands && { commands }) },
+                request,
+              ),
           }),
         },
       ],
