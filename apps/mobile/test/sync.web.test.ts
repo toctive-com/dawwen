@@ -31,6 +31,23 @@ test('[T0.5-07] each user has a database of their own, with the worker that the 
   });
 });
 
+test('[SPIKE-01] the desktop app on tauri://localhost opens no database, because WebKit refuses the worker there', () => {
+  jest.mocked(PowerSyncDatabase).mockClear();
+  Object.defineProperty(globalThis, 'location', {
+    value: { protocol: 'tauri:' },
+    configurable: true,
+  });
+  try {
+    expect(openDatabase(USER)).toBeUndefined();
+    expect(
+      startSync({ userId: USER, tenantId: 't', deviceId: 'd' }, {} as SessionManager),
+    ).toBeUndefined();
+  } finally {
+    Reflect.deleteProperty(globalThis, 'location');
+  }
+  expect(PowerSyncDatabase).not.toHaveBeenCalled();
+});
+
 test('[T0.5-07] the client of a signed-in browser syncs as its user and device, with the build of the web', () => {
   const who = { userId: USER, tenantId: 't', deviceId: 'd' };
   const started = startSync(who, {} as SessionManager);

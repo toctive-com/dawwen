@@ -10,10 +10,18 @@ import { type CommonPowerSyncDatabase, PowerSyncDatabase } from '@powersync/web'
 const WORKER = '/@powersync/worker.js';
 
 /**
+ * The desktop app on macOS and Linux serves its pages from `tauri://localhost`, where WebKit refuses PowerSync's worker
+ * as a cross-origin module (SPIKE-01, docs/spikes/SPIKE-01.md). Until the shell serves them from an origin that allows
+ * workers, the app there keeps its own theme and language. Windows uses `http://tauri.localhost` and syncs.
+ */
+const canRunWorkers = () => globalThis.location?.protocol !== 'tauri:';
+
+/**
  * One file per user, so that another account on the same browser never sees these rows. IndexedDB until T0.5-13 moves
  * it to OPFS; signing out keeps it (F0.4: a session that ends never deletes local data).
  */
 export function openDatabase(userId: string): CommonPowerSyncDatabase | undefined {
+  if (!canRunWorkers()) return undefined;
   return new PowerSyncDatabase({
     schema: APP_SCHEMA,
     database: { dbFilename: `dawwen-${userId}.db`, worker: WORKER },
