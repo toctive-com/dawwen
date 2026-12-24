@@ -17,8 +17,13 @@ const ENGINES = {
 export default defineConfig<Options>({
   testDir: '.',
   outputDir: '../build/e2e',
+  // The JSON results tell nightly.yml which tests passed only on the retry (tools/scripts/quarantine.ts).
   reporter: isCI
-    ? [['github'], ['html', { open: 'never', outputFolder: '../build/e2e-report' }]]
+    ? [
+        ['github'],
+        ['html', { open: 'never', outputFolder: '../build/e2e-report' }],
+        ['json', { outputFile: '../build/e2e-results.json' }],
+      ]
     : 'line',
   forbidOnly: isCI,
   globalSetup: './global-setup.ts',
