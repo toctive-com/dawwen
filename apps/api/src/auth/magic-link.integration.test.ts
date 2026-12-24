@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { SessionTokens } from './sessions.js';
@@ -14,7 +14,7 @@ let addresses = 0;
 beforeAll(async () => {
   stack = await startAuthStack();
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const device = { platform: 'web', form_factor: 'web', locale: 'en' } as const;
 

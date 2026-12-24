@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The Repo of the server keeps the same contract as the one of the devices (ADR-02).
 import { COMMAND_CONTRACT, type ContractBench, REPO_CONTRACT } from '@dawwen/core/contract';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { setTimeout } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -52,6 +52,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.close();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 test.each([...REPO_CONTRACT, ...COMMAND_CONTRACT])('$name', ({ run }) => run(bench));

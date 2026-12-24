@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { CONTAINER_STOP_MS } from '../containers.js';
 import { startPostgres, type TestPostgres } from './index.js';
 
 let postgres: TestPostgres;
 beforeAll(async () => {
   postgres = await startPostgres();
 }, 120_000);
-afterAll(() => postgres.stop());
+afterAll(() => postgres.stop(), CONTAINER_STOP_MS);
 
 async function query(connectionString: string, sql: string): Promise<unknown[]> {
   const client = new pg.Client({ connectionString });

@@ -15,7 +15,7 @@ import {
 } from '@dawwen/core';
 import { type OldClientSet, oldClientSetSchema } from '@dawwen/core/old-clients';
 import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -55,7 +55,7 @@ afterAll(async () => {
   await db?.close();
   await owner?.end();
   await postgres?.stop();
-});
+}, CONTAINER_STOP_MS);
 
 /** A new tenant with its owner, the owner's default settings and one phone: what a fresh install syncs from. */
 async function newDevice(): Promise<DeviceSession> {

@@ -4,7 +4,7 @@
 // below, each with the task that builds it.
 import { stepUpOf, updateSecurity } from '@dawwen/core';
 import { schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { and, eq, isNull } from 'drizzle-orm';
 import { decodeJwt } from 'jose';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -29,7 +29,7 @@ let addresses = 0;
 beforeAll(async () => {
   stack = await startAuthStack({ pushes });
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const newIp = () => `203.0.113.${(addresses = (addresses % 250) + 1)}`;
 

@@ -2,7 +2,7 @@
 // POST /v1/sync/upload against a real Postgres, with devices that signed in. The cases of the executor are in
 // packages/sync; these check the route.
 import { schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
@@ -39,7 +39,7 @@ beforeAll(async () => {
   phone = await signIn(A);
   stranger = await signIn(B);
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const command = (n: number, name: string, args: unknown) => ({
   id: testId(100 + n),

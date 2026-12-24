@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Step-up and the new-device tripwire (02-architecture §4.2, F0.4 AC 13, T0.4-17) on real Postgres as `dawwen_auth`.
 import { schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { Controller, HttpCode, Post } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -37,7 +37,7 @@ let addresses = 0;
 beforeAll(async () => {
   stack = await startAuthStack({ pushes }, { testControllers: [CoveredController] });
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 type Platform = 'web' | 'macos' | 'ios' | 'android';
 const formOf = { web: 'web', macos: 'desktop', ios: 'phone', android: 'phone' } as const;

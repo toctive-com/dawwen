@@ -62,10 +62,12 @@ beforeAll(() => {
   compose('up', '--detach', '--wait', 'egress-proxy');
 }, 300_000);
 
+// Removing the stack's containers and volumes can take longer than vitest's default 10 s on a busy CI runner; the reason
+// and the value are CONTAINER_STOP_MS of @dawwen/testing, which this root package does not depend on.
 afterAll(() => {
   compose('down', '--volumes');
   rmSync(scratch, { recursive: true, force: true });
-});
+}, 60_000);
 
 describe('a container on the internal network', { timeout: 60_000 }, () => {
   test('cannot reach the internet directly', () => {

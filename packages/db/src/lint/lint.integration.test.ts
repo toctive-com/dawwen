@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -18,7 +19,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 test('the migrated schema passes', async () => {
   expect(await lintDatabase(ownerUrl)).toEqual([]);

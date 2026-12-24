@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -17,7 +18,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await owner.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 test('hears a message, also after the connection was lost, and not after it stopped', async () => {
   const onNotify = vi.fn();

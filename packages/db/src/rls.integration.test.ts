@@ -5,6 +5,7 @@
 // it a few values in `OVERRIDES`.
 import { createHash } from 'node:crypto';
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
@@ -156,7 +157,7 @@ afterAll(async () => {
   await Promise.all(roles.map(({ db }) => db.close()));
   await owner.end();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 /** Every table of the schema `public`, as the database has it. */
 async function readShapes(client: pg.Client): Promise<Shape[]> {

@@ -3,7 +3,7 @@
 // the app, found from Nest's metadata, is attacked by tenant B with tenant A's ids; nothing of A may leak or change.
 // A route without an entry in `testing/routes.ts` fails the first test. How to extend: docs/auth.md.
 import { type Database, schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import {
   Controller,
   Get,
@@ -201,7 +201,7 @@ beforeAll(async () => {
   probeToken = /(dwp_[\w-]{43})/.exec(printed.join('\n'))?.[1] ?? '';
   expect(probeToken).not.toBe('');
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 const send = (route: Route, request: AttackRequest, authorization?: string) =>
   stack.app.inject({

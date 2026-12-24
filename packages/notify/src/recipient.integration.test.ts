@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.close();
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 const load = (to: { userId: string; deviceId?: string }) =>
   db.withTenant({ tenantId }, (tx) => loadRecipient(tx, to));

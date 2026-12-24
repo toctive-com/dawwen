@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { testId } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -73,7 +73,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([ops.close(), app.close(), owner.end()]);
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 const flags = async (table: string) =>
   (

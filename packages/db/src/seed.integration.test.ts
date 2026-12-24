@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestDatabase, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -20,7 +21,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await postgres.stop();
-});
+}, CONTAINER_STOP_MS);
 
 /** Runs `work` as `dawwen_owner`, which sees every tenant. */
 async function asOwner<T>(work: (db: NodePgDatabase) => Promise<T>): Promise<T> {

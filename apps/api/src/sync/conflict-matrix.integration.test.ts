@@ -13,6 +13,7 @@ import {
   type Touches,
 } from '@dawwen/core';
 import { type Database, runCommand, schema } from '@dawwen/db';
+import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
@@ -62,7 +63,7 @@ beforeAll(async () => {
   laptop = new Device(stack.app, ownerA, await signIn(A, 'web'), 'web-17');
   stranger = new Device(stack.app, ownerB, await signIn(B, 'ios'), 'ios-42');
 }, 180_000);
-afterAll(() => stack.close());
+afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await stack.owner.execute(sql`TRUNCATE sync_commands, action_log, action_groups, workspaces`);
