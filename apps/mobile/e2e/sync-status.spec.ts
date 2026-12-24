@@ -41,7 +41,7 @@ test(`[T0.5-10] the indicator follows the connection, and its details sync now`,
   } finally {
     await connection.reconnect();
   }
-  // "Sync now" connects at once, without waiting for PowerSync's next attempt.
+  // Back with "Sync now". PowerSync would also connect by itself; that the button connects at once is a unit test.
   await indicator(page).click();
   await page.getByRole('button', { name: words.syncNow }).click();
   await expect(indicator(page)).toHaveAccessibleName(words.synced, { timeout: 30_000 });

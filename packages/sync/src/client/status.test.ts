@@ -34,6 +34,7 @@ describe('syncIndicator', () => {
     ['offline with commands waiting', { connected: false, pending: 3 }, 'offline'],
     ['the stream works but the uploads fail', { uploadFailed: true, pending: 1 }, 'error'],
     ['the server refuses this build', { updateRequired: true }, 'error'],
+    ['[F0.5-AC12] a command waits for an update, nothing else waits', { kept: 1 }, 'error'],
     ['the server refuses this build, offline', { connected: false, updateRequired: true }, 'error'],
   ])('%s: %s', (_, change, expected) => {
     expect(syncIndicator(state(change))).toBe(expected);

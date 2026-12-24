@@ -115,7 +115,7 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   blocks the screen below.
   - An indicator at the top end: `synced` (✓), `syncing` (connecting, transferring, or commands in the queue),
     `offline` with the number of waiting changes (no stream to PowerSync, whatever the reason), or `error` (the server
-    refuses this build, or the stream works but uploads fail).
+    refuses this build, commands wait for an update, or the stream works but uploads fail).
   - Tapping it opens a sheet: the state, the last complete sync in Cairo time, the commands waiting for their upload,
     the row "N تعديلات مستنية تحديث" / "N changes waiting for an update" when `waitingForUpdate()` is above 0, and
     "Sync now". Pending recordings join the sheet with F1.2 (`local_uploads`); until then the row is not shown.

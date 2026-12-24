@@ -41,14 +41,22 @@ export const IDLE_SYNC_STATE: SyncState = Object.freeze({
   downloadFailed: false,
 });
 
+/**
+ * Commands that only an update of the app can send: the kept ones, and, while the server refuses this build, everything in
+ * the queue ("N تعديلات مستنية تحديث", §3.4 rule 15).
+ */
+export const waitingForUpdate = (state: SyncState): number =>
+  state.kept + (state.updateRequired ? state.pending : 0);
+
 export type SyncIndicator = 'synced' | 'syncing' | 'offline' | 'error';
 
 /**
- * The one word of the indicator. `error` is what waiting does not fix by itself: the server refuses this build, or the
- * stream works but the uploads fail. A device that cannot reach PowerSync is `offline`, whatever the reason.
+ * The one word of the indicator. `error` is what waiting does not fix by itself: the server refuses this build, commands
+ * wait for an update, or the stream works but the uploads fail. A device that cannot reach PowerSync is `offline`, whatever the reason.
  */
 export function syncIndicator(state: SyncState): SyncIndicator {
-  if (state.updateRequired) return 'error';
+  // Edits that only an update can send are not on the server: never "synced" while they wait (§3.4 rule 15).
+  if (state.updateRequired || waitingForUpdate(state) > 0) return 'error';
   if (!state.connected) {
     // The first attempt after the start, before anything failed.
     return state.connecting && !state.downloadFailed ? 'syncing' : 'offline';
@@ -57,13 +65,6 @@ export function syncIndicator(state: SyncState): SyncIndicator {
   const isBusy = state.uploading || state.downloading || state.pending > 0 || !state.hasSynced;
   return isBusy ? 'syncing' : 'synced';
 }
-
-/**
- * Commands that only an update of the app can send: the kept ones, and, while the server refuses this build, everything in
- * the queue ("N تعديلات مستنية تحديث", §3.4 rule 15).
- */
-export const waitingForUpdate = (state: SyncState): number =>
-  state.kept + (state.updateRequired ? state.pending : 0);
 
 /**
  * Whether the device raises `sync_rejected` (§3.4 rules 4 and 15) between two states: when the server kept a command
