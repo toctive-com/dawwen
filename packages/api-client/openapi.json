@@ -366,6 +366,49 @@
         ]
       }
     },
+    "/v1/sync/token": {
+      "get": {
+        "description": "Valid 10 minutes, only for PowerSync (`aud=powersync`): every API route refuses it. Ask again before it expires.",
+        "operationId": "getSyncToken",
+        "parameters": [
+          {
+            "name": "X-Dawwen-Build",
+            "in": "header",
+            "description": "The build that asks, such as `ios-42`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncToken_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A token for the PowerSync stream (02-architecture §3.3, §4.2)",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
     "/v1/sync/upload": {
       "post": {
         "description": "One outcome per command, in order. A refused command is an outcome, not an error. Sending the same batch again is safe.",
@@ -416,6 +459,42 @@
         "summary": "Run the commands that a device made offline (02-architecture §3.4)",
         "tags": [
           "sync"
+        ]
+      }
+    },
+    "/v1/devices/current": {
+      "patch": {
+        "description": "The language that the server uses for what it sends to this device. The app also writes `user_settings.locale`, which the other devices follow.",
+        "operationId": "updateCurrentDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change what the server keeps about the signed-in device",
+        "tags": [
+          "devices"
         ]
       }
     }
@@ -757,6 +836,26 @@
         ],
         "additionalProperties": false
       },
+      "SyncToken_Output": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "A JWT for PowerSync alone (`aud=powersync`)"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "When PowerSync stops accepting it"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "additionalProperties": false
+      },
       "Upload": {
         "type": "object",
         "properties": {
@@ -785,7 +884,7 @@
                 "v": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 9007199254740991
+                  "maximum": 2147483647
                 },
                 "args": {},
                 "client_seq": {
@@ -960,6 +1059,23 @@
         },
         "required": [
           "outcomes"
+        ],
+        "additionalProperties": false
+      },
+      "DeviceChange": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "description": "The language of the app on this device"
+          }
+        },
+        "required": [
+          "locale"
         ],
         "additionalProperties": false
       },

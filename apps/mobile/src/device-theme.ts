@@ -17,7 +17,7 @@ export function useMoreContrast(): boolean {
   return useSyncExternalStore(subscribe, () => window.matchMedia(MORE_CONTRAST).matches);
 }
 
-/** The choice on this device, until the setting of the user is synced (T0.5-07). */
+/** The last choice on this device, for the first paint; signed in on the web, `user_settings.theme` replaces it. */
 export function readThemeChoice(): ThemeChoice {
   try {
     return themeSchema.catch('system').parse(localStorage.getItem(KEY));

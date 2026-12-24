@@ -14,6 +14,7 @@ nothing that depends on it is fixed in the repository.
 | `infra/compose/compose.e2e.yml` | The stack of the browser tests (`pnpm e2e:compose`): every service, built from the checkout, with `AI_FAKE=1`, behind an HTTPS `edge` on `localhost:8090` (API) and `localhost:8091` (web) ([dev-setup](dev-setup.md#end-to-end-tests)) |
 | `infra/compose/.env.example` | Every variable of the stack, with the values of local development. Generated |
 | `infra/coolify/dawwen-prod.json`, `dawwen-staging.json` | The two Coolify resources: files, domains, variables that are not secret |
+| `infra/coolify/env.schema` | Every variable Coolify sets, by service, by name only, marked secret, generated or plain. Generated |
 | `infra/postgres/image/` | The Postgres image: settings, roles, pgBackRest ([below](#postgres)) |
 | `infra/postgres/dev-init.sql` | The public passwords of the roles, for development and tests |
 | `infra/powersync/service.yaml` | Settings of PowerSync; its streams are `sync.yaml` |
@@ -122,8 +123,7 @@ generates from `packages/db/src/registry.ts` (02 §3.3, [sync.md](sync.md)). Bot
 
 Only `/sync/stream`, `/sync/checkpoint-request` and `/write-checkpoint2.json` belong on `sync.`; the admin API
 (`/api/*`, token `POWERSYNC_ADMIN_TOKEN`) and the probes (`/probes/*`) share the port and are closed at the proxy
-(T0.6-03). The token comes from `GET /v1/sync/token` of the API, which does not exist yet (T0.5-06, T0.5-07); until then
-nothing on a device can open a stream.
+(T0.6-03). Devices get their token from `GET /v1/sync/token` of the API ([api.md](api.md#sync-token)).
 
 **`compact`.** PowerSync keeps the old text of a changed or deleted row in its storage until `compact` runs (SPIKE-02,
 02 §9.4.1). `powersync-compact` runs it every night at 04:30 Africa/Cairo, after `sync.window_sweep` (03:30) and the
@@ -144,8 +144,9 @@ labels, `compact` with the memory of staging, and the time the scheduler counts 
 
 ## Variables
 
-`tools/scripts/compose-env.ts` describes every variable; `pnpm env:example` writes `infra/compose/.env.example` from it,
-and a test fails when the Compose files use another one. There are three kinds:
+`tools/scripts/compose-env.ts` describes every variable; `pnpm env:example` writes `infra/compose/.env.example` and
+`infra/coolify/env.schema` (the names per service) from it, and a test fails when the Compose files use another one.
+How secrets are made, set in Coolify, rotated and escrowed: [docs/ops/secrets.md](ops/secrets.md). There are three kinds:
 
 - **Secrets** (passwords and tokens): set once per environment in Coolify, marked as secret, and kept in the owner's password
   manager. They never go into the repository, a resource definition or a log.

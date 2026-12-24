@@ -20,16 +20,46 @@ export interface Mail {
 const docker = (...args: string[]) =>
   run('docker', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
-/** A new API process: no request counted against the limits of one address (20 mails an hour, 10 tries a minute). */
-export async function restartApi(): Promise<void> {
-  await docker('restart', API_CONTAINER);
-  // The health check of the image, so this needs no certificate of `edge`.
+/** The container of `powersync` in the project `dawwen-e2e`. */
+const POWERSYNC_CONTAINER = 'dawwen-e2e-powersync-1';
+
+/** Waits for the health check of the image, so this needs no certificate of `edge`. */
+async function healthy(container: string): Promise<void> {
   for (let attempt = 0; attempt < 240; attempt += 1) {
-    const { stdout } = await docker('inspect', '--format={{.State.Health.Status}}', API_CONTAINER);
+    const { stdout } = await docker('inspect', '--format={{.State.Health.Status}}', container);
     if (stdout.trim() === 'healthy') return;
     await setTimeout(250);
   }
-  throw new Error(`${API_CONTAINER} is not healthy after a restart`);
+  throw new Error(`${container} is not healthy after a restart`);
+}
+
+/** A new API process: no request counted against the limits of one address (20 mails an hour, 10 tries a minute). */
+export async function restartApi(): Promise<void> {
+  await docker('restart', API_CONTAINER);
+  await healthy(API_CONTAINER);
+}
+
+/**
+ * A new PowerSync process, which reads the keys of the API again. `restartApi` gives the API new keys (development makes
+ * them at start), and PowerSync asks for unknown ones only now and then.
+ */
+export async function restartPowerSync(): Promise<void> {
+  await docker('restart', POWERSYNC_CONTAINER);
+  await healthy(POWERSYNC_CONTAINER);
+}
+
+/**
+ * Devices lose PowerSync until `reconnect` is called: their streams break and every new one fails. The browser's
+ * `setOffline` cannot do this, because it leaves the open stream of a worker alone.
+ */
+export async function losePowerSync(): Promise<{ reconnect: () => Promise<void> }> {
+  await docker('stop', POWERSYNC_CONTAINER);
+  return {
+    reconnect: async () => {
+      await docker('start', POWERSYNC_CONTAINER);
+      await healthy(POWERSYNC_CONTAINER);
+    },
+  };
 }
 
 /** The owner of a new tenant, through the command the operator runs on the server (`admin:bootstrap`). */
@@ -47,4 +77,32 @@ export async function mailsTo(to: string): Promise<Mail[]> {
   return [...stdout.matchAll(MAIL)]
     .map(([, address = '', subject = '', text = '']) => ({ to: address, subject, text }))
     .filter((mail) => mail.to === to);
+}
+
+/** The container of `postgres` in the project `dawwen-e2e`. */
+const POSTGRES_CONTAINER = 'dawwen-e2e-postgres-1';
+
+/**
+ * Changes the settings of the owner of `email` like another device would, straight in Postgres, from where PowerSync
+ * streams them to every signed-in device. Only values that this file checks reach the SQL.
+ */
+export async function changeSettings(
+  email: string,
+  { theme, locale }: { theme: 'light' | 'dark' | 'system'; locale: 'ar' | 'en' },
+): Promise<void> {
+  if (!/^[\w.+-]+@example\.com$/.test(email)) throw new Error('Not an address of the tests');
+  const sql =
+    `UPDATE user_settings SET theme = '${theme}', locale = '${locale}', updated_at = now() ` +
+    `WHERE user_id = (SELECT id FROM users WHERE email = '${email}')`;
+  const { stdout } = await docker(
+    'exec',
+    POSTGRES_CONTAINER,
+    'psql',
+    '--username=postgres',
+    '--dbname=dawwen',
+    '--no-align',
+    '--tuples-only',
+    `--command=${sql}`,
+  );
+  if (stdout.trim() !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${stdout}`);
 }

@@ -43,6 +43,8 @@ export function dawwen({ rootDir }) {
       ignores: [
         // Output folders at a package root only: a source folder may be called "build".
         '*/*/{dist,build,coverage,.expo,.turbo,src-tauri}/**',
+        // PowerSync's built worker, copied in by the build of the web app.
+        'apps/mobile/public/@powersync/**',
         '**/*.gen.ts',
         '**/expo-env.d.ts',
         'docs/**',

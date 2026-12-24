@@ -34,6 +34,7 @@ env:
   EXPO_NO_TELEMETRY: '1'
   # Used by the variant preview. The server does not exist yet (T0.6-09).
   EXPO_PUBLIC_API_URL: https://api.staging.dawwen.medisync-solutions.com
+  EXPO_PUBLIC_POWERSYNC_URL: https://sync.staging.dawwen.medisync-solutions.com
 
 # The jobs run the code of all dependencies, so they have no rights and no secrets.
 jobs:

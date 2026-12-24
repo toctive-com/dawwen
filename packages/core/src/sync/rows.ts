@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The rows that commands write on a device, as the device's Repo checks them (02-architecture §3.4.2). Postgres checks the
+// same with its types and constraints; SQLite on a device has neither, so these schemas are the only check there. A new
+// table that devices write gets its schema here with its migration, and `@dawwen/sync` tests that the columns agree with
+// the generated client tables.
+import { z } from 'zod';
+import {
+  addressGenderSchema,
+  localeSchema,
+  numeralsSchema,
+  themeSchema,
+  workspaceColorSchema,
+  workspaceIconSchema,
+  workspaceKindSchema,
+} from '../enums.js';
+import { SETTINGS_GROUPS } from '../settings/groups.js';
+
+/** As every platform stores a moment: UTC with milliseconds (§3.4.2). */
+const instant = z.iso.datetime({ precision: 3 });
+const stamps = { id: z.uuid(), tenant_id: z.uuid(), created_at: instant, updated_at: instant };
+const settingsGroups = Object.fromEntries(
+  Object.keys(SETTINGS_GROUPS).map((group) => [group, z.json().default({ v: 1 })]),
+);
+
+/** Every column of each table, with the defaults of the database. */
+export const DEVICE_ROWS = {
+  workspaces: z.strictObject({
+    ...stamps,
+    name: z.string(),
+    name_alt: z.string().nullable().default(null),
+    kind: workspaceKindSchema,
+    color: workspaceColorSchema.nullable().default(null),
+    icon: workspaceIconSchema.nullable().default(null),
+    timezone: z.string().nullable().default(null),
+    capacity_share_pct: z.int().min(0).max(100).nullable().default(null),
+    vocabulary: z.array(z.string()).default([]),
+    pulse_enabled: z.boolean().default(true),
+    work_days: z.array(z.int().min(0).max(6)).min(1).nullable().default(null),
+    work_hours: z.array(z.json()).nullable().default(null),
+    weekend_active: z.boolean().default(false),
+    sort_key: z.string(),
+    archived_at: instant.nullable().default(null),
+    created_by: z.strictObject({ kind: z.literal('user'), user_id: z.uuid() }),
+    deleted_at: instant.nullable().default(null),
+  }),
+  user_settings: z.strictObject({
+    ...stamps,
+    user_id: z.uuid(),
+    locale: localeSchema,
+    timezone: z.string(),
+    numerals: numeralsSchema.default('latn'),
+    theme: themeSchema.default('system'),
+    address_gender: addressGenderSchema.nullable().default(null),
+    location_lat: z.number().nullable().default(null),
+    location_lng: z.number().nullable().default(null),
+    location_city: z.string().nullable().default(null),
+    religious_features_enabled: z.boolean().nullable().default(null),
+    ...settingsGroups,
+  }),
+} as const;
+
+export type DeviceTable = keyof typeof DEVICE_ROWS;
+
+/**
+ * Natural keys that a device checks before an insert (§3.4 rule 11), like the unique indexes of Postgres: the column, compared
+ * without case, among the rows whose `live` column is null. The server decides the race between two devices.
+ */
+export const DEVICE_NATURAL_KEYS: Readonly<
+  Partial<Record<DeviceTable, { column: string; live: string }>>
+> = {
+  // `workspaces_tenant_id_name_key`
+  workspaces: { column: 'name', live: 'deleted_at' },
+};
+
+/** Whether a table holds who made a row, which the Repo fills from the session. */
+export const AUTHORED_TABLES: readonly DeviceTable[] = ['workspaces'];

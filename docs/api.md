@@ -171,8 +171,8 @@ CI's smoke test, the rollback drill and the latency probe call the API as a synt
 Store it only as a secret of the GitHub environment and in Coolify. The database keeps its SHA-256 on a `devices` row with
 `scope='probe'`, which it refuses in a tenant that is not synthetic.
 
-- Send it as `Authorization: Bearer dwp_…`. It works only on routes marked `@AllowProbe()`: health now, and sync-token
-  issuance, capture create, upload and status, and the agent turn when they exist. Any other route answers
+- Send it as `Authorization: Bearer dwp_…`. It works only on routes marked `@AllowProbe()`: health and
+  `GET /v1/sync/token` now, and capture create, upload and status, and the agent turn when they exist. Any other route answers
   `403 E_FORBIDDEN`.
 - It lives 90 days. After a rotation the old one works 24 more hours, then `401 E_UNAUTHENTICATED`.
 - Every refusal writes `device.probe_credential_rejected` with the reason and the route. Issue and rotation write their
@@ -224,6 +224,36 @@ Paths, bodies and answers are typed. `answerOf()` returns the data or throws a `
 `status`; behind the sign-in page of a public network there is one. A request that the app stops with its signal throws an
 error with the name `AbortError`. A route without an answer returns status 204.
 
+## Device language
+
+`PATCH /v1/devices/current` with `{ "locale": "ar" | "en" }` sets `devices.locale` of the signed-in device and answers
+`204`. The server writes mails and pushes to that device in this language; it overrides `user_settings.locale`, the
+default that every device of the user follows ([E0](plan/features/E0-foundations.md) T0.3-04). The app calls it when the
+user changes the language, next to the synced `settings.update`.
+
+- It needs an access token. The device is the one of the token; the body names no id, so a device can change no other.
+- It runs the command `devices.setLocale` (`packages/core/src/settings/device-locale.ts`, not for uploads) and writes its
+  history like every change. The same language again changes nothing.
+- An unknown language or any other field is `400`.
+
+## Sync token
+
+`GET /v1/sync/token` gives a device the token that opens its PowerSync stream ([02-architecture](plan/02-architecture.md)
+§3.3, §4.2). The device sends it to PowerSync as `Authorization: Token …`, never to the API.
+
+```json
+{ "token": "eyJhbGciOiJSUzI1NiIs…", "expires_at": "2026-12-24T09:10:00.000Z" }
+```
+
+- It needs an access token and the header `X-Dawwen-Build`, like the upload, checked in the same order: no live session
+  is `401` (a revoked device gets no stream), then a build below `MIN_CLIENT_BUILD_*` is `426 E_CLIENT_TOO_OLD`. The
+  probe credential works here, for the smoke test after a deploy.
+- The token is an RS256 JWT of the same keys as the access token, served by the same JWKS, with `aud=powersync`, `sub`
+  (the user), `tenant_id`, `device_id`, `iat` and `exp` (10 minutes) and nothing else. Every API route refuses it, and
+  PowerSync refuses access tokens (`aud=api`).
+- The answer has `Cache-Control: no-store`. The app asks again shortly before `expires_at`; PowerSync closes the stream
+  when its token expires.
+
 ## Sync upload
 
 `POST /v1/sync/upload` takes the commands that a device ran offline and runs them again on the server
@@ -253,7 +283,10 @@ schemas are `uploadRequestSchema` and `uploadResponseSchema` in `packages/core`.
   `401 E_SESSION_REVOKED` like on every other route. Then a build below `MIN_CLIENT_BUILD_*` gets `426 E_CLIENT_TOO_OLD`
   before any command runs. The probe credential is refused here (`403`).
 - At most 50 commands, in `client_seq` order. The tenant, the user and the device come from the token
-  (`@CurrentDevice()`); `device_id` in the body is not used.
+  (`@CurrentDevice()`); `device_id` in the body is not used. Moments (`sent_at`, `issued_at`) must fall in the years
+  0001 to 9999 in UTC; anything else is a `400` for the whole request.
+- `args` may nest objects and arrays at most 32 levels deep (`MAX_ARGS_DEPTH` of `packages/core`). A deeper command is
+  `rejected` with `E_INVALID_ARGS`, alone: the other commands of the batch still run.
 - The answer is `200` with one outcome per command, in order, also when commands are refused:
   `{ id, status, error_code, root_command_id, root_error_code, id_remap }`. `status` is `applied`, `reconciled` (the server
   kept its own row and `id_remap` names it) or `rejected` with an error code. `E_DEPENDENCY_REJECTED` names the first
