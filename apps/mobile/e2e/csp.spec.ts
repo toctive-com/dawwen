@@ -67,15 +67,23 @@ test(`[F0.7-AC13] under the policy of csp.json the database opens and a change m
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
 
+// What each engine lets the guard see of a violation inside a worker (checked on Playwright's builds):
+// - Chromium and Firefox send a report from dedicated and shared workers alike.
+// - WebKit sends none from workers. A dedicated worker's refusal reaches the page's console, which the guard reads; a
+//   shared worker's reaches neither, so in WebKit a violation inside PowerSync's shared worker shows only as a sync that
+//   never completes (the test above). docs/dev-setup.md and the note of T0.7-28 say so.
 test(`[F0.7-AC13] a violation inside a worker, which no page hears, still fails the check`, async ({
   page,
   cspGuard,
+  browserName,
 }) => {
   // Other hosts, not paths: a report may name only the origin of what was refused.
   const dedicated = 'https://worker.example.com';
   const shared = 'https://shared-worker.example.com';
   cspGuard.excuse(dedicated);
   cspGuard.excuse(shared);
+  const logged: string[] = [];
+  page.on('console', (message) => logged.push(message.text()));
   await page.goto('/');
   const heardByPage = await page.evaluate(
     ([dedicated, shared]) => {
@@ -92,12 +100,12 @@ test(`[F0.7-AC13] a violation inside a worker, which no page hears, still fails 
           );
           worker.onmessage = () => done();
         }),
+        new Promise<void>((done) => {
+          const code = `onconnect = ({ ports: [port] }) => fetch('${shared}').catch(() => port.postMessage('refused'))`;
+          const worker = new SharedWorker(url(code));
+          worker.port.onmessage = () => done();
+        }),
       ];
-      if (typeof SharedWorker !== 'undefined') {
-        const code = `onconnect = ({ ports: [port] }) => fetch('${shared}').catch(() => port.postMessage('refused'))`;
-        const worker = new SharedWorker(url(code));
-        tries.push(new Promise<void>((done) => (worker.port.onmessage = () => done())));
-      }
       return Promise.all(tries).then(
         () => new Promise<boolean>((done) => setTimeout(() => done(heard), 500)),
       );
@@ -105,10 +113,19 @@ test(`[F0.7-AC13] a violation inside a worker, which no page hears, still fails 
     [dedicated, shared],
   );
   expect(heardByPage).toBe(false);
-  const hasShared = await page.evaluate(() => typeof SharedWorker !== 'undefined');
+
   const reported = async () =>
     (await readCspReports()).map(({ blocked }) => blocked.replace(/\/$/, ''));
-  await expect
-    .poll(reported, { timeout: 10_000 })
-    .toEqual(expect.arrayContaining(hasShared ? [dedicated, shared] : [dedicated]));
+  if (browserName === 'webkit') {
+    await expect.poll(() => logged.some((text) => text.includes(dedicated))).toBe(true);
+    // Nothing of the shared worker reaches the guard: if this starts to fail, WebKit reports it now, and the comment
+    // above, the docs and the note of T0.7-28 should say so.
+    await page.waitForTimeout(2_000);
+    expect(await reported()).toEqual([]);
+    expect(logged.filter((text) => text.includes(shared))).toEqual([]);
+  } else {
+    await expect
+      .poll(reported, { timeout: 10_000 })
+      .toEqual(expect.arrayContaining([dedicated, shared]));
+  }
 });
