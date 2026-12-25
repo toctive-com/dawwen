@@ -36,9 +36,9 @@
       "note": "PR #3"
     },
     "T0.1-08": {
-      "status": "doing",
+      "status": "done",
       "updated": "2026-12-25",
-      "note": "PR #7, #8, feat/m0-seed and #119: pnpm dev starts Postgres, PowerSync and Garage (with its layout, the bucket dawwen-dev and a public dev key, pnpm dev:objectstore), the API, the worker and the web app; sample data with three workspaces, which the home screen lists; pnpm dev:smoke checks AC 1 in CI. Left: the smoke has to pass in CI before this is done, and people, projects and items join the seed with their tables (T4.2-01, T4.4-01)"
+      "note": "PR #7, #8, feat/m0-seed and #119: pnpm dev starts Postgres, PowerSync and Garage (with its layout, the bucket dawwen-dev and a public dev key, pnpm dev:objectstore), the API, the worker and the web app; sample data with three workspaces, which the home screen lists; pnpm dev:smoke checks AC 1 in CI and passes there from a clean checkout within 5 min. Later: people, projects and items join the seed with their tables (T4.2-01, T4.4-01)"
     },
     "T0.1-09": {
       "status": "done",
@@ -292,6 +292,11 @@
       "updated": "2026-12-25",
       "note": "Indicator, details sheet (Cairo time, pending ops, sync now), update-required banner, the N تعديلات مستنية تحديث row and the sync_rejected toast, on the web and the desktop app. AC 12 end to end in the browser (sync-status.spec.ts: Chromium and Firefox locally, every engine in web-e2e.yml): an upload answered with 426 moves the change to the kept commands, the row counts it and the toast says so, and the next build (the same bundle served with another build number) sends it to the server. Phones show them once they sync (T0.5-07). Pending uploads join the sheet with F1.2; the sync_rejected push to the OS comes with the server's notifications (T3.7-14)."
     },
+    "T0.5-12": {
+      "status": "doing",
+      "updated": "2026-12-25",
+      "note": "Native half built with T0.5-07 (apps/mobile/src/sync/database.native.ts): PowerSync on op-sqlite built with SQLCipher 4.19, a random raw 256-bit key per user in expo-secure-store (Keychain or Keystore, AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY), the file and its WAL unreadable without it (Android emulator, iOS simulator in CI). A file whose key is lost goes into quarantine and the user is told. Left: navigator.storage.persist() and the Safari eviction warning on the web, and the SQLCipher checks on real phones (SPIKE-01 checklist)."
+    },
     "T0.5-13": {
       "status": "done",
       "updated": "2026-12-24",
@@ -508,11 +513,6 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
-    },
-    "T0.5-12": {
-      "status": "doing",
-      "updated": "2026-12-25",
-      "note": "Native half built with T0.5-07 (apps/mobile/src/sync/database.native.ts): PowerSync on op-sqlite built with SQLCipher 4.19, a random raw 256-bit key per user in expo-secure-store (Keychain or Keystore, AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY), the file and its WAL unreadable without it (Android emulator, iOS simulator in CI). A file whose key is lost goes into quarantine and the user is told. Left: navigator.storage.persist() and the Safari eviction warning on the web, and the SQLCipher checks on real phones (SPIKE-01 checklist)."
     }
   }
 }
