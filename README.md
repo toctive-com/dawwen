@@ -23,6 +23,9 @@ NestJS API (Fastify) · Postgres + Drizzle · local-first sync · OpenRouter for
 
 You need Node 26, pnpm and Docker. [The setup guide](docs/dev-setup.md) has the details.
 
+Running the server: [docs/infra.md](docs/infra.md) and the runbooks in [docs/ops/](docs/ops/README.md). Releases of the
+server, the apps and the desktop installers: [docs/release.md](docs/release.md).
+
 ```sh
 pnpm install
 pnpm dev          # Postgres, API on :8080, web app on :8081, worker

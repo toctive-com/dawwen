@@ -93,6 +93,8 @@ describe.each(RESOURCES)('%s', (name) => {
       ...generatedEnv(),
     });
     expect(rendered.secrets).toEqual(SECRET_VARIABLES);
+    // The public half of the signing key changes only with it (docs/ops/secrets.md).
+    expect(rendered.owner).toEqual(['JWT_SIGNING_KID', 'JWT_PUBLIC_KEYS']);
     expect(Object.keys(rendered.env).filter((key) => SECRET_VARIABLES.includes(key))).toEqual([]);
   });
 });

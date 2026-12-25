@@ -4,6 +4,10 @@ Production and staging each run as one Docker Compose resource on a Coolify serv
 `dawwen-prod` and `dawwen-staging` (02-architecture §8). The server is not chosen yet (open question O-INF-01), so
 nothing that depends on it is fixed in the repository.
 
+The runbooks for running it (deploy and rollback, restore, disk full, certificates, unlocking the encrypted volume,
+upgrading Coolify, the PowerSync slot, a gap in the WAL archive) are in [docs/ops/](ops/README.md); how mobile, web and
+desktop releases go out is in [docs/release.md](release.md).
+
 ## Files
 
 | File | What it is |
@@ -146,6 +150,19 @@ labels, `compact` with the memory of staging, and the time the scheduler counts 
 
 `tools/scripts/compose-env.ts` describes every variable; `pnpm env:example` writes `infra/compose/.env.example` and
 `infra/coolify/env.schema` (the names per service) from it, and a test fails when the Compose files use another one.
+
+`pnpm check:service-env` (part of `pnpm check`, `tools/scripts/service-env.ts`) compares each service with the env
+schema its code parses at start (`apps/<app>/src/env.ts`; `migrate` uses `migrateEnvSchema`, `web` the `env "…"` of
+its templates). For production and staging as Coolify receives them, and for the local stacks of `pnpm dev:compose` and the browser tests, it fails when:
+
+- a variable of the schema is not passed and is not kept at its default on purpose (`keep` in the script, with the
+  reason: `HOST`, `PORT`, `MAIL_FROM` and the paths of the images);
+- the Compose file passes a variable the schema does not read (the proxy variables that Node reads are allowed for
+  `api` and `worker`);
+- the environment, filled with the values of `.env.example` and the resource definition, does not pass the schema. This
+  catches a variable needed only outside development: the signing key, `AUTH_HASH_KEY` and `RESEND_API_KEY` of `api`.
+
+A new service fails the check until it has an entry in `READERS` of the script.
 How secrets are made, set in Coolify, rotated and escrowed: [docs/ops/secrets.md](ops/secrets.md). There are three kinds:
 
 - **Secrets** (passwords and tokens): set once per environment in Coolify, marked as secret, and kept in the owner's password
@@ -154,8 +171,10 @@ How secrets are made, set in Coolify, rotated and escrowed: [docs/ops/secrets.md
   `EGRESS_ALLOWLIST_B64`): the files of `infra/powersync` and `infra/egress` in base64. Coolify has no build step and no
   copy of the repository, and Compose cannot write `configs` into a container with a read-only root, so these files
   arrive this way. `pnpm compose:env` prints them.
-- **Settings**: `ENVIRONMENT`, `DAWWEN_DATA_ROOT` in the resource definitions, `DAWWEN_IMAGE_TAG` from the deploy,
-  the rest optional with a default.
+- **Settings**: `ENVIRONMENT`, `DAWWEN_DATA_ROOT` and `WEB_ORIGIN` (`https://<host>`) in the resource definitions,
+  `DAWWEN_IMAGE_TAG` from the deploy, `JWT_SIGNING_KID` and `JWT_PUBLIC_KEYS` set by the owner in Coolify with the
+  signing key (02 §8.4; public, but they change only with the key), the rest optional with a default.
+  `DAWWEN_SIGNUP_MODE` stays `closed` in production; the API refuses to start otherwise.
 
 ### What depends on the server
 
@@ -256,9 +275,11 @@ prints what the Coolify API receives (SPIKE-15):
   public service without one.
 - `env`: the variables to set with `PATCH /api/v1/services/{uuid}/envs`, the generated ones included.
 - `secrets`: the names that must already be set on the resource. The deploy can compare them with the keys the API lists.
+- `owner`: the required variables that are not secret but that only the owner sets in Coolify (`JWT_SIGNING_KID`,
+  `JWT_PUBLIC_KEYS`), to compare the same way.
 
-The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. Nothing has been deployed with these files
-yet.
+The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. Until the workflow exists, the owner
+sends the same calls by hand: [docs/ops/deploy.md](ops/deploy.md). Nothing has been deployed with these files yet.
 
 To check on the server, because SPIKE-15 did not try them: `configs` with `content` (the settings of Garage), `cpus`
 (staging), that services without a domain get none, and the egress firewall (`dawwen-egress-firewall.sh verify`,
