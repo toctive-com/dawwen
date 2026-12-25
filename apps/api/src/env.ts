@@ -180,6 +180,17 @@ export const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 
+/** The one-shot `migrate` service of the same image (src/migrate.ts): it connects as `dawwen_owner`. */
+export const migrateEnvSchema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).meta({
+    description: 'Postgres connection string of the owner role, which runs the migrations.',
+  }),
+  LOG_LEVEL: z
+    .enum(LOG_LEVELS)
+    .default('info')
+    .meta({ description: 'Least important log lines to write.' }),
+});
+
 /** The relying party of passkeys (D-014): its id, and the origin that may use them. */
 export const passkeyPartyOf = (env: Env): { rpId: string; origin: string } => ({
   rpId: env.WEBAUTHN_RP_ID ?? new URL(env.WEB_ORIGIN).hostname,

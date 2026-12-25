@@ -110,7 +110,12 @@ export interface Rendered {
   env: Record<string, string>;
   /** Variables that must already be set on the resource, as secrets. */
   secrets: string[];
+  /** Required variables that are not secret, but that the owner sets in Coolify: neither the resource nor the deploy does. */
+  owner: string[];
 }
+
+/** Set by the deploy itself (02-architecture §8.5), so never by the owner. */
+const DEPLOY_VARIABLES = ['DAWWEN_IMAGE_TAG'];
 
 export function renderResource(
   name: string,
@@ -145,6 +150,15 @@ export function renderDefinition(
     })),
     env,
     secrets: SECRET_VARIABLES,
+    owner: Object.entries(composeEnvSchema.shape)
+      .filter(
+        ([key, schema]) =>
+          !schema.safeParse(undefined).success &&
+          !Object.hasOwn(env, key) &&
+          !SECRET_VARIABLES.includes(key) &&
+          !DEPLOY_VARIABLES.includes(key),
+      )
+      .map(([key]) => key),
   };
 }
 

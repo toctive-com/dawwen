@@ -11,7 +11,8 @@
   },
   "env": {
     "ENVIRONMENT": "staging",
-    "DAWWEN_DATA_ROOT": "${DAWWEN_DATA_ROOT}"
+    "DAWWEN_DATA_ROOT": "${DAWWEN_DATA_ROOT}",
+    "WEB_ORIGIN": "https://${DAWWEN_HOST}"
   },
   "defaults": {
     "DAWWEN_HOST": "staging.dawwen.medisync-solutions.com",

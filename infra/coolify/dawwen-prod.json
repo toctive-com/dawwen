@@ -11,7 +11,8 @@
   },
   "env": {
     "ENVIRONMENT": "production",
-    "DAWWEN_DATA_ROOT": "${DAWWEN_DATA_ROOT}"
+    "DAWWEN_DATA_ROOT": "${DAWWEN_DATA_ROOT}",
+    "WEB_ORIGIN": "https://${DAWWEN_HOST}"
   },
   "defaults": {
     "DAWWEN_HOST": "dawwen.toctive.com",

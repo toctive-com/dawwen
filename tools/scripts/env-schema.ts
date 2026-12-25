@@ -14,7 +14,8 @@ const HEADER = `# Generated from infra/compose/docker-compose.yml and tools/scri
 # Every variable that Coolify sets on the resource of an environment, by service. Names only: the values are in Coolify
 # and in the owner's password manager (02-architecture §8.4, docs/ops/secrets.md). Never write a value here.
 #
-#   plain      not secret: infra/coolify/<resource>.json, the deploy or Compose's default sets it
+#   plain      not secret: infra/coolify/<resource>.json, the deploy or Compose's default sets it, or the owner
+#              in Coolify where a runbook says so (the public JWT keys and their kid)
 #   secret     set in Coolify as a locked secret; generated and rotated as docs/ops/secrets.md says
 #   generated  written by \`pnpm compose:env\` from files of the repository
 #   required   the service does not start without it
