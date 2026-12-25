@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { openDevice, type TestDevice } from './test/device.js';
 import { SyncClient } from './client.js';
-import { createAuthenticator, createUploader, type SyncApi } from './connector.js';
+import { createAuthenticator, createUploader, settleOutcomes, type SyncApi } from './connector.js';
 import { decodeRow } from './codec.js';
 import { createDeviceRepo } from './repo.js';
 import { resolveId } from './remap.js';
@@ -472,7 +472,6 @@ describe('the upload', () => {
       root_error_code: null,
       id_remap: null,
     };
-    const { settleOutcomes } = await import('./connector.js');
     const command = (await device.db.getNextCrudTransaction())?.crud.find(
       ({ table }) => table === 'client_commands',
     );
@@ -530,6 +529,45 @@ describe('id remap (§3.4 rule 11)', () => {
       ['c:1'],
     );
     expect(log).toEqual([{ entity_id: server }]);
+  });
+
+  test('a command of the same batch that the device keeps names the server id, whatever the order of the outcomes', async () => {
+    const local = newId();
+    const server = newId();
+    const envelope = (name: string, args: Record<string, string>, client_seq: number) => ({
+      id: newId(),
+      name,
+      v: 1,
+      args,
+      client_seq,
+      issued_at: new Date().toISOString(),
+      device_id: deviceId,
+      build_id: 'web-3',
+    });
+    const create = envelope('workspaces.create', { id: local, name: 'مورّدين' }, 1);
+    const pin = envelope('workspaces.pin', { id: local }, 2);
+    const outcome = { error_code: null, root_command_id: null, root_error_code: null };
+    await device.db.writeTransaction((tx) =>
+      settleOutcomes(
+        tx,
+        [create, pin],
+        [
+          { ...outcome, id: create.id, status: 'reconciled', id_remap: { [local]: server } },
+          {
+            ...outcome,
+            id: pin.id,
+            status: 'rejected',
+            error_code: 'E_UNKNOWN_COMMAND',
+            id_remap: null,
+          },
+        ],
+        { buildId: 'web-3', now: new Date() },
+      ),
+    );
+    const kept = await device.db.getAll<{ args: string }>(
+      'SELECT args FROM local_rejected_commands',
+    );
+    expect(kept.map(({ args }) => JSON.parse(args) as unknown)).toEqual([{ id: server }]);
   });
 });
 

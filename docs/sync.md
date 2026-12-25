@@ -99,7 +99,7 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
 - **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
   the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
   row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app
-  can fix are kept (rule 15).
+  can fix are kept (rule 15). Remaps run after the refusals of the batch, so a kept command names the server's id.
 - **A refused build** (`426 E_CLIENT_TOO_OLD` on the upload, F0.5 AC 12). The server ran none of the batch, so the
   uploader moves every command of it to `local_rejected_commands` (`E_CLIENT_TOO_OLD`, the build that sent it) and
   deletes it from `ps_crud` in the same local transaction: no command is ever both queued and kept, and none is in
