@@ -274,9 +274,9 @@
       "note": "PR #87 and the T0.5-07 PR: server executor and POST /v1/sync/upload (sync_commands, savepoints, replay, remap, cascade, min-build gate), GET /v1/sync/token with the same session and min-build gate, and the device side of id remap and rollback are done. Missing: item_field_locks (needs items, M1) and the sync_rejected notification (needs notifications, T3.7-14)."
     },
     "T0.5-07": {
-      "status": "done",
+      "status": "doing",
       "updated": "2026-12-25",
-      "note": "Built: @dawwen/sync/client (connector with token and upload, SyncClient.write, status$, useQuery, device Repo on PowerSync's SQLite, local-only tables, kept and replayed refusals, id remap and rollback) passing the core contract on the real schema; user_settings.theme and locale replace the device's choice, a new language also writing devices.locale. It runs on the web, the desktop app on Linux (T0.5-13) and, since this change, phones: @powersync/react-native 2.4.4 on op-sqlite 18.2.5 built with SQLCipher, one encrypted file per user in the documents directory, a random raw key per user in the Keychain or Keystore (apps/mobile/src/sync/database.native.ts; the native SQLCipher of T0.5-12 is in place). Verified: Jest with the native layer replaced; on an Android 15 emulator the preview build's /dev/database check (SQLCipher 4.19.0, PowerSync core 0.5.5, file unreadable without the key) and a development build against pnpm dev: sign-in, stream over a WebSocket, a write applied as android-0, a server change shown, offline write uploaded after reconnect, database and WAL encrypted. The mobile build runs the check and passes in CI on the Android emulator and on the iOS simulator (iPhone and iPad), where it is asked for with a file because the simulator prompts before opening a link. Only real devices or macOS can verify the rest: an iPhone or iPad against a server, a real Android phone, the first-sync time on 4G, and the desktop app on macOS (owner's checklist in docs/spikes/SPIKE-01.md)."
+      "note": "Built: @dawwen/sync/client (connector with token and upload, SyncClient.write, status$, useQuery, device Repo on PowerSync's SQLite, local-only tables, kept and replayed refusals, id remap and rollback) passing the core contract on the real schema; user_settings.theme and locale replace the device's choice, a new language also writing devices.locale. It runs on the web, the desktop app on Linux (T0.5-13) and, since this change, phones: @powersync/react-native 2.4.4 on op-sqlite 18.2.5 built with SQLCipher, one encrypted file per user in the documents directory, a random raw key per user in the Keychain or Keystore (apps/mobile/src/sync/database.native.ts; the native SQLCipher of T0.5-12 is in place). Verified: Jest with the native layer replaced; on an Android 15 emulator the preview build's /dev/database check (SQLCipher 4.19.0, PowerSync core 0.5.5, file unreadable without the key) and a development build against pnpm dev: sign-in, stream over a WebSocket, a write applied as android-0, a server change shown, offline write uploaded after reconnect, database and WAL encrypted. The mobile build runs the check and passes in CI on the Android emulator and on the iOS simulator (iPhone and iPad), where it is asked for with a file because the simulator prompts before opening a link, and the script waits for the file with its result. A file whose key is lost goes into quarantine for 30 days (never deleted at once) and the sync status tells the user once which edits could not be recovered; a start that fails (Keychain or Keystore) is tried again with backoff and when the app returns to the foreground, with the indicator in its error state meanwhile. Stays doing: only the owner's device checklist in docs/spikes/SPIKE-01.md is left (an iPhone or iPad syncing against a server, a real Android phone, the first-sync time on 4G, and the desktop app on macOS)."
     },
     "T0.5-08": {
       "status": "done",
@@ -508,6 +508,11 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.5-12": {
+      "status": "doing",
+      "updated": "2026-12-25",
+      "note": "Native half built with T0.5-07 (apps/mobile/src/sync/database.native.ts): PowerSync on op-sqlite built with SQLCipher 4.19, a random raw 256-bit key per user in expo-secure-store (Keychain or Keystore, AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY), the file and its WAL unreadable without it (Android emulator, iOS simulator in CI). A file whose key is lost goes into quarantine and the user is told. Left: navigator.storage.persist() and the Safari eviction warning on the web, and the SQLCipher checks on real phones (SPIKE-01 checklist)."
     }
   }
 }

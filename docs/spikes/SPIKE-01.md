@@ -153,7 +153,8 @@ without a server, see [Phones](#phones)). On an iPhone and on an Android phone:
 - [ ] Sign out and in as another user: the second user gets a file and a key of their own; signing in again as the
       first one shows their rows offline.
 - [ ] iOS: restore a backup of the phone to another iPhone (or delete the Keychain item): the app starts a new database
-      and syncs again instead of failing.
+      and syncs again instead of failing, the old file lies in Documents as `dawwen-<user>.db.orphaned-<time>`, and the
+      sync status says once that edits made before that day and not yet synced could not be recovered.
 
 **Windows desktop** (WebView2, `http://tauri.localhost`):
 

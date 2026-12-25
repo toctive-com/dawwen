@@ -141,17 +141,26 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
     connections) and kept in the Keychain or the Keystore through expo-secure-store as
     `dawwen.database-key.<user id>`, readable after the first unlock and never copied to another device
     (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`). Signing out keeps the file and its key (F0.4).
-  - **A file without its key is deleted** with its journal before a new key is made: nobody can read it, and that
-    happens when an iPhone backup is restored to another device (the Documents folder comes back, the Keychain item does
-    not). Its rows come again from the server; commands it had not uploaded are lost with the key. When the Keychain
-    cannot be read at all, the app does not open the database and does not sync; it never opens one without a key.
+  - **A file without its key goes into quarantine** before a new key and a new file are made: nobody can read it, and
+    that happens when an iPhone backup is restored to another device (the Documents folder comes back, the Keychain item
+    does not) or when Android's Keystore loses its entry. The file, its `-wal` and its `-shm` are renamed
+    `dawwen-<user id>.db.orphaned-<ms since 1970>[-wal|-shm]`, and every start deletes those older than 30 days
+    (`QUARANTINE_DAYS`; by age rather than by count, so a device never keeps them longer). Its rows come again from the
+    server; commands it had not uploaded cannot be read without the key, so the loss is never silent: a note
+    (`dawwen-<user id>.lost-edits`, `src/sync/lost-edits.native.ts`) makes the sync status say once, in a toast and then
+    in its details while the app runs, that edits made on this device before that date and not yet synced could not be
+    recovered (`sync.lost_edits`).
+  - **A start that fails** (the Keychain or the Keystore did not answer) never opens a database without a key. The
+    indicator shows its error state, and `SyncSlot` (`src/sync/provider.tsx`) tries again after 1, 2, 4 … seconds, at
+    most a minute apart, at once when the app returns to the foreground (`AppState`), and when the indicator is pressed.
   - Hermes has no Web Crypto: `src/web-crypto.native.ts` gives `crypto.getRandomValues` from expo-crypto to the ids of
     commands and to the keys. The language not yet sent to the server (below) waits in a small file of the documents
     directory, since phones have no `localStorage`.
   - **`/dev/database`** in development and preview builds checks all of it without an account: PowerSync's extension
     and `APP_SCHEMA` open on an encrypted file, `PRAGMA cipher_version` answers, and the file does not open without the
     key (`src/sync/check.native.ts`). The mobile build opens it on an Android emulator; on the iOS simulator, which asks
-    before it opens a link, the same check runs at the start when it finds a `dawwen-check-request` file.
+    before it opens a link, the same check runs at the start when it finds a `dawwen-check-request` file, and writes its
+    result to `dawwen-check.done` last, which the script waits for.
 - **Web and desktop storage** (`src/sync/database.ts`, T0.5-13):
   - **OPFS** where the browser has it (PowerSync's `SimpleOpfsVFS`: the database and its journal as two files,
     `powersync/dawwen-<user id>.db/database` and `…/journal` in the origin private file system, held by a dedicated

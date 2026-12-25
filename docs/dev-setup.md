@@ -176,8 +176,9 @@ iPhone and an iPad, and keeps the pictures (`opened-*`). On iOS it only checks t
 SQLite opens an encrypted file with SQLCipher, and the file does not open without its key
 ([sync](sync.md#on-the-device)). On Android it opens `dawwen://dev/database` and reads the result on the screen. The iOS
 simulator asks before it opens a link of the app, and a script cannot answer, so there it puts an empty
-`dawwen-check-request` file in the app's documents and starts the app again; the check removes the request and leaves
-`dawwen-check.db`, which must not be plain SQLite. Open `dawwen://dev/database` on your own development or preview build
+`dawwen-check-request` file in the app's documents and starts the app again; the check removes the request, leaves
+`dawwen-check.db`, which must not be plain SQLite, and writes its result to `dawwen-check.done` last. The script waits
+up to two minutes for that file. Open `dawwen://dev/database` on your own development or preview build
 to check a phone; production builds have neither the page nor the request.
 
 Both are signed with the test key of React Native, which is public: somebody else could make an "update" that Android accepts.
