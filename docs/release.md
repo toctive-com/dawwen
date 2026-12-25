@@ -1,0 +1,112 @@
+# Releases
+
+How each part of Dawwen reaches its users, and how it goes back
+([E0 F0.7](plan/features/E0-foundations.md#f07-cicd--releases-web-stores-desktop), 02-architecture §8.5, D-009,
+D-013, D-016, D-108).
+
+| Part | Ships as | Goes out through | Back |
+|---|---|---|---|
+| Server: `api`, `worker`, `sandbox`, `web`, … | Images in GHCR, tagged with the commit | Coolify: staging from `main`, production from a `vX.Y.Z` tag | The previous commit's images |
+| Web app | Inside the `web` image | With the server | With the server |
+| iPhone, iPad, Android | Store builds; JS updates over the air (EAS Update) | TestFlight and Play internal, then the stores | The previous update; a store build cannot be pulled back |
+| Desktop: macOS, Windows, Linux | Unsigned installers | GitHub Releases; later the app's updater | The previous release |
+
+## What exists today (M0)
+
+- **Images** are built and scanned by `images.yml` for every change on `main`.
+- **No deploy workflow yet** (T0.7-05), and no environment (the host is on hold, O-INF-01). A server release is
+  deployed by hand: [docs/ops/deploy.md](ops/deploy.md).
+- **Mobile:** development builds on the owner's phones only (D-013, D-017): no store, no over-the-air update. EAS
+  (T0.7-07, T0.7-08) waits for the organization accounts (T0.7-29).
+- **Desktop:** unsigned installers for every change on `main` and a GitHub Release for each `desktop-vX.Y.Z` tag
+  ([docs/desktop.md](desktop.md)). The updater and its channels come with T0.7-10 (M1).
+
+The rest of this page is the plan for each part; what is not built yet says so.
+
+## Versions and tags
+
+Every app has its own semver version. Tags start a release:
+
+| Tag | Releases |
+|---|---|
+| `vX.Y.Z` | The server to production, after the approval of the GitHub `production` environment (T0.7-05) |
+| `hotfix-vX.Y.Z` | The same, through the same approval. The AI eval gates are skipped when the diff touches no prompt, model, schema or AI context, and the smoke eval runs first when it does (D-086) |
+| `desktop-vX.Y.Z` | A desktop GitHub Release; the tag must equal `apps/desktop/package.json` and be on `main` |
+
+Release notes are written in Arabic and English from the Conventional Commits, and edited by hand (T0.7-11, M1).
+
+## Server and web
+
+`main` deploys to staging by itself; a `vX.Y.Z` tag deploys to production after approval. Each deploy goes through the
+Coolify API: set `DAWWEN_IMAGE_TAG`, `POST /api/v1/deploy`, wait for `running:healthy`, run the health gate, and
+redeploy the previous commit when it fails. One deploy at a time per environment: two overlapping deploys left the stack
+stopped in SPIKE-15. The steps, by hand and as T0.7-05 will run them: [docs/ops/deploy.md](ops/deploy.md).
+
+- **Migrations only add** columns and tables or relax constraints (T0.7-06). Removing something waits until no
+  supported app uses it, at least two mobile releases later, because phones update late. So a rollback is always the
+  previous image.
+- **The web app** is the Expo web export inside the `web` image, so it changes and rolls back with the server. A tab
+  that is open gets "نسخة جديدة متاحة — حدّث" instead of a forced reload while it records (T0.7-09). The web app does
+  not learn its API address at run time yet, so one image cannot serve both staging and production (T0.7-09).
+- **Docs-only changes** on `main` build no image and deploy nothing.
+
+## Mobile: over the air or through the store
+
+Planned for M1 (T0.7-07, T0.7-08), on the organization accounts (D-015).
+
+| Change | How it ships |
+|---|---|
+| JavaScript, translations, styles, assets that are bundled | **EAS Update** (over the air) on the channel of the variant (`preview`, `production`) |
+| A new native module, permission, entitlement, widget, watch target, plugin or SDK | **Store build**: TestFlight and Play internal testing, then review |
+| A change of `app.config.ts` that changes the native fingerprint | Store build |
+
+Rules:
+
+- **The fingerprint decides.** `runtimeVersion` is the native fingerprint: an update made for one binary never reaches
+  a binary with another runtime. When in doubt, compare the fingerprint of the change with the store build's.
+- **Staged:** an update goes to 10 % of the channel first, then 100 %. Rollback republishes the previous update; the
+  phones take it at their next start.
+- **iOS and Android ship together** (D-013): the owner uses both.
+- **Old apps keep working.** Every release counts up `EXPO_PUBLIC_BUILD_NUMBER`, over the air too. The server serves
+  every command version of the last three store releases (02 §3.4 rule 15). `MIN_CLIENT_BUILD_*` of the API is raised
+  only on purpose: an app below it gets `426` and keeps its unsent changes until it is updated
+  ([docs/sync.md](sync.md)). Apple's review takes days, so the server must keep accepting the previous version.
+- **Before a store release:** the manual checks of [docs/qa/checklists/](qa/checklists/) for the platforms that
+  changed.
+
+## Desktop
+
+The installers are not signed with a certificate of Apple or Microsoft (D-016); code signing comes before any public
+release (T0.7-20, M7).
+
+- **M0:** `desktop.yml` builds macOS (universal `.dmg`), Windows (`-setup.exe`, `.msi`) and Linux (`.AppImage`,
+  `.deb`, `.rpm`) with a `SHA256SUMS` file for every change on `main`; a `desktop-vX.Y.Z` tag publishes them as a
+  GitHub Release ([docs/desktop.md](desktop.md#publish-a-release)).
+- **Channels (M1, T0.7-10):** `beta` and `stable`. The Tauri updater downloads only an update signed with the Tauri
+  updater key (not an OS certificate), from a manifest that the `web` container serves. It does not install while the
+  app still has changes to upload: it uploads them first, or offers to install later (02 §9.7).
+- **Back:** publish the previous version again as the newest on the channel. Until the updater exists, install the
+  previous release by hand.
+
+### Install an unsigned build
+
+Download only from this repository's releases or runs, and check the file first:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS               # Linux
+shasum -a 256 --check --ignore-missing SHA256SUMS           # macOS
+gh attestation verify <file> --repo toctive-com/dawwen      # a file of a release: built by this repository
+```
+
+- **macOS:** open the app; macOS refuses. System Settings → Privacy & Security → **Open Anyway**, once per version.
+- **Windows:** SmartScreen → **More info** → **Run anyway**. With Smart App Control on there is no such choice.
+- **Linux:** `sudo apt install ./<file>.deb`, `sudo dnf install ./<file>.rpm`, or `chmod +x` the AppImage (needs
+  FUSE 2).
+
+The details, and what has not been tried on each system: [docs/desktop.md](desktop.md#install).
+
+## Not verified yet
+
+Everything about Coolify above was checked by SPIKE-15 on a test resource, not on a Dawwen environment, because none
+exists (O-INF-01). EAS Update, the store builds and the desktop updater are not built yet (T0.7-07, T0.7-08, T0.7-10).
+Each of those tasks corrects this page when it lands.
