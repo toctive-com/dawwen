@@ -10,8 +10,12 @@ tables behave as §3.4.2 assumes? The web and desktop legs decide between PowerS
 platform) passed every case that a Linux computer with Docker can run, and the web app in Chromium and Firefox passed
 the stream and the first sync; a write in one tab shows in another with PowerSync stopped (T0.5-13). The desktop app on
 Linux syncs since T0.5-13, without a shell change: it opens the database without a shared worker and lets the CSP name
-the WebSocket ([Desktop on Linux](#desktop-on-linux)). iOS, Android, macOS and Windows need a person with those
-devices: [the checklist](#checklist-for-the-owner). T0.5-01 stays open until they are done.
+the WebSocket ([Desktop on Linux](#desktop-on-linux)). The phone app has the client since T0.5-07
+(`@powersync/react-native` on op-sqlite with SQLCipher): an Android emulator signed in against `pnpm dev`, synced both
+ways, opened offline after a restart, wrote offline and uploaded once back, and kept the database encrypted ([Phones](#phones)). No real phone and
+no iPhone has synced yet. iOS, Android, macOS and
+Windows need a person with those devices: [the checklist](#checklist-for-the-owner). T0.5-01 stays open until they are
+done.
 
 1. **The write path works as planned.** A command runs in one local transaction, its row in `client_commands` is the
    only thing uploaded, and PowerSync replaces the optimistic rows with the server's once nothing waits for upload.
@@ -76,7 +80,26 @@ stream was reset when PowerSync stopped: the page stayed on the dead stream, ask
 again, until a reload. Chromium and Firefox reconnected within seconds. Over a WebSocket, PowerSync's other transport,
 all three reconnect and catch up, so the web app streams over a WebSocket (`transport: 'web-socket'` of `SyncClient`).
 Safari and the desktop app on macOS are the same WebKit; check them on the owner's run.
-| SQLCipher on native | — | Not run: needs the phones |
+
+## Phones
+
+`apps/mobile/src/sync/database.native.ts` opens PowerSync with `@powersync/react-native` 2.4.4 and
+`@op-engineering/op-sqlite` 18.2.5 built with SQLCipher, the adapter that PowerSync recommends, on Expo SDK 58 and
+React Native 0.88. No Expo config plugin is needed: both are autolinked, and op-sqlite reads `"op-sqlite":
+{ "sqlcipher": true }` from `apps/mobile/package.json` (Gradle) and from the root `package.json` (CocoaPods, which
+looks above pnpm's store). The key is a random raw key per user in the Keychain or the Keystore
+([docs/sync.md](../sync.md#on-the-device)).
+
+| Case | Where | Result |
+| --- | --- | --- |
+| The release APK builds with op-sqlite, SQLCipher (OpenSSL) and PowerSync's core | Linux, `assembleRelease`, x86_64 | Pass |
+| `/dev/database`: op-sqlite loads, PowerSync's extension and `APP_SCHEMA` open on a file keyed with SQLCipher, `PRAGMA cipher_version` answers, and the file does not open without the key | Android 15 emulator (x86_64), the local preview build, `scripts/opens-on-android.sh` | Pass: `powersync 0.5.5/06ed37df, sqlcipher 4.19.0 community` |
+| The same check in CI | `mobile-build.yml`: Android emulator (screen), iOS simulator (the file is not plain SQLite) | RESULT_CI |
+| Sign-in by code, token, the stream over a WebSocket (`powersync-react-native react-native/0.88 android/35`), first checkpoint, `devices.locale` | Android 15 emulator, development build with Metro, against `pnpm dev` through `adb reverse` | Pass; the indicator shows synced |
+| A theme chosen on the phone: `settings.update` from `android-0` is `applied`; a theme changed in Postgres shows on the phone within seconds | the same | Pass |
+| Offline: quit and reopen the app, which shows the stored theme from its file and "offline"; a theme chosen then shows "offline · 1 change waiting", and back online the command uploads (`offline_delay_ms` 14 254) and the indicator shows synced. A change still queued when the app quits was not tried | the same (the API and PowerSync cut by removing the `adb reverse` ports) | Pass |
+| The user's file and its WAL on the emulator: `sqlite3` says "file is not a database"; no table name, command name or email in clear | the same, `run-as` | Pass |
+| An iPhone or iPad against a server; first-sync time; a real Android phone | — | Not run: needs the devices (checklist) |
 
 ## Desktop on Linux
 
@@ -109,16 +132,28 @@ with the API and PowerSync of `pnpm dev`.
 
 These legs need devices that this computer does not have. Each one is a go when every line passes.
 
-**iOS and Android** (needs `@powersync/react-native` with `@op-engineering/op-sqlite` and an async-iterator polyfill
-in `apps/mobile`, which this change does not add yet; T0.5-07 stays open for it):
+**iOS and Android** (the app has the client since T0.5-07; the emulator and the simulator ran only the database check,
+without a server, see [Phones](#phones)). On an iPhone and on an Android phone:
 
-- [ ] Sign in on a development build (docs/dev-setup.md) against `pnpm dev`; the theme set on the web arrives.
-- [ ] Airplane mode: change the theme and the language, quit and reopen the app: both stay.
-- [ ] Back online: the web app shows the same theme within seconds; `sync_commands` has the commands as `applied`.
+- [ ] `dawwen://dev/database` on a development or preview build shows `database-check: ok, powersync …, sqlcipher …`.
+- [ ] Sign in on a development build (docs/dev-setup.md, "On a phone": `adb reverse tcp:8180 tcp:8180`, or PowerSync
+      passed on to the Wi-Fi for an iPhone) against `pnpm dev`; the theme set on the web arrives, and the sync indicator
+      shows synced.
+- [ ] Airplane mode: change the theme and the language, quit and reopen the app: both stay, and the indicator counts the
+      waiting changes.
+- [ ] Back online: the web app shows the same theme within seconds; `sync_commands` has the commands as `applied`, and
+      `devices.locale` of the phone has the new language.
+- [ ] Lock the phone for a few minutes and unlock it: the app syncs again without a new sign-in.
 - [ ] 50 000 workspaces in the tenant (the SQL of the integration test): time the first sync after sign-in, on Wi-Fi
       and on a 4G profile (< 60 s, 06-quality).
-- [ ] SQLCipher: the database file is not readable with `sqlite3` without the key; the key is in the Keychain or the
-      Keystore only (T0.5-12).
+- [ ] SQLCipher: copy the database out (Android: `adb exec-out run-as com.toctive.dawwen.dev cat
+      files/dawwen-<user id>.db > phone.db`; iOS: Xcode → Devices and Simulators → Download Container, then
+      `AppData/Documents/`); `sqlite3 phone.db .tables` says "file is not a database". The key is only in the Keychain
+      or the Keystore (`dawwen.database-key.<user id>`; T0.5-12).
+- [ ] Sign out and in as another user: the second user gets a file and a key of their own; signing in again as the
+      first one shows their rows offline.
+- [ ] iOS: restore a backup of the phone to another iPhone (or delete the Keychain item): the app starts a new database
+      and syncs again instead of failing.
 
 **Windows desktop** (WebView2, `http://tauri.localhost`):
 

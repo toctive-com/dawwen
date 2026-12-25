@@ -126,8 +126,30 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   restart of PowerSync ([SPIKE-01](spikes/SPIKE-01.md#what-was-tested)); the proxy in front of PowerSync must pass
   WebSocket upgrades, which Coolify's Traefik and Caddy do by default, and the security policy names PowerSync's server as
   `https://` (write checkpoints) and `wss://` (the stream), because WebKit does not let an `https:` source cover a
-  WebSocket (`infra/web/csp.ts`, for the web and the desktop alike). Phones have no sync yet: the React Native SDK, its
-  SQLite and SQLCipher come with the device leg of SPIKE-01.
+  WebSocket (`infra/web/csp.ts`, for the web and the desktop alike). Phones stream over a WebSocket too, so one path
+  through the proxy serves every device.
+- **Phone storage** (`src/sync/database.native.ts`, T0.5-07): `@powersync/react-native` on op-sqlite, the adapter
+  PowerSync recommends, with the same `@dawwen/sync/client`, schema and `fileOf()` name as the web.
+  - **One file per user**, `dawwen-<user id>.db` in the app's documents directory (`Paths.document` of
+    expo-file-system: the app's own Documents folder on iOS, its files directory on Android, which has no backup since
+    `allowBackup` is off).
+  - **Encrypted with SQLCipher** (F0.5 "On-device protection"). op-sqlite is built with it by `"op-sqlite":
+    { "sqlcipher": true }`, which Gradle reads from `apps/mobile/package.json` and CocoaPods from the root
+    `package.json` (the first one above pnpm's store); a test keeps the two equal. Each user's database has its own
+    random 256-bit key, given to SQLCipher as a raw key (`x'…'`, so no PBKDF2 at each of PowerSync's six
+    connections) and kept in the Keychain or the Keystore through expo-secure-store as
+    `dawwen.database-key.<user id>`, readable after the first unlock and never copied to another device
+    (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`). Signing out keeps the file and its key (F0.4).
+  - **A file without its key is deleted** with its journal before a new key is made: nobody can read it, and that
+    happens when an iPhone backup is restored to another device (the Documents folder comes back, the Keychain item does
+    not). Its rows come again from the server; commands it had not uploaded are lost with the key. When the Keychain
+    cannot be read at all, the app does not open the database and does not sync; it never opens one without a key.
+  - Hermes has no Web Crypto: `src/web-crypto.native.ts` gives `crypto.getRandomValues` from expo-crypto to the ids of
+    commands and to the keys. The language not yet sent to the server (below) waits in a small file of the documents
+    directory, since phones have no `localStorage`.
+  - **`/dev/database`** in development and preview builds checks all of it without an account: PowerSync's extension
+    and `APP_SCHEMA` open on an encrypted file, `PRAGMA cipher_version` answers, and the file does not open without the
+    key (`src/sync/check.native.ts`). The mobile build opens it on an Android emulator and an iOS simulator.
 - **Web and desktop storage** (`src/sync/database.ts`, T0.5-13):
   - **OPFS** where the browser has it (PowerSync's `SimpleOpfsVFS`: the database and its journal as two files,
     `powersync/dawwen-<user id>.db/database` and `…/journal` in the origin private file system, held by a dedicated
@@ -167,11 +189,11 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
     (`heldForUpdate`, known from the device's own rows, also offline), since every further change waits for the same
     update. Not at start for what was kept before, and not for ordinary refusals (rule 4).
     A push to the device's OS comes with notifications (T3.7-14), raised by the server.
-- **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others.
-  The device keeps the last value only for the first paint (`device-theme.ts`, `device-locale.ts`). A new language also
-  sets `devices.locale` through `PATCH /v1/devices/current` ([API](api.md#device-language)), and so does taking the
-  account's language. A refused send is tried again with a growing pause, at once when the stream is back, and after a
-  reload (`src/sync/device-language.ts`).
+- **Theme and language** are `user_settings.theme` and `user_settings.locale`: a change on one device reaches the others,
+  phones included. The device keeps the last value only for the first paint (`device-theme.ts`, `device-locale.ts`).
+  A new language also sets `devices.locale` through `PATCH /v1/devices/current` ([API](api.md#device-language)), and so
+  does taking the account's language. A refused send is tried again with a growing pause, at once when the stream is
+  back, and after a reload or a restart of the app (`src/sync/device-language.ts`, `unsent-locale.ts`).
 
 ## Add a synced table
 
@@ -236,13 +258,15 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 
 ## Not there yet
 
-- **Sync on phones** (T0.5-07, with the device leg of SPIKE-01): `@powersync/react-native` with op-sqlite, and SQLCipher
-  (T0.5-12). Until then each phone keeps its own theme and language.
+- **Phones on real devices.** An Android emulator signed in against `pnpm dev`, synced both ways and wrote offline
+  ([SPIKE-01](spikes/SPIKE-01.md#phones)); the iOS simulator of the mobile build only opens the encrypted database. An
+  iPhone or iPad against a server, a real Android phone and the first-sync time on 4G are on the owner's checklist of
+  [SPIKE-01](spikes/SPIKE-01.md#checklist-for-the-owner).
 - **The desktop app on macOS and Windows** has not run sync yet: the owner's checklist of
   [SPIKE-01](spikes/SPIKE-01.md#checklist-for-the-owner).
 - The sync counters (T0.5-14), and the `sync_rejected` push of the server (T3.7-14). The conflict
   matrix (T0.5-09) runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence
-  through PowerSync within 10 s) runs once the phones sync.
+  through PowerSync within 10 s) has not run on a phone yet.
 - `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
 
 ## Try it
@@ -262,4 +286,6 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 | `apps/mobile/e2e/sync-status.spec.ts` (`pnpm e2e`) | The indicator offline and back, "Sync now", the "update required" banner for a `426` on the token, and AC 12: a change uploaded with a `426` waits in the row and the toast, and the next build (the same bundle with another build number) sends it |
 
 Without Docker, `packages/sync/src/client/*.test.ts` run the client on PowerSync's SQLite in Node: the `Repo` contract,
-writes, uploads, remaps, kept refusals and the view rules of §3.4.2.
+writes, uploads, remaps, kept refusals and the view rules of §3.4.2. `apps/mobile/test/database.native.test.ts` and
+`database-check.native.test.ts` pin the phone's file, key and check with the native layer replaced; the mobile build
+(`.github/workflows/mobile-build.yml`) runs the check on an emulator and a simulator.

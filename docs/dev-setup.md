@@ -171,7 +171,12 @@ of the run, for 14 days. You must be signed in to GitHub.
 | `preview` | Runs alone, like the app from a store. Its server does not exist yet | `dawwen-preview.apk`, `dawwen-preview-simulator.tar.gz` |
 
 They have different ids, so both can be on one phone. The workflow opens `preview` in Arabic on an Android emulator, an
-iPhone and an iPad, and keeps the pictures (`opened-*`). On iOS it only checks that the app keeps running: look at the picture.
+iPhone and an iPad, and keeps the pictures (`opened-*`). On iOS it only checks that the app keeps running: look at the picture
+(`first-screen.png`). Then it opens `dawwen://dev/database`, which checks the phone's database without an account or a
+server: PowerSync's SQLite opens an encrypted file with SQLCipher, and the file does not open without its key
+([sync](sync.md#on-the-device)). Android reads the result on the screen; iOS looks at the file the check leaves in the
+app's documents, which must not be plain SQLite. Open the same address on your own development or preview build to
+check a phone; production builds do not have the page.
 
 Both are signed with the test key of React Native, which is public: somebody else could make an "update" that Android accepts.
 Take the files only from this repository, and keep nothing private in these apps.
@@ -180,8 +185,8 @@ Take the files only from this repository, and keep nothing private in these apps
 
 1. Open the `.apk` on the phone and allow the browser to install apps. Or connect the phone with USB debugging and run
    `adb install <file>.apk`.
-2. For `development`: connect the phone with USB, run `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:8080 tcp:8080`, start
-   `pnpm dev`, open the app and enter `http://localhost:8081`.
+2. For `development`: connect the phone with USB, run `adb reverse tcp:8081 tcp:8081`, `adb reverse tcp:8080 tcp:8080` and,
+   for sync, `adb reverse tcp:8180 tcp:8180`, start `pnpm dev`, open the app and enter `http://localhost:8081`.
 
 To build it yourself you need JDK 17 and the Android SDK; the first time takes about 15 minutes and 10 GB:
 
@@ -204,7 +209,10 @@ GitHub cannot build for a real device without a certificate, so this needs a Mac
 2. Connect the device and turn on Settings → Privacy & Security → Developer Mode.
 3. Build the packages as above, then in `apps/mobile` run `pnpm exec expo run:ios --device`, and choose the device and the team.
 4. Start `pnpm dev` with the device in the same Wi-Fi. `localhost` is the phone itself there, so set `EXPO_PUBLIC_API_URL` in
-   `apps/mobile/.env` to the address of the Mac, such as `http://192.168.1.20:8080`.
+   `apps/mobile/.env` to the address of the Mac, such as `http://192.168.1.20:8080`. PowerSync of `pnpm dev` answers only
+   on the Mac itself (`127.0.0.1:8180`): for sync, pass it on, for example with
+   `socat TCP-LISTEN:8181,fork,reuseaddr TCP:127.0.0.1:8180`, and set `EXPO_PUBLIC_POWERSYNC_URL` to
+   `http://192.168.1.20:8181`.
 
 With a free account [the app stops after 7 days](https://developer.apple.com/support/compare-memberships/) and must be installed
 again, on at most 3 devices. Push notifications, Siri and links from web pages
@@ -213,6 +221,10 @@ again, on at most 3 devices. Push notifications, Siri and links from web pages
 For the simulator, on a Mac with an Apple processor, unpack the `.tar.gz` and run `xcrun simctl install booted Dawwen.app`.
 
 The steps for real devices follow the documents of Google, Apple and Expo and have not been tried yet.
+
+The app keeps each user's database encrypted in its own documents, with the key in the Keychain or the Keystore
+([sync](sync.md#on-the-device)). Deleting the app deletes both on Android; on iOS the Keychain item can outlive the app, and
+a new installation uses it for its new, empty file. `sqlite3` cannot open the file: that is the point.
 
 ## Problems
 
