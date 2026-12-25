@@ -48,8 +48,8 @@ function useIndicatorText(state: SyncState): string {
 }
 
 /**
- * Above the screens of a signed-in user, inside the `ToastProvider`. Nothing while this platform has no sync yet (phones,
- * see database.native.ts).
+ * Above the screens of a signed-in user, inside the `ToastProvider`. Nothing while the database is not open: during the
+ * start, or when it could not be opened (start.ts).
  */
 export function SyncStatus() {
   const client = useSyncClient();

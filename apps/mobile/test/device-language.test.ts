@@ -1,20 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `devices.locale` reaches the server even when the first attempts fail (T0.3-04).
+// On a phone the language waits in a file (unsent-locale.native.ts); unsent-locale.web.test.ts has the browser's store.
 import { DeviceLanguage } from '../src/sync/device-language';
+import { files as stored } from './file-system';
 
 const DEVICE = '01890000-0000-7000-8000-000000000001';
-const stored = new Map<string, string>();
 
-beforeAll(() => {
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    value: {
-      getItem: (key: string) => stored.get(key) ?? null,
-      setItem: (key: string, value: string) => stored.set(key, value),
-      removeItem: (key: string) => stored.delete(key),
-    },
-  });
-});
 beforeEach(() => {
   stored.clear();
   jest.useFakeTimers();
@@ -45,7 +36,7 @@ test('[T0.3-04] a language the server refused is sent again after a growing paus
   expect(stored.size).toBe(0);
 });
 
-test('[T0.3-04] a language not yet sent survives a reload, and only for its device', async () => {
+test('[T0.3-04] a language not yet sent survives a restart of the app, and only for its device', async () => {
   const offline = jest.fn<Promise<void>, ['ar' | 'en']>().mockRejectedValue(new Error('offline'));
   const before = new DeviceLanguage(DEVICE, offline);
   before.send('ar');

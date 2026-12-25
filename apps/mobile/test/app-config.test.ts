@@ -48,6 +48,22 @@ describe('app.config', () => {
     );
   });
 
+  it.each(['development', 'preview', 'production'])(
+    'tells the %s app its variant, so checks for testers stay out of production',
+    (variant) => {
+      expect(configOf(variant).extra).toEqual({ variant });
+    },
+  );
+
+  it('builds SQLite with SQLCipher for Android and iOS alike', () => {
+    // op-sqlite reads this at build time: Gradle from apps/mobile/package.json, CocoaPods from the first package.json
+    // above pnpm's store, which is the root's. A difference would leave one of them unencrypted.
+    const optionsOf = (path: string) =>
+      (jest.requireActual<Record<string, unknown>>(path) as { 'op-sqlite'?: unknown })['op-sqlite'];
+    expect(optionsOf('../package.json')).toEqual({ sqlcipher: true });
+    expect(optionsOf('../../../package.json')).toEqual(optionsOf('../package.json'));
+  });
+
   it('runs on tablets and beside other apps', () => {
     expect(configOf('production').ios).toMatchObject({
       supportsTablet: true,

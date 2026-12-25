@@ -66,7 +66,9 @@ test('[T0.5-13] after a quick change of user only the last sync connects', async
   const first = deferred();
   const second = deferred();
   const starts = [first, second];
-  const slot = new SyncSlot(() => starts.shift()?.promise ?? Promise.resolve(undefined));
+  const slot = new SyncSlot(
+    () => starts.shift()?.promise ?? Promise.reject(new Error('no more starts')),
+  );
   const stop = slot.follow(session.manager);
   session.become(signedIn('b'));
   const b = fakeSync();

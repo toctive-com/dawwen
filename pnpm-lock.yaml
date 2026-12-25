@@ -252,6 +252,9 @@ catalogs:
     '@nestjs/testing':
       specifier: 12.6.3
       version: 12.6.3
+    '@op-engineering/op-sqlite':
+      specifier: 18.2.5
+      version: 18.2.5
     '@opentelemetry/api':
       specifier: 1.10.0
       version: 1.10.0
@@ -288,6 +291,9 @@ catalogs:
     '@powersync/react':
       specifier: 2.3.1
       version: 2.3.1
+    '@powersync/react-native':
+      specifier: 2.4.4
+      version: 2.4.4
     '@powersync/service-sync-rules':
       specifier: 0.45.3
       version: 0.45.3
@@ -363,9 +369,15 @@ catalogs:
     expo-constants:
       specifier: 58.0.16
       version: 58.0.16
+    expo-crypto:
+      specifier: 58.0.9
+      version: 58.0.9
     expo-dev-client:
       specifier: 58.0.23
       version: 58.0.23
+    expo-file-system:
+      specifier: 58.0.17
+      version: 58.0.17
     expo-font:
       specifier: 58.0.12
       version: 58.0.12
@@ -619,7 +631,7 @@ importers:
         version: 14.2.1
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        version: 0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       jose:
         specifier: 'catalog:'
         version: 6.3.1
@@ -717,6 +729,12 @@ importers:
       '@formatjs/intl-pluralrules':
         specifier: 'catalog:'
         version: 7.2.1
+      '@op-engineering/op-sqlite':
+        specifier: 'catalog:'
+        version: 18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      '@powersync/react-native':
+        specifier: 'catalog:'
+        version: 2.4.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@powersync/common@2.5.1)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       '@powersync/web':
         specifier: 'catalog:'
         version: 2.7.2(@powersync/common@2.5.1)(@powersync/shared-internals@1.6.1(@powersync/common@2.5.1))
@@ -732,9 +750,15 @@ importers:
       expo-constants:
         specifier: 'catalog:'
         version: 58.0.16(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)
+      expo-crypto:
+        specifier: 'catalog:'
+        version: 58.0.9(expo@58.1.2)
       expo-dev-client:
         specifier: 'catalog:'
         version: 58.0.23(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))
+      expo-file-system:
+        specifier: 'catalog:'
+        version: 58.0.17(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))
       expo-font:
         specifier: 'catalog:'
         version: 58.0.12(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -862,7 +886,7 @@ importers:
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(reflect-metadata@0.2.2)(rxjs@7.8.2)
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        version: 0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       pg-boss:
         specifier: 'catalog:'
         version: 12.41.0(@opentelemetry/api@1.10.0)
@@ -923,7 +947,7 @@ importers:
         version: link:../observability
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        version: 0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -999,7 +1023,7 @@ importers:
         version: link:../core
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        version: 0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -1052,7 +1076,7 @@ importers:
         version: link:../i18n
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        version: 0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
@@ -1129,7 +1153,7 @@ importers:
         version: 2.3.1(@powersync/common@2.5.1)(react@19.3.0)
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+        version: 0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
@@ -3318,6 +3342,16 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@op-engineering/op-sqlite@18.2.5':
+    resolution: {integrity: sha512-OLmcM0SQLapP1p5Q6Ck5P+V3N6RsAhBozIG07PbQr+8wgB0gYoFgFjuWZK0JvNBY+UYgYPxkOQDd4rk4naWNGw==}
+    peerDependencies:
+      '@sqlite.org/sqlite-wasm': '*'
+      react: '*'
+      react-native: '*'
+    peerDependenciesMeta:
+      '@sqlite.org/sqlite-wasm':
+        optional: true
+
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
@@ -3784,6 +3818,14 @@ packages:
     peerDependenciesMeta:
       better-sqlite3:
         optional: true
+
+  '@powersync/react-native@2.4.4':
+    resolution: {integrity: sha512-ew6TTelPrlWXwShJyo1h0LJwPts+S6Hk9e0o3XPr4sZWSuD2PtIQz1P63NadGyx56isppm2GX4M/+YrhCHW/Fg==}
+    peerDependencies:
+      '@op-engineering/op-sqlite': '>=17.1.0 <19.0.0'
+      '@powersync/common': ^2.5.1
+      react: '*'
+      react-native: '*'
 
   '@powersync/react@2.3.1':
     resolution: {integrity: sha512-jrr7oNLu3ngJWbNu+Z46vIRwPYFaQFNJS4vUzFPSlEZgf7RT9X5UIZXzptqgiWRG0ZRL9EyKq8ZxMEJ+Hi8KRw==}
@@ -6013,6 +6055,11 @@ packages:
     peerDependencies:
       expo: '*'
       react-native: '*'
+
+  expo-crypto@58.0.9:
+    resolution: {integrity: sha512-+3IFQfHZKpGBxdtKQuCGB24HfnL7ZPq1HAVTjlO5LXwu+cqt4dvgRIDrCs07HPMj+a+ZRQnVrKDbXoo1Yq+PxQ==}
+    peerDependencies:
+      expo: '*'
 
   expo-dev-client@58.0.23:
     resolution: {integrity: sha512-UHzfjCMgTu+ofeLH1obGzAksKE5euIeOjvyCFkMi4ii8HMGGFvKgv9hCV0U5QTnYJh96q+LmvVKjI6OLG65O3Q==}
@@ -11295,6 +11342,11 @@ snapshots:
   '@noxcturnal/noxcturnal-win32-x64-msvc@0.2.2':
     optional: true
 
+  '@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0)
+
   '@opentelemetry/api@1.10.0': {}
 
   '@opentelemetry/context-async-hooks@3.1.2(@opentelemetry/api@1.10.0)':
@@ -11676,6 +11728,15 @@ snapshots:
       '@powersync/shared-internals': 1.6.1(@powersync/common@2.5.1)
       comlink: 4.4.2
       undici: 8.14.1
+
+  '@powersync/react-native@2.4.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@powersync/common@2.5.1)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@op-engineering/op-sqlite': 18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      '@powersync/common': 2.5.1
+      '@powersync/react': 2.3.1(@powersync/common@2.5.1)(react@19.3.0)
+      '@powersync/shared-internals': 1.6.1(@powersync/common@2.5.1)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0)
 
   '@powersync/react@2.3.1(@powersync/common@2.5.1)(react@19.3.0)':
     dependencies:
@@ -13631,8 +13692,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1):
+  drizzle-orm@0.45.4(@op-engineering/op-sqlite@18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1):
     optionalDependencies:
+      '@op-engineering/op-sqlite': 18.2.5(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       '@opentelemetry/api': 1.10.0
       '@types/pg': 8.23.1
       pg: 8.23.1
@@ -13896,6 +13958,10 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0)
     transitivePeerDependencies:
       - typescript
+
+  expo-crypto@58.0.9(expo@58.1.2):
+    dependencies:
+      expo: 58.1.2(@babel/core@7.29.19)(@expo/metro-runtime@58.0.19)(expo-router@58.0.35)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
 
   expo-dev-client@58.0.23(expo@58.1.2)(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0)):
     dependencies:

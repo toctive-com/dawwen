@@ -15,5 +15,9 @@ test('the entry of the app sets it before any other module, routes and schemas i
     main: string;
   };
   const imports = [...readFileSync(resolve(root, main), 'utf8').matchAll(/^import '([^']+)';$/gm)];
-  expect(imports.map(([, module]) => module)).toEqual(['./src/zod-config', 'expo-router/entry']);
+  expect(imports.map(([, module]) => module)).toEqual([
+    './src/zod-config',
+    './src/web-crypto',
+    'expo-router/entry',
+  ]);
 });

@@ -8,10 +8,12 @@ on:
       - apps/mobile/**
       - packages/core/**
       - packages/i18n/**
+      - packages/sync/**
       - packages/ui/**
       - .github/workflows/mobile-build.yml
       - .github/actions/setup/**
       - pnpm-workspace.yaml # the versions of Expo and React Native
+      - package.json # op-sqlite's options for iOS (SQLCipher)
   # Only for changes to the native part and to this file: the builds take long.
   pull_request:
     paths:
@@ -21,6 +23,7 @@ on:
       - .github/workflows/mobile-build.yml
       - .github/actions/setup/**
       - pnpm-workspace.yaml # the versions of Expo and React Native
+      - package.json # op-sqlite's options for iOS (SQLCipher)
   workflow_dispatch:
 
 permissions:

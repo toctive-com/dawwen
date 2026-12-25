@@ -129,8 +129,8 @@ test('[T0.5-07] a choice made before the first sync is written once the settings
   ]);
 });
 
-test('a platform without sync keeps the choice of the device', async () => {
-  jest.mocked(startSync).mockResolvedValue(undefined);
+test('a device whose database cannot be opened keeps its own choice', async () => {
+  jest.mocked(startSync).mockRejectedValue(new Error('keystore unavailable'));
   await renderRouter('./app', { initialUrl: '/dev/tokens' });
   await fireEvent.press(screen.getByRole('radio', { name: 'use dark' }));
   expect(radio('use dark')).toBeChecked();

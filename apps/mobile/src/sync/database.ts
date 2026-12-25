@@ -3,6 +3,7 @@
 import { APP_SCHEMA } from '@dawwen/sync/client';
 import { type CommonPowerSyncDatabase, PowerSyncDatabase, WASQLiteVFS } from '@powersync/web';
 import { isTauri } from '@tauri-apps/api/core';
+import { fileOf } from './file';
 
 /**
  * Metro cannot bundle PowerSync's worker, so `powersync-web copy-assets` puts the built one into public/ before every
@@ -18,9 +19,6 @@ const VFS: Record<Storage, WASQLiteVFS> = {
   opfs: WASQLiteVFS.SimpleOpfsVFS,
   indexeddb: WASQLiteVFS.IDBBatchAtomicVFS,
 };
-
-/** One file per user, so that another account on the same browser never sees these rows. */
-export const fileOf = (userId: string) => `dawwen-${userId}.db`;
 
 /**
  * The store that already holds `file`, otherwise OPFS where the browser has it, otherwise IndexedDB. A database never

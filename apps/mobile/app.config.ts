@@ -19,7 +19,8 @@ const font = (name: string, directory: string) =>
 const LATIN = font('IBMPlexSans', 'ibm-plex-sans');
 const ARABIC = font('IBMPlexSansArabic', 'ibm-plex-sans-arabic');
 
-const variant = VARIANTS[parseEnv(envSchema, process.env).APP_VARIANT];
+const variantName = parseEnv(envSchema, process.env).APP_VARIANT;
+const variant = VARIANTS[variantName];
 const bundleId = `com.toctive.dawwen${variant.suffix}`;
 
 const config: ExpoConfig = {
@@ -44,6 +45,8 @@ const config: ExpoConfig = {
   },
   // Routes are dynamic and behind sign-in, so the web build is one page with a fallback to it.
   web: { bundler: 'metro', output: 'single' },
+  // Read by src/variant.ts: checks for development and preview builds stay out of production.
+  extra: { variant: variantName },
   plugins: [
     'expo-router',
     './plugins/keep-open.ts',

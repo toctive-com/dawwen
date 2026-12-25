@@ -53,7 +53,7 @@ export class SyncSlot {
   }
 
   /** Opening the database takes a moment; a session that changed meanwhile closes what it opened. */
-  private async begin(starting: Promise<Sync | undefined>): Promise<void> {
+  private async begin(starting: Promise<Sync>): Promise<void> {
     const generation = ++this.generation;
     const sync = await starting.catch(() => undefined);
     if (!sync) return;
