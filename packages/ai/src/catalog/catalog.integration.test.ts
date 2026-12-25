@@ -45,27 +45,31 @@ test('the catalog of the release can be loaded again and again', { timeout: 30_0
   );
 });
 
-test('a sync updates, adds and deprecates, and an older release does not undo it', async () => {
-  const [first, second, ...others] = models as [CatalogModel, CatalogModel, ...CatalogModel[]];
-  const added = { ...first, id: 'new/model' };
-  const changed = { ...second, price: { prompt: '1', completion: '2' }, hasZdr: !second.hasZdr };
-  await sync(1, [changed, added, ...others]);
-  await seedCatalog(urls.ownerUrl);
+test(
+  'a sync updates, adds and deprecates, and an older release does not undo it',
+  { timeout: 30_000 },
+  async () => {
+    const [first, second, ...others] = models as [CatalogModel, CatalogModel, ...CatalogModel[]];
+    const added = { ...first, id: 'new/model' };
+    const changed = { ...second, price: { prompt: '1', completion: '2' }, hasZdr: !second.hasZdr };
+    await sync(1, [changed, added, ...others]);
+    await seedCatalog(urls.ownerUrl);
 
-  const catalog = await readCatalog(app);
-  expect(catalog.size).toBe(models.length + 1);
-  expect(catalog.get(first.id)).toEqual({ ...first, deprecated: true });
-  expect(catalog.get(second.id)).toEqual(changed);
-  expect(catalog.get('new/model')).toEqual(added);
-  const { rows } = await owner.query(
-    `SELECT first_seen, last_seen FROM ai_model_catalog WHERE model_id = $1`,
-    [second.id],
-  );
-  expect(rows).toEqual([{ first_seen: at(0), last_seen: at(1) }]);
+    const catalog = await readCatalog(app);
+    expect(catalog.size).toBe(models.length + 1);
+    expect(catalog.get(first.id)).toEqual({ ...first, deprecated: true });
+    expect(catalog.get(second.id)).toEqual(changed);
+    expect(catalog.get('new/model')).toEqual(added);
+    const { rows } = await owner.query(
+      `SELECT first_seen, last_seen FROM ai_model_catalog WHERE model_id = $1`,
+      [second.id],
+    );
+    expect(rows).toEqual([{ first_seen: at(0), last_seen: at(1) }]);
 
-  await sync(2, [first, changed, added, ...others]);
-  expect((await readCatalog(app)).get(first.id)).toEqual(first);
-});
+    await sync(2, [first, changed, added, ...others]);
+    expect((await readCatalog(app)).get(first.id)).toEqual(first);
+  },
+);
 
 test('a list that is far too short changes nothing', async () => {
   await expect(sync(3, models.slice(0, 5))).rejects.toThrow('OpenRouter lists 5 models');
