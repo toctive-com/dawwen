@@ -248,8 +248,8 @@
     },
     "T0.5-01": {
       "status": "doing",
-      "updated": "2026-12-24",
-      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s over IndexedDB, not yet measured on OPFS), and since T0.5-13 the desktop app on Linux (go: the failure was PowerSync's shared worker, not the origin; the app opens its database without one, and infra/web/csp.ts gives {sync} its ws:/wss: twin). Left: iOS, Android, macOS and Windows legs, Safari, SQLCipher, and the first sync on OPFS with a 4G profile: the owner's checklist in the spike doc."
+      "updated": "2026-12-25",
+      "note": "Linux legs run, results in docs/spikes/SPIKE-01.md: PowerSync's SQLite in Node against the real API and PowerSync (write path, checkpoint rollback, kept refusals, two devices, 50k rows in 2 s), the §3.4.2 client-table checklist, the web app in Chromium and Firefox (go; 50k rows in 37-40 s over IndexedDB, not yet measured on OPFS), and since T0.5-13 the desktop app on Linux (go: the failure was PowerSync's shared worker, not the origin; the app opens its database without one, and infra/web/csp.ts gives {sync} its ws:/wss: twin). Phones since T0.5-07: an Android emulator opens PowerSync on op-sqlite with SQLCipher, syncs both ways with pnpm dev and writes offline; the mobile build checks the encrypted database on the Android emulator and the iOS simulator. Left: iOS, Android (real phones), macOS and Windows legs, Safari and the first sync on OPFS with a 4G profile: the owner's checklist in the spike doc."
     },
     "T0.5-02": {
       "status": "done",
@@ -276,7 +276,7 @@
     "T0.5-07": {
       "status": "doing",
       "updated": "2026-12-25",
-      "note": "Built: @dawwen/sync/client (connector with token and upload, SyncClient.write, status$, useQuery, device Repo on PowerSync's SQLite, local-only tables, kept and replayed refusals, id remap and rollback) passing the core contract on the real schema; the web app syncs, and user_settings.theme and locale replace the device's choice, a new language also writing devices.locale (PATCH /v1/devices/current). A 426 on the upload moves the batch to local_rejected_commands in one transaction with its removal from the queue, holds later commands behind it, and the next build replays them in order under their own ids (F0.5 AC 12; unit tests, apps/api powersync.integration.test.ts against the real gate, apps/mobile/e2e/sync-status.spec.ts). Browser writes that upload: csp.spec.ts (offline, then back) and sync-status.spec.ts. Left: phones (needs @powersync/react-native with op-sqlite, with the device leg of SPIKE-01) and the desktop app on macOS (Linux syncs since T0.5-13; see SPIKE-01)."
+      "note": "Built: @dawwen/sync/client (connector with token and upload, SyncClient.write, status$, useQuery, device Repo on PowerSync's SQLite, local-only tables, kept and replayed refusals, id remap and rollback) passing the core contract on the real schema; user_settings.theme and locale replace the device's choice, a new language also writing devices.locale. It runs on the web, the desktop app on Linux (T0.5-13) and, since this change, phones: @powersync/react-native 2.4.4 on op-sqlite 18.2.5 built with SQLCipher, one encrypted file per user in the documents directory, a random raw key per user in the Keychain or Keystore (apps/mobile/src/sync/database.native.ts; the native SQLCipher of T0.5-12 is in place). Verified: Jest with the native layer replaced; on an Android 15 emulator the preview build's /dev/database check (SQLCipher 4.19.0, PowerSync core 0.5.5, file unreadable without the key) and a development build against pnpm dev: sign-in, stream over a WebSocket, a write applied as android-0, a server change shown, offline write uploaded after reconnect, database and WAL encrypted. The mobile build runs the check and passes in CI on the Android emulator and on the iOS simulator (iPhone and iPad), where it is asked for with a file because the simulator prompts before opening a link, and the script waits for the file with its result. A file whose key is lost goes into quarantine for 30 days (never deleted at once) and the sync status tells the user once which edits could not be recovered; a start that fails (Keychain or Keystore) is tried again with backoff and when the app returns to the foreground, with the indicator in its error state meanwhile. Stays doing: only the owner's device checklist in docs/spikes/SPIKE-01.md is left (an iPhone or iPad syncing against a server, a real Android phone, the first-sync time on 4G, and the desktop app on macOS)."
     },
     "T0.5-08": {
       "status": "done",
@@ -508,6 +508,11 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.5-12": {
+      "status": "doing",
+      "updated": "2026-12-25",
+      "note": "Native half built with T0.5-07 (apps/mobile/src/sync/database.native.ts): PowerSync on op-sqlite built with SQLCipher 4.19, a random raw 256-bit key per user in expo-secure-store (Keychain or Keystore, AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY), the file and its WAL unreadable without it (Android emulator, iOS simulator in CI). A file whose key is lost goes into quarantine and the user is told. Left: navigator.storage.persist() and the Safari eviction warning on the web, and the SQLCipher checks on real phones (SPIKE-01 checklist)."
     }
   }
 }

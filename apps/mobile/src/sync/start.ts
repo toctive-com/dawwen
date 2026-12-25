@@ -18,12 +18,11 @@ export interface Sync {
   api: DeviceApi;
 }
 
-/** `undefined` where the platform has no sync yet (database.native.ts). */
-export type StartSync = (who: SignedIn, session: SessionManager) => Promise<Sync | undefined>;
+/** Rejects when the database cannot be opened, such as a phone whose Keychain cannot be read. */
+export type StartSync = (who: SignedIn, session: SessionManager) => Promise<Sync>;
 
 export const startSync: StartSync = async ({ userId, tenantId, deviceId }, session) => {
   const db = await openDatabase(userId);
-  if (!db) return undefined;
   const buildId = `${channelOf()}-${BUILD_NUMBER}`;
   const api = createDeviceApi(API_URL, session, buildId);
   const client = new SyncClient({
@@ -34,7 +33,8 @@ export const startSync: StartSync = async ({ userId, tenantId, deviceId }, sessi
     deviceId,
     buildId,
     // Over HTTP, WebKit (Safari, the desktop app) never learns that PowerSync reset the stream, for example in a restart,
-    // and stays on a dead stream until a reload. A WebSocket's close reaches every browser (SPIKE-01).
+    // and stays on a dead stream until a reload. A WebSocket's close reaches every browser (SPIKE-01). Phones use the
+    // same transport, so one path through the proxy serves every device; React Native has WebSockets of its own.
     transport: 'web-socket',
   });
   return { client, api };

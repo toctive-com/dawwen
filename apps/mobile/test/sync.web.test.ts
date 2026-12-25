@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The browser's and the desktop's half of starting sync. The other tests run the half for phones, which has none yet.
+// The browser's and the desktop's half of starting sync. database.native.test.ts runs the half for phones.
 import { SyncClient } from '@dawwen/sync/client';
 import { PowerSyncDatabase } from '@powersync/web';
 import { isTauri } from '@tauri-apps/api/core';

@@ -2,25 +2,25 @@
 // `devices.locale` of the signed-in device (T0.3-04): the language that the server's mails and pushes to it use.
 import { localeSchema } from '@dawwen/core';
 import type { Locale } from '@dawwen/i18n';
+import { unsentLocaleStore } from './unsent-locale';
 
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 300_000;
 
-/** Kept across a reload, per device. Phones have no `localStorage`: there it lasts as long as the app runs. */
+/** Kept across a reload or a restart of the app, per device. A store that fails keeps it only while the app runs. */
 const storage = (deviceId: string) => {
-  const key = `dawwen.unsent-device-locale.${deviceId}`;
+  const store = unsentLocaleStore(deviceId);
   return {
     read: (): Locale | undefined => {
       try {
-        return localeSchema.safeParse(localStorage.getItem(key)).data;
+        return localeSchema.safeParse(store.read()).data;
       } catch {
         return undefined;
       }
     },
     write: (locale: Locale | undefined): void => {
       try {
-        if (locale) localStorage.setItem(key, locale);
-        else localStorage.removeItem(key);
+        store.write(locale ?? null);
       } catch {
         // See above.
       }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Opening a database takes a moment in a browser (T0.5-13 chooses its storage first): the session can change meanwhile.
 import type { SessionManager, SessionState } from '../src/auth/session';
-import { SyncSlot } from '../src/sync/provider';
+import { retryDelay, SyncSlot } from '../src/sync/provider';
 import type { Sync } from '../src/sync/start';
 
 function fakeSession(first: SessionState) {
@@ -66,7 +66,9 @@ test('[T0.5-13] after a quick change of user only the last sync connects', async
   const first = deferred();
   const second = deferred();
   const starts = [first, second];
-  const slot = new SyncSlot(() => starts.shift()?.promise ?? Promise.resolve(undefined));
+  const slot = new SyncSlot(
+    () => starts.shift()?.promise ?? Promise.reject(new Error('no more starts')),
+  );
   const stop = slot.follow(session.manager);
   session.become(signedIn('b'));
   const b = fakeSync();
@@ -80,4 +82,67 @@ test('[T0.5-13] after a quick change of user only the last sync connects', async
   expect(a.client.close).toHaveBeenCalled();
   stop();
   expect(b.client.close).toHaveBeenCalled();
+});
+
+describe('a start that fails', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test('[T0.5-07] waits longer after each failure, up to a minute', () => {
+    expect([0, 1, 2, 3, 5, 6, 10].map(retryDelay)).toEqual([
+      1000, 2000, 4000, 8000, 32_000, 60_000, 60_000,
+    ]);
+  });
+
+  test('[T0.5-07] is tried again after its delay, and shows as failing until a start works', async () => {
+    const session = fakeSession(signedIn('a'));
+    const later = fakeSync();
+    const start = jest
+      .fn<Promise<Sync>, []>()
+      .mockRejectedValueOnce(new Error('keystore unavailable'))
+      .mockRejectedValueOnce(new Error('keystore unavailable'))
+      .mockResolvedValue(later.sync);
+    const slot = new SyncSlot(start);
+    const changes = jest.fn();
+    slot.subscribe(changes);
+    const stop = slot.follow(session.manager);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(slot.isFailing()).toBe(true);
+    expect(changes).toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(999);
+    expect(start).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(start).toHaveBeenCalledTimes(2);
+    // The second failure waits 2 s.
+    await jest.advanceTimersByTimeAsync(1999);
+    expect(start).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(start).toHaveBeenCalledTimes(3);
+    expect(slot.isFailing()).toBe(false);
+    expect(slot.get()).toBe(later.sync);
+    expect(later.client.connect).toHaveBeenCalled();
+    stop();
+  });
+
+  test('[T0.5-07] retryNow (the app back in the foreground) does not wait, and a sign-out ends the tries', async () => {
+    const session = fakeSession(signedIn('a'));
+    const start = jest.fn<Promise<Sync>, []>().mockRejectedValue(new Error('keystore unavailable'));
+    const slot = new SyncSlot(start);
+    const stop = slot.follow(session.manager);
+    await jest.advanceTimersByTimeAsync(0);
+    slot.retryNow();
+    expect(start).toHaveBeenCalledTimes(2);
+    // While a try runs, another one waits for it.
+    slot.retryNow();
+    expect(start).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(0);
+    session.become({ status: 'signed_out' });
+    expect(slot.isFailing()).toBe(false);
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(start).toHaveBeenCalledTimes(2);
+    // Nothing to try when nothing failed.
+    slot.retryNow();
+    expect(start).toHaveBeenCalledTimes(2);
+    stop();
+  });
 });

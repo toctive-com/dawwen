@@ -15,5 +15,6 @@
   "sync_now": "Sync now",
   "update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
   "rejected_notice": "{count, plural, one {# change is waiting for an app update. It is kept on this device.} other {# changes are waiting for an app update. They are kept on this device.}}",
-  "details": "Details"
+  "details": "Details",
+  "lost_edits": "Edits made on this device before {date} that had not synced yet could not be recovered. Everything that had synced is back."
 }

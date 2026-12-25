@@ -21,6 +21,8 @@ export default {
   moduleNameMapper: {
     // PowerSync ships ES modules only, which Jest cannot require.
     '^@dawwen/sync/client$': '<rootDir>/test/sync-client.ts',
+    '^@powersync/react-native$': '<rootDir>/test/native-sqlite.ts',
+    '^@op-engineering/op-sqlite$': '<rootDir>/test/native-sqlite.ts',
     '^lucide-react-native/icons/(.*)$':
       '<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
   },

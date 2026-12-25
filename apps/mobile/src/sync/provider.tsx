@@ -4,7 +4,17 @@
 import { localeSchema, themeSchema, type ThemeChoice, updateSettings } from '@dawwen/core';
 import type { Locale } from '@dawwen/i18n';
 import { SyncProvider, useQuery, useSyncStatus } from '@dawwen/sync/client';
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { AppState } from 'react-native';
 import { useSession, useSessionManager } from '../auth/provider';
 import type { SessionManager } from '../auth/session';
 import { useLanguageSetting, useLanguageSync } from '../i18n';
@@ -12,20 +22,35 @@ import { useThemeSync } from '../theme';
 import { DeviceLanguage } from './device-language';
 import { type StartSync, type Sync, startSync } from './start';
 
+/** The wait before the next try of a start that failed: 1 s, 2 s, 4 s … then once a minute. */
+export function retryDelay(failures: number): number {
+  return Math.min(1000 * 2 ** failures, 60_000);
+}
+
 /**
  * The sync of whoever is signed in: started at sign-in, closed at sign-out or when another user signs in. The rows stay
- * on the device for the next sign-in of the same user (F0.4).
+ * on the device for the next sign-in of the same user (F0.4). A start that fails (the Keychain or the Keystore did not
+ * answer) is tried again after `retryDelay`, and at once when the app comes back to the foreground (`retryNow`).
  */
 export class SyncSlot {
   private sync: Sync | undefined;
   private key: string | undefined;
   /** Counts starts and stops, so that a start that ends after the next one is dropped. */
   private generation = 0;
+  /** Starts the sync of the current user again. */
+  private restart: (() => Promise<Sync>) | undefined;
+  private starting = false;
+  private failing = false;
+  private failures = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly start: StartSync) {}
 
   readonly get = (): Sync | undefined => this.sync;
+
+  /** Whether the last start failed and the next one waits. */
+  readonly isFailing = (): boolean => this.failing;
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -41,7 +66,9 @@ export class SyncSlot {
       if (key === this.key) return;
       this.stop();
       this.key = key;
-      if (who) void this.begin(this.start(who, session));
+      if (!who) return;
+      this.restart = () => this.start(who, session);
+      this.launch();
     };
     const unsubscribe = session.subscribe(update);
     update();
@@ -52,15 +79,37 @@ export class SyncSlot {
     };
   }
 
+  /** Tries a failed start again now, without waiting for its turn. */
+  readonly retryNow = (): void => {
+    if (this.failing && !this.starting) this.launch();
+  };
+
+  private launch(): void {
+    const restart = this.restart;
+    if (!restart) return;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    void this.begin(restart());
+  }
+
   /** Opening the database takes a moment; a session that changed meanwhile closes what it opened. */
-  private async begin(starting: Promise<Sync | undefined>): Promise<void> {
+  private async begin(starting: Promise<Sync>): Promise<void> {
     const generation = ++this.generation;
-    const sync = await starting.catch(() => undefined);
-    if (!sync) return;
+    this.starting = true;
+    let sync: Sync;
+    try {
+      sync = await starting;
+    } catch {
+      if (generation === this.generation) this.fail();
+      return;
+    }
     if (generation !== this.generation) {
       void sync.client.close().catch(() => undefined);
       return;
     }
+    this.starting = false;
+    this.failures = 0;
+    this.failing = false;
     this.set(sync);
     // Offline, PowerSync keeps trying by itself. What an older build could not send goes again after an update.
     void sync.client
@@ -69,19 +118,52 @@ export class SyncSlot {
       .catch(() => undefined);
   }
 
+  private fail(): void {
+    this.starting = false;
+    this.timer = setTimeout(() => this.launch(), retryDelay(this.failures));
+    this.failures += 1;
+    this.failing = true;
+    this.notify();
+  }
+
   private stop(): void {
     this.generation += 1;
+    this.restart = undefined;
+    this.starting = false;
+    this.failures = 0;
+    clearTimeout(this.timer);
+    this.timer = undefined;
     const sync = this.sync;
-    if (!sync) return;
-    this.set(undefined);
-    void sync.client.close().catch(() => undefined);
+    const wasFailing = this.failing;
+    this.failing = false;
+    if (sync) {
+      this.set(undefined);
+      void sync.client.close().catch(() => undefined);
+    } else if (wasFailing) {
+      this.notify();
+    }
   }
 
   private set(sync: Sync | undefined): void {
     this.sync = sync;
+    this.notify();
+  }
+
+  private notify(): void {
     for (const listener of this.listeners) listener();
   }
 }
+
+interface SyncStart {
+  /** The database could not be opened; the next try waits (`SyncSlot`). */
+  failed: boolean;
+  retry: () => void;
+}
+
+const SyncStartContext = createContext<SyncStart>({ failed: false, retry: () => undefined });
+
+/** Whether the sync of the signed-in user failed to start, for the sync status. */
+export const useSyncStart = (): SyncStart => useContext(SyncStartContext);
 
 /** Below `SessionProvider`. Screens read with `useQuery` and write with `useSyncClient().write()`. */
 export function AppSyncProvider({
@@ -95,14 +177,24 @@ export function AppSyncProvider({
   const manager = useSessionManager();
   const [slot] = useState(() => new SyncSlot(start));
   useEffect(() => slot.follow(manager), [slot, manager]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') slot.retryNow();
+    });
+    return () => subscription.remove();
+  }, [slot]);
   const sync = useSyncExternalStore(slot.subscribe, slot.get);
+  const failed = useSyncExternalStore(slot.subscribe, slot.isFailing);
+  const starting = useMemo(() => ({ failed, retry: slot.retryNow }), [failed, slot]);
   const session = useSession();
   const who = session.status === 'signed_in' ? session : undefined;
   return (
-    <SyncProvider client={sync?.client}>
-      {sync && who && <SyncedSettings sync={sync} userId={who.userId} deviceId={who.deviceId} />}
-      {children}
-    </SyncProvider>
+    <SyncStartContext.Provider value={starting}>
+      <SyncProvider client={sync?.client}>
+        {sync && who && <SyncedSettings sync={sync} userId={who.userId} deviceId={who.deviceId} />}
+        {children}
+      </SyncProvider>
+    </SyncStartContext.Provider>
   );
 }
 
