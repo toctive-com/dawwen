@@ -133,6 +133,15 @@ const holds = (
   ms?: number,
 ) => until(what, async () => ((await probe(db)) ? true : undefined), ms);
 
+/**
+ * Waits until the outcome of a command of the device came down. It comes only with a checkpoint of the server, after the
+ * command ran: the device's own optimistic rows cannot satisfy it, so checks after it see the server's rows.
+ */
+const holdsOutcome = (db: PowerSyncDatabase, command: string) =>
+  holds(`the outcome of ${command}`, db, async () =>
+    (await localOutcomes(db)).some(({ id }) => id === command),
+  );
+
 /** Waits until the device holds these workspaces, compared on the fields given. */
 const holdsWorkspaces = (db: PowerSyncDatabase, expected: Partial<LocalWorkspace>[], ms?: number) =>
   holds(
@@ -302,12 +311,13 @@ describe('rule 2: field-level last writer wins, on the devices', { timeout: 60_0
     const { phone, laptop } = await twoDevices(owner);
     const id = await shared(phone, laptop, 'Bakery');
     await phone.client.write(updateWorkspace, { id, patch: { name: 'Phone name' } });
-    await laptop.client.write(updateWorkspace, { id, patch: { name: 'Laptop name' } });
+    const last = await laptop.client.write(updateWorkspace, { id, patch: { name: 'Laptop name' } });
     await phone.client.connect();
     await settled(phone.client);
     await laptop.client.connect();
     await settled(laptop.client);
     for (const { db } of [phone, laptop]) {
+      await holdsOutcome(db, last);
       await holdsWorkspaces(db, [{ id, name: 'Laptop name' }]);
     }
     const history = await devices.owner
@@ -514,6 +524,8 @@ describe('rule 11: upsert_remap on the devices', { timeout: 60_000 }, () => {
 
     const survivor = [{ id: mine, name: 'مورّدين', name_alt: 'Suppliers', sort_key: 'a1' }];
     expect(await serverWorkspaces(owner.tenant)).toMatchObject(survivor);
+    // After the server's checkpoint: before it, the laptop shows its own copy under the surviving id.
+    await holdsOutcome(laptop.db, pending);
     for (const { db } of [phone, laptop]) await holdsWorkspaces(db, survivor);
 
     // The command queued before the remap went with the laptop's id; the server rewrote it (§3.4 rule 11).
@@ -701,13 +713,15 @@ describe('tenants: the stream of a device', { timeout: 60_000 }, () => {
     const stranger = await deviceOf(second, { online: true });
     const theirs = await deviceOf({ ...first, ...colleague }, { online: true });
     const bakery = newId();
-    await phone.client.write(createWorkspace, { id: bakery, name: 'Bakery' });
+    // The settings first: once the colleague holds the bakery, its stream has passed them.
     await phone.client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    await phone.client.write(createWorkspace, { id: bakery, name: 'Bakery' });
     await settled(phone.client);
-    // Written after the phone's rows: once a device holds its own, its stream has passed theirs.
+    // Written after the phone's rows: once its outcome came down, the stranger's stream has passed them.
     const own = newId();
-    await stranger.client.write(createWorkspace, { id: own, name: 'Clinic' });
+    const create = await stranger.client.write(createWorkspace, { id: own, name: 'Clinic' });
     await settled(stranger.client);
+    await holdsOutcome(stranger.db, create);
     await holdsWorkspaces(stranger.db, [{ id: own }]);
     await holdsWorkspaces(theirs.db, [{ id: bakery }]);
 
