@@ -163,6 +163,7 @@ its templates). For production and staging as Coolify receives them, and for the
   catches a variable needed only outside development: the signing key, `AUTH_HASH_KEY` and `RESEND_API_KEY` of `api`.
 
 A new service fails the check until it has an entry in `READERS` of the script.
+
 How secrets are made, set in Coolify, rotated and escrowed: [docs/ops/secrets.md](ops/secrets.md). There are three kinds:
 
 - **Secrets** (passwords and tokens): set once per environment in Coolify, marked as secret, and kept in the owner's password
