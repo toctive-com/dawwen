@@ -37,8 +37,8 @@
     },
     "T0.1-08": {
       "status": "doing",
-      "updated": "2026-12-23",
-      "note": "PR #7, #8 and feat/m0-seed: pnpm dev starts Postgres, PowerSync and Garage, sample data with three workspaces. Left: people, projects and items in the seed once their tables exist (T4.2-01, T4.4-01), and AC1 needs the workspace list in the app, the JWKS of the API and the Garage set-up (T0.6-05)"
+      "updated": "2026-12-25",
+      "note": "PR #7, #8, feat/m0-seed and #119: pnpm dev starts Postgres, PowerSync and Garage (with its layout, the bucket dawwen-dev and a public dev key, pnpm dev:objectstore), the API, the worker and the web app; sample data with three workspaces, which the home screen lists; pnpm dev:smoke checks AC 1 in CI. Left: the smoke has to pass in CI before this is done, and people, projects and items join the seed with their tables (T4.2-01, T4.4-01)"
     },
     "T0.1-09": {
       "status": "done",
