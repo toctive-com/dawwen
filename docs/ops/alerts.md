@@ -4,8 +4,9 @@ One section per alert of `infra/alerts/*.rules.yaml`; each alert links here with
 means and where it comes from is in [Observability](observability.md). The security alerts have their own runbook:
 [security-alerts.md](security-alerts.md).
 
-Some steps name runbooks that other tasks write (backups and restore: T0.6-12; key rotation: T0.6-08). Until they
-exist, the section of 02-architecture that the step names is the reference. Nothing here asks for a secret in a
+The longer procedures have their own runbooks ([the index](README.md)): [restore](restore.md),
+[disk full](disk-full.md), [certificates](certificate.md), [the PowerSync slot](powersync-slot.md) and
+[the WAL archive gap](wal-archive-gap.md). Key rotation is in [secrets.md](secrets.md). Nothing here asks for a secret in a
 command line or a chat; read keys from the password manager into the Coolify UI.
 
 ## App
@@ -56,7 +57,7 @@ A disk of the host is more than 80 % full: the Postgres volume or the object-sto
 1. `df -h` on the host. Which directory grew: `du -xsh /srv/dawwen/<env>/*`.
 2. The usual causes: the pgBackRest spool while B2 fails ([archive queue](#archivequeue)), WAL held by the PowerSync
    slot ([PowerSyncSlot](#powersyncslot)), audio of captures that did not process (02 §9.4.1).
-3. Never delete files under the Postgres data directory by hand.
+3. Never delete files under the Postgres data directory by hand. The whole procedure: [disk-full.md](disk-full.md).
 
 ### HostMemoryLow
 
@@ -92,7 +93,8 @@ A TLS certificate of prod or staging expires within 14 days. Coolify's proxy ren
 failed.
 
 1. Coolify: the proxy's logs for the domain. Usually DNS (Cloudflare) or a blocked HTTP challenge.
-2. Fix it, then restart the proxy from Coolify and check the expiry date with the external uptime checker.
+2. Fix it, then restart the proxy from Coolify and check the expiry date with the external uptime checker. The
+   whole procedure: [certificate.md](certificate.md).
 
 ## Postgres
 
@@ -121,7 +123,7 @@ The PowerSync replication slot retains more than 2 GiB of WAL, has had no reader
 1. Is `powersync` running and healthy (Coolify, Sync dashboard)? Start it: it reads the slot again.
 2. `lost`: Postgres invalidated the slot. Start `powersync`: it replaces the slot and copies everything again. If it
    does not, stop it, drop the slot, drop and recreate the database `powersync_storage`, and start it. Devices sync
-   again; their pending commands stay in their upload queues.
+   again; their pending commands stay in their upload queues. The commands: [powersync-slot.md](powersync-slot.md).
 
 ### WalArchive
 
@@ -155,7 +157,8 @@ time recovery has a gap from now on.
 
 1. Fix the cause ([archive queue](#archivequeue)).
 2. Force a new full backup at once: the chain before the gap cannot be continued. Then `pgbackrest check`.
-3. Note the gap (from, to) in `docs/ops/incidents/`: a PITR target inside it is refused.
+3. Note the gap (from, to) in `docs/ops/incidents/`: a PITR target inside it is refused. The commands:
+   [wal-archive-gap.md](wal-archive-gap.md).
 
 ### B2KeyExpiring
 

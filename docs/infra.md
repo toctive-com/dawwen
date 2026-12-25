@@ -4,6 +4,10 @@ Production and staging each run as one Docker Compose resource on a Coolify serv
 `dawwen-prod` and `dawwen-staging` (02-architecture §8). The server is not chosen yet (open question O-INF-01), so
 nothing that depends on it is fixed in the repository.
 
+The runbooks for running it (deploy and rollback, restore, disk full, certificates, unlocking the encrypted volume,
+upgrading Coolify, the PowerSync slot, a gap in the WAL archive) are in [docs/ops/](ops/README.md); how mobile, web and
+desktop releases go out is in [docs/release.md](release.md).
+
 ## Files
 
 | File | What it is |
@@ -272,8 +276,8 @@ prints what the Coolify API receives (SPIKE-15):
 - `env`: the variables to set with `PATCH /api/v1/services/{uuid}/envs`, the generated ones included.
 - `secrets`: the names that must already be set on the resource. The deploy can compare them with the keys the API lists.
 
-The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. Nothing has been deployed with these files
-yet.
+The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. Until the workflow exists, the owner
+sends the same calls by hand: [docs/ops/deploy.md](ops/deploy.md). Nothing has been deployed with these files yet.
 
 To check on the server, because SPIKE-15 did not try them: `configs` with `content` (the settings of Garage), `cpus`
 (staging), that services without a domain get none, and the egress firewall (`dawwen-egress-firewall.sh verify`,
