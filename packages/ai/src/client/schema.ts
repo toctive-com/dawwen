@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // JSON Schemas that the strict modes of OpenAI, Anthropic and Gemini all accept (03-ai §5.3). A chain mixes providers, so
-// a schema uses only what they share. The rules are from their documentation, read on 2026-12-20.
+// a schema uses only what they share. The rules are from their documentation, read on 2026-12-20, and were tried on the
+// endpoints on 2026-12-25 (T2.3-90).
 import { z } from 'zod';
 
 type Json = Record<string, unknown>;
@@ -84,6 +85,15 @@ function convert(source: Json, path: string, depth: number): Json {
   if (node.const !== undefined) {
     node.enum = [node.const];
     delete node.const;
+  }
+  // OpenAI answers a `date-time` with an offset such as +03:00 (seen 2026-12-25, T2.3-90), which plain
+  // `z.iso.datetime()` rejects. Its pattern then allows only `Z`.
+  if (
+    node.format === 'date-time' &&
+    typeof node.pattern === 'string' &&
+    !node.pattern.includes('[+-]')
+  ) {
+    fail('use z.iso.datetime({ offset: true }), because OpenAI answers with an offset');
   }
   if (typeof node.format === 'string') {
     // The pattern that zod adds to these formats is too complex for Anthropic.

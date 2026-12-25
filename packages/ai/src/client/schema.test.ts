@@ -42,6 +42,11 @@ describe('a schema for every provider', () => {
     ],
     ['a date', z.iso.date(), { type: 'string', format: 'date' }],
     [
+      'a date and time with an offset',
+      z.iso.datetime({ offset: true }),
+      { type: 'string', format: 'date-time' },
+    ],
+    [
       'a link, a format that OpenAI lacks',
       z.url(),
       { type: 'string', description: '(format: uri)' },
@@ -110,6 +115,8 @@ describe('a schema for every provider', () => {
       'more than 1000',
     ],
     ['deep nesting', nested(5), 'deeper than 5'],
+    // OpenAI answers with an offset, which this zod schema rejects.
+    ['a date and time only in UTC', z.iso.datetime(), 'offset: true'],
   ])('refuses %s', (_, type, message) => {
     expect(() => field(type)).toThrow(message);
   });

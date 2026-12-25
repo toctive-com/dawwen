@@ -98,9 +98,12 @@ export interface Leg {
   temperature?: number | undefined;
 }
 
+/** OpenRouter answers 400 to a longer `models` array (seen 2026-12-25, T0.9-93). The client walks on to the next leg. */
+export const MAX_MODELS_PER_REQUEST = 3;
+
 /**
  * One request has one level of reasoning and one temperature, but not every model accepts the same: some cannot stop
- * thinking. So only neighbours that get the same settings share a request.
+ * thinking. So only neighbours that get the same settings share a request, and at most `MAX_MODELS_PER_REQUEST` of them.
  */
 export function legsOf(models: readonly string[], params: Params, catalog: Catalog): Leg[] {
   const legs: (Leg & { key: string })[] = [];
@@ -112,7 +115,7 @@ export function legsOf(models: readonly string[], params: Params, catalog: Catal
     };
     const key = JSON.stringify(settings);
     const last = legs.at(-1);
-    if (last?.key === key) last.models.push(id);
+    if (last?.key === key && last.models.length < MAX_MODELS_PER_REQUEST) last.models.push(id);
     else legs.push({ models: [id], key, ...settings });
   }
   return legs.map(({ models, reasoning, temperature }) => ({ models, reasoning, temperature }));
