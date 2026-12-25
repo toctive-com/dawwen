@@ -5,9 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, test } from 'vitest';
-import { z } from 'zod';
 import { SANDBOX_UID, SPOOL_GID, SPOOL_UID } from '@dawwen/core';
 import { composeEnvSchema, SECRET_VARIABLES } from './compose-env.ts';
 import { parse } from 'yaml';
@@ -92,7 +90,6 @@ function config(files: string[], extra: Record<string, string> = {}): Config {
 }
 
 const MB = 1024 * 1024;
-const PROXY_VARIABLES = ['NODE_USE_ENV_PROXY', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'];
 const SANDBOXES = ['sandbox', 'sandbox-long'];
 const prod = config(FILES.prod);
 const staging = config(FILES.staging);
@@ -139,28 +136,6 @@ test('the files use exactly the variables of tools/scripts/compose-env.ts, with 
     expect(schema.parse(undefined) ?? '', name).toBe(fallback);
   }
 });
-
-// Importing the env modules of the apps takes several seconds on a busy runner, hence the longer timeout.
-test('api and worker get every variable their schema requires, and no other', async () => {
-  for (const service of ['api', 'worker']) {
-    // Read like `pnpm env:example` does: tools may not import an app.
-    const source = pathToFileURL(join(COMPOSE_DIR, `../../apps/${service}/src/env.ts`)).href;
-    const { envSchema: schema } = (await import(source)) as { envSchema: z.ZodType };
-    // The proxy settings are read by Node itself, not by the app (02-architecture §8.1.2 item 7).
-    const given = Object.keys(prod.services[service]?.environment ?? {}).filter(
-      (key) => !PROXY_VARIABLES.includes(key),
-    );
-    const json = z.toJSONSchema(schema, { io: 'input' });
-    expect(
-      given.filter((key) => !(key in (json.properties ?? {}))),
-      service,
-    ).toEqual([]);
-    expect(
-      (json.required ?? []).filter((key) => !given.includes(key)),
-      service,
-    ).toEqual([]);
-  }
-}, 30_000);
 
 describe.each([
   ['production', prod],

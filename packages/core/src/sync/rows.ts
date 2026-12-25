@@ -18,6 +18,18 @@ import { SETTINGS_GROUPS } from '../settings/groups.js';
 /** As every platform stores a moment: UTC with milliseconds (§3.4.2). */
 const instant = z.iso.datetime({ precision: 3 });
 const stamps = { id: z.uuid(), tenant_id: z.uuid(), created_at: instant, updated_at: instant };
+
+/**
+ * Who made a row, as the server stores it (`Actor` of @dawwen/db). A device writes `{kind: 'user', user_id}` itself, but the
+ * rows it receives name the device of the upload (§3.4 rule 13), or another author such as the pipeline or the system: the
+ * device must be able to edit those rows too.
+ */
+const author = z.strictObject({
+  kind: z.enum(['user', 'agent', 'pipeline', 'system', 'external']),
+  user_id: z.uuid().optional(),
+  device_id: z.uuid().optional(),
+  ref: z.record(z.string(), z.json()).optional(),
+});
 const settingsGroups = Object.fromEntries(
   Object.keys(SETTINGS_GROUPS).map((group) => [group, z.json().default({ v: 1 })]),
 );
@@ -40,7 +52,7 @@ export const DEVICE_ROWS = {
     weekend_active: z.boolean().default(false),
     sort_key: z.string(),
     archived_at: instant.nullable().default(null),
-    created_by: z.strictObject({ kind: z.literal('user'), user_id: z.uuid() }),
+    created_by: author,
     deleted_at: instant.nullable().default(null),
   }),
   user_settings: z.strictObject({

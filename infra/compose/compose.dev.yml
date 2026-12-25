@@ -27,7 +27,19 @@ services:
   # The spool lives in Docker volumes. The worker and sandbox images carry its directories with the owners and modes of
   # production (in/ the worker's, out/ the sandbox's), so a new volume starts right whichever service mounts it first. A
   # volume made while both ran as 65532 keeps its old owners: remove it once (docs/sandbox.md).
+  # `pnpm dev` runs the API from the source; these keep the API of the whole stack (`pnpm dev:compose up`) as development:
+  # it makes its own keys and prints its mails, instead of the placeholders of .env.example.
+  api:
+    environment:
+      JWT_SIGNING_KEY_PEM: ''
+      JWT_SIGNING_KID: ''
+      JWT_PUBLIC_KEYS: ''
+      AUTH_HASH_KEY: ''
+      RESEND_API_KEY: ''
   worker:
+    # Empty: the alert mails are printed, not sent.
+    environment:
+      RESEND_API_KEY: ''
     volumes:
       - media-spool-short:/spool/short
       - media-spool-long:/spool/long

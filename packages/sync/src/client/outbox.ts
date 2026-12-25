@@ -93,10 +93,23 @@ export function createRejectedStore(tx: SqlExecutor): RejectedCommands {
     async add(command) {
       // A repeated outcome (the answer of an upload that was sent again) keeps one row.
       await tx.execute('DELETE FROM local_rejected_commands WHERE id = ?', [command.id]);
+      // It may name a row that the server replaced in an earlier upload (§3.4 rule 11): kept with the server's id, as
+      // `applyRemap()` rewrites the commands kept before the remap. Ids are UUIDs, so the text is unique.
+      const text = JSON.stringify(command.args);
+      const remaps = await tx.getAll<{ id: string; server_id: string }>(
+        'SELECT id, server_id FROM local_id_remap WHERE instr(?, id) > 0',
+        [text],
+      );
+      const args = remaps.reduce((args, { id, server_id }) => args.replaceAll(id, server_id), text);
       await tx.execute(
         `INSERT INTO local_rejected_commands (${COMMAND_COLUMNS.join(', ')}, code, rejected_at, rejected_build)
          VALUES (${placeholders(COMMAND_COLUMNS.length + 3)})`,
-        [...envelopeValues(command), command.code, command.rejected_at, command.rejected_build],
+        [
+          ...envelopeValues({ ...command, args: JSON.parse(args) as RejectedCommand['args'] }),
+          command.code,
+          command.rejected_at,
+          command.rejected_build,
+        ],
       );
     },
     async remove(id) {
