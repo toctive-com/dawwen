@@ -234,6 +234,8 @@ describe('PowerSync in Compose', { timeout: 120_000 }, () => {
   test('a token with aud=powersync syncs the rows of its own tenant only', async () => {
     const names = await waitFor('the copy of the workspaces', async () => {
       const { status, lines } = await stream(token('powersync'));
+      // PowerSync can answer 500 for a moment while it starts: keep waiting.
+      if (status >= 500) return undefined;
       expect(status).toBe(200);
       const found = workspaceNames(lines);
       return found.length > 0 ? found : undefined;
