@@ -3,16 +3,19 @@ import '../src/intl-polyfills';
 import { ToastProvider, useTheme } from '@dawwen/ui';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
+import { runRequestedCheck } from '../src/sync/check';
 import { AppSyncProvider } from '../src/sync/provider';
 import { SyncStatus } from '../src/sync/status';
 import { AppThemeProvider } from '../src/theme';
 
 export default function RootLayout() {
+  useEffect(runRequestedCheck, []);
   return (
     <SafeAreaProvider>
       <AppThemeProvider>

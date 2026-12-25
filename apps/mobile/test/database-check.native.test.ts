@@ -3,9 +3,9 @@
 // native layer is replaced, to pin what the check asks of it and what it leaves behind.
 import { open } from '@op-engineering/op-sqlite';
 import { PowerSyncDatabase } from '@powersync/react-native';
-import { renderRouter, screen } from 'expo-router/testing-library';
+import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import Constants from 'expo-constants';
-import { CHECK_FILE, checkDatabase } from '../src/sync/check.native.ts';
+import { CHECK_FILE, CHECK_REQUEST, checkDatabase } from '../src/sync/check.native.ts';
 import { files } from './file-system';
 
 jest.mock('@dawwen/sync/client', () => ({
@@ -96,11 +96,11 @@ test.each<[string, Native, string]>([
   expect(close).toHaveBeenCalled();
 });
 
-describe('/dev/database', () => {
-  const variant = (name: string | undefined) => {
-    (Constants.expoConfig as { extra: { variant?: string | undefined } }).extra.variant = name;
-  };
+const variant = (name: string | undefined) => {
+  (Constants.expoConfig as { extra: { variant?: string | undefined } }).extra.variant = name;
+};
 
+describe('/dev/database', () => {
   test('shows the result in one line that the scripts of the mobile build read', async () => {
     variant('preview');
     native();
@@ -131,5 +131,42 @@ describe('/dev/database', () => {
         ([options]) => (options as { database: { dbFilename: string } }).database.dbFilename,
       );
     expect(names).not.toContain(CHECK_FILE);
+  });
+});
+
+describe('a check asked for by a file (scripts/opens-on-ios.sh)', () => {
+  const checks = () =>
+    jest
+      .mocked(PowerSyncDatabase)
+      .mock.calls.filter(
+        ([options]) =>
+          (options as { database: { dbFilename: string } }).database.dbFilename === CHECK_FILE,
+      );
+
+  test('runs once at the start of a preview build and leaves its file', async () => {
+    variant('preview');
+    native();
+    files.set(CHECK_REQUEST, '');
+    await renderRouter('./app', { initialUrl: '/' });
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    expect(files.has(CHECK_REQUEST)).toBe(false);
+    expect(files.has(CHECK_FILE)).toBe(true);
+    expect(checks()).toHaveLength(1);
+  });
+
+  test('does not run without the file', async () => {
+    variant('development');
+    native();
+    await renderRouter('./app', { initialUrl: '/' });
+    expect(checks()).toHaveLength(0);
+  });
+
+  test.each(['production', undefined])('is ignored by a %s build', async (name) => {
+    variant(name);
+    native();
+    files.set(CHECK_REQUEST, '');
+    await renderRouter('./app', { initialUrl: '/' });
+    expect(files.has(CHECK_REQUEST)).toBe(true);
+    expect(checks()).toHaveLength(0);
   });
 });

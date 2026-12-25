@@ -149,7 +149,8 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
     directory, since phones have no `localStorage`.
   - **`/dev/database`** in development and preview builds checks all of it without an account: PowerSync's extension
     and `APP_SCHEMA` open on an encrypted file, `PRAGMA cipher_version` answers, and the file does not open without the
-    key (`src/sync/check.native.ts`). The mobile build opens it on an Android emulator and an iOS simulator.
+    key (`src/sync/check.native.ts`). The mobile build opens it on an Android emulator; on the iOS simulator, which asks
+    before it opens a link, the same check runs at the start when it finds a `dawwen-check-request` file.
 - **Web and desktop storage** (`src/sync/database.ts`, T0.5-13):
   - **OPFS** where the browser has it (PowerSync's `SimpleOpfsVFS`: the database and its journal as two files,
     `powersync/dawwen-<user id>.db/database` and `…/journal` in the origin private file system, held by a dedicated

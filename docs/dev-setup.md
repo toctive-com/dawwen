@@ -172,11 +172,13 @@ of the run, for 14 days. You must be signed in to GitHub.
 
 They have different ids, so both can be on one phone. The workflow opens `preview` in Arabic on an Android emulator, an
 iPhone and an iPad, and keeps the pictures (`opened-*`). On iOS it only checks that the app keeps running: look at the picture
-(`first-screen.png`). Then it opens `dawwen://dev/database`, which checks the phone's database without an account or a
-server: PowerSync's SQLite opens an encrypted file with SQLCipher, and the file does not open without its key
-([sync](sync.md#on-the-device)). Android reads the result on the screen; iOS looks at the file the check leaves in the
-app's documents, which must not be plain SQLite. Open the same address on your own development or preview build to
-check a phone; production builds do not have the page.
+(`first-screen.png`). Then it runs the check of the phone's database, which needs no account or server: PowerSync's
+SQLite opens an encrypted file with SQLCipher, and the file does not open without its key
+([sync](sync.md#on-the-device)). On Android it opens `dawwen://dev/database` and reads the result on the screen. The iOS
+simulator asks before it opens a link of the app, and a script cannot answer, so there it puts an empty
+`dawwen-check-request` file in the app's documents and starts the app again; the check removes the request and leaves
+`dawwen-check.db`, which must not be plain SQLite. Open `dawwen://dev/database` on your own development or preview build
+to check a phone; production builds have neither the page nor the request.
 
 Both are signed with the test key of React Native, which is public: somebody else could make an "update" that Android accepts.
 Take the files only from this repository, and keep nothing private in these apps.

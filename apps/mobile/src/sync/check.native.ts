@@ -4,10 +4,18 @@
 import { APP_SCHEMA } from '@dawwen/sync/client';
 import { open } from '@op-engineering/op-sqlite';
 import { PowerSyncDatabase } from '@powersync/react-native';
+import { File, Paths } from 'expo-file-system';
+import { isTestBuild } from '../variant';
 import { databaseDirectory, newKey, removeDatabase } from './database.native';
 
 /** Left in the documents directory after a check that passed, so that a script can look at it. */
 export const CHECK_FILE = 'dawwen-check.db';
+
+/**
+ * Asks for the check at the next start (scripts/opens-on-ios.sh). The iOS simulator asks before it opens a link of the
+ * app, and a script cannot answer, so there the request is this file in the app's documents rather than a link.
+ */
+export const CHECK_REQUEST = 'dawwen-check-request';
 
 export interface DatabaseCheck {
   powersync: string;
@@ -57,4 +65,14 @@ function isReadableWithoutKey(): boolean {
   } finally {
     plain.close();
   }
+}
+
+/** Runs the check once when a development or a preview build finds `CHECK_REQUEST` at its start. */
+export function runRequestedCheck(): void {
+  if (!isTestBuild()) return;
+  const request = new File(Paths.document, CHECK_REQUEST);
+  if (!request.exists) return;
+  request.delete();
+  // The result is the file it leaves behind, or none.
+  checkDatabase().catch(() => undefined);
 }
