@@ -6,7 +6,7 @@ import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { checkDatabase } from '../../src/sync/check';
+import { checkDatabase, checkLine } from '../../src/sync/check';
 import { isTestBuild } from '../../src/variant';
 
 export default function DatabaseScreen() {
@@ -20,12 +20,8 @@ function DatabaseCheckResult() {
   const [result, setResult] = useState('database-check: running');
   useEffect(() => {
     checkDatabase().then(
-      ({ powersync, sqlcipher }) =>
-        setResult(`database-check: ok, powersync ${powersync}, sqlcipher ${sqlcipher}`),
-      (error: unknown) =>
-        setResult(
-          `database-check: failed, ${error instanceof Error ? error.message : String(error)}`,
-        ),
+      (found) => setResult(checkLine(found)),
+      (error: unknown) => setResult(checkLine({ error })),
     );
   }, []);
   return (

@@ -6,6 +6,7 @@ import { open } from '@op-engineering/op-sqlite';
 import { PowerSyncDatabase } from '@powersync/react-native';
 import { File, Paths } from 'expo-file-system';
 import { isTestBuild } from '../variant';
+import { checkLine, type DatabaseCheck } from './check-line';
 import { databaseDirectory, newKey, removeDatabase } from './database.native';
 
 /** Left in the documents directory after a check that passed, so that a script can look at it. */
@@ -17,10 +18,11 @@ export const CHECK_FILE = 'dawwen-check.db';
  */
 export const CHECK_REQUEST = 'dawwen-check-request';
 
-export interface DatabaseCheck {
-  powersync: string;
-  sqlcipher: string;
-}
+export type { DatabaseCheck } from './check-line';
+export { checkLine } from './check-line';
+
+/** Written last by a check asked for with `CHECK_REQUEST`: its result, in the line of `checkLine`. */
+export const CHECK_DONE = 'dawwen-check.done';
 
 export async function checkDatabase(): Promise<DatabaseCheck> {
   removeDatabase(CHECK_FILE);
@@ -67,12 +69,22 @@ function isReadableWithoutKey(): boolean {
   }
 }
 
-/** Runs the check once when a development or a preview build finds `CHECK_REQUEST` at its start. */
+/**
+ * Runs the check once when a development or a preview build finds `CHECK_REQUEST` at its start, and writes its result to
+ * `CHECK_DONE` as the last step: a script waits for that file rather than for a guessed time.
+ */
 export function runRequestedCheck(): void {
   if (!isTestBuild()) return;
   const request = new File(Paths.document, CHECK_REQUEST);
   if (!request.exists) return;
+  const done = new File(Paths.document, CHECK_DONE);
+  if (done.exists) done.delete();
   request.delete();
-  // The result is the file it leaves behind, or none.
-  checkDatabase().catch(() => undefined);
+  void checkDatabase()
+    .then(
+      (found) => checkLine(found),
+      (error: unknown) => checkLine({ error }),
+    )
+    .then((line) => done.writeSync(`${line}\n`))
+    .catch(() => undefined);
 }

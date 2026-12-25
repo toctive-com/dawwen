@@ -5,7 +5,7 @@ import { open } from '@op-engineering/op-sqlite';
 import { PowerSyncDatabase } from '@powersync/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import Constants from 'expo-constants';
-import { CHECK_FILE, CHECK_REQUEST, checkDatabase } from '../src/sync/check.native.ts';
+import { CHECK_DONE, CHECK_FILE, CHECK_REQUEST, checkDatabase } from '../src/sync/check.native.ts';
 import { files } from './file-system';
 
 jest.mock('@dawwen/sync/client', () => ({
@@ -148,10 +148,27 @@ describe('a check asked for by a file (scripts/opens-on-ios.sh)', () => {
     native();
     files.set(CHECK_REQUEST, '');
     await renderRouter('./app', { initialUrl: '/' });
-    await waitFor(() => expect(close).toHaveBeenCalled());
+    await waitFor(() => expect(files.has(CHECK_DONE)).toBe(true));
+    expect(files.get(CHECK_DONE)).toBe(
+      'database-check: ok, powersync 0.5.5, sqlcipher 4.11.0 community\n',
+    );
     expect(files.has(CHECK_REQUEST)).toBe(false);
     expect(files.has(CHECK_FILE)).toBe(true);
     expect(checks()).toHaveLength(1);
+  });
+
+  test('writes why it failed, in place of the result of an earlier check', async () => {
+    variant('preview');
+    native({ cipher: '' });
+    files.set(CHECK_REQUEST, '');
+    files.set(CHECK_DONE, 'database-check: ok, of an earlier start\n');
+    await renderRouter('./app', { initialUrl: '/' });
+    await waitFor(() =>
+      expect(files.get(CHECK_DONE)).toBe(
+        'database-check: failed, SQLite was built without SQLCipher\n',
+      ),
+    );
+    expect(files.has(CHECK_FILE)).toBe(false);
   });
 
   test('does not run without the file', async () => {
@@ -167,6 +184,7 @@ describe('a check asked for by a file (scripts/opens-on-ios.sh)', () => {
     files.set(CHECK_REQUEST, '');
     await renderRouter('./app', { initialUrl: '/' });
     expect(files.has(CHECK_REQUEST)).toBe(true);
+    expect(files.has(CHECK_DONE)).toBe(false);
     expect(checks()).toHaveLength(0);
   });
 });
