@@ -149,11 +149,13 @@ async function main(): Promise<void> {
   const deadline = started + DEADLINE_MS;
   console.log(`Starting pnpm dev; its output is in ${DEV_LOG}`);
   // Its own process group, so that `stop` reaches every process below it. CI=1 keeps Expo from asking questions.
+  // On GitHub Actions turbo groups each task's output and prints it only when the task ends, which a dev server never
+  // does: the worker's line would never reach the log. Streaming prints every line as it comes.
   const dev = spawn('pnpm', ['dev'], {
     cwd: ROOT,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, CI: '1' },
+    env: { ...process.env, CI: '1', TURBO_LOG_ORDER: 'stream' },
   });
   dev.stdout.pipe(log);
   dev.stderr.pipe(log);
