@@ -109,8 +109,28 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec turbo run test:integration ${AFFECTED:+"--affected"}
-      - name: Development database of `pnpm dev`
-        run: pnpm dev:setup
+
+  # F0.1 AC 1: on a clean runner, `pnpm dev` starts the API, the worker, Postgres, PowerSync, the object store and the
+  # web app, and the seeded Arabic workspaces show in a browser, all within 5 minutes (tools/scripts/dev-smoke.ts).
+  dev-smoke:
+    name: pnpm dev from a clean checkout
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Browser
+        run: pnpm --filter @dawwen/mobile exec playwright install --only-shell chromium
+      - run: pnpm dev:smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: dev-smoke
+          path: apps/mobile/build/dev-smoke
+          retention-days: 7
+          if-no-files-found: ignore
 
   # F0.8 AC 10: a rule-file edit that breaks a replay fails here. Always, not only when a package is affected: the rules
   # are YAML outside the packages.
@@ -163,7 +183,7 @@ jobs:
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, alerts, gallery, e2e]
+    needs: [static, unit, integration, dev-smoke, alerts, gallery, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

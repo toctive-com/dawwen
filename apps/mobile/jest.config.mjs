@@ -16,8 +16,13 @@ export default {
   // The first test that shows a list row also compiles the libraries for gestures.
   testTimeout: 60_000,
   setupFiles: ['<rootDir>/test/setup.ts'],
-  // Playwright runs e2e/ and pseudo/ in a browser (docs/dev-setup.md, docs/i18n.md).
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/', '<rootDir>/pseudo/'],
+  // Playwright runs e2e/, pseudo/ and dev-smoke/ in a browser (docs/dev-setup.md, docs/i18n.md).
+  testPathIgnorePatterns: [
+    '/node_modules/',
+    '<rootDir>/e2e/',
+    '<rootDir>/pseudo/',
+    '<rootDir>/dev-smoke/',
+  ],
   moduleNameMapper: {
     // PowerSync ships ES modules only, which Jest cannot require.
     '^@dawwen/sync/client$': '<rootDir>/test/sync-client.ts',

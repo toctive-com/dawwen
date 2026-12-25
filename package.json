@@ -14,6 +14,7 @@
     "dev": "pnpm dev:setup && turbo run dev watch:packages",
     "dev:setup": "pnpm dev:env && pnpm dev:services postgres && pnpm db:migrate && pnpm db:seed && pnpm dev:services powersync objectstore && pnpm dev:objectstore",
     "dev:objectstore": "tsx --conditions=@dawwen/source tools/scripts/dev-objectstore.ts",
+    "dev:smoke": "tsx --conditions=@dawwen/source tools/scripts/dev-smoke.ts",
     "dev:env": "tsx tools/scripts/dev-env.ts",
     "dev:compose": "tsx --conditions=@dawwen/source tools/scripts/dev-compose.ts",
     "dev:services": "pnpm --silent dev:compose up --detach --wait",
