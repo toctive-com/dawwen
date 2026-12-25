@@ -421,8 +421,8 @@ catalogs:
       specifier: 8.23.1
       version: 8.23.1
     pg-boss:
-      specifier: 12.41.0
-      version: 12.41.0
+      specifier: 12.43.0
+      version: 12.43.0
     pino:
       specifier: 10.4.0
       version: 10.4.0
@@ -865,7 +865,7 @@ importers:
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       pg-boss:
         specifier: 'catalog:'
-        version: 12.41.0(@opentelemetry/api@1.10.0)
+        version: 12.43.0(@opentelemetry/api@1.10.0)
       reflect-metadata:
         specifier: 'catalog:'
         version: 0.2.2
@@ -1005,7 +1005,7 @@ importers:
         version: 8.23.1
       pg-boss:
         specifier: 'catalog:'
-        version: 12.41.0(@opentelemetry/api@1.10.0)
+        version: 12.43.0(@opentelemetry/api@1.10.0)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -7718,8 +7718,8 @@ packages:
   path-to-regexp@9.0.1:
     resolution: {integrity: sha512-chr6hUVY0v3a2i2VfLvSNuMYXG31fKOc/eTay7y1JqemLvtnHhCY7l6VoF83Q6OZOHajiEOD+P68nn5myU0R7g==}
 
-  pg-boss@12.41.0:
-    resolution: {integrity: sha512-ZYkxHbBmgMOD7WnTtkJFAQmHJa9B8DPy2zJdLCiiXH1Q0Cw+EdbQcosMzg8ElI+Y4+PAiOFaRvn+6A7YpDD4Cg==}
+  pg-boss@12.43.0:
+    resolution: {integrity: sha512-24nRSYpLbPaIzHJ4xyRlfSUDX2UvLcs9QKzZe9sq5uWL15Yh6d/LJXD4NftdhoKZM0qvmbv3QEHamAGBPEB/ng==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -8191,8 +8191,8 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
-  rrule-temporal@2.3.1:
-    resolution: {integrity: sha512-n9ts+fuaJQcXM63i+HWZmCEShEdkFFa+goyhRVgNFHo28AOLk10GdEH3hIcXTboVsdi+ErcrF5z9r80YzouZqQ==}
+  rrule-temporal@2.3.2:
+    resolution: {integrity: sha512-NDvcBI/Xclxoih+UiPDfV/1cHeoJqyOa7B0Z0O4SqjVgixuwTR8K0mUCoQekEIEPUiTxac/OfaURzrevRpQK9Q==}
 
   rrweb-cssom@0.8.0:
     resolution: {integrity: sha512-guoltQEx+9aMf2gDZ0s62EcV8lsXR+0w8915TC3ITdn2YueuNjdAYh/levpU9nFaoChh9RUS5ZdQMrKfVEN9tw==}
@@ -16011,12 +16011,12 @@ snapshots:
 
   path-to-regexp@9.0.1: {}
 
-  pg-boss@12.41.0(@opentelemetry/api@1.10.0):
+  pg-boss@12.43.0(@opentelemetry/api@1.10.0):
     dependencies:
       '@opentelemetry/api': 1.10.0
       cron-parser: 5.10.7
       pg: 8.23.1
-      rrule-temporal: 2.3.1
+      rrule-temporal: 2.3.2
       serialize-error: 13.1.0
     transitivePeerDependencies:
       - pg-native
@@ -16535,7 +16535,7 @@ snapshots:
       '@rolldown/binding-win32-arm64-msvc': 1.4.0
       '@rolldown/binding-win32-x64-msvc': 1.4.0
 
-  rrule-temporal@2.3.1:
+  rrule-temporal@2.3.2:
     dependencies:
       temporal-spec: 1.0.1
 
