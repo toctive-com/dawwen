@@ -37,6 +37,8 @@ export const LANGUAGES = {
     oneWaitingForUpdate: 'تعديل واحد مستني تحديث',
     oneWaitingNotice: 'تعديل واحد مستني تحديث التطبيق، ومحفوظ على الجهاز.',
     safariStorage: 'سفاري بيمسح بيانات أي موقع متفتحش ٧ أيام',
+    workspaces: 'مساحات الشغل',
+    noWorkspaces: 'مفيش مساحات شغل لسه',
   },
   en: {
     locale: 'en-US',
@@ -74,6 +76,8 @@ export const LANGUAGES = {
     oneWaitingForUpdate: '1 change waiting for an update',
     oneWaitingNotice: '1 change is waiting for an app update. It is kept on this device.',
     safariStorage: 'Safari deletes a site’s data after 7 days without a visit',
+    workspaces: 'Workspaces',
+    noWorkspaces: 'No workspaces yet',
   },
 } as const;
 

@@ -153,6 +153,10 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "workspaces.empty_message": undefined;
+  "workspaces.empty_title": undefined;
+  "workspaces.loading": undefined;
+  "workspaces.title": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -307,6 +311,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "workspaces.empty_message": "مساحات الشغل الجديدة هتظهر هنا.",
+    "workspaces.empty_title": "مفيش مساحات شغل لسه",
+    "workspaces.loading": "مساحات الشغل بتتحمّل…",
+    "workspaces.title": "مساحات الشغل",
   },
   en: {
     "alerts.action": "Check devices",
@@ -459,5 +467,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "workspaces.empty_message": "New workspaces show up here.",
+    "workspaces.empty_title": "No workspaces yet",
+    "workspaces.loading": "Loading workspaces…",
+    "workspaces.title": "Workspaces",
   },
 };

@@ -14,7 +14,7 @@ desktop releases go out is in [docs/release.md](release.md).
 |---|---|
 | `infra/compose/docker-compose.yml` | The stack. Production uses it as it is |
 | `infra/compose/compose.staging.yml` | Smaller limits for staging: 1.75 GB and one CPU in total |
-| `infra/compose/compose.dev.yml` | Local development (`pnpm dev:compose`): Postgres on `localhost:54329`, PowerSync on `localhost:8180`, the S3 API on `localhost:3900`, data in Docker volumes |
+| `infra/compose/compose.dev.yml` | Local development (`pnpm dev:compose`): Postgres on `localhost:54329`, PowerSync on `localhost:8180`, the S3 API on `localhost:3900` with the bucket `dawwen-dev` and a public key of development (`pnpm dev:objectstore`), data in Docker volumes |
 | `infra/compose/compose.e2e.yml` | The stack of the browser tests (`pnpm e2e:compose`): every service, built from the checkout, with `AI_FAKE=1`, behind an HTTPS `edge` on `localhost:8090` (API) and `localhost:8091` (web) ([dev-setup](dev-setup.md#end-to-end-tests)) |
 | `infra/compose/.env.example` | Every variable of the stack, with the values of local development. Generated |
 | `infra/coolify/dawwen-prod.json`, `dawwen-staging.json` | The two Coolify resources: files, domains, variables that are not secret |

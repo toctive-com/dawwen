@@ -21,7 +21,12 @@ pnpm dev
 2. Starts Postgres in Docker and waits until it is ready.
 3. Migrates the database and adds sample data: one made-up account with three workspaces.
 4. Starts PowerSync, the sync service, and Garage, the object store, in Docker.
-5. Starts the API, the worker and the web app, and rebuilds them when you change code.
+5. Prepares the object store: gives its node a role in the layout, and creates the bucket `dawwen-dev` and a key that
+   may read and write it (`pnpm dev:objectstore`). It adds only what is missing.
+6. Starts the API, the worker and the web app, and rebuilds them when you change code.
+
+Signed in, the home screen lists the workspaces of the account. They come from the device's own database, which
+PowerSync fills: the sample account has three, «مطعم زايد», «Toctive» and «شخصي».
 
 | What     | Address                                                                |
 | -------- | ---------------------------------------------------------------------- |
@@ -29,9 +34,14 @@ pnpm dev
 | API      | http://localhost:8080/healthz                                          |
 | Postgres | `postgres://dawwen_owner:dawwen_owner@localhost:54329/dawwen`; administrator: `pnpm dev:compose exec postgres psql dawwen` |
 | PowerSync | http://localhost:8180/probes/liveness                                 |
-| Object store (S3 API) | http://localhost:3900                                     |
+| Object store (S3 API) | http://localhost:3900, path-style (`http://localhost:3900/dawwen-dev/<key>`), region `garage` |
 
 AI is faked by default (`AI_FAKE=1`), so nothing needs a key or costs money.
+
+**The key of the object store** is the same on every computer and is public, like the passwords of Postgres here:
+access key `GK000000000000000000000000`, secret key 64 zeros (`DEV_OBJECT_STORE` in `tools/scripts/dev-objectstore.ts`).
+The store answers only on this computer. The API and the worker do not use the object store yet; the uploads of F1.2
+add their settings. Production and staging get their buckets and keys from T0.6-05, never these.
 
 **Sign in** with the email of the sample account, `owner@example.com`. Without `RESEND_API_KEY` the API sends no mail: it
 prints it in its terminal, with the 6-digit code and the link.
@@ -44,16 +54,35 @@ prints it in its terminal, with the 6-digit code and the link.
 | `pnpm db:lint` | Checks that every table is isolated by tenant |
 | `pnpm ai:catalog` | Updates the list of AI models ([how models are chosen](ai-models.md)) |
 | `pnpm db:seed` | Adds the sample data again and keeps your changes ([synthetic tenant](#synthetic-tenants)) |
+| `pnpm dev:objectstore` | Prepares the object store again: layout, bucket and key, where they are missing |
+| `pnpm dev:smoke` | Checks `pnpm dev` from start to the workspace list ([below](#check-pnpm-dev)) |
 | `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
 | `pnpm dev:stop`   | Stops the services in Docker and keeps the data       |
 | `pnpm dev:reset`  | Removes the services in Docker **and deletes their data** |
 | `pnpm dev:compose <command>` | Runs `docker compose` on the local stack, such as `pnpm dev:compose logs postgres` |
 
+## Check `pnpm dev`
+
+`pnpm dev:smoke` (`tools/scripts/dev-smoke.ts`) does what a new contributor does, and fails when it takes longer than
+5 minutes (F0.1 AC 1):
+
+1. Starts `pnpm dev` and writes its output to `apps/mobile/build/dev-smoke/pnpm-dev.log`.
+2. Waits for `/healthz` of the API, the liveness probe of PowerSync, the line "Job queue started" of the worker and the
+   web app, and writes, reads and deletes an object in `dawwen-dev` with the key of development.
+3. Signs in as `owner@example.com` in Chromium, in Arabic, with the code that the API printed, and checks that the three
+   sample workspaces show, in their order and from right to left (`apps/mobile/dev-smoke`).
+4. Stops `pnpm dev`. The services in Docker keep running, as after `pnpm dev`.
+
+It needs the ports of `pnpm dev`, so stop a running `pnpm dev` first. Install the browser once with
+`pnpm --filter @dawwen/mobile exec playwright install chromium`. In CI, the job "pnpm dev from a clean checkout" of
+`ci.yml` runs it for every change on a new runner, so the 5 minutes include the first build of the Postgres image and of
+the packages; a failed run keeps the log and the trace of the browser.
+
 ## End-to-end tests
 
 `pnpm e2e` signs in on the web app in Chromium, Firefox and WebKit, each in Arabic and in English, and checks that the
-account's settings reach the page through PowerSync (`apps/mobile/e2e`).
+account's settings and workspaces reach the page through PowerSync (`apps/mobile/e2e`).
 It runs against the stack of production on this computer, `infra/compose/compose.e2e.yml`: every service, from images
 built from the checkout, with the fake AI providers (`AI_FAKE=1`). An `edge` service in front stands in for the proxy of
 Coolify, with HTTPS on `https://localhost:8090` (API), `https://localhost:8091` (web) and `https://localhost:8092`
@@ -247,7 +276,8 @@ a new installation uses it for its new, empty file. `sqlite3` cannot open the fi
 
 Postgres comes from the same Compose file as production, `infra/compose/docker-compose.yml`, with
 `infra/compose/compose.dev.yml` on top and the public values of `infra/compose/.env.example`. `pnpm dev` starts
-Postgres, PowerSync and Garage there; the API, the worker and the app run from the source. `pnpm dev:compose` gives
+Postgres, PowerSync and Garage there, and prepares Garage with its command line (`docker compose exec objectstore
+/garage …`), because its image has no shell for a set-up service; the API, the worker and the app run from the source. `pnpm dev:compose` gives
 PowerSync the settings of `infra/powersync/` in your checkout, so restart it after `pnpm sync:config`:
 `pnpm dev:services powersync`. PowerSync reads the keys that sign the tokens of devices from the API on this computer.
 The nightly `compact` of PowerSync does not run in development; `pnpm dev:services powersync-compact` starts it like
@@ -257,6 +287,4 @@ The whole stack, with the images of a commit, is described in [the server stack]
 ## Not there yet
 
 - People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
-- The object store runs but has no layout, bucket or key yet (T0.6-05).
-- The app does not list the workspaces yet, so the sample data shows only in the database and in PowerSync. Signed in
-  on the web, the app syncs; its theme and language follow `user_settings` of the sample user.
+- The workspaces show as a list only; the app cannot create, change or open one until F4.1.

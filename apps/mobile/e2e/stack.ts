@@ -97,10 +97,15 @@ async function psql(sql: string): Promise<string> {
   return stdout.trim();
 }
 
+/** `email` as an SQL literal, once it is certain to be an address that the tests made up. */
+function addressOfTests(email: string): string {
+  if (!/^[\w.+-]+@example\.com$/.test(email)) throw new Error('Not an address of the tests');
+  return `'${email}'`;
+}
+
 /** The condition for the row of the owner of `email`. */
 function rowOfOwner(email: string): string {
-  if (!/^[\w.+-]+@example\.com$/.test(email)) throw new Error('Not an address of the tests');
-  return `user_id = (SELECT id FROM users WHERE email = '${email}')`;
+  return `user_id = (SELECT id FROM users WHERE email = ${addressOfTests(email)})`;
 }
 
 /**
@@ -121,4 +126,38 @@ export async function changeSettings(
 /** The theme of the owner of `email` that the server has, which only an upload of a device changes. */
 export async function themeOnServer(email: string): Promise<string> {
   return psql(`SELECT theme FROM user_settings WHERE ${rowOfOwner(email)}`);
+}
+
+export interface NewWorkspace {
+  name: string;
+  kind: 'business' | 'personal';
+  color: string;
+  icon: string;
+  sortKey: string;
+}
+
+/** Names, colours and icons of made-up workspaces: letters, digits, spaces and dashes only, so they fit in SQL as text. */
+const PLAIN = /^[\p{L}\p{N} -]+$/u;
+
+/**
+ * Adds workspaces to the tenant of the owner of `email` straight in Postgres, as another device would through its
+ * commands, until the app can create them itself (F4.1).
+ */
+export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): Promise<void> {
+  const values = workspaces.map(({ name, kind, color, icon, sortKey }) => {
+    if (![name, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
+      throw new Error(`Not a workspace of the tests: ${name}`);
+    }
+    return `('${name}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
+  });
+  const result = await psql(
+    'INSERT INTO workspaces (id, tenant_id, name, kind, color, icon, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.kind::workspace_kind, v.color::workspace_color, ` +
+      `v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
+      `FROM (VALUES ${values.join(', ')}) AS v (name, kind, color, icon, sort_key), ` +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
+  );
+  if (result !== `INSERT 0 ${String(workspaces.length)}`) {
+    throw new Error(`No workspaces for ${email}: ${result}`);
+  }
 }

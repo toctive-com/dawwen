@@ -56,12 +56,14 @@ test('the home screen gets stronger colours when the device asks for them', asyn
   await renderRouter('./app');
   expect(rendered()).toContain(COLORS.light.background);
   await act(() => contrastListener?.(true));
-  expect(screen.getByRole('heading')).toHaveStyle({ color: COLORS.lightContrast.text });
+  expect(screen.getByRole('heading', { name: 'Dawwen' })).toHaveStyle({
+    color: COLORS.lightContrast.text,
+  });
 });
 
 test('a phone that cannot tell about contrast keeps the normal colours', async () => {
   const failure = new Error('none');
   jest.spyOn(AccessibilityInfo, 'isDarkerSystemColorsEnabled').mockRejectedValue(failure);
   await renderRouter('./app');
-  expect(screen.getByRole('heading')).toHaveStyle({ color: COLORS.light.text });
+  expect(screen.getByRole('heading', { name: 'Dawwen' })).toHaveStyle({ color: COLORS.light.text });
 });
