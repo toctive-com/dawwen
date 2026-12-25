@@ -17,6 +17,21 @@ keep() {
 }
 trap keep EXIT
 
+# A new emulator is slow, and Android then may say that another app, such as the launcher, "isn't responding", at any
+# time. Its window covers our app, so press Wait and look again. When it is our app, that is a failure.
+answered() {
+  local button left top right bottom
+  button="$(grep --only-matching '<node [^>]*resource-id="android:id/aerr_wait"[^>]*>' <<< "$1")" || return 1
+  if grep --quiet 'text="دوّن[^"]*responding' <<< "$1"; then
+    echo "Android says that the app is not responding"
+    exit 1
+  fi
+  read -r left top right bottom < <(sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<< "$button")
+  echo "Android says that another app is not responding; pressing Wait"
+  adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+  sleep 3
+}
+
 adb install "$apk"
 adb shell cmd locale set-app-locales "$id" --locales ar-EG
 adb logcat -c
@@ -24,19 +39,7 @@ adb shell am start -W -n "$id/.MainActivity"
 for _ in {1..30}; do
   # Fails while the screen is still moving.
   screen="$(adb exec-out uiautomator dump /dev/tty 2> /dev/null)" || { sleep 3; continue; }
-  # A new emulator is slow, and Android then may say that another app, such as the launcher, "isn't responding".
-  # Its window covers our app, so press Wait. When it is our app, that is a failure.
-  if button="$(grep --only-matching '<node [^>]*resource-id="android:id/aerr_wait"[^>]*>' <<< "$screen")"; then
-    if grep --quiet 'text="دوّن[^"]*responding' <<< "$screen"; then
-      echo "Android says that the app is not responding"
-      exit 1
-    fi
-    read -r left top right bottom < <(sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<< "$button")
-    echo "Android says that another app is not responding; pressing Wait"
-    adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
-    sleep 3
-    continue
-  fi
+  if answered "$screen"; then continue; fi
   if grep --quiet --fixed-strings "$expected" <<< "$screen"; then
     sleep 5 # the system draws the bars again after the app asks for it
     adb shell pidof "$id"
@@ -61,6 +64,7 @@ adb exec-out screencap -p > "$out/first-screen.png"
 adb shell am start -W -a android.intent.action.VIEW -d 'dawwen://dev/database' "$id"
 for _ in {1..20}; do
   screen="$(adb exec-out uiautomator dump /dev/tty 2> /dev/null)" || { sleep 3; continue; }
+  if answered "$screen"; then continue; fi
   result="$(grep --only-matching 'text="database-check: [^"]*"' <<< "$screen" || true)"
   case "$result" in
     *': ok,'*) echo "$result"; exit 0 ;;
