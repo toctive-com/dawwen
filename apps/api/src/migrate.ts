@@ -5,16 +5,10 @@
 import { seedCatalog } from '@dawwen/ai';
 import { parseEnv } from '@dawwen/core';
 import { migrate } from '@dawwen/db';
-import { createLogger, LOG_LEVELS, logCrashes } from '@dawwen/observability';
-import { z } from 'zod';
+import { createLogger, logCrashes } from '@dawwen/observability';
+import { migrateEnvSchema } from './env.js';
 
-const env = parseEnv(
-  z.object({
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  }),
-  process.env,
-);
+const env = parseEnv(migrateEnvSchema, process.env);
 const log = createLogger({ service: 'migrate', level: env.LOG_LEVEL });
 logCrashes(log);
 await migrate(env.DATABASE_URL);

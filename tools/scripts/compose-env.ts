@@ -2,6 +2,7 @@
 // The variables of infra/compose/docker-compose.yml: Coolify sets them on the resource of each environment. `pnpm
 // env:example` writes infra/compose/.env.example from this schema; its examples are the values of local development,
 // which match infra/postgres/dev-init.sql. A test checks that the Compose files use exactly these variables.
+import { localeSchema } from '@dawwen/core';
 import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
 
@@ -82,6 +83,43 @@ export const composeEnvSchema = z.object({
       description:
         'Comma-separated SHA-256 fingerprints of the Android signing certificates (Play app signing and upload key) in assetlinks.json. Empty: a placeholder.',
     }),
+  WEB_ORIGIN: z.url({ protocol: /^https?$/ }).meta({
+    description:
+      'Origin of the web app: the only one that may use the refresh cookie (api); alerts link to it (worker). The resource sets it.',
+    example: 'http://localhost:8081',
+  }),
+  WEBAUTHN_RP_ID: z
+    .string()
+    .regex(/^(localhost|([a-z\d]([a-z\d-]*[a-z\d])?\.)+[a-z]{2,})$/)
+    .optional()
+    .meta({
+      description:
+        'Relying party id of passkeys: the host of WEB_ORIGIN or a parent domain of it (D-014). Empty: the host of WEB_ORIGIN.',
+    }),
+  DAWWEN_SIGNUP_MODE: z.enum(['closed', 'invite', 'open']).default('closed').meta({
+    description:
+      'Who may create an account by email (docs/ops/owner-bootstrap.md). The API refuses to start in production with any other value than closed.',
+  }),
+  JWT_SIGNING_KID: z
+    .string()
+    .regex(/^\d{6}-[0-9a-f]{8}$/)
+    .meta({
+      description:
+        'Id of the signing key: <YYYYMM>-<first 8 hex of its JWK thumbprint> (02-architecture §8.4). Set with the key.',
+      example: '000000-00000000',
+    }),
+  JWT_PUBLIC_KEYS: z.string().startsWith('[').meta({
+    description:
+      'JSON array of the public JWKs (with kid) that tokens may be signed with: the current key and, during a rotation, the old one (02-architecture §8.4). Public, but set in Coolify with the key.',
+    example: '[{"kty":"RSA","kid":"000000-00000000","n":"AA","e":"AQAB"}]',
+  }),
+  JWT_MIN_IAT: z.iso.datetime({ offset: true }).optional().meta({
+    description:
+      'Tokens issued before this moment are refused. Set it to now only in an emergency rotation (02-architecture §8.4).',
+  }),
+  ALERT_LOCALE: localeSchema
+    .default('ar')
+    .meta({ description: 'Language of the alerts to the operator.' }),
   POSTGRES_PASSWORD: secret('Password of the postgres superuser.', 'postgres'),
   DB_OWNER_PASSWORD: secret(
     'Password of dawwen_owner, which only the migrate service uses.',
@@ -96,6 +134,22 @@ export const composeEnvSchema = z.object({
     'dawwen_auth',
   ),
   DB_OPS_PASSWORD: secret('Password of dawwen_ops, the role of nightly jobs.', 'dawwen_ops'),
+  JWT_SIGNING_KEY_PEM: secret(
+    'PKCS#8 PEM of the RSA key that signs access and sync tokens, on one line with \\n (02-architecture §8.4). The api only.',
+    'make-one-as-docs-ops-secrets-md-says',
+  ),
+  AUTH_HASH_KEY: secret(
+    'Base64 key, 32 bytes or more, of the hashes of emails and addresses in the security trail. The admin CLI needs the same.',
+    'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+  ),
+  RESEND_API_KEY: secret(
+    'Resend key for the sign-in mails (api) and the alert mails (worker).',
+    're_placeholder',
+  ),
+  ALERT_EMAIL: secret(
+    'The operator: receives the security alerts of the system tenant and of synthetic tenants. Personal data, so only in Coolify.',
+    'operator@example.com',
+  ),
   POWERSYNC_DB_PASSWORD: secret(
     'Password of powersync_repl, which reads the changes.',
     'powersync_repl',
