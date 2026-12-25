@@ -24,7 +24,9 @@ function startWith(state: Partial<FakeState> = {}) {
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api } as never);
 }
 
-const settings = (theme: string, locale: string) => ({ rows: [{ theme, locale }] });
+const settings = (theme: string, locale: string) => ({
+  tables: { user_settings: [{ theme, locale }] },
+});
 const radio = (name: string) => screen.getByRole('radio', { name });
 const direction = () => /"direction":"(rtl|ltr)"/.exec(JSON.stringify(screen.toJSON()))?.[1];
 const writes = () =>

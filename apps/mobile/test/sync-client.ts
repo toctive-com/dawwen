@@ -13,9 +13,14 @@ import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/status';
 // What has no PowerSync in it is the real code.
 export * from '@dawwen/sync/status';
 
+type Row = Record<string, unknown>;
+
 export interface FakeState {
   connected: boolean;
-  rows: Record<string, unknown>[];
+  /** The rows of each table, which `useQuery` hands out by the table after its `FROM`. */
+  tables: Record<string, Row[]>;
+  /** Whether `useQuery` still waits for its first answer. */
+  loading?: boolean;
   /** The whole status, for the screens of sync. Without it, the idle state with `connected`. */
   sync?: SyncState;
 }
@@ -35,7 +40,7 @@ export interface FakeClient {
 export function createFakeClient(state: Partial<FakeState> = {}) {
   const client: FakeClient = {
     db: {},
-    state: { connected: false, rows: [], ...state },
+    state: { connected: false, tables: {}, ...state },
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),
     connect: jest.fn(() => Promise.resolve()),
@@ -44,7 +49,11 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     close: jest.fn(() => Promise.resolve()),
   };
   const set = (next: Partial<FakeState>) => {
-    client.state = { ...client.state, ...next };
+    client.state = {
+      ...client.state,
+      ...next,
+      tables: { ...client.state.tables, ...next.tables },
+    };
     for (const listener of client.listeners) listener();
   };
   return { client, set };
@@ -76,8 +85,12 @@ export function useSyncStatus(): SyncState {
   return state?.sync ?? (state?.connected ? CONNECTED : IDLE_SYNC_STATE);
 }
 
-export function useQuery() {
-  return { data: useFakeState()?.rows ?? [] };
+const EMPTY: Row[] = [];
+
+export function useQuery(sql: string) {
+  const state = useFakeState();
+  const table = /\bFROM\s+(\w+)/i.exec(sql)?.[1] ?? '';
+  return { data: state?.tables[table] ?? EMPTY, isLoading: state?.loading ?? false };
 }
 
 export class SyncClient {
