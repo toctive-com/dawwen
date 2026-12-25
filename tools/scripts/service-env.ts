@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `pnpm check:service-env`: every service of the Compose files gets exactly the variables that its code reads.
 //
-// For each stack (production and staging as Coolify receives them, and the browser-test stack of compose.e2e.yml), and
-// each service built from this repository:
+// For each stack (production and staging as Coolify receives them, and the local stacks of compose.dev.yml and
+// compose.e2e.yml), and each service built from this repository:
 //
 //   - every variable of the service's env schema is passed by the Compose file, or kept at its default on purpose
 //     (`keep` below, with the reason);
@@ -113,7 +113,8 @@ type Environment = Record<string, string>;
 export function environmentsOf(files: readonly string[]): Map<string, Environment> {
   const result = new Map<string, Environment>();
   for (const text of files) {
-    const { services = {} } = (parse(text) ?? {}) as {
+    // `!override` and `!reset` of the overlays apply to other keys than `environment`, so they are read as plain values.
+    const { services = {} } = (parse(text, { logLevel: 'error' }) ?? {}) as {
       services?: Record<string, { environment?: unknown } | null>;
     };
     for (const [service, settings] of Object.entries(services)) {
@@ -238,22 +239,33 @@ interface Stack {
 function stacks(): Stack[] {
   const example = readEnvFile(readFileSync(join(COMPOSE_DIR, '.env.example'), 'utf8'));
   const read = (file: string) => readFileSync(join(COMPOSE_DIR, file), 'utf8');
+  // Only what Coolify would hold: the resource's variables, the version of the deploy, and the secrets and owner-set
+  // variables the render names (with placeholders of .env.example). A required variable that none of them supplies
+  // shows as missing, instead of being hidden by its example.
   const deployed = (resource: string, name: string): Stack => {
     const rendered = renderResource(resource, {});
+    const held = [...rendered.secrets, ...rendered.owner, 'DAWWEN_IMAGE_TAG'];
     return {
       name,
       environments: environmentsOf([rendered.compose]),
-      variables: { ...example, ...rendered.env, JWT_SIGNING_KEY_PEM: signingKeySample() },
+      variables: {
+        ...Object.fromEntries(held.map((key) => [key, example[key]])),
+        ...rendered.env,
+        JWT_SIGNING_KEY_PEM: signingKeySample(),
+      },
     };
   };
+  const local = (name: string, overlay: string): Stack => ({
+    name,
+    environments: environmentsOf([read('docker-compose.yml'), read(overlay)]),
+    variables: { ...example, ...generatedEnv() },
+  });
   return [
     deployed('dawwen-prod', 'production'),
     deployed('dawwen-staging', 'staging'),
-    {
-      name: 'e2e',
-      environments: environmentsOf([read('docker-compose.yml'), read('compose.e2e.yml')]),
-      variables: { ...example, ...generatedEnv() },
-    },
+    // `pnpm dev:compose up` and `pnpm e2e:compose`, with the values of .env.example (tools/scripts/local-compose.ts).
+    local('dev', 'compose.dev.yml'),
+    local('e2e', 'compose.e2e.yml'),
   ];
 }
 
