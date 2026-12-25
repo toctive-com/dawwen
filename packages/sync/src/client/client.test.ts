@@ -531,6 +531,47 @@ describe('id remap (§3.4 rule 11)', () => {
     expect(log).toEqual([{ entity_id: server }]);
   });
 
+  test('a command kept after the remap of an earlier upload names the server id', async () => {
+    const local = newId();
+    const server = newId();
+    await device.db.execute('INSERT INTO local_id_remap (id, server_id, at) VALUES (?, ?, ?)', [
+      local,
+      server,
+      new Date().toISOString(),
+    ]);
+    const pin = {
+      id: newId(),
+      name: 'workspaces.pin',
+      v: 1,
+      args: { id: local },
+      client_seq: 1,
+      issued_at: new Date().toISOString(),
+      device_id: deviceId,
+      build_id: 'web-3',
+    };
+    await device.db.writeTransaction((tx) =>
+      settleOutcomes(
+        tx,
+        [pin],
+        [
+          {
+            id: pin.id,
+            status: 'rejected',
+            error_code: 'E_UNKNOWN_COMMAND',
+            root_command_id: null,
+            root_error_code: null,
+            id_remap: null,
+          },
+        ],
+        { buildId: 'web-3', now: new Date() },
+      ),
+    );
+    const kept = await device.db.getAll<{ args: string }>(
+      'SELECT args FROM local_rejected_commands',
+    );
+    expect(kept.map(({ args }) => JSON.parse(args) as unknown)).toEqual([{ id: server }]);
+  });
+
   test('a command of the same batch that the device keeps names the server id, whatever the order of the outcomes', async () => {
     const local = newId();
     const server = newId();
