@@ -3,7 +3,7 @@
 // the object store and the web app answer, then signs in as the sample owner in a browser and checks that the seeded
 // Arabic workspaces show (apps/mobile/dev-smoke). Everything within 5 minutes of the start of `pnpm dev`. CI runs it
 // on a clean runner; locally it needs the ports of `pnpm dev` free, so stop a running `pnpm dev` first.
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -165,7 +165,7 @@ async function main(): Promise<void> {
   // Also when `stop` ends it below, after every check was done.
   exited.catch(() => undefined);
   // A check that never passes ends at the deadline; `pnpm dev` that ends ends it sooner.
-  const until = (promise: Promise<void>) => Promise.race([promise, exited]);
+  const until = <T>(promise: Promise<T>): Promise<T> => Promise.race([promise, exited]);
   let failed = true;
   try {
     await until(
@@ -185,8 +185,9 @@ async function main(): Promise<void> {
         ),
       ]).then(() => undefined),
     );
-    // The browser gets what is left of the 5 minutes.
-    const { status } = spawnSync(
+    // The browser gets what is left of the 5 minutes. Not spawnSync: it would stop this process from copying the output
+    // of `pnpm dev` into DEV_LOG, where the test reads the sign-in code that the API prints.
+    const browser = spawn(
       'pnpm',
       ['--filter', '@dawwen/mobile', 'exec', 'playwright', 'test', '--config', 'dev-smoke'],
       {
@@ -195,6 +196,14 @@ async function main(): Promise<void> {
         env: { ...process.env, DEV_LOG, DEV_SMOKE_DEADLINE: String(deadline) },
       },
     );
+    const status = await until(
+      new Promise<number | null>((done, fail) => {
+        browser.on('error', fail);
+        browser.on('exit', done);
+      }),
+    ).finally(() => {
+      if (browser.exitCode === null) browser.kill();
+    });
     if (status !== 0) throw new Error('The browser did not show the seeded workspaces');
     const seconds = Math.round((Date.now() - started) / 1000);
     if (Date.now() > deadline) throw new Error(`Took ${String(seconds)} s, more than 5 min`);
