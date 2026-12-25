@@ -6,6 +6,10 @@ export const files = new Map<string, string>();
 
 class Directory {
   constructor(readonly uri: string) {}
+
+  list(): File[] {
+    return [...files.keys()].map((name) => new File(this, name));
+  }
 }
 
 export class File {
@@ -28,6 +32,13 @@ export class File {
 
   writeSync(text: string): void {
     files.set(this.name, text);
+  }
+
+  rename(name: string): void {
+    const text = this.textSync();
+    if (files.has(name)) throw new Error(`file ${name} exists`);
+    files.delete(this.name);
+    files.set(name, text);
   }
 
   delete(): void {

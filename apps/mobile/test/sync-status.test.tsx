@@ -4,7 +4,9 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { renderRouter, screen } from 'expo-router/testing-library';
+import { AppState, type AppStateStatus } from 'react-native';
 import type { SyncState } from '@dawwen/sync/client';
+import { markLostEdits } from '../src/sync/lost-edits.native.ts';
 import { startSync } from '../src/sync/start';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient } from './sync-client';
@@ -143,4 +145,58 @@ test('signed out, there is no indicator', async () => {
   await renderRouter('./app');
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(screen.queryByTestId('sync-status')).toBeNull();
+});
+
+test('[T0.5-10] a database that could not be opened shows the error state, and pressing it tries again', async () => {
+  jest
+    .mocked(getLocales)
+    .mockReturnValue([{ languageTag: 'en-US' }] as unknown as ReturnType<typeof getLocales>);
+  fake = createFakeClient();
+  jest
+    .mocked(startSync)
+    .mockRejectedValueOnce(new Error('keystore unavailable'))
+    .mockResolvedValue({ client: fake.client, api: {} } as never);
+  await renderRouter('./app');
+  await waitFor(() => expect(indicator()).toHaveAccessibleName('Sync problem'));
+  expect(fake.client.connect).not.toHaveBeenCalled();
+  await fireEvent.press(indicator());
+  await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
+  await show({});
+  expect(indicator()).toHaveAccessibleName('Synced');
+});
+
+test('[T0.5-07] edits lost with the key of the database are told once, and stay in the details', async () => {
+  // The quarantine of database.native.ts writes the note before the new database opens.
+  markLostEdits(SIGNED_IN.userId, new Date('2026-12-20T08:00:00.000Z'));
+  await openApp();
+  await show({});
+  const told =
+    'Edits made on this device before December 20, 2026 that had not synced yet could not be recovered. Everything that had synced is back.';
+  expect(screen.getByTestId('toast')).toHaveTextContent(`${told}Details`);
+  await fireEvent.press(screen.getByRole('button', { name: 'Details' }));
+  expect(screen.getByTestId('sync-lost-edits')).toHaveTextContent(told);
+});
+
+test('[T0.5-07] a failed start is tried again when the app comes back to the foreground', async () => {
+  const listeners: ((state: AppStateStatus) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
+    listeners.push(listener);
+    return { remove: jest.fn() };
+  });
+  jest
+    .mocked(getLocales)
+    .mockReturnValue([{ languageTag: 'en-US' }] as unknown as ReturnType<typeof getLocales>);
+  fake = createFakeClient();
+  jest
+    .mocked(startSync)
+    .mockClear()
+    .mockRejectedValueOnce(new Error('keystore unavailable'))
+    .mockResolvedValue({ client: fake.client, api: {} } as never);
+  await renderRouter('./app');
+  await waitFor(() => expect(indicator()).toHaveAccessibleName('Sync problem'));
+  await act(() => listeners.forEach((listener) => listener('background')));
+  expect(startSync).toHaveBeenCalledTimes(1);
+  await act(() => listeners.forEach((listener) => listener('active')));
+  await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
+  expect(startSync).toHaveBeenCalledTimes(2);
 });

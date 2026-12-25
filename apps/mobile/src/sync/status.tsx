@@ -26,7 +26,10 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSession } from '../auth/provider';
 import { useI18n } from '../i18n';
+import { lostEditsOf } from './lost-edits';
+import { useSyncStart } from './provider';
 
 /** Times of sync are shown in Cairo time (F0.5), whatever the zone of the device. */
 const SYNC_TIME_ZONE = 'Africa/Cairo';
@@ -48,13 +51,21 @@ function useIndicatorText(state: SyncState): string {
 }
 
 /**
- * Above the screens of a signed-in user, inside the `ToastProvider`. Nothing while the database is not open: during the
- * start, or when it could not be opened (start.ts).
+ * Above the screens of a signed-in user, inside the `ToastProvider`. Nothing while the database opens; the error state
+ * while it could not be opened (provider.tsx tries again, and at once when pressed).
  */
 export function SyncStatus() {
   const client = useSyncClient();
-  if (!client) return null;
-  return <SyncStatusOf />;
+  const { failed, retry } = useSyncStart();
+  const insets = useSafeAreaInsets();
+  const { t } = useI18n();
+  if (client) return <SyncStatusOf />;
+  if (!failed) return null;
+  return (
+    <View pointerEvents="box-none" style={[styles.top, { top: insets.top + SPACING.sm }]}>
+      <StatusButton label={t('sync.error')} {...LOOKS.error} onPress={retry} testID="sync-status" />
+    </View>
+  );
 }
 
 function SyncStatusOf() {
@@ -62,6 +73,7 @@ function SyncStatusOf() {
   const [isOpen, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
   useRejectedNotice(state, () => setOpen(true));
+  const lostBefore = useLostEditsNotice(() => setOpen(true));
   return (
     <>
       {/* Only the banner and the indicator take touches: the screen below stays usable around them. */}
@@ -69,7 +81,12 @@ function SyncStatusOf() {
         {state.updateRequired && <UpdateRequiredBanner />}
         <SyncIndicatorButton state={state} onPress={() => setOpen(true)} />
       </View>
-      <SyncDetailsSheet state={state} isOpen={isOpen} onClose={() => setOpen(false)} />
+      <SyncDetailsSheet
+        state={state}
+        lostBefore={lostBefore}
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
@@ -108,10 +125,13 @@ function UpdateRequiredBanner() {
 
 function SyncDetailsSheet({
   state,
+  lostBefore,
   isOpen,
   onClose,
 }: {
   state: SyncState;
+  /** The notice of useLostEditsNotice, kept here while the app runs. */
+  lostBefore: string | undefined;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -156,6 +176,11 @@ function SyncDetailsSheet({
         value={t('sync.count', { count: state.pending })}
         testID="sync-detail-pending"
       />
+      {lostBefore && (
+        <Text testID="sync-lost-edits" style={styles.lost}>
+          {lostBefore}
+        </Text>
+      )}
       {/* Pending uploads of recordings join here with F1.2 (local_uploads). */}
       {waiting > 0 && (
         <View testID="sync-waiting-for-update" style={styles.waiting}>
@@ -202,6 +227,39 @@ function useRejectedNotice(state: SyncState, openDetails: () => void): void {
   }, [state, toast, t]);
 }
 
+/**
+ * The database of this user had lost its key and was set aside with what it had not uploaded (database.native.ts): said
+ * once in a toast, then in the details while the app runs. Read when the new database is open, after the note is written.
+ */
+function useLostEditsNotice(openDetails: () => void): string | undefined {
+  const session = useSession();
+  const userId = session.status === 'signed_in' ? session.userId : undefined;
+  const toast = useToast();
+  const { t, locale } = useI18n();
+  const lostAt = userId ? lostEditsOf(userId) : undefined;
+  const open = useRef(openDetails);
+  const told = useRef<Date>(undefined);
+  useEffect(() => {
+    open.current = openDetails;
+  }, [openDetails]);
+  const message = useMemo(() => {
+    if (!lostAt) return undefined;
+    const format = createFormat({ locale, timeZone: SYNC_TIME_ZONE });
+    return t('sync.lost_edits', { date: format.date(lostAt, { weekday: false, year: true }) });
+  }, [lostAt, locale, t]);
+  useEffect(() => {
+    // Once, also when the language changes later.
+    if (!message || told.current === lostAt) return;
+    told.current = lostAt;
+    toast.show({
+      message,
+      tone: 'danger',
+      actions: [{ label: t('sync.details'), onPress: () => open.current() }],
+    });
+  }, [message, lostAt, toast, t]);
+  return message;
+}
+
 const styles = StyleSheet.create({
   top: {
     position: 'absolute',
@@ -223,4 +281,5 @@ const styles = StyleSheet.create({
   detail: { gap: SPACING.xs },
   detailLabel: { flexShrink: 1 },
   waiting: { gap: SPACING.xs },
+  lost: { flexShrink: 1 },
 });

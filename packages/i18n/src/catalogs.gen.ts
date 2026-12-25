@@ -139,6 +139,7 @@ export interface Messages {
   "sync.details": undefined;
   "sync.error": undefined;
   "sync.last_synced": undefined;
+  "sync.lost_edits": { "date": string };
   "sync.never_synced": undefined;
   "sync.offline": undefined;
   "sync.offline_pending": { "count": number };
@@ -292,6 +293,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.details": "التفاصيل",
     "sync.error": "مشكلة في المزامنة",
     "sync.last_synced": "آخر مزامنة",
+    "sync.lost_edits": "التعديلات اللي اتعملت على الجهاز ده قبل {date} ولسه ماكانتش اتزامنت ماينفعش ترجع. كل اللي كان اتزامن رجع.",
     "sync.never_synced": "لسه ما حصلتش",
     "sync.offline": "غير متصل",
     "sync.offline_pending": "{count, plural, zero {غير متصل} one {غير متصل · تعديل واحد مستني} two {غير متصل · تعديلين مستنيين} few {غير متصل · # تعديلات مستنية} many {غير متصل · # تعديل مستني} other {غير متصل · # تعديل مستني}}",
@@ -443,6 +445,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.details": "Details",
     "sync.error": "Sync problem",
     "sync.last_synced": "Last sync",
+    "sync.lost_edits": "Edits made on this device before {date} that had not synced yet could not be recovered. Everything that had synced is back.",
     "sync.never_synced": "Not yet",
     "sync.offline": "Offline",
     "sync.offline_pending": "{count, plural, one {Offline · # change waiting} other {Offline · # changes waiting}}",
