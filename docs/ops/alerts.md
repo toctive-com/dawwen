@@ -157,7 +157,7 @@ time recovery has a gap from now on.
 
 1. Fix the cause ([archive queue](#archivequeue)).
 2. Force a new full backup at once: the chain before the gap cannot be continued. Then `pgbackrest check`.
-3. Note the gap (from, to) in `docs/ops/incidents/`: a PITR target inside it is refused. The commands:
+3. Note the gap (from, to) in `docs/ops/incidents/`: a PITR target inside it cannot be reached. The commands:
    [wal-archive-gap.md](wal-archive-gap.md).
 
 ### B2KeyExpiring

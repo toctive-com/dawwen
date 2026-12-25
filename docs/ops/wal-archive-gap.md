@@ -54,5 +54,7 @@ backups have a **gap**: no point inside it can be restored, and the backup chain
 
 ## A restore target inside the gap
 
-pgBackRest refuses it: it cannot replay WAL it never received. Choose the last point before the gap, or a point after
-the new full ([restore.md](restore.md)), and write down what the choice loses.
+It cannot be reached: the WAL was never archived. pgBackRest does not check this, and its `restore` succeeds; Postgres
+then replays up to the gap and stops with `FATAL: recovery ended before configured recovery target was reached`.
+Restore again with `--delta` and a reachable target: the last point before the gap, or a point after the new full
+([restore.md](restore.md)). Write down what the choice loses.

@@ -25,7 +25,7 @@ releases never go through Coolify: [docs/release.md](../release.md).
 
 ## Set up the shell
 
-On the owner's computer, with `curl` and `jq`. The token comes from the password manager through standard input, and
+On the owner's computer, in bash, with `curl` and `jq`. The token comes from the password manager through standard input, and
 `printf` is a shell builtin, so it appears neither in the history nor in the process list:
 
 ```sh
@@ -53,9 +53,11 @@ other environment, which is the scope working as it should.
 ## Deploy a version
 
 1. **The images exist.** `images.yml` passed on the commit, and GHCR has `dawwen-api`, `dawwen-worker`,
-   `dawwen-sandbox` and `dawwen-web` tagged with its full or short sha (`DAWWEN_IMAGE_TAG`, 7 to 40 hex digits).
+   `dawwen-sandbox` and `dawwen-web` tagged with its **full** 40-character sha. `images.yml` pushes no other tag: a short sha passes the format check of
+   `DAWWEN_IMAGE_TAG` but the pull fails.
 2. **Nothing else is deploying.** `status` lists every service `running:healthy`, `migrate` as `exited`, and
-   `whatsapp-bridge` as `exited` unless the bridge is on. If a deploy is still running, wait; if one hangs, see
+   `whatsapp-bridge` absent or `exited` unless the bridge is on _(verify which: SPIKE-15 saw a disabled profile
+   listed as `exited`)_. If a deploy is still running, wait; if one hangs, see
    [A deploy left the stack stopped](#a-deploy-left-the-stack-stopped).
 3. **Write down the version that runs now**, for the rollback: Coolify → the resource → Environment Variables →
    `DAWWEN_IMAGE_TAG`. It is not a secret.
@@ -68,17 +70,19 @@ other environment, which is the scope working as it should.
    jq -c '.env | to_entries[] | {key, value}' /tmp/render.json | while read -r body; do
      coolify PATCH "/services/$UUID/envs" "$body"                     # (verify) the body of the envs call
    done
-   jq -r '.secrets[]' /tmp/render.json   # must all be set already: compare with Environment Variables in Coolify
+   jq -r '.secrets[], .owner[]' /tmp/render.json   # must all be set already: compare with Environment Variables
    rm /tmp/render.json
    ```
 
-   The render holds no secret: secrets stay `${VAR}` and are set in Coolify ([secrets.md](secrets.md)). A secret that
+   The render holds no secret: secrets stay `${VAR}` and are set in Coolify ([secrets.md](secrets.md)). `owner` lists
+   the required variables that are not secret but that only the owner sets: the public JWT keys and their kid, which
+   change with the signing key. A secret that
    `env.schema` lists but Coolify lacks makes the service fail with a message that names it.
 
 5. **Set the version and deploy:**
 
    ```sh
-   coolify PATCH "/services/$UUID/envs" '{"key":"DAWWEN_IMAGE_TAG","value":"<sha>"}'   # (verify) the body
+   coolify PATCH "/services/$UUID/envs" '{"key":"DAWWEN_IMAGE_TAG","value":"<full-sha>"}'   # (verify) the body
    coolify POST /deploy "{\"uuid\":\"$UUID\"}"
    ```
 
@@ -105,7 +109,7 @@ other environment, which is the scope working as it should.
 The same calls with the version written down in step 3:
 
 ```sh
-coolify PATCH "/services/$UUID/envs" '{"key":"DAWWEN_IMAGE_TAG","value":"<previous-sha>"}'   # (verify) the body
+coolify PATCH "/services/$UUID/envs" '{"key":"DAWWEN_IMAGE_TAG","value":"<previous-full-sha>"}'   # (verify) the body
 coolify POST /deploy "{\"uuid\":\"$UUID\"}"
 ```
 

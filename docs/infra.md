@@ -153,7 +153,7 @@ labels, `compact` with the memory of staging, and the time the scheduler counts 
 
 `pnpm check:service-env` (part of `pnpm check`, `tools/scripts/service-env.ts`) compares each service with the env
 schema its code parses at start (`apps/<app>/src/env.ts`; `migrate` uses `migrateEnvSchema`, `web` the `env "…"` of
-its templates). For production and staging as Coolify receives them, and for the browser-test stack, it fails when:
+its templates). For production and staging as Coolify receives them, and for the local stacks of `pnpm dev:compose` and the browser tests, it fails when:
 
 - a variable of the schema is not passed and is not kept at its default on purpose (`keep` in the script, with the
   reason: `HOST`, `PORT`, `MAIL_FROM` and the paths of the images);
@@ -275,6 +275,8 @@ prints what the Coolify API receives (SPIKE-15):
   public service without one.
 - `env`: the variables to set with `PATCH /api/v1/services/{uuid}/envs`, the generated ones included.
 - `secrets`: the names that must already be set on the resource. The deploy can compare them with the keys the API lists.
+- `owner`: the required variables that are not secret but that only the owner sets in Coolify (`JWT_SIGNING_KID`,
+  `JWT_PUBLIC_KEYS`), to compare the same way.
 
 The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. Until the workflow exists, the owner
 sends the same calls by hand: [docs/ops/deploy.md](ops/deploy.md). Nothing has been deployed with these files yet.

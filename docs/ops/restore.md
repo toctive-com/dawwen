@@ -18,7 +18,8 @@ server, or onto a new server ([02-architecture](../plan/02-architecture.md) §8.
 
 - **Decide the target.** A restore loses every write after it. The usual targets: the restore point `deploy-<sha>`
   that `migrate` wrote before a bad deploy, or a time just before the damage (UTC, as `2027-01-31 09:41:00+00`).
-  Inside a [WAL archive gap](wal-archive-gap.md) no target can be reached; pgBackRest refuses it.
+  Inside a [WAL archive gap](wal-archive-gap.md) no target can be reached: Postgres stops recovery with a `FATAL`, and
+  the restore must be run again with a reachable target.
 - **Keys from escrow.** The pgBackRest repository passphrase, `OBJECT_REPLICA_KEY` and the read key of the erasure
   ledger come from the password manager, typed in when asked. They are never stored on the server or in CI
   ([secrets.md](secrets.md#escrow)).
@@ -87,7 +88,9 @@ docker start "$(c postgres)"
 - To a time instead: `--type=time --target='2027-01-31 09:41:00+00'`.
 - To the end of the archive (the server died, nothing is damaged): leave out `--type` and `--target`.
 - Postgres replays WAL up to the target and promotes; its log ends with `database system is ready to accept
-  connections`. Check the time it reached: `SELECT pg_last_xact_replay_timestamp();` before the promotion, or the log.
+  connections`. The log also names the point where recovery stopped; check that it is the target. A `FATAL: recovery ended before
+  configured recovery target was reached` means the target lies in a gap or after the archive: restore again with
+  `--delta` and an earlier target.
 
 ## Restore objects
 
