@@ -4,6 +4,8 @@
 // rows. Every test checks the rows of the server, the outcomes in `sync_commands` and what PowerSync sends to both
 // devices (`viewOf`). Rules that need a table of a later milestone are `todo`s naming the task that brings it.
 // The executor's own cases (savepoints, replay, remap) are also in packages/sync/src/server/apply.integration.test.ts.
+// What the devices then hold (remap rewrite, rollback, cascade, crash replay, convergence within 10 s) is the device half,
+// conflict-devices.integration.test.ts, with real clients through PowerSync.
 import {
   COMMANDS,
   type CommandOutcome,
@@ -132,8 +134,7 @@ const logOf = (entity: string) =>
 /**
  * What PowerSync sends to the devices of the owner. Its streams are per user, so the phone and the laptop receive the
  * same rows: these are the rows that replace their optimistic state (§3.3). Applying them on a device, rolling back
- * refused commands and rewriting the outbox from `id_remap` is the client's part (T0.5-07); these tests stop at what
- * the server sends.
+ * refused commands and rewriting local ids from `id_remap` is the client's part: conflict-devices.integration.test.ts.
  */
 const ownersView = () => viewOf(stack.owner, ownerA);
 
@@ -271,7 +272,7 @@ describe('rule 2: field-level last writer wins, in the order the server receives
   });
 
   test.todo(
-    '[F0.5-AC1] items: phone edits `title`, desktop edits `priority` of one item offline; both survive within 10 s on both clients (needs `items` and `items.update`, T4.2-01, M1; the 10 s convergence needs the T0.5-07 client and PowerSync)',
+    '[F0.5-AC1] items: phone edits `title`, desktop edits `priority` of one item offline; both survive within 10 s on both clients (needs `items` and `items.update`, T4.2-01, M1; the same on workspaces and user_settings runs on devices in conflict-devices.integration.test.ts)',
   );
 });
 
@@ -679,9 +680,7 @@ describe('rule 13: only the server writes the history', () => {
   test.todo(
     '[§3.4-13] `actions.undo {group_id, entity_ids?}` recomputes the inverse from the server history, offline included (needs T3.4-01)',
   );
-  test.todo(
-    '[F0.5-AC9] the client never inserts into `action_groups`/`action_log` locally (static check of `sync/client`, with T0.5-07)',
-  );
+  // [F0.5-AC9] on the device (no local write of the history, static and on the Repo): packages/sync/src/client/history.test.ts.
 });
 
 describe('rule 14: failure isolation and the dependent cascade', () => {

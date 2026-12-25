@@ -108,6 +108,7 @@ export async function settleOutcomes(
 ): Promise<Settled> {
   const settled: Settled = { rejected: 0, kept: 0, remapped: 0 };
   const store = createRejectedStore(tx);
+  const remaps: Readonly<Record<string, string>>[] = [];
   for (const outcome of outcomes) {
     const command = commands.find(({ id }) => id === outcome.id);
     if (!command) continue;
@@ -121,9 +122,13 @@ export async function settleOutcomes(
         settled.kept += 1;
       }
     } else if (outcome.id_remap) {
-      await applyRemap(tx, outcome.id_remap, now);
-      settled.remapped += 1;
+      remaps.push(outcome.id_remap);
     }
+  }
+  // After the refusals: a command of this batch that the device keeps may name an id that the server replaced (rule 11).
+  for (const remap of remaps) {
+    await applyRemap(tx, remap, now);
+    settled.remapped += 1;
   }
   return settled;
 }

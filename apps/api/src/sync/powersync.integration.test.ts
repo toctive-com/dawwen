@@ -1,159 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Devices sync end to end (T0.5-07, SPIKE-01 on this computer): the API of this checkout listens on a port, Postgres and
-// PowerSync run from infra/compose, and each device is PowerSync's Node SDK with `@dawwen/sync/client`, the same code
-// and SQLite core as the apps. Needs Docker. SPIKE_ROWS=50000 measures the initial sync of the spike (docs/spikes/SPIKE-01.md).
-import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { createIdGenerator, updateSettings, type UploadRequest } from '@dawwen/core';
-import { createAuthDatabase, createDatabase, migrate, schema } from '@dawwen/db';
-import { createMemoryMailer } from '@dawwen/notify';
-import { APP_SCHEMA, SyncClient, type SyncApi } from '@dawwen/sync/client';
+// Devices sync end to end (T0.5-07, SPIKE-01 on this computer), through `startDeviceStack`: the API of this checkout,
+// Postgres and PowerSync of infra/compose, and PowerSync's Node SDK with `@dawwen/sync/client` as each device. Needs Docker.
+// SPIKE_ROWS=50000 measures the initial sync of the spike (docs/spikes/SPIKE-01.md). The conflict matrix on devices is in
+// conflict-devices.integration.test.ts.
+import { updateSettings } from '@dawwen/core';
+import { schema } from '@dawwen/db';
+import { SyncClient, type SyncApi } from '@dawwen/sync/client';
 import { testId } from '@dawwen/testing';
-import { type PowerSyncStack, startPowerSyncStack } from '@dawwen/testing/powersync';
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { PowerSyncDatabase } from '@powersync/node';
+import type { PowerSyncDatabase } from '@powersync/node';
 import { eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createApp } from '../app.js';
-import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../auth/keys.js';
+import { createTokenKeys, generateSigningKeys } from '../auth/keys.js';
 import type { SessionTokens } from '../auth/sessions.js';
 import { addUser } from '../auth/testing/stack.js';
+import {
+  BUILD,
+  type DeviceStack,
+  newId,
+  settled,
+  startDeviceStack,
+  until,
+} from './testing/powersync.js';
 
 const A = { tenant: testId(601), user: testId(602), email: 'sync-a@example.com' };
 const B = { tenant: testId(701), user: testId(702), email: 'sync-b@example.com' };
-const BUILD = 'web-7';
 const ROWS = Number(process.env['SPIKE_ROWS'] ?? 2000);
 
-const newId = createIdGenerator({
-  now: Date.now,
-  randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
-});
-
-let stack: PowerSyncStack;
-let app: NestFastifyApplication;
-let api = '';
-const connect = (url: string) => drizzle(url);
-let owner: ReturnType<typeof connect>;
-let keys: TokenKeys;
-const mailer = createMemoryMailer();
-const scratch = mkdtempSync(join(tmpdir(), 'dawwen-devices-'));
-const devices: { client: SyncClient; db: PowerSyncDatabase }[] = [];
-
-/** A port that is free now, for the API, so PowerSync can be told where its keys are before the API starts. */
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, () => {
-      const { port } = server.address() as { port: number };
-      server.close(() => resolve(port));
-    });
-  });
-
-async function until<T>(
-  what: string,
-  probe: () => Promise<T | undefined>,
-  ms = 30_000,
-): Promise<T> {
-  const end = Date.now() + ms;
-  for (;;) {
-    const value = await probe();
-    if (value !== undefined) return value;
-    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
-    await sleep(100);
-  }
-}
-
-let addresses = 0;
-const newIp = () => `203.0.113.${(addresses = (addresses % 250) + 1)}`;
-
-/** Signs in with the emailed link, as the app does, from an address of its own (the limits count per address). */
-async function signIn(email: string): Promise<SessionTokens> {
-  const remoteAddress = newIp();
-  const asked = await app.inject({
-    method: 'POST',
-    url: '/v1/auth/magic-link',
-    payload: { email },
-    remoteAddress,
-  });
-  const { nonce } = asked.json<{ nonce: string }>();
-  const text = mailer.sent.findLast(({ to }) => to === email)?.text ?? '';
-  const token = /#t=([\w-]{43})/.exec(text)?.[1] ?? '';
-  const response = await app.inject({
-    method: 'POST',
-    url: '/v1/auth/magic-link/verify',
-    payload: { token, nonce, device: { platform: 'web', form_factor: 'web', locale: 'en' } },
-    remoteAddress,
-  });
-  expect(response.statusCode, response.body).toBe(200);
-  return response.json<SessionTokens>();
-}
-
-/** The routes of sync over HTTP, as `@dawwen/api-client` sends them. */
-function apiOf(session: SessionTokens, build = BUILD): SyncApi & { uploads: UploadRequest[] } {
-  const uploads: UploadRequest[] = [];
-  const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-    const response = await fetch(`${api}${path}`, {
-      ...init,
-      headers: {
-        authorization: `Bearer ${session.access_token}`,
-        'x-dawwen-build': build,
-        'content-type': 'application/json',
-      },
-    });
-    const body = (await response.json()) as T & { code?: string };
-    if (!response.ok) throw Object.assign(new Error(body.code), { code: body.code });
-    return body;
-  };
-  return {
-    uploads,
-    token: () => call('/v1/sync/token'),
-    upload: async (request) => {
-      uploads.push(request);
-      return (
-        await call<{ outcomes: never }>('/v1/sync/upload', {
-          method: 'POST',
-          body: JSON.stringify(request),
-        })
-      ).outcomes;
-    },
-  };
-}
-
-/** A device of the user of `session` with its own database. */
-async function newDevice(session: SessionTokens, build = BUILD, api?: SyncApi) {
-  const db = new PowerSyncDatabase({
-    schema: APP_SCHEMA,
-    database: {
-      dbFilename: `${newId()}.sqlite`,
-      dbLocation: scratch,
-      implementation: { type: 'node:sqlite' },
-    },
-  });
-  await db.init();
-  const remote = apiOf(session, build);
-  const client = new SyncClient({
-    db,
-    api: api ?? remote,
-    powerSyncUrl: stack.powerSyncUrl,
-    session: { tenantId: session.tenant_id, userId: session.user_id },
-    deviceId: session.device_id,
-    buildId: build,
-  });
-  devices.push({ client, db });
-  return { client, db, remote };
-}
+let devices: DeviceStack;
+const signIn = (email: string) => devices.signIn(email);
+const apiOf = (session: SessionTokens, build?: string) => devices.apiOf(session, build);
+const newDevice = (session: SessionTokens, build?: string, api?: SyncApi) =>
+  devices.newDevice(session, { build, api });
 
 let people = 0;
 /** A user of their own in tenant A, so the settings and limits of one test stay out of the next. */
 async function newPerson(): Promise<{ user: string; email: string }> {
   people += 1;
   const person = { user: testId(6100 + people), email: `sync-${people}@example.com` };
-  await addUser(owner, A.tenant, person.user, person.email);
+  await addUser(devices.owner, A.tenant, person.user, person.email);
   return person;
 }
 
@@ -166,66 +50,35 @@ const localSettings = async (db: PowerSyncDatabase) =>
 
 const serverSettings = async (user: string) =>
   (
-    await owner.select().from(schema.user_settings).where(eq(schema.user_settings.user_id, user))
+    await devices.owner
+      .select()
+      .from(schema.user_settings)
+      .where(eq(schema.user_settings.user_id, user))
   )[0];
 
-/** Waits until the device has uploaded everything and holds the server's rows. */
-const settled = (client: SyncClient) =>
-  until('the device to settle', async () => {
-    const state = client.status$.get();
-    const [queued] = await client.db.getAll<{ n: number }>('SELECT count(*) AS n FROM ps_crud');
-    return state.connected &&
-      state.hasSynced &&
-      queued?.n === 0 &&
-      !client.db.currentStatus.dataFlowStatus.uploading
-      ? true
-      : undefined;
-  });
-
 beforeAll(async () => {
-  const port = await freePort();
-  stack = startPowerSyncStack({ project: 'dawwen-sync-client-test', jwksPort: port });
-  await migrate(stack.ownerUrl);
-  owner = connect(stack.ownerUrl);
-  for (const { tenant, user, email } of [A, B]) {
-    await owner.insert(schema.tenants).values({ id: tenant, name: 'x' });
-    await addUser(owner, tenant, user, email);
-  }
-  // Rows of another tenant, which must never reach A's devices (F0.5 AC 5).
-  await owner.insert(schema.workspaces).values({
-    id: newId(),
-    tenant_id: B.tenant,
-    name: 'ورشة النجارة',
-    kind: 'business',
-    sort_key: 'a0',
-    created_by: { kind: 'system' },
-  });
-  keys = await createTokenKeys(await generateSigningKeys());
-  app = await createApp({
-    auth: {
-      keys,
-      mailer,
-      clock: () => new Date(),
-      db: createAuthDatabase(stack.authUrl, { max: 4, onError: () => undefined }),
-      webOrigin: 'http://localhost:8081',
-      hashKey: crypto.getRandomValues(new Uint8Array(32)),
-    },
-    database: createDatabase(stack.appUrl, { max: 4, onError: () => undefined }),
+  devices = await startDeviceStack({
+    project: 'dawwen-sync-client-test',
     oldestBuilds: { web: 5 },
+    seed: async (owner) => {
+      for (const { tenant, user, email } of [A, B]) {
+        await owner.insert(schema.tenants).values({ id: tenant, name: 'x' });
+        await addUser(owner, tenant, user, email);
+      }
+      // Rows of another tenant, which must never reach A's devices (F0.5 AC 5).
+      await owner.insert(schema.workspaces).values({
+        id: newId(),
+        tenant_id: B.tenant,
+        name: 'ورشة النجارة',
+        kind: 'business',
+        sort_key: 'a0',
+        created_by: { kind: 'system' },
+      });
+    },
   });
-  // On every interface: PowerSync reaches the keys through the gateway of Docker's network.
-  await app.listen(port, '0.0.0.0');
-  api = `http://127.0.0.1:${port}`;
-  stack.startPowerSync();
 }, 600_000);
 
-afterAll(async () => {
-  for (const { client } of devices) await client.close().catch(() => undefined);
-  await app?.close();
-  await owner?.$client.end();
-  stack?.stop();
-  rmSync(scratch, { recursive: true, force: true });
-}, 120_000);
+afterAll(() => devices?.close(), 120_000);
 
 describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, () => {
   test('[F0.5-AC5] the first sync brings the rows of its own user and tenant, and none of another tenant', async () => {
@@ -251,7 +104,7 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
     expect(await serverSettings(person.user)).toMatchObject({ numerals: 'arab' });
     // The server's row replaced the optimistic one, and the server wrote the history of it.
     expect(await localSettings(db)).toMatchObject({ numerals: 'arab' });
-    const [log] = await owner
+    const [log] = await devices.owner
       .select()
       .from(schema.sync_commands)
       .where(eq(schema.sync_commands.user_id, person.user));
@@ -351,7 +204,7 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
     const updated = new SyncClient({
       db,
       api: apiOf(session, BUILD),
-      powerSyncUrl: stack.powerSyncUrl,
+      powerSyncUrl: devices.stack.powerSyncUrl,
       session: { tenantId: session.tenant_id, userId: session.user_id },
       deviceId: session.device_id,
       buildId: BUILD,
@@ -391,7 +244,7 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
     );
     const runs = async () =>
       (
-        await owner
+        await devices.owner
           .select({ id: schema.sync_commands.id })
           .from(schema.sync_commands)
           .where(eq(schema.sync_commands.user_id, person.user))
@@ -404,7 +257,7 @@ describe('a device syncs through the API and PowerSync', { timeout: 120_000 }, (
     const updated = new SyncClient({
       db,
       api: remote,
-      powerSyncUrl: stack.powerSyncUrl,
+      powerSyncUrl: devices.stack.powerSyncUrl,
       session: { tenantId: session.tenant_id, userId: session.user_id },
       deviceId: session.device_id,
       buildId: 'web-8',
@@ -426,7 +279,7 @@ describe(
   { timeout: 60_000 },
   () => {
     const stream = (token: string) =>
-      fetch(`${stack.powerSyncUrl}/sync/stream`, {
+      fetch(`${devices.stack.powerSyncUrl}/sync/stream`, {
         method: 'POST',
         headers: { authorization: `Token ${token}`, 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -448,7 +301,7 @@ describe(
     });
 
     test('an access token of the API (aud=api) is refused', async () => {
-      const response = await stream(await keys.sign('api', claims, new Date()));
+      const response = await stream(await devices.keys.sign('api', claims, new Date()));
       expect(response.status).toBe(401);
       expect(await response.text()).toContain('aud');
     });
@@ -464,13 +317,16 @@ describe(
 describe(`SPIKE-01: the first sync of ${ROWS} rows`, { timeout: 600_000 }, () => {
   test('a new device has every row', async () => {
     const person = await newPerson();
-    await owner.execute(sql`
+    await devices.owner.execute(sql`
       INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by)
       SELECT gen_random_uuid(), ${A.tenant}, 'مساحة ' || n, 'business', 'a' || n, '{"kind":"system"}'
         FROM generate_series(1, ${ROWS}) AS n`);
     const expected = Number(
-      (await owner.execute(sql`SELECT count(*) AS n FROM workspaces WHERE tenant_id = ${A.tenant}`))
-        .rows[0]?.['n'],
+      (
+        await devices.owner.execute(
+          sql`SELECT count(*) AS n FROM workspaces WHERE tenant_id = ${A.tenant}`,
+        )
+      ).rows[0]?.['n'],
     );
     // PowerSync has copied the rows when a device sees them; wait for that first, then time a new device alone.
     const warm = await newDevice(await signIn(person.email));

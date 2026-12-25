@@ -99,7 +99,8 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
 - **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
   the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
   row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app
-  can fix are kept (rule 15).
+  can fix are kept (rule 15). A kept command names the server's id: remaps run after the refusals of their batch, and a command kept later is
+  rewritten through `local_id_remap`.
 - **A refused build** (`426 E_CLIENT_TOO_OLD` on the upload, F0.5 AC 12). The server ran none of the batch, so the
   uploader moves every command of it to `local_rejected_commands` (`E_CLIENT_TOO_OLD`, the build that sent it) and
   deletes it from `ps_crud` in the same local transaction: no command is ever both queued and kept, and none is in
@@ -240,9 +241,8 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
   (T0.5-12). Until then each phone keeps its own theme and language.
 - **The desktop app on macOS and Windows** has not run sync yet: the owner's checklist of
   [SPIKE-01](spikes/SPIKE-01.md#checklist-for-the-owner).
-- The sync counters (T0.5-14), and the `sync_rejected` push of the server (T3.7-14). The conflict
-  matrix (T0.5-09) runs on the server side; its device half (rewriting ids, rolling back refused changes, convergence
-  through PowerSync within 10 s) runs once the phones sync.
+- The sync counters (T0.5-14), and the `sync_rejected` push of the server (T3.7-14). The conflict matrix (T0.5-09)
+  runs on the server and on devices in Node; on phones it runs with their sync.
 - `item_field_locks`, the intents of rule 12 and `actions.undo` come with their features.
 
 ## Try it
@@ -257,9 +257,10 @@ the phones is outside this plan and reopens ADR-03. Code only through `useQuery`
 | `apps/api/src/security/command-fuzz.integration.test.ts` | Every `clientCallable` command attacked by another tenant; commands that are not `clientCallable` refused |
 | `packages/db/src/database.integration.test.ts` | The publication: `powersync_repl` reads every tenant in the tables for devices, and no other table |
 | `tools/scripts/powersync.integration.test.ts` | The service of `infra/compose`: a stream per tenant through the JWKS, `aud=api` refused, `compact` |
+| `apps/api/src/sync/conflict-devices.integration.test.ts` | The device half of the matrix with real clients through PowerSync: convergence within 10 s (AC 1), rollback of a refusal, delete against edit, replay after a crash (AC 4), `id_remap` rewriting local rows, undo log and kept commands (AC 8), the cascade under its root (AC 3, AC 12), the tenant and user of the stream (AC 5) |
 | `apps/api/src/sync/powersync.integration.test.ts` | Devices on PowerSync's SQLite against the real API and PowerSync: first sync, offline writes, two devices, kept refusals, a too-old build whose kept command the next build sends. `SPIKE_ROWS=50000` sizes the large first sync |
 | `apps/mobile/e2e/sync.spec.ts` (`pnpm e2e`) | The web app in a browser: the account's theme and language arrive, also after PowerSync was gone; two tabs share one database, and where it lies (OPFS or IndexedDB) |
 | `apps/mobile/e2e/sync-status.spec.ts` (`pnpm e2e`) | The indicator offline and back, "Sync now", the "update required" banner for a `426` on the token, and AC 12: a change uploaded with a `426` waits in the row and the toast, and the next build (the same bundle with another build number) sends it |
 
 Without Docker, `packages/sync/src/client/*.test.ts` run the client on PowerSync's SQLite in Node: the `Repo` contract,
-writes, uploads, remaps, kept refusals and the view rules of §3.4.2.
+writes, uploads, remaps, kept refusals, the view rules of §3.4.2, and that no device code writes the history (AC 9).
