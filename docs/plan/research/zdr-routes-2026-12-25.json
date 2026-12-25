@@ -1,0 +1,734 @@
+{
+  "checked": "2026-12-25",
+  "source": "docs/plan/research/openrouter-verification-2026-12-25.md",
+  "rule": "A model counts when GET /api/v1/endpoints/zdr lists an endpoint for it with safety_retention false, and a call with provider.zdr true was served (audio and image inputs called too). Vendor = slug prefix.",
+  "account_setting_needed": "Settings > Privacy: ZDR only, for every group of models. Without it, zdr:true is served by Safety Retention endpoints (seen for every Gemini model and for OpenAI models on OpenAI).",
+  "tasks": {
+    "stt.transcribe": {
+      "needs": "audio_in",
+      "default_models_with_zdr": [],
+      "default_models_without_zdr": [
+        "google/gemini-3.8-flash",
+        "google/gemini-3.5-flash-lite",
+        "qwen/qwen3.8-omni-flash",
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "elevenlabs/scribe-v2",
+        "deepgram/nova-3",
+        "microsoft/mai-transcribe-2.5",
+        "xiaomi/mimo-v2.6-flash"
+      ],
+      "zdr_vendors": 4,
+      "vendors": [
+        "deepgram",
+        "elevenlabs",
+        "microsoft",
+        "xiaomi"
+      ],
+      "via": {
+        "elevenlabs/scribe-v2": "openrouter-stt",
+        "deepgram/nova-3": "openrouter-stt",
+        "microsoft/mai-transcribe-2.5": "openrouter-stt",
+        "xiaomi/mimo-v2.6-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "elevenlabs/scribe-v2": [
+          "ElevenLabs"
+        ],
+        "deepgram/nova-3": [
+          "Deepgram"
+        ],
+        "microsoft/mai-transcribe-2.5": [
+          "Azure"
+        ],
+        "xiaomi/mimo-v2.6-flash": [
+          "Inworld",
+          "Featherless",
+          "Venice",
+          "DeepInfra"
+        ]
+      }
+    },
+    "stt.diarize": {
+      "needs": "audio_in+diarize",
+      "default_models_with_zdr": [],
+      "default_models_without_zdr": [
+        "google/gemini-3.8-flash",
+        "google/gemini-4-hydrogen"
+      ],
+      "zdr_route": [
+        "elevenlabs/scribe-v2",
+        "deepgram/nova-3",
+        "microsoft/mai-transcribe-2.5"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "deepgram",
+        "elevenlabs",
+        "microsoft"
+      ],
+      "via": {
+        "elevenlabs/scribe-v2": "openrouter-stt",
+        "deepgram/nova-3": "openrouter-stt",
+        "microsoft/mai-transcribe-2.5": "openrouter-stt"
+      },
+      "strict_providers": {
+        "elevenlabs/scribe-v2": [
+          "ElevenLabs"
+        ],
+        "deepgram/nova-3": [
+          "Deepgram"
+        ],
+        "microsoft/mai-transcribe-2.5": [
+          "Azure"
+        ]
+      }
+    },
+    "extract.items": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-haiku-5.5"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.8-flash"
+      ],
+      "zdr_route": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "openai/gpt-6.1-terra": "openrouter-llm",
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ],
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "extract.image": {
+      "needs": "image_in+structured",
+      "default_models_with_zdr": [
+        "openai/gpt-6.1-terra"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.8-flash",
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-haiku-5.5",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "openai/gpt-6.1-terra": "openrouter-llm",
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ],
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "intent.whatsapp": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash"
+      ],
+      "default_models_without_zdr": [],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "deepseek",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "deepseek/deepseek-v4.1-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "deepseek/deepseek-v4.1-flash": [
+          "Fireworks",
+          "Together",
+          "Crusoe",
+          "River",
+          "Parasail",
+          "Wafer",
+          "Fireworks",
+          "InferenceNet",
+          "DeepInfra",
+          "DeepInfra",
+          "Cohere",
+          "Crusoe",
+          "Fireworks",
+          "InferenceNet",
+          "CoreWeave",
+          "BaseTen",
+          "DigitalOcean",
+          "Reka",
+          "Together",
+          "Relace",
+          "Modal",
+          "Wafer",
+          "BaseTen",
+          "Parasail",
+          "Fireworks",
+          "DeepInfra"
+        ]
+      }
+    },
+    "parse.email": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "deepseek/deepseek-v4.1-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "deepseek",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "deepseek/deepseek-v4.1-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "deepseek/deepseek-v4.1-flash": [
+          "Fireworks",
+          "Together",
+          "Crusoe",
+          "River",
+          "Parasail",
+          "Wafer",
+          "Fireworks",
+          "InferenceNet",
+          "DeepInfra",
+          "DeepInfra",
+          "Cohere",
+          "Crusoe",
+          "Fireworks",
+          "InferenceNet",
+          "CoreWeave",
+          "BaseTen",
+          "DigitalOcean",
+          "Reka",
+          "Together",
+          "Relace",
+          "Modal",
+          "Wafer",
+          "BaseTen",
+          "Parasail",
+          "Fireworks",
+          "DeepInfra"
+        ]
+      }
+    },
+    "agent.chat": {
+      "needs": "tools",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "agent.tool_use": {
+      "needs": "tools",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "agent.chat.deep": {
+      "needs": "tools",
+      "default_models_with_zdr": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-haiku-5.5"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-4-hydrogen"
+      ],
+      "zdr_route": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-haiku-5.5",
+        "mistralai/mistral-large-4-0"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "openai/gpt-6.1-terra": "openrouter-llm",
+        "anthropic/claude-sonnet-5.5": "openrouter-llm",
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "mistralai/mistral-large-4-0": "openrouter-llm"
+      },
+      "strict_providers": {
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ],
+        "anthropic/claude-sonnet-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "mistralai/mistral-large-4-0": [
+          "Mistral"
+        ]
+      }
+    },
+    "summarize.meeting": {
+      "needs": "long_ctx+structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-4-hydrogen",
+        "google/gemini-3.8-flash"
+      ],
+      "zdr_route": [
+        "anthropic/claude-sonnet-5.5",
+        "openai/gpt-6.1-terra"
+      ],
+      "zdr_vendors": 2,
+      "vendors": [
+        "anthropic",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-sonnet-5.5": "openrouter-llm",
+        "openai/gpt-6.1-terra": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-sonnet-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ]
+      }
+    },
+    "text.cleanup": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "mistralai/mistral-5-flash"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.1-flash-lite",
+        "qwen/qwen3.8-flash"
+      ],
+      "zdr_route": [
+        "mistralai/mistral-5-flash",
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "mistralai/mistral-5-flash": "openrouter-llm",
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm"
+      },
+      "strict_providers": {
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ],
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ]
+      }
+    },
+    "route.workspace": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "nudge.compose": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.1-flash-lite"
+      ],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "search.rewrite": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna"
+      ],
+      "default_models_without_zdr": [],
+      "zdr_route": [
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6-luna",
+        "mistralai/mistral-5-flash"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6-luna": "openrouter-llm",
+        "mistralai/mistral-5-flash": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6-luna": [
+          "Azure"
+        ],
+        "mistralai/mistral-5-flash": [
+          "Mistral"
+        ]
+      }
+    },
+    "brief.morning.script": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-4-hydrogen"
+      ],
+      "zdr_route": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5.5",
+        "mistralai/mistral-large-4-0"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "openai/gpt-6.1-terra": "openrouter-llm",
+        "anthropic/claude-sonnet-5.5": "openrouter-llm",
+        "mistralai/mistral-large-4-0": "openrouter-llm"
+      },
+      "strict_providers": {
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ],
+        "anthropic/claude-sonnet-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "mistralai/mistral-large-4-0": [
+          "Mistral"
+        ]
+      }
+    },
+    "plan.daily": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5.5"
+      ],
+      "default_models_without_zdr": [
+        "openai/gpt-6.2-sol"
+      ],
+      "zdr_route": [
+        "openai/gpt-6.1-terra",
+        "anthropic/claude-sonnet-5.5",
+        "mistralai/mistral-large-4-0"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "openai/gpt-6.1-terra": "openrouter-llm",
+        "anthropic/claude-sonnet-5.5": "openrouter-llm",
+        "mistralai/mistral-large-4-0": "openrouter-llm"
+      },
+      "strict_providers": {
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ],
+        "anthropic/claude-sonnet-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "mistralai/mistral-large-4-0": [
+          "Mistral"
+        ]
+      }
+    },
+    "close.day": {
+      "needs": "structured",
+      "default_models_with_zdr": [
+        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-haiku-5.5"
+      ],
+      "default_models_without_zdr": [
+        "google/gemini-3.8-flash"
+      ],
+      "zdr_route": [
+        "anthropic/claude-sonnet-5.5",
+        "anthropic/claude-haiku-5.5",
+        "openai/gpt-6.1-terra",
+        "mistralai/mistral-large-4-0"
+      ],
+      "zdr_vendors": 3,
+      "vendors": [
+        "anthropic",
+        "mistralai",
+        "openai"
+      ],
+      "via": {
+        "anthropic/claude-sonnet-5.5": "openrouter-llm",
+        "anthropic/claude-haiku-5.5": "openrouter-llm",
+        "openai/gpt-6.1-terra": "openrouter-llm",
+        "mistralai/mistral-large-4-0": "openrouter-llm"
+      },
+      "strict_providers": {
+        "anthropic/claude-sonnet-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "anthropic/claude-haiku-5.5": [
+          "Google",
+          "Amazon Bedrock"
+        ],
+        "openai/gpt-6.1-terra": [
+          "Azure"
+        ],
+        "mistralai/mistral-large-4-0": [
+          "Mistral"
+        ]
+      }
+    },
+    "embed.text": {
+      "needs": "embeddings",
+      "zdr_route": null,
+      "note": "Chosen by T3.5-90; text-embedding-3-small has a strict Azure endpoint."
+    },
+    "tts.speak": {
+      "needs": "audio_out",
+      "zdr_route": [
+        "elevenlabs/eleven-v4-turbo"
+      ],
+      "zdr_vendors": 1,
+      "note": "gemini-3.8-flash-lite-tts has only a Safety Retention endpoint. Settled by T3.3-90; otherwise text only for external spans (§4.2)."
+    },
+    "agent.summarize": {
+      "zdr_route": null,
+      "note": "Receives no external text (03-ai §1.2)."
+    }
+  }
+}
