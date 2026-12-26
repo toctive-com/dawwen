@@ -404,7 +404,8 @@ test('the stack of the browser tests publishes only `edge`, on this computer, an
   }
 });
 
-describe.each(['dawwen-prod', 'dawwen-staging'])('the resource %s', (name) => {
+// Three `docker compose config` runs: past the default 5 s on a busy CI runner.
+describe.each(['dawwen-prod', 'dawwen-staging'])('the resource %s', { timeout: 30_000 }, (name) => {
   test('is one valid Compose file that leaves every variable to Coolify', () => {
     const secrets = Object.fromEntries(SECRET_VARIABLES.map((key) => [key, `leak-${key}`]));
     const rendered = renderResource(name, secrets);
