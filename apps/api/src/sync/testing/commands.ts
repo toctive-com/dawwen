@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Offline commands on `workspaces`, for the conflict matrix only. The product's workspace commands come with T4.1-02 (M1);
-// until then these stand in for them, shaped as 02-architecture §3.4 describes (a create with the device's id, an
-// update that carries only the changed fields, a soft delete). Not in the offline inventory: the app never has them.
+// Offline commands on `workspaces`, for the conflict matrix only. The product's commands (`workspace.*`, T4.1-02) have no
+// soft delete and no restore, which the matrix needs: deleting a workspace is F0.10, and runs on the server. These
+// have the shapes of 02-architecture §3.4 (a create with the device's id, an update that carries only the changed
+// fields, a soft delete). Not in the offline inventory: the app never has them.
 import { type AnyCommand, COMMANDS, defineCommand } from '@dawwen/core';
 import { z } from 'zod';
 

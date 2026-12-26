@@ -2,8 +2,12 @@
 // Every command a device may upload, with the arguments the security fuzz builds its attacks from (T0.5-09, 06-quality
 // §2.1). A new `clientCallable` command fails `security/command-fuzz.integration.test.ts` until it has an entry here.
 // How to write one: docs/sync.md, "Add a command that runs offline".
-import type { Json } from '@dawwen/core';
+import { randomBytes } from 'node:crypto';
+import { createIdGenerator, type Json } from '@dawwen/core';
 import type { World } from './fuzz.js';
+
+/** A workspace of the attacker's tenant, which the fuzz makes first, for the commands that change one. */
+export const ATTACKER_WORKSPACE = '01900000-0000-7000-8000-00000000f151';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -14,12 +18,47 @@ export interface CommandFixture {
    */
   attack?: (world: World) => Json;
   noIds?: string;
+  /**
+   * Why an id of the victim may be answered differently from an unknown one. Only for an id that names a new row: ids
+   * are global primary keys, so a create with an id that exists in another tenant cannot be applied (docs/auth.md).
+   */
+  oracle?: string;
 }
+
+const victimWorkspace = (world: World) => world.victimIds[0] ?? '';
+/**
+ * UUIDv7, as a device makes them. Not `randomUUID()`: V8 serializes an object with such a string on its slower path,
+ * which the deeply nested arguments of the fuzz overflow before they are sent.
+ */
+const newId = createIdGenerator({ now: Date.now, randomBytes: (size) => randomBytes(size) });
 
 export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'settings.update': {
     valid: () => ({ group: 'general', patch: { numerals: 'arab' } }),
     noIds:
       "Changes the settings row of the session's user, which it finds from the session, not from the arguments.",
+  },
+  'workspace.create': {
+    // A new id each time. The same name later meets the first row, which the server reconciles (§3.4 rule 11).
+    valid: () => ({ id: newId(), name: 'fuzz workspace', color: 'teal', sort_key: 'a1' }),
+    attack: (world) => ({ id: victimWorkspace(world), name: 'fuzz attack', sort_key: 'a1' }),
+    oracle:
+      'The id names the new row. Ids are global primary keys, so an id that exists in another tenant is refused where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown.',
+  },
+  'workspace.update': {
+    valid: () => ({ id: ATTACKER_WORKSPACE, patch: { color: 'teal', name_alt: 'Fuzz' } }),
+    attack: (world) => ({ id: victimWorkspace(world), patch: { color: 'red' } }),
+  },
+  'workspace.archive': {
+    valid: () => ({ id: ATTACKER_WORKSPACE }),
+    attack: (world) => ({ id: victimWorkspace(world) }),
+  },
+  'workspace.unarchive': {
+    valid: () => ({ id: ATTACKER_WORKSPACE }),
+    attack: (world) => ({ id: victimWorkspace(world) }),
+  },
+  'workspace.reorder': {
+    valid: () => ({ id: ATTACKER_WORKSPACE, sort_key: 'a2' }),
+    attack: (world) => ({ id: victimWorkspace(world), sort_key: 'a0' }),
   },
 };
