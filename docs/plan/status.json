@@ -547,12 +547,17 @@
     "T0.6-09": {
       "status": "doing",
       "updated": "2026-12-26",
-      "note": "feat/m0-staging-deploy: Coolify project dawwen-staging (environment staging) runs the whole stack from main 766a44d on staging.dawwen.medisync-solutions.com, with api., sync. and s3. (DNS-only records, Let's Encrypt). Memory measured with a probe: 3.4 GB available before, 3.1 GB with the stack; every staging container has memswap_limit = mem_limit. Secrets were generated in the browser and exist only in Coolify (locked). Left: the s3. route (Traefik 503, docs/infra.md#coolify), the encrypted volume (T0.6-19; the data directories are plain for now, owner test data only), the egress firewall (needs the host shell), on-demand start/stop."
+      "note": "feat/m0-staging-deploy: Coolify project dawwen-staging (environment staging) runs the whole stack from main 766a44d on staging.dawwen.medisync-solutions.com, with api., sync. and s3. (DNS-only records, Let's Encrypt). Memory measured with a probe: 3.4 GB available before, 3.1 GB with the stack; every staging container has memswap_limit = mem_limit. Secrets were generated in the browser and exist only in Coolify (locked). fix/m0-staging-followups: s3. answers (Coolify routed dxflrs/garage as its Garage template and wrote no Traefik labels; the image is now docker.io/dxflrs/garage, docs/infra.md#coolify). Left: the owner runs docs/ops/host.md#staging as root (encrypted volume T0.6-19, egress firewall and its verify), deletes the stale meminfo entry and the host-prep resource in Coolify (both ask for the account password), on-demand start/stop."
     },
     "T0.4-15": {
       "status": "doing",
       "updated": "2026-12-26",
       "note": "feat/m0-staging-deploy: Resend sending domain dawwen.toctive.com added (eu-west-1, no tracking) with DKIM, the two send CNAMEs and _dmarc.dawwen (p=none) on Cloudflare; Resend verified it the same day (Resend Forge ready). A sending-only key for that domain is set on staging. Left: the Arabic magic-link deliverability test to Gmail/Outlook, the Cloudflare Email Routing half (in.dawwen.toctive.com, Email Worker, R2 buffer) and the research note."
+    },
+    "T0.6-19": {
+      "status": "doing",
+      "updated": "2026-12-26",
+      "note": "fix/m0-staging-followups: infra/host/dawwen-luks.sh (create/open/close/status): a LUKS2 file container or block device at /srv/dawwen/<env>, the existing plain data copied in, the data directories, ext4 project quotas for objects, the WAL spool and the media spool, a header backup; the start guard is the immutable empty mount point with create_host_path: false on every stateful bind. Tested in a privileged container with loop devices (rollback of a failed create, quota against a non-root writer, guard, wrong passphrase). host.md and luks-unlock.md use it. Left: not run on the server yet (staging: docs/ops/host.md#staging; prod waits for O-INF-01), luks-unlock.md checked on staging, the escrow passphrase."
     }
   }
 }

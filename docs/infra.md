@@ -25,7 +25,7 @@ desktop releases go out is in [docs/release.md](release.md).
 | `infra/compose/baseline-exemptions.yml` | The reviewed exceptions to the hardening baseline ([below](#hardening)) |
 | `infra/egress/squid.conf`, `allowlist.txt` | The egress proxy and the hosts `api` and `worker` may reach ([below](#egress)) |
 | `infra/sandbox/build-ffmpeg.sh` | The ffmpeg of the `sandbox` image: file protocol only, the allowed formats only ([docs/sandbox.md](sandbox.md)) |
-| `infra/host/` | The firewall rules of the host, run by the owner ([docs/ops/host.md](ops/host.md)) |
+| `infra/host/` | The encrypted data volume and the firewall rules of the host, run by the owner ([docs/ops/host.md](ops/host.md)) |
 
 ## Services
 
@@ -40,7 +40,7 @@ desktop releases go out is in [docs/release.md](release.md).
 | `web` | `dawwen-web` | the host itself → 8080 | Also serves the app-association files of `/.well-known` ([below](#app-association-files)) |
 | `powersync` | `journeyapps/powersync-service:1.31.1` | `sync.` → 8080 | Starts after `migrate` succeeded ([below](#powersync)) |
 | `powersync-compact` | the same | none | Runs PowerSync's `compact` every night at 04:30 Africa/Cairo ([below](#powersync)) |
-| `objectstore` | `dxflrs/garage:v2.6.0` | `s3.` → 3900 | Data in `$DAWWEN_DATA_ROOT/objects`. SPIKE-07 confirms the choice (T0.6-05) |
+| `objectstore` | `docker.io/dxflrs/garage:v2.6.0` | `s3.` → 3900 | Data in `$DAWWEN_DATA_ROOT/objects`. SPIKE-07 confirms the choice (T0.6-05) |
 | `egress-proxy` | `ubuntu/squid:7.2-26.04_stable` | none | The only way out for `api` and `worker` ([below](#egress)) |
 | `whatsapp-bridge` | `dawwen-whatsapp-bridge` | none | Profile `bridge`, off by default. The image does not exist yet (T9.3-01) |
 
@@ -291,14 +291,19 @@ Staging was first deployed this way on 2026-12-26 (T0.6-09), from main at `766a4
   server that runs Coolify (403, "Only an admin can place resources on the server that runs Coolify"). The owner
   creates the empty Docker Compose resource in the dashboard once; everything after that goes through the token.
 - `configs` with `content` (the settings of Garage) and `cpus` work. Services without a domain get none.
-- Web, API and sync answer on their domains with Let's Encrypt certificates (DNS-only records; Cloudflare's free
-  certificate does not cover `api.staging.dawwen.…`). **The object store does not:** Traefik has no HTTP route for
-  `s3.` and answers 503 "no available server" on HTTPS, although Coolify lists the domain with port 3900 and Garage is
-  healthy. Not solved yet; it needs the proxy's logs or its dashboard (T0.6-05).
+- Web, API, sync and the object store answer on their domains with Let's Encrypt certificates (DNS-only records;
+  Cloudflare's free certificate does not cover `api.staging.dawwen.…`).
+- **Coolify routes some images as its own templates.** An image whose name up to the first `:` is exactly
+  `dxflrs/garage` (also `minio/minio`, `pgsty/silo`, `svhd/logto` and a few more: `SPECIFIC_SERVICES` in Coolify's
+  `bootstrap/helpers/constants.php`) gets its domains from template variables (`GARAGE_S3_API_URL`, …), not from the
+  Domains setting. Without them Coolify writes no Traefik labels, and `s3.` answered 503 "no available server" with
+  Traefik's default certificate. The Compose file therefore names the image `docker.io/dxflrs/garage`, the same image,
+  and a test of `tools/scripts/coolify.test.ts` refuses a template name. The dashboard's "Preview Generated Compose"
+  shows the labels Coolify will write.
 - With the whole stack running, the host's available memory went from 3.4 GB to 3.1 GB, and swap did not grow.
 
-Still to check on the server: the egress firewall (`dawwen-egress-firewall.sh verify`, [docs/ops/host.md](ops/host.md)),
-which needs a shell there.
+Still to do on the server, as root, because they need a shell there: the encrypted volume and the egress firewall
+([docs/ops/host.md](ops/host.md#staging)).
 
 ## Run the whole stack locally
 

@@ -14,29 +14,60 @@ score of Postgres is therefore not needed. Check again after a major upgrade of 
 docker inspect --format '{{.HostConfig.OomScoreAdj}} {{.HostConfig.PidsLimit}} {{.HostConfig.MemoryReservation}}' <container>
 ```
 
-## Data directories
+## Encrypted data volume
 
-On the unlocked encrypted volume (02 §9.1, T0.6-19), once per environment:
+Dawwen's data (Postgres, the object store, the WAL spool of pgBackRest and the media spool) lives on a LUKS2 volume
+mounted at `/srv/dawwen/<env>` (02 §9.1, T0.6-19). `infra/host/dawwen-luks.sh` makes and opens it, as root on the
+server:
 
 ```sh
-root=/srv/dawwen/prod   # or /srv/dawwen/staging
-install -d -o 999 -g 999 -m 0700 "$root/postgres" "$root/pgbackrest-spool"
-install -d -o 1000 -g 1000 -m 0700 "$root/objects/meta" "$root/objects/data"
-# The media spool is one-way (docs/sandbox.md): the worker writes in/, the sandboxes (65533, group 65532) read it
-# through the group and write out/.
-for lane in short long; do
-  install -d -o 65532 -g 65532 -m 0750 "$root/media-spool" "$root/media-spool/$lane" "$root/media-spool/$lane/in"
-  install -d -o 65533 -g 65532 -m 2770 "$root/media-spool/$lane/out"
-done
+OBJECTS_QUOTA=20G dawwen-luks.sh create prod 60G   # or: create staging 10G; a third argument names a block device
+dawwen-luks.sh open prod                           # after a reboot (luks-unlock.md)
+dawwen-luks.sh close prod                          # the stack stopped
+dawwen-luks.sh status prod                         # exit 0 only when unlocked and mounted
 ```
 
-The services run as these users and cannot change the owner themselves (docs/infra.md#hardening). With a spool of
-mode 0700 the sandboxes stop at start with `EACCES ... scandir '/spool/in'` (staging, 2026-12-26). The spool needs a
-quota of 10 GB (02 §8.2), for example an XFS project quota; the volume decides how (T0.6-19).
+`create` asks for a new passphrase twice; it goes into the password manager as `Dawwen <env>: LUKS` and nowhere on the
+server, so the volume stays locked after a reboot. Without a block device the volume is a file container,
+`/var/lib/dawwen/<env>.luks`. The script also:
 
-Without a shell on the host, the same commands can run once in a throwaway Coolify resource: a `busybox` service as
-root with `/srv/dawwen:/host` mounted and `restart: "no"`. Staging was prepared this way on 2026-12-26; delete the
-resource afterwards.
+- copies a `/srv/dawwen/<env>` that already holds data onto the volume, owners and modes kept, and moves the plain
+  directory aside as `/srv/dawwen/<env>.plain-<time>`. It refuses while a running container uses the directory: stop
+  the stack in Coolify first. Delete the plain copy once the stack runs from the volume; its blocks stay readable on
+  the host's disk until they are overwritten.
+- builds the data directories below, so the services find their owners (they cannot change them themselves,
+  docs/infra.md#hardening).
+- sets ext4 project quotas so one directory cannot fill the volume (02 §8.1, §8.2): `OBJECTS_QUOTA` for `objects/`
+  (required), `WAL_SPOOL_QUOTA` for `pgbackrest-spool/` and `MEDIA_SPOOL_QUOTA` for `media-spool/` (10G each by
+  default). Root ignores them; the services do not run as root. `status` shows the use of each.
+- keeps a backup of the LUKS header in `/root/dawwen-<env>-luks-header.img`. Copy it off the server
+  ([luks-unlock.md](luks-unlock.md#if-it-does-not-open)), then `shred -u` it.
+
+**The start guard** (F0.6 AC 6): the empty mount point gets the immutable flag, so while the volume is locked nobody,
+Docker and Coolify included, can create a directory in it. Every stateful bind mount of the Compose file has
+`create_host_path: false`, so `postgres`, `objectstore`, `worker` and the sandboxes fail to start instead of writing
+plain files onto the host's disk. `status` says whether a locked root is guarded.
+
+The script was tested in a privileged container with loop devices (create with and without existing data, a create
+that fails half-way and undoes itself, the quota against a non-root writer, close, the guard, open, a wrong
+passphrase). It has not run on the server yet.
+
+### Data directories
+
+What `create` builds, for reference:
+
+| Directory | Owner | Mode | Used by |
+|---|---|---|---|
+| `postgres`, `pgbackrest-spool` | 999:999 | 0700 | `postgres` |
+| `objects/meta`, `objects/data` | 1000:1000 | 0700 | `objectstore` |
+| `media-spool/{short,long}/in` | 65532:65532 | 0750 | `worker` writes, the sandboxes read through the group |
+| `media-spool/{short,long}/out` | 65533:65532 | 2770 | the sandboxes write, `worker` reads |
+
+The media spool is one-way (docs/sandbox.md). With a spool of mode 0700 the sandboxes stop at start with
+`EACCES ... scandir '/spool/in'` (staging, 2026-12-26).
+
+Before the volume existed, staging's plain directories were made once in a throwaway Coolify resource (a `busybox`
+service as root with `/srv/dawwen:/host` mounted and `restart: "no"`, deleted afterwards). `create` takes them along.
 
 ## Egress firewall
 
@@ -76,5 +107,37 @@ dawwen-egress-firewall.sh verify <uuid>
 To take the rules away: `systemctl disable --now dawwen-egress-firewall@prod.service` and
 `dawwen-egress-firewall.sh remove prod`.
 
-Nobody has run this on the server yet: production is on hold (O-INF-01). The rules were tried in a container with its
-own network namespace and a stand-in for `docker`.
+Nobody has run this on the server yet. The rules were tried in a container with its own network namespace and a
+stand-in for `docker`.
+
+## Staging
+
+Staging runs on the shared host since 2026-12-26 (T0.6-09) with plain data directories and no egress rules. As root on
+the server, once; the Coolify resource of staging is `hyzojuli544dgjuj9dqohqtx` (its compose project):
+
+```sh
+# The scripts, from the commit you reviewed.
+ref=main
+base="https://raw.githubusercontent.com/toctive-com/dawwen/$ref/infra/host"
+curl -fsSL -o /usr/local/sbin/dawwen-luks.sh "$base/dawwen-luks.sh"
+curl -fsSL -o /usr/local/sbin/dawwen-egress-firewall.sh "$base/dawwen-egress-firewall.sh"
+curl -fsSL -o /etc/systemd/system/dawwen-egress-firewall@.service "$base/dawwen-egress-firewall@.service"
+chmod 0755 /usr/local/sbin/dawwen-luks.sh /usr/local/sbin/dawwen-egress-firewall.sh
+apt-get install -y cryptsetup quota
+
+# 1. The encrypted volume. Stop the stack first (Coolify → dawwen-staging → Stop), then:
+df -h /var/lib                      # room for the container and 2G
+OBJECTS_QUOTA=3G WAL_SPOOL_QUOTA=1G MEDIA_SPOOL_QUOTA=2G dawwen-luks.sh create staging 10G
+# Start the stack in Coolify; when it is healthy: rm -rf /srv/dawwen/staging.plain-*
+
+# 2. The egress firewall.
+install -d /etc/dawwen
+echo 'PROJECT=hyzojuli544dgjuj9dqohqtx' > /etc/dawwen/egress-staging.env
+systemctl daemon-reload
+systemctl enable --now dawwen-egress-firewall@staging.service
+dawwen-egress-firewall.sh verify hyzojuli544dgjuj9dqohqtx
+```
+
+`verify` must print "(right)" four times. If a service misbehaves afterwards, `journalctl -k | grep dawwen-egress-drop`
+shows what the rules dropped; `systemctl disable --now dawwen-egress-firewall@staging.service` and
+`dawwen-egress-firewall.sh remove staging` take them away.
