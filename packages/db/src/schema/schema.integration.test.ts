@@ -179,7 +179,13 @@ test('[F4.1-AC1] a tenant has one Personal workspace, which cannot be archived o
     db.insert(workspaces).values({ ...personal, id: testId(41), name: 'Personal' }),
     'workspaces_tenant_id_personal_key',
   );
-  for (const change of [{ archived_at: new Date() }, { deleted_at: new Date() }]) {
+  for (const change of [
+    { archived_at: new Date() },
+    { deleted_at: new Date() },
+    // Made a business first, it could be deleted: the trigger of migration 0019 refuses that.
+    { kind: 'business', deleted_at: new Date() },
+    { kind: 'business' },
+  ] as const) {
     await violates(
       db.update(workspaces).set(change).where(eq(workspaces.id, id)),
       'workspaces_personal_check',

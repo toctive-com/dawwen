@@ -2,7 +2,7 @@
 // The device checks the same shapes as the database (people.ts of packages/db, tested in schema.integration.test.ts).
 import { expect, test } from 'vitest';
 import { deterministicId } from './ids.js';
-import { PERSON_NAME_MAX, phoneE164Schema, whatsappIdSchema } from './people.js';
+import { emailSchema, PERSON_NAME_MAX, phoneE164Schema, whatsappIdSchema } from './people.js';
 import { DEVICE_ROWS } from './sync/rows.js';
 
 const TENANT = '0190a1b2-0000-7000-8000-000000000001';
@@ -20,6 +20,17 @@ test('a phone is E.164 and a WhatsApp id its digits', () => {
   }
   expect(whatsappIdSchema.safeParse('201012345678').success).toBe(true);
   expect(whatsappIdSchema.safeParse('+201012345678').success).toBe(false);
+});
+
+test('an email is what the database accepts, so a stored person stays editable on a device', () => {
+  for (const email of ['hassan@example.com', 'a@b', 'حسن@example.com']) {
+    expect(emailSchema.safeParse(email).success, email).toBe(true);
+  }
+  for (const email of ['hassan', 'a@b@c', 'has san@example.com', `${'a'.repeat(250)}@b.eg`]) {
+    expect(emailSchema.safeParse(email).success, email).toBe(false);
+  }
+  // Postgres `[:space:]` does not hold the no-break space, so neither does the device.
+  expect(emailSchema.safeParse('has\u00a0san@example.com').success).toBe(true);
 });
 
 test('a new person on a device gets the defaults of the database', () => {

@@ -13,5 +13,15 @@ export const ROLE_TITLE_MAX = 60;
  */
 export const phoneE164Schema = z.string().regex(/^\+[1-9][0-9]{6,14}$/);
 
+/**
+ * An email as the database accepts it (`people_email_check`): one "@" between text without spaces. Not `z.email()`,
+ * which refuses addresses the database keeps (a local part in Arabic, a host without a dot): a device would then fail
+ * every later edit of that person, because it checks the whole row. `[:space:]` of Postgres is exactly these six.
+ */
+export const emailSchema = z
+  .string()
+  .max(254)
+  .regex(/^[^@ \t\n\r\f\v]+@[^@ \t\n\r\f\v]+$/);
+
 /** A WhatsApp id: the digits of the number, without "+" (F9.4). */
 export const whatsappIdSchema = z.string().regex(/^[1-9][0-9]{6,14}$/);

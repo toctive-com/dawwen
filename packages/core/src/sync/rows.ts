@@ -14,7 +14,13 @@ import {
   workspaceIconSchema,
   workspaceKindSchema,
 } from '../enums.js';
-import { PERSON_NAME_MAX, phoneE164Schema, ROLE_TITLE_MAX, whatsappIdSchema } from '../people.js';
+import {
+  emailSchema,
+  PERSON_NAME_MAX,
+  phoneE164Schema,
+  ROLE_TITLE_MAX,
+  whatsappIdSchema,
+} from '../people.js';
 import { SETTINGS_GROUPS } from '../settings/groups.js';
 import { WORKSPACE_NAME_MAX, workspaceVocabularySchema } from '../workspaces.js';
 
@@ -39,31 +45,39 @@ const settingsGroups = Object.fromEntries(
 
 /** Every column of each table, with the defaults of the database. */
 export const DEVICE_ROWS = {
-  workspaces: z.strictObject({
-    ...stamps,
-    name: z.string().min(1).max(WORKSPACE_NAME_MAX),
-    name_alt: z.string().min(1).max(WORKSPACE_NAME_MAX).nullable().default(null),
-    kind: workspaceKindSchema,
-    color: workspaceColorSchema.nullable().default(null),
-    icon: workspaceIconSchema.nullable().default(null),
-    timezone: z.string().nullable().default(null),
-    capacity_share_pct: z.int().min(0).max(100).nullable().default(null),
-    vocabulary: workspaceVocabularySchema.default([]),
-    pulse_enabled: z.boolean().default(true),
-    work_days: z.array(z.int().min(0).max(6)).min(1).nullable().default(null),
-    work_hours: z.array(z.json()).nullable().default(null),
-    weekend_active: z.boolean().default(false),
-    sort_key: z.string(),
-    archived_at: instant.nullable().default(null),
-    created_by: author,
-    deleted_at: instant.nullable().default(null),
-  }),
+  workspaces: z
+    .strictObject({
+      ...stamps,
+      name: z.string().min(1).max(WORKSPACE_NAME_MAX),
+      name_alt: z.string().min(1).max(WORKSPACE_NAME_MAX).nullable().default(null),
+      kind: workspaceKindSchema,
+      color: workspaceColorSchema.nullable().default(null),
+      icon: workspaceIconSchema.nullable().default(null),
+      timezone: z.string().nullable().default(null),
+      capacity_share_pct: z.int().min(0).max(100).nullable().default(null),
+      vocabulary: workspaceVocabularySchema.default([]),
+      pulse_enabled: z.boolean().default(true),
+      work_days: z.array(z.int().min(0).max(6)).min(1).nullable().default(null),
+      work_hours: z.array(z.json()).nullable().default(null),
+      weekend_active: z.boolean().default(false),
+      sort_key: z.string(),
+      archived_at: instant.nullable().default(null),
+      created_by: author,
+      deleted_at: instant.nullable().default(null),
+    })
+    // `workspaces_personal_check`: the Personal workspace is the filing target that always exists (F4.1).
+    .refine(
+      (row) => row.kind !== 'personal' || (row.archived_at === null && row.deleted_at === null),
+      {
+        message: 'The Personal workspace cannot be archived or deleted',
+      },
+    ),
   people: z.strictObject({
     ...stamps,
     display_name: z.string().min(1).max(PERSON_NAME_MAX),
     name_alt: z.string().min(1).max(PERSON_NAME_MAX).nullable().default(null),
     phone_e164: phoneE164Schema.nullable().default(null),
-    email: z.email().max(254).nullable().default(null),
+    email: emailSchema.nullable().default(null),
     wa_id: whatsappIdSchema.nullable().default(null),
     relationship: personRelationshipSchema.default('other'),
     notes: z.string().nullable().default(null),
