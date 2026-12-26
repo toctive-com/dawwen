@@ -175,6 +175,31 @@ test('the staging resource is the production file with the staging limits', () =
   }
 });
 
+// Coolify v4.7.13 (SPECIFIC_SERVICES in bootstrap/helpers/constants.php) takes the domains of a service whose image,
+// up to the first `:`, is exactly one of these from its own variables and ignores the Domains setting.
+const COOLIFY_TEMPLATE_IMAGES = [
+  'quay.io/minio/minio',
+  'minio/minio',
+  'ghcr.io/coollabsio/minio',
+  'coollabsio/minio',
+  'pgsty/silo',
+  'docker.io/pgsty/silo',
+  'svhd/logto',
+  'dxflrs/garage',
+];
+
+test('no image is one that Coolify routes as its own template', () => {
+  for (const name of RESOURCES) {
+    const { services } = parse(renderResource(name).compose) as {
+      services: Record<string, { image?: string }>;
+    };
+    const templated = Object.entries(services).filter(([, service]) =>
+      COOLIFY_TEMPLATE_IMAGES.includes(service.image?.split(':')[0] ?? ''),
+    );
+    expect({ name, templated }).toEqual({ name, templated: [] });
+  }
+});
+
 describe('pinVolumeSources', () => {
   const compose = [
     'services:',

@@ -417,8 +417,11 @@ services:
 
   # Garage, the leading candidate of D-018; SPIKE-07 (T0.6-05) confirms it and sets up buckets, keys and CORS.
   # Only the S3 API (:3900) gets a domain; RPC (:3901) and the admin API (:3903) stay inside.
+  # The `docker.io/` prefix is load-bearing: Coolify treats an image named exactly `dxflrs/garage` as its own Garage
+  # template and takes the domains from GARAGE_S3_API_URL, GARAGE_WEB_URL and GARAGE_ADMIN_URL instead of the Domains
+  # setting. Without them it gives the container no Traefik labels, and `s3.` answers 503 (staging, 2026-12-26).
   objectstore:
-    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    image: docker.io/dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
