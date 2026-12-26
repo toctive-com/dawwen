@@ -5,7 +5,6 @@
 import { execFile } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { normalizeArabic } from '@dawwen/core';
 
 const run = promisify(execFile);
 
@@ -131,6 +130,11 @@ export async function themeOnServer(email: string): Promise<string> {
 
 export interface NewWorkspace {
   name: string;
+  /**
+   * `normalizeArabic(name)`, the key that the server's Repo would write (`name_norm`). Written out, because the browser
+   * tests run without a build of the packages.
+   */
+  nameNorm: string;
   kind: 'business' | 'personal';
   color: string;
   icon: string;
@@ -145,12 +149,11 @@ const PLAIN = /^[\p{L}\p{N} -]+$/u;
  * commands, until the app can create them itself (F4.1).
  */
 export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): Promise<void> {
-  const values = workspaces.map(({ name, kind, color, icon, sortKey }) => {
-    if (![name, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
+  const values = workspaces.map(({ name, nameNorm, kind, color, icon, sortKey }) => {
+    if (![name, nameNorm, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
       throw new Error(`Not a workspace of the tests: ${name}`);
     }
-    // The key that the Repo would write (`name_norm`); folding keeps the letters, digits, spaces and dashes plain.
-    return `('${name}', '${normalizeArabic(name)}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
+    return `('${name}', '${nameNorm}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
   });
   const result = await psql(
     'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, created_by) ' +
