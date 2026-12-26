@@ -69,6 +69,28 @@ export interface Command<
    */
   stepUp?: StepUpRule | ((args: z.output<Args>) => StepUpRule);
   run: (context: CommandContext<T>, args: z.output<Args>) => Promise<void>;
+  /**
+   * The command that undoes one change of this command, made from its `before` and `after` (02-architecture §5.4). The
+   * undo engine (T3.4-01) validates it like any uploaded command, so it never runs a stored inverse. Missing, or
+   * undefined for a change: that change cannot be undone.
+   */
+  invert?: (change: Change) => Inverse | undefined;
+}
+
+/** One write of a command. An update has only the columns that changed. */
+export interface Change {
+  entity_type: string;
+  entity_id: string;
+  /** Null: the row is new. */
+  before: Row | null;
+  after: Row;
+}
+
+/** A command and its arguments, as a device would upload them. */
+export interface Inverse {
+  name: string;
+  v: number;
+  args: Json;
 }
 
 /**

@@ -3,6 +3,7 @@ import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
 import { enableDebugBodies, updateSecurity } from '../settings/guarded.js';
 import { updateSettings } from '../settings/update.js';
+import { WORKSPACE_COMMANDS } from '../workspace-commands.js';
 import type { AnyCommand, Touches } from './define.js';
 import { CommandError } from './errors.js';
 import { isSame, parseArgs } from './execute.js';
@@ -17,6 +18,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   updateSecurity,
   enableDebugBodies,
   setDeviceLocale,
+  ...WORKSPACE_COMMANDS,
 ];
 
 /**

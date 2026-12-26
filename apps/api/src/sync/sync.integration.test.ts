@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
 import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 
-const { auth_sessions, sync_commands, user_settings } = schema;
+const { auth_sessions, sync_commands, user_settings, workspaces } = schema;
 
 let stack: AuthStack;
 /** A phone of tenant A, and one of tenant B. */
@@ -103,6 +103,45 @@ test('[F0.5-AC2] an upload runs the commands of the device and answers one outco
   // [F0.5-AC4] the same upload again.
   const again = await upload(phone, batch);
   expect(again.json()).toEqual(response.json());
+});
+
+test('[F4.1-AC6] two devices that made the same workspace offline leave one, under the name after the fold', async () => {
+  const tablet = await signIn(A);
+  const [restaurant, twin] = [testId(160), testId(161)];
+  const fromPhone = [
+    command(60, 'workspace.create', { id: restaurant, name: 'المطعم', sort_key: 'a1' }),
+  ];
+  const fromTablet = [
+    command(61, 'workspace.create', { id: twin, name: 'المطعّم ', color: 'red', sort_key: 'a2' }),
+    // Later commands of the tablet name its own id: the server gives them the row that stays.
+    command(62, 'workspace.update', { id: twin, patch: { icon: 'utensils' } }),
+    command(63, 'workspace.archive', { id: twin }),
+    command(64, 'workspace.unarchive', { id: twin }),
+    command(65, 'workspace.reorder', { id: twin, sort_key: 'a0V' }),
+  ].map((sent) => ({ ...sent, device_id: tablet.device_id }));
+  expect((await upload(phone, fromPhone)).json()).toEqual({
+    outcomes: [outcome(testId(160), 'applied')],
+  });
+  expect((await upload(tablet, fromTablet)).json()).toEqual({
+    outcomes: [
+      { ...outcome(testId(161), 'reconciled'), id_remap: { [twin]: restaurant } },
+      ...[162, 163, 164, 165].map((n) => outcome(testId(n), 'applied')),
+    ],
+  });
+  const rows = await stack.owner
+    .select({
+      id: workspaces.id,
+      name: workspaces.name,
+      icon: workspaces.icon,
+      archived_at: workspaces.archived_at,
+      sort_key: workspaces.sort_key,
+    })
+    .from(workspaces)
+    .where(eq(workspaces.tenant_id, A.tenant));
+  // The row of the phone stays with its values; the commands of the tablet after the create changed it.
+  expect(rows).toEqual([
+    { id: restaurant, name: 'المطعم', icon: 'utensils', archived_at: null, sort_key: 'a0V' },
+  ]);
 });
 
 test('a device of another tenant sees neither the rows nor the outcomes of this one', async () => {

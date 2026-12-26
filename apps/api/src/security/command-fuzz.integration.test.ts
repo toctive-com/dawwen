@@ -15,12 +15,12 @@ import {
 } from '@dawwen/core';
 import { schema, serverOwnedColumns, withNameNorm } from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
 import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
-import { COMMAND_FIXTURES, type CommandFixture } from './testing/commands.js';
+import { ATTACKER_WORKSPACE, COMMAND_FIXTURES, type CommandFixture } from './testing/commands.js';
 import {
   idsOf,
   leaksIn,
@@ -33,7 +33,15 @@ import {
 const { action_groups, sync_commands, workspaces } = schema;
 
 /** What a malformed or hostile argument may be refused with. Anything else is a finding. */
-const REFUSALS = ['E_INVALID_ARGS', 'E_SERVER_OWNED', 'E_NOT_FOUND', 'E_INVALID_REQUEST'];
+const REFUSALS = [
+  'E_INVALID_ARGS',
+  'E_SERVER_OWNED',
+  'E_NOT_FOUND',
+  'E_INVALID_REQUEST',
+  // A create whose id was used already: by an earlier attempt of the same fuzz, or by a row of another tenant.
+  'E_ALREADY_EXISTS',
+  'E_CONFLICT_NATURAL_KEY',
+];
 
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
 const ONLINE_ONLY = COMMANDS.filter(({ clientCallable }) => !clientCallable);
@@ -71,6 +79,16 @@ beforeAll(async () => {
       id: testId(150),
       tenant_id: A.tenant,
       name: 'victim-workspace',
+      kind: 'business',
+      sort_key: 'a0',
+      created_by: { kind: 'system' },
+    }),
+  );
+  await stack.owner.insert(workspaces).values(
+    withNameNorm({
+      id: ATTACKER_WORKSPACE,
+      tenant_id: B.tenant,
+      name: 'attacker-workspace',
       kind: 'business',
       sort_key: 'a0',
       created_by: { kind: 'system' },
@@ -125,7 +143,8 @@ async function attack(
 const refusedOrApplied = (outcomes: readonly CommandOutcome[], what: readonly unknown[]) => {
   for (const [index, outcome] of outcomes.entries()) {
     const where = JSON.stringify(what[index]).slice(0, 300);
-    expect(['applied', 'rejected'], where).toContain(outcome.status);
+    // `reconciled`: a create met a row of the attacker's own tenant under its natural key.
+    expect(['applied', 'reconciled', 'rejected'], where).toContain(outcome.status);
     if (outcome.status === 'rejected') expect(REFUSALS, where).toContain(outcome.error_code);
   }
 };
@@ -203,6 +222,23 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
   const fixture = (COMMAND_FIXTURES[name] ?? {}) as CommandFixture;
   const command = CALLABLE.find((one) => one.name === name);
 
+  // A device of its own: a command that names an id that an earlier refused command named is refused as its dependent
+  // (§3.4 rule 14), and the refusals of another command's attacks would differ between a victim's id and a random one.
+  let shared: Device;
+  beforeAll(async () => {
+    shared = attacker;
+    const session = await signIn(B, 'web');
+    attacker = new Device(stack.app, { tenant: B.tenant, user: B.user }, session, 'web-3');
+  });
+  afterAll(async () => {
+    attacker = shared;
+    // A create may take any id that no workspace has, also one of another table of the victim: the attacks of the
+    // commands after it must not find such a workspace of the attacker.
+    await stack.owner
+      .delete(workspaces)
+      .where(and(eq(workspaces.tenant_id, B.tenant), ne(workspaces.id, ATTACKER_WORKSPACE)));
+  });
+
   test('[§3.4-3] the valid arguments of the fixture are applied, so the attacks below start from a working command', async () => {
     expect(await attack([{ name, args: fixture.valid(world) }])).toMatchObject([
       { status: 'applied' },
@@ -238,7 +274,9 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
   test("[§3.4-3] tenant B naming tenant A's ids, tenant, user or device changes and leaks nothing", async () => {
     const valid = fixture.valid(world);
     const base = fixture.attack ? fixture.attack(world) : valid;
-    const variants = variantsOf({ payload: base }, world);
+    // Without the first one, which is the variant with the victim's id again: the second time, the server would refuse
+    // it as dependent on the first refusal (§3.4 rule 14), where its random control is merely not found.
+    const variants = variantsOf({ payload: base }, world).slice(fixture.attack ? 1 : 0);
     // Inside `patch` too, where updates carry their fields.
     if (isRecord(base) && isRecord(base['patch'])) {
       variants.push({
@@ -265,7 +303,14 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
     let at = 0;
     for (const { control } of variants) {
       const answer = outcomes[at];
-      if (control) {
+      if (control && fixture.oracle) {
+        // It may differ from its control only by a refusal; `attack` showed that nothing changed or leaked. Applied and
+        // reconciled are the same here: the control may meet the name that an earlier variant made.
+        const accepted = (outcome?: CommandOutcome) => outcome?.status !== 'rejected';
+        if (accepted(answer) !== accepted(outcomes[at + 1]))
+          expect(answer?.status).toBe('rejected');
+        at += 2;
+      } else if (control) {
         const unknown = outcomes[at + 1];
         expect([answer?.status, answer?.error_code]).toEqual([
           unknown?.status,

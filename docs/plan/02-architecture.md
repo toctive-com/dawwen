@@ -1488,7 +1488,7 @@ The F2.9 confidence policy (pipeline) maps onto the same levels: high confidence
   re-execution returns the stored result. Outbound messages additionally use the provider's idempotency where
   available and a `notifications.dedupe_key`.
 - **Undo** = for each `action_log` row of the group in reverse `seq`, the server **derives** the inverse command from
-  `before`/`after` and the command registry (each command declares `invert(before, after)`), validates it like any
+  `before`/`after` and the command registry (each command declares `invert(change)` over the entity, `before` and `after` of the row), validates it like any
   command (registry allow-list, zod args, tenant/workspace match), and applies it as a new group with
   `undo_group_id` set. The stored `inverse` jsonb is display-only and never executed. Guard: if the entity changed
   after the group (current state ≠ `after` for the touched fields), undo applies only untouched fields and reports

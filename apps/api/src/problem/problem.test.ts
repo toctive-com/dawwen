@@ -130,7 +130,12 @@ test('every code has its HTTP status', async () => {
       'E_TENANT_MISMATCH',
     ],
     404: ['E_NOT_FOUND'],
-    409: ['E_ALREADY_EXISTS', 'E_CONFLICT_NATURAL_KEY', 'E_DEPENDENCY_REJECTED'],
+    409: [
+      'E_ALREADY_EXISTS',
+      'E_CONFLICT_NATURAL_KEY',
+      'E_WORKSPACE_PERSONAL_LOCKED',
+      'E_DEPENDENCY_REJECTED',
+    ],
     413: ['E_TOO_LARGE'],
     426: ['E_CLIENT_TOO_OLD'],
     429: ['E_RATE_LIMITED'],

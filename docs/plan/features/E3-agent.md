@@ -860,14 +860,14 @@ pipeline, WhatsApp, system) is visible in an activity log and undoable when reve
    - **Server (authoritative).** Given an `action_groups` id (intent `actions.undo {group_id}` via
      `client_commands`/`POST /v1/commands`, or `POST /v1/actions/:groupId/undo` for server callers), the server walks
      the group's `action_log` rows in reverse `seq` and **derives** each inverse from `before`/`after` through the
-     command registry's `invert(before, after)`. Every derived inverse is validated like any client command: command
+     command registry's `invert(change)` (entity, `before`, `after`). Every derived inverse is validated like any client command: command
      allow-list, zod schema, tenant and workspace authorization, and the per-field guard (current ≠ `after` → skip
      that field and report "عدّلت العنوان بعدها — سبته زي ما هو"). The result is one new group with
      `undo_group_id`; idempotent (`undone_at` set → no-op). Undoing an undo = redo (new group).
    - **`action_log.inverse` is display-only and never executed** — not by the server, not by a client. It exists for
      the activity-log preview ("هيرجّع: …"). A tampered or stale stored inverse cannot change what undo does.
    - **Client (optimistic, offline-capable).** The client derives the same inverse locally with the same `core`
-     `invert(before, after)` from `local_action_log` / the synced last 7 days of `action_log`, applies it to local
+     `invert(change)` (entity, `before`, `after`) from `local_action_log` / the synced last 7 days of `action_log`, applies it to local
      SQLite for instant feedback, and uploads **only** `actions.undo {group_id}`; it never uploads row operations or
      an inverse payload. The server's result replaces the optimistic state on sync; a smaller server outcome (guard)
      shows the partial-undo message then.

@@ -57,9 +57,15 @@ export function recordOldClients(
   const recorded = commands
     .filter(({ clientCallable }) => clientCallable)
     .flatMap(({ name, v }): OldClientCommand[] => {
+      const versionOf = (other: string) => commands.find((known) => known.name === other)?.v ?? v;
       const accepted = (Object.hasOwn(runs, name) ? (runs[name] ?? []) : [])
         .filter(({ after }) => after !== undefined)
-        .map(({ name: run, args }) => ({ name, v, args, source: `COMMAND_RUNS: ${run}` }));
+        .map(({ name: run, command = name, args }) => ({
+          name: command,
+          v: versionOf(command),
+          args,
+          source: `COMMAND_RUNS: ${run}`,
+        }));
       if (accepted.length === 0) throw new Error(`${name} has no accepted run in COMMAND_RUNS`);
       const older = uploads
         .filter((upload) => upload.name === name)
