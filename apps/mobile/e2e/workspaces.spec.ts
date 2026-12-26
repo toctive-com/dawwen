@@ -9,14 +9,14 @@ import { newOwner, signInByCode } from './steps';
 // After `freshApi` of fixtures.ts, which gave the API new keys.
 test.beforeAll(restartPowerSync);
 
-/** Made up, in both languages, and added out of their order. */
+/** Made up, in both languages, and added out of their order after the Personal workspace (sort key `a0`). */
 const WORKSPACES: NewWorkspace[] = [
-  { name: 'Example Studio', kind: 'business', color: 'blue', icon: 'palette', sortKey: 'a1' },
-  { name: 'ورشة تجريبية', kind: 'business', color: 'orange', icon: 'hammer', sortKey: 'a0' },
-  { name: 'البيت', kind: 'personal', color: 'green', icon: 'house', sortKey: 'a2' },
+  { name: 'Example Studio', kind: 'business', color: 'blue', icon: 'palette', sortKey: 'a2' },
+  { name: 'ورشة تجريبية', kind: 'business', color: 'orange', icon: 'hammer', sortKey: 'a1' },
+  { name: 'مطبخ تجريبي', kind: 'business', color: 'green', icon: 'utensils', sortKey: 'a3' },
 ];
 
-test(`[F0.1-AC1] a new account has no workspaces, and the ones of the tenant arrive in their order`, async ({
+test(`[F0.1-AC1] [F4.1-AC1] a new account has its Personal workspace, and the others of the tenant arrive in their order`, async ({
   page,
   words,
   language,
@@ -25,12 +25,12 @@ test(`[F0.1-AC1] a new account has no workspaces, and the ones of the tenant arr
   await signInByCode(page, words, email);
   const list = page.getByTestId('workspaces');
   await expect(list.getByRole('heading', { name: words.workspaces })).toBeVisible();
-  // Shown only after the first complete sync: until then the list loads.
-  await expect(list.getByText(words.noWorkspaces)).toBeVisible();
+  const rows = list.getByRole('listitem');
+  // Sign-up creates it (PERSONAL_WORKSPACE of core), so the first complete sync never shows an empty list.
+  await expect(rows).toHaveText(['شخصي']);
 
   await addWorkspaces(email, WORKSPACES);
-  const rows = list.getByRole('listitem');
-  await expect(rows).toHaveText(['ورشة تجريبية', 'Example Studio', 'البيت']);
+  await expect(rows).toHaveText(['شخصي', 'ورشة تجريبية', 'Example Studio', 'مطبخ تجريبي']);
   await expect(list.getByText(words.noWorkspaces)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
 });
