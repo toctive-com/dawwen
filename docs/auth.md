@@ -186,9 +186,11 @@ plugin or `fastify.get` adds would escape the suite), and fails until the route 
   request did not send; no row of tenant A may change; no mail or push may go to tenant A.
 - **No existence oracle.** Each variant with an id of tenant A is sent beside the same request with a random id that
   exists nowhere, and both must get the same status and the same body, ids aside. A route that cannot avoid answering
-  differently says why in `oracle`; then only the status is compared. The only one today is `POST /v1/sync/upload`:
+  differently says why in `oracle`; then only the status is compared. Two have one: `POST /v1/sync/upload`, because
   command ids are global primary keys, so another tenant's command id is `E_ALREADY_EXISTS` where an unknown id is
-  applied (ids are random UUIDv7, and nothing of the other row is shown).
+  applied; and, in the command fuzz, `workspace.create`, whose id names the new row, so an id of another tenant's
+  workspace is refused where an unknown one is applied. Both are accepted: ids are random UUIDv7, and nothing of the
+  other row is shown. The command fuzz then only checks that such an answer is a refusal.
 - A route that refuses a foreign id inside a `200`, like the per-command outcomes of `POST /v1/sync/upload`, lists `200`
   in `answers`: the leak and change checks prove the refusal.
 

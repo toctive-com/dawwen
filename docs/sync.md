@@ -239,7 +239,9 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
 - Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
   and `apply.integration.test.ts` shows how an upload is tested.
 - Give it an entry in `apps/api/src/security/testing/commands.ts`: arguments that the server applies, and either an
-  attack that names another tenant's rows wherever it takes an id, or `noIds` saying why it takes none. The command
+  attack that names another tenant's rows wherever it takes an id, or `noIds` saying why it takes none. A create whose
+  id names the new row also needs `oracle`, saying why a foreign id may be refused where a random one is applied
+  ([auth](auth.md)). The command
   fuzz (`apps/api/src/security/command-fuzz.integration.test.ts`) fails until the entry is there, then sends the command
   with malformed arguments, foreign ids, every server-owned column, oversized and deeply nested payloads and replayed
   ids.
