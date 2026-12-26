@@ -8,11 +8,13 @@ import {
   addressGenderSchema,
   localeSchema,
   numeralsSchema,
+  personRelationshipSchema,
   themeSchema,
   workspaceColorSchema,
   workspaceIconSchema,
   workspaceKindSchema,
 } from '../enums.js';
+import { PERSON_NAME_MAX, phoneE164Schema, ROLE_TITLE_MAX, whatsappIdSchema } from '../people.js';
 import { SETTINGS_GROUPS } from '../settings/groups.js';
 import { WORKSPACE_NAME_MAX, workspaceVocabularySchema } from '../workspaces.js';
 
@@ -56,6 +58,29 @@ export const DEVICE_ROWS = {
     created_by: author,
     deleted_at: instant.nullable().default(null),
   }),
+  people: z.strictObject({
+    ...stamps,
+    display_name: z.string().min(1).max(PERSON_NAME_MAX),
+    name_alt: z.string().min(1).max(PERSON_NAME_MAX).nullable().default(null),
+    phone_e164: phoneE164Schema.nullable().default(null),
+    email: z.email().max(254).nullable().default(null),
+    wa_id: whatsappIdSchema.nullable().default(null),
+    relationship: personRelationshipSchema.default('other'),
+    notes: z.string().nullable().default(null),
+    avatar_key: z.string().nullable().default(null),
+    last_interaction_at: instant.nullable().default(null),
+    created_by: author,
+    deleted_at: instant.nullable().default(null),
+  }),
+  // A link table (§2.3): the id is `deterministicId(tenant, 'person_workspaces', person_id, workspace_id)`.
+  person_workspaces: z.strictObject({
+    ...stamps,
+    person_id: z.uuid(),
+    workspace_id: z.uuid(),
+    role_title: z.string().min(1).max(ROLE_TITLE_MAX).nullable().default(null),
+    created_by: author,
+    deleted_at: instant.nullable().default(null),
+  }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),
@@ -86,4 +111,8 @@ export const DEVICE_NATURAL_KEYS: Readonly<
 };
 
 /** Whether a table holds who made a row, which the Repo fills from the session. */
-export const AUTHORED_TABLES: readonly DeviceTable[] = ['workspaces'];
+export const AUTHORED_TABLES: readonly DeviceTable[] = [
+  'workspaces',
+  'people',
+  'person_workspaces',
+];

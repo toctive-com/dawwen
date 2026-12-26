@@ -563,6 +563,11 @@
       "status": "done",
       "updated": "2026-12-26",
       "note": "M1 started early under D-012 (M0 exit waits on O-INF-01). Migration 0017 (contract): name/name_alt 1-60, vocabulary <= 200 {term, variants, kind} terms, one Personal workspace per tenant that is never archived or deleted; it repairs old rows and backfills a Personal workspace for every tenant. createAccount inserts it at sign-up and admin:bootstrap; dawwen_auth may now insert workspaces. RLS, sort_key and the sync stream were in place since M0."
+    },
+    "T4.4-01": {
+      "status": "doing",
+      "updated": "2026-12-26",
+      "note": "people and person_workspaces are built: migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; the link table has composite tenant FKs and a unique pair), RLS, grants, registry, sync streams and the device row schemas. Left: item_people with its role CHECK and sync stream, which needs the items table; T4.2-01 (item checks, item_tags) needs it too, so it comes with or before that task."
     }
   }
 }

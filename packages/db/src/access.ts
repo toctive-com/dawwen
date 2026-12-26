@@ -44,6 +44,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   sync_commands: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
   // Sign-up adds the Personal workspace (F4.1-AC1).
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
+  people: { dawwen_app: WRITE },
+  person_workspaces: { dawwen_app: WRITE },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },

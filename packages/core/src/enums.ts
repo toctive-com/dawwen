@@ -36,6 +36,16 @@ export const themeSchema = z.enum(['light', 'dark', 'system']);
 export const addressGenderSchema = z.enum(['m', 'f']);
 
 export const workspaceKindSchema = z.enum(['business', 'personal']);
+
+/** What a person is to the owner (E4 F4.4). One person can span businesses through `person_workspaces`. */
+export const personRelationshipSchema = z.enum([
+  'staff',
+  'client',
+  'supplier',
+  'partner',
+  'family',
+  'other',
+]);
 /** Names, because the value depends on the theme: `WORKSPACE_COLORS` in packages/ui (F0.2). */
 export const workspaceColorSchema = z.enum([
   'red',
