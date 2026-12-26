@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { CONTAINER_STOP_MS } from '@dawwen/testing';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate as migrateTables } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { lintDatabase } from './lint/lint.js';
@@ -66,6 +71,77 @@ test('a migration repairs what PowerSync may read, and leaves the rest alone', a
       await migrate(ownerUrl);
       expect(await lintDatabase(ownerUrl), damage).toEqual([]);
     }
+  } finally {
+    await owner.end();
+  }
+}, 60_000);
+
+/** Runs the migrations before `tag` only, as a database that an older release left behind. */
+async function migrateBefore(ownerUrl: string, tag: string): Promise<void> {
+  const source = resolve(import.meta.dirname, '../migrations');
+  const folder = mkdtempSync(join(tmpdir(), 'dawwen-migrations-'));
+  try {
+    cpSync(source, folder, { recursive: true });
+    const journalFile = join(folder, 'meta/_journal.json');
+    const journal = JSON.parse(readFileSync(journalFile, 'utf8')) as { entries: { tag: string }[] };
+    const end = journal.entries.findIndex((entry) => entry.tag === tag);
+    expect(end, tag).toBeGreaterThan(0);
+    journal.entries = journal.entries.slice(0, end);
+    writeFileSync(journalFile, JSON.stringify(journal));
+    const client = new pg.Client({ connectionString: ownerUrl });
+    await client.connect();
+    try {
+      await migrateTables(drizzle(client), { migrationsFolder: folder });
+    } finally {
+      await client.end();
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test('0017 gives every tenant one Personal workspace and turns old vocabulary into terms', async () => {
+  const { ownerUrl } = await postgres.createDatabase();
+  await migrateBefore(ownerUrl, '0017_workspace-checks');
+  const owner = new pg.Client({ connectionString: ownerUrl });
+  await owner.connect();
+  const [none, archived, twice, named] = [testId(1), testId(2), testId(3), testId(4)];
+  const row = (id: number, tenant: string, name: string, kind: string, extra = '') =>
+    `('${testId(id)}', '${tenant}', '${name}', '${kind}', 'a${id}', '{"kind":"system"}'${extra})`;
+  try {
+    await owner.query(
+      `INSERT INTO tenants (id, name) VALUES ('${none}', 'n'), ('${archived}', 'a'), ('${twice}', 't'), ('${named}', 'm')`,
+    );
+    await owner.query(`INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by, vocabulary) VALUES
+      ${row(10, none, 'مطعم', 'business', `, '["المورد", {"term": "شيفت", "variants": [], "kind": "jargon"}]'`)}`);
+    await owner.query(`INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by, archived_at) VALUES
+      ${row(11, archived, 'شخصي', 'personal', ', now()')}`);
+    await owner.query(`INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by) VALUES
+      ${row(12, twice, 'أنا', 'personal')}, ${row(13, twice, 'البيت', 'personal')}, ${row(14, named, 'شخصي', 'business')}`);
+
+    await migrate(ownerUrl);
+
+    const { rows } = await owner.query<{
+      tenant_id: string;
+      name: string;
+      archived_at: Date | null;
+    }>(
+      `SELECT tenant_id, name, archived_at FROM workspaces WHERE kind = 'personal' ORDER BY tenant_id`,
+    );
+    expect(rows).toEqual([
+      { tenant_id: none, name: 'شخصي', archived_at: null },
+      { tenant_id: archived, name: 'شخصي', archived_at: null },
+      // The first in the switcher keeps it; the other is a business now.
+      { tenant_id: twice, name: 'أنا', archived_at: null },
+      { tenant_id: named, name: 'Personal', archived_at: null },
+    ]);
+    const vocabulary = await owner.query<{ vocabulary: unknown }>(
+      `SELECT vocabulary FROM workspaces WHERE id = '${testId(10)}'`,
+    );
+    expect(vocabulary.rows[0]?.vocabulary).toEqual([
+      { term: 'المورد', variants: [], kind: 'jargon' },
+      { term: 'شيفت', variants: [], kind: 'jargon' },
+    ]);
   } finally {
     await owner.end();
   }

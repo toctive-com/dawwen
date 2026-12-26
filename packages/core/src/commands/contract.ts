@@ -69,7 +69,10 @@ const VALUES: Row = {
   color: 'teal',
   timezone: null,
   capacity_share_pct: 40,
-  vocabulary: ['مورد', 'invoice'],
+  vocabulary: [
+    { term: 'مورد', variants: ['mored', 'supplier'], kind: 'jargon' },
+    { term: 'فاتورة', variants: ['invoice'], kind: 'product' },
+  ],
   pulse_enabled: false,
   weekend_active: true,
   work_days: [0, 6],
@@ -218,14 +221,15 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
     name: 'a changed copy does not change the data',
     run: async ({ newId, transact }) => {
       const id = newId();
-      const vocabulary = ['a'];
+      const term = (name: string) => ({ term: name, variants: [], kind: 'jargon' });
+      const vocabulary = [term('a')];
       const row = workspace(id, { vocabulary });
       await transact(async (repo) => {
         await repo.insert('workspaces', row);
         const copy = await repo.get('workspaces', id);
-        (copy?.['vocabulary'] as Json[]).push('b');
-        vocabulary.push('c');
-        checkRow(await repo.get('workspaces', id), { vocabulary: ['a'] });
+        (copy?.['vocabulary'] as Json[]).push(term('b'));
+        vocabulary.push(term('c'));
+        checkRow(await repo.get('workspaces', id), { vocabulary: [term('a')] });
       });
     },
   },

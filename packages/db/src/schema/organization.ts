@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Workspaces (02-architecture §2.3). Projects, tags and people follow with their features.
 import {
+  type VocabularyTerm,
+  WORKSPACE_NAME_MAX,
+  WORKSPACE_VOCABULARY_MAX,
   type WorkHours,
   workspaceColorSchema,
   workspaceIconSchema,
@@ -51,7 +54,7 @@ export const workspaces = pgTable(
     timezone: text(),
     capacity_share_pct: smallint(),
     /** Words of this business that help transcription and filing. */
-    vocabulary: jsonb().$type<string[]>().notNull().default([]),
+    vocabulary: jsonb().$type<VocabularyTerm[]>().notNull().default([]),
     pulse_enabled: boolean().notNull().default(true),
     /** NULL: the user's work week (D-097). 0 is Sunday. */
     work_days: smallint().array(),
@@ -69,6 +72,23 @@ export const workspaces = pgTable(
     uniqueIndex('workspaces_tenant_id_name_key')
       .on(table.tenant_id, sql`lower(${table.name})`)
       .where(sql`${table.deleted_at} IS NULL`),
+    // The Personal workspace (F4.1): one per tenant, never archived or deleted, so there is always a filing target.
+    uniqueIndex('workspaces_tenant_id_personal_key')
+      .on(table.tenant_id)
+      .where(sql`${table.kind} = 'personal'`),
+    check(
+      'workspaces_personal_check',
+      sql`${table.kind} <> 'personal' OR (${table.archived_at} IS NULL AND ${table.deleted_at} IS NULL)`,
+    ),
+    check(
+      'workspaces_name_check',
+      sql`char_length(${table.name}) BETWEEN 1 AND ${sql.raw(String(WORKSPACE_NAME_MAX))} AND char_length(${table.name_alt}) BETWEEN 1 AND ${sql.raw(String(WORKSPACE_NAME_MAX))}`,
+    ),
+    // The terms themselves are checked by `workspaceVocabularySchema` of core, before any write.
+    check(
+      'workspaces_vocabulary_check',
+      sql`jsonb_typeof(${table.vocabulary}) = 'array' AND jsonb_array_length(${table.vocabulary}) <= ${sql.raw(String(WORKSPACE_VOCABULARY_MAX))}`,
+    ),
     check(
       'workspaces_capacity_share_pct_check',
       sql`${table.capacity_share_pct} BETWEEN 0 AND 100`,

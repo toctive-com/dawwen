@@ -99,7 +99,8 @@ describe('[F0.7-AC3] migrations', () => {
     const found = readdirSync(resolve(root, MIGRATIONS))
       .filter((name) => name.endsWith('.sql'))
       .filter((name) => findContracts(readFileSync(resolve(root, MIGRATIONS, name), 'utf8'))[0]);
-    // Triggers, security and a new type for columns of tables that the migration before had made.
+    // Triggers, security and a new type for columns of tables that the migration before had made; 0017 adds the
+    // checks of F4.1 to workspaces before any release used them.
     expect(found).toEqual([
       '0001_updated-at-and-system-tenant.sql',
       '0002_row-level-security.sql',
@@ -108,6 +109,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0010_synthetic-tenant.sql',
       '0012_probe-credential.sql',
       '0013_step-up.sql',
+      '0017_workspace-checks.sql',
     ]);
   });
 });
