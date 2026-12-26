@@ -125,6 +125,20 @@ describe('open', () => {
       .where(eq(schema.user_settings.user_id, session.user_id));
     // Asked in the app, never assumed (D-101).
     expect(settings?.address_gender).toBeNull();
+    // [F4.1-AC1] There is always somewhere to file.
+    const spaces = await stack.owner
+      .select()
+      .from(schema.workspaces)
+      .where(eq(schema.workspaces.tenant_id, session.tenant_id));
+    expect(spaces).toMatchObject([
+      {
+        kind: 'personal',
+        name: 'شخصي',
+        name_alt: 'Personal',
+        pulse_enabled: false,
+        created_by: { kind: 'system' },
+      },
+    ]);
 
     const whoAmI = await open.inject({
       method: 'GET',

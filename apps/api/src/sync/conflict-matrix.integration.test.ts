@@ -480,7 +480,8 @@ describe('rule 8: order by fractional sort_key', () => {
 describe('rule 9: long text is last writer wins, and earlier versions stay in the history', () => {
   test('[§3.4-9] two devices rewrite the same text: the later arrival wins, the earlier text is in action_log.before', async () => {
     const id = await sharedWorkspace();
-    const long = (who: string) => `${who}: ${'نص طويل '.repeat(200)}`;
+    // `name_alt` stands in for long text until `items.body` exists; it holds at most 60 characters (F4.1).
+    const long = (who: string) => `${who}: ${'نص طويل '.repeat(5)}`;
     phone.issue(updateWorkspace.name, { id, patch: { name_alt: long('phone') } });
     laptop.issue(updateWorkspace.name, { id, patch: { name_alt: long('laptop') } });
     await phone.sync();

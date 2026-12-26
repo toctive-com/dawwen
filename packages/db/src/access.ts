@@ -42,7 +42,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   action_log: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Written once per command and never changed, so a replay gets what the first upload got. The sweep moves `in_window`.
   sync_commands: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
-  workspaces: { dawwen_app: WRITE, dawwen_auth: READ },
+  // Sign-up adds the Personal workspace (F4.1-AC1).
+  workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },

@@ -14,6 +14,7 @@ import {
   workspaceKindSchema,
 } from '../enums.js';
 import { SETTINGS_GROUPS } from '../settings/groups.js';
+import { WORKSPACE_NAME_MAX, workspaceVocabularySchema } from '../workspaces.js';
 
 /** As every platform stores a moment: UTC with milliseconds (§3.4.2). */
 const instant = z.iso.datetime({ precision: 3 });
@@ -38,14 +39,14 @@ const settingsGroups = Object.fromEntries(
 export const DEVICE_ROWS = {
   workspaces: z.strictObject({
     ...stamps,
-    name: z.string(),
-    name_alt: z.string().nullable().default(null),
+    name: z.string().min(1).max(WORKSPACE_NAME_MAX),
+    name_alt: z.string().min(1).max(WORKSPACE_NAME_MAX).nullable().default(null),
     kind: workspaceKindSchema,
     color: workspaceColorSchema.nullable().default(null),
     icon: workspaceIconSchema.nullable().default(null),
     timezone: z.string().nullable().default(null),
     capacity_share_pct: z.int().min(0).max(100).nullable().default(null),
-    vocabulary: z.array(z.string()).default([]),
+    vocabulary: workspaceVocabularySchema.default([]),
     pulse_enabled: z.boolean().default(true),
     work_days: z.array(z.int().min(0).max(6)).min(1).nullable().default(null),
     work_hours: z.array(z.json()).nullable().default(null),

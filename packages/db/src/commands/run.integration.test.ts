@@ -84,7 +84,7 @@ const addWorkspace = defineCommand({
       name,
       kind: 'business',
       sort_key: 'a0',
-      vocabulary: ['مورد'],
+      vocabulary: [{ term: 'مورد', variants: ['supplier'], kind: 'jargon' }],
       work_days: [0, 6],
       archived_at: now,
     }),

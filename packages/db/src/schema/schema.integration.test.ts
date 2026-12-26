@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { SYSTEM_TENANT_ID } from '@dawwen/core';
+import { SYSTEM_TENANT_ID, type VocabularyTerm } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq } from 'drizzle-orm';
@@ -160,6 +160,51 @@ test('workspaces accept a valid work week, and a name again after deletion', asy
   await violates(db.insert(workspaces).values(again), 'workspaces_tenant_id_name_key');
   await db.update(workspaces).set({ deleted_at: new Date() }).where(eq(workspaces.id, id));
   await db.insert(workspaces).values(again);
+});
+
+test('[F4.1-AC1] a tenant has one Personal workspace, which cannot be archived or deleted', async () => {
+  const personal = { ...workspace, kind: 'personal', name: 'شخصي' } as const;
+  const id = testId(40);
+  await db.insert(workspaces).values({ ...personal, id });
+  await violates(
+    db.insert(workspaces).values({ ...personal, id: testId(41), name: 'Personal' }),
+    'workspaces_tenant_id_personal_key',
+  );
+  for (const change of [{ archived_at: new Date() }, { deleted_at: new Date() }]) {
+    await violates(
+      db.update(workspaces).set(change).where(eq(workspaces.id, id)),
+      'workspaces_personal_check',
+    );
+  }
+  // Renaming and recoloring stay allowed.
+  await db.update(workspaces).set({ name: 'أنا', color: 'pink' }).where(eq(workspaces.id, id));
+});
+
+test('workspace names have 1 to 60 characters, and the vocabulary at most 200 terms', async () => {
+  const id = testId(42);
+  for (const name of ['', 'م'.repeat(61)]) {
+    await violates(
+      db.insert(workspaces).values({ ...workspace, id, name }),
+      'workspaces_name_check',
+    );
+  }
+  await violates(
+    db.insert(workspaces).values({ ...workspace, id, name: 'x', name_alt: '' }),
+    'workspaces_name_check',
+  );
+  const term: VocabularyTerm = { term: 'مورد', variants: [], kind: 'jargon' };
+  await violates(
+    db
+      .insert(workspaces)
+      .values({ ...workspace, id, name: 'x', vocabulary: Array.from({ length: 201 }, () => term) }),
+    'workspaces_vocabulary_check',
+  );
+  await db.insert(workspaces).values({
+    ...workspace,
+    id,
+    name: 'م'.repeat(60),
+    vocabulary: Array.from({ length: 200 }, () => term),
+  });
 });
 
 test('workspaces sort by bytes, as on the devices', async () => {

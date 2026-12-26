@@ -67,7 +67,11 @@ export async function seed(connectionString: string): Promise<void> {
             color: 'orange',
             icon: 'utensils',
             capacity_share_pct: 50,
-            vocabulary: ['المورد', 'الشيفت', 'طلبات'],
+            vocabulary: [
+              { term: 'المورد', variants: ['el mored'], kind: 'jargon' },
+              { term: 'الشيفت', variants: ['shift'], kind: 'jargon' },
+              { term: 'طلبات', variants: ['Talabat'], kind: 'brand' },
+            ],
             sort_key: 'a0',
           },
           {
@@ -79,7 +83,11 @@ export async function seed(connectionString: string): Promise<void> {
             color: 'blue',
             icon: 'code',
             capacity_share_pct: 40,
-            vocabulary: ['الديبلوي', 'السبرنت', 'العميل'],
+            vocabulary: [
+              { term: 'الديبلوي', variants: ['deploy'], kind: 'jargon' },
+              { term: 'السبرنت', variants: ['sprint'], kind: 'jargon' },
+              { term: 'العميل', variants: ['client'], kind: 'jargon' },
+            ],
             sort_key: 'a1',
           },
           {

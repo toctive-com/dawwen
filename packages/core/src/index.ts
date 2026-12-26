@@ -27,6 +27,7 @@ export {
   type SettingsGroup,
 } from './settings/groups.js';
 export * from './media/spool.js';
+export * from './workspaces.js';
 export {
   AUTHORED_TABLES,
   DEVICE_NATURAL_KEYS,
