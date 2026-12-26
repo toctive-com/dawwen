@@ -552,7 +552,7 @@
     "T0.4-15": {
       "status": "doing",
       "updated": "2026-12-26",
-      "note": "feat/m0-staging-deploy: Resend sending domain dawwen.toctive.com added (eu-west-1, no tracking) with DKIM, the two send CNAMEs and _dmarc.dawwen (p=none) on Cloudflare; verification was pending when this was written. A sending-only key for that domain is set on staging. Left: verification result, the Arabic magic-link deliverability test to Gmail/Outlook, the Cloudflare Email Routing half (in.dawwen.toctive.com, Email Worker, R2 buffer) and the research note."
+      "note": "feat/m0-staging-deploy: Resend sending domain dawwen.toctive.com added (eu-west-1, no tracking) with DKIM, the two send CNAMEs and _dmarc.dawwen (p=none) on Cloudflare; Resend verified it the same day (Resend Forge ready). A sending-only key for that domain is set on staging. Left: the Arabic magic-link deliverability test to Gmail/Outlook, the Cloudflare Email Routing half (in.dawwen.toctive.com, Email Worker, R2 buffer) and the research note."
     }
   }
 }
