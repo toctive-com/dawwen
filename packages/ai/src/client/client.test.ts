@@ -463,6 +463,19 @@ describe('an error', () => {
     [fails(401), 'E_AI_AUTH'],
     [fails(402), 'E_AI_NO_CREDIT'],
     [fails(403, { metadata: { limit_source: 'openrouter_key_limit' } }), 'E_AI_NO_CREDIT'],
+    // As OpenRouter sent it on 2026-12-25 for a balance too low for max_tokens (T0.8-90).
+    [
+      fails(402, {
+        code: 402,
+        message: 'This request requires more credits, or fewer max_tokens.',
+        metadata: {
+          limit_source: 'openrouter_credits',
+          remedy_hint: 'Add credits',
+          provider_name: null,
+        },
+      }),
+      'E_AI_NO_CREDIT',
+    ],
   ])('%# of our account: nobody else is asked', async (reply, code) => {
     const { chat, bodies } = setUp(reply);
     await expect(chat()).rejects.toMatchObject({ code });

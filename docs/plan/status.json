@@ -502,6 +502,26 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.9-93": {
+      "status": "done",
+      "updated": "2026-12-25",
+      "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §2-§4): at most 3 models per request (the client now splits chains), reasoning levels per seed model, reasoning billed as output, Anthropic 1 h TTL at 2x and the rolling breakpoint, OpenAI cache writes at 1.25x and reads at 0.05x, Gemini caching unreliable (explicit from about 4,100 tokens)."
+    },
+    "T2.1-91": {
+      "status": "done",
+      "updated": "2026-12-25",
+      "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §6): all 8 formats incl. Opus on every audio model, 20 min of WAV (51.2 MB base64) accepted, Gemini 25 audio tokens/s (Hydrogen 30), Qwen and MiMo report no audio_tokens."
+    },
+    "T2.1-92": {
+      "status": "done",
+      "updated": "2026-12-25",
+      "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §7): ar on all 8 candidates, ar-EG refused by Scribe, Cohere and Voxtral, speakers and key terms per model, real-time factor 0.03-0.07 on 5 min, chirp-3 takes at most 60 s."
+    },
+    "T2.3-90": {
+      "status": "done",
+      "updated": "2026-12-25",
+      "note": "Tried on the endpoints (docs/plan/research/openrouter-verification-2026-12-25.md §5): the strictSchema output is accepted by OpenAI, Azure, Anthropic, Gemini, Mistral and DeepSeek; the 16-union, oneOf and optional-field rules are needed; new rule: plain z.iso.datetime() is refused because OpenAI answers with an offset."
+    },
     "T3.5-30": {
       "status": "done",
       "updated": "2026-12-20"
@@ -513,6 +533,16 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T3.4-90": {
+      "status": "doing",
+      "updated": "2026-12-25",
+      "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §8, routes in docs/plan/research/zdr-routes-2026-12-25.json): every task with third-party use has a ZDR route through 2 or more vendors, tts.speak aside (speech: Scribe, Nova, MAI-Transcribe), so no Azure ar-EG adapter is needed. Open: the owner sets the account to ZDR only; the candidates join the chains after the exact-floor cases of 03-ai 7.5 pass (eval harness, T2.3-91), with 8.5 re-priced then (estimate in the note)."
+    },
+    "T0.8-90": {
+      "status": "doing",
+      "updated": "2026-12-25",
+      "note": "Limit API and the 402 openrouter_credits answer seen with a key (docs/plan/research/openrouter-verification-2026-12-25.md §9); the real 402 is a client test case. Open: the answer of a key whose own limit is spent, which needs a second key with a tiny limit from the owner."
     }
   }
 }

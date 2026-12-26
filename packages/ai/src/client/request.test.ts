@@ -39,7 +39,8 @@ test('only neighbours with the same settings share a request', () => {
   const models = (params: Params) =>
     legs(['free', 'free2', 'must', 'free'], params).map((leg) => leg.models);
   expect(models({ reasoning: 'off' })).toEqual([['free', 'free2'], ['must'], ['free']]);
-  expect(models({ reasoning: 'low' })).toEqual([['free', 'free2', 'must', 'free']]);
+  // OpenRouter takes three models in one request.
+  expect(models({ reasoning: 'low' })).toEqual([['free', 'free2', 'must'], ['free']]);
   // Only one of them accepts a temperature.
   expect(models({ reasoning: 'low', temperature: 0.2 })).toEqual([
     ['free'],
