@@ -9,6 +9,8 @@ export const COMMAND_ERRORS = [
   'E_NOT_FOUND',
   'E_ALREADY_EXISTS',
   'E_CONFLICT_NATURAL_KEY',
+  /** The Personal workspace is the filing target that always exists: it is never archived (F4.1-AC1). */
+  'E_WORKSPACE_PERSONAL_LOCKED',
 ] as const;
 
 export type CommandErrorCode = (typeof COMMAND_ERRORS)[number];

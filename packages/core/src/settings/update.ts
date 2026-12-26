@@ -6,7 +6,7 @@ import { addressGenderSchema, localeSchema, numeralsSchema, themeSchema } from '
 import { groupPatchSchema, mergeSettings, type SettingsGroup } from './groups.js';
 import { lockSettings } from './row.js';
 
-const timeZoneSchema = z.string().refine((zone) => {
+export const timeZoneSchema = z.string().refine((zone) => {
   // An offset such as "+02:00" does not know about summer time.
   if (!/^[A-Za-z]/.test(zone)) return false;
   try {

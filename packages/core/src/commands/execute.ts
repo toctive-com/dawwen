@@ -1,17 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { z } from 'zod';
-import type { Command, CommandContext, Session, Touches } from './define.js';
+import type { Change, Command, CommandContext, Session, Touches } from './define.js';
 import { CommandError } from './errors.js';
 import type { Json, Repo, Row } from './repo.js';
-
-/** One write of a command. An update has only the columns that changed. */
-export interface Change {
-  entity_type: string;
-  entity_id: string;
-  /** Null: the row is new. */
-  before: Row | null;
-  after: Row;
-}
 
 export interface Environment {
   /** Bound to a transaction. When the command fails, the caller rolls it back. */

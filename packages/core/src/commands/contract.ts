@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
-import type { Session } from './define.js';
+import type { Change, Session } from './define.js';
 import { CommandError, type CommandErrorCode } from './errors.js';
-import { type Change, executeCommand, isSame } from './execute.js';
+import { executeCommand, isSame } from './execute.js';
 import { COMMANDS } from './registry.js';
 import type { Json, Repo, Row, Where } from './repo.js';
 
@@ -302,8 +302,20 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   },
 ];
 
+/** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
+const WORKSPACES = {
+  created: '01900000-0000-7000-8000-00000000c001',
+  personal: '01900000-0000-7000-8000-00000000c002',
+  updated: '01900000-0000-7000-8000-00000000c003',
+  archived: '01900000-0000-7000-8000-00000000c004',
+  unarchived: '01900000-0000-7000-8000-00000000c005',
+  reordered: '01900000-0000-7000-8000-00000000c006',
+};
+
 interface Run {
   name: string;
+  /** Another offline command that the run needs, such as the create before an update. Default: the command itself. */
+  command?: string;
   args: Json;
   /** The changed columns, per changed row. Undefined: the command refuses the arguments. */
   after?: Row[];
@@ -361,6 +373,112 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
       args: { group: 'security_prefs', patch: { app_lock: false } },
     },
   ],
+  'workspace.create': [
+    {
+      name: 'makes a business with the given fields',
+      args: {
+        id: WORKSPACES.created,
+        name: ' مطعم زايد ',
+        name_alt: 'Zayed Kitchen',
+        color: 'orange',
+        vocabulary: [{ term: 'المورد', variants: ['el mored'], kind: 'jargon' }],
+        sort_key: 'a1',
+      },
+      after: [
+        {
+          name: 'مطعم زايد',
+          name_alt: 'Zayed Kitchen',
+          color: 'orange',
+          vocabulary: [{ term: 'المورد', variants: ['el mored'], kind: 'jargon' }],
+          sort_key: 'a1',
+          kind: 'business',
+        },
+      ],
+    },
+    {
+      name: 'refuses a Personal one',
+      args: { id: WORKSPACES.personal, name: 'شخصي تاني', sort_key: 'a2', kind: 'personal' },
+    },
+  ],
+  'workspace.update': [
+    {
+      name: 'starts from a new workspace',
+      command: 'workspace.create',
+      args: { id: WORKSPACES.updated, name: 'المصنع', sort_key: 'a2' },
+      after: [{ name: 'المصنع', sort_key: 'a2', kind: 'business' }],
+    },
+    {
+      name: 'changes only the given fields that differ',
+      args: {
+        id: WORKSPACES.updated,
+        patch: { name: 'المصنع', color: 'blue', work_days: [0, 1, 2], timezone: 'Asia/Dubai' },
+      },
+      after: [{ color: 'blue', work_days: [0, 1, 2], timezone: 'Asia/Dubai' }],
+    },
+    {
+      name: 'empties a field',
+      args: { id: WORKSPACES.updated, patch: { timezone: null } },
+      after: [{ timezone: null }],
+    },
+    {
+      name: 'refuses a change of kind',
+      args: { id: WORKSPACES.updated, patch: { kind: 'personal' } },
+    },
+  ],
+  'workspace.archive': [
+    {
+      name: 'starts from a new workspace',
+      command: 'workspace.create',
+      args: { id: WORKSPACES.archived, name: 'الفرع القديم', sort_key: 'a3' },
+      after: [{ name: 'الفرع القديم', sort_key: 'a3', kind: 'business' }],
+    },
+    {
+      name: 'sets the moment',
+      args: { id: WORKSPACES.archived },
+      after: [{ archived_at: moment }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: WORKSPACES.archived },
+      after: [],
+    },
+  ],
+  'workspace.unarchive': [
+    {
+      name: 'starts from an archived workspace',
+      command: 'workspace.create',
+      args: { id: WORKSPACES.unarchived, name: 'الفرع الجديد', sort_key: 'a4' },
+      after: [{ name: 'الفرع الجديد', sort_key: 'a4', kind: 'business' }],
+    },
+    {
+      name: 'archives it',
+      command: 'workspace.archive',
+      args: { id: WORKSPACES.unarchived },
+      after: [{ archived_at: moment }],
+    },
+    {
+      name: 'clears the moment',
+      args: { id: WORKSPACES.unarchived },
+      after: [{ archived_at: null }],
+    },
+  ],
+  'workspace.reorder': [
+    {
+      name: 'starts from a new workspace',
+      command: 'workspace.create',
+      args: { id: WORKSPACES.reordered, name: 'المخزن', sort_key: 'a5' },
+      after: [{ name: 'المخزن', sort_key: 'a5', kind: 'business' }],
+    },
+    {
+      name: 'moves it',
+      args: { id: WORKSPACES.reordered, sort_key: 'a0V' },
+      after: [{ sort_key: 'a0V' }],
+    },
+    {
+      name: 'refuses a key with other signs',
+      args: { id: WORKSPACES.reordered, sort_key: 'a 0' },
+    },
+  ],
 };
 
 /** The same commands with the same arguments must change the same on every Repo. */
@@ -371,9 +489,11 @@ export const COMMAND_CONTRACT: readonly ContractCase[] = COMMANDS.filter(
   run: async ({ session, transact }) => {
     const runs = COMMAND_RUNS[command.name] ?? [];
     if (runs.length === 0) throw new Error(`Add ${command.name} to COMMAND_RUNS`);
-    for (const { name, args, after } of runs) {
+    for (const { name, command: other, args, after } of runs) {
+      const step = other ? COMMANDS.find((known) => known.name === other) : command;
+      if (!step?.clientCallable) throw new Error(`${name}: ${other ?? ''} is no offline command`);
       const execute = () =>
-        transact((repo) => executeCommand(command, args, { repo, session, now: new Date(moment) }));
+        transact((repo) => executeCommand(step, args, { repo, session, now: new Date(moment) }));
       if (!after) {
         await refused(execute, 'E_INVALID_ARGS');
         continue;

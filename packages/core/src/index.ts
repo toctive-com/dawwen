@@ -29,6 +29,7 @@ export {
 export * from './media/spool.js';
 export * from './people.js';
 export * from './workspaces.js';
+export * from './workspace-commands.js';
 export {
   AUTHORED_TABLES,
   DEVICE_NATURAL_KEYS,

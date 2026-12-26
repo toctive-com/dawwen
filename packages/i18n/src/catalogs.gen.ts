@@ -68,6 +68,7 @@ export interface Messages {
   "errors.unavailable": undefined;
   "errors.unknown": undefined;
   "errors.unknown_command": undefined;
+  "errors.workspace_personal_locked": undefined;
   "format.after_tomorrow": undefined;
   "format.am": undefined;
   "format.before_yesterday": undefined;
@@ -226,6 +227,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.unavailable": "الخدمة غير متاحة الآن. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.unknown": "حدث خطأ غير متوقع.",
     "errors.unknown_command": "هذا التعديل غير معروف للخادم. يلزم تحديث التطبيق.",
+    "errors.workspace_personal_locked": "مساحة الشغل الشخصية لا يمكن أرشفتها أو حذفها، فهي المكان المتاح دائمًا لحفظ أي شيء.",
     "format.after_tomorrow": "بعد بكرة",
     "format.am": "ص",
     "format.before_yesterday": "أول امبارح",
@@ -382,6 +384,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.unavailable": "The service is not available right now. Please try again in a little while.",
     "errors.unknown": "Something unexpected went wrong.",
     "errors.unknown_command": "The server does not know this change. Please update the app.",
+    "errors.workspace_personal_locked": "The Personal workspace cannot be archived or deleted: it is where everything can always be filed.",
     "format.after_tomorrow": "In 2 days",
     "format.am": "AM",
     "format.before_yesterday": "2 days ago",

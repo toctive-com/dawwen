@@ -15,4 +15,10 @@ export interface OfflineCommand {
  */
 export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'settings.update', v: 1, milestone: 'M0', task: 'T0.5-17' },
+  // F4.1-AC6: a workspace can be made, edited, archived and moved offline.
+  { name: 'workspace.create', v: 1, milestone: 'M1', task: 'T4.1-02' },
+  { name: 'workspace.update', v: 1, milestone: 'M1', task: 'T4.1-02' },
+  { name: 'workspace.archive', v: 1, milestone: 'M1', task: 'T4.1-02' },
+  { name: 'workspace.unarchive', v: 1, milestone: 'M1', task: 'T4.1-02' },
+  { name: 'workspace.reorder', v: 1, milestone: 'M1', task: 'T4.1-02' },
 ];

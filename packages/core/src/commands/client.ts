@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The device's side of a command: the change is visible at once, and the command waits for its upload (§3.4).
 import type { z } from 'zod';
-import type { Command, Touches } from './define.js';
+import type { Change, Command, Touches } from './define.js';
 import { CommandError } from './errors.js';
-import { type Change, type Environment, executeCommand } from './execute.js';
+import { type Environment, executeCommand } from './execute.js';
 import type { Json } from './repo.js';
 
 /** A row of the upload-only table `client_commands`. */

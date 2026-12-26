@@ -21,14 +21,14 @@ const daysSchema = z
   .array(weekdaySchema)
   .max(7)
   .refine((days) => new Set(days).size === days.length);
-const someDaysSchema = daysSchema.refine((days) => days.length > 0);
+export const someDaysSchema = daysSchema.refine((days) => days.length > 0);
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
 /** An end before the start is after midnight, such as a restaurant that closes at 02:00. */
 const spanSchema = z
   .strictObject({ start: timeSchema, end: timeSchema })
   .refine(({ start, end }) => start !== end);
-const weeklySpansSchema = z
+export const weeklySpansSchema = z
   .array(
     z
       .strictObject({ days: someDaysSchema, start: timeSchema, end: timeSchema })
