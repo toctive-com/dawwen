@@ -8,6 +8,7 @@ import {
   DEVICE_ROWS,
   type DeviceTable,
   type Json,
+  normalizeArabic,
   type Repo,
   type Row,
   type Where,
@@ -34,6 +35,18 @@ function createRepo(tables: Tables, tenantId: string, userId: string, now: () =>
       Object.entries(where).every(([column, value]) => row[column] === value),
     );
   };
+  const checkNaturalKey = (table: string, row: Row) => {
+    const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
+    if (!key || row[key.live] !== null) return;
+    const fold = (one: Row) => {
+      const value = one[key.column];
+      return typeof value === 'string' ? normalizeArabic(value) : value;
+    };
+    const taken = rowsOf(table).some(
+      (other) => other.id !== row.id && other[key.live] === null && fold(other) === fold(row),
+    );
+    if (taken) throw new CommandError('E_CONFLICT_NATURAL_KEY');
+  };
   // `async`, so that a mistake rejects and does not throw at once.
   /* eslint-disable @typescript-eslint/require-await */
   return {
@@ -50,19 +63,15 @@ function createRepo(tables: Tables, tenantId: string, userId: string, now: () =>
         }),
       }) as Row;
       if (find(table, { id: row.id }).length > 0) throw new CommandError('E_ALREADY_EXISTS');
-      const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
-      const fold = (other: Row) => (other[key?.column ?? ''] as string).toLowerCase();
-      if (
-        key &&
-        rowsOf(table).some((other) => other[key.live] === null && fold(other) === fold(full))
-      ) {
-        throw new CommandError('E_CONFLICT_NATURAL_KEY');
-      }
+      checkNaturalKey(table, full);
       rowsOf(table).push(cloneOf(full));
     },
     update: async (table, id, patch) => {
       const [row] = find(table, { id });
-      if (row) Object.assign(row, schemaOf(table).parse({ ...row, ...patch, updated_at: now() }));
+      if (!row) return;
+      const full = schemaOf(table).parse({ ...row, ...patch, updated_at: now() }) as Row;
+      checkNaturalKey(table, full);
+      Object.assign(row, full);
     },
   };
   /* eslint-enable @typescript-eslint/require-await */

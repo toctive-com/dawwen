@@ -13,6 +13,7 @@ import {
   type Database,
   DatabaseError,
 } from './database.js';
+import { withNameNorm } from './commands/repo.js';
 import { migrate } from './migrate.js';
 import { TABLES } from './registry.js';
 import { syncedTables } from './replication.js';
@@ -124,14 +125,16 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(security_events)
     .values({ id, tenant_id, kind: 'auth.sign_in', outcome: 'success' });
-  await db.insert(workspaces).values({
-    id,
-    tenant_id,
-    name: 'مطعم',
-    kind: 'business',
-    sort_key: 'a0',
-    created_by: { kind: 'system' },
-  });
+  await db.insert(workspaces).values(
+    withNameNorm({
+      id,
+      tenant_id,
+      name: 'مطعم',
+      kind: 'business',
+      sort_key: 'a0',
+      created_by: { kind: 'system' },
+    }),
+  );
   await db
     .insert(people)
     .values({ id, tenant_id, display_name: 'حسن', created_by: { kind: 'system' } });
@@ -210,6 +213,7 @@ const DENIED = '42501';
 
 const workspace = {
   name: 'شركة',
+  name_norm: 'شركه',
   kind: 'business',
   sort_key: 'a1',
   created_by: { kind: 'system' },
@@ -356,7 +360,9 @@ test('the audit trail can only grow, except for retention', async () => {
 test('an error names the constraint, not what the user wrote', async () => {
   const error = await app
     .withTenant({ tenantId: A }, (tx) =>
-      tx.insert(workspaces).values({ ...workspace, id: testId(202), tenant_id: A, name: 'مطعم' }),
+      tx
+        .insert(workspaces)
+        .values(withNameNorm({ ...workspace, id: testId(202), tenant_id: A, name: 'مطعم' })),
     )
     .catch((reason: unknown) => reason);
   expect(error).toBeInstanceOf(DatabaseError);

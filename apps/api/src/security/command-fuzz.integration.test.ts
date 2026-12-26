@@ -13,7 +13,7 @@ import {
   type Touches,
   UPLOAD_BATCH_MAX,
 } from '@dawwen/core';
-import { schema, serverOwnedColumns } from '@dawwen/db';
+import { schema, serverOwnedColumns, withNameNorm } from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -66,14 +66,16 @@ beforeAll(async () => {
   const victim: Party = { ...A, session: await signIn(A, 'ios') };
   const attackerParty: Party = { ...B, session: await signIn(B, 'web') };
   // Something of the victim behind every kind of id: a workspace and an uploaded command.
-  await stack.owner.insert(workspaces).values({
-    id: testId(150),
-    tenant_id: A.tenant,
-    name: 'victim-workspace',
-    kind: 'business',
-    sort_key: 'a0',
-    created_by: { kind: 'system' },
-  });
+  await stack.owner.insert(workspaces).values(
+    withNameNorm({
+      id: testId(150),
+      tenant_id: A.tenant,
+      name: 'victim-workspace',
+      kind: 'business',
+      sort_key: 'a0',
+      created_by: { kind: 'system' },
+    }),
+  );
   const victimDevice = new Device(stack.app, { tenant: A.tenant, user: A.user }, victim.session);
   victimCommand = victimDevice.issue('settings.update', {
     group: 'general',

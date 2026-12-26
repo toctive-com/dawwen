@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { z } from 'zod';
+import { NORMALIZED_COLUMNS } from '../sync/rows.js';
 import type { Json, Row, Where } from './repo.js';
 
 /** The tables that a command may write, with the columns. */
@@ -115,8 +116,11 @@ export function defineCommand<
   }
   for (const [table, columns] of Object.entries(command.touches)) {
     if (HISTORY_TABLES.includes(table)) fail(`only the server writes ${table}`);
-    const stamped = columns.find((column) => STAMPED.includes(column));
-    if (stamped) fail(`the Repo fills ${table}.${stamped}`);
+    const derived = Object.hasOwn(NORMALIZED_COLUMNS, table) ? NORMALIZED_COLUMNS[table] : {};
+    const filled = columns.find(
+      (column) => STAMPED.includes(column) || Object.hasOwn(derived ?? {}, column),
+    );
+    if (filled) fail(`the Repo fills ${table}.${filled}`);
   }
   return Object.freeze(command);
 }

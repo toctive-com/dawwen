@@ -210,8 +210,8 @@ beforeAll(async () => {
   // A second tenant, whose rows must not reach the first one's devices.
   await owner.query(`INSERT INTO tenants (id, name) VALUES ($1, 'مستأجر تاني')`, [OTHER_TENANT]);
   await owner.query(
-    `INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by)
-     VALUES ($1, $2, 'ورشة النجارة', 'business', 'a0', '{"kind":"system"}')`,
+    `INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, sort_key, created_by)
+     VALUES ($1, $2, 'ورشة النجارة', 'ورشه النجاره', 'business', 'a0', '{"kind":"system"}')`,
     [randomUUID(), OTHER_TENANT],
   );
   // Without its dependencies: Compose would build the image of Postgres again, and on some machines (CI) start a new

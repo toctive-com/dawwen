@@ -114,14 +114,23 @@ export const DEVICE_ROWS = {
 export type DeviceTable = keyof typeof DEVICE_ROWS;
 
 /**
- * Natural keys that a device checks before an insert (§3.4 rule 11), like the unique indexes of Postgres: the column, compared
- * without case, among the rows whose `live` column is null. The server decides the race between two devices.
+ * Natural keys that a device checks when it writes the column (§3.4 rule 11), like the unique indexes of Postgres: the
+ * column, compared after `normalizeArabic`, among the rows whose `live` column is null. The server decides the race
+ * between two devices.
  */
 export const DEVICE_NATURAL_KEYS: Readonly<
   Partial<Record<DeviceTable, { column: string; live: string }>>
 > = {
-  // `workspaces_tenant_id_name_key`
+  // `workspaces_tenant_id_name_key`, on `name_norm`
   workspaces: { column: 'name', live: 'deleted_at' },
+};
+
+/**
+ * Columns that only the server has, which its Repo fills with `normalizeArabic` of another column on every write of that
+ * column (02-architecture §3.4.2). Postgres compares and indexes them, because SQL has no copy of the fold.
+ */
+export const NORMALIZED_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  workspaces: { name_norm: 'name' },
 };
 
 /** Whether a table holds who made a row, which the Repo fills from the session. */

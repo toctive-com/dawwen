@@ -2,6 +2,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { normalizeArabic } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -141,6 +142,38 @@ test('0017 gives every tenant one Personal workspace and turns old vocabulary in
     expect(vocabulary.rows[0]?.vocabulary).toEqual([
       { term: 'المورد', variants: [], kind: 'jargon' },
       { term: 'شيفت', variants: [], kind: 'jargon' },
+    ]);
+  } finally {
+    await owner.end();
+  }
+}, 60_000);
+
+test('0020 copies the fold of core into name_norm, and gives a second live name of the same key its own', async () => {
+  const { ownerUrl } = await postgres.createDatabase();
+  await migrateBefore(ownerUrl, '0020_workspace-name-norm');
+  const owner = new pg.Client({ connectionString: ownerUrl });
+  await owner.connect();
+  const tenant = testId(1);
+  const names = ['شخصي', ' مؤسسة  إسلام ', 'فرع ١٢ـ', 'Zayed KITCHEN', 'المطعم', 'المطعّم'];
+  try {
+    await owner.query(`INSERT INTO tenants (id, name) VALUES ('${tenant}', 't')`);
+    for (const [n, name] of names.entries()) {
+      await owner.query(
+        `INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by)
+         VALUES ($1, $2, $3, $4, $5, '{"kind":"system"}')`,
+        [testId(10 + n), tenant, name, n === 0 ? 'personal' : 'business', `a${n}`],
+      );
+    }
+
+    await migrate(ownerUrl);
+
+    const { rows } = await owner.query<{ id: string; name: string; name_norm: string }>(
+      'SELECT id, name, name_norm FROM workspaces ORDER BY sort_key',
+    );
+    const second = testId(10 + names.length - 1);
+    expect(rows.map(({ name_norm }) => name_norm)).toEqual([
+      ...names.slice(0, -1).map(normalizeArabic),
+      `${normalizeArabic('المطعم')} #${second}`,
     ]);
   } finally {
     await owner.end();

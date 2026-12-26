@@ -4,7 +4,7 @@
 // SPIKE_ROWS=50000 measures the initial sync of the spike (docs/spikes/SPIKE-01.md). The conflict matrix on devices is in
 // conflict-devices.integration.test.ts.
 import { updateSettings } from '@dawwen/core';
-import { schema } from '@dawwen/db';
+import { schema, withNameNorm } from '@dawwen/db';
 import { SyncClient, type SyncApi } from '@dawwen/sync/client';
 import { testId } from '@dawwen/testing';
 import type { PowerSyncDatabase } from '@powersync/node';
@@ -66,14 +66,16 @@ beforeAll(async () => {
         await addUser(owner, tenant, user, email);
       }
       // Rows of another tenant, which must never reach A's devices (F0.5 AC 5).
-      await owner.insert(schema.workspaces).values({
-        id: newId(),
-        tenant_id: B.tenant,
-        name: 'ورشة النجارة',
-        kind: 'business',
-        sort_key: 'a0',
-        created_by: { kind: 'system' },
-      });
+      await owner.insert(schema.workspaces).values(
+        withNameNorm({
+          id: newId(),
+          tenant_id: B.tenant,
+          name: 'ورشة النجارة',
+          kind: 'business',
+          sort_key: 'a0',
+          created_by: { kind: 'system' },
+        }),
+      );
     },
   });
 }, 600_000);
@@ -318,8 +320,9 @@ describe(`SPIKE-01: the first sync of ${ROWS} rows`, { timeout: 600_000 }, () =>
   test('a new device has every row', async () => {
     const person = await newPerson();
     await devices.owner.execute(sql`
-      INSERT INTO workspaces (id, tenant_id, name, kind, sort_key, created_by)
-      SELECT gen_random_uuid(), ${A.tenant}, 'مساحة ' || n, 'business', 'a' || n, '{"kind":"system"}'
+      INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, sort_key, created_by)
+      SELECT gen_random_uuid(), ${A.tenant}, 'مساحة ' || n, 'مساحه ' || n, 'business', 'a' || n,
+        '{"kind":"system"}'
         FROM generate_series(1, ${ROWS}) AS n`);
     const expected = Number(
       (

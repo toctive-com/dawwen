@@ -2,7 +2,7 @@
 // The cross-tenant route fuzz suite (F0.4 AC 3 and AC 10, T0.4-11; 02-architecture §9.2, 06-quality §1). Every route of
 // the app, found from Nest's metadata, is attacked by tenant B with tenant A's ids; nothing of A may leak or change.
 // A route without an entry in `testing/routes.ts` fails the first test. How to extend: docs/auth.md.
-import { type Database, schema } from '@dawwen/db';
+import { type Database, schema, withNameNorm } from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import {
   Controller,
@@ -144,14 +144,16 @@ beforeAll(async () => {
   const victim: Party = { ...A, session: await signIn(A, 'ios') };
   const attacker: Party = { ...B, session: await signIn(B, 'web') };
   // Something of the victim behind every kind of id: a workspace and an uploaded command.
-  await stack.owner.insert(schema.workspaces).values({
-    id: testId(150),
-    tenant_id: A.tenant,
-    name: 'victim-workspace',
-    kind: 'business',
-    sort_key: 'a0',
-    created_by: { kind: 'system' },
-  });
+  await stack.owner.insert(schema.workspaces).values(
+    withNameNorm({
+      id: testId(150),
+      tenant_id: A.tenant,
+      name: 'victim-workspace',
+      kind: 'business',
+      sort_key: 'a0',
+      created_by: { kind: 'system' },
+    }),
+  );
   const uploaded = await stack.app.inject({
     method: 'POST',
     url: '/v1/sync/upload',

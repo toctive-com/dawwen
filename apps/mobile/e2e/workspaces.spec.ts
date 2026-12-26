@@ -11,9 +11,30 @@ test.beforeAll(restartPowerSync);
 
 /** Made up, in both languages, and added out of their order after the Personal workspace (sort key `a0`). */
 const WORKSPACES: NewWorkspace[] = [
-  { name: 'Example Studio', kind: 'business', color: 'blue', icon: 'palette', sortKey: 'a2' },
-  { name: 'ورشة تجريبية', kind: 'business', color: 'orange', icon: 'hammer', sortKey: 'a1' },
-  { name: 'مطبخ تجريبي', kind: 'business', color: 'green', icon: 'utensils', sortKey: 'a3' },
+  {
+    name: 'Example Studio',
+    nameNorm: 'example studio',
+    kind: 'business',
+    color: 'blue',
+    icon: 'palette',
+    sortKey: 'a2',
+  },
+  {
+    name: 'ورشة تجريبية',
+    nameNorm: 'ورشه تجريبيه',
+    kind: 'business',
+    color: 'orange',
+    icon: 'hammer',
+    sortKey: 'a1',
+  },
+  {
+    name: 'مطبخ تجريبي',
+    nameNorm: 'مطبخ تجريبي',
+    kind: 'business',
+    color: 'green',
+    icon: 'utensils',
+    sortKey: 'a3',
+  },
 ];
 
 test(`[F0.1-AC1] [F4.1-AC1] a new account has its Personal workspace, and the others of the tenant arrive in their order`, async ({

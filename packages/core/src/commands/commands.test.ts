@@ -158,6 +158,7 @@ test.each([
   [{ v: 0 }, 'positive integer'],
   [{ touches: { action_log: ['after'] } }, 'only the server writes action_log'],
   [{ touches: { notes: ['tenant_id'] } }, 'the Repo fills notes.tenant_id'],
+  [{ touches: { workspaces: ['name_norm'] } }, 'the Repo fills workspaces.name_norm'],
 ])('a command cannot be defined with %j', (change, problem) => {
   expect(() => defineCommand({ ...editNote, ...change } as AnyCommand)).toThrow(problem);
 });

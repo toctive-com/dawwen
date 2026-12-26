@@ -6,6 +6,7 @@ import { asc, eq } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { withNameNorm } from '../commands/repo.js';
 import { migrate } from '../migrate.js';
 import { seed } from '../seed.js';
 import {
@@ -157,26 +158,31 @@ test('a request to change the email belongs to a user', async () => {
 test('workspaces accept a valid work week, and a name again after deletion', async () => {
   const [id, name] = [testId(15), 'Café'];
   await violates(
-    db.insert(workspaces).values({ ...workspace, id, name, work_days: [7] }),
+    db.insert(workspaces).values(withNameNorm({ ...workspace, id, name, work_days: [7] })),
     'workspaces_work_days_check',
   );
   await violates(
-    db.insert(workspaces).values({ ...workspace, id, name, work_days: [] }),
+    db.insert(workspaces).values(withNameNorm({ ...workspace, id, name, work_days: [] })),
     'workspaces_work_days_check',
   );
-  await db.insert(workspaces).values({ ...workspace, id, name, work_days: [0, 1, 2, 3, 4] });
+  await db
+    .insert(workspaces)
+    .values(withNameNorm({ ...workspace, id, name, work_days: [0, 1, 2, 3, 4] }));
   const again = { ...workspace, id: testId(16), name: 'café' };
-  await violates(db.insert(workspaces).values(again), 'workspaces_tenant_id_name_key');
+  await violates(
+    db.insert(workspaces).values(withNameNorm(again)),
+    'workspaces_tenant_id_name_key',
+  );
   await db.update(workspaces).set({ deleted_at: new Date() }).where(eq(workspaces.id, id));
-  await db.insert(workspaces).values(again);
+  await db.insert(workspaces).values(withNameNorm(again));
 });
 
 test('[F4.1-AC1] a tenant has one Personal workspace, which cannot be archived or deleted', async () => {
   const personal = { ...workspace, kind: 'personal', name: 'شخصي' } as const;
   const id = testId(40);
-  await db.insert(workspaces).values({ ...personal, id });
+  await db.insert(workspaces).values(withNameNorm({ ...personal, id }));
   await violates(
-    db.insert(workspaces).values({ ...personal, id: testId(41), name: 'Personal' }),
+    db.insert(workspaces).values(withNameNorm({ ...personal, id: testId(41), name: 'Personal' })),
     'workspaces_tenant_id_personal_key',
   );
   for (const change of [
@@ -199,27 +205,34 @@ test('workspace names have 1 to 60 characters, and the vocabulary at most 200 te
   const id = testId(42);
   for (const name of ['', 'م'.repeat(61)]) {
     await violates(
-      db.insert(workspaces).values({ ...workspace, id, name }),
+      db.insert(workspaces).values(withNameNorm({ ...workspace, id, name })),
       'workspaces_name_check',
     );
   }
   await violates(
-    db.insert(workspaces).values({ ...workspace, id, name: 'x', name_alt: '' }),
+    db.insert(workspaces).values(withNameNorm({ ...workspace, id, name: 'x', name_alt: '' })),
     'workspaces_name_check',
   );
   const term: VocabularyTerm = { term: 'مورد', variants: [], kind: 'jargon' };
   await violates(
-    db
-      .insert(workspaces)
-      .values({ ...workspace, id, name: 'x', vocabulary: Array.from({ length: 201 }, () => term) }),
+    db.insert(workspaces).values(
+      withNameNorm({
+        ...workspace,
+        id,
+        name: 'x',
+        vocabulary: Array.from({ length: 201 }, () => term),
+      }),
+    ),
     'workspaces_vocabulary_check',
   );
-  await db.insert(workspaces).values({
-    ...workspace,
-    id,
-    name: 'م'.repeat(60),
-    vocabulary: Array.from({ length: 200 }, () => term),
-  });
+  await db.insert(workspaces).values(
+    withNameNorm({
+      ...workspace,
+      id,
+      name: 'م'.repeat(60),
+      vocabulary: Array.from({ length: 200 }, () => term),
+    }),
+  );
 });
 
 const person = { tenant_id: A, display_name: 'حسن', created_by: { kind: 'system' } } as const;
@@ -255,10 +268,12 @@ test('a person has a name of 1 to 100 characters, and a phone, WhatsApp id and e
 test('a person is linked to a workspace once, and only to a workspace of the tenant', async () => {
   const [personId, workspaceId, otherWorkspace] = [testId(51), testId(52), testId(53)];
   await db.insert(people).values({ ...person, id: personId });
-  await db.insert(workspaces).values([
-    { ...workspace, id: workspaceId, name: 'المخزن' },
-    { ...workspace, id: otherWorkspace, tenant_id: B, name: 'المخزن' },
-  ]);
+  await db
+    .insert(workspaces)
+    .values([
+      withNameNorm({ ...workspace, id: workspaceId, name: 'المخزن' }),
+      withNameNorm({ ...workspace, id: otherWorkspace, tenant_id: B, name: 'المخزن' }),
+    ]);
   const link = {
     tenant_id: A,
     person_id: personId,
@@ -294,15 +309,13 @@ test('a person is linked to a workspace once, and only to a workspace of the ten
 
 test('workspaces sort by bytes, as on the devices', async () => {
   const keys = ['a1', 'Zz', 'aB', 'ab'];
-  await db.insert(workspaces).values(
-    keys.map((sort_key, n) => ({
-      ...workspace,
-      tenant_id: B,
-      id: testId(20 + n),
-      name: `${n}`,
-      sort_key,
-    })),
-  );
+  await db
+    .insert(workspaces)
+    .values(
+      keys.map((sort_key, n) =>
+        withNameNorm({ ...workspace, tenant_id: B, id: testId(20 + n), name: `${n}`, sort_key }),
+      ),
+    );
   const rows = await db
     .select({ key: workspaces.sort_key })
     .from(workspaces)

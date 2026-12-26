@@ -130,6 +130,11 @@ export async function themeOnServer(email: string): Promise<string> {
 
 export interface NewWorkspace {
   name: string;
+  /**
+   * `normalizeArabic(name)`, the key that the server's Repo would write (`name_norm`). Written out, because the browser
+   * tests run without a build of the packages.
+   */
+  nameNorm: string;
   kind: 'business' | 'personal';
   color: string;
   icon: string;
@@ -144,17 +149,17 @@ const PLAIN = /^[\p{L}\p{N} -]+$/u;
  * commands, until the app can create them itself (F4.1).
  */
 export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): Promise<void> {
-  const values = workspaces.map(({ name, kind, color, icon, sortKey }) => {
-    if (![name, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
+  const values = workspaces.map(({ name, nameNorm, kind, color, icon, sortKey }) => {
+    if (![name, nameNorm, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
       throw new Error(`Not a workspace of the tests: ${name}`);
     }
-    return `('${name}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
+    return `('${name}', '${nameNorm}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
   });
   const result = await psql(
-    'INSERT INTO workspaces (id, tenant_id, name, kind, color, icon, sort_key, created_by) ' +
-      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.kind::workspace_kind, v.color::workspace_color, ` +
-      `v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
-      `FROM (VALUES ${values.join(', ')}) AS v (name, kind, color, icon, sort_key), ` +
+    'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.name_norm, v.kind::workspace_kind, ` +
+      `v.color::workspace_color, v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
+      `FROM (VALUES ${values.join(', ')}) AS v (name, name_norm, kind, color, icon, sort_key), ` +
       `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
   );
   if (result !== `INSERT 0 ${String(workspaces.length)}`) {

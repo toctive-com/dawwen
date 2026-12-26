@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Who gets an account (F0.4 "Sign-up gate"): the owner from the bootstrap command, others only by the sign-up mode.
 import { deterministicId, type localeSchema, PERSONAL_WORKSPACE } from '@dawwen/core';
-import { schema, type Transaction } from '@dawwen/db';
+import { schema, type Transaction, withNameNorm } from '@dawwen/db';
 import { z } from 'zod';
 import { type Hasher, newId, sameHash } from './secrets.js';
 
@@ -63,12 +63,14 @@ export async function createAccount(
     id: deterministicId(tenantId, 'user_settings', userId),
     user_id: userId,
   });
-  await tx.insert(schema.workspaces).values({
-    ...PERSONAL_WORKSPACE,
-    id: newId(),
-    tenant_id: tenantId,
-    created_by: { kind: 'system' },
-  });
+  await tx.insert(schema.workspaces).values(
+    withNameNorm({
+      ...PERSONAL_WORKSPACE,
+      id: newId(),
+      tenant_id: tenantId,
+      created_by: { kind: 'system' },
+    }),
+  );
   return { tenantId, userId };
 }
 
