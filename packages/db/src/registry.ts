@@ -156,6 +156,32 @@ export const TABLES = {
     content: { name: 'row', name_alt: 'row', vocabulary: 'row' },
     structural: ['timezone', 'work_hours', 'sort_key', 'created_by'],
   },
+  // No natural key: two "محمد" are two people, and duplicates are suggested, never merged on insert (F4.4).
+  people: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: {
+      display_name: 'row',
+      name_alt: 'row',
+      phone_e164: 'row',
+      email: 'row',
+      wa_id: 'row',
+      notes: 'row',
+    },
+    structural: ['avatar_key', 'created_by'],
+  },
+  person_workspaces: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
+    merge: 'deterministic_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { role_title: 'row' },
+    structural: ['created_by'],
+  },
   action_groups: {
     ...history,
     sync: {

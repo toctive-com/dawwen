@@ -4,3 +4,4 @@ export * from './alerts.js';
 export * from './history.js';
 export * from './identity.js';
 export * from './organization.js';
+export * from './people.js';

@@ -28,6 +28,8 @@ import {
   auth_verifications,
   devices,
   idempotency_keys,
+  people,
+  person_workspaces,
   security_events,
   sync_commands,
   tenant_secrets,
@@ -128,6 +130,16 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     name: 'مطعم',
     kind: 'business',
     sort_key: 'a0',
+    created_by: { kind: 'system' },
+  });
+  await db
+    .insert(people)
+    .values({ id, tenant_id, display_name: 'حسن', created_by: { kind: 'system' } });
+  await db.insert(person_workspaces).values({
+    id,
+    tenant_id,
+    person_id: id,
+    workspace_id: id,
     created_by: { kind: 'system' },
   });
   const actor = { kind: 'system' } as const;

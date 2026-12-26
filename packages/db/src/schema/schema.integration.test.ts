@@ -8,7 +8,16 @@ import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { migrate } from '../migrate.js';
 import { seed } from '../seed.js';
-import { auth_verifications, devices, tenants, user_settings, users, workspaces } from './index.js';
+import {
+  auth_verifications,
+  devices,
+  people,
+  person_workspaces,
+  tenants,
+  user_settings,
+  users,
+  workspaces,
+} from './index.js';
 
 const [A, B, USER_A, USER_B] = [testId(1), testId(2), testId(3), testId(4)] as const;
 
@@ -205,6 +214,76 @@ test('workspace names have 1 to 60 characters, and the vocabulary at most 200 te
     name: 'م'.repeat(60),
     vocabulary: Array.from({ length: 200 }, () => term),
   });
+});
+
+const person = { tenant_id: A, display_name: 'حسن', created_by: { kind: 'system' } } as const;
+
+test('a person has a name of 1 to 100 characters, and a phone, WhatsApp id and email of their shape', async () => {
+  const id = testId(50);
+  const refused: [Partial<typeof people.$inferInsert>, string][] = [
+    [{ display_name: '' }, 'people_name_check'],
+    [{ display_name: 'ح'.repeat(101) }, 'people_name_check'],
+    [{ name_alt: '' }, 'people_name_check'],
+    // What the user typed is parsed by core first (T4.4-02): only E.164 arrives here.
+    [{ phone_e164: '01012345678' }, 'people_phone_e164_check'],
+    [{ phone_e164: '+2010 1234 5678' }, 'people_phone_e164_check'],
+    [{ wa_id: '+201012345678' }, 'people_wa_id_check'],
+    [{ email: 'hassan' }, 'people_email_check'],
+  ];
+  for (const [change, constraint] of refused) {
+    await violates(db.insert(people).values({ ...person, id, ...change }), constraint);
+  }
+  await db.insert(people).values({
+    ...person,
+    id,
+    display_name: 'ح'.repeat(100),
+    name_alt: 'Hassan',
+    phone_e164: '+201012345678',
+    wa_id: '201012345678',
+    email: 'hassan@example.com',
+  });
+  const [row] = await db.select().from(people).where(eq(people.id, id));
+  expect(row?.relationship).toBe('other');
+});
+
+test('a person is linked to a workspace once, and only to a workspace of the tenant', async () => {
+  const [personId, workspaceId, otherWorkspace] = [testId(51), testId(52), testId(53)];
+  await db.insert(people).values({ ...person, id: personId });
+  await db.insert(workspaces).values([
+    { ...workspace, id: workspaceId, name: 'المخزن' },
+    { ...workspace, id: otherWorkspace, tenant_id: B, name: 'المخزن' },
+  ]);
+  const link = {
+    tenant_id: A,
+    person_id: personId,
+    workspace_id: workspaceId,
+    role_title: 'مدير الفرع',
+    created_by: { kind: 'system' },
+  } as const;
+  await db.insert(person_workspaces).values({ ...link, id: testId(54) });
+  // A removed link comes back as the same row (§2.3): another row for the pair is refused.
+  await db
+    .update(person_workspaces)
+    .set({ deleted_at: new Date() })
+    .where(eq(person_workspaces.id, testId(54)));
+  await violates(
+    db.insert(person_workspaces).values({ ...link, id: testId(55) }),
+    'person_workspaces_tenant_id_person_id_workspace_id_key',
+  );
+  await violates(
+    db.insert(person_workspaces).values({ ...link, id: testId(55), workspace_id: otherWorkspace }),
+    'person_workspaces_workspace_fk',
+  );
+  await violates(
+    db.insert(person_workspaces).values({ ...link, id: testId(55), tenant_id: B }),
+    'person_workspaces_person_fk',
+  );
+  await violates(
+    db.insert(person_workspaces).values({ ...link, id: testId(55), role_title: '' }),
+    'person_workspaces_role_title_check',
+  );
+  // The test of the sort order lists every workspace of tenant B.
+  await db.delete(workspaces).where(eq(workspaces.id, otherWorkspace));
 });
 
 test('workspaces sort by bytes, as on the devices', async () => {

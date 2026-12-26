@@ -66,6 +66,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   auth_verifications: () => ({ purpose: 'magic_link' }),
   auth_challenges: () => ({ ceremony: 'sign_in' }),
   workspaces: () => ({ created_by: '{"kind":"system"}' }),
+  people: () => ({ created_by: '{"kind":"system"}' }),
+  person_workspaces: () => ({ created_by: '{"kind":"system"}' }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),

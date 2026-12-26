@@ -127,6 +127,13 @@
       "when": 1798253438163,
       "tag": "0017_workspace-checks",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798297861161,
+      "tag": "0018_people",
+      "breakpoints": true
     }
   ]
 }

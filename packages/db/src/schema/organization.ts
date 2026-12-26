@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Workspaces (02-architecture §2.3). Projects, tags and people follow with their features.
+// Workspaces (02-architecture §2.3). Projects and tags follow with their features; people are in people.ts.
 import {
   type VocabularyTerm,
   WORKSPACE_NAME_MAX,

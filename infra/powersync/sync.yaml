@@ -9,6 +9,14 @@ streams:
     auto_subscribe: true
     queries:
       - >-
+        SELECT "id", "tenant_id", "display_name", "name_alt", "phone_e164", "email", "wa_id", "relationship", "notes", "avatar_key", "last_interaction_at", "created_by", "deleted_at", "created_at", "updated_at"
+        FROM "people"
+        WHERE "tenant_id" = auth.parameter('tenant_id')
+      - >-
+        SELECT "id", "tenant_id", "person_id", "workspace_id", "role_title", "created_by", "deleted_at", "created_at", "updated_at"
+        FROM "person_workspaces"
+        WHERE "tenant_id" = auth.parameter('tenant_id')
+      - >-
         SELECT "id", "tenant_id", "name", "name_alt", "kind", "color", "icon", "timezone", "capacity_share_pct", "vocabulary", "pulse_enabled", "work_days", "work_hours", "weekend_active", "sort_key", "archived_at", "created_by", "deleted_at", "created_at", "updated_at"
         FROM "workspaces"
         WHERE "tenant_id" = auth.parameter('tenant_id')
