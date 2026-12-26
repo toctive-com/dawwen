@@ -11,13 +11,14 @@ import {
   loadResource,
   mergeCompose,
   PUBLIC_SERVICES,
+  pinVolumeSources,
   RESOURCES,
   renderDefinition,
   renderResource,
 } from './coolify.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const fakeMerge = (files: readonly string[]) => files.join(' + ');
+const fakeMerge = (files: readonly string[]) => `# ${files.join(' + ')}\nservices: {}\n`;
 
 describe('fill', () => {
   test('takes the variable of the render before the default', () => {
@@ -86,7 +87,7 @@ describe.each(RESOURCES)('%s', (name) => {
 
   test('sets the variables that are not secret and lists the secrets by name only', () => {
     const rendered = renderResource(name, {}, fakeMerge);
-    expect(rendered.compose).toBe(resource.compose.join(' + '));
+    expect(rendered.compose).toBe(fakeMerge(resource.compose));
     expect(rendered.env).toMatchObject({
       ENVIRONMENT: name === 'dawwen-prod' ? 'production' : 'staging',
       DAWWEN_DATA_ROOT: `/srv/dawwen/${name === 'dawwen-prod' ? 'prod' : 'staging'}`,
@@ -168,4 +169,68 @@ test('the staging resource is the production file with the staging limits', () =
   expect(Object.keys(staging)).toEqual(Object.keys(prod));
   expect(staging.postgres).toMatchObject({ mem_limit: '512m', oom_score_adj: 800, cpus: 0.3 });
   expect(staging.postgres?.image).toBe(prod.postgres?.image);
+  // The host is shared: a staging container may not swap past its limit (T0.6-09).
+  for (const [name, service] of Object.entries(staging)) {
+    expect({ name, swap: service.memswap_limit }).toEqual({ name, swap: service.mem_limit });
+  }
+});
+
+describe('pinVolumeSources', () => {
+  const compose = [
+    'services:',
+    '  a:',
+    '    # Kept.',
+    '    volumes:',
+    '      - type: bind',
+    '        source: ${ROOT:?the data}/a',
+    '        target: /a',
+    '      - ${ROOT}/b:/b:ro',
+    '      - named:/c',
+    '  b:',
+    '    image: x',
+    '',
+  ].join('\n');
+
+  test('writes the value into long and short sources, and nothing else', () => {
+    const pinned = pinVolumeSources(compose, { ROOT: '/srv/x' });
+    expect(parse(pinned)).toEqual({
+      services: {
+        a: {
+          volumes: [
+            { type: 'bind', source: '/srv/x/a', target: '/a' },
+            '/srv/x/b:/b:ro',
+            'named:/c',
+          ],
+        },
+        b: { image: 'x' },
+      },
+    });
+    expect(pinned).toContain('# Kept.');
+  });
+
+  test('fails on a variable the render does not set', () => {
+    expect(() => pinVolumeSources(compose, {})).toThrow(/\$\{ROOT:\?the data\} in a volume source/);
+  });
+
+  test('leaves a file without variables in its sources as it is', () => {
+    const plain = 'services:\n  a:   { image: x }\n';
+    expect(pinVolumeSources(plain, {})).toBe(plain);
+  });
+
+  test('the rendered resources have no variable left in any volume source', () => {
+    for (const name of RESOURCES) {
+      const { services } = parse(renderResource(name).compose) as {
+        services: Record<string, { volumes?: (string | { source?: string })[] }>;
+      };
+      const sources = Object.values(services).flatMap((service) =>
+        (service.volumes ?? []).map((volume) =>
+          typeof volume === 'string' ? volume : volume.source,
+        ),
+      );
+      expect(sources.filter((source) => source?.includes('${'))).toEqual([]);
+      expect(sources).toContain(
+        `/srv/dawwen/${name === 'dawwen-prod' ? 'prod' : 'staging'}/postgres`,
+      );
+    }
+  });
 });

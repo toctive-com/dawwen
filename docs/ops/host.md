@@ -22,11 +22,21 @@ On the unlocked encrypted volume (02 §9.1, T0.6-19), once per environment:
 root=/srv/dawwen/prod   # or /srv/dawwen/staging
 install -d -o 999 -g 999 -m 0700 "$root/postgres" "$root/pgbackrest-spool"
 install -d -o 1000 -g 1000 -m 0700 "$root/objects/meta" "$root/objects/data"
-install -d -o 65532 -g 65532 -m 0700 "$root/media-spool" "$root/media-spool/short" "$root/media-spool/long"
+# The media spool is one-way (docs/sandbox.md): the worker writes in/, the sandboxes (65533, group 65532) read it
+# through the group and write out/.
+for lane in short long; do
+  install -d -o 65532 -g 65532 -m 0750 "$root/media-spool" "$root/media-spool/$lane" "$root/media-spool/$lane/in"
+  install -d -o 65533 -g 65532 -m 2770 "$root/media-spool/$lane/out"
+done
 ```
 
-The services run as these users and cannot change the owner themselves (docs/infra.md#hardening). The spool needs a
+The services run as these users and cannot change the owner themselves (docs/infra.md#hardening). With a spool of
+mode 0700 the sandboxes stop at start with `EACCES ... scandir '/spool/in'` (staging, 2026-12-26). The spool needs a
 quota of 10 GB (02 §8.2), for example an XFS project quota; the volume decides how (T0.6-19).
+
+Without a shell on the host, the same commands can run once in a throwaway Coolify resource: a `busybox` service as
+root with `/srv/dawwen:/host` mounted and `restart: "no"`. Staging was prepared this way on 2026-12-26; delete the
+resource afterwards.
 
 ## Egress firewall
 
