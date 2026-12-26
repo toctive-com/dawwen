@@ -57,4 +57,11 @@ test('the Personal workspace is a valid row a device can hold', () => {
     pulse_enabled: false,
     vocabulary: [],
   });
+  // As `workspaces_personal_check`: refused on the device, not only later by the server.
+  for (const change of [{ archived_at: now }, { deleted_at: now }]) {
+    expect(DEVICE_ROWS.workspaces.safeParse({ ...row, ...change }).success).toBe(false);
+  }
+  expect(
+    DEVICE_ROWS.workspaces.safeParse({ ...row, kind: 'business', archived_at: now }).success,
+  ).toBe(true);
 });
