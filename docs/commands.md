@@ -35,6 +35,12 @@ Rules for `run`:
 - A command that creates a row in a table that merges with `upsert_remap` (registry.ts, such as `workspaces`) creates only
   that row. When the name exists already, the server keeps its row, rolls the command back and answers with `id_remap`;
   anything else the command did would be lost. Such a table also needs its entry in `NATURAL_KEYS` of `packages/db`.
+- A natural key on a name compares it after `normalizeArabic` of core, so "المطعّم" meets "المطعم". The server keeps the
+  folded value in a server-only `*_norm` column (`NORMALIZED_COLUMNS`) that its Repo writes; a command never declares it.
+- Declare `invert(change)` when the change can be undone: the command and arguments that give back `change.before` (02
+  §5.4). The undo engine checks the result like an upload, so name the command and `v` as a device would. The workspace
+  commands (`packages/core/src/workspace-commands.ts`) show the usual shapes: an update inverts to an update with the
+  old values, archive to unarchive, and a create to whatever hides the row again.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.

@@ -565,9 +565,9 @@
       "note": "M1 started early under D-012 (M0 exit waits on O-INF-01). Migration 0017 (contract): name/name_alt 1-60, vocabulary <= 200 {term, variants, kind} terms, one Personal workspace per tenant that is never archived or deleted; it repairs old rows and backfills a Personal workspace for every tenant. createAccount inserts it at sign-up and admin:bootstrap; dawwen_auth may now insert workspaces. RLS, sort_key and the sync stream were in place since M0."
     },
     "T4.1-02": {
-      "status": "doing",
+      "status": "done",
       "updated": "2026-12-27",
-      "note": "Part 1: core/text/normalizeArabic (the SPIKE-08 fold) and workspaces.name_norm (server-only, written by the Repo; migration 0020 moves the unique name index onto it). Every Repo compares names after the fold, on insert, rename and restore. Left: the five workspace commands with the Personal lock and inverses."
+      "note": "workspace.create/update/archive/unarchive/reorder in packages/core, all offline (M1 inventory). Names are unique after core/text/normalizeArabic: workspaces.name_norm (server-only, migration 0020) holds the key, every Repo compares the fold, and two offline creates of one name reconcile into one row. Archiving Personal is E_WORKSPACE_PERSONAL_LOCKED; no command changes kind or makes a Personal one. Each command declares invert(change) for the undo engine (T3.4-01): create -> archive, update -> update with the old values, archive <-> unarchive, reorder -> the old key."
     },
     "T4.4-01": {
       "status": "doing",
