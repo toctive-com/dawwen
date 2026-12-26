@@ -9,6 +9,7 @@ import {
   DEVICE_ROWS,
   type DeviceTable,
   type Json,
+  normalizeArabic,
   type Repo,
   type Row,
   type Session,
@@ -61,6 +62,21 @@ export function createDeviceRepo(tx: SqlExecutor, { session, clock }: DeviceRepo
     return rows.map((row) => decodeRow(table, row));
   };
 
+  /** Refuses a live row whose natural key another live row has. SQLite cannot fold Arabic, so JavaScript compares. */
+  const checkNaturalKey = async (table: string, row: Row) => {
+    const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
+    const value = key && row[key.column];
+    if (!key || typeof value !== 'string' || row[key.live] !== null) return;
+    const live = await tx.getAll<{ id: string; value: string }>(
+      `SELECT id, ${quote(key.column)} AS value FROM ${quote(table)} WHERE ${quote(key.live)} IS NULL AND id <> ?`,
+      [row.id as string],
+    );
+    const folded = normalizeArabic(value);
+    if (live.some((other) => normalizeArabic(other.value) === folded)) {
+      throw new CommandError('E_CONFLICT_NATURAL_KEY');
+    }
+  };
+
   const write = (table: string, row: Row, columns: string[]): SqlValue[] =>
     columns.map((column) => encodeValue(table, column, row[column] ?? null));
 
@@ -82,17 +98,7 @@ export function createDeviceRepo(tx: SqlExecutor, { session, clock }: DeviceRepo
       if ((await select(table, { id: row.id })).length > 0) {
         throw new CommandError('E_ALREADY_EXISTS');
       }
-      const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
-      const value = key && full[key.column];
-      if (key && typeof value === 'string') {
-        // SQLite's lower() folds only ASCII; JavaScript folds the rest like Postgres does.
-        const live = await tx.getAll<{ value: string }>(
-          `SELECT ${quote(key.column)} AS value FROM ${quote(table)} WHERE ${quote(key.live)} IS NULL`,
-        );
-        if (live.some((other) => other.value.toLowerCase() === value.toLowerCase())) {
-          throw new CommandError('E_CONFLICT_NATURAL_KEY');
-        }
-      }
+      await checkNaturalKey(table, full);
       const columns = Object.keys(full);
       await tx.execute(
         `INSERT INTO ${quote(table)} (${columns.map(quote).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
@@ -106,6 +112,10 @@ export function createDeviceRepo(tx: SqlExecutor, { session, clock }: DeviceRepo
       const changed: Row = { ...patch, updated_at: clock().toISOString() };
       // The whole row is checked, so a patch cannot leave it invalid.
       const full = schemaOf(table).parse({ ...current, ...changed }) as Row;
+      const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
+      if (key && (Object.hasOwn(patch, key.column) || Object.hasOwn(patch, key.live))) {
+        await checkNaturalKey(table, full);
+      }
       const columns = Object.keys(changed);
       await tx.execute(
         `UPDATE ${quote(table)} SET ${columns.map((column) => `${quote(column)} = ?`).join(', ')} WHERE id = ?`,

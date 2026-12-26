@@ -34,4 +34,6 @@ export {
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
   type DeviceTable,
+  NORMALIZED_COLUMNS,
 } from './sync/rows.js';
+export { normalizeArabic } from './text/normalize.js';

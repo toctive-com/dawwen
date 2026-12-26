@@ -5,6 +5,7 @@
 import { execFile } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { normalizeArabic } from '@dawwen/core';
 
 const run = promisify(execFile);
 
@@ -148,13 +149,14 @@ export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): 
     if (![name, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
       throw new Error(`Not a workspace of the tests: ${name}`);
     }
-    return `('${name}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
+    // The key that the Repo would write (`name_norm`); folding keeps the letters, digits, spaces and dashes plain.
+    return `('${name}', '${normalizeArabic(name)}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
   });
   const result = await psql(
-    'INSERT INTO workspaces (id, tenant_id, name, kind, color, icon, sort_key, created_by) ' +
-      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.kind::workspace_kind, v.color::workspace_color, ` +
-      `v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
-      `FROM (VALUES ${values.join(', ')}) AS v (name, kind, color, icon, sort_key), ` +
+    'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.name_norm, v.kind::workspace_kind, ` +
+      `v.color::workspace_color, v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
+      `FROM (VALUES ${values.join(', ')}) AS v (name, name_norm, kind, color, icon, sort_key), ` +
       `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
   );
   if (result !== `INSERT 0 ${String(workspaces.length)}`) {

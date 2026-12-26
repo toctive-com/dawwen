@@ -3,6 +3,7 @@ import { deterministicId } from '@dawwen/core';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { withNameNorm } from './commands/repo.js';
 import { tenants, user_settings, users, workspaces } from './schema/index.js';
 
 const TENANT = '01900000-0000-7000-9000-000000000001';
@@ -55,55 +56,53 @@ export async function seed(connectionString: string): Promise<void> {
         })
         .onConflictDoNothing();
       const common = { tenant_id: TENANT, created_by: { kind: 'system' as const } };
-      await tx
-        .insert(workspaces)
-        .values([
-          {
-            ...common,
-            id: '01900000-0000-7000-9000-000000000011',
-            name: 'مطعم زايد',
-            name_alt: 'Zayed Restaurant',
-            kind: 'business',
-            color: 'orange',
-            icon: 'utensils',
-            capacity_share_pct: 50,
-            vocabulary: [
-              { term: 'المورد', variants: ['el mored'], kind: 'jargon' },
-              { term: 'الشيفت', variants: ['shift'], kind: 'jargon' },
-              { term: 'طلبات', variants: ['Talabat'], kind: 'brand' },
-            ],
-            sort_key: 'a0',
-          },
-          {
-            ...common,
-            id: '01900000-0000-7000-9000-000000000012',
-            name: 'Toctive',
-            name_alt: 'توكتيف',
-            kind: 'business',
-            color: 'blue',
-            icon: 'code',
-            capacity_share_pct: 40,
-            vocabulary: [
-              { term: 'الديبلوي', variants: ['deploy'], kind: 'jargon' },
-              { term: 'السبرنت', variants: ['sprint'], kind: 'jargon' },
-              { term: 'العميل', variants: ['client'], kind: 'jargon' },
-            ],
-            sort_key: 'a1',
-          },
-          {
-            ...common,
-            id: '01900000-0000-7000-9000-000000000013',
-            name: 'شخصي',
-            name_alt: 'Personal',
-            kind: 'personal',
-            color: 'green',
-            icon: 'user',
-            capacity_share_pct: 10,
-            pulse_enabled: false,
-            sort_key: 'a2',
-          },
-        ])
-        .onConflictDoNothing();
+      const sample: Parameters<typeof withNameNorm>[0][] = [
+        {
+          ...common,
+          id: '01900000-0000-7000-9000-000000000011',
+          name: 'مطعم زايد',
+          name_alt: 'Zayed Restaurant',
+          kind: 'business',
+          color: 'orange',
+          icon: 'utensils',
+          capacity_share_pct: 50,
+          vocabulary: [
+            { term: 'المورد', variants: ['el mored'], kind: 'jargon' },
+            { term: 'الشيفت', variants: ['shift'], kind: 'jargon' },
+            { term: 'طلبات', variants: ['Talabat'], kind: 'brand' },
+          ],
+          sort_key: 'a0',
+        },
+        {
+          ...common,
+          id: '01900000-0000-7000-9000-000000000012',
+          name: 'Toctive',
+          name_alt: 'توكتيف',
+          kind: 'business',
+          color: 'blue',
+          icon: 'code',
+          capacity_share_pct: 40,
+          vocabulary: [
+            { term: 'الديبلوي', variants: ['deploy'], kind: 'jargon' },
+            { term: 'السبرنت', variants: ['sprint'], kind: 'jargon' },
+            { term: 'العميل', variants: ['client'], kind: 'jargon' },
+          ],
+          sort_key: 'a1',
+        },
+        {
+          ...common,
+          id: '01900000-0000-7000-9000-000000000013',
+          name: 'شخصي',
+          name_alt: 'Personal',
+          kind: 'personal',
+          color: 'green',
+          icon: 'user',
+          capacity_share_pct: 10,
+          pulse_enabled: false,
+          sort_key: 'a2',
+        },
+      ] as const;
+      await tx.insert(workspaces).values(sample.map(withNameNorm)).onConflictDoNothing();
     });
   } finally {
     await client.end();

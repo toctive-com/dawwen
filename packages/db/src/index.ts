@@ -11,7 +11,7 @@ export {
   type Transaction,
 } from './database.js';
 export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
-export { createRepo } from './commands/repo.js';
+export { createRepo, withNameNorm } from './commands/repo.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';
 export { serverOwnedColumns } from './commands/server-owned.js';
 export { lintDatabase } from './lint/lint.js';

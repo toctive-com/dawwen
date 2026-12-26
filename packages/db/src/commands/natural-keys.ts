@@ -2,15 +2,16 @@
 // For tables that merge with `upsert_remap` (02-architecture §3.4 rule 11): how a new row finds the row that has its
 // natural key already. Each condition is the unique index of the table, so it finds at most one row.
 import { CommandError, type Row } from '@dawwen/core';
-import { and, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import { workspaces } from '../schema/index.js';
 
+/** The rows come with their `*_norm` columns filled (`NORMALIZED_COLUMNS`). */
 export const NATURAL_KEYS: Readonly<Record<string, (row: Row) => SQL | undefined>> = {
   // `workspaces_tenant_id_name_key`
-  workspaces: ({ name }) =>
-    typeof name !== 'string'
+  workspaces: ({ name_norm }) =>
+    typeof name_norm !== 'string'
       ? undefined
-      : and(sql`lower(${workspaces.name}) = lower(${name})`, isNull(workspaces.deleted_at)),
+      : and(eq(workspaces.name_norm, name_norm), isNull(workspaces.deleted_at)),
 };
 
 /** A new row met a row with its natural key, in a table where the server keeps its own row and tells the device. */

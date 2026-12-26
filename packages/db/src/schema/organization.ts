@@ -45,6 +45,8 @@ export const workspaces = pgTable(
       .notNull()
       .references(() => tenants.id),
     name: text().notNull(),
+    /** `normalizeArabic(name)`, written by the Repo (§3.4.2). Server-only: the key of `upsert_remap`. */
+    name_norm: text().notNull(),
     /** The name in the other language. */
     name_alt: text(),
     kind: workspaceKind().notNull(),
@@ -70,7 +72,7 @@ export const workspaces = pgTable(
     tenantPolicy(table.tenant_id),
     unique('workspaces_tenant_id_id_key').on(table.tenant_id, table.id),
     uniqueIndex('workspaces_tenant_id_name_key')
-      .on(table.tenant_id, sql`lower(${table.name})`)
+      .on(table.tenant_id, table.name_norm)
       .where(sql`${table.deleted_at} IS NULL`),
     // The Personal workspace (F4.1): one per tenant, never archived or deleted, so there is always a filing target.
     uniqueIndex('workspaces_tenant_id_personal_key')

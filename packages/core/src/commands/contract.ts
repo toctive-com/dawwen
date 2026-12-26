@@ -197,6 +197,38 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
     },
   },
   {
+    name: '[F4.1-AC2] a natural key compares names after the Arabic fold, also when a row is renamed or restored',
+    run: async ({ newId, transact }) => {
+      const [first, second, third] = [newId(), newId(), newId()];
+      const name = (id: string) => `المطعم ${id}`;
+      await transact(async (repo) => {
+        await repo.insert('workspaces', workspace(first, { name: name(first) }));
+        await refused(
+          () => repo.insert('workspaces', workspace(second, { name: `المطعّم  ${first} ` })),
+          'E_CONFLICT_NATURAL_KEY',
+        );
+        await repo.insert('workspaces', workspace(second, { name: name(second) }));
+        await refused(
+          () => repo.update('workspaces', second, { name: `الـمطعم ${first}` }),
+          'E_CONFLICT_NATURAL_KEY',
+        );
+        // The row may keep its own name in another spelling.
+        await repo.update('workspaces', second, { name: `المطعّم ${second}` });
+        await repo.update('workspaces', first, { deleted_at: moment });
+        await repo.insert('workspaces', workspace(third, { name: name(first) }));
+        await refused(
+          () => repo.update('workspaces', first, { deleted_at: null }),
+          'E_CONFLICT_NATURAL_KEY',
+        );
+      });
+      await transact(async (repo) => {
+        checkRow(await repo.get('workspaces', first), { deleted_at: moment });
+        checkRow(await repo.get('workspaces', second), { name: `المطعّم ${second}` });
+        checkRow(await repo.get('workspaces', third), { name: name(first) });
+      });
+    },
+  },
+  {
     name: 'a transaction reads its own writes, and leaves nothing when it fails',
     run: async ({ newId, transact, session }) => {
       const id = newId();

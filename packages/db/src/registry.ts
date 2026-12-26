@@ -149,11 +149,16 @@ export const TABLES = {
   },
   workspaces: {
     ...onServer,
-    sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: ['created_by'],
+      onlyOnServer: ['name_norm'],
+    },
     merge: 'upsert_remap',
     workspace: 'self',
     retention: 'tombstone',
-    content: { name: 'row', name_alt: 'row', vocabulary: 'row' },
+    content: { name: 'row', name_norm: 'row', name_alt: 'row', vocabulary: 'row' },
     structural: ['timezone', 'work_hours', 'sort_key', 'created_by'],
   },
   // No natural key: two "محمد" are two people, and duplicates are suggested, never merged on insert (F4.4).
