@@ -5,10 +5,12 @@
 //   pnpm compose:env                     the generated variables, as lines for an env file
 //
 // Nothing here reads or prints a secret: the Compose file keeps its `${VAR}` references, and secrets are set in Coolify.
+// The one exception is volume sources, which Coolify refuses with `${`: the render writes the resource's own (not
+// secret) values there.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type Document, isMap, isScalar, parseDocument } from 'yaml';
+import { type Document, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import { z } from 'zod';
 import { composeEnvSchema, GENERATED_VARIABLES, SECRET_VARIABLES } from './compose-env.ts';
 
@@ -99,6 +101,42 @@ export function mergeCompose(files: readonly string[], dir = COMPOSE_DIR): strin
   return base.toString({ lineWidth: 0 });
 }
 
+/**
+ * Writes the values of `env` into the sources of bind mounts: Coolify 4.7.13 refuses a volume source with `${`, which it
+ * counts as possible command injection (seen 2026-12-26, T0.6-09). Only `${NAME}`, `${NAME:?…}` and `${NAME:-…}` of a
+ * variable the render sets are replaced; anything else left in a source fails here rather than in Coolify.
+ */
+export function pinVolumeSources(compose: string, env: Record<string, string>): string {
+  const document = parseDocument(compose);
+  const services = document.get('services');
+  if (!isMap(services)) throw new Error('The Compose file has no services');
+  let pinnedAny = false;
+  for (const { key: service, value: settings } of services.items) {
+    const volumes = isMap(settings) ? settings.get('volumes') : undefined;
+    if (!isSeq(volumes)) continue;
+    for (const [index, volume] of volumes.items.entries()) {
+      // Long syntax (`source:`) or short syntax (`source:target`).
+      const source = isMap(volume)
+        ? volume.get('source')
+        : isScalar(volume)
+          ? volume.value
+          : undefined;
+      if (typeof source !== 'string' || !source.includes('${')) continue;
+      const pinned = source.replace(/\$\{(\w+)(?::?[?-][^}]*)?\}/g, (whole, name: string) => {
+        const value = env[name];
+        if (value === undefined)
+          throw new Error(`${String(service)}: ${whole} in a volume source has no value`);
+        return value;
+      });
+      if (pinned.includes('${')) throw new Error(`${String(service)}: ${source} cannot be pinned`);
+      if (isMap(volume)) volume.set('source', pinned);
+      else volumes.set(index, pinned);
+      pinnedAny = true;
+    }
+  }
+  return pinnedAny ? document.toString({ lineWidth: 0 }) : compose;
+}
+
 export interface Rendered {
   project: string;
   environment: string;
@@ -143,7 +181,7 @@ export function renderDefinition(
   return {
     project: resource.project,
     environment: resource.environment,
-    compose: merge(resource.compose),
+    compose: pinVolumeSources(merge(resource.compose), env),
     urls: Object.entries(resource.domains).map(([service, url]) => ({
       name: service,
       url: fill(url, resource.defaults, variables),

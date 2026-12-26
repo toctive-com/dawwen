@@ -271,20 +271,34 @@ pnpm coolify:render dawwen-staging
 prints what the Coolify API receives (SPIKE-15):
 
 - `compose`: the Compose file, for `PATCH /api/v1/services/{uuid}` as base64 `docker_compose_raw`. For staging it is
-  `docker-compose.yml` with the values of `compose.staging.yml`. Every `${VAR}` stays, so Coolify fills it.
+  `docker-compose.yml` with the values of `compose.staging.yml`. Every `${VAR}` stays, so Coolify fills it, except in
+  volume sources: Coolify 4.7.13 refuses a source with `${` (422, "possible command injection"), so the render writes
+  the resource's `DAWWEN_DATA_ROOT` there.
 - `urls`: one domain per public service, for the same call. Set every domain explicitly: Coolify makes one up for a
   public service without one.
-- `env`: the variables to set with `PATCH /api/v1/services/{uuid}/envs`, the generated ones included.
+- `env`: the variables to set with `PATCH /api/v1/services/{uuid}/envs/bulk` (`{"data": [{key, value, is_literal}]}`;
+  add `is_shown_once` for a secret), the generated ones included. The bulk call answers 201 with the keys it set.
 - `secrets`: the names that must already be set on the resource. The deploy can compare them with the keys the API lists.
 - `owner`: the required variables that are not secret but that only the owner sets in Coolify (`JWT_SIGNING_KID`,
   `JWT_PUBLIC_KEYS`), to compare the same way.
 
 The deploy (T0.7-05) uses this for every release; staging is set up in T0.6-09. Until the workflow exists, the owner
-sends the same calls by hand: [docs/ops/deploy.md](ops/deploy.md). Nothing has been deployed with these files yet.
+sends the same calls by hand: [docs/ops/deploy.md](ops/deploy.md).
 
-To check on the server, because SPIKE-15 did not try them: `configs` with `content` (the settings of Garage), `cpus`
-(staging), that services without a domain get none, and the egress firewall (`dawwen-egress-firewall.sh verify`,
-[docs/ops/host.md](ops/host.md)).
+Staging was first deployed this way on 2026-12-26 (T0.6-09), from main at `766a44d`:
+
+- A token limited to the project can change, set variables of and deploy a resource, but **cannot create** one on the
+  server that runs Coolify (403, "Only an admin can place resources on the server that runs Coolify"). The owner
+  creates the empty Docker Compose resource in the dashboard once; everything after that goes through the token.
+- `configs` with `content` (the settings of Garage) and `cpus` work. Services without a domain get none.
+- Web, API and sync answer on their domains with Let's Encrypt certificates (DNS-only records; Cloudflare's free
+  certificate does not cover `api.staging.dawwen.…`). **The object store does not:** Traefik has no HTTP route for
+  `s3.` and answers 503 "no available server" on HTTPS, although Coolify lists the domain with port 3900 and Garage is
+  healthy. Not solved yet; it needs the proxy's logs or its dashboard (T0.6-05).
+- With the whole stack running, the host's available memory went from 3.4 GB to 3.1 GB, and swap did not grow.
+
+Still to check on the server: the egress firewall (`dawwen-egress-firewall.sh verify`, [docs/ops/host.md](ops/host.md)),
+which needs a shell there.
 
 ## Run the whole stack locally
 
