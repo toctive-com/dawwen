@@ -103,6 +103,11 @@ milestone after the feature is done.
 - **Server:** `runCommand(tx, command, args, { session, origin, … })` of `@dawwen/db`, inside
   `withTenant(session, …)`. It writes one row in `action_groups` and one in `action_log` for each change, in the same
   transaction. `origin` says who did it; take it from the session or the job, never from the request.
+  It also writes the rows that follow from a change and that no device writes: the aliases of a name
+  (`entity_aliases`, `deriveAliases()`). A new row or a changed name of a table in `ALIASED_TABLES` of core gets its
+  names as aliases, with their script (`detectScript()`: `arab`, `latn` or `franco`), and a replaced name keeps working
+  for 90 days (`expires_at`). They are no change of the command, so its undo derives them again. A row inserted outside
+  a command, such as the Personal workspace of sign-up, calls `writeAliases(tx, table, row, NEW_ROW, …)`.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and
