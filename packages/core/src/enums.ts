@@ -46,6 +46,21 @@ export const personRelationshipSchema = z.enum([
   'family',
   'other',
 ]);
+/** What an alias names (`entity_aliases`, 02-architecture §2.6). `habit` joins in M6 (T7.3-05). */
+export const aliasEntityTypeSchema = z.enum([
+  'workspace',
+  'project',
+  'person',
+  'tag',
+  'place',
+  'goal',
+]);
+/** The writing of an alias: Arabic letters, Latin letters, or Franco-Arabic (Latin letters with digits for letters). */
+export const aliasScriptSchema = z.enum(['arab', 'latn', 'franco']);
+/** Who gave an alias: the user (a name, or one they typed), a correction (F2.8) or the pipeline (F2.6). */
+export const aliasSourceSchema = z.enum(['user', 'correction', 'pipeline']);
+/** `external`: first learned from content that the owner did not write (03-ai §3.4). */
+export const aliasProvenanceSchema = z.enum(['owner', 'external']);
 /** Names, because the value depends on the theme: `WORKSPACE_COLORS` in packages/ui (F0.2). */
 export const workspaceColorSchema = z.enum([
   'red',
