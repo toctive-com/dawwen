@@ -69,7 +69,7 @@ afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await stack.owner.execute(
-    sql`TRUNCATE sync_commands, action_log, action_groups, person_workspaces, workspaces`,
+    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, person_workspaces, workspaces`,
   );
   await stack.owner.execute(
     sql`UPDATE user_settings SET numerals = 'latn', theme = 'system', location_city = NULL, time_prefs = '{}'::jsonb`,

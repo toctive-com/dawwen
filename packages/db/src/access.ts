@@ -46,6 +46,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
   people: { dawwen_app: WRITE },
   person_workspaces: { dawwen_app: WRITE },
+  // Derived from names on every write, also of the Personal workspace at sign-up. An old name is purged at `expires_at`.
+  entity_aliases: { dawwen_app: ALL, dawwen_auth: ADD, dawwen_ops: PURGE },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },

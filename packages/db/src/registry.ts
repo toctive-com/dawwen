@@ -187,6 +187,16 @@ export const TABLES = {
     content: { role_title: 'row' },
     structural: ['created_by'],
   },
+  // Written by the server only (T4.1-03). Retention: an old name ends at `expires_at`; the others go with their entity.
+  entity_aliases: {
+    ...onServer,
+    sync: { direction: 'down', bucket: 'tenant', serverOwned: 'all' },
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: { after: 'expires_at', days: 0 },
+    content: { alias: 'row', alias_norm: 'row' },
+    structural: [],
+  },
   action_groups: {
     ...history,
     sync: {

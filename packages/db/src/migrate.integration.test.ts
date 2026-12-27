@@ -2,7 +2,7 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { normalizeArabic } from '@dawwen/core';
+import { detectScript, normalizeArabic } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -175,6 +175,73 @@ test('0020 copies the fold of core into name_norm, and gives a second live name 
       ...names.slice(0, -1).map(normalizeArabic),
       `${normalizeArabic('المطعم')} #${second}`,
     ]);
+  } finally {
+    await owner.end();
+  }
+}, 60_000);
+
+test('0021 gives the workspaces from before the aliases that the server would write', async () => {
+  const { ownerUrl } = await postgres.createDatabase();
+  await migrateBefore(ownerUrl, '0021_entity-aliases');
+  const owner = new pg.Client({ connectionString: ownerUrl });
+  await owner.connect();
+  const tenant = testId(1);
+  const names: [string, string | null][] = [
+    ['شخصي', 'Personal'],
+    [' مؤسسة  إسلام ', 'el mo2ssa'],
+    ['مطبخ زايد El', 'Zayed KITCHEN'],
+    ['Kahwet 3am Sayed', 'قهوة عم سيد'],
+    ['Studio 54', null],
+    ['المطعّم', 'المطعم'],
+    ['ورشة ١٢ـ', 'Café Zayed'],
+  ];
+  try {
+    await owner.query(`INSERT INTO tenants (id, name) VALUES ('${tenant}', 't')`);
+    for (const [n, [name, name_alt]] of names.entries()) {
+      await owner.query(
+        `INSERT INTO workspaces (id, tenant_id, name, name_norm, name_alt, kind, sort_key, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, '{"kind":"system"}')`,
+        [
+          testId(10 + n),
+          tenant,
+          name,
+          `k${n}`,
+          name_alt,
+          n === 0 ? 'personal' : 'business',
+          `a${n}`,
+        ],
+      );
+    }
+
+    await migrate(ownerUrl);
+
+    const { rows } = await owner.query<{
+      entity_id: string;
+      alias: string;
+      alias_norm: string;
+      script: string;
+    }>(
+      `SELECT entity_id, alias, alias_norm, script FROM entity_aliases
+        WHERE workspace_id = entity_id AND entity_type = 'workspace' AND source = 'user' AND weight = 1
+          AND provenance = 'owner' AND expires_at IS NULL
+        ORDER BY entity_id, alias_norm COLLATE "C"`,
+    );
+    const expected = names.flatMap(([name, name_alt], n) => {
+      const byNorm = new Map<string, string>();
+      for (const alias of [name, name_alt]) {
+        if (alias !== null && !byNorm.has(normalizeArabic(alias)))
+          byNorm.set(normalizeArabic(alias), alias);
+      }
+      return [...byNorm]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([alias_norm, alias]) => ({
+          entity_id: testId(10 + n),
+          alias,
+          alias_norm,
+          script: detectScript(alias),
+        }));
+    });
+    expect(rows).toEqual(expected);
   } finally {
     await owner.end();
   }

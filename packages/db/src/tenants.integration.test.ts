@@ -117,6 +117,7 @@ test('sign-up cannot create a synthetic tenant', async () => {
 // Last: it replaces the sample data by a real tenant with the same id.
 test('the sample data never goes into a tenant that is not synthetic', async () => {
   await owner.query('DELETE FROM user_settings WHERE tenant_id = $1', [SEED_TENANT]);
+  await owner.query('DELETE FROM entity_aliases WHERE tenant_id = $1', [SEED_TENANT]);
   await owner.query('DELETE FROM workspaces WHERE tenant_id = $1', [SEED_TENANT]);
   await owner.query('DELETE FROM users WHERE tenant_id = $1', [SEED_TENANT]);
   await owner.query('DELETE FROM tenants WHERE id = $1', [SEED_TENANT]);

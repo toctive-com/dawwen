@@ -30,7 +30,7 @@ import {
   type World,
 } from './testing/fuzz.js';
 
-const { action_groups, sync_commands, workspaces } = schema;
+const { action_groups, entity_aliases, sync_commands, workspaces } = schema;
 
 /** What a malformed or hostile argument may be refused with. Anything else is a finding. */
 const REFUSALS = [
@@ -234,6 +234,15 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
     attacker = shared;
     // A create may take any id that no workspace has, also one of another table of the victim: the attacks of the
     // commands after it must not find such a workspace of the attacker.
+    await stack.owner
+      .delete(entity_aliases)
+      .where(
+        and(
+          eq(entity_aliases.tenant_id, B.tenant),
+          ne(entity_aliases.entity_id, ATTACKER_WORKSPACE),
+          eq(entity_aliases.entity_type, 'workspace'),
+        ),
+      );
     await stack.owner
       .delete(workspaces)
       .where(and(eq(workspaces.tenant_id, B.tenant), ne(workspaces.id, ATTACKER_WORKSPACE)));
