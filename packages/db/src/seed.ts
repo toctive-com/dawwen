@@ -3,6 +3,9 @@ import { deterministicId } from '@dawwen/core';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { randomBytes } from 'node:crypto';
+import { createIdGenerator } from '@dawwen/core';
+import { NEW_ROW, writeAliases } from './commands/aliases.js';
 import { withNameNorm } from './commands/repo.js';
 import { tenants, user_settings, users, workspaces } from './schema/index.js';
 
@@ -103,6 +106,13 @@ export async function seed(connectionString: string): Promise<void> {
         },
       ] as const;
       await tx.insert(workspaces).values(sample.map(withNameNorm)).onConflictDoNothing();
+      const options = {
+        tenantId: TENANT,
+        now: new Date(),
+        newId: createIdGenerator({ now: Date.now, randomBytes }),
+      };
+      for (const workspace of sample)
+        await writeAliases(tx, 'workspaces', workspace, NEW_ROW, options);
     });
   } finally {
     await client.end();

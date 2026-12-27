@@ -1114,7 +1114,7 @@ abstain correctness).
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
 | T2.6-01 | Mention normalizer (titles, vocatives, ال, Franco/Latin folding) in `core/text` | S | T2.2-01, T2.2-02 | M1 |
-| T2.6-02 | Alias variant generator (transliteration table + nickname lexicon) and hooks on person/workspace/project create/rename; alias `provenance` + `confirmed_at` recording, exclusion of unconfirmed external aliases from keyterms/context/routing, confirm action in the vocabulary editor | M | T2.6-01, T4.4-03 | M1 |
+| T2.6-02 | Alias variant generator (transliteration table + nickname lexicon) and hooks on person/workspace/project create/rename (the derivation of T4.1-03, `ALIASED_TABLES`); alias `provenance` + `confirmed_at` recording, exclusion of unconfirmed external aliases from keyterms/context/routing, confirm action in the vocabulary editor; the `weight ≥ 0.2` row filter of the `entity_aliases` sync stream (02 §2.13), needed once variants have lower weights | M | T2.6-01, T4.4-03 | M1 |
 | T2.6-03 | Scorer `core/routing/score.ts` (alias, vocab, person-workspace, hint, model proposal, theme-day prior) with table tests | M | T2.6-01 | M1 |
 | T2.6-04 | `route` stage: exact → trigram → (embeddings) → `route.workspace` tie-break; structured explanation; `resolved` writes | M | T2.6-03, T2.3-04 | M1 |
 | T2.6-05 | People resolution incl. same-name disambiguation and new-person proposals | M | T2.6-04 | M1 |

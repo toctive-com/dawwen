@@ -11,6 +11,7 @@ import type { z } from 'zod';
 import { DatabaseError, type Transaction } from '../database.js';
 import { action_groups, action_log } from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
+import { deriveAliases } from './aliases.js';
 import { createRepo } from './repo.js';
 
 /** Where a change comes from. The caller on the server knows it; never take it from a request (§3.4 rule 13). */
@@ -58,6 +59,12 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   const repo = createRepo(tx, session.tenantId, origin.actor);
   const changes = await executeCommand(command, args, { repo, session, now });
   if (changes.length === 0) return undefined;
+  // Derived rows that no device writes: they are no change of the command, and its undo derives them again.
+  await deriveAliases(tx, changes, (table, id) => repo.get(table, id), {
+    tenantId: session.tenantId,
+    now,
+    newId,
+  });
 
   const group = newId();
   const owner = { tenant_id: session.tenantId, user_id: session.userId };

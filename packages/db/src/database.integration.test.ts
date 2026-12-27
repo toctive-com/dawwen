@@ -28,6 +28,7 @@ import {
   auth_sessions,
   auth_verifications,
   devices,
+  entity_aliases,
   idempotency_keys,
   people,
   person_workspaces,
@@ -144,6 +145,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     person_id: id,
     workspace_id: id,
     created_by: { kind: 'system' },
+  });
+  await db.insert(entity_aliases).values({
+    id,
+    tenant_id,
+    workspace_id: id,
+    entity_type: 'workspace',
+    entity_id: id,
+    alias: 'مطعم',
+    alias_norm: 'مطعم',
+    script: 'arab',
+    source: 'user',
   });
   const actor = { kind: 'system' } as const;
   await db

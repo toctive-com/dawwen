@@ -27,6 +27,7 @@ export {
   type SettingsGroup,
 } from './settings/groups.js';
 export * from './media/spool.js';
+export * from './aliases.js';
 export * from './people.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
@@ -38,3 +39,4 @@ export {
   NORMALIZED_COLUMNS,
 } from './sync/rows.js';
 export { normalizeArabic } from './text/normalize.js';
+export { type AliasScript, detectScript } from './text/script.js';
