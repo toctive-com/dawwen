@@ -2,7 +2,7 @@
 # All server images, one target for each: api, worker, sandbox, web (docs/images.md).
 # They run as a user without rights, and with a read-only file system.
 
-FROM node:26-trixie-slim@sha256:93330489917cc57bb5e8a42bed374e39b892d93bb7b8389b61e2a139f434016c AS build
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 ENV CI=1 EXPO_NO_TELEMETRY=1 TURBO_TELEMETRY_DISABLED=1
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
