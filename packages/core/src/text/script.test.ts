@@ -18,6 +18,14 @@ test.each([
   ['ma2fool', 'franco'],
   ['Zayed مطبخ El Sheikh', 'latn'],
   ['2026', 'latn'],
+  ['B2B Sales', 'latn'],
+  ['H2O', 'latn'],
+  ['4x4 Garage', 'latn'],
+  ['3D Print', 'latn'],
+  ['mp3 shop', 'latn'],
+  ['W3 Agency', 'latn'],
+  ['Mo2 Store', 'franco'],
+  ['ﻣﻄﻌﻢ', 'arab'],
 ])('%j is %s', (text, script) => {
   expect(detectScript(text)).toBe(script);
 });

@@ -13,22 +13,31 @@ const LATIN = /\p{Script=Latin}/gu;
 const FRANCO_DIGITS = [
   ...new Set(Object.keys(EGYPTIAN_LEXICON.francoDigits).map((key) => key[0])),
 ].join('');
-/** A Franco digit inside a word: "mat3am", "7assan", "3ala", "ma2fool". A number apart, as in "Studio 54", is no letter. */
-const FRANCO = new RegExp(
-  `\\p{Script=Latin}'?[${FRANCO_DIGITS}]|[${FRANCO_DIGITS}]'?\\p{Script=Latin}`,
-  'u',
-);
+const FRANCO_DIGIT = new RegExp(`[${FRANCO_DIGITS}]`, 'u');
+/** Latin letters, digits and the apostrophe of "3'" (غ). */
+const WORDS = /[\p{Script=Latin}0-9']+/gu;
+
+/**
+ * A word where a digit stands for a letter: "mat3am", "7assan", "3ala", "ma2fool", "3'ada". Not a number apart ("Studio
+ * 54"), and not the usual shapes of Latin names with digits: one letter ("4x4", "3D", "W3"), only capitals ("B2B",
+ * "H2O") or no vowel ("mp3"). A Franco word without vowels ("sh3'l") reads as Latin: rare in names.
+ */
+const isFrancoWord = (word: string) =>
+  FRANCO_DIGIT.test(word) &&
+  count(word, LATIN) >= 2 &&
+  /\p{Ll}/u.test(word) &&
+  /[aeiouy]/iu.test(word);
 
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
 /**
  * `arab` when Arabic letters are at least as many as Latin ones, else `franco` when a digit stands for a letter in a
- * word, else `latn`. Franco without such a digit ("Kahwet Sayed") reads as `latn`: only its spelling would tell, and the
+ * word (`isFrancoWord`), else `latn`. Franco without such a digit ("Kahwet Sayed") reads as `latn`: only its spelling would tell, and the
  * variant generator of F2.6 (T2.6-02) adds the Arabic forms either way.
  */
 export function detectScript(text: string): AliasScript {
   const arabic = count(text, ARABIC);
   const latin = count(text, LATIN);
   if (arabic > 0 && arabic >= latin) return 'arab';
-  return FRANCO.test(text) ? 'franco' : 'latn';
+  return (text.match(WORDS) ?? []).some(isFrancoWord) ? 'franco' : 'latn';
 }

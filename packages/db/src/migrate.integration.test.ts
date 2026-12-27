@@ -194,6 +194,8 @@ test('0021 gives the workspaces from before the aliases that the server would wr
     ['Studio 54', null],
     ['المطعّم', 'المطعم'],
     ['ورشة ١٢ـ', 'Café Zayed'],
+    ['B2B Sales', 'ﻣﻄﻌﻢ'],
+    ['Mo2 Store', "3'ada × 2"],
   ];
   try {
     await owner.query(`INSERT INTO tenants (id, name) VALUES ('${tenant}', 't')`);

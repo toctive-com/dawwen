@@ -40,7 +40,11 @@ SELECT DISTINCT ON ("tenant_id", "entity_id", "alias_norm")
   gen_random_uuid(), "tenant_id", "entity_id", 'workspace', "entity_id", "alias", "alias_norm",
   CASE
     WHEN "arabic" > 0 AND "arabic" >= "latin" THEN 'arab'
-    WHEN "alias" ~ '[A-Za-z\u00C0-\u024F]''?[2-9]|[2-9]''?[A-Za-z\u00C0-\u024F]' THEN 'franco'
+    WHEN EXISTS (
+      SELECT FROM regexp_split_to_table("alias", '[^A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F0-9'']+') AS w("word")
+      WHERE w."word" ~ '[2-9]' AND w."word" ~ '[a-z\u00DF-\u00F6\u00F8-\u00FF]' AND w."word" ~* '[aeiouy]'
+        AND length(regexp_replace(w."word", '[^A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F]', '', 'g')) >= 2
+    ) THEN 'franco'
     ELSE 'latn'
   END::"alias_script",
   'user'
@@ -50,8 +54,8 @@ FROM (
       regexp_replace(lower(normalize(n."alias", NFKC)), '[\u064B-\u065F\u0670\u0640]', '', 'g'),
       'أإآٱىئةؤ٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹ء', 'ااااييهو01234567890123456789'
     ), '\s+', ' ', 'g')) AS "alias_norm",
-    length(regexp_replace(n."alias", '[^\u0620-\u063F\u0641-\u064A\u066E-\u066F\u0671-\u06D3\u06D5\u06FA-\u06FF\u0750-\u077F\u0660-\u0669\u06F0-\u06F9]', '', 'g')) AS "arabic",
-    length(regexp_replace(n."alias", '[^A-Za-z\u00C0-\u024F]', '', 'g')) AS "latin"
+    length(regexp_replace(n."alias", '[^\u0620-\u063F\u0641-\u064A\u066E-\u066F\u0671-\u06D3\u06D5\u06E5-\u06E6\u06EE-\u06EF\u06FA-\u06FC\u06FF\u0750-\u077F\u08A0-\u08C9\uFB50-\uFDFB\uFE70-\uFEFC\u0660-\u0669\u06F0-\u06F9]', '', 'g')) AS "arabic",
+    length(regexp_replace(n."alias", '[^A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F]', '', 'g')) AS "latin"
   FROM "workspaces" w CROSS JOIN LATERAL (VALUES (w."name", 1), (w."name_alt", 2)) AS n("alias", "ord")
   WHERE n."alias" IS NOT NULL
 ) AS "names"
