@@ -276,6 +276,13 @@ uploaded anywhere: the reports are an artifact of the run (`web-budgets`).
   when the router asks, so a fixed list of files, as size-limit takes, cannot say which belong to the first route.
   In a pull request the job also builds the base branch and measures it the same way; **more than 5 % growth fails**
   unless the pull request has the label `budget-waiver`. The table of scripts is in the job's summary.
+  What keeps it down (about 594 kB in December 2026, from 698 kB): Metro bundles whole modules and does not tree-shake,
+  so a library that re-exports everything from one index brings all of it. `apps/mobile/metro.config.ts` swaps two
+  such indexes in the web build only (`apps/mobile/metro/first-route.ts`, tested by `test/first-route.test.ts`): Zod's
+  ~50 languages for English alone (`src/zod-locales.ts`), and the index of libphonenumber-js for its parser with the
+  small metadata, which is all `normalizePhone` of `@dawwen/core` takes (`src/phone-numbers.ts`). PowerSync for the
+  browser (`@powersync/web` with SQLite) loads with `import()` when the sync starts after sign-in
+  (`src/sync/database.ts`). Code that only a later screen needs belongs behind such an `import()` too.
 - **LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1** on a mid-range phone on 4G: Lighthouse CI
   (`apps/mobile/lighthouserc.cjs`) loads `/` three times with Lighthouse's mobile profile (Moto G Power, slow 4G, CPU
   4× slower) and checks the median run. The throttling is applied in the browser: Lighthouse's default simulation
