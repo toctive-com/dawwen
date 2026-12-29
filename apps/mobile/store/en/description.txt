@@ -3,7 +3,7 @@ Dawwen is a notebook that listens. If you run more than one business and your id
 Speak the way you speak
 • Understands Egyptian Arabic, English business words mixed in, and Franco-Arabic.
 • Understands dates the way Egyptians say them: "tomorrow afternoon", "the day after tomorrow", "end of the week".
-• Every recording is saved on your phone first, even offline, so no thought is lost.
+• Every recording is saved on your phone first, even offline, so a weak connection does not cost you a thought.
 
 Everything in its place
 • Dawwen files each thought under the right business and project, with its priority, deadline, tags and people.
