@@ -6,7 +6,7 @@
 //
 // 48 hours of WAL are compressed into a minute: the bound is eight segments (compose.chaos.yml), not 8 GB, and the
 // scenario switches segments instead of waiting for them to fill.
-import { ALERT_THRESHOLDS, Archive, fill } from '../archive.ts';
+import { ALERT_THRESHOLDS, Archive, fill, MISSING_WAL } from '../archive.ts';
 import { BACKUP_BUCKET, garageOf } from '../objects.ts';
 import { prepareMarks, tryWriteMark, writeMark } from '../probes.ts';
 import type { Context, Scenario } from '../scenario.ts';
@@ -51,6 +51,10 @@ export const FAILURES: readonly Failure[] = [
   },
 ];
 
+/** What Postgres logs when a child dies badly and it restarts every backend. */
+export const SERVER_RESTART =
+  /server process \(PID \d+\) (exited with exit code|was terminated by signal)|terminating any other active server processes|reinitializing/;
+
 /** One segment ends this often: 48 hours of WAL in about half a minute. */
 const SWITCH_MS = 1500;
 
@@ -73,6 +77,7 @@ async function outage(
   const { stack, clock, check } = context;
   const name = failure.name;
   const archivedBefore = archive.archived();
+  const since = new Date(clock.now()).toISOString();
   await failure.break(stack, clock);
   let writes = 0;
   let refusedWrites = 0;
@@ -131,6 +136,12 @@ async function outage(
     mb(left.bytes),
   );
   await expectRecovered(context, `while ${name}`);
+  // What the suite found once: a failed push made Postgres take a stray child for a crashed backend and restart.
+  const restarts = stack
+    .logs('postgres', since)
+    .split('\n')
+    .filter((line) => SERVER_RESTART.test(line));
+  check(`${name}: Postgres never restarted`, restarts.length === 0, restarts[0]?.trim());
 
   failure.mend(stack);
   try {
@@ -180,7 +191,7 @@ async function outage(
   const gap = await archive.pointInTime(inGap, `gap ${name} ${run}`, { clock });
   check(
     `${name}: a point-in-time restore to a moment inside the gap is refused`,
-    'refused' in gap,
+    'refused' in gap && MISSING_WAL.test(gap.refused),
     'refused' in gap ? gap.refused : `restored with ${gap.count} marks`,
   );
 }

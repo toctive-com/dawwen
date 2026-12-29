@@ -8,6 +8,7 @@ import {
   assertEphemeral,
   BACKEND_NETWORK,
   CHAOS_PROJECT,
+  chaosCompose,
   type CommandResult,
   type Docker,
   literal,
@@ -33,7 +34,6 @@ describe('the chaos stack (06-quality §2.7: the ephemeral CI stack only)', () =
       assertEphemeral({ DOCKER_HOST: 'unix:///run/user/1000/docker.sock' }, ''),
     ).not.toThrow();
     expect(() => assertEphemeral({}, 'npipe:////./pipe/docker_engine')).not.toThrow();
-    expect(() => assertEphemeral({}, '')).not.toThrow();
   });
 
   test('refuses a Docker elsewhere, such as the server', () => {
@@ -44,6 +44,27 @@ describe('the chaos stack (06-quality §2.7: the ephemeral CI stack only)', () =
       assertEphemeral({ DOCKER_HOST: 'tcp://10.0.0.5:2376' }, 'unix:///var/run/docker.sock'),
     ).toThrow(/tcp:\/\/10\.0\.0\.5/);
     expect(() => assertEphemeral({}, 'ssh://server')).toThrow(/ssh:\/\/server/);
+  });
+
+  test('an empty DOCKER_HOST means the context, and an unknown Docker is refused', () => {
+    expect(() => assertEphemeral({ DOCKER_HOST: '' }, 'ssh://server')).toThrow(/ssh:\/\/server/);
+    expect(() => assertEphemeral({}, '')).toThrow(/cannot tell which Docker/);
+  });
+
+  test('every Compose call names the chaos project, whatever the environment says', () => {
+    const env: NodeJS.ProcessEnv = {
+      COMPOSE_PROJECT_NAME: 'dawwen-dev',
+      COMPOSE_PROFILES: 'browser',
+      COMPOSE_FILE: 'other.yml',
+      PATH: '/bin',
+    };
+    expect(chaosCompose(['down', '--volumes'], env)).toEqual([
+      '--project-name',
+      'dawwen-chaos',
+      'down',
+      '--volumes',
+    ]);
+    expect(env).toEqual({ PATH: '/bin' });
   });
 
   test('its project and network are those of compose.chaos.yml, which publishes no port', () => {

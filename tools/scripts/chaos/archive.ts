@@ -40,6 +40,10 @@ export const ALERT_THRESHOLDS = [0.25, 0.5] as const;
 
 export type PointInTime = { count: number } | { refused: string };
 
+/** Why Postgres or pgBackRest refuse a target the WAL does not reach; any other failure is not that refusal. */
+export const MISSING_WAL =
+  /recovery ended before configured recovery target was reached|could not (find|get|open) .*(WAL|write-ahead log)|unable to find .*(WAL|backup set)/i;
+
 export class Archive {
   readonly max: number;
   /** How long a push waits for B2 before it fails (`archive-timeout`). */

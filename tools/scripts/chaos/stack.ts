@@ -21,8 +21,24 @@ export interface CommandResult {
 /** Runs `docker compose <args>` (kind `compose`) or `docker <args>` (kind `docker`) and returns what it printed. */
 export type Docker = (kind: 'compose' | 'docker', args: readonly string[]) => CommandResult;
 
+/**
+ * Variables that would point Compose at another project or start services that publish ports. The project is named on
+ * every call instead, so a `COMPOSE_PROJECT_NAME` of a development stack can never send a kill or a `down --volumes`
+ * there.
+ */
+const COMPOSE_OVERRIDES = ['COMPOSE_PROJECT_NAME', 'COMPOSE_PROFILES', 'COMPOSE_FILE'] as const;
+
+/** The arguments of `docker compose` for the chaos stack, and nothing of the environment that could redirect them. */
+export function chaosCompose(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  for (const name of COMPOSE_OVERRIDES) delete env[name];
+  return ['--project-name', CHAOS_PROJECT, ...args];
+}
+
 export const localDocker: Docker = (kind, args) => {
-  if (kind === 'compose') return captureLocalCompose(CHAOS_OVERLAYS, args);
+  if (kind === 'compose') return captureLocalCompose(CHAOS_OVERLAYS, chaosCompose(args));
   const { status, stdout, stderr, error } = spawnSync('docker', args, { encoding: 'utf8' });
   if (error) throw error;
   return { status: status ?? 1, stdout, stderr };
@@ -33,8 +49,14 @@ export const localDocker: Docker = (kind, args) => {
  * The chaos scripts stop and kill services; on the server that would be production (06-quality §2.7).
  */
 export function assertEphemeral(env: NodeJS.ProcessEnv, contextEndpoint: string): void {
-  const host = env.DOCKER_HOST ?? contextEndpoint;
-  if (host !== '' && !host.startsWith('unix://') && !host.startsWith('npipe://')) {
+  // Docker takes an empty DOCKER_HOST for none and uses the context.
+  const host = env.DOCKER_HOST || contextEndpoint;
+  if (host === '') {
+    throw new Error(
+      'The chaos scripts cannot tell which Docker they would use (docker context inspect failed).',
+    );
+  }
+  if (!host.startsWith('unix://') && !host.startsWith('npipe://')) {
     throw new Error(
       `The chaos scripts run only on the Docker of this computer, not on ${host} (06-quality §2.7).`,
     );
