@@ -117,6 +117,15 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | Task | Prompt | Schema | Context | Fixtures |
 | --- | --- | --- | --- | --- |
 | `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
+| `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 29 cases, synthetic |
+
+`text.cleanup` answers with strings only: the cleaned text, `franco_spans[{franco, arabic}]` and
+`replacements[{raw, clean, kind}]` with `kind` one of `self_correction`, `glossary`, `spelling`, `filler` and `franco`
+(punctuation needs no entry). It never gives an offset; code finds each string in the raw and clean texts. The workspace
+glossary goes in the system prompt as `<term>|<kind>|variants: …` lines (at most 100), and the text in a `<transcript
+source="voice|typed">` block, or `<external_content>` when someone else wrote it. Typed text keeps its fillers and
+self-corrections. Some fixture cases are bad answers on purpose (a dropped «مش», a lost time word); their `guard` field
+says the meaning guard must reject them.
 
 ## The catalog
 
