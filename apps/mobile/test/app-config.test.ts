@@ -112,5 +112,10 @@ describe('app.config', () => {
     await config.mods?.android?.manifest?.({ modResults, modRequest: {} } as never);
     expect(activity.$['android:configChanges']).toBe('orientation|density|fontScale');
     expect(configOf('production').plugins).toContain('./plugins/keep-open.ts');
+    // Signable with a free Apple account until the pushes of T4.3-22 (SPIKE-10 rule 10).
+    expect(configOf('production').plugins).toContainEqual([
+      'expo-notifications',
+      { enableRemoteNotifications: false },
+    ]);
   });
 });
