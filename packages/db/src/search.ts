@@ -4,8 +4,7 @@
 // the `local_search` table of a device cannot drift.
 import { searchKeys, type WordKeys } from '@dawwen/core';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Transaction } from './database.js';
+import { afterCommit, type CommitHook, type Transaction } from './database.js';
 import { item_people, item_tags, items } from './schema/items.js';
 import { search_dirty } from './schema/search.js';
 
@@ -117,8 +116,31 @@ export const itemSearchVector = ({
   people: names,
 }: ItemText): string => searchVector([title, ...tagNames, ...names, body]);
 
-/** The items marked in the current `withTenant`, to rewrite once it commits. */
-export const markedItems = new AsyncLocalStorage<Set<string>>();
+/** Items a crash left marked that a rewrite after a commit also takes on. */
+const SWEEP = 100;
+
+/**
+ * After a commit that marked items: rewrites their index, and that of up to `SWEEP` items a crash left marked, each in a
+ * transaction of its own. A failure leaves the mark for the next rewrite in the tenant.
+ */
+const rewriteMarked: CommitHook<Set<string>> = {
+  create: () => new Set(),
+  run: async (marked, inTenant, onError) => {
+    const ids = new Set(marked);
+    try {
+      for (const id of await inTenant((tx) => markedInTenant(tx, SWEEP))) ids.add(id);
+    } catch (error) {
+      onError(error instanceof Error ? error : new Error(String(error)));
+    }
+    for (const id of ids) {
+      try {
+        await inTenant((tx) => refreshItemSearch(tx, [id]));
+      } catch (error) {
+        onError(error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+  },
+};
 
 /**
  * Marks items whose index a write changes (`search_dirty`). It runs in the transaction of the write and locks no item:
@@ -134,12 +156,13 @@ export async function markSearchDirty(
   const unique = [...new Set(ids)];
   if (unique.length === 0) return;
   await tx.insert(search_dirty).values(unique.map((item_id) => ({ tenant_id: tenantId, item_id })));
-  const marked = markedItems.getStore();
+  // Outside `withTenant`, as in the seed, the mark waits for the next rewrite in the tenant.
+  const marked = afterCommit(rewriteMarked);
   for (const id of unique) marked?.add(id);
 }
 
 /** The items of the tenant with a mark, such as one a crash left between a commit and its rewrite. */
-export async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
+async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
   const rows = await tx
     .selectDistinct({ id: search_dirty.item_id })
     .from(search_dirty)

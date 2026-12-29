@@ -2,16 +2,13 @@
 // The only way for application code to query: every transaction belongs to one tenant (02-architecture §9.2).
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
-import { markedInTenant, markedItems, refreshItemSearch } from './search.js';
 
 export interface DatabaseOptions {
   /** Connections of the pool; the budget is in 02-architecture §8.1.1. */
   max: number;
-  /**
-   * Called when an idle connection fails, which the pool replaces by itself, and when the search index of an item could
-   * not be rewritten after a commit, which the next rewrite in the tenant retries.
-   */
+  /** Called when an idle connection fails, which the pool replaces by itself, and when work after a commit fails. */
   onError: (error: Error) => void;
 }
 
@@ -57,6 +54,32 @@ export function assertUuid(name: string, value: string): void {
   if (!UUID.test(value)) throw new TypeError(`${name} is not a UUID`);
 }
 
+/** Runs a transaction in the tenant of the `withTenant` that committed. */
+export type InTenant = <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>;
+
+/**
+ * Work that follows a commit, such as the rewrite of the search index (02-architecture §2.1 *Text search*): `create`
+ * makes its state on the first `afterCommit` of a `withTenant`, and `run` takes it once that transaction has
+ * committed, outside its locks. A transaction that fails runs nothing.
+ */
+export interface CommitHook<S> {
+  create: () => S;
+  run: (state: S, inTenant: InTenant, onError: (error: Error) => void) => Promise<void>;
+}
+
+const commitHooks = new AsyncLocalStorage<Map<CommitHook<unknown>, unknown>>();
+
+/** The state of `hook` in the current `withTenant`, which `hook` then runs after the commit; outside one, `undefined`. */
+export function afterCommit<S>(hook: CommitHook<S>): S | undefined {
+  const hooks = commitHooks.getStore();
+  if (hooks === undefined) return undefined;
+  if (!hooks.has(hook as CommitHook<unknown>))
+    hooks.set(hook as CommitHook<unknown>, hook.create());
+  return hooks.get(hook as CommitHook<unknown>) as S;
+}
+
+const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
+
 /** For the API and the worker. Connect as `dawwen_app`, or as `dawwen_ops` for retention jobs. */
 export function createDatabase(connectionString: string, options: DatabaseOptions): Database {
   const { withTenant, close } = connect(connectionString, options);
@@ -70,9 +93,6 @@ export function createAuthDatabase(
 ): AuthDatabase {
   return connect(connectionString, options);
 }
-
-/** Items a crash left marked that a rewrite after a commit also takes on. */
-const SWEEP = 100;
 
 function connect(connectionString: string, { max, onError }: DatabaseOptions): AuthDatabase {
   const pool = new pg.Pool({ connectionString, max });
@@ -99,34 +119,11 @@ function connect(connectionString: string, { max, onError }: DatabaseOptions): A
     }
   };
 
-  /**
-   * Rewrites the search index of the items that the committed transaction marked, and of up to `SWEEP` items a crash
-   * left marked, each in a transaction of its own (02-architecture §2.1 *Text search*). A failure leaves the mark.
-   */
-  const rewriteMarked = async (
-    scoped: <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>,
-    marked: ReadonlySet<string>,
-  ) => {
-    const ids = new Set(marked);
-    try {
-      for (const id of await scoped((tx) => markedInTenant(tx, SWEEP))) ids.add(id);
-    } catch (error) {
-      onError(error instanceof Error ? error : new Error(String(error)));
-    }
-    for (const id of ids) {
-      try {
-        await scoped((tx) => refreshItemSearch(tx, [id]));
-      } catch (error) {
-        onError(error instanceof Error ? error : new Error(String(error)));
-      }
-    }
-  };
-
   return {
     withTenant: async ({ tenantId, userId }, work) => {
       assertUuid('tenantId', tenantId);
       if (userId !== undefined) assertUuid('userId', userId);
-      const scoped = <T>(scopedWork: (tx: Transaction) => Promise<T>) =>
+      const inTenant: InTenant = (scopedWork) =>
         run(async (tx) => {
           // Local to the transaction, so the next user of the connection starts without a scope.
           await tx.execute(
@@ -134,9 +131,15 @@ function connect(connectionString: string, { max, onError }: DatabaseOptions): A
           );
           return scopedWork(tx);
         });
-      const marked = new Set<string>();
-      const result = await markedItems.run(marked, () => scoped(work));
-      if (marked.size > 0) await rewriteMarked(scoped, marked);
+      const hooks = new Map<CommitHook<unknown>, unknown>();
+      const result = await commitHooks.run(hooks, () => inTenant(work));
+      for (const [hook, state] of hooks) {
+        try {
+          await hook.run(state, inTenant, onError);
+        } catch (error) {
+          onError(asError(error));
+        }
+      }
       return result;
     },
     withLookup: (key, work) =>
