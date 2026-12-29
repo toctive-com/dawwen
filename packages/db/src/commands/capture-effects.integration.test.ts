@@ -72,7 +72,7 @@ beforeAll(async () => {
   });
   db = createDatabase(appUrl, { max: 4, onError: () => undefined });
   // As the API does: `dawwen_app`, its own small pool, the jobs through the command's transaction.
-  sender = await createJobSender({ connectionString: appUrl, onError: () => undefined });
+  sender = createJobSender({ connectionString: appUrl, onError: () => undefined });
 }, 120_000);
 afterAll(async () => {
   await sender.stop();

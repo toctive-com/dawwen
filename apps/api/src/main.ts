@@ -27,7 +27,7 @@ const database = createDatabase(env.DATABASE_URL, {
       : log.warn('Idle database connection failed', { error }),
 });
 // The pg-boss pool of the API in the budget of 02 §8.1.1: the jobs themselves go through the command's transaction.
-const jobs = await createJobSender({
+const jobs = createJobSender({
   connectionString: env.DATABASE_URL,
   onError: (error) => log.warn('Job queue error', { error }),
 });

@@ -95,7 +95,7 @@ export async function startAuthStack(
       auth: { ...base, ...extra },
       // Its own pool for each app: an app closes its pools.
       database: createDatabase(appUrl, { max: 2, onError: () => undefined }),
-      jobs: await createJobSender({ connectionString: appUrl, onError: () => undefined }),
+      jobs: createJobSender({ connectionString: appUrl, onError: () => undefined }),
       oldestBuilds,
       commands,
       ai,

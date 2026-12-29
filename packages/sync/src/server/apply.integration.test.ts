@@ -135,7 +135,7 @@ beforeAll(async () => {
     });
   }
   db = createDatabase(appUrl, { max: 4, onError: () => undefined });
-  jobs = await createJobSender({ connectionString: appUrl, onError: () => undefined });
+  jobs = createJobSender({ connectionString: appUrl, onError: () => undefined });
 }, 120_000);
 
 afterAll(async () => {

@@ -145,7 +145,7 @@ export async function startDeviceStack({
         hashKey: crypto.getRandomValues(new Uint8Array(32)),
       },
       database: createDatabase(stack.appUrl, { max: 4, onError: () => undefined }),
-      jobs: await createJobSender({ connectionString: stack.appUrl, onError: () => undefined }),
+      jobs: createJobSender({ connectionString: stack.appUrl, onError: () => undefined }),
       oldestBuilds,
       commands,
     });

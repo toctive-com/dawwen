@@ -47,12 +47,15 @@ export interface SenderOptions {
 /**
  * A pg-boss that only sends: no polling, no maintenance, no schema changes (the `migrate` service owns the schema,
  * §9.2). It makes the queues of `SENT_QUEUES` when they are missing, as the worker would.
+ *
+ * It connects on the first job, not here: the API starts and answers `/healthz` without a database (the image check
+ * of `pnpm images` runs it so), as its other pools do. A start that fails is tried again by the next job.
  */
-export async function createJobSender({
+export function createJobSender({
   connectionString,
   onError,
   max = 2,
-}: SenderOptions): Promise<JobQueue & { stop: () => Promise<void> }> {
+}: SenderOptions): JobQueue & { stop: () => Promise<void> } {
   const boss = new PgBoss({
     connectionString,
     max,
@@ -62,13 +65,30 @@ export async function createJobSender({
     schedule: false,
   });
   boss.on('error', onError);
-  await boss.start();
-  // Changes nothing when the queue exists.
-  for (const [name, options] of Object.entries(SENT_QUEUES)) await boss.createQueue(name, options);
+  let started: Promise<void> | undefined;
+  const start = async () => {
+    await boss.start();
+    // Changes nothing when the queue exists.
+    for (const [name, options] of Object.entries(SENT_QUEUES))
+      await boss.createQueue(name, options);
+  };
+  const ready = () => {
+    started ??= start().catch((error: unknown) => {
+      started = undefined;
+      throw error;
+    });
+    return started;
+  };
   return {
     send: async (tx, { name, data, singletonKey }) => {
+      await ready();
       await boss.send(name, data, { singletonKey, db: fromDrizzle(tx, sql) });
     },
-    stop: () => boss.stop({ graceful: false }),
+    // Never started: no pool to close.
+    stop: async () => {
+      if (!started) return;
+      await started.catch(() => undefined);
+      await boss.stop({ graceful: false });
+    },
   };
 }
