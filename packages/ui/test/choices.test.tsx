@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   Menu,
   type MenuItem,
+  Popover,
   PriorityIcon,
   ProgressRing,
   SegmentedControl,
@@ -194,6 +195,50 @@ test('a menu closes when the window changes its size', async () => {
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(600);
   fireEvent(window, new Event('resize'));
   expect(screen.queryByRole('menu')).toBeNull();
+});
+
+test.each(['rtl', 'ltr'] as const)(
+  'a popover sits below its button on the side with the space, and closes from next to it (%s)',
+  (direction) => {
+    const onClose = vi.fn();
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768);
+    fireEvent(window, new Event('resize'));
+    show(
+      <Popover
+        isOpen
+        onClose={onClose}
+        anchor={{ x: 966, y: 10, width: 48, height: 48 }}
+        label="الشركات"
+        testID="popover"
+      >
+        <Text>المطعم</Text>
+      </Popover>,
+      direction,
+    );
+    const panel = screen.getByTestId('popover');
+    expect(panel.getAttribute('aria-label')).toBe('الشركات');
+    expect(panel.textContent).toBe('المطعم');
+    const { right, left, top } = getComputedStyle(panel);
+    expect({ right, left: left || 'auto', top }).toEqual({
+      right: '10px',
+      left: 'auto',
+      top: '62px',
+    });
+    const backdrop = screen.getByTestId('backdrop');
+    fireEvent.mouseDown(backdrop, { button: 0, buttons: 1 });
+    fireEvent.mouseUp(backdrop, { button: 0 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('a popover shows nothing until its button is measured', () => {
+  show(
+    <Popover isOpen onClose={vi.fn()} anchor={undefined} label="الشركات">
+      <Text>المطعم</Text>
+    </Popover>,
+  );
+  expect(screen.queryByText('المطعم')).toBeNull();
 });
 
 test('every priority and status says what it is and has a shape of its own', () => {

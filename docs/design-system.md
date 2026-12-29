@@ -121,6 +121,7 @@ development build shows them on a phone.
 | `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |
 | `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
 | `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
+| `Popover` | A small panel at the button that opened it, on web and desktop, such as the workspace switcher; a phone opens a `Sheet` instead. Give it the `anchor` from `measureInWindow()`. It opens towards the side with more space and closes like a `Menu`, which is built on it |
 | `WorkspacePill` | Which business something belongs to. It always has the icon and the name |
 | `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
 | `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
