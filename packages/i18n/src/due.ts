@@ -16,14 +16,11 @@ export interface DueFormatOptions extends FormatOptions {
 export interface FormattedDue {
   /** The label: «النهارده 3 العصر», «متأخرة يومين». */
   text: string;
-  /** «15 رجب», or null when off, without a day or without the calendar on this device. */
+  /** «15 رجب», or null when off, for a fuzzy deadline or without the calendar on this device. */
   hijri: string | null;
   /** `overdue` is shown as late; `near` is a fuzzy deadline whose day has passed. */
   tone: 'overdue' | 'near' | 'normal';
 }
-
-/** How many days late is still said as a count; further back, the date. */
-const COUNTED_DAYS = 7;
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -71,13 +68,16 @@ export function createDueFormat(options: DueFormatOptions): (due: DueDescription
       case 'month_end':
         return t('due.month_end', { which: due.next ? 'next' : 'other' });
       case 'overdue':
-        if (due.days === 0 && due.time) {
+        // `describeDue` decides between the time, the count and the date, so the limit lives in one place.
+        if (due.say === 'date') {
+          return t('due.overdue_since', {
+            when: format.date(due.date as Day, { weekday: false, year: due.year }),
+          });
+        }
+        if (due.say === 'time' && due.time) {
           return t('due.overdue_since', { when: clock(due.time, due.part) });
         }
-        if (due.days <= COUNTED_DAYS) return t('due.overdue_days', { count: due.days });
-        return t('due.overdue_since', {
-          when: format.date(due.date as Day, { weekday: false, year: due.year }),
-        });
+        return t('due.overdue_days', { count: due.days });
       case 'upcoming': {
         const label = day(due);
         if (!due.time) return label;
@@ -88,7 +88,8 @@ export function createDueFormat(options: DueFormatOptions): (due: DueDescription
 
   return (due) => ({
     text: text(due),
-    hijri: hijri ? (format.hijriDayMonth(due.date as Day) ?? null) : null,
+    // A fuzzy deadline has no day to show: its stored day is only when it starts to be near.
+    hijri: hijri && due.kind !== 'fuzzy' ? (format.hijriDayMonth(due.date as Day) ?? null) : null,
     tone: due.kind === 'overdue' ? 'overdue' : due.kind === 'fuzzy' && due.near ? 'near' : 'normal',
   });
 }

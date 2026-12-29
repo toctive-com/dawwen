@@ -3,7 +3,7 @@
 // `due_precision`, and what its due label says. This file decides the label; `@dawwen/i18n` `formatDue` writes it in
 // Arabic or English with the reader's digits (D-062) and the Hijri date, since `core` holds no catalog.
 // The stored day is never re-derived here: «آخر الأسبوع» or «قبل الخميس» are whatever day F2.4 stored (03-ai §5.4).
-import type { ResolveContext } from './context.js';
+import type { PrayerTimes, ResolveContext } from './context.js';
 import type { Precision } from './resolution.js';
 import { type UserDayContext, userDayAt, weekStartOf } from './relative.js';
 import {
@@ -61,10 +61,13 @@ export type DueDescription =
   | { kind: 'fuzzy'; near: boolean; date: string }
   /**
    * After the deadline. `days` counts user-days since the due day: 0 is a time that passed today (or a day that
-   * ended at midnight, before the user-day rolled over), and above `RELATIVE_DAYS` the label gives the date instead.
+   * ended at midnight, before the user-day rolled over). `say` is what the label gives: `time` for an exact deadline
+   * that passed today («متأخرة من 3 العصر»), `count` up to `RELATIVE_DAYS` («متأخرة يومين»), else `date`
+   * («متأخرة من 6 يناير»).
    */
   | {
       kind: 'overdue';
+      say: 'time' | 'count' | 'date';
       days: number;
       date: string;
       time: WallClock | null;
@@ -101,13 +104,19 @@ const asDay = (value: string): LocalDate => {
 const startOf = (date: LocalDate, zone: string): Date =>
   fromLocal({ ...date, hour: 0, minute: 0 }, zone).instant;
 
-/** The hour's part of the day, by the clock: «2 بالليل» is 02:00, «12 الضهر» noon, «5 المغرب» 17:00 is «5 العصر». */
-export function dayPartOf(hour: number): DayPart {
-  if (hour >= 5 && hour < 12) return 'morning';
-  if (hour >= 12 && hour < 15) return 'noon';
-  if (hour >= 15 && hour < 18) return 'afternoon';
-  if (hour >= 18 && hour < 20) return 'evening';
-  return 'night';
+/**
+ * The part of the day of `instant`, by that day's prayer times as F2.4 R02 names them: Fajr to Dhuhr «الصبح», Dhuhr to
+ * Asr «الضهر», Asr to Maghrib «العصر», Maghrib to Isha «المغرب», and from Isha to the next Fajr «بالليل». So a deadline
+ * set to «العصر» reads «2:54 العصر» on a winter day, and 02:00 reads «2 بالليل».
+ */
+export function dayPartOf(instant: Date, prayers: PrayerTimes): DayPart {
+  const time = instant.getTime();
+  const reached = (prayer: Date) => time >= prayer.getTime();
+  if (reached(prayers.isha) || !reached(prayers.fajr)) return 'night';
+  if (reached(prayers.maghrib)) return 'evening';
+  if (reached(prayers.asr)) return 'afternoon';
+  if (reached(prayers.dhuhr)) return 'noon';
+  return 'morning';
 }
 
 /** The deadline as one span of the user's time, or null without one. */
@@ -121,6 +130,11 @@ interface Deadline {
   overdue_from: Date | null;
 }
 
+/**
+ * Which column decides: `exact` reads `due_at` only. The other precisions read `due_date` when it is set, so a row that
+ * has both shows and expires by its day; `due_at` alone is the D-114 case, «النهارده» said before Fajr and stored as the
+ * instant the running user-day ends.
+ */
 function deadlineOf(due: DueFields, ctx: UserDayContext): Deadline | null {
   const precision = due.due_precision;
   if (!precision) return null;
@@ -207,10 +221,13 @@ export function describeDue(due: DueFields, ctx: DueContext): DueDescription | n
   }
   const wall = deadline.at ? toLocal(deadline.at, ctx.zone) : null;
   const time = wall ? { hour: wall.hour, minute: wall.minute } : null;
-  const part = wall ? dayPartOf(wall.hour) : null;
+  const part = deadline.at
+    ? dayPartOf(deadline.at, ctx.prayer_times(localDateOf(deadline.at, ctx.zone)))
+    : null;
   if (deadline.overdue_from && ctx.now.getTime() >= deadline.overdue_from.getTime()) {
     const days = Math.max(0, daysBetween(deadline.day, today));
-    return { kind: 'overdue', days, date, time, part, year: deadline.day.year !== today.year };
+    const say = days > RELATIVE_DAYS ? 'date' : days === 0 && time ? 'time' : 'count';
+    return { kind: 'overdue', say, days, date, time, part, year: deadline.day.year !== today.year };
   }
   if (deadline.precision === 'week') {
     const next = weekEnd(deadline, today, ctx);

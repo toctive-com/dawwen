@@ -16,8 +16,10 @@ import {
   type DueFields,
   isOverdue,
   overdueFrom,
+  RELATIVE_DAYS,
 } from './due.js';
-import { fromLocal, type LocalDate } from './zone.js';
+import { prayerTimes, prayerTimesAt } from './prayer.js';
+import { fromLocal, type LocalDate, localDateOf } from './zone.js';
 
 const unused = (name: string) => () => {
   throw new Error(`${name} was not expected`);
@@ -25,14 +27,23 @@ const unused = (name: string) => () => {
 const hijri: HijriCalendar = { toHijri: unused('toHijri'), fromHijri: unused('fromHijri') };
 const calendar: CalendarProvider = { days: unused('calendar') };
 
-/** Fajr at 04:50 Cairo time every day, the other prayers unused. */
-const fajrAt0450 = (date: LocalDate): PrayerTimes => {
-  const fajr = fromLocal({ ...date, hour: 4, minute: 50 }, 'Africa/Cairo').instant;
-  return { fajr, sunrise: fajr, dhuhr: fajr, asr: fajr, maghrib: fajr, isha: fajr };
+/** The same prayer times every day, Cairo time: Fajr 04:50, Dhuhr 12:00, Asr 15:00, Maghrib 17:15, Isha 18:45. */
+const fixedPrayers = (date: LocalDate): PrayerTimes => {
+  const at = (hour: number, minute: number) =>
+    fromLocal({ ...date, hour, minute }, 'Africa/Cairo').instant;
+  const fajr = at(4, 50);
+  return {
+    fajr,
+    sunrise: at(6, 30),
+    dhuhr: at(12, 0),
+    asr: at(15, 0),
+    maghrib: at(17, 15),
+    isha: at(18, 45),
+  };
 };
 
 const context = (now: string, fields: Partial<ResolveContextInput> = {}) =>
-  resolveContext({ now: new Date(now), prayer_times: fajrAt0450, hijri, calendar, ...fields });
+  resolveContext({ now: new Date(now), prayer_times: fixedPrayers, hijri, calendar, ...fields });
 
 const exact = (due_at: string | Date): DueFields => ({
   due_precision: 'exact',
@@ -170,6 +181,7 @@ describe('the user-day rollover (D-037)', () => {
     const due = dated('day', '2027-01-13');
     expect(describeDue(due, context(THU_0100))).toEqual({
       kind: 'overdue',
+      say: 'count',
       days: 0,
       date: '2027-01-13',
       time: null,
@@ -250,17 +262,34 @@ describe('the label (Behavior 2)', () => {
   test('overdue counts user-days and keeps the time of an exact deadline', () => {
     expect(describeDue(exact('2027-01-13T09:00:00+02:00'), ctx)).toEqual({
       kind: 'overdue',
+      say: 'time',
       days: 0,
       date: '2027-01-13',
       time: { hour: 9, minute: 0 },
       part: 'morning',
       year: false,
     });
-    expect(describeDue(dated('day', '2026-12-20'), ctx)).toMatchObject({ days: 24, year: true });
-    expect(describeDue(dated('day', '2027-01-11'), ctx)).toMatchObject({ days: 2 });
+    expect(describeDue(dated('day', '2026-12-20'), ctx)).toMatchObject({
+      say: 'date',
+      days: 24,
+      year: true,
+    });
+    expect(describeDue(dated('day', '2027-01-11'), ctx)).toMatchObject({ say: 'count', days: 2 });
     expect(describeDue(dated('week', '2027-01-01'), ctx)).toMatchObject({
       kind: 'overdue',
+      say: 'date',
       days: 12,
+    });
+  });
+
+  test('overdue is a count up to 7 days and the date from 8 (one limit, `RELATIVE_DAYS`)', () => {
+    expect(RELATIVE_DAYS).toBe(7);
+    expect(describeDue(dated('day', '2027-01-06'), ctx)).toMatchObject({ say: 'count', days: 7 });
+    expect(describeDue(dated('day', '2027-01-05'), ctx)).toMatchObject({ say: 'date', days: 8 });
+    // An exact deadline from an earlier day is a count, not its time.
+    expect(describeDue(exact('2027-01-12T09:00:00+02:00'), ctx)).toMatchObject({
+      say: 'count',
+      days: 1,
     });
   });
 
@@ -327,21 +356,55 @@ describe('the label (Behavior 2)', () => {
     });
   });
 
+  // Cairo prayer times (Egyptian method): 2027-01-10 Fajr 05:20, Dhuhr 12:02, Asr 14:54, Maghrib 17:13, Isha 18:35;
+  // 2027-07-10 (summer time, +03) Fajr 04:17, Dhuhr 13:00, Asr 16:36, Maghrib 19:59, Isha 21:31.
   test.each([
-    [0, 'night'],
-    [4, 'night'],
-    [5, 'morning'],
-    [11, 'morning'],
-    [12, 'noon'],
-    [14, 'noon'],
-    [15, 'afternoon'],
-    [17, 'afternoon'],
-    [18, 'evening'],
-    [19, 'evening'],
-    [20, 'night'],
-    [23, 'night'],
-  ] as const)('the day part of %i:00 is %s', (hour, part) => {
-    expect(dayPartOf(hour)).toBe(part);
+    ['winter', '2027-01-10T05:19:00+02:00', 'night'],
+    ['winter', '2027-01-10T05:20:00+02:00', 'morning'],
+    ['winter', '2027-01-10T12:01:00+02:00', 'morning'],
+    ['winter', '2027-01-10T12:02:00+02:00', 'noon'],
+    ['winter', '2027-01-10T14:53:00+02:00', 'noon'],
+    ['winter', '2027-01-10T14:54:00+02:00', 'afternoon'],
+    ['winter', '2027-01-10T17:12:00+02:00', 'afternoon'],
+    ['winter', '2027-01-10T17:13:00+02:00', 'evening'],
+    ['winter', '2027-01-10T18:34:00+02:00', 'evening'],
+    ['winter', '2027-01-10T18:35:00+02:00', 'night'],
+    ['winter', '2027-01-10T23:59:00+02:00', 'night'],
+    ['summer', '2027-07-10T04:16:00+03:00', 'night'],
+    ['summer', '2027-07-10T04:17:00+03:00', 'morning'],
+    ['summer', '2027-07-10T12:30:00+03:00', 'morning'],
+    ['summer', '2027-07-10T13:00:00+03:00', 'noon'],
+    ['summer', '2027-07-10T16:00:00+03:00', 'noon'],
+    ['summer', '2027-07-10T16:36:00+03:00', 'afternoon'],
+    ['summer', '2027-07-10T19:00:00+03:00', 'afternoon'],
+    ['summer', '2027-07-10T19:59:00+03:00', 'evening'],
+    ['summer', '2027-07-10T21:31:00+03:00', 'night'],
+  ] as const)('R02 day parts (%s): %s is %s', (_season, instant, part) => {
+    const at = new Date(instant);
+    expect(dayPartOf(at, prayerTimes(localDateOf(at, 'Africa/Cairo')))).toBe(part);
+  });
+
+  test('an exact deadline at «العصر» or «المغرب» is labelled by that prayer, winter and summer', () => {
+    const cairo = { prayer_times: prayerTimesAt() };
+    const winter = context('2027-01-10T09:00:00+02:00', cairo);
+    expect(describeDue(exact('2027-01-10T14:54:00+02:00'), winter)).toMatchObject({
+      time: { hour: 14, minute: 54 },
+      part: 'afternoon',
+    });
+    expect(describeDue(exact('2027-01-10T17:13:00+02:00'), winter)).toMatchObject({
+      part: 'evening',
+    });
+    // «العشا» is past Maghrib's span: «بالليل».
+    expect(describeDue(exact('2027-01-10T18:35:00+02:00'), winter)).toMatchObject({
+      part: 'night',
+    });
+    const summer = context('2027-07-10T09:00:00+03:00', cairo);
+    expect(describeDue(exact('2027-07-10T16:00:00+03:00'), summer)).toMatchObject({
+      part: 'noon',
+    });
+    expect(describeDue(exact('2027-07-10T19:30:00+03:00'), summer)).toMatchObject({
+      part: 'afternoon',
+    });
   });
 });
 

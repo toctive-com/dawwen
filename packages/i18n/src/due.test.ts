@@ -27,6 +27,7 @@ const overdue = (
   fields: Partial<Extract<DueDescription, { kind: 'overdue' }>>,
 ): DueDescription => ({
   kind: 'overdue',
+  say: 'count',
   days: 0,
   date: '2027-01-14',
   time: null,
@@ -103,7 +104,7 @@ describe('the label in ar (Western digits), ar (Arabic-Indic digits) and en', ()
     ['overdue today, no time', overdue({}), 'متأخرة', 'متأخرة', 'Overdue'],
     [
       'overdue since a time today',
-      overdue({ time: { hour: 15, minute: 0 }, part: 'afternoon' }),
+      overdue({ say: 'time', time: { hour: 15, minute: 0 }, part: 'afternoon' }),
       'متأخرة من 3 العصر',
       'متأخرة من ٣ العصر',
       'Overdue since 3:00 PM',
@@ -113,7 +114,7 @@ describe('the label in ar (Western digits), ar (Arabic-Indic digits) and en', ()
     ['overdue a week', overdue({ days: 7 }), 'متأخرة 7 أيام', 'متأخرة ٧ أيام', '7 days overdue'],
     [
       'overdue more than a week: the date',
-      overdue({ days: 8, date: '2027-01-06' }),
+      overdue({ say: 'date', days: 8, date: '2027-01-06' }),
       'متأخرة من 6 يناير',
       'متأخرة من ٦ يناير',
       'Overdue since January 6',
@@ -124,6 +125,13 @@ describe('the label in ar (Western digits), ar (Arabic-Indic digits) and en', ()
       'متأخرة يوم',
       'متأخرة يوم',
       '1 day overdue',
+    ],
+    [
+      'overdue since a time, but none given: the count',
+      overdue({ say: 'time' }),
+      'متأخرة',
+      'متأخرة',
+      'Overdue',
     ],
     [
       'the end of the week',
@@ -187,6 +195,12 @@ describe('the Hijri date, secondary and only when enabled', () => {
 
   test('off by default', () => {
     expect(ar(due).hijri).toBeNull();
+  });
+
+  test('none for a fuzzy deadline, whose stored day is not a due day', () => {
+    expect(
+      make({ hijri: true })({ kind: 'fuzzy', near: false, date: '2027-01-14' }).hijri,
+    ).toBeNull();
   });
 
   test('day and month, in the reader’s digits', () => {
