@@ -24,3 +24,4 @@ export {
 } from './context/text-cleanup.js';
 export { type DelimitOptions, type Provenance } from './context/delimit.js';
 export * from './stt/index.js';
+export { EGYPTIAN_LEXICON_VERSIONS, egyptianDates, egyptianSpelling } from './lexicon/egyptian.js';
