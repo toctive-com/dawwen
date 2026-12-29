@@ -11,6 +11,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AiOptions } from '../../ai-config/ai-config.module.js';
 import { createApp } from '../../app.js';
+import type { SearchOptions } from '../../search/search.service.js';
 import type { AuthOptions } from '../auth.options.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../keys.js';
 
@@ -46,11 +47,13 @@ export interface StackApp {
   commands?: readonly AnyCommand[];
   /** The environment layer and eval scores of the AI settings. */
   ai?: AiOptions;
+  /** The time limit of keyword search. */
+  search?: SearchOptions;
 }
 
 export async function startAuthStack(
   options: Partial<AuthOptions> = {},
-  { testControllers = [], oldestBuilds = {}, commands, ai }: StackApp = {},
+  { testControllers = [], oldestBuilds = {}, commands, ai, search }: StackApp = {},
 ): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
@@ -88,6 +91,7 @@ export async function startAuthStack(
       oldestBuilds,
       commands,
       ai,
+      search,
       testControllers,
     });
     await app.init();

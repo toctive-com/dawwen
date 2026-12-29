@@ -25,7 +25,6 @@ import {
 } from '@dawwen/sync/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../auth/provider';
 import { useI18n } from '../i18n';
 import { lostEditsOf } from './lost-edits';
@@ -51,36 +50,28 @@ function useIndicatorText(state: SyncState): string {
 }
 
 /**
- * Above the screens of a signed-in user, inside the `ToastProvider`. Nothing while the database opens; the error state
- * while it could not be opened (provider.tsx tries again, and at once when pressed).
+ * In the header of every tab (E4 F4.7 Behavior 1), inside the `ToastProvider`. Nothing while the database opens; the error
+ * state while it could not be opened (provider.tsx tries again, and at once when pressed).
  */
-export function SyncStatus() {
+export function SyncIndicator() {
   const client = useSyncClient();
   const { failed, retry } = useSyncStart();
-  const insets = useSafeAreaInsets();
   const { t } = useI18n();
-  if (client) return <SyncStatusOf />;
+  if (client) return <SyncIndicatorOf />;
   if (!failed) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.top, { top: insets.top + SPACING.sm }]}>
-      <StatusButton label={t('sync.error')} {...LOOKS.error} onPress={retry} testID="sync-status" />
-    </View>
+    <StatusButton label={t('sync.error')} {...LOOKS.error} onPress={retry} testID="sync-status" />
   );
 }
 
-function SyncStatusOf() {
+function SyncIndicatorOf() {
   const state = useSyncStatus();
   const [isOpen, setOpen] = useState(false);
-  const insets = useSafeAreaInsets();
   useRejectedNotice(state, () => setOpen(true));
   const lostBefore = useLostEditsNotice(() => setOpen(true));
   return (
     <>
-      {/* Only the banner and the indicator take touches: the screen below stays usable around them. */}
-      <View pointerEvents="box-none" style={[styles.top, { top: insets.top + SPACING.sm }]}>
-        {state.updateRequired && <UpdateRequiredBanner />}
-        <SyncIndicatorButton state={state} onPress={() => setOpen(true)} />
-      </View>
+      <SyncIndicatorButton state={state} onPress={() => setOpen(true)} />
       <SyncDetailsSheet
         state={state}
         lostBefore={lostBefore}
@@ -89,6 +80,16 @@ function SyncStatusOf() {
       />
     </>
   );
+}
+
+/** Under the header, across its width, while the server refuses this build. */
+export function SyncBanner() {
+  const client = useSyncClient();
+  return client ? <SyncBannerOf /> : null;
+}
+
+function SyncBannerOf() {
+  return useSyncStatus().updateRequired ? <UpdateRequiredBanner /> : null;
 }
 
 function SyncIndicatorButton({ state, onPress }: { state: SyncState; onPress: () => void }) {
@@ -261,13 +262,6 @@ function useLostEditsNotice(openDetails: () => void): string | undefined {
 }
 
 const styles = StyleSheet.create({
-  top: {
-    position: 'absolute',
-    start: SPACING.lg,
-    end: SPACING.lg,
-    alignItems: 'flex-end',
-    gap: SPACING.sm,
-  },
   banner: {
     alignSelf: 'stretch',
     flexDirection: 'row',

@@ -21,7 +21,10 @@ const stopTelemetry = startTelemetry({
 });
 const database = createDatabase(env.DATABASE_URL, {
   max: CONNECTIONS,
-  onError: (error) => log.warn('Idle database connection failed', { error }),
+  onError: (error, source) =>
+    source === 'after-commit'
+      ? log.warn('Search index refresh after commit failed', { error })
+      : log.warn('Idle database connection failed', { error }),
 });
 const app = await createApp({
   log,

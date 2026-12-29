@@ -12,6 +12,7 @@ staging or production, and no job reads a secret (D-023, 06-quality §2.7).
 | Pseudo-locale screenshots | Every screen without an account in `en-XA` and `ar-XB`; the pictures stay with the run for 14 days | [i18n](../i18n.md#find-untranslated-text) |
 | Dependency audit | `pnpm audit` and `cargo deny check advisories` | `security.yml` runs the same weekly |
 | Commands of released apps | The recorded commands of every release, uploaded to this server | [Commands](../commands.md#what-released-apps-upload) |
+| Chaos | The chaos and durability scripts on a stack of their own: Postgres restarts, a worker killed mid-job, the object store down, a flapping network, B2 failing for 48 hours; the report stays with the run for 30 days | [Chaos suite](chaos.md) |
 | Flaky tests | Browser tests that passed only on the retry, and quarantined tests past their date | [Flaky tests](../dev-setup.md#flaky-tests) |
 | Issues | One issue per failing job, one per flaky test | below |
 
@@ -26,6 +27,6 @@ the workflow on a branch) only prints what it would write.
 ## Jobs to come
 
 Each joins `nightly.yml` with its task, in M1: Android and iOS Maestro with a tablet and an iPad (T0.7-03), k6 load at
-ten times one user (T0.6-10), the chaos scripts (T0.6-14), on-device core parity (T0.7-22) and the previous store and
+ten times one user (T0.6-10), on-device core parity (T0.7-22) and the previous store and
 desktop builds (T0.7-33). A new job is also added to `needs` of the job "Issues" and to `AREAS` of
 `tools/scripts/nightly-issues.ts`.

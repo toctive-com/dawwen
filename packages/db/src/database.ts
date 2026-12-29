@@ -2,13 +2,19 @@
 // The only way for application code to query: every transaction belongs to one tenant (02-architecture §9.2).
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
+
+export type DatabaseErrorSource = 'idle-connection' | 'after-commit';
 
 export interface DatabaseOptions {
   /** Connections of the pool; the budget is in 02-architecture §8.1.1. */
   max: number;
-  /** Called when an idle connection fails. The pool replaces the connection by itself. */
-  onError: (error: Error) => void;
+  /**
+   * Called when an idle connection fails, which the pool replaces by itself (`idle-connection`), and when work after a
+   * commit fails, such as a rewrite of the search index (`after-commit`).
+   */
+  onError: (error: Error, source: DatabaseErrorSource) => void;
 }
 
 export interface Scope {
@@ -53,6 +59,32 @@ export function assertUuid(name: string, value: string): void {
   if (!UUID.test(value)) throw new TypeError(`${name} is not a UUID`);
 }
 
+/** Runs a transaction in the tenant of the `withTenant` that committed. */
+export type InTenant = <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>;
+
+/**
+ * Work that follows a commit, such as the rewrite of the search index (02-architecture §2.1 *Text search*): `create`
+ * makes its state on the first `afterCommit` of a `withTenant`, and `run` takes it once that transaction has
+ * committed, outside its locks. A transaction that fails runs nothing.
+ */
+export interface CommitHook<S> {
+  create: () => S;
+  run: (state: S, inTenant: InTenant, onError: (error: Error) => void) => Promise<void>;
+}
+
+const commitHooks = new AsyncLocalStorage<Map<CommitHook<unknown>, unknown>>();
+
+/** The state of `hook` in the current `withTenant`, which `hook` then runs after the commit; outside one, `undefined`. */
+export function afterCommit<S>(hook: CommitHook<S>): S | undefined {
+  const hooks = commitHooks.getStore();
+  if (hooks === undefined) return undefined;
+  if (!hooks.has(hook as CommitHook<unknown>))
+    hooks.set(hook as CommitHook<unknown>, hook.create());
+  return hooks.get(hook as CommitHook<unknown>) as S;
+}
+
+const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
+
 /** For the API and the worker. Connect as `dawwen_app`, or as `dawwen_ops` for retention jobs. */
 export function createDatabase(connectionString: string, options: DatabaseOptions): Database {
   const { withTenant, close } = connect(connectionString, options);
@@ -69,7 +101,8 @@ export function createAuthDatabase(
 
 function connect(connectionString: string, { max, onError }: DatabaseOptions): AuthDatabase {
   const pool = new pg.Pool({ connectionString, max });
-  pool.on('error', onError);
+  pool.on('error', (error) => onError(error, 'idle-connection'));
+  const afterCommitFailed = (error: Error) => onError(error, 'after-commit');
   // A connection that fails while it is in use also rejects its query. Without a listener it would end the process.
   pool.on('connect', (client) => client.on('error', () => undefined));
   const db = drizzle(pool);
@@ -96,13 +129,24 @@ function connect(connectionString: string, { max, onError }: DatabaseOptions): A
     withTenant: async ({ tenantId, userId }, work) => {
       assertUuid('tenantId', tenantId);
       if (userId !== undefined) assertUuid('userId', userId);
-      return run(async (tx) => {
-        // Local to the transaction, so the next user of the connection starts without a scope.
-        await tx.execute(
-          sql`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
-        );
-        return work(tx);
-      });
+      const inTenant: InTenant = (scopedWork) =>
+        run(async (tx) => {
+          // Local to the transaction, so the next user of the connection starts without a scope.
+          await tx.execute(
+            sql`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
+          );
+          return scopedWork(tx);
+        });
+      const hooks = new Map<CommitHook<unknown>, unknown>();
+      const result = await commitHooks.run(hooks, () => inTenant(work));
+      for (const [hook, state] of hooks) {
+        try {
+          await hook.run(state, inTenant, afterCommitFailed);
+        } catch (error) {
+          afterCommitFailed(asError(error));
+        }
+      }
+      return result;
     },
     withLookup: (key, work) =>
       run(async (tx) => {

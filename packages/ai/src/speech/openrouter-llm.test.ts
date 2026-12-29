@@ -11,14 +11,8 @@ import type { Message, Part } from '../client/request.js';
 import { type ResolvedTask, resolveTask } from '../registry/resolve.js';
 import { loadPrompt, PROMPTS_DIR, renderPrompt } from '../prompt/template.js';
 import type { UsageRecord } from '../usage/usage.js';
-import {
-  cleanContext,
-  cleanKeyterms,
-  createOpenRouterLlmStt,
-  MAX_CONTEXT_CHARS,
-  MAX_KEYTERMS,
-  OPENROUTER_LLM,
-} from './openrouter-llm.js';
+import { cleanContext, cleanKeyterms, MAX_CONTEXT_CHARS, MAX_KEYTERMS } from './hints.js';
+import { createOpenRouterLlmStt, OPENROUTER_LLM } from './openrouter-llm.js';
 import type { AudioFormat, SttLang, SttRequest } from './stt.js';
 
 interface Case {

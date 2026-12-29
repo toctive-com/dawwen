@@ -62,6 +62,7 @@ prints it in its terminal, with the 6-digit code and the link.
 | `pnpm dev:stop`   | Stops the services in Docker and keeps the data       |
 | `pnpm dev:reset`  | Removes the services in Docker **and deletes their data** |
 | `pnpm dev:compose <command>` | Runs `docker compose` on the local stack, such as `pnpm dev:compose logs postgres` |
+| `pnpm chaos` | Breaks a stack of its own on purpose and checks that it survives ([chaos suite](qa/chaos.md)) |
 
 ## Check `pnpm dev`
 

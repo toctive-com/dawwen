@@ -302,6 +302,86 @@ these routes (03-ai §7.1 tier T4).
   `ai.setTaskConfig` (`packages/core/src/settings/ai-config.ts`) and is written to the history with source `ui`; the
   history keeps the task and the confirmed unevaluated models in `source_ref`.
 
+## Search
+
+`GET /v1/search?q=…` finds the items of the signed-in tenant by keywords, in Arabic, English or Franco
+([E3](plan/features/E3-agent.md) F3.5 Behavior 3, T3.5-01). Offline, the apps search their `local_search` table instead
+(T3.5-20), with the same keys.
+
+- **Index.** `items.search_norm` holds three keys of every word of the title, the body, the names of the item's live tags
+  and of its live people: the folded word (weight A), its light stem (B) and its sound keys (C), from `searchKeys` of
+  `packages/core` ([SPIKE-08](spikes/SPIKE-08.md)). The Repo writes it after every write of `items`, `item_tags`,
+  `item_people`, `tags` or `people` that changes those texts (`refreshItemSearch` in `packages/db/src/search.ts`); no
+  command may write it. `items.title_norm` (`normalizeArabic` of the title) carries the trigrams.
+- **Stages.** First the items with **all** words, each by any of its keys; then those whose title has all words
+  **near**ly (`pg_trgm` `word_similarity` ≥ 0.6) and, for a search of several words, at least one word by a key; then
+  those with **any** word. A later
+  stage runs only while the page has room (`limit`, default 20, at most 50). In the `all` and `any` stages
+  `ts_rank` orders the items, a folded word counting more than a stem and a stem more than a sound key; in the `near`
+  stage the sum of the words' `word_similarity` to the title does. Each hit says its `stage`. Words that
+  SPIKE-08 leaves out (في، من، على، مع، عن, `el`, `al`, `il`) are not searched; a search of only those finds nothing.
+- **Time limit.** The first stage always runs. The later ones stop 200 ms after the search began (`SEARCH_BUDGET_MS`):
+  none starts after it, and Postgres cancels a running one (`statement_timeout` in a savepoint). The answer then has
+  `"complete": false` and keeps what was found.
+- **Filters.** `workspace_id`, `type` and `status` (comma lists), `person_id`, `tag_id`, and `from`/`to` (moments with
+  an offset, on `created_at`; `to` is excluded). Deleted items are never found.
+- **Answer.** Hits grouped by workspace, the workspaces in the order of their best hit. A hit has the title with
+  `title_highlights`, and a `snippet` of the body around its first hit with `snippet_highlights`: `[start, end)` ranges
+  in UTF-16 code units of the text as it was written, harakat and tatweel included.
+
+```json
+{
+  "groups": [
+    {
+      "workspace_id": "0190…",
+      "hits": [
+        {
+          "entity_type": "item",
+          "id": "0190…",
+          "type": "task",
+          "status": "inbox",
+          "title": "أدفع فاتورة الكهرباء",
+          "title_highlights": [[5, 11], [12, 20]],
+          "snippet": null,
+          "snippet_highlights": [],
+          "stage": "all",
+          "created_at": "2026-12-20T09:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "complete": true
+}
+```
+
+A search never crosses tenants: it runs under row-level security in the tenant of the session, and the cross-tenant route
+suite attacks it with the victim's words and workspace. A request without a session is `401`; an empty or too long `q`
+(over 200 characters or 32 words), an unknown type or status, a bad id or moment, or an unknown field is `400`.
+
+**Speed.** On the 300 searches of SPIKE-08 among 20,000 other notes with titles and bodies
+(`search.integration.test.ts`), 86 % find their note in the first ten when every stage may run (the bar is 85 %), and
+the same searches over HTTP with the 200 ms limit take p50 103 ms and p95 131 ms on a workstation; the test fails above
+p95 300 ms, the target of F3.5. Under row-level security Postgres does not use the GIN indexes of
+`search_norm` and `title_norm` for `@@` and `<%`, which are not leakproof: every search reads the tenant's items. With
+several words the near stage therefore tests the cheap `@@` before the trigrams, so a search whose every word is
+misspelled beyond its keys is not found.
+
+**Size.** A very long body is indexed in part: the first 100,000 characters of all texts together and at most 10,000
+words, keys of at most 100 characters, and at most half of the 1 MB that Postgres allows a `tsvector`. An item is never
+refused for its index. A hit's snippet looks for its first hit in the first 10,000 characters of the body only, so a hit
+costs bounded time whatever the body.
+
+**Writers.** The index follows the texts only through the Repo. A write of item text, tags or people that bypasses it,
+such as the erasure of a person (D-053), must go through the Repo or call `refreshItemSearch`, so that erased names
+leave `search_norm`.
+
+**After the commit.** In a command's transaction the Repo only marks the items whose text, tags or people changed, in
+the server-only table `search_dirty`. Once the transaction commits, each marked item is rewritten in its own short
+transaction: lock the item, read its committed texts, write `search_norm`, drop its marks. So a search may miss a
+write for a few milliseconds after it commits, and the index never takes a lock against the order tag, then item,
+then link that the commands keep. A rewrite that fails, or a process that stops before it, leaves the mark; the
+next rewrite in the tenant takes on up to 100 such marks.
+
 ## Sync token
 
 `GET /v1/sync/token` gives a device the token that opens its PowerSync stream ([02-architecture](plan/02-architecture.md)

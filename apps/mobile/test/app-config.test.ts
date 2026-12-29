@@ -34,6 +34,28 @@ describe('app.config', () => {
     expect([android?.package, ios?.bundleIdentifier]).toEqual([id, id]);
   });
 
+  it('[T4.7-01] opens the links of dawwen.toctive.com in the production app only (D-014)', () => {
+    const { ios, android } = configOf('production');
+    expect(ios?.associatedDomains).toEqual(['applinks:dawwen.toctive.com']);
+    const [filter] = android?.intentFilters ?? [];
+    expect(filter).toMatchObject({ action: 'VIEW', autoVerify: true });
+    expect(filter?.data).toEqual(
+      expect.arrayContaining([
+        { scheme: 'https', host: 'dawwen.toctive.com', path: '/today' },
+        { scheme: 'https', host: 'dawwen.toctive.com', path: '/people' },
+        { scheme: 'https', host: 'dawwen.toctive.com', pathPrefix: '/people/' },
+        { scheme: 'https', host: 'dawwen.toctive.com', pathPrefix: '/auth/' },
+      ]),
+    );
+    for (const variant of ['development', 'preview']) {
+      const other = configOf(variant);
+      expect([other.ios?.associatedDomains, other.android?.intentFilters]).toEqual([
+        undefined,
+        undefined,
+      ]);
+    }
+  });
+
   it('keeps notes out of the backups of Google', () => {
     expect(configOf('production').android?.allowBackup).toBe(false);
   });

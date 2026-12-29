@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The ephemeral stack of the chaos scripts (tools/scripts/chaos/, T0.6-14, 06-quality §2.7), on top of
+# docker-compose.yml and compose.e2e.yml: the same images and fake AI as the browser tests, under a project name of
+# its own, so a chaos run and a browser-test run can share one computer. It never runs on the server, and no port of it
+# is published: the scripts reach every service through `docker compose exec`.
+#
+# `b2` stands in for Backblaze B2 (D-019): HTTPS (pgBackRest speaks nothing else to S3) in front of a bucket of
+# `objectstore`, so the archive scenario can take the backup repository away, expire its key or narrow its scope
+# without touching the object store of the app. Every key and password here is a public throwaway, like those of
+# .env.example.
+name: dawwen-chaos
+
+services:
+  # Tags of their own: building them never replaces the images of a browser-test run on the same computer.
+  postgres:
+    image: dawwen-postgres:chaos
+    environment:
+      # The repository of T0.6-06, here on `b2` (pgbackrest.conf reads PGBACKREST_*).
+      PGBACKREST_REPO1_TYPE: s3
+      PGBACKREST_REPO1_PATH: /dawwen
+      PGBACKREST_REPO1_S3_ENDPOINT: b2
+      PGBACKREST_REPO1_STORAGE_PORT: '8443'
+      PGBACKREST_REPO1_STORAGE_VERIFY_TLS: 'n'
+      PGBACKREST_REPO1_S3_URI_STYLE: path
+      PGBACKREST_REPO1_S3_REGION: garage
+      PGBACKREST_REPO1_S3_BUCKET: dawwen-chaos-b2
+      PGBACKREST_REPO1_S3_KEY: GK00000000000000000000c4a0
+      PGBACKREST_REPO1_S3_KEY_SECRET: c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0c4a0
+      PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+      PGBACKREST_REPO1_CIPHER_PASS: chaos-throwaway-passphrase
+      PGBACKREST_REPO1_RETENTION_FULL: '2'
+      # 48 hours of WAL in a minute: the bound of 8 GB (pgbackrest.conf) scaled down to eight segments, so the queue
+      # reaches it within the run. The scenario reads the bound from here.
+      PGBACKREST_ARCHIVE_PUSH_QUEUE_MAX: 128MB
+      # How long a push may wait for B2 before Postgres is told it failed (60 s by default), scaled down with the
+      # bound: while a push waits, the queue grows past the bound until pgBackRest drops it.
+      PGBACKREST_ARCHIVE_TIMEOUT: '5'
+      # A failed push is retried soon, and the run does not wait minutes for a timeout.
+      PGBACKREST_IO_TIMEOUT: '5'
+      PGBACKREST_DB_TIMEOUT: '30'
+      PGBACKREST_PROTOCOL_TIMEOUT: '31'
+
+  migrate:
+    image: dawwen-api:chaos
+  api:
+    image: dawwen-api:chaos
+  worker:
+    image: dawwen-worker:chaos
+  sandbox:
+    image: dawwen-sandbox:chaos
+  sandbox-long:
+    image: dawwen-sandbox:chaos
+
+  b2:
+    # The Caddy that the `web` image is made with, without the web app.
+    image: dawwen-caddy:chaos
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: caddy
+    command: [/caddy, run, --config, /etc/caddy/b2, --adapter, caddyfile]
+    configs:
+      - source: b2
+        target: /etc/caddy/b2
+    depends_on:
+      objectstore:
+        condition: service_healthy
+    networks: [backend]
+    user: '65532:65532'
+    # Writable: Compose writes the configuration above into the container.
+    tmpfs:
+      - /tmp
+    environment:
+      # Caddy keeps its own certificate authority here.
+      XDG_DATA_HOME: /tmp
+      XDG_CONFIG_HOME: /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    restart: unless-stopped
+    mem_limit: 64m
+
+  # Only what the browser needs; nothing of the chaos scripts goes through a browser.
+  edge:
+    profiles: [browser]
+  web:
+    profiles: [browser]
+  csp-reports:
+    profiles: [browser]
+
+configs:
+  b2:
+    content: |
+      {
+      	admin off
+      	persist_config off
+      	local_certs
+      	skip_install_trust
+      	auto_https disable_redirects
+      }
+
+      https://b2:8443 {
+      	tls internal
+      	reverse_proxy objectstore:3900
+      }

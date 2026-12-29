@@ -8,6 +8,7 @@ import {
   useContext,
   useSyncExternalStore,
 } from 'react';
+import { type ActiveScope, PORTFOLIO_SCOPE } from '@dawwen/core';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/status';
 
 // What has no PowerSync in it is the real code.
@@ -91,6 +92,21 @@ export function useQuery(sql: string) {
   const state = useFakeState();
   const table = /\bFROM\s+(\w+)/i.exec(sql)?.[1] ?? '';
   return { data: state?.tables[table] ?? EMPTY, isLoading: state?.loading ?? false };
+}
+
+/** The scope stored in the `local_kv` rows of the fake, as JSON like the real one; the portfolio without one. */
+export function useActiveScope() {
+  const state = useFakeState();
+  const row = state?.tables['local_kv']?.find((r) => r['id'] === 'active_scope');
+  let scope: ActiveScope = PORTFOLIO_SCOPE;
+  try {
+    const value = row?.['value'];
+    const stored = JSON.parse(typeof value === 'string' ? value : 'null') as ActiveScope | null;
+    if (stored?.kind === 'workspace') scope = stored;
+  } catch {
+    // The portfolio, as the real hook does with bad JSON.
+  }
+  return { scope, isLoading: false, setScope: jest.fn(() => Promise.resolve()) };
 }
 
 export class SyncClient {

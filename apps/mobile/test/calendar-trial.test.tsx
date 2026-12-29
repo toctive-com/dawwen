@@ -56,5 +56,5 @@ test('a released app does not have the page', async () => {
   deviceIn('en-US');
   Object.assign(globalThis, { __DEV__: false });
   await renderRouter('./app', { initialUrl: '/dev/calendar' });
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/today');
 });

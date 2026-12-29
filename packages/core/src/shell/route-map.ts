@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The route map (E4 F4.7 Behavior 2, the normative table there). One row per destination that this build has; a
+// destination that has not shipped is not registered, so the tab bar, أنا and the sidebar never show a dead row. A feature
+// registers its own row here when it lands. docs/navigation.md has the generated deep-link table (`pnpm route-map`).
+import { createRouteRegistry, type Destination } from './destinations.js';
+
+const registry = createRouteRegistry();
+
+export const registerDestination = (destination: Destination): void => {
+  registry.register(destination);
+};
+
+/** Every registered destination, in route-map order. */
+export const destinations = (): readonly Destination[] => registry.all();
+
+export const destinationOf = (id: string): Destination | undefined => registry.get(id);
+
+registerDestination({
+  id: 'today',
+  route: '/today',
+  title_key: 'shell.today',
+  owner: 'F4.7',
+  milestone: 'M1',
+  phoneEntry: { kind: 'tab', position: 1 },
+  sidebar: { section: 'main', order: 1 },
+  emptyState: {
+    copy_key: 'shell.today_empty',
+    primary_action: { label_key: 'shell.record_first', command: 'capture.voice' },
+  },
+});
+
+registerDestination({
+  id: 'inbox',
+  route: '/inbox',
+  query: { segment: ['review', 'unfiled', 'processing', 'notifications'] },
+  title_key: 'shell.inbox',
+  owner: 'F4.7',
+  milestone: 'M1',
+  phoneEntry: { kind: 'tab', position: 2 },
+  sidebar: { section: 'main', order: 2 },
+  emptyState: {
+    copy_key: 'shell.inbox_empty',
+    primary_action: { label_key: 'shell.record_first', command: 'capture.voice' },
+  },
+});
+
+registerDestination({
+  id: 'search',
+  route: '/search',
+  query: { q: 'text' },
+  title_key: 'shell.search',
+  owner: 'F3.5',
+  milestone: 'M1',
+  phoneEntry: { kind: 'header' },
+  sidebar: { section: 'top', order: 1 },
+  emptyState: {
+    copy_key: 'shell.search_empty',
+    primary_action: { label_key: 'shell.write_it', command: 'capture.text' },
+  },
+});
+
+registerDestination({
+  id: 'workspaces',
+  route: '/w',
+  title_key: 'shell.workspaces',
+  owner: 'F4.1',
+  milestone: 'M1',
+  phoneEntry: { kind: 'tab', position: 3 },
+  sidebar: { section: 'main', order: 3 },
+  emptyState: {
+    copy_key: 'shell.workspaces_empty',
+    primary_action: { label_key: 'shell.add_workspace', command: 'workspace.create' },
+  },
+});
+
+registerDestination({
+  id: 'people',
+  route: '/people',
+  query: { filter: ['waiting'] },
+  title_key: 'shell.people',
+  owner: 'F4.4',
+  milestone: 'M1',
+  phoneEntry: { kind: 'me', group: 'people', order: 1 },
+  // Fifth from M2: دوّن (4) is inserted before it when F3.1 registers.
+  sidebar: { section: 'main', order: 5 },
+  emptyState: {
+    copy_key: 'shell.people_empty',
+    primary_action: { label_key: 'shell.add_person', command: 'person.create' },
+  },
+});
+
+registerDestination({
+  id: 'person',
+  route: '/people/:personId',
+  title_key: 'shell.person',
+  owner: 'F4.4',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'people' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.person_missing',
+    primary_action: { label_key: 'shell.all_people', route: '/people' },
+  },
+});
+
+registerDestination({
+  id: 'me',
+  route: '/me',
+  title_key: 'shell.me',
+  owner: 'F4.7',
+  milestone: 'M1',
+  // Tab 5 from M2; until then the fourth of four. Its rows are the sections of the sidebar.
+  phoneEntry: { kind: 'tab', position: 5 },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.me_empty',
+    primary_action: { label_key: 'shell.settings', route: '/settings' },
+  },
+});
+
+registerDestination({
+  id: 'settings',
+  route: '/settings',
+  title_key: 'shell.settings',
+  owner: 'F0.9',
+  milestone: 'M1',
+  phoneEntry: { kind: 'me', group: 'system', order: 9 },
+  sidebar: { section: 'footer', order: 1 },
+  emptyState: {
+    copy_key: 'shell.settings_empty',
+    primary_action: { label_key: 'shell.today', route: '/today' },
+  },
+});

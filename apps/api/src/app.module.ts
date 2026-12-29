@@ -10,6 +10,8 @@ import type { AuthOptions } from './auth/auth.options.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
+import { SearchModule } from './search/search.module.js';
+import type { SearchOptions } from './search/search.service.js';
 import { SyncModule } from './sync/sync.module.js';
 
 /** What the app needs from outside. The app closes both pools when it closes. */
@@ -23,13 +25,15 @@ export interface AppOptions {
   commands?: readonly AnyCommand[] | undefined;
   /** The layer of the environment and the eval scores of the AI settings. */
   ai?: AiOptions | undefined;
+  /** The time limit of keyword search. Default: `SEARCH_BUDGET_MS`. */
+  search?: SearchOptions | undefined;
 }
 
 @Module({})
 export class AppModule {
   /** `controllers`: for tests only, such as a route behind `@StepUp`. */
   static forRoot(
-    { auth, database, oldestBuilds, commands, ai }: AppOptions,
+    { auth, database, oldestBuilds, commands, ai, search }: AppOptions,
     controllers: Type[] = [],
   ): DynamicModule {
     return {
@@ -41,6 +45,7 @@ export class AppModule {
         SyncModule.forRoot(oldestBuilds, commands),
         DevicesModule,
         AiConfigModule.forRoot(ai),
+        SearchModule.forRoot(search),
       ],
       controllers,
       providers: [

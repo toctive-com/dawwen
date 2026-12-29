@@ -3,9 +3,10 @@
 // derives them while it applies a command, in the same transaction, so they cannot differ from the names.
 import {
   ALIASED_TABLES,
+  aliasNormOf,
+  aliasTextsOf,
   type Change,
   detectScript,
-  normalizeArabic,
   RENAMED_ALIAS_DAYS,
   type Row,
 } from '@dawwen/core';
@@ -23,12 +24,6 @@ const DAY_MS = 86_400_000;
 
 /** Any row object: a command's, or one that sign-up or the seed inserts. */
 type Named = Readonly<Record<string, unknown>>;
-
-const textsOf = (row: Named, columns: readonly string[]): string[] =>
-  columns.flatMap((column) => {
-    const value = row[column];
-    return typeof value === 'string' ? [value] : [];
-  });
 
 /** What happened to the names of a row. */
 export interface NameChange {
@@ -56,10 +51,11 @@ export async function writeAliases(
   const aliased = Object.hasOwn(ALIASED_TABLES, table) ? ALIASED_TABLES[table] : undefined;
   if (!aliased) return;
   const key = { tenant_id: tenantId, entity_type: aliased.entity_type, entity_id: row.id };
-  // By folded text, the main name first: "المطعم" and "المطعّم" are one alias.
+  // By folded text, the main name first: "المطعم" and "المطعّم" are one alias, as "الواد حسن" and "حسن" of a person.
+  const normOf = (alias: string) => aliasNormOf(aliased.entity_type, alias);
   const names = new Map<string, string>();
-  for (const alias of textsOf(row, aliased.columns)) {
-    const norm = normalizeArabic(alias);
+  for (const alias of aliasTextsOf(aliased, row)) {
+    const norm = normOf(alias);
     if (norm !== '' && !names.has(norm)) names.set(norm, alias);
   }
 
@@ -97,9 +93,7 @@ export async function writeAliases(
         }));
   }
 
-  const old = [...new Set(replaced.map(normalizeArabic))].filter(
-    (norm) => norm !== '' && !names.has(norm),
-  );
+  const old = [...new Set(replaced.map(normOf))].filter((norm) => norm !== '' && !names.has(norm));
   if (old.length === 0) return;
   await tx
     .update(entity_aliases)
@@ -117,7 +111,8 @@ export async function writeAliases(
 
 /**
  * The aliases of what a command changed: for each new row of an aliased table, and each update of one of its name
- * columns, the row as it is now. `get` reads it in the command's transaction.
+ * columns, the row as it is now. A row that is deleted takes its aliases out of routing, and one that comes back brings
+ * them back (F4.4 Behavior 8). `get` reads it in the command's transaction.
  */
 export async function deriveAliases(
   tx: Transaction,
@@ -128,16 +123,74 @@ export async function deriveAliases(
   for (const { entity_type: table, entity_id: id, before, after } of changes) {
     const aliased = Object.hasOwn(ALIASED_TABLES, table) ? ALIASED_TABLES[table] : undefined;
     if (!aliased) continue;
+    const deleted = Object.hasOwn(after, 'deleted_at') ? after['deleted_at'] : undefined;
+    if (typeof deleted === 'string') {
+      await expireAliases(tx, aliased.entity_type, id, options);
+      continue;
+    }
+    const deletedAt = before?.['deleted_at'];
+    const restored = deleted === null && typeof deletedAt === 'string';
+    if (restored) await reviveAliases(tx, aliased.entity_type, id, deletedAt, options);
     const named = aliased.columns.filter((column) => Object.hasOwn(after, column));
-    if (before !== null && named.length === 0) continue;
+    if (before !== null && named.length === 0 && !restored) continue;
     const row = await get(table, id);
     if (!row) continue;
     await writeAliases(
       tx,
       table,
       { ...row, id },
-      before ? { fresh: false, replaced: textsOf(before, named) } : NEW_ROW,
+      before
+        ? { fresh: false, replaced: aliasTextsOf({ ...aliased, columns: named }, before) }
+        : NEW_ROW,
       options,
     );
   }
+}
+
+type EntityType = typeof entity_aliases.$inferSelect.entity_type;
+
+/**
+ * A deleted entity routes no more by its names: every alias without an end ends now, the moment of the delete, which a
+ * restore looks for. An alias that has an end already, such as an old name in its 90 days, keeps it, so that a restore
+ * cannot make it permanent; until then it names a deleted entity, which routing skips. The retention purges them (02
+ * §9.4) unless the entity comes back first.
+ */
+async function expireAliases(
+  tx: Transaction,
+  entityType: EntityType,
+  entityId: string,
+  { tenantId, now }: AliasOptions,
+): Promise<void> {
+  await tx
+    .update(entity_aliases)
+    .set({ expires_at: now })
+    .where(
+      and(
+        eq(entity_aliases.tenant_id, tenantId),
+        eq(entity_aliases.entity_type, entityType),
+        eq(entity_aliases.entity_id, entityId),
+        isNull(entity_aliases.expires_at),
+      ),
+    );
+}
+
+/** The aliases that ended with the delete of the entity route again. Its names are written again after this. */
+async function reviveAliases(
+  tx: Transaction,
+  entityType: EntityType,
+  entityId: string,
+  deletedAt: string,
+  { tenantId }: AliasOptions,
+): Promise<void> {
+  await tx
+    .update(entity_aliases)
+    .set({ expires_at: null })
+    .where(
+      and(
+        eq(entity_aliases.tenant_id, tenantId),
+        eq(entity_aliases.entity_type, entityType),
+        eq(entity_aliases.entity_id, entityId),
+        eq(entity_aliases.expires_at, new Date(deletedAt)),
+      ),
+    );
 }

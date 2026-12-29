@@ -1528,7 +1528,7 @@ businesses, a working microphone and (from M1) reminders on day one.
    workspaces, offline first launch) are `T4.7-06`. A destination that has not
    shipped is not registered (no dead rows). Deep links use `dawwen://` on native and the same path on web
    and as universal/app links on `https://dawwen.toctive.com` (D-014; `/today`, `/inbox?segment=unfiled`, …). The normative table (route ids, deep links, phone entry, sidebar,
-   owner/milestone) is the one drafted in 04-features § Route map; it moves here verbatim with `T4.7-01`, and 04
+   owner/milestone) is [§ Route map](#route-map) below, moved here verbatim from 04-features with `T4.7-01`; 04
    keeps only a link. Rules: أنا starts with the **الناس** row, then the groups **تخطيط** (Plan), **تأمل** (Reflect),
    **النظام** (System), in that order;
    at most one level below a tab before content; back returns along the path taken (Android back from a tab root
@@ -1688,6 +1688,49 @@ businesses, a working microphone and (from M1) reminders on day one.
    5 حاجات محتاجاك"), tab targets ≥ 48 dp, focus order follows reading order; WCAG 2.2 AA on web.
 10. **Offline.** Every destination in this feature opens offline from local data; destinations that need the server
     (Agent, brief audio not yet cached) show an inline offline state, never a blank screen.
+
+#### Route map
+
+Every destination is registered once (`registerDestination({id, route, owner, milestone, phoneEntry, sidebar})`,
+`T4.7-01`); the deep-link table, the sidebar, the أنا hub and the palette's "go to" commands are generated from it,
+and `T4.7-07` checks that every route resolves on web and Android. Route ids are stable; a feature that ships later
+registers its row when it lands and must not invent another entry point. Deep links use the `dawwen://` scheme on
+native and the same path on web (`/today`, …).
+
+| Route id | Deep link | Phone entry point | Web/desktop sidebar | Owner (first) |
+|---|---|---|---|---|
+| `today` | `dawwen://today` | Tab 1 | 1 · Today | F4.7 (M1) |
+| `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 (badge = sum of segments) | 2 · Inbox | F4.7 (M1); segments F2.9, F4.2, F1.2, F4.3 |
+| `capture.voice` / `capture.text` | `dawwen://capture/voice?autostart=1`, `dawwen://capture/text` | Record button (tap; hold = push-to-talk, D-075; text/meeting/car in the secondary button), OS capture shortcuts | Record button at top, `Mod+Shift+R` | F1.1, F1.3, F1.4 lite (M1) |
+| `search` | `dawwen://search?q=` | Header search button on every tab; search field at the top of Today | Search field under the record button; palette (M2) | F3.5 (M1 keyword, M2 hybrid) |
+| `workspaces` | `dawwen://w` | Tab 3 | 3 · Workspaces (expandable list) | F4.1 (M1) |
+| `workspace` | `dawwen://w/:workspaceId?view=list\|board\|calendar\|timeline` | Tab 3 → workspace; sub-tabs **Items** (views F4.5: list M1, board/calendar M2, timeline M3) · **Projects** · **People** · **Goals** (M3) | Workspace row | F4.1, F4.5 |
+| `portfolio` | `dawwen://w/all` | Tab 3 → "كل الشركات" (first row) | Workspaces → "كل الشركات" | F8.1 (M3); conflicts panel `?panel=conflicts` F8.2, pulse tiles F8.5 |
+| `project` | `dawwen://p/:projectId` | Workspace → Projects | Workspace row → project | F4.2 (M1) |
+| `item` | `dawwen://i/:itemId` (sheet; "ليه؟" panel `?panel=why`) | From any list | Same (side panel) | F4.2 (M1), F2.7 (M1) |
+| `capture` | `dawwen://c/:captureId` | Inbox → Processing; item → source | Same | F1.2, F2.1 (M1) |
+| `people` / `person` | `dawwen://people?filter=waiting`, `dawwen://people/:personId` | أنا → الناس (first row, D-063); workspace → People; waiting-for card on Today | 5 · People | F4.4 (M1), F3.6, F8.3 (M4) |
+| `agent` | `dawwen://agent?q=` | Tab 4 **دوّن** (D-063, from M2); "اسأل دوّن" chip after a capture (D-035) | 4 · دوّن (inserted when F3.1 registers in M2; before that People is 4) | F3.1 (M2) |
+| `me` | `dawwen://me` | Tab 5 (أنا; tab 4 until M2) | — (its rows are sidebar sections) | F4.7 (M1) |
+| `goals` / `goal` / `season` | `dawwen://goals`, `dawwen://goals/:goalId`, `dawwen://goals/seasons/:seasonId` | أنا → **تخطيط** → الأهداف; workspace → Goals | Plan › Goals | F7.1 (M3), F7.2 |
+| `habits` | `dawwen://habits` | أنا → تخطيط → العادات; habits strip on Today | Plan › Habits | F7.3 (M6) |
+| `capacity` | `dawwen://capacity?week=` | أنا → تخطيط → الوقت والطاقة; capacity card on Today | Plan › Capacity | F6.2 (M3) |
+| `time` | `dawwen://time?range=` | أنا → تخطيط → الوقت والطاقة → تقارير الوقت; timer chip on Today | Plan › Time | F6.5 (M3) |
+| `plan` | `dawwen://plan/:date` | Today (today's plan); date header → other days | Today → date picker | F5.1 (M2) |
+| `reviews` / `review` | `dawwen://reviews`, `dawwen://reviews/weekly/:weekId` | أنا → **تأمل** → المراجعات; weekly-review card on Today on the review day | Reflect › Reviews | F6.1 (M3) |
+| `letters` / `letter` | `dawwen://letters`, `dawwen://letters/:letterId` | أنا → تأمل → الرسائل; Today card on the delivery day | Reflect › Letters | F6.4, F7.5 (M6) |
+| `wrapped` | `dawwen://letters/wrapped/:year` | أنا → تأمل → الرسائل (pinned); Today card in its week | Reflect › Letters | F7.6 (M6) |
+| `brief` / `close-day` | `dawwen://brief/:date?autoplay=1` (`:date` = `YYYY-MM-DD` or the alias `today`; `autoplay=1` starts playback, e.g. from the brief notification, E1 `T1.4-15`, E5 `T5.2-16`), `dawwen://close-day` | Today cards (morning / evening); notifications | Today | F5.2, F5.3 (M2) |
+| `focus` | `dawwen://focus/:itemId` | Item → "ركّز"; focus chip on Today | Same | F5.7 (M2) |
+| `meeting` | `dawwen://meeting/new`, `dawwen://meeting/:meetingId` | Secondary button next to the record button → اجتماع (D-075); calendar-meeting card on Today | Record button secondary menu | F8.4 (M4) |
+| `car` | `dawwen://car` | Secondary button next to the record button → وضع العربية (D-075); car chip on Today (chips zone); Android launcher shortcut; iOS App Intent / Siri | — | F1.9 (M2) |
+| `activity` / `deleted` | `dawwen://activity`, `dawwen://deleted` | أنا → **النظام** → النشاط (Recently deleted inside it); undo snackbar → "كل النشاط" | System › Activity | F3.4 (M2 screen), F0.5 (`T0.5-11`, M1) |
+| `settings` | `dawwen://settings/:section` (incl. `usage`) | أنا → النظام → الإعدادات | System › Settings (bottom) | F0.9 (M1), F0.8 Usage (M1, `T0.8-09`) |
+| `setup` | `dawwen://setup/:step` | First run; "كمّل الإعداد" card on Today | Same (centered) | F4.7 (M1) |
+
+Rules: a destination that has not shipped is not registered (no dead rows in أنا); أنا groups are **تخطيط** (Plan),
+**تأمل** (Reflect) and **النظام** (System), in that order; at most one level below a tab before content; the back
+action returns along the path taken (RTL: the back chevron points right).
 
 **Data.** No new synced tables. Reads `items` (`status`, `filing_state`, `due_*`, `workspace_id`), `captures`
 (`processing_state`, `intent`), local-only `local_uploads`, `notifications` (`read_at`), `extraction_items` /

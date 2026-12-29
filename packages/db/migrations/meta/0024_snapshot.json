@@ -1,192 +1,9 @@
 {
-  "id": "eec1e44e-3495-48a6-acfd-f6d972258e3d",
+  "id": "5cd5b7de-b313-4f81-853d-e28b950ddfc4",
   "prevId": "95038913-952c-4bc7-ab10-d9b01ec03203",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.ai_budgets": {
-      "name": "ai_budgets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period": {
-          "name": "period",
-          "type": "budget_period",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'month'"
-        },
-        "period_start": {
-          "name": "period_start",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope": {
-          "name": "scope",
-          "type": "spend_scope",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ai'"
-        },
-        "cap_usd": {
-          "name": "cap_usd",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 50
-        },
-        "spent_usd": {
-          "name": "spent_usd",
-          "type": "numeric(12, 6)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "alert_levels": {
-          "name": "alert_levels",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{50,80,100}'"
-        },
-        "state": {
-          "name": "state",
-          "type": "budget_state",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ok'"
-        },
-        "escalations_today": {
-          "name": "escalations_today",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "escalations_day": {
-          "name": "escalations_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "escalation_cap": {
-          "name": "escalation_cap",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 4
-        },
-        "non_owner_capture_pct": {
-          "name": "non_owner_capture_pct",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 10
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ai_budgets_tenant_id_tenants_id_fk": {
-          "name": "ai_budgets_tenant_id_tenants_id_fk",
-          "tableFrom": "ai_budgets",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ai_budgets_tenant_id_scope_period_start_key": {
-          "name": "ai_budgets_tenant_id_scope_period_start_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "scope",
-            "period_start"
-          ]
-        }
-      },
-      "policies": {
-        "tenant": {
-          "name": "tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "dawwen_app",
-            "dawwen_auth",
-            "dawwen_ops"
-          ],
-          "using": "\"ai_budgets\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
-          "withCheck": "\"ai_budgets\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "ai_budgets_period_start_check": {
-          "name": "ai_budgets_period_start_check",
-          "value": "extract(day FROM \"ai_budgets\".\"period_start\") = 1"
-        },
-        "ai_budgets_cap_usd_check": {
-          "name": "ai_budgets_cap_usd_check",
-          "value": "\"ai_budgets\".\"cap_usd\" >= 0"
-        },
-        "ai_budgets_spent_usd_check": {
-          "name": "ai_budgets_spent_usd_check",
-          "value": "\"ai_budgets\".\"spent_usd\" >= 0"
-        },
-        "ai_budgets_alert_levels_check": {
-          "name": "ai_budgets_alert_levels_check",
-          "value": "cardinality(\"ai_budgets\".\"alert_levels\") <= 10 AND 0 < ALL (\"ai_budgets\".\"alert_levels\") AND 100 >= ALL (\"ai_budgets\".\"alert_levels\")"
-        },
-        "ai_budgets_escalations_check": {
-          "name": "ai_budgets_escalations_check",
-          "value": "\"ai_budgets\".\"escalations_today\" >= 0 AND (\"ai_budgets\".\"escalations_day\" IS NOT NULL OR \"ai_budgets\".\"escalations_today\" = 0)"
-        },
-        "ai_budgets_escalation_cap_check": {
-          "name": "ai_budgets_escalation_cap_check",
-          "value": "\"ai_budgets\".\"escalation_cap\" BETWEEN 0 AND 50"
-        },
-        "ai_budgets_non_owner_capture_pct_check": {
-          "name": "ai_budgets_non_owner_capture_pct_check",
-          "value": "\"ai_budgets\".\"non_owner_capture_pct\" BETWEEN 0 AND 100"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.ai_model_catalog": {
       "name": "ai_model_catalog",
       "schema": "",
@@ -7191,6 +7008,94 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "public.search_dirty": {
+      "name": "search_dirty",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "search_dirty_tenant_id_item_id_idx": {
+          "name": "search_dirty_tenant_id_item_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "search_dirty_tenant_id_tenants_id_fk": {
+          "name": "search_dirty_tenant_id_tenants_id_fk",
+          "tableFrom": "search_dirty",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"search_dirty\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"search_dirty\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -7238,32 +7143,6 @@
         "capture",
         "conversation",
         "job"
-      ]
-    },
-    "public.budget_period": {
-      "name": "budget_period",
-      "schema": "public",
-      "values": [
-        "month"
-      ]
-    },
-    "public.budget_state": {
-      "name": "budget_state",
-      "schema": "public",
-      "values": [
-        "ok",
-        "warn",
-        "degraded",
-        "capped"
-      ]
-    },
-    "public.spend_scope": {
-      "name": "spend_scope",
-      "schema": "public",
-      "values": [
-        "ai",
-        "whatsapp",
-        "ops"
       ]
     },
     "public.alert_channel": {

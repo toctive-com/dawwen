@@ -83,6 +83,30 @@ jobs:
       - run: pnpm exec turbo run build --filter=@dawwen/sync^...
       - run: pnpm --filter @dawwen/sync exec vitest run old-clients
 
+  # The chaos and durability scripts of tools/scripts/chaos/ (T0.6-14, docs/qa/chaos.md) on a stack of their own,
+  # compose.chaos.yml, inside this runner: Postgres restarts, a worker killed mid-job, the object store down, a flapping
+  # network and B2 failing for "48 hours". Never against a server (06-quality §2.7); the scripts refuse any Docker but
+  # the runner's own.
+  chaos:
+    name: Chaos
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Builds the images of the stack from this checkout, runs every scenario and removes the stack.
+      - run: pnpm chaos
+      - name: Report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: chaos-report
+          path: tools/scripts/build/chaos
+          retention-days: 30
+          if-no-files-found: ignore
+
   # Tests that passed only on the retry, and quarantined tests past their date (docs/dev-setup.md "Flaky tests").
   quarantine:
     name: Flaky tests
@@ -115,14 +139,13 @@ jobs:
   # Jobs that join when their tasks land (M1), each on the ephemeral stack or a runner of its own:
   # - Android and iOS Maestro, with an iPad simulator and an Android tablet (T0.7-03, D-100)
   # - k6 load at ten times one user (T0.6-10)
-  # - chaos scripts of tools/scripts/chaos/ (T0.6-14)
   # - on-device core parity (T0.7-22)
   # - the previous store and desktop builds against this server (T0.7-33)
   # Add each to `needs` of `report` below and to AREAS of tools/scripts/nightly-issues.ts.
 
   report:
     name: Issues
-    needs: [web-e2e, desktop, pseudo-locales, audit, old-clients, quarantine]
+    needs: [web-e2e, desktop, pseudo-locales, audit, old-clients, chaos, quarantine]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

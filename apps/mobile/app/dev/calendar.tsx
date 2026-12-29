@@ -53,7 +53,7 @@ const PROJECTS = [
 ];
 
 export default function CalendarScreen() {
-  if (!__DEV__) return <Redirect href="/" />;
+  if (!__DEV__) return <Redirect href="/today" />;
   return <Calendar />;
 }
 
