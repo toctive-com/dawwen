@@ -168,3 +168,33 @@ test('the application may set the tombstone of a postponement, but never delete 
   );
   expect(live).toEqual([{ n: 2 }]);
 });
+
+test('[§3.4-7] the database keeps a postponement as it was inserted: only one tombstone and the sync window change', async () => {
+  const id = newId();
+  await postpone('2027-01-17', id, at('2027-01-15T10:00:00.000Z'));
+  const update = (values: Partial<typeof item_postponements.$inferInsert>) =>
+    db.withTenant(session, (tx) =>
+      tx.update(item_postponements).set(values).where(eq(item_postponements.id, id)),
+    );
+  for (const values of [
+    { to_date: '2027-01-20' },
+    { from_date: '2027-01-10' },
+    { source: 'agent' as const },
+    { at: at('2027-01-01T00:00:00.000Z') },
+    { item_id: newId() },
+  ]) {
+    await expect(update(values), Object.keys(values).join()).rejects.toThrow();
+  }
+  // The server moves the sync window; the tombstone is set once, and never cleared or moved.
+  await update({ in_window: false });
+  await update({ deleted_at: at('2027-01-15T11:00:00.000Z') });
+  await expect(update({ deleted_at: null })).rejects.toThrow();
+  await expect(update({ deleted_at: at('2027-01-15T12:00:00.000Z') })).rejects.toThrow();
+  const { rows } = await owner.query<{ deleted_at: Date; to_date: string; in_window: boolean }>(
+    'SELECT deleted_at, to_date::text, in_window FROM item_postponements WHERE id = $1',
+    [id],
+  );
+  expect(rows).toEqual([
+    { deleted_at: at('2027-01-15T11:00:00.000Z'), to_date: '2027-01-17', in_window: false },
+  ]);
+});
