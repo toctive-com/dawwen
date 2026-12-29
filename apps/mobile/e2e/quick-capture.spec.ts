@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The quick-capture sheet (E1 F1.3, T1.3-01) in the browser, in both directions: the "+" of Today and Inbox, the link
+// /capture/text, a paragraph per direction, the two modes and the external toggle, and that closing keeps the text.
+// Saving is T1.3-04, and its flows (AI and plain, offline then sync, Mod+Enter) are T1.3-09. The sheet's own cases are
+// in test/quick-capture.test.tsx.
+import { expect, test } from './fixtures';
+import { restartPowerSync } from './stack';
+import { newOwner, signInByCode } from './steps';
+
+// After `freshApi` of fixtures.ts, which gave the API new keys.
+test.beforeAll(restartPowerSync);
+
+test('[F1.3-AC6] quick capture opens from Today, Inbox and its link, and each paragraph takes its own direction', async ({
+  page,
+  words,
+  language,
+}) => {
+  const email = await newOwner(language);
+  await signInByCode(page, words, email);
+  const sheet = page.getByRole('dialog', { name: words.quickCapture });
+  const field = sheet.getByRole('textbox', { name: words.thought });
+
+  await test.step('the "+" of Today opens the sheet, in AI mode, with the field focused', async () => {
+    await page.getByRole('button', { name: words.quickCapture }).click();
+    await expect(sheet).toBeVisible();
+    await expect(field).toBeFocused();
+    await expect(sheet.getByRole('radio', { name: words.understandIt })).toBeChecked();
+    await expect(sheet.getByRole('radio', { name: words.justANote })).not.toBeChecked();
+    await expect(sheet.getByText(words.external)).toBeVisible();
+  });
+
+  await test.step('an English and an Arabic paragraph each start on their own side', async () => {
+    await field.fill('Call the supplier #office !2\nكلم المورد بكرة');
+    await expect(field).toHaveAttribute('dir', 'auto');
+    expect(await field.evaluate((element) => getComputedStyle(element).unicodeBidi)).toBe(
+      'plaintext',
+    );
+    await expect(sheet.getByText('#office')).toBeVisible();
+  });
+
+  await test.step('until saving lands, Save is off and says so; closing keeps the text', async () => {
+    await expect(sheet.getByRole('button', { name: words.save })).toBeDisabled();
+    await expect(sheet.getByText(words.saveSoon)).toBeVisible();
+    await sheet.getByRole('button', { name: words.close }).click();
+    await expect(sheet).toBeHidden();
+    await page
+      .getByRole('navigation', { name: words.navigation })
+      .getByRole('link', { name: words.inbox })
+      .click();
+    await page.getByRole('button', { name: words.quickCapture }).click();
+    await expect(field).toHaveValue('Call the supplier #office !2\nكلم المورد بكرة');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
+  await test.step('the link /capture/text opens the sheet over Today', async () => {
+    await page.goto('/capture/text');
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
+  });
+});

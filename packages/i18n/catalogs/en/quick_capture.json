@@ -1,0 +1,22 @@
+{
+  "title": "Quick capture",
+  "text": "Your thought",
+  "placeholder": "What's on your mind… #tag @person !1",
+  "save": "Save",
+  "save_keys": "{keys} to save",
+  "open": "Quick capture",
+  "mode": "How to save it",
+  "mode_ai": "Understand it",
+  "mode_plain": "Just a note",
+  "external": "Someone else's words",
+  "workspace": "Goes to",
+  "workspace_auto": "Dawwen decides",
+  "workspace_search": "Find a workspace",
+  "workspace_none_found": "No workspace by that name",
+  "priority": "Priority {priority, number}",
+  "saved": "Saved ✓",
+  "saved_offline": "Saved ✓ — it gets understood once you're back online",
+  "saved_note": "Note saved ✓",
+  "save_failed": "Not saved. Your text is still here; try again.",
+  "save_soon": "Saving from here is coming soon. What you write stays here until the app closes."
+}
