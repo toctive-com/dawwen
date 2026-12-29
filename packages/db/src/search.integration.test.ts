@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The Repo keeps `items.search_norm` (02-architecture §2.1 *Text search*, T3.5-01).
+import { queryKeys } from '@dawwen/core';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
+import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { eq, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createRepo } from './commands/repo.js';
+import { createDatabase, type Database, type Transaction } from './database.js';
+import { migrate } from './migrate.js';
+import { items, tenants, users } from './schema/index.js';
+import { refreshItemSearch, searchQuery } from './search.js';
+
+const A = testId(1);
+const session = { tenantId: A, userId: testId(11) };
+const actor = { kind: 'user' as const, user_id: session.userId };
+const WORKSPACE = testId(100);
+
+let postgres: TestPostgres;
+let db: Database;
+let count = 1000;
+const newId = () => testId(count++);
+
+beforeAll(async () => {
+  postgres = await startPostgres();
+  const { ownerUrl, appUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
+  const owner = drizzle(ownerUrl);
+  await owner.insert(tenants).values({ id: A, name: 'x' });
+  await owner.insert(users).values({
+    id: session.userId,
+    tenant_id: A,
+    email: 'a@example.com',
+    display_name: 'x',
+    role: 'owner',
+    locale: 'ar',
+    timezone: 'Africa/Cairo',
+  });
+  await owner.$client.end();
+  db = createDatabase(appUrl, { max: 2, onError: () => undefined });
+  await withRepo((repo) =>
+    repo.insert('workspaces', {
+      id: WORKSPACE,
+      name: 'المحل',
+      kind: 'business',
+      color: 'blue',
+      icon: 'store',
+      sort_key: 'a0',
+    }),
+  );
+}, 120_000);
+afterAll(async () => {
+  await db.close();
+  await postgres.stop();
+}, CONTAINER_STOP_MS);
+
+function withRepo<T>(work: (repo: ReturnType<typeof createRepo>, tx: Transaction) => Promise<T>) {
+  return db.withTenant(session, (tx) => work(createRepo(tx, A, actor), tx));
+}
+
+const newItem = async (title: string, body = '') => {
+  const id = newId();
+  await withRepo((repo) =>
+    repo.insert('items', {
+      id,
+      workspace_id: WORKSPACE,
+      type: 'note',
+      title,
+      body,
+      sort_key: 'a0',
+    }),
+  );
+  return id;
+};
+
+/** Whether the item is found by every word of `search`, by any key. */
+const finds = (id: string, search: string) =>
+  withRepo(async (_, tx) => {
+    const [row] = await tx
+      .select({
+        hit: sql<boolean>`${items.search_norm} @@ ${searchQuery(queryKeys(search), '&')}::tsquery`,
+      })
+      .from(items)
+      .where(eq(items.id, id));
+    return row?.hit;
+  });
+
+const updatedAt = (id: string) =>
+  withRepo(async (_, tx) => {
+    const [row] = await tx.select({ at: items.updated_at }).from(items).where(eq(items.id, id));
+    return row?.at;
+  });
+
+describe('items.search_norm', () => {
+  test('[T3.5-01] an item is indexed by its title and body when it is written, in every spelling', async () => {
+    const id = await newItem('أدفع فاتورة الكهرباء', 'بتاعة المحل قبل يوم الخميس');
+    expect(await finds(id, 'فاتوره الكهربا')).toBe(true);
+    expect(await finds(id, 'فواتير الكهرباء')).toBe(true);
+    expect(await finds(id, 'fatoret el kahraba')).toBe(true);
+    expect(await finds(id, 'الخميس')).toBe(true);
+    expect(await finds(id, 'الجمعة')).toBe(false);
+
+    await withRepo((repo) => repo.update('items', id, { body: 'يوم الجمعة' }));
+    expect(await finds(id, 'الجمعة')).toBe(true);
+    expect(await finds(id, 'الخميس')).toBe(false);
+    await withRepo((repo) => repo.update('items', id, { title: 'تجديد عقد الإيجار' }));
+    expect(await finds(id, 'عقد الايجار الجمعة')).toBe(true);
+    expect(await finds(id, 'فاتورة')).toBe(false);
+  });
+
+  test('a rewrite that does not change the words leaves the row and its updated_at alone', async () => {
+    const id = await newItem('مراجعة الحسابات');
+    const before = await updatedAt(id);
+    // Each call is its own transaction, so a rewrite would have moved updated_at.
+    await db.withTenant(session, (tx) => refreshItemSearch(tx, [id, id]));
+    expect(await updatedAt(id)).toEqual(before);
+  });
+
+  test('the names of live tags and people are indexed, and follow renames and removals', async () => {
+    const id = await newItem('مكالمة');
+    const [tag, person] = [newId(), newId()];
+    const [tagLink, personLink] = [newId(), newId()];
+    await withRepo(async (repo) => {
+      await repo.insert('tags', { id: tag, workspace_id: WORKSPACE, name: 'موردين' });
+      await repo.insert('item_tags', { id: tagLink, item_id: id, tag_id: tag });
+      await repo.insert('people', { id: person, display_name: 'أحمد حسان', name_alt: 'Ahmed' });
+      await repo.insert('item_people', {
+        id: personLink,
+        item_id: id,
+        person_id: person,
+        role: 'mentioned',
+      });
+    });
+    expect(await finds(id, 'مكالمة موردين')).toBe(true);
+    expect(await finds(id, 'a7mad 7assan')).toBe(true);
+    expect(await finds(id, 'ahmed')).toBe(true);
+
+    await withRepo((repo) => repo.update('tags', tag, { name: 'عملاء' }));
+    expect(await finds(id, 'عملاء')).toBe(true);
+    expect(await finds(id, 'موردين')).toBe(false);
+    await withRepo((repo) => repo.update('people', person, { display_name: 'محمود' }));
+    expect(await finds(id, 'محمود')).toBe(true);
+    expect(await finds(id, 'حسان')).toBe(false);
+
+    const removed = '2026-12-20T00:00:00.000Z';
+    await withRepo((repo) => repo.update('item_tags', tagLink, { deleted_at: removed }));
+    expect(await finds(id, 'عملاء')).toBe(false);
+    await withRepo((repo) => repo.update('item_tags', tagLink, { deleted_at: null }));
+    expect(await finds(id, 'عملاء')).toBe(true);
+    await withRepo((repo) => repo.update('tags', tag, { deleted_at: removed }));
+    expect(await finds(id, 'عملاء')).toBe(false);
+    await withRepo((repo) => repo.update('item_people', personLink, { deleted_at: removed }));
+    expect(await finds(id, 'محمود')).toBe(false);
+  });
+
+  test('no command writes the index itself', async () => {
+    const id = newId();
+    await expect(
+      withRepo((repo) =>
+        repo.insert('items', {
+          id,
+          workspace_id: WORKSPACE,
+          type: 'note',
+          title: 'x',
+          sort_key: 'a0',
+          search_norm: "'x':1A",
+        }),
+      ),
+    ).rejects.toThrow('The Repo fills items.search_norm');
+  });
+});

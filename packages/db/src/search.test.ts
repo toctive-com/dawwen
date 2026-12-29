@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { queryKeys, wordKeys } from '@dawwen/core';
+import { expect, test } from 'vitest';
+import { itemSearchVector, lexeme, searchQuery, searchVector, wordAlternatives } from './search.js';
+
+test('a lexeme is quoted, with its quotes doubled and backslashes escaped', () => {
+  expect(lexeme('فاتوره')).toBe("'فاتوره'");
+  expect(lexeme("3'ada")).toBe("'3''ada'");
+  expect(lexeme('a\\b')).toBe("'a\\\\b'");
+});
+
+test('a word gives its folded word (A), its stem (B) and its sound key (C) at its position', () => {
+  const keys = wordKeys('الفواتير');
+  expect(searchVector(['الفواتير'])).toBe(
+    [
+      `${lexeme(keys.word)}:1A`,
+      `${lexeme(keys.stem)}:1B`,
+      ...keys.sounds.map((sound) => `${lexeme(sound)}:1C`),
+    ].join(' '),
+  );
+});
+
+test('a key that is also another key of the same word is written once, with the higher weight', () => {
+  // A number is its own stem and sound key.
+  expect(searchVector(['12'])).toBe("'12':1A");
+});
+
+test('the same key at several words keeps every position, and positions run on over the texts', () => {
+  const vector = searchVector(['فاتوره', 'فاتوره']);
+  expect(vector).toContain("'فاتوره':1A,2A");
+});
+
+test('an item is found by its title, body, tags and people', () => {
+  const vector = itemSearchVector({
+    title: 'فاتورة الكهرباء',
+    body: 'قبل الخميس',
+    tags: ['محل'],
+    people: ['أحمد حسان Ahmed'],
+  });
+  for (const word of ['فاتوره', 'الخميس', 'محل', 'احمد', 'ahmed']) {
+    expect(vector).toContain(`'${word}':`);
+  }
+});
+
+test('words too long for Postgres are left out, and a very long text stops at 10,000 words', () => {
+  expect(searchVector(['ا'.repeat(101)])).toBe('');
+  const long = searchVector([Array.from({ length: 10_050 }, (_, i) => `w${i}`).join(' ')]);
+  expect(long).toContain("'w9999':10000A");
+  expect(long).not.toContain("'w10000'");
+});
+
+test('a key keeps at most 256 positions', () => {
+  const vector = searchVector([Array.from({ length: 300 }, () => 'x1').join(' ')]);
+  const positions = /'x1':(\S+)/.exec(vector)?.[1]?.split(',');
+  expect(positions).toHaveLength(256);
+});
+
+test('a search finds each word by any of its keys, all words or any', () => {
+  const words = queryKeys('فاتورة في الكهرباء');
+  expect(words).toHaveLength(2);
+  const [first, second] = words.map((keys) => wordAlternatives(keys).map(lexeme).join(' | '));
+  expect(searchQuery(words, '&')).toBe(`(${first}) & (${second})`);
+  expect(searchQuery(words, '|')).toBe(`(${first}) | (${second})`);
+  expect(searchQuery([], '&')).toBe('');
+});
+
+test('the alternatives of a word have no repeats and no key too long for Postgres', () => {
+  expect(wordAlternatives(wordKeys('12'))).toEqual(['12']);
+  expect(searchQuery([wordKeys('ب'.repeat(101))], '&')).toBe('');
+});

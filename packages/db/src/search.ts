@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The server's keyword index (02-architecture §2.1 *Text search*, SPIKE-08): `items.search_norm`, a `tsvector` of the
+// three keys of every word, built by `searchKeys` of core. SQL keeps no copy of the rules, so the index of the server and
+// the `local_search` table of a device cannot drift.
+import { searchKeys, type WordKeys } from '@dawwen/core';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { Transaction } from './database.js';
+import { item_people, item_tags, items } from './schema/items.js';
+
+/**
+ * Limits of a `tsvector`: a lexeme of at most 2 KB, 256 positions per lexeme, 1 MB in all. Longer "words" are not words,
+ * and the words of a very long body after the first `MAX_WORDS` are not indexed.
+ */
+const MAX_KEY_LENGTH = 100;
+const MAX_POSITIONS = 256;
+const MAX_WORDS = 10_000;
+
+/** A lexeme of a `tsvector` or `tsquery` literal: quoted, with its quotes and backslashes doubled or escaped. */
+export const lexeme = (text: string): string =>
+  `'${text.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`;
+
+/**
+ * The `tsvector` literal of `texts`, one key per word and weight (SPIKE-08): the folded word (A), its light stem (B) and
+ * its sound keys (C), each at the position of the word. Cast it with `::tsvector`, never `to_tsvector`, which would
+ * change the keys by a configuration of Postgres.
+ */
+export function searchVector(texts: readonly string[]): string {
+  const positions = new Map<string, string[]>();
+  const add = (key: string, position: number, weight: 'A' | 'B' | 'C') => {
+    if (key.length > MAX_KEY_LENGTH) return;
+    const known = positions.get(key);
+    const entry = `${position}${weight}`;
+    if (!known) positions.set(key, [entry]);
+    else if (known.length < MAX_POSITIONS) known.push(entry);
+  };
+  let position = 0;
+  for (const text of texts) {
+    for (const keys of searchKeys(text)) {
+      if (position === MAX_WORDS) break;
+      position += 1;
+      add(keys.word, position, 'A');
+      if (keys.stem !== keys.word) add(keys.stem, position, 'B');
+      for (const sound of keys.sounds) {
+        if (sound !== keys.word && sound !== keys.stem) add(sound, position, 'C');
+      }
+    }
+  }
+  return [...positions].map(([key, at]) => `${lexeme(key)}:${at.join(',')}`).join(' ');
+}
+
+/** The alternatives that find one word of a search: its folded word, its stem and its sound keys, without repeats. */
+export const wordAlternatives = (keys: WordKeys): string[] => [
+  ...new Set([keys.word, keys.stem, ...keys.sounds].filter((key) => key.length <= MAX_KEY_LENGTH)),
+];
+
+/**
+ * The `tsquery` literal that finds `words` by any of their keys: all of them (`&`) or any (`|`). Empty without words.
+ * Cast it with `::tsquery`.
+ */
+export function searchQuery(words: readonly WordKeys[], join: '&' | '|'): string {
+  return words
+    .map(wordAlternatives)
+    .filter((alternatives) => alternatives.length > 0)
+    .map((alternatives) => `(${alternatives.map(lexeme).join(' | ')})`)
+    .join(` ${join} `);
+}
+
+/** What an item is found by (F3.5 Behavior 1): its title, body, the names of its live tags and of its live people. */
+export interface ItemText {
+  title: string;
+  body: string;
+  tags: readonly string[];
+  people: readonly string[];
+}
+
+/** The `search_norm` literal of an item; the title comes first, so its words have the lowest positions. */
+export const itemSearchVector = ({
+  title,
+  body,
+  tags: tagNames,
+  people: names,
+}: ItemText): string => searchVector([title, body, ...tagNames, ...names]);
+
+/**
+ * Writes `search_norm` of the given items from what they say now. The Repo calls it after every write that changes it;
+ * rows whose index is already right are left alone, so their `updated_at` stays and devices get nothing again.
+ */
+export async function refreshItemSearch(tx: Transaction, ids: readonly string[]): Promise<void> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return;
+  const rows = await tx
+    .select({
+      id: items.id,
+      title: items.title,
+      body: items.body,
+      // Raw names: inside a subquery Drizzle leaves a column without its table, which is ambiguous here.
+      tags: sql<string[]>`coalesce((
+        SELECT array_agg(t.name ORDER BY t.name)
+        FROM item_tags l JOIN tags t ON t.tenant_id = l.tenant_id AND t.id = l.tag_id
+        WHERE l.tenant_id = items.tenant_id AND l.item_id = items.id
+          AND l.deleted_at IS NULL AND t.deleted_at IS NULL
+      ), '{}')`,
+      people: sql<string[]>`coalesce((
+        SELECT array_agg(concat_ws(' ', p.display_name, p.name_alt) ORDER BY p.display_name)
+        FROM item_people l JOIN people p ON p.tenant_id = l.tenant_id AND p.id = l.person_id
+        WHERE l.tenant_id = items.tenant_id AND l.item_id = items.id
+          AND l.deleted_at IS NULL AND p.deleted_at IS NULL
+      ), '{}')`,
+    })
+    .from(items)
+    .where(inArray(items.id, unique));
+  for (const row of rows) {
+    const vector = itemSearchVector(row);
+    await tx
+      .update(items)
+      .set({ search_norm: sql`${vector}::tsvector` })
+      .where(
+        and(eq(items.id, row.id), sql`${items.search_norm} IS DISTINCT FROM ${vector}::tsvector`),
+      );
+  }
+}
+
+/** The live items that carry a tag, or name a person: their index holds its name. */
+export async function itemsWith(
+  tx: Transaction,
+  link: 'tag' | 'person',
+  id: string,
+): Promise<string[]> {
+  const rows =
+    link === 'tag'
+      ? await tx
+          .select({ id: item_tags.item_id })
+          .from(item_tags)
+          .where(and(eq(item_tags.tag_id, id), isNull(item_tags.deleted_at)))
+      : await tx
+          .select({ id: item_people.item_id })
+          .from(item_people)
+          .where(and(eq(item_people.person_id, id), isNull(item_people.deleted_at)));
+  return rows.map((row) => row.id);
+}

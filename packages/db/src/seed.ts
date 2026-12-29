@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { createIdGenerator } from '@dawwen/core';
 import { NEW_ROW, writeAliases } from './commands/aliases.js';
 import { withNameNorm } from './commands/repo.js';
+import { refreshItemSearch } from './search.js';
 import {
   item_tags,
   items,
@@ -123,7 +124,8 @@ export async function seed(connectionString: string): Promise<void> {
       };
       for (const workspace of sample)
         await writeAliases(tx, 'workspaces', workspace, NEW_ROW, options);
-      await seedItems(tx, common);
+      // As the Repo writes it (§2.1 *Text search*), once the tags are linked.
+      await refreshItemSearch(tx, await seedItems(tx, common));
     });
   } finally {
     await client.end();
@@ -132,11 +134,11 @@ export async function seed(connectionString: string): Promise<void> {
 
 type Transaction = Parameters<Parameters<ReturnType<typeof drizzle>['transaction']>[0]>[0];
 
-/** A project of the restaurant with a few items, and a tag (F4.2). */
+/** A project of the restaurant with a few items, and a tag (F4.2). Gives the ids of the items. */
 async function seedItems(
   tx: Transaction,
   common: { tenant_id: string; created_by: { kind: 'system' } },
-): Promise<void> {
+): Promise<string[]> {
   const restaurant = '01900000-0000-7000-9000-000000000011';
   const place = { ...common, workspace_id: restaurant };
   const [group, project, tag] = [
@@ -203,4 +205,5 @@ async function seedItems(
       tag_id: tag,
     })
     .onConflictDoNothing();
+  return sample.map((item) => item.id).filter((id) => id !== undefined);
 }
