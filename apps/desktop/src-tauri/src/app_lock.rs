@@ -33,6 +33,9 @@ impl Outcome {
     }
 }
 
+/// `Unavailable` covers more than a computer without a password: polkit reports a killed agent, a D-Bus timeout or a
+/// failure the same way. The web view therefore opens only when `app_lock_available` also says no
+/// (apps/mobile/src/lock/controller.ts); otherwise the app stays locked.
 pub fn outcome_of(result: Result<(), Error>) -> Outcome {
     match result {
         Ok(()) => Outcome::Success,
@@ -66,7 +69,9 @@ fn reason_of(reason: &str) -> &str {
     &reason[..end]
 }
 
-/// Whether this computer can show the prompt at all. macOS and Windows always have an account password.
+/// Whether this computer can show the prompt at all. macOS and Windows always have an account password: without
+/// Windows Hello, robius-authentication asks for it in the credential dialog of Windows and checks it with `LogonUserW`.
+/// Linux needs the polkit action installed.
 #[tauri::command]
 pub fn app_lock_available() -> bool {
     #[cfg(target_os = "linux")]

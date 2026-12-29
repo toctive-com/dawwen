@@ -118,7 +118,12 @@ is in `apps/mobile/src/lock/`.
 - **Capture without unlocking.** Screens listed in `LOCK_FREE_SCREENS` (the record button overlay and quick capture, F1.1)
   stay rendered while locked. They read `useAppLock().status` and show no title, Inbox or reply until it is `unlocked`.
 - **No screen lock on the device** (or no polkit action on Linux): the app cannot lock, so it does not, and Settings says
-  why. A passcode removed while the app is locked opens it, rather than shutting the owner out.
+  why. A prompt that answers "unavailable" opens the app only when the device confirms it has no screen lock any more
+  (a removed passcode); a busy sensor, a killed polkit agent or a D-Bus timeout keeps it locked.
+- **A background during the start-up read** never shortens the stored absence: the decision uses the stored time, and
+  if the app is still away the absence keeps counting from the older time.
+- **The prompt of the setting** does not stop the timer: only the unlock prompt of a locked app does, because the
+  system's passcode screen sends the app to the background.
 
 ## Security events
 

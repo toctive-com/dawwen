@@ -99,20 +99,23 @@ export class LockController {
       this.authenticator.isAvailable().catch(() => false),
     ]);
     const record = parseRecord(raw);
-    // A background or a lock that happened while this was reading counts as well.
+    // What happened while this was reading: a background (a capture started the app behind the lock screen, or the
+    // desktop's keychain prompt took the focus) or a lock.
     const sinceStart = this.record;
-    this.record = {
-      ...record,
-      isLocked: (record?.isLocked ?? false) || sinceStart.isLocked,
-      backgroundAt: sinceStart.backgroundAt ?? record?.backgroundAt,
-    };
-    const lock = effectiveLock(this.record.override, this.record.synced);
+    const lock = effectiveLock(record?.override, record?.synced);
+    // The decision is about the stored absence alone: a newer background time must never shorten it.
     const isLocked =
       isAvailable &&
-      shouldLock(record === undefined ? undefined : this.record, lock, this.now(), {
-        isColdStart: true,
-      });
-    this.record = { ...this.record, isLocked, backgroundAt: undefined };
+      (sinceStart.isLocked ||
+        shouldLock(record, lock, this.now(), {
+          isColdStart: true,
+        }));
+    // Still in the background: the absence goes on from the older of the two times, for the next resume.
+    const stillAway =
+      sinceStart.backgroundAt === undefined
+        ? undefined
+        : (record?.backgroundAt ?? sinceStart.backgroundAt);
+    this.record = { ...record, isLocked, backgroundAt: stillAway };
     this.set({
       status: isLocked ? 'locked' : 'unlocked',
       isAvailable,
@@ -135,12 +138,13 @@ export class LockController {
   }
 
   /**
-   * The app went to the background. The system prompt itself may send it there (Android's passcode screen is another
-   * activity), so an authentication in progress does not start the timer.
+   * The app went to the background. The unlock prompt itself may send it there (Android's passcode screen is another
+   * activity), so while the locked app asks for the owner the timer does not start: it is locked already. A prompt of
+   * the setting does not stop the timer, because the app behind it is open.
    */
   backgrounded({ isCovered = true }: { isCovered?: boolean } = {}): void {
     if (isCovered) this.covered();
-    if (this.state.isAuthenticating) return;
+    if (this.state.isAuthenticating && this.state.status === 'locked') return;
     // Already counting: another app took the focus first, then the window was hidden.
     if (this.record.backgroundAt !== undefined) return;
     this.record = {
@@ -167,13 +171,23 @@ export class LockController {
   async unlock(prompt: AuthPrompt): Promise<AuthResult> {
     if (this.state.status !== 'locked') return 'success';
     const result = await this.authenticate(prompt);
-    // A device whose passcode was removed meanwhile can no longer lock; keeping it shut would lock the owner out.
-    if (result === 'success' || result === 'unavailable') {
-      this.record = { ...this.record, isLocked: false, backgroundAt: undefined };
-      this.set({ status: 'unlocked', isAvailable: result === 'success' });
-      this.persist();
+    if (result === 'success') {
+      this.open({ isAvailable: true });
+      return result;
     }
+    if (result !== 'unavailable') return result;
+    // "Unavailable" also covers a sensor that is busy, a polkit agent that was killed or a D-Bus timeout. Only a device
+    // that really has no screen lock any more opens, because keeping it shut would lock the owner out.
+    const isStillAvailable = await this.authenticator.isAvailable().catch(() => true);
+    if (isStillAvailable) return 'failed';
+    this.open({ isAvailable: false });
     return result;
+  }
+
+  private open({ isAvailable }: { isAvailable: boolean }): void {
+    this.record = { ...this.record, isLocked: false, backgroundAt: undefined };
+    this.set({ status: 'unlocked', isAvailable });
+    this.persist();
   }
 
   /** The device-local choice ("on this device only"); off or a longer wait asks for the owner first. */

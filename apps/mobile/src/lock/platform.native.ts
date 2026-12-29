@@ -28,9 +28,13 @@ const CANCELLED: ReadonlySet<LocalAuthentication.LocalAuthenticationError> = new
   'system_cancel',
   'user_fallback',
 ]);
-/** The device has no passcode (any more): it cannot lock. */
+/**
+ * The device may have no screen lock any more (Android reports a removed one as `not_enrolled`). The controller asks
+ * `isAvailable` again before it believes it, because these also cover a busy or missing sensor.
+ */
 const UNAVAILABLE: ReadonlySet<LocalAuthentication.LocalAuthenticationError> = new Set([
   'not_available',
+  'not_enrolled',
   'passcode_not_set',
 ]);
 

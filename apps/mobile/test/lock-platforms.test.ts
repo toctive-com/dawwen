@@ -23,6 +23,8 @@ describe('the phone', () => {
     [{ success: false, error: 'system_cancel' }, 'cancelled'],
     [{ success: false, error: 'passcode_not_set' }, 'unavailable'],
     [{ success: false, error: 'not_available' }, 'unavailable'],
+    // Android: the screen lock was removed. The controller checks again before it believes it.
+    [{ success: false, error: 'not_enrolled' }, 'unavailable'],
     [{ success: false, error: 'authentication_failed' }, 'failed'],
     [{ success: false, error: 'lockout' }, 'failed'],
   ] as const)('reads %j as %s', (result, expected) => {

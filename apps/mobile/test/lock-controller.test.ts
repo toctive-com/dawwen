@@ -29,15 +29,16 @@ function setup({
   const authenticate = jest.fn((_prompt: { reason: string }) =>
     Promise.resolve(answers.shift() ?? 'success'),
   );
-  const authenticator: Authenticator = {
-    isAvailable: () => Promise.resolve(isAvailable),
+  const authenticator = {
+    isAvailable: jest.fn<Promise<boolean>, []>(() => Promise.resolve(isAvailable)),
     authenticate,
-  };
+  } satisfies Authenticator;
   const lock = new LockController({ store, authenticator, now: () => now });
   return {
     lock,
     disk,
     authenticate,
+    authenticator,
     tick: (minutes: number) => {
       now += minutes * MIN;
     },
@@ -141,11 +142,118 @@ test('a device without a passcode cannot lock, so it never shuts its owner out',
   expect(lock.current.status).toBe('unlocked');
 });
 
-test('a passcode removed while locked opens the app and marks the lock unavailable', async () => {
-  const { lock } = setup({ answers: ['unavailable'] });
+describe('"unavailable" from the prompt', () => {
+  test('opens only when the device really has no screen lock any more', async () => {
+    const { lock, authenticator } = setup({ answers: ['unavailable'] });
+    await lock.start();
+    authenticator.isAvailable.mockResolvedValue(false);
+    await expect(lock.unlock(PROMPT)).resolves.toBe('unavailable');
+    expect(lock.current).toMatchObject({ status: 'unlocked', isAvailable: false });
+  });
+
+  test('stays locked when the device can still lock (a killed polkit agent, a busy sensor)', async () => {
+    const { lock } = setup({ answers: ['unavailable', 'unavailable'] });
+    await lock.start();
+    await expect(lock.unlock(PROMPT)).resolves.toBe('failed');
+    await expect(lock.unlock(PROMPT)).resolves.toBe('failed');
+    expect(lock.current).toMatchObject({ status: 'locked', isAvailable: true });
+  });
+
+  test('stays locked when the second check fails', async () => {
+    const { lock, authenticator } = setup({ answers: ['unavailable'] });
+    await lock.start();
+    authenticator.isAvailable.mockRejectedValue(new Error('no answer'));
+    await expect(lock.unlock(PROMPT)).resolves.toBe('failed');
+    expect(lock.current.status).toBe('locked');
+  });
+});
+
+describe('a background while the last record is read (slow Keychain, desktop keychain prompt)', () => {
+  /** A store whose read answers only when the test says so. */
+  const AT = Date.UTC(2026, 11, 29, 12);
+  const left = (minutes: number) =>
+    serializeRecord({ isLocked: false, backgroundAt: AT - minutes * MIN });
+
+  function slow(stored: string) {
+    let answer: (value: string | null) => void = () => undefined;
+    let now = AT;
+    const lock = new LockController({
+      store: {
+        read: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        write: () => Promise.resolve(),
+      },
+      authenticator: {
+        isAvailable: () => Promise.resolve(true),
+        authenticate: () => Promise.resolve('cancelled'),
+      },
+      now: () => now,
+    });
+    return {
+      lock,
+      start: async (during: () => void) => {
+        const starting = lock.start();
+        during();
+        answer(stored);
+        await starting;
+      },
+      tick: (minutes: number) => {
+        now += minutes * MIN;
+      },
+    };
+  }
+
+  test('never shortens a long stored absence', async () => {
+    const { lock, start } = slow(left(180));
+    await start(() => lock.backgrounded());
+    expect(lock.current.status).toBe('locked');
+  });
+
+  test('an app that ended on the screen still locks', async () => {
+    const { lock, start } = slow(serializeRecord({ isLocked: false }));
+    await start(() => lock.backgrounded({ isCovered: false }));
+    expect(lock.current.status).toBe('locked');
+  });
+
+  test('keeps counting the absence from the older time until the app comes back', async () => {
+    const { lock, start, tick } = slow(left(1));
+    await start(() => lock.backgrounded());
+    expect(lock.current.status).toBe('unlocked');
+    tick(60);
+    lock.resumed();
+    expect(lock.current.status).toBe('locked');
+  });
+
+  test('a short absence that ends soon stays open', async () => {
+    const { lock, start, tick } = slow(left(1));
+    await start(() => lock.backgrounded());
+    tick(1);
+    lock.resumed();
+    expect(lock.current.status).toBe('unlocked');
+  });
+});
+
+test('a prompt of the setting does not stop the timer', async () => {
+  let finish: (result: AuthResult) => void = () => undefined;
+  const { lock, authenticate, tick } = setup();
   await lock.start();
-  await expect(lock.unlock(PROMPT)).resolves.toBe('unavailable');
-  expect(lock.current).toMatchObject({ status: 'unlocked', isAvailable: false });
+  lock.signedIn();
+  authenticate.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const choosing = lock.choose('off', PROMPT);
+  // The owner goes home while the prompt is up, and comes back an hour later.
+  lock.backgrounded();
+  finish('cancelled');
+  await choosing;
+  tick(60);
+  lock.resumed();
+  expect(lock.current).toMatchObject({ status: 'locked', override: undefined });
 });
 
 test('the passcode screen of the system does not start the timer (Android, "immediately")', async () => {

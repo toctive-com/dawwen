@@ -85,8 +85,10 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
 - **It asks the system to confirm its owner for the app lock** (F0.4, D-045) through `app_lock_available` and
   `app_lock_authenticate` (`src-tauri/src/app_lock.rs`, with
   [robius-authentication](https://crates.io/crates/robius-authentication)): Touch ID or the account password on macOS,
-  Windows Hello or the account password on Windows, and polkit on Linux. The window gets only `success`, `cancelled`,
-  `failed` or `unavailable`. Polkit needs the action `com.toctive.dawwen.unlock`, which the `.deb` and the `.rpm` install
+  Windows Hello on Windows, or, without Hello, the account password in the credential dialog of Windows (checked with
+  `LogonUserW`), and polkit on Linux. The window gets only `success`, `cancelled`, `failed` or `unavailable`. Polkit also
+  answers `unavailable` for a killed agent or a D-Bus timeout, so the app opens on `unavailable` only when
+  `app_lock_available` says no as well; otherwise it stays locked. Polkit needs the action `com.toctive.dawwen.unlock`, which the `.deb` and the `.rpm` install
   in `/usr/share/polkit-1/actions/`; an AppImage cannot install it, so the AppImage has no app lock and Settings says so.
   The app keeps no passcode of its own.
 
