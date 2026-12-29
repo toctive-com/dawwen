@@ -10,6 +10,7 @@ import {
   REPORTING_SCHEMA,
   REPORTING_VIEWS,
 } from '../reporting.js';
+import { JOBS_READABLE } from '../schema/policies.js';
 import { EXEMPT_SCHEMAS } from './exemptions.js';
 
 interface Policy {
@@ -256,7 +257,10 @@ function isAllowed(table: string, policy: Policy): boolean {
   }
   if (name === 'jobs') {
     return (
-      command === 'r' && roles.join() === 'dawwen_ops' && table === 'tenants' && using === 'true'
+      command === 'r' &&
+      roles.join() === 'dawwen_ops' &&
+      JOBS_READABLE.includes(table) &&
+      using === 'true'
     );
   }
   if (name === 'system') {

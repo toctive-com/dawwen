@@ -128,6 +128,33 @@ cases:
       'dawwen_job_duration_seconds_count{env="production", queue="ai.catalog.sync", outcome="done"}': '5x10 6x20'
     at: 27h
 
+  - alert: SearchIndexBehind
+    fires: true
+    title: the oldest mark keeps ageing past 30 minutes
+    series:
+      'dawwen_search_dirty_oldest_seconds{env="production"}': '1500+60x30'
+    at: 25m
+    labels: { env: production }
+  - alert: SearchIndexBehind
+    fires: false
+    title: a large rename that the sweep works off within 30 minutes
+    series:
+      'dawwen_search_dirty_oldest_seconds{env="production"}': '600+60x19 0x20'
+    at: 35m
+  - alert: SearchIndexBehind
+    fires: true
+    title: the oldest mark has been over 30 minutes for exactly the 10 minutes of `for`
+    series:
+      'dawwen_search_dirty_oldest_seconds{env="production"}': '1860+60x20'
+    at: 10m
+    labels: { env: production }
+  - alert: SearchIndexBehind
+    fires: false
+    title: the oldest mark has been over 30 minutes for one minute less than `for`
+    series:
+      'dawwen_search_dirty_oldest_seconds{env="production"}': '1860+60x20'
+    at: 9m
+
   # --- host ---------------------------------------------------------------------------------------------------------
   - alert: DiskAlmostFull
     fires: true

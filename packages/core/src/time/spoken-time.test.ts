@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, test } from 'vitest';
 import { resolveContext, type ResolveContextInput } from './context.js';
-import { type Resolution, resolveEgyptianExpression, spokenTimeOf } from './resolve.js';
+import { type Resolution, resolveEgyptianExpression } from './resolve.js';
 import {
   type ClockQualifier,
   clockReadings,
   parseSpokenTime,
   qualifierOfPartOfDay,
   type SpokenTime,
+  spokenTimeOf,
 } from './spoken-time.js';
 import type { PartOfDay, WhenSpec } from './when-spec.js';
 
@@ -431,10 +432,14 @@ describe('R03 in the resolver', () => {
         feature: 'time_with_qualifiers',
       });
     }
-    expect(resolveEgyptianExpression(spec('بكرة الساعة 5', { anchor: 'tomorrow' }), ctx)).toEqual({
+    const absolute = spec('15/3 الساعة 5', {
+      anchor: 'date',
+      date: { day: 15, month: 3, year: null, calendar: 'gregorian' },
+    });
+    expect(resolveEgyptianExpression(absolute, ctx)).toEqual({
       ok: false,
       reason: 'not_implemented',
-      feature: 'anchor:tomorrow',
+      feature: 'anchor:date',
     });
   });
 });
