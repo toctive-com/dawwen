@@ -47,6 +47,10 @@ export interface Messages {
   "auth.step_up_how": undefined;
   "auth.step_up_ignore": undefined;
   "auth.step_up_subject": undefined;
+  "capture.suggestion_also": { "name": string };
+  "capture.suggestion_new_person": { "name": string };
+  "capture.suggestion_new_tag": { "name": string };
+  "capture.suggestions": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -271,6 +275,21 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "when.explain": { "date": string; "phrase": string };
+  "when.explain_before": { "date": string; "phrase": string };
+  "when.explain_by": { "date": string; "phrase": string };
+  "when.explain_calendar_unconfirmed": { "event": "eid" | "other" };
+  "when.explain_dst": { "shift": "other" | "skipped"; "time": string };
+  "when.explain_fuzzy": { "phrase": string };
+  "when.explain_holiday_unconfirmed": undefined;
+  "when.explain_not_workday": { "date": string; "phrase": string; "weekday": string };
+  "when.explain_rollover_today": { "date": string; "phrase": string };
+  "when.explain_rollover_tomorrow": { "date": string; "phrase": string };
+  "when.explain_week_end": { "date": string; "phrase": string };
+  "when.explain_week_start": { "date": string; "phrase": string };
+  "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
+  "when.option": { "date": string; "which": "later" | "nearer" | "other" };
+  "when.question": { "first": string; "second": string };
   "workspaces.empty_message": undefined;
   "workspaces.empty_title": undefined;
   "workspaces.loading": undefined;
@@ -323,6 +342,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
     "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.step_up_subject": "تأكيد تغيير في دوّن",
+    "capture.suggestion_also": "اسمه برضه {name}",
+    "capture.suggestion_new_person": "شخص جديد؟ «{name}»",
+    "capture.suggestion_new_tag": "تاج جديد «{name}»",
+    "capture.suggestions": "اقتراحات",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -547,6 +570,21 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "when.explain": "الميعاد: «{phrase}» = {date}",
+    "when.explain_before": "الميعاد: «{phrase}» = لحد {date}",
+    "when.explain_by": "الميعاد: «{phrase}» = {date} بالكتير",
+    "when.explain_calendar_unconfirmed": "{gender, select, m {حسب التقويم — أكّد {event, select, eid {ميعاد العيد} other {بداية رمضان}}} f {حسب التقويم — أكّدي {event, select, eid {ميعاد العيد} other {بداية رمضان}}} other {حسب التقويم — {event, select, eid {ميعاد العيد} other {بداية رمضان}} لسه محتاج تأكيد}}",
+    "when.explain_dst": "{time}، {shift, select, skipped {عشان الساعة اتقدمت اليوم ده} other {أول مرة، عشان الساعة اترجعت اليوم ده}}",
+    "when.explain_fuzzy": "الميعاد: «{phrase}» = من غير ميعاد محدد",
+    "when.explain_holiday_unconfirmed": "حسب القايمة — ممكن تتغيّر بقرار",
+    "when.explain_not_workday": "الميعاد: «{phrase}» = {date}، وده يوم {weekday} ومش من أيام الشغل",
+    "when.explain_rollover_today": "الميعاد: «{phrase}» = لحد الفجر ({date})، عشان النهار لسه ماطلعش",
+    "when.explain_rollover_tomorrow": "الميعاد: «{phrase}» = {date}، عشان لسه قبل الفجر",
+    "when.explain_week_end": "الميعاد: «{phrase}» = {date}، آخر يوم شغل في الأسبوع",
+    "when.explain_week_start": "الميعاد: «{phrase}» = {date}، أول يوم شغل في الأسبوع",
+    "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
+    "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
+    "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
     "workspaces.empty_message": "مساحات الشغل الجديدة هتظهر هنا.",
     "workspaces.empty_title": "مفيش مساحات شغل لسه",
     "workspaces.loading": "مساحات الشغل بتتحمّل…",
@@ -597,6 +635,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
     "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
     "auth.step_up_subject": "Confirm a change in Dawwen",
+    "capture.suggestion_also": "Also called {name}",
+    "capture.suggestion_new_person": "New person? “{name}”",
+    "capture.suggestion_new_tag": "New tag “{name}”",
+    "capture.suggestions": "Suggestions",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
@@ -821,6 +863,21 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "when.explain": "Date: “{phrase}” = {date}",
+    "when.explain_before": "Date: “{phrase}” = by the end of {date}",
+    "when.explain_by": "Date: “{phrase}” = {date} at the latest",
+    "when.explain_calendar_unconfirmed": "By the calendar — {event, select, eid {the Eid date} other {the start of Ramadan}} still needs confirming",
+    "when.explain_dst": "{time}, {shift, select, skipped {because the clocks went forward that day} other {the first one, because the clocks went back that day}}",
+    "when.explain_fuzzy": "Date: “{phrase}” = no set date",
+    "when.explain_holiday_unconfirmed": "By the holiday list — a decree may move it",
+    "when.explain_not_workday": "Date: “{phrase}” = {date}, a {weekday}, which is not a workday",
+    "when.explain_rollover_today": "Date: “{phrase}” = until Fajr ({date}), because the day has not started yet",
+    "when.explain_rollover_tomorrow": "Date: “{phrase}” = {date}, because it is still before Fajr",
+    "when.explain_week_end": "Date: “{phrase}” = {date}, the last workday of the week",
+    "when.explain_week_start": "Date: “{phrase}” = {date}, the first workday of the week",
+    "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
+    "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
+    "when.question": "Do you mean {first} or {second}?",
     "workspaces.empty_message": "New workspaces show up here.",
     "workspaces.empty_title": "No workspaces yet",
     "workspaces.loading": "Loading workspaces…",

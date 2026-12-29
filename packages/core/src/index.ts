@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure domain. No I/O, no environment access, and the clock is always injected.
+export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
@@ -56,8 +57,14 @@ export {
 export * from './time/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
+export {
+  createSpellingFold,
+  type SpellingFamily,
+  type SpellingFold,
+} from './text/spelling-fold.js';
 export { type AliasScript, detectScript } from './text/script.js';
 export {
+  consonantSigns,
   foldWords,
   queryKeys,
   SEARCH_KEYS_VERSION,

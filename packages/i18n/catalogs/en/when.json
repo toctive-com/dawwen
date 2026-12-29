@@ -1,0 +1,17 @@
+{
+  "explain": "Date: “{phrase}” = {date}",
+  "explain_rollover_tomorrow": "Date: “{phrase}” = {date}, because it is still before Fajr",
+  "explain_rollover_today": "Date: “{phrase}” = until Fajr ({date}), because the day has not started yet",
+  "explain_before": "Date: “{phrase}” = by the end of {date}",
+  "explain_by": "Date: “{phrase}” = {date} at the latest",
+  "explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
+  "explain_week_end": "Date: “{phrase}” = {date}, the last workday of the week",
+  "explain_week_start": "Date: “{phrase}” = {date}, the first workday of the week",
+  "explain_not_workday": "Date: “{phrase}” = {date}, a {weekday}, which is not a workday",
+  "explain_fuzzy": "Date: “{phrase}” = no set date",
+  "explain_calendar_unconfirmed": "By the calendar — {event, select, eid {the Eid date} other {the start of Ramadan}} still needs confirming",
+  "explain_holiday_unconfirmed": "By the holiday list — a decree may move it",
+  "explain_dst": "{time}, {shift, select, skipped {because the clocks went forward that day} other {the first one, because the clocks went back that day}}",
+  "question": "Do you mean {first} or {second}?",
+  "option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}"
+}
