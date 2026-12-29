@@ -7,8 +7,13 @@ on:
     tags: ['desktop-v*']
     paths-ignore: ['docs/**', '**/*.md'] # does not apply to tags
   pull_request:
+    # The window shows the web build of apps/mobile, so a change there or in its packages can break it.
     paths:
       - apps/desktop/**
+      - apps/mobile/**
+      - packages/**
+      - infra/web/csp.json
+      - pnpm-lock.yaml
       - .github/workflows/desktop.yml
       - .github/workflows/desktop-build.yml
       - .github/actions/setup/**
