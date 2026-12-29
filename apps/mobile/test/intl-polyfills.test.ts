@@ -32,6 +32,25 @@ test('an engine with only number and date formats, like Hermes, gets the rest', 
   expect(Intl.NumberFormat).toBe(NumberFormat);
 });
 
+test("an engine whose zone data misses Egypt's summer time gets FormatJS dates with every zone", () => {
+  const { DateTimeFormat, getCanonicalLocales, Locale, PluralRules, NumberFormat, ListFormat } =
+    engine;
+  // Cairo stuck on UTC+2, like a phone whose zone data predates 2023.
+  class Stale extends DateTimeFormat {
+    constructor(tag?: string, options?: Intl.DateTimeFormatOptions) {
+      const zone = options?.timeZone === 'Africa/Cairo' ? 'Etc/GMT-2' : options?.timeZone;
+      super(tag, { ...options, timeZone: zone });
+    }
+  }
+  const { before, after } = loadWith({
+    ...{ getCanonicalLocales, Locale, PluralRules, NumberFormat, ListFormat },
+    DateTimeFormat: Stale as typeof DateTimeFormat,
+  });
+  expect(before).toEqual(['DateTimeFormat']);
+  expect(after).toEqual([]);
+  expect(Intl.DateTimeFormat).not.toBe(Stale);
+});
+
 test('an engine without any Intl formats Arabic correctly', () => {
   const { before, after, i18n } = loadWith({});
   expect(before).toHaveLength(6);
