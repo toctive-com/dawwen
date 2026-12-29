@@ -459,3 +459,28 @@ export const TABLES = {
   // Caps, sums and counters per month. Nothing that a person wrote.
   ai_budgets: onServer,
 } as const satisfies Record<string, TableEntry>;
+
+/** A composite foreign key `(tenant_id, column)` that waits for its parent table. */
+export interface PendingForeignKey {
+  table: string;
+  column: string;
+  parent: string;
+  /** The task whose migration creates the parent and adds the key. */
+  task: string;
+}
+
+/**
+ * Foreign keys that 02-architecture asks for but whose parent table did not exist when the child was created. Once the
+ * parent is in the schema, registry.test.ts fails until the key exists; then the line goes.
+ */
+export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
+  { table: 'capture_requests', column: 'capture_id', parent: 'captures', task: 'T1.2-03' },
+  { table: 'items', column: 'source_capture_id', parent: 'captures', task: 'T1.2-03' },
+  {
+    table: 'extraction_reviews',
+    column: 'extraction_item_id',
+    parent: 'extraction_items',
+    task: 'T2.3-04',
+  },
+  { table: 'items', column: 'extraction_item_id', parent: 'extraction_items', task: 'T2.3-04' },
+];
