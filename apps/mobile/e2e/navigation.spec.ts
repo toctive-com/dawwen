@@ -17,7 +17,10 @@ const ROUTES: [string, (words: Words) => string][] = [
   ['/w', (words) => words.workspacesTab],
   ['/people', (words) => words.people],
   ['/people?filter=waiting', (words) => words.people],
+  ['/people/new', (words) => words.addPerson],
   [`/people/${PERSON}`, (words) => words.person],
+  [`/people/${PERSON}/edit`, (words) => words.editPerson],
+  [`/people/${PERSON}/names`, (words) => words.personNames],
   ['/me', (words) => words.me],
   ['/settings', (words) => words.settings],
 ];

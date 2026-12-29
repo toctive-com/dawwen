@@ -59,6 +59,23 @@ from a cold start in Arabic and English (`apps/mobile/test/shell.test.tsx`).
   from the right edge in Arabic (docs/spikes/RTL.md, measured on simulators).
 - A link to a place this build does not have opens Today with «الحتة دي لسه مش موجودة».
 
+## People
+
+The screens of F4.4 (`T4.4-05`) read only what the device has synced, so they work offline.
+
+- `/people` lists every live person, sorted by name in the language of the interface. The search matches any name a
+  person is called by: the synced `entity_aliases` (by `alias_norm`) and the names of the row itself, each folded with
+  `normalizePersonName` and `normalizeArabic`, so «حسن», «Hassan», «7assan» and «الواد حسن» find the same person, also one
+  made offline before the server wrote its aliases. Filters keep one relationship, one business (Personal also holds
+  people linked to none) or, with `?filter=waiting`, people that an open item waits on.
+- `/people/:personId` has the header (other names, relationship, businesses with role titles) and the sections of F4.4
+  Behavior 5. A section is a slot in `apps/mobile/src/people/sections.tsx`: `registerPersonSection({ id, order,
+  Component })`. The built-in ones are waiting on them (10), I owe them (20), assigned (30), mentioned recently (40) and
+  notes (60); meetings (F8.4) take 50 and facts (`T4.4-15`) 70. Items are listed across all businesses, whatever the
+  active scope.
+- `/people/new`, `/people/:personId/edit` and `/people/:personId/names` are the person and alias editors of `T4.4-06`.
+  Their rows are registered, and their screens show the registered empty state until the editors land.
+
 ## Links
 
 Native links use `dawwen://`, the web the same path, and the production app also opens
