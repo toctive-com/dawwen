@@ -66,6 +66,7 @@ A client that leaves before the answer is logged with status 499.
 | `dawwen.capture.duration` (s)                             | `outcome`                   | `measure.capture()`, from the recording to its items |
 | `dawwen.speech.audio` (s)                                 | `provider`, `model_id`      | `measure.speech()`                                  |
 | `dawwen.sync.rejections`                                  | `code`                      | `measure.syncRejection()`                           |
+| `dawwen.ai.default_model_missing`                         | `model_id`, `code`          | `measure.defaultModelMissing()`, after each catalog sync |
 | `dawwen.client.upload_queue`, `.upload_oldest` (s)        | none                        | `measure.uploadQueue()`, for each report of a device |
 
 - Rates and errors come from the count of a duration: there is no separate counter.

@@ -62,6 +62,7 @@ interface Instruments {
   rejections: Counter;
   probeUses: Counter;
   windowFlips: Counter;
+  defaultModelsMissing: Counter;
   uploads: Histogram;
   uploadAge: Histogram;
   ready: ObservableGauge;
@@ -147,6 +148,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       unit: '{row}',
       description: 'Rows that entered or left the window of the devices by their age',
     }),
+    defaultModelsMissing: meter.createCounter('dawwen.ai.default_model_missing', {
+      unit: '{model}',
+      description:
+        'Models of a default chain that the catalog sync found gone or unfit for their task (03-ai §1.6)',
+    }),
     uploads: histogram(
       'dawwen.client.upload_queue',
       '{recording}',
@@ -210,6 +216,9 @@ export const measure = {
     instruments?.probeUses.add(1, labels({ route, outcome })),
   windowFlips: ({ rows, table }: { table: string; rows: number }) =>
     instruments?.windowFlips.add(rows, labels({ table })),
+  /** After each catalog sync: one for every default model that is gone (`code`: why, as `whyNot` says). */
+  defaultModelMissing: ({ model_id, code }: { model_id: string; code: string }) =>
+    instruments?.defaultModelsMissing.add(1, labels({ model_id, code })),
   /** What a device says about its recordings that are not uploaded yet (F1.2). */
   uploadQueue: ({ waiting, oldest_seconds }: { waiting: number; oldest_seconds: number }) => {
     add(waiting, 10_000, (value) => instruments?.uploads.record(value));

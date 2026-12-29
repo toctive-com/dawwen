@@ -74,6 +74,8 @@ alert links to a section of [alerts.md](alerts.md) or [security-alerts.md](secur
 | `HighErrorRate` | > 2 % of API requests are 5xx over 10 min | critical | api | [alerts.md#higherrorrate](alerts.md#higherrorrate) |
 | `PipelineSlow` | capture p95 > 25 s over 1 h | warning | worker | [alerts.md#pipelineslow](alerts.md#pipelineslow) |
 | `WindowSweepLate` | `sync.window_sweep` not done for 26 h | warning | worker | [alerts.md#windowsweeplate](alerts.md#windowsweeplate) |
+| `DefaultModelMissing` | `ai.catalog.sync` found a default model gone or unfit | warning | worker | [alerts.md#defaultmodelmissing](alerts.md#defaultmodelmissing) |
+| `CatalogSyncLate` | `ai.catalog.sync` not done for 26 h | warning | worker | [alerts.md#catalogsynclate](alerts.md#catalogsynclate) |
 | `DiskAlmostFull` | a disk > 80 % for 10 min | warning | node_exporter | [alerts.md#diskalmostfull](alerts.md#diskalmostfull) |
 | `HostMemoryLow` | < 10 % of memory available for 5 min | critical | node_exporter | [alerts.md#hostmemorylow](alerts.md#hostmemorylow) |
 | `HostMemoryHeadroom` | < 1.5 GiB available for 15 min | warning | node_exporter | [alerts.md#hostmemoryheadroom](alerts.md#hostmemoryheadroom) |

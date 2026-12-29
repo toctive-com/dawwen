@@ -75,11 +75,15 @@ test('measures captures, speech, refused commands and the devices', async () => 
   measure.speech({ provider: 'fake', model_id: 'fake/stt-1', seconds: 30 });
   measure.syncRejection('E_NOT_FOUND');
   measure.windowFlips({ table: 'action_log', rows: 4 });
+  measure.defaultModelMissing({ model_id: 'google/gemini-3.8-flash', code: 'model_gone' });
   measure.uploadQueue({ waiting: 3, oldest_seconds: 120 });
   expect(await pointsOf('dawwen.capture.duration')).toEqual([
     [{ outcome: 'done' }, { count: 1, sum: 8 }],
   ]);
   expect(await pointsOf('dawwen.sync.window_flips')).toEqual([[{ table: 'action_log' }, 4]]);
+  expect(await pointsOf('dawwen.ai.default_model_missing')).toEqual([
+    [{ model_id: 'google/gemini-3.8-flash', code: 'model_gone' }, 1],
+  ]);
   expect(await pointsOf('dawwen.speech.audio')).toEqual([
     [{ provider: 'fake', model_id: 'fake/stt-1' }, 90],
   ]);

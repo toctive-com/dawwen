@@ -52,3 +52,27 @@ groups:
           summary: The nightly sync window sweep has not completed for 26 hours.
           producer: worker (dawwen.job.duration)
           runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#windowsweeplate
+
+      - alert: DefaultModelMissing
+        # 03-ai §1.6: the daily ai.catalog.sync found a model of a default chain gone or unfit for its task.
+        expr: |
+          sum by (env, model_id, code) (increase(dawwen_ai_default_model_missing_total[26h])) > 0
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: A model of a default AI chain is gone from the catalog or can no longer do its task.
+          producer: worker (dawwen.ai.default_model_missing)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#defaultmodelmissing
+
+      - alert: CatalogSyncLate
+        # 03-ai §1.6: the daily ai.catalog.sync has not completed in 26 hours.
+        expr: |
+          sum by (env) (increase(dawwen_job_duration_seconds_count{queue="ai.catalog.sync", outcome="done"}[26h])) < 1
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: The daily sync of the AI model catalog has not completed for 26 hours.
+          producer: worker (dawwen.job.duration)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#catalogsynclate
