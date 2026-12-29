@@ -117,6 +117,21 @@ test('a button in a row does not press the row', () => {
   expect(onRow).toHaveBeenCalledTimes(1);
 });
 
+test('a row that folds the rows below it says whether they are shown', () => {
+  const onToggle = vi.fn();
+  const { update } = show(<ListItem title="الفروع" onPress={onToggle} isExpanded />);
+  const row = screen.getByRole('button', { name: 'الفروع' });
+  expect(row.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(row);
+  expect(onToggle).toHaveBeenCalledTimes(1);
+  update(<ListItem title="الفروع" onPress={onToggle} isExpanded={false} />);
+  expect(screen.getByRole('button', { name: 'الفروع' }).getAttribute('aria-expanded')).toBe(
+    'false',
+  );
+  update(<ListItem title="الفروع" onPress={onToggle} />);
+  expect(screen.getByRole('button', { name: 'الفروع' }).hasAttribute('aria-expanded')).toBe(false);
+});
+
 test('a horizontal list starts again after a change of the direction', () => {
   const list = (
     <HorizontalList testID="list">

@@ -112,7 +112,7 @@ development build shows them on a phone.
 | `Chip`, `Badge` | A chip is a choice (`isSelected`) or a tag that can be taken away (`onRemove`). A badge only shows a state or a number |
 | `StatusButton` | A small state that opens its details, such as the sync indicator. The label says the state; `tone` colours only the icon |
 | `Avatar` | Two initials. Screen readers skip it, unless it `isAlone` without the name next to it |
-| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded |
+| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded. A row that folds the rows below it, such as a group, passes `isExpanded`, which screen readers announce |
 | `HorizontalList` | For a few things side by side. It starts again when the direction changes |
 | `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |

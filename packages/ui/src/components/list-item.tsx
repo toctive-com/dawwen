@@ -17,6 +17,8 @@ export interface ListItemProps {
   /** After the texts. Buttons here work on their own. */
   trailing?: ReactNode;
   onPress?: () => void;
+  /** For a row that shows or hides the rows below it, such as a group: whether they are shown. Needs `onPress`. */
+  isExpanded?: boolean;
   /** A swipe that begins at the start: from the left in English, from the right in Arabic. */
   startAction?: SwipeAction;
   endAction?: SwipeAction;
@@ -69,6 +71,7 @@ function Row({
   leading,
   trailing,
   onPress,
+  isExpanded,
   startAction,
   endAction,
   testID,
@@ -101,6 +104,7 @@ function Row({
         <Pressable
           role="button"
           onPress={onPress}
+          {...(isExpanded !== undefined && { 'aria-expanded': isExpanded })}
           {...accessibility}
           style={({ pressed }) => [styles.main, pressed && styles.pressed]}
         >
