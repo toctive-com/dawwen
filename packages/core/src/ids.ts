@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { z } from 'zod';
 import { sha1 } from './sha1.js';
 
 export interface IdSource {
@@ -62,3 +63,10 @@ const utf8 = (text: string) =>
   [...encodeURIComponent(text).matchAll(/%(..)|(.)/g)].map(([, byte, char = '']) =>
     byte === undefined ? char.charCodeAt(0) : parseInt(byte, 16),
   );
+
+/**
+ * An id in lower case. A deterministic id hashes the text of its key (§2.3), so "ABC…" and "abc…" would give two links
+ * of one pair; and a device keeps ids as text, where the server keeps uuids. Every argument that ends up in a
+ * deterministic id goes through it.
+ */
+export const idSchema = z.uuid().transform((id) => id.toLowerCase());
