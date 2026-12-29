@@ -41,6 +41,12 @@ Rules for `run`:
   §5.4). The undo engine checks the result like an upload, so name the command and `v` as a device would. The workspace
   commands (`packages/core/src/workspace-commands.ts`) show the usual shapes: an update inverts to an update with the
   old values, archive to unarchive, and a create to whatever hides the row again.
+- A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
+  the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
+  so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another
+  change of the same group already undoes: `project.move` moves a project to another workspace with all its items (F4.2-AC3), and
+  only the project's change inverts, to a move back that takes the items with it. An item alone may not leave its
+  project's workspace.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.
