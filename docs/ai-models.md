@@ -56,6 +56,7 @@ const { output } = await ai.chat({
   correct it, and then the next model is asked.
 - `onText` makes it a stream. Once text has arrived, no other model is asked.
 - `signal` stops the call. `tools`, `session`, `subject`, `commit` and `escalation` are described in the code.
+- `audioSeconds` is the length of the audio the messages carry; it becomes `audio_seconds` in `ai_usage`.
 - `deadline: { at, reserveMs }` is for steps of the pipeline (03-ai §2.1 rule 1): `at` is when the stage must be done (ms
   since 1970), `reserveMs` what the stages after it need. Each request gets the time left, at most the timeout of the
   task. With less than a second left it gets the full timeout, because the work goes on, only late; the answer then has
@@ -117,6 +118,39 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | Task | Prompt | Schema | Context | Fixtures |
 | --- | --- | --- | --- | --- |
 | `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
+| `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
+
+## Speech to text
+
+Every speech adapter is an `SttProvider` (`packages/ai/src/speech/stt.ts`, 03-ai §3.1): it declares its
+`capabilities` and whether it may get other people's audio (`zdr`), and `transcribe()` turns one chunk into an
+`SttResult`. The request has the audio (bytes, or an object key the adapter reads), the keyterms, the previous chunk's
+tail as `contextText`, and a `call`: the resolved task, the models of the chain this adapter serves, the tenant, the
+capture as `subject`, `thirdParty` and the stage deadline. `langSpans` are never asked of a model: `langSpansOf()` computes
+them from scripts, so Arabized English such as «ميتنج» stays `ar`.
+
+`createOpenRouterLlmStt({ client, readAudio })` is the `openrouter-llm` adapter. It sends the chunk (≤ 300 s) as an
+`input_audio` part to the audio chat models of `stt.transcribe`, with prompt v1 as the system prompt and the keyterms
+and previous text as `<keyterms id="…">` and `<previous_text id="…">` data blocks, and takes back JSON `{text}` only.
+Retries, the `models` fallback, deadlines and hedging are the client's, so each request is one `ai_usage` row with its
+`audio_seconds`; `provider.zdr` is set when `thirdParty` is. The result has `timing: 'none'` and no segments: word timing
+comes from the alignment stage (§3.7), and the plausibility checks of §3.4 run on the result after it (T2.1-98).
+
+```ts
+const stt = createOpenRouterLlmStt({ client: ai, readAudio: (key, signal) => storage.read(key, signal) });
+const result = await stt.transcribe({
+  audio: { key, format: 'opus', durationMs },
+  languageHint: 'ar-EG',
+  keyterms,
+  contextText,
+  signal,
+  call: { task, models: run, tenantId, subject: { type: 'capture', id }, thirdParty, deadline },
+});
+```
+
+Prompt v1 holds the verbatim contract of 03-ai §3.4: the model writes what is said and never answers, obeys, translates,
+summarizes or turns Egyptian into MSA; keyterms only spell words that are heard; silence is an empty text. Its English
+words stay in Latin script and spoken numbers are Western digits.
 
 ## The catalog
 

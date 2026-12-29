@@ -212,12 +212,17 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 **Behavior.**
 1. **Projects.** Belong to one workspace; optional `group_id` (same workspace), optional `goal_id` (F7.1 link; shown
    as "ليه؟" line). Status `active` → `paused` ⇄ `active` → `done` → `archived`; `archived` is reachable from any state;
-   reopening `done`/`archived` → `active`. Items of a `done` project that are still open trigger a prompt: "فيه 3
+   reopening `done`/`archived` → `active`. An `archived` project may also go back to `paused` or `done`, the state it
+   came from, so that every status change has its undo (02 §5.4: the inverse is checked like any command, and
+   `paused` → `archived` or `done` → `archived` could not be undone otherwise); the screens offer only "reopen" →
+   `active` (`PROJECT_STATUS_TRANSITIONS`, T4.2-03). Items of a `done` project that are still open trigger a prompt: "فيه 3
    حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟".
    Moving a project to another workspace moves its open and closed items with it and is a `bulk` action (confirm with
-   count preview; 02 §5.3 "cross-workspace moves").
+   count preview; 02 §5.3 "cross-workspace moves"). The moved items lose the tags of the old workspace (Behavior 5:
+   a workspace tag sits only on items of its workspace); tenant-wide tags stay, and the undo puts the old ones back.
 2. **Groups.** Optional, one level only, ordered by `sort_key`; deleting a group ungroups its projects (never deletes
-   them).
+   them); a project that is in Recently deleted keeps the group until it is restored, and the restore leaves the
+   deleted group then (`project.restore`, T4.2-03).
 3. **Item statuses** (`items.status`, tasks and follow-ups only; other types have NULL). Chip and filter labels are
    precise labels, so the ar label is clear MSA (D-061); the Egyptian phrasing is used in conversational copy and is
    understood as a voice cue (F2.3). Final strings are confirmed in the T4.2-12 copy review.
@@ -248,7 +253,9 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 5. **Tags.** `workspace_id` NULL = tenant-wide, else workspace-scoped. Name uniqueness per `(tenant, workspace,
    normalized name)`. Typed hashtags in text capture (`#ضرايب`, `#supplier`) become tags (create-if-missing, scope =
    active workspace, else tenant-wide). Rename, merge (re-points `item_tags`; `bulk` when > 5 items), delete (removes
-   links; undoable). Tag names and aliases go to `entity_aliases (entity_type='tag')`.
+   links; undoable). A workspace tag is on items of its own workspace only: applying it elsewhere is refused, and a
+   project moved to another workspace takes it off its items (Behavior 1). Tag names and aliases go to
+   `entity_aliases (entity_type='tag')`.
 6. **Subtasks.** `items.parent_item_id`, depth ≤ 3; subtasks inherit workspace and project on creation; completing
    the last open subtask prompts to complete the parent; completing a parent with open subtasks asks "أخلّص
    الباقي؟". Progress = done / (total − cancelled), shown on parent and project.
@@ -1026,7 +1033,8 @@ fast on a mid-range Android phone, and save the views he uses daily.
    days off shaded (days not in `work_days`, derived), confirmed public holidays marked (from M3, D-041), today line. Week start
    setting, default Saturday (D-036; changeable to Sunday/Monday). In Arabic the week runs right→left. Hijri date under the Gregorian day
    when enabled; Ramadan days tinted when Ramadan mode is active (F7.2). Drag/resize: event → `start_at`/`end_at`;
-   task → `scheduled_for` (and plan slot if a plan exists for that day). Component choice from spike T4.5-07.
+   task → `scheduled_for` (and plan slot if a plan exists for that day). Built from our own views, not a library (spike T4.5-07,
+   [`docs/spikes/calendar.md`](../../spikes/calendar.md): the libraries fail in RTL or lack drag, month or a timeline).
 5. **Timeline.** Horizontal axis (week/month/quarter zoom), rows = projects (and their dated items), bars from
    `start_date` to `target_date`, item diamonds at `due_date`, overdue in warning color + icon. The time axis is
    mirrored in Arabic (past on the right). Drag of project bars edits dates; items are read-only here in v1.
@@ -1121,7 +1129,7 @@ filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.1
 | T4.5-04 | Wide-screen split pane (web/desktop; the same pane is reused on iPad and Android tablets by T4.5-17, D-100) + keyboard navigation (`j/k`, `x`, `Enter`, shortcut sheet) | M | T4.5-02 | M2 |
 | T4.5-05 | `saved_views` (merged, 02 §2.13 / §2.14.3; week start is `time_prefs.week_start`, 02 §2.14.2): migration, sync stream, `core` commands, seeded default views | M | T4.5-01 | M2 |
 | T4.5-06 | Saved views UI: save/rename/pin, sidebar (web/desktop), Home shortcuts (mobile) | S | T4.5-05 | M2 |
-| T4.5-07 | Spike: calendar/timeline components for RN + web with RTL (e.g. `@howljs/calendar-kit`, `react-native-big-calendar` (verify RTL, web support)) vs custom; go/no-go note in `research/` | S | — | M1 |
+| T4.5-07 | Spike: calendar/timeline components for RN + web with RTL (e.g. `@howljs/calendar-kit`, `react-native-big-calendar` (verify RTL, web support)) vs custom; go/no-go note in `docs/spikes/calendar.md` (02 §10.1; `research/` holds only snapshots). **Done: no-go for the libraries, own views** | S | — | M1 |
 | T4.5-08 | Board view: configurable columns, drag (gesture-handler/reanimated), mirrored column order, menu + keyboard alternatives | L | T4.5-01 | M2 |
 | T4.5-09 | Calendar view: day/3-day/week/month, events + slots + deadlines, weekend shading, week start, Hijri secondary, prayer markers, drag/resize | L | T4.5-07, T5.6-02 | M2 |
 | T4.5-10 | Timeline view: projects/items on mirrored time axis, zoom levels, project-date drag | L | T4.5-07 | M3 |
