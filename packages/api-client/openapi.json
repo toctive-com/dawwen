@@ -795,6 +795,164 @@
           "devices"
         ]
       }
+    },
+    "/v1/ai/models": {
+      "get": {
+        "description": "Models that have ended or are missing from OpenRouter are left out. With `task`, only models the task can use, each with its last eval score for the task. 403 E_FORBIDDEN for a member.",
+        "operationId": "listAiModels",
+        "parameters": [
+          {
+            "name": "task",
+            "required": false,
+            "in": "query",
+            "description": "Only the models this task can use, each with its last eval score for the task. Implies the capabilities of the task.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stt.transcribe",
+                "stt.utterance",
+                "stt.diarize",
+                "text.cleanup",
+                "extract.items",
+                "extract.datetime",
+                "route.workspace",
+                "intent.whatsapp",
+                "parse.email",
+                "extract.image",
+                "agent.chat",
+                "agent.chat.deep",
+                "agent.tool_use",
+                "search.rewrite",
+                "nudge.compose",
+                "agent.summarize",
+                "plan.daily",
+                "brief.morning.script",
+                "tts.speak",
+                "close.day",
+                "review.weekly",
+                "review.season",
+                "goal.match",
+                "letter.monthly",
+                "summarize.meeting",
+                "goal.breakdown",
+                "detect.conflicts",
+                "pulse.business",
+                "wrapped.yearly"
+              ]
+            }
+          },
+          {
+            "name": "requires",
+            "required": false,
+            "in": "query",
+            "description": "Comma list of capabilities that every model must have",
+            "schema": {
+              "pattern": "^[a-z_]+(?:,[a-z_]+)*$",
+              "example": "structured,tools",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelList_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The model catalog, filtered by capability, for the model picker",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/v1/ai/config": {
+      "get": {
+        "operationId": "getAiConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConfig_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every task with its chain, the layer of each part, model problems and eval scores",
+        "tags": [
+          "ai"
+        ]
+      },
+      "put": {
+        "description": "Every model must be in the catalog, not ended, and able to do the task: else 422 E_MODEL_UNAVAILABLE or E_MODEL_CAPABILITY with the fields. A model without an eval result for the task needs `confirm_unevaluated`: else 409 E_MODEL_UNEVALUATED. The change is written to the history with source `ui`.",
+        "operationId": "putAiConfig",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTaskConfigChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTaskConfig_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace the tenant's models for one task, or reset it to the default",
+        "tags": [
+          "ai"
+        ]
+      }
     }
   },
   "info": {
@@ -1699,6 +1857,9 @@
                         "E_DEVICE_RESTRICTED",
                         "E_FORBIDDEN",
                         "E_TENANT_MISMATCH",
+                        "E_MODEL_CAPABILITY",
+                        "E_MODEL_UNAVAILABLE",
+                        "E_MODEL_UNEVALUATED",
                         "E_TOO_LARGE",
                         "E_CLIENT_TOO_OLD",
                         "E_RATE_LIMITED",
@@ -1744,6 +1905,9 @@
                         "E_DEVICE_RESTRICTED",
                         "E_FORBIDDEN",
                         "E_TENANT_MISMATCH",
+                        "E_MODEL_CAPABILITY",
+                        "E_MODEL_UNAVAILABLE",
+                        "E_MODEL_UNEVALUATED",
                         "E_TOO_LARGE",
                         "E_CLIENT_TOO_OLD",
                         "E_RATE_LIMITED",
@@ -1811,6 +1975,691 @@
         ],
         "additionalProperties": false
       },
+      "AiModel_Output": {
+        "type": "object",
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "embedding",
+              "transcription",
+              "speech"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tools",
+                "structured",
+                "audio_in",
+                "image_in",
+                "audio_out",
+                "embeddings",
+                "long_ctx",
+                "temperature"
+              ]
+            }
+          },
+          "price": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "As OpenRouter gives it: USD per token as text. A speech model's unit differs per model."
+          },
+          "context_length": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_batch": {
+            "type": "boolean"
+          },
+          "has_zdr": {
+            "type": "boolean",
+            "description": "At least one provider keeps nothing at all (03-ai §7.5)"
+          },
+          "reasoning": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mandatory": {
+                    "type": "boolean"
+                  },
+                  "efforts": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "mandatory",
+                  "efforts"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eval_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiEvalScore_Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `task`: the last eval result for that task; null when never evaluated"
+          }
+        },
+        "required": [
+          "model_id",
+          "kind",
+          "capabilities",
+          "price",
+          "context_length",
+          "has_batch",
+          "has_zdr",
+          "reasoning",
+          "expires_on",
+          "eval_score"
+        ],
+        "additionalProperties": false
+      },
+      "AiEvalScore_Output": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number",
+            "description": "Composite score, 0 to 100 (03-ai §6.4)"
+          },
+          "floors_met": {
+            "type": "boolean"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "score",
+          "floors_met",
+          "evaluated_at"
+        ],
+        "additionalProperties": false
+      },
+      "AiModelList_Output": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiModel_Output"
+            }
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "additionalProperties": false
+      },
+      "AiTaskConfig_Output": {
+        "type": "object",
+        "properties": {
+          "task_key": {
+            "type": "string",
+            "enum": [
+              "stt.transcribe",
+              "stt.utterance",
+              "stt.diarize",
+              "text.cleanup",
+              "extract.items",
+              "extract.datetime",
+              "route.workspace",
+              "intent.whatsapp",
+              "parse.email",
+              "extract.image",
+              "agent.chat",
+              "agent.chat.deep",
+              "agent.tool_use",
+              "search.rewrite",
+              "nudge.compose",
+              "agent.summarize",
+              "plan.daily",
+              "brief.morning.script",
+              "tts.speak",
+              "close.day",
+              "review.weekly",
+              "review.season",
+              "goal.match",
+              "letter.monthly",
+              "summarize.meeting",
+              "goal.breakdown",
+              "detect.conflicts",
+              "pulse.business",
+              "wrapped.yearly"
+            ],
+            "description": "Such as `extract.items` (03-ai §1.2)"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tools",
+                "structured",
+                "audio_in",
+                "image_in",
+                "audio_out",
+                "embeddings",
+                "long_ctx",
+                "temperature"
+              ]
+            }
+          },
+          "latency": {
+            "type": "string",
+            "enum": [
+              "L0",
+              "L1",
+              "L2",
+              "L3"
+            ]
+          },
+          "prompt_version": {
+            "type": "string",
+            "description": "Read-only"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Upper limit of `params.max_tokens`"
+          },
+          "defaults": {
+            "type": "object",
+            "properties": {
+              "primary": {
+                "type": "string"
+              },
+              "fallbacks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget_fallback": {
+                "type": "string"
+              },
+              "params": {
+                "$ref": "#/components/schemas/AiParams_Output"
+              }
+            },
+            "required": [
+              "primary",
+              "fallbacks",
+              "budget_fallback",
+              "params"
+            ],
+            "additionalProperties": false
+          },
+          "overridden": {
+            "type": "boolean",
+            "description": "The tenant changed something; \"Reset to default\" clears it"
+          },
+          "primary": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "env",
+                  "tenant"
+                ],
+                "description": "The layer that set this part: code default, server environment or this tenant"
+              },
+              "model": {
+                "$ref": "#/components/schemas/AiModelState_Output"
+              }
+            },
+            "required": [
+              "layer",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          "fallbacks": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "env",
+                  "tenant"
+                ],
+                "description": "The layer that set this part: code default, server environment or this tenant"
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AiModelState_Output"
+                }
+              }
+            },
+            "required": [
+              "layer",
+              "models"
+            ],
+            "additionalProperties": false
+          },
+          "budget_fallback": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "env",
+                  "tenant"
+                ],
+                "description": "The layer that set this part: code default, server environment or this tenant"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AiModelState_Output"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Null when it is no model"
+              },
+              "without_model": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "greedy",
+                      "template",
+                      "pause"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "layer",
+              "model",
+              "without_model"
+            ],
+            "additionalProperties": false
+          },
+          "params": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "env",
+                  "tenant"
+                ],
+                "description": "The layer that set this part: code default, server environment or this tenant"
+              },
+              "value": {
+                "$ref": "#/components/schemas/AiParams_Output"
+              }
+            },
+            "required": [
+              "layer",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "resolved": {
+            "type": "object",
+            "properties": {
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "budget_fallback": {
+                "type": "string"
+              },
+              "params": {
+                "$ref": "#/components/schemas/AiParams_Output"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "max_cost_usd": {
+                "type": "number"
+              },
+              "config_hash": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "models",
+              "budget_fallback",
+              "params",
+              "enabled",
+              "max_cost_usd",
+              "config_hash"
+            ],
+            "additionalProperties": false,
+            "description": "What a call of this task runs with now"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "model_skipped",
+                    "default_chain_used",
+                    "default_chain_unchecked"
+                  ]
+                },
+                "model": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "task_key",
+          "requires",
+          "latency",
+          "prompt_version",
+          "max_output_tokens",
+          "defaults",
+          "overridden",
+          "primary",
+          "fallbacks",
+          "budget_fallback",
+          "params",
+          "resolved",
+          "problems"
+        ],
+        "additionalProperties": false
+      },
+      "AiParams_Output": {
+        "type": "object",
+        "properties": {
+          "reasoning": {
+            "type": "string",
+            "enum": [
+              "off",
+              "minimal",
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "temperature": {
+            "type": "number"
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "reasoning"
+        ],
+        "additionalProperties": false
+      },
+      "AiModelState_Output": {
+        "type": "object",
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unknown_model",
+                  "model_gone",
+                  "missing_capability",
+                  "provider_not_set_up",
+                  "only_for_speech"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the task cannot use it now, so it is skipped at run time; null when it can"
+          },
+          "eval_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiEvalScore_Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not evaluated for this task"
+          }
+        },
+        "required": [
+          "model_id",
+          "problem",
+          "eval_score"
+        ],
+        "additionalProperties": false
+      },
+      "AiConfig_Output": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiTaskConfig_Output"
+            }
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "additionalProperties": false
+      },
+      "AiTaskConfigChange": {
+        "type": "object",
+        "properties": {
+          "task_key": {
+            "type": "string",
+            "enum": [
+              "stt.transcribe",
+              "stt.utterance",
+              "stt.diarize",
+              "text.cleanup",
+              "extract.items",
+              "extract.datetime",
+              "route.workspace",
+              "intent.whatsapp",
+              "parse.email",
+              "extract.image",
+              "agent.chat",
+              "agent.chat.deep",
+              "agent.tool_use",
+              "search.rewrite",
+              "nudge.compose",
+              "agent.summarize",
+              "plan.daily",
+              "brief.morning.script",
+              "tts.speak",
+              "close.day",
+              "review.weekly",
+              "review.season",
+              "goal.match",
+              "letter.monthly",
+              "summarize.meeting",
+              "goal.breakdown",
+              "detect.conflicts",
+              "pulse.business",
+              "wrapped.yearly"
+            ],
+            "description": "Such as `extract.items` (03-ai §1.2)"
+          },
+          "primary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:[a-z][a-z0-9-]*:)?[A-Za-z0-9][\\w.-]*(?:\\/[\\w.:-]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fallbacks": {
+            "description": "At most three, in order",
+            "anyOf": [
+              {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?:[a-z][a-z0-9-]*:)?[A-Za-z0-9][\\w.-]*(?:\\/[\\w.:-]+)?$"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budget_fallback": {
+            "description": "A model, or `greedy`, `template` or `pause` (03-ai §1.2)",
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "greedy",
+                      "template",
+                      "pause"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:[a-z][a-z0-9-]*:)?[A-Za-z0-9][\\w.-]*(?:\\/[\\w.:-]+)?$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "params": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "reasoning": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "minimal",
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "temperature": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "max_tokens": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 128000
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirm_unevaluated": {
+            "type": "boolean",
+            "default": false,
+            "description": "The owner confirmed a model that has no eval result for this task (F0.9 AC 3)"
+          }
+        },
+        "required": [
+          "task_key"
+        ],
+        "description": "Replaces the tenant's layer for one task: a missing or null field takes the default again. With only `task_key`, it is \"Reset to default\".",
+        "additionalProperties": false
+      },
       "Problem": {
         "type": "object",
         "properties": {
@@ -1846,6 +2695,9 @@
               "E_DEVICE_RESTRICTED",
               "E_FORBIDDEN",
               "E_TENANT_MISMATCH",
+              "E_MODEL_CAPABILITY",
+              "E_MODEL_UNAVAILABLE",
+              "E_MODEL_UNEVALUATED",
               "E_TOO_LARGE",
               "E_CLIENT_TOO_OLD",
               "E_RATE_LIMITED",

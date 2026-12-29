@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "adhan": "catalog:",
+    "libphonenumber-js": "catalog:",
     "zod": "catalog:"
   }
 }

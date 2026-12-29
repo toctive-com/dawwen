@@ -75,11 +75,15 @@ test('measures captures, speech, refused commands and the devices', async () => 
   measure.speech({ provider: 'fake', model_id: 'fake/stt-1', seconds: 30 });
   measure.syncRejection('E_NOT_FOUND');
   measure.windowFlips({ table: 'action_log', rows: 4 });
+  measure.defaultModelsMissing([{ model_id: 'google/gemini-3.8-flash', code: 'model_gone' }]);
   measure.uploadQueue({ waiting: 3, oldest_seconds: 120 });
   expect(await pointsOf('dawwen.capture.duration')).toEqual([
     [{ outcome: 'done' }, { count: 1, sum: 8 }],
   ]);
   expect(await pointsOf('dawwen.sync.window_flips')).toEqual([[{ table: 'action_log' }, 4]]);
+  expect(await pointsOf('dawwen.ai.default_models_missing')).toEqual([
+    [{ model_id: 'google/gemini-3.8-flash', code: 'model_gone' }, 1],
+  ]);
   expect(await pointsOf('dawwen.speech.audio')).toEqual([
     [{ provider: 'fake', model_id: 'fake/stt-1' }, 90],
   ]);
@@ -157,4 +161,14 @@ test('without a collector nothing is measured and nothing fails', async () => {
   const read = vi.fn(() => Promise.resolve([]));
   observeQueues(read, () => undefined)();
   expect(read).not.toHaveBeenCalled();
+});
+
+test('reports the missing default models on every read, and 0 for one that is back', async () => {
+  const gone = { model_id: 'google/gemini-3.8-flash', code: 'model_gone' };
+  measure.defaultModelsMissing([gone]);
+  // A gauge, not a counter: it holds from the first report, and on every export until the next check.
+  expect(await pointsOf('dawwen.ai.default_models_missing')).toEqual([[gone, 1]]);
+  expect(await pointsOf('dawwen.ai.default_models_missing')).toEqual([[gone, 1]]);
+  measure.defaultModelsMissing([]);
+  expect(await pointsOf('dawwen.ai.default_models_missing')).toEqual([[gone, 0]]);
 });
