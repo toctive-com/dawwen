@@ -77,6 +77,18 @@ export {
   renderPrompt,
 } from './prompt/template.js';
 export {
+  CLEANUP_KINDS,
+  CLEANUP_MAX_REPLACEMENTS,
+  CLEANUP_MAX_SPANS,
+  type CleanupKind,
+  type CleanupReplacement,
+  type CleanupResult,
+  cleanupReplacementSchema,
+  cleanupResultSchema,
+  type FrancoSpan,
+  francoSpanSchema,
+} from './schemas/cleanup.js';
+export {
   PROJECT_HANDLE,
   type RouteResult,
   routeResultSchema,
