@@ -74,7 +74,8 @@ Rules for `run`:
   `project.move` locks the project, then its items in id order before it reads their links. So two commands cannot each
   hold the row the other waits for (40P01), and a tag never lands on an item after a move has read its links. An insert locks the rows its foreign keys point at (a share lock), so lock
   them first: a split locks the project of its item, then the item and its parent in the order of their ids, reading
-  the project and the parent once without a lock and refusing with `E_NOT_FOUND` if they keep moving.
+  the project and the parent once without a lock. If they changed by the time it holds the item, it refuses with
+  `E_NOT_FOUND` rather than lock a project after an item; an item that left both goes on.
 - Ids that end up in a deterministic id go through `idSchema` (`packages/core/src/ids.ts`), which writes them in lower
   case: the id hashes their text.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write

@@ -5,6 +5,8 @@
 import {
   type AnyCommand,
   applyTag,
+  CommandError,
+  deleteProject,
   deleteTag,
   executeCommand,
   itemTagId,
@@ -12,6 +14,7 @@ import {
   mergeTag,
   moveProject,
   queryKeys,
+  restoreProject,
   splitItem,
   type Repo,
   updateTag,
@@ -483,4 +486,97 @@ test('a merge of items and a move of the project of the kept item, at once, do n
   expect(await itemRow(kept)).toMatchObject({ project_id: project, workspace_id: to });
   expect(await tagsOf(kept)).toEqual([]);
   expect(await tagsOf(merged)).toEqual([tag]);
+});
+
+test('a split and a delete of the project of its item, at once, do not deadlock, and the new item leaves it too', async () => {
+  // The delete locks the project, then takes its items out of it. The split holds the project before the item, so the
+  // delete waits for it, then finds the new item in the project and takes it out as well.
+  const { project, child } = await givenProject();
+  const part = newId();
+  const split = pausing(
+    splitItem,
+    { id: child, new_id: part, title: 'جزء' },
+    (call, table) => call === 'insert' && table === 'items',
+  );
+  await split.paused;
+  await meanwhile(split, () =>
+    db.withTenant(session, (tx) => run(tx, deleteProject, { id: project })),
+  );
+  expect(await itemRow(part)).toMatchObject({ project_id: null, deleted_at: null });
+  expect(await itemRow(child)).toMatchObject({ project_id: null });
+});
+
+test('a split whose item goes into a project before its lock refuses, and does not deadlock with a delete of it', async () => {
+  // The split reads the item without a project; a restore puts it into one; the split locks the item and sees the
+  // project, which it may not lock now that it holds the item: a delete of the project holds it and waits for the item
+  // (40P01). It refuses, and the device sends it again.
+  const [workspace, project, item] = [newId(), newId(), newId()];
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    await repo.insert('workspaces', {
+      id: workspace,
+      name: `Race ${workspace}`,
+      kind: 'business',
+      sort_key: 'a0',
+    });
+    await repo.insert('projects', {
+      id: project,
+      workspace_id: workspace,
+      name: `مشروع ${project}`,
+      sort_key: 'a0',
+    });
+    await repo.insert('items', {
+      id: item,
+      workspace_id: workspace,
+      type: 'note',
+      title: 'كلم حسن',
+      sort_key: 'a0',
+    });
+  });
+  // A gate stops the split at its read without a lock, another right after its lock of the item.
+  const gate = () => {
+    let reached!: () => void;
+    let go!: () => void;
+    return {
+      reached: new Promise<void>((resolve) => (reached = resolve)),
+      resume: new Promise<void>((resolve) => (go = resolve)),
+      hit: () => reached(),
+      go: () => go(),
+    };
+  };
+  const [read, held] = [gate(), gate()];
+  const split = db.withTenant(session, (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    const stops = new Set<string>();
+    const wrapped: Repo = {
+      ...repo,
+      get: async (table, id, options) => {
+        const row = await repo.get(table, id, options);
+        const at = table === 'items' ? (options?.lock ? held : read) : undefined;
+        const key = options?.lock ? 'held' : 'read';
+        if (at && !stops.has(key)) {
+          stops.add(key);
+          at.hit();
+          await at.resume;
+        }
+        return row;
+      },
+    };
+    return executeCommand(
+      splitItem,
+      { id: item, new_id: newId(), title: 'جزء' },
+      { repo: wrapped, session, now: new Date() },
+    );
+  });
+  const refused = expect(split).rejects.toEqual(new CommandError('E_NOT_FOUND', ['id']));
+  await read.reached;
+  await db.withTenant(session, (tx) =>
+    run(tx, restoreProject, { id: project, item_ids: [item], only_items: true }),
+  );
+  read.go();
+  await held.reached;
+  await meanwhile({ done: refused, go: held.go }, () =>
+    db.withTenant(session, (tx) => run(tx, deleteProject, { id: project })),
+  );
+  expect(await itemRow(item)).toMatchObject({ project_id: null });
 });

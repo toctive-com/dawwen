@@ -218,27 +218,30 @@ function invertChange(change: Change): Inverse | null | undefined {
  * Locks the item that a split copies, with the rows that the new item will point at: its project before it, as the
  * project commands do (project, then items), and its parent with it in the order of their ids, as every command locks
  * items. The insert of the new item then needs no lock that another command holds: its foreign keys point at rows this
- * one has locked already. The project and the parent are read first without a lock; when a concurrent move changed them
- * meanwhile, it tries once more, then refuses.
+ * one has locked already. The project and the parent are read first without a lock. When a concurrent command changed
+ * them in between, it refuses (`E_NOT_FOUND`, the code of a row that changed under the command) instead of locking the
+ * new ones: it holds the item by then, and a project locked after its item could deadlock with a project command. An
+ * item that left its project and its parent needs no new lock, and goes on.
  */
 async function lockPlace(context: CommandContext, id: string): Promise<Row> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const seen = await context.get('items', id);
-    if (!seen || seen['deleted_at'] !== null) break;
-    const project = seen['project_id'] ?? null;
-    const parent = seen['parent_item_id'] ?? null;
-    if (typeof project === 'string') await context.lock('projects', project);
-    let item: Row | undefined;
-    for (const one of [id, ...(typeof parent === 'string' ? [parent] : [])].sort()) {
-      const row = await context.lock('items', one);
-      if (one === id) item = row;
-    }
-    if (!item || item['deleted_at'] !== null) break;
-    if ((item['project_id'] ?? null) === project && (item['parent_item_id'] ?? null) === parent) {
-      return item;
-    }
+  const seen = await context.get('items', id);
+  if (!seen || seen['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['id']);
+  const project = seen['project_id'] ?? null;
+  const parent = seen['parent_item_id'] ?? null;
+  if (typeof project === 'string') await context.lock('projects', project);
+  let item: Row | undefined;
+  for (const one of [id, ...(typeof parent === 'string' ? [parent] : [])].sort()) {
+    const row = await context.lock('items', one);
+    if (one === id) item = row;
   }
-  throw new CommandError('E_NOT_FOUND', ['id']);
+  if (!item || item['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['id']);
+  const nowProject = item['project_id'] ?? null;
+  const nowParent = item['parent_item_id'] ?? null;
+  const same = nowProject === project && nowParent === parent;
+  if (!same && (nowProject !== null || nowParent !== null)) {
+    throw new CommandError('E_NOT_FOUND', ['id']);
+  }
+  return item;
 }
 
 const ITEM_TOUCHES = [

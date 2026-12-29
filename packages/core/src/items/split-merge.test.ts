@@ -292,27 +292,37 @@ describe('a split while its item moves', () => {
     ]);
   });
 
-  test('reads it again when it moved before its lock', async () => {
-    const { context, locks } = moving([item('p', null), item('q', null)], item('q', null));
+  test('refuses when it went into another project or under another parent before its lock', async () => {
+    // It holds the item by then: locking the new project after it could deadlock with a project command.
+    for (const [before, after] of [
+      [item(null, null), item('q', null)],
+      [item('p', null), item('q', null)],
+      [item(null, 'a'), item(null, 'z')],
+    ]) {
+      const { context, locks } = moving([before as Row], after as Row);
+      await expect(split(context)).rejects.toMatchObject({ code: 'E_NOT_FOUND', fields: ['id'] });
+      expect(locks.filter(([table]) => table === 'projects').length).toBeLessThanOrEqual(1);
+      expect(locks.at(-1)?.[0]).not.toBe('projects');
+    }
+  });
+
+  test('goes on when it left its project and its parent: nothing new to lock', async () => {
+    const { context, locks } = moving([item('p', 'a')], item(null, null));
     await split(context);
     expect(locks).toEqual([
       ['projects', 'p'],
-      ['items', 'b'],
-      ['projects', 'q'],
+      ['items', 'a'],
       ['items', 'b'],
     ]);
   });
 
-  test('refuses when it keeps moving, or was deleted before its lock', async () => {
-    await expect(split(moving([item('p', null)], item('q', null)).context)).rejects.toMatchObject({
-      code: 'E_NOT_FOUND',
-      fields: ['id'],
-    });
+  test('refuses an item that was deleted before its lock, or is not there', async () => {
     await expect(
       split(moving([item(null, null)], item(null, null, DONE)).context),
     ).rejects.toMatchObject({ code: 'E_NOT_FOUND', fields: ['id'] });
     await expect(split(moving([], item(null, null)).context)).rejects.toMatchObject({
       code: 'E_NOT_FOUND',
+      fields: ['id'],
     });
   });
 });
