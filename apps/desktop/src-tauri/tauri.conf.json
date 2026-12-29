@@ -62,6 +62,18 @@
     "licenseFile": "../../../LICENSE",
     "macOS": {
       "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/polkit-1/actions/com.toctive.dawwen.policy": "linux/com.toctive.dawwen.policy"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/polkit-1/actions/com.toctive.dawwen.policy": "linux/com.toctive.dawwen.policy"
+        }
+      }
     }
   }
 }
