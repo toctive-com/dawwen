@@ -223,6 +223,8 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
         minutes: t('format.minutes', { count: minutes }),
       });
     },
+    /** `السبت، 19 ديسمبر، 10 رجب`: parts that describe one thing, as a screen reader says them. Not "and". */
+    phrases: (items: readonly string[]) => items.join(locale === 'ar' ? '، ' : ', '),
     /** `حسن ومحمد وسارة` */
     list: (items: readonly string[]) => new Intl.ListFormat(tag).format(items),
     /** `{ minimumIntegerDigits: 2 }` writes 5 as `05`. */

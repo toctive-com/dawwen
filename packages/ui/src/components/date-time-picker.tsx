@@ -263,47 +263,57 @@ export function DateTimePicker(props: DateTimePickerProps) {
               const said = [
                 format.date(cell, { year: true }),
                 format.hijriDate(cell),
-                isToday && labels.today,
-                off && labels.dayOff,
-              ].filter(Boolean);
+                isToday ? labels.today : undefined,
+                off ? labels.dayOff : undefined,
+              ].filter((part) => part !== undefined);
               const textColor = isChosen ? onAccent : colors.text;
+              // What shows is behind the button, so that the button's name is the whole date: screen readers would
+              // read "19 10" from what shows, and browsers require the name to contain the visible text (WCAG 2.5.3).
               return (
-                <Pressable
+                <View
                   key={cell}
-                  ref={(node) => {
-                    if (node) cells.current.set(cell, node);
-                    else cells.current.delete(cell);
-                  }}
-                  role={DAY_ROLE}
-                  aria-label={said.join('، ')}
-                  aria-selected={isChosen}
-                  aria-disabled={isDisabled}
-                  disabled={isDisabled}
-                  {...tabStop(cell === stop)}
-                  onPress={() => {
-                    choose(cell);
-                  }}
-                  style={({ pressed }) => [
+                  style={[
                     styles.cell,
                     styles.day,
                     off && { backgroundColor: colors.border },
                     isChosen && { backgroundColor: accent },
                     isToday && !isChosen && { borderColor: accent },
-                    (pressed || isDisabled) && styles.faded,
+                    isDisabled && styles.faded,
                   ]}
                 >
-                  <Text variant="label" style={[styles.centered, { color: textColor }]}>
-                    {format.dayOfMonth(cell)}
-                  </Text>
-                  {hijriDay && (
-                    <Text
-                      variant="caption"
-                      style={[styles.centered, { color: isChosen ? onAccent : colors.muted }]}
-                    >
-                      {hijriDay}
+                  <View aria-hidden importantForAccessibility="no-hide-descendants">
+                    <Text variant="label" style={[styles.centered, { color: textColor }]}>
+                      {format.dayOfMonth(cell)}
                     </Text>
-                  )}
-                </Pressable>
+                    {hijriDay && (
+                      <Text
+                        variant="caption"
+                        style={[styles.centered, { color: isChosen ? onAccent : colors.muted }]}
+                      >
+                        {hijriDay}
+                      </Text>
+                    )}
+                  </View>
+                  <Pressable
+                    ref={(node) => {
+                      if (node) cells.current.set(cell, node);
+                      else cells.current.delete(cell);
+                    }}
+                    role={DAY_ROLE}
+                    aria-label={format.phrases(said)}
+                    aria-selected={isChosen}
+                    aria-disabled={isDisabled}
+                    disabled={isDisabled}
+                    {...tabStop(cell === stop)}
+                    onPress={() => {
+                      choose(cell);
+                    }}
+                    style={({ pressed }) => [
+                      styles.press,
+                      pressed && { backgroundColor: colors.text, opacity: 0.12 },
+                    ]}
+                  />
+                </View>
               );
             })}
           </View>
@@ -449,6 +459,7 @@ function Spinner({
       {arrow(1)}
       <View
         role="spinbutton"
+        accessible
         aria-label={label}
         aria-valuemin={range[0]}
         aria-valuemax={range[1]}
@@ -492,12 +503,12 @@ const styles = StyleSheet.create({
     borderRadius: RADII.sm,
   },
   day: {
-    ...FOCUS_INSIDE,
     minHeight: 52,
     paddingVertical: 2,
     borderWidth: 2,
     borderColor: 'transparent',
   },
+  press: { ...StyleSheet.absoluteFill, ...FOCUS_INSIDE, borderRadius: RADII.sm },
   chosen: { alignItems: 'center', gap: 2 },
   time: {
     flexDirection: 'row',

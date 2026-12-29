@@ -115,7 +115,8 @@ test('the Gregorian date comes first and the Hijri one under it', () => {
   expect(screen.getByText('جمادى الآخرة 1448 هـ – رجب 1448 هـ')).toBeDefined();
   const day = chosen();
   expect(day.getAttribute('aria-label')).toBe('السبت، 19 ديسمبر 2026، 10 رجب 1448 هـ');
-  expect(day.textContent).toBe('1910');
+  // What shows is behind the button, which has only the name.
+  expect(day.parentElement?.textContent).toBe('1910');
   expect(screen.getByText('السبت، 19 ديسمبر 2026')).toBeDefined();
   expect(screen.getByText('10 رجب 1448 هـ')).toBeDefined();
 });
@@ -134,7 +135,7 @@ test('digits follow the setting of the reader (D-062)', () => {
     );
   }
   show(<Arabic />);
-  expect(chosen().textContent).toBe('١٩١٠');
+  expect(chosen().parentElement?.textContent).toBe('١٩١٠');
   expect(screen.getByText('ديسمبر ٢٠٢٦')).toBeDefined();
 });
 
@@ -143,12 +144,12 @@ test('[D-097] days off are shaded and said, and can still be chosen', () => {
   show(<Picker weekendDays={[5, 6]} />);
   const friday = screen.getByRole('gridcell', { name: /^الجمعة، 25 ديسمبر/ });
   expect(friday.getAttribute('aria-label')).toMatch(/، يوم أجازة$/);
-  const shade = getComputedStyle(friday).backgroundColor;
+  const shade = getComputedStyle(friday.parentElement!).backgroundColor;
   expect(shade).not.toBe('');
   expect(shade).not.toBe('rgba(0, 0, 0, 0)');
   const sunday = screen.getByRole('gridcell', { name: /^الأحد، 20 ديسمبر/ });
   expect(sunday.getAttribute('aria-label')).not.toMatch(/أجازة/);
-  expect(getComputedStyle(sunday).backgroundColor).not.toBe(shade);
+  expect(getComputedStyle(sunday.parentElement!).backgroundColor).not.toBe(shade);
   fireEvent.click(friday);
   expect(onDay).toHaveBeenLastCalledWith('2026-12-25');
 });
@@ -164,7 +165,7 @@ test('no day is off by default (D-097)', () => {
 test('today has a ring and says so', () => {
   show(<Picker today="2026-12-18" />);
   const today = screen.getByRole('gridcell', { name: /^الجمعة، 18 ديسمبر 2026، .*، النهارده$/ });
-  expect(getComputedStyle(today).borderTopColor).not.toBe('transparent');
+  expect(getComputedStyle(today.parentElement!).borderTopColor).not.toBe('transparent');
 });
 
 test('a press chooses a day, and the buttons turn the month', () => {

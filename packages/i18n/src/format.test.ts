@@ -183,6 +183,15 @@ test.each([
   expect(en.list(items)).toBe(english);
 });
 
+test('the parts of one description', () => {
+  expect(ar.phrases(['السبت، 19 ديسمبر 2026', '10 رجب 1448 هـ'])).toBe(
+    'السبت، 19 ديسمبر 2026، 10 رجب 1448 هـ',
+  );
+  expect(en.phrases(['Saturday, December 19, 2026', 'Rajab 10, 1448 AH', 'Today'])).toBe(
+    'Saturday, December 19, 2026, Rajab 10, 1448 AH, Today',
+  );
+});
+
 test('numbers', () => {
   expect(ar.number(1500.5)).toBe('1,500.5');
   expect(arab.number(1500.5)).toBe('١٬٥٠٠٫٥');
