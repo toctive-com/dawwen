@@ -116,19 +116,31 @@ export const itemSearchVector = ({
   people: names,
 }: ItemText): string => searchVector([title, ...tagNames, ...names, body]);
 
-/** Items a crash left marked that a rewrite after a commit also takes on. */
-const SWEEP = 100;
+/**
+ * Items of its own commit that a `withTenant` rewrites before it returns, each in a short transaction of its own, so a
+ * request waits for at most this many. Edits of one item, a capture or a project's move of a few dozen items stay under
+ * it and are found by their new words once the request returns. A tag or person rename on more items leaves the rest
+ * marked: each later commit in the tenant rewrites `SWEEP` of them, oldest first, and the worker's `search.dirty_sweep`
+ * (`sweepSearchDirty` in search-sweep.ts) takes them on every minute between requests.
+ */
+export const MAX_REFRESH = 50;
+/** Items left marked, by a crash or by `MAX_REFRESH`, that a commit rewrites besides its own, oldest first. */
+export const SWEEP = 10;
 
 /**
- * After a commit that marked items: rewrites their index, and that of up to `SWEEP` items a crash left marked, each in a
- * transaction of its own. A failure leaves the mark for the next rewrite in the tenant.
+ * After a commit that marked items: rewrites the index of up to `MAX_REFRESH` of them and of up to `SWEEP` items left
+ * marked before, each in a transaction of its own. The others, and any whose rewrite fails, keep their mark for a later
+ * rewrite in the tenant.
  */
 const rewriteMarked: CommitHook<Set<string>> = {
   create: () => new Set(),
   run: async (marked, inTenant, onError) => {
-    const ids = new Set(marked);
+    const own = [...marked].slice(0, MAX_REFRESH);
+    const ids = new Set(own);
     try {
-      for (const id of await inTenant((tx) => markedInTenant(tx, SWEEP))) ids.add(id);
+      // The oldest marks may be of this commit: read enough to find `SWEEP` others.
+      const oldest = await inTenant((tx) => markedInTenant(tx, SWEEP + own.length));
+      for (const id of oldest.filter((id) => !ids.has(id)).slice(0, SWEEP)) ids.add(id);
     } catch (error) {
       onError(error instanceof Error ? error : new Error(String(error)));
     }
@@ -145,8 +157,8 @@ const rewriteMarked: CommitHook<Set<string>> = {
 /**
  * Marks items whose index a write changes (`search_dirty`). It runs in the transaction of the write and locks no item:
  * `withTenant` rewrites their index after the commit, in a transaction of its own per item (`refreshItemSearch`), so
- * the index never adds a lock to a command, whatever order its locks take. Until then, for milliseconds, a search
- * finds the item by its words before the write.
+ * the index never adds a lock to a command, whatever order its locks take. Until then a search finds the item by its
+ * words before the write: for milliseconds, or until a later rewrite for an item past `MAX_REFRESH`.
  */
 export async function markSearchDirty(
   tx: Transaction,

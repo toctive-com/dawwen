@@ -376,17 +376,23 @@ such as the erasure of a person (D-053), must go through the Repo or call `refre
 leave `search_norm`.
 
 **After the commit.** In a command's transaction the Repo only marks the items whose text, tags or people changed, in
-the server-only table `search_dirty`. Once the transaction commits, each marked item is rewritten in its own short
-transaction: lock the item, read its committed texts, write `search_norm`, drop its marks. So a search may miss a
-write for a few milliseconds after it commits, and the index never takes a lock against the order tag, then item,
-then link that the commands keep. A rewrite that fails, or a process that stops before it, leaves the mark; the
-next rewrite in the tenant takes on some such marks.
+the server-only table `search_dirty`. Once the transaction commits, and before the request returns, each marked item
+is rewritten in its own short transaction: lock the item, read its committed texts, write `search_norm`, drop its
+marks. So a search may miss a write for a few milliseconds after it commits, and the index never takes a lock against
+the order tag, then item, then link that the commands keep.
 
-**How stale it can be.** Marks that no commit took on wait for the worker job `search.dirty_sweep`, which runs every
-minute and rewrites up to 500 items per tenant and 2,000 per run, the oldest marks first. So without any further
-request a mark waits about a minute, plus a minute for every 500 marks queued before it in its tenant: a tag renamed on
-5,000 items is found by its new name on all of them within about 10 minutes. An item that a long transaction holds is
-tried again on the next run. The alert `SearchIndexBehind` fires when a mark is older than 30 minutes.
+A request rewrites at most 50 items of its own commit (`MAX_REFRESH`), so a rename of a tag or person on many items
+does not hold the request for one transaction per item. Every commit in the tenant also rewrites the 10 oldest marks
+left before it (`SWEEP`). The other items keep their mark, as does a rewrite that fails or a process that stops
+before it; until their rewrite a search finds them by their words before the write.
+
+**How stale it can be.** Marks that no commit took on are rewritten by the worker job `search.dirty_sweep`, which runs
+every minute and rewrites up to 500 items per tenant and 2,000 per run, the oldest marks first. So an edit of up to 50
+items is found by its new words once the request returns. Beyond that, even with no further request, a mark waits about
+a minute, plus a minute for every 500 marks queued before it in its tenant: a tag renamed on 5,000 items is found by its
+new name on all of them within about 10 minutes. Later commits in the tenant only shorten this. An item that a long
+transaction holds is tried again on the next run. The alert `SearchIndexBehind` fires when a mark is older than 30
+minutes.
 
 ## Sync token
 
