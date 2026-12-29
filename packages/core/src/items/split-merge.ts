@@ -221,7 +221,7 @@ export const splitItem = defineCommand({
 /**
  * Merges items into one (F2.5 Behavior 6, "ادمجهم", and an accepted "ده نفس…" proposal of Behavior 5): the item `id`
  * stays and gets, in its body, the title and the body of each merged item, and their tags that fit its workspace; the
- * merged items are deleted softly, with their links, so that the undo brings them back as they were.
+ * merged items are deleted softly and keep their own links, so that the undo brings them back as they were.
  */
 export const mergeItems = defineCommand({
   name: 'items.merge',

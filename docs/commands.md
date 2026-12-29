@@ -62,6 +62,10 @@ Rules for `run`:
   body to the body of the item that stays (`mergedBody`). Their changes invert to `items.update` (the old title and
   body), `items.delete` (the new item), `items.restore` (a merged item) and `tags.remove`/`tags.apply`. The undo gives
   the text back, but not `tainted_fields`: a field that held text from outside stays tainted (§9.3 rule 2a).
+- Lock rows in one order: tags, then items, then links, and several rows of one table in the order of their ids. Split
+  and merge lock the tags of the links of their items before the items, and `tags.merge` locks its two tags by id, so
+  that two commands cannot each hold the row the other waits for (40P01). `tags.apply {item_id, tag_id}` still takes the
+  item first; #165 turns it around.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
   the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
   so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another

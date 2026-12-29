@@ -45,7 +45,11 @@ const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, ar
 
 /** A row that is not deleted, locked for the rest of the command. A deleted one is gone for commands (F0.10). */
 async function live(context: CommandContext, table: string, id: string, field = table) {
-  const row = await context.lock(table, id);
+  return liveRow(await context.lock(table, id), field);
+}
+
+/** A row that exists and is not deleted, or `E_NOT_FOUND` naming `field`. */
+function liveRow(row: Row | undefined, field: string): Row {
   if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', [field]);
   return row;
 }
@@ -212,8 +216,13 @@ export const mergeTag = defineCommand({
   // The links come first and the tag last, so that the undo, which goes backwards, brings the tag back before it puts
   // its links back.
   run: async (context, { id, into }) => {
-    const merged = await live(context, 'tags', id);
-    const kept = await live(context, 'tags', into, 'into');
+    // Both tags in the order of their ids, as every command that locks several tags (items.split and items.merge), so
+    // that they cannot deadlock; then checked in the order of the arguments, so the errors stay the same.
+    const rows = new Map<string, Row | undefined>();
+    for (const tagId of [...new Set([id, into])].sort())
+      rows.set(tagId, await context.lock('tags', tagId));
+    const merged = liveRow(rows.get(id), 'tags');
+    const kept = liveRow(rows.get(into), 'into');
     // After the reads: a tag of another tenant is not found, whatever the other argument is.
     if (id === into) throw new CommandError('E_INVALID_ARGS', ['into']);
     if (!tagFits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);

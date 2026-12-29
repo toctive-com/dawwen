@@ -4,10 +4,12 @@
 import {
   type AnyCommand,
   deleteTag,
+  executeCommand,
   itemTagId,
   mergeItems,
   mergeTag,
   splitItem,
+  type Repo,
   updateTag,
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
@@ -182,4 +184,77 @@ test('a merge of items and a rename of their tag, at once, do not deadlock: the 
     () => db.withTenant(session, (tx) => run(tx, mergeItems, { id: k, from: [a] })),
   );
   expect(await tagsOf(k)).toEqual([t]);
+});
+
+/** A workspace with two tags, the first of the lower id, and an item with both. */
+async function givenTwoTags() {
+  const [workspace, a] = [newId(), newId()];
+  const [low = '', high = ''] = [newId(), newId()].sort();
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    await repo.insert('workspaces', {
+      id: workspace,
+      name: `Race ${workspace}`,
+      kind: 'business',
+      sort_key: 'a0',
+    });
+    await repo.insert('tags', { id: low, workspace_id: workspace, name: `موردين ${workspace}` });
+    await repo.insert('tags', { id: high, workspace_id: workspace, name: `شحن ${workspace}` });
+    await repo.insert('items', {
+      id: a,
+      workspace_id: workspace,
+      type: 'note',
+      title: 'كلم حسن',
+      sort_key: 'a0',
+    });
+    for (const tag of [low, high]) {
+      await repo.insert('item_tags', {
+        id: itemTagId(session.tenantId, a, tag),
+        item_id: a,
+        tag_id: tag,
+      });
+    }
+  });
+  return { low, high, a };
+}
+
+test('a split and a merge of its tags into the tag of the lower id, at once, do not deadlock', async () => {
+  // tags.merge locks both tags in the order of their ids, as a split does: had it locked the tag that goes first, the
+  // split would hold the lower one and wait for it, while the merge waits for the lower one (40P01).
+  const { low, high, a } = await givenTwoTags();
+  let paused!: () => void;
+  const atFirstLock = new Promise<void>((resolve) => (paused = resolve));
+  let go!: () => void;
+  const resume = new Promise<void>((resolve) => (go = resolve));
+  const merge = db.withTenant(session, (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    let first = true;
+    // Stops the merge right after its first lock of a tag, until the split waits for a lock too.
+    const pausing: Repo = {
+      ...repo,
+      get: async (table, id, options) => {
+        const row = await repo.get(table, id, options);
+        if (first && table === 'tags' && options?.lock) {
+          first = false;
+          paused();
+          await resume;
+        }
+        return row;
+      },
+    };
+    return executeCommand(
+      mergeTag,
+      { id: high, into: low },
+      { repo: pausing, session, now: new Date() },
+    );
+  });
+  await atFirstLock;
+  const part = newId();
+  const split = db.withTenant(session, (tx) =>
+    run(tx, splitItem, { id: a, new_id: part, title: 'جزء' }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  go();
+  await Promise.all([merge, split]);
+  expect(await tagsOf(part)).toEqual([low]);
 });
