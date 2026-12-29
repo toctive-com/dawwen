@@ -11,6 +11,7 @@ const DEVELOPMENT = [
   '/dev/typography',
   '/dev/language',
   '/dev/layout',
+  '/dev/calendar',
 ];
 
 /** What a message of the catalogs looks like in each pseudo-locale (packages/i18n/src/pseudo.ts). */
