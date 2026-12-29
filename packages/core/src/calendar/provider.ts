@@ -8,7 +8,10 @@
 // or else the same Gregorian year of `start_date`) collapse to one. The owner's row (`source='user'`: a confirmed or
 // shifted Ramadan, a decree move) beats a curated row, which beats a computed one; then the narrower scope
 // (workspace, then user, then tenant), then the confirmed row, then the latest `updated_at`. A deleted row is ignored.
+// Each row stands alone: shifting Ramadan does not move Eid al-Fitr (Egypt announces each sighting separately), so the
+// owner confirms Ramadan, Eid al-Fitr and Eid al-Adha one by one (T7.2-05 offers each after the one before).
 import type { CalendarDay, CalendarProvider } from '../time/context.js';
+import { normalizeArabic } from '../text/normalize.js';
 import { compareDates, type LocalDate, parseIsoDate } from '../time/zone.js';
 import { hijriOf } from './hijri.js';
 import { builtInDays, HOLIDAY_KEYS, HOLIDAYS, holidayKeyOf } from './holidays.js';
@@ -34,6 +37,12 @@ export interface CalendarOverrideRow {
   confirmed_at: string | null;
   updated_at: string;
   deleted_at: string | null;
+  /**
+   * The built-in holiday the row is (`HolidayKey`), when the table has such a column. Without it the holiday is found
+   * from `name`/`name_alt`, so a decree row named only «إجازة رسمية» would stand beside the built-in day; T7.2-01
+   * should store the key when the owner confirms a move.
+   */
+  holiday_key?: string | null;
 }
 
 interface Candidate {
@@ -49,15 +58,21 @@ const SOURCE_RANK: Readonly<Record<CalendarDay['source'], number>> = {
   computed: 1,
 };
 
+const HIJRI_KINDS: ReadonlySet<CalendarDay['kind']> = new Set(['ramadan', 'eid_fitr', 'eid_adha']);
+
 /**
- * Hijri holidays are one per Hijri year (the `deterministic_id` of computed rows, taken from `start_date` when a row
- * has no `hijri_year`); the others one per name and Gregorian year.
+ * Which occurrence a row is. Ramadan and the Eids are one per Hijri year whatever their name (the `deterministic_id`
+ * `(kind, hijri_year)` of computed rows, 02 §2.7; taken from `start_date` when a row has none). A public holiday is
+ * its built-in holiday (or, failing that, its folded name) in its Hijri year for an Islamic holiday, else in the
+ * Gregorian year of its start.
  */
 function identity(day: CalendarDay, hijriYear: number | null): string | null {
   if (day.kind === 'company_day_off' || day.kind === 'personal_day_off') return null;
-  const hijri = day.kind !== 'public_holiday' || HIJRI_HOLIDAYS.has(day.key ?? '');
+  const hijri = HIJRI_KINDS.has(day.kind) || HIJRI_HOLIDAYS.has(day.key ?? '');
   const year = hijri ? (hijriYear ?? hijriOf(day.start)?.year ?? null) : null;
-  return `${day.kind}|${day.key ?? day.name.trim()}|${year === null ? `g${day.start.year}` : `h${year}`}`;
+  const when = year === null ? `g${day.start.year}` : `h${year}`;
+  if (HIJRI_KINDS.has(day.kind)) return `${day.kind}|${when}`;
+  return `${day.kind}|${day.key ?? normalizeArabic(day.name)}|${when}`;
 }
 
 function fromRow(row: CalendarOverrideRow): Candidate | null {
@@ -66,7 +81,10 @@ function fromRow(row: CalendarOverrideRow): Candidate | null {
   if (row.deleted_at !== null || !start || !end || compareDates(end, start) < 0) return null;
   const day: CalendarDay = {
     kind: row.kind,
-    key: holidayKeyOf(row.name, row.name_alt),
+    // Ramadan and the Eids are their kind, whatever the row calls them.
+    key: HIJRI_KINDS.has(row.kind)
+      ? row.kind
+      : holidayKeyOf(row.name, row.name_alt, row.holiday_key),
     name: row.name,
     start,
     end,

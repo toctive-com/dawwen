@@ -60,6 +60,85 @@ describe('the stub provider (no rows until T7.2-01)', () => {
 });
 
 describe('overrides', () => {
+  test.each(['Ramadan', 'رمضان ١٤٤٨', 'شهر رمضان', 'Ramadan 2027'])(
+    'an owner Ramadan named %s replaces the computed one: Hijri kinds are one per Hijri year',
+    (name) => {
+      const provider = calendarProvider({
+        rows: [
+          row({
+            kind: 'ramadan',
+            name,
+            start_date: '2027-02-09',
+            end_date: '2027-03-09',
+            hijri_year: 1448,
+            source: 'user',
+          }),
+        ],
+      });
+      expect(daysOf(provider, '2027-02-01', '2027-02-28')).toEqual([
+        'ramadan 2027-02-09…2027-03-09 user',
+      ]);
+    },
+  );
+
+  test('shifting Ramadan does not move Eid al-Fitr: each row is confirmed on its own', () => {
+    const provider = calendarProvider({
+      rows: [
+        row({
+          kind: 'ramadan',
+          name: 'رمضان',
+          start_date: '2027-02-09',
+          end_date: '2027-03-09',
+          source: 'user',
+        }),
+      ],
+    });
+    expect(daysOf(provider, '2027-03-09', '2027-03-09')).toEqual([
+      'ramadan 2027-02-09…2027-03-09 user',
+      'eid_fitr 2027-03-09…2027-03-11 computed',
+    ]);
+  });
+
+  test.each([
+    ['إجازة ٦ أكتوبر', null, null],
+    ['عيد القوات المسلّحة', null, null],
+    ['إجازة رسمية', 'Armed Forces Day (moved)', null],
+    ['إجازة رسمية', null, 'armed_forces_day'],
+  ])('a decree move named %s / %s / key %s replaces 6 October', (name, nameAlt, key) => {
+    const provider = calendarProvider({
+      rows: [
+        row({
+          name,
+          name_alt: nameAlt,
+          holiday_key: key,
+          start_date: '2027-10-07',
+          end_date: '2027-10-07',
+          source: 'user',
+        }),
+      ],
+    });
+    expect(daysOf(provider, '2027-10-01', '2027-10-31')).toEqual([
+      'armed_forces_day 2027-10-07…2027-10-07 user',
+    ]);
+  });
+
+  test('a decree row whose name names no holiday stands beside the built-in day', () => {
+    const provider = calendarProvider({
+      rows: [
+        row({
+          name: 'إجازة رسمية',
+          start_date: '2027-10-07',
+          end_date: '2027-10-07',
+          source: 'user',
+        }),
+      ],
+    });
+    expect(daysOf(provider, '2027-10-01', '2027-10-31')).toEqual([
+      'armed_forces_day 2027-10-06…2027-10-06 curated',
+      'إجازة رسمية 2027-10-07…2027-10-07 user',
+    ]);
+  });
+
   test('an owner-shifted Ramadan wins over the computed one (AC9)', () => {
     const provider = calendarProvider({
       rows: [

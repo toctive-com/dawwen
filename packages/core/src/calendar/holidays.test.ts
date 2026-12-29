@@ -102,6 +102,17 @@ describe('holidayKeyOf', () => {
     expect(holidayKeyOf('labour_day')).toBe('labour_day');
     expect(holidayKeyOf('إجازة الشركة', null)).toBeNull();
     expect(holidayKeyOf('إجازة الشركة')).toBeNull();
+    expect(holidayKeyOf('')).toBeNull();
+  });
+
+  test('folds spelling and digits and finds the holiday inside a longer name', () => {
+    expect(holidayKeyOf('عيد الاضحي المبارك')).toBe('eid_adha');
+    expect(holidayKeyOf('إجازة 6 اكتوبر')).toBe('armed_forces_day');
+    expect(holidayKeyOf('ذكرى ٢٣ يوليو')).toBe('july_23');
+    expect(holidayKeyOf('المولد النبوي')).toBe('mawlid');
+    expect(holidayKeyOf('', 'Eid al Fitr 1448')).toBe('eid_fitr');
+    expect(holidayKeyOf('أي اسم', null, 'sham_el_nessim')).toBe('sham_el_nessim');
+    expect(holidayKeyOf('شم النسيم', null, 'not_a_key')).toBe('sham_el_nessim');
   });
 
   test('every holiday has an Arabic and an English name', () => {

@@ -24,6 +24,11 @@ const engine = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
   month: 'numeric',
   year: 'numeric',
 });
+/**
+ * Hermes hands the calendar to the system and may ignore one it lacks without an error (SPIKE-09): the comparison runs
+ * only where the engine really reads Umm al-Qura. The table itself needs no `Intl`, so the other tests run everywhere.
+ */
+const engineHasUmAlQura = engine.resolvedOptions().calendar === 'islamic-umalqura';
 function engineHijri(day: LocalDate) {
   const parts: Record<string, number> = {};
   const noon = new Date(Date.UTC(day.year, day.month - 1, day.day, 12));
@@ -34,23 +39,30 @@ function engineHijri(day: LocalDate) {
 }
 
 describe('the Umm al-Qura table', () => {
-  test('agrees with the engine on every day of every year it holds', () => {
-    const first = hijriMonthStart(HIJRI_TABLE_YEARS.first, 1) as LocalDate;
-    const last = gregorianOf({
-      year: HIJRI_TABLE_YEARS.last,
-      month: 12,
-      day: hijriMonthLength(HIJRI_TABLE_YEARS.last, 12) as number,
-    }) as LocalDate;
-    let mismatches = 0;
-    for (let day = first; isoDate(day) <= isoDate(last); day = addDays(day, 1)) {
-      const ours = hijriOf(day);
-      const theirs = engineHijri(day);
-      if (ours?.year !== theirs.year || ours?.month !== theirs.month || ours?.day !== theirs.day) {
-        mismatches += 1;
+  test.skipIf(!engineHasUmAlQura)(
+    'agrees with the engine on every day of every year it holds',
+    () => {
+      const first = hijriMonthStart(HIJRI_TABLE_YEARS.first, 1) as LocalDate;
+      const last = gregorianOf({
+        year: HIJRI_TABLE_YEARS.last,
+        month: 12,
+        day: hijriMonthLength(HIJRI_TABLE_YEARS.last, 12) as number,
+      }) as LocalDate;
+      let mismatches = 0;
+      for (let day = first; isoDate(day) <= isoDate(last); day = addDays(day, 1)) {
+        const ours = hijriOf(day);
+        const theirs = engineHijri(day);
+        if (
+          ours?.year !== theirs.year ||
+          ours?.month !== theirs.month ||
+          ours?.day !== theirs.day
+        ) {
+          mismatches += 1;
+        }
       }
-    }
-    expect(mismatches).toBe(0);
-  });
+      expect(mismatches).toBe(0);
+    },
+  );
 
   test('holds 1440–1480 AH, one row per year, each year 354 or 355 days', () => {
     expect(HIJRI_TABLE_YEARS).toEqual({ first: 1440, last: 1480 });

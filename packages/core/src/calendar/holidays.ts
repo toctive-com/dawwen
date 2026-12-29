@@ -5,6 +5,7 @@
 // it, they seed those rows. A decree that moves a holiday (often to a Thursday) is not edited here: the owner
 // confirms the move as a `source='user'` row, which wins (provider.ts).
 import type { CalendarDay } from '../time/context.js';
+import { normalizeArabic } from '../text/normalize.js';
 import { addDays, type LocalDate } from '../time/zone.js';
 import {
   DHU_AL_HIJJA,
@@ -154,17 +155,54 @@ export const HOLIDAYS: Readonly<Record<HolidayKey, Holiday>> = {
   },
 };
 
-const BY_NAME = new Map<string, HolidayKey>(
-  HOLIDAY_KEYS.flatMap((key) => [
-    [key, key],
-    [HOLIDAYS[key].name, key],
-    [HOLIDAYS[key].name_alt.toLowerCase(), key],
-  ]),
-);
+/**
+ * Words that name each holiday in a stored `name` or `name_alt`, matched after `normalizeArabic` (so «الأضحى» and
+ * «الاضحي», «٦» and «6» are the same). The owner or a decree may write «إجازة ٦ أكتوبر» or «Eid al Adha 2027».
+ */
+const ALIASES: Readonly<Record<HolidayKey, readonly string[]>> = {
+  coptic_christmas: ['عيد الميلاد', 'الكريسماس', 'christmas'],
+  january_25: ['25 يناير', 'عيد الشرطة', 'police day', 'january 25', '25 january'],
+  sham_el_nessim: ['شم النسيم', 'sham el nessim', 'sham el-nessim', 'sham al-nessim'],
+  sinai_liberation: ['سيناء', 'sinai'],
+  labour_day: ['عيد العمال', 'labour day', 'labor day'],
+  june_30: ['30 يونيو', '30 june', 'june 30'],
+  july_23: ['23 يوليو', '23 july', 'july 23'],
+  armed_forces_day: ['6 أكتوبر', 'القوات المسلحة', 'armed forces', '6 october', 'october 6'],
+  hijri_new_year: ['السنة الهجرية', 'islamic new year', 'hijri new year'],
+  mawlid: ['المولد النبوي', 'المولد', 'mawlid', "prophet's birthday"],
+  arafat: ['عرفات', 'عرفة', 'arafat', 'arafah'],
+  eid_fitr: ['عيد الفطر', 'الفطر', 'eid al-fitr', 'eid al fitr', 'eid ul-fitr'],
+  eid_adha: ['عيد الأضحى', 'الأضحى', 'eid al-adha', 'eid al adha', 'eid ul-adha'],
+  ramadan: ['رمضان', 'ramadan'],
+};
 
-/** The built-in holiday a stored row names (`name`, `name_alt` or the key itself), if any. */
-export function holidayKeyOf(name: string, nameAlt?: string | null): HolidayKey | null {
-  return BY_NAME.get(name.trim()) ?? BY_NAME.get(nameAlt?.trim().toLowerCase() ?? '') ?? null;
+/** Every folded word with its holiday, the longest first, so «المولد النبوي» is tried before «المولد». */
+const NAMES: readonly (readonly [string, HolidayKey])[] = HOLIDAY_KEYS.flatMap((key) =>
+  [key, HOLIDAYS[key].name, HOLIDAYS[key].name_alt, ...ALIASES[key]].map(
+    (word) => [normalizeArabic(word), key] as const,
+  ),
+).sort(([a], [b]) => b.length - a.length);
+
+export const isHolidayKey = (value: string): value is HolidayKey =>
+  (HOLIDAY_KEYS as readonly string[]).includes(value);
+
+/**
+ * The built-in holiday a stored row names: its `holiday_key` when it has a valid one, else the holiday whose name,
+ * English name, key or alias appears in `name` or `name_alt`, compared after `normalizeArabic`.
+ */
+export function holidayKeyOf(
+  name: string,
+  nameAlt?: string | null,
+  holidayKey?: string | null,
+): HolidayKey | null {
+  if (holidayKey && isHolidayKey(holidayKey)) return holidayKey;
+  for (const text of [name, nameAlt ?? '']) {
+    const folded = normalizeArabic(text);
+    if (folded === '') continue;
+    const match = NAMES.find(([word]) => folded.includes(word));
+    if (match) return match[1];
+  }
+  return null;
 }
 
 /**

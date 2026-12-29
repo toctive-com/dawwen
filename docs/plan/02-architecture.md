@@ -1734,8 +1734,11 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   Easter, 25 April, 1 May, 30 June, 23 July, 6 October as `curated` rows; Islamic New Year, the Mawlid, Arafat,
   Ramadan, Eid al-Fitr (3 days) and Eid al-Adha (4 days) as `computed` rows). `calendarProvider({rows})` is
   `ctx.calendar`: the built-in rows plus the visible `calendar_overrides` rows (none until T7.2-01), one row per
-  occurrence (kind + holiday or name + Hijri year, else Gregorian year), `user` beating `curated` beating `computed`,
-  then the narrower scope, the confirmed row and the latest `updated_at`. The resolver flags a day taken from an
+  occurrence (Ramadan and the Eids: kind + Hijri year, whatever the name; a public holiday: its `HolidayKey`, from
+  an optional `holiday_key` or else found in the folded `name`/`name_alt`, + Hijri or Gregorian year), `user` beating
+  `curated` beating `computed`, then the narrower scope, the confirmed row and the latest `updated_at`. Each row
+  stands alone: shifting Ramadan does not move Eid al-Fitr, so the owner confirms each (T7.2-01 should store
+  `holiday_key` when the owner confirms a decree move). The resolver flags a day taken from an
   unconfirmed row as `calendar_unconfirmed: 'computed' | 'curated'` for the explanation. R16 runs from `WhenSpec`
   (`anchor:'hijri_event'`); R21 is `resolveHoliday({holiday, relation}, ctx)`, because `WhenSpec` v1 has no holiday
   field: a v2 `anchor:'holiday'` with `holiday: HolidayKey | null` maps onto it one to one, and the date lexicon

@@ -397,6 +397,47 @@ describe('R21: Egyptian public holidays (D-041)', () => {
     expect(sinai.calendar_unconfirmed).toBeUndefined();
   });
 
+  test('a named «بعد X» is the next day even when it is not a workday or starts another holiday', () => {
+    // Tuesday is off: «بعد شم النسيم» (Monday 3 May 2027) is still Tuesday 4 May.
+    const noTuesday = { time_prefs: { work_days: [0, 1, 3, 4, 5, 6] } };
+    expect(holiday({ holiday: 'sham_el_nessim', relation: 'after' }, NOW, noTuesday).value).toEqual(
+      {
+        kind: 'date',
+        date: '2027-05-04',
+      },
+    );
+    // «بعد وقفة عرفات» (15 May 2027) is the first day of Eid al-Adha, not the day after the block.
+    expect(holiday({ holiday: 'arafat', relation: 'after' }).value).toEqual({
+      kind: 'date',
+      date: '2027-05-16',
+    });
+    // The unnamed «بعد الإجازة» said that week still waits for the end of the block and a workday.
+    expect(
+      holiday({ holiday: null, relation: 'after' }, '2027-05-10T08:00:00Z', noTuesday).value,
+    ).toEqual({
+      kind: 'date',
+      date: '2027-05-20',
+    });
+  });
+
+  test('an owner row with another spelling of Ramadan still wins for «أول يوم رمضان»', () => {
+    const shifted = userRow({
+      kind: 'ramadan',
+      name: 'Ramadan',
+      start_date: '2027-02-09',
+      end_date: '2027-03-10',
+      hijri_year: 1448,
+    });
+    const resolution = resolved(
+      resolveEgyptianExpression(
+        spec('أول يوم رمضان', { hijri_event: 'ramadan_start' }),
+        context(NOW, { calendar: calendarProvider({ rows: [shifted] }) }),
+      ),
+    );
+    expect(resolution.value).toEqual({ kind: 'date', date: '2027-02-09' });
+    expect(resolution.calendar_unconfirmed).toBeUndefined();
+  });
+
   test.each([
     ['coptic_christmas', '2027-01-07'],
     ['january_25', '2027-01-25'],

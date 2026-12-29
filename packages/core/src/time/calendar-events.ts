@@ -221,7 +221,10 @@ export function resolveHijriEvent(spec: WhenSpec, ctx: ResolveContext): ResolveR
 /** R21: which holiday was named. `holiday` is a `HolidayKey` of `core/calendar`; null is an unnamed «الإجازة». */
 export interface HolidayQuery {
   holiday: string | null;
-  /** «يوم شم النسيم» = on · «قبل إجازة ٦ أكتوبر» = before · «لحد العيد» = by · «بعد الإجازة» = after. */
+  /**
+   * «يوم شم النسيم» = on · «قبل إجازة ٦ أكتوبر» = before · «لحد العيد» = by · «بعد شم النسيم» = after, the next day;
+   * «بعد الإجازة» (unnamed) = after, the first workday after the holiday block.
+   */
   relation: 'on' | 'before' | 'by' | 'after';
 }
 
@@ -272,8 +275,11 @@ function holidayValue(
   switch (query.relation) {
     case 'before':
       return dateValue(addDays(span.start, -1));
+    // «بعد شم النسيم» is the next day (AC12); only an unnamed «بعد الإجازة» waits for the first workday.
     case 'after':
-      return dateValue(firstWorkdayAfter(span, holidays, ctx));
+      return dateValue(
+        query.holiday === null ? firstWorkdayAfter(span, holidays, ctx) : addDays(span.end, 1),
+      );
     case 'on':
     case 'by':
       return dateValue(span.start);
