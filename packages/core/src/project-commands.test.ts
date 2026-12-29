@@ -419,3 +419,99 @@ test('a status is one of the four', () => {
   const statuses: ProjectStatus[] = ['active', 'paused', 'done', 'archived'];
   expect(projectStatusSchema.options).toEqual(statuses);
 });
+
+describe('the undo of the project commands', () => {
+  test('a new group is undone by deleting it, and a restore by deleting it again', async () => {
+    const { newId, shop, run, row, undo } = await setUp();
+    const id = newId();
+    const created = await run(createProjectGroup, {
+      id,
+      workspace_id: shop,
+      name: 'التسويق',
+      sort_key: 'a1',
+    });
+    await undo(createProjectGroup, created);
+    expect((await row('project_groups', id))?.['deleted_at']).toEqual(expect.any(String));
+    const restored = await run(restoreProjectGroup, { id });
+    expect(await row('project_groups', id)).toMatchObject({ deleted_at: null });
+    await undo(restoreProjectGroup, restored);
+    expect((await row('project_groups', id))?.['deleted_at']).toEqual(expect.any(String));
+  });
+
+  test('a regroup is undone to the old group, also to none', async () => {
+    const { group, project, run, row, undo } = await setUp();
+    const out = await run(regroupProject, { id: project, group_id: null });
+    expect((await row('projects', project))?.['group_id']).toBeNull();
+    const back = await run(regroupProject, { id: project, group_id: group });
+    await undo(regroupProject, back);
+    expect((await row('projects', project))?.['group_id']).toBeNull();
+    await run(regroupProject, { id: project, group_id: group });
+    await undo(regroupProject, out);
+    expect((await row('projects', project))?.['group_id']).toBe(group);
+  });
+
+  test('a project without a group moves to another workspace and back without one', async () => {
+    const { shop, kitchen, project, run, row, undo } = await setUp();
+    await run(regroupProject, { id: project, group_id: null });
+    const changes = await run(moveProject, { id: project, workspace_id: kitchen });
+    // Only the workspace changed: the inverse leaves it without a group.
+    expect(changes[0]).toMatchObject({ before: { workspace_id: shop } });
+    expect(moveProject.invert?.(changes[0] as Change)).toEqual({
+      name: 'project.move',
+      v: 1,
+      args: { id: project, workspace_id: shop, group_id: null },
+    });
+    await undo(moveProject, changes);
+    expect(await row('projects', project)).toMatchObject({ workspace_id: shop, group_id: null });
+  });
+
+  test('a move inside the workspace into a group is undone to no group', async () => {
+    const { group, project, shop, run, row, undo } = await setUp();
+    await run(regroupProject, { id: project, group_id: null });
+    const changes = await run(moveProject, { id: project, workspace_id: shop, group_id: group });
+    expect(moveProject.invert?.(changes[0] as Change)).toEqual({
+      name: 'project.regroup',
+      v: 1,
+      args: { id: project, group_id: null },
+    });
+    await undo(moveProject, changes);
+    expect((await row('projects', project))?.['group_id']).toBeNull();
+  });
+
+  test('a change that names no old value cannot be undone', () => {
+    const id = '01900000-0000-7000-8000-000000000001';
+    const created = (entity_type: string): Change => ({
+      entity_type,
+      entity_id: id,
+      before: null,
+      after: { name: 'x' },
+    });
+    const without = (entity_type: string, before: Row): Change => ({
+      entity_type,
+      entity_id: id,
+      before,
+      after: {},
+    });
+    expect(updateProjectGroup.invert?.(created('project_groups'))).toBeUndefined();
+    expect(updateProject.invert?.(created('projects'))).toBeUndefined();
+    expect(moveProject.invert?.(created('projects'))).toBeUndefined();
+    expect(setProjectStatus.invert?.(without('projects', {}))).toBeUndefined();
+    expect(regroupProject.invert?.(without('projects', { name: 'x' }))).toBeUndefined();
+    expect(regroupProject.invert?.(created('projects'))).toBeUndefined();
+    // A project or an item that had no group or project before.
+    expect(deleteProjectGroup.invert?.(without('projects', { group_id: null }))).toBeUndefined();
+    expect(deleteProject.invert?.(without('items', { project_id: null }))).toBeUndefined();
+  });
+
+  test('restoring a group or a project that never existed is refused', async () => {
+    const { newId, run } = await setUp();
+    await expect(run(restoreProjectGroup, { id: newId() })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+      fields: ['project_groups'],
+    });
+    await expect(run(restoreProject, { id: newId() })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+      fields: ['projects'],
+    });
+  });
+});
