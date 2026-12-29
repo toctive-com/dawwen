@@ -864,6 +864,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@dawwen/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@dawwen/core':
         specifier: workspace:*
         version: link:../../packages/core
