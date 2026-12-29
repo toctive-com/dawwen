@@ -713,6 +713,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T4.5-01": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "core/views: the ViewQuery zod grammar (scope, every filter of F4.5 Behavior 1, sort, group_by, bounded limit) and one compiler to SQLite (deviceViewSql/readView of @dawwen/sync) and Postgres (readView/viewQuerySql of @dawwen/db): parameters only, columns from VIEW_COLUMNS (checked against both schemas), tenant and deleted_at on every table read, no correlated sub-queries. Parity: 200 seeded random queries over a 5k-item fixture give the same ordered ids and groups on both (F4.5-AC1). The postponed count counts in-window item_postponements rows, the ones devices have. Later: q is a plain substring of title or body; the folded keyword search joins it with the device index (T3.5-20, T3.5-06)."
+    },
     "T4.5-07": {
       "status": "done",
       "updated": "2026-12-29"
