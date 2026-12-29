@@ -14,13 +14,14 @@ import {
 import { CommandError } from '../commands/errors.js';
 import type { Json, Row } from '../commands/repo.js';
 import { type ItemStatus, type ItemType, itemPrioritySchema, itemStatusSchema } from '../enums.js';
-import { deterministicId } from '../ids.js';
+import { deterministicId, idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import { hasStatus, ITEM_TITLE_MAX } from '../items.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
 import { lockTree } from './tree.js';
 
-const idOnly = z.strictObject({ id: z.uuid() });
+/** Ids in lower case (`idSchema`): the subtask tree compares them with the stored ones on every Repo. */
+const idOnly = z.strictObject({ id: idSchema });
 
 /** Called only when a change is undone, so it may name a command defined further down. */
 const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, args });
@@ -76,7 +77,7 @@ export const setStatus = defineCommand({
   clientCallable: true,
   args: z
     .strictObject({
-      id: z.uuid(),
+      id: idSchema,
       status: itemStatusSchema,
       /**
        * Only with `done`: the moment to keep instead of now. The undo of a reopen sends the first one back (F4.2-AC1).
@@ -96,7 +97,7 @@ export const completeTask = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({
-    id: z.uuid(),
+    id: idSchema,
     /**
      * Also completes its open subtasks at every depth, in the same action group: the "yes" of "أخلّص الباقي؟" (F4.2
      * Behavior 6). Missing or false: the item alone, and its subtasks stay as they are.
@@ -107,7 +108,7 @@ export const completeTask = defineCommand({
   run: async (context, { id, subtasks = false }) => {
     if (subtasks) {
       // The tree is locked as a whole (tree.ts), so a subtask moved under it meanwhile is waited for, not left open.
-      const [item, ...rest] = await lockTree(context, id.toLowerCase());
+      const [item, ...rest] = await lockTree(context, id);
       if (!item || item['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['items']);
       // The subtasks first: the undo reopens the item, then them.
       for (const row of rest) {
@@ -147,7 +148,7 @@ export const setPriority = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({
-    id: z.uuid(),
+    id: idSchema,
     /** 1 is the most important; null unsets it. Stored as given (F4.2 Behavior 4). */
     priority: itemPrioritySchema.nullable(),
   }),
@@ -195,7 +196,7 @@ async function existingLock(context: CommandContext, lockId: string): Promise<Ro
 
 const lockIdOnly = z.strictObject({
   /** `deterministicId(tenant, 'item_field_locks', item_id, field)`. */
-  lock_id: z.uuid(),
+  lock_id: idSchema,
 });
 
 /** Lets the pipeline and the agent write the field again. Undoes the lock of an edit command. */
@@ -252,7 +253,7 @@ export const updateItem = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({
-    id: z.uuid(),
+    id: idSchema,
     patch: z
       .strictObject({ title: itemTitleSchema.optional(), body: itemBodySchema.optional() })
       .refine((patch) => Object.keys(patch).length > 0),

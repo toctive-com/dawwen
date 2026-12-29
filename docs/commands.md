@@ -73,7 +73,11 @@ Rules for `run`:
   to `items.delete`; `items.setParent {id, parent_item_id | null}` moves an item and inverts to a move back. Both refuse
   with `E_ITEM_PARENT` and a second field that says why: `depth`, `cycle` (under itself or one of its subtasks),
   `type` (a parent without a status) or `workspace_id` (a move to a parent of another workspace). The depth counts
-  deleted subtasks too, because a restore brings them back where they were. `items.complete {id, subtasks: true}` is
+  deleted subtasks too, because a restore brings them back where they were. A link across workspaces can exist all the
+  same: when a parent leaves a project (`project.removeItems`) and `project.move` then takes the project to another
+  workspace, its subtasks go along and keep their parent. The undo of `items.setParent` sends `restore: true`, which
+  puts back the old link without the workspace rule; only a new link by the owner is refused. "Complete the rest"
+  follows the links, so it completes such a subtask too. `items.complete {id, subtasks: true}` is
   the "yes" of "أخلّص الباقي؟": it completes the open subtasks at every depth before the item, in one action group.
   The screens ask with `promptBeforeComplete` and `promptAfterComplete`, and show `subtaskProgress` and
   `projectProgress` (done / (total − cancelled); a subtask counts under its parent, not its project), all pure

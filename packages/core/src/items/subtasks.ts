@@ -202,8 +202,12 @@ export const createSubtask = defineCommand({
 
 /**
  * Puts an item under another parent, or makes it a top item with `null` (the parent chip, F4.2 Behavior 7). The item
- * keeps its project; its parent must be in its workspace. Refused with `E_ITEM_PARENT` when the parent has no status,
+ * keeps its project; a new parent must be in its workspace. Refused with `E_ITEM_PARENT` when the parent has no status,
  * is the item or one of its subtasks, or would put a part of the item's tree more than `ITEM_DEPTH_MAX` levels down.
+ *
+ * A link across workspaces can exist all the same: `project.move` takes a subtask to another workspace when its parent
+ * left the project before. The undo of a move gives such a link back (`restore`), so only the workspace rule is left
+ * out there; the depth and the cycle are checked as for any move.
  */
 export const setParent = defineCommand({
   name: 'items.setParent',
@@ -212,9 +216,11 @@ export const setParent = defineCommand({
   args: z.strictObject({
     id: idSchema,
     parent_item_id: idSchema.nullable(),
+    /** Set by the undo: puts back the link that the item had, also to a parent of another workspace. */
+    restore: z.literal(true).optional(),
   }),
   touches: { items: ['parent_item_id'] },
-  run: async (context, { id, parent_item_id }) => {
+  run: async (context, { id, parent_item_id, restore = false }) => {
     let item: Row | undefined;
     if (parent_item_id === null) {
       item = await context.lock('items', id);
@@ -225,7 +231,7 @@ export const setParent = defineCommand({
       if (item && item['deleted_at'] === null && item['parent_item_id'] !== parent_item_id) {
         // Under the lock of the item: a subtask added under its tree meanwhile holds it too.
         const parent = assertParent(ancestry, await heightOf(context, id), id);
-        if (parent['workspace_id'] !== item['workspace_id']) {
+        if (!restore && parent['workspace_id'] !== item['workspace_id']) {
           throw new CommandError('E_ITEM_PARENT', ['parent_item_id', 'workspace_id']);
         }
       }
@@ -235,7 +241,11 @@ export const setParent = defineCommand({
   },
   invert: ({ entity_id, before }): Inverse | undefined =>
     before && Object.hasOwn(before, 'parent_item_id')
-      ? inverse(setParent, { id: entity_id, parent_item_id: before['parent_item_id'] ?? null })
+      ? inverse(setParent, {
+          id: entity_id,
+          parent_item_id: before['parent_item_id'] ?? null,
+          restore: true,
+        })
       : undefined,
 });
 

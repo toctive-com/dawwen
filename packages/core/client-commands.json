@@ -202,6 +202,10 @@
               "type": "null"
             }
           ]
+        },
+        "restore": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

@@ -7,6 +7,7 @@ import { CommandError } from '../commands/errors.js';
 import { executeCommand, isSame } from '../commands/execute.js';
 import { resolveUpload } from '../commands/registry.js';
 import type { Json, Repo, Row } from '../commands/repo.js';
+import { moveProject, removeProjectItems } from '../project-commands.js';
 import { completeTask } from './commands.js';
 import { createSubtask, setParent } from './subtasks.js';
 
@@ -151,7 +152,16 @@ export const subtaskRuns = (moment: string): Readonly<Record<string, readonly Ru
       args: { id: IDS.moved, parent_item_id: null },
       after: [{ parent_item_id: null }],
     },
+    {
+      name: 'puts it back under its parent, as the undo does',
+      args: { id: IDS.moved, parent_item_id: IDS.moveParent, restore: true },
+      after: [{ parent_item_id: IDS.moveParent }],
+    },
     { name: 'refuses a parent that is no id', args: { id: IDS.moved, parent_item_id: 'x' } },
+    {
+      name: 'refuses restore as false',
+      args: { id: IDS.moved, parent_item_id: null, restore: false },
+    },
   ],
 });
 
@@ -447,6 +457,87 @@ export const subtaskCases = (): ContractCase[] => [
       check(await column(bench, child, 'parent_item_id'), null, 'a top item');
       await undo(bench, setParent, detached);
       check(await column(bench, child, 'parent_item_id'), top, 'back again');
+    },
+  },
+  {
+    name: '[F4.2] a link across workspaces left by a project move: its undo gives it back, a new one is refused',
+    run: async (bench) => {
+      // P and C in project X; P leaves the project, then X moves to another workspace and takes C along.
+      const { workspace, chain } = await tasks(bench, 2);
+      const [parent = '', child = ''] = chain;
+      const [project, to] = [bench.newId(), bench.newId()];
+      await bench.transact(async (repo) => {
+        await repo.insert('workspaces', {
+          id: to,
+          name: `Tree ${to}`,
+          kind: 'business',
+          sort_key: 'e1',
+        });
+        await repo.insert('projects', {
+          id: project,
+          workspace_id: workspace,
+          name: `فرع ${project}`,
+          sort_key: 'a0',
+        });
+        for (const id of chain) await repo.update('items', id, { project_id: project });
+      });
+      await runAs(bench, removeProjectItems, { id: project, item_ids: [parent] });
+      await runAs(bench, moveProject, { id: project, workspace_id: to });
+      check(await column(bench, child, 'workspace_id'), to, 'the subtask moved with the project');
+      check(
+        await column(bench, child, 'parent_item_id'),
+        parent,
+        'under a parent of the old workspace',
+      );
+      // Taken out and put back by the undo.
+      const changes = await runAs(bench, setParent, { id: child, parent_item_id: null });
+      await undo(bench, setParent, changes);
+      check(await column(bench, child, 'parent_item_id'), parent, 'the undo gives the link back');
+      // The owner cannot make such a link anew.
+      await runAs(bench, setParent, { id: child, parent_item_id: null });
+      await refused(
+        () => runAs(bench, setParent, { id: child, parent_item_id: parent }),
+        'E_ITEM_PARENT',
+        'workspace_id',
+        'a new link to another workspace',
+      );
+    },
+  },
+  {
+    name: '[F4.2-AC10] "complete the rest" with ids in upper case completes the same tree',
+    run: async (bench) => {
+      // Ids with letters in them, which the ids of a bench may not have.
+      const lettered = () => bench.newId().replace(/^.{8}/, 'abcdefab');
+      const workspace = bench.newId();
+      const [top, child] = [lettered(), lettered()];
+      await bench.transact(async (repo) => {
+        await repo.insert('workspaces', {
+          id: workspace,
+          name: `Tree ${workspace}`,
+          kind: 'business',
+          sort_key: 'e0',
+        });
+        for (const [id, parent_item_id] of [
+          [top, null],
+          [child, top],
+        ] as const) {
+          await repo.insert('items', {
+            id,
+            workspace_id: workspace,
+            parent_item_id,
+            type: 'task',
+            status: 'todo',
+            title: 'مهمة',
+            sort_key: 'a0',
+          });
+        }
+      });
+      await runAs(bench, completeTask, { id: top.toUpperCase(), subtasks: true });
+      check(
+        [await column(bench, top, 'status'), await column(bench, child, 'status')],
+        ['done', 'done'],
+        'the item and its subtask',
+      );
     },
   },
 ];

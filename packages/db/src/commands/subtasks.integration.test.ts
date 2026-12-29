@@ -10,6 +10,7 @@ import {
   createSubtask,
   moveProject,
   setParent,
+  updateItem,
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
@@ -289,9 +290,36 @@ test('[F4.2-AC10] "complete the rest", then a move out of the tree: the move wai
   expect(await itemRow(ids('X'))).toMatchObject({ status: 'done', parent_item_id: null });
 });
 
-test('[F4.2] a new subtask and a move of its parent’s project, at once, do not deadlock; the subtask moves too', async () => {
-  // The insert of the subtask needs a share lock of the project, which a move holds while it waits for the items. The
-  // subtask locks the project before the parent, as the move does, so the move waits for it, then takes it along.
+/**
+ * Runs `work` in a transaction that stays open, holding the locks it took, until `release` is called. `ready` resolves
+ * once `work` is done.
+ */
+function hold(work: (tx: Transaction) => Promise<unknown>) {
+  let release!: () => void;
+  const open = new Promise<void>((resolve) => (release = resolve));
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => (started = resolve));
+  const done = db.withTenant(session, async (tx) => {
+    await work(tx);
+    started();
+    await open;
+  });
+  return { ready, release, done };
+}
+
+/** Starts `command` alone and settles with undefined, or with what refused it. */
+const settle = (command: AnyCommand, args: unknown) =>
+  runAlone(command, args).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+test('[F4.2] a new subtask waiting for its parent and a move of the parent’s project: no deadlock, the subtask moves too', async () => {
+  // Another command holds P. The new subtask locks the project, then waits for P. The move of the project starts now:
+  // it waits for the project, which the subtask holds. Had the subtask locked the project after P, the move would hold
+  // the project and wait for P, and the subtask would hold P and wait for the project (40P01).
   const { ids, project } = await tree([['P', null]], true);
   const to = newId();
   await db.withTenant(session, (tx) =>
@@ -300,21 +328,56 @@ test('[F4.2] a new subtask and a move of its parent’s project, at once, do not
       { id: to, name: `Tree ${to}`, kind: 'business', sort_key: 'a0' },
     ),
   );
-  const subtask = newId();
-  const second = await race(
-    (tx) =>
-      run(tx, createSubtask, {
-        id: subtask,
-        parent_item_id: ids('P'),
-        title: 'جزء',
-        sort_key: 'a1',
-      }),
-    () => runAlone(moveProject, { id: project, workspace_id: to }),
+  const holder = hold((tx) =>
+    run(tx, updateItem, { id: ids('P'), patch: { title: 'افتح الفرع' } }),
   );
-  expect(second).toBeUndefined();
+  await holder.ready;
+  const subtask = newId();
+  const created = settle(createSubtask, {
+    id: subtask,
+    parent_item_id: ids('P'),
+    title: 'جزء',
+    sort_key: 'a1',
+  });
+  await pause();
+  const moved = settle(moveProject, { id: project, workspace_id: to });
+  await pause();
+  holder.release();
+  await holder.done;
+  expect(await created).toBeUndefined();
+  expect(await moved).toBeUndefined();
   expect(await itemRow(subtask)).toMatchObject({
     project_id: project,
     workspace_id: to,
     parent_item_id: ids('P'),
   });
+});
+
+test('[F4.2-AC10] "complete the rest" refuses a subtask of a lower id that arrived meanwhile, and does not deadlock', async () => {
+  // Y < P < X < Z. A move puts Y under P while "complete the rest" of P waits for P; then the completion holds P and
+  // waits for X (held by an edit); a move of Z under Y holds Y and waits for P. When X is free, the completion finds Y
+  // under P, of a lower id than what it holds: it refuses instead of waiting for Y, which would close the circle.
+  const { ids } = await tree([
+    ['Y', null],
+    ['P', null],
+    ['X', 'P'],
+    ['Z', null],
+  ]);
+  const move = hold((tx) => run(tx, setParent, { id: ids('Y'), parent_item_id: ids('P') }));
+  await move.ready;
+  const edit = hold((tx) => run(tx, updateItem, { id: ids('X'), patch: { title: 'تاني' } }));
+  await edit.ready;
+  const completed = settle(completeTask, { id: ids('P'), subtasks: true });
+  await pause();
+  move.release();
+  await move.done;
+  await pause();
+  const under = settle(setParent, { id: ids('Z'), parent_item_id: ids('Y') });
+  await pause();
+  edit.release();
+  await edit.done;
+  expect(codeOf(await completed)).toEqual(['E_NOT_FOUND', 'id']);
+  expect(await under).toBeUndefined();
+  for (const name of ['P', 'X', 'Y', 'Z']) expect((await itemRow(ids(name)))?.status).toBe('todo');
+  expect(await depths(['Y', 'Z'].map(ids))).toEqual([1, 2]);
 });
