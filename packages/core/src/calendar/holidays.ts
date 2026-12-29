@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The built-in Egyptian calendar (D-041, 02 §7): the national public holidays as curated rows, Ramadan and the Eids
+// and the Islamic holidays computed from the Umm al-Qura table. Until T7.2-01 stores them in `calendar_overrides`
+// (curated rows under the system tenant, computed rows per tenant), `calendarProvider` builds them from here; after
+// it, they seed those rows. A decree that moves a holiday (often to a Thursday) is not edited here: the owner
+// confirms the move as a `source='user'` row, which wins (provider.ts).
+import type { CalendarDay } from '../time/context.js';
+import { addDays, type LocalDate } from '../time/zone.js';
+import {
+  DHU_AL_HIJJA,
+  egyptMayLag,
+  hijriMonthLength,
+  hijriMonthStart,
+  hijriOf,
+  RAMADAN,
+  SHAWWAL,
+} from './hijri.js';
+
+export const HOLIDAY_KEYS = [
+  'coptic_christmas',
+  'january_25',
+  'sham_el_nessim',
+  'sinai_liberation',
+  'labour_day',
+  'june_30',
+  'july_23',
+  'armed_forces_day',
+  'hijri_new_year',
+  'mawlid',
+  'arafat',
+  'eid_fitr',
+  'eid_adha',
+  'ramadan',
+] as const;
+export type HolidayKey = (typeof HOLIDAY_KEYS)[number];
+
+export interface Holiday {
+  kind: Extract<CalendarDay['kind'], 'ramadan' | 'eid_fitr' | 'eid_adha' | 'public_holiday'>;
+  /** The stored `name` (Arabic) and `name_alt` (English) of its `calendar_overrides` rows. */
+  name: string;
+  name_alt: string;
+  /** Days, the first included. */
+  days: number;
+  /** How the date is found: a fixed Gregorian day, a Hijri day, or Sham el-Nessim's Easter. */
+  date:
+    | { calendar: 'gregorian'; month: number; day: number }
+    | { calendar: 'hijri'; month: number; day: number }
+    | { calendar: 'coptic_easter_monday' };
+}
+
+/**
+ * The official list (Egypt's labour law and the yearly cabinet decree). The Eid spans are the usual official ones,
+ * which a decree often lengthens: the owner then confirms the longer span.
+ */
+export const HOLIDAYS: Readonly<Record<HolidayKey, Holiday>> = {
+  coptic_christmas: {
+    kind: 'public_holiday',
+    name: 'عيد الميلاد المجيد',
+    name_alt: 'Coptic Christmas',
+    days: 1,
+    date: { calendar: 'gregorian', month: 1, day: 7 },
+  },
+  january_25: {
+    kind: 'public_holiday',
+    name: 'عيد الشرطة وثورة ٢٥ يناير',
+    name_alt: 'Police Day and 25 January Revolution',
+    days: 1,
+    date: { calendar: 'gregorian', month: 1, day: 25 },
+  },
+  sham_el_nessim: {
+    kind: 'public_holiday',
+    name: 'شم النسيم',
+    name_alt: 'Sham el-Nessim',
+    days: 1,
+    date: { calendar: 'coptic_easter_monday' },
+  },
+  sinai_liberation: {
+    kind: 'public_holiday',
+    name: 'عيد تحرير سيناء',
+    name_alt: 'Sinai Liberation Day',
+    days: 1,
+    date: { calendar: 'gregorian', month: 4, day: 25 },
+  },
+  labour_day: {
+    kind: 'public_holiday',
+    name: 'عيد العمال',
+    name_alt: 'Labour Day',
+    days: 1,
+    date: { calendar: 'gregorian', month: 5, day: 1 },
+  },
+  june_30: {
+    kind: 'public_holiday',
+    name: 'ذكرى ثورة ٣٠ يونيو',
+    name_alt: '30 June Revolution',
+    days: 1,
+    date: { calendar: 'gregorian', month: 6, day: 30 },
+  },
+  july_23: {
+    kind: 'public_holiday',
+    name: 'عيد ثورة ٢٣ يوليو',
+    name_alt: '23 July Revolution',
+    days: 1,
+    date: { calendar: 'gregorian', month: 7, day: 23 },
+  },
+  armed_forces_day: {
+    kind: 'public_holiday',
+    name: 'عيد القوات المسلحة',
+    name_alt: 'Armed Forces Day',
+    days: 1,
+    date: { calendar: 'gregorian', month: 10, day: 6 },
+  },
+  hijri_new_year: {
+    kind: 'public_holiday',
+    name: 'رأس السنة الهجرية',
+    name_alt: 'Islamic New Year',
+    days: 1,
+    date: { calendar: 'hijri', month: 1, day: 1 },
+  },
+  mawlid: {
+    kind: 'public_holiday',
+    name: 'المولد النبوي الشريف',
+    name_alt: "Prophet's Birthday",
+    days: 1,
+    date: { calendar: 'hijri', month: 3, day: 12 },
+  },
+  arafat: {
+    kind: 'public_holiday',
+    name: 'وقفة عرفات',
+    name_alt: 'Arafat Day',
+    days: 1,
+    date: { calendar: 'hijri', month: DHU_AL_HIJJA, day: 9 },
+  },
+  eid_fitr: {
+    kind: 'eid_fitr',
+    name: 'عيد الفطر',
+    name_alt: 'Eid al-Fitr',
+    days: 3,
+    date: { calendar: 'hijri', month: SHAWWAL, day: 1 },
+  },
+  eid_adha: {
+    kind: 'eid_adha',
+    name: 'عيد الأضحى',
+    name_alt: 'Eid al-Adha',
+    days: 4,
+    date: { calendar: 'hijri', month: DHU_AL_HIJJA, day: 10 },
+  },
+  ramadan: {
+    kind: 'ramadan',
+    name: 'رمضان',
+    name_alt: 'Ramadan',
+    // The month's own length.
+    days: 0,
+    date: { calendar: 'hijri', month: RAMADAN, day: 1 },
+  },
+};
+
+const BY_NAME = new Map<string, HolidayKey>(
+  HOLIDAY_KEYS.flatMap((key) => [
+    [key, key],
+    [HOLIDAYS[key].name, key],
+    [HOLIDAYS[key].name_alt.toLowerCase(), key],
+  ]),
+);
+
+/** The built-in holiday a stored row names (`name`, `name_alt` or the key itself), if any. */
+export function holidayKeyOf(name: string, nameAlt?: string | null): HolidayKey | null {
+  return BY_NAME.get(name.trim()) ?? BY_NAME.get(nameAlt?.trim().toLowerCase() ?? '') ?? null;
+}
+
+/**
+ * Easter Sunday of the Coptic (Julian) church, as a Gregorian day: the Julian computus (Meeus), then the 13 days
+ * between the calendars, which hold from 1900 to 2099.
+ */
+export function copticEaster(year: number): LocalDate {
+  const d = (19 * (year % 19) + 15) % 30;
+  const e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7;
+  const month = Math.floor((d + e + 114) / 31);
+  const day = ((d + e + 114) % 31) + 1;
+  return addDays({ year, month, day }, 13);
+}
+
+/** A built-in row as `core/calendar` serves it: never confirmed, so the explanation says the date may move. */
+export interface BuiltInDay extends CalendarDay {
+  key: HolidayKey;
+  hijri_year: number | null;
+  /** For a day of Ramadan, Shawwal or Dhu al-Hijja: Egypt may start that month one day later (hijri.ts). */
+  egypt_may_lag: boolean | null;
+}
+
+function hijriDay(key: HolidayKey, hijriYear: number): BuiltInDay | null {
+  const holiday = HOLIDAYS[key];
+  if (holiday.date.calendar !== 'hijri') return null;
+  const monthStart = hijriMonthStart(hijriYear, holiday.date.month);
+  const length = hijriMonthLength(hijriYear, holiday.date.month);
+  if (!monthStart || !length) return null;
+  const start = addDays(monthStart, holiday.date.day - 1);
+  const days = holiday.days === 0 ? length : holiday.days;
+  return {
+    key,
+    kind: holiday.kind,
+    name: holiday.name,
+    start,
+    end: addDays(start, days - 1),
+    // Ramadan, the Eids and the other Islamic holidays come from the Hijri calendar (D-041).
+    source: 'computed',
+    confirmed: false,
+    hijri_year: hijriYear,
+    egypt_may_lag: egyptMayLag(hijriYear, holiday.date.month),
+  };
+}
+
+function gregorianDay(key: HolidayKey, year: number): BuiltInDay | null {
+  const holiday = HOLIDAYS[key];
+  let start: LocalDate;
+  if (holiday.date.calendar === 'gregorian') {
+    start = { year, month: holiday.date.month, day: holiday.date.day };
+  } else if (holiday.date.calendar === 'coptic_easter_monday') {
+    start = addDays(copticEaster(year), 1);
+  } else {
+    return null;
+  }
+  return {
+    key,
+    kind: holiday.kind,
+    name: holiday.name,
+    start,
+    end: addDays(start, holiday.days - 1),
+    source: 'curated',
+    confirmed: false,
+    hijri_year: null,
+    egypt_may_lag: null,
+  };
+}
+
+/**
+ * Every built-in row that starts in the Gregorian `year`, in date order. Hijri rows come from the Hijri years that
+ * overlap it; a year outside the Hijri table gets only the Gregorian holidays.
+ */
+export function builtInDays(year: number): BuiltInDay[] {
+  const first = hijriOf({ year, month: 1, day: 1 })?.year;
+  const last = hijriOf({ year, month: 12, day: 31 })?.year;
+  // A Gregorian year touches two Hijri years, sometimes three (2008: 1428–1430).
+  const hijriYears =
+    first && last ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : [];
+  const days = HOLIDAY_KEYS.flatMap((key) => [
+    gregorianDay(key, year),
+    ...hijriYears.map((hijriYear) => hijriDay(key, hijriYear)),
+  ]).filter((day): day is BuiltInDay => day !== null && day.start.year === year);
+  return days.sort(
+    (a, b) =>
+      a.start.year - b.start.year || a.start.month - b.start.month || a.start.day - b.start.day,
+  );
+}
