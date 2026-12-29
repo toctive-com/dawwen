@@ -62,6 +62,21 @@ Rules for `run`:
   body to the body of the item that stays (`mergedBody`). Their changes invert to `items.update` (the old title and
   body), `items.delete` (the new item), `items.restore` (a merged item) and `tags.remove`/`tags.apply`. The undo gives
   the text back, but not `tainted_fields`: a field that held text from outside stays tainted (§9.3 rule 2a).
+- A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
+  the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
+  so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another
+  change of the same group already undoes: `project.move` moves a project to another workspace with all its items (F4.2-AC3), and
+  only the project's change inverts, to a move back that takes the items with it. An item alone may not leave its
+  project's workspace. The move also takes the tags of the old workspace off the items (a workspace tag sits only on
+  items of its workspace), before the project changes, so that the undo moves everything back first and then puts the
+  tags back with `tags.apply {link_id}`. That inverse changes nothing when the tag was deleted since or does not fit
+  the item's workspace any more, so the rest of the undo still goes through. It locks the tag and the item before
+  it reads them, so a concurrent delete, merge or move is waited for, not read past. Likewise the undo of
+  `project.removeItems` is `project.restore {only_items: true}`, which puts the items back and leaves a project that
+  was deleted since deleted.
+- This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
+  on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
+  entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.

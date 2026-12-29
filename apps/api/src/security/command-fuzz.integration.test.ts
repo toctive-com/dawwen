@@ -23,16 +23,20 @@ import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
 import {
   ATTACKER_DELETED_ITEM,
+  ATTACKER_GROUP,
   ATTACKER_ITEM,
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_TAG,
+  ATTACKER_PROJECT,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
   type CommandFixture,
+  VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_PROJECT,
   VICTIM_TAG,
 } from './testing/commands.js';
 import {
@@ -44,8 +48,17 @@ import {
   type World,
 } from './testing/fuzz.js';
 
-const { action_groups, entity_aliases, item_field_locks, items, sync_commands, tags, workspaces } =
-  schema;
+const {
+  action_groups,
+  entity_aliases,
+  item_field_locks,
+  items,
+  project_groups,
+  projects,
+  sync_commands,
+  tags,
+  workspaces,
+} = schema;
 
 /** What a malformed or hostile argument may be refused with. Anything else is a finding. */
 const REFUSALS = [
@@ -82,6 +95,32 @@ async function insertItem(
   await stack.owner
     .insert(item_field_locks)
     .values({ id: lock, tenant_id: tenant, item_id: item, field: 'title' });
+}
+
+/** A group and a project in it, as the project commands need them. */
+async function insertProject(
+  tenant: string,
+  workspace: string,
+  [group, project]: readonly [string, string],
+): Promise<void> {
+  const created_by = { kind: 'system' } as const;
+  await stack.owner.insert(project_groups).values({
+    id: group,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    name: 'fuzz group',
+    sort_key: 'a0',
+    created_by,
+  });
+  await stack.owner.insert(projects).values({
+    id: project,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    group_id: group,
+    name: 'fuzz project',
+    sort_key: 'a0',
+    created_by,
+  });
 }
 
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
@@ -140,6 +179,8 @@ beforeAll(async () => {
   // For items.delete and items.restore, and for items.merge.
   await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_DELETED_ITEM]);
   await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_MERGED_ITEM]);
+  await insertProject(A.tenant, testId(150), [VICTIM_GROUP, VICTIM_PROJECT]);
+  await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [
@@ -274,6 +315,31 @@ const HOSTILE: Json[] = [
   { $gt: '' },
   '00000000-0000-0000-0000-000000000000',
 ];
+
+test("[§3.4-3] tenant B cannot move its own project into tenant A's workspace, nor take A's items into it", async () => {
+  const outcomes = await attack([
+    { name: 'project.move', args: { id: ATTACKER_PROJECT, workspace_id: testId(150) } },
+    {
+      name: 'project.move',
+      args: { id: ATTACKER_PROJECT, workspace_id: testId(150), missing_group: 'ungroup' },
+    },
+    { name: 'project.restore', args: { id: ATTACKER_PROJECT, item_ids: [VICTIM_ITEM] } },
+    { name: 'project.removeItems', args: { id: ATTACKER_PROJECT, item_ids: [VICTIM_ITEM] } },
+  ]);
+  // The second names the workspace that the first named: E_DEPENDENCY_REJECTED, which is E_NOT_FOUND here (§3.4 rule 14).
+  expect(outcomes.map(({ status, error_code }) => [status, missing(error_code) ?? null])).toEqual([
+    ['rejected', 'E_NOT_FOUND'],
+    ['rejected', 'E_NOT_FOUND'],
+    // The victim's item is not found, as an item that does not exist: nothing to put back or take out.
+    ['applied', null],
+    ['applied', null],
+  ]);
+  const [project] = await stack.owner
+    .select({ workspace_id: projects.workspace_id })
+    .from(projects)
+    .where(eq(projects.id, ATTACKER_PROJECT));
+  expect(project?.workspace_id).toBe(ATTACKER_WORKSPACE);
+});
 
 test('[§3.4-3] every clientCallable command of the registry has a fixture, and every fixture a command', () => {
   expect(Object.keys(COMMAND_FIXTURES).sort()).toEqual(CALLABLE.map(({ name }) => name).sort());

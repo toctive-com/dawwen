@@ -118,7 +118,7 @@ async function copyTags(context: LinkContext, from: string, itemId: string, work
  * The undo of one change of a split or a merge: a new item is deleted, a deleted one restored, a changed text set back,
  * and a tag link taken off or put back.
  */
-function invertChange(change: Change): Inverse | undefined {
+function invertChange(change: Change): Inverse | null | undefined {
   const { entity_type, entity_id, before, after } = change;
   if (entity_type === 'item_tags') return invertLink(change);
   if (entity_type !== 'items') return undefined;

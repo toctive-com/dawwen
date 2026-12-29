@@ -149,10 +149,18 @@ export const applyTag = defineCommand({
   touches: { item_tags: ['item_id', 'tag_id', 'deleted_at'] },
   run: async (context, args: LinkArgs) => {
     if ('link_id' in args) {
-      // The undo of a remove, a delete or a merge: the link as it was, once its tag is back.
-      const row = await context.lock('item_tags', args.link_id);
-      if (!row) throw new CommandError('E_NOT_FOUND', ['link_id']);
-      await live(context, 'tags', idIn(row, 'tag_id'), 'tag_id');
+      // The undo of a remove, a delete, a merge or a project's move: the link as it was, once its tag is back. A tag
+      // that is deleted since, or that does not fit the item's workspace now, leaves the link removed: the rest of the
+      // undo still goes through (02 §5.4), and a workspace tag never sits on an item of another workspace.
+      // Locks go tag, item, then link, the order tags.delete and tags.merge take them, so a concurrent delete, merge
+      // or move is waited for rather than read past (the link's tag and item never change, so the plain read is safe).
+      const found = await context.get('item_tags', args.link_id);
+      if (!found) throw new CommandError('E_NOT_FOUND', ['link_id']);
+      const tag = await context.lock('tags', idIn(found, 'tag_id'));
+      const item = await context.lock('items', idIn(found, 'item_id'));
+      await context.lock('item_tags', args.link_id);
+      if (!tag || tag['deleted_at'] !== null || !item || !tagFits(tag, item['workspace_id']))
+        return;
       await context.update('item_tags', args.link_id, { deleted_at: null });
       return;
     }
