@@ -52,16 +52,17 @@ export function SideBySide() {
   );
 }
 
-// The third note is open beside the list, so its row is marked (`isSelected`).
-const notes = NOTES.map((note, index) => (
-  <ListItem key={note} title={note} onPress={nothing} isSelected={index === 2} />
-));
+/** `chosen` is the index of the note open beside the list: its row is marked (`isSelected`). */
+const notesWith = (chosen?: number) =>
+  NOTES.map((note, index) => (
+    <ListItem key={note} title={note} onPress={nothing} isSelected={index === chosen} />
+  ));
 
 /** Change the size of the window in the toolbar. */
 export const ListWithDetail = () => (
   <ListDetail
     isChosen
-    list={<View>{notes}</View>}
+    list={<View>{notesWith(2)}</View>}
     detail={
       <Pane>
         <Column>
@@ -81,7 +82,7 @@ export function ListWithoutChoice() {
   return (
     <ListDetail
       isChosen={false}
-      list={<View>{notes}</View>}
+      list={<View>{notesWith()}</View>}
       detail={<EmptyState icon="inbox" title={choose} />}
     />
   );
