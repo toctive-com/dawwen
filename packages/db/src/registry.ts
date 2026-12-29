@@ -457,6 +457,8 @@ export const TABLES = {
   },
   // Item ids whose search index is behind a commit (T3.5-01): ids only, gone within milliseconds.
   search_dirty: { ...onServer, subject: 'none' },
+  // When the search sweep last served a tenant: a time per tenant.
+  search_sweeps: { ...onServer, subject: 'none' },
   ai_usage: {
     ...onServer,
     retention: { after: 'created_at', days: 730 },

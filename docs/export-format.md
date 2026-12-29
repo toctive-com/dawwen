@@ -146,6 +146,7 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `sync_commands` | excluded | — | Sync bookkeeping (hashes, device clocks, error codes); the changes themselves are in `action_log`. |
 | `security_alert_cursors` | excluded | — | Where the alert job stopped reading. |
 | `search_dirty` | excluded | — | Items whose search index waits for its rewrite after a commit. |
+| `search_sweeps` | excluded | — | When the search sweep last served the tenant. |
 | `security_alert_messages` | excluded | — | Outbox of alerts, kept at most 2 days. |
 | `notification_deliveries` | excluded | — | Per-device delivery bookkeeping with raw provider message ids; devices are excluded too. |
 | `scheduled_runs` | excluded | — | Job bookkeeping. The import schedules the next runs again from the reminders. |
