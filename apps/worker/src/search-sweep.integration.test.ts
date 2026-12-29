@@ -368,11 +368,11 @@ test('an abort in the middle of a run stops within the share of a tenant', async
 
 test('leaves a tenant whose items commands hold after the lock timeouts the limits allow', async () => {
   // In one commit: a later commit would rewrite the earlier marks itself (`SWEEP`).
-  const [one, two, three, four, last] = await staleItems(A, 5, 'okapi', 5);
-  const ids = [one, two, three, four];
-  const free = [last];
+  const stale = await staleItems(A, 5, 'okapi', 5);
+  const ids = stale.slice(0, 4);
+  const free = stale.slice(4);
   // The free item is marked last, so the sweep meets the held ones first.
-  await owner.query(`UPDATE search_dirty SET created_at = now() WHERE item_id = $1`, [last]);
+  await owner.query(`UPDATE search_dirty SET created_at = now() WHERE item_id = ANY($1)`, [free]);
   const locker = new pg.Client({ connectionString: ownerUrl });
   await locker.connect();
   try {
