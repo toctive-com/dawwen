@@ -4,6 +4,7 @@ import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
 import { enableDebugBodies, updateSecurity } from '../settings/guarded.js';
 import { updateSettings } from '../settings/update.js';
+import { TAG_COMMANDS } from '../tags/commands.js';
 import { WORKSPACE_COMMANDS } from '../workspace-commands.js';
 import type { AnyCommand, Touches } from './define.js';
 import { CommandError } from './errors.js';
@@ -21,6 +22,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   setDeviceLocale,
   ...WORKSPACE_COMMANDS,
   ...ITEM_COMMANDS,
+  ...TAG_COMMANDS,
 ];
 
 /**
