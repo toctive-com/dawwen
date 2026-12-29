@@ -42,8 +42,14 @@ function createRepo(tables: Tables, tenantId: string, userId: string, now: () =>
       const value = one[key.column];
       return typeof value === 'string' ? normalizeArabic(value) : value;
     };
+    const sameScope = (other: Row) =>
+      key.scope === undefined || (other[key.scope] ?? null) === (row[key.scope] ?? null);
     const taken = rowsOf(table).some(
-      (other) => other.id !== row.id && other[key.live] === null && fold(other) === fold(row),
+      (other) =>
+        other.id !== row.id &&
+        other[key.live] === null &&
+        sameScope(other) &&
+        fold(other) === fold(row),
     );
     if (taken) throw new CommandError('E_CONFLICT_NATURAL_KEY');
   };

@@ -46,6 +46,15 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
   people: { dawwen_app: WRITE },
   person_workspaces: { dawwen_app: WRITE },
+  project_groups: { dawwen_app: WRITE },
+  projects: { dawwen_app: WRITE },
+  tags: { dawwen_app: WRITE },
+  items: { dawwen_app: WRITE },
+  item_tags: { dawwen_app: WRITE },
+  item_people: { dawwen_app: WRITE },
+  // Insert-only (§3.4 rule 7). The sweep moves `in_window`.
+  item_postponements: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
+  item_field_locks: { dawwen_app: WRITE },
   // Derived from names on every write, also of the Personal workspace at sign-up. An old name is purged at `expires_at`.
   entity_aliases: { dawwen_app: ALL, dawwen_auth: ADD, dawwen_ops: PURGE },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
