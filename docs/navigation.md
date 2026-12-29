@@ -1,0 +1,82 @@
+# Navigation
+
+How the app is put together around its screens (E4 F4.7, `T4.7-01`). The plan's route map is in
+[F4.7](plan/features/E4-organization.md#f47-app-shell--navigation-tabs-unified-inbox-today-first-run).
+
+## The route registry
+
+Every destination is registered once, in `packages/core/src/shell/route-map.ts`:
+
+```ts
+registerDestination({
+  id: 'people',
+  route: '/people', // the web path, and the path after dawwen://
+  query: { filter: ['waiting'] }, // allowed values, or 'text'; others are dropped
+  title_key: 'shell.people',
+  owner: 'F4.4',
+  milestone: 'M1',
+  phoneEntry: { kind: 'me', group: 'people', order: 1 },
+  sidebar: { section: 'main', order: 5 },
+  emptyState: {
+    copy_key: 'shell.people_empty',
+    primary_action: { label_key: 'shell.add_person', command: 'person.create' },
+  },
+});
+```
+
+The phone tab bar, أنا, the web/desktop sidebar, the deep-link table below and the app links are made from these
+rows. A feature registers its row when it ships, never before: there are no dead rows.
+
+- `phoneEntry` is a tab at its D-063 position (Today 1, Inbox 2, Workspaces 3, دوّن 4, أنا 5), a row of أنا
+  (`people`, then the groups `plan`, `reflect`, `system`), a `header` button (search), or `inside` another destination
+  (a person inside People).
+- `sidebar` is a part (`top`, `main`, `plan`, `reflect`, `system`, `footer`) and an order, or `null`.
+- `emptyState` is required. Its actions have a `route` or a `command`; a command that the app has not wired in
+  `EMPTY_STATE_COMMANDS` (apps/mobile/src/shell/screen.tsx) shows no button.
+- The registry refuses a second row with the same id, route or place, a tab that D-063 does not place, and an empty
+  state without copy or with an action that has both or neither of `route` and `command`.
+
+Then:
+
+1. Add the screen under `apps/mobile/app/` at the same path. Tabs are `app/(tabs)/<screen>`; the rows of أنا live in
+   `app/(tabs)/(me)/`, so they keep their own paths and have أنا behind them. A new tab also needs its entry in
+   `TAB_SCREENS` and every destination an icon in `DESTINATION_ICONS` (apps/mobile/src/shell/destinations.ts).
+2. Add `title_key` and the empty-state keys to `packages/i18n/catalogs/*/shell.json` (or the feature's namespace).
+3. Run `pnpm route-map`. `pnpm check` fails while the table or the app links are out of date.
+
+`resolveRoute(destinations(), link)` tells which destination a link opens; the app tests open every registered route
+from a cold start in Arabic and English (`apps/mobile/test/shell.test.tsx`).
+
+## Frame
+
+- Below 1024 px (phones, and medium windows until the rail of `T4.7-18`): the tab bar at the bottom, in reading
+  order. Pressing the shown tab returns to its root; each tab keeps its own stack. Android Back from a tab goes to
+  Today, and from Today leaves the app.
+- From 1024 px: the sidebar at the start edge (right in Arabic) with search, the destinations in route-map order and
+  Settings at the bottom.
+- The header of every tab: the scope (F4.1) at the inline start, search and the sync indicator at the inline end.
+- A screen one level below a tab has Back; its chevron points right in Arabic. On iOS the native stack swipes back
+  from the right edge in Arabic (docs/spikes/RTL.md, measured on simulators).
+- A link to a place this build does not have opens Today with «الحتة دي لسه مش موجودة».
+
+## Links
+
+Native links use `dawwen://`, the web the same path, and the production app also opens
+`https://dawwen.toctive.com/…` (D-014): `associatedDomains` and the Android intent filter in `app.config.ts`, and the
+`applinks` paths of `infra/web/well-known/apple-app-site-association`. The domain serves placeholders for the Team ID
+and the signing fingerprints until the store accounts exist ([infra.md](infra.md#app-association-files)).
+
+<!-- route-map:start (pnpm route-map) -->
+
+| Route id | Deep link (also `https://dawwen.toctive.com` + path) | Phone entry | Sidebar | Owner |
+|---|---|---|---|---|
+| `today` | `dawwen://today` | Tab 1 | main 1 | F4.7 (M1) |
+| `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
+| `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
+| `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
+| `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
+| `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
+| `me` | `dawwen://me` | Tab 5 | — | F4.7 (M1) |
+| `settings` | `dawwen://settings` | أنا → system | footer 1 | F0.9 (M1) |
+
+<!-- route-map:end -->

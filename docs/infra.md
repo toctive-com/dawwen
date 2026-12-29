@@ -212,7 +212,8 @@ the worker's sweep deletes them within the hour. `pnpm images sandbox worker` ch
 ### App-association files
 
 `web` serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` as `application/json`, with no
-redirect, for the passkeys of the apps and the emailed link opening them (D-014, T0.4-05). Caddy fills
+redirect, for the passkeys of the apps, the emailed link opening them (D-014, T0.4-05) and the app links of the route
+registry, whose paths `pnpm route-map` writes into the `applinks` components ([navigation.md](navigation.md#links)). Caddy fills
 `infra/web/well-known/` from three optional variables when it serves them, so one image works for every environment:
 
 | Variable | Default (a placeholder) | Real value |
