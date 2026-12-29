@@ -649,6 +649,11 @@
       "updated": "2026-12-27",
       "note": "local_kv (local-only key-value table, DEVICE_VALUES) holds active_scope: a workspace or the portfolio (default), never synced or uploaded; SyncClient.setDeviceValue writes it. useActiveScope() reads it live with ACTIVE_SCOPE_QUERY: an archived, deleted or missing workspace reads as the portfolio, and a remapped id is followed. scopeFilter(scope, column) is the condition views add; the views themselves come with F4.5 and the switcher with T4.1-06."
     },
+    "T4.1-05": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "Workspaces tab (/w): live list in sort_key order with the colour bar at the start of each row and a menu (edit, move up/down by sortKeyBetween, archive; none for Personal); create/edit sheet with name, name_alt, WorkspaceColorPicker/WorkspaceIconPicker (packages/ui, gallery pictures) and the vocabulary editor (term, spellings, kind; 200 max); names checked after normalizeArabic, archived ones included; archived part with badge, one-tap restore and an archive toast with restore. All through workspace.* commands on the device (offline). The deletion entry explains the 7-day grace: the request itself is T0.10-06 (M7), which wires it. Aliases of the workspace and the user alias writer stay with T2.6-08 (owner decision, T4.1-03)."
+    },
     "T4.2-01": {
       "status": "done",
       "updated": "2026-12-29",

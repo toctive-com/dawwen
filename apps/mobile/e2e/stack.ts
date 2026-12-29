@@ -166,3 +166,19 @@ export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): 
     throw new Error(`No workspaces for ${email}: ${result}`);
   }
 }
+
+/**
+ * The live workspaces of the tenant of the owner of `email` as the server has them, in their order: what the uploads of
+ * the app's `workspace.*` commands wrote. One line each: name, colour, icon, the terms of the vocabulary, and whether it
+ * is archived.
+ */
+export async function workspacesOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT concat_ws(' | ', name, color, icon, " +
+      "(SELECT string_agg(term->>'term', ',') FROM jsonb_array_elements(vocabulary) AS term), " +
+      "CASE WHEN archived_at IS NULL THEN 'live' ELSE 'archived' END) " +
+      'FROM workspaces WHERE deleted_at IS NULL AND tenant_id = ' +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY sort_key, id`,
+  );
+  return rows === '' ? [] : rows.split('\n');
+}
