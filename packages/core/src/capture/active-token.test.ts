@@ -2,10 +2,13 @@
 import { describe, expect, test } from 'vitest';
 import { activeTokenAt, completeToken, parseInlineTokens, tokenWordOf } from './inline-tokens.js';
 
-/** `|` marks the caret. */
+/** One `|` marks the caret; the text is what comes before and after it. */
 const at = (marked: string) => {
   const caret = marked.indexOf('|');
-  return activeTokenAt(marked.replace('|', ''), caret);
+  if (caret === -1 || marked.indexOf('|', caret + 1) !== -1) {
+    throw new Error(`Mark the caret with exactly one "|": ${marked}`);
+  }
+  return activeTokenAt(marked.slice(0, caret) + marked.slice(caret + 1), caret);
 };
 
 describe('activeTokenAt', () => {
