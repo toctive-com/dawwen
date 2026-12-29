@@ -1,0 +1,64 @@
+{
+  "explain": {
+    "message": "الميعاد: «{phrase}» = {date}",
+    "note": "Explain-why (F2.7): what a date phrase was read as. {date} is formatted by the code"
+  },
+  "explain_rollover_tomorrow": {
+    "message": "الميعاد: «{phrase}» = {date}، عشان لسه قبل الفجر",
+    "note": "R01, D-037: «بكرة» said before Fajr is the day after sleep"
+  },
+  "explain_rollover_today": {
+    "message": "الميعاد: «{phrase}» = لحد الفجر ({date})، عشان النهار لسه ماطلعش",
+    "note": "R01, D-114: «النهارده» said after midnight and before Fajr"
+  },
+  "explain_before": {
+    "message": "الميعاد: «{phrase}» = لحد {date}",
+    "note": "R12: «قبل الخميس» = until the end of Wednesday"
+  },
+  "explain_by": {
+    "message": "الميعاد: «{phrase}» = {date} بالكتير",
+    "note": "R13: «لحد الخميس» = Thursday included"
+  },
+  "explain_window": {
+    "message": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
+    "note": "R02: a part of the day and its window, «بعد الضهر» = 12:28, between Dhuhr and Asr"
+  },
+  "explain_week_end": {
+    "message": "الميعاد: «{phrase}» = {date}، آخر يوم شغل في الأسبوع",
+    "note": "R08, R09: the last workday of the week"
+  },
+  "explain_week_start": {
+    "message": "الميعاد: «{phrase}» = {date}، أول يوم شغل في الأسبوع",
+    "note": "R10: the first workday of the week"
+  },
+  "explain_not_workday": {
+    "message": "الميعاد: «{phrase}» = {date}، وده يوم {weekday} ومش من أيام الشغل",
+    "note": "F2.4 Behavior 4: a due date on a day off is not moved, the day is named"
+  },
+  "explain_fuzzy": {
+    "message": "الميعاد: «{phrase}» = من غير ميعاد محدد",
+    "note": "R20: «في أقرب وقت», «قريب»"
+  },
+  "explain_calendar_unconfirmed": {
+    "message": "{gender, select, m {حسب التقويم — أكّد {event, select, eid {ميعاد العيد} other {بداية رمضان}}} f {حسب التقويم — أكّدي {event, select, eid {ميعاد العيد} other {بداية رمضان}}} other {حسب التقويم — {event, select, eid {ميعاد العيد} other {بداية رمضان}} لسه محتاج تأكيد}}",
+    "second_person": true,
+    "note": "R16 edge case: Ramadan and Eid dates the owner has not confirmed yet (F7.2)"
+  },
+  "explain_holiday_unconfirmed": {
+    "message": "حسب القايمة — ممكن تتغيّر بقرار",
+    "note": "R21: a public holiday whose date is not confirmed yet"
+  },
+  "explain_dst": {
+    "message": "{time}، {shift, select, skipped {عشان الساعة اتقدمت اليوم ده} other {أول مرة، عشان الساعة اترجعت اليوم ده}}",
+    "note": "F2.4 Behavior 5: a local time a clock change skipped or repeated"
+  },
+  "question": {
+    "message": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
+    "second_person": true,
+    "note": "F2.9: a date with two readings (R03, R07, R16, R21)"
+  },
+  "option": {
+    "message": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
+    "note": "One reading of an ambiguous date. «nearer» / «later» for R07, the value alone otherwise"
+  }
+}
