@@ -128,6 +128,7 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `extraction_reviews` | jsonl | history | The owner's review decisions, as they are. The import does not decide again; the new tenant's items carry the outcome. |
 | `capture_requests` | jsonl | history | What the owner asked of a capture (reprocess, back to review, audio missing), as it is. The import runs nothing again. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
+| `calendar_overrides` | jsonl | commands | The tenant's own rows only: confirmed or shifted Ramadan/Eid dates and the owner's days off. The curated holidays of the system tenant are reference data and are not in the archive; the new instance has its own. A computed row keeps its id, which `(kind, hijri_year)` gives. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |
 | `security_events` | jsonl | none | The security activity of the account (02 §9.4). |
