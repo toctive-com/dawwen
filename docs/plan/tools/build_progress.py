@@ -157,9 +157,18 @@ def check(epics: list[dict], status: dict) -> list[str]:
     return errors
 
 
+def _compact(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
 def render(epics: list[dict], status: dict) -> str:
-    payload = {"epics": epics, "status": status["tasks"], "sizePoints": SIZE_POINTS}
-    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    # One status entry per line, each line starting with its comma: pull requests that finish different
+    # tasks then change different lines, and git merges them without a conflict.
+    entries = [f"{_compact(tid)}:{_compact(entry)}" for tid, entry in status["tasks"].items()]
+    lines = "\n,".join(entries)
+    data = (
+        f'{{"epics":{_compact(epics)},\n"sizePoints":{_compact(SIZE_POINTS)},\n"status":{{\n{lines}\n}}}}'
+    ).replace("</", "<\\/")
     return TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/{}", data)
 
 
