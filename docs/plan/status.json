@@ -636,6 +636,11 @@
       "status": "doing",
       "updated": "2026-12-29",
       "note": "Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."
+    },
+    "T0.6-14": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-chaos-suite: tools/scripts/chaos with its own stack (infra/compose/compose.chaos.yml, b2 as an HTTPS stand-in for B2), the nightly job and the milestone-exit checklist. Postgres restart and crash, worker killed mid-job, object-store outage, network flapping and the 48 h B2 outage of AC 11 (unreachable, expired key, wrong scope; bounded queue dropped at its bound, full backup, PITR after it and refused inside the gap) pass locally. Left: duplicate-webhook is pending until the first webhook route (T4.6-07, T1.7-01, T9.2-01); the 25/50 % alerts firing need the backup exporter (T0.6-06) and the telemetry stack (T0.8-04); capture.create, uploads and a pipeline stage killed mid-way join with F1.2 and F2.1. Found and fixed: Postgres as process 1 restarted on every failed async archive-push (init: true)."
     }
   }
 }

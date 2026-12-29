@@ -254,6 +254,11 @@ it again; it changes nothing else:
 docker compose exec postgres dawwen-roles
 ```
 
+**Not process 1.** The service runs under Docker's init process (`init: true`). pgBackRest's asynchronous `archive-push`
+leaves a detached process behind, which process 1 inherits; Postgres takes such a child that exits with an error for a
+crashed backend and restarts, so as process 1 it would restart on every failed push to B2. The
+[chaos suite](qa/chaos.md) checks that a B2 outage never stops it (D-111).
+
 The superuser `postgres` cannot sign in over the network, even with its password: use
 `docker compose exec postgres psql dawwen` on the server (`pnpm dev:compose exec postgres psql dawwen` locally).
 
