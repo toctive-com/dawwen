@@ -20,7 +20,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
 import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
-import { ATTACKER_WORKSPACE, COMMAND_FIXTURES, type CommandFixture } from './testing/commands.js';
+import {
+  ATTACKER_GROUP,
+  ATTACKER_PROJECT,
+  ATTACKER_WORKSPACE,
+  COMMAND_FIXTURES,
+  type CommandFixture,
+  VICTIM_GROUP,
+  VICTIM_PROJECT,
+} from './testing/commands.js';
 import {
   idsOf,
   leaksIn,
@@ -30,7 +38,8 @@ import {
   type World,
 } from './testing/fuzz.js';
 
-const { action_groups, entity_aliases, sync_commands, workspaces } = schema;
+const { action_groups, entity_aliases, project_groups, projects, sync_commands, workspaces } =
+  schema;
 
 /** What a malformed or hostile argument may be refused with. Anything else is a finding. */
 const REFUSALS = [
@@ -41,7 +50,36 @@ const REFUSALS = [
   // A create whose id was used already: by an earlier attempt of the same fuzz, or by a row of another tenant.
   'E_ALREADY_EXISTS',
   'E_CONFLICT_NATURAL_KEY',
+  // A command with two ids, such as an item and a tag, that names an id of an earlier refused command of the batch: its
+  // own id is fine, the other one is not found (§3.4 rule 14).
+  'E_DEPENDENCY_REJECTED',
 ];
+
+/** A group and a project in it, as the project commands need them. */
+async function insertProject(
+  tenant: string,
+  workspace: string,
+  [group, project]: readonly [string, string],
+): Promise<void> {
+  const created_by = { kind: 'system' } as const;
+  await stack.owner.insert(project_groups).values({
+    id: group,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    name: 'fuzz group',
+    sort_key: 'a0',
+    created_by,
+  });
+  await stack.owner.insert(projects).values({
+    id: project,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    group_id: group,
+    name: 'fuzz project',
+    sort_key: 'a0',
+    created_by,
+  });
+}
 
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
 const ONLINE_ONLY = COMMANDS.filter(({ clientCallable }) => !clientCallable);
@@ -94,6 +132,8 @@ beforeAll(async () => {
       created_by: { kind: 'system' },
     }),
   );
+  await insertProject(A.tenant, testId(150), [VICTIM_GROUP, VICTIM_PROJECT]);
+  await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   const victimDevice = new Device(stack.app, { tenant: A.tenant, user: A.user }, victim.session);
   victimCommand = victimDevice.issue('settings.update', {
     group: 'general',
@@ -139,6 +179,12 @@ async function attack(
   expect(await tenantSnapshot(stack.owner, A.tenant)).toBe(before);
   return outcomes;
 }
+
+/**
+ * The server answers E_NOT_FOUND with E_DEPENDENCY_REJECTED when another id of the command was refused before (§3.4 rule
+ * 14), which with two ids depends on the order of the variants, not on the victim's rows: both say "not found".
+ */
+const missing = (code?: string | null) => (code === 'E_DEPENDENCY_REJECTED' ? 'E_NOT_FOUND' : code);
 
 const refusedOrApplied = (outcomes: readonly CommandOutcome[], what: readonly unknown[]) => {
   for (const [index, outcome] of outcomes.entries()) {
@@ -321,9 +367,9 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
         at += 2;
       } else if (control) {
         const unknown = outcomes[at + 1];
-        expect([answer?.status, answer?.error_code]).toEqual([
+        expect([answer?.status, missing(answer?.error_code)]).toEqual([
           unknown?.status,
-          unknown?.error_code,
+          missing(unknown?.error_code),
         ]);
         at += 2;
       } else at += 1;
