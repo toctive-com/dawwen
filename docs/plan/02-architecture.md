@@ -454,10 +454,10 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `item_field_locks` | both | — | all non-purged | tenant |
 | `attachments` | both (metadata) | `object_key`, `sha256`, `bytes` | copied from parent (item: always in; capture: the capture's flag) | tenant |
 | `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_*`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (computed from `parts`) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it | user |
-| `capture_requests` | both (insert-only) | `status` | 30 days | user |
+| `capture_requests` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
-| `extraction_reviews` | both (insert-only) | `status` | 30 days | user |
+| `extraction_reviews` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `corrections` | both (insert-only) | `embedding_id`, `applied_at` | 365 days (F2.8 "what I learned") | tenant |
 | `entity_aliases` | down | all | all rows with a weight of at least 0.2 (F1.3 Franco/alias autocomplete, F4.4, F2.8). Until weaker pipeline variants arrive (T2.6-02, which adds the filter) every row has weight 1, so the stream sends all rows | tenant |
 | `memory_facts` (projection) | down (+ `memory.accept`/`memory.reject`/`memory.forget` commands) | all | `sensitivity='normal'`, `status IN ('suggested','accepted')`, not deleted; columns `id, user_id, subject_type, subject_id, fact, status, source_item_id, created_at` | user (facts derive from one user's private items) |
@@ -579,7 +579,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `item_postponements`, `item_field_locks` | §2.4 | T4.2-01 (both, migration 0022; the locks were deferred from T0.5-06 because they need `items`) | M1 |
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `reminders` (+ generated `finished_at`, enum `prayer`), `notifications` (without `class`/`body_purged_at`/`feedback`), `notification_deliveries`, `scheduled_runs` (enum `scheduled_run_kind`, value `reminder`), enum `notify_channel` | §2.8, §2.13 | T4.3-01 (migration 0023; `scheduled_runs` had no owning task and is created here for reminders; later kinds come with their jobs) | M1 |
-| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | E2 F2.9 migration task (E2 owner to add) | M1 |
+| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`; the migrations that create `captures` (T1.2-03) and `extraction_items` (T2.3-04) add the composite foreign keys of `capture_requests.capture_id` and `extraction_reviews.extraction_item_id` and use that type) | M1 |
 | `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
 | `memory_facts.sensitivity`/`created_by`/`deleted_at` + projection | §2.6 | E3 F3.6 migration task | M2 |
 | `notifications.feedback`, `workspaces.weekend_active` | §2.8, §2.3 | E3 F3.7 migration task | M2 |
