@@ -78,8 +78,17 @@ ARG OPUS_VERSION=1.6.1 FFMPEG_VERSION=9.1
 RUN apk add --no-cache build-base nasm pkgconf
 ADD --checksum=sha256:6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1 \
   https://downloads.xiph.org/releases/opus/opus-${OPUS_VERSION}.tar.gz /src/
-ADD --checksum=sha256:1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 \
-  https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz /src/
+# ffmpeg.org sometimes resets connections for minutes at a time. Debian's mirror serves the same tarball byte for byte
+# (its `orig` file) while Debian carries that version, so it is the fallback; the checksum still decides what is built.
+ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+RUN set -eu; \
+  file="/src/ffmpeg-${FFMPEG_VERSION}.tar.xz"; \
+  for url in "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz" \
+    "https://deb.debian.org/debian/pool/main/f/ffmpeg/ffmpeg_${FFMPEG_VERSION}.orig.tar.xz"; do \
+    if wget -q -T 60 -O "$file" "$url" && echo "${FFMPEG_SHA256}  $file" | sha256sum -c -s; then exit 0; fi; \
+    echo "ffmpeg source: $url failed, trying the next one" >&2; rm -f "$file"; \
+  done; \
+  echo "ffmpeg source: no URL gave the expected tarball" >&2; exit 1
 COPY infra/sandbox/build-ffmpeg.sh /usr/local/bin/
 RUN OPUS_VERSION="$OPUS_VERSION" FFMPEG_VERSION="$FFMPEG_VERSION" build-ffmpeg.sh
 
