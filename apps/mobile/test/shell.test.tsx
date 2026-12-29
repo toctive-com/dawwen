@@ -9,6 +9,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 import { destinations, tabsOf } from '@dawwen/core';
 import { startSync } from '../src/sync/start';
 import { DESTINATION_ICONS, TAB_SCREENS } from '../src/shell/destinations';
+import type * as SecureStore from './secure-store';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient, type FakeState } from './sync-client';
 
@@ -250,5 +251,37 @@ test('every tab has a screen, and every row a person sees has an icon', () => {
   for (const d of destinations()) {
     if (d.phoneEntry.kind === 'inside') continue;
     expect([d.id, DESTINATION_ICONS[d.id]]).toEqual([d.id, expect.any(String)]);
+  }
+});
+
+test('while the stored session is read, the screens of the account wait behind the cover', async () => {
+  jest
+    .mocked(getLocales)
+    .mockReturnValue([{ languageTag: 'en-US' }] as unknown as ReturnType<typeof getLocales>);
+  fake = createFakeClient();
+  jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
+  // A slow keychain, as Credential Manager on Windows: the session stays unknown until it answers.
+  let answer = () => {};
+  const read = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const { getItemAsync } = jest.requireMock<typeof SecureStore>('expo-secure-store');
+  const original = getItemAsync.getMockImplementation();
+  getItemAsync.mockImplementation(async (key) => {
+    await read;
+    return original?.(key) ?? null;
+  });
+  try {
+    await renderRouter('./app');
+    expect(screen.queryAllByRole('heading')).toEqual([]);
+    // Neither the header nor its workspaces query is mounted.
+    expect(screen.queryByTestId('shell-header')).toBeNull();
+    expect(screen.queryByTestId('scope')).toBeNull();
+
+    await act(() => answer());
+    expect(await screen.findByRole('heading', { name: 'Today' })).toBeOnTheScreen();
+    expect(screen.getByTestId('shell-header')).toBeOnTheScreen();
+  } finally {
+    if (original) getItemAsync.mockImplementation(original);
   }
 });
