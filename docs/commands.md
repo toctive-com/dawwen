@@ -61,7 +61,12 @@ Rules for `run`:
   so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another
   change of the same group already undoes: `project.move` moves a project to another workspace with all its items (F4.2-AC3), and
   only the project's change inverts, to a move back that takes the items with it. An item alone may not leave its
-  project's workspace.
+  project's workspace. The move also takes the tags of the old workspace off the items (a workspace tag sits only on
+  items of its workspace), before the project changes, so that the undo moves everything back first and then puts the
+  tags back with `tags.apply {link_id}`.
+- This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
+  on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
+  entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.
