@@ -112,6 +112,38 @@ describe('energy VAD', () => {
     expect(isEmptyAudio(enough)).toBe(false);
   });
 
+  test.each([-35, -40, -25])(
+    'steady noise at %i dBFS alone is no speech, so the recording is empty',
+    (noiseDb) => {
+      const result = vad.detect({
+        samples: synthSpeechPcm([{ kind: 'silence', ms: 60_000 }], {
+          seed: `noise${noiseDb}`,
+          noiseDb,
+        }),
+        sampleRate: SYNTH_SAMPLE_RATE,
+      });
+      expect(result.speech).toEqual([]);
+      expect(isEmptyAudio(result)).toBe(true);
+    },
+  );
+
+  test('5 s of speech in 10 min of −40 dBFS noise is found as speech with pauses around it', () => {
+    const script: SynthSpan[] = [
+      { kind: 'silence', ms: 300_000 },
+      { kind: 'speech', ms: 5_000 },
+      { kind: 'silence', ms: 300_000 },
+    ];
+    const result = vad.detect({
+      samples: synthSpeechPcm(script, { seed: 'needle', noiseDb: -40, speechDb: -15 }),
+      sampleRate: SYNTH_SAMPLE_RATE,
+    });
+    expect(result.speech).toHaveLength(1);
+    expect(Math.abs((result.speech[0]?.start ?? 0) - 300_000)).toBeLessThanOrEqual(150);
+    expect(Math.abs((result.speech[0]?.end ?? 0) - 305_000)).toBeLessThanOrEqual(150);
+    expect(isEmptyAudio(result)).toBe(false);
+    expect(silences(result, 400)).toHaveLength(2);
+  });
+
   test('drops a click shorter than 80 ms', () => {
     const result = vad.detect(
       pcm([

@@ -42,6 +42,8 @@ export interface EnergyVadOptions {
   marginDb?: number;
   /** Nothing quieter than this is ever speech, whatever the floor. */
   absoluteFloorDb?: number;
+  /** Below this spread between the quietest frames and the loudest one, the whole recording is steady noise. */
+  minSpreadDb?: number;
   /** Pauses shorter than this inside speech are bridged (they are breaths between words, not silences). */
   bridgeMs?: number;
   /** Bursts of energy shorter than this are clicks, not speech. */
@@ -53,6 +55,7 @@ export interface EnergyVadOptions {
 const DEFAULTS: Required<EnergyVadOptions> = {
   frameMs: 20,
   marginDb: 12,
+  minSpreadDb: 10,
   absoluteFloorDb: -50,
   bridgeMs: 200,
   minSpeechMs: 80,
@@ -85,10 +88,11 @@ function frameLevels(pcm: Pcm, frame: number): Float64Array {
 }
 
 /**
- * An adaptive energy gate. The noise floor is the 10th percentile of frame levels and the loud level the 95th; a frame
- * is speech above `max(absoluteFloorDb, min(floor + margin, loud − margin))`. So a quiet room and a noisy car both
- * get a threshold between their own pauses and their own words, a recording without pauses counts as all speech, and
- * a near-silent file counts as none.
+ * An adaptive energy gate. The noise floor is the 10th percentile of frame levels and the loud level the loudest frame.
+ * A recording whose loudest frame is less than `minSpreadDb` above its floor is steady noise and has no speech.
+ * Otherwise a frame is speech above `max(absoluteFloorDb, min(floor + margin, loud − margin))`. So a quiet room and a
+ * noisy car both get a threshold between their own pauses and their own words, a few seconds of speech in ten minutes
+ * of noise is still found, a recording without pauses counts as speech, and a near-silent file counts as none.
  */
 export function createEnergyVad(options: EnergyVadOptions = {}): VoiceActivityDetector {
   const o = { ...DEFAULTS, ...options };
@@ -102,7 +106,10 @@ export function createEnergyVad(options: EnergyVadOptions = {}): VoiceActivityDe
       const levels = frameLevels(pcm, frame);
       const sorted = Float64Array.from(levels).sort();
       const floor = quantile(sorted, 0.1);
-      const loud = quantile(sorted, 0.95);
+      const loud = sorted.at(-1) ?? -Infinity;
+      // A steady signal (hiss, hum, engine drone) has no contrast between pauses and words: it is never speech, however
+      // loud. Speech always varies from syllable to syllable, so even a recording without pauses passes this.
+      if (!(loud - floor >= o.minSpreadDb)) return { durationMs, speech: [], speechMs: 0 };
       const threshold = Math.max(
         o.absoluteFloorDb,
         Math.min(floor + o.marginDb, loud - o.marginDb),

@@ -36,7 +36,7 @@ const fromDb = (db: number) => 10 ** (db / 20);
 
 /**
  * Mono float PCM in [-1, 1] that follows `spans`: voiced harmonics (pitch 110–230 Hz, a 4 Hz syllable envelope that
- * never drops below half) for `speech`, the noise floor alone for `silence`.
+ * dips to 5 % between syllables, as real speech does) for `speech`, the noise floor alone for `silence`.
  */
 export function synthSpeechPcm(
   spans: readonly SynthSpan[],
@@ -57,7 +57,7 @@ export function synthSpeechPcm(
       let sample = (next() * 2 - 1) * noise;
       if (span.kind === 'speech') {
         const t = i / sampleRate;
-        const envelope = 0.5 + 0.5 * Math.abs(Math.sin(Math.PI * 4 * t + phase));
+        const envelope = 0.05 + 0.95 * Math.abs(Math.sin(Math.PI * 4 * t + phase));
         const voiced =
           Math.sin(2 * Math.PI * f0 * t) +
           0.5 * Math.sin(2 * Math.PI * 2 * f0 * t) +
