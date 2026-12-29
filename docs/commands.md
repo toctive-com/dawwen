@@ -22,7 +22,8 @@ export const renameTag = defineCommand({
 1. Add it to `COMMANDS` in `commands/registry.ts`.
 2. If somebody needs it offline, set `clientCallable` and add it to `commands/offline-inventory.ts` with its task. If
    not, leave it online-only. `pnpm check:commands` compares the two lists and the plan.
-3. Test it, and test what it refuses.
+3. Test it, and test what it refuses. A refusal of the current state has its own code, such as `E_STATUS_TRANSITION`
+   when the status machine of items (`packages/core/src/items/status-machine.ts`) does not allow a step.
 
 Rules for `run`:
 
@@ -37,10 +38,19 @@ Rules for `run`:
   anything else the command did would be lost. Such a table also needs its entry in `NATURAL_KEYS` of `packages/db`.
 - A natural key on a name compares it after `normalizeArabic` of core, so "المطعّم" meets "المطعم". The server keeps the
   folded value in a server-only `*_norm` column (`NORMALIZED_COLUMNS`) that its Repo writes; a command never declares it.
+- A person's name compares after `normalizePersonName` of core instead: the same fold, titles stripped ("أستاذ"، "د."،
+  "Eng."), the kunya kept ("أبو علي", which `kunyaOf` returns for its own alias), Franco digits as letters and Latin
+  spellings joined ("Mohammed" meets "Muhammad"). The display keeps what the user typed.
+- A phone the user typed goes through `normalizePhone` of core (region EG by default) before it reaches `phone_e164`;
+  `{ ok: false }` means the person is saved without it and the number goes to `notes` with a warning (F4.4).
 - Declare `invert(change)` when the change can be undone: the command and arguments that give back `change.before` (02
   §5.4). The undo engine checks the result like an upload, so name the command and `v` as a device would. The workspace
   commands (`packages/core/src/workspace-commands.ts`) show the usual shapes: an update inverts to an update with the
-  old values, archive to unarchive, and a create to whatever hides the row again.
+  old values, archive to unarchive, and a create to whatever hides the row again. The item commands
+  (`packages/core/src/items/commands.ts`) invert every status change to `items.setStatus` with the old status and
+  `completed_at`, so one undo of a reopen brings back the first moment of completion. A command that also locks a field
+  (§3.4 rule 6) writes the lock first: the undo runs backwards, so the old value comes back under the lock, and only
+  then does `items.unlockField` take the lock away.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
   the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
   so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another

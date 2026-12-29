@@ -31,6 +31,9 @@ export {
 export * from './media/spool.js';
 export * from './aliases.js';
 export * from './items.js';
+export * from './items/commands.js';
+export * from './items/priority.js';
+export * from './items/status-machine.js';
 export * from './people.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
@@ -45,3 +48,5 @@ export {
 } from './sync/rows.js';
 export { normalizeArabic } from './text/normalize.js';
 export { type AliasScript, detectScript } from './text/script.js';
+export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';

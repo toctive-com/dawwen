@@ -50,6 +50,23 @@ describe('[F0.7-AC18] the recorded command set of a release', () => {
     ]);
   });
 
+  test('writes the given rows of every command first, and only uploads the commands', () => {
+    const row = { id: '01900000-0000-7000-8000-00000000d001', name: 'x' };
+    const runs = {
+      'test.rename': [
+        { name: 'holds a row', given: 'workspaces', row },
+        { name: 'first', args: { name: 'a' }, after: [] },
+      ],
+    };
+    const set = recordOldClients(options, [rename], runs, []);
+    expect(set.given).toEqual([{ table: 'workspaces', row, source: 'COMMAND_RUNS: holds a row' }]);
+    expect(set.commands.map(({ source }) => source)).toEqual(['COMMAND_RUNS: first']);
+    // A set without given rows, such as the baseline, has no list.
+    expect(
+      recordOldClients(options, [rename], { 'test.rename': runs['test.rename'].slice(1) }, []),
+    ).not.toHaveProperty('given');
+  });
+
   test('fails for a clientCallable command without an accepted run, and for a wrong release name', () => {
     expect(() => recordOldClients(options, [rename], {}, [])).toThrow(
       /test.rename has no accepted run/,

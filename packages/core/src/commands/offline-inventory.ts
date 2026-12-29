@@ -21,6 +21,14 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'workspace.archive', v: 1, milestone: 'M1', task: 'T4.1-02' },
   { name: 'workspace.unarchive', v: 1, milestone: 'M1', task: 'T4.1-02' },
   { name: 'workspace.reorder', v: 1, milestone: 'M1', task: 'T4.1-02' },
+  // F4.2: the status chip, the header checkbox and the priority chip work offline (§3.4.1 "Items").
+  { name: 'items.setStatus', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  { name: 'items.complete', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  { name: 'items.reopen', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  { name: 'items.setPriority', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  // The undo of the priority lock, and its redo (§5.4).
+  { name: 'items.unlockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  { name: 'items.lockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
   // F4.2 Behaviors 1-2: projects and groups are made, changed, moved and deleted offline (02 §3.4.1, Organization).
   { name: 'project_group.create', v: 1, milestone: 'M1', task: 'T4.2-03' },
   { name: 'project_group.update', v: 1, milestone: 'M1', task: 'T4.2-03' },

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { PROJECT_COMMANDS } from '../project-commands.js';
+import { ITEM_COMMANDS } from '../items/commands.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
 import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
@@ -22,6 +23,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   setDeviceLocale,
   setAiTaskConfig,
   ...WORKSPACE_COMMANDS,
+  ...ITEM_COMMANDS,
   ...PROJECT_COMMANDS,
 ];
 

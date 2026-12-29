@@ -471,7 +471,40 @@ const WORKSPACES = {
   reordered: '01900000-0000-7000-8000-00000000c006',
 };
 
-interface Run {
+/** Fixed ids of the item runs: one workspace and one item per command. */
+const ITEMS = {
+  statusWorkspace: '01900000-0000-7000-8000-00000000c101',
+  status: '01900000-0000-7000-8000-00000000c102',
+  completeWorkspace: '01900000-0000-7000-8000-00000000c103',
+  complete: '01900000-0000-7000-8000-00000000c104',
+  reopenWorkspace: '01900000-0000-7000-8000-00000000c105',
+  reopen: '01900000-0000-7000-8000-00000000c106',
+  priorityWorkspace: '01900000-0000-7000-8000-00000000c107',
+  priority: '01900000-0000-7000-8000-00000000c108',
+  lockWorkspace: '01900000-0000-7000-8000-00000000c109',
+  locked: '01900000-0000-7000-8000-00000000c10a',
+  lock: '01900000-0000-7000-8000-00000000c10b',
+  relockWorkspace: '01900000-0000-7000-8000-00000000c10c',
+  relocked: '01900000-0000-7000-8000-00000000c10d',
+  relock: '01900000-0000-7000-8000-00000000c10e',
+};
+const earlier = '2026-12-18T08:00:00.000Z';
+
+/** A workspace and an item in it, as a device holds them. */
+const givenItem = (workspaceId: string, id: string, item: Row): GivenRun[] => [
+  {
+    name: 'holds a workspace',
+    given: 'workspaces',
+    row: { id: workspaceId, name: `Items ${workspaceId}`, kind: 'business', sort_key: 'b0' },
+  },
+  {
+    name: 'holds an item',
+    given: 'items',
+    row: { id, workspace_id: workspaceId, title: 'كلم المحاسب', sort_key: 'a0', ...item },
+  },
+];
+
+export interface CommandRun {
   name: string;
   /** Another offline command that the run needs, such as the create before an update. Default: the command itself. */
   command?: string;
@@ -480,11 +513,26 @@ interface Run {
   after?: Row[];
 }
 
+/**
+ * A row that the device holds before the commands, as the server synced it down: written through the Repo, not by a
+ * command. For a table that no offline command creates yet, such as `items` before `items.create` (T1.3-04). It may
+ * name only rows that other `given` runs make, because a recorded set writes all of them first (`old-clients.ts`).
+ */
+export interface GivenRun {
+  name: string;
+  given: string;
+  row: Row & { id: string };
+}
+
+export type Run = CommandRun | GivenRun;
+
+export const isGiven = (run: Run): run is GivenRun => Object.hasOwn(run, 'given');
+
 /** Fixed ids of the project runs (F4.2, T4.2-03): one workspace per command, and the places in it. */
 const PLACES = {
-  workspace: (n: number) => `01900000-0000-7000-8000-00000000c1${n.toString(16).padStart(2, '0')}`,
-  group: (n: number) => `01900000-0000-7000-8000-00000000c2${n.toString(16).padStart(2, '0')}`,
-  project: (n: number) => `01900000-0000-7000-8000-00000000c3${n.toString(16).padStart(2, '0')}`,
+  workspace: (n: number) => `01900000-0000-7000-8000-00000000c4${n.toString(16).padStart(2, '0')}`,
+  group: (n: number) => `01900000-0000-7000-8000-00000000c5${n.toString(16).padStart(2, '0')}`,
+  project: (n: number) => `01900000-0000-7000-8000-00000000c6${n.toString(16).padStart(2, '0')}`,
 };
 
 /** The workspace, group and project that a project run starts from. */
@@ -863,6 +911,138 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
       args: { id: WORKSPACES.reordered, sort_key: 'a 0' },
     },
   ],
+  'items.setStatus': [
+    ...givenItem(ITEMS.statusWorkspace, ITEMS.status, { type: 'task', status: 'inbox' }),
+    {
+      name: 'triages an unfiled task',
+      args: { id: ITEMS.status, status: 'todo' },
+      after: [{ status: 'todo' }],
+    },
+    {
+      name: 'sets the moment of completion',
+      args: { id: ITEMS.status, status: 'done' },
+      after: [{ status: 'done', completed_at: moment }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: ITEMS.status, status: 'done', completed_at: earlier },
+      after: [],
+    },
+    {
+      name: 'clears the moment when it leaves done',
+      args: { id: ITEMS.status, status: 'waiting' },
+      after: [{ status: 'waiting', completed_at: null }],
+    },
+    {
+      name: 'brings back a moment of completion',
+      args: { id: ITEMS.status, status: 'done', completed_at: earlier },
+      after: [{ status: 'done', completed_at: earlier }],
+    },
+    {
+      name: 'refuses a moment without done',
+      args: { id: ITEMS.status, status: 'todo', completed_at: earlier },
+    },
+    {
+      name: 'refuses an unknown status',
+      args: { id: ITEMS.status, status: 'blocked' },
+    },
+  ],
+  'items.complete': [
+    ...givenItem(ITEMS.completeWorkspace, ITEMS.complete, { type: 'task', status: 'todo' }),
+    {
+      name: 'sets done and the moment',
+      args: { id: ITEMS.complete },
+      after: [{ status: 'done', completed_at: moment }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: ITEMS.complete },
+      after: [],
+    },
+  ],
+  'items.reopen': [
+    ...givenItem(ITEMS.reopenWorkspace, ITEMS.reopen, {
+      type: 'follow_up',
+      status: 'done',
+      completed_at: earlier,
+    }),
+    {
+      name: 'sets todo and clears the moment',
+      args: { id: ITEMS.reopen },
+      after: [{ status: 'todo', completed_at: null }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: ITEMS.reopen },
+      after: [],
+    },
+  ],
+  'items.setPriority': [
+    ...givenItem(ITEMS.priorityWorkspace, ITEMS.priority, { type: 'note' }),
+    {
+      name: 'sets it as it is, and locks it',
+      args: { id: ITEMS.priority, priority: 1 },
+      after: [
+        { item_id: ITEMS.priority, field: 'priority', locked_at: moment, locked_by: 'user' },
+        { priority: 1 },
+      ],
+    },
+    {
+      name: 'unsets it under the same lock',
+      args: { id: ITEMS.priority, priority: null },
+      after: [{ priority: null }],
+    },
+    {
+      name: 'refuses a priority out of range',
+      args: { id: ITEMS.priority, priority: 5 },
+    },
+    {
+      name: 'refuses a priority as text',
+      args: { id: ITEMS.priority, priority: '1' },
+    },
+  ],
+  'items.unlockField': [
+    ...givenItem(ITEMS.lockWorkspace, ITEMS.locked, { type: 'task', status: 'todo' }),
+    {
+      name: 'holds a lock',
+      given: 'item_field_locks',
+      row: { id: ITEMS.lock, item_id: ITEMS.locked, field: 'priority', locked_at: earlier },
+    },
+    {
+      name: 'sets the moment',
+      args: { lock_id: ITEMS.lock },
+      after: [{ unlocked_at: moment }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { lock_id: ITEMS.lock },
+      after: [],
+    },
+  ],
+  'items.lockField': [
+    ...givenItem(ITEMS.relockWorkspace, ITEMS.relocked, { type: 'task', status: 'todo' }),
+    {
+      name: 'holds an unlocked field',
+      given: 'item_field_locks',
+      row: {
+        id: ITEMS.relock,
+        item_id: ITEMS.relocked,
+        field: 'priority',
+        locked_at: earlier,
+        unlocked_at: earlier,
+      },
+    },
+    {
+      name: 'clears the moment and locks it again',
+      args: { lock_id: ITEMS.relock },
+      after: [{ locked_at: moment, unlocked_at: null }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { lock_id: ITEMS.relock },
+      after: [],
+    },
+  ],
   ...PROJECT_RUNS,
 };
 
@@ -874,7 +1054,13 @@ export const COMMAND_CONTRACT: readonly ContractCase[] = COMMANDS.filter(
   run: async ({ session, transact }) => {
     const runs = COMMAND_RUNS[command.name] ?? [];
     if (runs.length === 0) throw new Error(`Add ${command.name} to COMMAND_RUNS`);
-    for (const { name, command: other, args, after } of runs) {
+    for (const run of runs) {
+      if (isGiven(run)) {
+        await transact((repo) => repo.insert(run.given, run.row));
+        checkRow(await transact((repo) => repo.get(run.given, run.row.id)), run.row);
+        continue;
+      }
+      const { name, command: other, args, after } = run;
       const step = other ? COMMANDS.find((known) => known.name === other) : command;
       if (!step?.clientCallable) throw new Error(`${name}: ${other ?? ''} is no offline command`);
       const execute = () =>

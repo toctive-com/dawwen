@@ -13,8 +13,8 @@ import {
   UPLOAD_BATCH_MAX,
   uploadRequestSchema,
 } from '@dawwen/core';
-import { type OldClientSet, oldClientSetSchema } from '@dawwen/core/old-clients';
-import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
+import { type OldClientSet, oldClientSetSchema, recordOldClients } from '@dawwen/core/old-clients';
+import { createDatabase, createRepo, type Database, migrate, schema } from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -94,6 +94,11 @@ async function newDevice(): Promise<DeviceSession> {
 /** Uploads the set in order, as full batches, like the device's queue drains, and pairs each outcome with its command. */
 async function replay(set: OldClientSet, commands: readonly AnyCommand[] = COMMANDS) {
   const session = await newDevice();
+  // What the devices held before they uploaded, as the server synced it down.
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    for (const { table, row } of set.given ?? []) await repo.insert(table, row);
+  });
   const results: { source: string; name: string; outcome: CommandOutcome | undefined }[] = [];
   for (let start = 0; start < set.commands.length; start += UPLOAD_BATCH_MAX) {
     const batch = set.commands.slice(start, start + UPLOAD_BATCH_MAX);
@@ -136,6 +141,12 @@ describe.each(SETS.map((set) => [set.release, set] as const))('the apps of %s', 
   test('[F0.7-AC18] every command they upload is still applied, or upcast and applied', async () => {
     expect(refusedIn(await replay(set))).toEqual([]);
   });
+});
+
+test('[F0.7-AC18] the set that this commit would record is applied, given rows included', async () => {
+  const set = recordOldClients({ release: 'v0.0.0', commit: 'a'.repeat(40), buildId: 'web-0' });
+  expect(set.given?.length).toBeGreaterThan(0);
+  expect(refusedIn(await replay(set))).toEqual([]);
 });
 
 test('[F0.7-AC18] a server that no longer knows a recorded command fails the replay', async () => {

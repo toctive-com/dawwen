@@ -22,11 +22,15 @@ import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
 import {
   ATTACKER_GROUP,
+  ATTACKER_ITEM,
+  ATTACKER_LOCK,
   ATTACKER_PROJECT,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
   type CommandFixture,
   VICTIM_GROUP,
+  VICTIM_ITEM,
+  VICTIM_LOCK,
   VICTIM_PROJECT,
 } from './testing/commands.js';
 import {
@@ -38,8 +42,16 @@ import {
   type World,
 } from './testing/fuzz.js';
 
-const { action_groups, entity_aliases, project_groups, projects, sync_commands, workspaces } =
-  schema;
+const {
+  action_groups,
+  entity_aliases,
+  item_field_locks,
+  items,
+  project_groups,
+  projects,
+  sync_commands,
+  workspaces,
+} = schema;
 
 /** What a malformed or hostile argument may be refused with. Anything else is a finding. */
 const REFUSALS = [
@@ -54,6 +66,28 @@ const REFUSALS = [
   // own id is fine, the other one is not found (§3.4 rule 14).
   'E_DEPENDENCY_REJECTED',
 ];
+
+/** A task in a workspace, and a lock of its title, as the item commands need them. */
+async function insertItem(
+  tenant: string,
+  workspace: string,
+  [item, lock]: readonly [string, string],
+): Promise<void> {
+  const created_by = { kind: 'system' } as const;
+  await stack.owner.insert(items).values({
+    id: item,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    type: 'task',
+    status: 'todo',
+    title: 'fuzz task',
+    sort_key: 'a0',
+    created_by,
+  });
+  await stack.owner
+    .insert(item_field_locks)
+    .values({ id: lock, tenant_id: tenant, item_id: item, field: 'title' });
+}
 
 /** A group and a project in it, as the project commands need them. */
 async function insertProject(
@@ -132,6 +166,8 @@ beforeAll(async () => {
       created_by: { kind: 'system' },
     }),
   );
+  await insertItem(A.tenant, testId(150), [VICTIM_ITEM, VICTIM_LOCK]);
+  await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_ITEM, ATTACKER_LOCK]);
   await insertProject(A.tenant, testId(150), [VICTIM_GROUP, VICTIM_PROJECT]);
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   const victimDevice = new Device(stack.app, { tenant: A.tenant, user: A.user }, victim.session);

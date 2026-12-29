@@ -11,7 +11,10 @@ export const COMMAND_ERRORS = [
   'E_CONFLICT_NATURAL_KEY',
   /** The Personal workspace is the filing target that always exists: it is never archived (F4.1-AC1). */
   'E_WORKSPACE_PERSONAL_LOCKED',
-  /** The status may not go from its value to the asked one (F4.2 Behaviors 1 and 3, F4.2-AC2). */
+  /**
+   * The status may not go from its value to the asked one: the table of the item's status machine, or of a project's
+   * statuses, does not allow it, or the type of the item has no status (F4.2 Behaviors 1 and 3, F4.2-AC2).
+   */
   'E_STATUS_TRANSITION',
 ] as const;
 

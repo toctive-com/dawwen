@@ -483,6 +483,24 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { save: { type: 'string' } },
 });
+/**
+ * Builds an image, trying again when a download breaks off. Upstream sources such as ffmpeg.org sometimes reset the
+ * connection; Docker keeps the finished layers, so another try only repeats the failed step. The checksums in the
+ * Dockerfile still guard what is downloaded.
+ */
+async function buildWithRetries(args: string[], tries = 3): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      execFileSync('docker', args, { cwd: root, stdio: 'inherit' });
+      return;
+    } catch (error) {
+      if (attempt >= tries) throw error;
+      console.error(`docker build failed (try ${attempt} of ${tries}); trying again in 30 s`);
+      await setTimeout(30_000);
+    }
+  }
+}
+
 const names = positionals.length > 0 ? positionals : Object.keys(CHECKS);
 const directory = values.save
   ? resolve(values.save)
@@ -497,7 +515,7 @@ try {
       name === 'postgres'
         ? ['--file=infra/postgres/image/Dockerfile', 'infra/postgres/image']
         : ['--file=infra/docker/Dockerfile', `--target=${name}`, '.'];
-    execFileSync('docker', ['build', `--tag=${image}`, ...source], { cwd: root, stdio: 'inherit' });
+    await buildWithRetries(['build', `--tag=${image}`, ...source]);
     await check(image);
     if (!scan(name, image, directory)) process.exitCode = 1;
     // Published next to the commit tag, and only once (tools/scripts/postgres-image.ts).
