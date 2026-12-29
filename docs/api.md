@@ -316,8 +316,9 @@ these routes (03-ai §7.1 tier T4).
 - **Stages.** First the items with **all** words, each by any of its keys; then those whose title has all words
   **near**ly (`pg_trgm` `word_similarity` ≥ 0.6) and, for a search of several words, at least one word by a key; then
   those with **any** word. A later
-  stage runs only while the page has room (`limit`, default 20, at most 50). Within a stage, `ts_rank` orders the
-  items, a folded word counting more than a stem and a stem more than a sound key. Each hit says its `stage`. Words that
+  stage runs only while the page has room (`limit`, default 20, at most 50). In the `all` and `any` stages
+  `ts_rank` orders the items, a folded word counting more than a stem and a stem more than a sound key; in the `near`
+  stage the sum of the words' `word_similarity` to the title does. Each hit says its `stage`. Words that
   SPIKE-08 leaves out (في، من، على، مع، عن, `el`, `al`, `il`) are not searched; a search of only those finds nothing.
 - **Time limit.** The first stage always runs. The later ones stop 250 ms after the search began (`SEARCH_BUDGET_MS`):
   none starts after it, and Postgres cancels a running one (`statement_timeout` in a savepoint). The answer then has
@@ -355,7 +356,7 @@ these routes (03-ai §7.1 tier T4).
 
 A search never crosses tenants: it runs under row-level security in the tenant of the session, and the cross-tenant route
 suite attacks it with the victim's words and workspace. A request without a session is `401`; an empty or too long `q`
-(over 200 characters), an unknown type or status, a bad id or moment, or an unknown field is `400`.
+(over 200 characters or 32 words), an unknown type or status, a bad id or moment, or an unknown field is `400`.
 
 **Speed.** On the 300 searches of SPIKE-08 among 20,000 other notes with titles and bodies
 (`search.integration.test.ts`), 86 % find their note in the first ten, at p50 101 ms and p95 124 ms on a workstation;
@@ -364,8 +365,15 @@ the test fails above p95 300 ms, the target of F3.5. Under row-level security Po
 several words the near stage therefore tests the cheap `@@` before the trigrams, so a search whose every word is
 misspelled beyond its keys is not found.
 
-**Size.** A very long body is indexed in part: the first 10,000 words, keys of at most 100 characters, and at most half
-of the 1 MB that Postgres allows a `tsvector`. An item is never refused for its index.
+**Size.** A very long body is indexed in part: the first 100,000 characters of all texts together and at most 10,000
+words, keys of at most 100 characters, and at most half of the 1 MB that Postgres allows a `tsvector`. An item is never
+refused for its index. A hit's snippet looks for its first hit in the first 10,000 characters of the body only, so a hit
+costs bounded time whatever the body.
+
+**Writers.** The index follows the texts only through the Repo. A write of item text, tags or people that bypasses it,
+such as the erasure of a person (D-053), must go through the Repo or call `refreshItemSearch`, so that erased names
+leave `search_norm`. `refreshItemSearch` locks the items in id order before it reads their texts, so a concurrent
+writer of the same item is never overwritten by an index read before it committed.
 
 ## Sync token
 

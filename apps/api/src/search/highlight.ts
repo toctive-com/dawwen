@@ -15,16 +15,21 @@ const finds = (search: WordKeys, word: WordKeys) =>
   search.stem === word.stem ||
   search.sounds.some((sound) => word.sounds.includes(sound));
 
-/** The ranges of the words of `text` that one of `words` finds, in order. */
-export function highlights(text: string, words: readonly WordKeys[]): Range[] {
-  if (words.length === 0) return [];
-  const ranges: Range[] = [];
+/** The written words of `text` that one of `words` finds, in order, while they start before `limit`. */
+function* hits(text: string, words: readonly WordKeys[], limit = Infinity): Generator<Range> {
+  if (words.length === 0) return;
   for (const match of text.matchAll(WRITTEN_WORD)) {
-    const found = searchKeys(match[0]).some((keys) => words.some((word) => finds(word, keys)));
-    if (found) ranges.push([match.index, match.index + match[0].length]);
+    if (match.index >= limit) return;
+    if (searchKeys(match[0]).some((keys) => words.some((word) => finds(word, keys)))) {
+      yield [match.index, match.index + match[0].length];
+    }
   }
-  return ranges;
 }
+
+/** The ranges of the words of `text` that one of `words` finds, in order. For short texts, such as a title. */
+export const highlights = (text: string, words: readonly WordKeys[]): Range[] => [
+  ...hits(text, words),
+];
 
 /** A part of a long text around its first hit, with its own highlights. */
 export interface Snippet {
@@ -34,24 +39,30 @@ export interface Snippet {
 
 /** The length of a snippet, without its ellipses. */
 export const SNIPPET_LENGTH = 160;
+/**
+ * Characters of a body searched for its first hit; a hit after them gives the start of the body. It bounds the work of
+ * a hit, which runs after the time limit of the search, whatever the body.
+ */
+export const SNIPPET_SCAN = 10_000;
 /** How much of the snippet comes before the first hit. */
 const LEAD = 40;
 const ELLIPSIS = '…';
 
 /**
  * The snippet of a body: the part around its first hit, else its start; null for an empty body. It starts and ends at a
- * word where it can, and an ellipsis marks a cut.
+ * word where it can, and an ellipsis marks a cut. Only the snippet is searched for its highlights.
  */
 export function snippet(body: string, words: readonly WordKeys[]): Snippet | null {
   const text = body.trim();
   if (text === '') return null;
-  const all = highlights(text, words);
-  let start = Math.max(0, (all[0]?.[0] ?? 0) - LEAD);
+  const first = hits(text, words, SNIPPET_SCAN).next();
+  const hit = first.done ? undefined : first.value[0];
+  let start = Math.max(0, (hit ?? 0) - LEAD);
   let end = Math.min(text.length, start + SNIPPET_LENGTH);
   // Whole words: move the cuts to the nearest space inside the window.
   if (start > 0) {
     const space = text.indexOf(' ', start);
-    if (space !== -1 && space < (all[0]?.[0] ?? end)) start = space + 1;
+    if (space !== -1 && space < (hit ?? end)) start = space + 1;
   }
   if (end < text.length) {
     const space = text.lastIndexOf(' ', end);
@@ -59,11 +70,11 @@ export function snippet(body: string, words: readonly WordKeys[]): Snippet | nul
   }
   const before = start > 0 ? ELLIPSIS : '';
   const after = end < text.length ? ELLIPSIS : '';
-  const shift = before.length - start;
   return {
     text: `${before}${text.slice(start, end)}${after}`,
-    highlights: all
-      .filter(([from, to]) => from >= start && to <= end)
-      .map(([from, to]): Range => [from + shift, to + shift]),
+    highlights: highlights(text.slice(start, end), words).map(([from, to]): Range => [
+      from + before.length,
+      to + before.length,
+    ]),
   };
 }

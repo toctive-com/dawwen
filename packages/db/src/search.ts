@@ -9,12 +9,25 @@ import { item_people, item_tags, items } from './schema/items.js';
 
 /**
  * Limits of a `tsvector`: a lexeme of at most 2 KB, 256 positions per lexeme, 1 MB in all. Longer "words" are not words,
- * and the words of a very long body after the first `MAX_WORDS`, or once the vector reaches `MAX_BYTES`, are not
- * indexed: an item is never refused for its index.
+ * and the words of a very long body after the first `MAX_WORDS` or `MAX_INDEXED_CHARS`, or once the vector reaches
+ * `MAX_VECTOR_BYTES`, are not indexed: an item is never refused for its index.
  */
 const MAX_KEY_LENGTH = 100;
 const MAX_POSITIONS = 256;
 const MAX_WORDS = 10_000;
+/**
+ * Characters of all texts together that are read for keys, so a write costs a bounded time whatever the body (a tag
+ * rename rewrites every item of the tag). 10,000 words of ordinary length fit.
+ */
+export const MAX_INDEXED_CHARS = 100_000;
+
+/** The start of `text` within `budget` characters, cut after a whole word when it is longer. */
+const prefix = (text: string, budget: number): string => {
+  if (text.length <= budget) return text;
+  const cut = text.slice(0, budget + 1);
+  const space = cut.search(/\s\S*$/u);
+  return space > 0 ? cut.slice(0, space) : cut.slice(0, budget);
+};
 /** Half of what Postgres allows, measured as it stores a vector: so the estimate below may be rough. */
 export const MAX_VECTOR_BYTES = 512 * 1024;
 /** Stored bytes of a lexeme beside its text: its entry (4), alignment (1) and count of positions (2). */
@@ -49,8 +62,11 @@ export function searchVector(texts: readonly string[]): string {
     }
   };
   let position = 0;
+  let budget = MAX_INDEXED_CHARS;
   for (const text of texts) {
-    for (const keys of searchKeys(text)) {
+    const read = prefix(text, budget);
+    budget -= read.length;
+    for (const keys of searchKeys(read)) {
       if (position === MAX_WORDS) break;
       position += 1;
       add(keys.word, position, 'A');
@@ -101,8 +117,17 @@ export const itemSearchVector = ({
  * rows whose index is already right are left alone, so their `updated_at` stays and devices get nothing again.
  */
 export async function refreshItemSearch(tx: Transaction, ids: readonly string[]): Promise<void> {
-  const unique = [...new Set(ids)];
+  const unique = [...new Set(ids)].sort();
   if (unique.length === 0) return;
+  // Lock first, in the order of the ids, then read in a new statement: under READ COMMITTED it sees what a concurrent
+  // writer of the same item committed while this one waited, so the last refresh never writes from a stale read. The
+  // fixed order keeps two refreshes of the same items from deadlocking.
+  await tx
+    .select({ id: items.id })
+    .from(items)
+    .where(inArray(items.id, unique))
+    .orderBy(items.id)
+    .for('update');
   const rows = await tx
     .select({
       id: items.id,

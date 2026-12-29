@@ -5,6 +5,7 @@ import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createRepo } from './commands/repo.js';
 import { createDatabase, type Database, type Transaction } from './database.js';
@@ -19,12 +20,15 @@ const WORKSPACE = testId(100);
 
 let postgres: TestPostgres;
 let db: Database;
+let ownerUrl: string;
 let count = 1000;
 const newId = () => testId(count++);
 
 beforeAll(async () => {
   postgres = await startPostgres();
-  const { ownerUrl, appUrl } = await postgres.createDatabase();
+  const urls = await postgres.createDatabase();
+  ownerUrl = urls.ownerUrl;
+  const { appUrl } = urls;
   await migrate(ownerUrl);
   const owner = drizzle(ownerUrl);
   await owner.insert(tenants).values({ id: A, name: 'x' });
@@ -38,7 +42,7 @@ beforeAll(async () => {
     timezone: 'Africa/Cairo',
   });
   await owner.$client.end();
-  db = createDatabase(appUrl, { max: 2, onError: () => undefined });
+  db = createDatabase(appUrl, { max: 3, onError: () => undefined });
   await withRepo((repo) =>
     repo.insert('workspaces', {
       id: WORKSPACE,
@@ -164,6 +168,51 @@ describe('items.search_norm', () => {
     const id = await newItem('دفتر طويل', body);
     expect(await finds(id, 'دفتر طويل')).toBe(true);
     expect(await finds(id, body.slice(0, 90))).toBe(true);
+  });
+
+  test('a refresh that waits for a concurrent writer of the item reads what it committed', async () => {
+    const id = await newItem('مكالمة المورد');
+    const [first, second] = [newId(), newId()];
+    await withRepo(async (repo) => {
+      await repo.insert('tags', { id: first, workspace_id: WORKSPACE, name: 'كراتين' });
+      await repo.insert('tags', { id: second, workspace_id: WORKSPACE, name: 'شحن' });
+      await repo.insert('item_tags', { id: newId(), item_id: id, tag_id: first });
+    });
+    const watcher = new pg.Client({ connectionString: ownerUrl });
+    await watcher.connect();
+    const waiting = async () => {
+      for (;;) {
+        const { rows } = await watcher.query<{ n: string }>(
+          // pg_stat_activity hides the waits of other roles; pg_locks does not.
+          'SELECT count(*) AS n FROM pg_locks WHERE NOT granted',
+        );
+        if (Number(rows[0]?.n) > 0) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+    try {
+      let release = () => undefined as void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let locked = () => undefined as void;
+      const isLocked = new Promise<void>((resolve) => (locked = resolve));
+      // Tx2 locks the item, as a command does before it links a tag, and links the second tag once Tx1 waits.
+      const tx2 = withRepo(async (repo, tx) => {
+        await tx.select({ id: items.id }).from(items).where(eq(items.id, id)).for('update');
+        locked();
+        await released;
+        await repo.insert('item_tags', { id: newId(), item_id: id, tag_id: second });
+      });
+      await isLocked;
+      // Tx1 renames the first tag: its refresh of the item waits for Tx2.
+      const tx1 = withRepo((repo) => repo.update('tags', first, { name: 'كرتون' }));
+      await waiting();
+      release();
+      await Promise.all([tx1, tx2]);
+    } finally {
+      await watcher.end();
+    }
+    expect(await finds(id, 'كرتون')).toBe(true);
+    expect(await finds(id, 'شحن')).toBe(true);
   });
 
   test('no command writes the index itself', async () => {

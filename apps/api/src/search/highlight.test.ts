@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { queryKeys } from '@dawwen/core';
 import { expect, test } from 'vitest';
-import { highlights, SNIPPET_LENGTH, snippet } from './highlight.js';
+import { highlights, SNIPPET_LENGTH, SNIPPET_SCAN, snippet } from './highlight.js';
 
 const marked = (text: string, ranges: readonly (readonly [number, number])[]) =>
   ranges.map(([from, to]) => text.slice(from, to));
@@ -55,4 +55,19 @@ test('a short body is its own snippet; an empty one has none; without a hit it i
   expect(start?.text.startsWith('كلمة')).toBe(true);
   expect(start?.text.endsWith('…')).toBe(true);
   expect(start?.highlights).toEqual([]);
+});
+
+test('a hit after the scanned start of a long body gives the start, in bounded time', () => {
+  const body = `${'كلام '.repeat(SNIPPET_SCAN / 5)} الإيجار ${'كلام '.repeat(180_000)}`;
+  const started = performance.now();
+  const part = snippet(body, queryKeys('الايجار'));
+  expect(performance.now() - started).toBeLessThan(500);
+  expect(part?.text.startsWith('كلام')).toBe(true);
+  expect(part?.highlights).toEqual([]);
+
+  const near = snippet(
+    `${'كلام '.repeat(100)}الإيجار ${'كلام '.repeat(180_000)}`,
+    queryKeys('الايجار'),
+  );
+  expect(near && marked(near.text, near.highlights)).toEqual(['الإيجار']);
 });

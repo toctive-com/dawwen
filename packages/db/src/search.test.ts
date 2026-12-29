@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
   itemSearchVector,
   lexeme,
+  MAX_INDEXED_CHARS,
   MAX_VECTOR_BYTES,
   searchQuery,
   searchVector,
@@ -76,6 +77,20 @@ test('a vector stays far below the 1 MB of Postgres, whatever the body', () => {
     0,
   );
   expect(stored).toBeLessThanOrEqual(MAX_VECTOR_BYTES);
+});
+
+test('only the first characters of long texts are read, cut after a whole word, in bounded time', () => {
+  const filler = 'كلمة '.repeat(MAX_INDEXED_CHARS / 5 - 1);
+  const vector = searchVector(['العنوان', `${filler}مخفية`, 'وسم']);
+  expect(vector).toContain("'العنوان':1A");
+  expect(vector).not.toContain("'مخفية'");
+  // The budget is spent by the body: a later text is not read either.
+  expect(vector).not.toContain("'وسم'");
+  const cut = searchVector([`${'ب'.repeat(MAX_INDEXED_CHARS - 3)} طويلة`]);
+  expect(cut).not.toContain("'طو");
+  const started = performance.now();
+  searchVector([hugeBody()]);
+  expect(performance.now() - started).toBeLessThan(1000);
 });
 
 test('a key keeps at most 256 positions', () => {

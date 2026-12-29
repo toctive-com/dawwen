@@ -963,7 +963,7 @@
             "name": "q",
             "required": true,
             "in": "query",
-            "description": "What to look for, in Arabic, English or Franco",
+            "description": "What to look for, in Arabic, English or Franco: at most 200 characters and 32 words",
             "schema": {
               "minLength": 1,
               "maxLength": 200,

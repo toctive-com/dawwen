@@ -282,6 +282,8 @@ describe('GET /v1/search', () => {
       { q: '' },
       { q: '   ' },
       { q: 'x'.repeat(201) },
+      { q: Array.from({ length: 33 }, (_, i) => `w${i}`).join(' ') },
+      { q: 'ب '.repeat(33) },
       { q: 'x', type: 'meeting' },
       { q: 'x', status: 'open' },
       { q: 'x', limit: 0 },
@@ -294,6 +296,11 @@ describe('GET /v1/search', () => {
       expect(response.statusCode, JSON.stringify(query)).toBe(400);
       expect(response.json()).toMatchObject({ code: 'E_INVALID_REQUEST' });
     }
+  });
+
+  test('a search of 32 words is answered', async () => {
+    const q = Array.from({ length: 32 }, (_, i) => `w${i}`).join(' ');
+    expect((await get({ q })).statusCode).toBe(200);
   });
 
   test('a search of only left-out words finds nothing, without an error', async () => {

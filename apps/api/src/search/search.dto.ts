@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { itemStatusSchema, itemTypeSchema } from '@dawwen/core';
+import { foldWords, itemStatusSchema, itemTypeSchema } from '@dawwen/core';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 /** The longest search, in characters. */
 export const SEARCH_QUERY_MAX = 200;
+/** The most words of a search: each adds a condition to every stage. */
+export const SEARCH_WORDS_MAX = 32;
 export const SEARCH_LIMIT_DEFAULT = 20;
 export const SEARCH_LIMIT_MAX = 50;
 
@@ -23,10 +25,18 @@ const listOf = <E extends z.ZodEnum>(values: E, example: string) =>
 
 export const searchQuerySchema = z
   .strictObject({
-    q: z.string().trim().min(1).max(SEARCH_QUERY_MAX).meta({
-      description: 'What to look for, in Arabic, English or Franco',
-      example: 'فاتورة الكهربا',
-    }),
+    q: z
+      .string()
+      .trim()
+      .min(1)
+      .max(SEARCH_QUERY_MAX)
+      .refine((q) => foldWords(q).length <= SEARCH_WORDS_MAX, {
+        message: `At most ${SEARCH_WORDS_MAX} words`,
+      })
+      .meta({
+        description: `What to look for, in Arabic, English or Franco: at most ${SEARCH_QUERY_MAX} characters and ${SEARCH_WORDS_MAX} words`,
+        example: 'فاتورة الكهربا',
+      }),
     workspace_id: z.uuid().optional().meta({ description: 'Only items of this workspace' }),
     type: listOf(itemTypeSchema, 'task,follow_up').optional(),
     status: listOf(itemStatusSchema, 'inbox,todo').optional(),

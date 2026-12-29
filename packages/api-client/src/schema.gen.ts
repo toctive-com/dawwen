@@ -1605,7 +1605,7 @@ export interface operations {
                 limit?: number;
                 /** @description Only items that name this person */
                 person_id?: string;
-                /** @description What to look for, in Arabic, English or Franco */
+                /** @description What to look for, in Arabic, English or Franco: at most 200 characters and 32 words */
                 q: string;
                 /** @description Comma list of: inbox, todo, in_progress, waiting, done, cancelled, someday */
                 status?: string;
