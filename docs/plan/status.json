@@ -567,6 +567,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T1.3-03": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. Left: placing TokenSuggestions under the sheet's text area and the pill's search, which come with the sheet (T1.3-01, not built); the EG spelling fold (createSpellingFold, PR #176) once it merges."
+    },
     "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
@@ -735,14 +740,14 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T5.6-02": {
+      "status": "done",
+      "updated": "2026-12-30",
+      "note": "Built: @dawwen/i18n/places (27 governorate capitals, 22 far towns, 18 cities abroad; GeoNames CC BY 4.0, two decimals, geonameId per entry), nearest-city and 50 km suggestion helpers, cityLocation for the settings patch; apps/mobile/src/location: CitySetting picker with ar/en search and an optional coarse foreground fix turned into a city on the device (Android blocks ACCESS_FINE_LOCATION, iOS approximate by default); AC 8 payload-capture test. Not mounted yet: Settings → Time & prayer (T0.9-03) and onboarding step 4 mount CitySetting. The iOS permission string is English only until the ar/en store strings of the release work."
+    },
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
-    },
-    "T1.3-03": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. Left: placing TokenSuggestions under the sheet's text area and the pill's search, which come with the sheet (T1.3-01, not built); the EG spelling fold (createSpellingFold, PR #176) once it merges."
     }
   }
 }
