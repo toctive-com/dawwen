@@ -27,6 +27,8 @@ import {
   auth_passkeys,
   auth_sessions,
   auth_verifications,
+  capture_requests,
+  captures,
   devices,
   entity_aliases,
   idempotency_keys,
@@ -178,6 +180,18 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
+  await db.insert(captures).values({
+    id,
+    tenant_id,
+    user_id,
+    source: 'app_text',
+    kind: 'text',
+    recorded_at: later,
+    raw_text: 'كلم حسن',
+  });
+  await db
+    .insert(capture_requests)
+    .values({ id, tenant_id, user_id, capture_id: id, kind: 'audio_missing' });
   await db
     .insert(notifications)
     .values({ id, tenant_id, user_id, kind: 'reminder', dedupe_key: `reminder:${id}` });

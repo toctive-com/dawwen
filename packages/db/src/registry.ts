@@ -329,6 +329,52 @@ export const TABLES = {
     owner: 'user_id',
     structural: ['payload'],
   },
+  // Metadata of what the owner said; the audio is in object storage (§2.5). On devices while recent or not filed yet
+  // (`window_at`, generated: NULL while not filed or soft-deleted, so the sweep keeps it).
+  captures: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: [
+        'upload_state',
+        'processing_state',
+        'failure_stage',
+        'failure_code',
+        'attempt_count',
+        'audio_object_key',
+        'audio_deleted_at',
+        'processed_at',
+        'provenance',
+      ],
+      window: { column: 'window_at', days: 90 },
+      onlyOnServer: ['window_at'],
+    },
+    owner: 'user_id',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { raw_text: 'row', parts: 'row' },
+    structural: [
+      'audio_object_key',
+      'audio_sha256',
+      'audio_mime',
+      'failure_stage',
+      'external_ref',
+      'locale_hint',
+    ],
+  },
+  // Insert-only intents (§3.4 rule 12); they go with their capture.
+  capture_requests: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: ['status'],
+      window: { column: 'created_at', days: 30 },
+    },
+    owner: 'user_id',
+    structural: ['from_stage'],
+  },
   // Written by the server only (T4.1-03). Retention: an old name ends at `expires_at`; the others go with their entity.
   entity_aliases: {
     ...onServer,

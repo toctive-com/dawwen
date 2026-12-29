@@ -183,6 +183,13 @@
       "when": 1798557668319,
       "tag": "0025_ai-budgets",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798567354436,
+      "tag": "0026_captures",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,12 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   item_field_locks: { dawwen_app: WRITE },
   // The Repo adds a row with every write that the search index follows; the rewrite after the commit deletes it.
   search_dirty: { dawwen_app: ALL },
+  // Commands write captures; the server sets their state, the pipeline moves it (§2.5). The sweep moves `in_window`;
+  // `retention.purge` deletes a capture 30 days after its soft delete (T0.5-11).
+  captures: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  // Insert-only for devices (§3.4 rule 7); the server sets `status` when it decides the intent. They go with their
+  // capture.
+  capture_requests: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Commands write reminders; the worker fires them. They go with their item.
   reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
