@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { directionOfText, isolate } from './bidi.js';
+import { directionOfText, isolate, paragraphDirections } from './bidi.js';
 
 const [LRI, RLI, FSI, PDI] = ['\u2066', '\u2067', '\u2068', '\u2069'];
 
@@ -44,4 +44,21 @@ test('a value is wrapped, and cannot get out', () => {
   expect(isolate('a\r\n\nb')).toBe(`${FSI}a${PDI}\r\n\n${FSI}b${PDI}`);
   expect(isolate(`${RLI}a\u2029`)).toBe(`${FSI}${RLI}a${PDI}${PDI}\u2029`);
   expect(isolate(isolate('a'))).toBe(`${FSI}${FSI}a${PDI}${PDI}`);
+});
+
+test.each<[string, ('rtl' | 'ltr')[]]>([
+  ['اطلب offer من المورد\nSend the invoice to Hassan by 3:30', ['rtl', 'ltr']],
+  ['Meeting مع حسن\nاجتماع with Hassan', ['ltr', 'rtl']],
+  ['- [ ] لبن 2 كيلو\n- [x] Bread', ['rtl', 'ltr']],
+  ['عربي\n\nEnglish', ['rtl', 'ltr', 'ltr']],
+  ['عربي\r\n123 456\u2029abc', ['rtl', 'ltr', 'ltr']],
+  [`${FSI}Ahmed${PDI} جه\nok`, ['rtl', 'ltr']],
+  ['', ['ltr']],
+])('each paragraph of %j has its own direction', (text, directions) => {
+  expect(paragraphDirections(text, 'ltr')).toEqual(directions);
+});
+
+test('a paragraph without letters takes the fallback, and an open isolate ends with its paragraph', () => {
+  expect(paragraphDirections('عربي\n\n٣:٣٠\nx', 'rtl')).toEqual(['rtl', 'rtl', 'rtl', 'ltr']);
+  expect(paragraphDirections(`${FSI}never closed\nعربي`, undefined)).toEqual([undefined, 'rtl']);
 });

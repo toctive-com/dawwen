@@ -15,6 +15,9 @@ const STARTS = new Set(['\u2066', '\u2067', FSI]);
 /** They end every part that is still open. */
 // eslint-disable-next-line no-control-regex -- Unicode counts these control characters as ends of a paragraph.
 const NEW_PARAGRAPH = /([\n\r\u001C-\u001E\u0085\u2029]+)/;
+/** One break: an empty line between two paragraphs is a paragraph of its own. */
+// eslint-disable-next-line no-control-regex -- as above.
+const PARAGRAPH_END = /\r\n|[\n\r\u001C-\u001E\u0085\u2029]/;
 
 /**
  * The direction of a text of the user, which is not always that of the interface: the one of its first letter.
@@ -35,6 +38,18 @@ export function directionOfText<F extends Direction | undefined>(
     else if (LETTER.test(char)) return RTL_LETTER.test(char) ? 'rtl' : 'ltr';
   }
   return fallback;
+}
+
+/**
+ * The direction of each paragraph of a title or body, as the editor lays it out (E4 F4.2 Behavior 8,
+ * docs/spikes/bidi-editor.md): every paragraph from its own first letter. A paragraph without letters (`123 456`, an
+ * empty line) takes `fallback`; pass `'ltr'` to match the browser and Android, which order such a line left to right.
+ */
+export function paragraphDirections<F extends Direction | undefined>(
+  text: string,
+  fallback: F,
+): (Direction | F)[] {
+  return text.split(PARAGRAPH_END).map((paragraph) => directionOfText(paragraph, fallback));
 }
 
 /**
