@@ -64,7 +64,10 @@ Rules for `run`:
   project's workspace. The move also takes the tags of the old workspace off the items (a workspace tag sits only on
   items of its workspace), before the project changes, so that the undo moves everything back first and then puts the
   tags back with `tags.apply {link_id}`. That inverse changes nothing when the tag was deleted since or does not fit
-  the item's workspace any more, so the rest of the undo still goes through.
+  the item's workspace any more, so the rest of the undo still goes through. It locks the tag and the item before
+  it reads them, so a concurrent delete, merge or move is waited for, not read past. Likewise the undo of
+  `project.removeItems` is `project.restore {only_items: true}`, which puts the items back and leaves a project that
+  was deleted since deleted.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
