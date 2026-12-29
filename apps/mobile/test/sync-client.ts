@@ -22,6 +22,8 @@ export interface FakeState {
   tables: Record<string, Row[]>;
   /** Whether `useQuery` still waits for its first answer. */
   loading?: boolean;
+  /** Whether storing the scope fails, as a write to a broken database would. */
+  scopeFails?: boolean;
   /** The whole status, for the screens of sync. Without it, the idle state with `connected`. */
   sync?: SyncState;
 }
@@ -120,6 +122,7 @@ export function useActiveScope() {
   }
   const setScope = (next: ActiveScope) => {
     if (!client) return Promise.reject(new Error('No sync client: the user is signed out'));
+    if (client.state.scopeFails) return Promise.reject(new Error('The database refused the write'));
     storeScope(client, next);
     return Promise.resolve();
   };

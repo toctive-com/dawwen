@@ -4,5 +4,6 @@
   "no_match": "No business is called “{query}”",
   "manage": "Manage businesses",
   "shortcut": "Shortcut: {keys}",
-  "unavailable": "The list did not load. It shows up once you are online again."
+  "unavailable": "The list did not load. It shows up once you are online again.",
+  "failed": "The switch was not saved. The business is the same as before."
 }

@@ -10,6 +10,7 @@ import {
   SPACING,
   StatusButton,
   Text,
+  useToast,
   WorkspacePill,
 } from '@dawwen/ui';
 import { useActiveScope, useQuery } from '@dawwen/sync/client';
@@ -34,6 +35,21 @@ export const SWITCHER_QUERY =
   'WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY sort_key, id';
 
 const isWeb = Platform.OS === 'web';
+
+/** Which chip shows: the workspace, or the portfolio. */
+const chipOf = (scope: ActiveScope): string =>
+  scope.kind === 'workspace' ? scope.id : 'portfolio';
+
+/**
+ * The chip of the portfolio and that of a workspace are different buttons, so a switch puts a new one in the page and
+ * the browser drops the focus to the body. These give it back to the button in the chip (web only).
+ */
+const elementOf = (view: ComponentRef<typeof View> | null) => view as unknown as HTMLElement | null;
+const hasFocus = (view: ComponentRef<typeof View> | null): boolean =>
+  Boolean(elementOf(view)?.contains(document.activeElement));
+const focusChip = (view: ComponentRef<typeof View> | null): void => {
+  elementOf(view)?.querySelector<HTMLElement>('[role="button"]')?.focus();
+};
 
 type Panel = ComponentType<SwitcherPanelProps>;
 let loading: Promise<Panel> | undefined;
@@ -60,7 +76,19 @@ export function ScopeSwitcher() {
   const [anchor, setAnchor] = useState<Anchor>();
   // The list once it has loaded; `'failed'` when it could not, until the switcher opens again.
   const [panel, setPanel] = useState<Panel | 'failed'>();
-  const keysOf = useSwitchKeys(rows, setScope);
+  const toast = useToast();
+  // The chip to focus once it shows: after a choice in the list, or a key pressed while the chip had the focus.
+  const focusAfter = useRef<string>(undefined);
+  const switchTo = (next: ActiveScope, keepFocus: boolean) => {
+    focusAfter.current = keepFocus ? chipOf(next) : undefined;
+    setScope(next).catch(() => {
+      focusAfter.current = undefined;
+      toast.show({ message: t('switcher.failed'), tone: 'danger' });
+    });
+  };
+  const keysOf = useSwitchKeys(rows, (next) => {
+    switchTo(next, hasFocus(trigger.current));
+  });
 
   const open = () => {
     if (panel === undefined || panel === 'failed') {
@@ -87,6 +115,19 @@ export function ScopeSwitcher() {
   };
   const workspace =
     scope.kind === 'workspace' ? rows.find((row) => row.id === scope.id) : undefined;
+  const chip = workspace ? workspace.id : 'portfolio';
+
+  // After the popover has closed and given the focus back, to the old chip if the switch removed it.
+  useEffect(() => {
+    if (!isWeb || isOpen || focusAfter.current !== chip) return undefined;
+    const timer = setTimeout(() => {
+      focusAfter.current = undefined;
+      focusChip(trigger.current);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [chip, isOpen]);
 
   let content: ReactNode = null;
   if (panel === 'failed') {
@@ -105,7 +146,7 @@ export function ScopeSwitcher() {
         isInSheet={!isWeb}
         onChoose={(next) => {
           close();
-          void setScope(next);
+          switchTo(next, true);
         }}
         onManage={() => {
           close();
@@ -165,13 +206,15 @@ export function ScopeSwitcher() {
  */
 function useSwitchKeys(
   rows: readonly SwitcherRow[],
-  setScope: (scope: ActiveScope) => Promise<void>,
+  onSwitch: (scope: ActiveScope) => void,
 ): ((place: number) => string | undefined) | undefined {
   const ids = useRef<readonly string[]>([]);
+  const latest = useRef(onSwitch);
   const [keysOf, setKeysOf] = useState<(place: number) => string | undefined>();
   useEffect(() => {
     ids.current = rows.map((row) => row.id);
-  }, [rows]);
+    latest.current = onSwitch;
+  });
   useEffect(() => {
     if (!isWeb) return undefined;
     let stop: (() => void) | undefined;
@@ -184,7 +227,7 @@ function useSwitchKeys(
           place: isTauri() ? 'desktop' : 'web',
           workspaceIds: () => ids.current,
           onSwitch: (scope) => {
-            void setScope(scope);
+            latest.current(scope);
           },
         });
       },
@@ -195,7 +238,7 @@ function useSwitchKeys(
       isGone = true;
       stop?.();
     };
-  }, [setScope]);
+  }, []);
   return keysOf;
 }
 

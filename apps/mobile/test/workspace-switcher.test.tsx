@@ -33,6 +33,7 @@ const WORDS = {
     search: 'البحث في الشركات',
     manage: 'إدارة الشركات',
     close: 'اقفل',
+    failed: 'التغيير ما اتحفظش، والشركة زي ما هي.',
   },
   'en-US': {
     portfolio: 'All businesses',
@@ -40,6 +41,7 @@ const WORDS = {
     search: 'Search businesses',
     manage: 'Manage businesses',
     close: 'Close',
+    failed: 'The switch was not saved. The business is the same as before.',
   },
 } as const;
 const LANGUAGES = Object.keys(WORDS) as Language[];
@@ -172,6 +174,20 @@ test('the chip of a workspace says that it opens the switcher, and whether it is
   await screen.findByTestId('switcher');
   expect(within(header()).getByRole('button', { name: 'Example Studio' })).toBeExpanded();
 });
+
+test.each(LANGUAGES)(
+  'a switch that cannot be stored says so and keeps the scope (%s)',
+  async (language) => {
+    await open(language, { tables: { workspaces: THREE }, scopeFails: true });
+    const switcher = await openSwitcher(WORDS[language].portfolio);
+    await fireEvent.press(within(switcher).getByRole('radio', { name: 'المطعم' }));
+    expect(await screen.findByText(WORDS[language].failed)).toBeOnTheScreen();
+    expect(storedScope()).toBeUndefined();
+    expect(
+      within(header()).getByRole('button', { name: WORDS[language].portfolio }),
+    ).toBeOnTheScreen();
+  },
+);
 
 test('the switcher reads the live workspaces in the order of the user, with the other name', () => {
   expect(SWITCHER_QUERY).toContain('name_alt');

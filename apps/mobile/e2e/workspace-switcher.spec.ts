@@ -86,6 +86,8 @@ test(`[F4.1-AC5] [F4.1-AC7] the header opens a popover: All businesses first, th
   await expect(switcher(page)).toHaveCount(0);
   await expect(chip(page, 'Example Studio')).toBeVisible();
   await expect(chip(page, 'Example Studio')).toHaveAttribute('aria-expanded', 'false');
+  // The chip of a workspace replaced that of the portfolio, and it has the focus back.
+  await expect(chip(page, 'Example Studio')).toBeFocused();
 
   // The scope belongs to this device and outlives a reload.
   await page.reload();
@@ -97,11 +99,11 @@ test(`[F4.1-AC5] [F4.1-AC7] the header opens a popover: All businesses first, th
     'true',
   );
   await again.getByRole('radio', { name: words.portfolio, exact: true }).click();
-  await expect(chip(page, words.portfolio)).toBeVisible();
+  await expect(chip(page, words.portfolio)).toBeFocused();
   await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
 });
 
-test(`[F4.1-AC7] Ctrl/Cmd+1…9 switch to the workspace at that place and Ctrl/Cmd+0 to All businesses`, async ({
+test(`[F4.1] Ctrl/Cmd+1…9 switch to the workspace at that place and Ctrl/Cmd+0 to All businesses`, async ({
   page,
   words,
   language,
@@ -112,16 +114,18 @@ test(`[F4.1-AC7] Ctrl/Cmd+1…9 switch to the workspace at that place and Ctrl/C
   await expect.poll(() => choiceNames(panel)).toEqual([words.portfolio, ...IN_ORDER]);
   await page.keyboard.press('Escape');
   await expect(switcher(page)).toHaveCount(0);
+  await expect(chip(page, words.portfolio)).toBeFocused();
 
+  // The chip has the focus, and keeps it while the keys put another chip in its place.
   await page.keyboard.press('ControlOrMeta+2');
-  await expect(chip(page, IN_ORDER[1]!)).toBeVisible();
+  await expect(chip(page, IN_ORDER[1]!)).toBeFocused();
   await page.keyboard.press('ControlOrMeta+8');
-  await expect(chip(page, IN_ORDER[7]!)).toBeVisible();
+  await expect(chip(page, IN_ORDER[7]!)).toBeFocused();
   // The ninth place is empty: nothing changes.
   await page.keyboard.press('ControlOrMeta+9');
   await expect(chip(page, IN_ORDER[7]!)).toBeVisible();
   await page.keyboard.press('ControlOrMeta+0');
-  await expect(chip(page, words.portfolio)).toBeVisible();
+  await expect(chip(page, words.portfolio)).toBeFocused();
 
   // Manage businesses opens the workspaces tab.
   const list = await openSwitcher(page, words.portfolio);

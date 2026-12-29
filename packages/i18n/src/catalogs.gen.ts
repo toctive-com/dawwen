@@ -226,6 +226,7 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "switcher.failed": undefined;
   "switcher.manage": undefined;
   "switcher.no_match": { "query": string };
   "switcher.search": undefined;
@@ -496,6 +497,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "switcher.failed": "التغيير ما اتحفظش، والشركة زي ما هي.",
     "switcher.manage": "إدارة الشركات",
     "switcher.no_match": "مفيش شركة اسمها «{query}»",
     "switcher.search": "البحث في الشركات",
@@ -764,6 +766,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "switcher.failed": "The switch was not saved. The business is the same as before.",
     "switcher.manage": "Manage businesses",
     "switcher.no_match": "No business is called “{query}”",
     "switcher.search": "Search businesses",
