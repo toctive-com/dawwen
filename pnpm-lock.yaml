@@ -793,6 +793,9 @@ importers:
       expo-system-ui:
         specifier: 'catalog:'
         version: 58.0.7(expo@58.1.2)(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19)(@react-native/metro-config@0.88.2(@babel/core@7.29.19))(@types/react@19.3.3)(react@19.3.0))
+      libphonenumber-js:
+        specifier: 'catalog:'
+        version: 1.13.18
       react:
         specifier: 'catalog:'
         version: 19.3.0
