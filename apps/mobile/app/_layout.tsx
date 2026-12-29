@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
+import { useCanonicalWebLink } from '../src/shell/canonical-link';
 import { runRequestedCheck } from '../src/sync/check';
 import { AppSyncProvider } from '../src/sync/provider';
 import { AppThemeProvider } from '../src/theme';
@@ -38,6 +39,7 @@ function Screens() {
   const { t } = useI18n();
   const route = usePathname();
   const session = useSession();
+  useCanonicalWebLink();
   const background = { backgroundColor: colors.background };
   // While the stored session is read. A device with one is signed in, also offline (F0.4 AC 1).
   const isSignedIn = session.status !== 'signed_out';

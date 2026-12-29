@@ -9,6 +9,7 @@ import { Dimensions, StyleSheet } from 'react-native';
 import { destinations, tabsOf } from '@dawwen/core';
 import { startSync } from '../src/sync/start';
 import { DESTINATION_ICONS, TAB_SCREENS } from '../src/shell/destinations';
+import { LINK_NOT_FOUND } from '../src/shell/links';
 import type * as SecureStore from './secure-store';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient, type FakeState } from './sync-client';
@@ -158,11 +159,14 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(screen).toHavePathname('/me');
   });
 
-  test('a link to a place this build does not have opens Today and says so', async () => {
-    await open(language, '/letters');
-    await waitFor(() => expect(screen).toHavePathname('/today'));
-    expect(await screen.findByText(words.notYet)).toBeOnTheScreen();
-  });
+  test.each(['/letters', LINK_NOT_FOUND])(
+    'a link to a place this build does not have (%s) opens Today and says so',
+    async (path) => {
+      await open(language, path);
+      await waitFor(() => expect(screen).toHavePathname('/today'));
+      expect(await screen.findByText(words.notYet)).toBeOnTheScreen();
+    },
+  );
 
   test('the header has the scope, search and the sync indicator; search opens above the tabs', async () => {
     await open(language);

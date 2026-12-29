@@ -35,6 +35,14 @@ export function resolveRoute(
   return null;
 }
 
+/**
+ * The path of a link in the forms `resolveRoute` reads, without query or fragment and without a trailing slash; null for
+ * a link of another scheme or host, or a longer one than any of ours.
+ */
+export function linkPath(link: string): string | null {
+  return splitLink(link)?.path ?? null;
+}
+
 function splitLink(link: string): { path: string; query: string } | null {
   if (link.length > LONGEST) return null;
   let rest: string;

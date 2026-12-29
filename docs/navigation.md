@@ -53,7 +53,7 @@ from a cold start in Arabic and English (`apps/mobile/test/shell.test.tsx`).
   order. Pressing the shown tab returns to its root; each tab keeps its own stack. Android Back from a tab goes to
   Today, and from Today leaves the app.
 - From 1024 px: the sidebar at the start edge (right in Arabic) with search, the destinations in route-map order and
-  Settings at the bottom.
+  Settings at the bottom. Search keeps the sidebar there; on a phone it opens above the tabs from the header.
 - The header of every tab: the scope (F4.1) at the inline start, search and the sync indicator at the inline end.
 - A screen one level below a tab has Back; its chevron points right in Arabic. On iOS the native stack swipes back
   from the right edge in Arabic (docs/spikes/RTL.md, measured on simulators).
@@ -65,6 +65,14 @@ Native links use `dawwen://`, the web the same path, and the production app also
 `https://dawwen.toctive.com/…` (D-014): `associatedDomains` and the Android intent filter in `app.config.ts`, and the
 `applinks` paths of `infra/web/well-known/apple-app-site-association`. The domain serves placeholders for the Team ID
 and the signing fingerprints until the store accounts exist ([infra.md](infra.md#app-association-files)).
+
+Every incoming link is rebuilt before the router reads it (02-architecture §9.7): on a phone in
+`apps/mobile/app/+native-intent.tsx` (`redirectSystemPath`), in a browser by `useCanonicalWebLink`, which replaces an
+address with query values the registry does not declare. `canonicalPathOf` (`apps/mobile/src/shell/links.ts`) keeps the
+route's parameters and declared query values only. Capture links and sign-in answers (`parseDeepLink`) keep only their
+path; their screens check the link themselves. Pages that take no values (`/sign-in`, `/passkeys`, `/auth/verify`
+for the emailed link, `/dev/…`) keep their path only. Anything else, such as
+another host, a look-alike one or an over-long link, opens Today with the not-found toast.
 
 <!-- route-map:start (pnpm route-map) -->
 

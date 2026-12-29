@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { appLinkPaths, deepLinkTable, destinations, resolveRoute } from '../index.js';
+import { appLinkPaths, deepLinkTable, destinations, linkPath, resolveRoute } from '../index.js';
 
 const PERSON = '01900000-0000-7000-9000-000000000021';
 const resolve = (link: string) => {
@@ -54,11 +54,24 @@ test.each([
   'dawwen://people/a/b',
   'dawwen://people/<script>',
   'https://example.com/today',
+  'https://dawwen.toctive.com.example.com/today',
+  'https://dawwen.toctive.com@example.com/today',
   'http://dawwen.toctive.com/today',
   'today',
   `dawwen://today?${'a'.repeat(3000)}`,
 ])('%s is no registered destination', (link) => {
   expect(resolve(link)).toBeNull();
+});
+
+test.each([
+  ['dawwen://auth/verify#t=abc', '/auth/verify'],
+  ['https://dawwen.toctive.com/auth/verify?x=1', '/auth/verify'],
+  ['dawwen://', '/'],
+  ['https://dawwen.toctive.com/', '/'],
+  ['https://dawwen.toctive.com.example.com/', null],
+  [`/today?${'a'.repeat(3000)}`, null],
+])('the path of %s is %s', (link, path) => {
+  expect(linkPath(link)).toBe(path);
 });
 
 test('the deep-link table names both links of each destination', () => {
