@@ -96,7 +96,11 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
     await row('about').focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/settings\/about$/);
-    await expect(page.getByTestId('screen-title')).toBeFocused();
+    await expect(
+      page.getByTestId('screen-settings-section').getByTestId('screen-title'),
+    ).toBeFocused();
+    // The أنا screen stays mounted behind Settings, hidden, so nothing in it takes the focus or is read out.
+    await expect(page.getByTestId('screen-me')).toBeHidden();
     // The bar names the section; the list is hidden behind it.
     await expect(
       page.getByRole('heading', { name: words.aboutSection, exact: true }),
