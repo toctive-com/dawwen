@@ -508,8 +508,6 @@ export interface PendingForeignKey {
  * parent is in the schema, registry.test.ts fails until the key exists; then the line goes.
  */
 export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
-  { table: 'capture_requests', column: 'capture_id', parent: 'captures', task: 'T1.2-03' },
-  { table: 'items', column: 'source_capture_id', parent: 'captures', task: 'T1.2-03' },
   {
     table: 'extraction_reviews',
     column: 'extraction_item_id',
