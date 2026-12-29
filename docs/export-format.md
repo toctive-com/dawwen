@@ -132,6 +132,7 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `security_alerts` | jsonl | none | What the owner was told; ids, kinds and counts only. |
 | `ai_task_config` | jsonl | commands | The owner's AI overrides. A model the new instance does not know falls back to the code default. |
 | `ai_usage` | jsonl without `generation_id` | none | Numbers only. `generation_id` is a raw provider id (F0.10). |
+| `ai_budgets` | jsonl | none | The caps and sums per month. The importer keeps the owner's caps, alert levels and escalation limit; the new instance reconciles `spent_usd` from `ai_usage`. |
 | `devices` | excluded | — | Push tokens and capture credentials. A device signs in again on the new instance. |
 | `auth_sessions` | excluded | — | Sessions. |
 | `auth_passkeys` | excluded | — | Credentials bound to the old instance's domain. |
@@ -225,8 +226,8 @@ A **workspace** archive has:
 - rows of child tables whose parent is in the archive (planned `via:<fk>` scope of §9.4, such as an item's tags);
 - tenant-level rows that those rows point to: the people linked to the workspace through `person_workspaces`, the
   tags with `workspace_id` NULL that its items use, the captures its items came from;
-- no account tables: `tenants`, `users`, `user_settings`, `security_events`, `security_alerts`, `ai_task_config` and
-  `ai_usage` are in `tables` with 0 rows.
+- no account tables: `tenants`, `users`, `user_settings`, `security_events`, `security_alerts`, `ai_task_config`,
+  `ai_usage` and `ai_budgets` are in `tables` with 0 rows.
 
 A fact about a person who is also in another workspace is in the archive only when its `workspace_id` is the
 archive's workspace or NULL.

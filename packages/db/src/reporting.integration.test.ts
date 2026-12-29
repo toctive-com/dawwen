@@ -168,6 +168,37 @@ test('ai_usage_daily adds up the calls of every tenant by Cairo day, task and mo
   ]);
 });
 
+test('ai_budgets_current shows the cap and spend of this Cairo month per tenant and scope', async () => {
+  const month = `date_trunc('month', now() AT TIME ZONE 'Africa/Cairo')::date`;
+  await owner.query(
+    `INSERT INTO ai_budgets (id, tenant_id, scope, period_start, cap_usd, spent_usd, state, escalations_today, escalations_day)
+       VALUES ($1, $3, 'ai', ${month}, 50, 40, 'degraded', 2, (now() AT TIME ZONE 'Africa/Cairo')::date),
+              ($2, $3, 'ai', (${month} - interval '1 month')::date, 50, 50, 'capped', 3, '2026-01-01'),
+              ($4, $5, 'ops', ${month}, 10, 1, 'ok', 1, '2026-01-01')`,
+    [randomUUID(), randomUUID(), A, randomUUID(), B],
+  );
+  const { rows } = await reporting.query(
+    `SELECT tenant_id, synthetic, scope, cap_usd::float, spent_usd::float, state, spent_ratio, escalations_today,
+            escalation_cap
+       FROM ${REPORTING_SCHEMA}.ai_budgets_current ORDER BY synthetic`,
+  );
+  expect(rows).toEqual([
+    {
+      tenant_id: A,
+      synthetic: false,
+      scope: 'ai',
+      cap_usd: 50,
+      spent_usd: 40,
+      state: 'degraded',
+      spent_ratio: 0.8,
+      escalations_today: 2,
+      escalation_cap: 4,
+    },
+    // An old day's counter reads as none today.
+    expect.objectContaining({ tenant_id: B, scope: 'ops', spent_ratio: 0.1, escalations_today: 0 }),
+  ]);
+});
+
 test('queue_stats shows the counts of each queue, not its jobs', async () => {
   const { rows } = await reporting.query(
     `SELECT queue, policy, total_count FROM ${REPORTING_SCHEMA}.queue_stats

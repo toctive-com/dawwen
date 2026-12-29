@@ -425,4 +425,6 @@ export const TABLES = {
       'error_code',
     ],
   },
+  // Caps, sums and counters per month. Nothing that a person wrote.
+  ai_budgets: onServer,
 } as const satisfies Record<string, TableEntry>;
