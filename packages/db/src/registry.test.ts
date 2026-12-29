@@ -4,7 +4,7 @@ import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, test } from 'vitest';
 import { TABLE_ACCESS } from './access.js';
 import { NATURAL_KEYS } from './commands/natural-keys.js';
-import { type TableEntry, TABLES } from './registry.js';
+import { PENDING_FOREIGN_KEYS, type TableEntry, TABLES } from './registry.js';
 import * as schema from './schema/index.js';
 import { JOBS_READABLE } from './schema/policies.js';
 
@@ -70,4 +70,34 @@ describe.each(entries)('%s', (name, entry) => {
   test('a bucket of one user has only rows with a user', () => {
     if (entry.sync?.bucket === 'user') expect(entry.owner).toBe('user_id');
   });
+});
+
+describe.each(PENDING_FOREIGN_KEYS)(
+  '[§2.1] $table.$column → $parent, waiting for $task',
+  ({ table, column, parent }) => {
+    const child = tables.get(table);
+
+    test('names a column of a table of the schema', () => {
+      expect(child && column in getTableColumns(child)).toBe(true);
+    });
+
+    test('has its foreign key as soon as the parent table exists', () => {
+      if (!child || !tables.has(parent)) return;
+      const keys = getTableConfig(child).foreignKeys.map((key) => {
+        const { columns, foreignTable } = key.reference();
+        return {
+          columns: columns.map(({ name }) => name),
+          parent: getTableConfig(foreignTable).name,
+        };
+      });
+      expect(keys).toContainEqual({ columns: ['tenant_id', column], parent });
+    });
+  },
+);
+
+test('[F2.9] extraction_items.decision has the type extraction_decision once the table exists', () => {
+  const items = tables.get('extraction_items');
+  if (!items) return;
+  const decision = (getTableColumns(items) as Record<string, PgColumn | undefined>).decision;
+  expect(decision?.getSQLType()).toBe('extraction_decision');
 });
