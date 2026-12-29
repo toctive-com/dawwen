@@ -36,6 +36,8 @@ export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
 /** A postponement of the attacker's task and one of the victim's, for the undo of a postpone (T5.3-01). */
 export const ATTACKER_POSTPONEMENT = '01900000-0000-7000-8000-00000000f180';
 export const VICTIM_POSTPONEMENT = '01900000-0000-7000-8000-00000000f181';
+/** A task of the attacker with a due date: postponing it from 2027-01-14 always inserts a postponement. */
+export const ATTACKER_DUE_ITEM = '01900000-0000-7000-8000-00000000f182';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -123,14 +125,18 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
       postponement_id: newId(),
       zone: 'Africa/Cairo',
     }),
+    // The attacker's own task with a due date, so that the command reaches the insert of the row: every variant
+    // with a random postponement id inserts one (the due date was pushed later from the day the device saw).
     attack: () => ({
-      id: VICTIM_ITEM,
+      id: ATTACKER_DUE_ITEM,
       to_date: '2027-01-17',
       source: 'ui',
       postponement_id: VICTIM_POSTPONEMENT,
       zone: 'Africa/Cairo',
       from_date: '2027-01-14',
     }),
+    oracle:
+      'postponement_id names the new row of item_postponements. Ids are global primary keys, so the id of a postponement of another tenant is refused (E_CONFLICT_NATURAL_KEY) where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown or changed.',
   },
   'items.setDates': {
     valid: () => ({ id: ATTACKER_ITEM, patch: { scheduled_for: '2027-01-14' } }),
