@@ -1163,3 +1163,114 @@ describe('what T2.4-02 leaves to other tasks', () => {
     ).toMatchObject({ feature: 'range_mixed' });
   });
 });
+
+describe('QA findings on #179', () => {
+  const THU = '2027-01-14T10:00:00+02:00';
+
+  test('R12 «قبل الخميس» said on Thursday is next Wednesday, not yesterday', () => {
+    const resolution = resolve(
+      {
+        raw: 'قبل الخميس',
+        relation: 'before',
+        anchor: 'weekday',
+        weekday: 'thu',
+        qualifier: 'plain',
+      },
+      context(THU),
+    );
+    expect(resolution).toMatchObject({ value: date('2027-01-20'), precision: 'day' });
+  });
+
+  test('R12 «قبل بكرة» before Fajr is due when the running user-day ends', () => {
+    const resolution = resolve(
+      { raw: 'قبل بكرة', relation: 'before', anchor: 'tomorrow' },
+      context('2027-01-13T03:30:00+02:00'),
+    );
+    expect(resolution).toMatchObject({
+      value: instant('2027-01-13T04:50:00+02:00'),
+      precision: 'day',
+    });
+  });
+
+  test('R12 «قبل النهارده», «قبل الأسبوع ده» and «قبل الشهر ده» never give a past day', () => {
+    const midnight = context(SUN, {
+      time_prefs: { day_rollover: 'midnight' },
+      prayer_times: unused('prayer_times'),
+    });
+    expect(
+      resolve({ raw: 'قبل النهارده', relation: 'before', anchor: 'today' }, midnight).value,
+    ).toEqual(date('2027-01-10'));
+    const ctx = context(SUN);
+    expect(
+      resolve({ raw: 'قبل الأسبوع ده', relation: 'before', anchor: 'week', qualifier: 'this' }, ctx)
+        .value,
+    ).toEqual(date('2027-01-15'));
+    expect(
+      resolve({ raw: 'قبل الشهر ده', relation: 'before', anchor: 'month', qualifier: 'this' }, ctx)
+        .value,
+    ).toEqual(date('2027-01-31'));
+  });
+
+  const timedRange = (fields: Partial<WhenSpec>): Partial<WhenSpec> => ({
+    raw: 'من 3 لـ5',
+    role: 'start',
+    relation: 'range',
+    time: clock(3),
+    range_end: point({ raw: '', time: clock(5) }),
+    ...fields,
+  });
+
+  test('R14 a meeting «النهارده من 3 لـ5» said at 18:00 is tomorrow’s, as R01 moves a passed time', () => {
+    const resolution = resolve(
+      timedRange({ anchor: 'today' }),
+      context('2027-01-13T18:00:00+02:00'),
+    );
+    expect(resolution.value).toEqual(range('2027-01-14T13:00:00.000Z', '2027-01-14T15:00:00.000Z'));
+  });
+
+  test('R14 «الأربع من 3 لـ5» said Wednesday evening is next Wednesday’s', () => {
+    const resolution = resolve(
+      timedRange({ anchor: 'weekday', weekday: 'wed' }),
+      context('2027-01-13T18:00:00+02:00'),
+    );
+    expect(resolution.value).toEqual(range('2027-01-20T13:00:00.000Z', '2027-01-20T15:00:00.000Z'));
+  });
+
+  test('R14 a time log of a passed range keeps it', () => {
+    const resolution = resolve(
+      timedRange({ anchor: 'today', role: 'log' }),
+      context('2027-01-13T18:00:00+02:00'),
+    );
+    expect(resolution.value).toEqual(range('2027-01-13T13:00:00.000Z', '2027-01-13T15:00:00.000Z'));
+  });
+
+  test('R14 «النهارده من 11 لـ1» said at 20:00 is 23:00 to 01:00, the first end after the start', () => {
+    const resolution = resolve(
+      timedRange({
+        raw: 'النهارده من 11 لـ1',
+        anchor: 'today',
+        time: clock(11),
+        range_end: point({ raw: '', time: clock(1) }),
+      }),
+      context('2027-01-10T20:00:00+02:00'),
+    );
+    expect(resolution.value).toEqual(range('2027-01-10T21:00:00.000Z', '2027-01-10T23:00:00.000Z'));
+  });
+
+  const overnight = {
+    time_prefs: { work_hours: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '18:00', end: '02:00' }] },
+  };
+  const workEnd = { raw: 'آخر النهار', anchor: 'today', part_of_day: 'work_end' } as const;
+
+  test('R05 «آخر النهار» during an 18:00–02:00 shift is the end of the running shift', () => {
+    expect(resolve(workEnd, context('2027-01-14T01:00:00+02:00', overnight)).value).toEqual(
+      instant('2027-01-14T02:00:00+02:00'),
+    );
+  });
+
+  test('R05 after the overnight shift ended, it is tonight’s shift', () => {
+    expect(resolve(workEnd, context('2027-01-14T03:00:00+02:00', overnight)).value).toEqual(
+      instant('2027-01-15T02:00:00+02:00'),
+    );
+  });
+});

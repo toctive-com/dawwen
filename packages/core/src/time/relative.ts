@@ -3,8 +3,10 @@
 // rollover (D-037, D-114), R05 «آخر النهار», R06/R07 weekdays, R08–R10 weeks by `week_start` and the effective
 // `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد» and R14 ranges.
 // A spec is first read into a `DayPoint`, the day or days it names (two or more readings when R07 cannot tell which
-// Thursday is meant), and the relation then turns that into the stored value. Weeks and weekdays count from the
-// calendar date of `now`; only the R01 day words count from the user-day.
+// Thursday is meant), and the relation then turns that into the stored value.
+// Open owner question: weeks, weekdays and months count from the calendar date of `now`, and only the R01 day words
+// count from the user-day, so «الأسبوع الجاي» said Saturday 01:00 (before Fajr) is the week after the one that just
+// began on the calendar, although the user may still be living the previous week. Kept until the owner decides.
 import type { ResolveContext } from './context.js';
 import type {
   AmbiguityOption,
@@ -470,16 +472,23 @@ function resolveTimed(
   const timed = point.readings.map((reading) => {
     const date = shifted(reading, offset).first;
     let result = timedOn(date, tod, ctx, spec.role);
+    // «آخر النهار» at 01:00 in a 18:00–02:00 shift is the end of the shift that is still running, from yesterday.
+    if (tod.kind === 'work_end' && forward && spec.role !== 'log' && !offset) {
+      const yesterday = addDays(date, -1);
+      const end = workEnd(yesterday, ctx);
+      const running = at(yesterday, end, ctx.zone);
+      if (end >= 1440 && !passed(running, ctx)) result = { chosen: running, others: [] };
+    }
     // «آخر النهار» once the work hours are over, or a time of today that has passed, is the next day's;
     // «الخميس الساعة 11» said on Thursday at noon is next Thursday's. A time log keeps the past.
     if (spec.role !== 'log' && passed(result.chosen, ctx) && !offset) {
       if (forward) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
       else if (plainWeekday) result = timedOn(addDays(date, 7), tod, ctx, spec.role);
     }
-    const at = new Date(result.chosen.instant.getTime() + minutes * MINUTE);
+    const moved = new Date(result.chosen.instant.getTime() + minutes * MINUTE);
     return {
       key: reading.key,
-      chosen: { instant: at, shift: result.chosen.shift },
+      chosen: { instant: moved, shift: result.chosen.shift },
       others: result.others,
     };
   });
@@ -507,7 +516,30 @@ function resolveTimed(
 }
 
 /** A point without a time of day, through its relation (R12 «قبل», R13 «لحد», «بعد»). */
-function resolveDated(spec: WhenSpec, point: DayPoint): ResolveResult {
+/**
+ * R12 «قبل X» when the day before X has passed (said on X, or «قبل بكرة» before Fajr): X is the next one, a week or a
+ * month on; a day word is due when the running user-day ends, else today.
+ */
+function before(
+  spec: WhenSpec,
+  reading: DayReading,
+  ctx: ResolveContext,
+): { value: ResolvedValue; precision: Precision } {
+  const today = localDateOf(ctx.now, ctx.zone);
+  let first = reading.first;
+  if (compareDates(addDays(first, -1), today) < 0) {
+    if (spec.anchor === 'weekday' || spec.anchor === 'week') first = addDays(first, 7);
+    else if (spec.anchor === 'month') first = addMonths(first, 1);
+    else {
+      const { rollover } = userDay(ctx);
+      if (rollover) return { value: instantValue(rollover), precision: 'day' };
+      first = addDays(today, 1);
+    }
+  }
+  return { value: dateValue(addDays(first, -1)), precision: 'day' };
+}
+
+function resolveDated(spec: WhenSpec, point: DayPoint, ctx: ResolveContext): ResolveResult {
   const offset = spec.offset;
   if (offset && (offset.hours !== 0 || offset.minutes !== 0)) {
     return { ok: false, reason: 'not_implemented', feature: 'hours_on_day' };
@@ -517,7 +549,7 @@ function resolveDated(spec: WhenSpec, point: DayPoint): ResolveResult {
     switch (spec.relation) {
       // R12: strictly before the day: the day before it, to its end («قبل الخميس = لحد الأربع»).
       case 'before':
-        return { value: dateValue(addDays(reading.first, -1)), precision: 'day' };
+        return before(spec, reading, ctx);
       case 'after':
         return { value: dateValue(addDays(reading.last, 1)), precision: 'day' };
       // R13: the day itself, inclusive; a week or a month by its due day.
@@ -550,6 +582,20 @@ function resolveDated(spec: WhenSpec, point: DayPoint): ResolveResult {
   return resolution(point, picked, main.precision);
 }
 
+const NO_OFFSET = { minutes: 0, hours: 0, days: 0, weeks: 0, months: 0 };
+
+/**
+ * The minutes of the day the end of a timed range may be: a bare spoken hour keeps both of its 12-hour readings,
+ * since the start decides which comes first; a qualifier or a 24-hour time leaves its one reading (R03).
+ */
+function endMinutes(time: SpokenTime): number[] {
+  if (time.clock === '24h' || time.qualifier) {
+    return clockReadings(time).map((reading) => reading.minute_of_day);
+  }
+  const hour = time.hour % 12;
+  return [hour, hour + 12].map((h) => (((h * 60 + time.offset_min) % 1440) + 1440) % 1440);
+}
+
 /** The first `weekday` on or after `from` (R14 «من الحد للخميس»: the Thursday after that Sunday). */
 const onOrAfter = (from: LocalDate, weekday: WhenWeekday) =>
   addDays(from, (WEEKDAY_NUMBER[weekday] - weekdayOf(from) + 7) % 7);
@@ -575,9 +621,10 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   if ((startTod.kind === 'none') !== (endTod.kind === 'none')) {
     return { ok: false, reason: 'not_implemented', feature: 'range_mixed' };
   }
-  const values = start.readings.map((reading) => {
+  const timedRange = (reading: DayReading) => {
     const endDay = (): DayReading => {
-      if (end.anchor === 'none') return reading;
+      // «من ٣ لـ٥»: an end with only a time, or «النهارده», is on the start's day.
+      if (end.anchor === 'none' || end.anchor === 'today') return reading;
       if (end.anchor === 'weekday' && end.weekday)
         return day(onOrAfter(reading.first, end.weekday));
       return dayPoint(end, ctx, endTod.kind !== 'none').readings[0];
@@ -588,16 +635,18 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
         key: reading.key,
         value: rangeValue(isoDate(reading.first), isoDate(last.last)),
         shift: null,
+        from: null,
       };
     }
     const from = timedOn(reading.first, startTod, ctx, spec.role).chosen;
-    // The end is the first reading of its time after the start, that day or the next («من ١١ لـ١»).
+    // The end is the first time after the start that its words may mean, that day or the next: «من ١١ لـ١» at 23:00
+    // ends at 01:00. The start already chose its half of the day, so the end keeps both of its readings.
     const ends =
       endTod.kind === 'work_end'
         ? [at(last.first, workEnd(last.first, ctx), ctx.zone)]
-        : [last.first, addDays(last.first, 1)]
-            .flatMap((date) => clockCandidates(endTod.time, date, ctx))
-            .map((candidate) => candidate.at);
+        : [last.first, addDays(last.first, 1)].flatMap((date) =>
+            endMinutes(endTod.time).map((minute) => at(date, minute, ctx.zone)),
+          );
     const to =
       ends
         .filter((zoned) => zoned.instant.getTime() > from.instant.getTime())
@@ -606,7 +655,22 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
       key: reading.key,
       value: rangeValue(from.instant.toISOString(), to.instant.toISOString()),
       shift: shiftOfZoned(from) ?? shiftOfZoned(to),
+      from,
     };
+  };
+  const forward = spec.anchor === 'today';
+  const plainWeekday =
+    spec.anchor === 'weekday' &&
+    (spec.qualifier === null || spec.qualifier === 'plain' || spec.qualifier === 'this');
+  const values = start.readings.map((reading) => {
+    const range = timedRange(reading);
+    // As for a single time (R01, R06): a meeting «النهارده من ٣ لـ٥» said at 18:00 is tomorrow's, «الخميس من ٣ لـ٥»
+    // said Thursday evening next Thursday's. A time log keeps the past.
+    if (range.from && spec.role !== 'log' && spec.offset === null && passed(range.from, ctx)) {
+      if (forward) return timedRange(shifted(reading, { ...NO_OFFSET, days: 1 }));
+      if (plainWeekday) return timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+    }
+    return range;
   });
   const [main] = values as [(typeof values)[number]];
   const precision = startTod.kind === 'none' ? 'day' : 'exact';
@@ -622,6 +686,6 @@ export function resolveRelative(spec: WhenSpec, ctx: ResolveContext): ResolveRes
   if (tod.kind === 'unsupported')
     return { ok: false, reason: 'not_implemented', feature: tod.feature };
   const point = dayPoint(spec, ctx, tod.kind !== 'none');
-  if (tod.kind === 'none') return resolveDated(spec, point);
+  if (tod.kind === 'none') return resolveDated(spec, point, ctx);
   return resolveTimed(spec, point, tod, ctx);
 }
