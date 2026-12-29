@@ -4,8 +4,11 @@
 // Commits since the app's last tag. The draft is edited by hand: `check` fails while an entry still waits for its
 // Arabic text. Deterministic, no AI.
 //
-//   pnpm release version <app> [--bump major|minor|patch] [--write]   the next version; --write sets it in the app
-//   pnpm release notes <app> [--version X.Y.Z] [--write]               the draft notes; --write saves docs/releases/<tag>.md
+//   pnpm release version <app> [--bump major|minor|patch] [--since <ref>] [--write]
+//       the next version; --write sets it in the app's files
+//   pnpm release notes <app> [--version X.Y.Z] [--since <ref>] [--write]
+//       the draft notes; --write saves docs/releases/<tag>.md
+//   --since <ref> starts at a commit other than the last tag; required before an app's first tag
 //   pnpm release check [files...]                                      the notes are ready (default: all of docs/releases)
 //
 // A commit tunes its entry with trailers in its body:
@@ -104,6 +107,44 @@ export function latestRelease(
   return releases.sort((a, b) => compareVersions(a.version, b.version)).at(-1);
 }
 
+/**
+ * Why the app's version cannot be the base of a new release, or undefined when it can. The version in the app's files
+ * must be the one of its newest tag (0.0.0 before the first), counting every tag of the app, merged or not: a hotfix
+ * tag that is not merged back, or a version written by `--write` and not tagged yet, would otherwise give a version
+ * that exists already or skips one.
+ */
+export function versionProblem(
+  app: App,
+  current: string,
+  tags: readonly string[],
+): string | undefined {
+  const latest = latestRelease(app, tags);
+  const expected = latest?.version ?? '0.0.0';
+  if (current === expected) return undefined;
+  return latest
+    ? `the app's files say ${current}, but its newest tag is ${latest.tag}: ` +
+        (compareVersions(current, expected) > 0
+          ? 'tag the version that was written, or set the files back'
+          : 'merge that release back first')
+    : `the app's files say ${current}, but it has no tag yet: tag that version, or set the files back to 0.0.0`;
+}
+
+/** Why `version` cannot be released, or undefined when it is above every tag of the app. */
+export function releaseProblem(
+  app: App,
+  version: string,
+  tags: readonly string[],
+): string | undefined {
+  const latest = latestRelease(app, tags);
+  if (!latest || compareVersions(version, latest.version) > 0) return undefined;
+  const same = tags.find((tag) =>
+    [app.tagPrefix, ...app.otherTagPrefixes].some((prefix) => tag === `${prefix}${version}`),
+  );
+  return same
+    ? `${version} is released already as ${same}`
+    : `${version} is not above the newest release ${latest.tag}`;
+}
+
 // --- Commits ----------------------------------------------------------------------------------------------------------
 
 export interface Commit {
@@ -125,9 +166,20 @@ export function parseCommit(sha: string, message: string): Commit | undefined {
   const match = HEADER.exec(header.trim());
   if (!match?.groups) return undefined;
   const { type = '', scope, bang, subject = '' } = match.groups;
+  // A trailer may go on over the next lines that start with white space, as git trailers do: commitlint keeps body
+  // lines under 100 characters, so a longer note wraps.
   const trailer = (name: string) => {
-    const line = body.find((l) => l.toLowerCase().startsWith(`${name.toLowerCase()}:`));
-    const value = line?.slice(name.length + 1).trim();
+    const start = body.findIndex((l) => l.toLowerCase().startsWith(`${name.toLowerCase()}:`));
+    if (start === -1) return undefined;
+    const parts = [body[start]?.slice(name.length + 1) ?? ''];
+    for (const line of body.slice(start + 1)) {
+      if (!/^\s+\S/.test(line)) break;
+      parts.push(line);
+    }
+    const value = parts
+      .map((part) => part.trim())
+      .join(' ')
+      .trim();
     return value === '' ? undefined : value;
   };
   const ar = trailer('Release-Note-ar');
@@ -188,10 +240,12 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** The commits users would notice, in their sections. A commit with its own note text is always in. */
 export function entriesOf(commits: readonly Commit[]): Entry[] {
   return commits.flatMap((commit): Entry[] => {
-    if (commit.note.skip) return [];
+    // A breaking change is always in the notes, whatever its scope or trailers say.
+    if (commit.note.skip && !commit.breaking) return [];
     const explicit = commit.note.ar !== undefined || commit.note.en !== undefined;
     const userFacing = ['feat', 'fix', 'perf'].includes(commit.type) || commit.breaking;
-    if (!explicit && (!userFacing || INTERNAL_SCOPES.has(commit.scope ?? ''))) return [];
+    const internal = !commit.breaking && INTERNAL_SCOPES.has(commit.scope ?? '');
+    if (!explicit && (!userFacing || internal)) return [];
     const en = commit.note.en ?? sentence(commit.subject);
     return [
       {
@@ -280,10 +334,21 @@ export function setVersion(text: string, file: string, version: string): string 
   return text.replace(pattern, `$1${version}$2`);
 }
 
-/** The commits of an app since its last release (all of them before the first), oldest first. */
-export function commitsSince(root: string, app: AppName): Commit[] {
+export const allTags = (root: string) => git(root, ['tag']).split('\n').filter(Boolean);
+
+/**
+ * The commits of an app since `since`, or else since its last release, oldest first. Before the first release there
+ * is no such tag, and the whole history (the scaffolding of M0 included) is no release note: `since` is then required.
+ */
+export function commitsSince(root: string, app: AppName, since?: string): Commit[] {
   const latest = latestRelease(APPS[app], git(root, ['tag', '--merged', 'HEAD']).split('\n'));
-  const range = latest ? [`${latest.tag}..HEAD`] : ['HEAD'];
+  const base = since ?? latest?.tag;
+  if (base === undefined) {
+    throw new Error(
+      `${app} has no release tag yet: pass --since <ref>, the commit the first release starts after`,
+    );
+  }
+  const range = [`${base}..HEAD`];
   const log = git(root, [
     'log',
     '--no-merges',
@@ -335,15 +400,22 @@ function main(args: string[]): void {
 
   if ((command !== 'version' && command !== 'notes') || !isAppName(appName)) {
     fail(
-      `Usage: pnpm release version <${Object.keys(APPS).join('|')}> [--bump major|minor|patch] [--write]\n` +
-        '       pnpm release notes <app> [--version X.Y.Z] [--write]\n' +
+      `Usage: pnpm release version <${Object.keys(APPS).join('|')}> [--bump major|minor|patch] [--since <ref>] [--write]\n` +
+        '       pnpm release notes <app> [--version X.Y.Z] [--since <ref>] [--write]\n' +
         '       pnpm release check [files...]',
       2,
     );
     return;
   }
   const app = APPS[appName];
-  const commits = commitsSince(root, appName);
+  const tags = allTags(root);
+  let commits: Commit[];
+  try {
+    commits = commitsSince(root, appName, flag(args, '--since'));
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+    return;
+  }
   const forced = flag(args, '--bump');
   if (forced !== undefined && !['major', 'minor', 'patch'].includes(forced)) {
     fail(`--bump ${forced}: use major, minor or patch`, 2);
@@ -358,7 +430,18 @@ function main(args: string[]): void {
       );
       return;
     }
-    const version = nextVersion(readVersion(root, appName), bump);
+    const current = readVersion(root, appName);
+    const problem = versionProblem(app, current, tags);
+    if (problem !== undefined) {
+      fail(`${appName}: ${problem}`);
+      return;
+    }
+    const version = nextVersion(current, bump);
+    const clash = releaseProblem(app, version, tags);
+    if (clash !== undefined) {
+      fail(`${appName}: ${clash}`);
+      return;
+    }
     if (args.includes('--write')) {
       for (const file of app.versionFiles) {
         const path = join(root, file);
@@ -371,6 +454,11 @@ function main(args: string[]): void {
 
   const version = flag(args, '--version') ?? readVersion(root, appName);
   parseVersion(version);
+  const clash = releaseProblem(app, version, tags);
+  if (clash !== undefined) {
+    fail(`${appName}: ${clash}; run \`pnpm release version ${appName} --write\` first`);
+    return;
+  }
   const notes = releaseNotes({
     app: appName,
     version,

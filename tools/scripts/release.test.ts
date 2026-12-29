@@ -16,8 +16,10 @@ import {
   parseCommit,
   readVersion,
   releaseNotes,
+  releaseProblem,
   setVersion,
   TODO_AR,
+  versionProblem,
 } from './release.ts';
 
 const commit = (message: string, sha = 'abcdef0123456789') => {
@@ -67,6 +69,37 @@ describe('versions', () => {
     expect(latestRelease(APPS.mobile, ['v1.0.0'])).toBeUndefined();
   });
 
+  it('wants the version of the app to be the one of its newest tag, merged or not', () => {
+    expect(versionProblem(APPS.server, '0.0.0', [])).toBeUndefined();
+    expect(versionProblem(APPS.server, '1.2.0', ['v1.2.0', 'desktop-v3.0.0'])).toBeUndefined();
+    // --write ran twice, or its version was never tagged.
+    expect(versionProblem(APPS.mobile, '0.1.0', [])).toBe(
+      "the app's files say 0.1.0, but it has no tag yet: tag that version, or set the files back to 0.0.0",
+    );
+    expect(versionProblem(APPS.server, '1.3.0', ['v1.2.0'])).toBe(
+      "the app's files say 1.3.0, but its newest tag is v1.2.0: tag the version that was written, or set the files back",
+    );
+    // A hotfix that is not merged back into main.
+    expect(versionProblem(APPS.server, '1.2.0', ['v1.2.0', 'hotfix-v1.2.1'])).toBe(
+      "the app's files say 1.2.0, but its newest tag is hotfix-v1.2.1: merge that release back first",
+    );
+  });
+
+  it('refuses a release version that exists under any prefix of the app or is not above its newest tag', () => {
+    const tags = ['v1.2.0', 'hotfix-v1.2.1', 'desktop-v1.3.0'];
+    expect(releaseProblem(APPS.server, '1.2.1', tags)).toBe(
+      '1.2.1 is released already as hotfix-v1.2.1',
+    );
+    expect(releaseProblem(APPS.server, '1.1.9', tags)).toBe(
+      '1.1.9 is not above the newest release hotfix-v1.2.1',
+    );
+    expect(releaseProblem(APPS.server, '1.3.0', tags)).toBeUndefined();
+    expect(releaseProblem(APPS.desktop, '1.3.0', tags)).toBe(
+      '1.3.0 is released already as desktop-v1.3.0',
+    );
+    expect(releaseProblem(APPS.mobile, '0.1.0', tags)).toBeUndefined();
+  });
+
   it('sets the version in package.json and app.config.ts', () => {
     expect(
       setVersion(
@@ -108,6 +141,26 @@ describe('commits', () => {
     expect(commit('fix: x\n\nrelease-note: Skip').note.skip).toBe(true);
   });
 
+  it('reads a note trailer over its continuation lines, which start with white space', () => {
+    const parsed = commit(
+      [
+        'feat(mobile): record from the lock screen',
+        '',
+        'Release-Note-ar: بقيت تقدر تسجّل فكرتك من شاشة القفل على طول، من غير ما تفتح',
+        '  الموبايل ولا التطبيق',
+        'Release-Note-en: You can record from the lock screen,',
+        '\twithout unlocking the phone',
+        'Refs: T1.4-07',
+        '  not part of a note',
+      ].join('\n'),
+    );
+    expect(parsed.note).toEqual({
+      ar: 'بقيت تقدر تسجّل فكرتك من شاشة القفل على طول، من غير ما تفتح الموبايل ولا التطبيق',
+      en: 'You can record from the lock screen, without unlocking the phone',
+      skip: false,
+    });
+  });
+
   it('ignores messages that are not Conventional Commits', () => {
     expect(parseCommit('a', 'Merge pull request #1 from x/y')).toBeUndefined();
     expect(parseCommit('a', 'feat:missing space')).toBeUndefined();
@@ -132,6 +185,25 @@ describe('release notes', () => {
     ),
     commit('feat(sync)!: drop the v0 upload route', 'bbbbbbbeeee'),
   ];
+
+  it('always keeps a breaking change, whatever its scope or trailers', () => {
+    const breaking = [
+      commit('feat(deps)!: need iOS 17', 'ccccccc1111'),
+      commit('fix(ci): y\n\nBREAKING CHANGE: z\nRelease-Note: skip', 'ddddddd2222'),
+    ];
+    expect(entriesOf(breaking).map(({ section, sha }) => [section, sha])).toEqual([
+      ['breaking', 'ccccccc'],
+      ['breaking', 'ddddddd'],
+    ]);
+    const notes = releaseNotes({
+      app: 'mobile',
+      version: '2.0.0',
+      date: '2027-01-15',
+      commits: breaking,
+    });
+    expect(notes).not.toContain('Small internal improvements');
+    expect(notes).toContain('- Need iOS 17 <!-- ccccccc -->');
+  });
 
   it('keeps the commits users notice, in their sections', () => {
     expect(entriesOf(commits).map(({ section, sha }) => [section, sha])).toEqual([
@@ -266,7 +338,12 @@ describe('commits of an app in a repository', () => {
       'shared',
       'from a branch',
     ]);
-    expect(commitsSince(dir, 'mobile').map((c) => c.subject)).toEqual(['shared']);
+    // Before the first tag the whole history is no release note: a starting point is required.
+    expect(() => commitsSince(dir, 'mobile')).toThrow(
+      'mobile has no release tag yet: pass --since <ref>',
+    );
+    expect(commitsSince(dir, 'mobile', 'desktop-v1.0.0').map((c) => c.subject)).toEqual(['shared']);
+    expect(commitsSince(dir, 'desktop', 'HEAD~2').map((c) => c.subject)).toEqual(['from a branch']);
     expect(commitsSince(dir, 'server').map((c) => c.subject)).toEqual(['server only', 'shared']);
   });
 });

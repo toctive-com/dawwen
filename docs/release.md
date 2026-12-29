@@ -48,16 +48,29 @@ the minor and a `fix` or `perf` the patch. Before 1.0.0 a breaking change raises
 for a release; `--bump major|minor|patch` forces one. `--write` sets the version in the app's files; commit that,
 then tag the commit.
 
+The version in the app's files must be the one of its newest tag (0.0.0 before the first), counting every tag of the
+app, merged into `main` or not. Otherwise the command refuses: a `hotfix-v` tag that is not merged back has to be
+merged first, and a version already written by `--write` has to be tagged (or set back) before the next one. A version
+that exists under any of the app's tags, or is not above its newest one, is refused too.
+
+**The first release of an app** has no tag to start from, and the whole history (the M0 scaffolding included) is no
+release note. Both commands then refuse until `--since <ref>` names the commit the first release starts after, such
+as the merge that closed the previous milestone. `--since` also works later, to start somewhere other than the last
+tag.
+
 ### Release notes
 
 `pnpm release notes <app> --write` drafts `docs/releases/<tag>.md` for the version in the app's files: Arabic first,
 then English, in three sections (changes to know about, new, fixes and improvements). Without AI: the `feat`, `fix`
-and `perf` commits and breaking changes of the app become entries, except those scoped `ci`, `deps`, `dev`, `e2e`,
-`plan`, `release` or `test`; each entry keeps its commit as a comment. A commit can give its own text, or leave the
-notes, with trailers in its body:
+and `perf` commits of the app become entries, except those scoped `ci`, `deps`, `dev`, `e2e`, `plan`, `release` or
+`test`; a breaking change is always an entry, whatever its scope or trailers. Each entry keeps its commit as a
+comment. A commit can give its own text, or leave the
+notes, with trailers in its body. A long note goes on over the next lines, each starting with a space, as git
+trailers do (commitlint keeps body lines under 100 characters):
 
 ```text
-Release-Note-ar: بقيت تقدر تسجّل من شاشة القفل
+Release-Note-ar: بقيت تقدر تسجّل فكرتك من شاشة القفل على طول، من غير ما تفتح
+  الموبايل ولا التطبيق
 Release-Note-en: You can record from the lock screen
 Release-Note: skip
 ```
