@@ -35,10 +35,14 @@ import {
   item_postponements,
   item_tags,
   items,
+  notification_deliveries,
+  notifications,
   people,
   person_workspaces,
   project_groups,
   projects,
+  reminders,
+  scheduled_runs,
   security_events,
   sync_commands,
   tags,
@@ -170,6 +174,16 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     .insert(item_postponements)
     .values({ id, tenant_id, item_id: id, from_date: '2026-12-29', source: 'ui' });
   await db.insert(item_field_locks).values({ id, tenant_id, item_id: id, field: 'priority' });
+  await db
+    .insert(reminders)
+    .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
+  await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
+  await db
+    .insert(notifications)
+    .values({ id, tenant_id, user_id, kind: 'reminder', dedupe_key: `reminder:${id}` });
+  await db
+    .insert(notification_deliveries)
+    .values({ id, tenant_id, notification_id: id, device_id: id, channel: 'push', status: 'sent' });
   await db.insert(entity_aliases).values({
     id,
     tenant_id,

@@ -162,6 +162,13 @@
       "when": 1798519135757,
       "tag": "0022_projects-tags-items",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798524256960,
+      "tag": "0023_reminders-notifications",
+      "breakpoints": true
     }
   ]
 }
