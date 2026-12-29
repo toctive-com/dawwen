@@ -290,7 +290,7 @@ test('a save that fails keeps the text and the sheet, and says so', async () => 
   expect(isDisabled(saveButton())).toBe(false);
 });
 
-test('a second press while saving writes once', async () => {
+test('a second press while saving writes once, and what is typed meanwhile stays', async () => {
   let finish = () => undefined as void;
   mockWiring.save = writer(
     () =>
@@ -303,11 +303,18 @@ test('a second press while saving writes once', async () => {
   await type('Order paper');
   await fireEvent.press(saveButton());
   await fireEvent.press(saveButton());
+  await type('Order paper and ink');
   await act(async () => {
     finish();
     await Promise.resolve();
   });
   expect(mockWiring.save).toHaveBeenCalledTimes(1);
+  expect(mockWiring.save).toHaveBeenCalledWith(
+    expect.objectContaining({ text: 'Order paper' }),
+    fake.client,
+  );
+  await openSheet();
+  expect(field()).toHaveProp('value', 'Order paper and ink');
 });
 
 test('[F1.3] the inline tokens show as chips while typing', async () => {
