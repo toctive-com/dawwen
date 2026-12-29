@@ -31,6 +31,7 @@ export * from './aliases.js';
 export * from './people.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
+export * from './shell/index.js';
 export {
   AUTHORED_TABLES,
   DEVICE_NATURAL_KEYS,
