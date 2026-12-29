@@ -14,7 +14,7 @@ import {
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -23,7 +23,7 @@ import { runCommand } from './commands/run.js';
 import { createDatabase, type Database, type Transaction } from './database.js';
 import { migrate } from './migrate.js';
 import { items, search_dirty, tags, tenants, users } from './schema/index.js';
-import { refreshItemSearch, searchQuery } from './search.js';
+import { MAX_REFRESH, refreshItemSearch, searchQuery, SWEEP } from './search.js';
 
 const A = testId(1);
 const session = { tenantId: A, userId: testId(11) };
@@ -379,6 +379,40 @@ describe('the index follows a commit, outside the locks of the command', () => {
     expect(await finds(forgotten, 'العربية')).toBe(false);
     await newItem('أي حاجة');
     expect(await finds(forgotten, 'العربية')).toBe(true);
+  });
+
+  test('[T3.5-01] a commit rewrites at most MAX_REFRESH of its items and leaves the rest marked', async () => {
+    const marksOf = (ids: readonly string[]) =>
+      withRepo(async (_, tx) => {
+        const rows = await tx
+          .selectDistinct({ id: search_dirty.item_id })
+          .from(search_dirty)
+          .where(inArray(search_dirty.item_id, [...ids]));
+        return rows.length;
+      });
+    const count = MAX_REFRESH + SWEEP + 5;
+    const ids = Array.from({ length: count }, newId);
+    await withRepo(async (repo) => {
+      for (const id of ids) {
+        await repo.insert('items', {
+          id,
+          workspace_id: WORKSPACE,
+          type: 'note',
+          title: 'كرتونة',
+          sort_key: 'a0',
+        });
+      }
+    });
+    // Its own items up to the cap, and the oldest marks besides them, which may be more of its own.
+    const left = await marksOf(ids);
+    expect(left).toBeGreaterThanOrEqual(count - MAX_REFRESH - SWEEP);
+    expect(left).toBeLessThanOrEqual(count - MAX_REFRESH);
+    const found = await Promise.all(ids.map((id) => finds(id, 'كرتونة')));
+    expect(found.filter(Boolean)).toHaveLength(count - left);
+    // Later commits in the tenant take on SWEEP of the marks each, oldest first, until none is left.
+    for (let commit = 0; commit < Math.ceil(left / SWEEP); commit += 1) await newItem('أي حاجة');
+    expect(await marksOf(ids)).toBe(0);
+    for (const id of ids) expect(await finds(id, 'كرتونة')).toBe(true);
   });
 
   /** Holds the link, as `tags.remove` does first, then removes the tag while `tags.apply` of the same link runs. */
