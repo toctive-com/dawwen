@@ -4,6 +4,7 @@
 // The Arabic fold is `normalizeArabic` (F4.1), never a copy of it.
 import { normalizeArabic } from './normalize.js';
 import { detectScript } from './script.js';
+import { cachedByText } from './text-cache.js';
 
 /**
  * Titles that come before a name, as `normalizeArabic` folds them (lower case, أ → ا, ة → ه). Stripped for matching
@@ -252,11 +253,15 @@ function spellWord(word: string): string {
   return spell(word.replace(ABD_JOINED, 'abdel'));
 }
 
+/** Printable ASCII only: no marks to drop, and NFD leaves it as it is. */
+const ASCII = /^[ -~]*$/;
 /** A word in Latin letters, with the digits and apostrophe of Franco. */
 const LATIN_WORD = /^[a-z0-9']+$/;
 
 /** One word of a name, folded: Arabic by `normalizeArabic`; Latin and Franco by the digits, rules and name table. */
-function foldWord(word: string): string {
+const foldWord = cachedByText(foldWordUncached);
+
+function foldWordUncached(word: string): string {
   if (!LATIN_WORD.test(word)) return word;
   if (/^[0-9]+$/.test(word)) return word;
   if (detectScript(word) === 'franco') {
@@ -275,9 +280,9 @@ function foldWord(word: string): string {
 
 interface Word {
   /** As typed, for `kunyaOf`. */
-  raw: string;
+  readonly raw: string;
   /** Folded by `normalizeArabic`, with the dot or slash of an abbreviation. */
-  folded: string;
+  readonly folded: string;
 }
 
 /**
@@ -285,26 +290,29 @@ interface Word {
  * Latin marks go ("José" → "jose") and an Arabic "أبوعلي" becomes "ابو علي", the spelling of the kunya.
  */
 function words(name: string): Word[] {
-  const parts = name
-    .normalize('NFKC')
-    .replace(/([./])/g, '$1 ')
+  const text = name.normalize('NFKC');
+  const parts = (/[./]/.test(text) ? text.replace(/([./])/g, '$1 ') : text)
     .split(/[\s\-_،,]+/u)
     .filter(Boolean);
-  const result: Word[] = [];
-  for (const raw of parts) {
-    const folded = normalizeArabic(
-      raw.normalize('NFD').replace(/(?<=\p{Script=Latin})\p{M}+/gu, ''),
-    );
-    if (!folded) continue;
-    const kunya = /^(ابو)(\p{Script=Arabic}{2,})$/u.exec(folded);
-    if (kunya?.[1] && kunya[2]) {
-      result.push({ raw, folded: kunya[1] }, { raw: '', folded: kunya[2] });
-      continue;
-    }
-    result.push({ raw, folded });
-  }
-  return result;
+  return parts.flatMap(wordsOfPart);
 }
+
+/** The words of one typed part: none when it folds to nothing, two for a joined kunya ("أبوعلي"). */
+const wordsOfPart = cachedByText((raw: string): readonly Word[] => {
+  const unmarked = ASCII.test(raw)
+    ? raw
+    : raw.normalize('NFD').replace(/(?<=\p{Script=Latin})\p{M}+/gu, '');
+  const folded = normalizeArabic(unmarked);
+  if (!folded) return [];
+  const kunya = folded.startsWith('ابو') ? /^(ابو)(\p{Script=Arabic}{2,})$/u.exec(folded) : null;
+  if (kunya?.[1] && kunya[2]) {
+    return [
+      { raw, folded: kunya[1] },
+      { raw: '', folded: kunya[2] },
+    ];
+  }
+  return [{ raw, folded }];
+});
 
 const isLeadingTitle = (word: string) => {
   const abbreviation = /^(.+)[./]$/u.exec(word)?.[1];
@@ -313,7 +321,7 @@ const isLeadingTitle = (word: string) => {
   return LEADING_TITLES.has(word);
 };
 /** A word without its punctuation: the dot of an abbreviation, brackets, quotes. The apostrophe of Franco "3'" stays. */
-const bare = (word: string) => word.replace(/[^\p{L}\p{N}']+/gu, '');
+const bare = cachedByText((word: string) => word.replace(/[^\p{L}\p{N}']+/gu, ''));
 
 /** The words left once titles are gone: leading ones (any number), then trailing ones. A name that is only titles stays. */
 function withoutTitles(all: readonly Word[]): Word[] {
