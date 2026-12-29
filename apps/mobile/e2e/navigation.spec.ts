@@ -67,6 +67,24 @@ test('[F4.7-AC2] [F4.7-AC7] [F4.7-AC11] the frame: routes, sidebar, tabs and unk
     );
     await sidebar.getByRole('link', { name: words.inbox }).click();
     await expect(page).toHaveURL(/\/inbox$/);
+
+    // Search lives in the sidebar here, so it keeps the sidebar, with its own row lit.
+    await sidebar.getByRole('link', { name: words.search }).click();
+    await expect(page).toHaveURL(/\/search$/);
+    const besideSearch = page.getByRole('navigation', { name: words.navigation });
+    await expect(besideSearch.getByRole('link', { name: words.search })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await besideSearch.getByRole('link', { name: words.today }).click();
+    await expect(page).toHaveURL(/\/today$/);
+  });
+
+  await test.step('an address with values the registry does not declare keeps only the declared ones', async () => {
+    await page.goto('/people?filter=waiting&sort=name&token=x');
+    await expect(page).toHaveURL(/\/people\?filter=waiting$/);
+    await page.goto('/inbox?segment=spam');
+    await expect(page).toHaveURL(/\/inbox$/);
   });
 
   await test.step('a link to a place this build does not have opens Today and says so', async () => {
