@@ -1,0 +1,13 @@
+{
+  "status_inbox": "مش متصنّف",
+  "status_todo": "للتنفيذ",
+  "status_in_progress": "قيد التنفيذ",
+  "status_waiting": "بانتظار شخص",
+  "status_done": "مكتملة",
+  "status_cancelled": "ملغاة",
+  "status_someday": "لاحقاً",
+  "priority_1": "عاجل جداً",
+  "priority_2": "مهم",
+  "priority_3": "عادي",
+  "priority_4": "منخفض"
+}

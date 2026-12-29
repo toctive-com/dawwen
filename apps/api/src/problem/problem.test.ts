@@ -134,6 +134,7 @@ test('every code has its HTTP status', async () => {
       'E_ALREADY_EXISTS',
       'E_CONFLICT_NATURAL_KEY',
       'E_WORKSPACE_PERSONAL_LOCKED',
+      'E_STATUS_TRANSITION',
       'E_DEPENDENCY_REJECTED',
       'E_MODEL_UNEVALUATED',
     ],
