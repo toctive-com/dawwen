@@ -638,6 +638,10 @@
       "updated": "2026-12-29",
       "note": "Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."
     },
+    "T2.9-13": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T3.4-90": {
       "status": "doing",
       "updated": "2026-12-25",
@@ -695,6 +699,11 @@
       "status": "done",
       "updated": "2026-12-29",
       "note": "Migration 0023: reminders (rule/snooze/channel CHECKs from core, generated finished_at for the 30-day window, tenant stream), notifications (unique dedupe_key, kind/channel/priority/read CHECKs, user stream, 30 days; class, body_purged_at and feedback follow with T3.7-14/F3.7), notification_deliveries (unique per notification, channel and device) and scheduled_runs (kind reminder; no other task owned the table). RLS, grants, registry, device row schemas."
+    },
+    "T4.3-09": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built: offline commands notification.read {ids} (one, or all for mark all read) and notification.dismiss {id} on the user's own notifications (contract on memory, SQLite and Postgres; fuzz, conflict matrix, old-client replay with SESSION_USER given rows); core inbox helpers (unread rule without capture_result, 30 days grouped by the owner's day, 99+ badge text in the user's numerals); the Inbox screen lists the notifications newest first by day with unread marks, tap to read and open the deep link, dismiss (button and swipe), mark all read, ar/en strings and an ungendered empty state; the unread count on the app icon (expo-notifications setBadgeCountAsync; plugin without remote notifications, SPIKE-10 rule 10) and before the web tab title. Jest, vitest and a Playwright spec. Left: on iOS the icon badge shows only once notifications are allowed, which T4.3-07 asks for; the badge has not been seen on the reference phones yet; the segment switcher that makes this the Notifications segment is T4.7-03/T4.7-09; the desktop tray badge is T4.3-12."
     },
     "T4.3-20": {
       "status": "done",

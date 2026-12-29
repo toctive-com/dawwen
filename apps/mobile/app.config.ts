@@ -77,6 +77,9 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     './plugins/keep-open.ts',
+    // The app-icon badge of the notification inbox (T4.3-09). Without remote notifications for now: a free Apple account
+    // cannot sign `aps-environment` (SPIKE-10 rule 10). The pushes of T4.3-22 turn it on with the paid account.
+    ['expo-notifications', { enableRemoteNotifications: false }],
     // The address that opens the app with the code of a computer.
     ['expo-dev-client', { addGeneratedScheme: variant === VARIANTS.development }],
     [

@@ -30,7 +30,8 @@ import {
 } from './testing/commands.js';
 import { Device, viewOf, type Who } from './testing/devices.js';
 
-const { action_groups, action_log, sync_commands, user_settings, workspaces } = schema;
+const { action_groups, action_log, notifications, sync_commands, user_settings, workspaces } =
+  schema;
 
 let stack: AuthStack;
 /** Two devices of the owner of tenant A, and one of tenant B. */
@@ -271,6 +272,43 @@ describe('rule 2: field-level last writer wins, in the order the server receives
       .from(action_groups)
       .orderBy(asc(action_groups.created_at));
     expect(groups.map(({ source }) => source)).toEqual(['ui', 'pipeline', 'ui']);
+  });
+
+  test('[§3.4-2] [F4.3] one notification read on one device and dismissed on the other offline: dismissed in either order, read once, on both devices', async () => {
+    for (const [first, second] of [
+      [phone, laptop],
+      [laptop, phone],
+    ] as const) {
+      const id = phone.newId();
+      await stack.owner.insert(notifications).values({
+        id,
+        tenant_id: A.tenant,
+        user_id: A.user,
+        kind: 'reminder',
+        title: 'ابعت الفاتورة',
+        dedupe_key: `reminder:${id}`,
+        status: 'sent',
+      });
+      first.issue('notification.read', { ids: [id] });
+      second.issue('notification.dismiss', { id });
+      expect(statusOf([...(await first.sync()), ...(await second.sync())])).toEqual([
+        'applied',
+        'applied',
+      ]);
+      const [row] = await stack.owner
+        .select({ status: notifications.status, read_at: notifications.read_at })
+        .from(notifications)
+        .where(eq(notifications.id, id));
+      expect(row?.status).toBe('dismissed');
+      // The first arrival set it; the second kept it.
+      const [log] = await logOf(id);
+      expect(log?.after).toMatchObject({ read_at: expect.any(String) as unknown });
+      expect(row?.read_at?.toISOString()).toBe((log?.after as { read_at: string }).read_at);
+      const view = await ownersView();
+      expect(view['notifications']).toContainEqual(
+        expect.objectContaining({ id, status: 'dismissed' }),
+      );
+    }
   });
 
   test.todo(

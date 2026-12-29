@@ -144,6 +144,17 @@ export interface Messages {
   "items.status_someday": undefined;
   "items.status_todo": undefined;
   "items.status_waiting": undefined;
+  "notifications.dismiss": undefined;
+  "notifications.empty_message": undefined;
+  "notifications.empty_title": undefined;
+  "notifications.failed": undefined;
+  "notifications.loading": undefined;
+  "notifications.mark_all_read": undefined;
+  "notifications.mark_read": undefined;
+  "notifications.title": undefined;
+  "notifications.unread": undefined;
+  "notifications.unread_count": { "count": number };
+  "notifications.untitled": undefined;
   "passkeys.add": undefined;
   "passkeys.added": undefined;
   "passkeys.added_on": { "date": string };
@@ -439,6 +450,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "لاحقاً",
     "items.status_todo": "للتنفيذ",
     "items.status_waiting": "بانتظار شخص",
+    "notifications.dismiss": "إخفاء",
+    "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
+    "notifications.empty_title": "مفيش تنبيهات",
+    "notifications.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "notifications.loading": "التنبيهات بتتحمّل…",
+    "notifications.mark_all_read": "تعليم الكل كمقروء",
+    "notifications.mark_read": "تعليم كمقروء",
+    "notifications.title": "التنبيهات",
+    "notifications.unread": "مش مقروء",
+    "notifications.unread_count": "{count, plural, zero {مفيش تنبيهات جديدة} one {تنبيه جديد} two {تنبيهين جداد} few {# تنبيهات جديدة} many {# تنبيه جديد} other {# تنبيه جديد}}",
+    "notifications.untitled": "تنبيه",
     "passkeys.add": "إضافة مفتاح مرور",
     "passkeys.added": "اتضاف مفتاح المرور ✓",
     "passkeys.added_on": "اتضاف {date}",
@@ -732,6 +754,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "Someday",
     "items.status_todo": "To do",
     "items.status_waiting": "Waiting",
+    "notifications.dismiss": "Dismiss",
+    "notifications.empty_message": "Reminders and alerts show up here.",
+    "notifications.empty_title": "No notifications",
+    "notifications.failed": "That did not go through. Try again.",
+    "notifications.loading": "Loading notifications…",
+    "notifications.mark_all_read": "Mark all as read",
+    "notifications.mark_read": "Mark as read",
+    "notifications.title": "Notifications",
+    "notifications.unread": "Unread",
+    "notifications.unread_count": "{count, plural, =0 {No new notifications} one {1 new notification} other {# new notifications}}",
+    "notifications.untitled": "Notification",
     "passkeys.add": "Add a passkey",
     "passkeys.added": "Passkey added ✓",
     "passkeys.added_on": "Added {date}",

@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions, StyleSheet } from 'react-native';
 import { destinations, tabsOf } from '@dawwen/core';
+import { IDLE_SYNC_STATE } from '@dawwen/sync/client';
 import { startSync } from '../src/sync/start';
 import { DESTINATION_ICONS, TAB_SCREENS } from '../src/shell/destinations';
 import { LINK_NOT_FOUND } from '../src/shell/links';
@@ -118,7 +119,10 @@ describe.each(LANGUAGES)('in %s', (language) => {
   test('[F4.7-AC14] Today and the Inbox show their registered empty states', async () => {
     await open(language);
     expect(within(screen.getByTestId('empty-today')).getByText(words.todayEmpty)).toBeOnTheScreen();
-    await open(language, '/inbox');
+    // Empty once the first sync is complete: before it, the Inbox loads (F4.3 Behavior 8, T4.3-09).
+    await open(language, '/inbox', {
+      sync: { ...IDLE_SYNC_STATE, connected: true, hasSynced: true },
+    });
     expect(within(screen.getByTestId('empty-inbox')).getByText(words.inboxEmpty)).toBeOnTheScreen();
   });
 
