@@ -113,6 +113,8 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
     await expect(page).toHaveURL(/\/me$/);
 
     await page.goto('/settings');
+    // The page loads first: axe looks at what is there when it starts.
+    await expect(list.getByRole('button')).toHaveCount(SECTIONS);
     const { violations } = await new AxeBuilder({ page })
       .include('[data-testid="screen-settings"]')
       .withTags(WCAG)
