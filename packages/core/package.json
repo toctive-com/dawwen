@@ -32,6 +32,7 @@
     "@dawwen/config": "workspace:*"
   },
   "dependencies": {
+    "adhan": "catalog:",
     "zod": "catalog:"
   }
 }
