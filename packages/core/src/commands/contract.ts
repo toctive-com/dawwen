@@ -2,6 +2,7 @@
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
 import { deleteProject, moveProject } from '../project-commands.js';
+import { tagCases, tagRuns } from '../tags/contract.js';
 import type { AnyCommand, Change, Session } from './define.js';
 import { CommandError, type CommandErrorCode } from './errors.js';
 import { executeCommand, isSame } from './execute.js';
@@ -458,6 +459,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
       await refused(() => transact((repo) => repo.find('workspaces', { nothing: 1 })));
     },
   },
+  ...tagCases(),
   ...PROJECT_CASES(),
 ];
 
@@ -1043,6 +1045,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
       after: [],
     },
   ],
+  ...tagRuns(moment),
   ...PROJECT_RUNS,
 };
 

@@ -18,8 +18,8 @@ const cases = readCases();
 const byName = new Map(rules.map((rule) => [rule.alert, rule]));
 
 /**
- * The thresholds of F0.8, 06-quality §8.3, 02-architecture §3.3, §8.1.1 and §8.2, and 03-ai §1.6 (the catalog sync, T0.9-06),
- * as each rule must say them.
+ * The thresholds of F0.8, 06-quality §8.3, 02-architecture §3.3, §8.1.1 and §8.2, 03-ai §1.6 (the catalog sync,
+ * T0.9-06) and 03-ai §2.1 rule 3, as each rule must say them.
  */
 const SPEC: Record<string, { expr: string[]; for?: string; severity: Rule['labels']['severity'] }> =
   {
@@ -27,6 +27,11 @@ const SPEC: Record<string, { expr: string[]; for?: string; severity: Rule['label
     HighErrorRate: { expr: ['status=~"5.."', '[10m]', '> 0.02'], severity: 'critical' },
     PipelineSlow: { expr: ['histogram_quantile(0.95', '[1h]', '> 25'], severity: 'warning' },
     WindowSweepLate: { expr: ['queue="sync.window_sweep"', '[26h]', '< 1'], severity: 'warning' },
+    // 03-ai §2.1 rule 3: second requests reached 10 % of a task's calls today, so hedging paused.
+    HedgeCapReached: {
+      expr: ['dawwen_ai_hedges_total{code="capped"}', '[1h]', '> 0'],
+      severity: 'warning',
+    },
     DefaultModelMissing: {
       expr: ['last_over_time(dawwen_ai_default_models_missing', '[26h]', '> 0'],
       severity: 'warning',

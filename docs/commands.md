@@ -51,6 +51,11 @@ Rules for `run`:
   `completed_at`, so one undo of a reopen brings back the first moment of completion. A command that also locks a field
   (§3.4 rule 6) writes the lock first: the undo runs backwards, so the old value comes back under the lock, and only
   then does `items.unlockField` take the lock away.
+- A link of a link table (§2.3) has the id `deterministicId(tenant, table, …key)`: adding it inserts the row or clears its
+  `deleted_at`, removing it sets `deleted_at`. A change holds only the columns that changed, so the inverse of a link
+  change names the link by its id: `tags.apply {link_id}` and `tags.remove {link_id}` (`packages/core/src/tags/commands.ts`),
+  next to the `{item_id, tag_id}` that screens send. `tags.merge` and `tags.delete` change the links first and the tag
+  last, so that the undo brings the tag back before it puts its links back, all in one action group.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
   the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
   so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another

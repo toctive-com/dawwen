@@ -58,6 +58,22 @@ cases:
       'dawwen_capture_duration_seconds_bucket{env="production", le="+Inf"}': '0+10x70'
     at: 65m
 
+  - alert: HedgeCapReached
+    fires: true
+    title: a second request of extract.items was refused by the share of the day
+    series:
+      'dawwen_ai_hedges_total{env="production", task_key="extract.items", code="capped"}': '0 0 0 1 1 1 1'
+      'dawwen_ai_hedges_total{env="production", task_key="extract.items", code="sent"}': '0+1x6'
+    at: 5m
+    labels: { env: production, task_key: extract.items }
+  - alert: HedgeCapReached
+    fires: false
+    title: second requests that stay within the share
+    series:
+      'dawwen_ai_hedges_total{env="production", task_key="extract.items", code="sent"}': '0+1x60'
+      'dawwen_ai_hedges_total{env="production", task_key="extract.items", code="won"}': '0+1x60'
+    at: 50m
+
   - alert: WindowSweepLate
     fires: true
     title: no sweep finished for 27 hours

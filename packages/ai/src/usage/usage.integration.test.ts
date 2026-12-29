@@ -7,7 +7,8 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createAiClient } from '../client/client.js';
 import { readSnapshot } from '../catalog/store.js';
 import { resolveTask } from '../registry/resolve.js';
-import { createUsageLog } from './store.js';
+import { createUsageLog, readHedgeHistory } from './store.js';
+import type { UsageRecord } from './usage.js';
 
 const [TENANT, USER, CAPTURE] = [testId(1), testId(2), testId(3)];
 const catalog = new Map(readSnapshot().models.map((model) => [model.id, model]));
@@ -145,4 +146,85 @@ test('the cost of a stream that was stopped is added later', async () => {
     });
   });
   expect(onError).not.toHaveBeenCalled();
+});
+
+test('the history for hedging: latencies by the model of the task, and the calls of the day of Cairo', async () => {
+  const extract = resolveTask('extract.items', {}, { catalog, now: new Date('2026-12-20') }).task;
+  const [FLASH, TERRA] = extract.models as [string, string];
+  const log = createUsageLog(app);
+  const base: Omit<UsageRecord, 'id'> = {
+    tenantId: TENANT,
+    userId: null,
+    subject: null,
+    task: extract,
+    inputTokens: 10,
+    cachedTokens: null,
+    cacheWriteTokens: null,
+    outputTokens: 1,
+    reasoningTokens: null,
+    costUsd: 0.001,
+    costSource: 'provider_reported',
+    servedModel: FLASH,
+    servedProvider: 'Test',
+    generationId: null,
+    fallbackDepth: 0,
+    latencyMs: 3000,
+    ttftMs: null,
+    deadlineMs: 30_000,
+    hedged: false,
+    zdr: false,
+    thirdParty: false,
+    escalation: null,
+    status: 'done',
+    errorCode: null,
+  };
+  const ids = Array.from({ length: 6 }, (_, index) => testId(900 + index));
+  const records: UsageRecord[] = [
+    { ...base, id: ids[0] ?? '' },
+    // A dated version of the second model: named as the task knows it.
+    {
+      ...base,
+      id: ids[1] ?? '',
+      servedModel: `${TERRA}-2026-11-02`,
+      fallbackDepth: 1,
+      latencyMs: 5000,
+      hedged: true,
+    },
+    { ...base, id: ids[2] ?? '', status: 'failed', latencyMs: 100 },
+    { ...base, id: ids[3] ?? '', status: 'cancelled', hedged: true, latencyMs: 200 },
+    // Yesterday in Cairo, though the same day in UTC.
+    { ...base, id: ids[4] ?? '', latencyMs: 4000 },
+    // Another task.
+    { ...base, id: ids[5] ?? '', task, latencyMs: 9000 },
+  ];
+  for (const record of records) await log.record(record);
+  const now = new Date('2026-12-29T10:00:00Z');
+  await owner.query(`UPDATE ai_usage SET created_at = $1 WHERE id = ANY($2)`, [
+    '2026-12-29T09:00:00Z',
+    ids,
+  ]);
+  await owner.query(`UPDATE ai_usage SET created_at = $1 WHERE id = $2`, [
+    '2026-12-28T21:30:00Z',
+    ids[4],
+  ]);
+  const hedgedColumn = await owner.query<{ hedged: boolean }>(
+    'SELECT hedged FROM ai_usage WHERE id = $1',
+    [ids[1]],
+  );
+  expect(hedgedColumn.rows[0]?.hedged).toBe(true);
+
+  const history = await readHedgeHistory(app, TENANT, { tasks: ['extract.items'], now });
+  expect(history.latencies).toEqual(
+    expect.arrayContaining([
+      { task: 'extract.items', model: FLASH, latencyMs: 3000 },
+      { task: 'extract.items', model: TERRA, latencyMs: 5000 },
+      { task: 'extract.items', model: FLASH, latencyMs: 4000 },
+    ]),
+  );
+  expect(history.latencies).toHaveLength(3);
+  expect(history.today).toEqual([{ task: 'extract.items', calls: 2, hedged: 2 }]);
+  expect(await readHedgeHistory(app, TENANT, { tasks: [], now })).toEqual({
+    latencies: [],
+    today: [],
+  });
 });

@@ -56,7 +56,32 @@ const { output } = await ai.chat({
   correct it, and then the next model is asked.
 - `onText` makes it a stream. Once text has arrived, no other model is asked.
 - `signal` stops the call. `tools`, `session`, `subject`, `commit` and `escalation` are described in the code.
+- `deadline: { at, reserveMs }` is for steps of the pipeline (03-ai §2.1 rule 1): `at` is when the stage must be done (ms
+  since 1970), `reserveMs` what the stages after it need. Each request gets the time left, at most the timeout of the
+  task. With less than a second left it gets the full timeout, because the work goes on, only late; the answer then has
+  `slow: true`, so the capture can be tagged. The time a request got is `deadline_ms` in `ai_usage`.
 - It throws an `AiError` with a `code`, and never quotes what was sent or answered.
+
+### Retries and second requests
+
+- A timeout, a broken connection or an error of the provider (`E_AI_TIMEOUT`, `E_AI_NETWORK`, `E_AI_UNAVAILABLE`) is
+  tried once more at once, after up to 300 ms, and then the next model is asked (03-ai §2.1 rule 2). Only once per call,
+  never after text was shown, and never after other errors. Retries with long waits are for the queue, after the chain.
+- Tasks with `hedge: true` in `defaults.ts` (`stt.transcribe`, `extract.items`) send a second request when the first
+  has not answered by the p90 latency of its model, at least 2 s (rule 3). It begins at the next model of the chain. The
+  first answer that fits wins and the other request is stopped; both rows stay in `ai_usage`, the second with
+  `hedged = true`, and a stopped one gets its cost from OpenRouter a little later. At most 10 % of the calls of a task on
+  a day of Cairo send one; above that hedging pauses and `HedgeCapReached` fires. Streams never hedge.
+- Hedging needs a tracker. One per process, seeded from `ai_usage` at the start, so a restart keeps the p90 and the
+  share of the day:
+
+```ts
+const hedging = createHedging();
+hedging.seed(await readHedgeHistory(db, tenantId, { tasks: ['stt.transcribe', 'extract.items'] }));
+const ai = createAiClient({ apiKey, catalog: catalog.current, log: createUsageLog(db), onError, hedging });
+```
+
+  Without 20 latencies of a model there is no p90, and so no second request.
 
 Some models cannot stop thinking. With `reasoning: "off"` they get their lowest level, which costs some tokens.
 
@@ -135,3 +160,28 @@ evaluated", and saving it needs an explicit confirmation.
 ## Add a task
 
 Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. The tests check the rest.
+
+## Long audio
+
+`packages/pipeline` (`src/stt`) holds the numbers of 03-ai §3.3, so the `normalize` and `stt` stages only pick a
+policy:
+
+- `createEnergyVad()` finds speech in 16 kHz mono PCM. It is an adaptive energy gate with no native dependency; a
+  model such as Silero can replace it behind `VoiceActivityDetector` once its footprint on the server is measured.
+  `isEmptyAudio()` is the E2 F2.1 rule: under 0.5 s of speech is `E_EMPTY_AUDIO`. A steady signal (hiss, hum, engine
+  drone) whose loudest frame is less than 10 dB above its quiet frames has no speech, however loud it is.
+- `planChunks()` keeps audio within the cap as one chunk and cuts longer audio into near-equal chunks of 60–300 s at
+  the pause of at least 400 ms nearest the even split (never so late that the last chunk would be under the minimum), with a 1.5 s overlap (`VOICE_NOTE_CHUNKING`) or 15 s for meetings
+  (`MEETING_CHUNKING`). `policyForAdapter()` lowers the cap to an adapter's `maxSecondsPerRequest`. `chunkMode()` says
+  sequential (with the previous chunk's last ~200 characters as `contextText`) or, over 10 minutes, parallel ×4;
+  meetings are always sequential. The meeting context of §3.3 item 2 (the last ~60 s of labelled transcript and the
+  speaker roster) is not built here: it comes with the meeting lane (F8.4), which owns speakers.
+- `stitchTranscripts()` keeps each overlap once: it finds the longest common run of words after the Arabic fold of
+  `@dawwen/core` and drops the cut-edge words on both sides. Without a run of two words it joins the text as is.
+  Missing (failed) chunks are listed in `missingChunks`, never marked in the text, so no marker words reach cleanup or
+  extraction.
+- `transcribeInChunks()` saves a `ChunkManifest` (each chunk's status, transcript and `E_…` code) after every chunk, so
+  a stopped worker resumes at the first unfinished chunk, a chunk that fails for good gives a `partial` result, and a
+  Retry runs the failed chunks only. The store is an interface; the durable one comes with the `stt` stage.
+
+Tests build their audio with `synthSpeechPcm()` from `@dawwen/testing`: no recording is ever committed.

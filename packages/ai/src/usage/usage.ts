@@ -40,7 +40,10 @@ export interface UsageRecord extends CallUsage {
   fallbackDepth: number;
   latencyMs: number;
   ttftMs: number | null;
+  /** The time the request was given: the timeout of the task, or less when the stage must end sooner. */
   deadlineMs: number;
+  /** The second request, sent because the first was slow (03-ai §2.1 rule 3). */
+  hedged: boolean;
   zdr: boolean;
   thirdParty: boolean;
   escalation: { from: string; rule: number } | null;

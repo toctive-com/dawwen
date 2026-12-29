@@ -10,6 +10,7 @@ import {
   COMMANDS,
   type CommandOutcome,
   type Json,
+  normalizeArabic,
   type Touches,
   UPLOAD_BATCH_MAX,
 } from '@dawwen/core';
@@ -24,7 +25,9 @@ import {
   ATTACKER_GROUP,
   ATTACKER_ITEM,
   ATTACKER_LOCK,
+  ATTACKER_MERGED_TAG,
   ATTACKER_PROJECT,
+  ATTACKER_TAG,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
   type CommandFixture,
@@ -32,6 +35,7 @@ import {
   VICTIM_ITEM,
   VICTIM_LOCK,
   VICTIM_PROJECT,
+  VICTIM_TAG,
 } from './testing/commands.js';
 import {
   idsOf,
@@ -50,6 +54,7 @@ const {
   project_groups,
   projects,
   sync_commands,
+  tags,
   workspaces,
 } = schema;
 
@@ -170,6 +175,20 @@ beforeAll(async () => {
   await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_ITEM, ATTACKER_LOCK]);
   await insertProject(A.tenant, testId(150), [VICTIM_GROUP, VICTIM_PROJECT]);
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
+  // Tenant-wide tags, for the tag commands.
+  await stack.owner.insert(tags).values(
+    [
+      [VICTIM_TAG, A.tenant, 'victim-tag'],
+      [ATTACKER_TAG, B.tenant, 'attacker-tag'],
+      [ATTACKER_MERGED_TAG, B.tenant, 'attacker-merged-tag'],
+    ].map(([id = '', tenant_id = '', name = '']) => ({
+      id,
+      tenant_id,
+      name,
+      name_norm: normalizeArabic(name),
+      created_by: { kind: 'system' } as const,
+    })),
+  );
   const victimDevice = new Device(stack.app, { tenant: A.tenant, user: A.user }, victim.session);
   victimCommand = victimDevice.issue('settings.update', {
     group: 'general',
@@ -181,7 +200,7 @@ beforeAll(async () => {
     victim,
     attacker: attackerParty,
     victimIds: [testId(150), ...ids.filter((id) => id !== testId(150))],
-    canaries: ['victim-workspace', 'victim-city'],
+    canaries: ['victim-workspace', 'victim-city', 'victim-tag'],
     signInCode: () => Promise.reject(new Error('not used')),
   };
   attacker = new Device(
