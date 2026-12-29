@@ -9,6 +9,7 @@ export * from './enums.js';
 export { type Problem, problemSchema } from './problem.js';
 export { createIdGenerator, deterministicId, type IdSource } from './ids.js';
 export { instantSchema } from './instant.js';
+export * from './time/prayer.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
 export { isInWindow, type SyncWindow, windowEdges } from './sync/window.js';

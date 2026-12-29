@@ -261,6 +261,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T4.3-20":{"status":"done","updated":"2026-12-21"}
 ,"T4.4-01":{"status":"done","updated":"2026-12-29","note":"people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."}
 ,"T4.4-02":{"status":"done","updated":"2026-12-29"}
+,"T5.6-01":{"status":"done","updated":"2026-12-29"}
 ,"T5.6-11":{"status":"done","updated":"2026-12-20"}
 ,"T2.1-96":{"status":"doing","updated":"2026-12-29","note":"Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."}
 }}</script>
