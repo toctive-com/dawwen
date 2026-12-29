@@ -275,6 +275,60 @@ export const TABLES = {
     merge: 'deterministic_id',
     structural: ['field'],
   },
+  // Reminders go with their item. A device snoozes and cancels them through commands; only the server fires them.
+  // On devices while waiting, and 30 days after they fired or were cancelled (`finished_at`, generated).
+  reminders: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: ['status'],
+      window: { column: 'finished_at', days: 30 },
+      onlyOnServer: ['finished_at'],
+    },
+    structural: ['channel_pref'],
+  },
+  // The inbox. A device marks a notification read or dismissed and changes nothing else (F4.3 Behavior 8).
+  notifications: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: [
+        'kind',
+        'title',
+        'body',
+        'deep_link',
+        'payload',
+        'priority',
+        'channels',
+        'dedupe_key',
+        'sent_at',
+        'related_entity',
+      ],
+      window: { column: 'created_at', days: 30 },
+    },
+    owner: 'user_id',
+    subject: 'mixed',
+    retention: { after: 'created_at', days: 180 },
+    content: {
+      title: { redactAfterDays: 30 },
+      body: { redactAfterDays: 30 },
+      payload: { redactAfterDays: 30 },
+    },
+    structural: ['kind', 'deep_link', 'channels', 'dedupe_key', 'related_entity'],
+  },
+  // Ids, channels and provider codes; they go with their notification.
+  notification_deliveries: {
+    ...onServer,
+    retention: { after: 'at', days: 180 },
+    structural: ['provider_message_id', 'error'],
+  },
+  scheduled_runs: {
+    ...onServer,
+    owner: 'user_id',
+    structural: ['payload'],
+  },
   // Written by the server only (T4.1-03). Retention: an old name ends at `expires_at`; the others go with their entity.
   entity_aliases: {
     ...onServer,

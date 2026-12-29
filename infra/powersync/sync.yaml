@@ -49,6 +49,10 @@ streams:
         FROM "projects"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
+        SELECT "id", "tenant_id", "item_id", "fire_at", "rule", "offset_min", "anchor", "channel_pref", "status", "snoozed_until", "in_window", "created_at", "updated_at"
+        FROM "reminders"
+        WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "workspace_id", "name", "color", "created_by", "deleted_at", "created_at", "updated_at"
         FROM "tags"
         WHERE "tenant_id" = auth.parameter('tenant_id')
@@ -66,6 +70,10 @@ streams:
       - >-
         SELECT "id", "tenant_id", "user_id", "group_id", "seq", "command", "entity_type", "entity_id", "before", "after", "inverse", "explanation", "at", "redacted_at", "in_window"
         FROM "action_log"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
+        SELECT "id", "tenant_id", "user_id", "kind", "title", "body", "deep_link", "payload", "priority", "channels", "dedupe_key", "status", "sent_at", "read_at", "related_entity", "in_window", "created_at", "updated_at"
+        FROM "notifications"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
         SELECT "id", "tenant_id", "user_id", "device_id", "name", "v", "build_id", "client_seq", "issued_at", "sent_at", "received_at", "offline_delay_ms", "status", "error_code", "root_command_id", "root_error_code", "id_remap", "action_group_id", "in_window"

@@ -150,6 +150,39 @@ export const postponementSourceSchema = z.enum(['ui', 'agent', 'close_day', 'pla
 /** Who locked a field of an item against the pipeline and the agent (§3.4 rule 6). */
 export const fieldLockActorSchema = z.enum(['user']);
 
+// Reminders and notifications (02-architecture §2.8, E4 F4.3).
+/** The five daily prayers, in their order (F5.6, `core/time/prayer.ts`). */
+export const prayerSchema = z.enum(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+export type Prayer = z.infer<typeof prayerSchema>;
+/** How a reminder's `fire_at` is computed (F4.3 Behavior 4). */
+export const reminderRuleSchema = z.enum(['absolute', 'relative_to_due', 'prayer_anchor']);
+export type ReminderRule = z.infer<typeof reminderRuleSchema>;
+/** `fired` is set by the server only; `snoozed` and `cancelled` by the reminder commands (F4.3 Behavior 7). */
+export const reminderStatusSchema = z.enum(['scheduled', 'fired', 'snoozed', 'cancelled']);
+export type ReminderStatus = z.infer<typeof reminderStatusSchema>;
+/** Every way a notification can reach the owner (F4.3 Behavior 9): Web Push from M2, WhatsApp from M4, desktop from M5. */
+export const notifyChannelSchema = z.enum([
+  'push',
+  'local',
+  'web_push',
+  'desktop',
+  'email',
+  'whatsapp',
+]);
+export type NotifyChannel = z.infer<typeof notifyChannelSchema>;
+/** A device sets only `read` and `dismissed` (02 §2.8); the server the rest. */
+export const notificationStatusSchema = z.enum(['queued', 'sent', 'failed', 'read', 'dismissed']);
+export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
+/** One send to one device or address: `sent` when the provider took it, `delivered` on its receipt (Expo). */
+export const deliveryStatusSchema = z.enum(['sent', 'delivered', 'failed']);
+export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
+/**
+ * What a scheduled run starts (02 §7.2). One value per owner, added with its job: `reminder` (F4.3, rule_id = the
+ * reminder); the briefs, plans, reviews and nudges add theirs (F5.1, F5.2, F6.1, F3.7).
+ */
+export const scheduledRunKindSchema = z.enum(['reminder']);
+export type ScheduledRunKind = z.infer<typeof scheduledRunKindSchema>;
+
 /** Who caused a group of changes (§2.9). Set by the server. */
 export const actionSourceSchema = z.enum(['ui', 'agent', 'pipeline', 'whatsapp', 'system']);
 
