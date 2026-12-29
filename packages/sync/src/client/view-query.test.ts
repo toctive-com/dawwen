@@ -29,6 +29,7 @@ interface Item {
   status?: string;
   tenant_id?: string;
   deleted_at?: string;
+  project_id?: string;
 }
 
 async function add(...items: Item[]) {
@@ -40,11 +41,12 @@ async function add(...items: Item[]) {
       status = 'todo',
       tenant_id = TENANT,
       deleted_at,
+      project_id,
     } of items) {
       await tx.execute(
         `INSERT INTO items (id, tenant_id, workspace_id, type, title, body, status, due_at, due_date, sort_key,
-           created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, 'task', ?, '', ?, ?, ?, ?, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', ?)`,
+           created_at, updated_at, deleted_at, project_id)
+         VALUES (?, ?, ?, 'task', ?, '', ?, ?, ?, ?, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', ?, ?)`,
         [
           `01900000-0000-7000-8000-${String(next++).padStart(12, '0')}`,
           tenant_id,
@@ -55,6 +57,7 @@ async function add(...items: Item[]) {
           due_date ?? null,
           title,
           deleted_at ?? null,
+          project_id ?? null,
         ],
       );
     }
@@ -152,4 +155,58 @@ describe('[F4.5] due buckets in Africa/Cairo', () => {
     const [count] = await device.db.getAll<{ n: number }>('SELECT count(*) AS n FROM items');
     expect(count?.n).toBe(13);
   });
+});
+
+test('[T4.5-01] groups by project follow the projects’ sort keys, not their ids', async () => {
+  // The project with the smaller id comes second by its sort key.
+  const [first, second] = [
+    '01900000-0000-7000-8000-0000000000f2',
+    '01900000-0000-7000-8000-0000000000f1',
+  ];
+  await device.db.writeTransaction(async (tx) => {
+    for (const [id, key] of [
+      [first, 'a0'],
+      [second, 'b0'],
+    ] as const) {
+      await tx.execute(
+        `INSERT INTO projects (id, tenant_id, workspace_id, name, status, sort_key) VALUES (?, ?, ?, ?, 'active', ?)`,
+        [id, TENANT, WS, key, key],
+      );
+    }
+  });
+  await add(
+    { title: 'a', project_id: second },
+    { title: 'b', project_id: first },
+    { title: 'c' },
+    { title: 'd', project_id: first },
+  );
+  expect(await titles({ group_by: 'project' })).toEqual([
+    ['b', first],
+    ['d', first],
+    ['a', second],
+    ['c', null],
+  ]);
+});
+
+test('[D-037] a time before Fajr belongs to the running user-day', async () => {
+  // 03:30 in Cairo on Wednesday 30 December, before Fajr (04:50): the user-day is still Tuesday 29.
+  const fajr = (date: string) => new Date(`${date}T02:50:00.000Z`);
+  const night: ViewContext = {
+    ...CONTEXT,
+    now: new Date('2026-12-30T01:30:00.000Z'),
+    dayStart: fajr,
+  };
+  await add(
+    { title: 'a-at-0430-tonight', due_at: '2026-12-30T02:30:00.000Z' },
+    { title: 'b-after-fajr', due_at: '2026-12-30T03:00:00.000Z' },
+    { title: 'c-before-tuesday-fajr', due_at: '2026-12-29T02:00:00.000Z' },
+  );
+  expect(await titles({ filters: { due: { preset: 'today' } } }, night)).toEqual([
+    ['a-at-0430-tonight', null],
+  ]);
+  expect(await titles({ group_by: 'due_bucket', sort: [{ field: 'due' }] }, night)).toEqual([
+    ['c-before-tuesday-fajr', 'overdue'],
+    ['a-at-0430-tonight', 'today'],
+    ['b-after-fajr', 'tomorrow'],
+  ]);
 });

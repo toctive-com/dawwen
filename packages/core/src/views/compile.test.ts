@@ -3,7 +3,7 @@
 // both give the same rows is the parity test of `@dawwen/sync` (view-parity.integration.test.ts).
 import { describe, expect, test } from 'vitest';
 import { resolveContext, type PrayerTimes } from '../time/context.js';
-import { fromLocal, type LocalDate } from '../time/zone.js';
+import { fromLocal, type LocalDate, parseIsoDate } from '../time/zone.js';
 import {
   compileViewQuery,
   VIEW_COLUMNS,
@@ -141,12 +141,15 @@ describe('[T4.5-01] ViewQuery compiler', () => {
       ],
     });
     expect(sqlite!.sql).toContain(
-      'ORDER BY (coalesce(items.due_at, CAST(items.due_date AS TEXT)) IS NULL), coalesce(items.due_at, CAST(items.due_date AS TEXT)) DESC, items.created_at ASC, items.id ASC',
+      'ORDER BY (coalesce(items.due_at, items.due_date) IS NULL), coalesce(items.due_at, items.due_date) DESC, items.created_at ASC, items.id ASC',
     );
     expect(postgres!.sql).toContain(
       `to_char(items.due_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
     );
     expect(postgres!.sql).toContain(`COLLATE "C") DESC`);
+    // Not `due_date::text`, which follows the session's DateStyle.
+    expect(postgres!.sql).toContain(`to_char(items.due_date, 'YYYY-MM-DD')`);
+    expect(postgres!.sql).not.toContain('(items.due_date)::text');
     expect(postgres!.sql).toContain(
       `date_trunc('milliseconds', items.created_at) ASC, items.id ASC`,
     );
@@ -282,21 +285,100 @@ describe('[T4.5-01] ViewQuery compiler', () => {
         time_prefs,
       });
     // 01:30 Cairo on Wednesday 30 December.
-    expect(viewContextOf(TENANT, ctx('2026-12-29T23:30:00.000Z'))).toEqual({
+    const night = viewContextOf(TENANT, ctx('2026-12-29T23:30:00.000Z'));
+    expect(night).toMatchObject({
       tenantId: TENANT,
       now: new Date('2026-12-29T23:30:00.000Z'),
       zone: 'Africa/Cairo',
       today: '2026-12-29',
       weekStart: 6,
     });
-    expect(
-      viewContextOf(
-        TENANT,
-        ctx('2026-12-29T23:30:00.000Z', { day_rollover: 'midnight', week_start: 0 }),
-      ),
-    ).toMatchObject({ today: '2026-12-30', weekStart: 0 });
+    // The user-day starts at Fajr, the boundary of `userDay`.
+    expect(night.dayStart?.('2026-12-30')).toEqual(new Date('2026-12-30T02:50:00.000Z'));
+    const midnight = viewContextOf(
+      TENANT,
+      ctx('2026-12-29T23:30:00.000Z', { day_rollover: 'midnight', week_start: 0 }),
+    );
+    expect(midnight).toMatchObject({ today: '2026-12-30', weekStart: 0 });
+    expect(midnight.dayStart).toBeUndefined();
+  });
+
+  test('[D-037] a moment before Fajr belongs to the running user-day: 04:30 at 03:30 is today', () => {
+    // 03:30 Cairo on Wednesday 30 December, before Fajr (04:50): the user-day is still Tuesday 29.
+    const night: ViewContext = {
+      ...CONTEXT,
+      now: new Date('2026-12-30T01:30:00.000Z'),
+      today: '2026-12-29',
+      dayStart: (date) =>
+        fromLocal({ ...parse(date), hour: 4, minute: 50 }, 'Africa/Cairo').instant,
+    };
+    const [today] = both({ filters: { due: { preset: 'today' } } }, night);
+    // Tuesday runs from its Fajr to Wednesday's Fajr: 04:30 on Wednesday (02:30 UTC) is inside.
+    expect(today!.params.slice(3, 5)).toEqual([
+      '2026-12-29T02:50:00.000Z',
+      '2026-12-30T02:50:00.000Z',
+    ]);
+    expect('2026-12-30T02:30:00.000Z' < '2026-12-30T02:50:00.000Z').toBe(true);
+    const [bucket] = both({ group_by: 'due_bucket' }, night);
+    expect(bucket!.params).toContain('2026-12-30T02:50:00.000Z');
+    expect(bucket!.params).not.toContain('2026-12-29T22:00:00.000Z');
+  });
+
+  test('[D-037] on a Cairo DST night the day boundaries follow the clock change', () => {
+    // Summer time starts at 00:00 on Friday 24 April 2026: the clock jumps to 01:00 (UTC+3).
+    const spring: ViewContext = {
+      ...CONTEXT,
+      today: '2026-04-24',
+      now: new Date('2026-04-24T09:00:00.000Z'),
+    };
+    const [midnight] = both({ filters: { due: { preset: 'today' } } }, spring);
+    // Friday starts at 01:00 (+03) = 22:00 UTC on Thursday; Saturday at 00:00 (+03) = 21:00 UTC.
+    expect(midnight!.params.slice(3, 5)).toEqual([
+      '2026-04-23T22:00:00.000Z',
+      '2026-04-24T21:00:00.000Z',
+    ]);
+    const fajr: ViewContext = {
+      ...spring,
+      dayStart: (date) =>
+        fromLocal({ ...parse(date), hour: 4, minute: 50 }, 'Africa/Cairo').instant,
+    };
+    const [atFajr] = both({ filters: { due: { preset: 'today' } } }, fajr);
+    expect(atFajr!.params.slice(3, 5)).toEqual([
+      '2026-04-24T01:50:00.000Z',
+      '2026-04-25T01:50:00.000Z',
+    ]);
+    // Winter time returns at 24:00 on Thursday 29 October: Friday 30 starts at 00:00 (+02).
+    const autumn: ViewContext = {
+      ...CONTEXT,
+      today: '2026-10-29',
+      now: new Date('2026-10-29T09:00:00.000Z'),
+    };
+    const [fallBack] = both({ filters: { due: { preset: 'today' } } }, autumn);
+    expect(fallBack!.params.slice(3, 5)).toEqual([
+      '2026-10-28T21:00:00.000Z',
+      '2026-10-29T22:00:00.000Z',
+    ]);
+  });
+
+  test('a day boundary that is no moment is refused', () => {
+    const broken: ViewContext = { ...CONTEXT, dayStart: () => new Date('nope') };
+    expect(() =>
+      compileViewQuery({ filters: { due: { preset: 'today' } } }, broken, 'sqlite'),
+    ).toThrow(/No start/);
+  });
+
+  test('groups by project follow the projects’ own order, not their ids', () => {
+    const [sqlite, postgres] = both({ group_by: 'project' });
+    expect(sqlite!.sql).toContain(
+      'ORDER BY (items.project_id IS NULL), (pj.sort_key IS NULL), pj.sort_key ASC, items.project_id, ',
+    );
+    expect(postgres!.sql).toContain(
+      'ORDER BY (items.project_id IS NULL), ((pj.sort_key COLLATE "C") IS NULL)',
+    );
   });
 });
+
+const parse = (date: string): LocalDate => parseIsoDate(date)!;
 
 describe('[T4.5-01] SQL fragments', () => {
   test('placeholders follow the dialect, and casts only on postgres', () => {

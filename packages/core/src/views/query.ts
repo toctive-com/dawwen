@@ -24,6 +24,24 @@ export const VIEW_LIMIT_DEFAULT = 500;
 /** The largest `postponed_min` that makes sense: more postponements than days in the sync window (400). */
 export const VIEW_POSTPONED_MAX = 1000;
 
+/**
+ * No lone surrogate, which SQLite and Postgres would read differently. `String.prototype.isWellFormed` is ES2024, which
+ * Hermes may lack, so the check is by hand.
+ */
+export function wellFormed(text: string): boolean {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      index++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const ids = z.array(z.uuid()).min(1).max(VIEW_IDS_MAX);
 const anyOf = <Value extends string | number>(schema: z.ZodType<Value>, max: number) =>
   z.array(schema).min(1).max(max);
@@ -84,7 +102,7 @@ export const viewFiltersSchema = z.strictObject({
     .min(1)
     .max(VIEW_TEXT_MAX)
     // eslint-disable-next-line no-control-regex -- refusing them is the point
-    .refine((text) => !/[\u0000-\u001f\u007f]/u.test(text) && text.isWellFormed(), 'Not plain text')
+    .refine((text) => !/[\u0000-\u001f\u007f]/u.test(text) && wellFormed(text), 'Not plain text')
     .optional(),
 });
 export type ViewFilters = z.infer<typeof viewFiltersSchema>;

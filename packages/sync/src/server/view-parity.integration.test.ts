@@ -392,6 +392,15 @@ const CONTEXTS: ViewContext[] = [
     today: '2026-12-29',
     weekStart: 1,
   },
+  // The user-day from Fajr to Fajr (D-037), as `viewContextOf` gives it under `day_rollover='fajr'`.
+  {
+    tenantId: A,
+    now: new Date('2026-12-30T01:30:00.000Z'),
+    zone: 'Africa/Cairo',
+    today: '2026-12-29',
+    weekStart: 6,
+    dayStart: (date) => new Date(`${date}T02:50:00.000Z`),
+  },
 ];
 
 const range = () => {
@@ -526,6 +535,18 @@ describe('[T4.5-01] ViewQuery parity: SQLite (PowerSync) and Postgres', () => {
     expect((await device.db.getAll<{ n: number }>('SELECT count(*) AS n FROM items'))[0]?.n).toBe(
       before,
     );
+  }, 60_000);
+
+  test('Postgres dates do not follow the session DateStyle', async () => {
+    const context = CONTEXTS[0]!;
+    const query: ViewQueryInput = { sort: [{ field: 'due', dir: 'asc' }], limit: VIEW_LIMIT_MAX };
+    const usual = await onServer(query, context);
+    const german = await db.withTenant({ tenantId: A }, async (tx) => {
+      await tx.execute(sql`SET LOCAL DateStyle = 'German, DMY'`);
+      return serverView(tx, query, context);
+    });
+    expect(german).toEqual(usual);
+    expect(await deviceView(device.db, query, context)).toEqual(usual);
   }, 60_000);
 
   test('a view of another tenant finds nothing: the query and row-level security both hold', async () => {

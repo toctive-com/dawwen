@@ -88,16 +88,24 @@ export interface ViewContext {
   today: string;
   /** 0 is Sunday; `time_prefs.week_start`, Saturday (6) by default. */
   weekStart: number;
+  /**
+   * The first moment of the user-day `date` (`YYYY-MM-DD`): its Fajr under `day_rollover='fajr'` (D-037), the same
+   * boundary as `userDay`. Missing: midnight in `zone`. The due filters and buckets cut exact times here, so a task due
+   * at 04:30 before Fajr belongs to the day that is still running.
+   */
+  dayStart?: (date: string) => Date;
 }
 
-/** The context of a view from the time context of the user (F2.4). */
+/** The context of a view from the time context of the user (F2.4), with the user-day boundary of `userDay`. */
 export function viewContextOf(tenantId: string, ctx: ResolveContext): ViewContext {
+  const fajr = ctx.time_prefs.day_rollover === 'fajr';
   return {
     tenantId,
     now: ctx.now,
     zone: ctx.zone,
     today: isoDate(userDay(ctx).date),
     weekStart: ctx.time_prefs.week_start,
+    ...(fajr && { dayStart: (date: string) => ctx.prayer_times(parseIsoDate(date)!).fajr }),
   };
 }
 
@@ -165,8 +173,14 @@ class Compiler {
     return raw(this.pg() ? 'TRUE' : '1');
   }
 
+  /** Text of a uuid, an integer or an enum: none depends on a session setting of Postgres. */
   text(expression: SqlFragment): SqlFragment {
     return this.pg() ? sql`(${expression})::text` : sql`CAST(${expression} AS TEXT)`;
+  }
+
+  /** `YYYY-MM-DD` of a date column, whatever the session's `DateStyle`. */
+  dateText(column: SqlFragment): SqlFragment {
+    return this.pg() ? sql`to_char(${column}, 'YYYY-MM-DD')` : column;
   }
 
   /** Byte order for text. */
@@ -190,9 +204,14 @@ class Compiler {
     return this.p(isoDate(date), 'date');
   }
 
-  /** The first moment of `date` in the user's zone. */
+  /** The first moment of the user-day `date`: the context's boundary, else midnight in the user's zone. */
   startOf(date: LocalDate): SqlFragment {
-    const instant = fromLocal({ ...date, hour: 0, minute: 0 }, this.context.zone).instant;
+    const instant = this.context.dayStart
+      ? this.context.dayStart(isoDate(date))
+      : fromLocal({ ...date, hour: 0, minute: 0 }, this.context.zone).instant;
+    if (!(instant instanceof Date) || Number.isNaN(instant.getTime())) {
+      throw new RangeError(`No start for the day ${isoDate(date)}`);
+    }
     return this.p(instant.toISOString(), 'timestamptz');
   }
 
@@ -285,6 +304,8 @@ class Compiler {
 
   /** The item's postponements, as many as the device has: the rows inside the sync window (02 §2.13). */
   get postponedCount(): SqlFragment {
+    // TODO(T5.3-01): add `pp.deleted_at IS NULL` here once #195 puts tombstones on `item_postponements`, so an undone
+    // postponement stops counting (F4.5 Behavior 2 "Undo"), and add `deleted_at` to `VIEW_COLUMNS.item_postponements`.
     const pp = (column: (typeof VIEW_COLUMNS)['item_postponements'][number]) =>
       this.col('pp', 'item_postponements', column);
     this.addJoin(
@@ -445,7 +466,8 @@ class Compiler {
         return {
           key: this.text(this.item('project_id')),
           order: [
-            ...this.nullsLast(this.item('project_id')),
+            // Items without a project last; the projects by their own order, not by id.
+            sql`(${this.item('project_id')} IS NULL)`,
             ...this.nullsLast(this.sortKeyOf('projects', this.item('project_id'))),
             this.item('project_id'),
           ],
@@ -494,9 +516,12 @@ class Compiler {
       case 'priority':
         return this.nullsLast(this.item('priority'), dir);
       case 'due':
+        // Known limit: an exact time sorts by its UTC text and a date-only item by its date, so in a zone behind UTC an
+        // evening task can sort after a date-only item of the next day. SQLite has no zone data to find the local day
+        // of a moment; within a day, and between days apart, the order is right on both databases alike.
         return this.nullsLast(
           this.bytes(
-            sql`coalesce(${this.instantText(this.item('due_at'))}, ${this.text(this.item('due_date'))})`,
+            sql`coalesce(${this.instantText(this.item('due_at'))}, ${this.dateText(this.item('due_date'))})`,
           ),
           dir,
         );

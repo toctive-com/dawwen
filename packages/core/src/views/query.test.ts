@@ -122,6 +122,10 @@ describe('[T4.5-01] ViewQuery schema', () => {
     refused({ filters: { q: 'a\nb' } });
     refused({ filters: { q: 'a\u007fb' } });
     refused({ filters: { q: 'a\ud800b' } });
+    refused({ filters: { q: 'a\udc00b' } });
+    refused({ filters: { q: 'a\ud800' } });
+    // A pair is one character, emoji included.
+    expect(viewQuerySchema.parse({ filters: { q: 'تم 👍' } }).filters.q).toBe('تم 👍');
     expect(viewQuerySchema.parse({ filters: { q: "O'Neil 50% a_b" } }).filters.q).toBe(
       "O'Neil 50% a_b",
     );
