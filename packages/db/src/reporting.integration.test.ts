@@ -69,6 +69,12 @@ beforeAll(async () => {
     error_code: 'E_TIMEOUT',
   });
   await call(B, '2026-12-01T10:00:00Z', { cost_usd: 0.1 });
+  // A second request to a slow model (03-ai §2.1 rule 3): it starts at the next model, but it is no fallback.
+  await call(A, '2026-12-01T14:00:00Z', {
+    served_model: 'model-b',
+    fallback_depth: 1,
+    hedged: true,
+  });
   const boss = new PgBoss({ connectionString: ownerUrl, supervise: false, schedule: false });
   await boss.start();
   await boss.createQueue('reporting.test');
@@ -135,9 +141,9 @@ describe('dawwen_reporting', () => {
 
 test('ai_usage_daily adds up the calls of every tenant by Cairo day, task and model', async () => {
   const { rows } = await reporting.query(
-    `SELECT tenant_id, synthetic, day::text, task_key, model, calls, failed, fallbacks,
+    `SELECT tenant_id, synthetic, day::text, task_key, model, calls, failed, fallbacks, hedged,
             input_tokens::int, cost_usd::float, cost_unknown, latency_p50_ms, latency_p95_ms
-       FROM ${REPORTING_SCHEMA}.ai_usage_daily ORDER BY synthetic, day`,
+       FROM ${REPORTING_SCHEMA}.ai_usage_daily ORDER BY synthetic, day, model`,
   );
   expect(rows).toEqual([
     {
@@ -149,12 +155,14 @@ test('ai_usage_daily adds up the calls of every tenant by Cairo day, task and mo
       calls: 3,
       failed: 1,
       fallbacks: 1,
+      hedged: 0,
       input_tokens: 300,
       cost_usd: 0.75,
       cost_unknown: 1,
       latency_p50_ms: 1000,
       latency_p95_ms: 2800,
     },
+    expect.objectContaining({ model: 'model-b', calls: 1, fallbacks: 0, hedged: 1 }),
     expect.objectContaining({ tenant_id: A, day: '2026-12-02', calls: 1, cost_usd: 0.25 }),
     expect.objectContaining({ tenant_id: B, synthetic: true, calls: 1, cost_usd: 0.1 }),
   ]);
@@ -174,7 +182,7 @@ test('migrating again keeps the views, and the database passes db:lint', async (
   const { rows } = await reporting.query(
     `SELECT count(*)::int AS n FROM ${REPORTING_SCHEMA}.ai_usage_daily`,
   );
-  expect(rows).toEqual([{ n: 3 }]);
+  expect(rows).toEqual([{ n: 4 }]);
   expect(await lintDatabase(ownerUrl)).toEqual([]);
 });
 

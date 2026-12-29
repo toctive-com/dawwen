@@ -61,7 +61,14 @@ export {
   createAiClient,
 } from './client/client.js';
 export { AiError, type AiErrorCode } from './client/errors.js';
+export {
+  createHedging,
+  type HedgeHistory,
+  type Hedging,
+  type HedgingOptions,
+} from './client/hedging.js';
 export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
+export { createUsageLog, type HistoryOptions, readHedgeHistory } from './usage/store.js';
 export {
   loadPrompt,
   parsePrompt,
@@ -75,5 +82,4 @@ export {
   routeResultSchema,
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
-export { createUsageLog } from './usage/store.js';
 export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';

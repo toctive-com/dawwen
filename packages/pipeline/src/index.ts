@@ -14,3 +14,4 @@ export {
   type RouteRequest,
   type RouteWorkspace,
 } from './context/route-workspace.js';
+export * from './stt/index.js';

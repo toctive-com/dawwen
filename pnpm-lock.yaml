@@ -351,6 +351,9 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: 5.1.2
       version: 5.1.2
+    adhan:
+      specifier: 4.4.6
+      version: 4.4.6
     dependency-cruiser:
       specifier: 18.9.1
       version: 18.9.1
@@ -1021,6 +1024,9 @@ importers:
 
   packages/core:
     dependencies:
+      adhan:
+        specifier: 'catalog:'
+        version: 4.4.6
       libphonenumber-js:
         specifier: 'catalog:'
         version: 1.13.18
@@ -1146,10 +1152,19 @@ importers:
       '@dawwen/ai':
         specifier: workspace:*
         version: link:../ai
+      '@dawwen/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../config
+      '@dawwen/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   packages/storage:
     devDependencies:
@@ -4995,6 +5010,9 @@ packages:
     resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
+
+  adhan@4.4.6:
+    resolution: {integrity: sha512-cpLLcr6qxx+mLc6jgSXJwAAHxDFrhXhVLuzRbZPrpQKIEpJw+0LcfG6u9WEjq66kcTX/2sCkI3VztgRoUXBnFg==}
 
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
@@ -13322,6 +13340,8 @@ snapshots:
   acorn@8.19.0: {}
 
   acorn@8.19.2: {}
+
+  adhan@4.4.6: {}
 
   agent-base@7.1.4: {}
 

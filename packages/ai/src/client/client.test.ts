@@ -109,6 +109,7 @@ function setUp(...replies: Reply[]) {
     log,
     onError,
     costDelaysMs: [0, 0],
+    random: () => 0,
     fetch: async (url, init = {}) => {
       urls.push(url as string);
       if (typeof init.body === 'string') {
@@ -234,7 +235,7 @@ describe('the request', () => {
         ),
       );
     const asked = async (fields: number, task?: ResolvedTask) => {
-      const { chat, bodies } = setUp(fails(502), fails(502), fails(502));
+      const { chat, bodies } = setUp(fails(400), fails(400), fails(400));
       const call = chat({ output: { name: 'x', schema: schema(fields) }, ...(task && { task }) });
       await expect(call).rejects.toThrow();
       return bodies.flatMap((body) => body['models']);
@@ -246,7 +247,7 @@ describe('the request', () => {
     // Anthropic counts the strict tools too.
     const parameters = strictSchema(schema(17));
     const modelsWith = async (strict: boolean) => {
-      const { chat, bodies } = setUp(fails(502), fails(502), fails(502));
+      const { chat, bodies } = setUp(fails(400), fails(400), fails(400));
       const tool = { name: 'x', description: 'x', parameters, strict };
       await expect(chat({ tools: [{ type: 'function', function: tool }] })).rejects.toThrow();
       return bodies.flatMap((body) => body['models']);
@@ -295,6 +296,7 @@ describe('the answer', () => {
       end: 'stop',
       model: FLASH,
       usage: cost,
+      slow: false,
     });
     expect(rows).toEqual([
       {
@@ -312,6 +314,7 @@ describe('the answer', () => {
         latencyMs: expect.any(Number) as number,
         ttftMs: null,
         deadlineMs: 30_000,
+        hedged: false,
         zdr: false,
         thirdParty: false,
         status: 'done',
@@ -425,20 +428,26 @@ describe('a bad answer', () => {
       says('', { message: { tool_calls: [{ id: 'a', function: { name: 'f', arguments: '{' } }] } }),
     ],
     ['an error inside', json({ choices: [{ error: { code: 429 }, finish_reason: 'error' }] })],
-    ['an error instead', json({ error: { code: 502, message: SECRET } })],
-    ['not JSON', () => new Response(`<html>${SECRET}`)],
-    ['no answer', json({ choices: [] })],
   ])('%s: the next model is asked at once', async (_, reply) => {
     const { chat, bodies } = setUp(reply, says(good, {}, TERRA));
     expect((await chat({ output })).model).toBe(TERRA);
     expect(bodies).toHaveLength(2);
+  });
+
+  test.each([
+    ['an error instead', json({ error: { code: 502, message: SECRET } })],
+    ['not JSON', () => new Response(`<html>${SECRET}`)],
+    ['no answer', json({ choices: [] })],
+  ])('%s: the same model once more, and then the next', async (_, reply) => {
+    const { chat, bodies } = setUp(reply, reply, says(good, {}, TERRA));
+    expect((await chat({ output })).model).toBe(TERRA);
+    expect(bodies.map((body) => body['models'])).toEqual([[FLASH], [FLASH], [TERRA, HAIKU]]);
   });
 });
 
 describe('an error', () => {
   test.each([
     [fails(429, {}, { 'retry-after': '7' }), 'E_AI_RATE_LIMITED'],
-    [fails(500), 'E_AI_UNAVAILABLE'],
     [fails(400), 'E_AI_BAD_REQUEST'],
     [fails(400, { metadata: { error_type: 'context_length_exceeded' } }), 'E_AI_TOO_LONG'],
     [fails(403, { metadata: { error_type: 'refusal' } }), 'E_AI_REFUSED'],
@@ -449,7 +458,6 @@ describe('an error', () => {
       fails(402, { metadata: { limit_source: 'openrouter_in_flight_budget' } }),
       'E_AI_RATE_LIMITED',
     ],
-    [() => Promise.reject(new TypeError('fetch failed')), 'E_AI_NETWORK'],
   ] as [Reply, string][])('%# of one model: the next one is asked', async (reply, errorCode) => {
     const { chat, rows } = setUp(reply, says('x', {}, TERRA));
     expect((await chat()).model).toBe(TERRA);
@@ -458,6 +466,23 @@ describe('an error', () => {
       { status: 'done', fallbackDepth: 1 },
     ]);
   });
+
+  test.each([
+    [fails(500), 'E_AI_UNAVAILABLE'],
+    [fails(504), 'E_AI_TIMEOUT'],
+    [() => Promise.reject(new TypeError('fetch failed')), 'E_AI_NETWORK'],
+  ] as [Reply, string][])(
+    '%# of one model: once more at once, and then the next one',
+    async (reply, errorCode) => {
+      const { chat, rows } = setUp(reply, reply, says('x', {}, TERRA));
+      expect((await chat()).model).toBe(TERRA);
+      expect(rows).toMatchObject([
+        { status: 'failed', errorCode, fallbackDepth: 0 },
+        { status: 'failed', errorCode, fallbackDepth: 0 },
+        { status: 'done', fallbackDepth: 1 },
+      ]);
+    },
+  );
 
   test.each([
     [fails(401), 'E_AI_AUTH'],
@@ -513,29 +538,31 @@ describe('an error', () => {
   });
 
   test('a model that does not answer in time is left', async () => {
-    const { chat, rows } = setUp(hangs, says('x', {}, TERRA));
+    const { chat, rows } = setUp(hangs, hangs, says('x', {}, TERRA));
     const task = { ...EXTRACT, timeoutMs: 20 };
     expect((await chat({ task })).model).toBe(TERRA);
-    expect(rows[0]).toMatchObject({ status: 'failed', errorCode: 'E_AI_TIMEOUT' });
+    expect(rows.slice(0, 2)).toMatchObject([
+      { status: 'failed', errorCode: 'E_AI_TIMEOUT' },
+      { status: 'failed', errorCode: 'E_AI_TIMEOUT' },
+    ]);
   });
 
+  const three = [HAIKU, LUNA, GEMINI];
   test.each([
-    ['too slow', hangs, [LUNA, GEMINI]],
+    ['too slow', [hangs, hangs], [three, three, [LUNA, GEMINI]]],
     [
       'cut off',
-      streams([{ ...delta('x'), choices: [{ finish_reason: 'length', delta: {} }] }]),
-      [LUNA, GEMINI],
+      [streams([{ ...delta('x'), choices: [{ finish_reason: 'length', delta: {} }] }])],
+      [three, [LUNA, GEMINI]],
     ],
-    ['rejected with the models after it', fails(500), undefined],
-  ])('a first model that is %s in a request for three', async (_, reply, next) => {
-    const { chat, bodies } = setUp(reply, streams([delta('x'), end()]));
+    ['rejected with the models after it', [fails(500), fails(500)], [three, three]],
+  ])('a first model that is %s in a request for three', async (name, replies, asked) => {
+    const { chat, bodies } = setUp(...replies, streams([delta('x'), end()]));
     const task = { ...taskOf('agent.chat'), timeoutMs: 20 };
     const answer = chat({ task, onText: () => undefined });
-    await (next ? answer : expect(answer).rejects.toMatchObject({ code: 'E_AI_UNAVAILABLE' }));
-    expect(bodies.map((body) => body['models'])).toEqual([
-      [HAIKU, LUNA, GEMINI],
-      ...(next ? [next] : []),
-    ]);
+    const rejected = name.startsWith('rejected');
+    await (rejected ? expect(answer).rejects.toMatchObject({ code: 'E_AI_UNAVAILABLE' }) : answer);
+    expect(bodies.map((body) => body['models'])).toEqual(asked);
   });
 
   test('a stop by the caller ends it', async () => {
@@ -640,7 +667,7 @@ describe('a stream', () => {
   const broken = { error: { code: 502, message: SECRET }, choices: [{ finish_reason: 'error' }] };
 
   test('that breaks before the first text goes to the next models', async () => {
-    const { chat } = setUp(streams([broken]), streams([delta('x'), end()]));
+    const { chat } = setUp(streams([broken]), streams([broken]), streams([delta('x'), end()]));
     const task = taskOf('agent.chat', {
       params: { reasoning: 'low' },
       primary: FLASH,

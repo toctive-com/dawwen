@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Long-audio STT support (03-ai §3.3): VAD, chunk planning, stitching and per-chunk resume.
+export {
+  CONTEXT_CHARS,
+  MEETING_CHUNKING,
+  PARALLEL_ABOVE_MS,
+  PARALLEL_CONCURRENCY,
+  VOICE_NOTE_CHUNKING,
+  chunkMode,
+  contextTail,
+  planChunks,
+  policyForAdapter,
+  type Chunk,
+  type ChunkMode,
+  type ChunkingPolicy,
+  type CutKind,
+} from './chunker.js';
+export {
+  CHUNK_FAILED,
+  CHUNK_STATUSES,
+  InMemoryChunkStateStore,
+  chunkManifestSchema,
+  resumeManifest,
+  transcribeInChunks,
+  type ChunkManifest,
+  type ChunkState,
+  type ChunkStateStore,
+  type ChunkStatus,
+  type ChunkTranscribeResult,
+  type ChunkedOutcome,
+  type ChunkedTranscription,
+  type TranscribeChunk,
+  type TranscribeInChunksInput,
+} from './resume.js';
+export {
+  stitchTranscripts,
+  type ChunkTranscript,
+  type JoinMethod,
+  type JoinReport,
+  type StitchOptions,
+  type StitchPart,
+  type StitchResult,
+  type TranscriptSegment,
+} from './stitcher.js';
+export {
+  EMPTY_AUDIO_SPEECH_MS,
+  createEnergyVad,
+  isEmptyAudio,
+  silences,
+  type EnergyVadOptions,
+  type Pcm,
+  type Span,
+  type VadResult,
+  type VoiceActivityDetector,
+} from './vad.js';
