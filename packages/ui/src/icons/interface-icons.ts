@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One file per icon: the index of Lucide would bring all of them into the app.
+import Archive from 'lucide-react-native/icons/archive';
+import ArchiveRestore from 'lucide-react-native/icons/archive-restore';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import Check from 'lucide-react-native/icons/check';
@@ -25,6 +27,7 @@ import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
 import Moon from 'lucide-react-native/icons/moon';
+import Pencil from 'lucide-react-native/icons/pencil';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
@@ -38,6 +41,8 @@ import X from 'lucide-react-native/icons/x';
 
 /** The icons of buttons and messages. Add one here when a screen needs it. */
 export const INTERFACE_ICONS = {
+  archive: Archive,
+  'archive-restore': ArchiveRestore,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
   check: Check,
@@ -63,6 +68,7 @@ export const INTERFACE_ICONS = {
   mic: Mic,
   minus: Minus,
   moon: Moon,
+  pencil: Pencil,
   plus: Plus,
   search: Search,
   settings: Settings,

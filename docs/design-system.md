@@ -122,6 +122,7 @@ development build shows them on a phone.
 | `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
 | `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
 | `WorkspacePill` | Which business something belongs to. It always has the icon and the name |
+| `WorkspaceColorPicker`, `WorkspaceIconPicker` | The colour and the icon of a business, as named radio choices: the colour is never the only signal |
 | `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
 | `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
 | `DateTimePicker` | A month of days: the Gregorian day, and the Hijri day under it. Pass `format` from `createFormat()` of the reader (language, digits, 12 or 24 hours) and `today`. The week starts on `time_prefs.week_start`, Saturday by default in every language (D-036). `weekendDays` from `effectiveWorkWeek()` are only shaded and said, and can be chosen like any day; none by default (D-097). `min` and `max` limit the days. With `time` and `onChangeTime` it also asks for a `WallTime` such as `15:30`, with ص and م on a 12 hour clock. Turning the wall time into a moment is the job of `core/time` |

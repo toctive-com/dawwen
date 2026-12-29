@@ -43,6 +43,7 @@ export * from './people/commands.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
+export * from './sort-key.js';
 export * from './shell/index.js';
 export {
   AUTHORED_TABLES,
