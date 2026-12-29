@@ -121,7 +121,7 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `items` | jsonl without `title_norm`, `search_norm` | commands | Keeps `provenance` and `tainted_fields` (02 §2.4): the importer sets them server-side as the archive says, never trusting a row more than it was. `postponed_count` and `last_postponed_at` are recomputed from `item_postponements`. Links to rows that are not in the archive yet (`goal_id`, `meeting_id`, `source_capture_id`, `extraction_item_id`) become `null`. |
 | `item_tags` | jsonl | commands | The id is recomputed from the new item and tag ids. |
 | `item_people` | jsonl | commands | The id is recomputed from the new item and person ids and the role. |
-| `item_postponements` | jsonl | commands | Insert-only; every row, also those outside the 400-day device window. |
+| `item_postponements` | jsonl | commands | Insert-only; every row, also those outside the 400-day device window, with the `deleted_at` of an undone postpone. |
 | `item_field_locks` | jsonl | commands | The id is recomputed from the new item id and the field, so a locked field stays locked. |
 | `reminders` | jsonl | commands | Written again by the reminder commands with the new item id; `finished_at` is generated from the status and recomputed. A reminder whose `fire_at` has passed stays as it was, it does not fire again. |
 | `notifications` | jsonl | none | What the owner was told and when they read it. The import does not send them again. |
