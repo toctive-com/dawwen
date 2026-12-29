@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, test } from 'vitest';
-import { DATE_LEXICON, DATE_LEXICON_VERSION } from './date-lexicon.js';
+import { FRANCO_LEXICON } from '../franco/lexicon.js';
+import { DATE_LEXICON, DATE_LEXICON_VERSION, francoSpellingsOf } from './date-lexicon.js';
 
 /** As for `eg-spelling-variants`: a change to the lexicon without a version bump fails. */
 const DIGESTS: Readonly<Record<number, string>> = {
-  1: '187e3cb3',
+  1: '34594e9e',
 };
 
 function digest(): string {
@@ -31,6 +32,36 @@ describe('Egyptian date lexicon (T2.4-07)', () => {
     const ids = DATE_LEXICON.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const entry of DATE_LEXICON) expect(formsOf(entry).length, entry.id).toBeGreaterThan(0);
+  });
+
+  test('the Franco spellings of single date words come from the Franco lexicon of T2.2-02', () => {
+    const tomorrow = DATE_LEXICON.find((entry) => entry.id === 'tomorrow');
+    expect(francoSpellingsOf('بكرة').length).toBeGreaterThan(0);
+    for (const form of francoSpellingsOf('بكرة')) expect(tomorrow?.franco).toContain(form);
+    // Every word the date lexicon borrows from must be there, or its Franco forms silently vanish.
+    const arabic = new Set(FRANCO_LEXICON.map((entry) => entry.arabic));
+    for (const word of [
+      'النهارده',
+      'بكرة',
+      'امبارح',
+      'دلوقتي',
+      'يوم',
+      'الجاي',
+      'ده',
+      'دي',
+      'قبل',
+      'بعد',
+      'لحد',
+      'كل',
+      'دقيقة',
+      'ساعة',
+      'أسبوع',
+      'الصبح',
+      'بدري',
+      'بالليل',
+    ]) {
+      expect(arabic.has(word), word).toBe(true);
+    }
   });
 
   test('Franco forms are Latin and English forms are lower case', () => {

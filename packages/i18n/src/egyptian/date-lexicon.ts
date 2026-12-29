@@ -13,6 +13,7 @@ import type {
   WhenQualifier,
   WhenWeekday,
 } from '@dawwen/core';
+import { FRANCO_LEXICON } from '../franco/lexicon.js';
 
 /** Bump it when an entry, a form or a fact changes, like `EG_SPELLING_VARIANTS_VERSION`. */
 export const DATE_LEXICON_VERSION = 1;
@@ -20,8 +21,18 @@ export const DATE_LEXICON_VERSION = 1;
 interface Forms {
   ar?: readonly string[];
   en?: readonly string[];
+  /**
+   * Arabic words whose Franco spellings the Franco lexicon of F2.2 (T2.2-02) lists: they are taken from there, so one
+   * list holds them. The test checks that each word is in it.
+   */
+  francoOf?: readonly string[];
+  /** Franco forms that list does not have: phrases, «el …» forms. */
   franco?: readonly string[];
 }
+
+/** The Franco spellings of an Arabic word in `FRANCO_LEXICON`, none when it has no entry. */
+export const francoSpellingsOf = (arabic: string): readonly string[] =>
+  FRANCO_LEXICON.find((candidate) => candidate.arabic === arabic)?.forms ?? [];
 
 interface Options {
   weak?: boolean;
@@ -38,7 +49,9 @@ const entry = (
   id,
   ar: [...new Set(forms.ar)],
   en: [...new Set(forms.en)],
-  franco: [...new Set(forms.franco)],
+  franco: [
+    ...new Set([...(forms.francoOf ?? []).flatMap(francoSpellingsOf), ...(forms.franco ?? [])]),
+  ],
   facts,
   weak: options.weak ?? false,
   clitics: options.clitics ?? false,
@@ -71,7 +84,8 @@ const DAYS: readonly DateLexiconEntry[] = [
     {
       ar: ['النهارده', 'إنهارده'],
       en: ['today'],
-      franco: ['naharda', 'ennaharda', 'elnaharda', 'el naharda', 'enharda', 'nharda', 'innaharda'],
+      francoOf: ['النهارده'],
+      franco: ['el naharda'],
     },
     [anchor('today')],
     { clitics: true },
@@ -81,7 +95,7 @@ const DAYS: readonly DateLexiconEntry[] = [
     {
       ar: ['بكرة'],
       en: ['tomorrow', 'tmrw', 'tmw'],
-      franco: ['bokra', 'bukra', 'bokrah', 'bkra', 'bokraa'],
+      francoOf: ['بكرة'],
     },
     [anchor('tomorrow')],
     { clitics: true },
@@ -101,7 +115,7 @@ const DAYS: readonly DateLexiconEntry[] = [
     {
       ar: ['امبارح'],
       en: ['yesterday'],
-      franco: ['embare7', 'imbare7', 'mbare7', 'embareh', 'embar7'],
+      francoOf: ['امبارح'],
     },
     [anchor('yesterday')],
   ),
@@ -115,7 +129,8 @@ const DAYS: readonly DateLexiconEntry[] = [
     {
       ar: ['دلوقتي', 'حالا', 'حالًا', 'دلوقتي حالا'],
       en: ['now', 'right now'],
-      franco: ['delwa2ty', 'delwa2ti', 'dlwa2ty', 'dlw2ty', '7alan'],
+      francoOf: ['دلوقتي'],
+      franco: ['7alan'],
     },
     [anchor('now')],
     { weak: true },
@@ -127,7 +142,7 @@ const DAYS: readonly DateLexiconEntry[] = [
   // «يوم الخميس», «يوم 15»: no fact of its own.
   entry(
     'day_word',
-    { ar: ['يوم', 'اليوم'], en: ['day'], franco: ['yom', 'youm', 'yoom', 'el yom'] },
+    { ar: ['يوم', 'اليوم'], en: ['day'], francoOf: ['يوم'], franco: ['el yom'] },
     [],
     {
       weak: true,
@@ -262,24 +277,15 @@ const QUALIFIERS: readonly DateLexiconEntry[] = [
     {
       ar: ['الجاي', 'الجاية', 'اللي جاي', 'اللي جاية', 'الي جاي', 'الي جاية', 'القادم', 'القادمة'],
       en: ['next', 'coming', 'upcoming'],
-      franco: [
-        'el gay',
-        'elgay',
-        'el gaya',
-        'elgaya',
-        'eggay',
-        'elly gay',
-        'elli gay',
-        'elly gaya',
-        'elli gaya',
-      ],
+      francoOf: ['الجاي'],
+      franco: ['el gay', 'el gaya', 'elgaya', 'elly gay', 'elli gay', 'elly gaya', 'elli gaya'],
     },
     [qualifier('next')],
     { weak: true },
   ),
   entry(
     'this',
-    { ar: ['ده', 'دي', 'دة', 'الحالي'], en: ['this'], franco: ['da', 'dah', 'de', 'deh', 'di'] },
+    { ar: ['ده', 'دي', 'دة', 'الحالي'], en: ['this'], francoOf: ['ده', 'دي'] },
     [qualifier('this')],
     {
       weak: true,
@@ -305,29 +311,24 @@ const QUALIFIERS: readonly DateLexiconEntry[] = [
     [qualifier('after_next')],
     { weak: true },
   ),
-  entry(
-    'before',
-    { ar: ['قبل'], en: ['before'], franco: ['abl', '2abl', 'qabl'] },
-    [relation('before')],
-    { weak: true },
-  ),
-  entry(
-    'after',
-    { ar: ['بعد'], en: ['after'], franco: ['ba3d', 'b3d', 'baad'] },
-    [relation('after')],
-    { weak: true },
-  ),
+  entry('before', { ar: ['قبل'], en: ['before'], francoOf: ['قبل'] }, [relation('before')], {
+    weak: true,
+  }),
+  entry('after', { ar: ['بعد'], en: ['after'], francoOf: ['بعد'] }, [relation('after')], {
+    weak: true,
+  }),
   entry(
     'by',
     {
       ar: ['لحد', 'لغاية', 'لغايت', 'بالكتير', 'بالكثير', 'في موعد أقصاه'],
       en: ['by', 'until', 'till', 'no later than'],
-      franco: ['le7ad', 'l7d', 'la7ad', 'lghayet', 'belketeer'],
+      francoOf: ['لحد'],
+      franco: ['la7ad', 'lghayet', 'belketeer'],
     },
     [relation('by')],
     { weak: true },
   ),
-  entry('every', { ar: ['كل'], en: ['every'], franco: ['kol', 'koll'] }, [RECURRENCE], {
+  entry('every', { ar: ['كل'], en: ['every'], francoOf: ['كل'] }, [RECURRENCE], {
     weak: true,
   }),
 ];
@@ -412,14 +413,20 @@ const DURATIONS: readonly DateLexiconEntry[] = [
     {
       ar: ['دقيقة', 'دقايق', 'دقائق'],
       en: ['minute', 'minutes', 'min', 'mins'],
-      franco: ['de2i2a', 'd2i2a', 'de2aye2', 'da2aye2', 'de2ee2a'],
+      francoOf: ['دقيقة'],
+      franco: ['de2aye2', 'da2aye2'],
     },
     [OFFSET],
     { weak: true, clitics: true, unit: true },
   ),
   entry(
     'hours',
-    { ar: ['ساعة', 'ساعات'], en: ['hour', 'hours', 'hrs'], franco: ['sa3a', 'sa3at', 'saa3a'] },
+    {
+      ar: ['ساعة', 'ساعات'],
+      en: ['hour', 'hours', 'hrs'],
+      francoOf: ['ساعة'],
+      franco: ['sa3at', 'saa3a'],
+    },
     [OFFSET],
     { weak: true, clitics: true, unit: true },
   ),
@@ -430,7 +437,7 @@ const DURATIONS: readonly DateLexiconEntry[] = [
   }),
   entry(
     'weeks',
-    { ar: ['أسبوع', 'أسابيع'], en: ['week', 'weeks'], franco: ['esbo3', 'osbo3', 'asabee3'] },
+    { ar: ['أسبوع', 'أسابيع'], en: ['week', 'weeks'], francoOf: ['أسبوع'], franco: ['asabee3'] },
     [WEEK],
     {
       weak: true,
@@ -618,14 +625,15 @@ const DAY_PARTS: readonly DateLexiconEntry[] = [
     {
       ar: ['الصبح', 'الصباح', 'صباحا'],
       en: ['morning', 'in the morning', 'this morning'],
-      franco: ['el sob7', 'sob7', 'elsob7', 'essob7', 'el sobh', 'sobh', 'el sb7'],
+      francoOf: ['الصبح'],
+      franco: ['el sob7', 'el sobh', 'el sb7'],
     },
     [parts('morning', 'early_morning')],
     { clitics: true },
   ),
   entry(
     'early',
-    { ar: ['بدري'], en: ['early'], franco: ['badry', 'badri'] },
+    { ar: ['بدري'], en: ['early'], francoOf: ['بدري'] },
     [parts('early_morning', 'morning')],
     {
       weak: true,
@@ -655,7 +663,8 @@ const DAY_PARTS: readonly DateLexiconEntry[] = [
     {
       ar: ['بالليل', 'الليل', 'الليلة', 'الليلة دي'],
       en: ['at night', 'night', 'tonight'],
-      franco: ['bel leil', 'belleil', 'bellel', 'bel lail', 'billeil', 'el leila'],
+      francoOf: ['بالليل'],
+      franco: ['bel leil', 'bel lail', 'el leila'],
     },
     [parts('night', 'late_night', 'evening')],
     { clitics: true },
