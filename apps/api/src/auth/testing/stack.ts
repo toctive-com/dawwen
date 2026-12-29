@@ -9,6 +9,7 @@ import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { AiOptions } from '../../ai-config/ai-config.module.js';
 import { createApp } from '../../app.js';
 import type { AuthOptions } from '../auth.options.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../keys.js';
@@ -43,11 +44,13 @@ export interface StackApp {
   oldestBuilds?: OldestBuilds;
   /** The commands that uploads may run, such as test commands beside those of the product. */
   commands?: readonly AnyCommand[];
+  /** The environment layer and eval scores of the AI settings. */
+  ai?: AiOptions;
 }
 
 export async function startAuthStack(
   options: Partial<AuthOptions> = {},
-  { testControllers = [], oldestBuilds = {}, commands }: StackApp = {},
+  { testControllers = [], oldestBuilds = {}, commands, ai }: StackApp = {},
 ): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
@@ -84,6 +87,7 @@ export async function startAuthStack(
       database: createDatabase(appUrl, { max: 2, onError: () => undefined }),
       oldestBuilds,
       commands,
+      ai,
       testControllers,
     });
     await app.init();

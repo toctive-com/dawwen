@@ -4,6 +4,7 @@ import type { Database } from '@dawwen/db';
 import { type DynamicModule, Module, type Type } from '@nestjs/common';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
+import { AiConfigModule, type AiOptions } from './ai-config/ai-config.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -20,13 +21,15 @@ export interface AppOptions {
   oldestBuilds: OldestBuilds;
   /** The commands that uploads may run. Default: every command of the product. Tests add their own. */
   commands?: readonly AnyCommand[] | undefined;
+  /** The layer of the environment and the eval scores of the AI settings. */
+  ai?: AiOptions | undefined;
 }
 
 @Module({})
 export class AppModule {
   /** `controllers`: for tests only, such as a route behind `@StepUp`. */
   static forRoot(
-    { auth, database, oldestBuilds, commands }: AppOptions,
+    { auth, database, oldestBuilds, commands, ai }: AppOptions,
     controllers: Type[] = [],
   ): DynamicModule {
     return {
@@ -37,6 +40,7 @@ export class AppModule {
         DatabaseModule.forRoot(database),
         SyncModule.forRoot(oldestBuilds, commands),
         DevicesModule,
+        AiConfigModule.forRoot(ai),
       ],
       controllers,
       providers: [

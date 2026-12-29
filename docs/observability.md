@@ -68,6 +68,7 @@ A client that leaves before the answer is logged with status 499.
 | `dawwen.ai.hedges`                                        | `task_key`, `code` (`sent`, `won`, `capped`) | `measure.aiHedge()`, second requests (03-ai §2.1 rule 3) |
 | `dawwen.speech.audio` (s)                                 | `provider`, `model_id`      | `measure.speech()`                                  |
 | `dawwen.sync.rejections`                                  | `code`                      | `measure.syncRejection()`                           |
+| `dawwen.ai.default_models_missing` (gauge)                | `model_id`, `code`          | `measure.defaultModelsMissing()`, after each catalog check: 1 while gone, 0 once back |
 | `dawwen.client.upload_queue`, `.upload_oldest` (s)        | none                        | `measure.uploadQueue()`, for each report of a device |
 
 - Rates and errors come from the count of a duration: there is no separate counter.

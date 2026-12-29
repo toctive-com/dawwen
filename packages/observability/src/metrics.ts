@@ -65,6 +65,7 @@ interface Instruments {
   rejections: Counter;
   probeUses: Counter;
   windowFlips: Counter;
+  defaultModelsMissing: ObservableGauge;
   uploads: Histogram;
   uploadAge: Histogram;
   ready: ObservableGauge;
@@ -161,6 +162,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       unit: '{row}',
       description: 'Rows that entered or left the window of the devices by their age',
     }),
+    defaultModelsMissing: gauge(
+      'dawwen.ai.default_models_missing',
+      '{model}',
+      'Models of a default chain that the last catalog check found gone or unfit: 1, and 0 once back (03-ai §1.6)',
+    ),
     uploads: histogram(
       'dawwen.client.upload_queue',
       '{recording}',
@@ -177,6 +183,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
     active: gauge('dawwen.queue.active', '{job}', 'Jobs that run now'),
     oldest: gauge('dawwen.queue.oldest', 's', 'How long the oldest ready job waits'),
   };
+  own.defaultModelsMissing.addCallback((result) => {
+    for (const { model_id, code, value } of missingDefaults.values()) {
+      result.observe(value, labels({ model_id, code }));
+    }
+  });
   instruments = own;
   return async () => {
     if (instruments === own) instruments = undefined;
@@ -191,6 +202,12 @@ const labels = (values: Labels): Attributes => {
     ...(outcome && { outcome }),
   };
 };
+
+/**
+ * The result of the last check of the default chains, by model and reason. A model that was missing and is back stays
+ * with 0, so its alert resolves instead of waiting for the series to go stale.
+ */
+const missingDefaults = new Map<string, { model_id: string; code: string; value: 0 | 1 }>();
 
 /** Numbers can come from a device. One wrong number would spoil a sum for good. */
 const add = (value: number, max: number, write: (value: number) => void) => {
@@ -237,6 +254,13 @@ export const measure = {
     instruments?.probeUses.add(1, labels({ route, outcome })),
   windowFlips: ({ rows, table }: { table: string; rows: number }) =>
     instruments?.windowFlips.add(rows, labels({ table })),
+  /** After each check of the catalog: every default model that is gone now (`code`: why, as `whyNot` says). */
+  defaultModelsMissing: (missing: readonly { model_id: string; code: string }[]) => {
+    for (const entry of missingDefaults.values()) entry.value = 0;
+    for (const { model_id, code } of missing) {
+      missingDefaults.set(`${model_id} ${code}`, { model_id, code, value: 1 });
+    }
+  },
   /** What a device says about its recordings that are not uploaded yet (F1.2). */
   uploadQueue: ({ waiting, oldest_seconds }: { waiting: number; oldest_seconds: number }) => {
     add(waiting, 10_000, (value) => instruments?.uploads.record(value));

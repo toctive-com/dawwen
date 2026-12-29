@@ -2,10 +2,38 @@
 // AI providers, the per-task model registry and cost accounting.
 export { type CatalogCache, startCatalogCache } from './catalog/cache.js';
 export { fetchCatalog } from './catalog/openrouter.js';
-export { readSnapshot, seedCatalog, type Snapshot, syncCatalog } from './catalog/store.js';
+export {
+  readCatalog,
+  readSnapshot,
+  seedCatalog,
+  type Snapshot,
+  syncCatalog,
+} from './catalog/store.js';
 export { TASK_KEYS, type TaskKey, TASKS } from './registry/defaults.js';
+export {
+  checkOverride,
+  type DescribeOptions,
+  describeTask,
+  type Layer,
+  type MissingDefault,
+  missingDefaults,
+  type ModelProblem,
+  type ModelState,
+  type OverrideCheck,
+  type OverrideIssue,
+  type OverrideIssueKind,
+  type TaskConfigView,
+} from './registry/describe.js';
 export { type Overrides, parseAiEnv } from './registry/env.js';
-export { type Override, overrideSchema, type Routing } from './registry/override.js';
+export {
+  budgetFallbackSchema,
+  fallbacksSchema,
+  modelSchema,
+  type Override,
+  overrideSchema,
+  paramsSchema,
+  type Routing,
+} from './registry/override.js';
 export {
   type Layers,
   type OverrideSource,
@@ -16,6 +44,13 @@ export {
   resolveTask,
   whyNot,
 } from './registry/resolve.js';
+export {
+  type EvalScore,
+  type EvalScores,
+  evalScoresFileSchema,
+  evalScoresOf,
+  readEvalScores,
+} from './registry/scores.js';
 export { readTenantOverride, type TenantOverride } from './registry/tenant.js';
 export * from './registry/types.js';
 export {
