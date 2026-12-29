@@ -197,10 +197,96 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "vocabulary_kinds.brand": undefined;
+  "vocabulary_kinds.jargon": undefined;
+  "vocabulary_kinds.place": undefined;
+  "vocabulary_kinds.product": undefined;
+  "workspace_colors.amber": undefined;
+  "workspace_colors.blue": undefined;
+  "workspace_colors.green": undefined;
+  "workspace_colors.lime": undefined;
+  "workspace_colors.orange": undefined;
+  "workspace_colors.pink": undefined;
+  "workspace_colors.purple": undefined;
+  "workspace_colors.red": undefined;
+  "workspace_colors.sky": undefined;
+  "workspace_colors.slate": undefined;
+  "workspace_colors.teal": undefined;
+  "workspace_colors.violet": undefined;
+  "workspace_icons.briefcase": undefined;
+  "workspace_icons.building_2": undefined;
+  "workspace_icons.camera": undefined;
+  "workspace_icons.car": undefined;
+  "workspace_icons.code": undefined;
+  "workspace_icons.coffee": undefined;
+  "workspace_icons.factory": undefined;
+  "workspace_icons.graduation_cap": undefined;
+  "workspace_icons.hammer": undefined;
+  "workspace_icons.heart": undefined;
+  "workspace_icons.house": undefined;
+  "workspace_icons.megaphone": undefined;
+  "workspace_icons.palette": undefined;
+  "workspace_icons.plane": undefined;
+  "workspace_icons.scale": undefined;
+  "workspace_icons.scissors": undefined;
+  "workspace_icons.shirt": undefined;
+  "workspace_icons.shopping_cart": undefined;
+  "workspace_icons.sprout": undefined;
+  "workspace_icons.stethoscope": undefined;
+  "workspace_icons.store": undefined;
+  "workspace_icons.truck": undefined;
+  "workspace_icons.user": undefined;
+  "workspace_icons.utensils": undefined;
+  "workspace_icons.wallet": undefined;
+  "workspaces.archive": undefined;
+  "workspaces.archived_badge": undefined;
+  "workspaces.archived_hint": undefined;
+  "workspaces.archived_title": undefined;
+  "workspaces.archived_toast": { "name": string };
+  "workspaces.color": undefined;
+  "workspaces.create": undefined;
+  "workspaces.created_toast": { "name": string };
+  "workspaces.delete_message": undefined;
+  "workspaces.delete_ok": undefined;
+  "workspaces.delete_permanently": undefined;
+  "workspaces.delete_title": { "name": string };
+  "workspaces.edit": undefined;
   "workspaces.empty_message": undefined;
   "workspaces.empty_title": undefined;
+  "workspaces.icon": undefined;
   "workspaces.loading": undefined;
+  "workspaces.more": { "name": string };
+  "workspaces.move_down": undefined;
+  "workspaces.move_up": undefined;
+  "workspaces.name": undefined;
+  "workspaces.name_alt": undefined;
+  "workspaces.name_alt_hint": undefined;
+  "workspaces.name_hint": undefined;
+  "workspaces.name_required": undefined;
+  "workspaces.name_taken": undefined;
+  "workspaces.new": undefined;
+  "workspaces.personal": undefined;
+  "workspaces.restore": undefined;
+  "workspaces.restored_toast": { "name": string };
+  "workspaces.save": undefined;
+  "workspaces.saved_toast": undefined;
+  "workspaces.sheet_edit": undefined;
+  "workspaces.sheet_new": undefined;
+  "workspaces.term": undefined;
+  "workspaces.term_add": undefined;
+  "workspaces.term_kind": undefined;
+  "workspaces.term_remove": { "term": string };
+  "workspaces.term_required": undefined;
+  "workspaces.term_taken": undefined;
+  "workspaces.term_too_many_variants": { "max": number };
+  "workspaces.term_variants": undefined;
+  "workspaces.term_variants_hint": undefined;
   "workspaces.title": undefined;
+  "workspaces.vocabulary": undefined;
+  "workspaces.vocabulary_count": { "count": number; "max": number };
+  "workspaces.vocabulary_empty": undefined;
+  "workspaces.vocabulary_full": { "max": number };
+  "workspaces.vocabulary_hint": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -399,10 +485,96 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "vocabulary_kinds.brand": "علامة تجارية",
+    "vocabulary_kinds.jargon": "مصطلح",
+    "vocabulary_kinds.place": "مكان",
+    "vocabulary_kinds.product": "منتج",
+    "workspace_colors.amber": "كهرماني",
+    "workspace_colors.blue": "أزرق",
+    "workspace_colors.green": "أخضر",
+    "workspace_colors.lime": "ليموني",
+    "workspace_colors.orange": "برتقالي",
+    "workspace_colors.pink": "وردي",
+    "workspace_colors.purple": "أرجواني",
+    "workspace_colors.red": "أحمر",
+    "workspace_colors.sky": "سماوي",
+    "workspace_colors.slate": "رمادي",
+    "workspace_colors.teal": "أخضر مزرق",
+    "workspace_colors.violet": "بنفسجي",
+    "workspace_icons.briefcase": "حقيبة",
+    "workspace_icons.building_2": "مبنى مكاتب",
+    "workspace_icons.camera": "كاميرا",
+    "workspace_icons.car": "عربية",
+    "workspace_icons.code": "برمجة",
+    "workspace_icons.coffee": "قهوة",
+    "workspace_icons.factory": "مصنع",
+    "workspace_icons.graduation_cap": "تعليم",
+    "workspace_icons.hammer": "شاكوش",
+    "workspace_icons.heart": "قلب",
+    "workspace_icons.house": "بيت",
+    "workspace_icons.megaphone": "مكبر صوت",
+    "workspace_icons.palette": "ألوان",
+    "workspace_icons.plane": "سفر",
+    "workspace_icons.scale": "قانون",
+    "workspace_icons.scissors": "مقص",
+    "workspace_icons.shirt": "ملابس",
+    "workspace_icons.shopping_cart": "عربة تسوق",
+    "workspace_icons.sprout": "زراعة",
+    "workspace_icons.stethoscope": "عيادة",
+    "workspace_icons.store": "محل",
+    "workspace_icons.truck": "شاحنة",
+    "workspace_icons.user": "شخص",
+    "workspace_icons.utensils": "مطعم",
+    "workspace_icons.wallet": "فلوس",
+    "workspaces.archive": "أرشفة",
+    "workspaces.archived_badge": "مؤرشف",
+    "workspaces.archived_hint": "الشغل المؤرشف بيفضل بكل تاريخه وبيظهر في البحث. استرجعه عشان يرجع في قائمة التبديل.",
+    "workspaces.archived_title": "المؤرشفة",
+    "workspaces.archived_toast": "«{name}» اتأرشف",
+    "workspaces.color": "اللون",
+    "workspaces.create": "إنشاء",
+    "workspaces.created_toast": "«{name}» اتعمل",
+    "workspaces.delete_message": "الحذف النهائي للنشاط غير متاح بعد. وعند إتاحته، سيُنتظر 7 أيام قبل حذف أي شيء. وحتى ذلك الحين، تُبعد الأرشفة النشاط عن الطريق، ويمكن استرجاعه في أي وقت.",
+    "workspaces.delete_ok": "حسنًا",
+    "workspaces.delete_permanently": "حذف نهائي",
+    "workspaces.delete_title": "حذف «{name}» نهائيًا؟",
+    "workspaces.edit": "تعديل",
     "workspaces.empty_message": "مساحات الشغل الجديدة هتظهر هنا.",
     "workspaces.empty_title": "مفيش مساحات شغل لسه",
+    "workspaces.icon": "الأيقونة",
     "workspaces.loading": "مساحات الشغل بتتحمّل…",
+    "workspaces.more": "المزيد عن {name}",
+    "workspaces.move_down": "نقل لأسفل",
+    "workspaces.move_up": "نقل لأعلى",
+    "workspaces.name": "الاسم",
+    "workspaces.name_alt": "الاسم باللغة التانية",
+    "workspaces.name_alt_hint": "اختياري، مثلًا «Zayed Kitchen» لـ«مطبخ زايد».",
+    "workspaces.name_hint": "حتى 60 حرفًا.",
+    "workspaces.name_required": "الاسم مطلوب.",
+    "workspaces.name_taken": "فيه مساحة شغل تانية بنفس الاسم.",
+    "workspaces.new": "مساحة شغل جديدة",
+    "workspaces.personal": "شخصي",
+    "workspaces.restore": "استرجاع",
+    "workspaces.restored_toast": "«{name}» رجع",
+    "workspaces.save": "حفظ",
+    "workspaces.saved_toast": "اتحفظ ✓",
+    "workspaces.sheet_edit": "تعديل مساحة الشغل",
+    "workspaces.sheet_new": "مساحة شغل جديدة",
+    "workspaces.term": "الكلمة",
+    "workspaces.term_add": "إضافة كلمة",
+    "workspaces.term_kind": "نوع الكلمة",
+    "workspaces.term_remove": "إزالة «{term}»",
+    "workspaces.term_required": "الكلمة مطلوبة.",
+    "workspaces.term_taken": "الكلمة دي موجودة في القائمة.",
+    "workspaces.term_too_many_variants": "حتى {max, number} كتابات للكلمة.",
+    "workspaces.term_variants": "كتابات تانية",
+    "workspaces.term_variants_hint": "اختياري. افصل بينها بفاصلة، مثلًا «Maadi، el ma3adi».",
     "workspaces.title": "مساحات الشغل",
+    "workspaces.vocabulary": "المفردات",
+    "workspaces.vocabulary_count": "{count, number} من {max, number} كلمة",
+    "workspaces.vocabulary_empty": "مفيش كلمات لسه.",
+    "workspaces.vocabulary_full": "القائمة مليانة: {max, number} كلمة بالأكثر.",
+    "workspaces.vocabulary_hint": "كلمات الشغل ده اللي التفريغ والتصنيف لازم يعرفوها: الفروع، المنتجات، أسامي الموردين.",
   },
   en: {
     "alerts.action": "Check devices",
@@ -599,9 +771,95 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "vocabulary_kinds.brand": "Brand",
+    "vocabulary_kinds.jargon": "Jargon",
+    "vocabulary_kinds.place": "Place",
+    "vocabulary_kinds.product": "Product",
+    "workspace_colors.amber": "Amber",
+    "workspace_colors.blue": "Blue",
+    "workspace_colors.green": "Green",
+    "workspace_colors.lime": "Lime",
+    "workspace_colors.orange": "Orange",
+    "workspace_colors.pink": "Pink",
+    "workspace_colors.purple": "Purple",
+    "workspace_colors.red": "Red",
+    "workspace_colors.sky": "Sky blue",
+    "workspace_colors.slate": "Slate",
+    "workspace_colors.teal": "Teal",
+    "workspace_colors.violet": "Violet",
+    "workspace_icons.briefcase": "Briefcase",
+    "workspace_icons.building_2": "Office building",
+    "workspace_icons.camera": "Camera",
+    "workspace_icons.car": "Car",
+    "workspace_icons.code": "Code",
+    "workspace_icons.coffee": "Coffee",
+    "workspace_icons.factory": "Factory",
+    "workspace_icons.graduation_cap": "Education",
+    "workspace_icons.hammer": "Hammer",
+    "workspace_icons.heart": "Heart",
+    "workspace_icons.house": "Home",
+    "workspace_icons.megaphone": "Megaphone",
+    "workspace_icons.palette": "Palette",
+    "workspace_icons.plane": "Travel",
+    "workspace_icons.scale": "Law",
+    "workspace_icons.scissors": "Scissors",
+    "workspace_icons.shirt": "Clothes",
+    "workspace_icons.shopping_cart": "Shopping cart",
+    "workspace_icons.sprout": "Farm",
+    "workspace_icons.stethoscope": "Clinic",
+    "workspace_icons.store": "Shop",
+    "workspace_icons.truck": "Truck",
+    "workspace_icons.user": "Person",
+    "workspace_icons.utensils": "Restaurant",
+    "workspace_icons.wallet": "Money",
+    "workspaces.archive": "Archive",
+    "workspaces.archived_badge": "Archived",
+    "workspaces.archived_hint": "Archived businesses keep all their history and stay searchable. Restore one to bring it back to the switcher.",
+    "workspaces.archived_title": "Archived",
+    "workspaces.archived_toast": "“{name}” archived",
+    "workspaces.color": "Colour",
+    "workspaces.create": "Create",
+    "workspaces.created_toast": "“{name}” created",
+    "workspaces.delete_message": "Permanent deletion of a business is not available yet. When it is, it will wait 7 days before anything is deleted. Until then, archiving keeps the business out of the way, and it can be restored at any time.",
+    "workspaces.delete_ok": "OK",
+    "workspaces.delete_permanently": "Delete permanently",
+    "workspaces.delete_title": "Delete “{name}” permanently?",
+    "workspaces.edit": "Edit",
     "workspaces.empty_message": "New workspaces show up here.",
     "workspaces.empty_title": "No workspaces yet",
+    "workspaces.icon": "Icon",
     "workspaces.loading": "Loading workspaces…",
+    "workspaces.more": "More about {name}",
+    "workspaces.move_down": "Move down",
+    "workspaces.move_up": "Move up",
+    "workspaces.name": "Name",
+    "workspaces.name_alt": "Name in the other language",
+    "workspaces.name_alt_hint": "Optional, for example “Zayed Kitchen” for «مطبخ زايد».",
+    "workspaces.name_hint": "Up to 60 letters.",
+    "workspaces.name_required": "A name is required.",
+    "workspaces.name_taken": "Another workspace already has this name.",
+    "workspaces.new": "New workspace",
+    "workspaces.personal": "Personal",
+    "workspaces.restore": "Restore",
+    "workspaces.restored_toast": "“{name}” is back",
+    "workspaces.save": "Save",
+    "workspaces.saved_toast": "Saved",
+    "workspaces.sheet_edit": "Edit workspace",
+    "workspaces.sheet_new": "New workspace",
+    "workspaces.term": "Word",
+    "workspaces.term_add": "Add word",
+    "workspaces.term_kind": "Kind of word",
+    "workspaces.term_remove": "Remove “{term}”",
+    "workspaces.term_required": "The word is required.",
+    "workspaces.term_taken": "This word is already in the list.",
+    "workspaces.term_too_many_variants": "Up to {max, number} spellings per word.",
+    "workspaces.term_variants": "Other spellings",
+    "workspaces.term_variants_hint": "Optional. Separate them with commas, for example “Maadi, el ma3adi”.",
     "workspaces.title": "Workspaces",
+    "workspaces.vocabulary": "Vocabulary",
+    "workspaces.vocabulary_count": "{count, number} of {max, number} words",
+    "workspaces.vocabulary_empty": "No words yet.",
+    "workspaces.vocabulary_full": "The list is full: {max, number} words at most.",
+    "workspaces.vocabulary_hint": "Words of this business that transcription and filing should recognise: branches, products, suppliers’ nicknames.",
   },
 };
