@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
-import type { Change, Session } from './define.js';
+import { deleteProject, moveProject } from '../project-commands.js';
+import type { AnyCommand, Change, Session } from './define.js';
 import { CommandError, type CommandErrorCode } from './errors.js';
 import { executeCommand, isSame } from './execute.js';
-import { COMMANDS } from './registry.js';
+import { COMMANDS, resolveUpload } from './registry.js';
 import type { Json, Repo, Row, Where } from './repo.js';
 
 /**
@@ -80,6 +81,124 @@ const VALUES: Row = {
   archived_at: moment,
   deleted_at: null,
 };
+
+/** Runs a command as the user, now. */
+const runAs = (bench: ContractBench, command: AnyCommand, args: Json) =>
+  bench.transact((repo) =>
+    executeCommand(command, args, { repo, session: bench.session, now: new Date(moment) }),
+  );
+
+/**
+ * Undoes what a command changed as the undo engine does (02 §5.4): backwards, each inverse checked like an upload, and
+ * a change whose inverse is `null` left to another one of the group.
+ */
+async function undo(bench: ContractBench, command: AnyCommand, changes: readonly Change[]) {
+  for (const change of [...changes].reverse()) {
+    const inverse = command.invert?.(change);
+    if (inverse === null) continue;
+    if (!inverse) throw new Error(`${command.name} cannot undo a change of ${change.entity_type}`);
+    const resolved = resolveUpload(inverse, {});
+    await runAs(bench, resolved.command, resolved.args);
+  }
+}
+
+/** A workspace with a project of `count` items: open, closed and deleted ones. */
+async function projectWithItems(bench: ContractBench, count: number) {
+  const { newId, transact } = bench;
+  const [from, to, group, project] = [newId(), newId(), newId(), newId()];
+  const items = Array.from({ length: count }, () => newId());
+  await transact(async (repo) => {
+    await repo.insert('workspaces', workspace(from));
+    await repo.insert('workspaces', workspace(to));
+    await repo.insert('project_groups', {
+      id: group,
+      workspace_id: from,
+      name: 'الفروع',
+      sort_key: 'a0',
+    });
+    await repo.insert('projects', {
+      id: project,
+      workspace_id: from,
+      group_id: group,
+      name: 'افتتاح فرع التجمع',
+      sort_key: 'a0',
+    });
+    for (const [index, id] of items.entries()) {
+      const done = index % 3 === 1;
+      await repo.insert('items', {
+        id,
+        workspace_id: from,
+        project_id: project,
+        type: 'task',
+        title: `حاجة ${index + 1}`,
+        status: done ? 'done' : 'todo',
+        completed_at: done ? moment : null,
+        sort_key: `a${index}`,
+        deleted_at: index % 3 === 2 ? moment : null,
+      });
+    }
+  });
+  const itemsOf = (column: string) =>
+    transact(async (repo) =>
+      Promise.all(items.map(async (id) => (await repo.get('items', id))?.[column] ?? null)),
+    );
+  return { from, to, group, project, items, itemsOf };
+}
+
+/** The commands of projects that need items, which no offline command makes yet (T4.2-03). */
+const PROJECT_CASES = (): ContractCase[] => [
+  {
+    name: '[F4.2-AC3] a project moves to another workspace with its 12 items, and one undo brings all back',
+    run: async (bench) => {
+      const { from, to, group, project, items, itemsOf } = await projectWithItems(bench, 12);
+      const changes = await runAs(bench, moveProject, { id: project, workspace_id: to });
+      check(changes.length, 1 + items.length, 'changes in one group');
+      checkRow(await bench.transact((repo) => repo.get('projects', project)), {
+        workspace_id: to,
+        group_id: null,
+      });
+      check(
+        await itemsOf('workspace_id'),
+        items.map(() => to),
+        'workspaces of the items',
+      );
+      await undo(bench, moveProject, changes);
+      checkRow(await bench.transact((repo) => repo.get('projects', project)), {
+        workspace_id: from,
+        group_id: group,
+      });
+      check(
+        await itemsOf('workspace_id'),
+        items.map(() => from),
+        'workspaces after the undo',
+      );
+    },
+  },
+  {
+    name: '[F4.2] a deleted project leaves its items without a project, and its undo puts them back',
+    run: async (bench) => {
+      const { from, project, items, itemsOf } = await projectWithItems(bench, 4);
+      const changes = await runAs(bench, deleteProject, { id: project });
+      check(
+        await itemsOf('project_id'),
+        items.map(() => null),
+        'projects of the items',
+      );
+      check(
+        await itemsOf('workspace_id'),
+        items.map(() => from),
+        'workspaces of the items',
+      );
+      await undo(bench, deleteProject, changes);
+      checkRow(await bench.transact((repo) => repo.get('projects', project)), { deleted_at: null });
+      check(
+        await itemsOf('project_id'),
+        items.map(() => project),
+        'projects after the undo',
+      );
+    },
+  },
+];
 
 /** What the Repo itself must do. */
 export const REPO_CONTRACT: readonly ContractCase[] = [
@@ -339,6 +458,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
       await refused(() => transact((repo) => repo.find('workspaces', { nothing: 1 })));
     },
   },
+  ...PROJECT_CASES(),
 ];
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
@@ -359,6 +479,231 @@ interface Run {
   /** The changed columns, per changed row. Undefined: the command refuses the arguments. */
   after?: Row[];
 }
+
+/** Fixed ids of the project runs (F4.2, T4.2-03): one workspace per command, and the places in it. */
+const PLACES = {
+  workspace: (n: number) => `01900000-0000-7000-8000-00000000c1${n.toString(16).padStart(2, '0')}`,
+  group: (n: number) => `01900000-0000-7000-8000-00000000c2${n.toString(16).padStart(2, '0')}`,
+  project: (n: number) => `01900000-0000-7000-8000-00000000c3${n.toString(16).padStart(2, '0')}`,
+};
+
+/** The workspace, group and project that a project run starts from. */
+function placesOf(n: number, { group = false, project = false } = {}): Run[] {
+  const workspace_id = PLACES.workspace(n);
+  const sort_key = `a${n}`;
+  const name = `فرع ${n}`;
+  return [
+    {
+      name: 'starts from a new workspace',
+      command: 'workspace.create',
+      args: { id: workspace_id, name, sort_key },
+      after: [{ name, sort_key, kind: 'business' }],
+    },
+    ...(group
+      ? [
+          {
+            name: 'and a group in it',
+            command: 'project_group.create',
+            args: { id: PLACES.group(n), workspace_id, name: 'الفروع', sort_key: 'a0' },
+            after: [{ workspace_id, name: 'الفروع', sort_key: 'a0' }],
+          },
+        ]
+      : []),
+    ...(project
+      ? [
+          {
+            name: 'and a project in it',
+            command: 'project.create',
+            args: {
+              id: PLACES.project(n),
+              workspace_id,
+              group_id: group ? PLACES.group(n) : null,
+              name: 'افتتاح فرع التجمع',
+              sort_key: 'a0',
+            },
+            after: [
+              {
+                workspace_id,
+                group_id: group ? PLACES.group(n) : null,
+                name: 'افتتاح فرع التجمع',
+                sort_key: 'a0',
+              },
+            ],
+          },
+        ]
+      : []),
+  ];
+}
+
+const PROJECT_RUNS: Readonly<Record<string, readonly Run[]>> = {
+  'project_group.create': [
+    ...placesOf(1),
+    {
+      name: 'makes a group of the workspace',
+      args: {
+        id: PLACES.group(1),
+        workspace_id: PLACES.workspace(1),
+        name: ' التسويق ',
+        sort_key: 'a1',
+      },
+      after: [{ workspace_id: PLACES.workspace(1), name: 'التسويق', sort_key: 'a1' }],
+    },
+    {
+      name: 'refuses an empty name',
+      args: {
+        id: PLACES.group(0x11),
+        workspace_id: PLACES.workspace(1),
+        name: ' ',
+        sort_key: 'a2',
+      },
+    },
+  ],
+  'project_group.update': [
+    ...placesOf(2, { group: true }),
+    {
+      name: 'renames it and changes its place',
+      args: { id: PLACES.group(2), patch: { name: 'الفروع الجديدة', sort_key: 'a0V' } },
+      after: [{ name: 'الفروع الجديدة', sort_key: 'a0V' }],
+    },
+    { name: 'refuses an empty change', args: { id: PLACES.group(2), patch: {} } },
+  ],
+  'project_group.delete': [
+    ...placesOf(3, { group: true, project: true }),
+    {
+      name: 'ungroups its projects and deletes it',
+      args: { id: PLACES.group(3) },
+      after: [{ group_id: null }, { deleted_at: moment }],
+    },
+  ],
+  'project_group.restore': [
+    ...placesOf(4, { group: true }),
+    {
+      name: 'deletes it',
+      command: 'project_group.delete',
+      args: { id: PLACES.group(4) },
+      after: [{ deleted_at: moment }],
+    },
+    { name: 'brings it back', args: { id: PLACES.group(4) }, after: [{ deleted_at: null }] },
+  ],
+  'project.create': [
+    ...placesOf(5, { group: true }),
+    {
+      name: 'makes a project with the given fields',
+      args: {
+        id: PLACES.project(5),
+        workspace_id: PLACES.workspace(5),
+        group_id: PLACES.group(5),
+        name: ' افتتاح فرع التجمع ',
+        description: 'الديكور والتراخيص',
+        color: 'teal',
+        start_date: '2027-01-01',
+        target_date: '2027-03-31',
+        sort_key: 'a1',
+      },
+      after: [
+        {
+          workspace_id: PLACES.workspace(5),
+          group_id: PLACES.group(5),
+          name: 'افتتاح فرع التجمع',
+          description: 'الديكور والتراخيص',
+          color: 'teal',
+          start_date: '2027-01-01',
+          target_date: '2027-03-31',
+          sort_key: 'a1',
+        },
+      ],
+    },
+    {
+      name: 'refuses an unknown status',
+      args: {
+        id: PLACES.project(0x15),
+        workspace_id: PLACES.workspace(5),
+        name: 'مشروع',
+        status: 'stopped',
+        sort_key: 'a2',
+      },
+    },
+  ],
+  'project.update': [
+    ...placesOf(6, { project: true }),
+    {
+      name: 'changes only the given fields that differ',
+      args: {
+        id: PLACES.project(6),
+        patch: { name: 'افتتاح فرع التجمع', description: 'التراخيص', target_date: '2027-02-01' },
+      },
+      after: [{ description: 'التراخيص', target_date: '2027-02-01' }],
+    },
+    {
+      name: 'empties a field',
+      args: { id: PLACES.project(6), patch: { target_date: null } },
+      after: [{ target_date: null }],
+    },
+    {
+      name: 'refuses a change of workspace',
+      args: { id: PLACES.project(6), patch: { workspace_id: PLACES.workspace(5) } },
+    },
+  ],
+  'project.setStatus': [
+    ...placesOf(7, { project: true }),
+    {
+      name: 'pauses it',
+      args: { id: PLACES.project(7), status: 'paused' },
+      after: [{ status: 'paused' }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: PLACES.project(7), status: 'paused' },
+      after: [],
+    },
+    { name: 'refuses an unknown status', args: { id: PLACES.project(7), status: 'stopped' } },
+  ],
+  'project.regroup': [
+    ...placesOf(8, { group: true, project: true }),
+    {
+      name: 'takes it out of its group',
+      args: { id: PLACES.project(8), group_id: null },
+      after: [{ group_id: null }],
+    },
+    {
+      name: 'puts it in again',
+      args: { id: PLACES.project(8), group_id: PLACES.group(8) },
+      after: [{ group_id: PLACES.group(8) }],
+    },
+  ],
+  'project.move': [
+    ...placesOf(9, { group: true, project: true }),
+    ...placesOf(10, { group: true }),
+    {
+      name: 'moves it to the other workspace and its group',
+      args: {
+        id: PLACES.project(9),
+        workspace_id: PLACES.workspace(10),
+        group_id: PLACES.group(10),
+      },
+      after: [{ workspace_id: PLACES.workspace(10), group_id: PLACES.group(10) }],
+    },
+    {
+      name: 'moves it back, without a group',
+      args: { id: PLACES.project(9), workspace_id: PLACES.workspace(9) },
+      after: [{ workspace_id: PLACES.workspace(9), group_id: null }],
+    },
+  ],
+  'project.delete': [
+    ...placesOf(11, { project: true }),
+    { name: 'deletes it', args: { id: PLACES.project(11) }, after: [{ deleted_at: moment }] },
+  ],
+  'project.restore': [
+    ...placesOf(12, { project: true }),
+    {
+      name: 'deletes it',
+      command: 'project.delete',
+      args: { id: PLACES.project(12) },
+      after: [{ deleted_at: moment }],
+    },
+    { name: 'brings it back', args: { id: PLACES.project(12) }, after: [{ deleted_at: null }] },
+  ],
+};
 
 /** For every command that runs offline: what it must change. Each run starts from what the one before it left. */
 export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
@@ -518,6 +863,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
       args: { id: WORKSPACES.reordered, sort_key: 'a 0' },
     },
   ],
+  ...PROJECT_RUNS,
 };
 
 /** The same commands with the same arguments must change the same on every Repo. */

@@ -21,4 +21,16 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'workspace.archive', v: 1, milestone: 'M1', task: 'T4.1-02' },
   { name: 'workspace.unarchive', v: 1, milestone: 'M1', task: 'T4.1-02' },
   { name: 'workspace.reorder', v: 1, milestone: 'M1', task: 'T4.1-02' },
+  // F4.2 Behaviors 1-2: projects and groups are made, changed, moved and deleted offline (02 §3.4.1, Organization).
+  { name: 'project_group.create', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project_group.update', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project_group.delete', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project_group.restore', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.create', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.update', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.setStatus', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.regroup', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.move', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.delete', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  { name: 'project.restore', v: 1, milestone: 'M1', task: 'T4.2-03' },
 ];

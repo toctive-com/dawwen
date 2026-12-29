@@ -30,6 +30,7 @@ export * from './media/spool.js';
 export * from './aliases.js';
 export * from './items.js';
 export * from './people.js';
+export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
 export {

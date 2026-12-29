@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The commands of projects and their groups (E4 F4.2 Behaviors 1–2, T4.2-03). All run offline (02 §3.4.1,
+// "Organization"). A project lives in one workspace, its group is of the same workspace (`projects_group_fk`), and its
+// items are in its workspace too (§3.4 rule 4): so moving a project to another workspace moves its items in the same
+// command, which a single undo reverts (F4.2-AC3).
+import { z } from 'zod';
+import {
+  type AnyCommand,
+  type CommandContext,
+  defineCommand,
+  type Inverse,
+} from './commands/define.js';
+import { CommandError } from './commands/errors.js';
+import type { Json, Row } from './commands/repo.js';
+import { type ProjectStatus, projectStatusSchema, workspaceColorSchema } from './enums.js';
+import { PLACE_NAME_MAX } from './items.js';
+import { sortKeySchema } from './workspace-commands.js';
+
+const nameSchema = z.string().trim().min(1).max(PLACE_NAME_MAX);
+const idOnly = z.strictObject({ id: z.uuid() });
+/** More items than a project holds; the undo of a delete names one at a time. */
+const RESTORE_ITEMS_MAX = 1000;
+
+/**
+ * The statuses a project may go to from each one (F4.2 Behavior 1): `active` → `paused` ⇄ `active` → `done`, `archived`
+ * from any state, and reopening `done` or `archived` gives `active`. An archived project may also go back to where it
+ * was, so that every step has its undo.
+ */
+export const PROJECT_STATUS_TRANSITIONS: Readonly<Record<ProjectStatus, readonly ProjectStatus[]>> =
+  {
+    active: ['paused', 'done', 'archived'],
+    paused: ['active', 'archived'],
+    done: ['active', 'archived'],
+    archived: ['active', 'paused', 'done'],
+  };
+
+export const canChangeProjectStatus = (from: ProjectStatus, to: ProjectStatus): boolean =>
+  from === to || PROJECT_STATUS_TRANSITIONS[from].includes(to);
+
+/** What the owner edits on a project. Not its workspace (`project.move`), group, status or deletion. */
+const editable = {
+  name: nameSchema,
+  /** Markdown. */
+  description: z.string().max(10_000).nullable(),
+  color: workspaceColorSchema.nullable(),
+  start_date: z.iso.date().nullable(),
+  target_date: z.iso.date().nullable(),
+  sort_key: sortKeySchema,
+};
+const EDITABLE = Object.keys(editable) as (keyof typeof editable)[];
+const optional = Object.fromEntries(
+  Object.entries(editable).map(([field, schema]) => [field, schema.optional()]),
+) as { [Field in keyof typeof editable]: z.ZodOptional<(typeof editable)[Field]> };
+
+/** Called only when a change is undone, so it may name a command defined further down. */
+const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, args });
+
+/** An id that a row holds. The Repo gives text for every uuid column. */
+function idIn(row: Row, column = 'id'): string {
+  const value = row[column];
+  if (typeof value !== 'string') throw new TypeError(`${column} is no id`);
+  return value;
+}
+
+/** A row that is not deleted, locked for the rest of the command. A deleted one is gone for commands (F0.10). */
+async function live(context: CommandContext, table: string, id: string): Promise<Row> {
+  const row = await context.lock(table, id);
+  if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', [table]);
+  return row;
+}
+
+/** A group of the workspace, or none. Another workspace's group is no group of this one. */
+async function groupIn(context: CommandContext, workspaceId: Json | undefined, id: string | null) {
+  if (id === null) return;
+  const group = await live(context, 'project_groups', id);
+  if (group['workspace_id'] !== workspaceId) throw new CommandError('E_NOT_FOUND', ['group_id']);
+}
+
+/** `projects_dates_check`: ISO days compare as text. */
+function checkDates(start: Json | undefined, target: Json | undefined) {
+  if (typeof start === 'string' && typeof target === 'string' && start > target) {
+    throw new CommandError('E_INVALID_ARGS', ['target_date']);
+  }
+}
+
+// Groups (F4.2 Behavior 2): one level, ordered by `sort_key`.
+
+export const createProjectGroup = defineCommand({
+  name: 'project_group.create',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    /** Made by the device, so the server makes the same row (§3.4). */
+    id: z.uuid(),
+    workspace_id: z.uuid(),
+    name: nameSchema,
+    sort_key: sortKeySchema,
+  }),
+  touches: { project_groups: ['workspace_id', 'name', 'sort_key'] },
+  run: async (context, { id, ...fields }) => {
+    await live(context, 'workspaces', fields.workspace_id);
+    await context.insert('project_groups', { ...fields, id });
+  },
+  invert: ({ entity_id }): Inverse => inverse(deleteProjectGroup, { id: entity_id }),
+});
+
+export const updateProjectGroup = defineCommand({
+  name: 'project_group.update',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    /** Only the changed fields: a rename, a new place in the list, or both. */
+    patch: z
+      .strictObject({ name: nameSchema.optional(), sort_key: sortKeySchema.optional() })
+      .refine((patch) => Object.keys(patch).length > 0),
+  }),
+  touches: { project_groups: ['name', 'sort_key'] },
+  run: async (context, { id, patch }) => {
+    await live(context, 'project_groups', id);
+    await context.update('project_groups', id, patch);
+  },
+  invert: ({ entity_id, before }): Inverse | undefined =>
+    before ? inverse(updateProjectGroup, { id: entity_id, patch: before }) : undefined,
+});
+
+export const deleteProjectGroup = defineCommand({
+  name: 'project_group.delete',
+  v: 1,
+  clientCallable: true,
+  args: idOnly,
+  touches: { project_groups: ['deleted_at'], projects: ['group_id'] },
+  // Ungroups its projects and never deletes them (F4.2 Behavior 2). The projects come first, so that the undo, which
+  // goes backwards, brings the group back before it puts them in it again.
+  run: async (context, { id }) => {
+    await live(context, 'project_groups', id);
+    for (const project of await context.find('projects', { group_id: id })) {
+      await context.update('projects', idIn(project), { group_id: null });
+    }
+    await context.update('project_groups', id, { deleted_at: context.now });
+  },
+  invert: ({ entity_type, entity_id, before }): Inverse | undefined => {
+    if (entity_type === 'project_groups') return inverse(restoreProjectGroup, { id: entity_id });
+    const group = before?.['group_id'];
+    return typeof group === 'string'
+      ? inverse(regroupProject, { id: entity_id, group_id: group })
+      : undefined;
+  },
+});
+
+export const restoreProjectGroup = defineCommand({
+  name: 'project_group.restore',
+  v: 1,
+  clientCallable: true,
+  args: idOnly,
+  touches: { project_groups: ['deleted_at'] },
+  // Its projects stay where they are now: the undo of `project_group.delete` puts them back one by one.
+  run: async (context, { id }) => {
+    const group = await context.lock('project_groups', id);
+    if (!group) throw new CommandError('E_NOT_FOUND', ['project_groups']);
+    await live(context, 'workspaces', idIn(group, 'workspace_id'));
+    await context.update('project_groups', id, { deleted_at: null });
+  },
+  invert: ({ entity_id }): Inverse => inverse(deleteProjectGroup, { id: entity_id }),
+});
+
+// Projects (F4.2 Behavior 1).
+
+export const createProject = defineCommand({
+  name: 'project.create',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    workspace_id: z.uuid(),
+    group_id: z.uuid().nullable().optional(),
+    status: projectStatusSchema.optional(),
+    ...optional,
+    name: nameSchema,
+    sort_key: sortKeySchema,
+  }),
+  touches: { projects: ['workspace_id', 'group_id', 'status', ...EDITABLE] },
+  run: async (context, { id, ...fields }) => {
+    await live(context, 'workspaces', fields.workspace_id);
+    await groupIn(context, fields.workspace_id, fields.group_id ?? null);
+    checkDates(fields.start_date, fields.target_date);
+    await context.insert('projects', { ...fields, id });
+  },
+  invert: ({ entity_id }): Inverse => inverse(deleteProject, { id: entity_id }),
+});
+
+export const updateProject = defineCommand({
+  name: 'project.update',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    /** Only the changed fields, so edits of other fields on other devices survive (§3.4 rule 2). */
+    patch: z.strictObject(optional).refine((patch) => Object.keys(patch).length > 0),
+  }),
+  touches: { projects: EDITABLE },
+  run: async (context, { id, patch }) => {
+    const project = await live(context, 'projects', id);
+    checkDates(
+      patch.start_date === undefined ? project['start_date'] : patch.start_date,
+      patch.target_date === undefined ? project['target_date'] : patch.target_date,
+    );
+    await context.update('projects', id, patch);
+  },
+  invert: ({ entity_id, before }): Inverse | undefined =>
+    before ? inverse(updateProject, { id: entity_id, patch: before }) : undefined,
+});
+
+export const setProjectStatus = defineCommand({
+  name: 'project.setStatus',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({ id: z.uuid(), status: projectStatusSchema }),
+  touches: { projects: ['status'] },
+  // The open items of a project that is done stay as they are: the screen asks whether to close or move them (F4.2
+  // Behavior 1), each with its own command.
+  run: async (context, { id, status }) => {
+    const project = await live(context, 'projects', id);
+    const from = projectStatusSchema.parse(project['status']);
+    if (!canChangeProjectStatus(from, status)) {
+      throw new CommandError('E_STATUS_TRANSITION', ['status']);
+    }
+    await context.update('projects', id, { status });
+  },
+  invert: ({ entity_id, before }): Inverse | undefined =>
+    typeof before?.['status'] === 'string'
+      ? inverse(setProjectStatus, { id: entity_id, status: before['status'] })
+      : undefined,
+});
+
+export const regroupProject = defineCommand({
+  name: 'project.regroup',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    /** A group of the project's workspace, or NULL for none. */
+    group_id: z.uuid().nullable(),
+  }),
+  touches: { projects: ['group_id'] },
+  run: async (context, { id, group_id }) => {
+    const project = await live(context, 'projects', id);
+    await groupIn(context, project['workspace_id'], group_id);
+    await context.update('projects', id, { group_id });
+  },
+  invert: ({ entity_id, before }): Inverse | undefined =>
+    before && 'group_id' in before
+      ? inverse(regroupProject, { id: entity_id, group_id: before['group_id'] ?? null })
+      : undefined,
+});
+
+/**
+ * Moves a project to another workspace with all its items, open, closed and deleted, in one command: a `bulk` action
+ * that the screen confirms with the count first (F4.2-AC3, 02 §5.3). The project leaves its group, which belongs to the
+ * old workspace, unless `group_id` names one of the new workspace. Tags and parents of its items stay as they are.
+ */
+export const moveProject = defineCommand({
+  name: 'project.move',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    workspace_id: z.uuid(),
+    /** A group of the new workspace. Missing or NULL: none. */
+    group_id: z.uuid().nullable().optional(),
+  }),
+  touches: { projects: ['workspace_id', 'group_id'], items: ['workspace_id'] },
+  // The project is written first, so that the undo, which goes backwards, moves it back last, and its items with it.
+  run: async (context, { id, workspace_id, group_id = null }) => {
+    await live(context, 'projects', id);
+    await live(context, 'workspaces', workspace_id);
+    await groupIn(context, workspace_id, group_id);
+    await context.update('projects', id, { workspace_id, group_id });
+    for (const item of await context.find('items', { project_id: id })) {
+      await context.update('items', idIn(item), { workspace_id });
+    }
+  },
+  invert: ({ entity_type, entity_id, before }): Inverse | null | undefined => {
+    // An item follows its project back: alone it would leave its project's workspace.
+    if (entity_type === 'items') return null;
+    if (!before) return undefined;
+    const back = typeof before['workspace_id'] === 'string' ? before['workspace_id'] : undefined;
+    // Only the group changed: a move inside the workspace.
+    if (!back)
+      return inverse(regroupProject, { id: entity_id, group_id: before['group_id'] ?? null });
+    return inverse(moveProject, {
+      id: entity_id,
+      workspace_id: back,
+      group_id: before['group_id'] ?? null,
+    });
+  },
+});
+
+/**
+ * A soft delete (F0.5 Recently deleted): the items stay in the workspace without a project, in its "بدون مشروع"
+ * bucket (F4.2 "Edge cases"). They come first, so that the undo brings the project back before it puts them in it.
+ */
+export const deleteProject = defineCommand({
+  name: 'project.delete',
+  v: 1,
+  clientCallable: true,
+  args: idOnly,
+  touches: { projects: ['deleted_at'], items: ['project_id'] },
+  run: async (context, { id }) => {
+    await live(context, 'projects', id);
+    for (const item of await context.find('items', { project_id: id })) {
+      await context.update('items', idIn(item), { project_id: null });
+    }
+    await context.update('projects', id, { deleted_at: context.now });
+  },
+  invert: ({ entity_type, entity_id, before }): Inverse | undefined => {
+    if (entity_type === 'projects') return inverse(restoreProject, { id: entity_id });
+    const project = before?.['project_id'];
+    return typeof project === 'string'
+      ? inverse(restoreProject, { id: project, item_ids: [entity_id] })
+      : undefined;
+  },
+});
+
+export const restoreProject = defineCommand({
+  name: 'project.restore',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    /**
+     * Items to put back in it: the undo of a delete names each one. An item that has got another project since, or is in
+     * another workspace now, stays where it is.
+     */
+    item_ids: z.array(z.uuid()).max(RESTORE_ITEMS_MAX).optional(),
+  }),
+  touches: { projects: ['deleted_at'], items: ['project_id'] },
+  run: async (context, { id, item_ids = [] }) => {
+    const project = await context.lock('projects', id);
+    if (!project) throw new CommandError('E_NOT_FOUND', ['projects']);
+    await live(context, 'workspaces', idIn(project, 'workspace_id'));
+    await context.update('projects', id, { deleted_at: null });
+    for (const itemId of new Set(item_ids)) {
+      const item = await context.lock('items', itemId);
+      if (item?.['project_id'] === null && item['workspace_id'] === project['workspace_id']) {
+        await context.update('items', itemId, { project_id: id });
+      }
+    }
+  },
+  // Deleting the project again takes its items out of it too.
+  invert: ({ entity_type, entity_id }): Inverse | null =>
+    entity_type === 'projects' ? inverse(deleteProject, { id: entity_id }) : null,
+});
+
+export const PROJECT_COMMANDS = [
+  createProjectGroup,
+  updateProjectGroup,
+  deleteProjectGroup,
+  restoreProjectGroup,
+  createProject,
+  updateProject,
+  setProjectStatus,
+  regroupProject,
+  moveProject,
+  deleteProject,
+  restoreProject,
+] as const;

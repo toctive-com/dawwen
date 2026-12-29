@@ -137,6 +137,7 @@ export const filingStateSchema = z.enum(['manual', 'auto_filed', 'needs_review',
  */
 export const itemProvenanceSchema = z.enum(['user', 'pipeline', 'agent', 'external', 'import']);
 export const projectStatusSchema = z.enum(['active', 'paused', 'done', 'archived']);
+export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 /** What a person is on an item (§2.14.1). That the owner does it is no row. */
 export const itemPersonRoleSchema = z.enum([
   'assignee',

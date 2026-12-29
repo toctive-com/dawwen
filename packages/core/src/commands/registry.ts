@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PROJECT_COMMANDS } from '../project-commands.js';
 import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
 import { enableDebugBodies, updateSecurity } from '../settings/guarded.js';
@@ -19,6 +20,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   enableDebugBodies,
   setDeviceLocale,
   ...WORKSPACE_COMMANDS,
+  ...PROJECT_COMMANDS,
 ];
 
 /**
