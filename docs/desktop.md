@@ -90,6 +90,8 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
   answers `unavailable` for a killed agent or a D-Bus timeout, so the app opens on `unavailable` only when
   `app_lock_available` says no as well; otherwise it stays locked. Polkit needs the action `com.toctive.dawwen.unlock`, which the `.deb` and the `.rpm` install
   in `/usr/share/polkit-1/actions/`; an AppImage cannot install it, so the AppImage has no app lock and Settings says so.
+  Linux also needs a polkit authentication agent in the desktop session (GNOME and KDE start one); without one the
+  prompt cannot open, and the app stays locked.
   The app keeps no passcode of its own.
 
 The address for crash reports joins `csp.json` with F0.8. After a change of `csp.json`, copy it to `src-tauri/tauri.conf.json` with the local servers; a test shows the difference.

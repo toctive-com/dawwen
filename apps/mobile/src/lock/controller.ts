@@ -67,6 +67,9 @@ export class LockController {
   private record: LockRecord = { isLocked: false };
   private writing: Promise<void> = Promise.resolve();
   private isStarted = false;
+  /** Signed in while `start()` read: the new session proves the owner, whatever the record says. */
+  private isSignedInDuringStart = false;
+  private isRechecking = false;
   private readonly listeners = new Set<() => void>();
   private readonly store: LockStore;
   private readonly authenticator: Authenticator;
@@ -96,28 +99,28 @@ export class LockController {
     this.isStarted = true;
     const [raw, isAvailable] = await Promise.all([
       this.store.read().catch(() => null),
-      this.authenticator.isAvailable().catch(() => false),
+      // A check that fails counts as a device that can lock: the lock fails closed.
+      this.authenticator.isAvailable().catch(() => true),
     ]);
     const record = parseRecord(raw);
-    // What happened while this was reading: a background (a capture started the app behind the lock screen, or the
-    // desktop's keychain prompt took the focus) or a lock.
+    // What happened while this was reading, kept in memory only: a background (a capture started the app behind the
+    // lock screen, or the desktop's keychain prompt took the focus), a lock, or the account's default from sync.
     const sinceStart = this.record;
-    const lock = effectiveLock(record?.override, record?.synced);
-    // The decision is about the stored absence alone: a newer background time must never shorten it.
-    const isLocked =
-      isAvailable &&
-      (sinceStart.isLocked ||
-        shouldLock(record, lock, this.now(), {
-          isColdStart: true,
-        }));
+    const synced = sinceStart.synced ?? record?.synced;
+    const lock = effectiveLock(record?.override, synced);
+    // The decision is about the stored absence alone: a newer background time must never shorten it. It is kept even
+    // on a device that cannot lock now, so that it still holds once the device can again.
+    const wouldLock =
+      !this.isSignedInDuringStart &&
+      (sinceStart.isLocked || shouldLock(record, lock, this.now(), { isColdStart: true }));
     // Still in the background: the absence goes on from the older of the two times, for the next resume.
     const stillAway =
       sinceStart.backgroundAt === undefined
         ? undefined
         : (record?.backgroundAt ?? sinceStart.backgroundAt);
-    this.record = { ...record, isLocked, backgroundAt: stillAway };
+    this.record = { ...record, synced, isLocked: wouldLock, backgroundAt: stillAway };
     this.set({
-      status: isLocked ? 'locked' : 'unlocked',
+      status: isAvailable && wouldLock ? 'locked' : 'unlocked',
       isAvailable,
       lock,
       override: this.record.override,
@@ -128,7 +131,11 @@ export class LockController {
   /** A sign-in on this device: whoever typed the code or used the passkey is the owner. */
   signedIn(): void {
     this.record = { ...this.record, isLocked: false, backgroundAt: undefined };
-    if (this.state.status !== 'checking') this.set({ status: 'unlocked' });
+    if (this.state.status === 'checking') {
+      this.isSignedInDuringStart = true;
+      return;
+    }
+    this.set({ status: 'unlocked' });
     this.persist();
   }
 
@@ -165,6 +172,24 @@ export class LockController {
       this.persist();
     }
     this.set(changes);
+    // A device that could not lock may have a screen lock now (a passcode set, a check that failed once).
+    if (this.state.status === 'unlocked' && !this.state.isAvailable) void this.recheck();
+  }
+
+  private async recheck(): Promise<void> {
+    if (this.isRechecking) return;
+    this.isRechecking = true;
+    try {
+      const isAvailable = await this.authenticator.isAvailable().catch(() => true);
+      if (!isAvailable || this.state.isAvailable || this.state.status !== 'unlocked') return;
+      // The absence that was counted meanwhile, and a lock kept from the start, now apply.
+      const isLocked = shouldLock(this.record, this.state.lock, this.now());
+      this.record = { ...this.record, isLocked, backgroundAt: undefined };
+      this.set({ isAvailable: true, ...(isLocked && { status: 'locked' as const }) });
+      this.persist();
+    } finally {
+      this.isRechecking = false;
+    }
   }
 
   /** Asks the OS for biometrics or the device passcode, and opens on success. */
@@ -227,8 +252,12 @@ export class LockController {
     }
   }
 
-  /** In order, so that an older record never overwrites a newer one. A failed write keeps the lock in memory only. */
+  /**
+   * In order, so that an older record never overwrites a newer one. A failed write keeps the lock in memory only. While
+   * `start()` reads, nothing is written: the stored record (a lock among it) must survive a process killed meanwhile.
+   */
   private persist(): void {
+    if (this.state.status === 'checking') return;
     const value = serializeRecord(this.record);
     this.writing = this.writing.then(() => this.store.write(value)).catch(() => undefined);
   }

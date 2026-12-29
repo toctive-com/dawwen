@@ -79,7 +79,8 @@ describe('the desktop app', () => {
     await expect(odd.authenticate(PROMPT)).resolves.toBe('failed');
     const broken = desktopAuthenticator(bridge({}));
     await expect(broken.authenticate(PROMPT)).resolves.toBe('failed');
-    await expect(broken.isAvailable()).resolves.toBe(false);
+    // A broken bridge reaches the controller as an error, which it treats as a device that can lock.
+    await expect(broken.isAvailable()).rejects.toThrow('unknown');
   });
 
   test('keeps the record in the system keychain, or in memory without one', async () => {

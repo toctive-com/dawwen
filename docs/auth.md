@@ -120,6 +120,8 @@ is in `apps/mobile/src/lock/`.
 - **No screen lock on the device** (or no polkit action on Linux): the app cannot lock, so it does not, and Settings says
   why. A prompt that answers "unavailable" opens the app only when the device confirms it has no screen lock any more
   (a removed passcode); a busy sensor, a killed polkit agent or a D-Bus timeout keeps it locked.
+  A check that throws counts as a device that can lock, a device that could not lock is checked again at every resume,
+  and the stored lock is kept for when it can.
 - **A background during the start-up read** never shortens the stored absence: the decision uses the stored time, and
   if the app is still away the absence keeps counting from the older time.
 - **The prompt of the setting** does not stop the timer: only the unlock prompt of a locked app does, because the

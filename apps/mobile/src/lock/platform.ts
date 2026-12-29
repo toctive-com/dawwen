@@ -38,7 +38,8 @@ export function createAuthenticator(bridge: DesktopBridge = tauri): Authenticato
     };
   }
   return {
-    isAvailable: () => bridge.invoke<boolean>('app_lock_available').catch(() => false),
+    // An error of the bridge reaches the controller, which then fails closed.
+    isAvailable: () => bridge.invoke<boolean>('app_lock_available'),
     authenticate: async ({ reason }) => {
       const result = await bridge
         .invoke<string>('app_lock_authenticate', { reason })

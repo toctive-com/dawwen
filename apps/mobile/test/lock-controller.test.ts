@@ -359,3 +359,116 @@ test('a failing store keeps the lock in memory', async () => {
   await expect(lock.flushed()).resolves.toBeUndefined();
   expect(lock.current.status).toBe('unlocked');
 });
+
+describe('hardening of the start', () => {
+  /** A start whose read answers when the test says so, with the given availability check. */
+  function pending(
+    stored: string | null,
+    isAvailable: jest.Mock<Promise<boolean>, []> = jest.fn(() => Promise.resolve(true)),
+  ) {
+    let answer: (value: string | null) => void = () => undefined;
+    let now = Date.UTC(2026, 11, 29, 12);
+    const writes: string[] = [];
+    const lock = new LockController({
+      store: {
+        read: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        write: (value) => {
+          writes.push(value);
+          return Promise.resolve();
+        },
+      },
+      authenticator: { isAvailable, authenticate: () => Promise.resolve('cancelled') },
+      now: () => now,
+    });
+    return {
+      lock,
+      writes,
+      isAvailable,
+      starting: lock.start(),
+      answer: (value = stored) => {
+        answer(value);
+      },
+      tick: (minutes: number) => {
+        now += minutes * MIN;
+      },
+    };
+  }
+  const LOCKED = serializeRecord({ isLocked: true });
+  /** Lets the promises of a recheck settle. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test('an availability check that throws fails closed', async () => {
+    const run = pending(
+      LOCKED,
+      jest.fn(() => Promise.reject(new Error('bridge'))),
+    );
+    run.answer();
+    await run.starting;
+    expect(run.lock.current).toMatchObject({ status: 'locked', isAvailable: true });
+  });
+
+  test('a passing "no screen lock" heals at the next resume, and the stored lock still holds', async () => {
+    const isAvailable = jest.fn(() => Promise.resolve(false));
+    const run = pending(LOCKED, isAvailable);
+    run.answer();
+    await run.starting;
+    expect(run.lock.current).toMatchObject({ status: 'unlocked', isAvailable: false });
+    expect(parseRecord(run.writes.at(-1))?.isLocked).toBe(true);
+    isAvailable.mockResolvedValue(true);
+    run.lock.resumed();
+    await settle();
+    expect(run.lock.current).toMatchObject({ status: 'locked', isAvailable: true });
+  });
+
+  test('a device that gains a screen lock counts the absence it had', async () => {
+    const isAvailable = jest.fn(() => Promise.resolve(false));
+    const run = pending(
+      serializeRecord({ isLocked: false, backgroundAt: Date.UTC(2026, 11, 29, 12) }),
+      isAvailable,
+    );
+    run.answer();
+    await run.starting;
+    run.lock.backgrounded();
+    run.tick(10);
+    isAvailable.mockResolvedValue(true);
+    run.lock.resumed();
+    await settle();
+    expect(run.lock.current.status).toBe('locked');
+  });
+
+  test('a background during the read writes nothing over the stored lock', async () => {
+    const run = pending(LOCKED);
+    run.lock.backgrounded();
+    run.lock.adoptSynced({ app_lock: true, app_lock_after_min: 15 });
+    // Killed here: the store still holds the lock.
+    expect(run.writes).toEqual([]);
+    run.answer();
+    await run.starting;
+    expect(run.lock.current.status).toBe('locked');
+    expect(parseRecord(run.writes.at(-1))?.isLocked).toBe(true);
+  });
+
+  test('the account default that sync brings during the read is kept', async () => {
+    const run = pending(serializeRecord({ isLocked: false, override: 'off' }));
+    run.lock.adoptSynced({ app_lock: true, app_lock_after_min: 15 });
+    run.answer();
+    await run.starting;
+    expect(parseRecord(run.writes.at(-1))).toMatchObject({
+      override: 'off',
+      synced: { app_lock: true, app_lock_after_min: 15 },
+    });
+    await run.lock.choose(undefined, PROMPT);
+    expect(run.lock.current.lock).toEqual({ isEnabled: true, afterMin: 15 });
+  });
+
+  test('a sign-in during the read opens the app', async () => {
+    const run = pending(LOCKED);
+    run.lock.signedIn();
+    run.answer();
+    await run.starting;
+    expect(run.lock.current.status).toBe('unlocked');
+  });
+});
