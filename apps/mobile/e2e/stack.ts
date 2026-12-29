@@ -182,3 +182,44 @@ export async function workspacesOnServer(email: string): Promise<string[]> {
   );
   return rows === '' ? [] : rows.split('\n');
 }
+
+/**
+ * The made-up people of e2e/people.spec.ts, as another device and the server would have written them: Hassan works in
+ * the Personal workspace and is also called "الواد حسن" and "7assan" (the aliases the server keeps, with the
+ * `alias_norm` of `aliasNormOf`, written out because the browser tests run without a build of the packages); two open
+ * tasks and a done one wait on him; Karim is a supplier with nothing waiting.
+ */
+export async function addPeople(email: string): Promise<void> {
+  const system = `'{"kind":"system"}'`;
+  const result = await psql(
+    'WITH owner AS (' +
+      'SELECT u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}), ` +
+      'p AS (INSERT INTO people (id, tenant_id, display_name, name_alt, relationship, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.alt, v.rel::person_relationship, ${system} ` +
+      "FROM owner, (VALUES ('حسن المخزن', 'Hassan', 'staff'), ('كريم الألوميتال', NULL, 'supplier')) " +
+      'AS v (name, alt, rel) RETURNING id, tenant_id, display_name), ' +
+      'pw AS (INSERT INTO person_workspaces (id, tenant_id, person_id, workspace_id, created_by) ' +
+      `SELECT gen_random_uuid(), p.tenant_id, p.id, owner.personal, ${system} FROM p, owner ` +
+      "WHERE p.display_name = 'حسن المخزن' RETURNING 1), " +
+      'a AS (INSERT INTO entity_aliases (id, tenant_id, entity_type, entity_id, alias, alias_norm, script, source) ' +
+      "SELECT gen_random_uuid(), p.tenant_id, 'person'::alias_entity_type, p.id, v.alias, v.norm, " +
+      "v.script::alias_script, 'user'::alias_source FROM p JOIN (VALUES " +
+      "('حسن المخزن', 'حسن المخزن', 'حسن المخزن', 'arab'), ('حسن المخزن', 'Hassan', 'hasan', 'latn'), " +
+      "('حسن المخزن', 'الواد حسن', 'حسن', 'arab'), ('حسن المخزن', '7assan', 'حasan', 'franco'), " +
+      "('كريم الألوميتال', 'كريم الألوميتال', 'كريم الالوميتال', 'arab')) " +
+      'AS v (person, alias, norm, script) ON v.person = p.display_name RETURNING 1), ' +
+      'i AS (INSERT INTO items (id, tenant_id, workspace_id, type, title, status, completed_at, sort_key, created_by) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.personal, 'task'::item_type, v.title, " +
+      "v.status::item_status, CASE WHEN v.status = 'done' THEN now() END, v.sort_key, " +
+      `${system} FROM owner, (VALUES ('استلام الجرد من حسن', 'todo', 'b1'), ` +
+      "('فاتورة المخزن', 'waiting', 'b2'), ('جرد الشهر اللي فات', 'done', 'b3')) " +
+      'AS v (title, status, sort_key) RETURNING id, tenant_id), ' +
+      'ip AS (INSERT INTO item_people (id, tenant_id, item_id, person_id, role) ' +
+      "SELECT gen_random_uuid(), i.tenant_id, i.id, p.id, 'waiting_on'::item_person_role FROM i, p " +
+      "WHERE p.display_name = 'حسن المخزن' RETURNING 1) " +
+      "SELECT concat_ws(',', (SELECT count(*) FROM p), (SELECT count(*) FROM pw), (SELECT count(*) FROM a), " +
+      '(SELECT count(*) FROM i), (SELECT count(*) FROM ip))',
+  );
+  if (result !== '2,1,5,3,3') throw new Error(`No people for ${email}: ${result}`);
+}

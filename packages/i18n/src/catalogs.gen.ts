@@ -120,6 +120,34 @@ export interface Messages {
   "passkeys.removed": undefined;
   "passkeys.title": undefined;
   "passkeys.unsupported": undefined;
+  "people.aliases": undefined;
+  "people.businesses": undefined;
+  "people.clear_filters": undefined;
+  "people.count": { "count": number };
+  "people.edit": undefined;
+  "people.filter_business": undefined;
+  "people.filter_relationship": undefined;
+  "people.filter_waiting": undefined;
+  "people.filters": undefined;
+  "people.loading": undefined;
+  "people.names": undefined;
+  "people.no_match": undefined;
+  "people.relationship_client": undefined;
+  "people.relationship_family": undefined;
+  "people.relationship_other": undefined;
+  "people.relationship_partner": undefined;
+  "people.relationship_staff": undefined;
+  "people.relationship_supplier": undefined;
+  "people.search": undefined;
+  "people.search_hint": undefined;
+  "people.section_assigned": undefined;
+  "people.section_count": { "count": number };
+  "people.section_empty": undefined;
+  "people.section_mentioned": undefined;
+  "people.section_notes": undefined;
+  "people.section_owed": undefined;
+  "people.section_waiting": undefined;
+  "people.waiting_count": { "count": number };
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -140,7 +168,11 @@ export interface Messages {
   "shell.people": undefined;
   "shell.people_empty": undefined;
   "shell.person": undefined;
+  "shell.person_edit": undefined;
+  "shell.person_editor_soon": undefined;
   "shell.person_missing": undefined;
+  "shell.person_names": undefined;
+  "shell.person_names_soon": undefined;
   "shell.portfolio": undefined;
   "shell.record_first": undefined;
   "shell.search": undefined;
@@ -408,6 +440,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "اتشال مفتاح المرور",
     "passkeys.title": "مفاتيح المرور",
     "passkeys.unsupported": "المتصفح أو التطبيق ده مش بيدعم مفاتيح المرور لسه.",
+    "people.aliases": "أسماء تانية",
+    "people.businesses": "الشغل",
+    "people.clear_filters": "مسح البحث والفلاتر",
+    "people.count": "{count, plural, zero {مفيش حد} one {شخص واحد} two {شخصين} few {# أشخاص} many {# شخص} other {# شخص}}",
+    "people.edit": "تعديل",
+    "people.filter_business": "حسب الشغل",
+    "people.filter_relationship": "حسب العلاقة",
+    "people.filter_waiting": "في الانتظار",
+    "people.filters": "الفلاتر",
+    "people.loading": "الناس بيتحمّلوا…",
+    "people.names": "الأسماء",
+    "people.no_match": "مفيش حد بالاسم ده أو في الفلاتر دي.",
+    "people.relationship_client": "عميل",
+    "people.relationship_family": "العيلة",
+    "people.relationship_other": "غير ذلك",
+    "people.relationship_partner": "شريك",
+    "people.relationship_staff": "موظف",
+    "people.relationship_supplier": "مورّد",
+    "people.search": "بحث في الناس",
+    "people.search_hint": "بالعربي أو بالإنجليزي أو فرانكو، وبأي اسم أو لقب.",
+    "people.section_assigned": "المهام اللي عنده",
+    "people.section_count": "{count, number}",
+    "people.section_empty": "مفيش حاجة هنا.",
+    "people.section_mentioned": "اتذكر مؤخرًا",
+    "people.section_notes": "ملاحظات",
+    "people.section_owed": "عليّا ليه",
+    "people.section_waiting": "مستنيه منه",
+    "people.waiting_count": "في الانتظار: {count, number}",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -426,9 +486,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.navigation": "التنقل",
     "shell.not_yet": "الحتة دي لسه مش موجودة",
     "shell.people": "الناس",
-    "shell.people_empty": "مفيش ناس هنا لسه.",
+    "shell.people_empty": "{gender, select, m {لسه مفيش ناس هنا — ضيف أول حد بتشتغل معاه} f {لسه مفيش ناس هنا — ضيفي أول حد بتشتغلي معاه} other {لسه مفيش ناس هنا. أول شخص يتضاف هيظهر هنا.}}",
     "shell.person": "شخص",
+    "shell.person_edit": "تعديل شخص",
+    "shell.person_editor_soon": "تعديل بيانات الناس جاي قريب.",
     "shell.person_missing": "الشخص ده مش موجود.",
+    "shell.person_names": "الأسماء والألقاب",
+    "shell.person_names_soon": "تعديل الأسماء والألقاب جاي قريب.",
     "shell.portfolio": "كل الشركات",
     "shell.record_first": "تسجيل أول فكرة",
     "shell.search": "بحث",
@@ -694,6 +758,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "Passkey removed",
     "passkeys.title": "Passkeys",
     "passkeys.unsupported": "This browser or app cannot use passkeys yet.",
+    "people.aliases": "Other names",
+    "people.businesses": "Businesses",
+    "people.clear_filters": "Clear search and filters",
+    "people.count": "{count, plural, one {# person} other {# people}}",
+    "people.edit": "Edit",
+    "people.filter_business": "By business",
+    "people.filter_relationship": "By relationship",
+    "people.filter_waiting": "Waiting on them",
+    "people.filters": "Filters",
+    "people.loading": "Loading people…",
+    "people.names": "Names",
+    "people.no_match": "Nobody matches this name or these filters.",
+    "people.relationship_client": "Client",
+    "people.relationship_family": "Family",
+    "people.relationship_other": "Other",
+    "people.relationship_partner": "Partner",
+    "people.relationship_staff": "Staff",
+    "people.relationship_supplier": "Supplier",
+    "people.search": "Search people",
+    "people.search_hint": "In Arabic, English or Franco, by any name or nickname.",
+    "people.section_assigned": "Assigned to them",
+    "people.section_count": "{count, number}",
+    "people.section_empty": "Nothing here.",
+    "people.section_mentioned": "Mentioned recently",
+    "people.section_notes": "Notes",
+    "people.section_owed": "I owe them",
+    "people.section_waiting": "Waiting on them",
+    "people.waiting_count": "Waiting: {count, number}",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
@@ -712,9 +804,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.navigation": "Navigation",
     "shell.not_yet": "That place is not here yet",
     "shell.people": "People",
-    "shell.people_empty": "No people here yet.",
+    "shell.people_empty": "No people here yet — add the first person you work with.",
     "shell.person": "Person",
+    "shell.person_edit": "Edit person",
+    "shell.person_editor_soon": "Editing people is coming soon.",
     "shell.person_missing": "This person is not here.",
+    "shell.person_names": "Names and nicknames",
+    "shell.person_names_soon": "Editing names and nicknames is coming soon.",
     "shell.portfolio": "All businesses",
     "shell.record_first": "Record your first idea",
     "shell.search": "Search",

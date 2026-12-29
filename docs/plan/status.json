@@ -594,6 +594,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.2-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T2.2-03": {
       "status": "done",
       "updated": "2026-12-29"
@@ -696,6 +700,10 @@
       "status": "done",
       "updated": "2026-12-29",
       "note": "people.create/update/delete/restore and the business links run offline; people.addAlias/removeAlias are online-only (only the server writes entity_aliases) and wait for POST /v1/commands to reach a screen. The aliases derived from a person's names are tenant-wide; workspace-scoped name aliases from a capture's workspace context (F4.4 Edge cases) go to T4.4-04/T2.6-02. Merge is T4.4-07."
+    },
+    "T4.4-05": {
+      "status": "done",
+      "updated": "2026-12-29"
     },
     "T4.5-07": {
       "status": "done",
