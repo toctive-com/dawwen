@@ -89,3 +89,19 @@ groups:
           summary: The daily sync of the AI model catalog has not completed for 26 hours.
           producer: worker (dawwen.job.duration)
           runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#catalogsynclate
+
+      - alert: SearchIndexBehind
+        # 02-architecture §2.1 *Text search*: search.dirty_sweep rewrites 6,000 marks per run, shared among the n
+        # tenants with marks (≤ 500 each), so a mark with k before it in its tenant waits about 1 + k / min(500, 6000/n)
+        # runs, one every max(1 min, run time). 30 minutes holds while a run takes ≤ about 1 min (a rewrite ≤ about
+        # 10 ms) and the backlog is ≤ about 30 tenants × 5,000 marks; past that, or when runs fail, it fires. Whichever
+        # worker ran the sweep reports the backlog for 5 minutes and the others report nothing: the maximum is its.
+        expr: max by (env) (dawwen_search_dirty_oldest_seconds) > 1800
+        for: 10m
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: The search index has been behind for more than 30 minutes; items are found by old words.
+          producer: worker (dawwen.search.dirty_oldest)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#searchindexbehind

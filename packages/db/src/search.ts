@@ -120,8 +120,8 @@ export const itemSearchVector = ({
  * Items of its own commit that a `withTenant` rewrites before it returns, each in a short transaction of its own, so a
  * request waits for at most this many. Edits of one item, a capture or a project's move of a few dozen items stay under
  * it and are found by their new words once the request returns. A tag or person rename on more items leaves the rest
- * marked: each later commit in the tenant rewrites `SWEEP` of them, oldest first, and a background sweep of the worker
- * is to take them on between requests (a follow-up task, which needs its own grants on `search_dirty`).
+ * marked: each later commit in the tenant rewrites `SWEEP` of them, oldest first, and the worker's `search.dirty_sweep`
+ * (`sweepSearchDirty` in search-sweep.ts) takes them on every minute between requests.
  */
 export const MAX_REFRESH = 50;
 /** Items left marked, by a crash or by `MAX_REFRESH`, that a commit rewrites besides its own, oldest first. */
@@ -173,8 +173,11 @@ export async function markSearchDirty(
   for (const id of unique) marked?.add(id);
 }
 
-/** The items of the tenant with a mark, such as one a crash left between a commit and its rewrite, oldest first. */
-async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
+/**
+ * The items of the tenant with a mark, such as one a crash left between a commit and its rewrite, oldest first. The
+ * rewrite after a commit and the worker's sweep (`sweepSearchDirty`) read them here.
+ */
+export async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
   const rows = await tx
     .select({ id: search_dirty.item_id })
     .from(search_dirty)
