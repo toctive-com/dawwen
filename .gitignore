@@ -16,3 +16,4 @@ __pycache__/
 *.pyc
 /apps/desktop/src-tauri/gen/schemas/
 /apps/mobile/public/@powersync/
+/apps/mobile/.lighthouseci/

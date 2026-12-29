@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import 'reflect-metadata';
+import { parseAiEnv } from '@dawwen/ai';
 import { parseEnv } from '@dawwen/core';
 import { createDatabase } from '@dawwen/db';
 import { createLogger, logCrashes, startTelemetry } from '@dawwen/observability';
@@ -27,6 +28,8 @@ const app = await createApp({
   auth: await authOptionsOf(env, log),
   database,
   oldestBuilds: oldestBuildsOf(env),
+  // A wrong DAWWEN_AI__… variable stops the start (03-ai §1.3).
+  ai: { env: parseAiEnv(process.env) },
 });
 app.getHttpAdapter().getInstance().addHook('onClose', stopTelemetry);
 await app.listen(env.PORT, env.HOST);
