@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { deterministicId } from '@dawwen/core';
+import { deterministicId, normalizeArabic } from '@dawwen/core';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -7,7 +7,17 @@ import { randomBytes } from 'node:crypto';
 import { createIdGenerator } from '@dawwen/core';
 import { NEW_ROW, writeAliases } from './commands/aliases.js';
 import { withNameNorm } from './commands/repo.js';
-import { tenants, user_settings, users, workspaces } from './schema/index.js';
+import {
+  item_tags,
+  items,
+  project_groups,
+  projects,
+  tags,
+  tenants,
+  user_settings,
+  users,
+  workspaces,
+} from './schema/index.js';
 
 const TENANT = '01900000-0000-7000-9000-000000000001';
 const OWNER = '01900000-0000-7000-9000-000000000002';
@@ -15,7 +25,7 @@ const OWNER = '01900000-0000-7000-9000-000000000002';
 /**
  * Adds the synthetic demo tenant with made-up sample data, for development and demos; existing rows stay as they are.
  * Connect as `dawwen_owner`, the only role that may create a synthetic tenant.
- * Projects, people and items follow with their tables.
+ * People follow with their screens (F4.4).
  */
 export async function seed(connectionString: string): Promise<void> {
   const client = new pg.Client({ connectionString });
@@ -113,8 +123,84 @@ export async function seed(connectionString: string): Promise<void> {
       };
       for (const workspace of sample)
         await writeAliases(tx, 'workspaces', workspace, NEW_ROW, options);
+      await seedItems(tx, common);
     });
   } finally {
     await client.end();
   }
+}
+
+type Transaction = Parameters<Parameters<ReturnType<typeof drizzle>['transaction']>[0]>[0];
+
+/** A project of the restaurant with a few items, and a tag (F4.2). */
+async function seedItems(
+  tx: Transaction,
+  common: { tenant_id: string; created_by: { kind: 'system' } },
+): Promise<void> {
+  const restaurant = '01900000-0000-7000-9000-000000000011';
+  const place = { ...common, workspace_id: restaurant };
+  const [group, project, tag] = [
+    '01900000-0000-7000-9000-000000000021',
+    '01900000-0000-7000-9000-000000000022',
+    '01900000-0000-7000-9000-000000000023',
+  ] as const;
+  await tx
+    .insert(project_groups)
+    .values({ ...place, id: group, name: 'الفروع', sort_key: 'a0' })
+    .onConflictDoNothing();
+  await tx
+    .insert(projects)
+    .values({ ...place, id: project, group_id: group, name: 'افتتاح فرع التجمع', sort_key: 'a0' })
+    .onConflictDoNothing();
+  await tx
+    .insert(tags)
+    .values({ ...common, id: tag, name: 'موردين', name_norm: 'موردين' })
+    .onConflictDoNothing();
+  const task = '01900000-0000-7000-9000-000000000031';
+  const sample: (typeof items.$inferInsert)[] = [
+    {
+      ...place,
+      id: task,
+      project_id: project,
+      type: 'task',
+      status: 'todo',
+      priority: 1,
+      title: 'كلم المورد عن أسعار الفراخ',
+      lang: 'ar-EG',
+      sort_key: 'a0',
+    },
+    {
+      ...place,
+      id: '01900000-0000-7000-9000-000000000032',
+      project_id: project,
+      type: 'task',
+      status: 'inbox',
+      title: 'اطلب offer من شركة الديكور',
+      lang: 'mixed',
+      sort_key: 'a1',
+    },
+    {
+      ...place,
+      id: '01900000-0000-7000-9000-000000000033',
+      type: 'idea',
+      title: 'منيو خاص لرمضان',
+      body: '- [ ] كنافة\n- [ ] قطايف',
+      lang: 'ar-EG',
+      sort_key: 'a2',
+    },
+  ];
+  // As the Repo writes them (§3.4.2).
+  await tx
+    .insert(items)
+    .values(sample.map((item) => ({ ...item, title_norm: normalizeArabic(item.title) })))
+    .onConflictDoNothing();
+  await tx
+    .insert(item_tags)
+    .values({
+      id: deterministicId(common.tenant_id, 'item_tags', task, tag),
+      tenant_id: common.tenant_id,
+      item_id: task,
+      tag_id: tag,
+    })
+    .onConflictDoNothing();
 }
