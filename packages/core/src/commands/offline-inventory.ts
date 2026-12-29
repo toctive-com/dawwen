@@ -74,4 +74,8 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'people.relinkItem', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.linkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.unlinkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  // F4.3 Behavior 8: the notification inbox of M1 reads and dismisses offline, and the badges follow at once (02 §3.4.1;
+  // `notification.feedback` follows with T3.7-14 in M2).
+  { name: 'notification.read', v: 1, milestone: 'M1', task: 'T4.3-09' },
+  { name: 'notification.dismiss', v: 1, milestone: 'M1', task: 'T4.3-09' },
 ];

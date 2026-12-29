@@ -2,6 +2,7 @@
 import { ITEM_COMMANDS } from '../items/commands.js';
 import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { SUBTASK_COMMANDS } from '../items/subtasks.js';
+import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
 import { PERSON_COMMANDS } from '../people/commands.js';
 import { PROJECT_COMMANDS } from '../project-commands.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
@@ -33,6 +34,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...TAG_COMMANDS,
   ...PROJECT_COMMANDS,
   ...PERSON_COMMANDS,
+  ...NOTIFICATION_COMMANDS,
 ];
 
 /**

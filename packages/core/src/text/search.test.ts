@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import spikeQueries from '../../../../docs/spikes/SPIKE-08-queries.tsv?raw';
 import { normalizeArabic } from './normalize.js';
 import {
+  consonantSigns,
   foldWords,
   queryKeys,
   SEARCH_KEYS_VERSION,
@@ -189,4 +190,21 @@ test('the searches of SPIKE-08 find their notes', () => {
   expect(found['other form']).toBeGreaterThanOrEqual(46);
   expect(found['Franco or mixed']).toBeGreaterThanOrEqual(52);
   expect(found.typo).toBeGreaterThanOrEqual(36);
+});
+
+describe('consonantSigns', () => {
+  test.each([
+    ['7assan', 'حسن'],
+    ['hassan', 'حسن'],
+    ['حسن', 'حسن'],
+    ['7as', 'حس'],
+    ['7a', 'ح'],
+    ['mat3am', 'متعم'],
+    ['المطعم', 'متعم'],
+    ['elmat3am', 'متعم'],
+    ['ana', 'ن'],
+    ['1500', '1500'],
+  ])('%s → %s', (word, signs) => {
+    expect(consonantSigns(word)).toBe(signs);
+  });
 });

@@ -237,10 +237,11 @@ describe('what the skeleton refuses', () => {
   });
 
   test('rules that later tasks build say so, without calling the injected providers', () => {
-    expect(resolveEgyptianExpression(spec({ raw: 'بكرة', anchor: 'tomorrow' }), ctx)).toEqual({
+    const eid = spec({ raw: 'بعد العيد', anchor: 'hijri_event', hijri_event: 'eid' });
+    expect(resolveEgyptianExpression(eid, ctx)).toEqual({
       ok: false,
       reason: 'not_implemented',
-      feature: 'anchor:tomorrow',
+      feature: 'anchor:hijri_event',
     });
     expect(
       resolveEgyptianExpression(spec({ raw: 'بعد الضهر', part_of_day: 'after_dhuhr' }), ctx),
