@@ -72,6 +72,8 @@ export interface TaskDef {
   /** For the turn that ends a review with its result (§8.6). */
   commitParams?: Params;
   timeoutMs: number;
+  /** A step of the pipeline that sends a second request when the first is slow (§2.1 rule 3). */
+  hedge?: true;
   /** May wait for the Batch API, which costs half. */
   batchable: boolean;
   /** Reads what other people wrote or said, so it never gets tools (§7.3). */
