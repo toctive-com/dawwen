@@ -452,8 +452,8 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `item_postponements` | both (insert-only) | — | `at` within 400 days | tenant |
 | `item_field_locks` | both | — | all non-purged | tenant |
 | `attachments` | both (metadata) | `object_key`, `sha256`, `bytes` | copied from parent (item: always in; capture: the capture's flag) | tenant |
-| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_*`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (computed from `parts`) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it | user |
-| `capture_requests` | both (insert-only) | `status` | 30 days | user |
+| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_stage`, `failure_code`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (derived from the roles of the parts) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it (the generated server-only `window_at`) | user |
+| `capture_requests` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
 | `extraction_reviews` | both (insert-only) | `status` | 30 days | user |

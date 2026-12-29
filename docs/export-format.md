@@ -124,6 +124,8 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `item_postponements` | jsonl | commands | Insert-only; every row, also those outside the 400-day device window. |
 | `item_field_locks` | jsonl | commands | The id is recomputed from the new item id and the field, so a locked field stays locked. |
 | `reminders` | jsonl | commands | Written again by the reminder commands with the new item id; `finished_at` is generated from the status and recomputed. A reminder whose `fire_at` has passed stays as it was, it does not fire again. |
+| `captures` | jsonl without `window_at` | commands | With `parts`, `provenance` and `audio_deleted_at`; the audio is in `files` or `missing`. Written again by `capture.create` with the new ids; the server-owned state (`upload_state`, `processing_state`, the failure) is set as the archive says, and an imported capture is not sent to the pipeline again unless the owner asks. `window_at` is generated. |
+| `capture_requests` | jsonl | none | The retries, re-transcriptions and lost-audio reports of the owner (02 §3.4 rule 12). They explain what happened; the import does not ask again. |
 | `notifications` | jsonl | none | What the owner was told and when they read it. The import does not send them again. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
@@ -155,12 +157,12 @@ Every table that a later migration adds gets its line above in the same pull req
 about them, so their authors do not have to decide again:
 
 - **Content tables are exported and imported through commands:** `item_links`, `item_occurrence_overrides`,
-  `attachments`, `captures` (with `parts`, `provenance` and `audio_deleted_at`), `transcripts`, `memory_facts` (every
+  `attachments`, `transcripts`, `memory_facts` (every
   status and sensitivity), goals, seasons, habits, plans, reviews, meetings, calendar rows that Dawwen owns,
   `retention_policies`, `import_jobs`. When one of them arrives, the `null` links of `items` above to it follow the map
   instead.
 - **Pipeline rows are exported and not imported** (`none`): `extractions`, `extraction_items`, `extraction_reviews`,
-  `capture_events`, `capture_requests`. They explain how an item was understood; the import does not run the pipeline
+  `capture_events`. They explain how an item was understood; the import does not run the pipeline
   again unless the owner asks.
 - **Derived rows are excluded and rebuilt** by jobs after an import: `embeddings`, search columns (`search_norm`,
   `title_norm`, every `*_norm`), and `in_window`.
