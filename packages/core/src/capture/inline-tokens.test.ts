@@ -372,3 +372,22 @@ describe('parseInlineTokens properties', () => {
     }
   });
 });
+
+describe('long input', () => {
+  // CodeQL: unbounded runs before "@" or "://", and a trailing-quote trim, were quadratic.
+  test.each([
+    ['letters', 'a'.repeat(50_000)],
+    ['percent signs', '%'.repeat(50_000)],
+    ['a tag of quotes', `#a${"'".repeat(50_000)}b`],
+    ['a tag ending in quotes', `#a${"'".repeat(50_000)}`],
+    ['letters and a sign', `${'a'.repeat(50_000)} @x`],
+  ])('%s parse in linear time', (_name, text) => {
+    const started = Date.now();
+    parseInlineTokens(text);
+    expect(Date.now() - started).toBeLessThan(250);
+  });
+
+  test('an e-mail with a long local part still hides its sign', () => {
+    expect(parseInlineTokens(`${'a'.repeat(100)}@example.com`).people).toEqual([]);
+  });
+});

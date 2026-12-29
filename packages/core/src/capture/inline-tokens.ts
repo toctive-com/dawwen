@@ -70,7 +70,7 @@ const BEFORE = /[\s\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069([{«“‘"'،؛
  */
 const WORD = /(?:[\p{L}\p{M}\p{Nd}_'-]|\u200C|\u200D)+/uy;
 /** A word does not end in a joiner, a dash or a quote: "#tag-" and "'#tag'" give "tag". */
-const TRAILING = /(?:[_'-]|\u200C|\u200D)+$/u;
+const TRAILING = new Set(['_', "'", '-', '\u200C', '\u200D']);
 const LETTER = /\p{L}/u;
 /**
  * `.com`, `:8080`, `/path`: the word goes on as an address, so it is not a token. Only a Latin letter or digit counts,
@@ -83,9 +83,13 @@ const TIME = /^\p{Nd}{1,2}(?:[:.]\p{Nd}{2})?(?:am|pm|a|p|ص|م)?$/iu;
 const PRIORITY = /[1-4١-٤۱-۴]/uy;
 const AFTER_PRIORITY = /[\p{L}\p{M}\p{Nd}_]/u;
 
-/** Links and e-mail addresses: a sign inside one is never a token ("https://x.com/#top", "a.b@c.org"). */
+/**
+ * Links and e-mail addresses: a sign inside one is never a token ("https://x.com/#top", "a.b@c.org"). The scheme
+ * and the local part are bounded (RFC 3986 schemes are short; RFC 5321 local parts are at most 64 characters), so a
+ * long run of letters costs linear time, not quadratic.
+ */
 const ADDRESSES =
-  /(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>"«»]+|[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/giu;
+  /(?:[a-z][a-z0-9+.-]{0,31}:\/\/|www\.)[^\s<>"«»]+|[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+/giu;
 
 const digitValue = (digit: string) => (digit.codePointAt(0) ?? 0) % 16;
 
@@ -103,7 +107,9 @@ function skipBidi(text: string, at: number): number {
 function readWord(text: string, at: number): string {
   WORD.lastIndex = at;
   const word = WORD.exec(text)?.[0] ?? '';
-  return word.replace(TRAILING, '');
+  let end = word.length;
+  while (end > 0 && TRAILING.has(word[end - 1] ?? '')) end -= 1;
+  return word.slice(0, end);
 }
 
 function readToken(text: string, sign: number, kind: InlineToken['kind']): InlineToken | null {
