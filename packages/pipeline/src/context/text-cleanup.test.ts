@@ -72,6 +72,12 @@ describe('renderCleanupRequest', () => {
     });
   });
 
+  test('refuses blank text, which the stage never sends', () => {
+    for (const raw of ['', ' \n\t ']) {
+      expect(() => render({ raw })).toThrow('text.cleanup: the raw text is blank');
+    }
+  });
+
   test('says when the text was typed', () => {
     expect(render({ source: 'typed' }).messages[1]?.content).toMatch(
       /^<transcript id="b0" source="typed">\n/,

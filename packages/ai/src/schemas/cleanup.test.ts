@@ -17,6 +17,7 @@ describe('cleanupResultSchema', () => {
       required: ['clean', 'franco_spans', 'replacements'],
       additionalProperties: false,
       properties: {
+        clean: { type: 'string' },
         replacements: {
           items: {
             required: ['raw', 'clean', 'kind'],
@@ -29,6 +30,9 @@ describe('cleanupResultSchema', () => {
         franco_spans: { items: { required: ['franco', 'arabic'], additionalProperties: false } },
       },
     });
+    // The non-empty rule travels as a hint (Anthropic refuses `minLength`); zod still enforces it.
+    expect(JSON.stringify(json)).not.toContain('minLength');
+    expect(JSON.stringify(json)).toContain('length at least 1');
   });
 
   test('carries strings only, never offsets', () => {
@@ -36,6 +40,31 @@ describe('cleanupResultSchema', () => {
     expect(json).not.toMatch(/"(?:start|end|offset)[a-z_]*"/i);
     expect(json).not.toContain('"integer"');
     expect(json).not.toContain('"number"');
+  });
+
+  test('refuses an answer that empties the note', () => {
+    const result = cleanupResultSchema.safeParse({
+      clean: '',
+      franco_spans: [],
+      replacements: [{ raw: 'هكلم حسن بكرة', clean: '', kind: 'filler' }],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map(({ path }) => path.join('.'))).toEqual(['clean']);
+  });
+
+  test('lets only fillers and self-corrections remove words', () => {
+    for (const kind of ['filler', 'self_correction'] as const) {
+      const replacements = [{ raw: 'يعني', clean: '', kind }];
+      expect(cleanupResultSchema.safeParse({ ...answer, replacements }).success, kind).toBe(true);
+    }
+    const result = cleanupResultSchema.safeParse({
+      ...answer,
+      replacements: [{ raw: 'مش', clean: '', kind: 'spelling' }],
+    });
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['replacements', 0, 'clean'],
+      message: 'only a filler or a self-correction may remove words',
+    });
   });
 
   test('accepts an answer with no changes and one with a removed filler', () => {
@@ -66,6 +95,10 @@ describe('cleanupResultSchema', () => {
         })),
       },
       { clean: undefined },
+      { clean: '' },
+      { replacements: [{ raw: 'بكره', clean: '', kind: 'spelling' }] },
+      { replacements: [{ raw: 'الميتنج', clean: '', kind: 'glossary' }] },
+      { replacements: [{ raw: '7assan', clean: '', kind: 'franco' }] },
     ]) {
       expect(
         cleanupResultSchema.safeParse({ ...answer, ...wrong }).success,

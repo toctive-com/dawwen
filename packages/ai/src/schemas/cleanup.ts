@@ -28,16 +28,25 @@ export const francoSpanSchema = z.object({
   arabic: z.string().min(1),
 });
 
-export const cleanupReplacementSchema = z.object({
-  /** The changed words as in the raw text. */
-  raw: z.string().min(1),
-  /** The same words as in `clean`; `""` when they were removed (a filler). */
-  clean: z.string(),
-  kind: z.enum(CLEANUP_KINDS),
-});
+/** The kinds that may remove words; the others rewrite them, so their `clean` side is never empty. */
+export const CLEANUP_REMOVING_KINDS: readonly CleanupKind[] = ['filler', 'self_correction'];
+
+export const cleanupReplacementSchema = z
+  .object({
+    /** The changed words as in the raw text. */
+    raw: z.string().min(1),
+    /** The same words as in `clean`; `""` when they were removed (a filler or a self-correction). */
+    clean: z.string(),
+    kind: z.enum(CLEANUP_KINDS),
+  })
+  .refine(({ clean, kind }) => clean !== '' || CLEANUP_REMOVING_KINDS.includes(kind), {
+    message: 'only a filler or a self-correction may remove words',
+    path: ['clean'],
+  });
 
 export const cleanupResultSchema = z.object({
-  clean: z.string(),
+  /** Never empty: the stage sends no blank text, so an empty answer would wipe the note. */
+  clean: z.string().min(1),
   franco_spans: z.array(francoSpanSchema).max(CLEANUP_MAX_SPANS),
   replacements: z.array(cleanupReplacementSchema).max(CLEANUP_MAX_REPLACEMENTS),
 });

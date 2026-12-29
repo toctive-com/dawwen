@@ -28,18 +28,19 @@ interface Fixture {
   raw: string;
   note?: string;
   response: { model: string; content: string };
-  expect: {
-    /** What the meaning guard must decide; `either` when the case is about something else. */
-    guard: 'accept' | 'reject' | 'either';
-    /** Text that must be in `clean`. */
-    keep: string[];
-    /** Words or phrases that must not be in `clean`. */
-    absent: string[];
-    /** Protected words of the raw text that a rejected answer lost. */
-    lost?: string[];
-    /** `replacements[].raw` strings that are not in the raw text (the aligner drops them). */
-    unlocated?: string[];
-  };
+  expect: Expectation | { schema: 'reject' };
+}
+interface Expectation {
+  /** What the meaning guard must decide; `either` when the case is about something else. */
+  guard: 'accept' | 'reject' | 'either';
+  /** Text that must be in `clean`. */
+  keep: string[];
+  /** Words or phrases that must not be in `clean`. */
+  absent: string[];
+  /** Protected words of the raw text that a rejected answer lost. */
+  lost?: string[];
+  /** `replacements[].raw` strings that are not in the raw text (the aligner drops them). */
+  unlocated?: string[];
 }
 interface Recording {
   task: string;
@@ -55,6 +56,11 @@ const recording = JSON.parse(readFileSync(file, 'utf8')) as Recording;
 const catalog = new Map(readSnapshot().models.map((model) => [model.id, model]));
 const task = resolveTask('text.cleanup', {}, { catalog, now: new Date('2026-12-29') }).task;
 const tenantId = '00000000-0000-4000-8000-000000000001';
+/** Cases whose answer the schema must refuse, and cases with an answer that passes it. */
+const refused = recording.cases.filter(({ expect: expected }) => 'schema' in expected);
+const answered = recording.cases.flatMap((fixture) =>
+  'schema' in fixture.expect ? [] : [{ ...fixture, expect: fixture.expect }],
+);
 
 /** Words of a text, without punctuation. */
 const words = (text: string) => text.split(/[\s،؛؟.,!:]+/u).filter(Boolean);
@@ -137,18 +143,23 @@ describe('text.cleanup v1 recorded fixtures', () => {
       'injection',
       'no-change',
       'unlocated',
+      'schema-reject',
       'guard-reject',
     ]) {
       expect(covered, kind).toContain(kind);
     }
     expect(new Set(recording.cases.map(({ id }) => id)).size).toBe(recording.cases.length);
-    const guards = recording.cases.map(({ expect: { guard } }) => guard);
+    const guards = answered.map(({ expect: { guard } }) => guard);
     expect(guards.filter((guard) => guard === 'reject').length).toBeGreaterThanOrEqual(5);
     for (const { glossary } of recording.cases)
       expect(recording.glossaries).toHaveProperty(glossary);
   });
 
-  test.each(recording.cases)('$id', async (fixture) => {
+  test.each(refused)('$id: the schema refuses the answer', ({ response }) => {
+    expect(cleanupResultSchema.safeParse(JSON.parse(response.content)).success).toBe(false);
+  });
+
+  test.each(answered)('$id', async (fixture) => {
     const request = renderCleanupRequest(
       {
         raw: fixture.raw,

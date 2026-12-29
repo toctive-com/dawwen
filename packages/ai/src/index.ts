@@ -80,6 +80,7 @@ export {
   CLEANUP_KINDS,
   CLEANUP_MAX_REPLACEMENTS,
   CLEANUP_MAX_SPANS,
+  CLEANUP_REMOVING_KINDS,
   type CleanupKind,
   type CleanupReplacement,
   type CleanupResult,

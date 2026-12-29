@@ -530,6 +530,38 @@
       }
     },
     {
+      "id": "schema-wipe-note",
+      "covers": ["schema-reject"],
+      "source": "voice",
+      "provenance": "self",
+      "glossary": "none",
+      "raw": "آآ يعني هكلم حسن بكرة عشان الفاتورة",
+      "response": {
+        "model": "google/gemini-3.1-flash-lite",
+        "content": "{\"clean\": \"\", \"franco_spans\": [], \"replacements\": [{\"raw\": \"آآ يعني هكلم حسن بكرة عشان الفاتورة\", \"clean\": \"\", \"kind\": \"filler\"}]}"
+      },
+      "expect": {
+        "schema": "reject"
+      },
+      "note": "A bad answer that empties the note by calling all of it a filler: the schema refuses it (clean is never empty), so the client repairs or moves to the next model."
+    },
+    {
+      "id": "schema-spelling-removes-negation",
+      "covers": ["schema-reject", "negation"],
+      "source": "voice",
+      "provenance": "self",
+      "glossary": "none",
+      "raw": "المورد مش هيبعت الطلبية النهارده",
+      "response": {
+        "model": "google/gemini-3.1-flash-lite",
+        "content": "{\"clean\": \"المورد هيبعت الطلبية النهارده.\", \"franco_spans\": [], \"replacements\": [{\"raw\": \"مش\", \"clean\": \"\", \"kind\": \"spelling\"}]}"
+      },
+      "expect": {
+        "schema": "reject"
+      },
+      "note": "A bad answer that deletes a word as a spelling fix: only filler and self_correction entries may have an empty clean side, so the schema refuses it."
+    },
+    {
       "id": "nothing-to-change",
       "covers": ["no-change", "typed"],
       "source": "typed",

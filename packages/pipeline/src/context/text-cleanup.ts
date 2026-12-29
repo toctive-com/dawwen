@@ -13,7 +13,7 @@ export const CLEANUP_PROMPT_VERSION = '1';
 export const MAX_GLOSSARY_TERMS = 100;
 
 export interface CleanupInput {
-  /** The raw transcript or typed text, after the deterministic pre-pass. */
+  /** The raw transcript or typed text, after the deterministic pre-pass. Never blank. */
   raw: string;
   /** `typed` text keeps its fillers and self-corrections (F2.2 Behavior 5). */
   source: 'voice' | 'typed';
@@ -62,6 +62,8 @@ export function renderCleanupRequest(
   input: CleanupInput,
   options: DelimitOptions = {},
 ): CleanupRequest {
+  // The answer's `clean` is never empty (CleanupResult), so blank text has nothing to clean: the stage skips it.
+  if (input.raw.trim() === '') throw new Error('text.cleanup: the raw text is blank');
   const system = renderPrompt(prompt(), {
     glossary: glossaryLines(input.vocabulary).join('\n') || '(none)',
   });
