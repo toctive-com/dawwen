@@ -207,3 +207,40 @@ export async function addPeople(email: string): Promise<void> {
   );
   if (result !== '2,1,5,3,3') throw new Error(`No people for ${email}: ${result}`);
 }
+
+export interface NewNotification {
+  kind: 'reminder' | 'capture_result';
+  title: string;
+}
+
+/**
+ * Adds sent notifications for the owner of `email` straight in Postgres, as the worker would (T4.3-05), from where
+ * PowerSync streams them to every signed-in device.
+ */
+export async function addNotifications(
+  email: string,
+  notifications: NewNotification[],
+): Promise<void> {
+  const values = notifications.map(({ kind, title }) => {
+    if (!PLAIN.test(title)) throw new Error(`Not a notification of the tests: ${title}`);
+    return `('${kind}', '${title}')`;
+  });
+  const result = await psql(
+    'INSERT INTO notifications (id, tenant_id, user_id, kind, title, dedupe_key, status, sent_at) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.id, v.kind, v.title, 'e2e:' || gen_random_uuid(), " +
+      "'sent', now() " +
+      `FROM (VALUES ${values.join(', ')}) AS v (kind, title), ` +
+      `(SELECT id, tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
+  );
+  if (result !== `INSERT 0 ${String(notifications.length)}`) {
+    throw new Error(`No notifications for ${email}: ${result}`);
+  }
+}
+
+/** How many notifications of the owner of `email` the server has as read and as dismissed: `read dismissed`. */
+export async function notificationStatesOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT count(*) FILTER (WHERE read_at IS NOT NULL) || ' ' || count(*) FILTER (WHERE status = 'dismissed') " +
+      `FROM notifications WHERE ${rowOfOwner(email)}`,
+  );
+}

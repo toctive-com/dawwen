@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type AnyCommand, defineCommand, updateSettings } from '@dawwen/core';
+import {
+  type AnyCommand,
+  defineCommand,
+  dismissNotification,
+  readNotifications,
+  updateSettings,
+} from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq } from 'drizzle-orm';
@@ -12,6 +18,7 @@ import { migrate } from '../migrate.js';
 import {
   action_groups,
   action_log,
+  notifications,
   tenants,
   user_settings,
   users,
@@ -211,6 +218,64 @@ test('a command cannot reach another tenant', async () => {
   await expect(
     db.withTenant(session, (tx) => run(tx, addWorkspace, { id: testId(55), name: 'x' }, other)),
   ).rejects.toThrow('42501');
+});
+
+test("[F4.3] another user's notification is not found, also in the same tenant, and nothing changes", async () => {
+  // A second user of tenant A, with a notification of each.
+  const colleague = { tenantId: A, userId: testId(13) };
+  const [mine, theirs] = [testId(61), testId(62)];
+  await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [A]);
+  const all = drizzle(owner);
+  await all.insert(users).values({
+    id: colleague.userId,
+    tenant_id: A,
+    locale: 'ar',
+    timezone: 'Africa/Cairo',
+    email: 'b@example.com',
+    display_name: 'y',
+    role: 'member',
+  });
+  for (const [id, user_id] of [
+    [mine, session.userId],
+    [theirs, colleague.userId],
+  ] as const) {
+    await all.insert(notifications).values({
+      id,
+      tenant_id: A,
+      user_id,
+      kind: 'reminder',
+      title: 'x',
+      dedupe_key: `reminder:${id}`,
+      status: 'sent',
+    });
+  }
+  const states = () =>
+    db.withTenant(session, (tx) =>
+      tx
+        .select({
+          id: notifications.id,
+          status: notifications.status,
+          read_at: notifications.read_at,
+        })
+        .from(notifications)
+        .orderBy(asc(notifications.id)),
+    );
+  const before = await states();
+  for (const [command, args] of [
+    [readNotifications, { ids: [mine, theirs] }],
+    [dismissNotification, { id: theirs }],
+  ] as const) {
+    await expect(db.withTenant(session, (tx) => run(tx, command, args))).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+    });
+  }
+  expect(await states()).toEqual(before);
+  // The colleague reads their own.
+  await db.withTenant(colleague, (tx) => run(tx, readNotifications, { ids: [theirs] }, colleague));
+  expect((await states()).find(({ id }) => id === theirs)).toMatchObject({
+    status: 'read',
+    read_at: now,
+  });
 });
 
 test('parallel edits of one row both survive, and their history is in order', async () => {
