@@ -5,7 +5,7 @@
 // (powersync.integration.test.ts). An update is the same page served with another build number (`updateTheBuild`).
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { newOwner, signInByCode } from './steps';
+import { newOwner, openSettings, signInByCode } from './steps';
 import { losePowerSync, restartApi, restartPowerSync, themeOnServer } from './stack';
 
 // Two more sign-ins than one API process allows next to the other specs: a new process, then PowerSync for its new keys.
@@ -62,6 +62,8 @@ test(`[T0.5-10] the indicator follows the connection, and its details sync now`,
   language,
 }) => {
   await signInByCode(page, words, await newOwner(language));
+  // Settings, for the buttons below the header that must keep working.
+  await openSettings(page, words);
   await expect(indicator(page)).toHaveAccessibleName(words.synced, { timeout: 30_000 });
 
   await indicator(page).click();
@@ -118,6 +120,7 @@ test(`[F0.5-AC12] a build that the server refuses shows "update required" and ke
   const banner = page.getByRole('alert').filter({ hasText: words.updateRequired });
   await expect(banner).toBeVisible({ timeout: 30_000 });
   await expect(indicator(page)).toHaveAccessibleName(words.syncProblem);
+  await openSettings(page, words);
   await expect(page.getByRole('button', { name: words.signOut })).toBeEnabled();
   await expect(page.getByRole('button', { name: words.passkeys })).toBeEnabled();
 
@@ -136,6 +139,7 @@ test(`[F0.5-AC12] [T0.5-10] a change that a refused build uploads waits for the 
 }) => {
   const email = await newOwner(language);
   await signInByCode(page, words, email);
+  await openSettings(page, words);
   await expect(indicator(page)).toHaveAccessibleName(words.synced, { timeout: 30_000 });
   const before = await themeOnServer(email);
   expect(before).not.toBe('dark');
@@ -166,7 +170,7 @@ test(`[F0.5-AC12] [T0.5-10] a change that a refused build uploads waits for the 
   // The update: the server takes the new build, and the device sends what it kept.
   await page.unroute('**/v1/sync/upload');
   const update = await updateTheBuild(page, '1');
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.settings, exact: true })).toBeVisible();
   expect(update.rewritten()).toBe(1);
   await expect.poll(() => themeOnServer(email), { timeout: 30_000 }).toBe('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 30_000 });

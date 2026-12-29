@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { parseEnv } from '@dawwen/core';
+import { APP_HOST, appLinkPaths, destinations, parseEnv } from '@dawwen/core';
 import type { ExpoConfig } from 'expo/config';
 import { envSchema } from './src/env.ts';
 
@@ -23,6 +23,13 @@ const variantName = parseEnv(envSchema, process.env).APP_VARIANT;
 const variant = VARIANTS[variantName];
 const bundleId = `com.toctive.dawwen${variant.suffix}`;
 
+/**
+ * App links (D-014, E4 F4.7 Behavior 2): the paths of the route registry open the app instead of the browser. Only the
+ * production app claims the domain; infra/web/well-known names it (`pnpm route-map` writes the iOS paths there).
+ */
+const LINK_PATHS = appLinkPaths(destinations());
+const appLinks = variant === VARIANTS.production;
+
 const config: ExpoConfig = {
   name: variant.name,
   slug: 'dawwen',
@@ -31,7 +38,12 @@ const config: ExpoConfig = {
   // Phones and tablets rotate freely, and iPad multitasking stays available (02-architecture §1).
   orientation: 'default',
   userInterfaceStyle: 'automatic',
-  ios: { bundleIdentifier: bundleId, supportsTablet: true, requireFullScreen: false },
+  ios: {
+    bundleIdentifier: bundleId,
+    supportsTablet: true,
+    requireFullScreen: false,
+    ...(appLinks && { associatedDomains: [`applinks:${APP_HOST}`] }),
+  },
   android: {
     package: bundleId,
     // Notes and recordings must not end up in a Google backup (02-architecture §9.1).
@@ -42,6 +54,21 @@ const config: ExpoConfig = {
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.SYSTEM_ALERT_WINDOW',
     ],
+    ...(appLinks && {
+      intentFilters: [
+        {
+          action: 'VIEW',
+          // Android checks assetlinks.json on the domain at install time.
+          autoVerify: true,
+          data: LINK_PATHS.map((path) =>
+            path.endsWith('/*')
+              ? { scheme: 'https', host: APP_HOST, pathPrefix: path.slice(0, -1) }
+              : { scheme: 'https', host: APP_HOST, path },
+          ),
+          category: ['BROWSABLE', 'DEFAULT'],
+        },
+      ],
+    }),
   },
   // Routes are dynamic and behind sign-in, so the web build is one page with a fallback to it.
   web: { bundler: 'metro', output: 'single' },

@@ -9,7 +9,7 @@ import { readCspReports } from './csp-reports';
 import { expect, test } from './fixtures';
 import { API, CSP_REPORTS, POWERSYNC, STORAGE } from './ports';
 import { changeSettings, losePowerSync, restartPowerSync, themeOnServer } from './stack';
-import { newOwner, signInByCode } from './steps';
+import { newOwner, openSettings, signInByCode } from './steps';
 import { DATABASE, stores } from './storage';
 
 const rules = JSON.parse(
@@ -35,6 +35,7 @@ test(`[F0.7-AC13] under the policy of csp.json the database opens and a change m
 
   const email = await newOwner(language);
   await signInByCode(page, words, email);
+  await openSettings(page, words);
   const html = page.locator('html');
   // The stream works: a change of another device arrives.
   await changeSettings(email, { theme: 'dark', locale: language });
@@ -63,7 +64,7 @@ test(`[F0.7-AC13] under the policy of csp.json the database opens and a change m
   // Back online, the device uploads the command, and the server's row replaces its own at the next checkpoint.
   await expect.poll(() => themeOnServer(email), { timeout: 30_000 }).toBe('light');
   await page.reload();
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.settings, exact: true })).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
 
