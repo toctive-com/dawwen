@@ -162,6 +162,7 @@ test('the history for hedging: latencies by the model of the task, and the calls
     cacheWriteTokens: null,
     outputTokens: 1,
     reasoningTokens: null,
+    audioSeconds: null,
     costUsd: 0.001,
     costSource: 'provider_reported',
     servedModel: FLASH,
@@ -189,6 +190,7 @@ test('the history for hedging: latencies by the model of the task, and the calls
       fallbackDepth: 1,
       latencyMs: 5000,
       hedged: true,
+      audioSeconds: 61.5,
     },
     { ...base, id: ids[2] ?? '', status: 'failed', latencyMs: 100 },
     { ...base, id: ids[3] ?? '', status: 'cancelled', hedged: true, latencyMs: 200 },
@@ -207,11 +209,11 @@ test('the history for hedging: latencies by the model of the task, and the calls
     '2026-12-28T21:30:00Z',
     ids[4],
   ]);
-  const hedgedColumn = await owner.query<{ hedged: boolean }>(
-    'SELECT hedged FROM ai_usage WHERE id = $1',
+  const hedgedColumn = await owner.query<{ hedged: boolean; audio_seconds: number | null }>(
+    'SELECT hedged, audio_seconds FROM ai_usage WHERE id = $1',
     [ids[1]],
   );
-  expect(hedgedColumn.rows[0]?.hedged).toBe(true);
+  expect(hedgedColumn.rows[0]).toEqual({ hedged: true, audio_seconds: 61.5 });
 
   const history = await readHedgeHistory(app, TENANT, { tasks: ['extract.items'], now });
   expect(history.latencies).toEqual(

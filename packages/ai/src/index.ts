@@ -76,6 +76,7 @@ export {
   PROMPTS_DIR,
   renderPrompt,
 } from './prompt/template.js';
+export { MAX_TRANSCRIPT_CHARS, type SttTranscript, sttTranscriptSchema } from './schemas/stt.js';
 export {
   CLEANUP_KINDS,
   CLEANUP_MAX_REPLACEMENTS,
@@ -95,4 +96,31 @@ export {
   routeResultSchema,
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
+export {
+  createOpenRouterLlmStt,
+  MAX_CONTEXT_CHARS,
+  MAX_KEYTERM_CHARS,
+  MAX_KEYTERMS,
+  OPENROUTER_LLM,
+  OPENROUTER_LLM_MAX_SECONDS,
+  type OpenRouterLlmOptions,
+} from './speech/openrouter-llm.js';
+export {
+  AUDIO_FORMATS,
+  type AudioFormat,
+  type AudioRef,
+  type LangSpan,
+  langSpansOf,
+  STT_FLAGS,
+  type SttCall,
+  type SttCapabilities,
+  type SttFlag,
+  type SttLang,
+  type SttProvider,
+  type SttRequest,
+  type SttResult,
+  type SttSegment,
+  type SttTiming,
+  type SttWord,
+} from './speech/stt.js';
 export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';

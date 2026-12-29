@@ -405,6 +405,9 @@ catalogs:
     expo-system-ui:
       specifier: 58.0.7
       version: 58.0.7
+    fake-indexeddb:
+      specifier: 6.2.9
+      version: 6.2.9
     globals:
       specifier: 17.15.0
       version: 17.15.0
@@ -845,6 +848,9 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
+      fake-indexeddb:
+        specifier: 'catalog:'
+        version: 6.2.9
       jest:
         specifier: 'catalog:'
         version: 30.5.2(@types/node@26.6.12)
@@ -6460,6 +6466,10 @@ packages:
   express@4.22.3:
     resolution: {integrity: sha512-Bdcs4+3qlpVlx2NRn6fgX2Ue2/gGRaPeawebgclM0ERSCqDpA+owF1fdPwjJUTAJWMTuAaxjDf+hzb0/4eKvvw==}
     engines: {node: '>= 0.10.0'}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-decode-uri-component@1.0.1:
     resolution: {integrity: sha512-WKgKWg5eUxvRZGwW8FvfbaH7AXSh2cL+3j5fMGzUMCxWBJ3dV3a7Wz8y2f/uQ0e3B6WmodD3oS54jTQ9HVTIIg==}
@@ -14889,6 +14899,8 @@ snapshots:
       type-is: 1.6.18
       utils-merge: 1.0.1
       vary: 1.1.2
+
+  fake-indexeddb@6.2.9: {}
 
   fast-decode-uri-component@1.0.1: {}
 
