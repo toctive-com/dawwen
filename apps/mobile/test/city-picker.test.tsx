@@ -3,7 +3,7 @@
 // ever proposes a city of the bundled list. The payload-capture test of F5.6 AC 8 (D-042) is here: whatever the device
 // reports, the command carries the city's id and the city's own coordinates, never the fix.
 import { updateSettings } from '@dawwen/core';
-import { cityById } from '@dawwen/i18n/places';
+import { cityById, cityLocation } from '@dawwen/i18n/places';
 import { DirectionProvider, ToastProvider } from '@dawwen/ui';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
@@ -80,6 +80,12 @@ const shownIds = () =>
     .queryAllByTestId(/^city-[a-z]{2}-/)
     .map((found) => (found.props as { testID: string }).testID.slice('city-'.length));
 
+function cityLocationOf(id: string) {
+  const city = cityById(id);
+  if (!city) throw new Error(`No city ${id}`);
+  return cityLocation(city);
+}
+
 afterEach(() => jest.clearAllMocks());
 
 describe('the list', () => {
@@ -124,7 +130,7 @@ describe('the list', () => {
     expect(screen.getByText('No city by that name.')).toBeOnTheScreen();
   });
 
-  it('a tap stores the city: its id and its own coordinates, offline', async () => {
+  it('a tap stores the city: its id, its own coordinates and its zone, offline', async () => {
     const client = await showSetting('en-US', null);
     await act(() => fireEvent.press(row('eg-farafra')));
     const farafra = cityById('eg-farafra');
@@ -134,8 +140,18 @@ describe('the list', () => {
         location_city: 'eg-farafra',
         location_lat: farafra?.latitude,
         location_lng: farafra?.longitude,
+        timezone: 'Africa/Cairo',
       },
     });
+  });
+
+  it('a city abroad stores its own zone, and settings.update accepts the patch', async () => {
+    const client = await showSetting('en-US', 'eg-cairo');
+    await act(() => fireEvent.press(row('ae-dubai')));
+    const args = { group: 'general', patch: { ...cityLocationOf('ae-dubai') } };
+    expect(args.patch).toMatchObject({ location_city: 'ae-dubai', timezone: 'Asia/Dubai' });
+    expect(client.write).toHaveBeenCalledWith(updateSettings, args);
+    expect(updateSettings.args.safeParse(args).success).toBe(true);
   });
 
   it('says so when the setting could not be written', async () => {
@@ -169,6 +185,7 @@ describe('use my location', () => {
             location_city: 'eg-aswan',
             location_lat: aswan?.latitude,
             location_lng: aswan?.longitude,
+            timezone: 'Africa/Cairo',
           },
         },
       ],
@@ -179,7 +196,12 @@ describe('use my location', () => {
       JSON.stringify([
         {
           group: 'general',
-          patch: { location_city: 'eg-aswan', location_lat: 24.09, location_lng: 32.9 },
+          patch: {
+            location_city: 'eg-aswan',
+            location_lat: 24.09,
+            location_lng: 32.9,
+            timezone: 'Africa/Cairo',
+          },
         },
       ]),
     );
@@ -213,6 +235,28 @@ describe('use my location', () => {
       await screen.findByText('Without location access, pick the city from the list.'),
     ).toBeOnTheScreen();
     expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
+  it('far from every city of the list, it proposes none and points to the list', async () => {
+    // Istanbul: the nearest city of the list is more than 100 km away.
+    deviceAt({ latitude: 41.0123456, longitude: 28.9512345 });
+    const client = await showSetting('en-US', 'eg-cairo');
+    await act(() => fireEvent.press(screen.getByText('Use my location')));
+    expect(
+      await screen.findByText('No city on the list is near this location. Pick one from the list.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('city-suggestion')).toBeNull();
+    expect(client.write).not.toHaveBeenCalled();
+  });
+
+  it('names the governorate when two cities share a name: باريس of the New Valley', async () => {
+    deviceAt({ latitude: 24.6712345, longitude: 30.6012345 });
+    await showSetting('ar-EG', 'eg-cairo');
+    await act(() => fireEvent.press(screen.getByText('استخدام موقعي')));
+    const suggestion = await screen.findByTestId('city-suggestion');
+    expect(
+      within(suggestion).getByText('أقرب مدينة هي باريس، الوادي الجديد. نغيّر المدينة؟'),
+    ).toBeOnTheScreen();
   });
 
   it('with location off, it says so', async () => {

@@ -15,5 +15,6 @@
   "abroad": "Outside Egypt",
   "no_results": "No city by that name.",
   "failed": "That did not go through. Try again.",
-  "selected": "Selected"
+  "selected": "Selected",
+  "far": "No city on the list is near this location. Pick one from the list."
 }

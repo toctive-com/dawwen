@@ -107,6 +107,7 @@ export interface Messages {
   "location.denied": undefined;
   "location.egypt": undefined;
   "location.failed": undefined;
+  "location.far": undefined;
   "location.hint": undefined;
   "location.keep": undefined;
   "location.locating": undefined;
@@ -388,6 +389,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
     "location.egypt": "مصر",
     "location.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "location.far": "مفيش مدينة في القائمة قريبة من الموقع ده. المدينة ممكن تتختار من القائمة.",
     "location.hint": "مواقيت الصلاة والطقس بتتحسب على المدينة دي.",
     "location.keep": "مش دلوقتي",
     "location.locating": "بنحدد أقرب مدينة…",
@@ -667,6 +669,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.denied": "Without location access, pick the city from the list.",
     "location.egypt": "Egypt",
     "location.failed": "That did not go through. Try again.",
+    "location.far": "No city on the list is near this location. Pick one from the list.",
     "location.hint": "Prayer times and the weather use this city.",
     "location.keep": "Not now",
     "location.locating": "Finding the nearest city…",

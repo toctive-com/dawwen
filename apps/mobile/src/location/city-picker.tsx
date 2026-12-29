@@ -3,7 +3,7 @@
 // and an optional "use my location" that only proposes a city. Settings → Time & prayer (E0 T0.9-03) and onboarding
 // step 4 mount `CitySetting`; the list is its own module, so it loads with them and not with the first page.
 import { updateSettings } from '@dawwen/core';
-import { type City, cityLocation, DEFAULT_CITY_ID } from '@dawwen/i18n/places';
+import { type City, cityLabel, cityLocation, DEFAULT_CITY_ID } from '@dawwen/i18n/places';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import {
   Button,
@@ -115,7 +115,7 @@ function LocateMessage({
           style={[styles.suggestion, { borderColor: colors.border }]}
           testID="city-suggestion"
         >
-          <Text>{t('location.suggest', { city: city.name[locale] })}</Text>
+          <Text>{t('location.suggest', { city: cityLabel(city, locale) })}</Text>
           <View style={styles.actions}>
             <Button
               label={t('location.change')}
@@ -134,10 +134,12 @@ function LocateMessage({
     }
     case 'same':
     case 'denied':
+    case 'far':
     case 'unavailable': {
       const message = {
         same: t('location.same'),
         denied: t('location.denied'),
+        far: t('location.far'),
         unavailable: t('location.unavailable'),
       }[locating.status];
       return (
@@ -209,7 +211,7 @@ export const CITY_QUERY = 'SELECT location_city FROM user_settings LIMIT 1';
 
 /**
  * The picker on the synced setting: a choice writes `settings.update` with the city's id and its own coordinates
- * (`cityLocation`), offline like every other setting. Nothing of the device's position is in it (F5.6 AC 8).
+ * and zone (`cityLocation`), offline like every other setting. Nothing of the device's position is in it (F5.6 AC 8).
  */
 export function CitySetting({ locate }: Pick<CityPickerProps, 'locate'>) {
   const client = useSyncClient();

@@ -10,6 +10,8 @@ export type LocateResult =
   | { status: 'same' }
   /** The user said no, now or before. */
   | { status: 'denied' }
+  /** No city of the list within 100 km of the device: the user picks one. */
+  | { status: 'far' }
   /** No fix: location off, no signal, or no location on this device. */
   | { status: 'unavailable' };
 
@@ -24,8 +26,13 @@ export async function locateCity(currentId: string | null): Promise<LocateResult
     const { coords } = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.Low,
     });
-    const city = suggestCity({ latitude: coords.latitude, longitude: coords.longitude }, currentId);
-    return city ? { status: 'suggest', city } : { status: 'same' };
+    const found = suggestCity(
+      { latitude: coords.latitude, longitude: coords.longitude },
+      currentId,
+    );
+    return found.kind === 'suggest'
+      ? { status: 'suggest', city: found.city }
+      : { status: found.kind };
   } catch {
     return { status: 'unavailable' };
   }

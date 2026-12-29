@@ -18,6 +18,12 @@ export const DEFAULT_CITY_ID = 'eg-cairo';
 /** A device further than this from the chosen city gets a suggestion to change it (F5.6 Behavior 2). */
 export const SUGGEST_DISTANCE_KM = 50;
 
+/**
+ * A device further than this from every city of the list is somewhere the list does not cover (Istanbul, Nairobi):
+ * proposing a city 1,000 km away would be wrong, so the user picks one instead.
+ */
+export const NEAREST_LIMIT_KM = 100;
+
 const BY_ID = new Map(CITIES.map((city) => [city.id, city]));
 
 export function cityById(id: string | null | undefined): City | undefined {
@@ -29,16 +35,48 @@ export function cityName(value: string, locale: Locale): string {
   return cityById(value)?.name[locale] ?? value;
 }
 
-/** The fields of `settings.update` (group `general`) for a city: its id and its own coordinates, never the device's. */
+/**
+ * The name to show for a city: with its governorate or country when another city of the list has the same name in that
+ * language (باريس is a town of the New Valley and the capital of France).
+ */
+export function cityLabel(city: City, locale: Locale): string {
+  const name = city.name[locale];
+  const separator = locale === 'ar' ? '، ' : ', ';
+  return namesake(locale).has(name) ? `${name}${separator}${city.region[locale]}` : name;
+}
+
+const namesakes = new Map<Locale, ReadonlySet<string>>();
+
+function namesake(locale: Locale): ReadonlySet<string> {
+  let shared = namesakes.get(locale);
+  if (!shared) {
+    const seen = new Set<string>();
+    const twice = new Set<string>();
+    for (const { name } of CITIES) {
+      if (seen.has(name[locale])) twice.add(name[locale]);
+      seen.add(name[locale]);
+    }
+    shared = twice;
+    namesakes.set(locale, shared);
+  }
+  return shared;
+}
+
+/**
+ * The fields of `settings.update` (group `general`) for a city: its id, its own coordinates (never the device's) and
+ * its time zone (onboarding step 4 records `timezone` with the city, 04-features).
+ */
 export function cityLocation(city: City): {
   location_city: string;
   location_lat: number;
   location_lng: number;
+  timezone: string;
 } {
   return {
     location_city: city.id,
     location_lat: twoDecimals(city.latitude),
     location_lng: twoDecimals(city.longitude),
+    timezone: city.timeZone,
   };
 }
 
@@ -71,16 +109,27 @@ export function nearestCity(
   return best;
 }
 
+/** What "use my location" found. */
+export type CitySuggestion =
+  /** The city to propose. */
+  | { kind: 'suggest'; city: City }
+  /** The chosen city is still right. */
+  | { kind: 'same' }
+  /** No city of the list within `NEAREST_LIMIT_KM`: the user picks one. */
+  | { kind: 'far' };
+
 /**
  * What "use my location" proposes: the nearest city, unless the chosen one (or Cairo, when none is chosen) is still
- * within `SUGGEST_DISTANCE_KM` of the device or is that nearest city already. Null: nothing to change.
+ * within `SUGGEST_DISTANCE_KM` of the device or is that nearest city already; nothing when the list has no city within
+ * `NEAREST_LIMIT_KM`.
  */
-export function suggestCity(position: Coordinates, currentId: string | null): City | null {
+export function suggestCity(position: Coordinates, currentId: string | null): CitySuggestion {
+  const { city, distanceKm: nearest } = nearestCity(position);
+  if (nearest > NEAREST_LIMIT_KM) return { kind: 'far' };
   const current = cityById(currentId ?? DEFAULT_CITY_ID);
-  const { city } = nearestCity(position);
   if (current && (current.id === city.id || distanceKm(position, current) <= SUGGEST_DISTANCE_KM)) {
     // With no choice yet, confirming the default is still a choice worth offering.
-    return currentId === null ? city : null;
+    return currentId === null ? { kind: 'suggest', city } : { kind: 'same' };
   }
-  return city;
+  return { kind: 'suggest', city };
 }

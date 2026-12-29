@@ -3,11 +3,13 @@ import { describe, expect, test } from 'vitest';
 import {
   CITIES,
   cityById,
+  cityLabel,
   cityLocation,
   cityName,
   DEFAULT_CITY_ID,
   distanceKm,
   EGYPT_CITIES,
+  NEAREST_LIMIT_KM,
   nearestCity,
   SUGGEST_DISTANCE_KM,
   suggestCity,
@@ -115,15 +117,37 @@ describe('lookups', () => {
     expect(cityById(DEFAULT_CITY_ID)?.name).toEqual({ ar: 'القاهرة', en: 'Cairo' });
   });
 
-  test('cityLocation gives the id and the coordinates of the city, nothing else', () => {
-    const aswan = cityById('eg-aswan');
-    expect(aswan).toBeDefined();
-    if (!aswan) return;
-    expect(cityLocation(aswan)).toEqual({
+  test('cityLocation gives the id, the coordinates and the zone of the city, nothing else', () => {
+    const at = (id: string) => {
+      const city = cityById(id);
+      if (!city) throw new Error(id);
+      return cityLocation(city);
+    };
+    expect(at('eg-aswan')).toEqual({
       location_city: 'eg-aswan',
-      location_lat: aswan.latitude,
-      location_lng: aswan.longitude,
+      location_lat: 24.09,
+      location_lng: 32.9,
+      timezone: 'Africa/Cairo',
     });
+    expect(at('ae-dubai')).toEqual({
+      location_city: 'ae-dubai',
+      location_lat: 25.08,
+      location_lng: 55.31,
+      timezone: 'Asia/Dubai',
+    });
+  });
+
+  test('cityLabel adds the governorate or country only where two cities share a name', () => {
+    const label = (id: string, locale: 'ar' | 'en') => {
+      const city = cityById(id);
+      return city ? cityLabel(city, locale) : id;
+    };
+    expect(label('eg-baris', 'ar')).toBe('باريس، الوادي الجديد');
+    expect(label('fr-paris', 'ar')).toBe('باريس، فرنسا');
+    // In English the two names differ.
+    expect(label('eg-baris', 'en')).toBe('Baris');
+    expect(label('fr-paris', 'en')).toBe('Paris');
+    expect(label('eg-aswan', 'ar')).toBe('أسوان');
   });
 });
 
@@ -157,24 +181,64 @@ describe('distance and nearest city', () => {
 describe('suggestCity (F5.6 Behavior 2)', () => {
   const aswanFix = { latitude: 24.1012345, longitude: 32.8912345 };
   const nearCairo = { latitude: 30.0612345, longitude: 31.2812345 };
+  const suggested = (id: string) => ({ kind: 'suggest', city: cityById(id) });
+  const SAME = { kind: 'same' };
 
   test('suggests the nearest city when the chosen one is more than 50 km away', () => {
-    expect(suggestCity(aswanFix, 'eg-cairo')?.id).toBe('eg-aswan');
+    expect(suggestCity(aswanFix, 'eg-cairo')).toEqual(suggested('eg-aswan'));
   });
 
   test('suggests nothing when the chosen city is near enough or is the nearest', () => {
-    expect(suggestCity(nearCairo, 'eg-cairo')).toBeNull();
-    expect(suggestCity(aswanFix, 'eg-aswan')).toBeNull();
+    expect(suggestCity(nearCairo, 'eg-cairo')).toEqual(SAME);
+    expect(suggestCity(aswanFix, 'eg-aswan')).toEqual(SAME);
     // Giza is 10 km from Cairo: under 50 km the choice stays.
-    expect(suggestCity({ latitude: 30.01, longitude: 31.21 }, 'eg-cairo')).toBeNull();
+    expect(suggestCity({ latitude: 30.01, longitude: 31.21 }, 'eg-cairo')).toEqual(SAME);
+  });
+
+  test('the 50 km line: 49 km from the chosen city keeps it, 51 km proposes the nearer one', () => {
+    // On the way from Kharga to Baris (87 km), past the middle Baris is the nearest city.
+    const kharga = cityById('eg-kharga');
+    const baris = cityById('eg-baris');
+    if (!kharga || !baris) throw new Error('missing');
+    const kmFromKharga = (km: number) => {
+      let low = 0;
+      let high = 1;
+      for (let step = 0; step < 60; step += 1) {
+        const middle = (low + high) / 2;
+        const point = {
+          latitude: kharga.latitude + (baris.latitude - kharga.latitude) * middle,
+          longitude: kharga.longitude + (baris.longitude - kharga.longitude) * middle,
+        };
+        if (distanceKm(kharga, point) < km) low = middle;
+        else high = middle;
+      }
+      return {
+        latitude: kharga.latitude + (baris.latitude - kharga.latitude) * low,
+        longitude: kharga.longitude + (baris.longitude - kharga.longitude) * low,
+      };
+    };
+    expect(nearestCity(kmFromKharga(49)).city.id).toBe('eg-baris');
+    expect(suggestCity(kmFromKharga(49), 'eg-kharga')).toEqual(SAME);
+    expect(suggestCity(kmFromKharga(51), 'eg-kharga')).toEqual(suggested('eg-baris'));
   });
 
   test('with no city chosen, it always proposes one, also Cairo', () => {
-    expect(suggestCity(nearCairo, null)?.id).toBe('eg-cairo');
-    expect(suggestCity(aswanFix, null)?.id).toBe('eg-aswan');
+    expect(suggestCity(nearCairo, null)).toEqual(suggested('eg-cairo'));
+    expect(suggestCity(aswanFix, null)).toEqual(suggested('eg-aswan'));
   });
 
   test('an unknown stored value is replaced by the nearest city', () => {
-    expect(suggestCity(nearCairo, 'Giza')?.id).toBe('eg-cairo');
+    expect(suggestCity(nearCairo, 'Giza')).toEqual(suggested('eg-cairo'));
+  });
+
+  test('more than 100 km from every city of the list, it proposes none', () => {
+    const istanbul = { latitude: 41.01, longitude: 28.95 };
+    const rome = { latitude: 41.89, longitude: 12.48 };
+    const nairobi = { latitude: -1.29, longitude: 36.82 };
+    for (const place of [istanbul, rome, nairobi]) {
+      expect(nearestCity(place).distanceKm).toBeGreaterThan(NEAREST_LIMIT_KM);
+      expect(suggestCity(place, 'eg-cairo')).toEqual({ kind: 'far' });
+      expect(suggestCity(place, null)).toEqual({ kind: 'far' });
+    }
   });
 });
