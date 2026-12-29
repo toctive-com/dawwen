@@ -149,7 +149,8 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
       const table = tableOf(name);
       const patch = withNormalized(name, given);
       const key = Object.hasOwn(NATURAL_KEYS, name) ? NATURAL_KEYS[name] : undefined;
-      const keyColumns = ['deleted_at', ...Object.keys(normalizedOf(name))];
+      // `workspace_id`: the scope of a tag's name.
+      const keyColumns = ['deleted_at', 'workspace_id', ...Object.keys(normalizedOf(name))];
       if (key && Object.keys(patch).some((column) => keyColumns.includes(column))) {
         // A violated unique index would end the transaction, also for the other commands of an upload.
         const [current] = await select(name, { id }, false);
