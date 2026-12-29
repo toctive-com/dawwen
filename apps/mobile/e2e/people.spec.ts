@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// People (E4 F4.4, T4.4-05) in the browser, in both directions: the registered empty state, then the directory as
-// PowerSync brings it, searched by any spelling of a name, filtered, and a person page with what waits on him. The
-// screens' own cases are in test/people.test.tsx; the joins in test/people-directory.test.ts.
+// People (E4 F4.4, T4.4-05 and T4.4-06) in the browser, in both directions: the registered empty state, then the
+// directory as PowerSync brings it, searched by any spelling of a name, filtered, and a person page with what waits on
+// him; and the editor: a person made, with a wrong number kept in the notes, corrected, called, and deleted. The
+// screens' own cases are in test/people.test.tsx and test/person-editor.test.tsx; the joins in
+// test/people-directory.test.ts.
 import { expect, test } from './fixtures';
 import { addPeople, restartPowerSync } from './stack';
 import { newOwner, signInByCode } from './steps';
@@ -27,7 +29,7 @@ test('[F4.4-AC9] [F4.4-AC5] People: empty state, search in every spelling, filte
     await expect(page.getByText(words.peopleEmpty)).toBeVisible();
     await page.getByRole('button', { name: words.addPerson }).click();
     await expect(page).toHaveURL(/\/people\/new$/);
-    await expect(page.getByText(words.editorSoon)).toBeVisible();
+    await expect(page.getByLabel(words.personName)).toBeVisible();
     await page.getByRole('button', { name: words.back }).click();
     await expect(page).toHaveURL(/\/people$/);
   });
@@ -83,9 +85,71 @@ test('[F4.4-AC9] [F4.4-AC5] People: empty state, search in every spelling, filte
     await expect(waiting).not.toContainText('جرد الشهر اللي فات');
   });
 
-  await test.step('Edit opens the editor, a placeholder until T4.4-06', async () => {
+  await test.step('Edit opens the editor with his fields', async () => {
     await page.getByRole('button', { name: words.edit, exact: true }).click();
     await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/edit$/);
-    await expect(page.getByText(words.editorSoon)).toBeVisible();
+    await expect(page.getByLabel(words.personName)).toHaveValue(HASSAN);
+  });
+});
+
+test('[F4.4-AC2] the person editor: made offline-first, a wrong number kept, corrected, called, deleted', async ({
+  page,
+  words,
+  language,
+}) => {
+  const email = await newOwner(language);
+  await signInByCode(page, words, email);
+  const SAMIA = 'سامية الحسابات';
+
+  await test.step('a new person is saved with one tap, and a wrong number is kept in the notes', async () => {
+    await page.goto('/people/new');
+    await page.getByLabel(words.personName).fill(SAMIA);
+    await page.getByLabel(words.personPhone).fill('12345');
+    await page.getByRole('checkbox', { name: words.staff }).click();
+    await page.getByRole('button', { name: words.save }).click();
+    await expect(page.getByText(words.phoneKept)).toBeVisible();
+    await expect(page.getByRole('heading', { name: words.editPerson })).toBeVisible();
+  });
+
+  await test.step('the corrected number is saved as +20, and the page offers Call and WhatsApp', async () => {
+    await page.getByLabel(words.personPhone).fill('010 1234 5678');
+    await page.getByRole('button', { name: words.save }).click();
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { name: SAMIA, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: words.call })).toBeVisible();
+    await expect(page.getByRole('button', { name: words.whatsapp })).toBeVisible();
+    await expect(page.getByTestId('section-notes')).toContainText('12345');
+  });
+
+  await test.step('WhatsApp opens wa.me with the number, in a new page', async () => {
+    // WhatsApp's site is not part of the test: its page is answered here, so only the address is checked.
+    await page
+      .context()
+      .route('https://wa.me/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<title>WhatsApp</title>' }),
+      );
+    const opened = page.context().waitForEvent('page');
+    await page.getByRole('button', { name: words.whatsapp }).click();
+    const whatsapp = await opened;
+    await whatsapp.waitForURL('https://wa.me/201012345678');
+    await whatsapp.close();
+  });
+
+  await test.step('the names screen shows the names from the name', async () => {
+    await page.getByRole('button', { name: words.names, exact: true }).click();
+    await expect(page.getByRole('heading', { name: words.personNames })).toBeVisible();
+    await expect(page.getByTestId('names-own')).toContainText(SAMIA);
+    await page.getByRole('button', { name: words.back }).click();
+  });
+
+  await test.step('delete asks first, then the person is gone from the list and their link', async () => {
+    const url = page.url();
+    await page.getByRole('button', { name: words.edit, exact: true }).click();
+    await page.getByRole('button', { name: words.delete }).click();
+    await page.getByTestId('person-delete-confirm').click();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect(page.getByText(words.peopleEmpty)).toBeVisible();
+    await page.goto(url);
+    await expect(page.getByText(words.personMissing)).toBeVisible();
   });
 });

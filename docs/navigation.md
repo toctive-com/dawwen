@@ -68,13 +68,25 @@ The screens of F4.4 (`T4.4-05`) read only what the device has synced, so they wo
   `normalizePersonName` and `normalizeArabic`, so «حسن», «Hassan», «7assan» and «الواد حسن» find the same person, also one
   made offline before the server wrote its aliases. Filters keep one relationship, one business (Personal also holds
   people linked to none) or, with `?filter=waiting`, people that an open item waits on.
-- `/people/:personId` has the header (other names, relationship, businesses with role titles) and the sections of F4.4
-  Behavior 5. A section is a slot in `apps/mobile/src/people/sections.tsx`: `registerPersonSection({ id, order,
+- `/people/:personId` has the header (other names, relationship, businesses with role titles, and Call and WhatsApp when
+  the person has a number) and the sections of F4.4 Behavior 5. Call and WhatsApp open the phone's own apps with
+  `tel:+20…` and `https://wa.me/<digits>` (`wa_id` first, then the phone) through `Linking`; Dawwen sends nothing. When no
+  app takes the link, such as `tel:` on a tablet, a message says so. A section is a slot in `apps/mobile/src/people/sections.tsx`: `registerPersonSection({ id, order,
   Component })`. The built-in ones are waiting on them (10), I owe them (20), assigned (30), mentioned recently (40) and
   notes (60); meetings (F8.4) take 50 and facts (`T4.4-15`) 70. Items are listed across all businesses, whatever the
   active scope.
-- `/people/new`, `/people/:personId/edit` and `/people/:personId/names` are the person and alias editors of `T4.4-06`.
-  Their rows are registered, and their screens show the registered empty state until the editors land.
+- `/people/new` and `/people/:personId/edit` are the person editor (`T4.4-06`): name, other spelling, phone, email,
+  relationship, businesses with a role in each, and notes. It writes the local commands of `T4.4-03` (`people.create`,
+  `people.update` with only the changed fields, `people.linkWorkspace`/`unlinkWorkspace`), so it works offline. A phone
+  is parsed as Egyptian unless it has a country code («010 1234 5678» → `+201012345678`, `normalizePhone`); one that
+  does not parse is no error of the form: the person is saved, the typed text is kept at the end of the notes, and the
+  field says so (F4.4-AC2). Delete is the soft `people.delete`, after a confirmation, and returns to the list.
+- `/people/:personId/names` lists the names a person is known by: those from the person's own names (changed by a rename
+  in the editor) and the other names and nicknames. Adding and removing those are the online-only `people.addAlias` and
+  `people.removeAlias`; until the online command route `POST /v1/commands` exists, `useAliasWriter()` of
+  `apps/mobile/src/people/alias-writer.ts` returns nothing and the screen says the controls are coming.
+- A deleted person, or one this device does not have, has no page, editor or names screen: each shows the registered
+  "not here" state. Their aliases stop routing on the server when they are deleted (`docs/commands.md`).
 
 ## Links
 
