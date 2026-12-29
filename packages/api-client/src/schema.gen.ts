@@ -407,6 +407,26 @@ export interface paths {
         patch: operations["updateCurrentDevice"];
         trace?: never;
     };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find items by keywords, in Arabic, English or Franco
+         * @description Every word is found by its folded form, its stem or its sound key (SPIKE-08), so spelling, other forms and Franco find the same items. First the items with all words, then those whose title has all words nearly, then those with any word, until `limit`. The later stages stop at a time limit: then `complete` is false. Deleted items are left out; nothing of another tenant is ever found.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sync/token": {
         parameters: {
             query?: never;
@@ -789,6 +809,38 @@ export interface components {
             /** @description Native and desktop apps. The web app sends the cookie instead. */
             refresh_token?: string;
         };
+        SearchHit_Output: {
+            /** Format: date-time */
+            created_at: string;
+            /** @constant */
+            entity_type: "item";
+            /** Format: uuid */
+            id: string;
+            /** @description The part of the body around its first hit; null for an empty body */
+            snippet: string | null;
+            snippet_highlights: components["schemas"]["TextRange_Output"][];
+            stage: components["schemas"]["SearchStage_Output"];
+            status: ("inbox" | "todo" | "in_progress" | "waiting" | "done" | "cancelled" | "someday") | null;
+            title: string;
+            title_highlights: components["schemas"]["TextRange_Output"][];
+            /** @enum {string} */
+            type: "note" | "task" | "idea" | "event" | "decision" | "follow_up";
+        };
+        SearchResult_Output: {
+            /** @description False when the time limit stopped the later stages: more items may match. The first stage always runs. */
+            complete: boolean;
+            /** @description By workspace, in the order of their best hit; hits best first */
+            groups: {
+                hits: components["schemas"]["SearchHit_Output"][];
+                /** Format: uuid */
+                workspace_id: string;
+            }[];
+        };
+        /**
+         * @description How the result was found (SPIKE-08): `all` words by any key, then `near`ly all words of the title (trigrams), then `any` word
+         * @enum {string}
+         */
+        SearchStage_Output: "all" | "near" | "any";
         Session_Output: {
             /** @description JWT with aud=api, sent as `Authorization: Bearer` */
             access_token: string;
@@ -826,6 +878,11 @@ export interface components {
             /** @description A JWT for PowerSync alone (`aud=powersync`) */
             token: string;
         };
+        /** @description `[start, end)` in UTF-16 code units of its text */
+        TextRange_Output: [
+            number,
+            number
+        ];
         Upload: {
             commands: {
                 args: unknown;
@@ -1527,6 +1584,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description Only items created at or after this moment */
+                from?: string;
+                /** @description The most results, over all workspaces */
+                limit?: number;
+                /** @description Only items that name this person */
+                person_id?: string;
+                /** @description What to look for, in Arabic, English or Franco */
+                q: string;
+                /** @description Comma list of: inbox, todo, in_progress, waiting, done, cancelled, someday */
+                status?: string;
+                /** @description Only items with this tag */
+                tag_id?: string;
+                /** @description Only items created before this moment */
+                to?: string;
+                /** @description Comma list of: note, task, idea, event, decision, follow_up */
+                type?: string;
+                /** @description Only items of this workspace */
+                workspace_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult_Output"];
+                };
             };
             /** @description Refused or failed */
             default: {

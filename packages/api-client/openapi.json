@@ -953,6 +953,139 @@
           "ai"
         ]
       }
+    },
+    "/v1/search": {
+      "get": {
+        "description": "Every word is found by its folded form, its stem or its sound key (SPIKE-08), so spelling, other forms and Franco find the same items. First the items with all words, then those whose title has all words nearly, then those with any word, until `limit`. The later stages stop at a time limit: then `complete` is false. Deleted items are left out; nothing of another tenant is ever found.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "What to look for, in Arabic, English or Franco",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "example": "فاتورة الكهربا",
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "required": false,
+            "in": "query",
+            "description": "Only items of this workspace",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Comma list of: note, task, idea, event, decision, follow_up",
+            "schema": {
+              "example": "task,follow_up",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma list of: inbox, todo, in_progress, waiting, done, cancelled, someday",
+            "schema": {
+              "example": "inbox,todo",
+              "type": "string"
+            }
+          },
+          {
+            "name": "person_id",
+            "required": false,
+            "in": "query",
+            "description": "Only items that name this person",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag_id",
+            "required": false,
+            "in": "query",
+            "description": "Only items with this tag",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Only items created at or after this moment",
+            "schema": {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Only items created before this moment",
+            "schema": {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "The most results, over all workspaces",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Find items by keywords, in Arabic, English or Franco",
+        "tags": [
+          "search"
+        ]
+      }
     }
   },
   "info": {
@@ -2660,6 +2793,160 @@
           "task_key"
         ],
         "description": "Replaces the tenant's layer for one task: a missing or null field takes the default again. With only `task_key`, it is \"Reset to default\".",
+        "additionalProperties": false
+      },
+      "SearchHit_Output": {
+        "type": "object",
+        "properties": {
+          "entity_type": {
+            "type": "string",
+            "const": "item"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "note",
+              "task",
+              "idea",
+              "event",
+              "decision",
+              "follow_up"
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "inbox",
+                  "todo",
+                  "in_progress",
+                  "waiting",
+                  "done",
+                  "cancelled",
+                  "someday"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "title_highlights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TextRange_Output"
+            }
+          },
+          "snippet": {
+            "description": "The part of the body around its first hit; null for an empty body",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snippet_highlights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TextRange_Output"
+            }
+          },
+          "stage": {
+            "$ref": "#/components/schemas/SearchStage_Output"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "entity_type",
+          "id",
+          "type",
+          "status",
+          "title",
+          "title_highlights",
+          "snippet",
+          "snippet_highlights",
+          "stage",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "TextRange_Output": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "description": "`[start, end)` in UTF-16 code units of its text"
+      },
+      "SearchStage_Output": {
+        "type": "string",
+        "enum": [
+          "all",
+          "near",
+          "any"
+        ],
+        "description": "How the result was found (SPIKE-08): `all` words by any key, then `near`ly all words of the title (trigrams), then `any` word"
+      },
+      "SearchResult_Output": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workspace_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "hits": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SearchHit_Output"
+                  }
+                }
+              },
+              "required": [
+                "workspace_id",
+                "hits"
+              ],
+              "additionalProperties": false
+            },
+            "description": "By workspace, in the order of their best hit; hits best first"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when the time limit stopped the later stages: more items may match. The first stage always runs."
+          }
+        },
+        "required": [
+          "groups",
+          "complete"
+        ],
         "additionalProperties": false
       },
       "Problem": {

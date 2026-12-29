@@ -139,6 +139,14 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     attack: () => ({ payload: { task_key: 'extract.items' } }),
     answers: [200],
   },
+  'GET /v1/search': {
+    access: 'session',
+    // The words of the victim's item, in its workspace: the tenant comes from the session, so nothing is found.
+    attack: ({ victimIds }) => ({
+      query: { q: 'victim item title', workspace_id: victimIds[0] ?? '' },
+    }),
+    answers: [200],
+  },
   'GET /v1/sync/token': {
     access: 'session',
     // Signs the claims of the caller's own session; it takes no id, so there is nothing of the victim to name.
