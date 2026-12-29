@@ -171,12 +171,16 @@ unsupported field is a 400; the table is `OPENROUTER_STT_MODELS`, from the real 
   `prompt`, which most providers ignore.
 - A model whose limit is shorter than the chunk, or that cannot separate speakers when `diarize` is asked, is left out
   of the request; with none left the call fails with `E_AI_TOO_LONG` or `E_AI_NO_PROVIDER`.
-- Word times give `timing: 'adapter_words'` (words in the segment where they start, or one segment per speaker turn),
-  segments alone `adapter_segments`, neither `none`. Times are milliseconds; speakers are `S1…Sn` in the order they first
-  speak, whatever label the provider used (`speaker_0`, `0`, `1`).
-- The client retries a transient failure once on the same model and then asks the next model of the run; `E_AI_AUTH`
-  and `E_AI_NO_CREDIT` stop it. A request gets at most 65 s, the 60 s OpenRouter gives the provider plus the time for
-  its error, and less when the stage deadline is nearer. There are no hedged requests on this path.
+- Word times give `timing: 'adapter_words'`: each word goes into the segment that holds its start, else the last one
+  begun before it; without segments, one segment per speaker turn. Segments alone give `adapter_segments`, neither
+  `none`. Times are milliseconds; speakers are `S1…Sn` in the order they first speak, whatever label the provider used
+  (`speaker_0`, `0`, `1`).
+- The client retries a transient failure once per run (03-ai §2.1 rule 2), on the same model, and otherwise asks the
+  next model of the run; `E_AI_AUTH` and `E_AI_NO_CREDIT` stop it. A request gets at most 65 s, the 60 s OpenRouter
+  gives the provider plus the time for its error, and less when the stage deadline is nearer. There are no hedged
+  requests on this path.
+- A word or segment of another form (no times, say) is left out, a negative time is read as 0, and a confidence
+  outside 0 to 1 as none; only an answer without a text is `E_AI_BAD_ANSWER`.
 - Each request is one `ai_usage` row with `audio_seconds`. The cost comes from `usage.cost` only, never from the catalog
   price, whose unit differs per speech model; without it the row is completed from the generation later.
 - Third-party or strict-privacy audio is sent with `provider.zdr: true`; `provider.data_collection` is always `deny`.

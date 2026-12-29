@@ -93,33 +93,47 @@ const speakerSchema = z
   .union([z.string(), z.number()])
   .nullish()
   .transform((speaker) => (speaker === null || speaker === undefined ? null : String(speaker)));
-const timeSchema = z.number().finite().nonnegative();
+/** A time before the start of the audio is read as its start. */
+const timeSchema = z.number().transform((seconds) => Math.max(0, seconds));
+
+/**
+ * A list of which a bad item is left out instead of failing the whole answer: a transcript with one odd word is still a
+ * transcript, and asking the next model would pay for the audio twice.
+ */
+const lenientList = <T extends z.ZodType>(item: T) =>
+  z
+    .array(z.unknown())
+    .nullish()
+    .catch(null)
+    .transform((items) =>
+      (items ?? []).flatMap((value): z.output<T>[] => {
+        const parsed = item.safeParse(value);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    );
 
 const transcriptionSchema = z.object({
   text: z.string(),
   language: z.string().nullish(),
   duration: z.number().nullish(),
-  segments: z
-    .array(
-      z.object({
-        start: timeSchema,
-        end: timeSchema,
-        text: z.string(),
-        speaker: speakerSchema,
-      }),
-    )
-    .nullish(),
-  words: z
-    .array(
-      z.object({
-        word: z.string(),
-        start: timeSchema,
-        end: timeSchema,
-        speaker: speakerSchema,
-        confidence: z.number().min(0).max(1).nullish(),
-      }),
-    )
-    .nullish(),
+  segments: lenientList(
+    z.object({
+      start: timeSchema,
+      end: timeSchema,
+      text: z.string(),
+      speaker: speakerSchema,
+    }),
+  ),
+  words: lenientList(
+    z.object({
+      word: z.string(),
+      start: timeSchema,
+      end: timeSchema,
+      speaker: speakerSchema,
+      // A score outside 0 to 1 is no score.
+      confidence: z.number().min(0).max(1).nullish().catch(null),
+    }),
+  ),
   usage: z
     .object({
       seconds: z.number().nullish(),
@@ -328,8 +342,8 @@ function outputOf(body: Body): Transcription {
     text: body.text,
     language: body.language ?? null,
     duration: body.duration ?? null,
-    segments: body.segments ?? [],
-    words: (body.words ?? []).map(({ confidence, ...word }) => ({
+    segments: body.segments,
+    words: body.words.map(({ confidence, ...word }) => ({
       ...word,
       confidence: confidence ?? null,
     })),

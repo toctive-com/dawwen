@@ -243,18 +243,45 @@ describe('the answer', () => {
     expect(completed[0]?.[2]).toMatchObject({ costUsd: 0.0002, servedProvider: 'ElevenLabs' });
   });
 
-  test('of another form is a bad answer, and the next model is asked', async () => {
-    const { transcribe, rows } = setUp(
-      answers({ segments: [] }),
-      answers({ text: 'x', words: [{ word: 'x', start: -1, end: 1 }] }),
-      answers(),
-    );
+  test('without a text is a bad answer, and the next model is asked', async () => {
+    const { transcribe, rows } = setUp(answers({ segments: [] }), answers({ text: 7 }), answers());
     await expect(transcribe()).resolves.toMatchObject({ model: MAI });
     expect(rows.map(({ errorCode, servedModel }) => [errorCode, servedModel])).toEqual([
       ['E_AI_BAD_ANSWER', null],
       ['E_AI_BAD_ANSWER', null],
       [null, MAI],
     ]);
+  });
+
+  test('keeps the transcript when one word or segment is odd: no second model is paid for', async () => {
+    const { transcribe, rows } = setUp(
+      answers({
+        text: 'a b c d',
+        segments: [{ start: -0.2, end: 1, text: 'a b' }, { text: 'no times' }, 'junk'],
+        words: [
+          { word: 'a', start: -0.5, end: 0.4, confidence: 1.2 },
+          { word: 'b', start: 0.5, end: 1, confidence: -0.1 },
+          { word: 'c', start: 'soon', end: 1.5 },
+          { word: 'd', start: 1.6, end: 2, confidence: 0.7 },
+          null,
+        ],
+      }),
+    );
+    const answer = await transcribe();
+    expect(rows).toHaveLength(1);
+    expect(answer.output.segments).toEqual([{ start: 0, end: 1, text: 'a b', speaker: null }]);
+    expect(answer.output.words).toEqual([
+      { word: 'a', start: 0, end: 0.4, speaker: null, confidence: null },
+      { word: 'b', start: 0.5, end: 1, speaker: null, confidence: null },
+      { word: 'd', start: 1.6, end: 2, speaker: null, confidence: 0.7 },
+    ]);
+  });
+
+  test('with lists of another form has no times, not a failure', async () => {
+    const { transcribe } = setUp(answers({ text: 'x', segments: 'none', words: { a: 1 } }));
+    await expect(transcribe()).resolves.toMatchObject({
+      output: { text: 'x', segments: [], words: [] },
+    });
   });
 
   test('with an error in a 200 is that error', async () => {

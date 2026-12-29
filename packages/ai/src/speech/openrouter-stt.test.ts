@@ -380,6 +380,28 @@ describe('resultOf: provider times into an SttResult', () => {
     expect(result.segments).toMatchObject([{ speaker: 'S2', words: [{ w: 'a' }, { w: 'b' }] }]);
   });
 
+  test('a word goes into the segment that holds its start, also when segments overlap', () => {
+    const result = resultOf(
+      output({
+        segments: [
+          { start: 0, end: 5, text: 'x z', speaker: null },
+          { start: 2, end: 3, text: 'y', speaker: null },
+        ],
+        words: [
+          { word: 'x', start: 0.5, end: 1, speaker: null, confidence: null },
+          { word: 'y', start: 2.2, end: 2.8, speaker: null, confidence: null },
+          { word: 'z', start: 4, end: 4.5, speaker: null, confidence: null },
+          // In no segment: the last one begun before it.
+          { word: 'w', start: 6, end: 6.5, speaker: null, confidence: null },
+        ],
+      }),
+    );
+    expect(result.segments.map(({ text, words }) => [text, words?.map(({ w }) => w)])).toEqual([
+      ['x z', ['x', 'z']],
+      ['y', ['y', 'w']],
+    ]);
+  });
+
   test('a segment without a speaker takes the one of its first word', () => {
     const result = resultOf(
       output({

@@ -238,7 +238,11 @@ export function resultOf(
   if (words.length > 0 && given.length > 0) {
     segments = given.map((segment) => ({ ...segment, words: [] }));
     for (const { word, speaker } of words) {
-      const into = segments.findLast((segment) => segment.start <= word.start) ?? segments[0];
+      // The segment that holds the start of the word; with none (gaps, overlaps), the last one begun before it.
+      const into =
+        segments.findLast(({ start, end }) => start <= word.start && word.start < end) ??
+        segments.findLast(({ start }) => start <= word.start) ??
+        segments[0];
       into?.words?.push(word);
       if (into && into.speaker === undefined && speaker) into.speaker = speaker;
     }
