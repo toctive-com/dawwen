@@ -117,6 +117,28 @@ test('on a phone, a menu runs its action, and a choice can be made', async () =>
   expect(screen.getByRole('tab', { name: 'السجل' })).toBeSelected();
 });
 
+test('on a phone, the date picker chooses a day and screen readers change the time', async () => {
+  await open();
+  const day = screen.getByRole('button', { name: /^الخميس، 24 ديسمبر 2026، 15 رجب 1448 هـ$/ });
+  expect(day).not.toBeSelected();
+  await fireEvent.press(day);
+  expect(
+    screen.getByRole('button', { name: /^الخميس، 24 ديسمبر 2026، 15 رجب 1448 هـ$/ }),
+  ).toBeSelected();
+  expect(screen.getByText('الخميس، 24 ديسمبر 2026')).toBeOnTheScreen();
+  expect(
+    screen.getByRole('button', { name: /^الجمعة، 25 ديسمبر 2026، .*، يوم أجازة$/ }),
+  ).toBeOnTheScreen();
+
+  const [hour] = screen.getAllByRole('spinbutton', { name: 'الساعة' });
+  expect(hour).toHaveAccessibilityValue({ now: 3, text: '3:30 م' });
+  await fireEvent(hour!, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+  expect(screen.getAllByRole('spinbutton', { name: 'الساعة' })[0]).toHaveAccessibilityValue({
+    now: 4,
+    text: '4:30 م',
+  });
+});
+
 test('with large letters, the ring around a number grows', async () => {
   const { width, height, scale } = Dimensions.get('window');
   Dimensions.set({ window: { width, height, scale, fontScale: 2 } });

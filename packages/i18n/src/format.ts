@@ -6,6 +6,9 @@ import { createI18n } from './translate.js';
 /** A calendar day without a time, such as `2026-12-19`. */
 export type Day = `${number}-${number}-${number}`;
 
+/** A time on the clock of the wall, without a day or a zone, such as `15:30`. Always 24 hours. */
+export type WallTime = `${number}:${number}`;
+
 export interface FormatOptions {
   locale: Locale;
   numerals?: Numerals;
@@ -44,6 +47,13 @@ function daysSince1970(day: Day): number {
     throw new RangeError('Not a day of the form 2026-12-19');
   }
   return time / DAY_MS;
+}
+
+/** Hours and minutes of `15:30`. */
+export function parseWallTime(wall: string): [hour: number, minute: number] {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(wall);
+  if (!match) throw new RangeError('Not a time of the form 15:30');
+  return [Number(match[1]), Number(match[2])];
 }
 
 export type Format = ReturnType<typeof createFormat>;
@@ -113,12 +123,27 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
       ...(year && { year: 'numeric' }),
     });
 
+  /** `ص` before noon, `م` from noon. */
+  const dayPeriod = (hour: number) => t(hour < 12 ? 'format.am' : 'format.pm');
+
+  const clockText = (hour: number, minute: number) => {
+    const minutes = number(minute, { minimumIntegerDigits: 2 });
+    if (clock === 24) return `${number(hour, { minimumIntegerDigits: 2 })}:${minutes}`;
+    return `${number(hour % 12 || 12)}:${minutes} ${dayPeriod(hour)}`;
+  };
+
   /** `3:30 م` */
   const time = (moment: Date) => {
     const { hour, minute } = local(moment);
-    const minutes = number(minute, { minimumIntegerDigits: 2 });
-    if (clock === 24) return `${number(hour, { minimumIntegerDigits: 2 })}:${minutes}`;
-    return `${number(hour % 12 || 12)}:${minutes} ${t(hour < 12 ? 'format.am' : 'format.pm')}`;
+    return clockText(hour, minute);
+  };
+
+  const hijriTag = `${tag}-ca-islamic-umalqura`;
+  let hijri: boolean | undefined;
+  /** Nothing on a device without the Hijri calendar. */
+  const hijriDay = (day: Day, options: Intl.DateTimeFormatOptions): string | undefined => {
+    hijri ??= supportsHijri();
+    return hijri ? formatDay(day, options, hijriTag) : undefined;
   };
 
   /** `بكرة`, a weekday for the rest of the coming week, or the date. */
@@ -148,22 +173,35 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
     return date(day, { year: day.slice(0, 4) !== current.day.slice(0, 4) });
   };
 
-  let hijri: boolean | undefined;
-
   return {
+    /** 12 hours with ص and م, or 24. */
+    clock,
     date,
     time,
+    /** `3:30 م` for `15:30`: a time that a person chose, not a moment. */
+    wallTime: (wall: WallTime) => {
+      const [hour, minute] = parseWallTime(wall);
+      return clockText(hour, minute);
+    },
+    dayPeriod,
+    /** `ديسمبر 2026`, the title of a month in a calendar. */
+    month: (day: Day) => formatDay(day, { month: 'long', year: 'numeric' }),
+    /** `السبت`. Short is one letter in Arabic (`س`) and three in English (`Sat`), for the head of a calendar. */
+    weekday: (day: Day, { isShort = false } = {}) =>
+      formatDay(day, { weekday: isShort ? (locale === 'ar' ? 'narrow' : 'short') : 'long' }),
+    /** `19` for `2026-12-19`, in the digits of the reader. */
+    dayOfMonth: (day: Day) => formatDay(day, { day: 'numeric' }),
     relativeDay,
     /** `بكرة 3:30 م` */
     relativeTime: (moment: Date, to: RelativeTo) =>
       t('format.day_and_time', { day: relativeDay(moment, to), time: time(moment) }),
     /** `10 رجب 1448 هـ`, or nothing on a device without this calendar. Egypt can be a day off: it follows the moon. */
-    hijriDate: (when: Date | Day): string | undefined => {
-      hijri ??= supportsHijri();
-      if (!hijri) return undefined;
-      const options = { day: 'numeric', month: 'long', year: 'numeric' } as const;
-      return formatDay(dayOf(when), options, `${tag}-ca-islamic-umalqura`);
-    },
+    hijriDate: (when: Date | Day): string | undefined =>
+      hijriDay(dayOf(when), { day: 'numeric', month: 'long', year: 'numeric' }),
+    /** `رجب 1448 هـ` */
+    hijriMonth: (day: Day): string | undefined => hijriDay(day, { month: 'long', year: 'numeric' }),
+    /** `10`, the day in the Hijri month. */
+    hijriDayOfMonth: (day: Day): string | undefined => hijriDay(day, { day: 'numeric' }),
     /** `ساعة ونص`. Rounds to whole minutes; a duration has no direction, so it cannot be negative. */
     duration: (totalMinutes: number): string => {
       const total = Math.round(totalMinutes);
@@ -185,9 +223,13 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
         minutes: t('format.minutes', { count: minutes }),
       });
     },
+    /** `السبت، 19 ديسمبر، 10 رجب`: parts that describe one thing, as a screen reader says them. Not "and". */
+    phrases: (items: readonly string[]) => items.join(locale === 'ar' ? '، ' : ', '),
     /** `حسن ومحمد وسارة` */
     list: (items: readonly string[]) => new Intl.ListFormat(tag).format(items),
-    number: (value: number) => number(value),
+    /** `{ minimumIntegerDigits: 2 }` writes 5 as `05`. */
+    number: (value: number, options: Pick<Intl.NumberFormatOptions, 'minimumIntegerDigits'> = {}) =>
+      number(value, options),
     /** `1,500 ج.م`. Piastres only when there are some. */
     money: (value: number, currency = 'EGP') => {
       // Adding 0 turns -0 into 0.

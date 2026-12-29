@@ -118,6 +118,10 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.2-08": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T0.2-10": {
       "status": "done",
       "updated": "2026-12-19"
@@ -418,6 +422,11 @@
       "status": "done",
       "updated": "2026-12-24"
     },
+    "T0.7-19": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-web-budgets: the job 'Web performance budgets' of ci.yml checks the gzipped JavaScript of the first route of the Expo web export (pnpm web:budget, 577 kB of 700 kB; more than 5 % growth over the base branch needs the budget-waiver label) and runs Lighthouse CI on the export served on the runner (mobile profile, slow 4G, devtools throttling, filesystem reports only). CLS (0.01) and TBT as the lab stand-in for INP (0) pass as errors. Open: LCP is about 7.1 s against the 2.5 s budget, because the sign-in route paints only after 577 kB of JavaScript arrive on slow 4G; it is a warning until the app paints sooner (server-rendered or static first paint, smaller entry), then becomes an error. INP itself is a field metric for the production spot check."
+    },
     "T0.7-21": {
       "status": "done",
       "updated": "2026-12-19"
@@ -510,6 +519,10 @@
       "updated": "2026-12-25",
       "note": "Limit API and the 402 openrouter_credits answer seen with a key (docs/plan/research/openrouter-verification-2026-12-25.md §9); the real 402 is a client test case. Open: the answer of a key whose own limit is spent, which needs a second key with a tiny limit from the owner."
     },
+    "T0.9-06": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T0.9-90": {
       "status": "done",
       "updated": "2026-12-20"
@@ -549,6 +562,11 @@
     "T2.4-01": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T2.6-07": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."
     },
     "T3.4-90": {
       "status": "doing",
@@ -592,6 +610,10 @@
       "status": "done",
       "updated": "2026-12-29",
       "note": "people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."
+    },
+    "T4.4-02": {
+      "status": "done",
+      "updated": "2026-12-29"
     },
     "T5.6-11": {
       "status": "done",

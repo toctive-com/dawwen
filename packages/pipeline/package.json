@@ -23,5 +23,8 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*"
+  },
+  "dependencies": {
+    "@dawwen/ai": "workspace:*"
   }
 }
