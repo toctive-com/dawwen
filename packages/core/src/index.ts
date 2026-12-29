@@ -43,6 +43,7 @@ export * from './aliases.js';
 export * from './items.js';
 export * from './items/commands.js';
 export * from './items/priority.js';
+export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './reminders.js';
 export * from './tags/commands.js';

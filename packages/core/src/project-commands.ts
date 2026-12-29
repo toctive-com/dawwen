@@ -13,6 +13,7 @@ import {
 import { CommandError } from './commands/errors.js';
 import type { Json, Row } from './commands/repo.js';
 import { type ProjectStatus, projectStatusSchema, workspaceColorSchema } from './enums.js';
+import { idSchema } from './ids.js';
 import { PLACE_NAME_MAX } from './items.js';
 import { applyTag } from './tags/commands.js';
 import { sortKeySchema } from './workspace-commands.js';
@@ -431,7 +432,8 @@ export const removeProjectItems = defineCommand({
   name: 'project.removeItems',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({ id: z.uuid(), item_ids: z.array(z.uuid()).min(1).max(RESTORE_ITEMS_MAX) }),
+  // In lower case: `id` is compared with the project of each item, as the server and the device write it.
+  args: z.strictObject({ id: idSchema, item_ids: z.array(idSchema).min(1).max(RESTORE_ITEMS_MAX) }),
   touches: { items: ['project_id'] },
   run: async (context, { id, item_ids }) => {
     if (!(await context.lock('projects', id))) throw new CommandError('E_NOT_FOUND', ['projects']);

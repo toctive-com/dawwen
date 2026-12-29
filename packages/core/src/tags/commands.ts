@@ -14,7 +14,7 @@ import {
 import { CommandError } from '../commands/errors.js';
 import type { Json, Row } from '../commands/repo.js';
 import { workspaceColorSchema } from '../enums.js';
-import { deterministicId } from '../ids.js';
+import { deterministicId, idSchema } from '../ids.js';
 import { PLACE_NAME_MAX } from '../items.js';
 
 export const tagNameSchema = z.string().trim().min(1).max(PLACE_NAME_MAX);
@@ -35,8 +35,8 @@ const idOnly = z.strictObject({ id: z.uuid() });
  * changed, because a change holds only the columns that changed.
  */
 const linkSchema = z.union([
-  z.strictObject({ item_id: z.uuid(), tag_id: z.uuid() }),
-  z.strictObject({ link_id: z.uuid() }),
+  z.strictObject({ item_id: idSchema, tag_id: idSchema }),
+  z.strictObject({ link_id: idSchema }),
 ]);
 type LinkArgs = z.output<typeof linkSchema>;
 
@@ -45,7 +45,11 @@ const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, ar
 
 /** A row that is not deleted, locked for the rest of the command. A deleted one is gone for commands (F0.10). */
 async function live(context: CommandContext, table: string, id: string, field = table) {
-  const row = await context.lock(table, id);
+  return liveRow(await context.lock(table, id), field);
+}
+
+/** A row that exists and is not deleted, or `E_NOT_FOUND` naming `field`. */
+function liveRow(row: Row | undefined, field: string): Row {
   if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', [field]);
   return row;
 }
@@ -58,16 +62,22 @@ function idIn(row: Row, column: string): string {
 }
 
 /** Whether a tag may be on items of the workspace: a tenant-wide tag on any, a tag of a workspace on its own only. */
-const fits = (tag: Row, workspaceId: Json | undefined) =>
+export const tagFits = (tag: Row, workspaceId: Json | undefined) =>
   tag['workspace_id'] === null || tag['workspace_id'] === workspaceId;
 
-type LinkContext = CommandContext<{ item_tags: readonly ['item_id', 'tag_id', 'deleted_at'] }>;
+export type LinkContext = CommandContext<{
+  item_tags: readonly ['item_id', 'tag_id', 'deleted_at'];
+}>;
 
 /**
  * Makes the link live: a new row, or the soft-deleted one again (§2.3: two adds of the same link are one row). A live
  * link stays as it is, so it is no change.
  */
-async function link(context: LinkContext, itemId: string, tagId: string): Promise<void> {
+export async function linkItemTag(
+  context: LinkContext,
+  itemId: string,
+  tagId: string,
+): Promise<void> {
   const id = itemTagId(context.session.tenantId, itemId, tagId);
   const row = await context.lock('item_tags', id);
   if (!row) await context.insert('item_tags', { id, item_id: itemId, tag_id: tagId });
@@ -84,7 +94,7 @@ async function linksOf(context: CommandContext, tagId: string): Promise<Row[]> {
 }
 
 /** The links of a delete or a merge come back with `tags.apply` of their id, removed ones with `tags.remove`. */
-function invertLink({ entity_id, after }: { entity_id: string; after: Row }): Inverse {
+export function invertLink({ entity_id, after }: { entity_id: string; after: Row }): Inverse {
   return after['deleted_at'] === null || after['deleted_at'] === undefined
     ? inverse(removeTag, { link_id: entity_id })
     : inverse(applyTag, { link_id: entity_id });
@@ -153,7 +163,8 @@ export const applyTag = defineCommand({
       const tag = await context.lock('tags', idIn(found, 'tag_id'));
       const item = await context.lock('items', idIn(found, 'item_id'));
       await context.lock('item_tags', args.link_id);
-      if (!tag || tag['deleted_at'] !== null || !item || !fits(tag, item['workspace_id'])) return;
+      if (!tag || tag['deleted_at'] !== null || !item || !tagFits(tag, item['workspace_id']))
+        return;
       await context.update('item_tags', args.link_id, { deleted_at: null });
       return;
     }
@@ -166,8 +177,8 @@ export const applyTag = defineCommand({
     }
     const tag = lockedTag;
     // A tag of another workspace is no tag of this item, as a group of another workspace is no group of a project.
-    if (!fits(tag, item['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['tag_id']);
-    await link(context, args.item_id, args.tag_id);
+    if (!tagFits(tag, item['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['tag_id']);
+    await linkItemTag(context, args.item_id, args.tag_id);
   },
   invert: invertLink,
 });
@@ -202,20 +213,25 @@ export const mergeTag = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({
-    /** The tag that goes. */
-    id: z.uuid(),
+    /** The tag that goes. In lower case, as every id that ends up in the id of a link. */
+    id: idSchema,
     /** The tag that stays: tenant-wide, or of the same workspace as `id`. */
-    into: z.uuid(),
+    into: idSchema,
   }),
   touches: { tags: ['deleted_at'], item_tags: ['item_id', 'tag_id', 'deleted_at'] },
   // The links come first and the tag last, so that the undo, which goes backwards, brings the tag back before it puts
   // its links back.
   run: async (context, { id, into }) => {
-    const merged = await live(context, 'tags', id);
-    const kept = await live(context, 'tags', into, 'into');
+    // Both tags in the order of their ids, as every command that locks several tags (items.split and items.merge), so
+    // that they cannot deadlock; then checked in the order of the arguments, so the errors stay the same.
+    const rows = new Map<string, Row | undefined>();
+    for (const tagId of [...new Set([id, into])].sort())
+      rows.set(tagId, await context.lock('tags', tagId));
+    const merged = liveRow(rows.get(id), 'tags');
+    const kept = liveRow(rows.get(into), 'into');
     // After the reads: a tag of another tenant is not found, whatever the other argument is.
     if (id === into) throw new CommandError('E_INVALID_ARGS', ['into']);
-    if (!fits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);
+    if (!tagFits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);
     for (const old of await linksOf(context, id)) {
       // The item, then the link again, the order of every tag command: a `project.move` of the item that took the link
       // off meanwhile is waited for, and its item then gets no tag of the workspace it left (F4.2 Behavior 5).
@@ -224,7 +240,7 @@ export const mergeTag = defineCommand({
       const current = await context.lock('item_tags', idIn(old, 'id'));
       if (current?.['deleted_at'] !== null) continue;
       await context.update('item_tags', idIn(old, 'id'), { deleted_at: context.now });
-      await link(context, itemId, into);
+      await linkItemTag(context, itemId, into);
     }
     await context.update('tags', id, { deleted_at: context.now });
   },
