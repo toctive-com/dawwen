@@ -123,6 +123,33 @@ export type ItemStatus = z.infer<typeof itemStatusSchema>;
 export const itemPrioritySchema = z.literal([1, 2, 3, 4]);
 export type ItemPriority = z.infer<typeof itemPrioritySchema>;
 
+// Items and their place (02-architecture §2.3, §2.4, E4 F4.2).
+export const itemTypeSchema = z.enum(['note', 'task', 'idea', 'event', 'decision', 'follow_up']);
+export type ItemType = z.infer<typeof itemTypeSchema>;
+/** How exact a due date is: "آخر الأسبوع" is the last workday of the week with precision `week` (F2.4). */
+export const duePrecisionSchema = z.enum(['exact', 'day', 'week', 'month', 'fuzzy']);
+export const itemEnergySchema = z.enum(['low', 'medium', 'high']);
+/** How an item was filed (F2.9). */
+export const filingStateSchema = z.enum(['manual', 'auto_filed', 'needs_review', 'confirmed']);
+/**
+ * Where an item comes from. `external`: from text that the owner did not write (§9.3 rule 2a). `import`: the owner's own
+ * data from another app (F0.10).
+ */
+export const itemProvenanceSchema = z.enum(['user', 'pipeline', 'agent', 'external', 'import']);
+export const projectStatusSchema = z.enum(['active', 'paused', 'done', 'archived']);
+/** What a person is on an item (§2.14.1). That the owner does it is no row. */
+export const itemPersonRoleSchema = z.enum([
+  'assignee',
+  'waiting_on',
+  'mentioned',
+  'attendee',
+  'requester',
+]);
+/** Where a postponement was made (F5.4). */
+export const postponementSourceSchema = z.enum(['ui', 'agent', 'close_day', 'plan']);
+/** Who locked a field of an item against the pipeline and the agent (§3.4 rule 6). */
+export const fieldLockActorSchema = z.enum(['user']);
+
 /** Who caused a group of changes (§2.9). Set by the server. */
 export const actionSourceSchema = z.enum(['ui', 'agent', 'pipeline', 'whatsapp', 'system']);
 
