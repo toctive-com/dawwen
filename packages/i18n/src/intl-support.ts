@@ -43,9 +43,19 @@ const PROBES: Record<IntlPart, () => boolean> = {
         .map(({ type, value }) => `${type}:${value.replace(MARKS, '')}`)
         .join();
     const arabic = format(intlTag('ar'));
+    // `core/time` reads zone offsets from this formatter (F2.4 Behavior 5): the zone data must know Egypt's summer
+    // time (back since 2023, so 21:00 UTC on 1 July is midnight in Cairo), and `h23` must write midnight as 0.
+    const summer = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', {
+      timeZone: 'Africa/Cairo',
+      hourCycle: 'h23',
+      hour: 'numeric',
+    })
+      .formatToParts(new Date('2026-07-01T21:00:00Z'))
+      .find(({ type }) => type === 'hour');
     return (
       ['day:19', 'month:ديسمبر', 'hour:12', 'dayPeriod:ص'].every((part) => arabic.includes(part)) &&
-      format(intlTag('en')).includes('month:December')
+      format(intlTag('en')).includes('month:December') &&
+      Number(summer?.value) === 0
     );
   },
 };
