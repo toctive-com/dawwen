@@ -233,6 +233,21 @@ export interface Messages {
   "vocabulary_kinds.jargon": undefined;
   "vocabulary_kinds.place": undefined;
   "vocabulary_kinds.product": undefined;
+  "when.explain": { "date": string; "phrase": string };
+  "when.explain_before": { "date": string; "phrase": string };
+  "when.explain_by": { "date": string; "phrase": string };
+  "when.explain_calendar_unconfirmed": { "event": "eid" | "other" };
+  "when.explain_dst": { "shift": "other" | "skipped"; "time": string };
+  "when.explain_fuzzy": { "phrase": string };
+  "when.explain_holiday_unconfirmed": undefined;
+  "when.explain_not_workday": { "date": string; "phrase": string; "weekday": string };
+  "when.explain_rollover_today": { "date": string; "phrase": string };
+  "when.explain_rollover_tomorrow": { "date": string; "phrase": string };
+  "when.explain_week_end": { "date": string; "phrase": string };
+  "when.explain_week_start": { "date": string; "phrase": string };
+  "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
+  "when.option": { "date": string; "which": "later" | "nearer" | "other" };
+  "when.question": { "first": string; "second": string };
   "workspace_colors.amber": undefined;
   "workspace_colors.blue": undefined;
   "workspace_colors.green": undefined;
@@ -555,6 +570,21 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "vocabulary_kinds.jargon": "مصطلح",
     "vocabulary_kinds.place": "مكان",
     "vocabulary_kinds.product": "منتج",
+    "when.explain": "الميعاد: «{phrase}» = {date}",
+    "when.explain_before": "الميعاد: «{phrase}» = لحد {date}",
+    "when.explain_by": "الميعاد: «{phrase}» = {date} بالكتير",
+    "when.explain_calendar_unconfirmed": "{gender, select, m {حسب التقويم — أكّد {event, select, eid {ميعاد العيد} other {بداية رمضان}}} f {حسب التقويم — أكّدي {event, select, eid {ميعاد العيد} other {بداية رمضان}}} other {حسب التقويم — {event, select, eid {ميعاد العيد} other {بداية رمضان}} لسه محتاج تأكيد}}",
+    "when.explain_dst": "{time}، {shift, select, skipped {عشان الساعة اتقدمت اليوم ده} other {أول مرة، عشان الساعة اترجعت اليوم ده}}",
+    "when.explain_fuzzy": "الميعاد: «{phrase}» = من غير ميعاد محدد",
+    "when.explain_holiday_unconfirmed": "حسب القايمة — ممكن تتغيّر بقرار",
+    "when.explain_not_workday": "الميعاد: «{phrase}» = {date}، وده يوم {weekday} ومش من أيام الشغل",
+    "when.explain_rollover_today": "الميعاد: «{phrase}» = لحد الفجر ({date})، عشان النهار لسه ماطلعش",
+    "when.explain_rollover_tomorrow": "الميعاد: «{phrase}» = {date}، عشان لسه قبل الفجر",
+    "when.explain_week_end": "الميعاد: «{phrase}» = {date}، آخر يوم شغل في الأسبوع",
+    "when.explain_week_start": "الميعاد: «{phrase}» = {date}، أول يوم شغل في الأسبوع",
+    "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
+    "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
+    "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
     "workspace_colors.amber": "كهرماني",
     "workspace_colors.blue": "أزرق",
     "workspace_colors.green": "أخضر",
@@ -875,6 +905,21 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "vocabulary_kinds.jargon": "Jargon",
     "vocabulary_kinds.place": "Place",
     "vocabulary_kinds.product": "Product",
+    "when.explain": "Date: “{phrase}” = {date}",
+    "when.explain_before": "Date: “{phrase}” = by the end of {date}",
+    "when.explain_by": "Date: “{phrase}” = {date} at the latest",
+    "when.explain_calendar_unconfirmed": "By the calendar — {event, select, eid {the Eid date} other {the start of Ramadan}} still needs confirming",
+    "when.explain_dst": "{time}, {shift, select, skipped {because the clocks went forward that day} other {the first one, because the clocks went back that day}}",
+    "when.explain_fuzzy": "Date: “{phrase}” = no set date",
+    "when.explain_holiday_unconfirmed": "By the holiday list — a decree may move it",
+    "when.explain_not_workday": "Date: “{phrase}” = {date}, a {weekday}, which is not a workday",
+    "when.explain_rollover_today": "Date: “{phrase}” = until Fajr ({date}), because the day has not started yet",
+    "when.explain_rollover_tomorrow": "Date: “{phrase}” = {date}, because it is still before Fajr",
+    "when.explain_week_end": "Date: “{phrase}” = {date}, the last workday of the week",
+    "when.explain_week_start": "Date: “{phrase}” = {date}, the first workday of the week",
+    "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
+    "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
+    "when.question": "Do you mean {first} or {second}?",
     "workspace_colors.amber": "Amber",
     "workspace_colors.blue": "Blue",
     "workspace_colors.green": "Green",

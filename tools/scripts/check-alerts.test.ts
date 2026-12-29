@@ -18,8 +18,8 @@ const cases = readCases();
 const byName = new Map(rules.map((rule) => [rule.alert, rule]));
 
 /**
- * The thresholds of F0.8, 06-quality §8.3, 02-architecture §3.3, §8.1.1 and §8.2, 03-ai §1.6 (the catalog sync,
- * T0.9-06) and 03-ai §2.1 rule 3, as each rule must say them.
+ * The thresholds of F0.8, 06-quality §8.3, 02-architecture §2.1 (the search sweep), §3.3, §8.1.1 and §8.2, 03-ai §1.6
+ * (the catalog sync, T0.9-06) and 03-ai §2.1 rule 3, as each rule must say them.
  */
 const SPEC: Record<string, { expr: string[]; for?: string; severity: Rule['labels']['severity'] }> =
   {
@@ -37,6 +37,12 @@ const SPEC: Record<string, { expr: string[]; for?: string; severity: Rule['label
       severity: 'warning',
     },
     CatalogSyncLate: { expr: ['queue="ai.catalog.sync"', '[26h]', '< 1'], severity: 'warning' },
+    // 02-architecture §2.1 *Text search*: a search_dirty mark older than 30 minutes, for 10 minutes.
+    SearchIndexBehind: {
+      expr: ['dawwen_search_dirty_oldest_seconds', '> 1800'],
+      for: '10m',
+      severity: 'warning',
+    },
     DiskAlmostFull: { expr: ['> 0.80'], for: '10m', severity: 'warning' },
     HostMemoryLow: { expr: ['< 0.10'], for: '5m', severity: 'critical' },
     HostMemoryHeadroom: { expr: ['< 1.5 * 1024 * 1024 * 1024'], for: '15m', severity: 'warning' },
