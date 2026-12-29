@@ -396,6 +396,7 @@ export const TABLES = {
   // for 30 days; the rows go with their capture (`retention.purge` deletes a capture's derived rows, §9.4.1).
   extraction_reviews: {
     ...onServer,
+    export: { import: 'none' },
     sync: {
       direction: 'both',
       bucket: 'user',
@@ -410,6 +411,7 @@ export const TABLES = {
   },
   capture_requests: {
     ...onServer,
+    export: { import: 'none' },
     sync: {
       direction: 'both',
       bucket: 'user',
