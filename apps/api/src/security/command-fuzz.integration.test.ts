@@ -310,6 +310,31 @@ const HOSTILE: Json[] = [
   '00000000-0000-0000-0000-000000000000',
 ];
 
+test("[§3.4-3] tenant B cannot move its own project into tenant A's workspace, nor take A's items into it", async () => {
+  const outcomes = await attack([
+    { name: 'project.move', args: { id: ATTACKER_PROJECT, workspace_id: testId(150) } },
+    {
+      name: 'project.move',
+      args: { id: ATTACKER_PROJECT, workspace_id: testId(150), missing_group: 'ungroup' },
+    },
+    { name: 'project.restore', args: { id: ATTACKER_PROJECT, item_ids: [VICTIM_ITEM] } },
+    { name: 'project.removeItems', args: { id: ATTACKER_PROJECT, item_ids: [VICTIM_ITEM] } },
+  ]);
+  // The second names the workspace that the first named: E_DEPENDENCY_REJECTED, which is E_NOT_FOUND here (§3.4 rule 14).
+  expect(outcomes.map(({ status, error_code }) => [status, missing(error_code) ?? null])).toEqual([
+    ['rejected', 'E_NOT_FOUND'],
+    ['rejected', 'E_NOT_FOUND'],
+    // The victim's item is not found, as an item that does not exist: nothing to put back or take out.
+    ['applied', null],
+    ['applied', null],
+  ]);
+  const [project] = await stack.owner
+    .select({ workspace_id: projects.workspace_id })
+    .from(projects)
+    .where(eq(projects.id, ATTACKER_PROJECT));
+  expect(project?.workspace_id).toBe(ATTACKER_WORKSPACE);
+});
+
 test('[§3.4-3] every clientCallable command of the registry has a fixture, and every fixture a command', () => {
   expect(Object.keys(COMMAND_FIXTURES).sort()).toEqual(CALLABLE.map(({ name }) => name).sort());
   for (const [name, fixture] of Object.entries(COMMAND_FIXTURES)) {

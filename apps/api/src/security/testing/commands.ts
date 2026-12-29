@@ -218,6 +218,11 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   },
   'project.restore': {
     valid: () => ({ id: ATTACKER_PROJECT }),
-    attack: () => ({ id: VICTIM_PROJECT, item_ids: [VICTIM_PROJECT] }),
+    attack: () => ({ id: VICTIM_PROJECT, item_ids: [VICTIM_ITEM] }),
+  },
+  // The attacker's item has no project, so this changes nothing, but is applied.
+  'project.removeItems': {
+    valid: () => ({ id: ATTACKER_PROJECT, item_ids: [ATTACKER_ITEM] }),
+    attack: () => ({ id: VICTIM_PROJECT, item_ids: [VICTIM_ITEM] }),
   },
 };
