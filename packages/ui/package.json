@@ -15,6 +15,11 @@
       "@dawwen/source": "./src/tokens-css.ts",
       "types": "./dist/tokens-css.d.ts",
       "default": "./dist/tokens-css.js"
+    },
+    "./capture": {
+      "@dawwen/source": "./src/capture.ts",
+      "types": "./dist/capture.d.ts",
+      "default": "./dist/capture.js"
     }
   },
   "scripts": {
