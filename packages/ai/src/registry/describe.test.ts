@@ -126,7 +126,10 @@ describe('checkOverride', () => {
       { primary: 'x/new', fallbacks: ['x/other', primary], budgetFallback: 'pause' },
       options,
     );
-    expect(check).toEqual({ issues: [], unevaluated: ['x/other'] });
+    expect(check).toEqual({
+      issues: [],
+      unevaluated: [{ field: 'fallbacks.0', model: 'x/other' }],
+    });
     expect(checkOverride('extract.items', {}, options)).toEqual({ issues: [], unevaluated: [] });
   });
 });

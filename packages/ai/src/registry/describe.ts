@@ -140,7 +140,7 @@ const KIND_OF: Record<ModelProblem, OverrideIssueKind> = {
 export interface OverrideCheck {
   issues: OverrideIssue[];
   /** Models of the override without an eval result for the task. Saving them needs an explicit confirmation (F0.9). */
-  unevaluated: string[];
+  unevaluated: { field: string; model: string }[];
 }
 
 /**
@@ -154,9 +154,9 @@ export function checkOverride(
 ): OverrideCheck {
   const def = TASKS[key];
   const issues: OverrideIssue[] = [];
-  const models: string[] = [];
+  const models: { field: string; model: string }[] = [];
   const check = (field: string, model: string) => {
-    models.push(model);
+    models.push({ field, model });
     const problem = whyNot(def, model, options);
     if (problem) issues.push({ field, kind: KIND_OF[problem] });
   };
@@ -176,6 +176,6 @@ export function checkOverride(
   if (maxTokens !== undefined && maxTokens > def.budget.maxOutputTokens) {
     issues.push({ field: 'params.max_tokens', kind: 'budget' });
   }
-  const unevaluated = [...new Set(models)].filter((model) => !options.scores(key, model));
+  const unevaluated = models.filter(({ model }) => !options.scores(key, model));
   return { issues, unevaluated };
 }
