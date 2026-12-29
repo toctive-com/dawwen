@@ -12,6 +12,7 @@ import { DatabaseError, type Transaction } from '../database.js';
 import { action_groups, action_log } from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
 import { deriveAliases } from './aliases.js';
+import { refreshPostponedCounts } from './postponements.js';
 import { createRepo } from './repo.js';
 
 /** Where a change comes from. The caller on the server knows it; never take it from a request (§3.4 rule 13). */
@@ -65,6 +66,7 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
     now,
     newId,
   });
+  await refreshPostponedCounts(tx, changes, (table, id) => repo.get(table, id), session.tenantId);
 
   const group = newId();
   const owner = { tenant_id: session.tenantId, user_id: session.userId };
