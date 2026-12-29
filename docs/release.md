@@ -32,8 +32,40 @@ Every app has its own semver version. Tags start a release:
 | `vX.Y.Z` | The server to production, after the approval of the GitHub `production` environment (T0.7-05) |
 | `hotfix-vX.Y.Z` | The same, through the same approval. The AI eval gates are skipped when the diff touches no prompt, model, schema or AI context, and the smoke eval runs first when it does (D-086) |
 | `desktop-vX.Y.Z` | A desktop GitHub Release; the tag must equal `apps/desktop/package.json` and be on `main` |
+| `mobile-vX.Y.Z` | Marks a mobile store build, so the next release notes start from it; no workflow runs on it yet (T0.7-07) |
 
-Release notes are written in Arabic and English from the Conventional Commits, and edited by hand (T0.7-11, M1).
+| App | Version in | Notes cover commits under |
+|---|---|---|
+| `server` | `apps/api/package.json` | `apps/api`, `apps/worker`, `apps/sandbox`, `apps/whatsapp-bridge`, `apps/mobile` (the web app ships with the server), `packages`, `infra` |
+| `mobile` | `apps/mobile/package.json` and `version` in `apps/mobile/app.config.ts` | `apps/mobile`, `packages` |
+| `desktop` | `apps/desktop/package.json` (read by `tauri.conf.json`) | `apps/desktop`, `apps/mobile`, `packages` |
+
+### The next version
+
+`pnpm release version <app>` prints the next tag from the Conventional Commits since the app's last tag (the server's
+`hotfix-v` tags count): a breaking change (`feat!:` or a `BREAKING CHANGE:` footer) raises the major number, a `feat`
+the minor and a `fix` or `perf` the patch. Before 1.0.0 a breaking change raises the minor number. Nothing else asks
+for a release; `--bump major|minor|patch` forces one. `--write` sets the version in the app's files; commit that,
+then tag the commit.
+
+### Release notes
+
+`pnpm release notes <app> --write` drafts `docs/releases/<tag>.md` for the version in the app's files: Arabic first,
+then English, in three sections (changes to know about, new, fixes and improvements). Without AI: the `feat`, `fix`
+and `perf` commits and breaking changes of the app become entries, except those scoped `ci`, `deps`, `dev`, `e2e`,
+`plan`, `release` or `test`; each entry keeps its commit as a comment. A commit can give its own text, or leave the
+notes, with trailers in its body:
+
+```text
+Release-Note-ar: بقيت تقدر تسجّل من شاشة القفل
+Release-Note-en: You can record from the lock screen
+Release-Note: skip
+```
+
+An entry without Arabic text starts with `TODO(ar):` and the English subject. Edit the draft by hand (light Egyptian,
+D-061; drop what users would not notice) in the release PR. `pnpm release check`, part of `pnpm check`, fails while a
+`TODO(ar):` is left. The mobile "What's new" text and a desktop GitHub Release body come from these notes; the store
+listing texts themselves are in [apps/mobile/store](../apps/mobile/store/README.md).
 
 ## Server and web
 
