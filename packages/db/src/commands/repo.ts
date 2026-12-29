@@ -13,7 +13,7 @@ import { getTableConfig, PgArray, type PgColumn, PgTable } from 'drizzle-orm/pg-
 import type { Transaction } from '../database.js';
 import * as schema from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
-import { itemsWith, refreshItemSearch } from '../search.js';
+import { itemsWith, markSearchDirty } from '../search.js';
 import { NATURAL_KEYS, NaturalKeyMatch } from './natural-keys.js';
 
 const TABLES = new Map(
@@ -173,7 +173,7 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
         .onConflictDoNothing()
         .returning({ id: table.id });
       if (inserted.length > 0) {
-        await refreshItemSearch(tx, await searchTargets(tx, name, row.id, row));
+        await markSearchDirty(tx, tenantId, await searchTargets(tx, name, row.id, row));
         return;
       }
       const [known] = await select(name, { id: row.id }, false);
@@ -210,7 +210,11 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
         // A link names its item in the row, not in the patch.
         const linked = name === 'item_tags' || name === 'item_people';
         const [current] = linked ? await select(name, { id }, false) : [];
-        await refreshItemSearch(tx, await searchTargets(tx, name, id, { ...current, ...patch }));
+        await markSearchDirty(
+          tx,
+          tenantId,
+          await searchTargets(tx, name, id, { ...current, ...patch }),
+        );
       }
     },
   };

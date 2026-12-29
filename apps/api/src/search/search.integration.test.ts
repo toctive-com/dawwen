@@ -458,5 +458,8 @@ describe('the searches of SPIKE-08', () => {
     expect(total).toBeGreaterThanOrEqual(255);
     // The target of F3.5: the later stages stop 200 ms after a search began, which leaves 100 ms for the rest.
     expect(p95).toBeLessThan(300);
+    // What a user gets under the time limit: the stages that the limit cuts lose some notes (255/300 on an idle machine,
+    // 40 searches cut). The floor leaves room for a loaded CI runner; it can rise once searches use the GIN indexes.
+    expect(foundInTime).toBeGreaterThanOrEqual(240);
   }, 300_000);
 });

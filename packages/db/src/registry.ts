@@ -409,6 +409,8 @@ export const TABLES = {
     content: { payload: 'row' },
     structural: [],
   },
+  // Item ids whose search index is behind a commit (T3.5-01): ids only, gone within milliseconds.
+  search_dirty: { ...onServer, subject: 'none' },
   ai_usage: {
     ...onServer,
     retention: { after: 'created_at', days: 730 },

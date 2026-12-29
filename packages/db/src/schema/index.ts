@@ -8,3 +8,4 @@ export * from './items.js';
 export * from './notify.js';
 export * from './organization.js';
 export * from './people.js';
+export * from './search.js';

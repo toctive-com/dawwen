@@ -4,8 +4,10 @@
 // the `local_search` table of a device cannot drift.
 import { searchKeys, type WordKeys } from '@dawwen/core';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Transaction } from './database.js';
 import { item_people, item_tags, items } from './schema/items.js';
+import { search_dirty } from './schema/search.js';
 
 /**
  * Limits of a `tsvector`: a lexeme of at most 2 KB, 256 positions per lexeme, 1 MB in all. Longer "words" are not words,
@@ -115,22 +117,58 @@ export const itemSearchVector = ({
   people: names,
 }: ItemText): string => searchVector([title, ...tagNames, ...names, body]);
 
+/** The items marked in the current `withTenant`, to rewrite once it commits. */
+export const markedItems = new AsyncLocalStorage<Set<string>>();
+
 /**
- * Writes `search_norm` of the given items from what they say now. The Repo calls it after every write that changes it;
- * rows whose index is already right are left alone, so their `updated_at` stays and devices get nothing again.
+ * Marks items whose index a write changes (`search_dirty`). It runs in the transaction of the write and locks no item:
+ * `withTenant` rewrites their index after the commit, in a transaction of its own per item (`refreshItemSearch`), so
+ * the index never adds a lock to a command, whatever order its locks take. Until then, for milliseconds, a search
+ * finds the item by its words before the write.
+ */
+export async function markSearchDirty(
+  tx: Transaction,
+  tenantId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return;
+  await tx.insert(search_dirty).values(unique.map((item_id) => ({ tenant_id: tenantId, item_id })));
+  const marked = markedItems.getStore();
+  for (const id of unique) marked?.add(id);
+}
+
+/** The items of the tenant with a mark, such as one a crash left between a commit and its rewrite. */
+export async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ id: search_dirty.item_id })
+    .from(search_dirty)
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Writes `search_norm` of the given items from what they say now, and takes their marks away. Rows whose index is
+ * already right are left alone, so their `updated_at` stays and devices get nothing again. After a commit it runs for
+ * one item per transaction, which then holds that item's lock alone and cannot wait in a cycle; the seed runs it for
+ * many.
  */
 export async function refreshItemSearch(tx: Transaction, ids: readonly string[]): Promise<void> {
   const unique = [...new Set(ids)].sort();
   if (unique.length === 0) return;
-  // Lock first, in the order of the ids, then read in a new statement: under READ COMMITTED it sees what a concurrent
-  // writer of the same item committed while this one waited, so the last refresh never writes from a stale read. The
-  // fixed order keeps two refreshes of the same items from deadlocking.
+  // Lock first, in the order of the ids, then read in new statements: under READ COMMITTED they see what a concurrent
+  // writer of the same item committed while this one waited, so the last rewrite never writes from a stale read.
   await tx
     .select({ id: items.id })
     .from(items)
     .where(inArray(items.id, unique))
     .orderBy(items.id)
     .for('update');
+  // The marks read before the texts: a mark committed later stays for the rewrite of its own write.
+  const marks = await tx
+    .select({ id: search_dirty.id })
+    .from(search_dirty)
+    .where(inArray(search_dirty.item_id, unique));
   const rows = await tx
     .select({
       id: items.id,
@@ -160,6 +198,14 @@ export async function refreshItemSearch(tx: Transaction, ids: readonly string[])
       .where(
         and(eq(items.id, row.id), sql`${items.search_norm} IS DISTINCT FROM ${vector}::tsvector`),
       );
+  }
+  if (marks.length > 0) {
+    await tx.delete(search_dirty).where(
+      inArray(
+        search_dirty.id,
+        marks.map((mark) => mark.id),
+      ),
+    );
   }
 }
 

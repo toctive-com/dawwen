@@ -3,11 +3,15 @@
 import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { markedInTenant, markedItems, refreshItemSearch } from './search.js';
 
 export interface DatabaseOptions {
   /** Connections of the pool; the budget is in 02-architecture §8.1.1. */
   max: number;
-  /** Called when an idle connection fails. The pool replaces the connection by itself. */
+  /**
+   * Called when an idle connection fails, which the pool replaces by itself, and when the search index of an item could
+   * not be rewritten after a commit, which the next rewrite in the tenant retries.
+   */
   onError: (error: Error) => void;
 }
 
@@ -67,6 +71,9 @@ export function createAuthDatabase(
   return connect(connectionString, options);
 }
 
+/** Items a crash left marked that a rewrite after a commit also takes on. */
+const SWEEP = 100;
+
 function connect(connectionString: string, { max, onError }: DatabaseOptions): AuthDatabase {
   const pool = new pg.Pool({ connectionString, max });
   pool.on('error', onError);
@@ -92,17 +99,45 @@ function connect(connectionString: string, { max, onError }: DatabaseOptions): A
     }
   };
 
+  /**
+   * Rewrites the search index of the items that the committed transaction marked, and of up to `SWEEP` items a crash
+   * left marked, each in a transaction of its own (02-architecture §2.1 *Text search*). A failure leaves the mark.
+   */
+  const rewriteMarked = async (
+    scoped: <T>(work: (tx: Transaction) => Promise<T>) => Promise<T>,
+    marked: ReadonlySet<string>,
+  ) => {
+    const ids = new Set(marked);
+    try {
+      for (const id of await scoped((tx) => markedInTenant(tx, SWEEP))) ids.add(id);
+    } catch (error) {
+      onError(error instanceof Error ? error : new Error(String(error)));
+    }
+    for (const id of ids) {
+      try {
+        await scoped((tx) => refreshItemSearch(tx, [id]));
+      } catch (error) {
+        onError(error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+  };
+
   return {
     withTenant: async ({ tenantId, userId }, work) => {
       assertUuid('tenantId', tenantId);
       if (userId !== undefined) assertUuid('userId', userId);
-      return run(async (tx) => {
-        // Local to the transaction, so the next user of the connection starts without a scope.
-        await tx.execute(
-          sql`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
-        );
-        return work(tx);
-      });
+      const scoped = <T>(scopedWork: (tx: Transaction) => Promise<T>) =>
+        run(async (tx) => {
+          // Local to the transaction, so the next user of the connection starts without a scope.
+          await tx.execute(
+            sql`SELECT set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId ?? ''}, true)`,
+          );
+          return scopedWork(tx);
+        });
+      const marked = new Set<string>();
+      const result = await markedItems.run(marked, () => scoped(work));
+      if (marked.size > 0) await rewriteMarked(scoped, marked);
+      return result;
     },
     withLookup: (key, work) =>
       run(async (tx) => {

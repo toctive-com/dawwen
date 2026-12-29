@@ -373,8 +373,14 @@ costs bounded time whatever the body.
 
 **Writers.** The index follows the texts only through the Repo. A write of item text, tags or people that bypasses it,
 such as the erasure of a person (D-053), must go through the Repo or call `refreshItemSearch`, so that erased names
-leave `search_norm`. `refreshItemSearch` locks the items in id order before it reads their texts, so a concurrent
-writer of the same item is never overwritten by an index read before it committed.
+leave `search_norm`.
+
+**After the commit.** In a command's transaction the Repo only marks the items whose text, tags or people changed, in
+the server-only table `search_dirty`. Once the transaction commits, each marked item is rewritten in its own short
+transaction: lock the item, read its committed texts, write `search_norm`, drop its marks. So a search may miss a
+write for a few milliseconds after it commits, and the index never takes a lock against the order tag, then item,
+then link that the commands keep. A rewrite that fails, or a process that stops before it, leaves the mark; the
+next rewrite in the tenant takes on up to 100 such marks.
 
 ## Sync token
 

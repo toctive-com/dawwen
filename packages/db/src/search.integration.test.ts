@@ -5,7 +5,10 @@ import {
   applyTag,
   deleteTag,
   deterministicId,
+  createProject,
   mergeTag,
+  moveProject,
+  removeTag,
   queryKeys,
   updateTag,
 } from '@dawwen/core';
@@ -19,7 +22,7 @@ import { createRepo } from './commands/repo.js';
 import { runCommand } from './commands/run.js';
 import { createDatabase, type Database, type Transaction } from './database.js';
 import { migrate } from './migrate.js';
-import { items, tags, tenants, users } from './schema/index.js';
+import { items, search_dirty, tags, tenants, users } from './schema/index.js';
 import { refreshItemSearch, searchQuery } from './search.js';
 
 const A = testId(1);
@@ -342,5 +345,189 @@ describe('the lock order of tags: tag, then item, then link', () => {
     expect(apply.status).toBe('fulfilled');
     expect(await finds(item, 'تجار')).toBe(true);
     expect(await finds(item, 'موردين')).toBe(false);
+  });
+});
+
+describe('the index follows a commit, outside the locks of the command', () => {
+  test('[T3.5-01] a write marks its items, and their index is rewritten once it commits', async () => {
+    const id = await newItem('ورق تغليف');
+    const inside = await withRepo(async (repo, tx) => {
+      await repo.update('items', id, { title: 'ورق كرافت' });
+      const [row] = await tx
+        .select({ hit: sql<boolean>`${items.search_norm} @@ 'كرافت'::tsquery` })
+        .from(items)
+        .where(eq(items.id, id));
+      const marks = await tx.select().from(search_dirty).where(eq(search_dirty.item_id, id));
+      return { hit: row?.hit, marks: marks.length };
+    });
+    // Inside the command the index is still the old one, and the item is marked.
+    expect(inside).toEqual({ hit: false, marks: 1 });
+    expect(await finds(id, 'كرافت')).toBe(true);
+    const left = await withRepo((_, tx) =>
+      tx.select().from(search_dirty).where(eq(search_dirty.item_id, id)),
+    );
+    expect(left).toEqual([]);
+  });
+
+  test('a mark that a crash left is taken on by the next rewrite in the tenant', async () => {
+    const forgotten = await newItem('مفتاح');
+    // A write whose rewrite never ran: the text changed and the mark stayed.
+    await db.withTenant(session, async (tx) => {
+      await tx.update(items).set({ title: 'مفتاح العربية' }).where(eq(items.id, forgotten));
+      await tx.insert(search_dirty).values({ tenant_id: A, item_id: forgotten });
+    });
+    expect(await finds(forgotten, 'العربية')).toBe(false);
+    await newItem('أي حاجة');
+    expect(await finds(forgotten, 'العربية')).toBe(true);
+  });
+
+  /** Holds the link, as `tags.remove` does first, then removes the tag while `tags.apply` of the same link runs. */
+  test('[T3.5-01] tags.remove and tags.apply of one link wait for each other', async () => {
+    const item = await newItem('علبة');
+    const tag = newId();
+    const link = deterministicId(A, 'item_tags', item, tag);
+    await withRepo(async (repo) => {
+      await repo.insert('tags', { id: tag, workspace_id: WORKSPACE, name: 'هدايا' });
+      await repo.insert('item_tags', { id: link, item_id: item, tag_id: tag });
+    });
+    let release = () => undefined as void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let held = () => undefined as void;
+    const isHeld = new Promise<void>((resolve) => (held = resolve));
+    const remove = db.withTenant(session, async (tx) => {
+      await tx.execute(sql`SELECT id FROM item_tags WHERE id = ${link} FOR UPDATE`);
+      held();
+      await released;
+      await command(tx, removeTag, { item_id: item, tag_id: tag });
+    });
+    await isHeld;
+    // tags.apply locks the tag, then the item, and waits for the link.
+    const apply = db.withTenant(session, (tx) =>
+      command(tx, applyTag, { item_id: item, tag_id: tag }),
+    );
+    await someoneWaits();
+    release();
+    const outcomes = await Promise.allSettled([remove, apply]);
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+    // The apply came last: the tag is on the item again, and its index says so.
+    expect(await finds(item, 'هدايا')).toBe(true);
+  });
+
+  const OTHER = testId(101);
+  let otherReady: Promise<unknown> | undefined;
+  /** A project of two items with a tag of its workspace on both, and a workspace to move it to. */
+  async function projectWithTag(...names: string[]) {
+    otherReady ??= withRepo((repo) =>
+      repo.insert('workspaces', {
+        id: OTHER,
+        name: 'البيت',
+        kind: 'personal',
+        color: 'green',
+        icon: 'user',
+        sort_key: 'a1',
+      }),
+    );
+    await otherReady;
+    const project = newId();
+    await db.withTenant(session, (tx) =>
+      command(tx, createProject, {
+        id: project,
+        workspace_id: WORKSPACE,
+        name: `مشروع ${project.slice(-4)}`,
+        sort_key: 'a0',
+      }),
+    );
+    const itemIds = [newId(), newId()];
+    const tagIds = names.map(() => newId());
+    await withRepo(async (repo) => {
+      for (const id of itemIds) {
+        await repo.insert('items', {
+          id,
+          workspace_id: WORKSPACE,
+          project_id: project,
+          type: 'note',
+          title: 'بند',
+          sort_key: 'a0',
+        });
+      }
+      for (const [i, name] of names.entries()) {
+        const tag = tagIds[i] ?? '';
+        await repo.insert('tags', {
+          id: tag,
+          workspace_id: WORKSPACE,
+          name: `${name} ${tag.slice(-4)}`,
+        });
+      }
+      // Every item gets the first tag, linked in the reverse order of the items.
+      for (const id of [...itemIds].reverse()) {
+        const tag = tagIds[0] ?? '';
+        await repo.insert('item_tags', {
+          id: deterministicId(A, 'item_tags', id, tag),
+          item_id: id,
+          tag_id: tag,
+        });
+      }
+    });
+    return { project, itemIds, tagIds };
+  }
+
+  const linked = (item: string, tag: string) =>
+    withRepo(async (_, tx) => {
+      const rows = await tx.execute(
+        sql`SELECT 1 FROM item_tags WHERE item_id = ${item} AND tag_id = ${tag} AND deleted_at IS NULL`,
+      );
+      return rows.rows.length > 0;
+    });
+  const tagName = (tag: string) =>
+    withRepo(async (_, tx) => {
+      const [row] = await tx.select({ name: tags.name }).from(tags).where(eq(tags.id, tag));
+      return row?.name ?? '';
+    });
+
+  const deadlocked = (outcomes: PromiseSettledResult<unknown>[]) =>
+    outcomes.filter(
+      (outcome) =>
+        outcome.status === 'rejected' &&
+        /40P01|deadlock/u.test(`${String(outcome.reason)} ${JSON.stringify(outcome.reason)}`),
+    );
+
+  test('[T3.5-01] tags.delete and project.move of the items of the tag never deadlock', async () => {
+    for (let round = 0; round < 15; round += 1) {
+      const { project, itemIds, tagIds } = await projectWithTag('بضاعة');
+      const [tag = ''] = tagIds;
+      const outcomes = await Promise.allSettled([
+        db.withTenant(session, (tx) => command(tx, deleteTag, { id: tag })),
+        db.withTenant(session, (tx) =>
+          command(tx, moveProject, { id: project, workspace_id: OTHER }),
+        ),
+      ]);
+      expect(deadlocked(outcomes)).toEqual([]);
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+      for (const item of itemIds) {
+        expect(await linked(item, tag)).toBe(false);
+        expect(await finds(item, 'بضاعة')).toBe(false);
+      }
+    }
+  });
+
+  test('[T3.5-01] tags.merge and project.move of the items of the tag never deadlock', async () => {
+    for (let round = 0; round < 15; round += 1) {
+      const { project, itemIds, tagIds } = await projectWithTag('موردين', 'تجار');
+      const [merged = '', kept = ''] = tagIds;
+      const outcomes = await Promise.allSettled([
+        db.withTenant(session, (tx) => command(tx, mergeTag, { id: merged, into: kept })),
+        db.withTenant(session, (tx) =>
+          command(tx, moveProject, { id: project, workspace_id: OTHER }),
+        ),
+      ]);
+      expect(deadlocked(outcomes)).toEqual([]);
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+      // Whatever came first, the index says what the links say once both have committed.
+      for (const item of itemIds) {
+        for (const tag of tagIds) {
+          expect(await finds(item, await tagName(tag))).toBe(await linked(item, tag));
+        }
+      }
+    }
   });
 });
