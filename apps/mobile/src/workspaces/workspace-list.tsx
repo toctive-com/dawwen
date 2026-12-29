@@ -13,7 +13,6 @@ import {
 } from '@dawwen/core';
 import { errorText } from '@dawwen/i18n';
 import {
-  Badge,
   Button,
   Dialog,
   EmptyState,
@@ -174,7 +173,8 @@ function Manager() {
               <View key={row.id} role="listitem">
                 <Row
                   row={row}
-                  badge={<Badge label={t('workspaces.archived_badge')} icon="archive" />}
+                  // Words, not only the place in the list, say that it is archived.
+                  subtitle={t('workspaces.archived_badge')}
                   trailing={
                     <View style={styles.actions}>
                       <Button
@@ -245,13 +245,11 @@ function useRun() {
 function Row({
   row,
   subtitle,
-  badge,
   onPress,
   trailing,
 }: {
   row: WorkspaceRow;
   subtitle?: string | undefined;
-  badge?: ReactNode;
   onPress?: () => void;
   trailing: ReactNode;
 }) {
@@ -267,12 +265,7 @@ function Row({
         title={row.name}
         {...(subtitle !== undefined && { subtitle })}
         leading={<WorkspaceBadge {...look} />}
-        trailing={
-          <View style={styles.actions}>
-            {badge}
-            {trailing}
-          </View>
-        }
+        trailing={trailing}
         {...(onPress && { onPress })}
       />
     </View>
