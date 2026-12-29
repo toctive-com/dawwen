@@ -535,6 +535,7 @@ const PLACES = {
   workspace: (n: number) => `01900000-0000-7000-8000-00000000c4${n.toString(16).padStart(2, '0')}`,
   group: (n: number) => `01900000-0000-7000-8000-00000000c5${n.toString(16).padStart(2, '0')}`,
   project: (n: number) => `01900000-0000-7000-8000-00000000c6${n.toString(16).padStart(2, '0')}`,
+  item: (n: number) => `01900000-0000-7000-8000-00000000c7${n.toString(16).padStart(2, '0')}`,
 };
 
 /** The workspace, group and project that a project run starts from. */
@@ -752,6 +753,53 @@ const PROJECT_RUNS: Readonly<Record<string, readonly Run[]>> = {
       after: [{ deleted_at: moment }],
     },
     { name: 'brings it back', args: { id: PLACES.project(12) }, after: [{ deleted_at: null }] },
+  ],
+  'project.removeItems': [
+    {
+      name: 'holds a workspace',
+      given: 'workspaces',
+      row: { id: PLACES.workspace(13), name: 'فرع 13', kind: 'business', sort_key: 'a13' },
+    },
+    {
+      name: 'holds a project',
+      given: 'projects',
+      row: {
+        id: PLACES.project(13),
+        workspace_id: PLACES.workspace(13),
+        name: 'افتتاح فرع التجمع',
+        sort_key: 'a0',
+      },
+    },
+    {
+      name: 'holds an item of the project',
+      given: 'items',
+      row: {
+        id: PLACES.item(13),
+        workspace_id: PLACES.workspace(13),
+        project_id: PLACES.project(13),
+        type: 'task',
+        status: 'todo',
+        title: 'كلم المقاول',
+        sort_key: 'a0',
+      },
+    },
+    {
+      name: 'takes the item out of the project',
+      args: { id: PLACES.project(13), item_ids: [PLACES.item(13)] },
+      after: [{ project_id: null }],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: PLACES.project(13), item_ids: [PLACES.item(13)] },
+      after: [],
+    },
+    {
+      name: 'puts it back, the project being live',
+      command: 'project.restore',
+      args: { id: PLACES.project(13), item_ids: [PLACES.item(13)] },
+      after: [{ project_id: PLACES.project(13) }],
+    },
+    { name: 'refuses no items', args: { id: PLACES.project(13), item_ids: [] } },
   ],
 };
 

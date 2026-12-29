@@ -50,4 +50,6 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'project.move', v: 1, milestone: 'M1', task: 'T4.2-03' },
   { name: 'project.delete', v: 1, milestone: 'M1', task: 'T4.2-03' },
   { name: 'project.restore', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  // The undo of putting items back in a project with `project.restore`.
+  { name: 'project.removeItems', v: 1, milestone: 'M1', task: 'T4.2-03' },
 ];
