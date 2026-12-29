@@ -36,7 +36,8 @@ test('[F1.3-AC6] quick capture opens from Today, Inbox and its link, and each pa
     expect(await field.evaluate((element) => getComputedStyle(element).unicodeBidi)).toBe(
       'plaintext',
     );
-    await expect(sheet.getByText('#office')).toBeVisible();
+    // In the chips: WebKit also puts the typed text inside the textarea, where `getByText` would find it too.
+    await expect(sheet.getByTestId('quick-capture-tokens').getByText('#office')).toBeVisible();
   });
 
   await test.step('until saving lands, Save is off and says so; closing keeps the text', async () => {
