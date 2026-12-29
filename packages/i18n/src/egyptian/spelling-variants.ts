@@ -9,7 +9,7 @@ import type { SpellingFamily } from '@dawwen/core';
  * Bump it whenever a family or a spelling changes: the eval baselines are re-scored and every report prints it.
  * The test keeps a digest of the table per version, so a change without a bump fails.
  */
-export const EG_SPELLING_VARIANTS_VERSION = 1;
+export const EG_SPELLING_VARIANTS_VERSION = 2;
 
 const family = (canonical: string, ...variants: string[]): SpellingFamily => ({
   canonical,
@@ -43,15 +43,15 @@ export const EG_SPELLING_VARIANTS: readonly SpellingFamily[] = [
   family('الجاية', 'الجايه'),
   family('لحد', 'لحدّ'),
   family('الأسبوع', 'الاسبوع', 'الإسبوع', 'الاسبوغ'),
-  family('الأربع', 'الاربع', 'الأربعاء', 'الاربعاء', 'الاربعا'),
-  family('التلات', 'الثلاثاء', 'التلاتاء'),
-  family('الاتنين', 'الإتنين', 'الاثنين', 'الإثنين'),
-  family('الحد', 'الأحد', 'الاحد'),
-  // Number words and digits: «تلاتة/ثلاثة/تلاته/٣/3» are one token. «ست» and «سبع» are left out: they are also
-  // «lady» and «lion».
+  // The colloquial weekdays only: «الأحد», «الأربعاء», «الثلاثاء», «الاثنين» name the day alone, while «الحد» is also
+  // «the limit» and «الاتنين» «both», so the formal spellings stay apart (the date lexicon reads them as strong).
+  family('الأربع', 'الاربع'),
+  family('الاتنين', 'الإتنين'),
+  // Number words and digits: «تلاتة/ثلاثة/تلاته/٣/3» are one token. Left out because they are also other words:
+  // «ست» (lady), «سبع» (lion), «وحده» (alone), «وحدة» (unit), «تنين» (dragon).
   family('0', 'صفر', 'زيرو'),
-  family('1', 'واحد', 'واحدة', 'وحده', 'وحدة'),
-  family('2', 'اتنين', 'اثنين', 'إتنين', 'تنين'),
+  family('1', 'واحد', 'واحدة'),
+  family('2', 'اتنين', 'اثنين', 'إتنين'),
   family('3', 'تلاتة', 'ثلاثة', 'تلاته', 'تلات', 'ثلاث'),
   family('4', 'أربعة', 'اربعة', 'اربعه', 'أربع', 'اربع'),
   family('5', 'خمسة', 'خمسه', 'خمس'),

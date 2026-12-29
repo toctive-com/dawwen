@@ -70,6 +70,8 @@ const relation = (value: 'before' | 'by' | 'after'): DateFact => ({
   field: 'relation',
   relation: value,
 });
+const withPrefix = (prefixes: readonly string[], forms: readonly string[]): string[] =>
+  prefixes.flatMap((prefix) => forms.map((form) => `${prefix} ${form}`));
 const WEEK: DateFact = { field: 'week' };
 const MONTH: DateFact = { field: 'month' };
 const OFFSET: DateFact = { field: 'offset' };
@@ -162,11 +164,17 @@ interface WeekdayWords {
    * the spelling fold makes them digits.
    */
   bare: string[];
+  /**
+   * Formal spellings that name only the day («الأحد», «الأربعاء»): strong even when `ar` is weak. They are not in the
+   * spelling families of `ar`, so the fold keeps them apart.
+   */
+  formal: string[];
   en: string[];
   franco: string[];
   /**
    * The «الـ» form is also an ordinary word: «الحد» (the limit), «الاتنين» (both), «التلات» (the three), «الأربع»
-   * (the four). It counts only with «يوم», «كل» or a qualifier next to it.
+   * (the four). It counts only with «يوم», «كل» or a qualifier next to it. Only those «الـ» forms are weak; the
+   * formal, English and Franco forms are strong.
    */
   weak: boolean;
 }
@@ -176,6 +184,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'sat',
     ar: ['السبت'],
     bare: ['سبت'],
+    formal: [],
     en: ['saturday'],
     franco: ['el sabt', 'elsabt'],
     weak: false,
@@ -184,6 +193,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'sun',
     ar: ['الحد'],
     bare: ['حد'],
+    formal: ['الأحد'],
     en: ['sunday'],
     franco: ['el 7ad', 'el had', 'el a7ad'],
     weak: true,
@@ -192,6 +202,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'mon',
     ar: ['الاتنين'],
     bare: [],
+    formal: ['الاثنين', 'الإثنين'],
     en: ['monday'],
     franco: ['el etnein', 'el etnen', 'el itnein', 'el etneen'],
     weak: true,
@@ -200,6 +211,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'tue',
     ar: ['التلات'],
     bare: [],
+    formal: ['الثلاثاء', 'التلاتاء'],
     en: ['tuesday'],
     franco: ['el talat', 'el tala'],
     weak: true,
@@ -208,6 +220,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'wed',
     ar: ['الأربع'],
     bare: [],
+    formal: ['الأربعاء', 'الاربعا'],
     en: ['wednesday'],
     franco: ['el arba3', 'el arb3', 'el arbe3'],
     weak: true,
@@ -216,6 +229,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'thu',
     ar: ['الخميس'],
     bare: ['خميس'],
+    formal: [],
     en: ['thursday'],
     franco: ['el khamis', 'el 5amis', 'el khamees', 'el 5ames', 'elkhamis'],
     weak: false,
@@ -224,6 +238,7 @@ const WEEKDAY_WORDS: readonly WeekdayWords[] = [
     day: 'fri',
     ar: ['الجمعة'],
     bare: ['جمعة'],
+    formal: [],
     en: ['friday'],
     franco: ['el gom3a', 'el gum3a', 'el gom3aa', 'elgom3a'],
     weak: false,
@@ -236,20 +251,29 @@ const REPEATED_BARE = new Set<WhenWeekday>(['sat', 'thu', 'fri']);
 const WEEKDAYS: readonly DateLexiconEntry[] = WEEKDAY_WORDS.flatMap((words) => [
   entry(
     `weekday_${words.day}`,
-    { ar: words.ar, en: words.en, franco: words.franco },
-    [weekday(words.day)],
     {
-      weak: words.weak,
-      clitics: true,
+      ar: [...words.formal, ...(words.weak ? [] : words.ar)],
+      en: words.en,
+      franco: words.franco,
     },
+    [weekday(words.day)],
+    { clitics: true },
   ),
+  ...(words.weak
+    ? [
+        entry(`weekday_${words.day}_colloquial`, { ar: words.ar }, [weekday(words.day)], {
+          weak: true,
+          clitics: true,
+        }),
+      ]
+    : []),
   ...(words.bare.length > 0
     ? [entry(`weekday_${words.day}_bare`, { ar: words.bare }, [weekday(words.day)], { weak: true })]
     : []),
   entry(
     `weekday_${words.day}_day`,
     {
-      ar: [...words.ar, ...words.bare].map((form) => `يوم ${form}`),
+      ar: [...words.ar, ...words.formal, ...words.bare].map((form) => `يوم ${form}`),
       franco: words.franco.map((form) => `yom ${form}`),
     },
     [weekday(words.day)],
@@ -259,7 +283,7 @@ const WEEKDAYS: readonly DateLexiconEntry[] = WEEKDAY_WORDS.flatMap((words) => [
     `weekday_${words.day}_every`,
     {
       ar: [
-        ...[...words.ar, ...words.bare].map((form) => `كل يوم ${form}`),
+        ...[...words.ar, ...words.formal, ...words.bare].map((form) => `كل يوم ${form}`),
         ...(REPEATED_BARE.has(words.day) ? words.bare.map((form) => `كل ${form}`) : []),
       ],
       en: words.en.map((form) => `every ${form}`),
@@ -278,7 +302,12 @@ const QUALIFIERS: readonly DateLexiconEntry[] = [
       ar: ['الجاي', 'الجاية', 'اللي جاي', 'اللي جاية', 'الي جاي', 'الي جاية', 'القادم', 'القادمة'],
       en: ['next', 'coming', 'upcoming'],
       francoOf: ['الجاي'],
-      franco: ['el gay', 'el gaya', 'elgaya', 'elly gay', 'elli gay', 'elly gaya', 'elli gaya'],
+      // «el gai», «elly gai»: the spellings of «جاي» in the Franco lexicon after «el» / «elly» / «elli».
+      franco: [
+        ...withPrefix(['el', 'elly', 'elli'], francoSpellingsOf('جاي')),
+        ...withPrefix(['el', 'elly', 'elli'], ['gaya', 'gaia']),
+        'elgaya',
+      ],
     },
     [qualifier('next')],
     { weak: true },
@@ -567,9 +596,6 @@ const PRAYERS: readonly Prayer[] = [
     also: ['night'],
   },
 ];
-
-const withPrefix = (prefixes: readonly string[], forms: readonly string[]): string[] =>
-  prefixes.flatMap((prefix) => forms.map((form) => `${prefix} ${form}`));
 
 const PRAYER_PARTS: readonly DateLexiconEntry[] = PRAYERS.flatMap((prayer) => [
   entry(

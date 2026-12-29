@@ -8,6 +8,7 @@ import { EG_SPELLING_VARIANTS, EG_SPELLING_VARIANTS_VERSION } from './spelling-v
  */
 const DIGESTS: Readonly<Record<number, string>> = {
   1: 'cb1555d3',
+  2: 'e1cdce63',
 };
 
 /** FNV-1a over the table's JSON: enough to notice a change, and the package has no Node types for `node:crypto`. */

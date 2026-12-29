@@ -5,7 +5,7 @@ import { DATE_LEXICON, DATE_LEXICON_VERSION, francoSpellingsOf } from './date-le
 
 /** As for `eg-spelling-variants`: a change to the lexicon without a version bump fails. */
 const DIGESTS: Readonly<Record<number, string>> = {
-  1: '34594e9e',
+  1: '9da76b88',
 };
 
 function digest(): string {

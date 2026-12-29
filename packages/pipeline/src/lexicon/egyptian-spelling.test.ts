@@ -36,6 +36,16 @@ describe('eg-spelling-variants fold (03-ai §6.3)', () => {
     ['عايز', 'عايزين'],
     ['ده', 'دي'],
     ['بكرة', 'امبارح'],
+    ['سنيين', 'سنين'],
+    ['مصريين', 'مصرين'],
+    ['ماشيين', 'ماشين'],
+    ['وحده', '1'],
+    ['وحدة', '1'],
+    ['تنين', '2'],
+    ['الأحد', 'الحد'],
+    ['الأربعاء', 'الأربع'],
+    ['الثلاثاء', 'التلات'],
+    ['الاثنين', 'الاتنين'],
   ])('different words «%s» and «%s» stay apart', (left, right) => {
     expect(egyptianSpelling.text(left)).not.toBe(egyptianSpelling.text(right));
   });

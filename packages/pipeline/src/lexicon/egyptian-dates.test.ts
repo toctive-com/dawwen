@@ -82,7 +82,7 @@ describe('findDateMentions: the F2.4 rows in Arabic, code-switched and Franco fo
     ['R11', 'نص الشهر', 'نص الشهر', ['month_mid']],
     ['R12', 'لازم أخلص قبل الخميس', 'قبل الخميس', ['before', 'weekday_thu']],
     ['R13', 'الخميس بالكتير', 'الخميس بالكتير', ['weekday_thu', 'by']],
-    ['R14', 'من الحد للخميس', 'الحد للخميس', ['weekday_sun', 'weekday_thu']],
+    ['R14', 'من الحد للخميس', 'الحد للخميس', ['weekday_sun_colloquial', 'weekday_thu']],
     ['R15', 'كل يوم حد', 'كل يوم حد', ['weekday_sun_every']],
     ['R15', 'كل أول شهر', 'كل أول شهر', ['monthly_start']],
     ['R15', 'كل جمعة بعد الصلاة', 'كل جمعة بعد الصلاة', ['weekday_fri_every', 'part_after_prayer']],
@@ -141,9 +141,42 @@ describe('findDateMentions: the F2.4 rows in Arabic, code-switched and Franco fo
   });
 
   test('a weak weekday counts with a qualifier or «يوم»', () => {
-    expect(scan('الحد الجاي')).toEqual([['الحد الجاي', ['weekday_sun', 'next']]]);
+    expect(scan('الحد الجاي')).toEqual([['الحد الجاي', ['weekday_sun_colloquial', 'next']]]);
     expect(scan('يوم الاتنين')).toEqual([['يوم الاتنين', ['weekday_mon_day']]]);
     expect(scan('الاتنين')).toEqual([]);
+    expect(scan('التلات')).toEqual([]);
+    expect(scan('الأربع')).toEqual([]);
+  });
+
+  test.each<[string, string, string]>([
+    ['الأحد', 'الأحد', 'weekday_sun'],
+    ['الاثنين', 'الاثنين', 'weekday_mon'],
+    ['الإثنين', 'الإثنين', 'weekday_mon'],
+    ['الثلاثاء', 'الثلاثاء', 'weekday_tue'],
+    ['الأربعاء', 'الأربعاء', 'weekday_wed'],
+    ['sunday', 'sunday', 'weekday_sun'],
+    ['monday', 'monday', 'weekday_mon'],
+    ['tuesday', 'tuesday', 'weekday_tue'],
+    ['wednesday', 'wednesday', 'weekday_wed'],
+    ['meeting monday', 'monday', 'weekday_mon'],
+    ['تسليم التقرير wednesday', 'wednesday', 'weekday_wed'],
+    ['el 7ad', 'el 7ad', 'weekday_sun'],
+    ['el etnein', 'el etnein', 'weekday_mon'],
+    ['el talat', 'el talat', 'weekday_tue'],
+    ['el arba3', 'el arba3', 'weekday_wed'],
+    ['والأربعاء', 'والأربعاء', 'weekday_wed'],
+  ])('formal, English and Franco weekdays are strong: «%s»', (text, mention, source) => {
+    expect(scan(text)).toEqual([[mention, [source]]]);
+  });
+
+  test.each<[string, string[]]>([
+    ['el 5amis el gai', ['weekday_thu', 'next']],
+    ['el 5amis elly gai', ['weekday_thu', 'next']],
+    ['el khamis elli gai', ['weekday_thu', 'next']],
+    ['el esbo3 el gai', ['week', 'next']],
+    ['el gom3a el gaya', ['weekday_fri', 'next']],
+  ])('Franco «next» after a date word: «%s»', (text, sources) => {
+    expect(scan(text)).toEqual([[text, sources]]);
   });
 
   test('punctuation ends a mention; offsets point into the text', () => {
@@ -356,6 +389,12 @@ describe('lexiconCoverageMisses: 03-ai §5.4.3 trigger 2 (a)', () => {
 });
 
 describe('missedDateMentions: 03-ai §5.4.3 trigger 2 (b)', () => {
+  test('a formal weekday with no raw is a missed date', () => {
+    expect(missedDateMentions('خلص التقرير الأربعاء', []).map((mention) => mention.text)).toEqual([
+      'الأربعاء',
+    ]);
+  });
+
   const quote = 'كلم أحمد بكرة الصبح وابعتله العرض قبل الخميس';
 
   test('a date in the quote outside every raw is missed', () => {

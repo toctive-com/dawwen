@@ -26,6 +26,9 @@ describe('createSpellingFold (03-ai §6.3)', () => {
     expect(fold.text('عاااوز')).toBe('عايز');
     expect(fold.word('حدد')).toBe('حدد');
     expect(fold.word('sooon')).toBe('sooon');
+    // The «يي» of the plural «ـيين» is two letters, not an elongation.
+    expect(fold.word('سنيين')).toBe('سنيين');
+    expect(fold.word('مصريين')).toBe('مصريين');
   });
 
   test('a spelling in two families, or of two words, is refused', () => {

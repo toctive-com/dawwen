@@ -25,8 +25,11 @@ export interface SpellingFold {
 
 /** An Arabic letter written three or more times in a row: «كتيييير». Latin is left alone («sooon»). */
 const STRETCHED = /((?=\p{L})\p{Script=Arabic})\1{2,}/gu;
-/** A long vowel written twice: «كتيير», «بييجي». Consonants stay doubled, since «حدد» and «حد» are different words. */
-const DOUBLED_VOWEL = /([اوي])\1/gu;
+/**
+ * A long vowel written twice: «كتيير», «بييجي». Consonants stay doubled, since «حدد» and «حد» are different words, and
+ * so does the «يي» of the plural ending «ـيين» («سنيين», «مصريين», «ماشيين» are not «سنين», «مصرين», «ماشين»).
+ */
+const DOUBLED_VOWEL = /([اوي])\1(?!ن$)/gu;
 
 /**
  * A fold over the given families. `normalizeArabic` runs first (ة → ه, أ إ آ → ا, ى → ي, Western digits), so pairs that
