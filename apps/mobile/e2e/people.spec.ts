@@ -4,7 +4,9 @@
 // him; and the editor: a person made, with a wrong number kept in the notes, corrected, called, and deleted. The
 // screens' own cases are in test/people.test.tsx and test/person-editor.test.tsx; the joins in
 // test/people-directory.test.ts.
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import type { Words } from './languages';
 import { addPeople, restartPowerSync } from './stack';
 import { newOwner, signInByCode } from './steps';
 
@@ -12,6 +14,13 @@ import { newOwner, signInByCode } from './steps';
 test.beforeAll(restartPowerSync);
 
 const HASSAN = 'حسن المخزن';
+
+/**
+ * The name field of the editor, by role and the exact name: a label alone also matches by part, and "Name" is part of
+ * the "Names" button of the person page, which can be the only match while the editor loads.
+ */
+const nameField = (page: Page, words: Words) =>
+  page.getByRole('textbox', { name: words.personName, exact: true });
 const KARIM = 'كريم الألوميتال';
 
 test('[F4.4-AC9] [F4.4-AC5] People: empty state, search in every spelling, filters and the person page', async ({
@@ -29,7 +38,7 @@ test('[F4.4-AC9] [F4.4-AC5] People: empty state, search in every spelling, filte
     await expect(page.getByText(words.peopleEmpty)).toBeVisible();
     await page.getByRole('button', { name: words.addPerson }).click();
     await expect(page).toHaveURL(/\/people\/new$/);
-    await expect(page.getByLabel(words.personName)).toBeVisible();
+    await expect(nameField(page, words)).toBeVisible();
     await page.getByRole('button', { name: words.back }).click();
     await expect(page).toHaveURL(/\/people$/);
   });
@@ -45,7 +54,7 @@ test('[F4.4-AC9] [F4.4-AC5] People: empty state, search in every spelling, filte
     await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
   });
 
-  const search = page.getByLabel(words.searchPeople);
+  const search = page.getByRole('textbox', { name: words.searchPeople, exact: true });
   await test.step('a search finds Hassan by any of his names: Arabic, Latin, Franco, with a title', async () => {
     for (const query of ['حسن', 'Hassan', '7assan', 'الواد حسن']) {
       await search.fill(query);
@@ -88,7 +97,7 @@ test('[F4.4-AC9] [F4.4-AC5] People: empty state, search in every spelling, filte
   await test.step('Edit opens the editor with his fields', async () => {
     await page.getByRole('button', { name: words.edit, exact: true }).click();
     await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/edit$/);
-    await expect(page.getByLabel(words.personName)).toHaveValue(HASSAN);
+    await expect(nameField(page, words)).toHaveValue(HASSAN);
   });
 });
 
@@ -103,8 +112,8 @@ test('[F4.4-AC2] the person editor: made offline-first, a wrong number kept, cor
 
   await test.step('a new person is saved with one tap, and a wrong number is kept in the notes', async () => {
     await page.goto('/people/new');
-    await page.getByLabel(words.personName).fill(SAMIA);
-    await page.getByLabel(words.personPhone).fill('12345');
+    await nameField(page, words).fill(SAMIA);
+    await page.getByRole('textbox', { name: words.personPhone, exact: true }).fill('12345');
     await page.getByRole('checkbox', { name: words.staff }).click();
     await page.getByRole('button', { name: words.save }).click();
     await expect(page.getByText(words.phoneKept)).toBeVisible();
@@ -112,7 +121,7 @@ test('[F4.4-AC2] the person editor: made offline-first, a wrong number kept, cor
   });
 
   await test.step('the corrected number is saved as +20, and the page offers Call and WhatsApp', async () => {
-    await page.getByLabel(words.personPhone).fill('010 1234 5678');
+    await page.getByRole('textbox', { name: words.personPhone, exact: true }).fill('010 1234 5678');
     await page.getByRole('button', { name: words.save }).click();
     await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { name: SAMIA, exact: true })).toBeVisible();
