@@ -1142,6 +1142,10 @@ importers:
         version: link:../testing
 
   packages/pipeline:
+    dependencies:
+      '@dawwen/ai':
+        specifier: workspace:*
+        version: link:../ai
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*

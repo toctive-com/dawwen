@@ -65,6 +65,34 @@ its cost is added some seconds later. An empty `cost_usd` means that it is not k
 
 The client was built from OpenRouter's documentation. It has not been tried with a real key yet (T0.9-93).
 
+## Prompts
+
+A prompt is a file: `packages/ai/prompts/<task>/v<version>.md`. Its frontmatter names the `task`, the `version`, the
+output `schema` and a `changelog` line; its body is the system prompt, in English with Arabic examples, with named slots
+such as `{{workspaces}}`. The version in `defaults.ts` (`promptVersion`) picks the file, and every `ai_usage` row records
+it. Change a prompt by adding the next version, never by editing a released one.
+
+```ts
+const prompt = loadPrompt('route.workspace', '1');
+const system = renderPrompt(prompt, { workspaces, projects, recent_corrections });
+```
+
+`renderPrompt` throws when a slot has no value or a value has no slot, and it does not look for slots in the values, so a
+note cannot add one. The model never sees an id: the context builders in `packages/pipeline/src/context` give entities
+short handles (`W1`, `J3`) and map the answer back, and an unknown handle becomes `null` with confidence 0. Text that
+someone else wrote goes into an `<external_content id="…">` block with a random boundary and only to providers that keep
+nothing.
+
+Output schemas are in `packages/ai/src/schemas`. Recorded answers for the unit tests are in
+`packages/ai/prompts/<task>/fixtures/v<version>.json`, with `"synthetic": true` while they are written by hand rather than
+recorded from a model. They hold no personal data (`pnpm check:fixtures`). Tests replay them through the client with no
+network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/context/` runs the AI smoke eval
+(`pnpm check:eval-paths`).
+
+| Task | Prompt | Schema | Context | Fixtures |
+| --- | --- | --- | --- | --- |
+| `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
+
 ## The catalog
 
 The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels of thinking, context, zero retention and announced end. It

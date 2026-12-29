@@ -62,5 +62,18 @@ export {
 } from './client/client.js';
 export { AiError, type AiErrorCode } from './client/errors.js';
 export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
+export {
+  loadPrompt,
+  parsePrompt,
+  type Prompt,
+  PROMPTS_DIR,
+  renderPrompt,
+} from './prompt/template.js';
+export {
+  PROJECT_HANDLE,
+  type RouteResult,
+  routeResultSchema,
+  WORKSPACE_HANDLE,
+} from './schemas/route.js';
 export { createUsageLog } from './usage/store.js';
 export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';
