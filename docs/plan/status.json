@@ -542,6 +542,11 @@
       "updated": "2026-12-25",
       "note": "Tried on the endpoints (docs/plan/research/openrouter-verification-2026-12-25.md §5): the strictSchema output is accepted by OpenAI, Azure, Anthropic, Gemini, Mistral and DeepSeek; the 16-union, oneOf and optional-field rules are needed; new rule: plain z.iso.datetime() is refused because OpenAI answers with an offset."
     },
+    "T2.6-07": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."
+    },
     "T3.4-90": {
       "status": "doing",
       "updated": "2026-12-25",
