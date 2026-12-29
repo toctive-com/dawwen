@@ -284,3 +284,47 @@ describe('the lexicon', () => {
     }
   });
 });
+
+describe('long adversarial input', () => {
+  // CodeQL js/polynomial-redos: a chunk of many signs once made the trailing-sign pattern quadratic. The bound is
+  // generous so a slow runner does not flake; the quadratic pattern took seconds on such input.
+  const LIMIT_MS = 2000;
+  const N = 50_000;
+
+  test.each([
+    ['$ run', '$'.repeat(N)],
+    ['letter, $ run, letter', `a${'$'.repeat(N)}a`],
+    ['$ run then a sign', `${'$'.repeat(N)}!x`],
+    ['apostrophes', `7${"'".repeat(N)}`],
+    ['signs between words', `${'(«'.repeat(N)}7assan${'»)'.repeat(N)}`],
+    ['one long word', `a${'3a'.repeat(N)}`],
+    ['many short words', '7assan $$ '.repeat(N)],
+  ])('%s finishes quickly', (_name, text) => {
+    const started = Date.now();
+    detectFranco(text);
+    expect(Date.now() - started).toBeLessThan(LIMIT_MS);
+  });
+
+  test('a single long token is classified quickly, and is not Franco', () => {
+    const started = Date.now();
+    for (const token of [
+      `${'a'.repeat(N)}1`,
+      `${'1'.repeat(N)}x`,
+      `v${'1.'.repeat(N)}`,
+      '3a'.repeat(N),
+    ]) {
+      expect(classifyFrancoToken(token).kind).not.toBe('franco');
+    }
+    expect(Date.now() - started).toBeLessThan(LIMIT_MS);
+  });
+
+  test('a chunk longer than a word is not a token, signs around a word are trimmed', () => {
+    expect(detectFranco(`${'7assan'.repeat(20)} bokra`).tokens.map((token) => token.text)).toEqual([
+      'bokra',
+    ]);
+    expect(detectFranco("$$7assan$$ sho3' ")).toMatchObject({
+      tokens: [{ text: '$$7assan' }, { text: "sho3'" }],
+    });
+    expect(detectFranco('🙂7assan🙂').tokens.map((token) => token.text)).toEqual(['7assan']);
+  });
+});

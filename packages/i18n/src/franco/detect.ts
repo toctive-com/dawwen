@@ -115,6 +115,7 @@ export function classifyFrancoToken(token: string, options: FrancoOptions = {}):
 }
 
 function classify(word: string, glossary: Glossary): FrancoVerdict {
+  if (word.length > MAX_WORD) return { kind: 'latin', rule: 'none', weak: false };
   const lower = word.toLowerCase();
   if (glossary.single.has(lower)) return english('glossary');
   const form = englishForm(word);
@@ -155,10 +156,17 @@ function glossaryOf({ glossary = [] }: FrancoOptions): Glossary {
 
 /** A run of text without spaces. */
 const CHUNK = /\S+/gu;
-/** Signs before a word: quotes, brackets, `#`, `@`. Currency signs stay (`$5`). */
-const LEADING = /^[^\p{L}\p{N}$€£]+/u;
-/** Signs after a word. An apostrophe right after 3, 7 or 9 is a letter (`3'`) and stays. */
-const TRAILING = /(?:(?<![379])'|[^\p{L}\p{N}'%])+$/u;
+/** A letter or a digit: the characters a word is made of. */
+const WORD_CHARACTER = /^[\p{L}\p{N}]$/u;
+/** Currency signs that stay in front of a word (`$5`). */
+const CURRENCY_SIGNS = new Set(['$', '€', '£']);
+/** Digits whose apostrophe is a letter (`3'` «غ», `7'` «خ», `9'` «ض»). */
+const APOSTROPHE_DIGITS = new Set(['3', '7', '9']);
+/**
+ * A chunk longer than this is not a word: a link, a hash, a pasted code. Egyptian words in Franco are far shorter (the
+ * longest lexicon spelling has 13 characters), so no Franco is lost, and every pattern runs on short input only.
+ */
+const MAX_WORD = 64;
 /** A sign that ends a sentence, and so a run of Latin words. */
 const SENTENCE_END = /[.!?؟;؛…]/u;
 const ARABIC_LETTER = /(?=\p{L})\p{Script=Arabic}/u;
@@ -177,14 +185,45 @@ interface Chunk {
   readonly latin: boolean;
 }
 
+/**
+ * The length of the signs before a word (quotes, brackets, `#`, `@`); currency signs stay. A scan, not a pattern, so a
+ * chunk of many signs costs linear time.
+ */
+function leadingSigns(chunk: string): number {
+  let index = 0;
+  while (index < chunk.length) {
+    const character = String.fromCodePoint(chunk.codePointAt(index) ?? 0);
+    if (WORD_CHARACTER.test(character) || CURRENCY_SIGNS.has(character)) break;
+    index += character.length;
+  }
+  return index;
+}
+
+/**
+ * Where the word ends: before the signs after it. `%` stays (`50%`), and so does an apostrophe right after 3, 7 or 9
+ * (`3'`). A scan from the end, in linear time.
+ */
+function wordEnd(chunk: string): number {
+  let end = chunk.length;
+  while (end > 0) {
+    const low = chunk.charCodeAt(end - 1);
+    const width = low >= 0xdc00 && low <= 0xdfff && end >= 2 ? 2 : 1;
+    const character = chunk.slice(end - width, end);
+    if (WORD_CHARACTER.test(character) || character === '%') break;
+    if (character === "'" && APOSTROPHE_DIGITS.has(chunk[end - 2] ?? '')) break;
+    end -= width;
+  }
+  return end;
+}
+
 function chunksOf(text: string): Chunk[] {
   const chunks: Chunk[] = [];
   let previousEnd = 0;
   for (const match of text.matchAll(CHUNK)) {
     const raw = normalizeToken(match[0]);
-    const lead = LEADING.exec(raw)?.[0].length ?? 0;
+    const lead = leadingSigns(raw);
     const body = raw.slice(lead);
-    const trail = TRAILING.exec(body)?.[0] ?? '';
+    const trail = body.slice(wordEnd(body));
     const word = body.slice(0, body.length - trail.length);
     const start = match.index + lead;
     const arabic = ARABIC_LETTER.test(raw);
@@ -193,7 +232,12 @@ function chunksOf(text: string): Chunk[] {
       start,
       breaksBefore: arabic || text.slice(previousEnd, match.index).includes('\n'),
       breaksAfter: arabic || SENTENCE_END.test(trail),
-      latin: !arabic && word !== '' && LATIN_LETTER.test(word) && !ADDRESS.test(word),
+      latin:
+        !arabic &&
+        word !== '' &&
+        word.length <= MAX_WORD &&
+        LATIN_LETTER.test(word) &&
+        !ADDRESS.test(word),
     });
     previousEnd = match.index + match[0].length;
   }
