@@ -12,11 +12,13 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
 import { sweepWindows } from '../sweep.js';
-import { capture_requests, extraction_reviews, tenants, users } from './index.js';
+import { capture_requests, captures, extraction_reviews, tenants, users } from './index.js';
 
 const [A, B] = [testId(1), testId(2)] as const;
 const [USER_A, USER_B, OTHER_A] = [testId(10), testId(11), testId(12)] as const;
 const DAY_MS = 86_400_000;
+/** The captures that the requests name (`capture_requests_capture_fk`, migration 0029). */
+const [CAPTURE_A, CAPTURE_B, SECOND_CAPTURE_A] = [testId(20), testId(21), testId(22)] as const;
 
 let postgres: TestPostgres;
 let client: pg.Client;
@@ -48,6 +50,21 @@ beforeAll(async () => {
       locale: 'ar',
       timezone: 'Africa/Cairo',
       role,
+    });
+  }
+  for (const [tenant_id, user_id, id] of [
+    [A, USER_A, CAPTURE_A],
+    [B, USER_B, CAPTURE_B],
+    [A, USER_A, SECOND_CAPTURE_A],
+  ] as const) {
+    await db.insert(captures).values({
+      id,
+      tenant_id,
+      user_id,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: new Date(),
+      raw_text: 'كلم حسن',
     });
   }
 }, 120_000);
@@ -97,7 +114,7 @@ const request = (
   id: fresh(),
   tenant_id: A,
   user_id: USER_A,
-  capture_id: fresh(),
+  capture_id: fields.tenant_id === B ? CAPTURE_B : CAPTURE_A,
   kind: 'needs_review',
   command_id: fresh(),
   ...fields,
@@ -268,7 +285,7 @@ test('[§3.4 rule 7] both are insert-only: the server moves status, and nothing 
   await refused(
     db
       .update(capture_requests)
-      .set({ capture_id: fresh() })
+      .set({ capture_id: SECOND_CAPTURE_A })
       .where(eq(capture_requests.id, asked.id)),
     insertOnly,
   );

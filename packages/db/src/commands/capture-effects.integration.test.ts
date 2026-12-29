@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The server side of the capture commands (T1.2-07): a typed capture is stored and sent to the pipeline in the
 // transaction of its command, once; a lost recording fails the capture and tells the owner once (§3.4 rule 12).
-import { type AnyCommand, captureRequestId, createCapture, reportAudioMissing } from '@dawwen/core';
+import {
+  type AnyCommand,
+  captureRequestId,
+  createCapture,
+  createWorkspace,
+  reportAudioMissing,
+} from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq } from 'drizzle-orm';
@@ -304,16 +310,21 @@ describe('the table', () => {
       constraint: 'capture_requests_capture_fk',
     });
     const workspace = newId();
-    await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [A]);
-    await owner.query(
-      `INSERT INTO workspaces (id, tenant_id, name, kind, sort_key) VALUES ($1, $2, 'Shop', 'business', 'a0')`,
-      [workspace, A],
+    await inTenant((tx) =>
+      run(tx, createWorkspace, { id: workspace, name: 'المحل', sort_key: 'a0' }),
     );
+    await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [A]);
     const item = (source_capture_id: string) =>
       owner.query(
-        `INSERT INTO items (id, tenant_id, workspace_id, type, status, title, source_capture_id)
-         VALUES ($1, $2, $3, 'task', 'todo', 'كلم المحاسب', $4)`,
-        [newId(), A, workspace, source_capture_id],
+        `INSERT INTO items (id, tenant_id, workspace_id, type, status, title, sort_key, created_by, source_capture_id)
+         VALUES ($1, $2, $3, 'task', 'todo', 'كلم المحاسب', 'a0', $4, $5)`,
+        [
+          newId(),
+          A,
+          workspace,
+          JSON.stringify({ kind: 'user', user_id: session.userId }),
+          source_capture_id,
+        ],
       );
     await expect(item(id)).resolves.toBeDefined();
     await expect(item(unknown)).rejects.toMatchObject({
