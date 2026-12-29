@@ -678,6 +678,11 @@
       "updated": "2026-12-29",
       "note": "core/tags: offline commands tags.create, tags.update (rename, colour), tags.apply and tags.remove (the item_tags link, by item and tag or by link id for the undo), tags.merge (re-points item_tags, one action group, isBulkTagMerge above 5 items), tags.delete and tags.restore; name uniqueness per workspace and among tenant-wide tags after normalizeArabic (Repo contract on memory, SQLite and Postgres). tagsOfText/tagsOfHashtags turn the #tags of parseInlineTokens into tags (workspace first, then tenant-wide, create-if-missing). The filing of a text capture calls them with the item commands (F4.2-AC4, T1.3-04); the alias of a merged name is T4.2-10 (F4.2-AC5)."
     },
+    "T4.2-07": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "Routes workspace /w/:workspaceId and project /p/:projectId in the Workspaces tab (route group app/(tabs)/(w)), on ListDetail: list beside the project from 600 px, one at a time on a phone. The list folds groups, hides archived projects until asked, and shows status and progress per project; the page has status, progress, the ليه؟ line (says whether a goal is linked until F7.1 syncs goals), items by priority with subtasks, status menu with the done prompt (close or take out the open items) and the move with its count (F4.2-AC3). Progress uses a local helper until #180 (T4.2-05) lands its core functions."
+    },
     "T4.3-01": {
       "status": "done",
       "updated": "2026-12-29",
