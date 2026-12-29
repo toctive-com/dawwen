@@ -5,8 +5,8 @@ import {
   bodyLines,
   bodySegments,
   type BodyLine,
-  type BodySegment,
   type ChecklistMark,
+  insertChecklistRowAfter,
   replaceChecklistLabel,
   replaceSegment,
   toggleChecklistText,
@@ -86,7 +86,7 @@ function Editor() {
               setBody(replaceChecklistLabel(body, segment.line, label));
             }}
             onEnter={() => {
-              setBody(insertRowAfter(body, segment));
+              setBody(insertChecklistRowAfter(body, segment.line));
               setFocusLine(segment.line.index + 1);
             }}
             onLeave={() => {
@@ -182,14 +182,6 @@ function ChecklistRow(props: {
       />
     </View>
   );
-}
-
-/** Enter at the end of a row starts the next one with the same mark, unticked. */
-function insertRowAfter(body: string, segment: BodySegment & { kind: 'checklist' }): string {
-  const { line } = segment;
-  const mark = line.text.slice(0, line.checklist.labelStart).replace(/\[[xX]\]/u, '[ ]');
-  const at = line.end;
-  return `${body.slice(0, at)}\n${mark}${body.slice(at)}`;
 }
 
 const styles = StyleSheet.create({

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   bodyLines,
   bodySegments,
+  insertChecklistRowAfter,
   replaceChecklistLabel,
   replaceSegment,
   toggleChecklistText,
@@ -120,4 +121,159 @@ test('ticking a line changes that line only, both ways', () => {
   expect(toggleChecklistText('  + [X] a', 0)).toBe('  + [ ] a');
   expect(toggleChecklistText(MIXED, 0)).toBe(MIXED);
   expect(toggleChecklistText(SHOPPING, 9)).toBe(SHOPPING);
+});
+
+test('a bare `- [ ]` gets its space when a label is typed, so it stays a row', () => {
+  const [bare] = bodyLines('- [ ]');
+  expect(bare && replaceChecklistLabel('- [ ]', bare, 'milk')).toBe('- [ ] milk');
+  expect(bare && replaceChecklistLabel('- [ ]', bare, '')).toBe('- [ ]');
+  const body = 'a\n  * [X]';
+  const row = bodyLines(body)[1];
+  expect(row).toMatchObject({ checklist: { checked: true, labelStart: 7 } });
+  const typed = row ? replaceChecklistLabel(body, row, 'لبن') : '';
+  expect(typed).toBe('a\n  * [X] لبن');
+  expect(bodyLines(typed)[1]).toMatchObject({ checklist: { checked: true, labelStart: 8 } });
+});
+
+test('Enter after a row adds an empty unticked row with the same mark and break', () => {
+  const body = '- [x] لبن\r\n  + [X]\r\nend';
+  const [first, second] = bodyLines(body);
+  if (!first || !second) throw new Error('shape');
+  expect(insertChecklistRowAfter(body, first)).toBe('- [x] لبن\r\n- [ ] \r\n  + [X]\r\nend');
+  expect(insertChecklistRowAfter(body, second)).toBe('- [x] لبن\r\n  + [X]\r\n  + [ ] \r\nend');
+  const [last] = bodyLines('* [ ] x');
+  expect(last && insertChecklistRowAfter('* [ ] x', last)).toBe('* [ ] x\n* [ ] ');
+  const [prose] = bodyLines('text');
+  expect(prose && insertChecklistRowAfter('text', prose)).toBe('text');
+  // The new row reads back as a row, and typing into it keeps it one.
+  const added = insertChecklistRowAfter(body, first);
+  const row = bodyLines(added)[1];
+  expect(row?.checklist).toEqual({ checked: false, labelStart: 6 });
+  expect(row && bodyLines(replaceChecklistLabel(added, row, 'عيش'))[1]?.checklist).toBeDefined();
+});
+
+describe('round trips over generated bodies', () => {
+  /** A small seeded generator, so a failure reproduces (as in capture/inline-tokens.test.ts). */
+  function random(seed: number) {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const BREAKS = ['\n', '\r\n', '\r', '\u2029', '\u0085'];
+  const MARKS = [
+    '- [ ] ',
+    '- [x] ',
+    '* [X] ',
+    '+ [ ] ',
+    '  - [ ] ',
+    '\t* [x] ',
+    '- [ ]',
+    '- [x]',
+    '-[ ] ',
+    '- [y] ',
+  ];
+  const WORDS = [
+    'لبن',
+    'Bread',
+    '2 كيلو',
+    '👨‍👩‍👧',
+    'e\u0301',
+    'ﻻ',
+    '3:30',
+    '[',
+    ']',
+    ' ',
+    '',
+    'https://x.com',
+    '\u2068a\u2069',
+  ];
+  const LABELS = ['', 'milk', 'عيش', '👍🏽', 'a\u0301b', ' x', '[x]'];
+
+  const bodies = (() => {
+    const next = random(20261230);
+    const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)] as T;
+    return Array.from({ length: 400 }, () => {
+      const count = 1 + Math.floor(next() * 7);
+      return Array.from({ length: count }, () => {
+        const head = next() < 0.5 ? pick(MARKS) : '';
+        const words = Array.from({ length: Math.floor(next() * 4) }, () => pick(WORDS)).join(' ');
+        return head + words;
+      })
+        .map(
+          (line, at, all) =>
+            line + (at === all.length - 1 ? (next() < 0.2 ? pick(BREAKS) : '') : pick(BREAKS)),
+        )
+        .join('');
+    });
+  })();
+  const pickLabel = random(7);
+
+  test('lines cover the body exactly, in order', () => {
+    for (const body of bodies) {
+      const lines = bodyLines(body);
+      expect(lines.map((line) => line.text + line.separator).join('')).toBe(body);
+      lines.forEach((line, at) => {
+        expect(line.index).toBe(at);
+        expect(body.slice(line.start, line.end)).toBe(line.text);
+        if (line.checklist) expect(line.checklist.labelStart).toBeLessThanOrEqual(line.text.length);
+      });
+    }
+  });
+
+  test('a segment replaced by its own text, or by another and back, gives the body back', () => {
+    for (const body of bodies) {
+      for (const segment of bodySegments(body)) {
+        const { start, end } = segment.kind === 'prose' ? segment : segment.line;
+        const own = body.slice(start, end);
+        expect(replaceSegment(body, segment, own)).toBe(body);
+        const changed = replaceSegment(body, segment, 'X');
+        expect(changed.slice(0, start) + own + changed.slice(start + 1)).toBe(body);
+      }
+    }
+  });
+
+  test('a new label keeps the row a row, with its tick, and touches no other line', () => {
+    for (const body of bodies) {
+      const lines = bodyLines(body);
+      for (const line of lines.filter((each) => each.checklist)) {
+        const label = LABELS[Math.floor(pickLabel() * LABELS.length)] ?? '';
+        const after = bodyLines(replaceChecklistLabel(body, line, label));
+        expect(after).toHaveLength(lines.length);
+        const row = after[line.index];
+        expect(row?.checklist?.checked).toBe(line.checklist?.checked);
+        expect(row?.text.slice(row.checklist?.labelStart)).toBe(label);
+        after.forEach((other, at) => {
+          if (at !== line.index) expect(other.text).toBe(lines[at]?.text);
+        });
+      }
+    }
+  });
+
+  test('ticking twice gives the body back (`[X]` comes back as `[x]`), and flips that line only', () => {
+    for (const body of bodies) {
+      const lines = bodyLines(body);
+      lines.forEach((line) => {
+        const once = toggleChecklistText(body, line.index);
+        const twice = toggleChecklistText(once, line.index);
+        const capital =
+          line.checklist?.checked === true && line.text[line.text.indexOf('[') + 1] === 'X';
+        expect(twice).toBe(
+          capital
+            ? body.slice(0, line.start) + line.text.replace('[X]', '[x]') + body.slice(line.end)
+            : body,
+        );
+        const after = bodyLines(once);
+        after.forEach((other, at) => {
+          if (at === line.index && line.checklist) {
+            expect(other.checklist?.checked).toBe(!line.checklist.checked);
+          } else expect(other).toEqual(lines[at]);
+        });
+      });
+    }
+  });
 });

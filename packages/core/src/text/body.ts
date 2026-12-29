@@ -79,11 +79,31 @@ export function replaceSegment(body: string, segment: BodySegment, text: string)
   return body.slice(0, start) + text + body.slice(end);
 }
 
-/** The label of a checklist row changed in its own input; the mark stays as it was written. */
+/**
+ * The label of a checklist row changed in its own input; the mark stays as it was written. A bare `- [ ]` gets its
+ * space when a label comes, or `- [ ]milk` would read back as prose.
+ */
 export function replaceChecklistLabel(body: string, line: BodyLine, label: string): string {
   if (!line.checklist) return body;
-  const mark = line.text.slice(0, line.checklist.labelStart);
-  return body.slice(0, line.start) + mark + label + body.slice(line.end);
+  return (
+    body.slice(0, line.start) +
+    markOf(line.text, line.checklist.labelStart, label) +
+    label +
+    body.slice(line.end)
+  );
+}
+
+/** Enter at the end of a row: the next line is an empty row with the same mark, unticked. */
+export function insertChecklistRowAfter(body: string, line: BodyLine): string {
+  if (!line.checklist) return body;
+  const mark = markOf(line.text, line.checklist.labelStart, ' ').replace(/\[[xX]\]/u, '[ ]');
+  const separator = line.separator || '\n';
+  return body.slice(0, line.end) + separator + mark + body.slice(line.end);
+}
+
+function markOf(text: string, labelStart: number, label: string): string {
+  const mark = text.slice(0, labelStart);
+  return label === '' || mark.endsWith(' ') ? mark : `${mark} `;
 }
 
 /** Ticks or unticks the checklist line `index` and nothing else. A line that is not a checklist row stays. */

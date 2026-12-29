@@ -83,6 +83,7 @@ export {
   bodyLines,
   bodySegments,
   type ChecklistMark,
+  insertChecklistRowAfter,
   replaceChecklistLabel,
   replaceSegment,
   toggleChecklistText,
