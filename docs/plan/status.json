@@ -540,6 +540,10 @@
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §2-§4): at most 3 models per request (the client now splits chains), reasoning levels per seed model, reasoning billed as output, Anthropic 1 h TTL at 2x and the rolling breakpoint, OpenAI cache writes at 1.25x and reads at 0.05x, Gemini caching unreliable (explicit from about 4,100 tokens)."
     },
+    "T0.9-94": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T0.10-02": {
       "status": "done",
       "updated": "2026-12-29"
@@ -563,10 +567,18 @@
       "updated": "2026-12-29",
       "note": "Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."
     },
+    "T2.2-01": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T2.3-90": {
       "status": "done",
       "updated": "2026-12-25",
       "note": "Tried on the endpoints (docs/plan/research/openrouter-verification-2026-12-25.md §5): the strictSchema output is accepted by OpenAI, Azure, Anthropic, Gemini, Mistral and DeepSeek; the 16-union, oneOf and optional-field rules are needed; new rule: plain z.iso.datetime() is refused because OpenAI answers with an offset."
+    },
+    "T2.4-01": {
+      "status": "done",
+      "updated": "2026-12-29"
     },
     "T2.6-07": {
       "status": "doing",
@@ -611,6 +623,11 @@
       "status": "done",
       "updated": "2026-12-29",
       "note": "core/items/status-machine.ts: the table of transitions (open states go anywhere, done and cancelled only reopen; every step has its reverse, so undo is never refused; no status for notes, ideas, events, decisions: E_STATUS_TRANSITION). Priority 1-4 stored as is, comparePriority puts NULL last; status and priority labels in packages/i18n (items.*). Offline commands items.setStatus, items.complete, items.reopen, items.setPriority (writes the priority lock of rule 6), items.unlockField and items.lockField (the undo and redo of that lock); every change inverts to a command checked like an upload. COMMAND_RUNS gained given rows (items before items.create, T1.3-04), written first by the recorded sets of a release."
+    },
+    "T4.2-04": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "core/tags: offline commands tags.create, tags.update (rename, colour), tags.apply and tags.remove (the item_tags link, by item and tag or by link id for the undo), tags.merge (re-points item_tags, one action group, isBulkTagMerge above 5 items), tags.delete and tags.restore; name uniqueness per workspace and among tenant-wide tags after normalizeArabic (Repo contract on memory, SQLite and Postgres). tagsOfText/tagsOfHashtags turn the #tags of parseInlineTokens into tags (workspace first, then tenant-wide, create-if-missing). The filing of a text capture calls them with the item commands (F4.2-AC4, T1.3-04); the alias of a merged name is T4.2-10 (F4.2-AC5)."
     },
     "T4.3-20": {
       "status": "done",

@@ -126,6 +126,18 @@ test('finds the parts of Intl that an engine lacks', () => {
     'NumberFormat',
     'ListFormat',
   ]);
+  // Like a phone whose zone data predates Egypt's return to summer time (2023): Cairo is always UTC+2.
+  vi.stubGlobal('Intl', {
+    DateTimeFormat: class extends DateTimeFormat {
+      constructor(tag?: string, options?: Intl.DateTimeFormatOptions) {
+        super(tag, {
+          ...options,
+          timeZone: options?.timeZone === 'Africa/Cairo' ? 'Etc/GMT-2' : options?.timeZone,
+        });
+      }
+    },
+  });
+  expect(missingIntl()).toContain('DateTimeFormat');
   vi.stubGlobal('Intl', undefined);
   expect(missingIntl()).toHaveLength(6);
   expect(supportsHijri()).toBe(false);

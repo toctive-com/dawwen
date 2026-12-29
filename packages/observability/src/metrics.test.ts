@@ -92,6 +92,32 @@ test('measures captures, speech, refused commands and the devices', async () => 
   expect(await pointsOf('dawwen.client.upload_oldest')).toEqual([[{}, { count: 1, sum: 120 }]]);
 });
 
+test('measures the requests to models by task and model, and the second requests', async () => {
+  const call = { task_key: 'extract.items', model_id: 'google/gemini-3.8-flash' };
+  measure.aiCall({ ...call, outcome: 'done', seconds: 2.5 });
+  measure.aiCall({ ...call, outcome: 'done', seconds: 3.5 });
+  measure.aiCall({ ...call, outcome: 'failed', seconds: 30 });
+  measure.aiHedge({ task_key: 'extract.items', code: 'sent' });
+  measure.aiHedge({ task_key: 'extract.items', code: 'sent' });
+  measure.aiHedge({ task_key: 'extract.items', code: 'won' });
+  measure.aiHedge({ task_key: 'extract.items', code: 'capped' });
+  expect(await pointsOf('dawwen.ai.call.duration')).toEqual([
+    [
+      { ...call, outcome: 'done' },
+      { count: 2, sum: 6 },
+    ],
+    [
+      { ...call, outcome: 'failed' },
+      { count: 1, sum: 30 },
+    ],
+  ]);
+  expect(await pointsOf('dawwen.ai.hedges')).toEqual([
+    [{ task_key: 'extract.items', code: 'sent' }, 2],
+    [{ task_key: 'extract.items', code: 'won' }, 1],
+    [{ task_key: 'extract.items', code: 'capped' }, 1],
+  ]);
+});
+
 test('counts the uses of the probe credential by route', async () => {
   measure.probeUse({ route: '/healthz', outcome: 'done' });
   measure.probeUse({ route: '/healthz', outcome: 'done' });

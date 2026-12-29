@@ -26,6 +26,7 @@ const LABELS = [
   'outcome',
   'provider',
   'model_id',
+  'task_key',
   'code',
 ] as const;
 type Label = (typeof LABELS)[number];
@@ -58,6 +59,8 @@ interface Instruments {
   jobs: Histogram;
   stages: Histogram;
   captures: Histogram;
+  aiCalls: Histogram;
+  hedges: Counter;
   speech: Counter;
   rejections: Counter;
   probeUses: Counter;
@@ -132,6 +135,17 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       'From the stored recording to its filed items',
       WORK_BUCKETS,
     ),
+    aiCalls: histogram(
+      'dawwen.ai.call.duration',
+      's',
+      'One request to a model, by task and model (03-ai §8.6)',
+      WORK_BUCKETS,
+    ),
+    hedges: meter.createCounter('dawwen.ai.hedges', {
+      unit: '{request}',
+      description:
+        'Second requests to a slow model (03-ai §2.1 rule 3): sent, won, or capped by the daily share',
+    }),
     speech: meter.createCounter('dawwen.speech.audio', {
       unit: 's',
       description: 'Audio sent to speech recognition',
@@ -219,6 +233,19 @@ export const measure = {
   /** The whole way of one recording, which the target of F0.8 is about. */
   capture: ({ seconds, outcome }: { outcome: Outcome; seconds: number }) =>
     add(seconds, 30 * DAY, (value) => instruments?.captures.record(value, labels({ outcome }))),
+  /** One request to a model; a request that the caller or a faster one stopped is not measured. */
+  aiCall: ({
+    seconds,
+    ...rest
+  }: {
+    task_key: string;
+    model_id: string;
+    outcome: Outcome;
+    seconds: number;
+  }) => add(seconds, DAY, (value) => instruments?.aiCalls.record(value, labels(rest))),
+  /** `sent`: a second request went out; `won`: it answered first; `capped`: the share of the day was reached. */
+  aiHedge: (values: { task_key: string; code: 'sent' | 'won' | 'capped' }) =>
+    instruments?.hedges.add(1, labels(values)),
   speech: ({ seconds, ...rest }: { provider: string; model_id: string; seconds: number }) =>
     add(seconds, DAY, (value) => instruments?.speech.add(value, labels(rest))),
   syncRejection: (code: string) => instruments?.rejections.add(1, labels({ code })),
