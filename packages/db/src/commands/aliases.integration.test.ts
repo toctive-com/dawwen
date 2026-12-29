@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  addPersonAlias,
+  aliasNormOf,
   type AnyCommand,
   archiveWorkspace,
+  createPerson,
   createWorkspace,
+  deletePerson,
   RENAMED_ALIAS_DAYS,
+  removePersonAlias,
+  restorePerson,
+  updatePerson,
   updateWorkspace,
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
@@ -170,6 +177,96 @@ describe('[F4.1-AC2] the server writes the names of a workspace as its aliases',
     expect((await aliasesOf(row.id)).map(({ alias, script }) => [alias, script])).toEqual([
       ['Personal', 'latn'],
       ['شخصي', 'arab'],
+    ]);
+  });
+});
+
+describe('[F4.4] the names of a person are aliases, folded as person names (T4.4-03)', () => {
+  let person = 500;
+  const createPersonNamed = async (display_name: string, name_alt?: string) => {
+    const id = testId(person++);
+    await run(createPerson, { id, display_name, name_alt }, new Date());
+    return id;
+  };
+  /** The aliases that route at `now`: without an end, or with one to come. */
+  const routing = async (id: string, now = new Date()) =>
+    (await aliasesOf(id))
+      .filter(({ expires_at }) => expires_at === null || expires_at > now)
+      .map(({ alias }) => alias)
+      .sort();
+
+  test('[F4.4-AC1] the name, name_alt and the kunya are aliases, tenant-wide, with their script', async () => {
+    const id = await createPersonNamed('الحاج حسن أبو علي', 'Hassan');
+    const rows = await aliasesOf(id);
+    expect(
+      rows.map(({ alias, alias_norm, script, workspace_id }) => [
+        alias,
+        alias_norm,
+        script,
+        workspace_id,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['الحاج حسن أبو علي', aliasNormOf('person', 'الحاج حسن أبو علي'), 'arab', null],
+        ['أبو علي', aliasNormOf('person', 'أبو علي'), 'arab', null],
+        ['Hassan', aliasNormOf('person', 'Hassan'), 'latn', null],
+      ]),
+    );
+    expect(rows).toHaveLength(3);
+  });
+
+  test('[F4.4-AC1] "الواد حسن", "Hassan", "7assan" and "حَسَن" find the same person by alias_norm', async () => {
+    const id = await createPersonNamed('حسن');
+    for (const alias of ['الواد حسن', 'Hassan', '7assan']) {
+      await run(addPersonAlias, { id, alias }, new Date());
+    }
+    const found = async (spoken: string) =>
+      db.withTenant(session, async (tx) =>
+        (
+          await tx
+            .select({ entity_id: entity_aliases.entity_id })
+            .from(entity_aliases)
+            .where(eq(entity_aliases.alias_norm, aliasNormOf('person', spoken)))
+        ).map(({ entity_id }) => entity_id),
+      );
+    for (const spoken of ['الواد حسن', 'Hassan', '7assan', 'حَسَن', 'الاستاذ حسن']) {
+      expect(await found(spoken), spoken).toContain(id);
+    }
+    // «الواد حسن» is «حسن» once the title is gone: one row.
+    expect(await routing(id)).toEqual(['7assan', 'Hassan', 'حسن']);
+  });
+
+  test('a rename keeps the old name 90 days, and a removed alias ends at once', async () => {
+    const id = await createPersonNamed('كريم بتاع الألوميتال');
+    const now = new Date();
+    await run(updatePerson, { id, patch: { display_name: 'كريم الألوميتال' } }, now);
+    const old = (await aliasesOf(id)).find(({ alias }) => alias === 'كريم بتاع الألوميتال');
+    expect(old?.expires_at?.getTime()).toBe(now.getTime() + RENAMED_ALIAS_DAYS * DAY_MS);
+    await run(addPersonAlias, { id, alias: 'Karim' }, now);
+    const later = new Date(now.getTime() + 1000);
+    await run(removePersonAlias, { id, alias: 'karim' }, later);
+    expect(await routing(id, new Date(later.getTime() + 1))).toEqual([
+      'كريم الألوميتال',
+      'كريم بتاع الألوميتال',
+    ]);
+    // A name of the person stays its alias.
+    await expect(
+      run(removePersonAlias, { id, alias: 'كريم الألوميتال' }, new Date()),
+    ).rejects.toMatchObject({ code: 'E_INVALID_ARGS' });
+  });
+
+  test('[F4.4 Behavior 8] a deleted person routes no more, and the restore brings every alias back', async () => {
+    const id = await createPersonNamed('سيد السباك');
+    await run(addPersonAlias, { id, alias: 'عم سيد الكبير' }, new Date());
+    const deleted = new Date(Date.now() + 2000);
+    await run(deletePerson, { id }, deleted);
+    expect(await routing(id, new Date(deleted.getTime() + 1))).toEqual([]);
+    // The added alias comes back with the names.
+    const restored = new Date(deleted.getTime() + 2000);
+    await run(restorePerson, { id }, restored);
+    expect(await routing(id, new Date(restored.getTime() + 1))).toEqual([
+      'سيد السباك',
+      'عم سيد الكبير',
     ]);
   });
 });
