@@ -9,6 +9,7 @@ import { type AlertPushes, noAlertPushes } from './alerts/delivery.js';
 import { loadSecurityRules } from './alerts/rules.js';
 import { SecurityAlerts } from './alerts/security-alerts.js';
 import { BossModule } from './boss.module.js';
+import { BudgetReconcile } from './budget-reconcile.js';
 import { CatalogSync } from './catalog-sync.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
@@ -92,6 +93,12 @@ export class WorkerModule {
               fetchModels: overrides.fetchModels,
               clock: overrides.clock ?? (() => new Date()),
             }),
+        },
+        {
+          provide: BudgetReconcile,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) =>
+            new BudgetReconcile(boss, app, ops, log, overrides.clock ?? (() => new Date())),
         },
         {
           provide: SecurityAlerts,

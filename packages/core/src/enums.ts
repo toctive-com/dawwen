@@ -290,3 +290,9 @@ export type AiCostSource = z.infer<typeof aiCostSourceSchema>;
  */
 export const spendScopeSchema = z.enum(['ai', 'whatsapp', 'ops']);
 export type SpendScope = z.infer<typeof spendScopeSchema>;
+/** The length of a budget. Only months for now. */
+export const budgetPeriodSchema = z.enum(['month']);
+export type BudgetPeriod = z.infer<typeof budgetPeriodSchema>;
+/** How far the spend of a period is: below 50 %, from 50 %, from 80 % and from 100 % of the cap (03-ai §8.2). */
+export const budgetStateSchema = z.enum(['ok', 'warn', 'degraded', 'capped']);
+export type BudgetState = z.infer<typeof budgetStateSchema>;

@@ -77,6 +77,38 @@ export {
 export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
 export { createUsageLog, type HistoryOptions, readHedgeHistory } from './usage/store.js';
 export {
+  BUDGET_DEFAULTS,
+  type BudgetRoute,
+  budgetRoute,
+  crossedLevels,
+  DEGRADED_TASKS,
+  ESCALATION_CAP,
+  ESCALATION_RULES,
+  type EscalationRefusal,
+  type EscalationRule,
+  mayEscalate,
+  NON_OWNER_CAPTURE_PCT,
+  type Pace,
+  PACE_TOLERANCE,
+  paceOf,
+  PAUSED_FROM_DEGRADED,
+  speaks,
+  stateOf,
+} from './budget/policy.js';
+export {
+  addSpend,
+  type Budget,
+  BUDGET_ALERT_KIND,
+  BUDGET_PACE_KIND,
+  type BudgetOptions,
+  type BudgetStatus,
+  claimEscalation,
+  type EscalationGrant,
+  readBudget,
+  reconcileBudget,
+  type SpendChange,
+} from './budget/store.js';
+export {
   loadPrompt,
   parsePrompt,
   type Prompt,

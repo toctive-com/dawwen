@@ -94,15 +94,15 @@ alert links to a section of [alerts.md](alerts.md) or [security-alerts.md](secur
 | `ArchiveQueueCritical` | archive queue at 50 %; repeats every 15 min | critical | pgBackRest sidecar | [alerts.md#archivequeue](alerts.md#archivequeue) |
 | `WalArchivingPaused` | archiving paused, PITR has a gap (D-111) | critical | pgBackRest sidecar | [alerts.md#walarchivingpaused](alerts.md#walarchivingpaused) |
 | `B2KeyExpiring` | a B2 key expires within 14 days | warning | pgBackRest sidecar | [alerts.md#b2keyexpiring](alerts.md#b2keyexpiring) |
-| `AiBudget50`, `AiBudget80`, `AiBudget100` | AI spend at 50/80/100 % of $50 (D-026) | info, warning, critical | worker (T0.8-92) | [alerts.md#budgets](alerts.md#budgets) |
+| `AiBudget50`, `AiBudget80`, `AiBudget100` | AI spend at 50/80/100 % of $50 (D-026) | info, warning, critical | worker, `ai.budget.reconcile` (T0.8-92) | [alerts.md#budgets](alerts.md#budgets) |
 | `OpsBudget80`, `OpsBudget100` | ops spend at 80/100 % of $10 (D-084) | warning, critical | worker (T0.8-18) | [alerts.md#budgets](alerts.md#budgets) |
 | `WhatsAppBudget80`, `WhatsAppBudget100` | WhatsApp spend at 80/100 % of its cap (D-059) | warning, critical | worker (E9) | [alerts.md#budgets](alerts.md#budgets) |
 
 Budget alerts are bands (50 ≤ x < 80, …), so crossing a threshold is one alert, not two.
 
 **Metrics nobody exports yet.** The `dawwen_backup_*` gauges come from the pgBackRest sidecar (T0.6-06, through
-node_exporter's textfile collector), and `dawwen_budget_spent_ratio{scope}` from the worker once `ai_budgets` exists
-(T0.8-92). The exporter metric names (`pg_replication_slot_*`, `pg_stat_archiver_*`, `node_vmstat_*`,
+node_exporter's textfile collector). `dawwen_budget_spent_ratio{scope}` comes from the worker job `ai.budget.reconcile`
+every 15 minutes (`ai` and `ops`; `whatsapp` with E9). The exporter metric names (`pg_replication_slot_*`, `pg_stat_archiver_*`, `node_vmstat_*`,
 `probe_ssl_earliest_cert_expiry`) are those of the current upstream exporters; T0.8-04 checks them against the
 versions it deploys and runs `pnpm test:alerts` after any change.
 
