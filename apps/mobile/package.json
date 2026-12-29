@@ -68,6 +68,7 @@
     "@testing-library/react-native": "catalog:",
     "@types/jest": "catalog:",
     "@types/react": "catalog:",
+    "fake-indexeddb": "catalog:",
     "jest": "catalog:",
     "jest-expo": "catalog:",
     "test-renderer": "catalog:"
