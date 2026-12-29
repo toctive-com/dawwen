@@ -35,6 +35,8 @@ export * from './items.js';
 export * from './items/commands.js';
 export * from './items/priority.js';
 export * from './items/status-machine.js';
+export * from './tags/commands.js';
+export * from './tags/hashtags.js';
 export * from './people.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
