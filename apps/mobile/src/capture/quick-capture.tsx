@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The quick-capture sheet (E1 F1.3 "Quick-capture sheet", T1.3-01): a text area whose paragraphs each take their own
-// direction, the workspace pill, "افهمها" (AI) or "ملاحظة بس" (a plain note), the "ده كلام حد تاني" toggle and Save, which
-// `Mod+Enter` presses on the web and the desktop (Enter is a new line). From the bottom edge on a phone, in the middle
-// and at most 560 wide on a tablet or a computer (D-100). What is written lives here, above the sheet, so closing it,
-// turning the device or resizing the window keeps it; drafts that outlive the app are `local_drafts` (T1.3-06).
+// direction, with the `#tag` and `@person` suggestions of T1.3-03 under it; the workspace pill; "افهمها" (AI) or
+// "ملاحظة بس" (a plain note); the "ده كلام حد تاني" toggle; and Save, which `Mod+Enter` presses on the web and the
+// desktop (Enter is a new line). From the bottom edge on a phone, in the middle and at most 560 wide on a tablet or a
+// computer (D-100). What is written lives here, above the sheet, so closing it, turning the device or resizing the
+// window keeps it; drafts that outlive the app are `local_drafts` (T1.3-06).
 import { type InlineTokens, normalizeArabic, parseInlineTokens } from '@dawwen/core';
 import {
   Badge,
@@ -32,10 +33,11 @@ import {
   useSyncClient,
   useSyncStatus,
 } from '@dawwen/sync/client';
-import { type ComponentType, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { lookOf, WORKSPACES_QUERY, type WorkspaceRow } from '../workspaces/workspace-list';
+import { TokenSuggestions } from './autocomplete';
 import { closeQuickCapture, openQuickCapture, useIsQuickCaptureOpen } from './quick-capture-store';
 
 /** "افهمها": `capture.create` into the pipeline. "ملاحظة بس": `items.create` with `type='note'`, no AI (F1.3). */
@@ -48,21 +50,15 @@ export interface QuickCapture {
   mode: QuickCaptureMode;
   /** "ده كلام حد تاني": the text goes into `parts` with `role='external'` (D-027). */
   isExternal: boolean;
-  /** `workspace_hint_id` in AI mode (null: Dawwen decides), `workspace_id` of the note in plain mode (never null). */
+  /**
+   * `workspace_hint_id` in AI mode (null: Dawwen decides). `workspace_id` of the note in plain mode: never null, because
+   * Save stays off in plain mode until there is a workspace (a device that has not synced yet may have none).
+   */
   workspaceId: string | null;
 }
 
 /** Writes the capture through the commands of T1.3-04 (`capture.create`, `items.create`), offline too. */
 export type SaveQuickCapture = (capture: QuickCapture, client: SyncClient) => Promise<void>;
-
-/** The props of `TokenSuggestions` (T1.3-03), which completes the `#tag` or `@person` at the caret. */
-export interface TokenSuggestionsProps {
-  text: string;
-  /** UTF-16 offset in `text`, from the text area's selection. */
-  caret: number;
-  workspaceId: string | null;
-  onComplete: (next: { text: string; caret: number }, pick: unknown) => void;
-}
 
 /** `Mod+Enter` saves where there is a hardware keyboard; in the field too, where Enter alone is a new line. */
 export const SAVE_KEYS: KeyBinding = { code: 'Enter', mod: true, on: ['web', 'desktop'] };
@@ -99,29 +95,31 @@ export function matchingWorkspaces<Row extends Pick<WorkspaceRow, 'name'>>(
   return workspaces.filter((row) => normalizeArabic(row.name).includes(folded));
 }
 
+/** Whether Save may run: some text, and in plain mode a workspace for the note. */
+export const canSaveCapture = ({
+  text,
+  mode,
+  workspaceId,
+}: Pick<QuickCapture, 'text' | 'mode' | 'workspaceId'>): boolean =>
+  text.trim() !== '' && (mode === 'ai' || workspaceId !== null);
+
 /** Above this many workspaces the pill's list gets a search field. */
 const SEARCH_FROM = 6;
 
 interface HostProps {
   save?: SaveQuickCapture | undefined;
-  suggestions?: ComponentType<TokenSuggestionsProps> | undefined;
 }
 
 /**
  * Holds the sheet and what is written in it, for every entry point at once, once the database of the user is open.
- * `save` is the writer of T1.3-04; without it Save stays off and says so, and nothing written is lost. `suggestions` is
- * the list of T1.3-03 under the field.
+ * `save` is the writer of T1.3-04; without it Save stays off and says so, and nothing written is lost.
  */
 export function QuickCaptureHost(props: HostProps) {
   const client = useSyncClient();
   return client ? <QuickCaptureSheet client={client} {...props} /> : null;
 }
 
-function QuickCaptureSheet({
-  client,
-  save,
-  suggestions: Suggestions,
-}: HostProps & { client: SyncClient }) {
+function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient }) {
   const isOpen = useIsQuickCaptureOpen();
   const { t } = useI18n();
   const toast = useToast();
@@ -139,7 +137,7 @@ function QuickCaptureSheet({
   const { data: workspaces } = useQuery<WorkspaceRow>(WORKSPACES_QUERY);
   const chosen = picked !== undefined ? picked : scope.kind === 'workspace' ? scope.id : null;
   const workspaceId = workspaceOf(mode, chosen, workspaces);
-  const canSave = save !== undefined && text.trim() !== '' && !isSaving;
+  const canSave = canSaveCapture({ text, mode, workspaceId }) && save !== undefined && !isSaving;
 
   async function submit() {
     if (!canSave || save === undefined || isSavingNow.current) return;
@@ -232,17 +230,15 @@ function QuickCaptureSheet({
         autoFocus
         testID="quick-capture-text"
       />
-      {Suggestions && (
-        <Suggestions
-          text={text}
-          caret={caret}
-          workspaceId={workspaceId}
-          onComplete={(next) => {
-            setText(next.text);
-            setCaret(next.caret);
-          }}
-        />
-      )}
+      <TokenSuggestions
+        text={text}
+        caret={caret}
+        workspaceId={workspaceId}
+        onComplete={(next) => {
+          setText(next.text);
+          setCaret(next.caret);
+        }}
+      />
       <TokenBadges tokens={parseInlineTokens(text)} />
       <WorkspaceChoice
         mode={mode}
@@ -318,7 +314,8 @@ function WorkspaceChoice({
     onPick(id);
     setIsChoosing(false);
   };
-  // T1.3-03 swaps this for its index with `kind: 'workspace'`, which also knows aliases and Franco spellings.
+  // A plain fold of the names for now; the T1.3-03 index (`suggest` with `kind: 'workspace'`) also knows aliases and
+  // Franco, but `TokenSuggestions` builds its own index, and a second one per change of the rows is not worth it here.
   const shown = matchingWorkspaces(workspaces, query);
   return (
     <View style={styles.choice}>
@@ -332,7 +329,10 @@ function WorkspaceChoice({
           />
         ) : (
           <StatusButton
-            label={t('quick_capture.workspace_auto')}
+            // A plain note needs a workspace: with none (nothing synced yet) the pill asks for one.
+            label={t(
+              mode === 'plain' ? 'quick_capture.workspace_choose' : 'quick_capture.workspace_auto',
+            )}
             icon="layout-grid"
             onPress={toggle}
             testID="quick-capture-workspace"

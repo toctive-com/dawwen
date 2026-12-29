@@ -91,7 +91,8 @@ is written while it is closed, the device turns or the window is resized. Anythi
 From the bottom on a phone, in the middle and at most 560 wide from 600 px (D-100). On the web and the desktop
 `Mod+Enter` saves (`SAVE_KEYS`; Enter is a new line); the keyboard shortcuts that open it are `T1.3-08`. Save hands
 `{ text, mode, isExternal, workspaceId }` to the writer given to `QuickCaptureHost` (`save`), which runs the commands of
-`T1.3-04`; until it is given, Save is off and says so. `suggestions` takes the `TokenSuggestions` of `T1.3-03`.
+`T1.3-04`; until it is given, Save is off and says so, and in plain mode it also waits for a workspace. The
+`TokenSuggestions` of `T1.3-03` complete the `#tag` or `@person` at the caret under the field.
 
 ## Links
 

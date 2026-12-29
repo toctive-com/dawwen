@@ -11,10 +11,10 @@ import { Dimensions } from 'react-native';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import type * as QuickCaptureModule from '../src/capture/quick-capture';
 import {
+  canSaveCapture,
   isSaveKeys,
   matchingWorkspaces,
   type QuickCapture,
-  type TokenSuggestionsProps,
   workspaceOf,
 } from '../src/capture/quick-capture';
 import { closeQuickCapture } from '../src/capture/quick-capture-store';
@@ -25,10 +25,9 @@ import { createFakeClient, type FakeState } from './sync-client';
 jest.mock('../src/sync/start', () => ({ startSync: jest.fn() }));
 jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
 
-/** The writer of T1.3-04 and the list of T1.3-03, when a test gives them to the sheet of the app. */
+/** The writer of T1.3-04, when a test gives it to the sheet of the app. */
 const mockWiring: {
   save?: jest.Mock<Promise<void>, [QuickCapture, unknown]>;
-  suggestions?: (props: TokenSuggestionsProps) => null;
 } = {};
 jest.mock('../src/capture/quick-capture', () => {
   const real = jest.requireActual<typeof QuickCaptureModule>('../src/capture/quick-capture');
@@ -126,7 +125,6 @@ const resize = (width: number) =>
 beforeEach(() => {
   items.set('dawwen.session', JSON.stringify(SIGNED_IN));
   delete mockWiring.save;
-  delete mockWiring.suggestions;
   // The store outlives a render; with nothing mounted any more, no `act` is needed.
   closeQuickCapture();
 });
@@ -334,24 +332,48 @@ test('[F1.3] the inline tokens show as chips while typing', async () => {
   expect(screen.queryByTestId('quick-capture-tokens')).toBeNull();
 });
 
-test('the list of T1.3-03 gets the text, the caret of the field and the workspace', async () => {
-  const seen: TokenSuggestionsProps[] = [];
-  mockWiring.suggestions = (props) => {
-    seen.push(props);
-    return null;
-  };
+test('[F1.3] the suggestions of T1.3-03 under the field complete the @person at the caret', async () => {
+  const HASSAN = '01900000-0000-7000-8000-0000000000a1';
   await open('en-US', '/today', {
-    tables: { workspaces: WORKSPACES, local_kv: scopeOn('w-studio') },
+    connected: false,
+    sync: { ...SYNCED, connected: false },
+    tables: {
+      workspaces: WORKSPACES,
+      people: [
+        {
+          id: HASSAN,
+          display_name: 'حسن',
+          name_alt: null,
+          last_interaction_at: null,
+          deleted_at: null,
+        },
+      ],
+      entity_aliases: [
+        { entity_type: 'person', entity_id: HASSAN, alias: '7assan', expires_at: null },
+      ],
+    },
   });
   await openSheet();
   await type('Call @7as');
+  // Nothing until the field says where the caret is.
+  expect(screen.queryByTestId('token-suggestions')).toBeNull();
   await fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start: 9, end: 9 } } });
-  expect(seen.at(-1)).toMatchObject({ text: 'Call @7as', caret: 9, workspaceId: 'w-studio' });
-  await act(() => {
-    seen.at(-1)?.onComplete({ text: 'Call @حسن ', caret: 10 }, null);
-  });
-  expect(field()).toHaveProp('value', 'Call @حسن ');
-  expect(seen.at(-1)).toMatchObject({ caret: 10 });
+  await fireEvent.press(screen.getByTestId(`suggestion-${HASSAN}`));
+  expect(field().props.value).toMatch(/^Call @حسن/);
+  expect(screen.queryByTestId('token-suggestions')).toBeNull();
+});
+
+test('[F1.3] with no workspace on the device yet, a plain note asks for one and Save stays off', async () => {
+  mockWiring.save = writer(() => Promise.resolve());
+  await open('en-US', '/today', { tables: { workspaces: [] } });
+  await openSheet();
+  await type('Jot this down');
+  expect(isDisabled(saveButton())).toBe(false);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Just a note' }));
+  expect(screen.getByTestId('quick-capture-workspace')).toHaveTextContent('Choose a workspace');
+  expect(isDisabled(saveButton())).toBe(true);
+  await pressSave();
+  expect(mockWiring.save).not.toHaveBeenCalled();
 });
 
 test('[D-100] on a tablet the sheet is a panel of at most 560 in the middle, and keeps the text when resized', async () => {
@@ -394,6 +416,15 @@ describe('pure parts', () => {
     expect(isSaveKeys(key({ ctrlKey: true }), true)).toBe(false);
     expect(isSaveKeys(key({ ctrlKey: true, isComposing: true }), false)).toBe(false);
     expect(isSaveKeys(key({ ctrlKey: true, code: 'NumpadEnter' }), false)).toBe(true);
+  });
+
+  test('Save needs some text, and in plain mode a workspace', () => {
+    expect(canSaveCapture({ text: 'Order paper', mode: 'ai', workspaceId: null })).toBe(true);
+    expect(canSaveCapture({ text: 'Order paper', mode: 'plain', workspaceId: 'w-personal' })).toBe(
+      true,
+    );
+    expect(canSaveCapture({ text: 'Order paper', mode: 'plain', workspaceId: null })).toBe(false);
+    expect(canSaveCapture({ text: '  \n ', mode: 'ai', workspaceId: null })).toBe(false);
   });
 
   test('a plain note always has a workspace; AI mode may leave it to Dawwen', () => {

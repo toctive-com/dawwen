@@ -170,6 +170,7 @@ export interface Messages {
   "quick_capture.title": undefined;
   "quick_capture.workspace": undefined;
   "quick_capture.workspace_auto": undefined;
+  "quick_capture.workspace_choose": undefined;
   "quick_capture.workspace_none_found": undefined;
   "quick_capture.workspace_search": undefined;
   "settings.theme": undefined;
@@ -443,6 +444,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.title": "كتابة سريعة",
     "quick_capture.workspace": "رايحة فين",
     "quick_capture.workspace_auto": "دوّن يختار",
+    "quick_capture.workspace_choose": "اختيار مساحة شغل",
     "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
     "quick_capture.workspace_search": "بحث في مساحات الشغل",
     "settings.theme": "المظهر",
@@ -714,6 +716,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.title": "Quick capture",
     "quick_capture.workspace": "Goes to",
     "quick_capture.workspace_auto": "Dawwen decides",
+    "quick_capture.workspace_choose": "Choose a workspace",
     "quick_capture.workspace_none_found": "No workspace by that name",
     "quick_capture.workspace_search": "Find a workspace",
     "settings.theme": "Theme",
