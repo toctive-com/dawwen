@@ -121,6 +121,24 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     attack: () => ({ payload: { locale: 'en' } }),
     answers: [204],
   },
+  'GET /v1/ai/models': {
+    access: 'session',
+    // The catalog is the same for every tenant, and the caller's role is read from its own session.
+    attack: () => ({ query: { task: 'extract.items' } }),
+    answers: [200],
+  },
+  'GET /v1/ai/config': {
+    access: 'session',
+    // Reads the caller's own tenant from the session; it takes no id, so there is nothing of the victim to name.
+    attack: () => ({}),
+    answers: [200],
+  },
+  'PUT /v1/ai/config': {
+    access: 'session',
+    // Writes the caller's own tenant from the session; the row id is derived on the server, never taken from the body.
+    attack: () => ({ payload: { task_key: 'extract.items' } }),
+    answers: [200],
+  },
   'GET /v1/sync/token': {
     access: 'session',
     // Signs the claims of the caller's own session; it takes no id, so there is nothing of the victim to name.

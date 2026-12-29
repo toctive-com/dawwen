@@ -56,6 +56,7 @@ prints it in its terminal, with the 6-digit code and the link.
 | `pnpm db:seed` | Adds the sample data again and keeps your changes ([synthetic tenant](#synthetic-tenants)) |
 | `pnpm dev:objectstore` | Prepares the object store again: layout, bucket and key, where they are missing |
 | `pnpm dev:smoke` | Checks `pnpm dev` from start to the workspace list ([below](#check-pnpm-dev)) |
+| `pnpm web:budget` | Checks the JavaScript of the web app's first route against its budget ([below](#performance-budgets)) |
 | `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
 | `pnpm dev:stop`   | Stops the services in Docker and keeps the data       |
@@ -170,6 +171,8 @@ Usage, costs and budgets of the `ai` and `whatsapp` scopes leave synthetic tenan
    A new table needs `tenant_id`, a policy from `schema/policies.ts`, foreign keys that start with the tenant, and an
    entry in `packages/db/src/access.ts` with the rights of each role.
    With `sync` in `packages/db/src/registry.ts`, the rows also go to the devices of their user or tenant.
+   Add the table's line to the [export format](export-format.md#tables) too: whether it is exported, and how it is
+   imported. `pnpm check:export` fails until you do.
 3. Run `pnpm sync:config`. It writes the streams of PowerSync (`infra/powersync/sync.yaml`) and the tables of the
    database on devices (`packages/sync/src/client/synced-tables.gen.ts`).
 4. Run `pnpm db:migrate`, then `pnpm db:lint`. The migration also lets PowerSync read the tables for devices.
@@ -257,6 +260,34 @@ The steps for real devices follow the documents of Google, Apple and Expo and ha
 The app keeps each user's database encrypted in its own documents, with the key in the Keychain or the Keystore
 ([sync](sync.md#on-the-device)). Deleting the app deletes both on Android; on iOS the Keychain item can outlive the app, and
 a new installation uses it for its new, empty file. `sqlite3` cannot open the file: that is the point.
+
+## Performance budgets
+
+The web app has two budgets of [06-quality §5](plan/06-quality.md#5-performance-budgets) (T0.7-19), which the job
+"Web performance budgets" of `ci.yml` checks for every change on the Expo web export, served on the runner. Nothing is
+uploaded anywhere: the reports are an artifact of the run (`web-budgets`).
+
+- **JavaScript of the first route, gzipped: at most 700 kB** (1 kB = 1,000 bytes). `pnpm web:budget`
+  (`tools/scripts/web-budget.ts`) serves `apps/mobile/dist` with the fallback to `index.html` that Caddy has, opens `/`
+  in Chromium and adds up the scripts of the export that it fetched until the network was idle: the entry scripts of
+  `index.html`, the root layout and the routes that `/` leads to. Expo names its route chunks by hash and loads them
+  when the router asks, so a fixed list of files, as size-limit takes, cannot say which belong to the first route.
+  In a pull request the job also builds the base branch and measures it the same way; **more than 5 % growth fails**
+  unless the pull request has the label `budget-waiver`. The table of scripts is in the job's summary.
+- **LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1** on a mid-range phone on 4G: Lighthouse CI
+  (`apps/mobile/lighthouserc.cjs`) loads `/` three times with Lighthouse's mobile profile (Moto G Power, slow 4G, CPU
+  4× slower) and checks the median run. The throttling is applied in the browser: Lighthouse's default simulation
+  reports the paint of an unthrottled load for this app, which paints only after its JavaScript ran. A page load has
+  no interaction, so Total Blocking Time ≤ 200 ms stands in for INP; INP itself is checked on production pages.
+  LCP is only a warning until the first route paints within 2.5 s (about 7 s at T0.7-19, with 577 kB of JavaScript
+  to download before the first paint).
+
+```sh
+pnpm exec turbo run build --filter=@dawwen/mobile   # the web export in apps/mobile/dist
+pnpm --filter @dawwen/scripts exec playwright install chromium  # once
+pnpm web:budget                                     # report in apps/mobile/build/web-budget.json
+pnpm --filter @dawwen/mobile lighthouse             # needs Chrome; reports in apps/mobile/build/lighthouse
+```
 
 ## Problems
 

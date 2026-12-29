@@ -175,6 +175,62 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # 06-quality §5, T0.7-19: the gzipped JavaScript of the first route of the Expo web export (≤ 700 kB, at most 5 % more
+  # than the base branch without the `budget-waiver` label) and Lighthouse CI on the same export, served on the runner.
+  web-budgets:
+    name: Web performance budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Browser
+        run: pnpm --filter @dawwen/scripts exec playwright install --only-shell chromium
+      - name: Web export of the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          cd "$RUNNER_TEMP/base"
+          pnpm install --frozen-lockfile
+          pnpm exec turbo run build --filter=@dawwen/mobile
+          cd "$GITHUB_WORKSPACE"
+          pnpm web:budget --dist "$RUNNER_TEMP/base/apps/mobile/dist" --out "$RUNNER_TEMP/base.json" --measure-only
+      - name: Web export
+        run: pnpm exec turbo run build --filter=@dawwen/mobile
+      - name: JavaScript of the first route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # The current labels, so that a re-run sees a new one.
+        run: |
+          if [ -n "$PR" ]; then
+            BUDGET_WAIVER="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'any(.labels[]; .name == "budget-waiver")')"
+            export BUDGET_WAIVER
+            pnpm web:budget --base "$RUNNER_TEMP/base.json"
+          else
+            pnpm web:budget
+          fi
+      - name: Lighthouse
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @dawwen/mobile lighthouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: web-budgets
+          path: |
+            apps/mobile/build/web-budget.json
+            apps/mobile/build/lighthouse
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The ephemeral stack of infra/compose/compose.e2e.yml, three engines, Arabic and English (web-e2e.yml).
   e2e:
     name: Browser tests
@@ -183,7 +239,7 @@ jobs:
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, dev-smoke, alerts, gallery, e2e]
+    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

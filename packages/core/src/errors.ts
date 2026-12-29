@@ -15,6 +15,12 @@ export const ERROR_CODES = [
   'E_DEVICE_RESTRICTED',
   'E_FORBIDDEN',
   'E_TENANT_MISMATCH',
+  /** A model of the AI settings lacks a capability that its task requires (F0.9 AC 2). */
+  'E_MODEL_CAPABILITY',
+  /** A model of the AI settings is unknown, has ended, or its direct provider is not set up. */
+  'E_MODEL_UNAVAILABLE',
+  /** A model without an eval result for the task, saved without the explicit confirmation (F0.9 AC 3). */
+  'E_MODEL_UNEVALUATED',
   'E_TOO_LARGE',
   'E_CLIENT_TOO_OLD',
   'E_RATE_LIMITED',

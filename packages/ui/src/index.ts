@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Design system (docs/design-system.md).
 export * from './accessibility.js';
+export * from './calendar.js';
 export * from './components/avatar.js';
 export * from './components/badge.js';
 export * from './components/button.js';
 export * from './components/chip.js';
+export * from './components/date-time-picker.js';
 export * from './components/dialog.js';
 export * from './components/empty-state.js';
 export * from './components/horizontal-list.js';
