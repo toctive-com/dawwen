@@ -10,11 +10,14 @@ import {
   PriorityIcon,
   ProgressRing,
   SegmentedControl,
+  StatusButton,
   StatusIcon,
   Tabs,
   Text,
+  WorkspaceBadge,
   WorkspacePill,
 } from '../src/index.js';
+import { RadioList } from '../src/components/radio-list.js';
 import { show } from './show.js';
 
 beforeEach(() => {
@@ -305,4 +308,68 @@ test('a business shows its name, and can be a button', () => {
   update(<WorkspacePill workspace={workspace} onPress={onPress} />);
   fireEvent.click(screen.getByRole('button', { name: 'Toy shop' }));
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('a pill or a status that opens a panel says so, and whether it is open', () => {
+  const workspace = { name: 'Toy shop', color: 'violet', icon: 'store' } as const;
+  const { update } = show(<WorkspacePill workspace={workspace} onPress={vi.fn()} opens={false} />);
+  const pill = screen.getByRole('button', { name: 'Toy shop' });
+  expect([pill.getAttribute('aria-haspopup'), pill.getAttribute('aria-expanded')]).toEqual([
+    'dialog',
+    'false',
+  ]);
+  update(<StatusButton label="كل الشركات" icon="layout-grid" onPress={vi.fn()} opens />);
+  const status = screen.getByRole('button', { name: 'كل الشركات' });
+  expect(status.getAttribute('aria-expanded')).toBe('true');
+  update(<StatusButton label="متزامن" icon="cloud-check" onPress={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'متزامن' }).hasAttribute('aria-expanded')).toBe(false);
+});
+
+test('the badge of a business is only decoration: the name next to it says it', () => {
+  const { container } = show(<WorkspaceBadge color="violet" icon="store" />);
+  expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
+const ROWS = [
+  { key: 'all', title: 'كل الشركات', note: 'Ctrl+0', hint: 'الاختصار: Ctrl+0' },
+  { key: 'w1', title: 'المطعم', isContent: true, subtitle: 'Zayed Kitchen' },
+  { key: 'w2', title: 'Example Studio', isContent: true },
+];
+
+test('a radio list marks the chosen row, moves with up and down, and chooses with Enter or a press', () => {
+  const onChoose = vi.fn();
+  show(<RadioList label="تغيير الشركة" rows={ROWS} chosen="w1" onChoose={onChoose} />);
+  const group = screen.getByRole('radiogroup', { name: 'تغيير الشركة' });
+  const radios = screen.getAllByRole('radio');
+  expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+    'false',
+    'true',
+    'false',
+  ]);
+  // Tab stops at the chosen row only.
+  expect(radios.map((radio) => radio.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
+  expect(group.textContent).toContain('Zayed Kitchen');
+  expect(group.textContent).toContain('Ctrl+0');
+
+  radios[1]!.focus();
+  key('ArrowDown');
+  expect(document.activeElement).toBe(radios[2]);
+  key('ArrowDown');
+  expect(document.activeElement).toBe(radios[0]);
+  key('ArrowUp');
+  expect(document.activeElement).toBe(radios[2]);
+  // Moving does not choose: choosing closes the switcher.
+  expect(onChoose).not.toHaveBeenCalled();
+  key(' ');
+  expect(onChoose).toHaveBeenLastCalledWith('w2');
+  fireEvent.click(screen.getByRole('radio', { name: 'كل الشركات' }));
+  expect(onChoose).toHaveBeenLastCalledWith('all');
+});
+
+test('when the chosen row is not shown, Tab stops at the first one', () => {
+  show(<RadioList label="تغيير الشركة" rows={ROWS.slice(0, 2)} chosen="w2" onChoose={vi.fn()} />);
+  const radios = screen.getAllByRole('radio');
+  expect(radios.map((radio) => radio.getAttribute('tabindex'))).toEqual(['0', '-1']);
+  expect(radios.every((radio) => radio.getAttribute('aria-checked') === 'false')).toBe(true);
 });
