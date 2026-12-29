@@ -68,9 +68,16 @@ export class Archive {
     return this.stack.tryExec('postgres', ['pgbackrest', STANZA, 'check']).status === 0;
   }
 
-  backup(type: 'full' | 'diff'): void {
+  /** Takes a backup and returns its label. */
+  backup(type: 'full' | 'diff'): string {
     // A checkpoint at once, as the runbook takes it, instead of waiting for the next one.
     this.pgbackrest([`--type=${type}`, '--start-fast', 'backup']);
+    const [info] = JSON.parse(this.pgbackrest(['--output=json', 'info'])) as {
+      backup: { label: string }[];
+    }[];
+    const label = info?.backup.at(-1)?.label;
+    if (label === undefined) throw new Error('pgbackrest info lists no backup');
+    return label;
   }
 
   queue(): Queue {
@@ -97,10 +104,15 @@ export class Archive {
   }
 
   /**
-   * Restores the newest suitable backup into a scratch directory, replays WAL up to `target` and starts it there. Returns
-   * the count of marks with `tag` in the restored cluster, or the reason the restore was refused.
+   * Restores a backup into a scratch directory, replays WAL up to `target` and starts it there. Returns the count of
+   * marks with `tag` in the restored cluster, or the reason the restore was refused. Without `set`, pgBackRest picks the
+   * newest backup that ended before the target, as a restore in the runbook does.
    */
-  async pointInTime(target: string, tag: string, clock: Clock = realClock): Promise<PointInTime> {
+  async pointInTime(
+    target: string,
+    tag: string,
+    { set, clock = realClock }: { set?: string; clock?: Clock } = {},
+  ): Promise<PointInTime> {
     const dir = `/tmp/pitr-${String(clock.now())}`;
     const socket = `${dir}-socket`;
     const log = `${dir}.log`;
@@ -111,6 +123,7 @@ export class Archive {
         'pgbackrest',
         STANZA,
         `--pg1-path=${dir}`,
+        ...(set ? [`--set=${set}`] : []),
         '--type=time',
         `--target=${target}`,
         '--target-action=promote',

@@ -150,9 +150,10 @@ async function outage(
     return;
   }
   // The runbook's forced full backup (docs/ops/wal-archive-gap.md): the gap broke the chain of the last one.
+  let backup: string;
   try {
-    archive.backup('full');
-    check(`${name}: the fresh full backup completes`, true);
+    backup = archive.backup('full');
+    check(`${name}: the fresh full backup completes`, true, backup);
   } catch (error) {
     check(
       `${name}: the fresh full backup completes`,
@@ -161,20 +162,22 @@ async function outage(
     );
     return;
   }
+  // pgBackRest keeps the end of a backup in whole seconds: a target in the same second could look older than it.
+  await clock.sleep(1100);
   const after = `after ${name} ${run}`;
   writeMark(stack, after);
   const target = archive.now();
   // Recovery knows it reached a moment only from a commit after it.
   writeMark(stack, `past the target ${run}`);
   context.require(`${name}: the WAL after the backup is archived`, archive.check());
-  const restored = await archive.pointInTime(target, after, clock);
+  const restored = await archive.pointInTime(target, after, { set: backup, clock });
   check(
     `${name}: a point-in-time restore after the new backup succeeds`,
     'count' in restored && restored.count === 1,
     'count' in restored ? `${restored.count} marks` : restored.refused,
   );
   if (inGap === undefined) return;
-  const gap = await archive.pointInTime(inGap, `gap ${name} ${run}`, clock);
+  const gap = await archive.pointInTime(inGap, `gap ${name} ${run}`, { clock });
   check(
     `${name}: a point-in-time restore to a moment inside the gap is refused`,
     'refused' in gap,
