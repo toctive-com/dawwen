@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ITEM_COMMANDS } from '../items/commands.js';
+import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
 import { PERSON_COMMANDS } from '../people/commands.js';
 import { PROJECT_COMMANDS } from '../project-commands.js';
@@ -27,6 +28,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   setAiTaskConfig,
   ...WORKSPACE_COMMANDS,
   ...ITEM_COMMANDS,
+  ...SPLIT_MERGE_COMMANDS,
   ...TAG_COMMANDS,
   ...PROJECT_COMMANDS,
   ...PERSON_COMMANDS,

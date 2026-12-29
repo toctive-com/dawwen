@@ -13,6 +13,7 @@ import {
 import { CommandError } from './commands/errors.js';
 import type { Json, Row } from './commands/repo.js';
 import { type ProjectStatus, projectStatusSchema, workspaceColorSchema } from './enums.js';
+import { idSchema } from './ids.js';
 import { PLACE_NAME_MAX } from './items.js';
 import { applyTag } from './tags/commands.js';
 import { sortKeySchema } from './workspace-commands.js';
@@ -307,7 +308,13 @@ export const moveProject = defineCommand({
       missing_group === 'ungroup' && !(await isLiveGroup(context, group_id)) ? null : group_id;
     await groupIn(context, workspace_id, group);
     const from = project['workspace_id'];
+    // The project's lock keeps its items as they are: every command that puts an item in a project or takes it out
+    // locks the project first.
     const items = await sorted(context, 'items', { project_id: id });
+    // Each item is locked, in the order of the ids, before its links are read. A tag goes on an item only under the
+    // item's lock (`tags.apply`, `tags.merge`, after the tag's: tag, item, link), so a link added before is read here,
+    // and one added after sees the new workspace: a tag of the old workspace never stays on a moved item.
+    for (const item of items) await context.lock('items', idIn(item));
     if (from !== workspace_id) {
       for (const item of items) {
         for (const link of await sorted(context, 'item_tags', {
@@ -425,7 +432,8 @@ export const removeProjectItems = defineCommand({
   name: 'project.removeItems',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({ id: z.uuid(), item_ids: z.array(z.uuid()).min(1).max(RESTORE_ITEMS_MAX) }),
+  // In lower case: `id` is compared with the project of each item, as the server and the device write it.
+  args: z.strictObject({ id: idSchema, item_ids: z.array(idSchema).min(1).max(RESTORE_ITEMS_MAX) }),
   touches: { items: ['project_id'] },
   run: async (context, { id, item_ids }) => {
     if (!(await context.lock('projects', id))) throw new CommandError('E_NOT_FOUND', ['projects']);

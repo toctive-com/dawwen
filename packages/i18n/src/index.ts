@@ -7,3 +7,12 @@ export { errorText } from './errors.js';
 export { priorityLabel, statusLabel } from './items.js';
 export * from './format.js';
 export * from './pseudo.js';
+export * from './franco/detect.js';
+export {
+  ENGLISH_ALPHANUMERICS,
+  ENGLISH_SUFFIXES,
+  ENGLISH_WORDS,
+  type EnglishForm,
+  englishForm,
+} from './franco/english.js';
+export { FRANCO_LEXICON, type FrancoLexiconEntry } from './franco/lexicon.js';

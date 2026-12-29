@@ -60,6 +60,24 @@ Rules for `run`:
   change names the link by its id: `tags.apply {link_id}` and `tags.remove {link_id}` (`packages/core/src/tags/commands.ts`),
   next to the `{item_id, tag_id}` that screens send. `tags.merge` and `tags.delete` change the links first and the tag
   last, so that the undo brings the tag back before it puts its links back, all in one action group.
+- `items.split` and `items.merge` (`packages/core/src/items/split-merge.ts`, F2.5) are one command each, so one undo
+  reverts the whole action (F2.5-AC5). A split changes the text of the item, makes the new item (its id from the device)
+  and copies its tags and its people in their roles; a merge copies the tags that fit and the people, deletes the merged
+  items softly and appends their title and body to the body of the item that stays (`mergedBody`). Their changes invert
+  to `items.update` (the old title and body), `items.delete` (the new item), `items.restore` (a merged item),
+  `tags.remove`/`tags.apply` and `people.removeItemLinks`. The undo gives the text back, but not `tainted_fields`: a
+  field that held text from outside stays tainted (§9.3 rule 2a).
+- Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
+  order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
+  read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
+  `tags.merge` locks its two tags by id, then each item before its link; `tags.apply` locks its tag before its item;
+  `project.move` locks the project, then its items in id order before it reads their links. So two commands cannot each
+  hold the row the other waits for (40P01), and a tag never lands on an item after a move has read its links. An insert locks the rows its foreign keys point at (a share lock), so lock
+  them first: a split locks the project of its item, then the item and its parent in the order of their ids, reading
+  the project and the parent once without a lock. If they changed by the time it holds the item, it refuses with
+  `E_NOT_FOUND` rather than lock a project after an item; an item that left both goes on.
+- Ids that end up in a deterministic id go through `idSchema` (`packages/core/src/ids.ts`), which writes them in lower
+  case: the id hashes their text.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
   the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
   so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another
