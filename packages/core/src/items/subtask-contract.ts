@@ -29,18 +29,18 @@ type Run = GivenRun | { name: string; command?: string; args: Json; after?: Row[
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the runs do not meet. */
 const IDS = {
-  createWorkspace: '01900000-0000-7000-8000-00000000c401',
-  createProject: '01900000-0000-7000-8000-00000000c402',
-  createParent: '01900000-0000-7000-8000-00000000c403',
-  created: '01900000-0000-7000-8000-00000000c404',
-  createdDone: '01900000-0000-7000-8000-00000000c405',
-  moveWorkspace: '01900000-0000-7000-8000-00000000c406',
-  moveParent: '01900000-0000-7000-8000-00000000c407',
-  moved: '01900000-0000-7000-8000-00000000c408',
-  completeWorkspace: '01900000-0000-7000-8000-00000000c409',
-  completeParent: '01900000-0000-7000-8000-00000000c40a',
-  completeChild: '01900000-0000-7000-8000-00000000c40b',
-  completeGrandchild: '01900000-0000-7000-8000-00000000c40c',
+  createWorkspace: '01900000-0000-7000-8000-00000000e401',
+  createProject: '01900000-0000-7000-8000-00000000e402',
+  createParent: '01900000-0000-7000-8000-00000000e403',
+  created: '01900000-0000-7000-8000-00000000e404',
+  createdDone: '01900000-0000-7000-8000-00000000e405',
+  moveWorkspace: '01900000-0000-7000-8000-00000000e406',
+  moveParent: '01900000-0000-7000-8000-00000000e407',
+  moved: '01900000-0000-7000-8000-00000000e408',
+  completeWorkspace: '01900000-0000-7000-8000-00000000e409',
+  completeParent: '01900000-0000-7000-8000-00000000e40a',
+  completeChild: '01900000-0000-7000-8000-00000000e40b',
+  completeGrandchild: '01900000-0000-7000-8000-00000000e40c',
 };
 
 const givenWorkspace = (id: string): GivenRun => ({
