@@ -364,6 +364,11 @@
       "updated": "2026-12-25",
       "note": "Written in docs/ops/ (index README.md): deploy and rollback through the Coolify API (deploy.md, the calls SPIKE-15 verified, one deploy at a time, wait for running:healthy), restore with the order of 02 §8.2 and the erasure-replay step as a no-op until T0.10-19 (restore.md), disk full, certificate failure, LUKS unlock after a reboot, the Coolify upgrade checklist, the invalidated PowerSync slot and the WAL archive gap with its forced full backup. Left: none of it has run on a server (O-INF-01 on hold). The pgBackRest repository and service (T0.6-06), the restore drill (T0.6-07) and the LUKS volume with its start guard (T0.6-19) do not exist yet, so the restore, WAL-gap and unlock commands are unverified; the body of the envs call and the status response of the Coolify API are marked (verify). Finish by running each runbook on staging and correcting it."
     },
+    "T0.6-14": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-chaos-suite: tools/scripts/chaos with its own stack (infra/compose/compose.chaos.yml, b2 as an HTTPS stand-in for B2), the nightly job and the milestone-exit checklist. Postgres restart and crash, worker killed mid-job, object-store outage, network flapping and the 48 h B2 outage of AC 11 (unreachable, expired key, wrong scope; bounded queue dropped at its bound, full backup, PITR after it and refused inside the gap) pass locally. Left: duplicate-webhook is pending until the first webhook route (T4.6-07, T1.7-01, T9.2-01); the 25/50 % alerts firing need the backup exporter (T0.6-06) and the telemetry stack (T0.8-04); capture.create, uploads and a pipeline stage killed mid-way join with F1.2 and F2.1; the 3-day offline backlog drain (06-quality §2.1, §2.7) needs the upload route and is the backlog chaos script of T1.2-12. Found and fixed: Postgres as process 1 restarted on every failed async archive-push (init: true)."
+    },
     "T0.6-15": {
       "status": "done",
       "updated": "2026-12-23"

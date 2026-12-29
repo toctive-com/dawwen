@@ -21,6 +21,8 @@
     "dev:stop": "pnpm --silent dev:compose stop",
     "dev:reset": "pnpm --silent dev:compose down --volumes",
     "e2e:compose": "tsx --conditions=@dawwen/source tools/scripts/e2e-compose.ts",
+    "chaos": "tsx --conditions=@dawwen/source tools/scripts/chaos/run.ts",
+    "chaos:compose": "tsx --conditions=@dawwen/source tools/scripts/chaos/compose.ts",
     "dawwen": "tsx --conditions=@dawwen/source --env-file-if-exists=apps/api/.env apps/api/src/cli.ts",
     "db:migrate": "tsx --conditions=@dawwen/source tools/scripts/db-migrate.ts",
     "db:lint": "tsx --conditions=@dawwen/source tools/scripts/db-lint.ts",

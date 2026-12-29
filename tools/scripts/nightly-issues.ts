@@ -18,6 +18,7 @@ export const AREAS: Readonly<Record<string, string>> = {
   'pseudo-locales': 'pseudo-locale screenshots',
   audit: 'dependency audit',
   'old-clients': 'commands of released apps',
+  chaos: 'chaos scripts on the ephemeral stack',
   quarantine: 'quarantine of flaky tests',
 };
 
