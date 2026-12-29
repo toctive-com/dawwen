@@ -39,4 +39,14 @@ export {
   NORMALIZED_COLUMNS,
 } from './sync/rows.js';
 export { normalizeArabic } from './text/normalize.js';
+export { prepassArabic } from './text/prepass.js';
 export { type AliasScript, detectScript } from './text/script.js';
+export {
+  foldWords,
+  queryKeys,
+  SEARCH_KEYS_VERSION,
+  searchKeys,
+  stemWord,
+  type WordKeys,
+  wordKeys,
+} from './text/search.js';
