@@ -47,6 +47,10 @@ export interface Messages {
   "auth.step_up_how": undefined;
   "auth.step_up_ignore": undefined;
   "auth.step_up_subject": undefined;
+  "capture.suggestion_also": { "name": string };
+  "capture.suggestion_new_person": { "name": string };
+  "capture.suggestion_new_tag": { "name": string };
+  "capture.suggestions": undefined;
   "due.clock": { "part": "afternoon" | "evening" | "morning" | "night" | "noon" | "other"; "time": string };
   "due.fuzzy": { "state": "near" | "other" };
   "due.month_end": { "which": "next" | "other" };
@@ -302,6 +306,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
     "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.step_up_subject": "تأكيد تغيير في دوّن",
+    "capture.suggestion_also": "اسمه برضه {name}",
+    "capture.suggestion_new_person": "شخص جديد؟ «{name}»",
+    "capture.suggestion_new_tag": "تاج جديد «{name}»",
+    "capture.suggestions": "اقتراحات",
     "due.clock": "{time} {part, select, morning {الصبح} noon {الضهر} afternoon {العصر} evening {المغرب} night {بالليل} other {}}",
     "due.fuzzy": "{state, select, near {قرّب} other {قريب}}",
     "due.month_end": "{which, select, next {آخر الشهر الجاي} other {آخر الشهر}}",
@@ -555,6 +563,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
     "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
     "auth.step_up_subject": "Confirm a change in Dawwen",
+    "capture.suggestion_also": "Also called {name}",
+    "capture.suggestion_new_person": "New person? “{name}”",
+    "capture.suggestion_new_tag": "New tag “{name}”",
+    "capture.suggestions": "Suggestions",
     "due.clock": "{time}{part, select, morning {} noon {} afternoon {} evening {} night {} other {}}",
     "due.fuzzy": "{state, select, near {Due soon} other {Soon}}",
     "due.month_end": "{which, select, next {End of next month} other {End of the month}}",
