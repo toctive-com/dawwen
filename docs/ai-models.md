@@ -71,8 +71,36 @@ The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels
 belongs to the system tenant, and every tenant reads it. `pnpm db:migrate` loads `packages/ai/catalog.snapshot.json`;
 newer rows stay as they are.
 
+The worker brings the table to OpenRouter's lists every day at 04:15 Cairo (`ai.catalog.sync`, as `dawwen_ops`). A
+model that is missing from the lists stays, marked as deprecated. A list with fewer than half of the known models fails the
+job, which is tried again. After each sync the worker checks the default chains: a default model that is gone or can no
+longer do its task is logged and fires the alert `DefaultModelMissing` ([runbook](ops/alerts.md#defaultmodelmissing)).
+
 Run `pnpm ai:catalog` to update the file. It needs no key. Then run the tests of `packages/ai`: they fail when a default
 model is gone, has an announced end, cannot do its task or costs more than the limit of the task.
+
+## Settings
+
+The owner changes the tenant layer in Settings → AI models, through `GET /v1/ai/models` and `GET/PUT /v1/ai/config`
+([API](api.md#ai-models)). The API refuses a model that the catalog does not have or that cannot do the task, instead of
+leaving it to `resolveTask` to skip at run time. `describeTask()` gives the screen the layer of every part and the
+problem of every model; `checkOverride()` is the check before a save.
+
+Next to each model the screen shows its last eval score for the task, from `packages/ai/eval-scores.json`:
+
+```json
+{
+  "scores": {
+    "extract.items": {
+      "google/gemini-3.8-flash": { "score": 84.2, "floorsMet": true, "evaluatedAt": "2026-12-15" }
+    }
+  }
+}
+```
+
+`score` is the composite of 03-ai §6.4 (0 to 100). The file is updated in the same PR that merges a new eval baseline
+(03-ai §6.5); a file that does not fit its schema stops the start of the API. A model that has no score is "not
+evaluated", and saving it needs an explicit confirmation.
 
 ## Add a task
 
