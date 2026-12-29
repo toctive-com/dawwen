@@ -45,6 +45,7 @@ export {
   wordAlternatives,
 } from './search.js';
 export {
+  noteSearchSwept,
   type SearchBacklog,
   searchBacklog,
   type SearchSweepOptions,

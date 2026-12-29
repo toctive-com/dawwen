@@ -2,7 +2,13 @@
 // `search.dirty_sweep` (02-architecture §2.1 *Text search*): rewrites the search index of items whose marks no commit
 // took on, such as those past the cap of a large rename in a tenant that then goes quiet, and reports the backlog that
 // the `SearchIndexBehind` alert reads (infra/alerts/app.rules.yaml).
-import { type Database, searchBacklog, type SearchBacklog, sweepSearchDirty } from '@dawwen/db';
+import {
+  type Database,
+  noteSearchSwept,
+  searchBacklog,
+  type SearchBacklog,
+  sweepSearchDirty,
+} from '@dawwen/db';
 import { type Logger, measure, withJobSpan } from '@dawwen/observability';
 import type { OnApplicationBootstrap } from '@nestjs/common';
 import type { PgBoss } from 'pg-boss';
@@ -54,8 +60,6 @@ export interface SearchSweepRun {
 
 export class SearchSweep implements OnApplicationBootstrap {
   private readonly limits: SweepLimits;
-  /** Tenants served by the last run of this worker: when a run has no room for all, the others go first next time. */
-  private served = new Set<string>();
 
   constructor(
     private readonly boss: PgBoss,
@@ -91,7 +95,9 @@ export class SearchSweep implements OnApplicationBootstrap {
    * One run over the tenants with marks. The room of the run is shared evenly among them, the share of a tenant
    * without more marks going to the others, so every tenant moves on in every run while there are at most
    * `perRun / minShare` of them. An item that fails keeps its mark and the run goes on; a tenant whose marks cannot
-   * be read does not stop the others, but then the run fails, to be tried again.
+   * be read does not stop the others, but then the run fails, to be tried again. With more than `perRun / minShare`
+   * tenants, those served longest ago go first (`search_sweeps`), so each is served at least every
+   * ⌈n / (perRun / minShare)⌉ runs, whichever worker runs them.
    */
   async run(signal?: AbortSignal): Promise<SearchSweepRun> {
     const { perTenant, perRun, minShare, budgetMs, maxLockTimeouts } = this.limits;
@@ -104,17 +110,18 @@ export class SearchSweep implements OnApplicationBootstrap {
     let count = 0;
     let failed = 0;
     let failedTenants = 0;
-    // The oldest mark first, but tenants this worker served last time after those it did not.
-    let active = [
-      ...backlog.filter(({ tenantId }) => !this.served.has(tenantId)),
-      ...backlog.filter(({ tenantId }) => this.served.has(tenantId)),
-    ].map(({ tenantId }) => tenantId);
+    // Served longest ago first, then the oldest mark (`searchBacklog`).
+    let active = backlog.map(({ tenantId }) => tenantId);
     while (room > 0 && active.length > 0 && !stop.aborted) {
       const share = Math.max(minShare, Math.floor(room / active.length));
       const more: string[] = [];
       for (const tenantId of active) {
         if (room <= 0 || stop.aborted) break;
         const limit = Math.min(share, perTenant - (done.get(tenantId) ?? 0), room);
+        if (!done.has(tenantId)) {
+          done.set(tenantId, 0);
+          await this.noteSwept(tenantId);
+        }
         try {
           const result = await sweepSearchDirty(this.app, tenantId, {
             limit,
@@ -142,13 +149,24 @@ export class SearchSweep implements OnApplicationBootstrap {
       }
       active = more;
     }
-    this.served = new Set(done.keys());
     // What is left after the run: the alert fires when this stays old.
     this.report(await searchBacklog(this.ops));
     const stopped = stop.aborted;
     this.log.info('Search index swept', { count, ...(stopped && { code: 'stopped' }) });
     if (failedTenants > 0) throw new Error(`${failedTenants} tenants could not be swept`);
     return { count, failed, ...(stopped && { stopped }) };
+  }
+
+  /**
+   * Before a tenant's first share of the run, also when the share then fails: the next runs serve the tenants left out
+   * first. Its own failure only costs the tenant its turn.
+   */
+  private async noteSwept(tenantId: string) {
+    try {
+      await noteSearchSwept(this.app, tenantId);
+    } catch (error) {
+      this.log.warn('A search sweep could not be noted', { tenant_id: tenantId, error });
+    }
   }
 
   private report(backlog: readonly SearchBacklog[]) {

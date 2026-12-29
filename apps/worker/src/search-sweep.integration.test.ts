@@ -116,7 +116,8 @@ beforeEach(() => {
   output = '';
 });
 afterEach(async () => {
-  // Each test starts without marks.
+  // Each test starts without marks, and with no tenant served before.
+  await owner.query(`DELETE FROM search_sweeps`);
   await owner.query(`DELETE FROM search_dirty`);
   vi.restoreAllMocks();
 });
@@ -316,4 +317,74 @@ test('a run that pg-boss aborts, or that runs out of time, stops between items a
   const late = new SearchSweep({} as PgBoss, app, ops, log, { budgetMs: 0 });
   expect(await late.run()).toEqual({ count: 0, failed: 0, stopped: true });
   expect(await sweep.run()).toEqual({ count: 3, failed: 0 });
+});
+
+test('[T3.5-01] serves every wave of tenants in turn, whichever worker runs the sweep', async () => {
+  // Three waves of two tenants, each with one rename's marks at one time: A before B before C. A run has room for two
+  // tenants. By the oldest mark alone, A would stay first until done, and C wait for A and B.
+  const waves = [
+    [A, B],
+    [OTHERS[0] ?? '', OTHERS[1] ?? ''],
+    [OTHERS[2] ?? '', OTHERS[3] ?? ''],
+  ];
+  for (const [index, wave] of waves.entries()) {
+    for (const tenant of wave) await markGone(tenant, 6, 60 - 10 * index);
+  }
+  const counts = async () => Promise.all(waves.flat().map(marks));
+  // A new worker for every run, as after a restart or on another process: the turn is in the database.
+  const run = () =>
+    new SearchSweep({} as PgBoss, app, ops, log, { perTenant: 2, perRun: 4, minShare: 2 }).run();
+
+  await run();
+  expect(await counts()).toEqual([4, 4, 6, 6, 6, 6]);
+  await run();
+  expect(await counts()).toEqual([4, 4, 4, 4, 6, 6]);
+  await run();
+  expect(await counts()).toEqual([4, 4, 4, 4, 4, 4]);
+  // Then wave A again, served longest ago.
+  await run();
+  expect(await counts()).toEqual([2, 2, 4, 4, 4, 4]);
+  const turns = await owner.query<{ n: number }>(`SELECT count(*)::int AS n FROM search_sweeps`);
+  expect(turns.rows).toEqual([{ n: 6 }]);
+});
+
+test('an abort in the middle of a run stops within the share of a tenant', async () => {
+  await markGone(A, 10, 5);
+  const stop = new AbortController();
+  let transactions = 0;
+  // pg-boss aborts the job while the run rewrites: after the note of the turn, the read of the marks and two items.
+  const aborting: Database = {
+    withTenant: (scope, work) => {
+      transactions += 1;
+      if (transactions === 5) stop.abort();
+      return app.withTenant(scope, work);
+    },
+    close: () => Promise.resolve(),
+  };
+  const result = await new SearchSweep({} as PgBoss, aborting, ops, log).run(stop.signal);
+  expect(result).toEqual({ count: 3, failed: 0, stopped: true });
+  expect(await marks(A)).toBe(7);
+});
+
+test('leaves a tenant whose items commands hold after the lock timeouts the limits allow', async () => {
+  // In one commit: a later commit would rewrite the earlier marks itself (`SWEEP`).
+  const [one, two, three, four, last] = await staleItems(A, 5, 'okapi', 5);
+  const ids = [one, two, three, four];
+  const free = [last];
+  // The free item is marked last, so the sweep meets the held ones first.
+  await owner.query(`UPDATE search_dirty SET created_at = now() WHERE item_id = $1`, [last]);
+  const locker = new pg.Client({ connectionString: ownerUrl });
+  await locker.connect();
+  try {
+    await locker.query('BEGIN');
+    await locker.query('SELECT id FROM items WHERE id = ANY($1) FOR UPDATE', [ids]);
+    const sweep = new SearchSweep({} as PgBoss, app, ops, log, { maxLockTimeouts: 2 });
+    // Two lock timeouts of 2 s, then the tenant waits for the next run: the free item too.
+    expect(await sweep.run()).toEqual({ count: 0, failed: 2 });
+    expect(await indexed(free, 'okapi')).toEqual([false]);
+    expect(await marks(A)).toBe(5);
+  } finally {
+    await locker.query('ROLLBACK');
+    await locker.end();
+  }
 });

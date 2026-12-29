@@ -387,17 +387,19 @@ left before it (`SWEEP`). The other items keep their mark, as does a rewrite tha
 before it; until their rewrite a search finds them by their words before the write.
 
 **How stale it can be.** An edit of up to 50 items is found by its new words once the request returns. Marks that no
-commit took on are rewritten by the worker job `search.dirty_sweep`, which runs every minute. A run rewrites up to
-6,000 items, the oldest marks first, shared evenly among the tenants with marks: at least 50 and at most 500 per
-tenant, and a share one tenant does not need goes to the others. It stops between items after 240 seconds, and the
-tenants it left out go first in the next run.
+commit took on are rewritten by the worker job `search.dirty_sweep`, scheduled every minute, one run at a time. A run
+rewrites up to 6,000 items, the oldest marks of each tenant first, shared evenly among the tenants with marks: at
+least 50 and at most 500 per tenant, and a share one tenant does not need goes to the others. It stops between items
+after 240 seconds. The tenants it served longest ago go first, so with more tenants than one run has room for, each
+gets its turn within a few runs.
 
-So, even with no further request, a mark with k marks before it in its tenant waits about 1 + ⌈k / s⌉ minutes, where
-s = min(500, 6,000 / n) and n is the number of tenants with marks. One tenant that renames a tag on 5,000 items has
-them all found by the new name within about 11 minutes; 20 tenants doing so at once, within about 18 minutes. With
-more than 120 tenants with marks, a backlog of B marks drains in about ⌈B / 6,000⌉ minutes. Later commits in the
-tenant only shorten this. An item that a long transaction holds is tried again on the next run. The alert
-`SearchIndexBehind` fires when a mark is older than 30 minutes for 10 minutes.
+So, even with no further request, a mark with k marks before it in its tenant is rewritten within about 1 + ⌈k / s⌉
+runs, where s = min(500, 6,000 / n) and n is the number of tenants with marks. Runs follow each other every minute,
+or as soon as the last one ends if it took longer, at most 240 seconds. With rewrites of 10 ms or less a run of 6,000
+takes a minute: one tenant that renames a tag on 5,000 items then has them all found by the new name within about 11
+minutes, and 20 tenants doing so at once within about 18 minutes. Later commits in the tenant only shorten this. An
+item that a long transaction holds is tried again on the next run. The alert `SearchIndexBehind` fires when a mark is
+older than 30 minutes for 10 minutes.
 
 ## Sync token
 

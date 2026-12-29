@@ -3,9 +3,9 @@
 // number of the items it marked, and of a few older marks; the rest wait. Without this sweep they would wait for the
 // next commit in their tenant, which an idle tenant never makes, and an erased name (D-053) would stay findable.
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
-import { asc, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { type Database, DatabaseError } from './database.js';
-import { search_dirty } from './schema/search.js';
+import { search_dirty, search_sweeps } from './schema/search.js';
 import { markedInTenant, refreshItemSearch } from './search.js';
 
 /** The marks of one tenant. */
@@ -18,8 +18,11 @@ export interface SearchBacklog {
 }
 
 /**
- * The tenants with marks, the oldest mark first, so a sweep that runs out of room serves the tenant that waits longest.
- * Connect as `dawwen_ops`, whose `jobs` policy reads the ids and times of every tenant; it never reads an item.
+ * The tenants with marks in the order a sweep serves them: those it never served or served longest ago first
+ * (`search_sweeps`), then the oldest mark. One commit gives all its marks the same time, so by the oldest mark alone a
+ * tenant with a large rename would stay first until its whole backlog is done, and with more tenants than a run has
+ * room for, the newest would wait for all of them. Connect as `dawwen_ops`, whose `jobs` policies read the ids and
+ * times of every tenant; it never reads an item.
  */
 export async function searchBacklog(ops: Database): Promise<SearchBacklog[]> {
   const oldest = sql`min(${search_dirty.created_at})`;
@@ -31,8 +34,19 @@ export async function searchBacklog(ops: Database): Promise<SearchBacklog[]> {
         oldestSeconds: sql<number>`greatest(extract(epoch FROM now() - ${oldest}), 0)::float8`,
       })
       .from(search_dirty)
-      .groupBy(search_dirty.tenant_id)
-      .orderBy(oldest, asc(search_dirty.tenant_id)),
+      .leftJoin(search_sweeps, eq(search_sweeps.tenant_id, search_dirty.tenant_id))
+      .groupBy(search_dirty.tenant_id, search_sweeps.swept_at)
+      .orderBy(sql`${search_sweeps.swept_at} ASC NULLS FIRST`, oldest, asc(search_dirty.tenant_id)),
+  );
+}
+
+/** Notes that a sweep served the tenant now, so the next runs serve the others first. Connect as `dawwen_app`. */
+export async function noteSearchSwept(app: Database, tenantId: string): Promise<void> {
+  await app.withTenant({ tenantId }, (tx) =>
+    tx
+      .insert(search_sweeps)
+      .values({ tenant_id: tenantId, swept_at: sql`now()` })
+      .onConflictDoUpdate({ target: search_sweeps.tenant_id, set: { swept_at: sql`now()` } }),
   );
 }
 

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createRepo } from './commands/repo.js';
 import { createDatabase, type Database } from './database.js';
 import { migrate } from './migrate.js';
-import { searchBacklog, sweepSearchDirty } from './search-sweep.js';
+import { noteSearchSwept, searchBacklog, sweepSearchDirty } from './search-sweep.js';
 
 const [A, B] = [testId(1), testId(2)];
 
@@ -181,4 +181,22 @@ test('leaves a tenant after lock timeouts in a row, keeping the marks of the hel
   }
   expect(await sweepSearchDirty(app, A, { limit: 10 })).toEqual({ refreshed: 4, failed: 0 });
   expect(await left(A)).toEqual([]);
+});
+
+test('serves the tenants a sweep served longest ago first, then the oldest mark', async () => {
+  await mark(A, [testId(500)], 30);
+  await mark(B, [testId(501)], 10);
+  const order = async () => (await searchBacklog(ops)).map(({ tenantId }) => tenantId);
+  expect(await order()).toEqual([A, B]);
+  // A was served: B, never served, goes first although its mark is newer.
+  await noteSearchSwept(app, A);
+  expect(await order()).toEqual([B, A]);
+  await noteSearchSwept(app, B);
+  expect(await order()).toEqual([A, B]);
+  // dawwen_app notes only its own tenant.
+  const seen = await app.withTenant({ tenantId: A }, (tx) =>
+    tx.execute<{ tenant_id: string }>('SELECT tenant_id FROM search_sweeps'),
+  );
+  expect(seen.rows).toEqual([{ tenant_id: A }]);
+  await owner.query('DELETE FROM search_dirty; DELETE FROM search_sweeps');
 });

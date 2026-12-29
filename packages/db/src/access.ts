@@ -58,6 +58,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // The Repo adds a row with every write that the search index follows; the rewrite after the commit deletes it. The
   // worker's sweep finds the tenants with marks as `dawwen_ops`, then rewrites them per tenant as `dawwen_app`.
   search_dirty: { dawwen_app: ALL, dawwen_ops: READ },
+  // The sweep notes per tenant, as `dawwen_app`, when it last served it; it orders the tenants by it as `dawwen_ops`.
+  search_sweeps: { dawwen_app: WRITE, dawwen_ops: READ },
   // Commands write reminders; the worker fires them. They go with their item.
   reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.

@@ -33,3 +33,20 @@ export const search_dirty = pgTable(
     index('search_dirty_tenant_id_item_id_idx').on(table.tenant_id, table.item_id),
   ],
 );
+
+/**
+ * When the worker's sweep last took on the marks of a tenant (`search.dirty_sweep`). A run serves the tenants it served
+ * longest ago first, then those with the oldest mark, so with more tenants than a run has room for every tenant still
+ * moves on in turn, whichever worker runs the sweep and across restarts. The sweep writes it per tenant as
+ * `dawwen_app`; `dawwen_ops` reads it with the backlog (`jobs`). Ids and a time only.
+ */
+export const search_sweeps = pgTable(
+  'search_sweeps',
+  {
+    tenant_id: uuid()
+      .primaryKey()
+      .references(() => tenants.id),
+    swept_at: instant().notNull(),
+  },
+  (table) => [tenantPolicy(table.tenant_id), jobsPolicy()],
+);

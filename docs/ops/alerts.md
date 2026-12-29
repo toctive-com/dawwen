@@ -89,11 +89,14 @@ models are not noticed.
 
 An item has waited more than 30 minutes, for 10 minutes, for its search index to follow a write (02-architecture §2.1
 *Text search*). Search then finds it by its old words, and an erased name (D-053) can still be found. The worker's
-`search.dirty_sweep` runs every minute and rewrites up to 6,000 marked items per run, shared among the tenants with
-marks (at most 500 each), within 240 seconds. A mark with k marks before it in its tenant waits about 1 + ⌈k / s⌉
-minutes, s = min(500, 6,000 / n) for n tenants with marks. A healthy sweep therefore stays under the threshold while
-the backlog is at most about 30 tenants × 5,000 marks and each rewrite takes under 40 ms (6,000 in 240 s). The alert
-also fires when the backlog is larger than that, or the database slower. `dawwen.search.dirty_backlog` says how many
+`search.dirty_sweep` is scheduled every minute, one run at a time, and rewrites up to 6,000 marked items per run,
+shared among the tenants with marks (at most 500 each), within 240 seconds; the tenants served longest ago go first.
+A mark with k marks before it in its tenant is rewritten within about 1 + ⌈k / s⌉ runs, s = min(500, 6,000 / n) for
+n tenants with marks, and runs follow each other every max(1 minute, the run's time). A healthy sweep therefore stays
+under the threshold while a run takes at most about a minute (a rewrite of about 10 ms or less) and the backlog is at
+most about 30 tenants × 5,000 marks. The alert also fires when the backlog is larger than that, or the database slower:
+the "Search index swept" log line says how many items a run rewrote, and `dawwen.job.duration` of
+`queue="search.dirty_sweep"` how long it took. `dawwen.search.dirty_backlog` says how many
 marks wait. A worker reports both gauges for 5 minutes after its last run; if every run fails before it reads the
 backlog, the gauges go absent and this alert resolves, but the failed runs raise [DeadLetterJob](#deadletterjob).
 
