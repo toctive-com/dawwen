@@ -112,6 +112,7 @@ test('the app links cover the sign-in link and every destination, a parameter as
     '/search',
     '/w',
     '/people',
+    '/people/new',
     '/people/*',
     '/me',
     '/settings',

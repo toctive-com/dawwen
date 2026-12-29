@@ -90,6 +90,22 @@ registerDestination({
   },
 });
 
+// The person editor and the alias editor are T4.4-06: until then their screens show these empty states. `/people/new`
+// is registered before `/people/:personId`, which would read "new" as an id.
+registerDestination({
+  id: 'person-new',
+  route: '/people/new',
+  title_key: 'shell.add_person',
+  owner: 'F4.4',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'people' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.person_editor_soon',
+    primary_action: { label_key: 'shell.all_people', route: '/people' },
+  },
+});
+
 registerDestination({
   id: 'person',
   route: '/people/:personId',
@@ -100,6 +116,34 @@ registerDestination({
   sidebar: null,
   emptyState: {
     copy_key: 'shell.person_missing',
+    primary_action: { label_key: 'shell.all_people', route: '/people' },
+  },
+});
+
+registerDestination({
+  id: 'person-edit',
+  route: '/people/:personId/edit',
+  title_key: 'shell.person_edit',
+  owner: 'F4.4',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'person' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.person_editor_soon',
+    primary_action: { label_key: 'shell.all_people', route: '/people' },
+  },
+});
+
+registerDestination({
+  id: 'person-names',
+  route: '/people/:personId/names',
+  title_key: 'shell.person_names',
+  owner: 'F4.4',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'person' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.person_names_soon',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });

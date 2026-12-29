@@ -13,7 +13,12 @@ import { iconOf, keyOf } from './destinations';
  * Actions of the app that an empty state may start, by the `command` of its registry row. A command whose feature has
  * not shipped has no entry, and its button is not shown: an empty state never offers what does not work yet.
  */
-export const EMPTY_STATE_COMMANDS: Readonly<Record<string, () => void>> = {};
+export const EMPTY_STATE_COMMANDS: Readonly<Record<string, () => void>> = {
+  // The person editor (T4.4-06) opens on its registered route; people are created there, offline too.
+  'person.create': () => {
+    router.push('/people/new');
+  },
+};
 
 /**
  * A screen of a destination. One level below a tab it has a title and Back, which returns along the path taken; the
@@ -22,20 +27,21 @@ export const EMPTY_STATE_COMMANDS: Readonly<Record<string, () => void>> = {};
 export function DestinationScreen({
   id,
   isBelowTab = false,
+  title: shownTitle,
   children,
 }: {
   id: string;
   isBelowTab?: boolean;
+  /** Instead of the registered title, such as the name of the person a page shows. */
+  title?: string | undefined;
   children?: ReactNode;
 }) {
   const { t } = useI18n();
   const destination = destinationOf(id);
+  const title = shownTitle ?? t(keyOf(destination?.title_key ?? 'app.name'));
   return (
     <View style={styles.screen} testID={`screen-${id}`}>
-      <ScreenBar
-        title={t(keyOf(destination?.title_key ?? 'app.name'))}
-        {...(isBelowTab && { onBack: backAlongPath })}
-      />
+      <ScreenBar title={title} {...(isBelowTab && { onBack: backAlongPath })} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pane>{children ?? <DestinationEmptyState id={id} />}</Pane>
       </ScrollView>

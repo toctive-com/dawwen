@@ -81,7 +81,10 @@ describe('the route map of this build', () => {
       search: undefined,
       workspaces: 'workspaces',
       people: 'me',
+      'person-new': 'me',
       person: 'me',
+      'person-edit': 'me',
+      'person-names': 'me',
       me: 'me',
       settings: 'me',
       'settings-section': 'me',
@@ -91,6 +94,7 @@ describe('the route map of this build', () => {
 
   test('a person lights the People row of the sidebar; أنا has none', () => {
     expect(sidebarRowOf(all, 'person')).toBe('people');
+    expect(sidebarRowOf(all, 'person-edit')).toBe('people');
     expect(sidebarRowOf(all, 'today')).toBe('today');
     expect(sidebarRowOf(all, 'me')).toBeUndefined();
   });

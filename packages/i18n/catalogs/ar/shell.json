@@ -13,9 +13,17 @@
   "navigation": "التنقل",
   "not_yet": "الحتة دي لسه مش موجودة",
   "people": "الناس",
-  "people_empty": "مفيش ناس هنا لسه.",
+  "people_empty": {
+    "message": "{gender, select, m {لسه مفيش ناس هنا — ضيف أول حد بتشتغل معاه} f {لسه مفيش ناس هنا — ضيفي أول حد بتشتغلي معاه} other {لسه مفيش ناس هنا. أول شخص يتضاف هيظهر هنا.}}",
+    "second_person": true,
+    "note": "Empty People destination (F4.4 AC 9). The button below it adds a person."
+  },
   "person": "شخص",
+  "person_edit": "تعديل شخص",
+  "person_editor_soon": "تعديل بيانات الناس جاي قريب.",
   "person_missing": "الشخص ده مش موجود.",
+  "person_names": "الأسماء والألقاب",
+  "person_names_soon": "تعديل الأسماء والألقاب جاي قريب.",
   "portfolio": "كل الشركات",
   "record_first": "تسجيل أول فكرة",
   "search": "بحث",
