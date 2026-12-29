@@ -44,3 +44,16 @@ export const PERSONAL_WORKSPACE = {
   /** The first key of fractional indexing: the businesses added later go before or after it. */
   sort_key: 'a0',
 } as const;
+
+/**
+ * What this device shows (F4.1 Behavior 4): one workspace, or the portfolio of all of them. Device-local, never synced,
+ * so the phone can be in "المطعم" while the desktop shows the portfolio.
+ */
+export const activeScopeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('workspace'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('portfolio') }),
+]);
+export type ActiveScope = z.infer<typeof activeScopeSchema>;
+
+/** The scope after install, and when the chosen workspace is archived or gone. */
+export const PORTFOLIO_SCOPE: ActiveScope = { kind: 'portfolio' };

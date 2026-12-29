@@ -41,6 +41,14 @@ export interface Counter {
   value: number;
 }
 
+/** A row of `local_kv`: one setting of this device alone, as JSON (`DEVICE_VALUES`). */
+export interface DeviceSetting {
+  /** The key, such as `active_scope`. */
+  id: string;
+  value: string;
+  updated_at: string;
+}
+
 /** Never leave the device. */
 export const LOCAL_TABLES = {
   local_action_log: {
@@ -61,4 +69,5 @@ export const LOCAL_TABLES = {
   } satisfies ColumnsOf<RejectedCommand>,
   local_id_remap: { server_id: 'text', at: 'text' } satisfies ColumnsOf<IdRemap>,
   local_counters: { value: 'integer' } satisfies ColumnsOf<Counter>,
+  local_kv: { value: 'text', updated_at: 'text' } satisfies ColumnsOf<DeviceSetting>,
 } as const;

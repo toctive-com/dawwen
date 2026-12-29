@@ -12,6 +12,7 @@ import { openDevice, type TestDevice } from './test/device.js';
 import { SyncClient } from './client.js';
 import { createAuthenticator, createUploader, settleOutcomes, type SyncApi } from './connector.js';
 import { decodeRow } from './codec.js';
+import { readDeviceValue } from './device-values.js';
 import { createDeviceRepo } from './repo.js';
 import { resolveId } from './remap.js';
 
@@ -175,6 +176,15 @@ describe('write(command)', () => {
     expect(uploads.flatMap(({ commands }) => commands.map(({ client_seq }) => client_seq))).toEqual(
       [1, 2, 3],
     );
+  });
+});
+
+describe('setDeviceValue', () => {
+  test('[F4.1] stores the active scope on this device only: nothing is queued for the server', async () => {
+    await client.setDeviceValue('active_scope', { kind: 'portfolio' });
+    expect(await readDeviceValue(device.db, 'active_scope')).toEqual({ kind: 'portfolio' });
+    expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
+    expect(client.status$.get().pending).toBe(0);
   });
 });
 

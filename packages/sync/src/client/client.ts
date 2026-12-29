@@ -12,6 +12,7 @@ import {
 import { type CommonPowerSyncDatabase, SyncStreamConnectionMethod } from '@powersync/common';
 import type { z } from 'zod';
 import { createAuthenticator, createUploader, type SyncApi } from './connector.js';
+import { type DeviceKey, type DeviceValue, writeDeviceValue } from './device-values.js';
 import { createOutbox, createRejectedStore, PENDING_COMMANDS } from './outbox.js';
 import { createDeviceRepo } from './repo.js';
 import { IDLE_SYNC_STATE, type SyncState } from './status.js';
@@ -97,6 +98,14 @@ export class SyncClient {
     // The command is stored: `status$` counts it before this returns. A failed count is corrected by the next one.
     await this.refresh().catch(() => undefined);
     return id;
+  }
+
+  /**
+   * Stores a setting of this device alone, such as the active scope (`DEVICE_VALUES`). It is no command: nothing is
+   * uploaded, and screens that read it with `useQuery` see it at once.
+   */
+  async setDeviceValue<Key extends DeviceKey>(key: Key, value: DeviceValue<Key>): Promise<void> {
+    await this.db.writeTransaction((tx) => writeDeviceValue(tx, key, value, this.clock()));
   }
 
   /** Opens the stream and uploads what waits. Offline, PowerSync keeps trying; nothing is lost meanwhile. */
