@@ -5,7 +5,7 @@
 // `not_implemented`, which is not a reason to re-parse it (03-ai §5.4.3 counts only `invalid`).
 import type { ResolveContext } from './context.js';
 import { isRelative, resolveRelative } from './relative.js';
-import type { Resolution, ResolveResult, RuleId } from './resolution.js';
+import type { Resolution, ResolvedValue, ResolveResult, RuleId } from './resolution.js';
 import {
   AMBIGUOUS_WITHIN_MS,
   clockReadings,
@@ -117,6 +117,47 @@ function fromClock(time: SpokenTime, spec: WhenSpec, ctx: ResolveContext): Resol
   return { ok: true, resolution };
 }
 
+/** An instant of a time log, never later than `now`: what is logged has happened. */
+function capInstant(at: string, now: Date): string {
+  return new Date(at).getTime() > now.getTime() ? now.toISOString() : at;
+}
+
+function capValue(value: ResolvedValue, now: Date): ResolvedValue {
+  if (value.kind === 'instant') return { kind: 'instant', at: capInstant(value.at, now) };
+  // A range of instants (a range of days has `YYYY-MM-DD` ends, which `capInstant` would misread).
+  if (value.kind === 'range' && value.start.includes('T')) {
+    return { kind: 'range', start: capInstant(value.start, now), end: capInstant(value.end, now) };
+  }
+  return value;
+}
+
+/**
+ * A time log (role `log`, F6.5) never resolves after the moment it was said: «قعدت بعد الضهر» said at 12:15, while
+ * Dhuhr + 30 is 12:32, is today's at 12:15. Applied to every rule, to the value and to each ambiguity option.
+ */
+function capLog(result: ResolveResult, now: Date): ResolveResult {
+  if (!result.ok) return result;
+  const { resolution } = result;
+  // Readings that the cap made the same moment are one reading: nothing is left to ask.
+  const seen = new Set<string>();
+  const options = (resolution.ambiguity?.options ?? [])
+    .map((option) => ({ ...option, value: capValue(option.value, now) }))
+    .filter((option) => {
+      const key = JSON.stringify(option.value);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return {
+    ok: true,
+    resolution: {
+      ...resolution,
+      value: capValue(resolution.value, now),
+      ambiguity: options.length > 1 ? { options } : null,
+    },
+  };
+}
+
 /** Resolves `spec` (parsed, or as it came from the model) against `ctx`. */
 export function resolveEgyptianExpression(
   input: unknown,
@@ -125,7 +166,15 @@ export function resolveEgyptianExpression(
 ): ResolveResult {
   const parsed = whenSpecSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: 'invalid', issues: ['schema'] };
-  const spec = parsed.data;
+  const result = resolveParsed(parsed.data, ctx, options);
+  return parsed.data.role === 'log' ? capLog(result, ctx.now) : result;
+}
+
+function resolveParsed(
+  spec: WhenSpec,
+  ctx: ResolveContext,
+  options: ResolveOptions,
+): ResolveResult {
   const issues = whenSpecIssues(spec, options.text);
   if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
   if (spec.anchor === 'now') return fromNow(spec, ctx);

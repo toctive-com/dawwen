@@ -644,10 +644,61 @@ describe('regressions from QA of T2.4-03', () => {
     expect(resolve({ ...remind, role: 'due' }, ctx).value).toEqual(instant('2027-01-09T17:12'));
   });
 
-  test('R02 a time log of «بعد الضهر» said once its window has begun is today’s', () => {
+  test('R02 a time log of «بعد الضهر» said once its window has begun is today’s, capped at now', () => {
     const ctx = context('2027-01-10T12:15:00+02:00');
     expect(
       resolve({ raw: 'قعدت بعد الضهر', role: 'log', part_of_day: 'after_dhuhr' }, ctx).value,
-    ).toEqual(instant('2027-01-10T12:32'));
+    ).toEqual(instant('2027-01-10T12:15'));
+  });
+
+  test('a time log never resolves after it was said, whatever the rule', () => {
+    const ctx = context('2027-01-10T16:00:00+02:00');
+    // R14: «قعدت النهارده من ٣ لـ٥» said at 16:00 ends now.
+    expect(
+      resolve(
+        {
+          raw: 'النهارده من 3 لـ5',
+          role: 'log',
+          relation: 'range',
+          anchor: 'today',
+          time: { hour: 3, minute: 0, clock: '12h_spoken' },
+          range_end: point({ raw: '5', time: { hour: 5, minute: 0, clock: '12h_spoken' } }),
+        },
+        ctx,
+      ).value,
+    ).toEqual({ kind: 'range', start: cairo('2027-01-10T15:00'), end: cairo('2027-01-10T16:00') });
+    // R02 with a day word: «النهارده بالليل» as a log said at 16:00 is now, not 21:00.
+    expect(
+      resolve({ raw: 'النهارده بالليل', role: 'log', anchor: 'today', part_of_day: 'night' }, ctx)
+        .value,
+    ).toEqual(instant('2027-01-10T16:00'));
+    // R03 bare hour: both readings (9:00 tomorrow, 21:00 today) cap to now, so nothing is left to ask.
+    const bare = resolve(
+      { raw: 'الساعة 9', role: 'log', time: { hour: 9, minute: 0, clock: '12h_spoken' } },
+      ctx,
+    );
+    expect(bare.value).toEqual(instant('2027-01-10T16:00'));
+    expect(bare.ambiguity).toBeNull();
+    // Readings still in the past stay a choice: «النهارده الساعة 8» logged at 22:00 under `ask` is 08:00 or 20:00.
+    const past = resolve(
+      {
+        raw: 'النهارده الساعة 8',
+        role: 'log',
+        anchor: 'today',
+        time: { hour: 8, minute: 0, clock: '12h_spoken' },
+      },
+      context('2027-01-10T22:00:00+02:00', { time_prefs: { bare_hour_policy: 'ask' } }),
+    );
+    expect(past.ambiguity?.options.map((option) => option.value)).toEqual([
+      instant('2027-01-10T08:00'),
+      instant('2027-01-10T20:00'),
+    ]);
+    // A past time is kept as it is, and the same spec as a deadline is not capped.
+    expect(
+      resolve({ raw: 'الضهر', role: 'log', anchor: 'today', part_of_day: 'dhuhr' }, ctx).value,
+    ).toEqual(instant('2027-01-10T12:02'));
+    expect(
+      resolve({ raw: 'النهارده بالليل', anchor: 'today', part_of_day: 'night' }, ctx).value,
+    ).toEqual(instant('2027-01-10T21:00'));
   });
 });
