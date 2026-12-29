@@ -68,6 +68,8 @@ interface Instruments {
   windowFlips: Counter;
   defaultModelsMissing: ObservableGauge;
   budgetSpent: ObservableGauge;
+  searchBacklog: ObservableGauge;
+  searchOldest: ObservableGauge;
   uploads: Histogram;
   uploadAge: Histogram;
   ready: ObservableGauge;
@@ -174,6 +176,16 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       '1',
       'Spend of this month ÷ its cap, the highest over the tenants of a scope (03-ai §8.2; 1 = the cap)',
     ),
+    searchBacklog: gauge(
+      'dawwen.search.dirty_backlog',
+      '{mark}',
+      'Marks of search_dirty over all tenants after the last sweep: items whose search index is behind (02 §2.1)',
+    ),
+    searchOldest: gauge(
+      'dawwen.search.dirty_oldest',
+      's',
+      'Age of the oldest mark of search_dirty after the last sweep; 0 without marks',
+    ),
     uploads: histogram(
       'dawwen.client.upload_queue',
       '{recording}',
@@ -198,6 +210,14 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
   own.budgetSpent.addCallback((result) => {
     for (const [scope, ratio] of budgetRatios) result.observe(ratio, labels({ scope }));
   });
+  own.searchBacklog.addCallback((result) => {
+    const state = freshSearchState();
+    if (state) result.observe(state.marks);
+  });
+  own.searchOldest.addCallback((result) => {
+    const state = freshSearchState();
+    if (state) result.observe(state.oldest_seconds);
+  });
   instruments = own;
   return async () => {
     if (instruments === own) instruments = undefined;
@@ -221,6 +241,16 @@ const missingDefaults = new Map<string, { model_id: string; code: string; value:
 
 /** The spend ratio of each scope at the last reconciliation, kept until the next one. */
 const budgetRatios = new Map<string, number>();
+
+/**
+ * The backlog of the search index at the last report of this process. No tenant: a label has few values. Any worker
+ * may run the sweep, so a value is reported for `SEARCH_STATE_MS` only: a worker that stopped sweeping, or a run that
+ * hangs, never keeps an old value alive beside the fresh one of another worker.
+ */
+let searchState: { marks: number; oldest_seconds: number; at: number } | undefined;
+export const SEARCH_STATE_MS = 5 * 60_000;
+const freshSearchState = () =>
+  searchState && Date.now() - searchState.at < SEARCH_STATE_MS ? searchState : undefined;
 
 /** Numbers can come from a device. One wrong number would spoil a sum for good. */
 const add = (value: number, max: number, write: (value: number) => void) => {
@@ -278,6 +308,15 @@ export const measure = {
   budgetSpent: (ratios: readonly { scope: string; ratio: number }[]) => {
     for (const { scope, ratio } of ratios) {
       if (Number.isFinite(ratio) && ratio >= 0) budgetRatios.set(scope, ratio);
+    }
+  },
+  /**
+   * At the start and the end of each sweep of the search index: the marks over all tenants and the age of the oldest.
+   * Reported for five minutes.
+   */
+  searchBacklog: ({ marks, oldest_seconds }: { marks: number; oldest_seconds: number }) => {
+    if ([marks, oldest_seconds].every((value) => Number.isFinite(value) && value >= 0)) {
+      searchState = { marks, oldest_seconds, at: Date.now() };
     }
   },
   /** What a device says about its recordings that are not uploaded yet (F1.2). */
