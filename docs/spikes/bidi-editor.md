@@ -9,7 +9,8 @@ named: inputs per paragraph, a rich-text component, or `contenteditable dir=auto
 into segments (`bodySegments` in `@dawwen/core`). A run of prose lines is one multi-line `TextInput`, and each
 checklist line is a row with a box and an input of one line. The system then handles the direction of each paragraph,
 the caret and the selection inside a segment. Our code handles only the borders between segments. On the web this was
-tried in `/dev/editor` with no new dependency. The phones are not tried yet (see "Not tried"). Seven rules follow:
+tried in `/dev/editor` with no new dependency. The phones are not tried yet (see "Not tried"). Three points need a
+decision of the owner (see "Owner decisions"). Nine rules follow:
 
 1. **Give a multi-line input no `writingDirection` and no `textAlign` once it has text.** react-native-web renders
    it as a `<textarea dir="auto">`. Chrome lays that out as `unicode-bidi: plaintext`, so each paragraph takes the
@@ -31,6 +32,44 @@ tried in `/dev/editor` with no new dependency. The phones are not tried yet (see
    Backspace in an empty row turns it into an empty prose line, but the trial then lost the focus. T4.2-18 must
    focus that line. Give segments keys by the index of their first line, so that typing inside one segment does not
    mount it again.
+8. **A textarea of the web turns `\r\n` and `\r` into `\n`** inside the segment being edited (measured in Chrome:
+   `a\r\nb\rc` reads back as `a\nb\nc`; U+2029 and NEL stay). `replaceSegment` keeps the rest of the body byte for
+   byte, so a body from Windows ends up with mixed breaks after an edit. T4.2-17 chooses: write the segment back with
+   the break of its first line (`line.separator`), or accept `\n` and say so in the merge rules. Both keep the lines
+   and their indexes; only the bytes differ.
+9. **There is one splitter of lines: `bodyLines`.** The future command `toggleChecklistLine(item_id, line_index)`
+   (T4.2-18) must count lines with it, on the device and on the server. Any other split (`split('\n')`, a Markdown
+   parser) would point at another line in a body with `\r` or U+2029.
+
+**First letter, also for links.** A line that starts with a link, `https://x.com رابط`, has the `h` as its first
+letter. It goes from left to right, with the Arabic word at its end. That is the rule of first-strong, the same as
+in Chrome and Android. Write the Arabic first to get a line from right to left.
+
+## Owner decisions
+
+1. **Arrow keys: logical or visual inside a run?** Behavior 8 (E4-organization.md, line 295) says both: "the caret
+   moves logically (arrow keys follow visual order within a run, …)". Chrome on Linux moves it logically, also
+   inside an English run in Arabic (table below). Phones have no arrow keys, and their handles follow touch. Making
+   the arrows visual would need our own key handling over every input, against the platform. Proposed wording, for
+   the owner to adopt (the spec is not changed here): "the caret moves as the platform moves it (logical order in
+   Chrome; Dawwen adds no arrow-key handling inside a paragraph); `Home`/`End` go to the paragraph's start and end".
+2. **No `writingDirection` on a multi-line input.** Behavior 8 (line 294) says "per-block `writingDirection` on
+   native". In the segments model a prose segment holds several paragraphs, and one `writingDirection` would force
+   all of them into one direction (the first row of the table below shows what that does on the web). The proposal
+   is rule 1: no `writingDirection`, and the system orders each paragraph (`NSWritingDirectionNatural` on iOS,
+   `FIRSTSTRONG_LTR` on Android). Inputs of one line (the title, the rows) do get `writingDirection` (rule 2). If the
+   device checks show that iOS or Android does not order each paragraph, the fallback is one input per paragraph,
+   each with its own `writingDirection`. That costs selection across paragraphs.
+3. **Mixed runs are not isolated in editable text.** Behavior 8 says English words and numbers inside Arabic "are
+   isolated so they do not reorder punctuation". In an input, isolation would mean writing FSI and PDI (U+2068,
+   U+2069) into the body. They would be stored, synced, exported, searched and sent to the AI, and the owner could
+   not see them or delete them on purpose. So the editor keeps the plain bidi algorithm inside each paragraph. That
+   is enough for the common cases (`اطلب offer من المورد`, `1500 جنيه`, `3:30`), which come out right in the
+   trial. What stays is the known case of the bidi algorithm (UAX #9, not measured here): neutrals at the end of an
+   English run take the direction of the paragraph, so `اتعلم C++` shows as `++C` in an Arabic paragraph.
+   Views that are not editable keep isolating names, times and amounts with `<Bidi>` and `isolate()`, as today.
+   Proposal: change "are isolated" in Behavior 8 to "are isolated where Dawwen renders them (chips, mentions,
+   read-only views); editable text uses the bidi algorithm of the platform per paragraph".
 
 ## How
 
@@ -109,7 +148,8 @@ or run. We need no bold or links in a body, so we do not pay for a document mode
 ## Decision
 
 T4.2-17 builds the editor on `bodySegments`, `replaceSegment`, `replaceChecklistLabel` and `lineDirections`, and on
-the seven rules. T4.2-18 builds the rows (the command `toggleChecklistLine` over `toggleChecklistText`, dragging,
+the nine rules, after the owner decisions. T4.2-18 builds the rows (the command `toggleChecklistLine` over
+`toggleChecklistText` and `insertChecklistRowAfter`, dragging,
 Enter and Backspace with focus, and turning a typed `- [ ] ` into a row with the caret in it). What we give up: a
 selection cannot reach from prose into a row. Copying the whole body needs an action in the menu of the body.
 `/dev/editor` is the trial; it is not the editor of the app.

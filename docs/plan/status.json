@@ -693,7 +693,7 @@
     "T4.2-15": {
       "status": "doing",
       "updated": "2026-12-30",
-      "note": "docs/spikes/bidi-editor.md: go for inputs per segment (core/text/body: bodyLines, bodySegments, replaceSegment, replaceChecklistLabel, toggleChecklistText; i18n lineDirections, a checklist line takes the direction of its label), no-go for a rich-text component and for contenteditable dir=auto; seven rules for T4.2-17/T4.2-18. Tried in Chrome with /dev/editor (ar and en). Open, needs devices: per-paragraph direction, caret and selection handles in a multi-line TextInput on iOS and Android, Backspace onKeyPress and Enter with Gboard and Samsung keyboards, IME composition when the focus moves, the desktop WebViews, Safari and Firefox, and read-only multi-paragraph Text on phones."
+      "note": "docs/spikes/bidi-editor.md: go for inputs per segment (core/text/body: bodyLines, bodySegments, replaceSegment, replaceChecklistLabel, toggleChecklistText; i18n lineDirections, a checklist line takes the direction of its label), no-go for a rich-text component and for contenteditable dir=auto; nine rules for T4.2-17/T4.2-18 and three owner decisions (arrow keys logical vs visual, no writingDirection on multi-line inputs, no isolation inside editable text). Tried in Chrome with /dev/editor (ar and en). Open, needs devices: per-paragraph direction, caret and selection handles in a multi-line TextInput on iOS and Android, Backspace onKeyPress and Enter with Gboard and Samsung keyboards, IME composition when the focus moves, the desktop WebViews, Safari and Firefox, and read-only multi-paragraph Text on phones."
     },
     "T4.3-01": {
       "status": "done",
