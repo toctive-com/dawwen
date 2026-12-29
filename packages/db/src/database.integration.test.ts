@@ -27,8 +27,10 @@ import {
   auth_passkeys,
   auth_sessions,
   auth_verifications,
+  capture_requests,
   devices,
   entity_aliases,
+  extraction_reviews,
   idempotency_keys,
   item_field_locks,
   item_people,
@@ -184,6 +186,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(notification_deliveries)
     .values({ id, tenant_id, notification_id: id, device_id: id, channel: 'push', status: 'sent' });
+  await db.insert(extraction_reviews).values({
+    id,
+    tenant_id,
+    user_id,
+    extraction_item_id: id,
+    decision: 'accept',
+    command_id: id,
+  });
+  await db
+    .insert(capture_requests)
+    .values({ id, tenant_id, user_id, capture_id: id, kind: 'needs_review', command_id: id });
   await db.insert(entity_aliases).values({
     id,
     tenant_id,

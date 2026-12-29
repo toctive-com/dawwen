@@ -329,6 +329,33 @@ export const TABLES = {
     owner: 'user_id',
     structural: ['payload'],
   },
+  // Insert-only intents against server-owned pipeline state (§3.4 rules 7 and 12); the server sets `status`. On devices
+  // for 30 days; the rows go with their capture (`retention.purge` deletes a capture's derived rows, §9.4.1).
+  extraction_reviews: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: ['status'],
+      window: { column: 'created_at', days: 30 },
+    },
+    owner: 'user_id',
+    // An edited item names other people.
+    subject: 'mixed',
+    content: { edited_payload: 'row' },
+    structural: ['option_id'],
+  },
+  capture_requests: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: ['status'],
+      window: { column: 'created_at', days: 30 },
+    },
+    owner: 'user_id',
+    structural: ['from_stage'],
+  },
   // Written by the server only (T4.1-03). Retention: an old name ends at `expires_at`; the others go with their entity.
   entity_aliases: {
     ...onServer,
