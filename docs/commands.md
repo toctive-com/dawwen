@@ -22,7 +22,8 @@ export const renameTag = defineCommand({
 1. Add it to `COMMANDS` in `commands/registry.ts`.
 2. If somebody needs it offline, set `clientCallable` and add it to `commands/offline-inventory.ts` with its task. If
    not, leave it online-only. `pnpm check:commands` compares the two lists and the plan.
-3. Test it, and test what it refuses.
+3. Test it, and test what it refuses. A refusal of the current state has its own code, such as `E_STATUS_TRANSITION`
+   when the status machine of items (`packages/core/src/items/status-machine.ts`) does not allow a step.
 
 Rules for `run`:
 
@@ -40,7 +41,11 @@ Rules for `run`:
 - Declare `invert(change)` when the change can be undone: the command and arguments that give back `change.before` (02
   §5.4). The undo engine checks the result like an upload, so name the command and `v` as a device would. The workspace
   commands (`packages/core/src/workspace-commands.ts`) show the usual shapes: an update inverts to an update with the
-  old values, archive to unarchive, and a create to whatever hides the row again.
+  old values, archive to unarchive, and a create to whatever hides the row again. The item commands
+  (`packages/core/src/items/commands.ts`) invert every status change to `items.setStatus` with the old status and
+  `completed_at`, so one undo of a reopen brings back the first moment of completion. A command that also locks a field
+  (§3.4 rule 6) writes the lock first: the undo runs backwards, so the old value comes back under the lock, and only
+  then does `items.unlockField` take the lock away.
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.
