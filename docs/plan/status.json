@@ -571,14 +571,19 @@
       "updated": "2026-12-27",
       "note": "local_kv (local-only key-value table, DEVICE_VALUES) holds active_scope: a workspace or the portfolio (default), never synced or uploaded; SyncClient.setDeviceValue writes it. useActiveScope() reads it live with ACTIVE_SCOPE_QUERY: an archived, deleted or missing workspace reads as the portfolio, and a remapped id is followed. scopeFilter(scope, column) is the condition views add; the views themselves come with F4.5 and the switcher with T4.1-06."
     },
+    "T4.2-01": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "Migration 0022: project_groups, projects, tags (name_norm, unique per workspace and tenant-wide, upsert_remap), items (all of 02 2.4 but the recurrence columns of T4.3-04; CHECKs from core: status only for task and follow_up, priority 1-4, completed_at only when done, due precision, title 1-500), item_tags, item_people, item_postponements (window 400 days) and item_field_locks (deferred from T0.5-06). RLS, grants, registry, tenant sync streams, device row schemas, a scoped device natural key for tags, and sample data."
+    },
     "T4.3-20": {
       "status": "done",
       "updated": "2026-12-21"
     },
     "T4.4-01": {
-      "status": "doing",
-      "updated": "2026-12-26",
-      "note": "people and person_workspaces are built: migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; the link table has composite tenant FKs and a unique pair), RLS, grants, registry, sync streams and the device row schemas. Left: item_people with its role CHECK and sync stream, which needs the items table; T4.2-01 (item checks, item_tags) needs it too, so it comes with or before that task."
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."
     },
     "T5.6-01": {
       "status": "done",

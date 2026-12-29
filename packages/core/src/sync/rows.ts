@@ -6,14 +6,32 @@
 import { z } from 'zod';
 import {
   addressGenderSchema,
+  duePrecisionSchema,
+  fieldLockActorSchema,
+  filingStateSchema,
+  itemEnergySchema,
+  itemPersonRoleSchema,
+  itemPrioritySchema,
+  itemProvenanceSchema,
+  itemStatusSchema,
+  itemTypeSchema,
   localeSchema,
   numeralsSchema,
   personRelationshipSchema,
+  postponementSourceSchema,
+  projectStatusSchema,
   themeSchema,
   workspaceColorSchema,
   workspaceIconSchema,
   workspaceKindSchema,
 } from '../enums.js';
+import {
+  hasStatus,
+  ITEM_TITLE_MAX,
+  itemLangSchema,
+  PLACE_NAME_MAX,
+  taintableFieldSchema,
+} from '../items.js';
 import {
   emailSchema,
   PERSON_NAME_MAX,
@@ -27,6 +45,8 @@ import { WORKSPACE_NAME_MAX, workspaceVocabularySchema } from '../workspaces.js'
 /** As every platform stores a moment: UTC with milliseconds (§3.4.2). */
 const instant = z.iso.datetime({ precision: 3 });
 const stamps = { id: z.uuid(), tenant_id: z.uuid(), created_at: instant, updated_at: instant };
+const date = z.iso.date();
+const placeName = z.string().min(1).max(PLACE_NAME_MAX);
 
 /**
  * Who made a row, as the server stores it (`Actor` of @dawwen/db). A device writes `{kind: 'user', user_id}` itself, but the
@@ -95,6 +115,142 @@ export const DEVICE_ROWS = {
     created_by: author,
     deleted_at: instant.nullable().default(null),
   }),
+  project_groups: z.strictObject({
+    ...stamps,
+    workspace_id: z.uuid(),
+    name: placeName,
+    sort_key: z.string(),
+    created_by: author,
+    deleted_at: instant.nullable().default(null),
+  }),
+  projects: z
+    .strictObject({
+      ...stamps,
+      workspace_id: z.uuid(),
+      group_id: z.uuid().nullable().default(null),
+      goal_id: z.uuid().nullable().default(null),
+      name: placeName,
+      description: z.string().nullable().default(null),
+      status: projectStatusSchema.default('active'),
+      color: workspaceColorSchema.nullable().default(null),
+      start_date: date.nullable().default(null),
+      target_date: date.nullable().default(null),
+      sort_key: z.string(),
+      created_by: author,
+      deleted_at: instant.nullable().default(null),
+    })
+    // `projects_dates_check`; ISO dates compare as text.
+    .refine(
+      (row) =>
+        row.start_date === null || row.target_date === null || row.start_date <= row.target_date,
+      { message: 'A project cannot end before it starts' },
+    ),
+  // `workspace_id` NULL: the tag is tenant-wide (F4.2 Behavior 5).
+  tags: z.strictObject({
+    ...stamps,
+    workspace_id: z.uuid().nullable().default(null),
+    name: placeName,
+    color: workspaceColorSchema.nullable().default(null),
+    created_by: author,
+    deleted_at: instant.nullable().default(null),
+  }),
+  items: z
+    .strictObject({
+      ...stamps,
+      workspace_id: z.uuid(),
+      project_id: z.uuid().nullable().default(null),
+      goal_id: z.uuid().nullable().default(null),
+      parent_item_id: z.uuid().nullable().default(null),
+      meeting_id: z.uuid().nullable().default(null),
+      type: itemTypeSchema,
+      title: z.string().min(1).max(ITEM_TITLE_MAX),
+      body: z.string().default(''),
+      lang: itemLangSchema.nullable().default(null),
+      status: itemStatusSchema.nullable().default(null),
+      priority: itemPrioritySchema.nullable().default(null),
+      due_at: instant.nullable().default(null),
+      due_date: date.nullable().default(null),
+      due_precision: duePrecisionSchema.nullable().default(null),
+      start_at: instant.nullable().default(null),
+      end_at: instant.nullable().default(null),
+      all_day: z.boolean().default(false),
+      rrule: z.string().nullable().default(null),
+      scheduled_for: date.nullable().default(null),
+      estimate_min: z.int().positive().nullable().default(null),
+      energy: itemEnergySchema.nullable().default(null),
+      postponed_count: z.int().nonnegative().default(0),
+      last_postponed_at: instant.nullable().default(null),
+      completed_at: instant.nullable().default(null),
+      sort_key: z.string(),
+      source_capture_id: z.uuid().nullable().default(null),
+      extraction_item_id: z.uuid().nullable().default(null),
+      filing_state: filingStateSchema.default('manual'),
+      confidence: z.number().min(0).max(1).nullable().default(null),
+      provenance: itemProvenanceSchema.default('user'),
+      tainted_fields: z.array(taintableFieldSchema).default([]),
+      created_by: author,
+      deleted_at: instant.nullable().default(null),
+    })
+    // The CHECKs of `items` (packages/db items.ts), in their order.
+    .refine((row) => hasStatus(row.type) === (row.status !== null), {
+      message: 'Tasks and follow-ups have a status, and other types none',
+      path: ['status'],
+    })
+    .refine((row) => row.completed_at === null || row.status === 'done', {
+      message: 'Only a done item has a completion time',
+      path: ['completed_at'],
+    })
+    .refine(
+      (row) => (row.due_precision === null) === (row.due_at === null && row.due_date === null),
+      {
+        message: 'A due date has a precision, and a precision a due date',
+        path: ['due_precision'],
+      },
+    )
+    .refine((row) => row.start_at === null || row.end_at === null || row.start_at <= row.end_at, {
+      message: 'An event cannot end before it starts',
+      path: ['end_at'],
+    })
+    .refine((row) => row.parent_item_id !== row.id, {
+      message: 'An item cannot be its own parent',
+      path: ['parent_item_id'],
+    }),
+  // Link tables (§2.3): the id is `deterministicId(tenant, table, ...natural key)`; removal sets `deleted_at`.
+  item_tags: z.strictObject({
+    ...stamps,
+    item_id: z.uuid(),
+    tag_id: z.uuid(),
+    deleted_at: instant.nullable().default(null),
+  }),
+  item_people: z.strictObject({
+    ...stamps,
+    item_id: z.uuid(),
+    person_id: z.uuid(),
+    role: itemPersonRoleSchema,
+    deleted_at: instant.nullable().default(null),
+  }),
+  // Insert-only (§3.4 rule 7): two offline postponements are two rows. The server keeps `in_window`.
+  item_postponements: z.strictObject({
+    ...stamps,
+    item_id: z.uuid(),
+    from_date: date,
+    to_date: date.nullable().default(null),
+    reason_code: z.string().nullable().default(null),
+    reason_text: z.string().nullable().default(null),
+    source: postponementSourceSchema,
+    at: instant,
+    in_window: z.boolean().default(true),
+  }),
+  // One row per item and field, id `deterministicId(tenant, 'item_field_locks', item_id, field)`: unlocking sets
+  // `unlocked_at`, locking again clears it.
+  item_field_locks: z.strictObject({
+    ...stamps,
+    item_id: z.uuid(),
+    field: z.string().min(1),
+    locked_at: instant,
+    unlocked_at: instant.nullable().default(null),
+    locked_by: fieldLockActorSchema.default('user'),
+  }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),
@@ -113,16 +269,24 @@ export const DEVICE_ROWS = {
 
 export type DeviceTable = keyof typeof DEVICE_ROWS;
 
+/** A natural key of a table on a device: see DEVICE_NATURAL_KEYS. */
+export interface DeviceNaturalKey {
+  column: string;
+  live: string;
+  /** Rows compare only with rows that have the same value here, NULL included. */
+  scope?: string;
+}
+
 /**
  * Natural keys that a device checks when it writes the column (§3.4 rule 11), like the unique indexes of Postgres: the
- * column, compared after `normalizeArabic`, among the rows whose `live` column is null. The server decides the race
- * between two devices.
+ * column, compared after `normalizeArabic`, among the rows whose `live` column is null (and in the same `scope`). The
+ * server decides the race between two devices.
  */
-export const DEVICE_NATURAL_KEYS: Readonly<
-  Partial<Record<DeviceTable, { column: string; live: string }>>
-> = {
+export const DEVICE_NATURAL_KEYS: Readonly<Partial<Record<DeviceTable, DeviceNaturalKey>>> = {
   // `workspaces_tenant_id_name_key`, on `name_norm`
   workspaces: { column: 'name', live: 'deleted_at' },
+  // `tags_tenant_id_name_key` and `tags_tenant_id_workspace_id_name_key`, on `name_norm`
+  tags: { column: 'name', live: 'deleted_at', scope: 'workspace_id' },
 };
 
 /**
@@ -131,6 +295,8 @@ export const DEVICE_NATURAL_KEYS: Readonly<
  */
 export const NORMALIZED_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   workspaces: { name_norm: 'name' },
+  tags: { name_norm: 'name' },
+  items: { title_norm: 'title' },
 };
 
 /** Whether a table holds who made a row, which the Repo fills from the session. */
@@ -138,4 +304,8 @@ export const AUTHORED_TABLES: readonly DeviceTable[] = [
   'workspaces',
   'people',
   'person_workspaces',
+  'project_groups',
+  'projects',
+  'tags',
+  'items',
 ];

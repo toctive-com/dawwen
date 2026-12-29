@@ -19,7 +19,7 @@ pnpm dev
 
 1. Creates `apps/*/.env` from `.env.example` where it is missing. It never changes an existing file.
 2. Starts Postgres in Docker and waits until it is ready.
-3. Migrates the database and adds sample data: one made-up account with three workspaces.
+3. Migrates the database and adds sample data: one made-up account with three workspaces, and in the restaurant a project with three items and a tag.
 4. Starts PowerSync, the sync service, and Garage, the object store, in Docker.
 5. Prepares the object store: gives its node a role in the layout, and creates the bucket `dawwen-dev` and a key that
    may read and write it (`pnpm dev:objectstore`). It adds only what is missing.
@@ -286,5 +286,5 @@ The whole stack, with the images of a commit, is described in [the server stack]
 
 ## Not there yet
 
-- People, projects and notes join the sample data with their tables (T4.2-01, T4.4-01).
+- People join the sample data with their screens (T4.4-05).
 - The workspaces show as a list only; the app cannot create, change or open one until F4.1.

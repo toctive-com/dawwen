@@ -187,6 +187,94 @@ export const TABLES = {
     content: { role_title: 'row' },
     structural: ['created_by'],
   },
+  project_groups: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
+    workspace: 'direct',
+    retention: 'tombstone',
+    content: { name: 'row' },
+    structural: ['sort_key', 'created_by'],
+  },
+  projects: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
+    workspace: 'direct',
+    retention: 'tombstone',
+    content: { name: 'row', description: 'row' },
+    structural: ['sort_key', 'created_by'],
+  },
+  // Two devices that create «مورّدين» offline end with one tag (F0.5-AC8): the server keeps its row and remaps the id.
+  tags: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: ['created_by'],
+      onlyOnServer: ['name_norm'],
+    },
+    merge: 'upsert_remap',
+    workspace: 'direct',
+    retention: 'tombstone',
+    content: { name: 'row', name_norm: 'row' },
+    structural: ['created_by'],
+  },
+  // Items name other people, and can hold forwarded text (§9.3).
+  items: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: [
+        'postponed_count',
+        'last_postponed_at',
+        'confidence',
+        'provenance',
+        'tainted_fields',
+        'source_capture_id',
+        'extraction_item_id',
+        'created_by',
+      ],
+      onlyOnServer: ['search_norm', 'title_norm'],
+    },
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { title: 'row', body: 'row', title_norm: 'row' },
+    structural: ['lang', 'rrule', 'sort_key', 'tainted_fields', 'created_by'],
+  },
+  // Link tables (§2.3): the natural key gives the id, removal is a soft delete.
+  item_tags: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
+    merge: 'deterministic_id',
+    retention: 'tombstone',
+  },
+  item_people: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
+    merge: 'deterministic_id',
+    subject: 'mixed',
+    retention: 'tombstone',
+  },
+  // Insert-only: the rows go with their item.
+  item_postponements: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: [],
+      window: { column: 'at', days: 400 },
+    },
+    content: { reason_text: 'row' },
+    structural: ['reason_code'],
+  },
+  // Unlocking sets `unlocked_at`, so the rows go with their item.
+  item_field_locks: {
+    ...onServer,
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
+    merge: 'deterministic_id',
+    structural: ['field'],
+  },
   // Written by the server only (T4.1-03). Retention: an old name ends at `expires_at`; the others go with their entity.
   entity_aliases: {
     ...onServer,
