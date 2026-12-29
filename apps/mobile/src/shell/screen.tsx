@@ -30,28 +30,36 @@ export function DestinationScreen({
 }) {
   const { t } = useI18n();
   const destination = destinationOf(id);
-  const title = t(keyOf(destination?.title_key ?? 'app.name'));
   return (
     <View style={styles.screen} testID={`screen-${id}`}>
-      <View style={styles.bar}>
-        {isBelowTab && (
-          <IconButton
-            icon="chevron-left"
-            label={t('shell.back')}
-            onPress={() => {
-              if (router.canGoBack()) router.back();
-              else router.navigate('/today');
-            }}
-            testID="back"
-          />
-        )}
-        <Text variant="title" isHeading style={styles.title}>
-          {title}
-        </Text>
-      </View>
+      <ScreenBar
+        title={t(keyOf(destination?.title_key ?? 'app.name'))}
+        {...(isBelowTab && { onBack: backAlongPath })}
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pane>{children ?? <DestinationEmptyState id={id} />}</Pane>
       </ScrollView>
+    </View>
+  );
+}
+
+/** Back returns along the path taken, or to Today when the screen was the first one opened. */
+export function backAlongPath(): void {
+  if (router.canGoBack()) router.back();
+  else router.navigate('/today');
+}
+
+/** The title of a screen, with Back before it when `onBack` is given. */
+export function ScreenBar({ title, onBack }: { title: string; onBack?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.bar}>
+      {onBack && (
+        <IconButton icon="chevron-left" label={t('shell.back')} onPress={onBack} testID="back" />
+      )}
+      <Text variant="title" isHeading style={styles.title}>
+        {title}
+      </Text>
     </View>
   );
 }
