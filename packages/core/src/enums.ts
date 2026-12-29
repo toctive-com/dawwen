@@ -184,6 +184,37 @@ export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
 export const scheduledRunKindSchema = z.enum(['reminder']);
 export type ScheduledRunKind = z.infer<typeof scheduledRunKindSchema>;
 
+// Review of what the pipeline understood, and intents against server-owned capture state (02 §2.5, §3.4 rule 12, F2.9).
+/**
+ * What became of one extracted item (`extraction_items.decision`, server-owned). `accepted`: the owner accepted it in
+ * review (F2.9, §2.14.3). The type exists before its table (T2.3-04) so that no later task edits it in parallel.
+ */
+export const extractionDecisionSchema = z.enum([
+  'auto_filed',
+  'needs_confirmation',
+  'accepted',
+  'rejected',
+  'merged',
+]);
+export type ExtractionDecision = z.infer<typeof extractionDecisionSchema>;
+/** What the owner decided on a review card (`review.decide`); `answer` picks a clarification option. */
+export const reviewDecisionSchema = z.enum(['accept', 'reject', 'edit', 'answer']);
+export type ReviewDecision = z.infer<typeof reviewDecisionSchema>;
+/** Set by the server: `rejected` when the item was decided already, `superseded` when a later decision replaced it. */
+export const extractionReviewStatusSchema = z.enum(['applied', 'rejected', 'superseded']);
+export type ExtractionReviewStatus = z.infer<typeof extractionReviewStatusSchema>;
+/** The command behind a capture request: reprocess and retry, return to review, report the audio missing (F1.2). */
+export const captureRequestKindSchema = z.enum([
+  'reprocess',
+  'needs_review',
+  'retry',
+  'audio_missing',
+]);
+export type CaptureRequestKind = z.infer<typeof captureRequestKindSchema>;
+/** Set by the server: `queued` until the pipeline job runs it. */
+export const captureRequestStatusSchema = z.enum(['queued', 'applied', 'rejected']);
+export type CaptureRequestStatus = z.infer<typeof captureRequestStatusSchema>;
+
 /** Who caused a group of changes (§2.9). Set by the server. */
 export const actionSourceSchema = z.enum(['ui', 'agent', 'pipeline', 'whatsapp', 'system']);
 

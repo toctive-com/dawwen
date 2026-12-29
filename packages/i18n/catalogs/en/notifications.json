@@ -1,0 +1,13 @@
+{
+  "title": "Notifications",
+  "loading": "Loading notifications…",
+  "empty_title": "No notifications",
+  "empty_message": "Reminders and alerts show up here.",
+  "mark_all_read": "Mark all as read",
+  "mark_read": "Mark as read",
+  "dismiss": "Dismiss",
+  "unread": "Unread",
+  "unread_count": "{count, plural, =0 {No new notifications} one {1 new notification} other {# new notifications}}",
+  "untitled": "Notification",
+  "failed": "That did not go through. Try again."
+}
