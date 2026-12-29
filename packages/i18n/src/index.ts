@@ -6,6 +6,7 @@ export * from './translate.js';
 export { errorText } from './errors.js';
 export { priorityLabel, statusLabel } from './items.js';
 export * from './format.js';
+export * from './due.js';
 export * from './pseudo.js';
 export * from './egyptian/spelling-variants.js';
 export * from './egyptian/date-lexicon.js';

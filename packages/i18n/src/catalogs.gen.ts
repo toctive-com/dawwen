@@ -47,6 +47,12 @@ export interface Messages {
   "auth.step_up_how": undefined;
   "auth.step_up_ignore": undefined;
   "auth.step_up_subject": undefined;
+  "due.clock": { "part": "afternoon" | "evening" | "morning" | "night" | "noon" | "other"; "time": string };
+  "due.fuzzy": { "state": "near" | "other" };
+  "due.month_end": { "which": "next" | "other" };
+  "due.overdue_days": { "count": number };
+  "due.overdue_since": { "when": string };
+  "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -296,6 +302,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
     "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.step_up_subject": "تأكيد تغيير في دوّن",
+    "due.clock": "{time} {part, select, morning {الصبح} noon {الضهر} afternoon {العصر} evening {المغرب} night {بالليل} other {}}",
+    "due.fuzzy": "{state, select, near {قرّب} other {قريب}}",
+    "due.month_end": "{which, select, next {آخر الشهر الجاي} other {آخر الشهر}}",
+    "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
+    "due.overdue_since": "متأخرة من {when}",
+    "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -543,6 +555,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
     "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
     "auth.step_up_subject": "Confirm a change in Dawwen",
+    "due.clock": "{time}{part, select, morning {} noon {} afternoon {} evening {} night {} other {}}",
+    "due.fuzzy": "{state, select, near {Due soon} other {Soon}}",
+    "due.month_end": "{which, select, next {End of next month} other {End of the month}}",
+    "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
+    "due.overdue_since": "Overdue since {when}",
+    "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
