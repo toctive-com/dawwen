@@ -15,7 +15,7 @@ import {
 import { CommandError } from '../commands/errors.js';
 import type { Json, Row } from '../commands/repo.js';
 import { personRelationshipSchema } from '../enums.js';
-import { deterministicId } from '../ids.js';
+import { deterministicId, idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import {
   emailSchema,
@@ -27,11 +27,6 @@ import {
 import { normalizePhone } from '../phone.js';
 import { detectScript } from '../text/script.js';
 
-/**
- * An id in lower case. A deterministic id hashes the text of its key (§2.3), so "ABC…" and "abc…" would give two links
- * of one pair; and a device keeps ids as text, where the server keeps uuids.
- */
-const idSchema = z.uuid().transform((id) => id.toLowerCase());
 const nameSchema = z.string().trim().min(1).max(PERSON_NAME_MAX);
 const roleTitleSchema = z.string().trim().min(1).max(ROLE_TITLE_MAX);
 /** Markdown, as long as the description of a project. */

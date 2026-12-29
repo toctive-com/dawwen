@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The status and priority commands of items (E4 F4.2 Behaviors 3 and 4, T4.2-02). All run offline (§3.4.1, "Items":
-// complete, reopen, update). The same commands serve the status chip, the header checkbox and the agent's
+// The status and priority commands of items (E4 F4.2 Behaviors 3 and 4, T4.2-02), and the text edit, delete and
+// restore that the undo of a split or a merge needs (F2.5, T2.5-06). All run offline (§3.4.1, "Items": complete,
+// reopen, update, delete, restore). The same commands serve the status chip, the header checkbox and the agent's
 // `items.complete` / `items.set_status` tools (02 §5.2).
 import { z } from 'zod';
 import {
@@ -15,6 +16,7 @@ import type { Json, Row } from '../commands/repo.js';
 import { type ItemStatus, type ItemType, itemPrioritySchema, itemStatusSchema } from '../enums.js';
 import { deterministicId } from '../ids.js';
 import { instantSchema } from '../instant.js';
+import { ITEM_TITLE_MAX } from '../items.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
 
 const idOnly = z.strictObject({ id: z.uuid() });
@@ -210,6 +212,86 @@ export const lockField = defineCommand({
   invert: ({ entity_id }): Inverse => inverse(unlockField, { lock_id: entity_id }),
 });
 
+/** An item's title, as the owner writes it: trimmed, 1 to `ITEM_TITLE_MAX` characters. */
+export const itemTitleSchema = z.string().trim().min(1).max(ITEM_TITLE_MAX);
+/** Markdown, with checklist lines (F4.2 Behavior 8). */
+export const itemBodySchema = z.string();
+
+/** The text columns that `items.update` changes, and that its undo gives back. */
+const TEXT_COLUMNS = ['title', 'body'] as const;
+
+/**
+ * Changes the text of an item. For now the title and the body only: the undo of a split or a merge (F2.5) gives the old
+ * text back with it. The other fields, and the lock of an edited field (§3.4 rule 6), come as optional fields of the
+ * patch with the item screen (T4.2-17), so an app that sends this version keeps working (§3.4 rule 15).
+ */
+export const updateItem = defineCommand({
+  name: 'items.update',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: z.uuid(),
+    patch: z
+      .strictObject({ title: itemTitleSchema.optional(), body: itemBodySchema.optional() })
+      .refine((patch) => Object.keys(patch).length > 0),
+  }),
+  touches: { items: TEXT_COLUMNS },
+  run: async (context, { id, patch }) => {
+    await liveItem(context, id);
+    await context.update('items', id, patch);
+  },
+  invert: ({ entity_id, before }): Inverse | undefined => {
+    const patch = Object.fromEntries(
+      TEXT_COLUMNS.filter((column) => before && Object.hasOwn(before, column)).map((column) => [
+        column,
+        before?.[column] ?? null,
+      ]),
+    );
+    return Object.keys(patch).length > 0
+      ? inverse(updateItem, { id: entity_id, patch })
+      : undefined;
+  },
+});
+
+/**
+ * A soft delete (F0.10 Recently deleted): the item keeps its links, so that they are there when it comes back. Deleted
+ * already, also by another device offline: no change, and the first moment stays.
+ */
+export const deleteItem = defineCommand({
+  name: 'items.delete',
+  v: 1,
+  clientCallable: true,
+  args: idOnly,
+  touches: { items: ['deleted_at'] },
+  run: async (context, { id }) => {
+    const row = await context.lock('items', id);
+    if (!row) throw new CommandError('E_NOT_FOUND', ['items']);
+    if (row['deleted_at'] === null) await context.update('items', id, { deleted_at: context.now });
+  },
+  invert: ({ entity_id }): Inverse => inverse(restoreItem, { id: entity_id }),
+});
+
+/** Brings a deleted item back, into its workspace, which must still be there. */
+export const restoreItem = defineCommand({
+  name: 'items.restore',
+  v: 1,
+  clientCallable: true,
+  args: idOnly,
+  touches: { items: ['deleted_at'] },
+  run: async (context, { id }) => {
+    const row = await context.lock('items', id);
+    if (!row) throw new CommandError('E_NOT_FOUND', ['items']);
+    const workspaceId = row['workspace_id'];
+    const workspace =
+      typeof workspaceId === 'string' ? await context.lock('workspaces', workspaceId) : undefined;
+    if (!workspace || workspace['deleted_at'] !== null) {
+      throw new CommandError('E_NOT_FOUND', ['workspace_id']);
+    }
+    await context.update('items', id, { deleted_at: null });
+  },
+  invert: ({ entity_id }): Inverse => inverse(deleteItem, { id: entity_id }),
+});
+
 export const ITEM_COMMANDS = [
   setStatus,
   completeTask,
@@ -217,4 +299,7 @@ export const ITEM_COMMANDS = [
   setPriority,
   unlockField,
   lockField,
+  updateItem,
+  deleteItem,
+  restoreItem,
 ] as const;

@@ -623,6 +623,15 @@ describe('the review of the project commands', () => {
       id: project,
       item_ids: [await addItem()],
     });
+    // An id in upper case names the same item (the ids of the bench have no letters, so this one has).
+    const shouted = newId().replace(/^.{8}/, 'abcdefab');
+    await addItem({ id: shouted });
+    expect(
+      await run(removeProjectItems, {
+        id: project.toUpperCase(),
+        item_ids: [shouted.toUpperCase()],
+      }),
+    ).toEqual([expect.objectContaining({ entity_id: shouted })]);
     expect(removeProjectItems.invert?.(removed[0] as Change)).toMatchObject({
       name: 'project.restore',
       args: { id: project },
