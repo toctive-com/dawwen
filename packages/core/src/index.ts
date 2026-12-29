@@ -20,6 +20,15 @@ export { setAiTaskConfig } from './settings/ai-config.js';
 export { setDeviceLocale } from './settings/device-locale.js';
 export { readFlags, setFlag } from './settings/flags.js';
 export { enableDebugBodies, updateSecurity } from './settings/guarded.js';
+export {
+  SETTINGS_SECTION_IDS,
+  SETTINGS_SECTIONS,
+  type SettingsSearchEntry,
+  type SettingsSearchHit,
+  type SettingsSection,
+  searchSettings,
+  settingsSectionOf,
+} from './settings/sections.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   type GroupPatch,

@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { appLinkPaths, deepLinkTable, destinations, linkPath, resolveRoute } from '../index.js';
+import {
+  appLinkPaths,
+  deepLinkTable,
+  type Destination,
+  destinations,
+  linkPath,
+  resolveRoute,
+  SETTINGS_SECTION_IDS,
+} from '../index.js';
 
 const PERSON = '01900000-0000-7000-9000-000000000021';
+/** A link to the destination: a part with fixed values takes the first, any other part an id. */
+const pathOf = (d: Destination) =>
+  d.route.replaceAll(/:([a-zA-Z]+)/g, (_, name: string) => d.params?.[name]?.[0] ?? PERSON);
 const resolve = (link: string) => {
   const route = resolveRoute(destinations(), link);
   return route && { id: route.destination.id, params: route.params, query: route.query };
@@ -10,7 +21,7 @@ const resolve = (link: string) => {
 
 test('[F4.7-AC7] every registered route resolves from its own link, on a phone and on the web', () => {
   for (const d of destinations()) {
-    const path = d.route.replaceAll(/:[a-zA-Z]+/g, PERSON);
+    const path = pathOf(d);
     for (const link of [`dawwen:/${path}`, `https://dawwen.toctive.com${path}`, path]) {
       expect(resolve(link)?.id, link).toBe(d.id);
     }
@@ -32,6 +43,12 @@ test.each([
       params: {},
       query: { q: 'فاتورة المورد' },
     },
+  ],
+  ['dawwen://settings', { id: 'settings', params: {}, query: {} }],
+  ['dawwen://settings/usage', { id: 'settings-section', params: { section: 'usage' }, query: {} }],
+  [
+    'https://dawwen.toctive.com/settings/ai-models',
+    { id: 'settings-section', params: { section: 'ai-models' }, query: {} },
   ],
   ['/today/', { id: 'today', params: {}, query: {} }],
   ['/today#top', { id: 'today', params: {}, query: {} }],
@@ -98,5 +115,19 @@ test('the app links cover the sign-in link and every destination, a parameter as
     '/people/*',
     '/me',
     '/settings',
+    '/settings/*',
   ]);
+});
+
+test('[T0.9-01] every section of Settings has a link, and only those do', () => {
+  for (const id of SETTINGS_SECTION_IDS) {
+    expect(resolve(`dawwen://settings/${id}`)?.params, id).toEqual({ section: id });
+  }
+  for (const link of [
+    'dawwen://settings/letters',
+    'dawwen://settings/Usage',
+    '/settings/usage/x',
+  ]) {
+    expect(resolve(link), link).toBeNull();
+  }
 });

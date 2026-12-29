@@ -29,7 +29,7 @@ export function resolveRoute(
   if (!parts) return null;
   const segments = parts.path.split('/').filter(Boolean);
   for (const destination of destinations) {
-    const params = matchRoute(destination.route, segments);
+    const params = matchRoute(destination, segments);
     if (params) return { destination, params, query: readQuery(destination, parts.query) };
   }
   return null;
@@ -59,15 +59,17 @@ function splitLink(link: string): { path: string; query: string } | null {
   };
 }
 
-function matchRoute(route: string, segments: string[]): Record<string, string> | null {
-  const parts = route.split('/').filter(Boolean);
+function matchRoute(destination: Destination, segments: string[]): Record<string, string> | null {
+  const parts = destination.route.split('/').filter(Boolean);
   if (parts.length !== segments.length) return null;
   const params: Record<string, string> = {};
   for (const [index, part] of parts.entries()) {
     const segment = segments[index] ?? '';
     if (part.startsWith(':')) {
-      if (!SEGMENT.test(segment)) return null;
-      params[part.slice(1)] = segment;
+      const name = part.slice(1);
+      const allowed = destination.params?.[name];
+      if (allowed ? !allowed.includes(segment) : !SEGMENT.test(segment)) return null;
+      params[name] = segment;
     } else if (part !== segment) return null;
   }
   return params;

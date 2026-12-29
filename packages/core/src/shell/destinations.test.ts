@@ -84,6 +84,7 @@ describe('the route map of this build', () => {
       person: 'me',
       me: 'me',
       settings: 'me',
+      'settings-section': 'me',
     });
     expect(tabOf(all, 'letters')).toBeUndefined();
   });
@@ -92,6 +93,10 @@ describe('the route map of this build', () => {
     expect(sidebarRowOf(all, 'person')).toBe('people');
     expect(sidebarRowOf(all, 'today')).toBe('today');
     expect(sidebarRowOf(all, 'me')).toBeUndefined();
+  });
+
+  test('[T0.9-01] a section of Settings lights the Settings row', () => {
+    expect(sidebarRowOf(all, 'settings-section')).toBe('settings');
   });
 });
 
@@ -122,6 +127,16 @@ describe('registering', () => {
       /same route/,
     ],
     ['a bad route', [row({ id: 'a', route: 'a' })], /bad route/],
+    [
+      'fixed values for a part the route does not have',
+      [row({ id: 'a', route: '/a/:id', params: { other: ['x'] } })],
+      /no part :other/,
+    ],
+    [
+      'a fixed value that is no path segment',
+      [row({ id: 'a', route: '/a/:id', params: { id: ['X Y'] } })],
+      /bad values of :id/,
+    ],
     ['a bad owner', [row({ id: 'a', route: '/a', owner: 'shell' })], /owner/],
     [
       'a tab at another position than D-063 gives',
