@@ -17,6 +17,10 @@ services:
     image: ghcr.io/toctive-com/dawwen-postgres:17-22b8ebfa4af3141e
     # Tuned to the limit below (02 §8.1.1); staging and development use small.conf.
     command: [postgres, -c, config_file=/etc/postgresql/dawwen/production.conf]
+    # Not Postgres as process 1: the asynchronous archive-push of pgBackRest leaves a detached process, which process
+    # 1 inherits. Postgres takes any child it did not start and that exits with an error for a crashed backend and
+    # restarts the whole server, so every failed push to B2 would stop Postgres (D-111; found by the chaos suite).
+    init: true
     # The roles get their passwords from here when the data directory is created. After a new password:
     # `docker compose exec postgres dawwen-roles` (docs/infra.md).
     environment:
