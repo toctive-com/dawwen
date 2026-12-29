@@ -40,6 +40,17 @@ The p95 of a capture, from the stored recording to its filed items, was above 25
    and CPU, and the sandbox lanes.
 3. If one provider is slow for long, change the model chain (03-ai §1); the capture never stops.
 
+### HedgeCapReached
+
+A step of the pipeline (`stt.transcribe`, `extract.items`) wanted a second request after 10 % of its calls today already
+had one, so hedging of that task paused until midnight in Cairo (03-ai §2.1 rule 3). The first model of the chain is
+slow far more often than its own p90 says.
+
+1. Grafana (AI): `dawwen_ai_call_duration_seconds` by `model_id` for the task, and the fallback rate. Check the
+   provider's status page.
+2. If the first model stays slow, swap it: put the next model first in the chain (`DAWWEN_AI__<TASK>__MODEL`, or the
+   settings of the tenant), 03-ai §1.3. Captures go on meanwhile, only slower.
+
 ### WindowSweepLate
 
 The nightly `sync.window_sweep` (03:30 Cairo) has not completed for 26 hours (02-architecture §3.3). Devices then keep

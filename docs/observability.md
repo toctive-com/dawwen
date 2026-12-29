@@ -64,6 +64,8 @@ A client that leaves before the answer is logged with status 499.
 | `dawwen.queue.ready`, `.active`, `.oldest` (s)            | `queue`                     | the worker, every 30 seconds                        |
 | `dawwen.stage.duration` (s)                               | `stage`, `outcome`          | `withStageSpan()`                                   |
 | `dawwen.capture.duration` (s)                             | `outcome`                   | `measure.capture()`, from the recording to its items |
+| `dawwen.ai.call.duration` (s)                             | `task_key`, `model_id`, `outcome` | `measure.aiCall()`, each request to a model; not one that was stopped |
+| `dawwen.ai.hedges`                                        | `task_key`, `code` (`sent`, `won`, `capped`) | `measure.aiHedge()`, second requests (03-ai §2.1 rule 3) |
 | `dawwen.speech.audio` (s)                                 | `provider`, `model_id`      | `measure.speech()`                                  |
 | `dawwen.sync.rejections`                                  | `code`                      | `measure.syncRejection()`                           |
 | `dawwen.client.upload_queue`, `.upload_oldest` (s)        | none                        | `measure.uploadQueue()`, for each report of a device |

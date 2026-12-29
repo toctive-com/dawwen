@@ -41,6 +41,17 @@ groups:
           producer: worker (dawwen.capture.duration)
           runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#pipelineslow
 
+      - alert: HedgeCapReached
+        # 03-ai §2.1 rule 3: second requests reached 10 % of the calls of a task today, so hedging paused.
+        expr: sum by (env, task_key) (increase(dawwen_ai_hedges_total{code="capped"}[1h])) > 0
+        labels:
+          severity: warning
+          area: app
+        annotations:
+          summary: Hedging of a pipeline task paused at 10 % of today's calls; its first model is slow.
+          producer: worker (dawwen.ai.hedges)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#hedgecapreached
+
       - alert: WindowSweepLate
         # 02-architecture §3.3: the nightly sync.window_sweep has not completed in 26 hours.
         expr: |
