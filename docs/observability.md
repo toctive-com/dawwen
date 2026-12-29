@@ -85,7 +85,7 @@ security; they are `security_barrier`.
 
 | View | One row per | Columns |
 | --- | --- | --- |
-| `reporting.ai_usage_daily` | tenant, Cairo day, task and model | `synthetic`, `calls`, `failed`, `cancelled`, `fallbacks`, `hedged`, the tokens, `audio_seconds`, `cost_usd` and `cost_unknown`, `latency_p50_ms`, `latency_p95_ms` |
+| `reporting.ai_usage_daily` | tenant, Cairo day, task and model | `synthetic`, `calls`, `failed`, `cancelled`, `fallbacks` (not counting second requests), `hedged`, the tokens, `audio_seconds`, `cost_usd` and `cost_unknown`, `latency_p50_ms`, `latency_p95_ms` |
 | `reporting.queue_stats` | pg-boss queue | the counts that pg-boss keeps (`queued_count`, `active_count`, `failed_count`, …), `ready_oldest_seconds`, `paused`, `counted_at` |
 
 `pipeline_stage_stats` follows with the stage history of captures, and `ai_budgets_current` with the table

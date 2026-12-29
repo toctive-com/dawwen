@@ -30,7 +30,7 @@ export const REPORTING_VIEWS: Readonly<Record<string, string>> = {
         count(*)::integer AS calls,
         (count(*) FILTER (WHERE u.status = 'failed'))::integer AS failed,
         (count(*) FILTER (WHERE u.status = 'cancelled'))::integer AS cancelled,
-        (count(*) FILTER (WHERE u.fallback_depth > 0))::integer AS fallbacks,
+        (count(*) FILTER (WHERE u.fallback_depth > 0 AND NOT u.hedged))::integer AS fallbacks,
         (count(*) FILTER (WHERE u.hedged))::integer AS hedged,
         coalesce(sum(u.input_tokens), 0)::bigint AS input_tokens,
         coalesce(sum(u.cached_tokens), 0)::bigint AS cached_tokens,
