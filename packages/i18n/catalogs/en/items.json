@@ -9,5 +9,8 @@
   "priority_1": "Urgent",
   "priority_2": "High",
   "priority_3": "Normal",
-  "priority_4": "Low"
+  "priority_4": "Low",
+  "subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
+  "subtasks_complete_parent": "All subtasks are done. Complete the task?",
+  "subtasks_progress": "{done, number} of {total, number}"
 }

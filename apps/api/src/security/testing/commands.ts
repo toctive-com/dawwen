@@ -136,6 +136,28 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     valid: () => ({ id: ATTACKER_ITEM, from: [ATTACKER_MERGED_ITEM] }),
     attack: () => ({ id: ATTACKER_ITEM, from: [VICTIM_ITEM] }),
   },
+  'items.createSubtask': {
+    // A new id each time, as for items.split: a subtask of the attacker's task, one level down.
+    valid: () => ({
+      id: newId(),
+      parent_item_id: ATTACKER_ITEM,
+      title: 'fuzz subtask',
+      sort_key: 'a1',
+    }),
+    attack: () => ({
+      id: newId(),
+      parent_item_id: VICTIM_ITEM,
+      title: 'fuzz attack',
+      sort_key: 'a1',
+    }),
+    oracle:
+      'The id names the new row, as for workspace.create: an id that exists in another tenant is refused where an unknown one is applied.',
+  },
+  'items.setParent': {
+    // The attacker's task stays a top item, so the subtasks made above never nest deeper: applied, with no change.
+    valid: () => ({ id: ATTACKER_ITEM, parent_item_id: null }),
+    attack: () => ({ id: VICTIM_ITEM, parent_item_id: VICTIM_ITEM }),
+  },
   // In the order of the registry: the merge leaves the attacker's tag, the delete takes it away and the restore brings it
   // back. Each valid step is applied from what the steps before it leave (F4.2 Behavior 5).
   'tags.create': {

@@ -16,8 +16,9 @@ import type { Json, Row } from '../commands/repo.js';
 import { type ItemStatus, type ItemType, itemPrioritySchema, itemStatusSchema } from '../enums.js';
 import { deterministicId } from '../ids.js';
 import { instantSchema } from '../instant.js';
-import { ITEM_TITLE_MAX } from '../items.js';
+import { hasStatus, ITEM_TITLE_MAX } from '../items.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
+import { lockTree } from './tree.js';
 
 const idOnly = z.strictObject({ id: z.uuid() });
 
@@ -94,9 +95,30 @@ export const completeTask = defineCommand({
   name: 'items.complete',
   v: 1,
   clientCallable: true,
-  args: idOnly,
+  args: z.strictObject({
+    id: z.uuid(),
+    /**
+     * Also completes its open subtasks at every depth, in the same action group: the "yes" of "أخلّص الباقي؟" (F4.2
+     * Behavior 6). Missing or false: the item alone, and its subtasks stay as they are.
+     */
+    subtasks: z.boolean().optional(),
+  }),
   touches: STATUS_TOUCHES,
-  run: (context, { id }) => moveStatus(context, id, 'done'),
+  run: async (context, { id, subtasks = false }) => {
+    if (subtasks) {
+      // The tree is locked as a whole (tree.ts), so a subtask moved under it meanwhile is waited for, not left open.
+      const [item, ...rest] = await lockTree(context, id.toLowerCase());
+      if (!item || item['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['items']);
+      // The subtasks first: the undo reopens the item, then them.
+      for (const row of rest) {
+        const status = row['status'] as ItemStatus | null;
+        if (status !== null && !isClosedStatus(status) && hasStatus(row['type'] as ItemType)) {
+          await moveStatus(context, row['id'] as string, 'done');
+        }
+      }
+    }
+    await moveStatus(context, id, 'done');
+  },
   invert: restoreStatus,
 });
 

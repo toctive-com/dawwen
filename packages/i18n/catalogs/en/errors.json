@@ -8,6 +8,7 @@
   "conflict_natural_key": "A matching item already exists. Please change the details and try again.",
   "workspace_personal_locked": "The Personal workspace cannot be archived or deleted: it is where everything can always be filed.",
   "status_transition": "It cannot move to that status from its current one. Choose another status, or reopen it first.",
+  "item_parent": "It cannot go under that item: only tasks and follow-ups hold subtasks, at most 3 levels deep, in the same workspace, and never under one of its own subtasks.",
   "dependency_rejected": "This change was not saved because it depends on another change that was refused.",
   "invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
   "unauthenticated": "Please sign in to continue.",
