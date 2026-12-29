@@ -103,11 +103,43 @@ async function tagLinksOf(context: CommandContext, itemId: string): Promise<Row[
   return links.sort((a, b) => (text(a['tag_id']) < text(b['tag_id']) ? -1 : 1));
 }
 
-/** Gives `itemId` the live tags of `from` that fit its workspace. */
-async function copyTags(context: LinkContext, from: string, itemId: string, workspaceId: Json) {
-  for (const old of await tagLinksOf(context, from)) {
-    const tagId = text(old['tag_id']);
-    const tag = await context.get('tags', tagId);
+/** The tags that a split or a merge may copy, read under their locks; undefined for one that does not exist. */
+type LockedTags = ReadonlyMap<string, Row | undefined>;
+
+/**
+ * Locks the tags of the live links of `items`, before any item: every command locks a tag, then an item, then a link
+ * (a rename of a tag re-indexes its items, F3.5), so taking the items first could deadlock with it. A tag held by a
+ * concurrent `tags.merge` or `tags.delete` is waited for, not read past; the links are then read again until no new tag
+ * shows up, so the tag that such a merge moved a link to is locked too. Each round locks in the order of the ids.
+ */
+async function lockTagsOf(context: CommandContext, items: readonly string[]): Promise<LockedTags> {
+  const locked = new Map<string, Row | undefined>();
+  for (;;) {
+    const seen = new Set<string>();
+    for (const item of items) {
+      for (const link of await tagLinksOf(context, item)) seen.add(text(link['tag_id']));
+    }
+    const fresh = [...seen].filter((tagId) => !locked.has(tagId)).sort();
+    if (fresh.length === 0) return locked;
+    for (const tagId of fresh) locked.set(tagId, await context.lock('tags', tagId));
+  }
+}
+
+/**
+ * Gives `itemId` the live tags of `from` that fit its workspace, from the links as they are now that the items are
+ * locked. A link to a tag that showed up only after the tags were locked is left out: it was made by a command that
+ * finished in between, and locking its tag now would break the order.
+ */
+async function copyTags(
+  context: LinkContext,
+  tags: LockedTags,
+  from: string,
+  itemId: string,
+  workspaceId: Json | undefined,
+) {
+  for (const link of await tagLinksOf(context, from)) {
+    const tagId = text(link['tag_id']);
+    const tag = tags.get(tagId);
     if (tag && tag['deleted_at'] === null && tagFits(tag, workspaceId)) {
       await linkItemTag(context, itemId, tagId);
     }
@@ -123,9 +155,8 @@ function invertChange(change: Change): Inverse | null | undefined {
   if (entity_type === 'item_tags') return invertLink(change);
   if (entity_type !== 'items') return undefined;
   if (before === null) return inverse(deleteItem, { id: entity_id });
-  if (Object.hasOwn(after, 'deleted_at')) {
-    return inverse(after['deleted_at'] === null ? deleteItem : restoreItem, { id: entity_id });
-  }
+  // Split and merge only delete: a merged item comes back.
+  if (Object.hasOwn(after, 'deleted_at')) return inverse(restoreItem, { id: entity_id });
   // The text only: `tainted_fields` is the server's, and a field that was tainted once stays so (§9.3 rule 2a).
   return updateItem.invert?.(change);
 }
@@ -164,8 +195,9 @@ export const splitItem = defineCommand({
   }),
   touches: { items: ITEM_TOUCHES, item_tags: ['item_id', 'tag_id', 'deleted_at'] },
   // The item first, then the new one, then its tags: the undo goes backwards, so it takes the tags off before it deletes
-  // the new item, and gives the text back last.
+  // the new item, and gives the text back last. The tags are locked before the item (`lockTagsOf`).
   run: async (context, { id, new_id, title, body = '', rest, sort_key }) => {
+    const tags = await lockTagsOf(context, [id]);
     const item = await liveItem(context, id, 'id');
     // After the read, as in items.merge.
     if (new_id === id) throw new CommandError('E_INVALID_ARGS', ['new_id']);
@@ -181,7 +213,7 @@ export const splitItem = defineCommand({
       sort_key: sort_key ?? text(item['sort_key']),
       tainted_fields: tainted,
     });
-    await copyTags(context, id, new_id, item['workspace_id'] ?? null);
+    await copyTags(context, tags, id, new_id, item['workspace_id']);
   },
   invert: invertChange,
 });
@@ -208,14 +240,18 @@ export const mergeItems = defineCommand({
   // The tags first, then the merged items, then the body: the undo gives the body back, then the items, then takes the
   // tags off again.
   run: async (context, { id, from }) => {
+    // The tags first (`lockTagsOf`), then the items in the order of their ids, so that two merges of the same items in
+    // opposite ways cannot deadlock.
+    const tags = await lockTagsOf(context, from);
+    const ids = [...new Set([id, ...from])];
+    for (const one of ids.sort()) await liveItem(context, one, one === id ? 'id' : 'from');
+    // After the reads: an item of another tenant is not found, whatever the other ids are (no existence oracle).
+    if (ids.length !== from.length + 1) throw new CommandError('E_INVALID_ARGS', ['from']);
+    // Read again in the given order, under the locks that are held now.
     const kept = await liveItem(context, id, 'id');
     const merged: Row[] = [];
     for (const other of from) merged.push(await liveItem(context, other, 'from'));
-    // After the reads: an item of another tenant is not found, whatever the other ids are (no existence oracle).
-    if (new Set([id, ...from]).size !== from.length + 1) {
-      throw new CommandError('E_INVALID_ARGS', ['from']);
-    }
-    for (const other of from) await copyTags(context, other, id, kept['workspace_id'] ?? null);
+    for (const other of from) await copyTags(context, tags, other, id, kept['workspace_id']);
     for (const other of from) await context.update('items', other, { deleted_at: context.now });
     const taint = [kept, ...merged].flatMap((row, index) =>
       // Text of a merged item that came from outside taints the body that now holds it.

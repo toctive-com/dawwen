@@ -405,7 +405,7 @@ export const itemCases = (): ContractCase[] => [
         // A deleted item keeps its tags, so that they are there when it comes back.
         check(after[index]?.tags ?? [], before[index]?.tags ?? [], `merged item ${index} tags`);
       }
-      await undo(bench, { command: mergeItems, changes });
+      const steps = await undo(bench, { command: mergeItems, changes });
       const undone = await stateOf(bench, ids);
       // A field that was tainted once stays so (§9.3 rule 2a): the undo gives the text back, not the taint.
       check(
@@ -413,6 +413,13 @@ export const itemCases = (): ContractCase[] => [
         [{ ...before[0], tainted_fields: ['body'] }, ...before.slice(1)],
         'after the undo',
       );
+      // The redo merges again, to the same state.
+      await redo(bench, steps);
+      // A redo deletes the merged items again, at its own moment.
+      const deleted = (rows: Row[]) =>
+        rows.map((row) => ({ ...row, deleted_at: row['deleted_at'] !== null }));
+      check(deleted(await stateOf(bench, ids)), deleted(after), 'after the redo');
+      await undo(bench, { command: mergeItems, changes });
       await refused(
         () => runAs(bench, mergeItems, { id: kept, from: [bench.newId()] }),
         'E_NOT_FOUND',

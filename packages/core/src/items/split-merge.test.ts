@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, test } from 'vitest';
 import { createMemoryBench } from '../../test/memory-repo.js';
-import type { AnyCommand, Change } from '../commands/define.js';
+import type { AnyCommand, Change, CommandContext } from '../commands/define.js';
 import { executeCommand } from '../commands/execute.js';
 import { resolveUpload } from '../commands/registry.js';
 import type { Row } from '../commands/repo.js';
@@ -210,5 +210,40 @@ describe('the commands that undo a split or a merge', () => {
       repo.find('item_tags', { item_id: new_id, deleted_at: null }),
     );
     expect(links).toEqual([]);
+  });
+});
+
+describe('a row without the text columns', () => {
+  /** A Repo that synced an older projection: no body, no sort key and no tainted fields. */
+  const bare = (rows: Record<string, Row>) => {
+    const writes: [string, string, Row][] = [];
+    const context = {
+      session: { tenantId: 'tenant', userId: 'user' },
+      now: NOW.toISOString(),
+      get: (_table: string, id: string) => Promise.resolve(rows[id]),
+      lock: (_table: string, id: string) => Promise.resolve(rows[id]),
+      find: () => Promise.resolve([]),
+      insert: (table: string, { id, ...row }: Row & { id: string }) => {
+        writes.push([table, id, row]);
+        return Promise.resolve();
+      },
+      update: (table: string, id: string, row: Row) => {
+        writes.push([table, id, row]);
+        return Promise.resolve();
+      },
+    } as unknown as CommandContext;
+    return { context, writes };
+  };
+  const item = (id: string): Row => ({ id, workspace_id: 'w', title: id, deleted_at: null });
+
+  test('reads as empty text and no taint', async () => {
+    const { context, writes } = bare({ a: item('a'), b: item('b') });
+    await mergeItems.run(context, { id: 'a', from: ['b'] });
+    await splitItem.run(context, { id: 'a', new_id: 'c', title: 'جزء' });
+    expect(writes).toEqual([
+      ['items', 'b', { deleted_at: NOW.toISOString() }],
+      ['items', 'a', { body: 'b', tainted_fields: [] }],
+      ['items', 'c', expect.objectContaining({ body: '', sort_key: '', tainted_fields: [] })],
+    ]);
   });
 });
