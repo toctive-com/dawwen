@@ -11,6 +11,9 @@ export const citext = customType<{ data: string }>({ dataType: () => 'citext' })
 
 export const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
+/** Written by the Repo with the folds of core, never by SQL (§2.1 "Text search"). */
+export const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
 /** A fractional index. Sorted by bytes, like on the devices; a language's order would differ. */
 export const sortKey = customType<{ data: string }>({ dataType: () => 'text COLLATE "C"' });
 

@@ -155,6 +155,13 @@
       "when": 1798332418878,
       "tag": "0021_entity-aliases",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798519135757,
+      "tag": "0022_projects-tags-items",
+      "breakpoints": true
     }
   ]
 }

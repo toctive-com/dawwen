@@ -67,9 +67,14 @@ export function createDeviceRepo(tx: SqlExecutor, { session, clock }: DeviceRepo
     const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
     const value = key && row[key.column];
     if (!key || typeof value !== 'string' || row[key.live] !== null) return;
+    // `IS`: in SQLite it also finds NULL, as one scope among the others.
+    const scope = key.scope === undefined ? '' : ` AND ${quote(key.scope)} IS ?`;
     const live = await tx.getAll<{ id: string; value: string }>(
-      `SELECT id, ${quote(key.column)} AS value FROM ${quote(table)} WHERE ${quote(key.live)} IS NULL AND id <> ?`,
-      [row.id as string],
+      `SELECT id, ${quote(key.column)} AS value FROM ${quote(table)} WHERE ${quote(key.live)} IS NULL AND id <> ?${scope}`,
+      [
+        row.id as string,
+        ...(key.scope === undefined ? [] : [encodeValue(table, key.scope, row[key.scope] ?? null)]),
+      ],
     );
     const folded = normalizeArabic(value);
     if (live.some((other) => normalizeArabic(other.value) === folded)) {
@@ -113,7 +118,8 @@ export function createDeviceRepo(tx: SqlExecutor, { session, clock }: DeviceRepo
       // The whole row is checked, so a patch cannot leave it invalid.
       const full = schemaOf(table).parse({ ...current, ...changed }) as Row;
       const key = DEVICE_NATURAL_KEYS[table as DeviceTable];
-      if (key && (Object.hasOwn(patch, key.column) || Object.hasOwn(patch, key.live))) {
+      const keyColumns = key ? [key.column, key.live, ...(key.scope ? [key.scope] : [])] : [];
+      if (keyColumns.some((column) => Object.hasOwn(patch, column))) {
         await checkNaturalKey(table, full);
       }
       const columns = Object.keys(changed);
