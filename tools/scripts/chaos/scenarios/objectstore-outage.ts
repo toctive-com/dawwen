@@ -7,6 +7,9 @@ import type { Scenario } from '../scenario.ts';
 import { holdsFor, waitFor } from '../wait.ts';
 import { expectRecovered } from './recovery.ts';
 
+/** A refused connection is told at once; anything slower is a client that would hang an upload. */
+export const FAST_FAILURE_MS = 2000;
+
 /** Long enough for pools and health checks to notice, short enough for a nightly run. */
 const OUTAGE_MS = 30_000;
 
@@ -23,10 +26,18 @@ export const objectStoreOutage: Scenario = {
       s3(stack, 'PUT', key, body).status === 200,
     );
     stack.stop('objectstore');
-    context.check('the store is really gone', !objectStoreAnswers(stack));
+    // Asked through the S3 API, so a probe that could not run does not pass for a store that is gone.
+    const gone = s3(stack, 'GET', key);
+    context.check(
+      'the store is really gone',
+      gone.failure === 'refused' || gone.failure === 'timeout',
+      gone.failure,
+    );
+    const write = s3(stack, 'PUT', `${key}.during`, 'x');
     context.check(
       'a write to the store fails rather than hangs',
-      s3(stack, 'PUT', `${key}.during`, 'x').status === 0,
+      write.failure === 'refused' && write.ms < FAST_FAILURE_MS,
+      `${write.failure ?? write.status}, ${write.ms} ms`,
     );
     const api = new ApiProbe(stack, clock);
     try {

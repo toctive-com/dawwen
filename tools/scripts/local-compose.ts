@@ -34,16 +34,24 @@ export function runLocalCompose(overlays: Overlays, args: readonly string[]): nu
   return status ?? 1;
 }
 
-/** `docker compose` with its output for the caller, such as `exec` of a command in a container. */
+/**
+ * `docker compose` with its output for the caller, such as `exec` of a command in a container. With `timeoutMs`, a call
+ * that runs longer is killed and comes back with `timedOut` and status 124, like `timeout(1)`.
+ */
 export function captureLocalCompose(
   overlays: Overlays,
   args: readonly string[],
-): { status: number; stdout: string; stderr: string } {
+  { timeoutMs }: { timeoutMs?: number | undefined } = {},
+): { status: number; stdout: string; stderr: string; timedOut?: boolean } {
   const [command, commandArgs, options] = composeCall(overlays, args);
   const { status, stdout, stderr, error } = spawnSync(command, commandArgs, {
     ...options,
     encoding: 'utf8',
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: 'SIGKILL' }),
   });
+  if (error && (error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+    return { status: 124, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: true };
+  }
   if (error) throw error;
   return { status: status ?? 1, stdout, stderr };
 }

@@ -16,10 +16,21 @@ export interface CommandResult {
   status: number;
   stdout: string;
   stderr: string;
+  /** Killed after its `timeoutMs`. */
+  timedOut?: boolean;
+}
+
+export interface RunOptions {
+  /** Kill the command after this long and return `timedOut`, so no probe outlasts the budget that waits for it. */
+  timeoutMs?: number | undefined;
 }
 
 /** Runs `docker compose <args>` (kind `compose`) or `docker <args>` (kind `docker`) and returns what it printed. */
-export type Docker = (kind: 'compose' | 'docker', args: readonly string[]) => CommandResult;
+export type Docker = (
+  kind: 'compose' | 'docker',
+  args: readonly string[],
+  options?: RunOptions,
+) => CommandResult;
 
 /**
  * Variables that would point Compose at another project or start services that publish ports. The project is named on
@@ -37,9 +48,16 @@ export function chaosCompose(
   return ['--project-name', CHAOS_PROJECT, ...args];
 }
 
-export const localDocker: Docker = (kind, args) => {
-  if (kind === 'compose') return captureLocalCompose(CHAOS_OVERLAYS, chaosCompose(args));
-  const { status, stdout, stderr, error } = spawnSync('docker', args, { encoding: 'utf8' });
+export const localDocker: Docker = (kind, args, { timeoutMs } = {}) => {
+  if (kind === 'compose')
+    return captureLocalCompose(CHAOS_OVERLAYS, chaosCompose(args), { timeoutMs });
+  const { status, stdout, stderr, error } = spawnSync('docker', args, {
+    encoding: 'utf8',
+    ...(timeoutMs === undefined ? {} : { timeout: timeoutMs, killSignal: 'SIGKILL' }),
+  });
+  if (error && (error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+    return { status: 124, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: true };
+  }
   if (error) throw error;
   return { status: status ?? 1, stdout, stderr };
 };
@@ -96,8 +114,8 @@ export class Stack {
   }
 
   /** Like `compose`, but returns the failure instead of throwing it. */
-  tryCompose(args: readonly string[]): CommandResult {
-    return this.docker('compose', args);
+  tryCompose(args: readonly string[], options?: RunOptions): CommandResult {
+    return this.docker('compose', args, options);
   }
 
   /** Starts what is not running and waits until every service with a health check is healthy. */
@@ -172,8 +190,8 @@ export class Stack {
     ]);
   }
 
-  tryExec(service: string, command: readonly string[]): CommandResult {
-    return this.tryCompose(['exec', '-T', service, ...command]);
+  tryExec(service: string, command: readonly string[], options?: RunOptions): CommandResult {
+    return this.tryCompose(['exec', '-T', service, ...command], options);
   }
 
   /** SQL as `postgres` over the socket (peer authentication); returns the rows, one per line, columns split by `|`. */

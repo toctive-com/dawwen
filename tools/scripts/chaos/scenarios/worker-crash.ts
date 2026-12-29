@@ -9,6 +9,15 @@ import { BUDGET_MS, expectRecovered } from './recovery.ts';
 
 /** The psql session that holds the lock, found again by this name. */
 const HOLDER = 'chaos-lock';
+/**
+ * A session of the worker (any but the lock holder) waiting for a lock in its query on `tenants`: the job's first
+ * query, held by the lock.
+ */
+export const WORKER_WAITING = `
+  SELECT count(*) FROM pg_stat_activity
+    WHERE wait_event_type = 'Lock' AND datname = 'dawwen' AND application_name <> '${HOLDER}'
+      AND query ILIKE '%tenants%'`;
+
 /** Short, so the retry comes within the run; pg-boss looks for expired jobs every minute. */
 const EXPIRE_SECONDS = 15;
 
@@ -47,22 +56,21 @@ export const workerCrash: Scenario = {
       const job = enqueueJob(stack, { expireSeconds: EXPIRE_SECONDS });
       // Active, and its query waits for the lock: the worker is inside the job.
       await waitFor(
-        () =>
-          jobState(stack, job)?.state === 'active' &&
-          stack.value(
-            `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = 'dawwen'`,
-          ) !== '0',
+        () => jobState(stack, job)?.state === 'active' && stack.value(WORKER_WAITING) !== '0',
         { what: `${PROBE_JOB} waiting inside its first query`, timeoutMs: 30_000, clock },
       );
       context.check('the job is running when the worker is killed', true);
       stack.kill('worker');
-      // Postgres ends the dead worker's transaction; the job itself stays active until its expiry.
-      context.check(
-        'the killed job is not marked done',
-        jobState(stack, job)?.state === 'active',
-        jobState(stack, job)?.state,
-      );
+      // With the lock gone, a worker that had somehow lived on would finish the job now; no worker runs until the
+      // start below, so the job must still be the dead worker's, active until its expiry.
       release();
+      await waitFor(() => stack.value(WORKER_WAITING) === '0', {
+        what: "the dead worker's query gone",
+        timeoutMs: 20_000,
+        clock,
+      });
+      const orphan = jobState(stack, job)?.state;
+      context.check('the killed job is not marked done', orphan === 'active', orphan);
       stack.start('worker');
       try {
         const { ms, value } = await waitFor(

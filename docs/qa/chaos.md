@@ -45,14 +45,20 @@ The marks that scenarios write live in a database `chaos` beside `dawwen`; jobs 
 |---|---|---|
 | `postgres-restart` | Postgres restarts cleanly, then is killed (SIGKILL) and started | No committed row is lost; Postgres takes writes, the API serves a request that writes, the worker finishes a new job and PowerSync replicates again, each within its budget |
 | `worker-crash` | The worker is killed while a job (`sync.window_sweep`) is inside its first query, held by a lock | The job is not marked done, the next worker runs it again and finishes it, nothing goes to the dead letters |
-| `objectstore-outage` | `objectstore` stops for 30 s | Postgres and the API keep serving throughout, a write to the store fails rather than hangs, the object written before reads back whole afterwards |
+| `objectstore-outage` | `objectstore` stops for 30 s | Postgres and the API keep serving throughout, a write to the store is refused in under 2 s rather than hanging, the object written before reads back whole afterwards |
 | `network-flapping` | Postgres, then the object store, are taken off the network five times for 4 s (connections hang, as on a lost route) | The API stays alive throughout, everything works again afterwards, and no container crashed or restarted |
 | `duplicate-webhook` | A provider delivers the same webhook once, again, and three times at once | Every delivery is acknowledged, and the event has exactly one effect. **Pending** until the first webhook route: calendar (T4.6-07, M2), email (T1.7-01), WhatsApp (T9.2-01); each adds itself to `WEBHOOKS` |
 | `archive-outage` | B2 fails, as three separate cases: unreachable, the key expired, the key's scope lost the bucket (F0.6 AC 11, D-111) | Postgres takes every write; the WAL queue passes 25 % and 50 % of its bound and is dropped there, staying bounded; when B2 is back, archiving resumes, a fresh full backup completes, a point-in-time restore after it succeeds, and one to a moment inside the gap is refused |
 
+Every probe is bounded: a request inside the stack gives up after 5 s and its `docker exec` is killed after 15 s, so a
+hanging service fails a check instead of stalling the run.
+
 Each scenario names what it could not check yet because the part does not exist ("not checked yet" in the report). They
 do not fail a run, and they shrink as the parts land:
 
+- the 3-day offline backlog drain of 06-quality §2.1 and §2.7 (about 120 captures made offline over three days, then
+  uploaded and processed on the ephemeral stack): it needs the upload route and the uploader, and its scenario is the
+  "3-day backlog chaos script" of T1.2-12 (M1), which joins `SCENARIOS` here;
 - capture uploads that resume after an outage or a flapping network: the upload route (F1.2);
 - a pipeline stage killed mid-way, and `capture.create` and the pipeline during a B2 outage: F1.2 and F2.1;
 - the archive-queue and object-store alerts firing: their gauges come from the backup exporter of T0.6-06 and are

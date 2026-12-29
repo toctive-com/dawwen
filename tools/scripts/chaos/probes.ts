@@ -10,17 +10,25 @@ export const MARKS_DB = 'chaos';
 /** A real job of the worker (apps/worker/src/nightly.ts): its first query reads `tenants`. */
 export const PROBE_JOB = 'sync.window_sweep';
 
-const fetchIn = (url: string, method = 'GET') =>
-  `fetch(${JSON.stringify(url)}, { method: ${JSON.stringify(method)} })` +
+/** How long one request inside the stack may take: a service that hangs is a failed probe, not a stuck run. */
+export const FETCH_TIMEOUT_MS = 5000;
+/** How long one probe may take, `docker exec` included; well under every budget that waits for it. */
+export const PROBE_TIMEOUT_MS = 15_000;
+const BOUNDED = { timeoutMs: PROBE_TIMEOUT_MS };
+
+/** A script for `node -e` that prints the status of one request, or `error <reason>`. */
+export const fetchIn = (url: string, method = 'GET') =>
+  `fetch(${JSON.stringify(url)}, { method: ${JSON.stringify(method)}, ` +
+  `signal: AbortSignal.timeout(${FETCH_TIMEOUT_MS}) })` +
   `.then((r) => { console.log(r.status); }, (e) => { console.log('error ' + e.message); })`;
 
 /** `GET /healthz` of the API: the process answers. It does not touch the database. */
 export function apiAlive(stack: Stack): boolean {
-  const result = stack.tryExec('api', [
-    '/nodejs/bin/node',
-    '-e',
-    fetchIn('http://127.0.0.1:8080/healthz'),
-  ]);
+  const result = stack.tryExec(
+    'api',
+    ['/nodejs/bin/node', '-e', fetchIn('http://127.0.0.1:8080/healthz')],
+    BOUNDED,
+  );
   return result.status === 0 && result.stdout.trim() === '200';
 }
 
@@ -42,11 +50,15 @@ export class ApiProbe {
     const wait = this.last + ApiProbe.SPACING_MS - this.clock.now();
     if (wait > 0) await this.clock.sleep(wait);
     this.last = this.clock.now();
-    const result = this.stack.tryExec('api', [
-      '/nodejs/bin/node',
-      '-e',
-      fetchIn('http://127.0.0.1:8080/v1/auth/passkey/authenticate/options', 'POST'),
-    ]);
+    const result = this.stack.tryExec(
+      'api',
+      [
+        '/nodejs/bin/node',
+        '-e',
+        fetchIn('http://127.0.0.1:8080/v1/auth/passkey/authenticate/options', 'POST'),
+      ],
+      BOUNDED,
+    );
     return result.status === 0 && result.stdout.trim() === '200';
   }
 }
@@ -118,11 +130,11 @@ export function workerFinished(stack: Stack, id: string): boolean {
 
 /** PowerSync answers and its replication slot streams again. */
 export function powersyncReplicates(stack: Stack): boolean {
-  const alive = stack.tryExec('powersync', [
-    'node',
-    '-e',
-    fetchIn('http://127.0.0.1:8080/probes/liveness'),
-  ]);
+  const alive = stack.tryExec(
+    'powersync',
+    ['node', '-e', fetchIn('http://127.0.0.1:8080/probes/liveness')],
+    BOUNDED,
+  );
   if (alive.status !== 0 || alive.stdout.trim() !== '200') return false;
   return (
     stack.value(
@@ -131,13 +143,16 @@ export function powersyncReplicates(stack: Stack): boolean {
   );
 }
 
-/** The S3 API of the object store answers (any HTTP answer; without a signature it is 403). */
+/**
+ * The S3 API of the object store answers (any HTTP answer; without a signature it is 403). False also when the probe
+ * could not run at all; `s3` tells the two apart.
+ */
 export function objectStoreAnswers(stack: Stack): boolean {
-  const result = stack.tryExec('api', [
-    '/nodejs/bin/node',
-    '-e',
-    fetchIn('http://objectstore:3900/'),
-  ]);
+  const result = stack.tryExec(
+    'api',
+    ['/nodejs/bin/node', '-e', fetchIn('http://objectstore:3900/')],
+    BOUNDED,
+  );
   return result.status === 0 && /^\d{3}$/.test(result.stdout.trim());
 }
 
