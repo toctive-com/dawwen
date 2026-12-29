@@ -575,6 +575,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.1-12": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-processing-strings: ar/en strings for the nine processing states, every captures.failure_code (title, explanation, action; core enum CAPTURE_FAILURES with E_EMPTY_AUDIO, E_STT_PARTIAL, E_STT_FAILED, E_NO_ZDR_PROVIDER, E_MEDIA_REJECTED, E_AUDIO_MISSING), the slow sheet and the transcript view, with helpers in packages/i18n/src/captures.ts and type plus runtime tests that every code has texts in both languages. Open: the RTL review, because the transcript view (T2.1-09) and the processing timeline (T2.1-10) are not built yet; it belongs with them."
+    },
     "T2.1-91": {
       "status": "done",
       "updated": "2026-12-25",
