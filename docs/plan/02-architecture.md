@@ -239,14 +239,14 @@ A feature is active only when the master switch **and** its own flag are on.
 | Table | Key columns | Notes |
 |---|---|---|
 | `workspaces` | id, tenant_id, name, name_alt (other-language name), kind (`business`/`personal`), color and icon (enums of names, `workspaceColorSchema`/`workspaceIconSchema`, F0.2), timezone NULL (override), capacity_share_pct, vocabulary jsonb (business-specific terms for STT/extraction), pulse_enabled bool (default true; false for `personal`, F8.5), work_days smallint[] NULL and work_hours jsonb NULL (**per-workspace override of the user's work week, D-097**: NULL = inherit `time_prefs`; same shapes as `time_prefs.work_days`/`work_hours`; a workspace that trades only on some days sets them; used by capacity, nudges and the planner for that workspace's items), weekend_active bool (default false, F3.7; meaningful only for a user who has configured days off, since the default week has none, D-097), sort_key, archived_at, name_norm (server-only: `normalizeArabic(name)`, written by the `Repo`, §3.4.2) | "Business". Merge policy `upsert_remap` on `name_norm` among live rows (unique index, migration 0020; devices compare the same fold in JavaScript) (§3.4 rule 11). CHECKs (migration 0017): `name`/`name_alt` 1–60 chars; `vocabulary` a JSON array of ≤ 200 entries (each `{term, variants[], kind}`, checked by `workspaceVocabularySchema` of core before any write, not by the database, F4.1); one `personal` workspace per tenant (partial unique index), never archived or deleted, and its `kind` never changes (trigger `keep_personal`, migration 0019). Sign-up inserts it (`PERSONAL_WORKSPACE`, F4.1-AC1). |
-| `project_groups` | id, tenant_id, workspace_id, name, sort_key | F4.2 groups. |
-| `projects` | id, tenant_id, workspace_id, group_id NULL, goal_id NULL, name, description, status (`active`/`paused`/`done`/`archived`), color, start_date, target_date, sort_key | |
-| `tags` | id, tenant_id, workspace_id NULL (NULL = tenant-wide), name, color | Unique `(tenant_id, workspace_id, lower(name))`; merge policy `upsert_remap` (§3.4 rule 11). |
+| `project_groups` | id, tenant_id, workspace_id, name, sort_key | F4.2 groups. Migration 0022 (T4.2-01): `name` 1–60 chars (`PLACE_NAME_MAX`); unique `(tenant_id, workspace_id, id)` as the target of `projects_group_fk`. |
+| `projects` | id, tenant_id, workspace_id, group_id NULL, goal_id NULL, name, description, status (`active`/`paused`/`done`/`archived`), color, start_date, target_date, sort_key | Migration 0022: `name` 1–60 chars; `start_date ≤ target_date`; `color` uses the workspace palette enum; composite FK `(tenant_id, workspace_id, group_id)` → `project_groups`, so a project and its group share a workspace (a cross-workspace move clears `group_id` in the same write); `goal_id` gets its FK with `goals` (F7.1). |
+| `tags` | id, tenant_id, workspace_id NULL (NULL = tenant-wide), name, color, name_norm (server-only: `normalizeArabic(name)`, written by the `Repo`, §3.4.2) | Unique on `name_norm` among live rows, per workspace and among the tenant-wide tags (two partial unique indexes, migration 0022; devices compare the same fold in JavaScript within the same `workspace_id`); merge policy `upsert_remap` (§3.4 rule 11). `name` 1–60 chars. |
 | `people` | id, tenant_id, display_name, name_alt, phone_e164, email, wa_id, relationship (`staff`/`client`/`supplier`/`partner`/`family`/`other`), notes, avatar_key, last_interaction_at | Tenant-level so one person can span businesses. CHECKs (migration 0018): `display_name`/`name_alt` 1–100 chars (`PERSON_NAME_MAX`); `phone_e164` E.164 (`phoneE164Schema`, parsing what the user typed is T4.4-02); `wa_id` the digits of the number; `email` ≤ 254 chars with one `@`; `relationship` defaults to `other`. Index on `(tenant_id, phone_e164)` of live rows for the picked-contact lookup and duplicate suggestions (F4.4). |
 | `person_workspaces` | id (UUIDv5 of tenant + `person_workspaces` + person_id + workspace_id), tenant_id, person_id, workspace_id, role_title, deleted_at | Which businesses a person belongs to. Composite FKs `(tenant_id, person_id)` and `(tenant_id, workspace_id)`; unique `(tenant_id, person_id, workspace_id)` over removed rows too; `role_title` 1–60 chars. Link-table rules below. |
 | `items` | see 2.4 | Central table. |
-| `item_tags` | id (UUIDv5 of tenant + `item_tags` + item_id + tag_id), tenant_id, item_id, tag_id, deleted_at | Link-table rules below. |
-| `item_people` | id (UUIDv5 of tenant + `item_people` + item_id + person_id + role), tenant_id, item_id, person_id, role (`assignee`/`waiting_on`/`mentioned`/`attendee`/`requester`), deleted_at | The role enum is canonical: 03-ai `ExtractResult.people[].role` must use exactly these values; "the owner will do it" = no `item_people` row (§2.14.1). Link-table rules below. |
+| `item_tags` | id (UUIDv5 of tenant + `item_tags` + item_id + tag_id), tenant_id, item_id, tag_id, deleted_at | Link-table rules below. Migration 0022. |
+| `item_people` | id (UUIDv5 of tenant + `item_people` + item_id + person_id + role), tenant_id, item_id, person_id, role (`assignee`/`waiting_on`/`mentioned`/`attendee`/`requester`), deleted_at | Migration 0022 (with `items`, completing T4.4-01). The role enum is canonical: 03-ai `ExtractResult.people[].role` must use exactly these values; "the owner will do it" = no `item_people` row (§2.14.1). Link-table rules below. |
 | `item_links` | id (UUIDv5 of tenant + `item_links` + from_item_id + to_item_id + kind), tenant_id, from_item_id, to_item_id, kind (`blocks`/`relates`/`duplicate_of`/`follow_up_of`), deleted_at | Link-table rules below. |
 | `attachments` | id, tenant_id, item_id NULL, capture_id NULL, object_key, mime, bytes, sha256, kind (`image`/`doc`/`audio`) | |
 
@@ -290,7 +290,18 @@ One table, `type` discriminator, type-specific columns nullable and constrained 
 | created_by, created_at, updated_at, deleted_at | | |
 
 Indexes: `(tenant_id, workspace_id, status, due_date)`, `(tenant_id, scheduled_for)`, `(tenant_id, goal_id)`,
-`(tenant_id, source_capture_id)`, GIN `search_norm`, GIN trgm `title_norm`.
+`(tenant_id, source_capture_id)`, `(tenant_id, project_id)`, `(tenant_id, parent_item_id)`, GIN `search_norm`, GIN trgm
+`title_norm`.
+
+CHECKs (migration 0022, T4.2-01; the values come from `core` `items.ts`, and `DEVICE_ROWS.items` checks the same on
+devices): `status` is set exactly for the types of `ITEM_TYPES_WITH_STATUS` (`task`, `follow_up`) and NULL for the
+others; `priority` 1–4 or NULL for every type; `completed_at` only with `status='done'`; `title` 1–500 chars
+(`ITEM_TITLE_MAX`); `due_precision` set exactly when `due_at` or `due_date` is; `start_at ≤ end_at`; `parent_item_id ≠
+id`; `estimate_min > 0`, `postponed_count ≥ 0`, `confidence` 0–1; `lang` in `ar-EG`/`en`/`mixed`; `tainted_fields ⊆
+{title, body}`. Composite FKs to `workspaces`, `projects` and the parent item; `goal_id`, `meeting_id`,
+`source_capture_id` and `extraction_item_id` get theirs with their tables. That `workspace_id` equals the project's
+workspace is a command invariant (§3.4 rule 4, T4.2-06), not a FK, because a project moves with its items in one bulk
+command. `title_norm` is written by the `Repo` (`NORMALIZED_COLUMNS`); `search_norm` by F3.5.
 
 Companion tables (both synced; written only through `core` commands, §3.4). `item_postponements` is append-only
 (rule 7); `item_field_locks` is one row per (item, field) with deterministic id (rule 11):
@@ -562,7 +573,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `nudge_rules.kind` full list | §2.8 | T0.5-17 | M0 |
 | `reviews.kind`/`status` values | §2.7 | T0.5-17 | M0 |
 | `sync_commands`, `local_action_log` | §2.9, §2.13 | T0.5-06 | M0 |
-| `item_postponements`, `item_field_locks` | §2.4 | T0.5-06 (locks), T4.2-01 (postponements) | M0 / M1 |
+| `item_postponements`, `item_field_locks` | §2.4 | T4.2-01 (both, migration 0022; the locks were deferred from T0.5-06 because they need `items`) | M1 |
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | E2 F2.9 migration task (E2 owner to add) | M1 |
 | `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
