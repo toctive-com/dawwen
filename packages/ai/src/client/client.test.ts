@@ -307,6 +307,7 @@ describe('the answer', () => {
         subject,
         escalation,
         task: EXTRACT,
+        audioSeconds: null,
         servedModel: FLASH,
         servedProvider: 'Test',
         generationId: 'gen-1',
@@ -321,6 +322,12 @@ describe('the answer', () => {
         errorCode: null,
       },
     ]);
+  });
+
+  test('the length of the audio it carried is recorded', async () => {
+    const { chat, rows } = setUp(says('x'));
+    await chat({ audioSeconds: 42.5 });
+    expect(rows[0]).toMatchObject({ audioSeconds: 42.5 });
   });
 
   test('a fallback of OpenRouter is recorded, also under the name of a dated version', async () => {

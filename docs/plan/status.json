@@ -557,6 +557,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.1-04": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T2.1-91": {
       "status": "done",
       "updated": "2026-12-25",
@@ -566,6 +570,11 @@
       "status": "done",
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §7): ar on all 8 candidates, ar-EG refused by Scribe, Cohere and Voxtral, speakers and key terms per model, real-time factor 0.03-0.07 on 5 min, chirp-3 takes at most 60 s."
+    },
+    "T2.1-96": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."
     },
     "T2.2-01": {
       "status": "done",
@@ -649,11 +658,6 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
-    },
-    "T2.1-96": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."
     }
   }
 }
