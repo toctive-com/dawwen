@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// A split or a merge of items while another transaction merges or deletes one of their tags (T2.5-06): the item command
-// waits for the lock of the tag, and links only tags that are live when it goes on.
+// A split or a merge of items while another transaction merges, deletes or renames one of their tags (T2.5-06): the item
+// command waits for the lock of the tag, and links only tags that are live when it goes on. And the search index of the
+// items they write is right after the commit (F3.5).
 import {
   type AnyCommand,
   deleteTag,
@@ -8,19 +9,21 @@ import {
   itemTagId,
   mergeItems,
   mergeTag,
+  queryKeys,
   splitItem,
   type Repo,
   updateTag,
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDatabase, type Database, type Transaction } from '../database.js';
 import { migrate } from '../migrate.js';
-import { item_tags, tenants, user_settings, users } from '../schema/index.js';
+import { item_tags, items, tenants, user_settings, users } from '../schema/index.js';
+import { searchQuery } from '../search.js';
 import { createRepo } from './repo.js';
 import { type CommandOrigin, runCommand } from './run.js';
 
@@ -175,15 +178,46 @@ test('a merge of items waits for a delete of their tag, and does not link it', a
   expect(await tagsOf(k)).toEqual([]);
 });
 
-test('a merge of items and a rename of their tag, at once, do not deadlock: the merge waits for the tag', async () => {
-  // Every command locks a tag before an item. Once a rename re-indexes the items of its tag (server search, F3.5), a
-  // merge that took the items first would deadlock with it (40P01).
+/** Whether the item is found by every word of `search` (F3.5), as the server's search asks. */
+const finds = (id: string, search: string) =>
+  db.withTenant(session, async (tx) => {
+    const [row] = await tx
+      .select({
+        hit: sql<boolean>`${items.search_norm} @@ ${searchQuery(queryKeys(search), '&')}::tsquery`,
+      })
+      .from(items)
+      .where(eq(items.id, id));
+    return row?.hit ?? false;
+  });
+
+test('a merge of items and a rename of their tag, at once: no deadlock, and the kept item is found by the new name', async () => {
+  // The rename locks its tag and only marks the items of the tag for the index, which is rewritten after the commit:
+  // it adds no lock of an item (F3.5). The merge waits for the tag, then gives it to the kept item, whose index is
+  // rewritten after the merge commits, from the new name.
   const { t, a, k } = await given();
   await race(
-    (tx) => run(tx, updateTag, { id: t, patch: { name: `مورد جديد ${t}` } }),
+    (tx) => run(tx, updateTag, { id: t, patch: { name: 'كراتين' } }),
     () => db.withTenant(session, (tx) => run(tx, mergeItems, { id: k, from: [a] })),
   );
   expect(await tagsOf(k)).toEqual([t]);
+  expect(await finds(k, 'كراتين')).toBe(true);
+});
+
+test('after the commit, a split item is found by its words, and a kept item by the words of what was merged', async () => {
+  const { a, k } = await given();
+  const part = newId();
+  await db.withTenant(session, (tx) =>
+    run(tx, splitItem, {
+      id: a,
+      new_id: part,
+      title: 'فاتورة الكهربا',
+      rest: { title: 'كلم حسن' },
+    }),
+  );
+  expect(await finds(part, 'الكهربا')).toBe(true);
+  expect(await finds(a, 'الكهربا')).toBe(false);
+  await db.withTenant(session, (tx) => run(tx, mergeItems, { id: k, from: [part] }));
+  expect(await finds(k, 'فاتورة الكهربا')).toBe(true);
 });
 
 /** A workspace with two tags, the first of the lower id, and an item with both. */

@@ -458,4 +458,56 @@ export const itemCases = (): ContractCase[] => [
       );
     },
   },
+  {
+    name: '[F2.5-AC5] a split and a merge carry the people of the item in their roles, and one undo takes them off',
+    run: async (bench) => {
+      const { ids } = await itemsWithTags(bench, [{}, {}, {}]);
+      const [id = '', kept = '', merged = ''] = ids;
+      const [hassan, gone] = [bench.newId(), bench.newId()];
+      const link = (item_id: string, person_id: string, role: string, more: Row = {}) => ({
+        id: bench.newId(),
+        item_id,
+        person_id,
+        role,
+        ...more,
+      });
+      await bench.transact(async (repo) => {
+        await repo.insert('people', { id: hassan, display_name: 'حسن' });
+        await repo.insert('people', { id: gone, display_name: 'مورد قديم', deleted_at: earlier });
+        await repo.insert('item_people', link(id, hassan, 'waiting_on'));
+        await repo.insert('item_people', link(id, hassan, 'assignee'));
+        // A person who is deleted is not carried.
+        await repo.insert('item_people', link(id, gone, 'assignee'));
+        await repo.insert('item_people', link(merged, hassan, 'mentioned'));
+      });
+      const peopleOf = (item_id: string) =>
+        bench.transact(async (repo) =>
+          (await repo.find('item_people', { item_id, deleted_at: null }))
+            .map((row) => `${JSON.stringify(row['person_id'])} ${JSON.stringify(row['role'])}`)
+            .sort(),
+        );
+      const new_id = bench.newId();
+      const split = await runAs(bench, splitItem, { id, new_id, title: 'جزء' });
+      check(
+        await peopleOf(new_id),
+        [`"${hassan}" "assignee"`, `"${hassan}" "waiting_on"`],
+        'the people of the new item',
+      );
+      const merge = await runAs(bench, mergeItems, { id: kept, from: [merged] });
+      check(await peopleOf(kept), [`"${hassan}" "mentioned"`], 'the people of the kept item');
+      await undo(bench, { command: mergeItems, changes: merge });
+      check(await peopleOf(kept), [], 'the kept item after the undo');
+      // Merged again, the link that the undo removed comes back as the same row.
+      await runAs(bench, mergeItems, { id: kept, from: [merged] });
+      check(await peopleOf(kept), [`"${hassan}" "mentioned"`], 'the kept item merged again');
+      const steps = await undo(bench, { command: splitItem, changes: split });
+      check(await peopleOf(new_id), [], 'the new item after the undo');
+      await redo(bench, steps);
+      check(
+        await peopleOf(new_id),
+        [`"${hassan}" "assignee"`, `"${hassan}" "waiting_on"`],
+        'the new item after the redo',
+      );
+    },
+  },
 ];
