@@ -221,7 +221,8 @@ tags, with Egyptian wording, so filing and planning have stable structure.
    count preview; 02 §5.3 "cross-workspace moves"). The moved items lose the tags of the old workspace (Behavior 5:
    a workspace tag sits only on items of its workspace); tenant-wide tags stay, and the undo puts the old ones back.
 2. **Groups.** Optional, one level only, ordered by `sort_key`; deleting a group ungroups its projects (never deletes
-   them).
+   them); a project that is in Recently deleted keeps the group until it is restored, and the restore leaves the
+   deleted group then (`project.restore`, T4.2-03).
 3. **Item statuses** (`items.status`, tasks and follow-ups only; other types have NULL). Chip and filter labels are
    precise labels, so the ar label is clear MSA (D-061); the Egyptian phrasing is used in conversational copy and is
    understood as a voice cue (F2.3). Final strings are confirmed in the T4.2-12 copy review.
