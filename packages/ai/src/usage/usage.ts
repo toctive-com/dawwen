@@ -34,6 +34,8 @@ export interface UsageRecord extends CallUsage {
   userId: string | null;
   subject: UsageSubject | null;
   task: ResolvedTask;
+  /** The audio that the request carried; null without audio. */
+  audioSeconds: number | null;
   servedModel: string | null;
   servedProvider: string | null;
   generationId: string | null;
