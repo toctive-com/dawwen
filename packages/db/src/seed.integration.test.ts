@@ -7,7 +7,16 @@ import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDatabase } from './database.js';
 import { migrate } from './migrate.js';
-import { tenants, user_settings, users, workspaces } from './schema/index.js';
+import {
+  item_tags,
+  items,
+  projects,
+  tags,
+  tenants,
+  user_settings,
+  users,
+  workspaces,
+} from './schema/index.js';
 import { seed } from './seed.js';
 
 let postgres: TestPostgres;
@@ -42,12 +51,21 @@ async function seedTenant(): Promise<string> {
   return rows[0]?.id ?? '';
 }
 
-test('the seed adds one synthetic tenant, its owner and three workspaces, every row in that tenant', async () => {
+test('the seed adds one synthetic tenant, its owner, three workspaces and a project with items, every row in that tenant', async () => {
   await seed(database.ownerUrl);
   const tenantId = await seedTenant();
 
   const counts = await asOwner(async (db) => {
-    const count = async (table: typeof users | typeof user_settings | typeof workspaces) => {
+    const count = async (
+      table:
+        | typeof users
+        | typeof user_settings
+        | typeof workspaces
+        | typeof projects
+        | typeof tags
+        | typeof items
+        | typeof item_tags,
+    ) => {
       const all = await db.select({ tenant: table.tenant_id }).from(table);
       expect(new Set(all.map((row) => row.tenant))).toEqual(new Set([tenantId]));
       return all.length;
@@ -56,9 +74,21 @@ test('the seed adds one synthetic tenant, its owner and three workspaces, every 
       users: await count(users),
       settings: await count(user_settings),
       workspaces: await count(workspaces),
+      projects: await count(projects),
+      tags: await count(tags),
+      items: await count(items),
+      itemTags: await count(item_tags),
     };
   });
-  expect(counts).toEqual({ users: 1, settings: 1, workspaces: 3 });
+  expect(counts).toEqual({
+    users: 1,
+    settings: 1,
+    workspaces: 3,
+    projects: 1,
+    tags: 1,
+    items: 3,
+    itemTags: 1,
+  });
 });
 
 test('the API role sees the Arabic sample workspaces through row-level security, in their order', async () => {
@@ -107,4 +137,6 @@ test('seeding again adds nothing and keeps the changes made since', async () => 
   expect(after.map((row) => row.name)).toEqual(['المطعم', 'Toctive', 'شخصي']);
   const owners = await asOwner((db) => db.select({ id: users.id }).from(users));
   expect(owners).toHaveLength(1);
+  const sample = await asOwner((db) => db.select({ id: items.id }).from(items));
+  expect(sample).toHaveLength(3);
 });

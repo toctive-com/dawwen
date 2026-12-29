@@ -30,10 +30,18 @@ import {
   devices,
   entity_aliases,
   idempotency_keys,
+  item_field_locks,
+  item_people,
+  item_postponements,
+  item_tags,
+  items,
   people,
   person_workspaces,
+  project_groups,
+  projects,
   security_events,
   sync_commands,
+  tags,
   tenant_secrets,
   tenants,
   user_settings,
@@ -146,6 +154,22 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     workspace_id: id,
     created_by: { kind: 'system' },
   });
+  const created_by = { kind: 'system' } as const;
+  const place = { id, tenant_id, workspace_id: id, sort_key: 'a0', created_by };
+  await db.insert(project_groups).values({ ...place, name: 'الفروع' });
+  await db.insert(projects).values({ ...place, group_id: id, name: 'فرع التجمع' });
+  await db.insert(tags).values({ id, tenant_id, name: 'ضرايب', name_norm: 'ضرايب', created_by });
+  await db
+    .insert(items)
+    .values({ ...place, project_id: id, type: 'task', status: 'todo', title: 'كلم المحاسب' });
+  await db.insert(item_tags).values({ id, tenant_id, item_id: id, tag_id: id });
+  await db
+    .insert(item_people)
+    .values({ id, tenant_id, item_id: id, person_id: id, role: 'assignee' });
+  await db
+    .insert(item_postponements)
+    .values({ id, tenant_id, item_id: id, from_date: '2026-12-29', source: 'ui' });
+  await db.insert(item_field_locks).values({ id, tenant_id, item_id: id, field: 'priority' });
   await db.insert(entity_aliases).values({
     id,
     tenant_id,
