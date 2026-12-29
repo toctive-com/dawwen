@@ -166,6 +166,33 @@ longer do its task is logged and fires the alert `DefaultModelMissing` ([runbook
 Run `pnpm ai:catalog` to update the file. It needs no key. Then run the tests of `packages/ai`: they fail when a default
 model is gone, has an announced end, cannot do its task or costs more than the limit of the task.
 
+## Budget
+
+Each tenant has a monthly cap per scope in `ai_budgets` (03-ai §8.2): **$50** for `ai` (D-026), $10 for `ops`, the
+synthetic tenants' probes and demos (D-084), and $10 for `whatsapp` (D-059, E9). A month starts with the cap, alert
+levels and escalation limit of the month before. `createUsageLog` adds every cost, also one that arrives later, to the
+row of the tenant's Cairo month in the same transaction as the `ai_usage` row; a synthetic tenant spends from `ops`.
+
+| State | From | What `packages/ai/src/budget` does |
+| --- | --- | --- |
+| `ok` | 0 % | Every task as configured; up to `escalation_cap` (default 4) escalations to `agent.chat.deep` a day, over all rules. |
+| `warn` | 50 % | The same. |
+| `degraded` | 80 % | `budgetRoute()` gives `letter.monthly`, `pulse.business`, `nudge.compose`, `detect.conflicts` and `close.day` their budget fallback and pauses `extract.image`; `claimEscalation()` grants only rule 3 (explicit request); `speaks()` only in voice mode and the brief. |
+| `capped` | 100 % | Every task on its budget fallback (a model, `greedy`, `template` or `pause`; never `pause` for capture); no escalation; no spoken replies. |
+
+A stage asks `readBudget()` for the state and runs `budgetRoute(task, state)` before it calls the model. The agent
+runner calls `claimEscalation(db, tenantId, rule)` once per escalated turn: it counts the turn when the state and
+today's limit allow it, and says why not otherwise (`capped`, `degraded`, `daily_cap`). The **pacing guard** halves the
+limit (4 → 2 → 1) for every day in a row that ended with month-to-date spend over `cap × day ÷ days in month × 1.2`,
+and gives it back on the first day back on pace; `readBudget().pace` says how many days in a row ran over. Each time
+the guard trips, the owner gets one in-app note of kind `budget_pace`.
+
+Crossing an alert level (`alert_levels`, default 50/80/100 % for `ai`, 80/100 % for `ops`) writes one in-app
+notification of kind `budget_alert` per owner, level and month; its `payload` holds the scope, level, cap and spend, and
+the client words it. Every 15 minutes the worker job `ai.budget.reconcile` sets each budget to the sum of `ai_usage`
+costs, logs a drift over 1 % and reports `dawwen.budget.spent_ratio{scope}`, which the `AiBudget*` and `OpsBudget*`
+alerts read ([runbook](ops/alerts.md#budgets)). Dashboards read `reporting.ai_budgets_current`.
+
 ## Settings
 
 The owner changes the tenant layer in Settings → AI models, through `GET /v1/ai/models` and `GET/PUT /v1/ai/config`

@@ -33,6 +33,8 @@ const newId = createIdGenerator({ now: Date.now, randomBytes });
 
 /** The kind of the in-app notification of a crossed alert level. */
 export const BUDGET_ALERT_KIND = 'budget_alert';
+/** The kind of the note that AI spend runs ahead of the budget, so deeper answers are fewer (§8.2 pacing guard). */
+export const BUDGET_PACE_KIND = 'budget_pace';
 
 export interface Budget {
   id: string;
@@ -140,14 +142,23 @@ async function lockMonth(
   };
 }
 
-/** Writes the in-app notification of each crossed level for every owner; a level alerts once per month (dedupe key). */
-async function notifyLevels(tx: Transaction, tenantId: string, change: SpendChange) {
-  if (change.alerts.length === 0) return;
+interface OwnerNote {
+  kind: string;
+  /** The client words it from the payload in the owner's language. */
+  payload: Record<string, unknown>;
+  priority: number;
+  /** Once per owner and key. */
+  dedupeKey: string;
+}
+
+/** Writes an in-app notification for every owner of the tenant, once per key. */
+async function notifyOwners(tx: Transaction, tenantId: string, notes: readonly OwnerNote[]) {
+  if (notes.length === 0) return;
   const owners = await tx
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.tenant_id, tenantId), eq(users.role, 'owner')));
-  for (const level of change.alerts) {
+  for (const note of notes) {
     for (const owner of owners) {
       await tx
         .insert(notifications)
@@ -155,23 +166,31 @@ async function notifyLevels(tx: Transaction, tenantId: string, change: SpendChan
           id: newId(),
           tenant_id: tenantId,
           user_id: owner.id,
-          kind: BUDGET_ALERT_KIND,
-          // The client words it from the payload in the owner's language.
-          payload: {
-            scope: change.scope,
-            level,
-            period_start: change.periodStart,
-            cap_usd: change.capUsd,
-            spent_usd: Number(change.afterUsd.toFixed(6)),
-          },
-          priority: level >= 100 ? 1 : level >= 80 ? 2 : 3,
+          kind: note.kind,
+          payload: note.payload,
+          priority: note.priority,
           channels: ['push'],
-          dedupe_key: `budget:${change.scope}:${change.periodStart}:${level}:${owner.id}`,
+          dedupe_key: `${note.dedupeKey}:${owner.id}`,
         })
         .onConflictDoNothing();
     }
   }
 }
+
+/** One alert per crossed level and month. */
+const levelNotes = (change: SpendChange): OwnerNote[] =>
+  change.alerts.map((level) => ({
+    kind: BUDGET_ALERT_KIND,
+    payload: {
+      scope: change.scope,
+      level,
+      period_start: change.periodStart,
+      cap_usd: change.capUsd,
+      spent_usd: Number(change.afterUsd.toFixed(6)),
+    },
+    priority: level >= 100 ? 1 : level >= 80 ? 2 : 3,
+    dedupeKey: `budget:${change.scope}:${change.periodStart}:${level}`,
+  }));
 
 async function setSpent(
   tx: Transaction,
@@ -191,7 +210,7 @@ async function setSpent(
     state,
     alerts: crossedLevels(budget.spentUsd, after, budget.capUsd, budget.alertLevels),
   };
-  await notifyLevels(tx, tenantId, change);
+  await notifyOwners(tx, tenantId, levelNotes(change));
   return change;
 }
 
@@ -341,6 +360,21 @@ export const reconcileBudget = (
           ),
         );
       changes.push(await setSpent(tx, tenantId, budget, sum?.cost ?? 0));
+      if (periodStart === monthOf(day)) {
+        // The pacing guard tells the owner once each time it trips (§8.2), keyed by the first day over pace.
+        const { pace } = await statusOf(tx, budget, now);
+        if (pace.daysOver > 0) {
+          const since = isoDate(addDays(day, -pace.daysOver));
+          await notifyOwners(tx, tenantId, [
+            {
+              kind: BUDGET_PACE_KIND,
+              payload: { scope, since, escalation_cap: pace.cap },
+              priority: 3,
+              dedupeKey: `budget_pace:${scope}:${since}`,
+            },
+          ]);
+        }
+      }
     }
     return changes;
   });

@@ -107,17 +107,21 @@ test('[F0.8-AC3] sets each budget to the sum of its usage, reports drift and the
     }),
   );
   expect(lines).toContainEqual(expect.objectContaining({ msg: 'Budgets reconciled', count: 2 }));
-  // The owner of the real tenant is told at 50 and 80 %, once.
-  const alerts = await owner.query(
-    `SELECT payload->>'level' AS level FROM notifications ORDER BY 1`,
+  // The owner of the real tenant is told at 50 and 80 %, and that $41 by the 10th runs ahead of the month, once each.
+  const notes = await owner.query(
+    `SELECT kind, payload->>'level' AS level FROM notifications ORDER BY kind, level`,
   );
-  expect(alerts.rows).toEqual([{ level: '50' }, { level: '80' }]);
+  expect(notes.rows).toEqual([
+    { kind: 'budget_alert', level: '50' },
+    { kind: 'budget_alert', level: '80' },
+    { kind: 'budget_pace', level: null },
+  ]);
 
   output = '';
   await new BudgetReconcile({} as PgBoss, app, ops, log, () => NOW).run();
   expect(output).not.toContain('drifted');
   expect((await owner.query(`SELECT count(*)::int AS n FROM notifications`)).rows).toEqual([
-    { n: 2 },
+    { n: 3 },
   ]);
   gauge.mockRestore();
 });

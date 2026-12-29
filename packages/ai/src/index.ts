@@ -92,6 +92,7 @@ export {
   addSpend,
   type Budget,
   BUDGET_ALERT_KIND,
+  BUDGET_PACE_KIND,
   type BudgetOptions,
   type BudgetStatus,
   claimEscalation,

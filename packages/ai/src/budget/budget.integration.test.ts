@@ -12,7 +12,13 @@ import { resolveTask } from '../registry/resolve.js';
 import { createUsageLog } from '../usage/store.js';
 import type { UsageRecord } from '../usage/usage.js';
 import { ESCALATION_RULES } from './policy.js';
-import { BUDGET_ALERT_KIND, claimEscalation, readBudget, reconcileBudget } from './store.js';
+import {
+  BUDGET_ALERT_KIND,
+  BUDGET_PACE_KIND,
+  claimEscalation,
+  readBudget,
+  reconcileBudget,
+} from './store.js';
 
 const catalog = new Map(readSnapshot().models.map((model) => [model.id, model]));
 const { task } = resolveTask('extract.items', {}, { catalog, now: new Date('2026-12-20') });
@@ -281,6 +287,26 @@ describe('escalations', () => {
 });
 
 describe('reconciliation', () => {
+  test('tells the owner once when the pacing guard trips', async () => {
+    const { tenant } = await newTenant();
+    const log = createUsageLog(app, { clock: () => NOW });
+    for (let day = 0; day < 2; day++) await log.record(call(tenant, 3));
+    await spreadUsage(tenant, ['2026-12-01', '2026-12-02']);
+    const notes = async () =>
+      (
+        await owner.query<{ payload: Record<string, unknown> }>(
+          `SELECT payload FROM notifications WHERE tenant_id = $1 AND kind = $2`,
+          [tenant, BUDGET_PACE_KIND],
+        )
+      ).rows.map(({ payload }) => payload);
+    await reconcileBudget(app, tenant, { now: new Date('2026-12-02T10:00:00Z') });
+    await reconcileBudget(app, tenant, { now: new Date('2026-12-03T10:00:00Z') });
+    expect(await notes()).toEqual([{ scope: 'ai', since: '2026-12-01', escalation_cap: 2 }]);
+    // Back on pace by the 5th: no new note.
+    await reconcileBudget(app, tenant, { now: new Date('2026-12-05T10:00:00Z') });
+    expect(await notes()).toHaveLength(1);
+  });
+
   test('sets the spend and the state to the sum of ai_usage, and alerts on the way up', async () => {
     const { tenant } = await newTenant();
     const log = createUsageLog(app, { clock: () => NOW });
