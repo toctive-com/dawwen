@@ -173,7 +173,13 @@ export function compareSynced(before: Tables, after: Tables): string[] {
 export function readFilters(source: string): Map<string, string> {
   const queries = [...source.matchAll(/FROM "(\w+)"\s+WHERE (.+)/g)];
   if (queries.length === 0) throw new Error('The streams have another form than this check knows');
-  return new Map(queries.map(([, table = '', filter = '']) => [table, filter]));
+  // A table of reference data has two queries: its tenant's rows and the system tenant's.
+  const filters = new Map<string, string>();
+  for (const [, table = '', filter = ''] of queries) {
+    const known = filters.get(table);
+    filters.set(table, known === undefined ? filter : `${known} | ${filter}`);
+  }
+  return filters;
 }
 
 /** Another filter can take rows away from devices. A person decides whether it does. */

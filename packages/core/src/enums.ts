@@ -61,6 +61,22 @@ export const aliasScriptSchema = z.enum(['arab', 'latn', 'franco']);
 export const aliasSourceSchema = z.enum(['user', 'correction', 'pipeline']);
 /** `external`: first learned from content that the owner did not write (03-ai §3.4). */
 export const aliasProvenanceSchema = z.enum(['owner', 'external']);
+/** What a row of `calendar_overrides` marks (02-architecture §2.7): Ramadan, an Eid, or a day off. */
+export const calendarOverrideKindSchema = z.enum([
+  'ramadan',
+  'eid_fitr',
+  'eid_adha',
+  'public_holiday',
+  'company_day_off',
+  'personal_day_off',
+]);
+/**
+ * Where a `calendar_overrides` row comes from: the Umm al-Qura calendar (`computed`), the built-in list of the system
+ * tenant (`curated`, D-041), or the owner. A `user` row wins over the others for the same days.
+ */
+export const calendarOverrideSourceSchema = z.enum(['computed', 'curated', 'user']);
+/** The longest name of a `calendar_overrides` row, in characters. */
+export const CALENDAR_OVERRIDE_NAME_MAX = 100;
 /** Names, because the value depends on the theme: `WORKSPACE_COLORS` in packages/ui (F0.2). */
 export const workspaceColorSchema = z.enum([
   'red',

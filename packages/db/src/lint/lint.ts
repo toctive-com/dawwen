@@ -3,6 +3,7 @@
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import pg, { type ClientBase } from 'pg';
 import { accessOf, TABLE_ACCESS } from '../access.js';
+import { type TableEntry, TABLES as REGISTRY } from '../registry.js';
 import { PUBLICATION, REPLICATION_POLICY, REPLICATION_ROLE, syncedTables } from '../replication.js';
 import {
   REPORTING_OWNER,
@@ -76,8 +77,13 @@ const LOOKUPS: Record<string, string> = {
   auth_verifications: `(token_hash = decode(${KEY}, 'hex'::text))`,
 };
 
-/** The only tables whose rows of the system tenant every tenant may read. */
-const SHARED = ['ai_model_catalog'];
+/** The only tables whose rows of the system tenant every tenant may read: reference data (§2.1). */
+const SHARED = Object.entries<TableEntry>(REGISTRY)
+  .filter(([, entry]) => entry.rls === 'system_readable')
+  .map(([name]) => name);
+
+/** `system_readable`, as pg_get_expr writes it. */
+const OF_SYSTEM = `(tenant_id = '${SYSTEM_TENANT_ID}'::uuid)`;
 
 const SYNCED = syncedTables().map(({ name }) => name);
 
@@ -223,6 +229,9 @@ function lintTable(table: Table): string[] {
   if (!table.tenant_column) problems.push('no tenant_id that is NOT NULL');
   if (!table.rls) problems.push('row-level security is off');
   if (!table.policies.some(({ name }) => name === 'tenant')) problems.push('no policy "tenant"');
+  if (SHARED.includes(table.name) && !table.policies.some(({ name }) => name === 'system_write')) {
+    problems.push('reference data without the policy "system_write"');
+  }
   if (
     SYNCED.includes(table.name) &&
     !table.policies.some(({ name }) => name === REPLICATION_POLICY)
@@ -251,6 +260,17 @@ function lintTable(table: Table): string[] {
 
 function isAllowed(table: string, policy: Policy): boolean {
   const { name, permissive, command, roles, using, check } = policy;
+  // The only restrictive one: the application writes no row of the system tenant, whatever its scope.
+  if (name === 'system_write') {
+    return (
+      !permissive &&
+      command === '*' &&
+      roles.join() === 'dawwen_app' &&
+      SHARED.includes(table) &&
+      using === 'true' &&
+      check === `(NOT ${OF_SYSTEM})`
+    );
+  }
   if (!permissive || using === null) return false;
   if (name === 'lookup') {
     return command === 'r' && roles.join() === 'dawwen_auth' && using === LOOKUPS[table];
@@ -268,7 +288,7 @@ function isAllowed(table: string, policy: Policy): boolean {
       command === 'r' &&
       roles.join() === 'dawwen_app' &&
       SHARED.includes(table) &&
-      using === `(tenant_id = '${SYSTEM_TENANT_ID}'::uuid)`
+      using === OF_SYSTEM
     );
   }
   if (name === REPLICATION_POLICY) {

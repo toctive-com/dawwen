@@ -401,6 +401,24 @@ export const TABLES = {
     subject: 'owner',
     structural: ['name', 'build_id', 'args_hash', 'error_code', 'root_error_code', 'id_remap'],
   },
+  // Ramadan, the Eids and days off (§2.7). The curated national holidays are rows of the system tenant, which devices
+  // read as reference data; a tenant's own rows are written through commands. Only the server says where a row comes
+  // from. Devices hold the rows that start in the previous, current or next year (Gregorian, so also Hijri).
+  calendar_overrides: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: ['source', 'created_by'],
+      window: { column: 'start_date', days: 731, ahead: 731 },
+    },
+    merge: 'deterministic_id',
+    rls: 'system_readable',
+    workspace: 'direct',
+    retention: 'tombstone',
+    content: { name: 'row', name_alt: 'row' },
+    structural: ['created_by'],
+  },
   // Public facts about models, without an account behind them.
   ai_model_catalog: {
     ...onServer,

@@ -2,6 +2,7 @@
 export * from './ai.js';
 export * from './alerts.js';
 export * from './aliases.js';
+export * from './calendar.js';
 export * from './history.js';
 export * from './identity.js';
 export * from './items.js';

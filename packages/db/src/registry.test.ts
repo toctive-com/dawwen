@@ -62,9 +62,19 @@ describe.each(entries)('%s', (name, entry) => {
 
   test('has the policies of its kind', () => {
     const policies = getTableConfig(table).policies.map((policy) => policy.name);
-    const extra = { tenant: [], auth_lookup: ['lookup'], system_readable: ['system'] };
+    const extra = {
+      tenant: [],
+      auth_lookup: ['lookup'],
+      system_readable: ['system', 'system_write'],
+    };
     const jobs = JOBS_READABLE.includes(name) ? ['jobs'] : [];
     expect(policies).toEqual(['tenant', ...extra[entry.rls], ...jobs]);
+  });
+
+  test('the application deletes no reference data: its guard covers only adding and changing', () => {
+    if (entry.rls === 'system_readable') {
+      expect(TABLE_ACCESS[name]?.dawwen_app ?? []).not.toContain('DELETE');
+    }
   });
 
   test('a bucket of one user has only rows with a user', () => {

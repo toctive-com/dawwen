@@ -101,7 +101,8 @@ describe('[F0.7-AC3] migrations', () => {
       .filter((name) => findContracts(readFileSync(resolve(root, MIGRATIONS, name), 'utf8'))[0]);
     // Triggers, security and a new type for columns of tables that the migration before had made; 0017 adds the
     // checks of F4.1 to workspaces before any release used them, 0019 the trigger that keeps the Personal one
-    // personal, and 0020 the folded name key.
+    // personal, and 0020 the folded name key. 0029 adds the restrictive `system_write` policy to `ai_model_catalog`,
+    // which the application only reads, so it refuses nothing that worked before.
     expect(found).toEqual([
       '0001_updated-at-and-system-tenant.sql',
       '0002_row-level-security.sql',
@@ -113,6 +114,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0017_workspace-checks.sql',
       '0019_personal-kind.sql',
       '0020_workspace-name-norm.sql',
+      '0029_calendar-overrides.sql',
     ]);
   });
 });
@@ -152,6 +154,16 @@ test('[F0.7-AC3] finds a filter that changed', () => {
   );
   expect(compareFilters(before, after)).toEqual([
     `workspaces: devices receive other rows: "tenant_id" = auth.parameter('tenant_id') AND "kind" = 'x'`,
+  ]);
+  // Reference data has a second query, for the rows of the system tenant, which is compared too.
+  const shared = readFilters(
+    source.replace(
+      /(FROM "calendar_overrides"\s+WHERE "tenant_id" = '0[^']*')/,
+      `$1 AND "kind" = 'x'`,
+    ),
+  );
+  expect(compareFilters(before, shared)).toEqual([
+    expect.stringMatching(/^calendar_overrides: devices receive other rows: .* \| .*"kind" = 'x'/),
   ]);
   expect(() => readFilters('streams: {}')).toThrow('another form');
 });
