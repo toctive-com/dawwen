@@ -147,8 +147,8 @@ function QuickCaptureSheet({
     setIsSaving(true);
     try {
       await save({ text, mode, isExternal, workspaceId }, client);
-      // What was typed while it saved is not what was saved: it stays.
-      setText((now) => (now === text ? '' : now));
+      // The field is read-only while it saves, so what was saved is all that it holds.
+      setText('');
       setCaret(0);
       setIsExternal(false);
       setPicked(undefined);
@@ -225,6 +225,7 @@ function QuickCaptureSheet({
         placeholder={t('quick_capture.placeholder')}
         value={text}
         onChangeText={setText}
+        isDisabled={isSaving}
         onSelectionChange={({ end }) => {
           setCaret(end);
         }}

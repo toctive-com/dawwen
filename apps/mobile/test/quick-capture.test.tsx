@@ -186,7 +186,7 @@ describe.each(['ar-EG', 'en-US'] as const)('in %s', (language) => {
     expect(field()).toHaveProp('value', 'اشتري ورق طباعة');
   });
 
-  test('[F1.3-AC1] AI mode hands on the text verbatim with its tokens, and the toast says it is saved', async () => {
+  test('[F1.3] AI mode hands on the text verbatim with its tokens, and the toast says it is saved', async () => {
     mockWiring.save = writer(() => Promise.resolve());
     await open(language);
     await openSheet();
@@ -245,7 +245,7 @@ test('[F1.3] the pill picks another workspace, or lets Dawwen decide in AI mode'
   );
 });
 
-test('[F1.3-AC2] a plain note goes to Personal from the portfolio, with the external toggle as set', async () => {
+test('[F1.3] a plain note goes to Personal from the portfolio, with the external toggle as set', async () => {
   mockWiring.save = writer(() => Promise.resolve());
   await open('en-US');
   await openSheet();
@@ -290,7 +290,7 @@ test('a save that fails keeps the text and the sheet, and says so', async () => 
   expect(isDisabled(saveButton())).toBe(false);
 });
 
-test('a second press while saving writes once, and what is typed meanwhile stays', async () => {
+test('a second press while saving writes once, and the field is read-only until it is saved', async () => {
   let finish = () => undefined as void;
   mockWiring.save = writer(
     () =>
@@ -303,7 +303,10 @@ test('a second press while saving writes once, and what is typed meanwhile stays
   await type('Order paper');
   await fireEvent.press(saveButton());
   await fireEvent.press(saveButton());
+  expect(field()).toHaveProp('editable', false);
+  // Typing then would add to what is being saved and be saved again: the field takes no text.
   await type('Order paper and ink');
+  expect(field()).toHaveProp('value', 'Order paper');
   await act(async () => {
     finish();
     await Promise.resolve();
@@ -314,7 +317,8 @@ test('a second press while saving writes once, and what is typed meanwhile stays
     fake.client,
   );
   await openSheet();
-  expect(field()).toHaveProp('value', 'Order paper and ink');
+  expect(field()).toHaveProp('value', '');
+  expect(field()).toHaveProp('editable', true);
 });
 
 test('[F1.3] the inline tokens show as chips while typing', async () => {
