@@ -47,5 +47,7 @@
   "term_required": "الكلمة مطلوبة.",
   "term_taken": "الكلمة دي موجودة في القائمة.",
   "term_too_many_variants": "حتى {max, number} كتابات للكلمة.",
-  "vocabulary_full": "القائمة مليانة: {max, number} كلمة بالأكثر."
+  "vocabulary_full": "القائمة مليانة: {max, number} كلمة بالأكثر.",
+  "term_variant_too_long": "كل كتابة حتى {max, number} حرفًا.",
+  "order_failed": "تعذّر تغيير الترتيب. حاول مرة أخرى."
 }

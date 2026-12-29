@@ -3,6 +3,7 @@
 // `workspace.create` and `workspace.update`. The commands check everything again; these checks only say it sooner.
 import {
   normalizeArabic,
+  VOCABULARY_TERM_MAX,
   VOCABULARY_VARIANTS_MAX,
   type VocabularyTerm,
   type WorkspaceColor,
@@ -139,6 +140,7 @@ export const WORKSPACE_LIMITS = {
   name: WORKSPACE_NAME_MAX,
   vocabulary: WORKSPACE_VOCABULARY_MAX,
   variants: VOCABULARY_VARIANTS_MAX,
+  term: VOCABULARY_TERM_MAX,
 } as const;
 
 /** Spellings separated by Latin or Arabic commas, without empty ones and repeats. */
@@ -150,10 +152,11 @@ export function variantsOf(text: string): string[] {
   return [...new Set(variants)];
 }
 
-export type TermProblem = 'required' | 'taken' | 'too_many_variants' | 'full';
+export type TermProblem = 'required' | 'taken' | 'too_many_variants' | 'variant_too_long' | 'full';
 
 /**
- * Adds a term at the end, or says why it cannot: the list is full, the word is empty, too many spellings, or the word is
+ * Adds a term at the end, or says why it cannot: the list is full, the word is empty, too many or too long spellings, or
+ * the word is
  * there already (compared after `normalizeArabic`, as the pipeline compares them).
  */
 export function addTerm(
@@ -171,5 +174,9 @@ export function addTerm(
     (variant) => normalizeArabic(variant) !== folded,
   );
   if (variants.length > VOCABULARY_VARIANTS_MAX) return { problem: 'too_many_variants' };
+  // `vocabularyTermSchema` would refuse the whole save otherwise, without saying which word.
+  if (variants.some((variant) => variant.length > VOCABULARY_TERM_MAX)) {
+    return { problem: 'variant_too_long' };
+  }
   return { vocabulary: [...vocabulary, { term: word, variants, kind: term.kind }] };
 }

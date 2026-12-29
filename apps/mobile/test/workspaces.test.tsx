@@ -363,3 +363,35 @@ test('[F4.1-AC7] in Arabic the sheet runs right to left and every control has an
     expect(menuItem('مطعم زايد', action, 'ar')).toBeOnTheScreen();
   }
 });
+
+test('[F4.1-AC6] two businesses that two devices created offline with one key can still be moved', async () => {
+  // Both devices put their business after Personal while offline, in the same gap: the same key arrived twice.
+  const tied = [
+    row('w3', 'شخصي', { kind: 'personal', sort_key: 'a0' }),
+    row('w5', 'Device A', { sort_key: 'n' }),
+    row('w6', 'Device B', { sort_key: 'n' }),
+  ];
+  await openHome('en-US', { sync: SYNCED, tables: { workspaces: tied } });
+  await fireEvent.press(menuItem('شخصي', 'Move down'));
+  expect(screen.queryByText(/went wrong|could not be changed/)).toBeNull();
+  const keys = new Map(
+    write().mock.calls.map(([command, args]) => {
+      expect(command).toBe(reorderWorkspace);
+      const { id, sort_key } = args as { id: string; sort_key: string };
+      return [id, sort_key] as const;
+    }),
+  );
+  const key = (id: string) => keys.get(id) ?? tied.find((r) => r.id === id)?.sort_key ?? '';
+  expect(key('w5') < key('w3')).toBe(true);
+  expect(key('w3') < key('w6') || (key('w3') === key('w6') && 'w3' < 'w6')).toBe(true);
+});
+
+test('a spelling longer than 60 letters is refused at the field instead of failing the save', async () => {
+  await openHome('en-US', { sync: SYNCED, tables: { workspaces: SEEDED } });
+  await fireEvent.press(screen.getByText('Toctive'));
+  await fireEvent.changeText(screen.getByTestId('term'), 'المعادي');
+  await fireEvent.changeText(screen.getByTestId('term-variants'), `Maadi, ${'m'.repeat(61)}`);
+  await fireEvent.press(screen.getByTestId('term-add'));
+  expect(screen.getByText('Each spelling can be up to 60 letters.')).toBeOnTheScreen();
+  expect(screen.getByText('0 of 200 words')).toBeOnTheScreen();
+});

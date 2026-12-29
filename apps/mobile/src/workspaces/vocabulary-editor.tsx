@@ -19,6 +19,10 @@ import { addTerm, type TermProblem, WORKSPACE_LIMITS } from './workspace-form';
 
 type Kind = VocabularyTerm['kind'];
 
+/** These show at the field of the spellings, the others at the word. */
+const isOfSpellings = (problem: TermProblem) =>
+  problem === 'too_many_variants' || problem === 'variant_too_long';
+
 export function VocabularyEditor({
   vocabulary,
   onChange,
@@ -53,6 +57,7 @@ export function VocabularyEditor({
     too_many_variants: t('workspaces.term_too_many_variants', {
       max: WORKSPACE_LIMITS.variants,
     }),
+    variant_too_long: t('workspaces.term_variant_too_long', { max: WORKSPACE_LIMITS.term }),
     full: t('workspaces.vocabulary_full', { max }),
   };
 
@@ -106,14 +111,18 @@ export function VocabularyEditor({
           setProblem(undefined);
         }}
         maxLength={VOCABULARY_TERM_MAX}
-        error={problem && problemText[problem]}
+        error={problem && !isOfSpellings(problem) ? problemText[problem] : undefined}
         testID="term"
       />
       <TextField
         label={t('workspaces.term_variants')}
         hint={t('workspaces.term_variants_hint')}
         value={variants}
-        onChangeText={setVariants}
+        onChangeText={(value) => {
+          setVariants(value);
+          setProblem(undefined);
+        }}
+        error={problem && isOfSpellings(problem) ? problemText[problem] : undefined}
         testID="term-variants"
       />
       <SegmentedControl

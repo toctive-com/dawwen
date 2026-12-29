@@ -94,6 +94,9 @@ test('a word is added once, without its own spelling among the variants, within 
   expect(addTerm([], { term: 'x', variants: eleven, kind: 'jargon' })).toEqual({
     problem: 'too_many_variants',
   });
+  expect(addTerm([], { term: 'x', variants: `ok, ${'y'.repeat(61)}`, kind: 'brand' })).toEqual({
+    problem: 'variant_too_long',
+  });
   const full = Array.from({ length: 200 }, (_, n) => term(`t${String(n)}`));
   expect(addTerm(full, { term: 'new', variants: '', kind: 'brand' })).toEqual({ problem: 'full' });
 });

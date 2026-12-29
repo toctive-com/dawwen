@@ -297,6 +297,7 @@ export interface Messages {
   "workspaces.name_required": undefined;
   "workspaces.name_taken": undefined;
   "workspaces.new": undefined;
+  "workspaces.order_failed": undefined;
   "workspaces.personal": undefined;
   "workspaces.restore": undefined;
   "workspaces.restored_toast": { "name": string };
@@ -311,6 +312,7 @@ export interface Messages {
   "workspaces.term_required": undefined;
   "workspaces.term_taken": undefined;
   "workspaces.term_too_many_variants": { "max": number };
+  "workspaces.term_variant_too_long": { "max": number };
   "workspaces.term_variants": undefined;
   "workspaces.term_variants_hint": undefined;
   "workspaces.title": undefined;
@@ -617,6 +619,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "workspaces.name_required": "الاسم مطلوب.",
     "workspaces.name_taken": "فيه مساحة شغل تانية بنفس الاسم.",
     "workspaces.new": "مساحة شغل جديدة",
+    "workspaces.order_failed": "تعذّر تغيير الترتيب. حاول مرة أخرى.",
     "workspaces.personal": "شخصي",
     "workspaces.restore": "استرجاع",
     "workspaces.restored_toast": "«{name}» رجع",
@@ -631,6 +634,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "workspaces.term_required": "الكلمة مطلوبة.",
     "workspaces.term_taken": "الكلمة دي موجودة في القائمة.",
     "workspaces.term_too_many_variants": "حتى {max, number} كتابات للكلمة.",
+    "workspaces.term_variant_too_long": "كل كتابة حتى {max, number} حرفًا.",
     "workspaces.term_variants": "كتابات تانية",
     "workspaces.term_variants_hint": "اختياري. افصل بينها بفاصلة، مثلًا «Maadi، el ma3adi».",
     "workspaces.title": "مساحات الشغل",
@@ -935,6 +939,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "workspaces.name_required": "A name is required.",
     "workspaces.name_taken": "Another workspace already has this name.",
     "workspaces.new": "New workspace",
+    "workspaces.order_failed": "The order could not be changed. Please try again.",
     "workspaces.personal": "Personal",
     "workspaces.restore": "Restore",
     "workspaces.restored_toast": "“{name}” is back",
@@ -949,6 +954,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "workspaces.term_required": "The word is required.",
     "workspaces.term_taken": "This word is already in the list.",
     "workspaces.term_too_many_variants": "Up to {max, number} spellings per word.",
+    "workspaces.term_variant_too_long": "Each spelling can be up to {max, number} letters.",
     "workspaces.term_variants": "Other spellings",
     "workspaces.term_variants_hint": "Optional. Separate them with commas, for example “Maadi, el ma3adi”.",
     "workspaces.title": "Workspaces",

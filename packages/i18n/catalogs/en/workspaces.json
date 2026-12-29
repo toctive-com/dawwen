@@ -47,5 +47,7 @@
   "term_required": "The word is required.",
   "term_taken": "This word is already in the list.",
   "term_too_many_variants": "Up to {max, number} spellings per word.",
-  "vocabulary_full": "The list is full: {max, number} words at most."
+  "vocabulary_full": "The list is full: {max, number} words at most.",
+  "term_variant_too_long": "Each spelling can be up to {max, number} letters.",
+  "order_failed": "The order could not be changed. Please try again."
 }
