@@ -30,6 +30,8 @@ export const FIELDS = [
   'input_tokens',
   'output_tokens',
   'cost_usd',
+  // Spend caps: `ai`, `whatsapp` or `ops`
+  'scope',
   // Outcome
   'code',
   'component',

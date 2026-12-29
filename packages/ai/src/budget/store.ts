@@ -327,6 +327,8 @@ export const reconcileBudget = (
     if (day.day <= LATE_COST_DAYS && lastRow) months.unshift(last);
     const changes: SpendChange[] = [];
     for (const periodStart of months) {
+      // Locked before the sum: a call that commits meanwhile waits, then adds its cost to the new sum.
+      const budget = await lockMonth(tx, tenantId, scope, periodStart);
       const created = cairoDate(ai_usage.created_at);
       const [sum] = await tx
         .select({ cost: sql<number>`coalesce(sum(${ai_usage.cost_usd}), 0)::float8` })
@@ -338,7 +340,6 @@ export const reconcileBudget = (
             sql`${created} < (${periodStart}::date + interval '1 month')::date`,
           ),
         );
-      const budget = await lockMonth(tx, tenantId, scope, periodStart);
       changes.push(await setSpent(tx, tenantId, budget, sum?.cost ?? 0));
     }
     return changes;
