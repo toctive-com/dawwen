@@ -76,6 +76,7 @@ alert links to a section of [alerts.md](alerts.md) or [security-alerts.md](secur
 | `WindowSweepLate` | `sync.window_sweep` not done for 26 h | warning | worker | [alerts.md#windowsweeplate](alerts.md#windowsweeplate) |
 | `DefaultModelMissing` | the last catalog check found a default model gone or unfit | warning | worker | [alerts.md#defaultmodelmissing](alerts.md#defaultmodelmissing) |
 | `CatalogSyncLate` | `ai.catalog.sync` not done for 26 h | warning | worker | [alerts.md#catalogsynclate](alerts.md#catalogsynclate) |
+| `SearchIndexBehind` | the oldest `search_dirty` mark older than 30 min, for 10 min | warning | worker, `search.dirty_sweep` | [alerts.md#searchindexbehind](alerts.md#searchindexbehind) |
 | `DiskAlmostFull` | a disk > 80 % for 10 min | warning | node_exporter | [alerts.md#diskalmostfull](alerts.md#diskalmostfull) |
 | `HostMemoryLow` | < 10 % of memory available for 5 min | critical | node_exporter | [alerts.md#hostmemorylow](alerts.md#hostmemorylow) |
 | `HostMemoryHeadroom` | < 1.5 GiB available for 15 min | warning | node_exporter | [alerts.md#hostmemoryheadroom](alerts.md#hostmemoryheadroom) |
@@ -102,7 +103,9 @@ Budget alerts are bands (50 ≤ x < 80, …), so crossing a threshold is one ale
 
 **Metrics nobody exports yet.** The `dawwen_backup_*` gauges come from the pgBackRest sidecar (T0.6-06, through
 node_exporter's textfile collector). `dawwen_budget_spent_ratio{scope}` comes from the worker job `ai.budget.reconcile`
-every 15 minutes (`ai` and `ops`; `whatsapp` with E9). The exporter metric names (`pg_replication_slot_*`, `pg_stat_archiver_*`, `node_vmstat_*`,
+every 15 minutes (`ai` and `ops`; `whatsapp` with E9). `dawwen_search_dirty_backlog` and `dawwen_search_dirty_oldest_seconds` come from the worker job
+`search.dirty_sweep` after every run, each minute: the marks left over all tenants and the age of the oldest, without a
+tenant label. The exporter metric names (`pg_replication_slot_*`, `pg_stat_archiver_*`, `node_vmstat_*`,
 `probe_ssl_earliest_cert_expiry`) are those of the current upstream exporters; T0.8-04 checks them against the
 versions it deploys and runs `pnpm test:alerts` after any change.
 

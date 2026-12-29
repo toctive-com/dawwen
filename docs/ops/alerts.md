@@ -85,6 +85,21 @@ models are not noticed.
    against a broken answer: check OpenRouter's status before running it again.
 2. Run it again by sending a job to the queue once the cause is fixed.
 
+### SearchIndexBehind
+
+An item has waited more than 30 minutes, for 10 minutes, for its search index to follow a write (02-architecture §2.1
+*Text search*). Search then finds it by its old words, and an erased name (D-053) can still be found. The worker's
+`search.dirty_sweep` runs every minute and rewrites up to 500 marked items per tenant and 2,000 per run, so a healthy
+sweep clears even a rename on 10,000 items in about 20 minutes. `dawwen.search.dirty_backlog` says how many marks wait.
+
+1. Look for failed runs in `dead_letters` ([DeadLetterJob](#deadletterjob)) and in the worker's logs:
+   `{service="worker"} |= "search index"`. "A search index rewrite failed" names the tenant; a lock timeout means a
+   long transaction held the item, which the next run takes on by itself.
+2. If the backlog only grows, count it with `psql` as `dawwen_ops`:
+   `SELECT tenant_id, count(*), min(created_at) FROM search_dirty GROUP BY tenant_id;` (ids and times only). A
+   tenant whose marks never shrink points at an item that fails every time: find it in the logs by `tenant_id`.
+3. Once the cause is fixed, the next run catches up by itself; nothing needs to be sent.
+
 ## Host
 
 ### DiskAlmostFull
