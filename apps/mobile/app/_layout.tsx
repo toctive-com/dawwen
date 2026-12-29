@@ -3,7 +3,7 @@ import '../src/intl-polyfills';
 import { ToastProvider, useTheme } from '@dawwen/ui';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
@@ -31,6 +31,9 @@ export default function RootLayout() {
   );
 }
 
+/** The screens for an account only, mounted once the stored session is known. */
+const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set(['index', 'passkeys']);
+
 function Screens() {
   const { colors, isDark } = useTheme();
   const { t } = useI18n();
@@ -39,13 +42,22 @@ function Screens() {
   const background = { backgroundColor: colors.background };
   // While the stored session is read. A device with one is signed in, also offline (F0.4 AC 1).
   const isSignedIn = session.status !== 'signed_out';
+  const isLoading = session.status === 'loading';
+  // Behind the cover nobody sees them, but a screen reader would read them and their queries would run: they wait.
+  const screenLayout = (screen: { route: { name: string }; children: ReactNode }) => (
+    <>{isLoading && SIGNED_IN_SCREENS.has(screen.route.name) ? null : screen.children}</>
+  );
   return (
     <DirectionRoot style={background}>
       <ToastProvider closeLabel={t('app.close')} route={route}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: background }}>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: background }}
+          screenLayout={screenLayout}
+        >
           <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
-            <Stack.Screen name="index" />
-            <Stack.Screen name="passkeys" />
+            {[...SIGNED_IN_SCREENS].map((name) => (
+              <Stack.Screen key={name} name={name} />
+            ))}
           </Stack.Protected>
           <Stack.Protected guard={!isSignedIn} redirectTo="/">
             <Stack.Screen name="sign-in" />
@@ -54,7 +66,7 @@ function Screens() {
           <Stack.Screen name="auth/verify" />
         </Stack>
         {session.status === 'signed_in' && <SyncStatus />}
-        {session.status === 'loading' && <View style={[StyleSheet.absoluteFill, background]} />}
+        {isLoading && <View style={[StyleSheet.absoluteFill, background]} />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </DirectionRoot>
