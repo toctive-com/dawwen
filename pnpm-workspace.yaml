@@ -119,6 +119,9 @@ catalog:
 
 # Supply chain: only install versions published at least 7 days ago (minutes).
 minimumReleaseAge: 10080
+# Exact versions let in early because they fix a published advisory. Remove each once it is 7 days old.
+minimumReleaseAgeExclude:
+  - node-forge@1.5.0 # GHSA-q5xr-2c22-5qfr, GHSA-9qhm-wq3j-j774 and others; @expo/cli only (2027-01-03)
 
 # Dependency install scripts are denied unless listed as true.
 allowBuilds:
@@ -170,6 +173,8 @@ overrides:
   # default export. cheerio-select needs css-select 5, so it and css-select 5 get that change in patches/.
   'react-native-svg>css-select': ^7.0.0
   'domutils@<4.1.0': ^4.1.2
+  # @expo/cli and its code-signing helper; Expo SDK 58 still pins node-forge 1.4.
+  'node-forge@<1.5.0': 1.5.0
 
 patchedDependencies:
   cheerio-select@2.1.0: patches/cheerio-select@2.1.0.patch
