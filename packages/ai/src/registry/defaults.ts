@@ -53,6 +53,7 @@ export const TASKS = {
     requires: ['audio_in'],
     limits: [12_000, 4000, 0.03],
     chain: chain(FLASH, ['google/gemini-3.5-flash-lite', 'qwen/qwen3.8-omni-flash'], FLASH_LITE),
+    hedge: true,
     untrustedInput: true,
   }),
   'stt.utterance': task({
@@ -83,6 +84,7 @@ export const TASKS = {
     limits: [9600, 2500, 0.03],
     chain: chain(FLASH, [TERRA, HAIKU], HAIKU),
     params: { reasoning: 'minimal' },
+    hedge: true,
     untrustedInput: true,
   }),
   'extract.datetime': task({
