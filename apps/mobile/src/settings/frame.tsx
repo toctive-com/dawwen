@@ -30,6 +30,8 @@ export function SettingsFrame() {
     <View style={styles.screen} testID={chosen ? 'screen-settings-section' : 'screen-settings'}>
       <ScreenBar
         title={isSectionAlone ? t(keyOf(chosen.title_key)) : t('shell.settings')}
+        // The list that had the focus is hidden now, or comes back: the keyboard starts at the title.
+        focusKey={isSectionAlone ? chosen.id : 'list'}
         onBack={() => {
           router.dismissTo(isSectionAlone ? '/settings' : '/me');
         }}

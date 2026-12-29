@@ -19,8 +19,8 @@ import { SpoolSweeper } from './sandbox/spool-sweeper.js';
 const MAIN_CONNECTIONS = 10;
 const OPS_CONNECTIONS = 3;
 
-/** Where the owner revokes a device (T0.4-09). */
-const DEVICES_PATH = '/settings/devices';
+/** Where the owner revokes a device: Settings → Account & devices (T0.4-09, T0.9-01). */
+const DEVICES_PATH = '/settings/account';
 
 type WorkerEnv = Pick<Env, 'DATABASE_URL' | 'OPS_DATABASE_URL'> &
   Partial<

@@ -397,7 +397,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_account_summary": "مفاتيح المرور والأجهزة وقفل التطبيق",
     "settings.section_agent": "المساعد",
     "settings.section_agent_keywords": "مخاطبة، صوت، سرعة، نوع",
-    "settings.section_agent_summary": "طريقة مخاطبة دوّن وصوته",
+    "settings.section_agent_summary": "صيغة الخطاب اللي بيستخدمها دوّن، وصوته",
     "settings.section_ai_models": "نماذج الذكاء الاصطناعي",
     "settings.section_ai_models_keywords": "موديل، مزود، مفتاح، تجربة، OpenRouter، ElevenLabs",
     "settings.section_ai_models_summary": "النموذج لكل مهمة ومزودو الكلام",
