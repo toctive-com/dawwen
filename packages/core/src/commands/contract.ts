@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
+import { notificationCases, notificationRuns } from '../notifications/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
 import { deleteProject, moveProject } from '../project-commands.js';
 import { tagCases, tagRuns } from '../tags/contract.js';
@@ -8,6 +9,7 @@ import type { AnyCommand, Change, Session } from './define.js';
 import { CommandError, type CommandErrorCode } from './errors.js';
 import { executeCommand, isSame } from './execute.js';
 import { COMMANDS, resolveUpload } from './registry.js';
+import { givenRow } from './given.js';
 import type { Json, Repo, Row, Where } from './repo.js';
 
 /**
@@ -463,6 +465,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   ...tagCases(),
   ...PROJECT_CASES(),
   ...personCases(),
+  ...notificationCases(),
 ];
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
@@ -529,6 +532,8 @@ export interface GivenRun {
 }
 
 export type Run = CommandRun | GivenRun;
+
+export { givenRow, SESSION_USER } from './given.js';
 
 export const isGiven = (run: Run): run is GivenRun => Object.hasOwn(run, 'given');
 
@@ -1212,6 +1217,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...tagRuns(moment),
   ...PROJECT_RUNS,
   ...personRuns(moment),
+  ...notificationRuns(moment),
 };
 
 /** The same commands with the same arguments must change the same on every Repo. */
@@ -1224,8 +1230,9 @@ export const COMMAND_CONTRACT: readonly ContractCase[] = COMMANDS.filter(
     if (runs.length === 0) throw new Error(`Add ${command.name} to COMMAND_RUNS`);
     for (const run of runs) {
       if (isGiven(run)) {
-        await transact((repo) => repo.insert(run.given, run.row));
-        checkRow(await transact((repo) => repo.get(run.given, run.row.id)), run.row);
+        const row = givenRow(run.row, session);
+        await transact((repo) => repo.insert(run.given, row));
+        checkRow(await transact((repo) => repo.get(run.given, row.id)), row);
         continue;
       }
       const { name, command: other, args, after } = run;

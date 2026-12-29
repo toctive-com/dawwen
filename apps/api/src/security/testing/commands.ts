@@ -28,6 +28,9 @@ export const ATTACKER_PERSON = '01900000-0000-7000-8000-00000000f170';
 export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
 export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
 export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
+/** A notification of the attacker, and one of the victim (T4.3-09). */
+export const ATTACKER_NOTIFICATION = '01900000-0000-7000-8000-00000000f180';
+export const VICTIM_NOTIFICATION = '01900000-0000-7000-8000-00000000f181';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -279,5 +282,13 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'people.unlinkWorkspace': {
     valid: () => ({ person_id: ATTACKER_PERSON, workspace_id: ATTACKER_WORKSPACE }),
     attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
+  },
+  'notification.read': {
+    valid: () => ({ ids: [ATTACKER_NOTIFICATION] }),
+    attack: () => ({ ids: [VICTIM_NOTIFICATION] }),
+  },
+  'notification.dismiss': {
+    valid: () => ({ id: ATTACKER_NOTIFICATION }),
+    attack: () => ({ id: VICTIM_NOTIFICATION }),
   },
 };

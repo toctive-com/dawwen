@@ -993,7 +993,8 @@ the name (the inventory file is the single place the final names are recorded).
 | Items | create, update `{id, patch}`, complete, reopen, postpone, move, reorder, delete, restore; link-table add/remove (tag, person role, item link) | M1 | T4.2-01, T4.4-01, T4.3 |
 | Organization | workspaces and projects/groups create/update/archive, tags create/update, `people.create`/`people.update`/`people.merge`, person-workspace link | M1 | F4.1, F4.2, F4.4 |
 | Reminders | create, snooze, cancel | M1 | F4.3 |
-| Notifications, memory, planning (M2) | `notification.read`/`dismiss`/`feedback`, `memory.accept`/`reject`/`forget`, `brief.markPlayed`, daily-plan edits (entry add/move/drop, `plan.energy_checkin`, manual plan commit), `timer.start`/`timer.stop` (reconciled on the server, rule 4), saved views create/update/delete | M2 | T3.7-14, F3.6, F5.1, F5.2, F5.7, T4.5-05 |
+| Notification inbox | `notification.read {ids}` (one, or all for "mark all read"), `notification.dismiss {id}` | M1 | T4.3-09 |
+| Notifications, memory, planning (M2) | `notification.feedback`, `memory.accept`/`reject`/`forget`, `brief.markPlayed`, daily-plan edits (entry add/move/drop, `plan.energy_checkin`, manual plan commit), `timer.start`/`timer.stop` (reconciled on the server, rule 4), saved views create/update/delete | M2 | T3.7-14, F3.6, F5.1, F5.2, F5.7, T4.5-05 |
 | Goals, time, week (M3) | goals/seasons create/update/move, `capacity.set_budget`, `theme_days` set, `time.log`/edit/confirm, `plan.commit_week` and review commits (day close, weekly), conflict `status`/`snoozed_until` | M3 | F7.1, F6.2, F6.3, F6.5, F6.1, T8.2-01 |
 | Meetings, delegation (M4) | `meeting.start`/stop/set speaker map/confirm items, delegation create/acknowledge/done/cancel, `outbound.confirm` (queued offline; the held/late-slot rules of rule 12 apply) | M4 | F8.4, F8.3, F9.5 |
 | Habits, letters (M6) | habit create/update/archive, `habit.log`, future-letter create | M6 | T7.3-05, F7.5 |
