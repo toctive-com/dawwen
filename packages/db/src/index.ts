@@ -44,6 +44,13 @@ export {
   searchVector,
   wordAlternatives,
 } from './search.js';
+export {
+  type SearchBacklog,
+  searchBacklog,
+  type SearchSweepOptions,
+  type SearchSweepResult,
+  sweepSearchDirty,
+} from './search-sweep.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';
 export { assertSyntheticTenants, countsIn, spendTenants, SyntheticTenantError } from './tenants.js';

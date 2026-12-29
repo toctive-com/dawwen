@@ -6,6 +6,7 @@ import { TABLE_ACCESS } from './access.js';
 import { NATURAL_KEYS } from './commands/natural-keys.js';
 import { type TableEntry, TABLES } from './registry.js';
 import * as schema from './schema/index.js';
+import { JOBS_READABLE } from './schema/policies.js';
 
 const tables = new Map(
   Object.values(schema)
@@ -62,7 +63,7 @@ describe.each(entries)('%s', (name, entry) => {
   test('has the policies of its kind', () => {
     const policies = getTableConfig(table).policies.map((policy) => policy.name);
     const extra = { tenant: [], auth_lookup: ['lookup'], system_readable: ['system'] };
-    const jobs = name === 'tenants' ? ['jobs'] : [];
+    const jobs = JOBS_READABLE.includes(name) ? ['jobs'] : [];
     expect(policies).toEqual(['tenant', ...extra[entry.rls], ...jobs]);
   });
 

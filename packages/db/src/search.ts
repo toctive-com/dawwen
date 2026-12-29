@@ -161,8 +161,11 @@ export async function markSearchDirty(
   for (const id of unique) marked?.add(id);
 }
 
-/** The items of the tenant with a mark, such as one a crash left between a commit and its rewrite, oldest first. */
-async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
+/**
+ * The items of the tenant with a mark, such as one a crash left between a commit and its rewrite, oldest first. The
+ * rewrite after a commit and the worker's sweep (`sweepSearchDirty`) read them here.
+ */
+export async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
   const rows = await tx
     .select({ id: search_dirty.item_id })
     .from(search_dirty)

@@ -16,7 +16,13 @@ const tenantOnly = (condition: SQL) =>
 export const tenantPolicy = (tenant: AnyPgColumn) =>
   tenantOnly(sql`${tenant} = current_setting('app.tenant_id')::uuid`);
 
-/** For the table of tenants only: a job that works on every tenant has to know them. */
+/**
+ * The only tables whose rows of every tenant `dawwen_ops` may read: a job that works on every tenant has to know them,
+ * and the search sweep has to know which tenants have marks. Neither holds text that a user wrote.
+ */
+export const JOBS_READABLE: readonly string[] = ['tenants', 'search_dirty'];
+
+/** For the tables of `JOBS_READABLE` only; `db:lint` refuses it elsewhere. */
 export const jobsPolicy = () => pgPolicy('jobs', { for: 'select', to: ops, using: sql`true` });
 
 /**
