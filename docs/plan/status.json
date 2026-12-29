@@ -422,6 +422,11 @@
       "status": "done",
       "updated": "2026-12-24"
     },
+    "T0.7-19": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-web-budgets: the job 'Web performance budgets' of ci.yml checks the gzipped JavaScript of the first route of the Expo web export (pnpm web:budget, 577 kB of 700 kB; more than 5 % growth over the base branch needs the budget-waiver label) and runs Lighthouse CI on the export served on the runner (mobile profile, slow 4G, devtools throttling, filesystem reports only). CLS (0.01) and TBT as the lab stand-in for INP (0) pass as errors. Open: LCP is about 7.1 s against the 2.5 s budget, because the sign-in route paints only after 577 kB of JavaScript arrive on slow 4G; it is a warning until the app paints sooner (server-rendered or static first paint, smaller entry), then becomes an error. INP itself is a field metric for the production spot check."
+    },
     "T0.7-21": {
       "status": "done",
       "updated": "2026-12-19"
@@ -535,6 +540,10 @@
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §2-§4): at most 3 models per request (the client now splits chains), reasoning levels per seed model, reasoning billed as output, Anthropic 1 h TTL at 2x and the rolling breakpoint, OpenAI cache writes at 1.25x and reads at 0.05x, Gemini caching unreliable (explicit from about 4,100 tokens)."
     },
+    "T0.10-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T1.3-02": {
       "status": "done",
       "updated": "2026-12-29"
@@ -557,6 +566,11 @@
       "status": "done",
       "updated": "2026-12-25",
       "note": "Tried on the endpoints (docs/plan/research/openrouter-verification-2026-12-25.md §5): the strictSchema output is accepted by OpenAI, Azure, Anthropic, Gemini, Mistral and DeepSeek; the 16-union, oneOf and optional-field rules are needed; new rule: plain z.iso.datetime() is refused because OpenAI answers with an offset."
+    },
+    "T2.6-07": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."
     },
     "T3.4-90": {
       "status": "doing",
