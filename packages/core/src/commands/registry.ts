@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ITEM_COMMANDS } from '../items/commands.js';
+import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
 import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
@@ -24,6 +25,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   setAiTaskConfig,
   ...WORKSPACE_COMMANDS,
   ...ITEM_COMMANDS,
+  ...SPLIT_MERGE_COMMANDS,
   ...TAG_COMMANDS,
 ];
 

@@ -58,16 +58,22 @@ function idIn(row: Row, column: string): string {
 }
 
 /** Whether a tag may be on items of the workspace: a tenant-wide tag on any, a tag of a workspace on its own only. */
-const fits = (tag: Row, workspaceId: Json | undefined) =>
+export const tagFits = (tag: Row, workspaceId: Json | undefined) =>
   tag['workspace_id'] === null || tag['workspace_id'] === workspaceId;
 
-type LinkContext = CommandContext<{ item_tags: readonly ['item_id', 'tag_id', 'deleted_at'] }>;
+export type LinkContext = CommandContext<{
+  item_tags: readonly ['item_id', 'tag_id', 'deleted_at'];
+}>;
 
 /**
  * Makes the link live: a new row, or the soft-deleted one again (§2.3: two adds of the same link are one row). A live
  * link stays as it is, so it is no change.
  */
-async function link(context: LinkContext, itemId: string, tagId: string): Promise<void> {
+export async function linkItemTag(
+  context: LinkContext,
+  itemId: string,
+  tagId: string,
+): Promise<void> {
   const id = itemTagId(context.session.tenantId, itemId, tagId);
   const row = await context.lock('item_tags', id);
   if (!row) await context.insert('item_tags', { id, item_id: itemId, tag_id: tagId });
@@ -84,7 +90,7 @@ async function linksOf(context: CommandContext, tagId: string): Promise<Row[]> {
 }
 
 /** The links of a delete or a merge come back with `tags.apply` of their id, removed ones with `tags.remove`. */
-function invertLink({ entity_id, after }: { entity_id: string; after: Row }): Inverse {
+export function invertLink({ entity_id, after }: { entity_id: string; after: Row }): Inverse {
   return after['deleted_at'] === null || after['deleted_at'] === undefined
     ? inverse(removeTag, { link_id: entity_id })
     : inverse(applyTag, { link_id: entity_id });
@@ -153,8 +159,8 @@ export const applyTag = defineCommand({
     const item = await live(context, 'items', args.item_id, 'item_id');
     const tag = await live(context, 'tags', args.tag_id, 'tag_id');
     // A tag of another workspace is no tag of this item, as a group of another workspace is no group of a project.
-    if (!fits(tag, item['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['tag_id']);
-    await link(context, args.item_id, args.tag_id);
+    if (!tagFits(tag, item['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['tag_id']);
+    await linkItemTag(context, args.item_id, args.tag_id);
   },
   invert: invertLink,
 });
@@ -202,10 +208,10 @@ export const mergeTag = defineCommand({
     const kept = await live(context, 'tags', into, 'into');
     // After the reads: a tag of another tenant is not found, whatever the other argument is.
     if (id === into) throw new CommandError('E_INVALID_ARGS', ['into']);
-    if (!fits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);
+    if (!tagFits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);
     for (const old of await linksOf(context, id)) {
       await context.update('item_tags', idIn(old, 'id'), { deleted_at: context.now });
-      await link(context, idIn(old, 'item_id'), into);
+      await linkItemTag(context, idIn(old, 'item_id'), into);
     }
     await context.update('tags', id, { deleted_at: context.now });
   },
