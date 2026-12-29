@@ -320,7 +320,7 @@ these routes (03-ai §7.1 tier T4).
   `ts_rank` orders the items, a folded word counting more than a stem and a stem more than a sound key; in the `near`
   stage the sum of the words' `word_similarity` to the title does. Each hit says its `stage`. Words that
   SPIKE-08 leaves out (في، من، على، مع، عن, `el`, `al`, `il`) are not searched; a search of only those finds nothing.
-- **Time limit.** The first stage always runs. The later ones stop 250 ms after the search began (`SEARCH_BUDGET_MS`):
+- **Time limit.** The first stage always runs. The later ones stop 200 ms after the search began (`SEARCH_BUDGET_MS`):
   none starts after it, and Postgres cancels a running one (`statement_timeout` in a savepoint). The answer then has
   `"complete": false` and keeps what was found.
 - **Filters.** `workspace_id`, `type` and `status` (comma lists), `person_id`, `tag_id`, and `from`/`to` (moments with
@@ -359,8 +359,9 @@ suite attacks it with the victim's words and workspace. A request without a sess
 (over 200 characters or 32 words), an unknown type or status, a bad id or moment, or an unknown field is `400`.
 
 **Speed.** On the 300 searches of SPIKE-08 among 20,000 other notes with titles and bodies
-(`search.integration.test.ts`), 86 % find their note in the first ten, at p50 101 ms and p95 124 ms on a workstation;
-the test fails above p95 300 ms, the target of F3.5. Under row-level security Postgres does not use the GIN indexes of
+(`search.integration.test.ts`), 86 % find their note in the first ten when every stage may run (the bar is 85 %), and
+the same searches over HTTP with the 200 ms limit take p50 103 ms and p95 131 ms on a workstation; the test fails above
+p95 300 ms, the target of F3.5. Under row-level security Postgres does not use the GIN indexes of
 `search_norm` and `title_norm` for `@@` and `<%`, which are not leakproof: every search reads the tenant's items. With
 several words the near stage therefore tests the cheap `@@` before the trigrams, so a search whose every word is
 misspelled beyond its keys is not found.

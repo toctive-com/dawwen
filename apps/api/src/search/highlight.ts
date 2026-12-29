@@ -48,6 +48,21 @@ export const SNIPPET_SCAN = 10_000;
 const LEAD = 40;
 const ELLIPSIS = '…';
 
+const MARK = /\p{M}/u;
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+
+/**
+ * A cut at `at` moved to the start of a whole character: forward (`1`, the start of a window) past a broken pair and
+ * the marks of a letter left outside, or back (`-1`, its end) to before the letter whose pair or marks it would cut.
+ */
+function atCharacter(text: string, at: number, direction: 1 | -1): number {
+  const inside = (i: number) =>
+    i > 0 && i < text.length && (isLowSurrogate(text.charCodeAt(i)) || MARK.test(text[i] ?? ''));
+  let cut = at;
+  while (inside(cut)) cut += direction;
+  return cut;
+}
+
 /**
  * The snippet of a body: the part around its first hit, else its start; null for an empty body. It starts and ends at a
  * word where it can, and an ellipsis marks a cut. Only the snippet is searched for its highlights.
@@ -68,6 +83,9 @@ export function snippet(body: string, words: readonly WordKeys[]): Snippet | nul
     const space = text.lastIndexOf(' ', end);
     if (space > start) end = space;
   }
+  // Whole characters: a cut never splits a surrogate pair, nor leaves a mark (a shadda, a haraka) without its letter.
+  start = Math.min(atCharacter(text, start, 1), hit ?? text.length);
+  end = Math.max(atCharacter(text, end, -1), start);
   const before = start > 0 ? ELLIPSIS : '';
   const after = end < text.length ? ELLIPSIS : '';
   return {

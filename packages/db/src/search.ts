@@ -104,13 +104,16 @@ export interface ItemText {
   people: readonly string[];
 }
 
-/** The `search_norm` literal of an item; the title comes first, so its words have the lowest positions. */
+/**
+ * The `search_norm` literal of an item. The title comes first, so its words have the lowest positions, then the names
+ * of tags and people, which are short: a long body, read last, never pushes them out of `MAX_INDEXED_CHARS`.
+ */
 export const itemSearchVector = ({
   title,
   body,
   tags: tagNames,
   people: names,
-}: ItemText): string => searchVector([title, body, ...tagNames, ...names]);
+}: ItemText): string => searchVector([title, ...tagNames, ...names, body]);
 
 /**
  * Writes `search_norm` of the given items from what they say now. The Repo calls it after every write that changes it;

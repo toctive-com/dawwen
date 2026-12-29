@@ -48,6 +48,18 @@ test('the same key at several words keeps every position, and positions run on o
   expect(vector).toContain("'فاتوره':1A,2A");
 });
 
+test('the names of tags and people are indexed before a long body', () => {
+  const vector = itemSearchVector({
+    title: 'دفتر',
+    body: `${'كلمة '.repeat(MAX_INDEXED_CHARS / 5)}مخفية`,
+    tags: ['موردين'],
+    people: ['سيد'],
+  });
+  expect(vector).toContain("'موردين':2A");
+  expect(vector).toContain("'سيد':3A");
+  expect(vector).not.toContain("'مخفية'");
+});
+
 test('an item is found by its title, body, tags and people', () => {
   const vector = itemSearchVector({
     title: 'فاتورة الكهرباء',

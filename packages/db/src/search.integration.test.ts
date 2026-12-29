@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The Repo keeps `items.search_norm` (02-architecture §2.1 *Text search*, T3.5-01).
-import { queryKeys } from '@dawwen/core';
+import {
+  type AnyCommand,
+  applyTag,
+  deleteTag,
+  deterministicId,
+  mergeTag,
+  queryKeys,
+  updateTag,
+} from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq, sql } from 'drizzle-orm';
@@ -8,9 +16,10 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createRepo } from './commands/repo.js';
+import { runCommand } from './commands/run.js';
 import { createDatabase, type Database, type Transaction } from './database.js';
 import { migrate } from './migrate.js';
-import { items, tenants, users } from './schema/index.js';
+import { items, tags, tenants, users } from './schema/index.js';
 import { refreshItemSearch, searchQuery } from './search.js';
 
 const A = testId(1);
@@ -229,5 +238,109 @@ describe('items.search_norm', () => {
         }),
       ),
     ).rejects.toThrow('The Repo fills items.search_norm');
+  });
+});
+
+/** Resolves once a session of the database waits for a lock. `pg_stat_activity` hides the waits of other roles. */
+async function someoneWaits(): Promise<void> {
+  const watcher = new pg.Client({ connectionString: ownerUrl });
+  await watcher.connect();
+  try {
+    for (;;) {
+      const { rows } = await watcher.query<{ n: string }>(
+        'SELECT count(*) AS n FROM pg_locks WHERE NOT granted',
+      );
+      if (Number(rows[0]?.n) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  } finally {
+    await watcher.end();
+  }
+}
+
+const origin = { source: 'ui' as const, actor: { ...actor, device_id: testId(31) } };
+const command = (tx: Transaction, run: AnyCommand, args: unknown) =>
+  runCommand(tx, run, args, { session, origin, now: new Date(), newId });
+
+describe('the lock order of tags: tag, then item, then link', () => {
+  /**
+   * Tx1 holds `tag` (as a command on it does first), then runs `first`, whose refresh locks the tag's items. Tx2 runs
+   * `tags.apply` on an item of the tag meanwhile. With the item locked before the tag, the two would deadlock (40P01).
+   */
+  async function race(tag: string, first: (tx: Transaction) => Promise<unknown>, apply: unknown) {
+    let release = () => undefined as void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let held = () => undefined as void;
+    const isHeld = new Promise<void>((resolve) => (held = resolve));
+    const tx1 = db.withTenant(session, async (tx) => {
+      await tx.select({ id: tags.id }).from(tags).where(eq(tags.id, tag)).for('update');
+      held();
+      await released;
+      await first(tx);
+    });
+    await isHeld;
+    const tx2 = db.withTenant(session, (tx) => command(tx, applyTag, apply));
+    await someoneWaits();
+    release();
+    return Promise.allSettled([tx1, tx2]);
+  }
+
+  const tagged = async (title: string, ...names: string[]) => {
+    const item = await newItem(title);
+    const ids = names.map(() => newId());
+    await withRepo(async (repo) => {
+      for (const [i, name] of names.entries()) {
+        await repo.insert('tags', { id: ids[i] ?? '', workspace_id: WORKSPACE, name });
+      }
+      const tag = ids[0] ?? '';
+      // The id of the link, as `tags.apply` makes it.
+      await repo.insert('item_tags', {
+        id: deterministicId(A, 'item_tags', item, tag),
+        item_id: item,
+        tag_id: tag,
+      });
+    });
+    return { item, ids };
+  };
+
+  test('[T3.5-01] a rename and a repeated apply of the tag wait for each other', async () => {
+    const { item, ids } = await tagged('فاتورة الشهر', 'كهرباء');
+    const [tag = ''] = ids;
+    const [rename, apply] = await race(
+      tag,
+      (tx) => command(tx, updateTag, { id: tag, patch: { name: 'نور' } }),
+      { item_id: item, tag_id: tag },
+    );
+    expect(rename.status).toBe('fulfilled');
+    expect(apply.status).toBe('fulfilled');
+    expect(await finds(item, 'نور')).toBe(true);
+  });
+
+  test('a delete and an apply of the tag wait for each other: the apply then finds no tag', async () => {
+    const { item, ids } = await tagged('جرد المخزن', 'بضاعة');
+    const [tag = ''] = ids;
+    const [remove, apply] = await race(tag, (tx) => command(tx, deleteTag, { id: tag }), {
+      item_id: item,
+      tag_id: tag,
+    });
+    expect(remove.status).toBe('fulfilled');
+    expect(apply.status === 'rejected' && (apply.reason as { code?: string }).code).toBe(
+      'E_NOT_FOUND',
+    );
+    expect(await finds(item, 'بضاعة')).toBe(false);
+  });
+
+  test('a merge into a tag and an apply of that tag wait for each other', async () => {
+    const { item, ids } = await tagged('مكالمة التاجر', 'موردين', 'تجار');
+    const [merged = '', kept = ''] = ids;
+    const [merge, apply] = await race(
+      kept,
+      (tx) => command(tx, mergeTag, { id: merged, into: kept }),
+      { item_id: item, tag_id: kept },
+    );
+    expect(merge.status).toBe('fulfilled');
+    expect(apply.status).toBe('fulfilled');
+    expect(await finds(item, 'تجار')).toBe(true);
+    expect(await finds(item, 'موردين')).toBe(false);
   });
 });

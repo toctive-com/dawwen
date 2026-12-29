@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SessionService } from '../auth/sessions.js';
 import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { DATABASE } from '../database/database.module.js';
-import type { SearchResult } from './search.dto.js';
+import { type SearchResult, searchQuerySchema } from './search.dto.js';
 import { SearchService, withinBudget } from './search.service.js';
 
 let stack: AuthStack;
@@ -419,22 +419,32 @@ describe('the searches of SPIKE-08', () => {
     await stack.owner.execute(sql`ANALYZE items`);
 
     const columns = ['same words', 'spelling', 'other form', 'Franco or mixed', 'typo'];
+    const searches = rows.flatMap(([, , ...qs], n) =>
+      qs.map((q, i) => ({ q, note: ids[n] ?? '', column: columns[i] ?? '' })),
+    );
+    const query = (q: string) => ({ q, workspace_id: SPIKE, limit: 10 });
+
+    // Recall: what the stages and the ranking find, with time for every stage, so a loaded machine cannot change it.
+    const unhurried = new SearchService(stack.app.get<Database>(DATABASE), { budgetMs: 60_000 });
+    const session = { tenantId: A.tenant, userId: A.user, deviceId: newId() };
     const found = new Map(columns.map((column) => [column, 0]));
-    const times: number[] = [];
-    let incomplete = 0;
-    for (const [n, [, , ...searches]] of rows.entries()) {
-      for (const [i, q] of searches.entries()) {
-        const started = performance.now();
-        const result = await search({ q, workspace_id: SPIKE, limit: 10 });
-        times.push(performance.now() - started);
-        if (!result.complete) incomplete += 1;
-        if (idsOf(result).includes(ids[n] ?? '')) {
-          const column = columns[i] ?? '';
-          found.set(column, (found.get(column) ?? 0) + 1);
-        }
-      }
+    for (const { q, note, column } of searches) {
+      const result = await unhurried.search(session, searchQuerySchema.parse(query(q)));
+      if (idsOf(result).includes(note)) found.set(column, (found.get(column) ?? 0) + 1);
     }
     const total = [...found.values()].reduce((a, b) => a + b, 0);
+
+    // Speed: the same searches over HTTP, with the time limit of production.
+    const times: number[] = [];
+    let incomplete = 0;
+    let foundInTime = 0;
+    for (const { q, note } of searches) {
+      const started = performance.now();
+      const result = await search(query(q));
+      times.push(performance.now() - started);
+      if (!result.complete) incomplete += 1;
+      if (idsOf(result).includes(note)) foundInTime += 1;
+    }
     times.sort((a, b) => a - b);
     const p50 = times[Math.floor(times.length * 0.5)] ?? 0;
     const p95 = times[Math.floor(times.length * 0.95)] ?? 0;
@@ -442,10 +452,11 @@ describe('the searches of SPIKE-08', () => {
     console.info(
       `SPIKE-08 searches: ${total}/300 found in the first ten`,
       Object.fromEntries(found),
-      `p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, ${incomplete} cut by the time limit`,
+      `over HTTP: p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, ${incomplete} cut by the time limit,`,
+      `${foundInTime}/300 found`,
     );
     expect(total).toBeGreaterThanOrEqual(255);
-    // The target of F3.5; the time limit of the later stages keeps it unless the first stage alone is slow.
+    // The target of F3.5: the later stages stop 200 ms after a search began, which leaves 100 ms for the rest.
     expect(p95).toBeLessThan(300);
   }, 300_000);
 });

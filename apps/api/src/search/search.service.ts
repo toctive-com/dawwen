@@ -18,8 +18,11 @@ export interface SearchOptions {
   now?: (() => number) | undefined;
 }
 
-/** The search p95 target of F3.5 is 300 ms; the later stages stop in time to keep it (SPIKE-08 "Speed"). */
-export const SEARCH_BUDGET_MS = 250;
+/**
+ * The search p95 target of F3.5 is 300 ms; the later stages stop in time to keep it (SPIKE-08 "Speed"), with 100 ms
+ * left for the first stage, the highlights and the answer.
+ */
+export const SEARCH_BUDGET_MS = 200;
 
 /** ts_rank weights `{D, C, B, A}`: a folded word counts most, a sound key least. */
 const WEIGHTS = '{0.05, 0.3, 0.6, 1.0}';

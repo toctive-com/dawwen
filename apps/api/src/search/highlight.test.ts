@@ -71,3 +71,17 @@ test('a hit after the scanned start of a long body gives the start, in bounded t
   );
   expect(near && marked(near.text, near.highlights)).toEqual(['الإيجار']);
 });
+
+test('a snippet cut inside a word keeps whole characters: no lone surrogate, no mark without its letter', () => {
+  // No space near the cuts: the start falls on a shadda and the end inside an emoji.
+  const body = `${'بّ'.repeat(100)}ب😀الإيجار${'😀'.repeat(100)}`;
+  const part = snippet(body, queryKeys('الايجار'));
+  const inner = part?.text.slice(1, -1) ?? '';
+  expect(part?.text.startsWith('…')).toBe(true);
+  expect(inner).not.toMatch(/^\p{M}/u);
+  const last = inner.charCodeAt(inner.length - 1);
+  expect(last >= 0xd800 && last <= 0xdbff).toBe(false);
+  expect(part && marked(part.text, part.highlights)).toEqual(['الإيجار']);
+  // Every code unit pairs up.
+  expect([...inner].every((c) => c.length === 2 || !/[\uD800-\uDFFF]/u.test(c))).toBe(true);
+});
