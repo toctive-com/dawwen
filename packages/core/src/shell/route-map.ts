@@ -89,8 +89,9 @@ registerDestination({
   },
 });
 
-// The person editor and the alias editor are T4.4-06: until then their screens show these empty states. `/people/new`
-// is registered before `/people/:personId`, which would read "new" as an id.
+// The person editor and the alias editor (T4.4-06). `/people/new` is registered before `/people/:personId`, which would
+// read "new" as an id. The editor of a person that is not here, deleted or never synced, shows the person's "not here"
+// state; the new-person editor always has its form, and its state is only the registry's required fallback.
 registerDestination({
   id: 'person-new',
   route: '/people/new',
@@ -100,7 +101,7 @@ registerDestination({
   phoneEntry: { kind: 'inside', parent: 'people' },
   sidebar: null,
   emptyState: {
-    copy_key: 'shell.person_editor_soon',
+    copy_key: 'shell.person_missing',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });
@@ -128,7 +129,7 @@ registerDestination({
   phoneEntry: { kind: 'inside', parent: 'person' },
   sidebar: null,
   emptyState: {
-    copy_key: 'shell.person_editor_soon',
+    copy_key: 'shell.person_missing',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });
@@ -142,7 +143,7 @@ registerDestination({
   phoneEntry: { kind: 'inside', parent: 'person' },
   sidebar: null,
   emptyState: {
-    copy_key: 'shell.person_names_soon',
+    copy_key: 'shell.person_missing',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });

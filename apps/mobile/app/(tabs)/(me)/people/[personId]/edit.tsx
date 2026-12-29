@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { DestinationScreen } from '../../../../../src/shell/screen';
+import { useLocalSearchParams } from 'expo-router';
+import { PersonEditor } from '../../../../../src/people/person-editor';
 
-/** The person editor of T4.4-06 replaces the empty state. */
+/** The fields, businesses and roles of a person, and the soft delete (F4.4 Behaviors 1 and 8). */
 export default function EditPerson() {
-  return <DestinationScreen id="person-edit" isBelowTab />;
+  const { personId } = useLocalSearchParams<{ personId: string }>();
+  return <PersonEditor personId={personId} />;
 }

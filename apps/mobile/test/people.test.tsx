@@ -113,8 +113,8 @@ const WORDS = {
     clear: 'مسح البحث والفلاتر',
     empty: 'لسه مفيش ناس هنا. أول شخص يتضاف هيظهر هنا.',
     add: 'إضافة شخص',
-    editorSoon: 'تعديل بيانات الناس جاي قريب.',
-    namesSoon: 'تعديل الأسماء والألقاب جاي قريب.',
+    editPerson: 'تعديل شخص',
+    personNames: 'الأسماء والألقاب',
     waiting: 'مستنيه منه',
     owed: 'عليّا ليه',
     nothing: 'مفيش حاجة هنا.',
@@ -137,8 +137,8 @@ const WORDS = {
     clear: 'Clear search and filters',
     empty: 'No people here yet — add the first person you work with.',
     add: 'Add a person',
-    editorSoon: 'Editing people is coming soon.',
-    namesSoon: 'Editing names and nicknames is coming soon.',
+    editPerson: 'Edit person',
+    personNames: 'Names and nicknames',
     waiting: 'Waiting on them',
     owed: 'I owe them',
     nothing: 'Nothing here.',
@@ -250,7 +250,8 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(within(empty).getByText(words.empty)).toBeOnTheScreen();
     await fireEvent.press(within(empty).getByRole('button', { name: words.add }));
     expect(screen).toHavePathname('/people/new');
-    expect(screen.getByText(words.editorSoon)).toBeOnTheScreen();
+    expect(screen.getByTestId('person-editor')).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.add })).toBeOnTheScreen();
   });
 
   test('[F4.4-AC9] offline, the empty state is the same: People reads the device only', async () => {
@@ -317,15 +318,17 @@ describe.each(LANGUAGES)('in %s', (language) => {
     ]);
   });
 
-  test('Edit and Names open the editors of T4.4-06, which are placeholders until then', async () => {
+  test('Edit and Names open the editor and the names screen of the person', async () => {
     await open(language, `/people/${HASSAN}`);
     await fireEvent.press(screen.getByRole('button', { name: words.edit }));
     expect(screen).toHavePathname(`/people/${HASSAN}/edit`);
-    expect(screen.getByText(words.editorSoon)).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.editPerson })).toBeOnTheScreen();
+    expect(screen.getByTestId('person-field-name')).toHaveProp('value', 'حسن المخزن');
     await fireEvent.press(screen.getByRole('button', { name: words.back }));
     await fireEvent.press(screen.getByRole('button', { name: words.names }));
     expect(screen).toHavePathname(`/people/${HASSAN}/names`);
-    expect(screen.getByText(words.namesSoon)).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.personNames })).toBeOnTheScreen();
+    expect(screen.getByTestId('person-names-screen')).toBeOnTheScreen();
   });
 
   test('a link to somebody this device does not have says so', async () => {

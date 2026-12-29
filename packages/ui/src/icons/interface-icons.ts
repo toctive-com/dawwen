@@ -22,9 +22,11 @@ import Hourglass from 'lucide-react-native/icons/hourglass';
 import Inbox from 'lucide-react-native/icons/inbox';
 import Info from 'lucide-react-native/icons/info';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
 import Moon from 'lucide-react-native/icons/moon';
+import Phone from 'lucide-react-native/icons/phone';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
@@ -60,9 +62,11 @@ export const INTERFACE_ICONS = {
   inbox: Inbox,
   info: Info,
   'layout-grid': LayoutGrid,
+  'message-circle': MessageCircle,
   mic: Mic,
   minus: Minus,
   moon: Moon,
+  phone: Phone,
   plus: Plus,
   search: Search,
   settings: Settings,

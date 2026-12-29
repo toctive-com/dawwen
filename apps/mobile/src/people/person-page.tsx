@@ -8,6 +8,7 @@ import {
   Skeleton,
   SPACING,
   Text,
+  useToast,
   useWindowClass,
   WorkspacePill,
 } from '@dawwen/ui';
@@ -18,6 +19,7 @@ import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { DestinationScreen } from '../shell/screen';
 import { lookOf, type WorkspaceRow } from '../workspaces/workspace-list';
+import { callUrl, openContact, whatsappUrl } from './contact';
 import {
   type AliasRow,
   buildDirectory,
@@ -29,7 +31,7 @@ import {
   PERSON_LINKS_QUERY,
   PERSON_QUERY,
   PERSON_WORKSPACES_QUERY,
-  type PersonRow,
+  type PersonDetailRow,
   type PersonWorkspaceRow,
   sectionItems,
 } from './directory';
@@ -50,7 +52,7 @@ export function PersonPage({ personId }: { personId: string }) {
 }
 
 function Page({ personId }: { personId: string }) {
-  const people = useQuery<PersonRow>(PERSON_QUERY, [personId]);
+  const people = useQuery<PersonDetailRow>(PERSON_QUERY, [personId]);
   const links = useQuery<PersonWorkspaceRow>(PERSON_WORKSPACES_QUERY);
   const aliases = useQuery<AliasRow>(PERSON_ALIASES_QUERY);
   const workspaces = useQuery<WorkspaceRow>(LINKABLE_WORKSPACES_QUERY);
@@ -119,7 +121,7 @@ function Header({
   businesses,
   roles,
 }: {
-  person: PersonRow;
+  person: PersonDetailRow;
   relationship: keyof typeof RELATIONSHIP_LABELS;
   aliases: readonly string[];
   businesses: readonly WorkspaceRow[];
@@ -142,8 +144,8 @@ function Header({
           </View>
         </View>
       </View>
-      {/* The editors are T4.4-06; their routes show a placeholder until then. Call and WhatsApp come with them. */}
       <View style={styles.actions}>
+        <ContactButtons person={person} />
         <Button
           kind="secondary"
           label={t('people.edit')}
@@ -198,6 +200,50 @@ function Header({
         </View>
       )}
     </View>
+  );
+}
+
+/**
+ * Call and WhatsApp through the phone's own apps (F4.4 Behavior 5): `tel:` and `https://wa.me/`, nothing sent by Dawwen.
+ * Without a number there are no buttons; when no app opens the link, a message says so.
+ */
+function ContactButtons({ person }: { person: PersonDetailRow }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const call = callUrl(person);
+  const whatsapp = whatsappUrl(person);
+  const open = (
+    url: string,
+    unavailable: 'people.call_unavailable' | 'people.whatsapp_unavailable',
+  ) => {
+    void openContact(url).then((isOpen) => {
+      if (!isOpen) toast.show({ message: t(unavailable), tone: 'danger' });
+    });
+  };
+  return (
+    <>
+      {call !== null && (
+        <Button
+          icon="phone"
+          label={t('people.call')}
+          onPress={() => {
+            open(call, 'people.call_unavailable');
+          }}
+          testID="person-call"
+        />
+      )}
+      {whatsapp !== null && (
+        <Button
+          kind="secondary"
+          icon="message-circle"
+          label={t('people.whatsapp')}
+          onPress={() => {
+            open(whatsapp, 'people.whatsapp_unavailable');
+          }}
+          testID="person-whatsapp"
+        />
+      )}
+    </>
   );
 }
 

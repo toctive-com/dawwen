@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { DestinationScreen } from '../../../../../src/shell/screen';
+import { useLocalSearchParams } from 'expo-router';
+import { PersonNamesScreen } from '../../../../../src/people/person-names';
 
-/** The alias editor of T4.4-06 replaces the empty state. */
+/** Every name a person is known by, and the nicknames the owner adds (F4.4 Behavior 2). */
 export default function PersonNames() {
-  return <DestinationScreen id="person-names" isBelowTab />;
+  const { personId } = useLocalSearchParams<{ personId: string }>();
+  return <PersonNamesScreen personId={personId} />;
 }
