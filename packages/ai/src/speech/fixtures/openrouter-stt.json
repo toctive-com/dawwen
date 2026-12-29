@@ -1,0 +1,208 @@
+{
+  "endpoint": "POST /api/v1/audio/transcriptions",
+  "synthetic": true,
+  "source": "hand-authored without a live call (T2.1-05): answers in the response shapes of OpenRouter's speech-to-text guide, with the speaker labels T2.1-92 saw per provider (speaker_0 for ElevenLabs, 0 for Deepgram and Microsoft). Times are in seconds. Replace with answers recorded on the synthetic golden-set audio when the eval budget allows (T2.1-90, T2.1-15).",
+  "cases": [
+    {
+      "id": "scribe-two-speakers-words-only",
+      "covers": [
+        "diarize",
+        "speaker labels to S1…Sn",
+        "word times make adapter_words",
+        "turns from words"
+      ],
+      "model": "elevenlabs/scribe-v2",
+      "request": { "durationMs": 4200, "keyterms": ["حسن", "supplier"], "diarize": true },
+      "response": {
+        "text": "إمتى الـ meeting؟ بكرة الساعة 11",
+        "language": "ar",
+        "duration": 4.2,
+        "words": [
+          {
+            "word": "إمتى",
+            "start": 0.12,
+            "end": 0.48,
+            "speaker": "speaker_1",
+            "confidence": 0.97
+          },
+          { "word": "الـ", "start": 0.5, "end": 0.62, "speaker": "speaker_1", "confidence": 0.9 },
+          {
+            "word": "meeting؟",
+            "start": 0.64,
+            "end": 1.2,
+            "speaker": "speaker_1",
+            "confidence": 0.88
+          },
+          { "word": "بكرة", "start": 1.9, "end": 2.31, "speaker": "speaker_0", "confidence": 0.95 },
+          {
+            "word": "الساعة",
+            "start": 2.35,
+            "end": 2.8,
+            "speaker": "speaker_0",
+            "confidence": 0.99
+          },
+          { "word": "11", "start": 2.85, "end": 3.4, "speaker": "speaker_0", "confidence": 0.55 }
+        ],
+        "usage": { "seconds": 4.2, "cost": 0.000315 }
+      },
+      "expect": {
+        "text": "إمتى الـ meeting؟ بكرة الساعة 11",
+        "timing": "adapter_words",
+        "costUsd": 0.000315,
+        "segments": [
+          {
+            "start": 120,
+            "end": 1200,
+            "text": "إمتى الـ meeting؟",
+            "speaker": "S1",
+            "words": [
+              { "start": 120, "end": 480, "w": "إمتى", "confidence": 0.97 },
+              { "start": 500, "end": 620, "w": "الـ", "confidence": 0.9 },
+              { "start": 640, "end": 1200, "w": "meeting؟", "confidence": 0.88 }
+            ]
+          },
+          {
+            "start": 1900,
+            "end": 3400,
+            "text": "بكرة الساعة 11",
+            "speaker": "S2",
+            "words": [
+              { "start": 1900, "end": 2310, "w": "بكرة", "confidence": 0.95 },
+              { "start": 2350, "end": 2800, "w": "الساعة", "confidence": 0.99 },
+              { "start": 2850, "end": 3400, "w": "11", "confidence": 0.55 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "nova-segments-and-words",
+      "covers": ["numeric speaker labels", "words placed in the segment where they start"],
+      "model": "deepgram/nova-3",
+      "request": { "durationMs": 3000, "keyterms": ["التغليف"], "diarize": true },
+      "response": {
+        "text": "كلم التغليف. حاضر",
+        "language": "ar",
+        "duration": 3.0,
+        "segments": [
+          { "id": 1, "start": 1.6, "end": 2.2, "text": "حاضر", "speaker": 1 },
+          { "id": 0, "start": 0.0, "end": 1.4, "text": "كلم التغليف.", "speaker": 0 }
+        ],
+        "words": [
+          { "word": "كلم", "start": 0.1, "end": 0.5, "speaker": 0 },
+          { "word": "التغليف.", "start": 0.55, "end": 1.4, "speaker": 0 },
+          { "word": "حاضر", "start": 1.6, "end": 2.2, "speaker": 1 }
+        ],
+        "usage": { "seconds": 3.0, "cost": 0.000215 }
+      },
+      "expect": {
+        "text": "كلم التغليف. حاضر",
+        "timing": "adapter_words",
+        "costUsd": 0.000215,
+        "segments": [
+          {
+            "start": 0,
+            "end": 1400,
+            "text": "كلم التغليف.",
+            "speaker": "S1",
+            "words": [
+              { "start": 100, "end": 500, "w": "كلم" },
+              { "start": 550, "end": 1400, "w": "التغليف." }
+            ]
+          },
+          {
+            "start": 1600,
+            "end": 2200,
+            "text": "حاضر",
+            "speaker": "S2",
+            "words": [{ "start": 1600, "end": 2200, "w": "حاضر" }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mai-one-voice",
+      "covers": [
+        "code-switching kept in Latin script",
+        "one speaker without labels is one segment"
+      ],
+      "model": "microsoft/mai-transcribe-2.5",
+      "request": { "durationMs": 2600, "keyterms": [] },
+      "response": {
+        "text": " عندي deadline النهارده ",
+        "language": "ar",
+        "duration": 2.6,
+        "words": [
+          { "word": "عندي", "start": 0.2, "end": 0.6 },
+          { "word": "deadline", "start": 0.7, "end": 1.4 },
+          { "word": "النهارده", "start": 1.5, "end": 2.1 }
+        ],
+        "usage": { "seconds": 2.6, "cost": 0.0000722 }
+      },
+      "expect": {
+        "text": "عندي deadline النهارده",
+        "timing": "adapter_words",
+        "costUsd": 0.0000722,
+        "segments": [
+          {
+            "start": 200,
+            "end": 2100,
+            "text": "عندي deadline النهارده",
+            "words": [
+              { "start": 200, "end": 600, "w": "عندي" },
+              { "start": 700, "end": 1400, "w": "deadline" },
+              { "start": 1500, "end": 2100, "w": "النهارده" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "voxtral-segments-only",
+      "covers": ["segment times only make adapter_segments"],
+      "model": "mistralai/voxtral-small-transcribe-3-1",
+      "request": { "durationMs": 5000, "keyterms": ["حسن"] },
+      "response": {
+        "text": "هكلم حسن بكرة. وبعدين نشوف",
+        "language": "ar",
+        "duration": 5.0,
+        "segments": [
+          { "id": 0, "start": 0.3, "end": 2.0, "text": "هكلم حسن بكرة." },
+          { "id": 1, "start": 2.4, "end": 4.1, "text": "وبعدين نشوف" }
+        ],
+        "usage": { "seconds": 5.0, "cost": 0.000333 }
+      },
+      "expect": {
+        "text": "هكلم حسن بكرة. وبعدين نشوف",
+        "timing": "adapter_segments",
+        "costUsd": 0.000333,
+        "segments": [
+          { "start": 300, "end": 2000, "text": "هكلم حسن بكرة." },
+          { "start": 2400, "end": 4100, "text": "وبعدين نشوف" }
+        ]
+      }
+    },
+    {
+      "id": "chirp-plain-json",
+      "covers": ["a model without times answers plain json, timing none"],
+      "model": "google/chirp-3",
+      "request": { "durationMs": 1800, "keyterms": ["حسن"] },
+      "response": { "text": "أيوه تمام", "usage": { "seconds": 1.8, "cost": 0.00048 } },
+      "expect": { "text": "أيوه تمام", "timing": "none", "costUsd": 0.00048, "segments": [] }
+    },
+    {
+      "id": "silence",
+      "covers": ["silence is an empty transcript, not an error"],
+      "model": "elevenlabs/scribe-v2",
+      "request": { "durationMs": 1500, "keyterms": [] },
+      "response": {
+        "text": "",
+        "language": "ar",
+        "duration": 1.5,
+        "words": [],
+        "usage": { "seconds": 1.5 }
+      },
+      "expect": { "text": "", "timing": "none", "costUsd": null, "segments": [] }
+    }
+  ]
+}
