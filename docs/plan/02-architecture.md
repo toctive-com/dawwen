@@ -1711,6 +1711,14 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   A local time skipped in spring moves to the first valid minute; one repeated in autumn takes the first occurrence.
   The resolver context (`resolveContext`) injects `now`, the zone, `time_prefs` with the effective work week, prayer
   times, the Hijri table and `core/calendar`.
+- **Prayer anchors (T5.6-03, F5.6 Behavior 3):** `core/time/anchor.ts` holds `AnchorSpec = {prayer, relation:
+  'after'|'before', offset_min ≥ 0}` (offset at most 720) and `anchorToInstant(date, spec, prayerTimes)` = the adhan
+  of that day's prayer ± the offset in elapsed minutes, so clock changes cannot move it; `nextAnchorInstant(now, spec,
+  zone, prayerTimes)` gives the first one at or after `now` (said after it has passed: the next day's). Defaults:
+  «بعد X» = X + `religious_prefs.prayer_buffer_min[X]` (15), «قبل X» = X − 30 (`defaultAnchor`, `anchorForPart` for
+  the resolver's five-prayer parts of the day). `anchorFromColumns` / `anchorToColumns` convert to the signed
+  `offset_min` that `reminders` (`prayer_anchor`) and `habits.anchor_offset_min` store. Pure: `now` and the prayer
+  times are passed in.
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
