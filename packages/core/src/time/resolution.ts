@@ -56,6 +56,11 @@ export interface Resolution {
   rollover_applied: boolean;
   /** A local time that a clock change skipped or repeated (Behavior 5): the explanation may say so. */
   dst_shift: Exclude<ZonedInstant['shift'], 'exact'> | null;
+  /**
+   * The span a part of the day covers, ISO instants in UTC (R02 «بعد الضهر» = Dhuhr + 30 min, the window running to
+   * Asr; R17): for the explanation, not a range. Absent when the phrase names one moment.
+   */
+  window?: { start: string; end: string };
 }
 
 export type ResolveResult =

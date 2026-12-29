@@ -1704,6 +1704,12 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   no network dependency (works offline, used by the date resolver:
   "بعد الضهر" → after Dhuhr). Within a minute of the times printed in Egypt (`docs/spikes/SPIKE-09.md`).
   The day is passed as year, month and day: `adhan` reads a `Date` in the zone of the process.
+- **Parts of the day (T2.4-03):** `core/time/parts-of-day.ts` maps every `part_of_day` but `work_end` to an instant
+  on the day it is said of: the F2.4 R02/R17 rows, and for the parts those rows do not list, «بعد <صلاة>» = the adhan
+  + 30 min (window to the next prayer), «قبل <صلاة>» = the adhan as a deadline and 30 min before it as a reminder or
+  start, «صلاة الجمعة» = Friday's Dhuhr (+45 min after it), «التراويح» = Isha (window to Isha + 90). Prayer times
+  come through the context's `prayer_times`; whether a day is in Ramadan (R17 confidence 0.6 outside it) is asked of
+  `core/calendar` (`ramadan` rows), never `seasons`. The resolution carries the part's `window` for the explanation.
 - **Time zones (T2.4-01):** `core/time/zone.ts` takes zone offsets from the engine's `Intl.DateTimeFormat` (IANA
   data in ICU on Node, browsers and the Tauri webview), with no time-zone library and never a fixed offset. On Hermes,
   `apps/mobile` loads FormatJS `DateTimeFormat` with every zone (`add-all-tz`) when the `@dawwen/i18n` probe fails;

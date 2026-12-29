@@ -243,13 +243,6 @@ describe('what the skeleton refuses', () => {
       reason: 'not_implemented',
       feature: 'anchor:hijri_event',
     });
-    expect(
-      resolveEgyptianExpression(spec({ raw: 'بعد الضهر', part_of_day: 'after_dhuhr' }), ctx),
-    ).toEqual({
-      ok: false,
-      reason: 'not_implemented',
-      feature: 'anchor:none',
-    });
     const remind = spec({ raw: 'كمان ساعتين الصبح', anchor: 'now', part_of_day: 'morning' });
     expect(resolveEgyptianExpression(remind, ctx)).toEqual({
       ok: false,

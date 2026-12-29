@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The relative day, week and month rules of F2.4 (T2.4-02): R01 «النهارده / بكرة / بعد بكرة» with the user-day
 // rollover (D-037, D-114), R05 «آخر النهار», R06/R07 weekdays, R08–R10 weeks by `week_start` and the effective
-// `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد» and R14 ranges.
+// `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد» and R14 ranges; on any of those days, the
+// parts of the day of `parts-of-day.ts` (R02, R17; T2.4-03).
 // A spec is first read into a `DayPoint`, the day or days it names (two or more readings when R07 cannot tell which
 // Thursday is meant), and the relation then turns that into the stored value.
 // Open owner question: weeks, weekdays and months count from the calendar date of `now`, and only the R01 day words
 // count from the user-day, so «الأسبوع الجاي» said Saturday 01:00 (before Fajr) is the week after the one that just
 // began on the calendar, although the user may still be living the previous week. Kept until the owner decides.
 import type { ResolveContext } from './context.js';
+import {
+  isPrayerAnchoredPart,
+  partOfDayOn,
+  type PartOfDayInstant,
+  type PrayerAnchoredPart,
+} from './parts-of-day.js';
 import type {
   AmbiguityOption,
   Precision,
@@ -286,11 +293,14 @@ const RELATIVE_ANCHORS = new Set<WhenPoint['anchor']>([
   'month',
 ]);
 
-/** True when `resolveRelative` decides the spec (T2.4-02), whatever the answer. */
+/**
+ * True when `resolveRelative` decides the spec (T2.4-02, T2.4-03), whatever the answer. Without a day word, a part of
+ * the day is decided here unless a spoken time goes with it («8 الصبح» is R03's).
+ */
 export function isRelative(spec: WhenSpec): boolean {
-  return (
-    RELATIVE_ANCHORS.has(spec.anchor) || (spec.anchor === 'none' && spec.part_of_day === 'work_end')
-  );
+  if (RELATIVE_ANCHORS.has(spec.anchor)) return true;
+  if (spec.anchor !== 'none' || spec.part_of_day === null) return false;
+  return spec.part_of_day === 'work_end' || spokenTimeOf(spec) === null;
 }
 
 /** What a point says about the time of its day. */
@@ -298,7 +308,7 @@ type TimeOfDay =
   | { kind: 'none' }
   | { kind: 'clock'; time: SpokenTime }
   | { kind: 'work_end' }
-  | { kind: 'unsupported'; feature: string };
+  | { kind: 'part'; part: PrayerAnchoredPart };
 
 /**
  * `rawNamesRange`: the `raw` of a range's start names the whole range («من بكرة للخميس الساعة 5»), so its words
@@ -308,9 +318,8 @@ function timeOfDay(point: WhenPoint, rawNamesRange = false): TimeOfDay {
   const time = rawNamesRange && point.time === null ? null : spokenTimeOf(point);
   if (time) return { kind: 'clock', time };
   if (point.part_of_day === 'work_end') return { kind: 'work_end' };
-  // The other parts of the day are R02 and R17: prayer times (T2.4-03).
-  if (point.part_of_day !== null)
-    return { kind: 'unsupported', feature: `part_of_day:${point.part_of_day}` };
+  // R02 and R17: the prayer times and the fixed hours of `parts-of-day.ts`.
+  if (isPrayerAnchoredPart(point.part_of_day)) return { kind: 'part', part: point.part_of_day };
   return { kind: 'none' };
 }
 
@@ -385,17 +394,25 @@ interface TimedResult {
   chosen: ZonedInstant;
   /** The other instants of the same day (R03), keyed by their half of the day. */
   others: Candidate[];
+  /** A part of the day (R02, R17): its rule, confidence and window. */
+  part?: PartOfDayInstant;
 }
+
+type TimedOfDay = Exclude<TimeOfDay, { kind: 'none' }>;
 
 /** The time of day on `date`. A plain weekday whose time today has passed is next week's (R06). */
 function timedOn(
   date: LocalDate,
-  tod: Extract<TimeOfDay, { kind: 'clock' | 'work_end' }>,
+  tod: TimedOfDay,
   ctx: ResolveContext,
   role: WhenSpec['role'],
 ): TimedResult {
   if (tod.kind === 'work_end') {
     return { chosen: at(date, workEnd(date, ctx), ctx.zone), others: [] };
+  }
+  if (tod.kind === 'part') {
+    const part = partOfDayOn(tod.part, date, ctx, role);
+    return { chosen: part.at, others: [], part };
   }
   const { chosen, others } = choose(clockCandidates(tod.time, date, ctx), ctx, role);
   return { chosen: chosen.at, others };
@@ -457,7 +474,7 @@ function resolution(
 function resolveTimed(
   spec: WhenSpec,
   point: DayPoint,
-  tod: Extract<TimeOfDay, { kind: 'clock' | 'work_end' }>,
+  tod: TimedOfDay,
   ctx: ResolveContext,
 ): ResolveResult {
   if (!point.readings.every(isOneDay)) {
@@ -485,16 +502,34 @@ function resolveTimed(
       if (forward) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
       else if (plainWeekday) result = timedOn(addDays(date, 7), tod, ctx, spec.role);
     }
+    // A time log of a part of the day without a day word is the last one that has begun: «قعدت بعد الضهر» said at
+    // 11:00 is yesterday's afternoon (a week back at most, for «بعد صلاة الجمعة»).
+    if (tod.kind === 'part' && spec.role === 'log' && spec.anchor === 'none' && !offset) {
+      for (let back = 1; back <= 7 && !passed(result.chosen, ctx); back += 1) {
+        result = timedOn(addDays(date, -back), tod, ctx, spec.role);
+      }
+    }
     const moved = new Date(result.chosen.instant.getTime() + minutes * MINUTE);
     return {
       key: reading.key,
       chosen: { instant: moved, shift: result.chosen.shift },
       others: result.others,
+      part: result.part,
     };
   });
   const [main] = timed as [(typeof timed)[number]];
-  const rule: RuleId = tod.kind === 'work_end' ? 'R05' : point.rule;
+  const rule: RuleId = tod.kind === 'work_end' ? 'R05' : (main.part?.rule ?? point.rule);
   const extra: Partial<Resolution> = { rule, dst_shift: shiftOfZoned(main.chosen) };
+  if (main.part) {
+    // R17 outside Ramadan (0.6) lowers what the day already had, such as R07's 0.5 for a near «الخميس الجاي».
+    extra.confidence = Math.min(point.confidence, main.part.confidence);
+    if (main.part.window) {
+      extra.window = {
+        start: main.part.window.start.toISOString(),
+        end: main.part.window.end.toISOString(),
+      };
+    }
+  }
   // A time that rolled to the next day was not decided by the user-day.
   if (point.rule === 'R01' && spec.anchor === 'today') extra.rollover_applied = false;
   if (timed.length > 1) {
@@ -603,8 +638,6 @@ const onOrAfter = (from: LocalDate, weekday: WhenWeekday) =>
 /** R14 «من الحد للخميس», «من ٣ لـ٥», «الأسبوع الجاي كله». */
 function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const startTod = timeOfDay(spec, true);
-  if (startTod.kind === 'unsupported')
-    return { ok: false, reason: 'not_implemented', feature: startTod.feature };
   const start = dayPoint(spec, ctx, startTod.kind !== 'none');
   const end = spec.range_end;
   if (!end) {
@@ -616,8 +649,6 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     return resolution(start, values, start.precision, { rule: 'R14' });
   }
   const endTod = timeOfDay(end);
-  if (endTod.kind === 'unsupported')
-    return { ok: false, reason: 'not_implemented', feature: endTod.feature };
   if ((startTod.kind === 'none') !== (endTod.kind === 'none')) {
     return { ok: false, reason: 'not_implemented', feature: 'range_mixed' };
   }
@@ -641,12 +672,17 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     const from = timedOn(reading.first, startTod, ctx, spec.role).chosen;
     // The end is the first time after the start that its words may mean, that day or the next: «من ١١ لـ١» at 23:00
     // ends at 01:00. The start already chose its half of the day, so the end keeps both of its readings.
+    // A part of the day ends on that day or, when it comes before the start, the next («من بعد العشا للسحور»).
     const ends =
       endTod.kind === 'work_end'
         ? [at(last.first, workEnd(last.first, ctx), ctx.zone)]
-        : [last.first, addDays(last.first, 1)].flatMap((date) =>
-            endMinutes(endTod.time).map((minute) => at(date, minute, ctx.zone)),
-          );
+        : endTod.kind === 'part'
+          ? [last.first, addDays(last.first, 1)].map(
+              (date) => partOfDayOn(endTod.part, date, ctx, spec.role).at,
+            )
+          : [last.first, addDays(last.first, 1)].flatMap((date) =>
+              endMinutes(endTod.time).map((minute) => at(date, minute, ctx.zone)),
+            );
     const to =
       ends
         .filter((zoned) => zoned.instant.getTime() > from.instant.getTime())
@@ -683,8 +719,6 @@ export function resolveRelative(spec: WhenSpec, ctx: ResolveContext): ResolveRes
     return { ok: false, reason: 'not_implemented', feature: 'recurrence' };
   if (spec.relation === 'range') return resolveRange(spec, ctx);
   const tod = timeOfDay(spec);
-  if (tod.kind === 'unsupported')
-    return { ok: false, reason: 'not_implemented', feature: tod.feature };
   const point = dayPoint(spec, ctx, tod.kind !== 'none');
   if (tod.kind === 'none') return resolveDated(spec, point, ctx);
   return resolveTimed(spec, point, tod, ctx);
