@@ -4,14 +4,11 @@
 // this device (`workspace.*` of core), so all of it works offline and syncs later (F4.1-AC6).
 import {
   archiveWorkspace,
-  CommandError,
-  reorderWorkspace,
-  sortKeyBetween,
+  moveSortKeys,
   unarchiveWorkspace,
   type WorkspaceColor,
   type WorkspaceIcon,
 } from '@dawwen/core';
-import { errorText } from '@dawwen/i18n';
 import {
   Button,
   Dialog,
@@ -33,7 +30,9 @@ import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
+import { refusalText } from './refusal';
 import { lookOf, type WorkspaceRow, WORKSPACES_QUERY } from './workspace-form';
+import { writeSortKeys } from './sort-keys';
 import { WorkspaceSheet } from './workspace-sheet';
 
 export { lookOf, type WorkspaceRow, WORKSPACES_QUERY };
@@ -71,15 +70,11 @@ function Manager() {
 
   const move = (index: number, by: -1 | 1) => {
     const row = live[index];
-    if (!row) return;
-    // The keys of the two neighbours on the side it moves to.
-    const [before, after] =
-      by === -1
-        ? [live[index - 2]?.sort_key, live[index - 1]?.sort_key]
-        : [live[index + 1]?.sort_key, live[index + 2]?.sort_key];
-    void run(async (client) => {
-      await client.write(reorderWorkspace, { id: row.id, sort_key: sortKeyBetween(before, after) });
-    });
+    const neighbour = live[index + by];
+    if (!row || !neighbour) return;
+    // Places in the whole list, archived rows included: they share the keys, and a new row goes after all of them.
+    const changes = moveSortKeys(data, data.indexOf(row), data.indexOf(neighbour));
+    void run((client) => writeSortKeys(client, changes));
   };
 
   const menuOf = (row: WorkspaceRow, index: number): [MenuItem, ...MenuItem[]] => [
@@ -236,8 +231,7 @@ function useRun() {
     try {
       await action(client, toast);
     } catch (error) {
-      const code = error instanceof CommandError ? error.code : 'E_UNKNOWN';
-      toast.show({ message: errorText(i18n, code), tone: 'danger' });
+      toast.show({ message: refusalText(i18n, error), tone: 'danger' });
     }
   };
 }

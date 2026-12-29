@@ -4,12 +4,11 @@
 import {
   CommandError,
   createWorkspace,
-  sortKeyBetween,
+  appendSortKey,
   updateWorkspace,
   type WorkspaceColor,
   type WorkspaceIcon,
 } from '@dawwen/core';
-import { errorText } from '@dawwen/i18n';
 import {
   Button,
   Sheet,
@@ -21,6 +20,8 @@ import {
 import { useSyncClient } from '@dawwen/sync/client';
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { refusalText } from './refusal';
+import { writeSortKeys } from './sort-keys';
 import { VocabularyEditor } from './vocabulary-editor';
 import {
   createFieldsOf,
@@ -80,12 +81,10 @@ function Form({ isOpen, workspace, workspaces, onClose }: WorkspaceSheetProps) {
         toast.show({ message: t('workspaces.saved_toast'), tone: 'success' });
       } else {
         const fields = createFieldsOf(draft);
-        await client.write(createWorkspace, {
-          id: client.newId(),
-          // At the end of the list, after the archived ones too, so a restored one keeps its place.
-          sort_key: sortKeyBetween(workspaces.at(-1)?.sort_key),
-          ...fields,
-        });
+        // At the end of the list, after the archived ones too, so a restored one keeps its place.
+        const { sort_key, changes } = appendSortKey(workspaces);
+        await writeSortKeys(client, changes);
+        await client.write(createWorkspace, { id: client.newId(), sort_key, ...fields });
         toast.show({
           message: t('workspaces.created_toast', { name: fields.name }),
           tone: 'success',
@@ -97,8 +96,7 @@ function Form({ isOpen, workspace, workspaces, onClose }: WorkspaceSheetProps) {
       if (error instanceof CommandError && error.code === 'E_CONFLICT_NATURAL_KEY') {
         setProblem('taken');
       } else {
-        const code = error instanceof CommandError ? error.code : 'E_UNKNOWN';
-        toast.show({ message: errorText(i18n, code), tone: 'danger' });
+        toast.show({ message: refusalText(i18n, error), tone: 'danger' });
       }
     } finally {
       setBusy(false);
