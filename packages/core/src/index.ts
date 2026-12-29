@@ -40,3 +40,5 @@ export {
 } from './sync/rows.js';
 export { normalizeArabic } from './text/normalize.js';
 export { type AliasScript, detectScript } from './text/script.js';
+export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';

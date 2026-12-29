@@ -102,7 +102,8 @@ every import and names the broken rule, and a dependency-cruiser check (`pnpm ch
 that client code reaches through other modules. (`import/no-restricted-paths` is not used: `eslint-plugin-import` does
 not support ESLint 10, and a path rule cannot see an import that does not resolve.)
 
-1. `core` → only `zod`, date/temporal libs, `adhan` (§7). Everything may depend on `core`.
+1. `core` → only `zod`, date/temporal libs, `adhan` (§7), `libphonenumber-js` (phone parsing, F4.4 T4.4-02). Everything
+   may depend on `core`.
 2. `i18n` → `core` types. `ui` → `i18n`, `core` (types only).
 3. **Server-only** packages (`db`, `ai`, `pipeline`, `integrations`, `notify`, `storage`) carry `"dawwen": {"serverOnly": true}`
    in `package.json`; the lint rule forbids importing them from `apps/mobile`, `apps/desktop`, `ui`, `sync/client`.
