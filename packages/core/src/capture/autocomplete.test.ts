@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { describe, expect, test } from 'vitest';
+import {
+  type AutocompleteEntity,
+  type AutocompleteRows,
+  autocompleteEntities,
+  buildAutocompleteIndex,
+  suggest,
+} from './autocomplete.js';
+
+const W1 = 'w-zayed';
+const W2 = 'w-store';
+const NOW = Date.parse('2026-12-29T12:00:00Z');
+
+const person = (
+  id: string,
+  name: string,
+  otherNames: string[] = [],
+  extra: Partial<AutocompleteEntity> = {},
+): AutocompleteEntity => ({
+  kind: 'person',
+  id,
+  name,
+  otherNames,
+  workspaceIds: [],
+  recentAt: null,
+  ...extra,
+});
+const tag = (id: string, name: string, workspaceId: string | null = null): AutocompleteEntity => ({
+  kind: 'tag',
+  id,
+  name,
+  otherNames: [],
+  workspaceIds: workspaceId === null ? [] : [workspaceId],
+  recentAt: null,
+});
+const workspace = (id: string, name: string, otherNames: string[] = []): AutocompleteEntity => ({
+  kind: 'workspace',
+  id,
+  name,
+  otherNames,
+  workspaceIds: [],
+  recentAt: null,
+});
+
+const ids = (
+  entities: readonly AutocompleteEntity[],
+  query: string,
+  kind: AutocompleteEntity['kind'] = 'person',
+) =>
+  suggest(buildAutocompleteIndex(entities), { kind, query, workspaceId: null }).map(
+    (s) => `${s.entity.id}:${s.tier}`,
+  );
+
+describe('suggest: people', () => {
+  test('AC 3: @7assan finds حسن by its alias, as an exact match', () => {
+    const index = buildAutocompleteIndex([person('p1', 'حسن', ['7assan']), person('p2', 'منى')]);
+    const [first] = suggest(index, { kind: 'person', query: '7assan', workspaceId: null });
+    expect(first).toMatchObject({ entity: { id: 'p1' }, tier: 'exact', matched: '7assan' });
+  });
+
+  test('Franco without an alias still finds the Arabic name by sound', () => {
+    const people = [person('p1', 'حسن'), person('p2', 'حسين'), person('p3', 'منى')];
+    expect(ids(people, '7assan')).toEqual(['p1:fuzzy', 'p2:fuzzy']);
+    expect(ids(people, 'hassan')[0]).toBe('p1:fuzzy');
+    expect(ids(people, '7as')).toEqual(['p1:fuzzy', 'p2:fuzzy']);
+  });
+
+  test('exact, then prefix, then fuzzy', () => {
+    const people = [
+      person('fuzzy', 'Hassan'), // the same sound in Latin letters
+      person('prefix', 'حسنين'),
+      person('exact', 'حسن'),
+      person('later-word', 'محمد حسن علي'),
+    ];
+    expect(ids(people, 'حسن')).toEqual([
+      'exact:exact',
+      'prefix:prefix',
+      'later-word:prefix',
+      'fuzzy:fuzzy',
+    ]);
+  });
+
+  test('the Arabic fold: hamza forms, ة/ه, ى/ي, tatweel and harakat', () => {
+    const people = [person('p1', 'أحمد'), person('p2', 'مُنـى'), person('p3', 'فاطمة')];
+    expect(ids(people, 'احمد')).toEqual(['p1:exact']);
+    expect(ids(people, 'مني')).toEqual(['p2:exact']);
+    expect(ids(people, 'فاطمه')).toEqual(['p3:exact']);
+  });
+
+  test('titles and kunyas: "أستاذ حسن" is حسن, and "ابو علي" finds the man named so', () => {
+    const people = [person('p1', 'الأستاذ حسن'), person('p2', 'الحاج محمود', ['أبو علي'])];
+    expect(ids(people, 'حسن')[0]).toBe('p1:exact');
+    expect(ids(people, 'ابو_علي')[0]).toBe('p2:exact');
+    expect(ids(people, 'ابو')[0]).toBe('p2:prefix');
+  });
+
+  test('a typo of one letter is a fuzzy match from four letters on', () => {
+    const tags = [tag('t1', 'invoices'), tag('t2', 'insurance')];
+    // b for v is neither the same sound nor a prefix: only the typo budget finds it.
+    expect(ids(tags, 'inboice', 'tag')).toEqual(['t1:fuzzy']);
+    expect(ids(tags, 'inb', 'tag')).toEqual([]);
+    const people = [person('p1', 'Mahmoud'), person('p2', 'محمود')];
+    expect(ids(people, 'mah')).toEqual(['p1:prefix', 'p2:fuzzy']);
+  });
+
+  test('the main name ranks before an alias of another person in the same tier', () => {
+    const people = [person('alias', 'Sameh', ['Karim']), person('main', 'Karim')];
+    expect(ids(people, 'kar')).toEqual(['main:prefix', 'alias:prefix']);
+  });
+
+  test('ties go to the most recent, then the shortest', () => {
+    const people = [
+      person('old', 'سامي', [], { recentAt: '2026-01-01T00:00:00Z' }),
+      person('new', 'سامح', [], { recentAt: '2026-12-01T00:00:00Z' }),
+      person('long', 'سامية'),
+      person('short', 'سام'),
+    ];
+    expect(ids(people, 'سا')).toEqual(['new:prefix', 'old:prefix', 'short:prefix', 'long:prefix']);
+  });
+
+  test('an empty query lists the recent first, up to the limit', () => {
+    const people = Array.from({ length: 20 }, (_, i) =>
+      person(`p${i}`, `name ${i}`, [], { recentAt: `2026-12-${String(i + 1).padStart(2, '0')}` }),
+    );
+    const out = suggest(buildAutocompleteIndex(people), {
+      kind: 'person',
+      query: '',
+      workspaceId: null,
+      limit: 3,
+    });
+    expect(out.map((s) => s.entity.id)).toEqual(['p19', 'p18', 'p17']);
+  });
+
+  test('no match gives nothing, so the UI offers «شخص جديد؟»', () => {
+    expect(ids([person('p1', 'حسن')], 'xyz')).toEqual([]);
+  });
+
+  test('scope: a person linked to other businesses only is not suggested in a workspace', () => {
+    const index = buildAutocompleteIndex([
+      person('here', 'Ali', [], { workspaceIds: [W1] }),
+      person('there', 'Alaa', [], { workspaceIds: [W2] }),
+      person('anywhere', 'Alia'),
+    ]);
+    const inW1 = suggest(index, { kind: 'person', query: 'al', workspaceId: W1 });
+    expect(inW1.map((s) => s.entity.id).sort()).toEqual(['anywhere', 'here']);
+    const all = suggest(index, { kind: 'person', query: 'al', workspaceId: null });
+    expect(all).toHaveLength(3);
+  });
+});
+
+describe('suggest: tags and workspaces', () => {
+  test('a tag matches without its article, and «لل»/«ال» in the query too', () => {
+    const tags = [tag('t1', 'المكتب'), tag('t2', 'مكاتبات')];
+    expect(ids(tags, 'مكتب', 'tag')[0]).toBe('t1:exact');
+    expect(ids(tags, 'المك', 'tag')).toContain('t1:prefix');
+    expect(ids(tags, 'مك', 'tag')).toEqual(['t1:prefix', 't2:prefix']);
+  });
+
+  test('tags of the workspace and tenant-wide ones; all of them in the portfolio', () => {
+    const index = buildAutocompleteIndex([
+      tag('mine', 'موردين', W1),
+      tag('other', 'مواعيد', W2),
+      tag('everywhere', 'مهم'),
+    ]);
+    const inW1 = suggest(index, { kind: 'tag', query: 'م', workspaceId: W1 });
+    expect(inW1.map((s) => s.entity.id).sort()).toEqual(['everywhere', 'mine']);
+    expect(suggest(index, { kind: 'tag', query: 'م', workspaceId: null })).toHaveLength(3);
+  });
+
+  test('workspaces by name, alt name and Franco; the scope does not hide any', () => {
+    const index = buildAutocompleteIndex([
+      workspace(W1, 'مطعم زايد', ['Zayed Kitchen', 'المطعم']),
+      workspace(W2, 'المحل'),
+    ]);
+    const find = (query: string) =>
+      suggest(index, { kind: 'workspace', query, workspaceId: W2 }).map(
+        (s) => `${s.entity.id}:${s.tier}`,
+      );
+    expect(find('zayed')).toEqual([`${W1}:prefix`]);
+    expect(find('المطعم')).toEqual([`${W1}:exact`]);
+    expect(find('mat3am')).toEqual([`${W1}:fuzzy`]);
+    expect(find('محل')).toEqual([`${W2}:exact`]);
+  });
+
+  test('kinds do not mix', () => {
+    const index = buildAutocompleteIndex([tag('t', 'حسن'), person('p', 'حسن')]);
+    expect(suggest(index, { kind: 'tag', query: 'حسن', workspaceId: null })).toHaveLength(1);
+  });
+});
+
+describe('autocompleteEntities', () => {
+  const rows = (over: Partial<AutocompleteRows> = {}): AutocompleteRows => ({
+    people: [
+      { id: 'p1', display_name: 'حسن', name_alt: 'Hassan', last_interaction_at: null },
+      {
+        id: 'gone',
+        display_name: 'حسن القديم',
+        name_alt: null,
+        last_interaction_at: null,
+        deleted_at: '2026-12-01T00:00:00Z',
+      },
+      { id: 'p3', display_name: 'الحاج محمود أبو علي', name_alt: null, last_interaction_at: null },
+    ],
+    personWorkspaces: [
+      { person_id: 'p1', workspace_id: W1 },
+      { person_id: 'p3', workspace_id: W2, deleted_at: '2026-12-01T00:00:00Z' },
+    ],
+    tags: [
+      { id: 't1', workspace_id: W1, name: 'موردين' },
+      { id: 't2', workspace_id: null, name: 'مهم', deleted_at: '2026-12-01T00:00:00Z' },
+    ],
+    workspaces: [
+      { id: W1, name: 'مطعم زايد', name_alt: 'Zayed Kitchen' },
+      { id: W2, name: 'المحل', name_alt: null, archived_at: '2026-12-01T00:00:00Z' },
+    ],
+    aliases: [
+      { entity_type: 'person', entity_id: 'p1', alias: '7assan', expires_at: null },
+      {
+        entity_type: 'person',
+        entity_id: 'p1',
+        alias: 'حسونة',
+        expires_at: '2026-01-01T00:00:00Z',
+      },
+      { entity_type: 'person', entity_id: 'gone', alias: 'el 2adim', expires_at: null },
+      { entity_type: 'workspace', entity_id: W1, alias: 'المطعم', expires_at: null },
+    ],
+    now: NOW,
+    ...over,
+  });
+
+  test('never a deleted person, even by an alias', () => {
+    const index = buildAutocompleteIndex(autocompleteEntities(rows()));
+    const found = (query: string) =>
+      suggest(index, { kind: 'person', query, workspaceId: null }).map((s) => s.entity.id);
+    expect(found('حسن')).not.toContain('gone');
+    expect(found('2adim')).toEqual([]);
+  });
+
+  test('names, alt names, live aliases and the kunya; expired aliases left out', () => {
+    const entities = autocompleteEntities(rows());
+    expect(entities.find((e) => e.id === 'p1')).toMatchObject({
+      otherNames: ['Hassan', '7assan'],
+      workspaceIds: [W1],
+    });
+    expect(entities.find((e) => e.id === 'p3')).toMatchObject({
+      otherNames: ['أبو علي'],
+      // The link was deleted, and its workspace is archived anyway.
+      workspaceIds: [],
+    });
+  });
+
+  test('deleted tags and archived workspaces are left out', () => {
+    const entities = autocompleteEntities(rows());
+    expect(entities.filter((e) => e.kind === 'tag').map((e) => e.id)).toEqual(['t1']);
+    expect(entities.filter((e) => e.kind === 'workspace')).toEqual([
+      expect.objectContaining({ id: W1, otherNames: ['Zayed Kitchen', 'المطعم'] }),
+    ]);
+  });
+
+  test('a link to a deleted workspace does not scope the person', () => {
+    const entities = autocompleteEntities(
+      rows({
+        workspaces: [{ id: W1, name: 'x', name_alt: null, deleted_at: '2026-12-01T00:00:00Z' }],
+      }),
+    );
+    expect(entities.find((e) => e.id === 'p1')?.workspaceIds).toEqual([]);
+  });
+});
+
+describe('performance', () => {
+  // F1.3 AC 3 asks for 100 ms; a keystroke should stay within a frame (~16 ms) with 5,000 entities.
+  const FIRST = ['حسن', 'محمد', 'أحمد', 'منى', 'سارة', 'كريم', 'Sameh', 'Mona', 'يوسف', 'فاطمة'];
+  const LAST = ['علي', 'إبراهيم', 'السيد', 'عبد الله', 'Hassan', 'Mahmoud', 'الشريف', 'سليمان'];
+  const entities: AutocompleteEntity[] = Array.from({ length: 5000 }, (_, i) => {
+    const name = `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / 10) % LAST.length]} ${i}`;
+    if (i % 3 === 0) return tag(`t${i}`, `وسم${i}`, i % 2 ? W1 : null);
+    return person(`p${i}`, name, [`alias${i}`, `ابو ${i}`], {
+      workspaceIds: i % 5 ? [] : [W1],
+      recentAt: `2026-12-${String((i % 28) + 1).padStart(2, '0')}`,
+    });
+  });
+
+  test('builds the index and answers every keystroke of a word in under 16 ms each', () => {
+    // `Date` counts whole milliseconds (core has no `performance` type), so each keystroke runs ten times.
+    const RUNS = 10;
+    const start = Date.now();
+    const index = buildAutocompleteIndex(entities);
+    expect(Date.now() - start).toBeLessThan(1000);
+    const keystrokes = ['7', '7a', '7as', '7ass', '7assa', '7assan', 'م', 'مح', 'محم', 'محمو'];
+    // Warm up once, as the sheet does on open.
+    suggest(index, { kind: 'person', query: 'x', workspaceId: null });
+    for (const query of keystrokes) {
+      const at = Date.now();
+      for (let run = 0; run < RUNS; run += 1) {
+        suggest(index, { kind: 'person', query, workspaceId: W1 });
+      }
+      expect((Date.now() - at) / RUNS, query).toBeLessThan(16);
+    }
+  });
+});
