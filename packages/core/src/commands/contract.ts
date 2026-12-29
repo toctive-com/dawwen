@@ -229,6 +229,45 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
     },
   },
   {
+    name: '[F4.2] a tag name is unique in its workspace, or among the tenant-wide tags',
+    run: async ({ newId, transact }) => {
+      const [shop, kitchen] = [newId(), newId()];
+      const [wide, inShop, inKitchen, again] = [newId(), newId(), newId(), newId()];
+      const name = `موردين ${wide}`;
+      const tag = (id: string, workspace_id: string | null, more: Row = {}) => ({
+        id,
+        workspace_id,
+        name,
+        ...more,
+      });
+      await transact(async (repo) => {
+        await repo.insert('workspaces', workspace(shop));
+        await repo.insert('workspaces', workspace(kitchen));
+        await repo.insert('tags', tag(wide, null));
+        await refused(
+          // The same name after the fold of `normalizeArabic`: a shadda and other spaces.
+          () => repo.insert('tags', tag(again, null, { name: `مورّدين  ${wide} ` })),
+          'E_CONFLICT_NATURAL_KEY',
+        );
+        // The same name in a workspace, and in another one, is another tag.
+        await repo.insert('tags', tag(inShop, shop));
+        await repo.insert('tags', tag(inKitchen, kitchen));
+        await refused(
+          () => repo.update('tags', inKitchen, { workspace_id: shop }),
+          'E_CONFLICT_NATURAL_KEY',
+        );
+        await refused(
+          () => repo.update('tags', inKitchen, { workspace_id: null }),
+          'E_CONFLICT_NATURAL_KEY',
+        );
+      });
+      await transact(async (repo) => {
+        checkRow(await repo.get('tags', inKitchen), { workspace_id: kitchen, name });
+        checkRow(await repo.get('tags', wide), { workspace_id: null, deleted_at: null });
+      });
+    },
+  },
+  {
     name: 'a transaction reads its own writes, and leaves nothing when it fails',
     run: async ({ newId, transact, session }) => {
       const id = newId();
