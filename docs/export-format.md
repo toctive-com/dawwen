@@ -125,6 +125,8 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `item_field_locks` | jsonl | commands | The id is recomputed from the new item id and the field, so a locked field stays locked. |
 | `reminders` | jsonl | commands | Written again by the reminder commands with the new item id; `finished_at` is generated from the status and recomputed. A reminder whose `fire_at` has passed stays as it was, it does not fire again. |
 | `notifications` | jsonl | none | What the owner was told and when they read it. The import does not send them again. |
+| `extraction_reviews` | jsonl | history | The owner's review decisions, as they are. The import does not decide again; the new tenant's items carry the outcome. |
+| `capture_requests` | jsonl | history | What the owner asked of a capture (reprocess, back to review, audio missing), as it is. The import runs nothing again. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |
