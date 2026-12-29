@@ -24,6 +24,7 @@ import { type ReactNode, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n';
+import { UnreadBadge } from '../notifications/unread';
 import { StorageNotice } from '../storage-notice';
 import { destinations, iconOf, keyOf, TAB_SCREENS } from './destinations';
 import { ShellHeader } from './header';
@@ -66,6 +67,8 @@ function Frame() {
   return (
     <FrameLayout isWide={isWide} sidebar={<TabsSidebar />} tabBar={<ShellTabBar />}>
       <TabSlot />
+      {/* The unread count on the app icon or the title of the tab, while signed in (F4.3 Behavior 8). */}
+      <UnreadBadge />
     </FrameLayout>
   );
 }
