@@ -48,6 +48,7 @@ export {
   type DeviceTable,
   NORMALIZED_COLUMNS,
 } from './sync/rows.js';
+export * from './time/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { type AliasScript, detectScript } from './text/script.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';

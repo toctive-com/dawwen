@@ -1699,6 +1699,13 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   no network dependency (works offline, used by the date resolver:
   "بعد الضهر" → after Dhuhr). Within a minute of the times printed in Egypt (`docs/spikes/SPIKE-09.md`).
   The day is passed as year, month and day: `adhan` reads a `Date` in the zone of the process.
+- **Time zones (T2.4-01):** `core/time/zone.ts` takes zone offsets from the engine's `Intl.DateTimeFormat` (IANA
+  data in ICU on Node, browsers and the Tauri webview), with no time-zone library and never a fixed offset. On Hermes,
+  `apps/mobile` loads FormatJS `DateTimeFormat` with every zone (`add-all-tz`) when the `@dawwen/i18n` probe fails;
+  the probe also checks Egypt's summer time, so a phone with zone data from before 2023 gets the bundled data.
+  A local time skipped in spring moves to the first valid minute; one repeated in autumn takes the first occurrence.
+  The resolver context (`resolveContext`) injects `now`, the zone, `time_prefs` with the effective work week, prayer
+  times, the Hijri table and `core/calendar`.
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
