@@ -18,6 +18,9 @@ export const VICTIM_LOCK = '01900000-0000-7000-8000-00000000f155';
 export const ATTACKER_TAG = '01900000-0000-7000-8000-00000000f156';
 export const ATTACKER_MERGED_TAG = '01900000-0000-7000-8000-00000000f157';
 export const VICTIM_TAG = '01900000-0000-7000-8000-00000000f158';
+/** Two more tasks of the attacker: one that `items.delete` deletes and `items.restore` brings back, one to merge. */
+export const ATTACKER_DELETED_ITEM = '01900000-0000-7000-8000-00000000f159';
+export const ATTACKER_MERGED_ITEM = '01900000-0000-7000-8000-00000000f15a';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -95,6 +98,31 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'items.lockField': {
     valid: () => ({ lock_id: ATTACKER_LOCK }),
     attack: () => ({ lock_id: VICTIM_LOCK }),
+  },
+  'items.update': {
+    valid: () => ({ id: ATTACKER_ITEM, patch: { title: 'fuzz task', body: 'fuzz body' } }),
+    attack: () => ({ id: VICTIM_ITEM, patch: { title: 'fuzz attack' } }),
+  },
+  // In the order of the registry: the delete leaves the item deleted, and the restore brings it back.
+  'items.delete': {
+    valid: () => ({ id: ATTACKER_DELETED_ITEM }),
+    attack: () => ({ id: VICTIM_ITEM }),
+  },
+  'items.restore': {
+    valid: () => ({ id: ATTACKER_DELETED_ITEM }),
+    attack: () => ({ id: VICTIM_ITEM }),
+  },
+  'items.split': {
+    // A new id each time, as for workspace.create.
+    valid: () => ({ id: ATTACKER_ITEM, new_id: newId(), title: 'fuzz part', rest: { body: '' } }),
+    attack: () => ({ id: VICTIM_ITEM, new_id: newId(), title: 'fuzz attack' }),
+    oracle:
+      'new_id names the new row, as for workspace.create: an id that exists in another tenant is refused where an unknown one is applied.',
+  },
+  'items.merge': {
+    // Applied once: the merged item is deleted after that, so later valid arguments are refused with E_NOT_FOUND.
+    valid: () => ({ id: ATTACKER_ITEM, from: [ATTACKER_MERGED_ITEM] }),
+    attack: () => ({ id: ATTACKER_ITEM, from: [VICTIM_ITEM] }),
   },
   // In the order of the registry: the merge leaves the attacker's tag, the delete takes it away and the restore brings it
   // back. Each valid step is applied from what the steps before it leave (F4.2 Behavior 5).

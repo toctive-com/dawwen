@@ -194,6 +194,12 @@ export const itemRuns = (moment: string): Readonly<Record<string, readonly Run[]
       body: '- [ ] رقم الحساب',
     }),
     ...tagged(IDS.mergeWorkspace, IDS.mergeTag, IDS.mergedSecond),
+    { name: 'refuses a merge into itself', args: { id: IDS.kept, from: [IDS.kept] } },
+    {
+      name: 'refuses an item twice',
+      args: { id: IDS.kept, from: [IDS.mergedFirst, IDS.mergedFirst] },
+    },
+    { name: 'refuses nothing to merge', args: { id: IDS.kept, from: [] } },
     {
       name: 'takes the tags and the text of the merged items, and deletes them softly',
       args: { id: IDS.kept, from: [IDS.mergedFirst, IDS.mergedSecond] },
@@ -204,12 +210,6 @@ export const itemRuns = (moment: string): Readonly<Record<string, readonly Run[]
         { body: 'افكرني أكلم حسن على الفاتورة\n\nالفاتورة\n- [ ] رقم الحساب' },
       ],
     },
-    { name: 'refuses a merge into itself', args: { id: IDS.kept, from: [IDS.kept] } },
-    {
-      name: 'refuses an item twice',
-      args: { id: IDS.kept, from: [IDS.mergedFirst, IDS.mergedFirst] },
-    },
-    { name: 'refuses nothing to merge', args: { id: IDS.kept, from: [] } },
   ],
 });
 

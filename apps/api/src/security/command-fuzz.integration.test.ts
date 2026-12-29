@@ -22,8 +22,10 @@ import { SessionService, type SessionTokens } from '../auth/sessions.js';
 import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
 import {
+  ATTACKER_DELETED_ITEM,
   ATTACKER_ITEM,
   ATTACKER_LOCK,
+  ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_TAG,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
@@ -63,7 +65,7 @@ const REFUSALS = [
 async function insertItem(
   tenant: string,
   workspace: string,
-  [item, lock]: readonly [string, string],
+  [item, lock]: readonly [string, string?],
 ): Promise<void> {
   const created_by = { kind: 'system' } as const;
   await stack.owner.insert(items).values({
@@ -76,6 +78,7 @@ async function insertItem(
     sort_key: 'a0',
     created_by,
   });
+  if (lock === undefined) return;
   await stack.owner
     .insert(item_field_locks)
     .values({ id: lock, tenant_id: tenant, item_id: item, field: 'title' });
@@ -134,6 +137,9 @@ beforeAll(async () => {
   );
   await insertItem(A.tenant, testId(150), [VICTIM_ITEM, VICTIM_LOCK]);
   await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_ITEM, ATTACKER_LOCK]);
+  // For items.delete and items.restore, and for items.merge.
+  await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_DELETED_ITEM]);
+  await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_MERGED_ITEM]);
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [

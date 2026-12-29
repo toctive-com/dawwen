@@ -148,27 +148,27 @@ export const splitItem = defineCommand({
   name: 'items.split',
   v: 1,
   clientCallable: true,
-  args: z
-    .strictObject({
-      /** The item that is split. */
-      id: z.uuid(),
-      /** The id of the new item. */
-      new_id: z.uuid(),
-      title: itemTitleSchema,
-      body: itemBodySchema.optional(),
-      /** What the item keeps, when the span leaves it. Missing: its text stays as it is. */
-      rest: z
-        .strictObject({ title: itemTitleSchema.optional(), body: itemBodySchema.optional() })
-        .optional(),
-      /** Where the new item goes in a list. Missing: next to the item. */
-      sort_key: sortKeySchema.optional(),
-    })
-    .refine((args) => args.id !== args.new_id, { path: ['new_id'] }),
+  args: z.strictObject({
+    /** The item that is split. */
+    id: z.uuid(),
+    /** The id of the new item. */
+    new_id: z.uuid(),
+    title: itemTitleSchema,
+    body: itemBodySchema.optional(),
+    /** What the item keeps, when the span leaves it. Missing: its text stays as it is. */
+    rest: z
+      .strictObject({ title: itemTitleSchema.optional(), body: itemBodySchema.optional() })
+      .optional(),
+    /** Where the new item goes in a list. Missing: next to the item. */
+    sort_key: sortKeySchema.optional(),
+  }),
   touches: { items: ITEM_TOUCHES, item_tags: ['item_id', 'tag_id', 'deleted_at'] },
   // The item first, then the new one, then its tags: the undo goes backwards, so it takes the tags off before it deletes
   // the new item, and gives the text back last.
   run: async (context, { id, new_id, title, body = '', rest, sort_key }) => {
     const item = await liveItem(context, id, 'id');
+    // After the read, as in items.merge.
+    if (new_id === id) throw new CommandError('E_INVALID_ARGS', ['new_id']);
     if (rest) await context.update('items', id, rest);
     const copied = Object.fromEntries(COPIED.map((column) => [column, item[column] ?? null]));
     // Text that came from outside stays tainted in every part of it (§9.3 rule 2a).
@@ -195,16 +195,12 @@ export const mergeItems = defineCommand({
   name: 'items.merge',
   v: 1,
   clientCallable: true,
-  args: z
-    .strictObject({
-      /** The item that stays. */
-      id: z.uuid(),
-      /** The items that go into it, in the order of their text in its body. */
-      from: z.array(z.uuid()).min(1).max(ITEM_MERGE_MAX),
-    })
-    .refine((args) => new Set([args.id, ...args.from]).size === args.from.length + 1, {
-      path: ['from'],
-    }),
+  args: z.strictObject({
+    /** The item that stays. */
+    id: z.uuid(),
+    /** The items that go into it, in the order of their text in its body. */
+    from: z.array(z.uuid()).min(1).max(ITEM_MERGE_MAX),
+  }),
   touches: {
     items: ['body', 'tainted_fields', 'deleted_at'],
     item_tags: ['item_id', 'tag_id', 'deleted_at'],
@@ -215,6 +211,10 @@ export const mergeItems = defineCommand({
     const kept = await liveItem(context, id, 'id');
     const merged: Row[] = [];
     for (const other of from) merged.push(await liveItem(context, other, 'from'));
+    // After the reads: an item of another tenant is not found, whatever the other ids are (no existence oracle).
+    if (new Set([id, ...from]).size !== from.length + 1) {
+      throw new CommandError('E_INVALID_ARGS', ['from']);
+    }
     for (const other of from) await copyTags(context, other, id, kept['workspace_id'] ?? null);
     for (const other of from) await context.update('items', other, { deleted_at: context.now });
     const taint = [kept, ...merged].flatMap((row, index) =>
