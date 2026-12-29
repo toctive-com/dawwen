@@ -1,7 +1,7 @@
 # Desktop installers
 
 `.github/workflows/desktop.yml` builds the app for every change on `main` that is more than documents, and for pull requests
-that change `apps/desktop`; the jobs are in `desktop-build.yml`, which `nightly.yml` also runs every night. The files are at the bottom of the page of the run, for 14 days, with their `SHA256SUMS`.
+that change `apps/desktop`, or the web app it shows (`apps/mobile`, `packages`, the lockfile, `infra/web/csp.json`); the jobs are in `desktop-build.yml`, which `nightly.yml` also runs every night. The files are at the bottom of the page of the run, for 14 days, with their `SHA256SUMS`.
 
 | System | File |
 |---|---|
