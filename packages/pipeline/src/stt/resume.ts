@@ -34,23 +34,33 @@ const segmentSchema = z.object({
     .optional(),
 });
 
-const chunkStateSchema = z.object({
-  ix: z.int().min(0),
-  startMs: z.int().min(0),
-  endMs: z.int().positive(),
-  overlapMs: z.int().min(0),
-  status: z.enum(CHUNK_STATUSES),
-  attempts: z.int().min(0),
-  /** Set when `done`. */
-  transcript: z.object({ text: z.string(), segments: z.array(segmentSchema) }).optional(),
-  provider: z.string().optional(),
-  model: z.string().optional(),
-  /** Set when `failed`: an `E_…` code only, never a provider message (it could quote the audio). */
-  failureCode: z
-    .string()
-    .regex(/^E_[A-Z0-9_]+$/)
-    .optional(),
-});
+const chunkStateSchema = z
+  .object({
+    ix: z.int().min(0),
+    startMs: z.int().min(0),
+    endMs: z.int().positive(),
+    overlapMs: z.int().min(0),
+    status: z.enum(CHUNK_STATUSES),
+    attempts: z.int().min(0),
+    /** Set when `done`. */
+    transcript: z.object({ text: z.string(), segments: z.array(segmentSchema) }).optional(),
+    provider: z.string().optional(),
+    model: z.string().optional(),
+    /** Set when `failed`: an `E_…` code only, never a provider message (it could quote the audio). */
+    failureCode: z
+      .string()
+      .regex(/^E_[A-Z0-9_]+$/)
+      .optional(),
+  })
+  // The status and its data go together: a `done` chunk without a transcript would be skipped forever with nothing to
+  // stitch, so such a record is not trusted and the run starts fresh.
+  .refine(
+    (c) =>
+      c.status === 'done'
+        ? c.transcript !== undefined && c.failureCode === undefined
+        : c.transcript === undefined && (c.status === 'failed') === (c.failureCode !== undefined),
+    { message: 'chunk status and data disagree' },
+  );
 
 export const chunkManifestSchema = z.object({
   v: z.literal(1),
@@ -235,7 +245,11 @@ export async function transcribeInChunks(
   const done = manifest.chunks.filter((c) => c.status === 'done');
   const failedChunks = manifest.chunks.filter((c) => c.status === 'failed').map((c) => c.ix);
   const transcript = stitchTranscripts(
-    done.map((c) => ({ chunk: c, transcript: c.transcript as ChunkTranscript })),
+    done.flatMap((c) =>
+      // zod types optional fields as `T | undefined`; the schema guarantees the shape.
+      c.transcript ? [{ chunk: c, transcript: c.transcript as ChunkTranscript }] : [],
+    ),
+    { chunkCount: manifest.chunks.length },
   );
   const outcome: ChunkedOutcome =
     failedChunks.length === 0 ? 'complete' : done.length === 0 ? 'failed' : 'partial';

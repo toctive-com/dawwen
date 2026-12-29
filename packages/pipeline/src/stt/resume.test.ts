@@ -159,6 +159,15 @@ describe('transcribeInChunks', () => {
     expect(again.manifest.chunks[2]).not.toHaveProperty('failureCode');
   });
 
+  test('a failed first or last chunk is reported as missing, with a leading gap join', async () => {
+    const stt = fakeStt((c) => (c.ix === 0 || c.ix === 4 ? 'fail' : 'ok'));
+    const result = await transcribeInChunks(base(new InMemoryChunkStateStore(), stt.transcribe));
+    expect(result.outcome).toBe('partial');
+    expect(result.transcript.missingChunks).toEqual([0, 4]);
+    expect(result.transcript.joins[0]).toEqual({ ix: 1, method: 'gap', droppedTokens: 0 });
+    expect(result.transcript.text).not.toContain('كلمة4ج');
+  });
+
   test('an error without an E_ code is stored as E_CHUNK_FAILED', async () => {
     const store = new InMemoryChunkStateStore();
     const transcribe: TranscribeChunk = (chunk) =>
@@ -244,6 +253,28 @@ describe('resumeManifest', () => {
   test('starts over when the plan changed (another adapter cap)', () => {
     const plan = PLAN.map((c, i) => (i === 1 ? { ...c, endMs: c.endMs - 1_000 } : c));
     expect(resumeManifest(done(), { ...input, plan }).chunks[0]?.status).toBe('pending');
+  });
+
+  test('starts over when a chunk is done without a transcript (corrupt record) instead of crashing', async () => {
+    const corrupt = done();
+    delete (corrupt.chunks[0] as { transcript?: unknown }).transcript;
+    expect(resumeManifest(corrupt, input).chunks[0]?.status).toBe('pending');
+
+    const store = new InMemoryChunkStateStore();
+    await store.save(corrupt);
+    const stt = fakeStt();
+    const result = await transcribeInChunks(base(store, stt.transcribe));
+    expect(stt.calls.map((c) => c.ix)).toEqual([0, 1, 2, 3, 4]);
+    expect(result.outcome).toBe('complete');
+  });
+
+  test('starts over when status and failure code disagree', () => {
+    const failedNoCode = resumeManifest(null, input);
+    (failedNoCode.chunks[1] as { status: string }).status = 'failed';
+    expect(resumeManifest(failedNoCode, input).chunks[1]?.status).toBe('pending');
+    const pendingWithCode = done();
+    (pendingWithCode.chunks[1] as { failureCode?: string }).failureCode = 'E_X';
+    expect(resumeManifest(pendingWithCode, input).chunks[0]?.status).toBe('pending');
   });
 
   test('starts over on a malformed or foreign manifest', () => {

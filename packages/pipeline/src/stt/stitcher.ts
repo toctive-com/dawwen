@@ -30,7 +30,7 @@ export type JoinMethod =
   | 'overlap'
   /** No common run in the overlap: joined as is (a word on the cut may repeat). */
   | 'concat'
-  /** The previous chunk is missing (failed): nothing to align with. */
+  /** The chunk before is missing (failed), or this is the first part but not chunk 0: nothing to align with. */
   | 'gap';
 
 export interface JoinReport {
@@ -46,6 +46,12 @@ export interface StitchResult {
   /** Segments on the recording's clock. */
   segments: TranscriptSegment[];
   joins: JoinReport[];
+  /**
+   * Chunks with no part, in order: before the first part, between parts, and (with `chunkCount`) after the last. The
+   * text carries no marker for them, so a missing chunk never reaches cleanup or extraction as words; the capture
+   * shows "جزء من التسجيل ماتحوّلش لنص" from this list instead (E2 F2.1 edge cases).
+   */
+  missingChunks: number[];
 }
 
 export interface StitchOptions {
@@ -55,6 +61,8 @@ export interface StitchOptions {
   tokensPerSecond?: number;
   /** Slack tokens added on each side of the window: the cut word, fillers, a transcript ending early. */
   slackTokens?: number;
+  /** How many chunks the plan has, so missing chunks after the last part are reported too. */
+  chunkCount?: number;
 }
 
 interface Token {
@@ -127,6 +135,7 @@ export function stitchTranscripts(
     if (previous === undefined) {
       tokens = incoming;
       segments = shifted;
+      if (chunk.ix > 0) joins.push({ ix: chunk.ix, method: 'gap', droppedTokens: 0 });
     } else {
       const adjacent = chunk.ix === previous.ix + 1;
       let method: JoinMethod = adjacent ? 'concat' : 'gap';
@@ -155,7 +164,12 @@ export function stitchTranscripts(
     }
     previous = chunk;
   }
-  return { text: tokens.map((t) => t.raw).join(' '), segments, joins };
+  const present = new Set(ordered.map((p) => p.chunk.ix));
+  const count = Math.max(options.chunkCount ?? 0, (ordered.at(-1)?.chunk.ix ?? -1) + 1);
+  const missingChunks = Array.from({ length: count }, (_, ix) => ix).filter(
+    (ix) => !present.has(ix),
+  );
+  return { text: tokens.map((t) => t.raw).join(' '), segments, joins, missingChunks };
 }
 
 function shiftSegment(segment: TranscriptSegment, offsetMs: number): TranscriptSegment {

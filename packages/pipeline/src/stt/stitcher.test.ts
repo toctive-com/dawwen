@@ -177,6 +177,22 @@ describe('stitchTranscripts', () => {
     ]);
     expect(result.text).toBe('أول جزء هنا جزء هنا تالت');
     expect(result.joins).toEqual([{ ix: 2, method: 'gap', droppedTokens: 0 }]);
+    expect(result.missingChunks).toEqual([1]);
+  });
+
+  test('missing first and last chunks are reported; the first part is a leading gap', () => {
+    const result = stitchTranscripts([part(1, ['جزء', 'تاني']), part(2, ['جزء', 'تالت'])], {
+      chunkCount: 4,
+    });
+    expect(result.missingChunks).toEqual([0, 3]);
+    expect(result.joins[0]).toEqual({ ix: 1, method: 'gap', droppedTokens: 0 });
+    // No marker words in the text: a missing chunk must never reach cleanup or extraction as words.
+    expect(result.text).toBe('جزء تاني جزء تالت');
+  });
+
+  test('nothing is missing when every chunk is there', () => {
+    const parts = chunksOf([{ at: 20, before: 2, after: 2 }]);
+    expect(stitchTranscripts(parts, { chunkCount: 2 }).missingChunks).toEqual([]);
   });
 
   test('parts are stitched in chunk order whatever order they arrive in', () => {
