@@ -41,6 +41,12 @@ Rules for `run`:
 - A person's name compares after `normalizePersonName` of core instead: the same fold, titles stripped ("أستاذ"، "د."،
   "Eng."), the kunya kept ("أبو علي", which `kunyaOf` returns for its own alias), Franco digits as letters and Latin
   spellings joined ("Mohammed" meets "Muhammad"). The display keeps what the user typed.
+- A person *mentioned* in a capture ("يا أستاذ حسن"، "الواد حسن بتاع المخزن"، "ya 3am Sayed") goes through
+  `normalizeMention` of core (F2.6 Behavior 3): `key` is `normalizePersonName` of the name part, so it looks up
+  `alias_norm` directly; `bareKey` drops a leading article («السيد» → «سيد», "el Sayed" → "sayed"); `titles`,
+  `vocative` and `qualifier` ("المخزن") are the signals the fold throws away, for the resolver to tell two "حسن" apart.
+  The titles of both live in `core/src/text/titles.ts`: its `forms` are part of `alias_norm` (changing one needs a
+  backfill), its `mentionForms` only of mentions.
 - A phone the user typed goes through `normalizePhone` of core (region EG by default) before it reaches `phone_e164`;
   `{ ok: false }` means the person is saved without it and the number goes to `notes` with a warning (F4.4).
   `phoneFields(typed, notes)` of core gives the editor both fields and the flag for the warning.
