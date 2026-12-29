@@ -422,6 +422,11 @@
       "status": "done",
       "updated": "2026-12-24"
     },
+    "T0.7-19": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-web-budgets: the job 'Web performance budgets' of ci.yml checks the gzipped JavaScript of the first route of the Expo web export (pnpm web:budget, 577 kB of 700 kB; more than 5 % growth over the base branch needs the budget-waiver label) and runs Lighthouse CI on the export served on the runner (mobile profile, slow 4G, devtools throttling, filesystem reports only). CLS (0.01) and TBT as the lab stand-in for INP (0) pass as errors. Open: LCP is about 7.1 s against the 2.5 s budget, because the sign-in route paints only after 577 kB of JavaScript arrive on slow 4G; it is a warning until the app paints sooner (server-rendered or static first paint, smaller entry), then becomes an error. INP itself is a field metric for the production spot check."
+    },
     "T0.7-21": {
       "status": "done",
       "updated": "2026-12-19"
