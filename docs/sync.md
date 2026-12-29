@@ -75,7 +75,11 @@ The conflict matrix (T0.5-09) runs every rule with two devices of one user and a
 - `direction`: `both` when devices change it through commands, `down` when they only read it.
 - `serverOwned`: columns that no command from a device may set; `'all'` for tables that only the server writes.
 - `window`: only rows with `in_window` are on devices. The writing command sets it with `core/sync/window.ts`, and the
-  nightly job `sync.window_sweep` (03:30 Africa/Cairo) moves it when a row ages out or comes in.
+  nightly job `sync.window_sweep` (03:30 Africa/Cairo) moves it when a row ages out or comes in. A row whose moment is
+  NULL stays, so a rule with a condition takes a generated column that is NULL while the row must stay:
+  `reminders.finished_at` is `updated_at` once a reminder fired or was cancelled, so waiting reminders stay and finished
+  ones leave after 30 days. Such a table's `updated_at` trigger (`set_updated_at_unless_swept`) ignores a change of
+  `in_window` alone, so the sweep does not restart the window.
 - `onlyOnServer`: columns that never leave the server. `rows`: only rows with these values.
 
 Stream filters use only the row's own columns and the claims of the token: no joins and no `now()`. The token comes
