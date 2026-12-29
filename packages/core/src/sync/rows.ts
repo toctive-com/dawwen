@@ -4,8 +4,17 @@
 // table that devices write gets its schema here with its migration, and `@dawwen/sync` tests that the columns agree with
 // the generated client tables.
 import { z } from 'zod';
+import { CAPTURE_TEXT_MAX } from '../capture/limits.js';
 import {
   addressGenderSchema,
+  captureContentSchema,
+  captureFailureCodeSchema,
+  captureIntentSchema,
+  capturePartRoleSchema,
+  captureProvenanceSchema,
+  captureRequestKindSchema,
+  captureRequestStatusSchema,
+  captureSourceSchema,
   duePrecisionSchema,
   fieldLockActorSchema,
   filingStateSchema,
@@ -22,10 +31,12 @@ import {
   personRelationshipSchema,
   postponementSourceSchema,
   prayerSchema,
+  processingStateSchema,
   projectStatusSchema,
   reminderRuleSchema,
   reminderStatusSchema,
   themeSchema,
+  uploadStateSchema,
   workspaceColorSchema,
   workspaceIconSchema,
   workspaceKindSchema,
@@ -303,6 +314,55 @@ export const DEVICE_ROWS = {
       message: 'A read notification has read_at',
       path: ['read_at'],
     }),
+  // A capture as the device holds it (02 §2.5): `capture.create` writes the device's columns, the server the others.
+  captures: z.strictObject({
+    ...stamps,
+    user_id: z.uuid(),
+    device_id: z.uuid().nullable().default(null),
+    workspace_hint_id: z.uuid().nullable().default(null),
+    source: captureSourceSchema,
+    kind: captureContentSchema,
+    recorded_at: instant,
+    duration_ms: z.int().min(0).nullable().default(null),
+    raw_text: z.string().min(1).max(CAPTURE_TEXT_MAX).nullable().default(null),
+    parts: z
+      .array(
+        z.looseObject({
+          ix: z.int().min(0),
+          role: capturePartRoleSchema,
+          text: z.string().optional(),
+        }),
+      )
+      .nullable()
+      .default(null),
+    audio_object_key: z.string().nullable().default(null),
+    audio_sha256: z.string().nullable().default(null),
+    audio_mime: z.string().nullable().default(null),
+    audio_deleted_at: instant.nullable().default(null),
+    upload_state: uploadStateSchema.default('pending'),
+    processing_state: processingStateSchema.default('pending'),
+    failure_stage: z.string().nullable().default(null),
+    failure_code: captureFailureCodeSchema.nullable().default(null),
+    attempt_count: z.int().min(0).default(0),
+    provenance: captureProvenanceSchema.default('self'),
+    intent: captureIntentSchema.default('capture'),
+    external_ref: z.record(z.string(), z.json()).nullable().default(null),
+    locale_hint: z.string().nullable().default(null),
+    processed_at: instant.nullable().default(null),
+    deleted_at: instant.nullable().default(null),
+    in_window: z.boolean().default(true),
+  }),
+  // Insert-only; the server sets `status` (§3.4 rule 12).
+  capture_requests: z.strictObject({
+    ...stamps,
+    user_id: z.uuid(),
+    capture_id: z.uuid(),
+    kind: captureRequestKindSchema,
+    from_stage: z.string().nullable().default(null),
+    command_id: z.uuid().nullable().default(null),
+    status: captureRequestStatusSchema.default('queued'),
+    in_window: z.boolean().default(true),
+  }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),
@@ -350,6 +410,9 @@ export const NORMALIZED_COLUMNS: Readonly<Record<string, Readonly<Record<string,
   tags: { name_norm: 'name' },
   items: { title_norm: 'title' },
 };
+
+/** Tables whose rows belong to one user (`owner: 'user_id'` in the registry), whose `user_id` the Repo fills from the session. */
+export const OWNED_TABLES: readonly DeviceTable[] = ['captures', 'capture_requests'];
 
 /** Whether a table holds who made a row, which the Repo fills from the session. */
 export const AUTHORED_TABLES: readonly DeviceTable[] = [

@@ -70,4 +70,8 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'people.relinkItem', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.linkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.unlinkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  // F1.3: a typed capture is saved offline and goes to the pipeline once the server has it; F1.1 records the same way.
+  // F1.2: the startup reconciler reports a lost recording offline (§3.4.1 "Capture", rule 12).
+  { name: 'capture.create', v: 1, milestone: 'M1', task: 'T1.2-07' },
+  { name: 'capture.reportAudioMissing', v: 1, milestone: 'M1', task: 'T1.2-07' },
 ];

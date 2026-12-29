@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
+import { captureRuns } from '../capture/contract.js';
 import { itemCases, itemRuns } from '../items/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
 import { deleteProject, moveProject } from '../project-commands.js';
@@ -1215,6 +1216,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...itemRuns(moment),
   ...PROJECT_RUNS,
   ...personRuns(moment),
+  ...captureRuns(moment),
 };
 
 /** The same commands with the same arguments must change the same on every Repo. */

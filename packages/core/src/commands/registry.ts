@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { CAPTURE_COMMANDS } from '../capture/commands.js';
 import { ITEM_COMMANDS } from '../items/commands.js';
 import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { PERSON_COMMANDS } from '../people/commands.js';
@@ -31,6 +32,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...TAG_COMMANDS,
   ...PROJECT_COMMANDS,
   ...PERSON_COMMANDS,
+  ...CAPTURE_COMMANDS,
 ];
 
 /**
