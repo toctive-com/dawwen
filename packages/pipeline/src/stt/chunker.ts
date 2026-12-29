@@ -104,7 +104,10 @@ export function planChunks(
   let boundary = 0;
   while (durationMs - start > policy.maxChunkMs) {
     const lo = start + policy.minChunkMs;
-    const hi = start + policy.maxChunkMs;
+    // The next chunk starts `overlapMs` before the cut and must still be at least `minChunkMs` long, so no cut may
+    // leave a tiny last chunk (unless min and max are too close for that to be possible at all).
+    const tailLimit = durationMs - policy.minChunkMs + policy.overlapMs;
+    const hi = Math.max(lo, Math.min(start + policy.maxChunkMs, tailLimit));
     // Split what is left evenly; every chunk after this one also carries an overlap.
     const pieces = Math.ceil(
       (durationMs - start - policy.overlapMs) / (policy.maxChunkMs - policy.overlapMs),

@@ -83,6 +83,39 @@ describe('planChunks', () => {
     );
   });
 
+  test('a pause near the cap is not used when it would leave a tiny last chunk', () => {
+    // 310 s whose only clean pause is at 299 s: cutting there would leave a 12.5 s chunk.
+    const speech: Span[] = [];
+    for (let at = 0; at < 310_000; at += 5_200)
+      speech.push({ start: at, end: Math.min(310_000, at + 5_000) });
+    const vad = {
+      durationMs: 310_000,
+      speech: [...speech.filter((s) => s.end <= 298_800), { start: 299_400, end: 310_000 }],
+    };
+    const chunks = planChunks(vad, VOICE_NOTE_CHUNKING);
+    expectValidPlan(chunks, 310_000, VOICE_NOTE_CHUNKING);
+    expect(chunks).toHaveLength(2);
+    expect(chunks[0]?.endMs).toBeLessThanOrEqual(310_000 - MIN + 1_500);
+    expect(chunks[0]?.cut).toBe('pause');
+  });
+
+  test('random recordings never get a chunk under the minimum (500 seeds)', () => {
+    let state = 7;
+    const next = () =>
+      (state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0) / 4_294_967_296;
+    for (let seed = 0; seed < 500; seed += 1) {
+      const durationMs = 300_001 + Math.floor(next() * 1_500_000);
+      const speech: Span[] = [];
+      for (let at = 0; at < durationMs;) {
+        const end = Math.min(durationMs, at + 1_000 + Math.floor(next() * 40_000));
+        speech.push({ start: at, end });
+        at = end + Math.floor(next() * 1_500);
+      }
+      const policy = next() < 0.5 ? VOICE_NOTE_CHUNKING : MEETING_CHUNKING;
+      expectValidPlan(planChunks({ durationMs, speech }, policy), durationMs, policy);
+    }
+  });
+
   test('continuous speech gets a hard cut at the even split point', () => {
     const chunks = planChunks(
       { durationMs: 400_000, speech: [{ start: 0, end: 400_000 }] },
