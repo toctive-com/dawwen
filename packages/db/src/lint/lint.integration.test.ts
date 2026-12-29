@@ -97,6 +97,14 @@ test.each([
     ['public.calendar_overrides: policy "system_write" is not one of'],
   ],
   [
+    'reference data that the application may delete',
+    'GRANT DELETE ON calendar_overrides TO dawwen_app',
+    [
+      'public.calendar_overrides: right that is not in TABLE_ACCESS: dawwen_app: DELETE',
+      'public.calendar_overrides: reference data that the application may delete',
+    ],
+  ],
+  [
     'a guard on a table of tenants',
     `CREATE POLICY system_write ON workspaces AS RESTRICTIVE FOR ALL TO dawwen_app USING (true)
       WITH CHECK (NOT (tenant_id = '00000000-0000-0000-0000-000000000000'::uuid))`,

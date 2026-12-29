@@ -254,6 +254,11 @@ function lintTable(table: Table): string[] {
   for (const grant of expected) {
     if (!table.grants.includes(grant)) problems.push(`missing right: ${grant}`);
   }
+  // `system_write` lets every row through for deleting (`USING (true)`): only the missing right keeps the application
+  // from deleting a row of the system tenant.
+  if (SHARED.includes(table.name) && table.grants.includes('dawwen_app: DELETE')) {
+    problems.push('reference data that the application may delete');
+  }
   if (table.column_grants) problems.push('rights on single columns are not in TABLE_ACCESS');
   return problems;
 }

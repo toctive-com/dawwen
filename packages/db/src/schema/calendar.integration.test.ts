@@ -24,6 +24,8 @@ let client: pg.Client;
 let owner: NodePgDatabase;
 let app: Database;
 let ops: Database;
+/** `dawwen_app` without the wrapper of database.ts, which keeps only the code of an error and not its message. */
+let appClient: pg.Client;
 
 beforeAll(async () => {
   postgres = await startPostgres();
@@ -35,6 +37,8 @@ beforeAll(async () => {
   const options = { max: 1, onError: () => undefined };
   app = createDatabase(urls.appUrl, options);
   ops = createDatabase(urls.opsUrl, options);
+  appClient = new pg.Client({ connectionString: urls.appUrl });
+  await appClient.connect();
   for (const id of [A, B]) await owner.insert(tenants).values({ id, name: id });
   await owner.insert(users).values({
     id: USER_A,
@@ -47,7 +51,7 @@ beforeAll(async () => {
   });
 }, 120_000);
 afterAll(async () => {
-  await Promise.all([app.close(), ops.close(), client.end()]);
+  await Promise.all([app.close(), ops.close(), client.end(), appClient.end()]);
   await postgres.stop();
 }, CONTAINER_STOP_MS);
 
@@ -99,6 +103,55 @@ const failure = (query: PromiseLike<unknown>) =>
     (error: unknown) => error ?? new Error('rejected'),
   );
 
+/**
+ * Runs one statement as `dawwen_app` in the scope of a tenant, as `withTenant` sets it, and rolls back. Gives the rows,
+ * or the code and message of the database's error.
+ */
+async function asApp(
+  tenantId: string,
+  text: string,
+  values: unknown[] = [],
+): Promise<{ rows: Record<string, unknown>[] } | { code: string; message: string }> {
+  await appClient.query('BEGIN');
+  try {
+    await appClient.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
+    const { rows } = await appClient.query<Record<string, unknown>>(text, values);
+    return { rows };
+  } catch (error) {
+    const { code = '', message = '' } = error as { code?: string; message?: string };
+    return { code, message };
+  } finally {
+    await appClient.query('ROLLBACK');
+  }
+}
+
+/** Refused by row-level security, not by a missing right: the message names a policy check. */
+const BY_POLICY = /violates row-level security policy/;
+/** Refused by the restrictive guard of reference data itself. */
+const BY_GUARD = /violates row-level security policy "system_write" for table "calendar_overrides"/;
+/** Refused because the role has no right on the table: no policy is asked. */
+const BY_GRANT = /permission denied for table/;
+/** An error of `asApp` with that code and a message that matches. */
+const refusal = (message: RegExp): { code: string; message: string } => ({
+  code: DENIED,
+  message: expect.stringMatching(message) as string,
+});
+
+const COLUMNS = `id, tenant_id, kind, name, start_date, end_date, source, created_by`;
+const insertRow = (row: Row) => ({
+  text: `INSERT INTO calendar_overrides (${COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+  values: [
+    row.id,
+    row.tenant_id,
+    row.kind,
+    row.name,
+    row.start_date,
+    row.end_date,
+    row.source,
+    JSON.stringify(row.created_by),
+  ],
+});
+
 const tenantsSeen = async (db: Database, tenantId: string) =>
   (
     await db.withTenant({ tenantId }, (tx) =>
@@ -109,14 +162,26 @@ const tenantsSeen = async (db: Database, tenantId: string) =>
     .sort();
 
 describe('[F7.2] reference data of the system tenant', () => {
+  const curated = holiday();
+  const own = dayOff();
+  const curatedNow = async () =>
+    (
+      await client.query<Record<string, unknown>>(
+        'SELECT * FROM calendar_overrides WHERE id = $1',
+        [curated.id],
+      )
+    ).rows;
+  let before: unknown[];
+
   beforeAll(async () => {
-    await ops.withTenant(SYSTEM, (tx) => tx.insert(calendar_overrides).values(holiday()));
-    await app.withTenant({ tenantId: A }, (tx) => tx.insert(calendar_overrides).values(dayOff()));
+    await ops.withTenant(SYSTEM, (tx) => tx.insert(calendar_overrides).values(curated));
+    await app.withTenant({ tenantId: A }, (tx) => tx.insert(calendar_overrides).values(own));
     await app.withTenant({ tenantId: B }, (tx) =>
       tx
         .insert(calendar_overrides)
         .values(dayOff({ tenant_id: B, created_by: { kind: 'system' } })),
     );
+    before = await curatedNow();
   });
 
   test('every tenant reads its own rows and the curated ones, never those of another tenant', async () => {
@@ -124,44 +189,62 @@ describe('[F7.2] reference data of the system tenant', () => {
     expect(await tenantsSeen(app, B)).toEqual([SYSTEM_TENANT_ID, B].sort());
   });
 
-  test('the application adds no row to the system tenant, also in its scope', async () => {
-    for (const tenantId of [A, SYSTEM_TENANT_ID]) {
-      const error = await failure(
-        app.withTenant({ tenantId }, (tx) => tx.insert(calendar_overrides).values(holiday())),
-      );
-      expect(codeOf(error), tenantId).toBe(DENIED);
-    }
-  });
-
-  test('the application changes no curated row, also in the scope of the system tenant', async () => {
-    const rename = (tenantId: string) =>
-      app.withTenant({ tenantId }, (tx) =>
-        tx
-          .update(calendar_overrides)
-          .set({ name: 'غير' })
-          .where(eq(calendar_overrides.tenant_id, SYSTEM_TENANT_ID))
-          .returning({ id: calendar_overrides.id }),
-      );
-    // In its own scope the curated rows are only readable, so nothing matches.
-    expect(await rename(A)).toEqual([]);
-    expect(codeOf(await failure(rename(SYSTEM_TENANT_ID)))).toBe(DENIED);
-    // Nor does it move its own row there.
-    const move = app.withTenant({ tenantId: A }, (tx) =>
-      tx
-        .update(calendar_overrides)
-        .set({ tenant_id: SYSTEM_TENANT_ID, source: 'curated' })
-        .where(eq(calendar_overrides.tenant_id, A)),
+  test('a policy refuses the application a new row of the system tenant, also in its scope', async () => {
+    const { text, values } = insertRow(holiday());
+    // In its own scope the tenant policy refuses it before the guard is asked.
+    expect(await asApp(A, text, values)).toMatchObject(refusal(BY_POLICY));
+    expect(await asApp(SYSTEM_TENANT_ID, text, values)).toMatchObject(refusal(BY_GUARD));
+    // The same through the wrapper of the application.
+    const error = await failure(
+      app.withTenant(SYSTEM, (tx) => tx.insert(calendar_overrides).values(holiday())),
     );
-    expect(codeOf(await failure(move))).toBe(DENIED);
+    expect(codeOf(error)).toBe(DENIED);
   });
 
-  test('the application deletes no row: removal is a tombstone', async () => {
+  test('the guard refuses the application a change of a curated row in the scope of the system tenant', async () => {
+    const rename = `UPDATE calendar_overrides SET name = 'غير' WHERE id = $1 RETURNING id`;
+    // In its own scope the curated row is only readable, so nothing matches.
+    expect(await asApp(A, rename, [curated.id])).toEqual({ rows: [] });
+    expect(await asApp(SYSTEM_TENANT_ID, rename, [curated.id])).toMatchObject(refusal(BY_GUARD));
+    expect(await curatedNow()).toEqual(before);
+  });
+
+  test('a policy refuses the application moving a row into the system tenant', async () => {
+    const move = `UPDATE calendar_overrides SET tenant_id = $1, source = 'curated' WHERE id = $2 RETURNING id`;
+    // From its own scope: the tenant policy's WITH CHECK.
+    expect(await asApp(A, move, [SYSTEM_TENANT_ID, own.id])).toMatchObject(refusal(BY_POLICY));
+    // In the system scope the tenant policy lets a row of the system tenant through, so only the guard is left. The
+    // rows that the application can change there are the system tenant's own: the curated one.
+    expect(await asApp(SYSTEM_TENANT_ID, move, [SYSTEM_TENANT_ID, curated.id])).toMatchObject(
+      refusal(BY_GUARD),
+    );
+    expect(await curatedNow()).toEqual(before);
+  });
+
+  test('an upsert on the id of a curated row changes nothing, in either scope', async () => {
+    const upsert = (row: Row) => {
+      const { text, values } = insertRow(row);
+      return [
+        `${text} ON CONFLICT (id) DO UPDATE SET name = 'غير', start_date = EXCLUDED.start_date RETURNING id`,
+        values,
+      ] as const;
+    };
+    // As a row of its own tenant: the curated row is not one that it may update.
+    expect(await asApp(A, ...upsert({ ...own, id: curated.id }))).toMatchObject(refusal(BY_POLICY));
+    // As a row of the system tenant, in its scope: the guard refuses the new row and the update alike.
+    expect(
+      await asApp(SYSTEM_TENANT_ID, ...upsert({ ...curated, start_date: '2027-01-01' })),
+    ).toMatchObject(refusal(BY_GUARD));
+    expect(await curatedNow()).toEqual(before);
+  });
+
+  test('the application has no right to delete (removal is a tombstone), so no policy is asked', async () => {
     for (const tenantId of [A, SYSTEM_TENANT_ID]) {
-      const error = await failure(
-        app.withTenant({ tenantId }, (tx) => tx.delete(calendar_overrides)),
+      expect(await asApp(tenantId, 'DELETE FROM calendar_overrides'), tenantId).toMatchObject(
+        refusal(BY_GRANT),
       );
-      expect(codeOf(error), tenantId).toBe(DENIED);
     }
+    expect(await curatedNow()).toEqual(before);
   });
 
   test('the jobs write curated rows only in the scope of the system tenant', async () => {
@@ -179,7 +262,8 @@ describe('[F7.2] reference data of the system tenant', () => {
     expect(moved).toEqual([{ start: '2027-07-22' }]);
   });
 
-  test('the model catalog keeps its rule: the application writes no model, also in the system scope', async () => {
+  // The guard is also on the catalog, but there the missing right refuses first: the application only reads models.
+  test('the application has no right to add a model, also in the system scope', async () => {
     const error = await failure(
       app.withTenant(SYSTEM, (tx) =>
         tx.insert(ai_model_catalog).values({
@@ -198,6 +282,13 @@ describe('[F7.2] reference data of the system tenant', () => {
       ),
     );
     expect(codeOf(error)).toBe(DENIED);
+    expect(
+      await asApp(
+        SYSTEM_TENANT_ID,
+        'INSERT INTO ai_model_catalog (id, tenant_id) VALUES ($1, $2)',
+        [fresh(), SYSTEM_TENANT_ID],
+      ),
+    ).toMatchObject(refusal(BY_GRANT));
   });
 });
 
