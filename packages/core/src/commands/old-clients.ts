@@ -23,7 +23,10 @@ export const oldClientCommandSchema = z.strictObject({
   source: z.string().min(1),
 });
 
-/** A row that the devices of the release held before they uploaded, from a `given` run of COMMAND_RUNS. */
+/**
+ * A row that the devices of the release held before they uploaded, from a `given` run of COMMAND_RUNS. A column with
+ * `SESSION_USER` is the user of the replaying device (`givenRow`).
+ */
 export const oldClientGivenSchema = z.strictObject({
   table: z.string().min(1),
   row: z.record(z.string(), jsonValue).and(z.object({ id: z.uuid() })),
