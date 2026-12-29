@@ -148,6 +148,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T0.2-05":{"status":"done","updated":"2026-12-20"}
 ,"T0.2-06":{"status":"done","updated":"2026-12-20"}
 ,"T0.2-07":{"status":"done","updated":"2026-12-20"}
+,"T0.2-08":{"status":"done","updated":"2026-12-29"}
 ,"T0.2-10":{"status":"done","updated":"2026-12-19"}
 ,"T0.2-11":{"status":"done","updated":"2026-12-20"}
 ,"T0.2-12":{"status":"done","updated":"2026-12-21"}
@@ -237,6 +238,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T0.8-15":{"status":"doing","updated":"2026-12-24","note":"Role, schema `reporting`, the views `ai_usage_daily` and `queue_stats` (security_barrier, owned by dawwen_reporting_owner, made by every migrate run), db:lint rules and the permission-denied test are done. Left: `pipeline_stage_stats` needs the stage history of captures (F1.x) and `ai_budgets_current` the table `ai_budgets` (T0.8-92); each joins REPORTING_VIEWS with its table."}
 ,"T0.8-20":{"status":"done","updated":"2026-12-24"}
 ,"T0.8-90":{"status":"doing","updated":"2026-12-25","note":"Limit API and the 402 openrouter_credits answer seen with a key (docs/plan/research/openrouter-verification-2026-12-25.md §9); the real 402 is a client test case. Open: the answer of a key whose own limit is spent, which needs a second key with a tiny limit from the owner."}
+,"T0.9-06":{"status":"done","updated":"2026-12-29"}
 ,"T0.9-90":{"status":"done","updated":"2026-12-20"}
 ,"T0.9-91":{"status":"done","updated":"2026-12-20"}
 ,"T0.9-92":{"status":"done","updated":"2026-12-20"}
@@ -255,6 +257,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T4.2-01":{"status":"done","updated":"2026-12-29","note":"Migration 0022: project_groups, projects, tags (name_norm, unique per workspace and tenant-wide, upsert_remap), items (all of 02 2.4 but the recurrence columns of T4.3-04; CHECKs from core: status only for task and follow_up, priority 1-4, completed_at only when done, due precision, title 1-500), item_tags, item_people, item_postponements (window 400 days) and item_field_locks (deferred from T0.5-06). RLS, grants, registry, tenant sync streams, device row schemas, a scoped device natural key for tags, and sample data."}
 ,"T4.3-20":{"status":"done","updated":"2026-12-21"}
 ,"T4.4-01":{"status":"done","updated":"2026-12-29","note":"people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."}
+,"T4.4-02":{"status":"done","updated":"2026-12-29"}
 ,"T5.6-11":{"status":"done","updated":"2026-12-20"}
 }}</script>
 <script>

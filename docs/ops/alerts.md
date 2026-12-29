@@ -48,6 +48,32 @@ rows that should have left their window, or miss rows that should have entered i
 1. Look for the job in `dead_letters` ([DeadLetterJob](#deadletterjob)) and in the worker's logs (`queue="sync.window_sweep"`).
 2. Run it again by sending a job to the queue once the cause is fixed. It continues where it stopped.
 
+### DefaultModelMissing
+
+The last check of the catalog (after the daily `ai.catalog.sync` at 04:15 Cairo, and when a worker starts) found a model
+of a default chain (`packages/ai/src/registry/defaults.ts`) that
+OpenRouter no longer lists, whose announced end has passed, or that lost a capability its task requires (03-ai §1.6).
+Calls still run: the model is skipped and the rest of the chain answers, or the default chain runs unchecked. Every
+tenant relies on the defaults, so a person replaces it. The alert resolves after the first check that finds the model
+again (`dawwen.ai.default_models_missing` goes to 0).
+
+1. The worker's log names the task and the model: Loki `{service="worker"} |= "A default model is gone"`. `code` says
+   why: `model_gone` (missing or ended), `unknown_model` or `missing_capability`.
+2. Open an issue for it, and choose the replacement as 03-ai §6.6 says: a PR that changes `defaults.ts` with an eval
+   report. Run `pnpm ai:catalog` in that PR so the snapshot agrees.
+3. Tenants who chose the model themselves see a warning on it in Settings → AI models; the API refuses it for new
+   saves.
+
+### CatalogSyncLate
+
+The daily `ai.catalog.sync` has not completed for 26 hours. The catalog keeps the last list, so nothing stops, but ended
+models are not noticed.
+
+1. Look for the job in `dead_letters` ([DeadLetterJob](#deadletterjob)) and in the worker's logs
+   (`queue="ai.catalog.sync"`). An error that says OpenRouter lists far fewer models than are known is the guard
+   against a broken answer: check OpenRouter's status before running it again.
+2. Run it again by sending a job to the queue once the cause is fixed.
+
 ## Host
 
 ### DiskAlmostFull

@@ -22,8 +22,14 @@ import { join, relative, sep } from 'node:path';
 
 const KINDS = /** @type {const} */ (['apps', 'packages', 'tools']);
 
-/** External packages `core` may use: validation, date/temporal and prayer times (rule 1). */
-const CORE_EXTERNALS = new Set(['zod', 'temporal-polyfill', 'temporal-spec', 'adhan']);
+/** External packages `core` may use: validation, date/temporal, prayer times and phone numbers (rule 1). */
+const CORE_EXTERNALS = new Set([
+  'zod',
+  'temporal-polyfill',
+  'temporal-spec',
+  'adhan',
+  'libphonenumber-js',
+]);
 
 /**
  * Tests and tool configs (vitest.config.js) never ship, so they may use Node and the test toolchain.

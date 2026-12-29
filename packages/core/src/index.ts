@@ -15,6 +15,7 @@ export { isInWindow, type SyncWindow, windowEdges } from './sync/window.js';
 export * from './sync/upload.js';
 export { updateSettings } from './settings/update.js';
 export { type FeatureFlag, featureFlagSchema } from './flags.js';
+export { setAiTaskConfig } from './settings/ai-config.js';
 export { setDeviceLocale } from './settings/device-locale.js';
 export { readFlags, setFlag } from './settings/flags.js';
 export { enableDebugBodies, updateSecurity } from './settings/guarded.js';
@@ -53,3 +54,5 @@ export {
   type WordKeys,
   wordKeys,
 } from './text/search.js';
+export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';
