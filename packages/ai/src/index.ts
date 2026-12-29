@@ -76,12 +76,22 @@ export {
   PROMPTS_DIR,
   renderPrompt,
 } from './prompt/template.js';
+export { MAX_TRANSCRIPT_CHARS, type SttTranscript, sttTranscriptSchema } from './schemas/stt.js';
 export {
   PROJECT_HANDLE,
   type RouteResult,
   routeResultSchema,
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
+export {
+  createOpenRouterLlmStt,
+  MAX_CONTEXT_CHARS,
+  MAX_KEYTERM_CHARS,
+  MAX_KEYTERMS,
+  OPENROUTER_LLM,
+  OPENROUTER_LLM_MAX_SECONDS,
+  type OpenRouterLlmOptions,
+} from './speech/openrouter-llm.js';
 export {
   AUDIO_FORMATS,
   type AudioFormat,
