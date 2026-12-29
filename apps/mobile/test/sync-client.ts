@@ -94,8 +94,20 @@ export function useQuery(sql: string) {
   return { data: state?.tables[table] ?? EMPTY, isLoading: state?.loading ?? false };
 }
 
+/** Stores a scope in the `local_kv` rows of the fake, as `SyncClient.setDeviceValue` does in the real one. */
+function storeScope(client: FakeClient, scope: ActiveScope) {
+  const others = (client.state.tables['local_kv'] ?? []).filter((r) => r['id'] !== 'active_scope');
+  const row = { id: 'active_scope', value: JSON.stringify(scope) };
+  client.state = {
+    ...client.state,
+    tables: { ...client.state.tables, local_kv: [...others, row] },
+  };
+  for (const listener of client.listeners) listener();
+}
+
 /** The scope stored in the `local_kv` rows of the fake, as JSON like the real one; the portfolio without one. */
 export function useActiveScope() {
+  const client = useContext(Context);
   const state = useFakeState();
   const row = state?.tables['local_kv']?.find((r) => r['id'] === 'active_scope');
   let scope: ActiveScope = PORTFOLIO_SCOPE;
@@ -106,7 +118,12 @@ export function useActiveScope() {
   } catch {
     // The portfolio, as the real hook does with bad JSON.
   }
-  return { scope, isLoading: false, setScope: jest.fn(() => Promise.resolve()) };
+  const setScope = (next: ActiveScope) => {
+    if (!client) return Promise.reject(new Error('No sync client: the user is signed out'));
+    storeScope(client, next);
+    return Promise.resolve();
+  };
+  return { scope, isLoading: false, setScope };
 }
 
 export class SyncClient {

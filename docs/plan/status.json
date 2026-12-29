@@ -567,6 +567,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T1.3-03": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. Left: placing TokenSuggestions under the sheet's text area and the pill's search, which come with the sheet (T1.3-01, not built); the EG spelling fold (createSpellingFold, PR #176) once it merges."
+    },
     "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
@@ -666,6 +671,11 @@
       "updated": "2026-12-27",
       "note": "local_kv (local-only key-value table, DEVICE_VALUES) holds active_scope: a workspace or the portfolio (default), never synced or uploaded; SyncClient.setDeviceValue writes it. useActiveScope() reads it live with ACTIVE_SCOPE_QUERY: an archived, deleted or missing workspace reads as the portfolio, and a remapped id is followed. scopeFilter(scope, column) is the condition views add; the views themselves come with F4.5 and the switcher with T4.1-06."
     },
+    "T4.1-06": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "The header's scope chip opens the switcher: a Sheet on phones, the new @dawwen/ui Popover (Menu now uses it) on web and desktop. «كل الشركات» pinned first, then live workspaces by sort_key; a search field from 8 workspaces matches name and name_alt with normalizeArabic. Ctrl/Cmd+0 portfolio, Ctrl/Cmd+1…9 by place (switch-keys.ts, SWITCH_KEYS for T4.7-15 to adopt; shortcut text shown per row). The list (RadioList from @dawwen/ui/radio-list) and the keys load with import(), off the first web route. Jest (ar/en sheet, search, keys) and Playwright (popover, search, reload, keys) in ar/en."
+    },
     "T4.2-01": {
       "status": "done",
       "updated": "2026-12-29",
@@ -734,11 +744,6 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
-    },
-    "T1.3-03": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. Left: placing TokenSuggestions under the sheet's text area and the pill's search, which come with the sheet (T1.3-01, not built); the EG spelling fold (createSpellingFold, PR #176) once it merges."
     }
   }
 }

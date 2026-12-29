@@ -110,7 +110,7 @@ development build shows them on a phone.
 | `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
 | `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes |
 | `Chip`, `Badge` | A chip is a choice (`isSelected`) or a tag that can be taken away (`onRemove`). A badge only shows a state or a number |
-| `StatusButton` | A small state that opens its details, such as the sync indicator. The label says the state; `tone` colours only the icon |
+| `StatusButton` | A small state that opens its details, such as the sync indicator. The label says the state; `tone` colours only the icon. `opens` (also on `WorkspacePill`) says that it opens a panel and whether it is open |
 | `Avatar` | Two initials. Screen readers skip it, unless it `isAlone` without the name next to it |
 | `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded |
 | `HorizontalList` | For a few things side by side. It starts again when the direction changes |
@@ -122,7 +122,8 @@ development build shows them on a phone.
 | `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
 | `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
 | `Popover` | A small panel at the button that opened it, on web and desktop, such as the workspace switcher; a phone opens a `Sheet` instead. Give it the `anchor` from `measureInWindow()`. It opens towards the side with more space and closes like a `Menu`, which is built on it |
-| `WorkspacePill` | Which business something belongs to. It always has the icon and the name |
+| `WorkspacePill` | Which business something belongs to. It always has the icon and the name. `WorkspaceBadge` is the icon on the colour at the start of a row; screen readers skip it, so the name must stand next to it |
+| `RadioList` | One of a list of rows, with a check mark, such as the workspace switcher. Import it from `@dawwen/ui/radio-list`: it is not in the index, so the first web route does not carry it. Up and down move, Enter or the space bar chooses |
 | `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
 | `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
 | `DateTimePicker` | A month of days: the Gregorian day, and the Hijri day under it. Pass `format` from `createFormat()` of the reader (language, digits, 12 or 24 hours) and `today`. The week starts on `time_prefs.week_start`, Saturday by default in every language (D-036). `weekendDays` from `effectiveWorkWeek()` are only shaded and said, and can be chosen like any day; none by default (D-097). `min` and `max` limit the days. With `time` and `onChangeTime` it also asks for a `WallTime` such as `15:30`, with ص and م on a 12 hour clock. Turning the wall time into a moment is the job of `core/time` |
@@ -135,7 +136,8 @@ the eye sees. In a `Menu`, up and down do it. In a `DateTimePicker`, Tab reaches
 Home and End go to the ends of the week, Page Up and Page Down to the month before and after (with Shift: the year), and Enter or
 the space bar chooses. Up and down change the hour and the minutes.
 
-**Shortcuts.** Screens register them in the shortcut registry (T4.7-15), which compares keys with `matchesKeys()`. A shortcut names a place on the
+**Shortcuts.** Screens register them in the shortcut registry (T4.7-15), which compares keys with `matchesKeys()`. Until it exists, the
+workspace switch `Mod+0…9` (F4.1) listens in `apps/mobile/src/workspaces/switch-keys.ts`, whose `SWITCH_KEYS` the registry adopts. A shortcut names a place on the
 keyboard, such as `KeyK`, so it works in the Arabic layout too. While somebody writes, only Escape and shortcuts with Ctrl or Cmd
 work; `whileWriting` changes that, for example for undo. `isKeptByBrowsers()` tells which keys a web page cannot have. That list comes from the
 source of Chromium ([`accelerator_table.cc`](https://github.com/chromium/chromium/blob/main/chrome/browser/ui/accelerator_table.cc): the keys of

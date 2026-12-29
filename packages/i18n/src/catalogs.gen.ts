@@ -226,6 +226,12 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "switcher.manage": undefined;
+  "switcher.no_match": { "query": string };
+  "switcher.search": undefined;
+  "switcher.shortcut": { "keys": string };
+  "switcher.title": undefined;
+  "switcher.unavailable": undefined;
   "sync.count": { "count": number };
   "sync.details": undefined;
   "sync.error": undefined;
@@ -490,6 +496,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "switcher.manage": "إدارة الشركات",
+    "switcher.no_match": "مفيش شركة اسمها «{query}»",
+    "switcher.search": "البحث في الشركات",
+    "switcher.shortcut": "الاختصار: {keys}",
+    "switcher.title": "تغيير الشركة",
+    "switcher.unavailable": "القايمة ما اتحمّلتش. هتظهر لما النت يرجع.",
     "sync.count": "{count, number}",
     "sync.details": "التفاصيل",
     "sync.error": "مشكلة في المزامنة",
@@ -752,6 +764,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "switcher.manage": "Manage businesses",
+    "switcher.no_match": "No business is called “{query}”",
+    "switcher.search": "Search businesses",
+    "switcher.shortcut": "Shortcut: {keys}",
+    "switcher.title": "Switch business",
+    "switcher.unavailable": "The list did not load. It shows up once you are online again.",
     "sync.count": "{count, number}",
     "sync.details": "Details",
     "sync.error": "Sync problem",
