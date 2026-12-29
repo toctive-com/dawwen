@@ -16,10 +16,15 @@ import {
   itemStatusSchema,
   itemTypeSchema,
   localeSchema,
+  notificationStatusSchema,
+  notifyChannelSchema,
   numeralsSchema,
   personRelationshipSchema,
   postponementSourceSchema,
+  prayerSchema,
   projectStatusSchema,
+  reminderRuleSchema,
+  reminderStatusSchema,
   themeSchema,
   workspaceColorSchema,
   workspaceIconSchema,
@@ -39,6 +44,7 @@ import {
   ROLE_TITLE_MAX,
   whatsappIdSchema,
 } from '../people.js';
+import { NOTIFICATION_KIND_PATTERN, reminderRuleHolds, snoozeHolds } from '../reminders.js';
 import { SETTINGS_GROUPS } from '../settings/groups.js';
 import { WORKSPACE_NAME_MAX, workspaceVocabularySchema } from '../workspaces.js';
 
@@ -251,6 +257,52 @@ export const DEVICE_ROWS = {
     unlocked_at: instant.nullable().default(null),
     locked_by: fieldLockActorSchema.default('user'),
   }),
+  // The server fires a reminder (`status` `fired`); commands snooze and cancel it. The server keeps `in_window`.
+  reminders: z
+    .strictObject({
+      ...stamps,
+      item_id: z.uuid(),
+      fire_at: instant,
+      rule: reminderRuleSchema,
+      offset_min: z.int().nullable().default(null),
+      anchor: prayerSchema.nullable().default(null),
+      channel_pref: z.array(notifyChannelSchema).default([]),
+      status: reminderStatusSchema.default('scheduled'),
+      snoozed_until: instant.nullable().default(null),
+      in_window: z.boolean().default(true),
+    })
+    // The CHECKs of `reminders` (packages/db notify.ts), in their order.
+    .refine(reminderRuleHolds, {
+      message: 'The offset and the prayer do not fit the rule',
+      path: ['rule'],
+    })
+    .refine((row) => snoozeHolds(row.status, row.snoozed_until), {
+      message: 'A snoozed reminder needs snoozed_until',
+      path: ['snoozed_until'],
+    }),
+  // Written by the server; a device sets only `read_at` and `status` (read, dismissed).
+  notifications: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      kind: z.string().regex(new RegExp(NOTIFICATION_KIND_PATTERN)),
+      title: z.string().nullable().default(null),
+      body: z.string().nullable().default(null),
+      deep_link: z.string().nullable().default(null),
+      payload: z.record(z.string(), z.json()).nullable().default(null),
+      priority: itemPrioritySchema.nullable().default(null),
+      channels: z.array(notifyChannelSchema).default([]),
+      dedupe_key: z.string().min(1),
+      status: notificationStatusSchema.default('queued'),
+      sent_at: instant.nullable().default(null),
+      read_at: instant.nullable().default(null),
+      related_entity: z.strictObject({ type: z.string(), id: z.uuid() }).nullable().default(null),
+      in_window: z.boolean().default(true),
+    })
+    .refine((row) => row.status !== 'read' || row.read_at !== null, {
+      message: 'A read notification has read_at',
+      path: ['read_at'],
+    }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),
