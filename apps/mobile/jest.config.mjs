@@ -28,6 +28,10 @@ export default {
     '^@dawwen/sync/client$': '<rootDir>/test/sync-client.ts',
     '^@powersync/react-native$': '<rootDir>/test/native-sqlite.ts',
     '^@op-engineering/op-sqlite$': '<rootDir>/test/native-sqlite.ts',
+    // Zod's English for src/zod-locales.ts: its `exports` give the ES module also to `require`.
+    '^zod/v4/locales/(.*)\\.js$': 'zod/v4/locales/$1.cjs',
+    // The parser that src/phone-numbers.ts takes in the web build (metro/first-route.ts), as CommonJS.
+    '^libphonenumber-js/es6/(.*)$': '<rootDir>/node_modules/libphonenumber-js/build/$1',
     '^lucide-react-native/icons/(.*)$':
       '<rootDir>/../../packages/ui/node_modules/lucide-react-native/dist/cjs/icons/$1.js',
   },
