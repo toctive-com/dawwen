@@ -3,11 +3,13 @@ import { createDatabase } from '@dawwen/db';
 import { createConsoleMailer, createResendMailer, type Mailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
 import { type DynamicModule, Module } from '@nestjs/common';
+import type { CatalogModel } from '@dawwen/ai';
 import { PgBoss } from 'pg-boss';
 import { type AlertPushes, noAlertPushes } from './alerts/delivery.js';
 import { loadSecurityRules } from './alerts/rules.js';
 import { SecurityAlerts } from './alerts/security-alerts.js';
 import { BossModule } from './boss.module.js';
+import { CatalogSync } from './catalog-sync.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
 import { SpoolClient } from './sandbox/spool-client.js';
@@ -40,6 +42,8 @@ export interface WorkerOverrides {
   mailer?: Mailer;
   pushes?: AlertPushes;
   clock?: () => Date;
+  /** OpenRouter's lists of models, without the network. */
+  fetchModels?: () => Promise<CatalogModel[]>;
 }
 
 @Module({})
@@ -76,6 +80,15 @@ export class WorkerModule {
           provide: NightlyJobs,
           inject: [PgBoss],
           useFactory: (boss: PgBoss) => new NightlyJobs(boss, ops, log),
+        },
+        {
+          provide: CatalogSync,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) =>
+            new CatalogSync(boss, ops, log, {
+              fetchModels: overrides.fetchModels,
+              clock: overrides.clock ?? (() => new Date()),
+            }),
         },
         {
           provide: SecurityAlerts,

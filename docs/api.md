@@ -271,6 +271,37 @@ user changes the language, next to the synced `settings.update`.
   history like every change. The same language again changes nothing.
 - An unknown language or any other field is `400`.
 
+## AI models
+
+The settings screen "AI models" ([E0](plan/features/E0-foundations.md) F0.9, [03-ai](plan/03-ai.md) §1.7) reads and
+changes which models run each AI task. All three routes need an access token of the **owner**: a member gets `403
+E_FORBIDDEN`. The configuration is server-side and not synced, so the screen needs a connection. No agent tool reaches
+these routes (03-ai §7.1 tier T4).
+
+- `GET /v1/ai/models` lists the model catalog (`ai_model_catalog`) for the picker: capabilities, price, context length,
+  `has_batch`, `has_zdr`, reasoning levels and announced end. Models that have ended or that OpenRouter no longer lists
+  are left out. `?requires=structured,tools` keeps models with every one of those capabilities (an unknown one is
+  `400`). `?task=extract.items` keeps the models that task can use and adds `eval_score`, the last eval result of the
+  model for the task, or `null` for "not evaluated".
+- `GET /v1/ai/config` returns every task key with its defaults, what the tenant changed, the effective chain and, for
+  the primary, the fallbacks, the budget fallback and the params, the `layer` that set it (`default`, `env` or
+  `tenant`, 03-ai §1.3). Each model has a `problem` when the task cannot use it now (`model_gone`,
+  `missing_capability`, …), which the screen shows as a warning; `resolved` is what a call runs with.
+- `PUT /v1/ai/config` with `{ task_key, primary?, fallbacks?, budget_fallback?, params?, confirm_unevaluated? }`
+  replaces the tenant's layer for that task and answers with the task as `GET` shows it. A missing or `null` field
+  takes the default again, so `{ "task_key": "extract.items" }` is "Reset to default". It refuses:
+  - a model that is not in the catalog, has ended, or is a direct speech provider without a key: `422
+    E_MODEL_UNAVAILABLE`;
+  - a model that lacks a capability of the task, or a speech model for a text task: `422 E_MODEL_CAPABILITY` (F0.9 AC
+    2);
+  - a model repeated in the chain, or `params.max_tokens` above the task's limit: `400 E_INVALID_REQUEST`;
+  - a model without an eval result for the task, unless `confirm_unevaluated` is `true`: `409 E_MODEL_UNEVALUATED`
+    (F0.9 AC 3).
+
+  `fields` names the parts, such as `primary` or `fallbacks.1`. The change runs the server-only command
+  `ai.setTaskConfig` (`packages/core/src/settings/ai-config.ts`) and is written to the history with source `ui`; the
+  history keeps the task and the confirmed unevaluated models in `source_ref`.
+
 ## Sync token
 
 `GET /v1/sync/token` gives a device the token that opens its PowerSync stream ([02-architecture](plan/02-architecture.md)
