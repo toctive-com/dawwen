@@ -157,9 +157,8 @@ export const applyTag = defineCommand({
       await context.update('item_tags', args.link_id, { deleted_at: null });
       return;
     }
-    // Tag before item, the order of every tag command (and of the Repo, which locks a tag's items when it is renamed or
-    // deleted), so two commands on one tag and item wait for each other instead of deadlocking. The checks keep their
-    // order: an item that is gone is named first.
+    // Tag before item, then link, the order of every tag command, so two commands on one tag and item wait for each
+    // other instead of deadlocking. The checks keep their order: an item that is gone is named first.
     const lockedTag = await context.lock('tags', args.tag_id);
     const item = await live(context, 'items', args.item_id, 'item_id');
     if (!lockedTag || lockedTag['deleted_at'] !== null) {

@@ -5,11 +5,16 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 
+export type DatabaseErrorSource = 'idle-connection' | 'after-commit';
+
 export interface DatabaseOptions {
   /** Connections of the pool; the budget is in 02-architecture §8.1.1. */
   max: number;
-  /** Called when an idle connection fails, which the pool replaces by itself, and when work after a commit fails. */
-  onError: (error: Error) => void;
+  /**
+   * Called when an idle connection fails, which the pool replaces by itself (`idle-connection`), and when work after a
+   * commit fails, such as a rewrite of the search index (`after-commit`).
+   */
+  onError: (error: Error, source: DatabaseErrorSource) => void;
 }
 
 export interface Scope {
@@ -96,7 +101,8 @@ export function createAuthDatabase(
 
 function connect(connectionString: string, { max, onError }: DatabaseOptions): AuthDatabase {
   const pool = new pg.Pool({ connectionString, max });
-  pool.on('error', onError);
+  pool.on('error', (error) => onError(error, 'idle-connection'));
+  const afterCommitFailed = (error: Error) => onError(error, 'after-commit');
   // A connection that fails while it is in use also rejects its query. Without a listener it would end the process.
   pool.on('connect', (client) => client.on('error', () => undefined));
   const db = drizzle(pool);
@@ -135,9 +141,9 @@ function connect(connectionString: string, { max, onError }: DatabaseOptions): A
       const result = await commitHooks.run(hooks, () => inTenant(work));
       for (const [hook, state] of hooks) {
         try {
-          await hook.run(state, inTenant, onError);
+          await hook.run(state, inTenant, afterCommitFailed);
         } catch (error) {
-          onError(asError(error));
+          afterCommitFailed(asError(error));
         }
       }
       return result;

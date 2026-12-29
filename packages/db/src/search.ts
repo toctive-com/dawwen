@@ -161,11 +161,14 @@ export async function markSearchDirty(
   for (const id of unique) marked?.add(id);
 }
 
-/** The items of the tenant with a mark, such as one a crash left between a commit and its rewrite. */
+/** The items of the tenant with a mark, such as one a crash left between a commit and its rewrite, oldest first. */
 async function markedInTenant(tx: Transaction, limit: number): Promise<string[]> {
   const rows = await tx
-    .selectDistinct({ id: search_dirty.item_id })
+    .select({ id: search_dirty.item_id })
     .from(search_dirty)
+    .groupBy(search_dirty.item_id)
+    // The oldest marks first, so none waits behind newer ones for ever.
+    .orderBy(sql`min(${search_dirty.created_at})`)
     .limit(limit);
   return rows.map((row) => row.id);
 }
