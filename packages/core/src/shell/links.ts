@@ -68,8 +68,10 @@ function matchRoute(destination: Destination, segments: string[]): Record<string
     if (part.startsWith(':')) {
       const name = part.slice(1);
       const allowed = destination.params?.[name];
-      if (allowed ? !allowed.includes(segment) : !SEGMENT.test(segment)) return null;
-      params[name] = segment;
+      // A fixed value is a lower-case word, so `settings/USAGE` is `settings/usage`; an id keeps its case.
+      const value = allowed ? segment.toLowerCase() : segment;
+      if (allowed ? !allowed.includes(value) : !SEGMENT.test(value)) return null;
+      params[name] = value;
     } else if (part !== segment) return null;
   }
   return params;

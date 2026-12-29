@@ -119,15 +119,19 @@ test('the app links cover the sign-in link and every destination, a parameter as
   ]);
 });
 
+test('[T0.9-01] the section of a link is read in lower case', () => {
+  for (const link of ['dawwen://settings/USAGE', 'https://dawwen.toctive.com/settings/Ai-Models']) {
+    expect(resolve(link)?.params, link).toEqual({
+      section: link.slice(link.lastIndexOf('/') + 1).toLowerCase(),
+    });
+  }
+});
+
 test('[T0.9-01] every section of Settings has a link, and only those do', () => {
   for (const id of SETTINGS_SECTION_IDS) {
     expect(resolve(`dawwen://settings/${id}`)?.params, id).toEqual({ section: id });
   }
-  for (const link of [
-    'dawwen://settings/letters',
-    'dawwen://settings/Usage',
-    '/settings/usage/x',
-  ]) {
+  for (const link of ['dawwen://settings/letters', '/settings/usage/x']) {
     expect(resolve(link), link).toBeNull();
   }
 });

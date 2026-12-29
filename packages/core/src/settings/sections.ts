@@ -145,11 +145,19 @@ const wordsOf = (text: string): string[] =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/** Arabic writes «ال» in front of a word, «و» before it; a search for «صلاه» still finds «والصلاه». */
-const ARTICLE = /^(و|ف|ب|ل)?(ال|لل)/u;
+/**
+ * Arabic writes «ال» in front of a word, and «و», «ف», «ب» or «ك» before it: a search for «صلاه» still finds «والصلاه».
+ * «ل» + «ال» is written «لل» without the alef, and before a word that starts with «ل» the article's «ل» merges into
+ * it: «للعمل» is ل + العمل but «للغه» is ل + اللغه. So «لل» gives two stems, the rest and «ل» + the rest.
+ */
+const ARTICLE = /^(?:[وفبك]?ال|[وف]?لل)/u;
+const MIN_STEM = 2;
 const forms = (word: string): string[] => {
-  const bare = word.replace(ARTICLE, '');
-  return bare !== word && bare.length >= 2 ? [word, bare] : [word];
+  const prefix = ARTICLE.exec(word)?.[0];
+  if (prefix === undefined) return [word];
+  const rest = word.slice(prefix.length);
+  const stems = prefix.endsWith('لل') ? [rest, `ل${rest}`] : [rest];
+  return [word, ...stems.filter((stem) => stem.length >= MIN_STEM)];
 };
 
 /** Every word of the query starts some word of the texts, after the Arabic fold of search (`normalizeArabic`). */

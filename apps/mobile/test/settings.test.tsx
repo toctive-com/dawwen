@@ -11,7 +11,7 @@ import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
 import { startSync } from '../src/sync/start';
 import { keyOf } from '../src/shell/destinations';
-import { canonicalPathOf, LINK_NOT_FOUND } from '../src/shell/links';
+import { canonicalPathOf, LINK_NOT_FOUND, webRedirectOf } from '../src/shell/links';
 import { SECTION_CONTENT } from '../src/settings/section-screen';
 import { SECTION_ICONS } from '../src/settings/sections';
 import { LICENCE, SOURCE_URL } from '../src/settings/content/about';
@@ -257,6 +257,7 @@ test.each([
   ['dawwen://settings', '/settings'],
   ['dawwen://settings/letters', LINK_NOT_FOUND],
   ['dawwen://settings/usage?token=x', '/settings/usage'],
+  ['dawwen://settings/USAGE', '/settings/usage'],
 ])('[T0.9-01] the link %s opens %s', (link, path) => {
   expect(canonicalPathOf(link)).toBe(path);
 });
@@ -277,4 +278,10 @@ test('every section has an icon and its words in Arabic and English, and only sh
   }
   for (const id of Object.keys(SECTION_CONTENT)) expect(SETTINGS_SECTION_IDS).toContain(id);
   expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual(['about', 'account', 'language']);
+});
+
+test('[T0.9-01] a browser address with the section in upper case is rewritten to the canonical one', () => {
+  expect(webRedirectOf('/settings/USAGE')).toBe('/settings/usage');
+  expect(webRedirectOf('/settings/usage')).toBeNull();
+  expect(webRedirectOf('/settings')).toBeNull();
 });

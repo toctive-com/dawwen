@@ -61,7 +61,12 @@ const ENTRIES: SettingsSearchEntry[] = [
   {
     section: sectionOf('language'),
     titles: ['اللغة والمنطقة', 'Language & region'],
-    others: ['اللغة، الأرقام، المظهر', 'Language, numerals, theme', 'توقيت, dark mode'],
+    others: [
+      'اللغة، الأرقام، المظهر',
+      'Language, numerals, theme',
+      'توقيت, dark mode',
+      'مناسب للون',
+    ],
   },
   {
     section: sectionOf('time'),
@@ -90,6 +95,10 @@ test.each([
   ['a word of a name, in English', 'prayer', ['time']],
   ['the start of a word, whatever its case', 'LANG', ['language']],
   ['a keyword', 'ramadan', ['time']],
+  ['«لل» + a word that starts with «ل»: «للغة» is ل + اللغة', 'للغة', ['language']],
+  ['«ل» + a word that starts with «ل» in the text: «للون» is ل + اللون', 'لون', ['language']],
+  ['«لل» in the query and in the text', 'للون', ['language']],
+  ['«لل» + a word that does not start with «ل»: «للصلاة» is ل + الصلاة', 'للصلاة', ['time']],
   ['Arabic without the article, the hamza or the taa marbuta', 'صلاه', ['time']],
   ['Arabic with harakat and the alef of «أ»', 'الأرْقام', ['language']],
   ['Arabic in an English interface: both languages are searched', 'فجر', ['time']],
