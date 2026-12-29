@@ -50,10 +50,12 @@ rows that should have left their window, or miss rows that should have entered i
 
 ### DefaultModelMissing
 
-The daily `ai.catalog.sync` (04:15 Cairo) found a model of a default chain (`packages/ai/src/registry/defaults.ts`) that
+The last check of the catalog (after the daily `ai.catalog.sync` at 04:15 Cairo, and when a worker starts) found a model
+of a default chain (`packages/ai/src/registry/defaults.ts`) that
 OpenRouter no longer lists, whose announced end has passed, or that lost a capability its task requires (03-ai §1.6).
 Calls still run: the model is skipped and the rest of the chain answers, or the default chain runs unchecked. Every
-tenant relies on the defaults, so a person replaces it.
+tenant relies on the defaults, so a person replaces it. The alert resolves after the first check that finds the model
+again (`dawwen.ai.default_models_missing` goes to 0).
 
 1. The worker's log names the task and the model: Loki `{service="worker"} |= "A default model is gone"`. `code` says
    why: `model_gone` (missing or ended), `unknown_model` or `missing_capability`.

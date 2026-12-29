@@ -43,6 +43,12 @@ export class CatalogSync implements OnApplicationBootstrap {
       job ? withJobSpan(CATALOG_SYNC, job, () => this.sync()) : Promise.resolve(),
     );
     await this.boss.schedule(CATALOG_SYNC, SCHEDULE, null, { tz: 'Africa/Cairo' });
+    // A restarted worker reports what it knows at once, instead of nothing until the next sync.
+    try {
+      await this.check();
+    } catch (error) {
+      this.log.warn('The default models could not be checked', { error });
+    }
   }
 
   /** One run. A failure of OpenRouter throws, so pg-boss tries again and the dead-letter alert follows the last try. */
@@ -52,6 +58,15 @@ export class CatalogSync implements OnApplicationBootstrap {
       now,
       ...(this.options.fetchModels && { fetchModels: this.options.fetchModels }),
     });
+    const count = await this.check(now);
+    this.log.info('Model catalog synced', { count });
+  }
+
+  /**
+   * Reports the default models that the catalog no longer offers for their task: the gauge that `DefaultModelMissing`
+   * reads, and an error log line for each. Returns the size of the catalog.
+   */
+  async check(now = this.options.clock()): Promise<number> {
     const catalog = await readCatalog(this.ops);
     const missing = missingDefaults({ catalog, now });
     for (const { task, model, problem } of missing) {
@@ -61,8 +76,10 @@ export class CatalogSync implements OnApplicationBootstrap {
         model_id: model,
         code: problem,
       });
-      measure.defaultModelMissing({ model_id: model, code: problem });
     }
-    this.log.info('Model catalog synced', { count: catalog.size });
+    measure.defaultModelsMissing(
+      missing.map(({ model, problem }) => ({ model_id: model, code: problem })),
+    );
+    return catalog.size;
   }
 }

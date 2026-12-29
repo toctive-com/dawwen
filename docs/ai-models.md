@@ -86,20 +86,22 @@ The owner changes the tenant layer in Settings → AI models, through `GET /v1/a
 leaving it to `resolveTask` to skip at run time. `describeTask()` gives the screen the layer of every part and the
 problem of every model; `checkOverride()` is the check before a save.
 
-Next to each model the screen shows its last eval score for the task, from `packages/ai/eval-scores.json`:
+Next to each model the screen shows its last eval score for the task, from `EVAL_SCORES` in
+`packages/ai/src/registry/eval-scores.ts`:
 
-```json
-{
-  "scores": {
-    "extract.items": {
-      "google/gemini-3.8-flash": { "score": 84.2, "floorsMet": true, "evaluatedAt": "2026-12-15" }
-    }
-  }
-}
+```ts
+export const EVAL_SCORES: unknown = {
+  scores: {
+    'extract.items': {
+      'google/gemini-3.8-flash': { score: 84.2, floorsMet: true, evaluatedAt: '2026-12-15' },
+    },
+  },
+};
 ```
 
 `score` is the composite of 03-ai §6.4 (0 to 100). The file is updated in the same PR that merges a new eval baseline
-(03-ai §6.5); a file that does not fit its schema stops the start of the API. A model that has no score is "not
+(03-ai §6.5). It is code, so every build and image carries it; scores that do not fit their schema stop the start of the
+API. A model that has no score is "not
 evaluated", and saving it needs an explicit confirmation.
 
 ## Add a task

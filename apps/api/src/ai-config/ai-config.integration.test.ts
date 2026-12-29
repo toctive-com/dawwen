@@ -344,6 +344,12 @@ describe('who may', () => {
     expect((await call('GET', '/v1/ai/config', 'member')).statusCode).toBe(403);
     const change = await put({ task_key: TASK, primary: 'test/scored' }, 'member');
     expect(change.statusCode).toBe(403);
+    // The role is checked before the models: a member cannot probe the catalog or the eval scores through the codes.
+    for (const primary of ['test/plain', 'test/unknown', 'test/new']) {
+      const probe = await put({ task_key: TASK, primary }, 'member');
+      expect(probe.statusCode).toBe(403);
+      expect(probe.json()).toMatchObject({ code: 'E_FORBIDDEN' });
+    }
     expect((await call('GET', '/v1/ai/config')).statusCode).toBe(401);
     expect((await call('GET', '/v1/ai/models')).statusCode).toBe(401);
     expect((await call('PUT', '/v1/ai/config', undefined, { task_key: TASK })).statusCode).toBe(

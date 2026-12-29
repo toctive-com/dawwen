@@ -12,7 +12,7 @@ import { AiConfigService } from './ai-config.service.js';
 export interface AiOptions {
   /** `parseAiEnv(process.env)`. Default: none. */
   env?: Overrides | undefined;
-  /** Default: `packages/ai/eval-scores.json`. */
+  /** Default: `EVAL_SCORES` of `@dawwen/ai`. */
   scores?: EvalScores | undefined;
 }
 

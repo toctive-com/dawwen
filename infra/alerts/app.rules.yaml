@@ -54,15 +54,17 @@ groups:
           runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#windowsweeplate
 
       - alert: DefaultModelMissing
-        # 03-ai §1.6: the daily ai.catalog.sync found a model of a default chain gone or unfit for its task.
+        # 03-ai §1.6: the last check of the catalog (daily sync, and each worker start) found a model of a default chain
+        # gone or unfit. A gauge, 1 while missing and 0 once back; the last value counts, also across worker restarts.
+        # Every worker reports the same check: the maximum, not the sum.
         expr: |
-          sum by (env, model_id, code) (increase(dawwen_ai_default_model_missing_total[26h])) > 0
+          max by (env, model_id, code) (last_over_time(dawwen_ai_default_models_missing[26h])) > 0
         labels:
           severity: warning
           area: app
         annotations:
           summary: A model of a default AI chain is gone from the catalog or can no longer do its task.
-          producer: worker (dawwen.ai.default_model_missing)
+          producer: worker (dawwen.ai.default_models_missing)
           runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#defaultmodelmissing
 
       - alert: CatalogSyncLate

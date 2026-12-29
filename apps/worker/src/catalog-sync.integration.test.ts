@@ -2,7 +2,7 @@
 import { readSnapshot, seedCatalog, TASKS } from '@dawwen/ai';
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
-import { createLogger } from '@dawwen/observability';
+import { createLogger, measure } from '@dawwen/observability';
 import { CONTAINER_STOP_MS } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { and, eq, isNotNull } from 'drizzle-orm';
@@ -56,7 +56,8 @@ const deprecatedIds = async () => {
   }
 };
 
-test('is scheduled daily in Cairo time as a singleton job with retries', async () => {
+test('is scheduled daily in Cairo time as a singleton job with retries, and reports at boot', async () => {
+  const gauge = vi.spyOn(measure, 'defaultModelsMissing');
   const boss = {
     createQueue: vi.fn(),
     updateQueue: vi.fn(),
@@ -74,10 +75,14 @@ test('is scheduled daily in Cairo time as a singleton job with retries', async (
   expect(boss.schedule).toHaveBeenCalledWith(CATALOG_SYNC, '15 4 * * *', null, {
     tz: 'Africa/Cairo',
   });
+  // The seeded snapshot has every default model.
+  expect(gauge).toHaveBeenCalledWith([]);
+  gauge.mockRestore();
 });
 
 test('a sync that loses a default model marks it deprecated and raises the alert of 03-ai §1.6', async () => {
   output = '';
+  const gauge = vi.spyOn(measure, 'defaultModelsMissing');
   const fetchModels = () => Promise.resolve(models.filter(({ id }) => id !== primary));
   await new CatalogSync({} as PgBoss, ops, log, { fetchModels, clock: () => NOW }).sync();
 
@@ -95,10 +100,15 @@ test('a sync that loses a default model marks it deprecated and raises the alert
     }),
   );
   expect(lines).toContainEqual(expect.objectContaining({ msg: 'Model catalog synced' }));
+  expect(gauge).toHaveBeenLastCalledWith(
+    expect.arrayContaining([{ model_id: primary, code: 'model_gone' }]),
+  );
+  gauge.mockRestore();
 });
 
 test('a complete list brings the model back and raises nothing', async () => {
   output = '';
+  const gauge = vi.spyOn(measure, 'defaultModelsMissing');
   const later = new Date(NOW.getTime() + 86_400_000);
   await new CatalogSync({} as PgBoss, ops, log, {
     fetchModels: () => Promise.resolve(models),
@@ -106,6 +116,9 @@ test('a complete list brings the model back and raises nothing', async () => {
   }).sync();
   expect(await deprecatedIds()).toEqual([]);
   expect(output).not.toContain('A default model is gone');
+  // The model is back: the gauge goes to 0 and the alert resolves.
+  expect(gauge).toHaveBeenLastCalledWith([]);
+  gauge.mockRestore();
 });
 
 test('an empty list from OpenRouter fails the job, so it is tried again, and changes nothing', async () => {

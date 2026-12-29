@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The last eval result of each model for each task (03-ai §1.7, §6.6), which Settings shows next to the model.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { z } from 'zod';
 import { TASK_KEYS, type TaskKey } from './defaults.js';
+import { EVAL_SCORES } from './eval-scores.js';
 
 export interface EvalScore {
   /** The composite score of 03-ai §6.4, 0 to 100. */
@@ -37,11 +37,10 @@ export function evalScoresOf({ scores }: EvalScoresFile): EvalScores {
 }
 
 /**
- * The scores of the release: `packages/ai/eval-scores.json`, written when an eval run is merged as the new baseline
- * (03-ai §6.5). A file that does not fit stops the start, like a wrong environment variable.
+ * The scores of the release (`eval-scores.ts`), or of a JSON file of the same form. Scores that do not fit stop the start,
+ * like a wrong environment variable.
  */
-export function readEvalScores(
-  file = resolve(import.meta.dirname, '../../eval-scores.json'),
-): EvalScores {
-  return evalScoresOf(evalScoresFileSchema.parse(JSON.parse(readFileSync(file, 'utf8'))));
+export function readEvalScores(file?: string): EvalScores {
+  const data: unknown = file === undefined ? EVAL_SCORES : JSON.parse(readFileSync(file, 'utf8'));
+  return evalScoresOf(evalScoresFileSchema.parse(data));
 }

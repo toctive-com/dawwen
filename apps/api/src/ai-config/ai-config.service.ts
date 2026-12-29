@@ -74,7 +74,7 @@ export class AiConfigService {
     session: DeviceSession,
     { task, requires = [] }: { task?: TaskKey | undefined; requires?: readonly Capability[] },
   ) {
-    // Only the owner reads the settings; the catalog itself is public facts.
+    // Only the owner reads the settings, though the catalog itself is public facts.
     await this.inTenant(session, () => Promise.resolve());
     const catalog = await readCatalog(this.db);
     const now = this.options.clock();
@@ -110,6 +110,8 @@ export class AiConfigService {
 
   /** Checks the change against the catalog and the task, then writes it with its history (`action_groups`, `ui`). */
   async change(session: DeviceSession, change: Change): Promise<TaskConfig> {
+    // Before any check: a member must not learn which models exist or have eval scores from the codes.
+    await this.inTenant(session, () => Promise.resolve());
     const key = change.task_key;
     const override: Override = {
       // Null and missing both mean the default; an empty list of fallbacks is a choice.
