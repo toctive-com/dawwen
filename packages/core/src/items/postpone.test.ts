@@ -195,6 +195,58 @@ describe('items.postpone', () => {
     });
   });
 
+  test.each([
+    // Thu 29 April 10:00 (UTC+2) to Sat 1 May 12:00 (UTC+3), across the start of summer time on Fri 30 April.
+    [
+      'the start of summer time',
+      ['2027-04-29T08:00:00.000Z', '2027-05-01T09:00:00.000Z'],
+      '2027-05-01',
+      ['2027-05-01T07:00:00.000Z', '2027-05-03T09:00:00.000Z'],
+    ],
+    // Wed 27 October 10:00 (UTC+3) to Fri 29 October 12:00 (UTC+2), across its end in the night of Thu 28 October.
+    [
+      'the end of summer time',
+      ['2027-10-27T07:00:00.000Z', '2027-10-29T10:00:00.000Z'],
+      '2027-10-29',
+      ['2027-10-29T08:00:00.000Z', '2027-10-31T10:00:00.000Z'],
+    ],
+  ] as const)(
+    'a multi-day event across %s keeps the clock times of its start and its end',
+    async (_, [start_at, end_at], to, [start, end]) => {
+      const { postpone, row, rows } = await setUp({ type: 'event', start_at, end_at });
+      await postpone(to);
+      expect(await row()).toMatchObject({ start_at: start, end_at: end });
+      expect(await rows()).toEqual([]);
+    },
+  );
+
+  test.each([
+    // 23:30 on Thursday 28 October 2027 happens twice in Cairo: at 20:30Z (UTC+3) and at 21:30Z (UTC+2).
+    ['the first 23:30 of the repeated hour', '2027-10-28T20:30:00.000Z'],
+    ['the second 23:30 of the repeated hour', '2027-10-28T21:30:00.000Z'],
+  ])('an exact due time at %s moves to 23:30 of the new day', async (_, due_at) => {
+    const { postpone, row, rows } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_at,
+      due_precision: 'exact',
+    });
+    await postpone('2027-10-30');
+    expect(await row()).toMatchObject({ due_at: '2027-10-30T21:30:00.000Z' });
+    expect(await rows()).toMatchObject([{ from_date: '2027-10-28', to_date: '2027-10-30' }]);
+  });
+
+  test('an exact due time moved into the repeated hour takes its first 23:30', async () => {
+    const { postpone, row } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_at: '2027-10-26T20:30:00.000Z',
+      due_precision: 'exact',
+    });
+    await postpone('2027-10-28');
+    expect(await row()).toMatchObject({ due_at: '2027-10-28T20:30:00.000Z' });
+  });
+
   test('a due time near midnight is read on the day of its zone', async () => {
     // 01:30 Friday in Cairo is still Thursday in UTC: the due day is Friday.
     const { postpone, rows } = await setUp({
