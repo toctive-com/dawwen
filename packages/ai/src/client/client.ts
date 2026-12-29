@@ -11,9 +11,20 @@ import {
   newUsageId,
   priceOf,
   type UsageLog,
+  type UsageRecord,
   type UsageSubject,
 } from '../usage/usage.js';
-import { AiError, type AiErrorCode, isFinal } from './errors.js';
+import {
+  cancelled,
+  type Deadline,
+  isPrivate,
+  MAX_JITTER_MS,
+  pause,
+  timeoutOf,
+  toAiError,
+  TRANSIENT,
+} from './call.js';
+import { AiError, isFinal } from './errors.js';
 import type { Hedging } from './hedging.js';
 import {
   type AssistantMessage,
@@ -26,8 +37,12 @@ import {
 } from './request.js';
 import { type Answer, emptyAnswer, readAnswer, tryJson } from './response.js';
 import { acceptsUnions, countUnions, strictSchema } from './schema.js';
-
-const API = 'https://openrouter.ai/api/v1';
+import {
+  API,
+  createTranscriber,
+  type TranscriptionAnswer,
+  type TranscriptionRequest,
+} from './transcription.js';
 
 export interface ClientOptions {
   apiKey: string;
@@ -77,7 +92,7 @@ export interface ChatRequest<T = undefined> {
    * gets what is left, at most the timeout of the task. With less than a second left, it gets the full timeout: the
    * work goes on, only late.
    */
-  deadline?: { at: number; reserveMs?: number | undefined } | undefined;
+  deadline?: Deadline | undefined;
   /** The length of the audio that the messages carry, for `ai_usage.audio_seconds` (F2.1). */
   audioSeconds?: number | undefined;
 }
@@ -97,6 +112,8 @@ export interface ChatAnswer<T = undefined> {
 
 export interface AiClient {
   chat: <T = undefined>(request: ChatRequest<T>) => Promise<ChatAnswer<T>>;
+  /** A dedicated speech model through `/audio/transcriptions` (03-ai §3.1, `openrouter-stt`). */
+  transcribe: (request: TranscriptionRequest) => Promise<TranscriptionAnswer>;
 }
 
 export function createAiClient(options: ClientOptions): AiClient {
@@ -286,7 +303,7 @@ export function createAiClient(options: ClientOptions): AiClient {
 
       // For a stream: the time until the first piece, and then between two pieces.
       const late = new AbortController();
-      const timeoutMs = timeoutOf(task, request.deadline);
+      const timeoutMs = timeoutOf(task, request.deadline, now());
       const timer = globalThis.setTimeout(() => {
         late.abort();
       }, timeoutMs);
@@ -342,43 +359,48 @@ export function createAiClient(options: ClientOptions): AiClient {
       if (status === 'done' && TASKS[task.key].hedge) {
         options.hedging?.observe(task.key, served, latencyMs);
       }
-      const id = newUsageId();
-      const stored = log
-        .record({
-          id,
-          tenantId,
-          userId: userId ?? null,
-          subject: request.subject ?? null,
-          task,
-          ...usage,
-          audioSeconds: request.audioSeconds ?? null,
-          servedModel: answer.model,
-          servedProvider: answer.provider,
-          generationId: answer.generationId,
-          fallbackDepth: depth,
-          latencyMs,
-          ttftMs,
-          deadlineMs: timeoutMs,
-          hedged,
-          zdr: isPrivate(request),
-          thirdParty: request.thirdParty,
-          escalation: request.escalation ?? null,
-          status,
-          errorCode: error?.code ?? null,
-        })
-        .then(
-          () => true,
-          (error: unknown) => {
-            onError(error);
-            return false;
-          },
-        );
-      if (usage.costUsd === null && answer.generationId !== null) {
-        void completeLater(stored, tenantId, id, answer.generationId);
-      }
-      await stored;
+      await record({
+        tenantId,
+        userId: userId ?? null,
+        subject: request.subject ?? null,
+        task,
+        ...usage,
+        audioSeconds: request.audioSeconds ?? null,
+        servedModel: answer.model,
+        servedProvider: answer.provider,
+        generationId: answer.generationId,
+        fallbackDepth: depth,
+        latencyMs,
+        ttftMs,
+        deadlineMs: timeoutMs,
+        hedged,
+        zdr: isPrivate(request),
+        thirdParty: request.thirdParty,
+        escalation: request.escalation ?? null,
+        status,
+        errorCode: error?.code ?? null,
+      });
       return { answer, model: served, result };
     });
+  }
+
+  /**
+   * Writes the row of one request. A row without a cost gets it later from OpenRouter, without waiting for that. A row
+   * that cannot be written does not fail the call.
+   */
+  async function record(row: Omit<UsageRecord, 'id'>): Promise<void> {
+    const id = newUsageId();
+    const stored = log.record({ id, ...row }).then(
+      () => true,
+      (error: unknown) => {
+        onError(error);
+        return false;
+      },
+    );
+    if (row.costUsd === null && row.generationId !== null) {
+      void completeLater(stored, row.tenantId, id, row.generationId);
+    }
+    await stored;
   }
 
   /** A call that broke off has no usage in its answer. OpenRouter knows the cost a little later. */
@@ -417,38 +439,16 @@ export function createAiClient(options: ClientOptions): AiClient {
     }
   }
 
-  /** The time a request gets: the timeout of its task, or what is left before the deadline (03-ai §2.1 rule 1). */
-  function timeoutOf(task: ResolvedTask, deadline: ChatRequest['deadline']): number {
-    if (!deadline) return task.timeoutMs;
-    const left = deadline.at - now() - (deadline.reserveMs ?? 0);
-    return left >= MIN_CALL_MS ? Math.min(task.timeoutMs, left) : task.timeoutMs;
-  }
-
-  return { chat };
-}
-
-/** Errors that may not happen again a moment later (03-ai §2.1 rule 2, §8.6). */
-const TRANSIENT = new Set<AiErrorCode>(['E_AI_TIMEOUT', 'E_AI_NETWORK', 'E_AI_UNAVAILABLE']);
-const MAX_JITTER_MS = 300;
-/** Less than this before the deadline: no model answers in time, so the request gets the full timeout. */
-const MIN_CALL_MS = 1000;
-
-/** Waits, or less when the caller stops. */
-const pause = (ms: number, signal: AbortSignal | undefined) =>
-  new Promise<void>((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', done);
-      resolve();
-    };
-    const timer = globalThis.setTimeout(done, ms);
-    signal?.addEventListener('abort', done, { once: true });
+  const transcribe = createTranscriber({
+    fetch,
+    headers,
+    record,
+    now,
+    random,
   });
 
-const isPrivate = ({
-  thirdParty,
-  strictPrivacy = false,
-}: Pick<ChatRequest, 'thirdParty' | 'strictPrivacy'>) => thirdParty || strictPrivacy;
+  return { chat, transcribe };
+}
 
 interface Sent<T> {
   answer: Answer;
@@ -551,15 +551,6 @@ function usageOf({ usage }: Answer, model: Parameters<typeof priceOf>[0]): CallU
           ? null
           : 'estimated',
   };
-}
-
-const cancelled = () => new AiError('E_AI_CANCELLED', 'the caller stopped it');
-
-function toAiError(error: unknown, caller: AbortSignal | undefined, late: AbortSignal): AiError {
-  if (error instanceof AiError) return error;
-  if (caller?.aborted) return cancelled();
-  if (late.aborted) return new AiError('E_AI_TIMEOUT', 'no answer in time');
-  return new AiError('E_AI_NETWORK', 'the connection failed', { cause: error });
 }
 
 const generationSchema = z
