@@ -29,6 +29,7 @@ import {
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
+  ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
   ATTACKER_PROJECT,
@@ -39,6 +40,7 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_NOTIFICATION,
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
   VICTIM_PROJECT,
@@ -59,6 +61,7 @@ const {
   item_field_locks,
   item_people,
   items,
+  notifications,
   people,
   project_groups,
   projects,
@@ -147,6 +150,19 @@ async function insertPerson(
     .values({ id: link, tenant_id: tenant, item_id: item, person_id: person, role: 'waiting_on' });
 }
 
+/** A sent notification of the user, as the notification commands need it. */
+async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
+  await stack.owner.insert(notifications).values({
+    id,
+    tenant_id: tenant,
+    user_id: user,
+    kind: 'reminder',
+    title: 'fuzz notification',
+    dedupe_key: `fuzz:${id}`,
+    status: 'sent',
+  });
+}
+
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
 const ONLINE_ONLY = COMMANDS.filter(({ clientCallable }) => !clientCallable);
 
@@ -207,6 +223,8 @@ beforeAll(async () => {
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   await insertPerson(A.tenant, VICTIM_ITEM, [VICTIM_PERSON, VICTIM_PERSON_LINK]);
   await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
+  await insertNotification(A.tenant, A.user, VICTIM_NOTIFICATION);
+  await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
   await stack.owner.insert(item_people).values({
     id: ATTACKER_MERGED_PERSON_LINK,
