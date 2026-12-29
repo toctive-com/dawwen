@@ -124,12 +124,15 @@ development build shows them on a phone.
 | `WorkspacePill` | Which business something belongs to. It always has the icon and the name |
 | `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
 | `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
+| `DateTimePicker` | A month of days: the Gregorian day, and the Hijri day under it. Pass `format` from `createFormat()` of the reader (language, digits, 12 or 24 hours) and `today`. The week starts on `time_prefs.week_start`, Saturday by default in every language (D-036). `weekendDays` from `effectiveWorkWeek()` are only shaded and said, and can be chosen like any day; none by default (D-097). `min` and `max` limit the days. With `time` and `onChangeTime` it also asks for a `WallTime` such as `15:30`, with ص and م on a 12 hour clock. Turning the wall time into a moment is the job of `core/time` |
 | `Icon` | Screen readers skip it, so say its meaning in words next to it |
 
 Everything that can be pressed is at least 48 high. The components know no language: pass texts from `t()`.
 
 **The keyboard.** Tab reaches `Tabs` and `SegmentedControl` once, and the arrows, Home and End move inside them. Left and right follow what
-the eye sees. In a `Menu`, up and down do it.
+the eye sees. In a `Menu`, up and down do it. In a `DateTimePicker`, Tab reaches the chosen day; the arrows move by a day or a week,
+Home and End go to the ends of the week, Page Up and Page Down to the month before and after (with Shift: the year), and Enter or
+the space bar chooses. Up and down change the hour and the minutes.
 
 **Shortcuts.** Screens register them in the shortcut registry (T4.7-15), which compares keys with `matchesKeys()`. A shortcut names a place on the
 keyboard, such as `KeyK`, so it works in the Arabic layout too. While somebody writes, only Escape and shortcuts with Ctrl or Cmd

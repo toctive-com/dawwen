@@ -148,6 +148,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T0.2-05":{"status":"done","updated":"2026-12-20"}
 ,"T0.2-06":{"status":"done","updated":"2026-12-20"}
 ,"T0.2-07":{"status":"done","updated":"2026-12-20"}
+,"T0.2-08":{"status":"done","updated":"2026-12-29"}
 ,"T0.2-10":{"status":"done","updated":"2026-12-19"}
 ,"T0.2-11":{"status":"done","updated":"2026-12-20"}
 ,"T0.2-12":{"status":"done","updated":"2026-12-21"}
@@ -216,6 +217,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T0.7-15":{"status":"done","updated":"2026-12-19","note":"PR #5"}
 ,"T0.7-16":{"status":"done","updated":"2026-12-23"}
 ,"T0.7-18":{"status":"done","updated":"2026-12-24"}
+,"T0.7-19":{"status":"doing","updated":"2026-12-29","note":"feat/m1-web-budgets: the job 'Web performance budgets' of ci.yml checks the gzipped JavaScript of the first route of the Expo web export (pnpm web:budget, 577 kB of 700 kB; more than 5 % growth over the base branch needs the budget-waiver label) and runs Lighthouse CI on the export served on the runner (mobile profile, slow 4G, devtools throttling, filesystem reports only). CLS (0.01) and TBT as the lab stand-in for INP (0) pass as errors. Open: LCP is about 7.1 s against the 2.5 s budget, because the sign-in route paints only after 577 kB of JavaScript arrive on slow 4G; it is a warning until the app paints sooner (server-rendered or static first paint, smaller entry), then becomes an error. INP itself is a field metric for the production spot check."}
 ,"T0.7-21":{"status":"done","updated":"2026-12-19"}
 ,"T0.7-23":{"status":"done","updated":"2026-12-24"}
 ,"T0.7-24":{"status":"done","updated":"2026-12-20"}
@@ -247,6 +249,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T2.1-91":{"status":"done","updated":"2026-12-25","note":"Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §6): all 8 formats incl. Opus on every audio model, 20 min of WAV (51.2 MB base64) accepted, Gemini 25 audio tokens/s (Hydrogen 30), Qwen and MiMo report no audio_tokens."}
 ,"T2.1-92":{"status":"done","updated":"2026-12-25","note":"Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §7): ar on all 8 candidates, ar-EG refused by Scribe, Cohere and Voxtral, speakers and key terms per model, real-time factor 0.03-0.07 on 5 min, chirp-3 takes at most 60 s."}
 ,"T2.3-90":{"status":"done","updated":"2026-12-25","note":"Tried on the endpoints (docs/plan/research/openrouter-verification-2026-12-25.md §5): the strictSchema output is accepted by OpenAI, Azure, Anthropic, Gemini, Mistral and DeepSeek; the 16-union, oneOf and optional-field rules are needed; new rule: plain z.iso.datetime() is refused because OpenAI answers with an offset."}
+,"T2.6-07":{"status":"doing","updated":"2026-12-29","note":"Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."}
 ,"T3.4-90":{"status":"doing","updated":"2026-12-25","note":"Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §8, routes in docs/plan/research/zdr-routes-2026-12-25.json): every task with third-party use has a ZDR route through 2 or more vendors, tts.speak aside (speech: Scribe, Nova, MAI-Transcribe), so no Azure ar-EG adapter is needed. Open: the owner sets the account to ZDR only; the candidates join the chains after the exact-floor cases of 03-ai 7.5 pass (eval harness, T2.3-91), with 8.5 re-priced then (estimate in the note)."}
 ,"T3.5-30":{"status":"done","updated":"2026-12-20"}
 ,"T4.1-01":{"status":"done","updated":"2026-12-26","note":"M1 started early under D-012 (M0 exit waits on O-INF-01). Migration 0017 (contract): name/name_alt 1-60, vocabulary <= 200 {term, variants, kind} terms, one Personal workspace per tenant that is never archived or deleted; it repairs old rows and backfills a Personal workspace for every tenant. createAccount inserts it at sign-up and admin:bootstrap; dawwen_auth may now insert workspaces. RLS, sort_key and the sync stream were in place since M0."}
@@ -256,6 +259,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T4.2-01":{"status":"done","updated":"2026-12-29","note":"Migration 0022: project_groups, projects, tags (name_norm, unique per workspace and tenant-wide, upsert_remap), items (all of 02 2.4 but the recurrence columns of T4.3-04; CHECKs from core: status only for task and follow_up, priority 1-4, completed_at only when done, due precision, title 1-500), item_tags, item_people, item_postponements (window 400 days) and item_field_locks (deferred from T0.5-06). RLS, grants, registry, tenant sync streams, device row schemas, a scoped device natural key for tags, and sample data."}
 ,"T4.3-20":{"status":"done","updated":"2026-12-21"}
 ,"T4.4-01":{"status":"done","updated":"2026-12-29","note":"people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."}
+,"T4.4-02":{"status":"done","updated":"2026-12-29"}
 ,"T5.6-11":{"status":"done","updated":"2026-12-20"}
 }}</script>
 <script>

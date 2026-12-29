@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Shows the components in both directions. Open /dev/components in a development build; see docs/design-system.md.
 import { itemPrioritySchema, itemStatusSchema, workspaceIconSchema } from '@dawwen/core';
-import type { Direction } from '@dawwen/i18n';
+import { createFormat, type Day, type Direction, type WallTime } from '@dawwen/i18n';
 import {
   Avatar,
   Badge,
   Button,
   Chip,
+  DateTimePicker,
   Dialog,
   DirectionProvider,
   directionProps,
@@ -33,7 +34,7 @@ import {
   useToast,
 } from '@dawwen/ui';
 import { Redirect } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 const SAMPLE = {
@@ -184,6 +185,7 @@ function Components({ direction }: { direction: Direction }) {
         />
         <Parts direction={direction} />
         <Choices direction={direction} />
+        <Dates direction={direction} />
         <View style={styles.row}>
           {(Object.keys(INTERFACE_ICONS) as InterfaceIcon[]).map((icon) => (
             <Icon key={icon} name={icon} />
@@ -415,6 +417,52 @@ function Choices({ direction }: { direction: Direction }) {
         actions={[{ label: texts.cancel, kind: 'secondary', onPress: close }]}
       />
     </>
+  );
+}
+
+const DATE_TEXTS = {
+  rtl: {
+    label: 'ميعاد التسليم',
+    labels: {
+      previousMonth: 'الشهر اللي فات',
+      nextMonth: 'الشهر الجاي',
+      dayOff: 'يوم أجازة',
+      today: 'النهارده',
+    },
+    timeLabels: { hour: 'الساعة', minute: 'الدقايق', dayPeriod: 'الصبح ولا بالليل' },
+  },
+  ltr: {
+    label: 'Due date',
+    labels: {
+      previousMonth: 'Previous month',
+      nextMonth: 'Next month',
+      dayOff: 'Day off',
+      today: 'Today',
+    },
+    timeLabels: { hour: 'Hour', minute: 'Minutes', dayPeriod: 'AM or PM' },
+  },
+};
+
+/** A fixed month with Friday and Saturday off, as in the gallery. */
+function Dates({ direction }: { direction: Direction }) {
+  const texts = DATE_TEXTS[direction];
+  const locale = direction === 'rtl' ? 'ar' : 'en';
+  const format = useMemo(() => createFormat({ locale, timeZone: 'Africa/Cairo' }), [locale]);
+  const [day, setDay] = useState<Day>('2026-12-20');
+  const [time, setTime] = useState<WallTime>('15:30');
+  return (
+    <DateTimePicker
+      label={texts.label}
+      format={format}
+      labels={texts.labels}
+      day={day}
+      onChangeDay={setDay}
+      today="2026-12-18"
+      weekendDays={[5, 6]}
+      time={time}
+      onChangeTime={setTime}
+      timeLabels={texts.timeLabels}
+    />
   );
 }
 

@@ -69,4 +69,17 @@ export {
 } from './client/hedging.js';
 export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
 export { createUsageLog, type HistoryOptions, readHedgeHistory } from './usage/store.js';
+export {
+  loadPrompt,
+  parsePrompt,
+  type Prompt,
+  PROMPTS_DIR,
+  renderPrompt,
+} from './prompt/template.js';
+export {
+  PROJECT_HANDLE,
+  type RouteResult,
+  routeResultSchema,
+  WORKSPACE_HANDLE,
+} from './schemas/route.js';
 export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';
