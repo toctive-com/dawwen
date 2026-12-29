@@ -4,13 +4,18 @@ import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { createRepo } from './commands/repo.js';
 import { createDatabase, type Database } from './database.js';
 import { migrate } from './migrate.js';
 import { searchBacklog, sweepSearchDirty } from './search-sweep.js';
 
 const [A, B] = [testId(1), testId(2)];
 
+const USER = testId(3);
+const WORKSPACE = testId(4);
+
 let postgres: TestPostgres;
+let ownerUrl: string;
 let owner: pg.Client;
 let app: Database;
 let ops: Database;
@@ -33,13 +38,51 @@ const left = async (tenant: string) =>
 beforeAll(async () => {
   postgres = await startPostgres();
   const urls = await postgres.createDatabase();
-  await migrate(urls.ownerUrl);
-  owner = new pg.Client({ connectionString: urls.ownerUrl });
+  ownerUrl = urls.ownerUrl;
+  await migrate(ownerUrl);
+  owner = new pg.Client({ connectionString: ownerUrl });
   await owner.connect();
   app = createDatabase(urls.appUrl, { max: 2, onError: () => undefined });
   ops = createDatabase(urls.opsUrl, { max: 2, onError: () => undefined });
   await owner.query(`INSERT INTO tenants (id, name) VALUES ($1, 'a'), ($2, 'b')`, [A, B]);
+  await owner.query(
+    `INSERT INTO users (id, tenant_id, email, display_name, locale, timezone, role)
+      VALUES ($1, $2, 'a@example.com', 'x', 'ar', 'Africa/Cairo', 'owner')`,
+    [USER, A],
+  );
+  await withRepo((repo) =>
+    repo.insert('workspaces', {
+      id: WORKSPACE,
+      name: 'المحل',
+      kind: 'business',
+      color: 'blue',
+      icon: 'store',
+      sort_key: 'a0',
+    }),
+  );
 }, 120_000);
+
+function withRepo<T>(work: (repo: ReturnType<typeof createRepo>) => Promise<T>) {
+  return app.withTenant({ tenantId: A, userId: USER }, (tx) =>
+    work(createRepo(tx, A, { kind: 'user', user_id: USER })),
+  );
+}
+
+/** Items of tenant A; their own marks are rewritten after the commit. */
+async function newItems(ids: string[]) {
+  await withRepo(async (repo) => {
+    for (const id of ids) {
+      await repo.insert('items', {
+        id,
+        workspace_id: WORKSPACE,
+        type: 'note',
+        title: 'x',
+        body: '',
+        sort_key: 'a0',
+      });
+    }
+  });
+}
 afterAll(async () => {
   await Promise.all([app?.close(), ops?.close(), owner?.end()]);
   await postgres?.stop();
@@ -84,4 +127,58 @@ test('sweeps one tenant in batches, oldest first, up to its limit', async () => 
   expect(await sweepSearchDirty(app, A, { limit: 5 })).toEqual({ refreshed: 0, failed: 0 });
   expect(await left(A)).toEqual([]);
   await owner.query('DELETE FROM search_dirty');
+});
+
+test('stops between items once its signal aborts, and leaves the other marks', async () => {
+  const items = Array.from({ length: 6 }, (_, index) => testId(300 + index));
+  for (const [index, item] of items.entries()) await mark(A, [item], 60 - index);
+  const stop = new AbortController();
+  let transactions = 0;
+  // Aborts during the third rewrite, as a deadline or pg-boss's expiry would.
+  const aborting: Database = {
+    withTenant: (scope, work) => {
+      transactions += 1;
+      if (transactions === 4) stop.abort();
+      return app.withTenant(scope, work);
+    },
+    close: () => Promise.resolve(),
+  };
+
+  expect(await sweepSearchDirty(aborting, A, { limit: 10, signal: stop.signal })).toEqual({
+    refreshed: 3,
+    failed: 0,
+    stopped: 'aborted',
+  });
+  expect(await left(A)).toEqual(items.slice(3));
+  await owner.query('DELETE FROM search_dirty');
+});
+
+test('leaves a tenant after lock timeouts in a row, keeping the marks of the held items', async () => {
+  const held = [testId(400), testId(401), testId(402)];
+  const free = testId(403);
+  await newItems([...held, free]);
+  for (const [index, item] of [...held, free].entries()) await mark(A, [item], 60 - index);
+  const locker = new pg.Client({ connectionString: ownerUrl });
+  await locker.connect();
+  try {
+    await locker.query('BEGIN');
+    await locker.query('SELECT id FROM items WHERE id = ANY($1) FOR UPDATE', [held]);
+    const errors: Error[] = [];
+    expect(
+      await sweepSearchDirty(app, A, {
+        limit: 10,
+        lockTimeoutMs: 50,
+        maxLockTimeouts: 2,
+        onError: (error) => errors.push(error),
+      }),
+    ).toEqual({ refreshed: 0, failed: 2, stopped: 'locked' });
+    expect(errors.map((error) => (error as { code?: string }).code)).toEqual(['55P03', '55P03']);
+    // The free item waits for the next run, behind the held ones.
+    expect(await left(A)).toEqual([...held, free]);
+  } finally {
+    await locker.query('ROLLBACK');
+    await locker.end();
+  }
+  expect(await sweepSearchDirty(app, A, { limit: 10 })).toEqual({ refreshed: 4, failed: 0 });
+  expect(await left(A)).toEqual([]);
 });

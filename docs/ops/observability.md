@@ -104,8 +104,9 @@ Budget alerts are bands (50 ≤ x < 80, …), so crossing a threshold is one ale
 **Metrics nobody exports yet.** The `dawwen_backup_*` gauges come from the pgBackRest sidecar (T0.6-06, through
 node_exporter's textfile collector). `dawwen_budget_spent_ratio{scope}` comes from the worker job `ai.budget.reconcile`
 every 15 minutes (`ai` and `ops`; `whatsapp` with E9). `dawwen_search_dirty_backlog` and `dawwen_search_dirty_oldest_seconds` come from the worker job
-`search.dirty_sweep` after every run, each minute: the marks left over all tenants and the age of the oldest, without a
-tenant label. The exporter metric names (`pg_replication_slot_*`, `pg_stat_archiver_*`, `node_vmstat_*`,
+`search.dirty_sweep` at the start and the end of every run, each minute: the marks over all tenants and the age of the
+oldest, without a tenant label. A worker reports them for 5 minutes after its last run, so only the worker that runs the
+sweep has a value. The exporter metric names (`pg_replication_slot_*`, `pg_stat_archiver_*`, `node_vmstat_*`,
 `probe_ssl_earliest_cert_expiry`) are those of the current upstream exporters; T0.8-04 checks them against the
 versions it deploys and runs `pnpm test:alerts` after any change.
 

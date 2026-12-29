@@ -141,6 +141,19 @@ cases:
     series:
       'dawwen_search_dirty_oldest_seconds{env="production"}': '600+60x19 0x20'
     at: 35m
+  - alert: SearchIndexBehind
+    fires: true
+    title: the oldest mark has been over 30 minutes for exactly the 10 minutes of `for`
+    series:
+      'dawwen_search_dirty_oldest_seconds{env="production"}': '1860+60x20'
+    at: 10m
+    labels: { env: production }
+  - alert: SearchIndexBehind
+    fires: false
+    title: the oldest mark has been over 30 minutes for one minute less than `for`
+    series:
+      'dawwen_search_dirty_oldest_seconds{env="production"}': '1860+60x20'
+    at: 9m
 
   # --- host ---------------------------------------------------------------------------------------------------------
   - alert: DiskAlmostFull

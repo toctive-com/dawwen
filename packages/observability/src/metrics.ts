@@ -211,10 +211,12 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
     for (const [scope, ratio] of budgetRatios) result.observe(ratio, labels({ scope }));
   });
   own.searchBacklog.addCallback((result) => {
-    if (searchState) result.observe(searchState.marks);
+    const state = freshSearchState();
+    if (state) result.observe(state.marks);
   });
   own.searchOldest.addCallback((result) => {
-    if (searchState) result.observe(searchState.oldest_seconds);
+    const state = freshSearchState();
+    if (state) result.observe(state.oldest_seconds);
   });
   instruments = own;
   return async () => {
@@ -240,8 +242,15 @@ const missingDefaults = new Map<string, { model_id: string; code: string; value:
 /** The spend ratio of each scope at the last reconciliation, kept until the next one. */
 const budgetRatios = new Map<string, number>();
 
-/** The backlog of the search index at the last sweep, kept until the next one. No tenant: a label has few values. */
-let searchState: { marks: number; oldest_seconds: number } | undefined;
+/**
+ * The backlog of the search index at the last report of this process. No tenant: a label has few values. Any worker
+ * may run the sweep, so a value is reported for `SEARCH_STATE_MS` only: a worker that stopped sweeping, or a run that
+ * hangs, never keeps an old value alive beside the fresh one of another worker.
+ */
+let searchState: { marks: number; oldest_seconds: number; at: number } | undefined;
+export const SEARCH_STATE_MS = 5 * 60_000;
+const freshSearchState = () =>
+  searchState && Date.now() - searchState.at < SEARCH_STATE_MS ? searchState : undefined;
 
 /** Numbers can come from a device. One wrong number would spoil a sum for good. */
 const add = (value: number, max: number, write: (value: number) => void) => {
@@ -301,10 +310,13 @@ export const measure = {
       if (Number.isFinite(ratio) && ratio >= 0) budgetRatios.set(scope, ratio);
     }
   },
-  /** After each sweep of the search index: the marks left over all tenants and the age of the oldest. */
+  /**
+   * At the start and the end of each sweep of the search index: the marks over all tenants and the age of the oldest.
+   * Reported for five minutes.
+   */
   searchBacklog: ({ marks, oldest_seconds }: { marks: number; oldest_seconds: number }) => {
     if ([marks, oldest_seconds].every((value) => Number.isFinite(value) && value >= 0)) {
-      searchState = { marks, oldest_seconds };
+      searchState = { marks, oldest_seconds, at: Date.now() };
     }
   },
   /** What a device says about its recordings that are not uploaded yet (F1.2). */

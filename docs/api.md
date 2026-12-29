@@ -386,13 +386,18 @@ does not hold the request for one transaction per item. Every commit in the tena
 left before it (`SWEEP`). The other items keep their mark, as does a rewrite that fails or a process that stops
 before it; until their rewrite a search finds them by their words before the write.
 
-**How stale it can be.** Marks that no commit took on are rewritten by the worker job `search.dirty_sweep`, which runs
-every minute and rewrites up to 500 items per tenant and 2,000 per run, the oldest marks first. So an edit of up to 50
-items is found by its new words once the request returns. Beyond that, even with no further request, a mark waits about
-a minute, plus a minute for every 500 marks queued before it in its tenant: a tag renamed on 5,000 items is found by its
-new name on all of them within about 10 minutes. Later commits in the tenant only shorten this. An item that a long
-transaction holds is tried again on the next run. The alert `SearchIndexBehind` fires when a mark is older than 30
-minutes.
+**How stale it can be.** An edit of up to 50 items is found by its new words once the request returns. Marks that no
+commit took on are rewritten by the worker job `search.dirty_sweep`, which runs every minute. A run rewrites up to
+6,000 items, the oldest marks first, shared evenly among the tenants with marks: at least 50 and at most 500 per
+tenant, and a share one tenant does not need goes to the others. It stops between items after 240 seconds, and the
+tenants it left out go first in the next run.
+
+So, even with no further request, a mark with k marks before it in its tenant waits about 1 + ⌈k / s⌉ minutes, where
+s = min(500, 6,000 / n) and n is the number of tenants with marks. One tenant that renames a tag on 5,000 items has
+them all found by the new name within about 11 minutes; 20 tenants doing so at once, within about 18 minutes. With
+more than 120 tenants with marks, a backlog of B marks drains in about ⌈B / 6,000⌉ minutes. Later commits in the
+tenant only shorten this. An item that a long transaction holds is tried again on the next run. The alert
+`SearchIndexBehind` fires when a mark is older than 30 minutes for 10 minutes.
 
 ## Sync token
 

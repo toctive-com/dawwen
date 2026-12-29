@@ -4,7 +4,7 @@
 // next commit in their tenant, which an idle tenant never makes, and an erased name (D-053) would stay findable.
 import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { asc, sql } from 'drizzle-orm';
-import type { Database } from './database.js';
+import { type Database, DatabaseError } from './database.js';
 import { search_dirty } from './schema/search.js';
 import { markedInTenant, refreshItemSearch } from './search.js';
 
@@ -46,6 +46,13 @@ export interface SearchSweepOptions {
    * and the sweep goes on: a long command never holds up the rewrite of other items.
    */
   lockTimeoutMs?: number;
+  /**
+   * Lock timeouts in a row after which the sweep leaves the tenant for this run: its items are held by commands, so
+   * the time goes to other tenants.
+   */
+  maxLockTimeouts?: number;
+  /** Checked between items: once aborted, the sweep stops and leaves the other marks for the next one. */
+  signal?: AbortSignal;
   /** An item whose rewrite failed; it keeps its mark for the next sweep or commit. */
   onError?: (error: Error) => void;
 }
@@ -55,7 +62,12 @@ export interface SearchSweepResult {
   refreshed: number;
   /** Items whose rewrite failed this time. */
   failed: number;
+  /** Why the sweep ended before `limit` with marks left: `signal` aborted, or `maxLockTimeouts` in a row. */
+  stopped?: 'aborted' | 'locked';
 }
+
+/** Postgres `lock_not_available`: `lock_timeout` passed. */
+const LOCK_TIMEOUT = '55P03';
 
 /**
  * Rewrites the index of up to `limit` marked items of one tenant, oldest mark first, each in a transaction of its own
@@ -66,12 +78,26 @@ export interface SearchSweepResult {
 export async function sweepSearchDirty(
   app: Database,
   tenantId: string,
-  { limit, batch = 50, lockTimeoutMs = 2000, onError }: SearchSweepOptions,
+  {
+    limit,
+    batch = 50,
+    lockTimeoutMs = 2000,
+    maxLockTimeouts = 5,
+    signal,
+    onError,
+  }: SearchSweepOptions,
 ): Promise<SearchSweepResult> {
   const failed = new Set<string>();
   let refreshed = 0;
+  let locked = 0;
   const timeout = `${Math.max(1, Math.round(lockTimeoutMs))}ms`;
+  const result = (stopped?: SearchSweepResult['stopped']): SearchSweepResult => ({
+    refreshed,
+    failed: failed.size,
+    ...(stopped && { stopped }),
+  });
   while (refreshed + failed.size < limit) {
+    if (signal?.aborted) return result('aborted');
     const room = Math.min(batch, limit - refreshed - failed.size);
     // An item that failed is still marked and among the oldest: read past it, never again in this sweep.
     const marked = await app.withTenant({ tenantId }, (tx) =>
@@ -80,17 +106,21 @@ export async function sweepSearchDirty(
     const ids = marked.filter((id) => !failed.has(id)).slice(0, room);
     if (ids.length === 0) break;
     for (const id of ids) {
+      if (signal?.aborted) return result('aborted');
       try {
         await app.withTenant({ tenantId }, async (tx) => {
           await tx.execute(sql`SELECT set_config('lock_timeout', ${timeout}, true)`);
           await refreshItemSearch(tx, [id]);
         });
         refreshed += 1;
+        locked = 0;
       } catch (error) {
         failed.add(id);
         onError?.(error instanceof Error ? error : new Error(String(error)));
+        locked = error instanceof DatabaseError && error.code === LOCK_TIMEOUT ? locked + 1 : 0;
+        if (locked >= maxLockTimeouts) return result('locked');
       }
     }
   }
-  return { refreshed, failed: failed.size };
+  return result();
 }

@@ -6,9 +6,11 @@ import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import pg from 'pg';
 import type { PgBoss } from 'pg-boss';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { PER_RUN, PER_TENANT, SEARCH_SWEEP, SearchSweep } from './search-sweep.js';
+import { EXPIRE_SECONDS, LIMITS, SEARCH_SWEEP, SearchSweep } from './search-sweep.js';
 
 const [A, B] = [testId(1), testId(2)];
+/** Tenants with marks only, for the share of a run among many. */
+const OTHERS = [testId(31), testId(32), testId(33), testId(34)];
 /** The owner and the workspace of each tenant. */
 const userOf = (tenant: string) => (tenant === A ? testId(11) : testId(12));
 const workspaceOf = (tenant: string) => (tenant === A ? testId(21) : testId(22));
@@ -84,6 +86,10 @@ beforeAll(async () => {
   app = createDatabase(urls.appUrl, { max: 3, onError: () => undefined });
   ops = createDatabase(urls.opsUrl, { max: 2, onError: () => undefined });
   await owner.query(`INSERT INTO tenants (id, name) VALUES ($1, 'a'), ($2, 'b')`, [A, B]);
+  await owner.query(
+    `INSERT INTO tenants (id, name) SELECT id, 'other' FROM unnest($1::uuid[]) AS id`,
+    [OTHERS],
+  );
   for (const tenant of [A, B]) {
     await owner.query(
       `INSERT INTO users (id, tenant_id, email, display_name, locale, timezone, role)
@@ -115,10 +121,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-test('runs every minute as a singleton job with retries and a dead letter', async () => {
+test('runs every minute, one at a time with at most one waiting, with retries and a dead letter', async () => {
   const boss = { createQueue: vi.fn(), updateQueue: vi.fn(), work: vi.fn(), schedule: vi.fn() };
-  await new SearchSweep(boss as unknown as PgBoss, app, ops, log).onApplicationBootstrap();
-  expect(boss.createQueue).toHaveBeenCalledWith(SEARCH_SWEEP, { policy: 'singleton' });
+  const sweep = new SearchSweep(boss as unknown as PgBoss, app, ops, log);
+  await sweep.onApplicationBootstrap();
+  expect(boss.createQueue).toHaveBeenCalledWith(SEARCH_SWEEP, { policy: 'stately' });
   expect(boss.updateQueue).toHaveBeenCalledWith(
     SEARCH_SWEEP,
     expect.objectContaining({ retryLimit: 2, deadLetter: 'dead_letters', expireInSeconds: 300 }),
@@ -127,8 +134,17 @@ test('runs every minute as a singleton job with retries and a dead letter', asyn
   expect(boss.schedule).toHaveBeenCalledWith(SEARCH_SWEEP, '* * * * *', null, {
     tz: 'Africa/Cairo',
   });
-  // A run fits in the minute: the whole run, and one tenant within it.
-  expect(PER_TENANT).toBeLessThanOrEqual(PER_RUN);
+  // A run ends by its budget, between items, before pg-boss would expire it.
+  expect(LIMITS.budgetMs).toBeLessThan(EXPIRE_SECONDS * 1000);
+  expect(LIMITS.perTenant).toBeLessThanOrEqual(LIMITS.perRun);
+  expect(LIMITS.minShare).toBeLessThanOrEqual(LIMITS.perTenant);
+
+  // The job hands pg-boss's signal to the run, which stops once it aborts.
+  const run = vi.spyOn(sweep, 'run');
+  const handler = boss.work.mock.calls[0]?.[1] as (jobs: unknown[]) => Promise<void>;
+  const signal = AbortSignal.abort();
+  await handler([{ id: 'job', name: SEARCH_SWEEP, data: null, signal }]);
+  expect(run).toHaveBeenCalledWith(signal);
 });
 
 test('[T3.5-01] rewrites the index of an idle tenant and reports the backlog that is left', async () => {
@@ -150,7 +166,11 @@ test('[T3.5-01] serves the tenant that waits longest first, within the limits, a
   const gauge = vi.spyOn(measure, 'searchBacklog');
   const older = await staleItems(B, 2, 'giraffe', 30);
   const newer = await staleItems(A, 5, 'lion', 10);
-  const sweep = new SearchSweep({} as PgBoss, app, ops, log, { perTenant: 3, perRun: 4 });
+  const sweep = new SearchSweep({} as PgBoss, app, ops, log, {
+    perTenant: 3,
+    perRun: 4,
+    minShare: 1,
+  });
 
   // B waits longest: both of its items, then 2 of A's within the room of the run.
   expect(await sweep.run()).toEqual({ count: 4, failed: 0 });
@@ -236,4 +256,64 @@ test('a second run, or a rewrite after a commit beside it, changes nothing more'
   // The rows whose index was right are left alone: devices get nothing again.
   expect(await stamps()).toEqual(before);
   expect(await marks(A)).toBe(0);
+});
+
+/** Marks of items that are gone, `minutes` ago: a rewrite finds no item and drops them. */
+const markGone = (tenant: string, count: number, minutes: number) =>
+  owner.query(
+    `INSERT INTO search_dirty (tenant_id, item_id, created_at)
+      SELECT $1, gen_random_uuid(), now() - make_interval(mins => $3) FROM generate_series(1, $2)`,
+    [tenant, count, minutes],
+  );
+
+test('[T3.5-01] shares a run among many tenants and serves the others first when it has no room for all', async () => {
+  // Six tenants with 4 marks each, the first the oldest. A run has room for 6 items, 2 per tenant at least.
+  const tenants = [A, B, ...OTHERS];
+  for (const [index, tenant] of tenants.entries()) await markGone(tenant, 4, 60 - index);
+  const sweep = new SearchSweep({} as PgBoss, app, ops, log, {
+    perTenant: 4,
+    perRun: 6,
+    minShare: 2,
+  });
+  const counts = async () => Promise.all(tenants.map(marks));
+
+  // Oldest first: the first three tenants, 2 each.
+  expect(await sweep.run()).toEqual({ count: 6, failed: 0 });
+  expect(await counts()).toEqual([2, 2, 2, 4, 4, 4]);
+  // The three it did not serve come first now, although their marks are newer.
+  expect(await sweep.run()).toEqual({ count: 6, failed: 0 });
+  expect(await counts()).toEqual([2, 2, 2, 2, 2, 2]);
+  expect(await sweep.run()).toEqual({ count: 6, failed: 0 });
+  expect(await counts()).toEqual([0, 0, 0, 2, 2, 2]);
+  expect(await sweep.run()).toEqual({ count: 6, failed: 0 });
+  expect(await counts()).toEqual([0, 0, 0, 0, 0, 0]);
+});
+
+test('gives the share of a tenant without more marks to the others', async () => {
+  await markGone(A, 1, 30);
+  await markGone(B, 9, 20);
+  const sweep = new SearchSweep({} as PgBoss, app, ops, log, {
+    perTenant: 8,
+    perRun: 10,
+    minShare: 1,
+  });
+  // 5 each at first; A needs 1, so B gets 3 more in the next pass, up to its limit of 8.
+  expect(await sweep.run()).toEqual({ count: 9, failed: 0 });
+  expect([await marks(A), await marks(B)]).toEqual([0, 1]);
+});
+
+test('a run that pg-boss aborts, or that runs out of time, stops between items and reports the backlog', async () => {
+  const gauge = vi.spyOn(measure, 'searchBacklog');
+  await markGone(A, 3, 5);
+  const sweep = new SearchSweep({} as PgBoss, app, ops, log);
+  expect(await sweep.run(AbortSignal.abort())).toEqual({ count: 0, failed: 0, stopped: true });
+  expect(await marks(A)).toBe(3);
+  // Reported at the start and at the end, so a run that hangs still shows the backlog.
+  expect(gauge).toHaveBeenCalledTimes(2);
+  expect(gauge.mock.calls[0]?.[0]).toMatchObject({ marks: 3 });
+  expect(output).toContain('"code":"stopped"');
+
+  const late = new SearchSweep({} as PgBoss, app, ops, log, { budgetMs: 0 });
+  expect(await late.run()).toEqual({ count: 0, failed: 0, stopped: true });
+  expect(await sweep.run()).toEqual({ count: 3, failed: 0 });
 });

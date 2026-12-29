@@ -89,12 +89,18 @@ models are not noticed.
 
 An item has waited more than 30 minutes, for 10 minutes, for its search index to follow a write (02-architecture §2.1
 *Text search*). Search then finds it by its old words, and an erased name (D-053) can still be found. The worker's
-`search.dirty_sweep` runs every minute and rewrites up to 500 marked items per tenant and 2,000 per run, so a healthy
-sweep clears even a rename on 10,000 items in about 20 minutes. `dawwen.search.dirty_backlog` says how many marks wait.
+`search.dirty_sweep` runs every minute and rewrites up to 6,000 marked items per run, shared among the tenants with
+marks (at most 500 each), within 240 seconds. A mark with k marks before it in its tenant waits about 1 + ⌈k / s⌉
+minutes, s = min(500, 6,000 / n) for n tenants with marks. A healthy sweep therefore stays under the threshold while
+the backlog is at most about 30 tenants × 5,000 marks and each rewrite takes under 40 ms (6,000 in 240 s). The alert
+also fires when the backlog is larger than that, or the database slower. `dawwen.search.dirty_backlog` says how many
+marks wait. A worker reports both gauges for 5 minutes after its last run; if every run fails before it reads the
+backlog, the gauges go absent and this alert resolves, but the failed runs raise [DeadLetterJob](#deadletterjob).
 
 1. Look for failed runs in `dead_letters` ([DeadLetterJob](#deadletterjob)) and in the worker's logs:
    `{service="worker"} |= "search index"`. "A search index rewrite failed" names the tenant; a lock timeout means a
-   long transaction held the item, which the next run takes on by itself.
+   long transaction held the item, which the next run takes on by itself. `"code":"stopped"` on "Search index swept"
+   means a run used its 240 s: the database is slow, or many items wait on locks.
 2. If the backlog only grows, count it with `psql` as `dawwen_ops`:
    `SELECT tenant_id, count(*), min(created_at) FROM search_dirty GROUP BY tenant_id;` (ids and times only). A
    tenant whose marks never shrink points at an item that fails every time: find it in the logs by `tenant_id`.
