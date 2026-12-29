@@ -66,6 +66,7 @@ export class LockController {
   };
   private record: LockRecord = { isLocked: false };
   private writing: Promise<void> = Promise.resolve();
+  private isStarted = false;
   private readonly listeners = new Set<() => void>();
   private readonly store: LockStore;
   private readonly authenticator: Authenticator;
@@ -90,6 +91,9 @@ export class LockController {
 
   /** A cold start: reads what the last run left. Until it answers the status is `checking`. */
   async start(): Promise<void> {
+    // Once per process: React may run the effect that starts it twice.
+    if (this.isStarted) return;
+    this.isStarted = true;
     const [raw, isAvailable] = await Promise.all([
       this.store.read().catch(() => null),
       this.authenticator.isAvailable().catch(() => false),
