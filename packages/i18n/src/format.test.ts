@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createFormat, type Day, type FormatOptions } from './index.js';
+import {
+  createFormat,
+  type Day,
+  type FormatOptions,
+  parseWallTime,
+  type WallTime,
+} from './index.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -200,4 +206,72 @@ test('refuses values that are not a day, a number or a duration', () => {
   for (const minutes of [-1, NaN, Infinity]) {
     expect(() => ar.duration(minutes)).toThrow(RangeError);
   }
+});
+
+describe('the parts of a calendar', () => {
+  test('the title of a month and the names of days', () => {
+    expect(ar.month('2026-12-19')).toBe('ديسمبر 2026');
+    expect(arab.month('2026-12-19')).toBe('ديسمبر ٢٠٢٦');
+    expect(en.month('2026-12-19')).toBe('December 2026');
+    expect(ar.weekday('2026-12-19')).toBe('السبت');
+    expect(en.weekday('2026-12-19')).toBe('Saturday');
+  });
+
+  test.each<[Day, string, string]>([
+    ['2026-12-19', 'س', 'Sat'],
+    ['2026-12-20', 'ح', 'Sun'],
+    ['2026-12-21', 'ن', 'Mon'],
+    ['2026-12-22', 'ث', 'Tue'],
+    ['2026-12-23', 'ر', 'Wed'],
+    ['2026-12-24', 'خ', 'Thu'],
+    ['2026-12-25', 'ج', 'Fri'],
+  ])('the short name of %s', (day, arabic, english) => {
+    expect(ar.weekday(day, { isShort: true })).toBe(arabic);
+    expect(en.weekday(day, { isShort: true })).toBe(english);
+  });
+
+  test('the day of the month, in both calendars', () => {
+    expect(ar.dayOfMonth('2026-12-09')).toBe('9');
+    expect(arab.dayOfMonth('2026-12-19')).toBe('١٩');
+    expect(ar.hijriDayOfMonth('2026-12-19')).toBe('10');
+    expect(arab.hijriDayOfMonth('2026-12-19')).toBe('١٠');
+    expect(ar.hijriMonth('2026-12-19')).toBe('رجب 1448 هـ');
+    expect(en.hijriMonth('2026-12-19')).toBe('Rajab 1448 AH');
+    expect(() => ar.dayOfMonth('2026-02-30')).toThrow(RangeError);
+    vi.stubGlobal('Intl', undefined);
+    const without = make();
+    expect(without.hijriMonth('2026-12-19')).toBeUndefined();
+    expect(without.hijriDayOfMonth('2026-12-19')).toBeUndefined();
+  });
+
+  test.each([
+    ['00:00', '12:00 ص', '12:00 AM', '00:00'],
+    ['09:05', '9:05 ص', '9:05 AM', '09:05'],
+    ['12:30', '12:30 م', '12:30 PM', '12:30'],
+    ['23:59', '11:59 م', '11:59 PM', '23:59'],
+  ] as const)('the time %s that a person chose', (wall, arabic, english, day24) => {
+    expect(ar.wallTime(wall)).toBe(arabic);
+    expect(en.wallTime(wall)).toBe(english);
+    expect(make({ clock: 24 }).wallTime(wall)).toBe(day24);
+  });
+
+  test('times that are not on a clock', () => {
+    for (const wall of ['24:00', '9:05', '12:60', 'noon']) {
+      expect(() => ar.wallTime(wall as WallTime)).toThrow(RangeError);
+    }
+    expect(parseWallTime('07:45')).toEqual([7, 45]);
+  });
+
+  test('the half of the day and the clock', () => {
+    expect([ar.dayPeriod(0), ar.dayPeriod(11), ar.dayPeriod(12), ar.dayPeriod(23)]).toEqual([
+      'ص',
+      'ص',
+      'م',
+      'م',
+    ]);
+    expect(en.dayPeriod(13)).toBe('PM');
+    expect(ar.clock).toBe(12);
+    expect(make({ clock: 24 }).clock).toBe(24);
+    expect(ar.number(5, { minimumIntegerDigits: 2 })).toBe('05');
+  });
 });
