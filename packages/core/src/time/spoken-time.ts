@@ -4,7 +4,7 @@
 // day that qualifies it. Which of the two 12-hour readings is meant is not decided here: `clockReadings` and
 // `resolveClockTime` apply the `bare_hour_policy` (R03) to it.
 import { normalizeArabic } from '../text/normalize.js';
-import type { PartOfDay } from './when-spec.js';
+import type { PartOfDay, WhenPoint } from './when-spec.js';
 
 /**
  * The part of the day said with a time, which picks one of its two 12-hour readings: «8 الصبح» is 08:00,
@@ -422,4 +422,23 @@ export function clockReadings(time: SpokenTime): [ClockReading, ...ClockReading[
   const awake = hours.filter((hour) => hour >= WAKING_WINDOW.first && hour <= WAKING_WINDOW.last);
   // One of h and h + 12 is always inside 07–23, so a reading is always left.
   return awake.map((hour) => reading(hour, time.offset_min)) as [ClockReading, ...ClockReading[]];
+}
+
+/**
+ * The time a spec names: the words of `raw` read by `parseSpokenTime` win (T2.4-04); the model's `time` is the fallback,
+ * read as a spoken hour and its minutes. `part_of_day` qualifies it when the words did not.
+ */
+export function spokenTimeOf(spec: WhenPoint): SpokenTime | null {
+  const parsed = parseSpokenTime(spec.raw);
+  const time: SpokenTime | null =
+    parsed ??
+    (spec.time && {
+      hour: spec.time.hour,
+      offset_min: spec.time.minute,
+      clock: spec.time.clock === '24h' || spec.time.hour === 0 ? '24h' : '12h_spoken',
+      qualifier: null,
+      text: '',
+    });
+  if (!time || time.clock === '24h' || time.qualifier) return time;
+  return { ...time, qualifier: qualifierOfPartOfDay(spec.part_of_day) };
 }

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `resolveEgyptianExpression(spec, ctx)` (F2.4 Behavior 1): a `WhenSpec` to an instant, a day, a range or a recurrence
 // in the user's zone. Pure and offline; the client preview (F1.3) and the agent tools (F3.2) call it too.
-// The rules of the F2.4 table arrive task by task (T2.4-02…T2.4-06); a spec that needs one not built yet gives
+// The rules of the F2.4 table arrive task by task (T2.4-02…T2.4-06; the relative ones in `relative.ts`); a spec that needs one not built yet gives
 // `not_implemented`, which is not a reason to re-parse it (03-ai §5.4.3 counts only `invalid`).
 import { resolveHijriEvent } from './calendar-events.js';
 import type { ResolveContext } from './context.js';
+import { isRelative, resolveRelative } from './relative.js';
 import type { Resolution, ResolveResult, RuleId } from './resolution.js';
 import {
   AMBIGUOUS_WITHIN_MS,
   clockReadings,
-  parseSpokenTime,
-  qualifierOfPartOfDay,
   type SpokenTime,
+  spokenTimeOf,
 } from './spoken-time.js';
 import { type WhenSpec, whenSpecIssues, whenSpecSchema } from './when-spec.js';
 import {
@@ -76,25 +76,6 @@ function fromNow(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   return { ok: true, resolution: instant({ instant: at, shift: start.shift }, 'R04') };
 }
 
-/**
- * The time a spec names: the words of `raw` read by `parseSpokenTime` win (T2.4-04); the model's `time` is the fallback,
- * read as a spoken hour and its minutes. `part_of_day` qualifies it when the words did not.
- */
-export function spokenTimeOf(spec: WhenSpec): SpokenTime | null {
-  const parsed = parseSpokenTime(spec.raw);
-  const time: SpokenTime | null =
-    parsed ??
-    (spec.time && {
-      hour: spec.time.hour,
-      offset_min: spec.time.minute,
-      clock: spec.time.clock === '24h' || spec.time.hour === 0 ? '24h' : '12h_spoken',
-      qualifier: null,
-      text: '',
-    });
-  if (!time || time.clock === '24h' || time.qualifier) return time;
-  return { ...time, qualifier: qualifierOfPartOfDay(spec.part_of_day) };
-}
-
 /** The first instant at or after `now` at which the clock in the user's zone shows `minuteOfDay`. */
 function nextAt(minuteOfDay: number, ctx: ResolveContext): ZonedInstant {
   const today = toLocal(ctx.now, ctx.zone);
@@ -150,6 +131,7 @@ export function resolveEgyptianExpression(
   if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
   if (spec.anchor === 'now') return fromNow(spec, ctx);
   if (spec.anchor === 'hijri_event') return resolveHijriEvent(spec, ctx);
+  if (isRelative(spec)) return resolveRelative(spec, ctx);
   if (spec.anchor === 'none') {
     const time = spokenTimeOf(spec);
     if (time) return fromClock(time, spec, ctx);

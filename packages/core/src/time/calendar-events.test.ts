@@ -245,7 +245,7 @@ describe('R16: Hijri events', () => {
     expect(resolution.value).toEqual({ kind: 'date', date });
   });
 
-  test('«من أول رمضان لحد العيد»: a range between two events', () => {
+  test('«من أول رمضان لحد العيد»: a range between two events, to the first day of the Eid (R13)', () => {
     const resolution = resolved(
       resolveEgyptianExpression(
         spec('من أول رمضان لحد العيد', {
@@ -256,7 +256,7 @@ describe('R16: Hijri events', () => {
         context(NOW),
       ),
     );
-    expect(resolution.value).toEqual({ kind: 'range', start: '2027-02-08', end: '2027-03-11' });
+    expect(resolution.value).toEqual({ kind: 'range', start: '2027-02-08', end: '2027-03-09' });
   });
 
   test('«العيد» alone is ambiguous when both Eids start within 60 days', () => {
@@ -372,6 +372,75 @@ describe('R16: Hijri events', () => {
       reason: 'invalid',
       issues: ['hijri_event_mismatch'],
     });
+  });
+});
+
+describe('R14 with a Hijri end: the relative ranges of T2.4-02 read the end from core/calendar', () => {
+  const rangeTo = (raw: string, start: Partial<WhenPoint>, end: Partial<WhenPoint>) =>
+    spec(raw, { ...start, relation: 'range', range_end: point(raw, end) });
+  // At midnight rollover «بكرة» needs no Fajr, so the prayer times stay out of these tests.
+  const midnight = { time_prefs: { day_rollover: 'midnight' } };
+
+  test('«من بكرة لحد العيد»: tomorrow to the first day of the next Eid, unconfirmed', () => {
+    const resolution = resolved(
+      resolveEgyptianExpression(
+        rangeTo('من بكرة لحد العيد', { anchor: 'tomorrow' }, { hijri_event: 'eid' }),
+        context(NOW, midnight),
+      ),
+    );
+    expect(resolution).toMatchObject({
+      value: { kind: 'range', start: '2026-12-30', end: '2027-03-09' },
+      rule: 'R14',
+      calendar_unconfirmed: 'computed',
+    });
+  });
+
+  test('«من الأسبوع الجاي لحد آخر رمضان», with an owner-shifted Ramadan', () => {
+    const shifted = userRow({
+      kind: 'ramadan',
+      name: 'رمضان',
+      start_date: '2027-02-09',
+      end_date: '2027-03-10',
+      hijri_year: 1448,
+    });
+    const resolution = resolved(
+      resolveEgyptianExpression(
+        rangeTo(
+          'من الأسبوع الجاي لحد آخر رمضان',
+          { anchor: 'week', qualifier: 'next' },
+          { hijri_event: 'ramadan_end' },
+        ),
+        context(NOW, { calendar: calendarProvider({ rows: [shifted] }) }),
+      ),
+    );
+    expect(resolution.value).toMatchObject({ kind: 'range', end: '2027-03-10' });
+    expect(resolution.calendar_unconfirmed).toBeUndefined();
+  });
+
+  test('beyond the calendar, or with an offset in hours, it is not built', () => {
+    expect(
+      resolveEgyptianExpression(
+        rangeTo('من بكرة لحد العيد', { anchor: 'tomorrow' }, { hijri_event: 'eid' }),
+        context(NOW, { ...midnight, calendar: { days: () => [] } }),
+      ),
+    ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_beyond_calendar' });
+    const hours = { minutes: 0, hours: 2, days: 0, weeks: 0, months: 0 };
+    expect(
+      resolveEgyptianExpression(
+        rangeTo('من بكرة لحد العيد', { anchor: 'tomorrow' }, { hijri_event: 'eid', offset: hours }),
+        context(NOW, midnight),
+      ),
+    ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_offset_hours' });
+    expect(
+      resolveEgyptianExpression(
+        spec('من أول رمضان لحد العيد', {
+          hijri_event: 'ramadan_start',
+          relation: 'range',
+          range_end: point('لحد العيد', { hijri_event: 'eid_fitr', offset: hours }),
+        }),
+        context(NOW),
+      ),
+    ).toEqual({ ok: false, reason: 'not_implemented', feature: 'hijri_event_offset_hours' });
   });
 });
 

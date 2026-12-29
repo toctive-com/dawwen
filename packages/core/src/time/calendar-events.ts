@@ -12,7 +12,7 @@ import type {
   ResolvedValue,
   ResolveResult,
 } from './resolution.js';
-import type { WhenSpec } from './when-spec.js';
+import type { WhenPoint, WhenSpec } from './when-spec.js';
 import {
   addDays,
   addMonths,
@@ -90,7 +90,8 @@ function upcoming(spans: Span[], from: LocalDate, running: boolean): Span[] {
   return spans.filter((span) => compareDates(running ? span.end : span.start, from) >= 0);
 }
 
-const unconfirmedSource = (rows: readonly CalendarDay[]) => {
+/** The `calendar_unconfirmed` flag of the rows a day came from; R14 ranges with a Hijri end use it too. */
+export const calendarUnconfirmed = (rows: readonly CalendarDay[]) => {
   const unconfirmed = rows.filter((row) => !row.confirmed && row.source !== 'user');
   if (unconfirmed.length === 0) return undefined;
   return unconfirmed.some((row) => row.source === 'curated') ? 'curated' : 'computed';
@@ -112,7 +113,7 @@ function resolution(
     rollover_applied: false,
     dst_shift: null,
   };
-  const unconfirmed = unconfirmedSource(rows);
+  const unconfirmed = calendarUnconfirmed(rows);
   if (unconfirmed) resolved.calendar_unconfirmed = unconfirmed;
   return { ok: true, resolution: resolved };
 }
@@ -161,6 +162,24 @@ function valueOf(
   }
 }
 
+/**
+ * The last day of a range whose end names a Hijri event, as «لحد» names it (R13: the day itself, a span by its first
+ * day): «من أول رمضان لحد العيد» ends on the first day of the Eid, «من بكرة لحد رمضان» on the first day of Ramadan,
+ * «لحد آخر رمضان» on its last. The first occurrence on or after `from`, the range's first day. Null beyond the
+ * calendar; `unsupported` for an offset in hours. The relative ranges of R14 (`relative.ts`) call it too.
+ */
+export function hijriRangeEnd(
+  point: WhenPoint,
+  ctx: ResolveContext,
+  from: LocalDate,
+): { date: LocalDate; rows: CalendarDay[] } | 'unsupported' | null {
+  if (point.hijri_event === null) return null;
+  const shift = shiftOf(point.offset);
+  if (!shift) return 'unsupported';
+  const [span] = upcoming(eventSpans(point.hijri_event, upcomingDays(ctx)), from, false);
+  return span ? { date: shift(span.start), rows: span.rows } : null;
+}
+
 /** R16: a spec with `anchor: 'hijri_event'`. */
 export function resolveHijriEvent(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const event = spec.hijri_event;
@@ -186,10 +205,16 @@ export function resolveHijriEvent(spec: WhenSpec, ctx: ResolveContext): ResolveR
     if (endEvent === null) {
       return { ok: false, reason: 'not_implemented', feature: 'hijri_event_range_end' };
     }
-    const end = upcoming(eventSpans(endEvent, days), first.start, false)[0];
+    const end = hijriRangeEnd(spec.range_end, ctx, first.start);
+    if (end === 'unsupported') {
+      return { ok: false, reason: 'not_implemented', feature: 'hijri_event_offset_hours' };
+    }
     if (!end)
       return { ok: false, reason: 'not_implemented', feature: 'hijri_event_beyond_calendar' };
-    return resolution(rangeValue(first.start, end.end), 'day', 'R16', [...first.rows, ...end.rows]);
+    return resolution(rangeValue(first.start, end.date), 'day', 'R16', [
+      ...first.rows,
+      ...end.rows,
+    ]);
   }
 
   // «العيد» alone: the next Eid, unless the other one also starts within 60 days.
