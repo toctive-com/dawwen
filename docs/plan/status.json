@@ -531,6 +531,10 @@
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §2-§4): at most 3 models per request (the client now splits chains), reasoning levels per seed model, reasoning billed as output, Anthropic 1 h TTL at 2x and the rolling breakpoint, OpenAI cache writes at 1.25x and reads at 0.05x, Gemini caching unreliable (explicit from about 4,100 tokens)."
     },
+    "T1.3-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T2.1-91": {
       "status": "done",
       "updated": "2026-12-25",
