@@ -78,17 +78,17 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 
 <!-- route-map:start (pnpm route-map) -->
 
-| Route id           | Deep link (also `https://dawwen.toctive.com` + path)                | Phone entry            | Sidebar  | Owner     |
-| ------------------ | ------------------------------------------------------------------- | ---------------------- | -------- | --------- |
-| `today`            | `dawwen://today`                                                    | Tab 1                  | main 1   | F4.7 (M1) |
-| `inbox`            | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2                  | main 2   | F4.7 (M1) |
-| `search`           | `dawwen://search?q=`                                                | Header of every tab    | top 1    | F3.5 (M1) |
-| `workspaces`       | `dawwen://w`                                                        | Tab 3                  | main 3   | F4.1 (M1) |
-| `people`           | `dawwen://people?filter=waiting`                                    | أنا → people           | main 5   | F4.4 (M1) |
-| `person`           | `dawwen://people/:personId`                                         | From people (tab me)   | —        | F4.4 (M1) |
-| `me`               | `dawwen://me`                                                       | Tab 5                  | —        | F4.7 (M1) |
-| `settings`         | `dawwen://settings`                                                 | أنا → system           | footer 1 | F0.9 (M1) |
-| `settings-section` | `dawwen://settings/:section`                                        | From settings (tab me) | —        | F0.9 (M1) |
+| Route id | Deep link (also `https://dawwen.toctive.com` + path) | Phone entry | Sidebar | Owner |
+|---|---|---|---|---|
+| `today` | `dawwen://today` | Tab 1 | main 1 | F4.7 (M1) |
+| `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
+| `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
+| `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
+| `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
+| `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
+| `me` | `dawwen://me` | Tab 5 | — | F4.7 (M1) |
+| `settings` | `dawwen://settings` | أنا → system | footer 1 | F0.9 (M1) |
+| `settings-section` | `dawwen://settings/:section` | From settings (tab me) | — | F0.9 (M1) |
 
 <!-- route-map:end -->
 
