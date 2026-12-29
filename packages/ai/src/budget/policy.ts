@@ -66,7 +66,10 @@ export const PAUSED_FROM_DEGRADED: ReadonlySet<string> = new Set(['extract.image
 
 /** How a task runs under a budget: on these models, or without a model (§1.2 budget fallback). */
 export type BudgetRoute =
-  { kind: 'models'; task: ResolvedTask; budgetFallback: boolean } | { kind: WithoutModel };
+  | { kind: 'models'; task: ResolvedTask; budgetFallback: boolean }
+  | { kind: WithoutModel }
+  /** No call at all: an `ops` budget at its cap (06-quality §2.7.1). The probe records a skip, never a pass. */
+  | { kind: 'stop' };
 
 function fallbackOf(task: ResolvedTask): BudgetRoute {
   const fallback = task.budgetFallback;
@@ -79,10 +82,17 @@ function fallbackOf(task: ResolvedTask): BudgetRoute {
 /**
  * The degradation ladder of §8.2. At `ok` and `warn` a task runs as configured; at `degraded` the L2/L3 generative tasks
  * take their budget fallback and `extract.image` pauses; at `capped` every task takes its budget fallback, which for the
- * tasks of a capture is a model or code, never `pause`. Escalation is decided by `mayEscalate`, not here.
+ * tasks of a capture is a model or code, never `pause`. An `ops` budget never degrades: below its cap every task runs as
+ * configured, and at the cap the call is stopped. Escalation is decided by `mayEscalate`, not here.
  */
-export function budgetRoute(task: ResolvedTask, state: BudgetState): BudgetRoute {
+export function budgetRoute(
+  task: ResolvedTask,
+  state: BudgetState,
+  scope: SpendScope = 'ai',
+): BudgetRoute {
   const asIs: BudgetRoute = { kind: 'models', task, budgetFallback: false };
+  // Ops traffic measures the real models: it never degrades, and at its cap it stops (06-quality §2.7.1).
+  if (scope === 'ops') return state === 'capped' ? { kind: 'stop' } : asIs;
   switch (state) {
     case 'ok':
     case 'warn':
@@ -102,8 +112,10 @@ export function budgetRoute(task: ResolvedTask, state: BudgetState): BudgetRoute
 export function speaks(
   state: BudgetState,
   { voiceMode, brief }: { voiceMode: boolean; brief: boolean },
+  scope: SpendScope = 'ai',
 ): boolean {
   if (state === 'ok' || state === 'warn') return true;
+  if (scope === 'ops') return state !== 'capped';
   return state === 'degraded' && (voiceMode || brief);
 }
 
@@ -126,8 +138,14 @@ export type EscalationRefusal =
   | 'daily_cap';
 
 /** Whether the state lets this rule escalate at all; the daily limit is checked by the store. */
-export function mayEscalate(state: BudgetState, rule: EscalationRule): EscalationRefusal | null {
+export function mayEscalate(
+  state: BudgetState,
+  rule: EscalationRule,
+  scope: SpendScope = 'ai',
+): EscalationRefusal | null {
   if (state === 'capped') return 'capped';
+  // Ops traffic (the agent probe runs both tiers) is not degraded below its cap; the daily limit still holds.
+  if (scope === 'ops') return null;
   if (state === 'degraded' && rule !== ESCALATION_RULES.explicitRequest) return 'degraded';
   return null;
 }

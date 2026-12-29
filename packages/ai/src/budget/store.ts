@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Reads and writes `ai_budgets` (02-architecture §2.11, 03-ai §8.2). Every cost of `ai_usage` is added to the row of its
-// tenant, scope and Cairo month in the same transaction as the usage row; the daily reconciliation sets it back to the
-// sum of `ai_usage`. Crossing an alert level writes one in-app notification per level and month for the owner.
+// tenant, scope and Cairo month in the same transaction as the usage row, under a lock on that row; the worker's
+// reconciliation every 15 minutes sets it back to the sum of `ai_usage`. Crossing an alert level writes one notification
+// per level and month for each owner, on the push channel, which delivers from F4.3.
 import { randomBytes } from 'node:crypto';
 import {
   addDays,
@@ -314,7 +315,8 @@ export const claimEscalation = (
     const status = await statusOf(tx, budget, now);
     const used = status.escalationsToday;
     const cap = status.pace.cap;
-    const refusal = mayEscalate(status.state, rule) ?? (used >= cap ? 'daily_cap' : null);
+    const refusal =
+      mayEscalate(status.state, rule, status.scope) ?? (used >= cap ? 'daily_cap' : null);
     if (refusal) return { granted: false, reason: refusal, used, cap };
     await tx
       .update(ai_budgets)

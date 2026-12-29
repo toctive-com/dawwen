@@ -211,6 +211,39 @@ describe('spend', () => {
 });
 
 describe('escalations', () => {
+  test('claims at the same time still grant at most 4 a day', async () => {
+    const { tenant } = await newTenant();
+    const grants = await Promise.all(
+      Array.from({ length: 10 }, (_, n) =>
+        claimEscalation(app, tenant, ((n % 5) + 1) as 1 | 2 | 3 | 4 | 5, { now: NOW }),
+      ),
+    );
+    expect(grants.filter(({ granted }) => granted)).toHaveLength(4);
+    expect(grants.filter(({ granted }) => !granted)).toEqual(
+      Array.from({ length: 6 }, () => ({ granted: false, reason: 'daily_cap', used: 4, cap: 4 })),
+    );
+    expect((await readBudget(app, tenant, { now: NOW })).escalationsToday).toBe(4);
+  });
+
+  test('a synthetic tenant escalates from 80 % of its ops budget, and not at its cap', async () => {
+    const { tenant } = await newTenant({ synthetic: true });
+    const log = createUsageLog(app, { clock: () => NOW });
+    await log.record(call(tenant, 8.5));
+    // Today's spend does not trip the pacing guard.
+    expect(await claimEscalation(app, tenant, ESCALATION_RULES.planning, { now: NOW })).toEqual({
+      granted: true,
+      used: 1,
+      cap: 4,
+    });
+    await log.record(call(tenant, 2));
+    expect(
+      await claimEscalation(app, tenant, ESCALATION_RULES.planning, { now: NOW }),
+    ).toMatchObject({
+      granted: false,
+      reason: 'capped',
+    });
+  });
+
   test('at most 4 a day over all rules; the next Cairo day starts again', async () => {
     const { tenant } = await newTenant();
     const rules = [1, 2, 3, 5, 4] as const;

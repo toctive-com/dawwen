@@ -135,6 +135,35 @@ describe('mayEscalate', () => {
   });
 });
 
+describe('the ops scope (06-quality §2.7.1)', () => {
+  test('never degrades: below its cap every task runs as configured, at the cap the call stops', () => {
+    for (const key of TASK_KEYS) {
+      const task = resolved(key);
+      for (const state of ['ok', 'warn', 'degraded'] as const) {
+        expect(budgetRoute(task, state, 'ops'), `${key} ${state}`).toEqual({
+          kind: 'models',
+          task,
+          budgetFallback: false,
+        });
+      }
+      expect(budgetRoute(task, 'capped', 'ops'), key).toEqual({ kind: 'stop' });
+    }
+  });
+
+  test('escalates on every rule below its cap and on none at it', () => {
+    for (const rule of Object.values(ESCALATION_RULES)) {
+      expect(mayEscalate('degraded', rule, 'ops')).toBeNull();
+      expect(mayEscalate('capped', rule, 'ops')).toBe('capped');
+    }
+  });
+
+  test('speaks below its cap, also from 80 %', () => {
+    const quiet = { voiceMode: false, brief: false };
+    expect(speaks('degraded', quiet, 'ops')).toBe(true);
+    expect(speaks('capped', quiet, 'ops')).toBe(false);
+  });
+});
+
 describe('paceOf: the pacing guard', () => {
   // December has 31 days: on pace after day d means at most 50 × d/31 × 1.2 ≈ $1.935 a day.
   const december = (day: number) => ({ year: 2026, month: 12, day });

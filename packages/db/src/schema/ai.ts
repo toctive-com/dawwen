@@ -174,7 +174,8 @@ export const ai_usage = pgTable(
 
 /**
  * The spend cap of a tenant per scope and month (03-ai §8.2, D-026). `spent_usd` is a cache of `ai_usage`: every call
- * adds its cost, and the daily reconciliation sets it to the sum again. A month gets its row with its first cost.
+ * adds its cost, and the reconciliation every 15 minutes sets it to the sum again. A month gets its row with its first
+ * cost.
  */
 export const ai_budgets = pgTable(
   'ai_budgets',

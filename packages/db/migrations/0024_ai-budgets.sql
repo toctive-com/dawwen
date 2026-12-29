@@ -1,5 +1,6 @@
 -- The spend caps per tenant, scope and month of Cairo (02-architecture §2.11, 03-ai §8.2, D-026). Only the server writes
--- them: each AI call adds its cost, the agent counts its escalations, and a daily job reconciles the sums (T0.8-92).
+-- them: each AI call adds its cost, the agent counts its escalations, and a worker job reconciles the sums every 15
+-- minutes (T0.8-92).
 CREATE TYPE "public"."budget_period" AS ENUM('month');--> statement-breakpoint
 CREATE TYPE "public"."budget_state" AS ENUM('ok', 'warn', 'degraded', 'capped');--> statement-breakpoint
 CREATE TYPE "public"."spend_scope" AS ENUM('ai', 'whatsapp', 'ops');--> statement-breakpoint
