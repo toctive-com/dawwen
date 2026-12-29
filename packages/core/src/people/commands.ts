@@ -81,8 +81,8 @@ export const personAliasId = (tenantId: string, personId: string, aliasNorm: str
 
 /**
  * What the editor saves for a typed phone (F4.4 Behavior 3, F4.4-AC2): the number as E.164, or, when it does not parse,
- * no number and the typed text kept at the end of the notes, with `invalid` for the inline warning. The person is saved
- * either way. An empty field clears the number.
+ * no number and the typed text kept at the end of the notes (unless it is there already or the notes would grow past
+ * their limit), with `invalid` for the inline warning. The person is saved either way. An empty field clears the number.
  */
 export function phoneFields(
   typed: string,
@@ -92,12 +92,10 @@ export function phoneFields(
   if (phone.ok) return { phone_e164: phone.e164, notes, invalid: false };
   if (phone.reason === 'empty') return { phone_e164: null, notes, invalid: false };
   const kept = typed.trim();
-  const already = notes?.split('\n').includes(kept) ?? false;
-  return {
-    phone_e164: null,
-    notes: already ? notes : [notes, kept].filter(Boolean).join('\n'),
-    invalid: true,
-  };
+  const joined = [notes, kept].filter(Boolean).join('\n');
+  // Kept once, and only while the notes stay within their limit: the save must not fail for it.
+  const keep = !(notes?.split('\n').includes(kept) ?? false) && joined.length <= NOTES_MAX;
+  return { phone_e164: null, notes: keep ? joined : notes, invalid: true };
 }
 
 /** Called only when a change is undone, so it may name a command defined further down. */
@@ -404,8 +402,8 @@ async function personAlias(context: CommandContext, id: string): Promise<Row> {
 
 /**
  * Adds another name of a person, such as "الواد حسن", "Hassan" or "7assan", so that routing finds them without a model
- * (F4.4-AC1). A spelling the person has already (after `normalizePersonName`) is no change; one that has expired, such
- * as an old name or a removed alias, comes back. `workspace_id` scopes it to a business, for the two "محمد" of two
+ * (F4.4-AC1). A spelling the person has already (after `normalizePersonName`) is no change; one with an end, such as
+ * an old name in its 90 days or a removed alias, loses the end and stays. `workspace_id` scopes it to a business, for the two "محمد" of two
  * businesses (F4.4 "Edge cases"). By `alias_id`: the undo of `people.removeAlias`, which gives back the end it had.
  */
 export const addPersonAlias = defineCommand({
@@ -454,7 +452,8 @@ export const addPersonAlias = defineCommand({
       alias_norm,
     });
     if (found) {
-      if (!isLive(found, context.now)) {
+      // An end of any kind goes: an old name in its 90 days is the owner's again, for good.
+      if (found['expires_at'] !== null) {
         await context.update('entity_aliases', idIn(found), { expires_at: null });
       }
       return;

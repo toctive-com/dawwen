@@ -149,10 +149,11 @@ milestone after the feature is done.
   a command, such as the Personal workspace of sign-up, calls `writeAliases(tx, table, row, NEW_ROW, …)`.
   A person's `display_name` and `name_alt` are aliases too, and so is the kunya in each (`kunyaOf`); `alias_norm` of a
   person is `normalizePersonName` of the alias (`aliasNormOf`), of anything else `normalizeArabic`. A deleted row's
-  aliases end at the moment of the delete, so routing stops finding it, and its restore makes those same aliases route
-  again. The other names of a person go through `people.addAlias {id, alias, workspace_id?}` and
-  `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. A removed alias ends
-  now; a name of the person cannot be removed (rename the person instead).
+  aliases without an end end at the moment of the delete, so routing stops finding it, and its restore makes those same
+  aliases route again; an old name keeps its own 90 days through both. The other names of a person go through `people.addAlias {id, alias, workspace_id?}` and
+  `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. Adding a spelling
+  that has an end, such as an old name, makes it stay. A removed alias ends now; a name of the person cannot be removed
+  (rename the person instead).
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

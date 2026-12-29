@@ -288,15 +288,32 @@ const runAs = (bench: ContractBench, command: AnyCommand, args: Json) =>
  * Undoes what a command changed as the undo engine does (02 §5.4): backwards, each inverse checked like an upload, and
  * a change whose inverse is `null` left to another one of the group.
  */
-async function undo(bench: ContractBench, command: AnyCommand, changes: readonly Change[]) {
-  for (const change of [...changes].reverse()) {
-    const inverse = command.invert?.(change);
-    if (inverse === null) continue;
-    if (!inverse) throw new Error(`${command.name} cannot undo a change of ${change.entity_type}`);
-    const resolved = resolveUpload(inverse, {});
-    await runAs(bench, resolved.command, resolved.args);
+type Group = readonly { command: AnyCommand; changes: readonly Change[] }[];
+
+/**
+ * Undoes a group as the undo engine does (02 §5.4): backwards, each inverse checked like an upload, and a change whose
+ * inverse is `null` left to another one of the group. Returns the group of the undo, which a redo undoes in turn.
+ */
+async function undoGroup(bench: ContractBench, group: Group): Promise<Group> {
+  const done: { command: AnyCommand; changes: readonly Change[] }[] = [];
+  for (const { command, changes } of [...group].reverse()) {
+    for (const change of [...changes].reverse()) {
+      const inverse = command.invert?.(change);
+      if (inverse === null) continue;
+      if (!inverse)
+        throw new Error(`${command.name} cannot undo a change of ${change.entity_type}`);
+      const resolved = resolveUpload(inverse, {});
+      done.push({
+        command: resolved.command,
+        changes: await runAs(bench, resolved.command, resolved.args),
+      });
+    }
   }
+  return done;
 }
+
+const undo = (bench: ContractBench, command: AnyCommand, changes: readonly Change[]) =>
+  undoGroup(bench, [{ command, changes }]);
 
 /** A workspace, a person, and `count` items of it with the person on each: open ones, and one deleted. */
 async function personOnItems(bench: ContractBench, count: number) {
@@ -357,10 +374,20 @@ export const personCases = (): ContractCase[] => [
         'حاجة 1',
         'the item stays',
       );
-      await undo(bench, deletePerson, changes);
+      const undone = await undo(bench, deletePerson, changes);
       check((await row(bench, 'people', person))['deleted_at'] ?? null, null, 'the person is back');
       // Also on the deleted item, which keeps its links for its own restore.
       check(await itemsOf(bench, person), items, 'items after the undo');
+      // The redo, the undo of the undo, deletes the person and takes the links off again; and its undo once more.
+      const redone = await undoGroup(bench, undone);
+      check(
+        (await row(bench, 'people', person))['deleted_at'] !== null,
+        true,
+        'deleted by the redo',
+      );
+      check(await itemsOf(bench, person), [], 'items after the redo');
+      await undoGroup(bench, redone);
+      check(await itemsOf(bench, person), items, 'items after undoing the redo');
     },
   },
   {

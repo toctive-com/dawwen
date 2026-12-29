@@ -267,6 +267,17 @@ describe('a typed phone (F4.4 Behavior 3)', () => {
     expect(phoneFields(' 999 ', 'ورشة').notes).toBe('ورشة\n999');
   });
 
+  test('a number that would make the notes too long keeps only the warning, so the save still works', async () => {
+    const full = 'x'.repeat(10_000);
+    expect(phoneFields('12345', full)).toEqual({ phone_e164: null, notes: full, invalid: true });
+    const { newId, run } = await setUp();
+    const fields = phoneFields('12345', 'x'.repeat(9_996));
+    await expect(
+      run(createPerson, { id: newId(), display_name: 'كريم', notes: fields.notes }),
+    ).resolves.toHaveLength(1);
+    expect(fields.notes).toHaveLength(9_996);
+  });
+
   test('an empty field clears the number', () => {
     expect(phoneFields('  ', 'x')).toEqual({ phone_e164: null, notes: 'x', invalid: false });
   });
@@ -347,6 +358,22 @@ describe('the other names of a person (F4.4 Behavior 2), on the server', () => {
       code: 'E_NOT_FOUND',
       fields: ['alias_id'],
     });
+  });
+
+  test('adding an old name that still has its 90 days makes it stay, and the undo gives back the end', async () => {
+    const { person, run, find, undo } = await setUp();
+    const [added] = await run(addPersonAlias, { id: person, alias: 'حسن الأولاني' });
+    const end = '2027-03-29T10:00:00.000Z';
+    // As a rename leaves an old name: routing, with an end to come.
+    await run(removePersonAlias, { alias_id: added?.entity_id, expires_at: end });
+    expect(await aliasesOf(find, person)).toContain('حسن الأولاني');
+    const kept = await run(addPersonAlias, { id: person, alias: 'حسن الأولاني' });
+    expect(kept.map(({ before, after }) => [before, after])).toEqual([
+      [{ expires_at: end }, { expires_at: null }],
+    ]);
+    await undo(addPersonAlias, kept);
+    const [row] = await find('entity_aliases', { id: added?.entity_id ?? '' });
+    expect(row?.['expires_at']).toBe(end);
   });
 
   test('an alias of a deleted person does not come back by its undo', async () => {

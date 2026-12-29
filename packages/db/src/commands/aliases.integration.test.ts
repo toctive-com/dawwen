@@ -4,6 +4,7 @@ import {
   aliasNormOf,
   type AnyCommand,
   archiveWorkspace,
+  COMMANDS,
   createPerson,
   createWorkspace,
   deletePerson,
@@ -253,6 +254,49 @@ describe('[F4.4] the names of a person are aliases, folded as person names (T4.4
     await expect(
       run(removePersonAlias, { id, alias: 'كريم الألوميتال' }, new Date()),
     ).rejects.toMatchObject({ code: 'E_INVALID_ARGS' });
+  });
+
+  test.each(['people.restore', 'the undo of the delete'])(
+    'a renamed person deleted and brought back by %s keeps the 90 days of the old name',
+    async (how) => {
+      const id = await createPersonNamed('اسم قديم');
+      const renamed = new Date();
+      await run(updatePerson, { id, patch: { display_name: 'اسم جديد' } }, renamed);
+      const end = renamed.getTime() + RENAMED_ALIAS_DAYS * DAY_MS;
+      const deleted = new Date(renamed.getTime() + 1000);
+      const group = await db.withTenant(session, (tx) =>
+        runCommand(tx, deletePerson, { id }, { session, origin, now: deleted, newId }),
+      );
+      expect(group).toBeDefined();
+      // Neither name routes to the deleted person by its own row's end: the new name ends now, the old one keeps its end.
+      expect(await routing(id, new Date(deleted.getTime() + 1))).toEqual(['اسم قديم']);
+      const restored = new Date(deleted.getTime() + 1000);
+      if (how === 'people.restore') {
+        await run(restorePerson, { id }, restored);
+      } else {
+        const inverse = deletePerson.invert?.({
+          entity_type: 'people',
+          entity_id: id,
+          before: { deleted_at: null },
+          after: { deleted_at: deleted.toISOString() },
+        });
+        const command = COMMANDS.find(({ name }) => name === inverse?.name);
+        if (!command || !inverse) throw new Error('No inverse');
+        await run(command, inverse.args, restored);
+      }
+      const rows = await aliasesOf(id);
+      expect(rows.find(({ alias }) => alias === 'اسم قديم')?.expires_at?.getTime()).toBe(end);
+      expect(rows.find(({ alias }) => alias === 'اسم جديد')?.expires_at).toBeNull();
+    },
+  );
+
+  test('adding an old name in its 90 days makes it stay', async () => {
+    const id = await createPersonNamed('حمادة القديم');
+    await run(updatePerson, { id, patch: { display_name: 'حمادة' } }, new Date());
+    await run(addPersonAlias, { id, alias: 'حمادة القديم' }, new Date());
+    expect(
+      (await aliasesOf(id)).find(({ alias }) => alias === 'حمادة القديم')?.expires_at,
+    ).toBeNull();
   });
 
   test('[F4.4 Behavior 8] a deleted person routes no more, and the restore brings every alias back', async () => {

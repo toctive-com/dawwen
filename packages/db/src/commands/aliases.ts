@@ -10,7 +10,7 @@ import {
   RENAMED_ALIAS_DAYS,
   type Row,
 } from '@dawwen/core';
-import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
 import { entity_aliases } from '../schema/index.js';
 
@@ -147,20 +147,13 @@ export async function deriveAliases(
   }
 }
 
-/** The aliases of an entity that still route: without an end, or with one to come. */
 type EntityType = typeof entity_aliases.$inferSelect.entity_type;
 
-const routing = (tenantId: string, entityType: EntityType, entityId: string, now: Date) =>
-  and(
-    eq(entity_aliases.tenant_id, tenantId),
-    eq(entity_aliases.entity_type, entityType),
-    eq(entity_aliases.entity_id, entityId),
-    or(isNull(entity_aliases.expires_at), gt(entity_aliases.expires_at, now)),
-  );
-
 /**
- * A deleted entity routes no more: every alias of it ends now, the moment of the delete, which a restore looks for.
- * The retention purges them (02 §9.4) unless the entity comes back first.
+ * A deleted entity routes no more by its names: every alias without an end ends now, the moment of the delete, which a
+ * restore looks for. An alias that has an end already, such as an old name in its 90 days, keeps it, so that a restore
+ * cannot make it permanent; until then it names a deleted entity, which routing skips. The retention purges them (02
+ * §9.4) unless the entity comes back first.
  */
 async function expireAliases(
   tx: Transaction,
@@ -171,7 +164,14 @@ async function expireAliases(
   await tx
     .update(entity_aliases)
     .set({ expires_at: now })
-    .where(routing(tenantId, entityType, entityId, now));
+    .where(
+      and(
+        eq(entity_aliases.tenant_id, tenantId),
+        eq(entity_aliases.entity_type, entityType),
+        eq(entity_aliases.entity_id, entityId),
+        isNull(entity_aliases.expires_at),
+      ),
+    );
 }
 
 /** The aliases that ended with the delete of the entity route again. Its names are written again after this. */
