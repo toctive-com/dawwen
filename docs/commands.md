@@ -56,6 +56,12 @@ Rules for `run`:
   change names the link by its id: `tags.apply {link_id}` and `tags.remove {link_id}` (`packages/core/src/tags/commands.ts`),
   next to the `{item_id, tag_id}` that screens send. `tags.merge` and `tags.delete` change the links first and the tag
   last, so that the undo brings the tag back before it puts its links back, all in one action group.
+- `items.split` and `items.merge` (`packages/core/src/items/split-merge.ts`, F2.5) are one command each, so one undo
+  reverts the whole action (F2.5-AC5). A split changes the text of the item, makes the new item (its id from the device)
+  and copies its tags; a merge copies the tags that fit, deletes the merged items softly and appends their title and
+  body to the body of the item that stays (`mergedBody`). Their changes invert to `items.update` (the old title and
+  body), `items.delete` (the new item), `items.restore` (a merged item) and `tags.remove`/`tags.apply`. The undo gives
+  the text back, but not `tainted_fields`: a field that held text from outside stays tainted (§9.3 rule 2a).
 - The name and the arguments are a public interface, because an old app can upload a command weeks later. Add optional
   arguments only; anything else needs a new `v` and a step in `upcast` that turns the old arguments into the new ones.
   Keep the step for the last 3 store releases and at least 90 days.
