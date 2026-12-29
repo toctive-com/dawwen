@@ -21,7 +21,11 @@ test('[F1.3-AC6] quick capture opens from Today, Inbox and its link, and each pa
   const field = sheet.getByRole('textbox', { name: words.thought });
 
   await test.step('the "+" of Today opens the sheet, in AI mode', async () => {
-    await page.getByRole('button', { name: words.quickCapture }).click();
+    // Each tab keeps its own stack, so the "+" of another tab may be in the page too, hidden.
+    await page
+      .getByTestId('screen-today')
+      .getByRole('button', { name: words.quickCapture })
+      .click();
     await expect(sheet).toBeVisible();
     // Not `toBeFocused`: where the focus lands first depends on the modal's focus trap and the engine.
     await expect(field).toBeEditable();
@@ -49,7 +53,10 @@ test('[F1.3-AC6] quick capture opens from Today, Inbox and its link, and each pa
       .getByRole('navigation', { name: words.navigation })
       .getByRole('link', { name: words.inbox })
       .click();
-    await page.getByRole('button', { name: words.quickCapture }).click();
+    await page
+      .getByTestId('screen-inbox')
+      .getByRole('button', { name: words.quickCapture })
+      .click();
     await expect(field).toHaveValue('Call the supplier #office !2\nكلم المورد بكرة');
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
