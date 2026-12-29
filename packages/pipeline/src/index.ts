@@ -14,4 +14,13 @@ export {
   type RouteRequest,
   type RouteWorkspace,
 } from './context/route-workspace.js';
+export {
+  CLEANUP_PROMPT_VERSION,
+  type CleanupInput,
+  type CleanupRequest,
+  glossaryLines,
+  MAX_GLOSSARY_TERMS,
+  renderCleanupRequest,
+} from './context/text-cleanup.js';
+export { type DelimitOptions, type Provenance } from './context/delimit.js';
 export * from './stt/index.js';
