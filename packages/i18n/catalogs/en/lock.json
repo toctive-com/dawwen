@@ -1,0 +1,15 @@
+{
+  "after": "{count, plural, one {After 1 minute} other {After # minutes}}",
+  "body": "Open it with your face, your fingerprint or the passcode of this device.",
+  "cancel": "Cancel",
+  "failed": "That did not work.",
+  "immediately": "Immediately",
+  "off": "Off",
+  "reason": "Unlock Dawwen",
+  "setting": "App lock",
+  "setting_hint": "On this device only. Recording still works while the app is locked, and shows nothing else.",
+  "title": "Dawwen is locked",
+  "unavailable": "This device has no screen lock, so the app cannot lock. Set a passcode in the settings of the device.",
+  "unavailable_web": "The web app has no app lock: it relies on your sign-in and your browser profile.",
+  "unlock": "Unlock"
+}

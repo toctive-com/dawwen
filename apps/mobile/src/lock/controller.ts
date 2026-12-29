@@ -71,7 +71,7 @@ export class LockController {
   private readonly authenticator: Authenticator;
   private readonly now: () => number;
 
-  constructor({ store, authenticator, now = Date.now }: LockControllerOptions) {
+  constructor({ store, authenticator, now = () => Date.now() }: LockControllerOptions) {
     this.store = store;
     this.authenticator = authenticator;
     this.now = now;
@@ -134,9 +134,11 @@ export class LockController {
    * The app went to the background. The system prompt itself may send it there (Android's passcode screen is another
    * activity), so an authentication in progress does not start the timer.
    */
-  backgrounded(): void {
-    this.covered();
+  backgrounded({ isCovered = true }: { isCovered?: boolean } = {}): void {
+    if (isCovered) this.covered();
     if (this.state.isAuthenticating) return;
+    // Already counting: another app took the focus first, then the window was hidden.
+    if (this.record.backgroundAt !== undefined) return;
     this.record = {
       ...this.record,
       backgroundAt: this.now(),

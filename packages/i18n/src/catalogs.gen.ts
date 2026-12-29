@@ -98,6 +98,19 @@ export interface Messages {
   "items.status_someday": undefined;
   "items.status_todo": undefined;
   "items.status_waiting": undefined;
+  "lock.after": { "count": number };
+  "lock.body": undefined;
+  "lock.cancel": undefined;
+  "lock.failed": undefined;
+  "lock.immediately": undefined;
+  "lock.off": undefined;
+  "lock.reason": undefined;
+  "lock.setting": undefined;
+  "lock.setting_hint": undefined;
+  "lock.title": undefined;
+  "lock.unavailable": undefined;
+  "lock.unavailable_web": undefined;
+  "lock.unlock": undefined;
   "passkeys.add": undefined;
   "passkeys.added": undefined;
   "passkeys.added_on": { "date": string };
@@ -332,6 +345,19 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "لاحقاً",
     "items.status_todo": "للتنفيذ",
     "items.status_waiting": "بانتظار شخص",
+    "lock.after": "{count, plural, zero {فورًا} one {بعد دقيقة} two {بعد دقيقتين} few {بعد # دقائق} many {بعد # دقيقة} other {بعد # دقيقة}}",
+    "lock.body": "يُفتح بالوجه أو البصمة أو رمز قفل الجهاز.",
+    "lock.cancel": "إلغاء",
+    "lock.failed": "لم يتم التحقق من الهوية.",
+    "lock.immediately": "فورًا",
+    "lock.off": "إيقاف",
+    "lock.reason": "فتح دوّن",
+    "lock.setting": "قفل التطبيق",
+    "lock.setting_hint": "على هذا الجهاز فقط. التسجيل يعمل والتطبيق مقفول، ولا يعرض أي شيء آخر.",
+    "lock.title": "دوّن مقفول",
+    "lock.unavailable": "لا يوجد قفل شاشة على هذا الجهاز، فلا يمكن قفل التطبيق. يمكن ضبط رمز قفل من إعدادات الجهاز.",
+    "lock.unavailable_web": "تطبيق الويب ليس له قفل: يعتمد على تسجيل الدخول وملف المتصفح.",
+    "lock.unlock": "فتح",
     "passkeys.add": "إضافة مفتاح مرور",
     "passkeys.added": "اتضاف مفتاح المرور ✓",
     "passkeys.added_on": "اتضاف {date}",
@@ -564,6 +590,19 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "Someday",
     "items.status_todo": "To do",
     "items.status_waiting": "Waiting",
+    "lock.after": "{count, plural, one {After 1 minute} other {After # minutes}}",
+    "lock.body": "Open it with your face, your fingerprint or the passcode of this device.",
+    "lock.cancel": "Cancel",
+    "lock.failed": "That did not work.",
+    "lock.immediately": "Immediately",
+    "lock.off": "Off",
+    "lock.reason": "Unlock Dawwen",
+    "lock.setting": "App lock",
+    "lock.setting_hint": "On this device only. Recording still works while the app is locked, and shows nothing else.",
+    "lock.title": "Dawwen is locked",
+    "lock.unavailable": "This device has no screen lock, so the app cannot lock. Set a passcode in the settings of the device.",
+    "lock.unavailable_web": "The web app has no app lock: it relies on your sign-in and your browser profile.",
+    "lock.unlock": "Unlock",
     "passkeys.add": "Add a passkey",
     "passkeys.added": "Passkey added ✓",
     "passkeys.added_on": "Added {date}",

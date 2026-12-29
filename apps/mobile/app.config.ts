@@ -77,6 +77,14 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     './plugins/keep-open.ts',
+    // The app lock (D-045): Face ID needs a reason on iOS, and the app switcher of Android must not show a note.
+    [
+      'expo-local-authentication',
+      {
+        faceIDPermission: 'دوّن يستخدم Face ID لفتح التطبيق. Dawwen uses Face ID to unlock the app.',
+      },
+    ],
+    './plugins/private-recents.ts',
     // The address that opens the app with the code of a computer.
     ['expo-dev-client', { addGeneratedScheme: variant === VARIANTS.development }],
     [

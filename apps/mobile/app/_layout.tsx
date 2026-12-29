@@ -9,6 +9,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
+import { LockScreen, PrivacyCover } from '../src/lock/lock-screen';
+import { AppLockProvider, useAppLock } from '../src/lock/provider';
 import { useCanonicalWebLink } from '../src/shell/canonical-link';
 import { runRequestedCheck } from '../src/sync/check';
 import { AppSyncProvider } from '../src/sync/provider';
@@ -21,9 +23,11 @@ export default function RootLayout() {
       <AppThemeProvider>
         <I18nProvider>
           <SessionProvider>
-            <AppSyncProvider>
-              <Screens />
-            </AppSyncProvider>
+            <AppLockProvider>
+              <AppSyncProvider>
+                <Screens />
+              </AppSyncProvider>
+            </AppLockProvider>
           </SessionProvider>
         </I18nProvider>
       </AppThemeProvider>
@@ -33,6 +37,12 @@ export default function RootLayout() {
 
 /** The screens for an account only, mounted once the stored session is known. */
 const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set(['(tabs)', 'search', 'passkeys']);
+
+/**
+ * Screens that work while the app lock is engaged: the capture surfaces (record button overlay, quick capture; F1.1,
+ * D-045). They record and save, read `useAppLock().status`, and show no other data. None exists yet.
+ */
+export const LOCK_FREE_SCREENS: ReadonlySet<string> = new Set();
 
 function Screens() {
   const { colors, isDark } = useTheme();
@@ -44,10 +54,18 @@ function Screens() {
   // While the stored session is read. A device with one is signed in, also offline (F0.4 AC 1).
   const isSignedIn = session.status !== 'signed_out';
   const isLoading = session.status === 'loading';
+  const lock = useAppLock();
+  // The app lock (D-045): until it opens, the screens of the account are not rendered at all, so no note can show
+  // through, be read by a screen reader, or be queried. Navigation keeps its place for after the unlock.
+  const isLocked = isSignedIn && lock.status !== 'unlocked';
   // Behind the cover nobody sees them, but a screen reader would read them and their queries would run: they wait.
-  const screenLayout = (screen: { route: { name: string }; children: ReactNode }) => (
-    <>{isLoading && SIGNED_IN_SCREENS.has(screen.route.name) ? null : screen.children}</>
-  );
+  const screenLayout = (screen: { route: { name: string }; children: ReactNode }) => {
+    const name = screen.route.name;
+    const waits =
+      (isLoading && SIGNED_IN_SCREENS.has(name)) ||
+      (isLocked && SIGNED_IN_SCREENS.has(name) && !LOCK_FREE_SCREENS.has(name));
+    return <>{waits ? null : screen.children}</>;
+  };
   return (
     <DirectionRoot style={background}>
       <ToastProvider closeLabel={t('app.close')} route={route}>
@@ -69,6 +87,9 @@ function Screens() {
           <Stack.Screen name="index" />
         </Stack>
         {isLoading && <View style={[StyleSheet.absoluteFill, background]} />}
+        {isLocked && !isLoading && lock.status === 'locked' && <LockScreen />}
+        {isLocked && lock.status === 'checking' && <PrivacyCover />}
+        {lock.isCovered && <PrivacyCover />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </DirectionRoot>

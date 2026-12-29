@@ -12,6 +12,9 @@ export interface DesktopBridge {
 
 const tauri: DesktopBridge = { invoke };
 
+/** A browser, which has no app lock at all; the desktop app runs the same bundle. */
+export const isBrowser = (): boolean => !isTauri();
+
 /** Without a keychain (Linux without a Secret Service) the record lives in memory: a new start then locks. */
 export function createLockStore(bridge: DesktopBridge = tauri): LockStore {
   if (!isTauri()) return { read: () => Promise.resolve(null), write: () => Promise.resolve() };

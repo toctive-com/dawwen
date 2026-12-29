@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSessionManager } from '../../../src/auth/provider';
 import { useI18n } from '../../../src/i18n';
+import { AppLockSetting } from '../../../src/lock/setting';
 import { DestinationEmptyState, DestinationScreen } from '../../../src/shell/screen';
 import { useThemeSetting } from '../../../src/theme';
 
@@ -29,6 +30,8 @@ export default function Settings() {
           onChange={setChoice}
           testID="theme"
         />
+        {/* Until Settings → Account (T0.9-01), which also changes the account's default with step-up. */}
+        <AppLockSetting />
         {/* Until Settings → Account (T0.9-01) and its guard for pending uploads (F1.2). */}
         <Button
           kind="secondary"

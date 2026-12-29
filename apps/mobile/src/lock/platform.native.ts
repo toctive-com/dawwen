@@ -7,6 +7,8 @@ import type { AuthResult, Authenticator, LockStore } from './controller';
 
 const KEY = 'dawwen.lock';
 
+export const isBrowser = (): boolean => false;
+
 /** Like the session: readable after the first unlock since boot, never copied to another device or a backup. */
 const OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,

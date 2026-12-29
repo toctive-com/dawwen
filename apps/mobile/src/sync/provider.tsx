@@ -18,6 +18,7 @@ import { AppState } from 'react-native';
 import { useSession, useSessionManager } from '../auth/provider';
 import type { SessionManager } from '../auth/session';
 import { useLanguageSetting, useLanguageSync } from '../i18n';
+import { SyncedLockDefaults } from '../lock/provider';
 import { useThemeSync } from '../theme';
 import { DeviceLanguage } from './device-language';
 import { type StartSync, type Sync, startSync } from './start';
@@ -192,6 +193,7 @@ export function AppSyncProvider({
     <SyncStartContext.Provider value={starting}>
       <SyncProvider client={sync?.client}>
         {sync && who && <SyncedSettings sync={sync} userId={who.userId} deviceId={who.deviceId} />}
+        {sync && who && <SyncedLockDefaults userId={who.userId} />}
         {children}
       </SyncProvider>
     </SyncStartContext.Provider>
