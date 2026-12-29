@@ -44,6 +44,7 @@
     "expo-font": "catalog:",
     "expo-linking": "catalog:",
     "expo-localization": "catalog:",
+    "expo-notifications": "catalog:",
     "expo-router": "catalog:",
     "expo-secure-store": "catalog:",
     "expo-status-bar": "catalog:",

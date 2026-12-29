@@ -34,8 +34,11 @@ export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
 export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
 export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
 /** A recording of the attacker whose audio never arrived, and a capture of the victim (T1.2-07). */
-export const ATTACKER_CAPTURE = '01900000-0000-7000-8000-00000000f180';
-export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f181';
+export const ATTACKER_CAPTURE = '01900000-0000-7000-8000-00000000f190';
+export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f191';
+/** A notification of the attacker, and one of the victim (T4.3-09). */
+export const ATTACKER_NOTIFICATION = '01900000-0000-7000-8000-00000000f180';
+export const VICTIM_NOTIFICATION = '01900000-0000-7000-8000-00000000f181';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -337,5 +340,13 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'capture.reportAudioMissing': {
     valid: () => ({ capture_id: ATTACKER_CAPTURE }),
     attack: () => ({ capture_id: VICTIM_CAPTURE }),
+  },
+  'notification.read': {
+    valid: () => ({ ids: [ATTACKER_NOTIFICATION] }),
+    attack: () => ({ ids: [VICTIM_NOTIFICATION] }),
+  },
+  'notification.dismiss': {
+    valid: () => ({ id: ATTACKER_NOTIFICATION }),
+    attack: () => ({ id: VICTIM_NOTIFICATION }),
   },
 };
