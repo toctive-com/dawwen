@@ -536,6 +536,8 @@ const PLACES = {
   group: (n: number) => `01900000-0000-7000-8000-00000000c5${n.toString(16).padStart(2, '0')}`,
   project: (n: number) => `01900000-0000-7000-8000-00000000c6${n.toString(16).padStart(2, '0')}`,
   item: (n: number) => `01900000-0000-7000-8000-00000000c7${n.toString(16).padStart(2, '0')}`,
+  tag: (n: number) => `01900000-0000-7000-8000-00000000c8${n.toString(16).padStart(2, '0')}`,
+  link: (n: number) => `01900000-0000-7000-8000-00000000c9${n.toString(16).padStart(2, '0')}`,
 };
 
 /** The workspace, group and project that a project run starts from. */
@@ -586,6 +588,20 @@ function placesOf(n: number, { group = false, project = false } = {}): Run[] {
   ];
 }
 
+/** Rows that the device holds, as the server synced them down, for the runs that need items or deleted rows. */
+const given = (name: string, table: string, row: Row & { id: string }): GivenRun => ({
+  name,
+  given: table,
+  row,
+});
+const givenWorkspace = (n: number) =>
+  given('holds a workspace', 'workspaces', {
+    id: PLACES.workspace(n),
+    name: `فرع ${n}`,
+    kind: 'business',
+    sort_key: `a${n}`,
+  });
+
 const PROJECT_RUNS: Readonly<Record<string, readonly Run[]>> = {
   'project_group.create': [
     ...placesOf(1),
@@ -624,6 +640,32 @@ const PROJECT_RUNS: Readonly<Record<string, readonly Run[]>> = {
       name: 'ungroups its projects and deletes it',
       args: { id: PLACES.group(3) },
       after: [{ group_id: null }, { deleted_at: moment }],
+    },
+    givenWorkspace(14),
+    given('holds a group', 'project_groups', {
+      id: PLACES.group(14),
+      workspace_id: PLACES.workspace(14),
+      name: 'الفروع',
+      sort_key: 'a0',
+    }),
+    given('holds a deleted project in it', 'projects', {
+      id: PLACES.project(14),
+      workspace_id: PLACES.workspace(14),
+      group_id: PLACES.group(14),
+      name: 'حملة قديمة',
+      sort_key: 'a0',
+      deleted_at: earlier,
+    }),
+    {
+      name: 'leaves a deleted project in the group',
+      args: { id: PLACES.group(14) },
+      after: [{ deleted_at: moment }],
+    },
+    {
+      name: 'whose restore leaves the deleted group',
+      command: 'project.restore',
+      args: { id: PLACES.project(14) },
+      after: [{ deleted_at: null, group_id: null }],
     },
   ],
   'project_group.restore': [
@@ -739,7 +781,79 @@ const PROJECT_RUNS: Readonly<Record<string, readonly Run[]>> = {
       args: { id: PLACES.project(9), workspace_id: PLACES.workspace(9) },
       after: [{ workspace_id: PLACES.workspace(9), group_id: null }],
     },
+    givenWorkspace(15),
+    givenWorkspace(16),
+    given('holds a group in the first', 'project_groups', {
+      id: PLACES.group(15),
+      workspace_id: PLACES.workspace(15),
+      name: 'الفروع',
+      sort_key: 'a0',
+    }),
+    given('holds a project in it', 'projects', {
+      id: PLACES.project(15),
+      workspace_id: PLACES.workspace(15),
+      group_id: PLACES.group(15),
+      name: 'افتتاح فرع التجمع',
+      sort_key: 'a0',
+    }),
+    given('holds a tag of the first workspace', 'tags', {
+      id: PLACES.tag(15),
+      workspace_id: PLACES.workspace(15),
+      name: 'موردين',
+    }),
+    given('holds an item of the project', 'items', {
+      id: PLACES.item(15),
+      workspace_id: PLACES.workspace(15),
+      project_id: PLACES.project(15),
+      type: 'task',
+      status: 'todo',
+      title: 'كلم المقاول',
+      sort_key: 'a0',
+    }),
+    given('with the tag', 'item_tags', {
+      id: PLACES.link(15),
+      item_id: PLACES.item(15),
+      tag_id: PLACES.tag(15),
+    }),
+    {
+      name: 'takes the tag of the old workspace off the item, and moves both',
+      args: { id: PLACES.project(15), workspace_id: PLACES.workspace(16) },
+      after: [
+        { deleted_at: moment },
+        { workspace_id: PLACES.workspace(16), group_id: null },
+        { workspace_id: PLACES.workspace(16) },
+      ],
+    },
+    {
+      name: 'does not put the tag back while it does not fit',
+      command: 'tags.apply',
+      args: { link_id: PLACES.link(15) },
+      after: [],
+    },
+    {
+      name: 'the old group is deleted',
+      command: 'project_group.delete',
+      args: { id: PLACES.group(15) },
+      after: [{ deleted_at: moment }],
+    },
+    {
+      name: 'moves back without the group that is gone',
+      args: {
+        id: PLACES.project(15),
+        workspace_id: PLACES.workspace(15),
+        group_id: PLACES.group(15),
+        missing_group: 'ungroup',
+      },
+      after: [{ workspace_id: PLACES.workspace(15) }, { workspace_id: PLACES.workspace(15) }],
+    },
+    {
+      name: 'puts the tag back, now that it fits',
+      command: 'tags.apply',
+      args: { link_id: PLACES.link(15) },
+      after: [{ deleted_at: null }],
+    },
   ],
+
   'project.delete': [
     ...placesOf(11, { project: true }),
     { name: 'deletes it', args: { id: PLACES.project(11) }, after: [{ deleted_at: moment }] },

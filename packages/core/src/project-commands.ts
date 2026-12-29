@@ -380,18 +380,26 @@ export const restoreProject = defineCommand({
      * another workspace now, stays where it is.
      */
     item_ids: z.array(z.uuid()).max(RESTORE_ITEMS_MAX).optional(),
+    /**
+     * Only put the items back, and only in a live project: the undo of `project.removeItems`, which must not bring back
+     * a project that was deleted after it.
+     */
+    only_items: z.literal(true).optional(),
   }),
   touches: { projects: ['deleted_at', 'group_id'], items: ['project_id'] },
-  run: async (context, { id, item_ids = [] }) => {
+  run: async (context, { id, item_ids = [], only_items }) => {
     const project = await context.lock('projects', id);
     if (!project) throw new CommandError('E_NOT_FOUND', ['projects']);
+    if (only_items && project['deleted_at'] !== null) return;
     await live(context, 'workspaces', idIn(project, 'workspace_id'));
     // A group deleted while the project was deleted did not ungroup it (`project_group.delete`): it leaves it now.
     const group = project['group_id'];
-    await context.update('projects', id, {
-      deleted_at: null,
-      group_id: group === null || (await isLiveGroup(context, group)) ? group : null,
-    });
+    if (!only_items) {
+      await context.update('projects', id, {
+        deleted_at: null,
+        group_id: group === null || (await isLiveGroup(context, group)) ? group : null,
+      });
+    }
     for (const itemId of [...new Set(item_ids)].sort()) {
       const item = await context.lock('items', itemId);
       if (item?.['project_id'] === null && item['workspace_id'] === project['workspace_id']) {
@@ -428,7 +436,11 @@ export const removeProjectItems = defineCommand({
   },
   invert: ({ entity_id, before }): Inverse | undefined =>
     typeof before?.['project_id'] === 'string'
-      ? inverse(restoreProject, { id: before['project_id'], item_ids: [entity_id] })
+      ? inverse(restoreProject, {
+          id: before['project_id'],
+          item_ids: [entity_id],
+          only_items: true,
+        })
       : undefined,
 });
 

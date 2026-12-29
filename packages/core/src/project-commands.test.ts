@@ -23,7 +23,7 @@ import {
   updateProject,
   updateProjectGroup,
 } from './project-commands.js';
-import { itemTagId } from './tags/commands.js';
+import { applyTag, deleteTag, itemTagId } from './tags/commands.js';
 
 /** A tenant with two businesses, a group in the first, and a project in that group. */
 async function setUp() {
@@ -638,5 +638,63 @@ describe('the review of the project commands', () => {
     expect(
       restoreProject.invert?.({ entity_type: 'items', entity_id: item, before: {}, after: {} }),
     ).toBeUndefined();
+  });
+});
+
+describe('the second review of the project commands', () => {
+  test('the undo of a move goes through when an old tag was deleted since, and leaves that tag off', async () => {
+    const { newId, shop, kitchen, project, run, row, undo, addItem, transact, session } =
+      await setUp();
+    const [tag, kept] = [newId(), newId()];
+    const item = await addItem();
+    const link = (one: string) => itemTagId(session.tenantId, item, one);
+    await transact(async (repo) => {
+      await repo.insert('tags', { id: tag, workspace_id: shop, name: 'موردين' });
+      await repo.insert('tags', { id: kept, workspace_id: shop, name: 'ضرايب' });
+      for (const one of [tag, kept]) {
+        await repo.insert('item_tags', { id: link(one), item_id: item, tag_id: one });
+      }
+    });
+    const changes = await run(moveProject, { id: project, workspace_id: kitchen });
+    await run(deleteTag, { id: tag });
+    await undo(moveProject, changes);
+    expect(await row('projects', project)).toMatchObject({ workspace_id: shop });
+    expect((await row('item_tags', link(tag)))?.['deleted_at']).toEqual(expect.any(String));
+    expect((await row('item_tags', link(kept)))?.['deleted_at']).toBeNull();
+  });
+
+  test('a link put back by its id is no change while its tag does not fit the item’s workspace', async () => {
+    const { newId, shop, kitchen, project, run, row, addItem, transact, session } = await setUp();
+    const tag = newId();
+    const item = await addItem();
+    const link = itemTagId(session.tenantId, item, tag);
+    await transact(async (repo) => {
+      await repo.insert('tags', { id: tag, workspace_id: shop, name: 'موردين' });
+      await repo.insert('item_tags', { id: link, item_id: item, tag_id: tag });
+    });
+    await run(moveProject, { id: project, workspace_id: kitchen });
+    expect(await run(applyTag, { link_id: link })).toEqual([]);
+    expect((await row('item_tags', link))?.['deleted_at']).toEqual(expect.any(String));
+    // Back in the shop, it fits again.
+    await run(moveProject, { id: project, workspace_id: shop });
+    expect(await run(applyTag, { link_id: link })).toHaveLength(1);
+    await expect(run(applyTag, { link_id: newId() })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+      fields: ['link_id'],
+    });
+  });
+
+  test('the undo of project.removeItems does not bring back a project deleted after it', async () => {
+    const { project, run, row, undo, addItem } = await setUp();
+    const item = await addItem();
+    const removed = await run(removeProjectItems, { id: project, item_ids: [item] });
+    await run(deleteProject, { id: project });
+    await undo(removeProjectItems, removed);
+    expect((await row('projects', project))?.['deleted_at']).toEqual(expect.any(String));
+    expect((await row('items', item))?.['project_id']).toBeNull();
+    // On a live project it puts the item back, and only the item.
+    await run(restoreProject, { id: project });
+    expect(await undo(removeProjectItems, removed)).toBeUndefined();
+    expect((await row('items', item))?.['project_id']).toBe(project);
   });
 });
