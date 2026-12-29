@@ -71,5 +71,5 @@ test('a link to a note has the list behind it', async () => {
 test('other builds do not have the page', async () => {
   Object.assign(globalThis, { __DEV__: false });
   await open('/dev/layout');
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/today');
 });

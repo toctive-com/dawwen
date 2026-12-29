@@ -58,6 +58,7 @@ export async function createApp({
     oldestBuilds: given.oldestBuilds ?? {},
     commands: given.commands,
     ai: given.ai,
+    search: given.search,
   };
   const module = AppModule.forRoot(options, testControllers);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {

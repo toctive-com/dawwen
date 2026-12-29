@@ -4,7 +4,7 @@
 import type { Browser } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { API } from './ports';
-import { askForMail, newOwner, nthMail } from './steps';
+import { askForMail, newOwner, nthMail, openSettings } from './steps';
 
 const inBrowser = async (browser: Browser, locale: string) => {
   const context = await browser.newContext({ locale });
@@ -27,8 +27,8 @@ test(`[F0.4-AC7] the emailed code signs in on the browser that asked`, async ({
 
   await page.getByLabel(words.code).fill(code);
   await page.getByRole('button', { name: words.submit, exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
 
   // The refresh token is an HttpOnly cookie of the API: no script of the page can read it.
   const cookies = await page.context().cookies(API);
@@ -43,9 +43,10 @@ test(`[F0.4-AC7] the emailed code signs in on the browser that asked`, async ({
 
   // [F0.4-AC1] A new start refreshes with the cookie, without the sign-in page.
   await page.reload();
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
 
+  await openSettings(page, words);
   await page.getByRole('button', { name: words.signOut }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto('/');
@@ -71,8 +72,8 @@ test(`[F0.4-AC12] the link signs in after the tap, never on opening`, async ({
   await expect(page).toHaveURL(/\/auth\/verify$/);
 
   await tap.click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
 
   // Used once: a second tap from another browser is refused.
   const other = await inBrowser(page.context().browser()!, words.locale);
@@ -108,6 +109,6 @@ test(`[F0.4-AC7] a code typed in another browser is refused, a link works in a t
   const third = await inBrowser(browser, words.locale);
   await third.page.goto(second.link);
   await third.page.getByRole('button', { name: words.submit, exact: true }).click();
-  await expect(third.page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(third.page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
   await Promise.all([other.context.close(), third.context.close()]);
 });

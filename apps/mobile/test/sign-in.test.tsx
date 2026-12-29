@@ -121,7 +121,7 @@ test.each([
     await fireEvent.changeText(code, '654321');
     await fireEvent.press(screen.getByTestId('sign-in-submit'));
     await waitFor(() => {
-      expect(screen).toHavePathname('/');
+      expect(screen).toHavePathname('/today');
     });
     expect(calls[2]?.body).toMatchObject({
       email: 'owner@example.com',
@@ -199,7 +199,7 @@ test('[F0.4-AC12] opening the link changes nothing; the tap signs in', async () 
 
   await fireEvent.press(screen.getByTestId('verify-submit'));
   await waitFor(() => {
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/today');
   });
 });
 
@@ -221,7 +221,7 @@ test('signing out leads to the sign-in page', async () => {
     '/v1/auth/logout': [new Response(null, { status: 204 })],
   });
   speak('en-US');
-  await renderRouter('./app', { initialUrl: '/' });
+  await renderRouter('./app', { initialUrl: '/settings' });
   await fireEvent.press(await screen.findByTestId('sign-out'));
   await waitFor(() => {
     expect(screen).toHavePathname('/sign-in');

@@ -71,6 +71,10 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   // A workspace's alias names that workspace; a person's has no such rule.
   entity_aliases: () => ({ entity_type: 'person', weight: '1' }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
+  // A kind is a lowercase name, which the made-up text is not.
+  notifications: () => ({ kind: 'reminder' }),
+  // A reminder's run names its reminder.
+  scheduled_runs: (n, v) => ({ rule_id: uuidOf(`scheduled run ${n} ${v}`) }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
 };

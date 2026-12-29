@@ -16,5 +16,5 @@ test('a developer can look at every theme', async () => {
 test('a released app does not have the page', async () => {
   Object.assign(globalThis, { __DEV__: false });
   await renderRouter('./app', { initialUrl: '/dev/tokens' });
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/today');
 });

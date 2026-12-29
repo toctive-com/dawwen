@@ -28,6 +28,8 @@ import {
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_TAG,
+  ATTACKER_PERSON,
+  ATTACKER_PERSON_LINK,
   ATTACKER_PROJECT,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
@@ -36,6 +38,8 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_PERSON,
+  VICTIM_PERSON_LINK,
   VICTIM_PROJECT,
   VICTIM_TAG,
 } from './testing/commands.js';
@@ -52,7 +56,9 @@ const {
   action_groups,
   entity_aliases,
   item_field_locks,
+  item_people,
   items,
+  people,
   project_groups,
   projects,
   sync_commands,
@@ -123,6 +129,23 @@ async function insertProject(
   });
 }
 
+/** A person and their link on a task, as the person commands need them. */
+async function insertPerson(
+  tenant: string,
+  item: string,
+  [person, link]: readonly [string, string],
+): Promise<void> {
+  await stack.owner.insert(people).values({
+    id: person,
+    tenant_id: tenant,
+    display_name: 'fuzz person',
+    created_by: { kind: 'system' },
+  });
+  await stack.owner
+    .insert(item_people)
+    .values({ id: link, tenant_id: tenant, item_id: item, person_id: person, role: 'waiting_on' });
+}
+
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
 const ONLINE_ONLY = COMMANDS.filter(({ clientCallable }) => !clientCallable);
 
@@ -181,6 +204,8 @@ beforeAll(async () => {
   await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_MERGED_ITEM]);
   await insertProject(A.tenant, testId(150), [VICTIM_GROUP, VICTIM_PROJECT]);
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
+  await insertPerson(A.tenant, VICTIM_ITEM, [VICTIM_PERSON, VICTIM_PERSON_LINK]);
+  await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [
@@ -339,6 +364,37 @@ test("[§3.4-3] tenant B cannot move its own project into tenant A's workspace, 
     .from(projects)
     .where(eq(projects.id, ATTACKER_PROJECT));
   expect(project?.workspace_id).toBe(ATTACKER_WORKSPACE);
+});
+
+test("[§3.4-3] tenant B cannot link its own person to tenant A's workspace, nor take or give A's item links", async () => {
+  const outcomes = await attack([
+    {
+      name: 'people.linkWorkspace',
+      args: { person_id: ATTACKER_PERSON, workspace_id: testId(150) },
+    },
+    {
+      name: 'people.create',
+      args: {
+        id: randomUUID(),
+        display_name: 'fuzz attack',
+        workspaces: [{ workspace_id: testId(150) }],
+      },
+    },
+    { name: 'people.removeItemLinks', args: { link_ids: [VICTIM_PERSON_LINK] } },
+    { name: 'people.relinkItem', args: { link_id: VICTIM_PERSON_LINK } },
+  ]);
+  expect(outcomes.map(({ status, error_code }) => [status, missing(error_code) ?? null])).toEqual([
+    ['rejected', 'E_NOT_FOUND'],
+    ['rejected', 'E_NOT_FOUND'],
+    // The victim's link is not found, as a link that does not exist: nothing to take off.
+    ['applied', null],
+    ['rejected', 'E_NOT_FOUND'],
+  ]);
+  const [link] = await stack.owner
+    .select({ deleted_at: item_people.deleted_at })
+    .from(item_people)
+    .where(eq(item_people.id, VICTIM_PERSON_LINK));
+  expect(link?.deleted_at).toBeNull();
 });
 
 test('[§3.4-3] every clientCallable command of the registry has a fixture, and every fixture a command', () => {

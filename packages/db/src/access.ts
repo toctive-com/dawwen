@@ -55,6 +55,15 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Insert-only (§3.4 rule 7). The sweep moves `in_window`.
   item_postponements: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
   item_field_locks: { dawwen_app: WRITE },
+  // The Repo adds a row with every write that the search index follows; the rewrite after the commit deletes it.
+  search_dirty: { dawwen_app: ALL },
+  // Commands write reminders; the worker fires them. They go with their item.
+  reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
+  notifications: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  notification_deliveries: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  // Cancelling a run clears `next_run_at`; the row goes when its rule goes.
+  scheduled_runs: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Derived from names on every write, also of the Personal workspace at sign-up. An old name is purged at `expires_at`.
   entity_aliases: { dawwen_app: ALL, dawwen_auth: ADD, dawwen_ops: PURGE },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },

@@ -58,5 +58,5 @@ test.each([
 test('a release build has no page for this', async () => {
   Object.assign(globalThis, { __DEV__: false });
   await open();
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/today');
 });

@@ -30,7 +30,7 @@ async function openHome(language: 'ar-EG' | 'en-US', state: Partial<FakeState> =
     .mockReturnValue([{ languageTag: language }] as unknown as ReturnType<typeof getLocales>);
   fake = createFakeClient(state);
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
-  await renderRouter('./app');
+  await renderRouter('./app', { initialUrl: '/w' });
   await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
 }
 
@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test('[F0.1-AC1] the seeded Arabic workspaces show on the home screen, right to left, in their order', async () => {
+test('[F0.1-AC1] the seeded Arabic workspaces show on the Workspaces tab, right to left, in their order', async () => {
   await openHome('ar-EG', { sync: SYNCED, tables: { workspaces: SEEDED } });
   expect(within(list()).getByRole('heading', { name: 'مساحات الشغل' })).toBeOnTheScreen();
   for (const { name } of SEEDED) expect(within(list()).getByText(name)).toBeOnTheScreen();

@@ -40,7 +40,11 @@ const hmac = (key: string | Buffer, data: string) =>
 export function signS3(
   method: string,
   url: URL,
-  { accessKeyId, secretAccessKey, region }: typeof DEV_OBJECT_STORE,
+  {
+    accessKeyId,
+    secretAccessKey,
+    region,
+  }: { accessKeyId: string; secretAccessKey: string; region: string },
   now: Date,
 ): Record<string, string> {
   const amzDate = now

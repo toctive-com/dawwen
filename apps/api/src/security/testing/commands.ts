@@ -26,6 +26,11 @@ export const ATTACKER_GROUP = '01900000-0000-7000-8000-00000000f160';
 export const ATTACKER_PROJECT = '01900000-0000-7000-8000-00000000f161';
 export const VICTIM_GROUP = '01900000-0000-7000-8000-00000000f162';
 export const VICTIM_PROJECT = '01900000-0000-7000-8000-00000000f163';
+/** A person of the attacker on the attacker's task, and the victim's person on the victim's task (T4.4-03). */
+export const ATTACKER_PERSON = '01900000-0000-7000-8000-00000000f170';
+export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
+export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
+export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -252,5 +257,55 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'project.removeItems': {
     valid: () => ({ id: ATTACKER_PROJECT, item_ids: [ATTACKER_ITEM] }),
     attack: () => ({ id: VICTIM_PROJECT, item_ids: [VICTIM_ITEM] }),
+  },
+  // In the order of the registry, each valid step applied from what the steps before it leave: the person is edited,
+  // deleted with the link of the task, restored, the link taken off and put back, and the workspace linked and
+  // unlinked (F4.4, T4.4-03).
+  'people.create': {
+    valid: () => ({
+      id: newId(),
+      display_name: 'fuzz person',
+      relationship: 'supplier',
+      workspaces: [{ workspace_id: ATTACKER_WORKSPACE, role_title: 'fuzz role' }],
+    }),
+    attack: (world) => ({
+      id: VICTIM_PERSON,
+      display_name: 'fuzz attack',
+      workspaces: [{ workspace_id: victimWorkspace(world) }],
+    }),
+    oracle:
+      'The id names the new row. Ids are global primary keys, so an id that exists in another tenant is refused where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown.',
+  },
+  'people.update': {
+    valid: () => ({ id: ATTACKER_PERSON, patch: { name_alt: 'Fuzz', notes: 'fuzz' } }),
+    attack: () => ({ id: VICTIM_PERSON, patch: { display_name: 'fuzz attack' } }),
+  },
+  'people.delete': {
+    valid: () => ({ id: ATTACKER_PERSON }),
+    attack: () => ({ id: VICTIM_PERSON }),
+  },
+  'people.restore': {
+    valid: () => ({ id: ATTACKER_PERSON }),
+    attack: () => ({ id: VICTIM_PERSON }),
+  },
+  'people.removeItemLinks': {
+    valid: () => ({ link_ids: [ATTACKER_PERSON_LINK] }),
+    attack: () => ({ link_ids: [VICTIM_PERSON_LINK] }),
+  },
+  'people.relinkItem': {
+    valid: () => ({ link_id: ATTACKER_PERSON_LINK }),
+    attack: () => ({ link_id: VICTIM_PERSON_LINK }),
+  },
+  'people.linkWorkspace': {
+    valid: () => ({
+      person_id: ATTACKER_PERSON,
+      workspace_id: ATTACKER_WORKSPACE,
+      role_title: 'fuzz role',
+    }),
+    attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
+  },
+  'people.unlinkWorkspace': {
+    valid: () => ({ person_id: ATTACKER_PERSON, workspace_id: ATTACKER_WORKSPACE }),
+    attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
   },
 };

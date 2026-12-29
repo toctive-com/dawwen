@@ -9,9 +9,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
+import { useCanonicalWebLink } from '../src/shell/canonical-link';
 import { runRequestedCheck } from '../src/sync/check';
 import { AppSyncProvider } from '../src/sync/provider';
-import { SyncStatus } from '../src/sync/status';
 import { AppThemeProvider } from '../src/theme';
 
 export default function RootLayout() {
@@ -32,13 +32,14 @@ export default function RootLayout() {
 }
 
 /** The screens for an account only, mounted once the stored session is known. */
-const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set(['index', 'passkeys']);
+const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set(['(tabs)', 'search', 'passkeys']);
 
 function Screens() {
   const { colors, isDark } = useTheme();
   const { t } = useI18n();
   const route = usePathname();
   const session = useSession();
+  useCanonicalWebLink();
   const background = { backgroundColor: colors.background };
   // While the stored session is read. A device with one is signed in, also offline (F0.4 AC 1).
   const isSignedIn = session.status !== 'signed_out';
@@ -64,8 +65,9 @@ function Screens() {
           </Stack.Protected>
           {/* The emailed link opens in either state; the pages for development need no account. */}
           <Stack.Screen name="auth/verify" />
+          {/* Only a redirect to Today, which is guarded itself. */}
+          <Stack.Screen name="index" />
         </Stack>
-        {session.status === 'signed_in' && <SyncStatus />}
         {isLoading && <View style={[StyleSheet.absoluteFill, background]} />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

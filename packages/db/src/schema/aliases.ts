@@ -46,7 +46,7 @@ export const entity_aliases = pgTable(
     entity_id: uuid().notNull(),
     /** As written: "مطبخ زايد", "Zayed Kitchen", "el mat3am". */
     alias: text().notNull(),
-    /** `normalizeArabic(alias)`: the key of exact matching. */
+    /** `aliasNormOf(entity_type, alias)` of core: `normalizePersonName` for a person, else `normalizeArabic`. */
     alias_norm: text().notNull(),
     script: aliasScript().notNull(),
     /** 1 for names; lower for guessed variants such as nicknames (F2.6). Devices get rows of at least 0.2. */

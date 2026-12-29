@@ -212,7 +212,8 @@ the worker's sweep deletes them within the hour. `pnpm images sandbox worker` ch
 ### App-association files
 
 `web` serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` as `application/json`, with no
-redirect, for the passkeys of the apps and the emailed link opening them (D-014, T0.4-05). Caddy fills
+redirect, for the passkeys of the apps, the emailed link opening them (D-014, T0.4-05) and the app links of the route
+registry, whose paths `pnpm route-map` writes into the `applinks` components ([navigation.md](navigation.md#links)). Caddy fills
 `infra/web/well-known/` from three optional variables when it serves them, so one image works for every environment:
 
 | Variable | Default (a placeholder) | Real value |
@@ -253,6 +254,11 @@ it again; it changes nothing else:
 ```sh
 docker compose exec postgres dawwen-roles
 ```
+
+**Not process 1.** The service runs under Docker's init process (`init: true`). pgBackRest's asynchronous `archive-push`
+leaves a detached process behind, which process 1 inherits; Postgres takes such a child that exits with an error for a
+crashed backend and restarts, so as process 1 it would restart on every failed push to B2. The
+[chaos suite](qa/chaos.md) checks that a B2 outage never stops it (D-111).
 
 The superuser `postgres` cannot sign in over the network, even with its password: use
 `docker compose exec postgres psql dawwen` on the server (`pnpm dev:compose exec postgres psql dawwen` locally).

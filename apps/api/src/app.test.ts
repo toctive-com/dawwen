@@ -83,7 +83,7 @@ test('each request has one log line and an id, without its address', async () =>
 
   const unknown = await observed.inject({
     method: 'GET',
-    url: '/v1/search?q=mona',
+    url: '/v1/no-such-route?q=mona',
     headers: { 'x-request-id': 'two words' },
   });
   const request_id = unknown.headers['x-request-id'];

@@ -60,4 +60,14 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'project.restore', v: 1, milestone: 'M1', task: 'T4.2-03' },
   // The undo of putting items back in a project with `project.restore`.
   { name: 'project.removeItems', v: 1, milestone: 'M1', task: 'T4.2-03' },
+  // F4.4: people are made, edited, deleted and linked to businesses offline (02 §3.4.1 "Organization"), and the People
+  // destination works offline (F4.4-AC9). The links of items come back with the undo of a delete.
+  { name: 'people.create', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.update', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.delete', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.restore', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.removeItemLinks', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.relinkItem', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.linkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  { name: 'people.unlinkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
 ];

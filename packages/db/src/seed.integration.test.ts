@@ -89,6 +89,14 @@ test('the seed adds one synthetic tenant, its owner, three workspaces and a proj
     items: 3,
     itemTags: 1,
   });
+  // Indexed for search like the Repo does it, tag names included.
+  const indexed = await asOwner((db) =>
+    db
+      .select({ id: items.id })
+      .from(items)
+      .where(sql`${items.search_norm} @@ 'موردين'::tsquery`),
+  );
+  expect(indexed).toHaveLength(1);
 });
 
 test('the API role sees the Arabic sample workspaces through row-level security, in their order', async () => {

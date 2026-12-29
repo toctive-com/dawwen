@@ -124,6 +124,34 @@ export interface Messages {
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
   "settings.theme_system": undefined;
+  "shell.add_person": undefined;
+  "shell.add_workspace": undefined;
+  "shell.all_people": undefined;
+  "shell.back": undefined;
+  "shell.group_plan": undefined;
+  "shell.group_reflect": undefined;
+  "shell.group_system": undefined;
+  "shell.inbox": undefined;
+  "shell.inbox_empty": undefined;
+  "shell.me": undefined;
+  "shell.me_empty": undefined;
+  "shell.navigation": undefined;
+  "shell.not_yet": undefined;
+  "shell.people": undefined;
+  "shell.people_empty": undefined;
+  "shell.person": undefined;
+  "shell.person_missing": undefined;
+  "shell.portfolio": undefined;
+  "shell.record_first": undefined;
+  "shell.search": undefined;
+  "shell.search_empty": undefined;
+  "shell.settings": undefined;
+  "shell.settings_empty": undefined;
+  "shell.today": undefined;
+  "shell.today_empty": undefined;
+  "shell.workspaces": undefined;
+  "shell.workspaces_empty": undefined;
+  "shell.write_it": undefined;
   "sign_in.again": undefined;
   "sign_in.code": undefined;
   "sign_in.code_hint": undefined;
@@ -298,6 +326,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
     "settings.theme_system": "حسب الجهاز",
+    "shell.add_person": "إضافة شخص",
+    "shell.add_workspace": "إضافة شغل",
+    "shell.all_people": "كل الناس",
+    "shell.back": "رجوع",
+    "shell.group_plan": "تخطيط",
+    "shell.group_reflect": "تأمل",
+    "shell.group_system": "النظام",
+    "shell.inbox": "الوارد",
+    "shell.inbox_empty": "الوارد فاضي. أي حاجة لازم تتراجع هتظهر هنا.",
+    "shell.me": "أنا",
+    "shell.me_empty": "مفيش حاجة هنا لسه.",
+    "shell.navigation": "التنقل",
+    "shell.not_yet": "الحتة دي لسه مش موجودة",
+    "shell.people": "الناس",
+    "shell.people_empty": "مفيش ناس هنا لسه.",
+    "shell.person": "شخص",
+    "shell.person_missing": "الشخص ده مش موجود.",
+    "shell.portfolio": "كل الشركات",
+    "shell.record_first": "تسجيل أول فكرة",
+    "shell.search": "بحث",
+    "shell.search_empty": "البحث في الملاحظات والمهام والناس جاي قريب.",
+    "shell.settings": "الإعدادات",
+    "shell.settings_empty": "باقي الإعدادات جاية هنا قريب.",
+    "shell.today": "النهارده",
+    "shell.today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
+    "shell.workspaces": "الشغل",
+    "shell.workspaces_empty": "مفيش غير «شخصي» لسه. كل شغل بيتضاف بيظهر هنا.",
+    "shell.write_it": "كتابة ملاحظة",
     "sign_in.again": "{gender, select, m {لازم تسجّل دخول تاني — ملفاتك محفوظة.} f {لازم تسجّلي دخول تاني — ملفاتك محفوظة.} other {لازم تسجيل الدخول تاني — الملفات اللي على الجهاز محفوظة.}}",
     "sign_in.code": "الكود (6 أرقام)",
     "sign_in.code_hint": "الرابط اللي في الرسالة بيشتغل كمان على الجهاز ده.",
@@ -470,6 +526,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
     "settings.theme_system": "Like the device",
+    "shell.add_person": "Add a person",
+    "shell.add_workspace": "Add a workspace",
+    "shell.all_people": "All people",
+    "shell.back": "Back",
+    "shell.group_plan": "Plan",
+    "shell.group_reflect": "Reflect",
+    "shell.group_system": "System",
+    "shell.inbox": "Inbox",
+    "shell.inbox_empty": "Your Inbox is empty. Anything that needs you shows up here.",
+    "shell.me": "Me",
+    "shell.me_empty": "Nothing here yet.",
+    "shell.navigation": "Navigation",
+    "shell.not_yet": "That place is not here yet",
+    "shell.people": "People",
+    "shell.people_empty": "No people here yet.",
+    "shell.person": "Person",
+    "shell.person_missing": "This person is not here.",
+    "shell.portfolio": "All businesses",
+    "shell.record_first": "Record your first idea",
+    "shell.search": "Search",
+    "shell.search_empty": "Search across notes, tasks and people is coming soon.",
+    "shell.settings": "Settings",
+    "shell.settings_empty": "More settings are coming here soon.",
+    "shell.today": "Today",
+    "shell.today_empty": "Nothing for today yet. What you record shows up here.",
+    "shell.workspaces": "Workspaces",
+    "shell.workspaces_empty": "Only “Personal” so far. Every workspace you add shows up here.",
+    "shell.write_it": "Write a note",
     "sign_in.again": "Please sign in again. Your files on this device are saved.",
     "sign_in.code": "6-digit code",
     "sign_in.code_hint": "The link in the email works on this device too.",

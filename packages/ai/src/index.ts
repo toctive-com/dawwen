@@ -61,6 +61,13 @@ export {
   createAiClient,
 } from './client/client.js';
 export { AiError, type AiErrorCode } from './client/errors.js';
+export type {
+  Granularity,
+  Transcription,
+  TranscriptionAnswer,
+  TranscriptionFields,
+  TranscriptionRequest,
+} from './client/transcription.js';
 export {
   createHedging,
   type HedgeHistory,
@@ -84,14 +91,27 @@ export {
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
 export {
-  createOpenRouterLlmStt,
   MAX_CONTEXT_CHARS,
   MAX_KEYTERM_CHARS,
   MAX_KEYTERMS,
+  type ReadAudio,
+} from './speech/hints.js';
+export {
+  createOpenRouterLlmStt,
   OPENROUTER_LLM,
   OPENROUTER_LLM_MAX_SECONDS,
   type OpenRouterLlmOptions,
 } from './speech/openrouter-llm.js';
+export {
+  abilitiesOf,
+  createOpenRouterStt,
+  OPENROUTER_STT,
+  OPENROUTER_STT_LANGUAGE,
+  OPENROUTER_STT_MAX_SECONDS,
+  OPENROUTER_STT_MODELS,
+  type OpenRouterSttOptions,
+  type SttModelAbilities,
+} from './speech/openrouter-stt.js';
 export {
   AUDIO_FORMATS,
   type AudioFormat,

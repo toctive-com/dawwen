@@ -168,8 +168,14 @@ export const applyTag = defineCommand({
       await context.update('item_tags', args.link_id, { deleted_at: null });
       return;
     }
+    // Tag before item, then link, the order of every tag command, so two commands on one tag and item wait for each
+    // other instead of deadlocking. The checks keep their order: an item that is gone is named first.
+    const lockedTag = await context.lock('tags', args.tag_id);
     const item = await live(context, 'items', args.item_id, 'item_id');
-    const tag = await live(context, 'tags', args.tag_id, 'tag_id');
+    if (!lockedTag || lockedTag['deleted_at'] !== null) {
+      throw new CommandError('E_NOT_FOUND', ['tag_id']);
+    }
+    const tag = lockedTag;
     // A tag of another workspace is no tag of this item, as a group of another workspace is no group of a project.
     if (!tagFits(tag, item['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['tag_id']);
     await linkItemTag(context, args.item_id, args.tag_id);
