@@ -170,6 +170,8 @@ Usage, costs and budgets of the `ai` and `whatsapp` scopes leave synthetic tenan
    A new table needs `tenant_id`, a policy from `schema/policies.ts`, foreign keys that start with the tenant, and an
    entry in `packages/db/src/access.ts` with the rights of each role.
    With `sync` in `packages/db/src/registry.ts`, the rows also go to the devices of their user or tenant.
+   Add the table's line to the [export format](export-format.md#tables) too: whether it is exported, and how it is
+   imported. `pnpm check:export` fails until you do.
 3. Run `pnpm sync:config`. It writes the streams of PowerSync (`infra/powersync/sync.yaml`) and the tables of the
    database on devices (`packages/sync/src/client/synced-tables.gen.ts`).
 4. Run `pnpm db:migrate`, then `pnpm db:lint`. The migration also lets PowerSync read the tables for devices.
