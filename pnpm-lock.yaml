@@ -1146,10 +1146,19 @@ importers:
       '@dawwen/ai':
         specifier: workspace:*
         version: link:../ai
+      '@dawwen/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../config
+      '@dawwen/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   packages/storage:
     devDependencies:

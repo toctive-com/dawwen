@@ -20,7 +20,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SessionService, type SessionTokens } from '../auth/sessions.js';
 import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
-import { ATTACKER_WORKSPACE, COMMAND_FIXTURES, type CommandFixture } from './testing/commands.js';
+import {
+  ATTACKER_ITEM,
+  ATTACKER_LOCK,
+  ATTACKER_WORKSPACE,
+  COMMAND_FIXTURES,
+  type CommandFixture,
+  VICTIM_ITEM,
+  VICTIM_LOCK,
+} from './testing/commands.js';
 import {
   idsOf,
   leaksIn,
@@ -30,7 +38,8 @@ import {
   type World,
 } from './testing/fuzz.js';
 
-const { action_groups, entity_aliases, sync_commands, workspaces } = schema;
+const { action_groups, entity_aliases, item_field_locks, items, sync_commands, workspaces } =
+  schema;
 
 /** What a malformed or hostile argument may be refused with. Anything else is a finding. */
 const REFUSALS = [
@@ -42,6 +51,28 @@ const REFUSALS = [
   'E_ALREADY_EXISTS',
   'E_CONFLICT_NATURAL_KEY',
 ];
+
+/** A task in a workspace, and a lock of its title, as the item commands need them. */
+async function insertItem(
+  tenant: string,
+  workspace: string,
+  [item, lock]: readonly [string, string],
+): Promise<void> {
+  const created_by = { kind: 'system' } as const;
+  await stack.owner.insert(items).values({
+    id: item,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    type: 'task',
+    status: 'todo',
+    title: 'fuzz task',
+    sort_key: 'a0',
+    created_by,
+  });
+  await stack.owner
+    .insert(item_field_locks)
+    .values({ id: lock, tenant_id: tenant, item_id: item, field: 'title' });
+}
 
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
 const ONLINE_ONLY = COMMANDS.filter(({ clientCallable }) => !clientCallable);
@@ -94,6 +125,8 @@ beforeAll(async () => {
       created_by: { kind: 'system' },
     }),
   );
+  await insertItem(A.tenant, testId(150), [VICTIM_ITEM, VICTIM_LOCK]);
+  await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_ITEM, ATTACKER_LOCK]);
   const victimDevice = new Device(stack.app, { tenant: A.tenant, user: A.user }, victim.session);
   victimCommand = victimDevice.issue('settings.update', {
     group: 'general',

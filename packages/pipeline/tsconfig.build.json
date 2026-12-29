@@ -3,6 +3,9 @@
   "references": [
     {
       "path": "../ai/tsconfig.build.json"
+    },
+    {
+      "path": "../core/tsconfig.build.json"
     }
   ]
 }

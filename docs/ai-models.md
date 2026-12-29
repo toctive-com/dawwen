@@ -135,3 +135,28 @@ evaluated", and saving it needs an explicit confirmation.
 ## Add a task
 
 Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. The tests check the rest.
+
+## Long audio
+
+`packages/pipeline` (`src/stt`) holds the numbers of 03-ai §3.3, so the `normalize` and `stt` stages only pick a
+policy:
+
+- `createEnergyVad()` finds speech in 16 kHz mono PCM. It is an adaptive energy gate with no native dependency; a
+  model such as Silero can replace it behind `VoiceActivityDetector` once its footprint on the server is measured.
+  `isEmptyAudio()` is the E2 F2.1 rule: under 0.5 s of speech is `E_EMPTY_AUDIO`. A steady signal (hiss, hum, engine
+  drone) whose loudest frame is less than 10 dB above its quiet frames has no speech, however loud it is.
+- `planChunks()` keeps audio within the cap as one chunk and cuts longer audio into near-equal chunks of 60–300 s at
+  the pause of at least 400 ms nearest the even split (never so late that the last chunk would be under the minimum), with a 1.5 s overlap (`VOICE_NOTE_CHUNKING`) or 15 s for meetings
+  (`MEETING_CHUNKING`). `policyForAdapter()` lowers the cap to an adapter's `maxSecondsPerRequest`. `chunkMode()` says
+  sequential (with the previous chunk's last ~200 characters as `contextText`) or, over 10 minutes, parallel ×4;
+  meetings are always sequential. The meeting context of §3.3 item 2 (the last ~60 s of labelled transcript and the
+  speaker roster) is not built here: it comes with the meeting lane (F8.4), which owns speakers.
+- `stitchTranscripts()` keeps each overlap once: it finds the longest common run of words after the Arabic fold of
+  `@dawwen/core` and drops the cut-edge words on both sides. Without a run of two words it joins the text as is.
+  Missing (failed) chunks are listed in `missingChunks`, never marked in the text, so no marker words reach cleanup or
+  extraction.
+- `transcribeInChunks()` saves a `ChunkManifest` (each chunk's status, transcript and `E_…` code) after every chunk, so
+  a stopped worker resumes at the first unfinished chunk, a chunk that fails for good gives a `partial` result, and a
+  Retry runs the failed chunks only. The store is an interface; the durable one comes with the `stt` stage.
+
+Tests build their audio with `synthSpeechPcm()` from `@dawwen/testing`: no recording is ever committed.

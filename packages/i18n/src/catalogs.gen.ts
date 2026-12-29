@@ -64,6 +64,7 @@ export interface Messages {
   "errors.rate_limited": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
+  "errors.status_transition": undefined;
   "errors.step_up_required": undefined;
   "errors.tenant_mismatch": undefined;
   "errors.too_large": undefined;
@@ -86,6 +87,17 @@ export interface Messages {
   "format.today": undefined;
   "format.tomorrow": undefined;
   "format.yesterday": undefined;
+  "items.priority_1": undefined;
+  "items.priority_2": undefined;
+  "items.priority_3": undefined;
+  "items.priority_4": undefined;
+  "items.status_cancelled": undefined;
+  "items.status_done": undefined;
+  "items.status_in_progress": undefined;
+  "items.status_inbox": undefined;
+  "items.status_someday": undefined;
+  "items.status_todo": undefined;
+  "items.status_waiting": undefined;
   "passkeys.add": undefined;
   "passkeys.added": undefined;
   "passkeys.added_on": { "date": string };
@@ -254,6 +266,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
+    "errors.status_transition": "لا يمكن نقل هذا العنصر إلى هذه الحالة. يلزم إعادة فتحه أولًا أو اختيار حالة أخرى.",
     "errors.step_up_required": "يلزم تأكيد الهوية قبل هذا الإجراء.",
     "errors.tenant_mismatch": "هذا العنصر لا يخص هذا الحساب.",
     "errors.too_large": "الحجم أكبر من الحد المسموح. يلزم تقليله ثم المحاولة مرة أخرى.",
@@ -276,6 +289,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "النهارده",
     "format.tomorrow": "بكرة",
     "format.yesterday": "امبارح",
+    "items.priority_1": "عاجل جداً",
+    "items.priority_2": "مهم",
+    "items.priority_3": "عادي",
+    "items.priority_4": "منخفض",
+    "items.status_cancelled": "ملغاة",
+    "items.status_done": "مكتملة",
+    "items.status_in_progress": "قيد التنفيذ",
+    "items.status_inbox": "مش متصنّف",
+    "items.status_someday": "لاحقاً",
+    "items.status_todo": "للتنفيذ",
+    "items.status_waiting": "بانتظار شخص",
     "passkeys.add": "إضافة مفتاح مرور",
     "passkeys.added": "اتضاف مفتاح المرور ✓",
     "passkeys.added_on": "اتضاف {date}",
@@ -442,6 +466,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
+    "errors.status_transition": "This item cannot move to that status. Reopen it first, or choose another status.",
     "errors.step_up_required": "Please confirm that it is you before this action.",
     "errors.tenant_mismatch": "This item does not belong to this account.",
     "errors.too_large": "This is larger than the limit. Please make it smaller and try again.",
@@ -464,6 +489,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "Today",
     "format.tomorrow": "Tomorrow",
     "format.yesterday": "Yesterday",
+    "items.priority_1": "Urgent",
+    "items.priority_2": "High",
+    "items.priority_3": "Normal",
+    "items.priority_4": "Low",
+    "items.status_cancelled": "Cancelled",
+    "items.status_done": "Done",
+    "items.status_in_progress": "In progress",
+    "items.status_inbox": "Unfiled",
+    "items.status_someday": "Someday",
+    "items.status_todo": "To do",
+    "items.status_waiting": "Waiting",
     "passkeys.add": "Add a passkey",
     "passkeys.added": "Passkey added ✓",
     "passkeys.added_on": "Added {date}",
