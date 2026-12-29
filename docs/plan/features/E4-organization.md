@@ -1026,7 +1026,8 @@ fast on a mid-range Android phone, and save the views he uses daily.
    days off shaded (days not in `work_days`, derived), confirmed public holidays marked (from M3, D-041), today line. Week start
    setting, default Saturday (D-036; changeable to Sunday/Monday). In Arabic the week runs right→left. Hijri date under the Gregorian day
    when enabled; Ramadan days tinted when Ramadan mode is active (F7.2). Drag/resize: event → `start_at`/`end_at`;
-   task → `scheduled_for` (and plan slot if a plan exists for that day). Component choice from spike T4.5-07.
+   task → `scheduled_for` (and plan slot if a plan exists for that day). Built from our own views, not a library (spike T4.5-07,
+   [`docs/spikes/calendar.md`](../../spikes/calendar.md): the libraries fail in RTL or lack drag, month or a timeline).
 5. **Timeline.** Horizontal axis (week/month/quarter zoom), rows = projects (and their dated items), bars from
    `start_date` to `target_date`, item diamonds at `due_date`, overdue in warning color + icon. The time axis is
    mirrored in Arabic (past on the right). Drag of project bars edits dates; items are read-only here in v1.
@@ -1121,7 +1122,7 @@ filters/badges), `item_occurrence_overrides`), `calendar_events` (read; 02 §2.1
 | T4.5-04 | Wide-screen split pane (web/desktop; the same pane is reused on iPad and Android tablets by T4.5-17, D-100) + keyboard navigation (`j/k`, `x`, `Enter`, shortcut sheet) | M | T4.5-02 | M2 |
 | T4.5-05 | `saved_views` (merged, 02 §2.13 / §2.14.3; week start is `time_prefs.week_start`, 02 §2.14.2): migration, sync stream, `core` commands, seeded default views | M | T4.5-01 | M2 |
 | T4.5-06 | Saved views UI: save/rename/pin, sidebar (web/desktop), Home shortcuts (mobile) | S | T4.5-05 | M2 |
-| T4.5-07 | Spike: calendar/timeline components for RN + web with RTL (e.g. `@howljs/calendar-kit`, `react-native-big-calendar` (verify RTL, web support)) vs custom; go/no-go note in `research/` | S | — | M1 |
+| T4.5-07 | Spike: calendar/timeline components for RN + web with RTL (e.g. `@howljs/calendar-kit`, `react-native-big-calendar` (verify RTL, web support)) vs custom; go/no-go note in `docs/spikes/calendar.md` (02 §10.1; `research/` holds only snapshots). **Done: no-go for the libraries, own views** | S | — | M1 |
 | T4.5-08 | Board view: configurable columns, drag (gesture-handler/reanimated), mirrored column order, menu + keyboard alternatives | L | T4.5-01 | M2 |
 | T4.5-09 | Calendar view: day/3-day/week/month, events + slots + deadlines, weekend shading, week start, Hijri secondary, prayer markers, drag/resize | L | T4.5-07, T5.6-02 | M2 |
 | T4.5-10 | Timeline view: projects/items on mirrored time axis, zoom levels, project-date drag | L | T4.5-07 | M3 |

@@ -213,6 +213,41 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   does taking the account's language. A refused send is tried again with a growing pause, at once when the stream is
   back, and after a reload or a restart of the app (`src/sync/device-language.ts`, `unsent-locale.ts`).
 
+## Capture audio on the device
+
+Audio never goes through sync (02-architecture §3.5). The app saves each recording, with its sidecar manifest, in a
+capture directory **before any network call**, and the uploader (F1.2) sends it to the object store from there.
+`captureFiles()` (`apps/mobile/src/capture/files.ts`) is the one `CaptureFileStore` of the app (`store.ts`), on a
+`FileBackend` per platform:
+
+| Platform | Where | Backend |
+|---|---|---|
+| iOS, Android | `documentDirectory/captures/` (not the cache) | `backend.native.ts` (expo-file-system) |
+| Browser, desktop app | the folder `captures` of the origin private file system | `opfs.ts` |
+| Browser or web view without a page-writable OPFS (Safari before 26, WebKitGTK, private windows) | the IndexedDB database `dawwen-captures` | `indexeddb.ts` |
+
+A browser keeps the store that already holds files (`chooseCaptureStorage()` in `backend.ts`), like the database.
+
+Files of one capture, named by its id (only a UUID can name a file):
+
+- `<id>.<ext>` the finished audio (`.m4a`, `.webm`, `.ogg`, `.mp3`, `.wav`). It appears by a rename, so a file with
+  this name is always complete; the store never overwrites the audio of a capture.
+- `<id>.<ext>.part` a recording in progress. `startAudio()` returns a writer: each chunk is appended as it arrives and
+  hashed (streaming SHA-256, `sha256.ts`), so a crash loses at most the last chunk; `finish()` renames it and returns
+  `bytes` and `sha256` for `capture.create` and `/uploaded`. `recoverPartial()` finishes what a crash left behind.
+- `<id>.json` the sidecar manifest (`sidecar.ts`: `{id, source, kind, workspace_hint_id, recorded_at, duration_ms,
+  audio_mime, has_external, part_roles}`), written at record start and again at stop through `<id>.json.tmp` and a
+  rename. A capture made on a locked phone writes only these two files and never opens the database.
+
+`list()` gives, per capture, its finished audio, its unfinished recording and whether it has a sidecar: the startup
+reconciler (T1.2-05) works from it. `readAudio()` reads a range for an upload part, `hashAudio()` hashes a file again.
+
+**On iOS** the app's module `apps/mobile/modules/capture-storage` (Swift, autolinked from `modules/`) excludes the
+directory from iCloud and device backups and gives it the protection class `completeUntilFirstUserAuthentication`, so a
+lock-screen capture can be written and the background uploader can read while the phone is locked (02 §9.1). It runs
+at every start and sets files that are already there too; when it fails, captures are still saved. Android keeps the
+directory in app-private storage, and `allowBackup: false` keeps it out of Google backups.
+
 ## Add a synced table
 
 1. Write the table in `packages/db/src/schema/` with `tenant_id`, the tenant policy and foreign keys that start with the

@@ -548,7 +548,16 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T1.2-01": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested with fakes: the CaptureFileStore over expo-file-system (documentDirectory/captures), OPFS and the IndexedDB fallback, atomic audio files (.part + rename) with crash recovery, streaming SHA-256, sidecar manifests with an atomic rewrite, and the iOS module modules/capture-storage (backup exclusion and completeUntilFirstUserAuthentication on the directory). Open, owner checks on real devices: the Swift module builds and runs in an iOS dev build, the directory is excluded from iCloud backup and keeps its protection class, a recording is written while the iPhone is locked (with SPIKE-05 and the lock-screen capture of F1.4), Android leaves the directory out of Google backups; OPFS and IndexedDB in Safari, Firefox and the desktop app on macOS, Windows and Linux."
+    },
     "T1.3-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
+    "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
     },
@@ -639,6 +648,10 @@
       "note": "people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."
     },
     "T4.4-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
+    "T4.5-07": {
       "status": "done",
       "updated": "2026-12-29"
     },

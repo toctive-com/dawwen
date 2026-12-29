@@ -31,6 +31,7 @@ export const createUsageLog = (db: Database): UsageLog => ({
         cache_write_tokens: call.cacheWriteTokens,
         output_tokens: call.outputTokens,
         reasoning_tokens: call.reasoningTokens,
+        audio_seconds: call.audioSeconds,
         cost_usd: call.costUsd,
         cost_source: call.costSource,
         latency_ms: call.latencyMs,
