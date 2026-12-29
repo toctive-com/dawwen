@@ -2,8 +2,8 @@
 // The context of `route.workspace` (03-ai §1.2, F2.6 Behavior 1 (d)): workspaces and projects as handles `W<n>` / `J<n>`
 // (§5.3 rule 1), the owner's recent corrections, and the note in a delimited block (§7.3 rules 3 and 6). The answer's
 // handles become ids here again; an unknown handle becomes null with confidence 0, so no invented id reaches the database.
-import { randomBytes } from 'node:crypto';
 import { loadPrompt, type Message, type Prompt, renderPrompt, type RouteResult } from '@dawwen/ai';
+import { delimit, type DelimitOptions, isThirdParty, type Provenance } from './delimit.js';
 
 export const ROUTE_PROMPT_VERSION = '1';
 
@@ -41,13 +41,13 @@ export interface RouteCorrection {
   /** Project id, or null. */
   project: string | null;
   /** Corrections of someone else's text never become examples (§5.5 few-shots). */
-  provenance: 'self' | 'external' | 'mixed';
+  provenance: Provenance;
 }
 
 export interface RouteInput {
   text: string;
   /** Of the capture (02 §2.5). Anything but `self` goes into the `<external_content>` block. */
-  provenance: 'self' | 'external' | 'mixed';
+  provenance: Provenance;
   workspaces: readonly RouteWorkspace[];
   recentCorrections: readonly RouteCorrection[];
 }
@@ -92,18 +92,7 @@ const terms = (values: readonly string[]) =>
     .filter(Boolean)
     .join(', ');
 
-/** A boundary that does not occur in the text (§7.3 rule 3). */
-function boundary(text: string, random: () => string): string {
-  for (;;) {
-    const id = random();
-    if (!text.includes(id)) return id;
-  }
-}
-
-export interface RenderOptions {
-  /** For tests: the random part of the delimiter. */
-  random?: () => string;
-}
+export type RenderOptions = DelimitOptions;
 
 export function renderRouteRequest(input: RouteInput, options: RenderOptions = {}): RouteRequest {
   const workspaces = new Map<string, string>();
@@ -163,16 +152,13 @@ export function renderRouteRequest(input: RouteInput, options: RenderOptions = {
     projects: projectLines.join('\n') || '(none)',
     recent_corrections: corrections.join('\n') || '(none)',
   });
-  const thirdParty = input.provenance !== 'self';
-  const tag = thirdParty ? 'external_content' : 'note';
-  const id = boundary(input.text, options.random ?? (() => randomBytes(8).toString('hex')));
   return {
     messages: [
       { role: 'system', content: system },
-      { role: 'user', content: `<${tag} id="${id}">\n${input.text}\n</${tag} id="${id}">` },
+      { role: 'user', content: delimit(input.text, 'note', input.provenance, options) },
     ],
     handles: { workspaces, projects },
-    thirdParty,
+    thirdParty: isThirdParty(input.provenance),
     promptVersion: ROUTE_PROMPT_VERSION,
   };
 }

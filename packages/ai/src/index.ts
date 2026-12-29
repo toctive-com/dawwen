@@ -85,6 +85,19 @@ export {
 } from './prompt/template.js';
 export { MAX_TRANSCRIPT_CHARS, type SttTranscript, sttTranscriptSchema } from './schemas/stt.js';
 export {
+  CLEANUP_KINDS,
+  CLEANUP_MAX_REPLACEMENTS,
+  CLEANUP_MAX_SPANS,
+  CLEANUP_REMOVING_KINDS,
+  type CleanupKind,
+  type CleanupReplacement,
+  type CleanupResult,
+  cleanupReplacementSchema,
+  cleanupResultSchema,
+  type FrancoSpan,
+  francoSpanSchema,
+} from './schemas/cleanup.js';
+export {
   PROJECT_HANDLE,
   type RouteResult,
   routeResultSchema,

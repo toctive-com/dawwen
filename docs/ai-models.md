@@ -118,7 +118,17 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | Task | Prompt | Schema | Context | Fixtures |
 | --- | --- | --- | --- | --- |
 | `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
+| `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 31 cases, synthetic |
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
+
+`text.cleanup` answers with strings only: the cleaned text, `franco_spans[{franco, arabic}]` and
+`replacements[{raw, clean, kind}]` with `kind` one of `self_correction`, `glossary`, `spelling`, `filler` and `franco`
+(punctuation needs no entry). `clean` is never empty, and only a `filler` or `self_correction` entry may have an
+empty `clean` side, so an answer cannot wipe the note. It never gives an offset; code finds each string in the raw and clean texts. The workspace
+glossary goes in the system prompt as `<term>|<kind>|variants: …` lines (at most 100), and the text in a `<transcript
+source="voice|typed">` block, or `<external_content>` when someone else wrote it. Typed text keeps its fillers and
+self-corrections. Some fixture cases are bad answers on purpose (a dropped «مش», a lost time word); their `guard` field
+says the meaning guard must reject them; two more are refused by the schema itself.
 
 ## Speech to text
 
