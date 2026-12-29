@@ -31,7 +31,7 @@ import { type ReactNode, useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { canonicalPathOf, LINK_NOT_FOUND } from '../shell/links';
-import { useReaderFormat } from './unread';
+import { useInboxNow, useReaderFormat } from './unread';
 
 export interface NotificationRow extends InboxNotification {
   title: string | null;
@@ -93,12 +93,16 @@ function Rows({ whenEmpty }: { whenEmpty: ReactNode }) {
   const { hasSynced } = useSyncStatus();
   const { format, timeZone } = useReaderFormat();
   const write = useWrite();
-  // At most 30 days of rows: grouping them again at each render costs nothing, and "today" stays today.
-  const now = new Date();
+  // At most 30 days of rows: grouping them again at each tick costs nothing, and "today" stays today. The badge counts
+  // with the same clock and window (`useUnreadCount`).
+  const now = useInboxNow();
   const days = inboxDays(data, { zone: timeZone, now });
   const unread = days.flatMap(({ rows }) => rows.filter(isUnread).map(({ id }) => id));
   // The number is the badge's: capture confirmations are unread, but never counted (F4.7 Behavior 4).
-  const counted = days.reduce((sum, { rows }) => sum + rows.filter(countsAsUnread).length, 0);
+  const counted = days.reduce(
+    (sum, { rows }) => sum + rows.filter((row) => countsAsUnread(row, now)).length,
+    0,
+  );
 
   const read = (ids: readonly string[]) =>
     write(async (client) => {

@@ -10,16 +10,32 @@ import {
 } from '@dawwen/core';
 import { createFormat, type Format, type Numerals } from '@dawwen/i18n';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { showUnreadCount } from './app-badge';
 
-type UnreadRow = Pick<InboxNotification, 'id' | 'kind' | 'status' | 'read_at'>;
+type UnreadRow = Pick<InboxNotification, 'id' | 'kind' | 'status' | 'read_at' | 'created_at'>;
 
-/** The rows that count. The query already leaves the others out; the filter keeps the rule in one place. */
-export function useUnreadCount(): number {
+/** How often the inbox and the badges look at the clock again: a row leaves both as it leaves the window. */
+export const INBOX_CLOCK_MS = 60_000;
+
+/** The moment that the inbox and the badges count from, renewed every `INBOX_CLOCK_MS`. */
+export function useInboxNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), INBOX_CLOCK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+/**
+ * The rows that count, in the window of the inbox at `now` (`countsAsUnread`): the badge never counts a row that the
+ * inbox does not show. The query already leaves the other rows out.
+ */
+export function useUnreadCount(now: Date): number {
   const { data } = useQuery<UnreadRow>(UNREAD_NOTIFICATIONS_SQL);
-  return useMemo(() => data.filter(countsAsUnread).length, [data]);
+  return useMemo(() => data.filter((row) => countsAsUnread(row, now)).length, [data, now]);
 }
 
 interface ReaderRow {
@@ -54,7 +70,7 @@ export function UnreadBadge() {
 }
 
 function Badge() {
-  const count = useUnreadCount();
+  const count = useUnreadCount(useInboxNow());
   const { format } = useReaderFormat();
   const badge = badgeText(count, (value) => format.number(value));
   useEffect(() => {

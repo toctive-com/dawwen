@@ -5,14 +5,16 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { setBadgeCountAsync } from 'expo-notifications';
+import { router } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { dismissNotification, readNotifications } from '@dawwen/core';
+import { dismissNotification, NOTIFICATIONS_READ_MAX, readNotifications } from '@dawwen/core';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import { ToastProvider } from '@dawwen/ui';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider } from '../src/i18n';
 import { AppThemeProvider } from '../src/theme';
 import { NotificationInbox } from '../src/notifications/inbox';
+import { INBOX_CLOCK_MS } from '../src/notifications/unread';
 import { startSync } from '../src/sync/start';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient, type FakeState, SyncProvider } from './sync-client';
@@ -100,7 +102,7 @@ async function openInbox(language: 'ar-EG' | 'en-US', state: Partial<FakeState> 
 const list = () => screen.getByTestId('notifications');
 const shown = (): string[] =>
   within(list())
-    .queryAllByTestId(/^notification-n\d$/)
+    .queryAllByTestId(/^notification-[a-z]\d+$/)
     .map((row) => (row.props as { testID: string }).testID.replace('notification-', ''));
 const writes = () =>
   jest.mocked(fake.client.write).mock.calls.map(([command, args]) => [command.name, args]);
@@ -228,5 +230,70 @@ describe('the app icon (F4.3 Behavior 8)', () => {
       }),
     );
     await waitFor(() => expect(lastBadge()).toBe(0));
+  });
+
+  test('takes the count away when the owner signs out', async () => {
+    await openInbox('en-US');
+    await waitFor(() => expect(lastBadge()).toBe(2));
+    await act(() => router.navigate('/settings'));
+    await fireEvent.press(await screen.findByTestId('sign-out'));
+    await waitFor(() => expect(fake.client.close).toHaveBeenCalled());
+    await waitFor(() => expect(lastBadge()).toBe(0));
+  });
+});
+
+describe('the window of 30 × 24 hours (02 §2.13), the same for the list and the badge', () => {
+  const lastBadge = () => jest.mocked(setBadgeCountAsync).mock.calls.at(-1)?.[0];
+  const unread = (id: string, created_at: string) => ({
+    id,
+    kind: 'reminder',
+    status: 'sent',
+    read_at: null,
+    title: `old ${id}`,
+    body: null,
+    deep_link: null,
+    created_at,
+  });
+  // 30 days back, to the hour: 03:00 in Cairo on the 30th calendar day back is 01:00 UTC.
+  const edge = Date.parse('2026-11-29T10:00:00.000Z');
+
+  test('a row past the window is neither listed nor counted, until the sweep removes it', async () => {
+    await openInbox('en-US', {
+      tables: {
+        notifications: [
+          unread('o1', new Date(edge - 60_000).toISOString()),
+          unread('o2', '2026-11-29T01:00:00.000Z'),
+        ],
+      },
+    });
+    expect(screen.getByTestId('empty-inbox')).toBeOnTheScreen();
+    await waitFor(() => expect(lastBadge()).toBe(0));
+  });
+
+  test('a row that leaves the window while the app is open leaves the list and the badge together', async () => {
+    await openInbox('en-US', {
+      tables: { notifications: [unread('o3', new Date(edge + INBOX_CLOCK_MS / 2).toISOString())] },
+    });
+    expect(shown()).toEqual(['o3']);
+    await waitFor(() => expect(lastBadge()).toBe(1));
+    await act(() => jest.advanceTimersByTimeAsync(INBOX_CLOCK_MS));
+    await waitFor(() => expect(lastBadge()).toBe(0));
+    expect(screen.getByTestId('empty-inbox')).toBeOnTheScreen();
+  });
+});
+
+describe('"mark all read" with more than one command holds', () => {
+  test('sends the ids in commands of at most NOTIFICATIONS_READ_MAX', async () => {
+    const many = Array.from({ length: NOTIFICATIONS_READ_MAX + 1 }, (_, n) => ({
+      ...ROWS()[0],
+      id: `m${String(n).padStart(4, '0')}`,
+    }));
+    await openInbox('en-US', { tables: { notifications: many } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark all as read' }));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    const [first, second] = writes().map(([, args]) => (args as { ids: string[] }).ids);
+    expect(first).toHaveLength(NOTIFICATIONS_READ_MAX);
+    expect(second).toHaveLength(1);
+    expect(new Set([...(first ?? []), ...(second ?? [])]).size).toBe(many.length);
   });
 });

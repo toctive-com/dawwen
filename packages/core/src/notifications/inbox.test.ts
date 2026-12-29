@@ -5,6 +5,7 @@ import {
   countsAsUnread,
   type InboxNotification,
   inboxDays,
+  isInInbox,
   isUnread,
   titleWithCount,
   UNREAD_NOTIFICATIONS_SQL,
@@ -24,6 +25,8 @@ const row = (
 });
 
 describe('the unread rule (F4.7 Behavior 4)', () => {
+  const now = new Date('2026-12-29T10:00:00.000Z');
+
   test.each([
     ['an unread reminder', {}, true],
     ['a read one', { read_at: '2026-12-29T09:00:00.000Z', status: 'read' }, false],
@@ -31,18 +34,18 @@ describe('the unread rule (F4.7 Behavior 4)', () => {
     ['a capture confirmation', { kind: 'capture_result' }, false],
     ['a queued one', { status: 'queued' }, true],
   ] as const)('%s', (_, more, counted) => {
-    expect(countsAsUnread(row('a', '2026-12-29T09:00:00.000Z', more))).toBe(counted);
+    expect(countsAsUnread(row('a', '2026-12-29T09:00:00.000Z', more), now)).toBe(counted);
   });
 
   test('a capture confirmation is still unread in the list, but never counted', () => {
     const confirmation = row('a', '2026-12-29T09:00:00.000Z', { kind: 'capture_result' });
     expect(isUnread(confirmation)).toBe(true);
-    expect(countsAsUnread(confirmation)).toBe(false);
+    expect(countsAsUnread(confirmation, now)).toBe(false);
   });
 
   test('the SQL is the reference query of F4.7', () => {
     expect(UNREAD_NOTIFICATIONS_SQL).toBe(
-      "SELECT id, kind, status, read_at FROM notifications WHERE read_at IS NULL AND status <> 'dismissed' " +
+      "SELECT id, kind, status, read_at, created_at FROM notifications WHERE read_at IS NULL AND status <> 'dismissed' " +
         "AND kind NOT IN ('capture_result')",
     );
   });
@@ -71,13 +74,23 @@ describe('the days of the inbox (F4.3 Behavior 8)', () => {
     ]);
   });
 
-  test('the 30th day back is still in, the 31st is out', () => {
-    const days = inboxDays(
-      [row('in', '2026-11-30T10:00:00.000Z'), row('out', '2026-11-29T10:00:00.000Z')],
-      { zone: 'Africa/Cairo', now },
-    );
-    expect(days.flatMap(({ rows }) => rows.map(({ id }) => id))).toEqual(['in']);
-    expect(days[0]?.daysAgo).toBe(29);
+  test('the window is 30 × 24 hours, as the sweep keeps rows: the list and the badge agree at its edge', () => {
+    // 30 days before `now` to the millisecond is in; a millisecond earlier is out. 03:00 on the 30th calendar day back
+    // in Cairo is out too, though its day is not yet 30 days old.
+    const edge = row('edge', '2026-11-29T10:00:00.000Z');
+    const rows = [
+      row('in', '2026-11-30T10:00:00.000Z'),
+      edge,
+      row('out', '2026-11-29T09:59:59.999Z'),
+      row('early', '2026-11-29T01:00:00.000Z'),
+    ];
+    const days = inboxDays(rows, { zone: 'Africa/Cairo', now });
+    const listed = days.flatMap(({ rows: shown }) => shown.map(({ id }) => id));
+    expect(listed).toEqual(['in', 'edge']);
+    expect(days.at(-1)?.daysAgo).toBe(30);
+    expect(rows.filter((one) => countsAsUnread(one, now)).map(({ id }) => id)).toEqual(listed);
+    expect(isInInbox(edge, now)).toBe(true);
+    expect(isInInbox(edge, new Date(now.getTime() + 1))).toBe(false);
   });
 
   test('the same moment is ordered by id, so that the list does not jump', () => {
