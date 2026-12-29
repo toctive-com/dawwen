@@ -2,13 +2,17 @@
 // Writes the table `ai_usage`.
 import { type Database, schema } from '@dawwen/db';
 import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { addSpend } from '../budget/store.js';
 import type { HedgeHistory } from '../client/hedging.js';
 import type { UsageLog } from './usage.js';
 
 const { ai_usage } = schema;
 
-/** In its own transaction, so the cost stays when the work that needed the call is undone. */
-export const createUsageLog = (db: Database): UsageLog => ({
+/**
+ * In its own transaction, so the cost stays when the work that needed the call is undone. The same transaction adds the
+ * cost to the budget of the month (T0.8-92), so the two never disagree until the daily reconciliation.
+ */
+export const createUsageLog = (db: Database, { clock = () => new Date() } = {}): UsageLog => ({
   record: (call) =>
     db.withTenant({ tenantId: call.tenantId }, async (tx) => {
       await tx.insert(ai_usage).values({
@@ -45,10 +49,11 @@ export const createUsageLog = (db: Database): UsageLog => ({
         status: call.status,
         error_code: call.errorCode,
       });
+      if (call.costUsd !== null) await addSpend(tx, call.tenantId, call.costUsd, clock());
     }),
   complete: (tenantId, id, usage) =>
     db.withTenant({ tenantId }, async (tx) => {
-      await tx
+      const updated = await tx
         .update(ai_usage)
         .set({
           // Drizzle leaves out what is undefined, so a value that is known stays.
@@ -61,7 +66,10 @@ export const createUsageLog = (db: Database): UsageLog => ({
           cost_usd: usage.costUsd,
           cost_source: 'provider_reported',
         })
-        .where(and(eq(ai_usage.id, id), isNull(ai_usage.cost_usd)));
+        .where(and(eq(ai_usage.id, id), isNull(ai_usage.cost_usd)))
+        .returning({ id: ai_usage.id });
+      // Only a cost that was not known before is new spend.
+      if (updated.length > 0) await addSpend(tx, tenantId, usage.costUsd, clock());
     }),
 });
 

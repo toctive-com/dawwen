@@ -26,6 +26,16 @@ export const DEV_OBJECT_STORE = {
   zone: 'dev',
 } as const;
 
+/** A bucket with one key that may read and write it, in a store of one node. */
+export interface GarageBucket {
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  keyName: string;
+  capacity: string;
+  zone: string;
+}
+
 export interface GarageResult {
   status: number;
   stdout: string;
@@ -58,9 +68,8 @@ const NO_ROLE = /No nodes currently have a role/;
 const LAYOUT_VERSION = /Current cluster layout version: (\d+)/;
 
 /** Returns the steps that changed something; none when the store was ready. */
-export function setUpObjectStore(garage: Garage): Step[] {
+export function setUpObjectStore(garage: Garage, store: GarageBucket = DEV_OBJECT_STORE): Step[] {
   const done: Step[] = [];
-  const store = DEV_OBJECT_STORE;
   // A fresh store has no layout and refuses every bucket until its node has a role.
   const layout = must(garage, ['layout', 'show']);
   if (NO_ROLE.test(layout)) {

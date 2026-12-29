@@ -75,7 +75,8 @@ test('a migration repairs what PowerSync may read, and leaves the rest alone', a
   } finally {
     await owner.end();
   }
-}, 60_000);
+  // Nine full migrate runs and fourteen lints, each over every table: 8–14 s here, several times that on a busy runner.
+}, 120_000);
 
 /** Runs the migrations before `tag` only, as a database that an older release left behind. */
 async function migrateBefore(ownerUrl: string, tag: string): Promise<void> {

@@ -28,6 +28,7 @@ const LABELS = [
   'model_id',
   'task_key',
   'code',
+  'scope',
 ] as const;
 type Label = (typeof LABELS)[number];
 type Labels = { [Name in Label]?: string | number | undefined };
@@ -66,6 +67,7 @@ interface Instruments {
   probeUses: Counter;
   windowFlips: Counter;
   defaultModelsMissing: ObservableGauge;
+  budgetSpent: ObservableGauge;
   uploads: Histogram;
   uploadAge: Histogram;
   ready: ObservableGauge;
@@ -167,6 +169,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       '{model}',
       'Models of a default chain that the last catalog check found gone or unfit: 1, and 0 once back (03-ai §1.6)',
     ),
+    budgetSpent: gauge(
+      'dawwen.budget.spent_ratio',
+      '1',
+      'Spend of this month ÷ its cap, the highest over the tenants of a scope (03-ai §8.2; 1 = the cap)',
+    ),
     uploads: histogram(
       'dawwen.client.upload_queue',
       '{recording}',
@@ -188,6 +195,9 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       result.observe(value, labels({ model_id, code }));
     }
   });
+  own.budgetSpent.addCallback((result) => {
+    for (const [scope, ratio] of budgetRatios) result.observe(ratio, labels({ scope }));
+  });
   instruments = own;
   return async () => {
     if (instruments === own) instruments = undefined;
@@ -208,6 +218,9 @@ const labels = (values: Labels): Attributes => {
  * with 0, so its alert resolves instead of waiting for the series to go stale.
  */
 const missingDefaults = new Map<string, { model_id: string; code: string; value: 0 | 1 }>();
+
+/** The spend ratio of each scope at the last reconciliation, kept until the next one. */
+const budgetRatios = new Map<string, number>();
 
 /** Numbers can come from a device. One wrong number would spoil a sum for good. */
 const add = (value: number, max: number, write: (value: number) => void) => {
@@ -259,6 +272,12 @@ export const measure = {
     for (const entry of missingDefaults.values()) entry.value = 0;
     for (const { model_id, code } of missing) {
       missingDefaults.set(`${model_id} ${code}`, { model_id, code, value: 1 });
+    }
+  },
+  /** After each reconciliation of the budgets: the highest spend ÷ cap per scope (`AiBudget*` alerts read it). */
+  budgetSpent: (ratios: readonly { scope: string; ratio: number }[]) => {
+    for (const { scope, ratio } of ratios) {
+      if (Number.isFinite(ratio) && ratio >= 0) budgetRatios.set(scope, ratio);
     }
   },
   /** What a device says about its recordings that are not uploaded yet (F1.2). */

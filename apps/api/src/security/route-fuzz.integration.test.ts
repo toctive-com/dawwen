@@ -2,7 +2,7 @@
 // The cross-tenant route fuzz suite (F0.4 AC 3 and AC 10, T0.4-11; 02-architecture §9.2, 06-quality §1). Every route of
 // the app, found from Nest's metadata, is attacked by tenant B with tenant A's ids; nothing of A may leak or change.
 // A route without an entry in `testing/routes.ts` fails the first test. How to extend: docs/auth.md.
-import { type Database, schema, withNameNorm } from '@dawwen/db';
+import { type Database, itemSearchVector, schema, withNameNorm } from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import {
   Controller,
@@ -15,7 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { DeviceSession } from '@dawwen/core';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { runAdmin } from '../auth/admin.js';
 import { createMemoryPushes } from '../auth/push.js';
@@ -143,7 +143,7 @@ beforeAll(async () => {
   routes = discoverRoutes(stack.app);
   const victim: Party = { ...A, session: await signIn(A, 'ios') };
   const attacker: Party = { ...B, session: await signIn(B, 'web') };
-  // Something of the victim behind every kind of id: a workspace and an uploaded command.
+  // Something of the victim behind every kind of id: a workspace, an item and an uploaded command.
   await stack.owner.insert(schema.workspaces).values(
     withNameNorm({
       id: testId(150),
@@ -154,6 +154,18 @@ beforeAll(async () => {
       created_by: { kind: 'system' },
     }),
   );
+  // Indexed for search as the Repo writes it, so that a search could find its words.
+  await stack.owner.insert(schema.items).values({
+    id: testId(152),
+    tenant_id: A.tenant,
+    workspace_id: testId(150),
+    type: 'note',
+    title: 'victim-item-title',
+    title_norm: 'victim-item-title',
+    search_norm: sql`${itemSearchVector({ title: 'victim-item-title', body: '', tags: [], people: [] })}::tsvector`,
+    sort_key: 'a0',
+    created_by: { kind: 'system' },
+  });
   const uploaded = await stack.app.inject({
     method: 'POST',
     url: '/v1/sync/upload',
@@ -185,7 +197,7 @@ beforeAll(async () => {
     victim,
     attacker,
     victimIds: [testId(150), ...ids.filter((id) => id !== testId(150))],
-    canaries: ['victim-workspace', 'victim-display-name'],
+    canaries: ['victim-workspace', 'victim-display-name', 'victim-item-title'],
     signInCode,
   };
 

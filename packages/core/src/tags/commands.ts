@@ -157,8 +157,14 @@ export const applyTag = defineCommand({
       await context.update('item_tags', args.link_id, { deleted_at: null });
       return;
     }
+    // Tag before item, then link, the order of every tag command, so two commands on one tag and item wait for each
+    // other instead of deadlocking. The checks keep their order: an item that is gone is named first.
+    const lockedTag = await context.lock('tags', args.tag_id);
     const item = await live(context, 'items', args.item_id, 'item_id');
-    const tag = await live(context, 'tags', args.tag_id, 'tag_id');
+    if (!lockedTag || lockedTag['deleted_at'] !== null) {
+      throw new CommandError('E_NOT_FOUND', ['tag_id']);
+    }
+    const tag = lockedTag;
     // A tag of another workspace is no tag of this item, as a group of another workspace is no group of a project.
     if (!fits(tag, item['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['tag_id']);
     await link(context, args.item_id, args.tag_id);
@@ -211,8 +217,14 @@ export const mergeTag = defineCommand({
     if (id === into) throw new CommandError('E_INVALID_ARGS', ['into']);
     if (!fits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);
     for (const old of await linksOf(context, id)) {
+      // The item, then the link again, the order of every tag command: a `project.move` of the item that took the link
+      // off meanwhile is waited for, and its item then gets no tag of the workspace it left (F4.2 Behavior 5).
+      const itemId = idIn(old, 'item_id');
+      await context.lock('items', itemId);
+      const current = await context.lock('item_tags', idIn(old, 'id'));
+      if (current?.['deleted_at'] !== null) continue;
       await context.update('item_tags', idIn(old, 'id'), { deleted_at: context.now });
-      await link(context, idIn(old, 'item_id'), into);
+      await link(context, itemId, into);
     }
     await context.update('tags', id, { deleted_at: context.now });
   },

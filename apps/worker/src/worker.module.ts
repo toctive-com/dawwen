@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createDatabase } from '@dawwen/db';
+import { createDatabase, type DatabaseOptions } from '@dawwen/db';
 import { createConsoleMailer, createResendMailer, type Mailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
 import { type DynamicModule, Module } from '@nestjs/common';
@@ -9,6 +9,7 @@ import { type AlertPushes, noAlertPushes } from './alerts/delivery.js';
 import { loadSecurityRules } from './alerts/rules.js';
 import { SecurityAlerts } from './alerts/security-alerts.js';
 import { BossModule } from './boss.module.js';
+import { BudgetReconcile } from './budget-reconcile.js';
 import { CatalogSync } from './catalog-sync.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
@@ -55,7 +56,10 @@ export class WorkerModule {
     onStopped?: () => Promise<void>,
     overrides: WorkerOverrides = {},
   ): DynamicModule {
-    const onError = (error: Error) => log.warn('Idle database connection failed', { error });
+    const onError: DatabaseOptions['onError'] = (error, source) =>
+      source === 'after-commit'
+        ? log.warn('Search index refresh after commit failed', { error })
+        : log.warn('Idle database connection failed', { error });
     const app = createDatabase(env.DATABASE_URL, { max: MAIN_CONNECTIONS, onError });
     const ops = createDatabase(env.OPS_DATABASE_URL, { max: OPS_CONNECTIONS, onError });
     const stopped = async () => {
@@ -89,6 +93,12 @@ export class WorkerModule {
               fetchModels: overrides.fetchModels,
               clock: overrides.clock ?? (() => new Date()),
             }),
+        },
+        {
+          provide: BudgetReconcile,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) =>
+            new BudgetReconcile(boss, app, ops, log, overrides.clock ?? (() => new Date())),
         },
         {
           provide: SecurityAlerts,

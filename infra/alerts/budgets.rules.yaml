@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Spend thresholds (F0.8, D-026, D-084, D-059). `dawwen_budget_spent_ratio{scope}` is spent ÷ cap of the `ai_budgets`
-# row of the scope (synthetic tenants only in `ops`), measured by the worker once `ai_budgets` exists (T0.8-92 for
-# `ai`, T0.8-18 for `ops`, E9 for `whatsapp`). Bands, so that crossing 80 % is one alert, not two.
+# row of the scope (synthetic tenants only in `ops`), reported by the worker job `ai.budget.reconcile` for `ai` and
+# `ops` (T0.8-92); E9 adds `whatsapp`. Bands, so that crossing 80 % is one alert, not two.
 groups:
   - name: dawwen-budgets
     rules:

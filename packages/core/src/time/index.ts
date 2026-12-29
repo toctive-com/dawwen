@@ -2,5 +2,6 @@
 // `core/time`: the Egyptian date/time resolver (F2.4, 03-ai §5.4).
 export * from './context.js';
 export * from './resolve.js';
+export * from './spoken-time.js';
 export * from './when-spec.js';
 export * from './zone.js';

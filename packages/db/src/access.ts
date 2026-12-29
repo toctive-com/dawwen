@@ -55,6 +55,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Insert-only (§3.4 rule 7). The sweep moves `in_window`.
   item_postponements: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
   item_field_locks: { dawwen_app: WRITE },
+  // The Repo adds a row with every write that the search index follows; the rewrite after the commit deletes it.
+  search_dirty: { dawwen_app: ALL },
   // Commands write reminders; the worker fires them. They go with their item.
   reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
@@ -69,6 +71,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   ai_task_config: { dawwen_app: ALL },
   // An update adds the cost that was not known at first.
   ai_usage: { dawwen_app: WRITE, dawwen_ops: PURGE, [REPORTING_OWNER]: READ },
+  // Every call adds its cost and the agent counts its escalations; the worker job reconciles the sums every 15 minutes,
+  // per tenant and as `dawwen_app`, since crossing a level writes a notification.
+  ai_budgets: { dawwen_app: WRITE, [REPORTING_OWNER]: READ },
   // The worker rule of the security alert class adds alerts, counts repeats and moves its cursor (06-quality §8.3).
   security_alerts: { dawwen_app: WRITE, dawwen_ops: PURGE },
   security_alert_cursors: { dawwen_app: WRITE },

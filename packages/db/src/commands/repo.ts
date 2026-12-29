@@ -13,6 +13,7 @@ import { getTableConfig, PgArray, type PgColumn, PgTable } from 'drizzle-orm/pg-
 import type { Transaction } from '../database.js';
 import * as schema from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
+import { itemsWith, markSearchDirty } from '../search.js';
 import { NATURAL_KEYS, NaturalKeyMatch } from './natural-keys.js';
 
 const TABLES = new Map(
@@ -81,6 +82,9 @@ const normalizedOf = (name: string) =>
   (Object.hasOwn(NORMALIZED_COLUMNS, name) ? NORMALIZED_COLUMNS[name] : undefined) ?? {};
 
 function withNormalized(name: string, row: Row): Row {
+  if (name === 'items' && Object.hasOwn(row, 'search_norm')) {
+    throw new TypeError('The Repo fills items.search_norm');
+  }
   const filled: Row = { ...row };
   for (const [column, source] of Object.entries(normalizedOf(name))) {
     if (Object.hasOwn(row, column)) throw new TypeError(`The Repo fills ${name}.${column}`);
@@ -88,6 +92,40 @@ function withNormalized(name: string, row: Row): Row {
     if (typeof value === 'string') filled[column] = normalizeArabic(value);
   }
   return filled;
+}
+
+/**
+ * What `items.search_norm` is built from (F3.5 Behavior 1), by table: a write of one of these columns rewrites the
+ * index of the items it reaches.
+ */
+const SEARCH_SOURCES: Readonly<Record<string, readonly string[]>> = {
+  items: ['title', 'body'],
+  item_tags: ['item_id', 'tag_id', 'deleted_at'],
+  item_people: ['item_id', 'person_id', 'deleted_at'],
+  tags: ['name', 'deleted_at'],
+  people: ['display_name', 'name_alt', 'deleted_at'],
+};
+
+/** The items whose index a write of `row` to `name` changes, read after the write. */
+async function searchTargets(
+  tx: Transaction,
+  name: string,
+  id: string,
+  row: Row,
+): Promise<string[]> {
+  const sources = Object.hasOwn(SEARCH_SOURCES, name) ? SEARCH_SOURCES[name] : undefined;
+  if (!sources?.some((column) => Object.hasOwn(row, column))) return [];
+  switch (name) {
+    case 'items':
+      return [id];
+    case 'tags':
+      return itemsWith(tx, 'tag', id);
+    case 'people':
+      return itemsWith(tx, 'person', id);
+    default:
+      // A link: the item it names now. A link moved to another item is not a write of the commands (§2.3).
+      return typeof row['item_id'] === 'string' ? [row['item_id']] : [];
+  }
 }
 
 /** A workspace for an insert that does not go through the Repo, such as sign-up and the seed: with the key it writes. */
@@ -134,7 +172,10 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
         // An error would end the transaction, also for the other commands of an upload.
         .onConflictDoNothing()
         .returning({ id: table.id });
-      if (inserted.length > 0) return;
+      if (inserted.length > 0) {
+        await markSearchDirty(tx, tenantId, await searchTargets(tx, name, row.id, row));
+        return;
+      }
       const [known] = await select(name, { id: row.id }, false);
       if (known) throw new CommandError('E_ALREADY_EXISTS', [name]);
       // Without a condition, the query would find any row.
@@ -165,6 +206,16 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
         }
       }
       await tx.update(table.table).set(fromRow(table, patch)).where(eq(table.id, id));
+      if (Object.hasOwn(SEARCH_SOURCES, name)) {
+        // A link names its item in the row, not in the patch.
+        const linked = name === 'item_tags' || name === 'item_people';
+        const [current] = linked ? await select(name, { id }, false) : [];
+        await markSearchDirty(
+          tx,
+          tenantId,
+          await searchTargets(tx, name, id, { ...current, ...patch }),
+        );
+      }
     },
   };
 }
