@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { DestinationScreen } from '../../../../src/shell/screen';
+import { PeopleList } from '../../../../src/people/people-list';
 
-/** The People list (F4.4, T4.4-05) replaces the empty state; `?filter=waiting` is read there. */
+/** الناس (F4.4): the directory across all businesses. `?filter=waiting` keeps only people something waits on. */
 export default function People() {
-  return <DestinationScreen id="people" isBelowTab />;
+  return <PeopleList />;
 }
