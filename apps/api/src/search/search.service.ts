@@ -121,14 +121,15 @@ function stageQuery(
           sql`ts_rank(${WEIGHTS}::float4[], i.search_norm, ${any}::tsquery)`,
         ];
       case 'near':
-        // Every word nearly in the title (`<%`, the threshold of `pg_trgm`), and at least one word by a key. Under
-        // row-level security Postgres cannot use the GIN indexes for `@@` and `<%`, which are not leakproof, so each
-        // row of the tenant is read; the cheap `@@` comes first and spares most rows the trigrams (T3.5-01: 7 times
-        // faster, the same results on the searches of SPIKE-08).
+        // Every word nearly in the title (`<%`, the threshold of `pg_trgm`). Under row-level security Postgres cannot
+        // use the GIN indexes for `@@` and `<%`, which are not leakproof, so every item of the tenant is read. With
+        // several words, the cheap `@@` of any word comes first and spares most rows the trigrams (7 times faster, the
+        // same results on the searches of SPIKE-08); a search whose every word is misspelled beyond its keys is then
+        // not found. With one word it would find only what the first stage found, so the trigrams run alone.
         return [
           sql.join(
             [
-              sql`i.search_norm @@ ${any}::tsquery`,
+              ...(words.length > 1 ? [sql`i.search_norm @@ ${any}::tsquery`] : []),
               ...words.map(({ word }) => sql`${word} <% i.title_norm`),
             ],
             sql` AND `,

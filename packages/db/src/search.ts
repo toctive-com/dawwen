@@ -9,11 +9,18 @@ import { item_people, item_tags, items } from './schema/items.js';
 
 /**
  * Limits of a `tsvector`: a lexeme of at most 2 KB, 256 positions per lexeme, 1 MB in all. Longer "words" are not words,
- * and the words of a very long body after the first `MAX_WORDS` are not indexed.
+ * and the words of a very long body after the first `MAX_WORDS`, or once the vector reaches `MAX_BYTES`, are not
+ * indexed: an item is never refused for its index.
  */
 const MAX_KEY_LENGTH = 100;
 const MAX_POSITIONS = 256;
 const MAX_WORDS = 10_000;
+/** Half of what Postgres allows, measured as it stores a vector: so the estimate below may be rough. */
+export const MAX_VECTOR_BYTES = 512 * 1024;
+/** Stored bytes of a lexeme beside its text: its entry (4), alignment (1) and count of positions (2). */
+const LEXEME_BYTES = 7;
+/** Stored bytes of one position. */
+const POSITION_BYTES = 2;
 
 /** A lexeme of a `tsvector` or `tsquery` literal: quoted, with its quotes and backslashes doubled or escaped. */
 export const lexeme = (text: string): string =>
@@ -26,12 +33,20 @@ export const lexeme = (text: string): string =>
  */
 export function searchVector(texts: readonly string[]): string {
   const positions = new Map<string, string[]>();
+  let bytes = 0;
   const add = (key: string, position: number, weight: 'A' | 'B' | 'C') => {
     if (key.length > MAX_KEY_LENGTH) return;
     const known = positions.get(key);
     const entry = `${position}${weight}`;
-    if (!known) positions.set(key, [entry]);
-    else if (known.length < MAX_POSITIONS) known.push(entry);
+    if (!known) {
+      const cost = Buffer.byteLength(key) + LEXEME_BYTES + POSITION_BYTES;
+      if (bytes + cost > MAX_VECTOR_BYTES) return;
+      bytes += cost;
+      positions.set(key, [entry]);
+    } else if (known.length < MAX_POSITIONS && bytes + POSITION_BYTES <= MAX_VECTOR_BYTES) {
+      bytes += POSITION_BYTES;
+      known.push(entry);
+    }
   };
   let position = 0;
   for (const text of texts) {

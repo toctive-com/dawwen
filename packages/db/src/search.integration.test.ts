@@ -154,6 +154,18 @@ describe('items.search_norm', () => {
     expect(await finds(id, 'محمود')).toBe(false);
   });
 
+  test('a body whose keys would pass the 1 MB of a tsvector is indexed in part, and the write goes through', async () => {
+    const letters = [...'بتجحخدرزسشعغفقكلمن'];
+    let state = 1;
+    const next = () => (state = (state * 48_271) % 2_147_483_647);
+    const body = Array.from({ length: 10_000 }, () =>
+      Array.from({ length: 90 }, () => letters[next() % letters.length]).join(''),
+    ).join(' ');
+    const id = await newItem('دفتر طويل', body);
+    expect(await finds(id, 'دفتر طويل')).toBe(true);
+    expect(await finds(id, body.slice(0, 90))).toBe(true);
+  });
+
   test('no command writes the index itself', async () => {
     const id = newId();
     await expect(

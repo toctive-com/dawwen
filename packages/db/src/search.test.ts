@@ -1,7 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { queryKeys, wordKeys } from '@dawwen/core';
 import { expect, test } from 'vitest';
-import { itemSearchVector, lexeme, searchQuery, searchVector, wordAlternatives } from './search.js';
+import {
+  itemSearchVector,
+  lexeme,
+  MAX_VECTOR_BYTES,
+  searchQuery,
+  searchVector,
+  wordAlternatives,
+} from './search.js';
+
+/** Distinct words of 90 consonants, whose keys are long: a body that would pass the 1 MB of a tsvector. */
+const hugeBody = (): string => {
+  const letters = [...'بتجحخدرزسشعغفقكلمن'];
+  let state = 1;
+  const next = () => (state = (state * 48_271) % 2_147_483_647);
+  return Array.from({ length: 10_000 }, () =>
+    Array.from({ length: 90 }, () => letters[next() % letters.length]).join(''),
+  ).join(' ');
+};
 
 test('a lexeme is quoted, with its quotes doubled and backslashes escaped', () => {
   expect(lexeme('فاتوره')).toBe("'فاتوره'");
@@ -47,6 +64,18 @@ test('words too long for Postgres are left out, and a very long text stops at 10
   const long = searchVector([Array.from({ length: 10_050 }, (_, i) => `w${i}`).join(' ')]);
   expect(long).toContain("'w9999':10000A");
   expect(long).not.toContain("'w10000'");
+});
+
+test('a vector stays far below the 1 MB of Postgres, whatever the body', () => {
+  const vector = searchVector([hugeBody()]);
+  expect(Buffer.byteLength(vector)).toBeGreaterThan(MAX_VECTOR_BYTES / 2);
+  // The literal is larger than the stored vector: quotes, weights and digits of every position.
+  const lexemes = [...vector.matchAll(/'((?:[^']|'')*)':(\S+)/gu)];
+  const stored = lexemes.reduce(
+    (sum, [, text = '', at = '']) => sum + Buffer.byteLength(text) + 7 + 2 * at.split(',').length,
+    0,
+  );
+  expect(stored).toBeLessThanOrEqual(MAX_VECTOR_BYTES);
 });
 
 test('a key keeps at most 256 positions', () => {

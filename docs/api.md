@@ -314,7 +314,8 @@ these routes (03-ai §7.1 tier T4).
   `item_people`, `tags` or `people` that changes those texts (`refreshItemSearch` in `packages/db/src/search.ts`); no
   command may write it. `items.title_norm` (`normalizeArabic` of the title) carries the trigrams.
 - **Stages.** First the items with **all** words, each by any of its keys; then those whose title has all words
-  **near**ly (`pg_trgm` `word_similarity` ≥ 0.6) and at least one word by a key; then those with **any** word. A later
+  **near**ly (`pg_trgm` `word_similarity` ≥ 0.6) and, for a search of several words, at least one word by a key; then
+  those with **any** word. A later
   stage runs only while the page has room (`limit`, default 20, at most 50). Within a stage, `ts_rank` orders the
   items, a folded word counting more than a stem and a stem more than a sound key. Each hit says its `stage`. Words that
   SPIKE-08 leaves out (في، من، على، مع، عن, `el`, `al`, `il`) are not searched; a search of only those finds nothing.
@@ -356,10 +357,15 @@ A search never crosses tenants: it runs under row-level security in the tenant o
 suite attacks it with the victim's words and workspace. A request without a session is `401`; an empty or too long `q`
 (over 200 characters), an unknown type or status, a bad id or moment, or an unknown field is `400`.
 
-**Speed.** On the 300 searches of SPIKE-08 among 20,000 other notes (`search.integration.test.ts`), 90 % find their note
-in the first ten, at p50 72 ms and p95 84 ms on a workstation; with 100,000 notes p95 was 155 ms. Under row-level
-security Postgres does not use the GIN indexes of `search_norm` and `title_norm` for `@@` and `<%`, which are not
-leakproof: every search reads the tenant's items. The near stage therefore tests the cheap `@@` before the trigrams.
+**Speed.** On the 300 searches of SPIKE-08 among 20,000 other notes with titles and bodies
+(`search.integration.test.ts`), 86 % find their note in the first ten, at p50 101 ms and p95 124 ms on a workstation;
+the test fails above p95 300 ms, the target of F3.5. Under row-level security Postgres does not use the GIN indexes of
+`search_norm` and `title_norm` for `@@` and `<%`, which are not leakproof: every search reads the tenant's items. With
+several words the near stage therefore tests the cheap `@@` before the trigrams, so a search whose every word is
+misspelled beyond its keys is not found.
+
+**Size.** A very long body is indexed in part: the first 10,000 words, keys of at most 100 characters, and at most half
+of the 1 MB that Postgres allows a `tsvector`. An item is never refused for its index.
 
 ## Sync token
 

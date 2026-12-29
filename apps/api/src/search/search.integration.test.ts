@@ -201,6 +201,10 @@ describe('GET /v1/search', () => {
       [near, 'near'],
       [any, 'any'],
     ]);
+
+    // One misspelled word alone: only its trigrams find it.
+    const alone = (await search({ q: 'المحاسفة', workspace_id: SHOP })).groups[0]?.hits;
+    expect(alone?.map((h) => [h.id, h.stage])).toEqual([[near, 'near']]);
   });
 
   test('filters: workspace, type, status, person, tag, dates; deleted items are never found', async () => {
@@ -366,7 +370,8 @@ describe('the searches of SPIKE-08', () => {
       .map((line) => line.split('\t'));
     expect(rows).toHaveLength(60);
     const notes = rows.map(([, note]) => note ?? '');
-    // Other notes that share their words (SPIKE-08 "Quality"): 2 to 4 words of the notes among 3 to 8 made-up words.
+    // Other notes that share their words (SPIKE-08 "Quality"): titles of 2 to 4 words of the notes among 3 to 8 made-up
+    // words, and bodies.
     // Made-up words stand for the rest of a real vocabulary; with the 400 words of the notes alone, eight random notes
     // would have both words of a typical search.
     const next = random(8);
@@ -376,24 +381,30 @@ describe('the searches of SPIKE-08', () => {
     const madeUp = Array.from({ length: 5000 }, () =>
       Array.from({ length: 3 + Math.floor(next() * 4) }, () => any(letters)).join(''),
     );
-    const hidden = Array.from({ length: HIDDEN }, () =>
+    const sentence = (fromNotes: number, others: number) =>
       [
-        ...Array.from({ length: 2 + Math.floor(next() * 3) }, () => any(vocabulary)),
-        ...Array.from({ length: 3 + Math.floor(next() * 6) }, () => any(madeUp)),
+        ...Array.from({ length: fromNotes }, () => any(vocabulary)),
+        ...Array.from({ length: others }, () => any(madeUp)),
       ]
         .map((word) => ({ word, at: next() }))
         .sort((a, b) => a.at - b.at)
         .map(({ word }) => word)
-        .join(' '),
-    );
+        .join(' ');
+    // A title, and a body of 10 to 40 words of which one or two are words of the notes.
+    const hidden = Array.from({ length: HIDDEN }, () => ({
+      title: sentence(2 + Math.floor(next() * 3), 3 + Math.floor(next() * 6)),
+      body: sentence(1 + Math.floor(next() * 2), 9 + Math.floor(next() * 29)),
+    }));
     // In one shuffled order, so that no note is older or newer than the others that tie with it.
     const all = [
-      ...notes.map((title, n) => ({ title, n })),
-      ...hidden.map((title) => ({ title, n: -1 })),
+      ...notes.map((title, n) => ({ title, body: '', n })),
+      ...hidden.map((note) => ({ ...note, n: -1 })),
     ]
       .map((note) => ({ ...note, at: next() }))
       .sort((a, b) => a.at - b.at);
-    const allIds = await addItems(all.map(({ title }) => ({ title, workspace: SPIKE })));
+    const allIds = await addItems(
+      all.map(({ title, body }) => ({ title, body, workspace: SPIKE })),
+    );
     const ids: string[] = [];
     all.forEach(({ n }, i) => {
       if (n >= 0) ids[n] = allIds[i] ?? '';
@@ -427,6 +438,7 @@ describe('the searches of SPIKE-08', () => {
       `p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, ${incomplete} cut by the time limit`,
     );
     expect(total).toBeGreaterThanOrEqual(255);
-    expect(p95).toBeLessThan(1000);
+    // The target of F3.5; the time limit of the later stages keeps it unless the first stage alone is slow.
+    expect(p95).toBeLessThan(300);
   }, 300_000);
 });
