@@ -82,4 +82,22 @@ export {
   routeResultSchema,
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
+export {
+  AUDIO_FORMATS,
+  type AudioFormat,
+  type AudioRef,
+  type LangSpan,
+  langSpansOf,
+  STT_FLAGS,
+  type SttCall,
+  type SttCapabilities,
+  type SttFlag,
+  type SttLang,
+  type SttProvider,
+  type SttRequest,
+  type SttResult,
+  type SttSegment,
+  type SttTiming,
+  type SttWord,
+} from './speech/stt.js';
 export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';
