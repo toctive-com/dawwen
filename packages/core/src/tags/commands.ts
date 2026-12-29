@@ -14,7 +14,7 @@ import {
 import { CommandError } from '../commands/errors.js';
 import type { Json, Row } from '../commands/repo.js';
 import { workspaceColorSchema } from '../enums.js';
-import { deterministicId } from '../ids.js';
+import { deterministicId, idSchema } from '../ids.js';
 import { PLACE_NAME_MAX } from '../items.js';
 
 export const tagNameSchema = z.string().trim().min(1).max(PLACE_NAME_MAX);
@@ -35,8 +35,8 @@ const idOnly = z.strictObject({ id: z.uuid() });
  * changed, because a change holds only the columns that changed.
  */
 const linkSchema = z.union([
-  z.strictObject({ item_id: z.uuid(), tag_id: z.uuid() }),
-  z.strictObject({ link_id: z.uuid() }),
+  z.strictObject({ item_id: idSchema, tag_id: idSchema }),
+  z.strictObject({ link_id: idSchema }),
 ]);
 type LinkArgs = z.output<typeof linkSchema>;
 
@@ -213,10 +213,10 @@ export const mergeTag = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({
-    /** The tag that goes. */
-    id: z.uuid(),
+    /** The tag that goes. In lower case, as every id that ends up in the id of a link. */
+    id: idSchema,
     /** The tag that stays: tenant-wide, or of the same workspace as `id`. */
-    into: z.uuid(),
+    into: idSchema,
   }),
   touches: { tags: ['deleted_at'], item_tags: ['item_id', 'tag_id', 'deleted_at'] },
   // The links come first and the tag last, so that the undo, which goes backwards, brings the tag back before it puts

@@ -7,6 +7,7 @@ import { CommandError } from '../commands/errors.js';
 import { executeCommand, isSame } from '../commands/execute.js';
 import { resolveUpload } from '../commands/registry.js';
 import type { Json, Repo, Row } from '../commands/repo.js';
+import { deterministicId } from '../ids.js';
 import { applyTag, itemTagId } from '../tags/commands.js';
 import { deleteItem, restoreItem } from './commands.js';
 import { mergeItems, splitItem } from './split-merge.js';
@@ -507,6 +508,36 @@ export const itemCases = (): ContractCase[] => [
         await peopleOf(new_id),
         [`"${hassan}" "assignee"`, `"${hassan}" "waiting_on"`],
         'the new item after the redo',
+      );
+    },
+  },
+  {
+    name: '[F2.5] ids in upper case name the same links: a person on both items stays one link of the kept item',
+    run: async (bench) => {
+      // Ids with letters in them, which the ids of a bench may not have.
+      const lettered = () => bench.newId().replace(/^.{8}/, 'abcdefab');
+      const [kept, merged, hassan] = [lettered(), lettered(), lettered()];
+      await itemsWithTags(bench, [{ id: kept }, { id: merged }]);
+      await bench.transact(async (repo) => {
+        await repo.insert('people', { id: hassan, display_name: 'حسن' });
+        for (const item_id of [kept, merged]) {
+          await repo.insert('item_people', {
+            id: deterministicId(bench.session.tenantId, 'item_people', item_id, hassan, 'assignee'),
+            item_id,
+            person_id: hassan,
+            role: 'assignee',
+          });
+        }
+      });
+      await runAs(bench, mergeItems, { id: kept.toUpperCase(), from: [merged.toUpperCase()] });
+      // One link each, the kept item's taken over by the merge: no second link with the id in upper case.
+      const links = await bench.transact((repo) => repo.find('item_people', { person_id: hassan }));
+      check(
+        links
+          .map((link) => `${JSON.stringify(link['item_id'])} ${JSON.stringify(link['deleted_at'])}`)
+          .sort(),
+        [`"${kept}" null`, `"${merged}" null`].sort(),
+        'the links of the person',
       );
     },
   },

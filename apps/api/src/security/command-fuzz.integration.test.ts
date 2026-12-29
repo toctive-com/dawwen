@@ -27,6 +27,7 @@ import {
   ATTACKER_ITEM,
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
+  ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
@@ -206,6 +207,14 @@ beforeAll(async () => {
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   await insertPerson(A.tenant, VICTIM_ITEM, [VICTIM_PERSON, VICTIM_PERSON_LINK]);
   await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
+  // In another role than on the task it merges into, so that items.merge inserts a link of its own.
+  await stack.owner.insert(item_people).values({
+    id: ATTACKER_MERGED_PERSON_LINK,
+    tenant_id: B.tenant,
+    item_id: ATTACKER_MERGED_ITEM,
+    person_id: ATTACKER_PERSON,
+    role: 'mentioned',
+  });
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [

@@ -247,3 +247,72 @@ describe('a row without the text columns', () => {
     ]);
   });
 });
+
+describe('a split while its item moves', () => {
+  /** A context whose unlocked read gives `seen`, one after the other, and whose lock gives `locked`. */
+  const moving = (seen: Row[], locked: Row) => {
+    const locks: [string, string][] = [];
+    let reads = 0;
+    const context = {
+      session: { tenantId: 'tenant', userId: 'user' },
+      now: NOW.toISOString(),
+      get: () => Promise.resolve(seen[Math.min((reads += 1), seen.length) - 1]),
+      lock: (table: string, id: string) => {
+        locks.push([table, id]);
+        return Promise.resolve(table === 'items' && id === 'b' ? locked : undefined);
+      },
+      find: () => Promise.resolve([]),
+      insert: () => Promise.resolve(),
+      update: () => Promise.resolve(),
+    } as unknown as CommandContext;
+    return { context, locks };
+  };
+  const item = (
+    project: string | null,
+    parent: string | null,
+    deleted: string | null = null,
+  ): Row => ({
+    id: 'b',
+    workspace_id: 'w',
+    title: 'b',
+    project_id: project,
+    parent_item_id: parent,
+    deleted_at: deleted,
+  });
+  const split = (context: CommandContext) =>
+    splitItem.run(context, { id: 'b', new_id: 'c', title: 'جزء' });
+
+  test('locks the project first, then the item and its parent in the order of their ids', async () => {
+    const { context, locks } = moving([item('p', 'a')], item('p', 'a'));
+    await split(context);
+    expect(locks).toEqual([
+      ['projects', 'p'],
+      ['items', 'a'],
+      ['items', 'b'],
+    ]);
+  });
+
+  test('reads it again when it moved before its lock', async () => {
+    const { context, locks } = moving([item('p', null), item('q', null)], item('q', null));
+    await split(context);
+    expect(locks).toEqual([
+      ['projects', 'p'],
+      ['items', 'b'],
+      ['projects', 'q'],
+      ['items', 'b'],
+    ]);
+  });
+
+  test('refuses when it keeps moving, or was deleted before its lock', async () => {
+    await expect(split(moving([item('p', null)], item('q', null)).context)).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+      fields: ['id'],
+    });
+    await expect(
+      split(moving([item(null, null)], item(null, null, DONE)).context),
+    ).rejects.toMatchObject({ code: 'E_NOT_FOUND', fields: ['id'] });
+    await expect(split(moving([], item(null, null)).context)).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+    });
+  });
+});

@@ -67,10 +67,15 @@ Rules for `run`:
   to `items.update` (the old title and body), `items.delete` (the new item), `items.restore` (a merged item),
   `tags.remove`/`tags.apply` and `people.removeItemLinks`. The undo gives the text back, but not `tainted_fields`: a
   field that held text from outside stays tainted (§9.3 rule 2a).
-- Lock rows in one order: tags and people, then items, then links, and several rows of one table in the order of their ids. Split
-  and merge lock the tags and people of the links of their items before the items, and `tags.merge` locks its two tags
-  by id, so that two commands cannot each hold the row the other waits for (40P01). `tags.apply` locks its tag before
-  its item too.
+- Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
+  order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
+  read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
+  `tags.merge` locks its two tags by id, and `tags.apply` locks its tag before its item, so that two commands cannot each
+  hold the row the other waits for (40P01). An insert locks the rows its foreign keys point at (a share lock), so lock
+  them first: a split locks the project of its item, then the item and its parent in the order of their ids, reading
+  the project and the parent once without a lock and refusing with `E_NOT_FOUND` if they keep moving.
+- Ids that end up in a deterministic id go through `idSchema` (`packages/core/src/ids.ts`), which writes them in lower
+  case: the id hashes their text.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
   the rows in the order that makes this work: `project.delete` takes the items out of the project before it deletes it,
   so that the undo restores the project before it puts them back. Return `null` for a change that the inverse of another

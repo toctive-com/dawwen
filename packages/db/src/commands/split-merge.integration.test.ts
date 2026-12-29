@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// A split or a merge of items while another transaction merges, deletes or renames one of their tags (T2.5-06): the item
-// command waits for the lock of the tag, and links only tags that are live when it goes on. And the search index of the
-// items they write is right after the commit (F3.5).
+// A split or a merge of items while another transaction merges, deletes or renames one of their tags, or moves their
+// project (T2.5-06): the item command waits for the lock of the tag, and links only tags that are live when it goes on;
+// none of them deadlocks. And the search index of the items they write is right after the commit (F3.5).
 import {
   type AnyCommand,
+  applyTag,
   deleteTag,
   executeCommand,
   itemTagId,
   mergeItems,
   mergeTag,
+  moveProject,
   queryKeys,
   splitItem,
   type Repo,
@@ -291,4 +293,156 @@ test('a split and a merge of its tags into the tag of the lower id, at once, do 
   go();
   await Promise.all([merge, split]);
   expect(await tagsOf(part)).toEqual([low]);
+});
+
+/**
+ * Runs `command` in a transaction of its own, whose Repo stops at the first call that `at` picks, until `go` is called.
+ * `paused` settles when it stops there.
+ */
+function pausing(
+  command: AnyCommand,
+  args: unknown,
+  at: (call: 'get' | 'insert', table: string, locks: boolean) => boolean,
+) {
+  let stopped!: () => void;
+  const paused = new Promise<void>((resolve) => (stopped = resolve));
+  let go!: () => void;
+  const resume = new Promise<void>((resolve) => (go = resolve));
+  let first = true;
+  const stop = async (call: 'get' | 'insert', table: string, locks: boolean) => {
+    if (first && at(call, table, locks)) {
+      first = false;
+      stopped();
+      await resume;
+    }
+  };
+  const done = db.withTenant(session, (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    const wrapped: Repo = {
+      ...repo,
+      get: async (table, id, options) => {
+        const row = await repo.get(table, id, options);
+        await stop('get', table, options?.lock === true);
+        return row;
+      },
+      insert: async (table, row) => {
+        await stop('insert', table, false);
+        return repo.insert(table, row);
+      },
+    };
+    return executeCommand(command, args as never, { repo: wrapped, session, now: new Date() });
+  });
+  return { done, paused, go };
+}
+
+/** Starts `second`, checks that it waits for a lock, then lets `first` go on, and waits for both. */
+async function meanwhile(
+  first: { done: Promise<unknown>; go: () => void },
+  second: () => Promise<unknown>,
+) {
+  let finished = false;
+  const two = second().finally(() => (finished = true));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(finished).toBe(false);
+  first.go();
+  await Promise.all([first.done, two]);
+}
+
+test('a split that holds a tag does not lock a tag of a lower id that its item got meanwhile', async () => {
+  // The split holds the tag of the higher id and reads the links again; meanwhile the item gets the lower one, and a
+  // merge of the lower one into the higher one locks the lower one and waits for the higher one. Had the split locked
+  // the lower one now, out of the order of the ids, the two would wait for each other (40P01). It leaves it out.
+  const { low, high, a } = await givenTwoTags();
+  // The item has only the tag of the higher id.
+  await db.withTenant(session, (tx) =>
+    tx
+      .update(item_tags)
+      .set({ deleted_at: new Date('2026-12-18T08:00:00.000Z') })
+      .where(eq(item_tags.id, itemTagId(session.tenantId, a, low))),
+  );
+  const part = newId();
+  const split = pausing(
+    splitItem,
+    { id: a, new_id: part, title: 'جزء' },
+    (call, table, locks) => call === 'get' && table === 'tags' && locks,
+  );
+  await split.paused;
+  await db.withTenant(session, (tx) => run(tx, applyTag, { item_id: a, tag_id: low }));
+  await meanwhile(split, () =>
+    db.withTenant(session, (tx) => run(tx, mergeTag, { id: low, into: high })),
+  );
+  expect(await tagsOf(part)).toEqual([high]);
+});
+
+/** Two workspaces, a project in the first, and in it a parent item and its child, the parent of the lower id. */
+async function givenProject() {
+  const [from, to, project, parent, child] = [newId(), newId(), newId(), newId(), newId()];
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    for (const id of [from, to]) {
+      await repo.insert('workspaces', { id, name: `Race ${id}`, kind: 'business', sort_key: 'a0' });
+    }
+    await repo.insert('projects', {
+      id: project,
+      workspace_id: from,
+      name: `مشروع ${project}`,
+      sort_key: 'a0',
+    });
+    for (const [id, parent_item_id] of [
+      [parent, null],
+      [child, parent],
+    ] as const) {
+      await repo.insert('items', {
+        id,
+        workspace_id: from,
+        project_id: project,
+        parent_item_id,
+        type: 'note',
+        title: 'لف المحلات',
+        sort_key: 'a0',
+      });
+    }
+  });
+  return { to, project, parent, child };
+}
+
+const itemRow = (id: string) =>
+  db.withTenant(session, async (tx) => {
+    const [row] = await tx.select().from(items).where(eq(items.id, id));
+    return row;
+  });
+
+test('a split and a move of its project, at once, do not deadlock, and the new item moves with the project', async () => {
+  // The new item points at the project, so its insert needs a share lock of the project, which a move holds while it
+  // waits for the items. The split locks the project before the item, as the move does, and the move waits for it.
+  const { to, project, child } = await givenProject();
+  const part = newId();
+  const split = pausing(
+    splitItem,
+    { id: child, new_id: part, title: 'جزء' },
+    (call, table) => call === 'insert' && table === 'items',
+  );
+  await split.paused;
+  await meanwhile(split, () =>
+    db.withTenant(session, (tx) => run(tx, moveProject, { id: project, workspace_id: to })),
+  );
+  expect(await itemRow(part)).toMatchObject({ project_id: project, workspace_id: to });
+});
+
+test('a split of a child and a merge of it into its parent, at once, do not deadlock', async () => {
+  // The new item points at the parent, which the merge locks with the child, in the order of their ids. The split
+  // locks the parent with the child in that order too, and the merge waits for it.
+  const { parent, child } = await givenProject();
+  const part = newId();
+  const split = pausing(
+    splitItem,
+    { id: child, new_id: part, title: 'جزء' },
+    (call, table) => call === 'insert' && table === 'items',
+  );
+  await split.paused;
+  await meanwhile(split, () =>
+    db.withTenant(session, (tx) => run(tx, mergeItems, { id: parent, from: [child] })),
+  );
+  expect(await itemRow(part)).toMatchObject({ parent_item_id: parent, deleted_at: null });
+  expect((await itemRow(child))?.deleted_at).not.toBeNull();
 });

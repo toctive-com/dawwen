@@ -21,6 +21,8 @@ export const VICTIM_TAG = '01900000-0000-7000-8000-00000000f158';
 /** Two more tasks of the attacker: one that `items.delete` deletes and `items.restore` brings back, one to merge. */
 export const ATTACKER_DELETED_ITEM = '01900000-0000-7000-8000-00000000f159';
 export const ATTACKER_MERGED_ITEM = '01900000-0000-7000-8000-00000000f15a';
+/** A link of the attacker's person on the task to merge, which `items.merge` carries over. */
+export const ATTACKER_MERGED_PERSON_LINK = '01900000-0000-7000-8000-00000000f15b';
 /** A group of the attacker in that workspace and a project in it, for the project commands; and the victim's. */
 export const ATTACKER_GROUP = '01900000-0000-7000-8000-00000000f160';
 export const ATTACKER_PROJECT = '01900000-0000-7000-8000-00000000f161';
