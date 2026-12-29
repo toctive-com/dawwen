@@ -29,6 +29,14 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   // The undo of the priority lock, and its redo (§5.4).
   { name: 'items.unlockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
   { name: 'items.lockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  // F2.5 Behavior 6: the result card splits and merges items offline, each as one action group (F2.5-AC5), and its
+  // undo sets the text back, deletes the new item or brings the merged ones back (§3.4.1 "Items": update, delete,
+  // restore). The item screen (T4.2-17) adds the other fields to the patch of items.update as optional ones.
+  { name: 'items.split', v: 1, milestone: 'M1', task: 'T2.5-06' },
+  { name: 'items.merge', v: 1, milestone: 'M1', task: 'T2.5-06' },
+  { name: 'items.update', v: 1, milestone: 'M1', task: 'T2.5-06' },
+  { name: 'items.delete', v: 1, milestone: 'M1', task: 'T2.5-06' },
+  { name: 'items.restore', v: 1, milestone: 'M1', task: 'T2.5-06' },
   // F4.2 Behavior 5: tags are made, renamed, merged and deleted offline (§3.4.1 "Organization"), and put on items and
   // taken off them (§3.4.1 "Items": link-table add/remove), also by the undo of a merge or a delete.
   { name: 'tags.create', v: 1, milestone: 'M1', task: 'T4.2-04' },
