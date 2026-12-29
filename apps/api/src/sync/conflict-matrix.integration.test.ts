@@ -69,7 +69,7 @@ afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await stack.owner.execute(
-    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, person_workspaces, workspaces`,
+    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, item_tags, item_people, item_postponements, item_field_locks, items, tags, projects, project_groups, person_workspaces, workspaces`,
   );
   await stack.owner.execute(
     sql`UPDATE user_settings SET numerals = 'latn', theme = 'system', location_city = NULL, time_prefs = '{}'::jsonb`,
@@ -274,7 +274,7 @@ describe('rule 2: field-level last writer wins, in the order the server receives
   });
 
   test.todo(
-    '[F0.5-AC1] items: phone edits `title`, desktop edits `priority` of one item offline; both survive within 10 s on both clients (needs `items` and `items.update`, T4.2-01, M1; the same on workspaces and user_settings runs on devices in conflict-devices.integration.test.ts)',
+    '[F0.5-AC1] items: phone edits `title`, desktop edits `priority` of one item offline; both survive within 10 s on both clients (needs the item commands, T4.2-02 and T4.2-17, M1; the tables are in since T4.2-01; the same on workspaces and user_settings runs on devices in conflict-devices.integration.test.ts)',
   );
 });
 
@@ -402,7 +402,7 @@ describe('rule 5: deletes are soft, and a delete wins over a concurrent edit', (
 
 describe('rule 6: a person beats a machine', () => {
   test.todo(
-    '[§3.4-6] a user edit writes `item_field_locks` for its fields; the pipeline writing a locked field in the same transaction turns it into a suggestion (`needs_review`) (needs `items` and `item_field_locks`, T4.2-01, M1)',
+    '[§3.4-6] a user edit writes `item_field_locks` for its fields; the pipeline writing a locked field in the same transaction turns it into a suggestion (`needs_review`) (needs the lock writers, T4.2-17 and T2.3-06, M1; the tables are in since T4.2-01)',
   );
 });
 
@@ -445,7 +445,7 @@ describe('rule 7: append-only where history matters', () => {
   });
 
   test.todo(
-    '[§3.4-7] `item_postponements`, `habit_logs`, `time_entries` (with `confirmed_at` set once and `voids_entry_id`), `corrections`, `extraction_reviews`, `capture_requests`, `capture_events` are insert-only and `items.postponed_count` is recomputed (each with its table: T4.2-01 M1, T1.1-06 M1, F2.9 M1, F6.5 M3, T7.3-05 M6)',
+    '[§3.4-7] `item_postponements`, `habit_logs`, `time_entries` (with `confirmed_at` set once and `voids_entry_id`), `corrections`, `extraction_reviews`, `capture_requests`, `capture_events` are insert-only and `items.postponed_count` is recomputed (each with its table and command: `item_postponements` T4.2-01 with the postpone command of F5.4 M1, T1.1-06 M1, F2.9 M1, F6.5 M3, T7.3-05 M6)',
   );
 });
 
@@ -494,7 +494,7 @@ describe('rule 9: long text is last writer wins, and earlier versions stay in th
   });
 
   test.todo(
-    '[§3.4-9] `items.body`, and its history redacted after 90 days (needs `items`, T4.2-01, M1, and the redaction of 02 §9.4.1)',
+    '[§3.4-9] `items.body`, and its history redacted after 90 days (needs the body edit, T4.2-17, M1, and the redaction of 02 §9.4.1)',
   );
 });
 
@@ -611,10 +611,10 @@ describe('rule 11: natural keys merge by the policy of the registry', () => {
   });
 
   test.todo(
-    '[§3.4-11] [F0.5-AC8] two devices create tag «مورّدين» and tag an item with it; both items reference the surviving tag (needs `tags`, `item_tags`, T4.2-01, M1)',
+    '[§3.4-11] [F0.5-AC8] two devices create tag «مورّدين» and tag an item with it; both items reference the surviving tag (needs the tag commands, T4.2-04, M1; the tables are in since T4.2-01)',
   );
   test.todo(
-    '[§3.4-11] deterministic_id creates: two adds of the same link are one row, and a create meeting a soft-deleted link clears `deleted_at` (needs `item_tags`/`item_people`, T4.2-01 and T4.4-01, M1)',
+    '[§3.4-11] deterministic_id creates: two adds of the same link are one row, and a create meeting a soft-deleted link clears `deleted_at` (needs the link commands, T4.2-04 and T4.4-03, M1; the tables are in since T4.2-01)',
   );
   test.todo(
     '[§3.4-11] `reject`: a create in a table with a natural key and no merge policy is `E_CONFLICT_NATURAL_KEY` (needs the first such table with an offline create, M1); the same code for an update is rule 4 above',
