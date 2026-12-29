@@ -55,6 +55,11 @@ export {
 export * from './time/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
+export {
+  createSpellingFold,
+  type SpellingFamily,
+  type SpellingFold,
+} from './text/spelling-fold.js';
 export { type AliasScript, detectScript } from './text/script.js';
 export {
   foldWords,
