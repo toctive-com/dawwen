@@ -24,7 +24,9 @@ test(`[T0.5-07] the theme and the language of the account reach the browser, als
   await changeSettings(email, { theme: 'dark', locale: other });
   await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(html).toHaveAttribute('dir', LANGUAGES[other].dir);
-  await expect(page.getByRole('heading', { name: LANGUAGES[other].today })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: LANGUAGES[other].today, exact: true }),
+  ).toBeVisible();
 
   // Without PowerSync nothing arrives, and the page keeps working with what it has.
   const connection = await losePowerSync();
@@ -33,14 +35,16 @@ test(`[T0.5-07] the theme and the language of the account reach the browser, als
     // PowerSync would have streamed it within this time (the first change took well under a second).
     await page.waitForTimeout(3_000);
     await expect(html).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByRole('heading', { name: LANGUAGES[other].today })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: LANGUAGES[other].today, exact: true }),
+    ).toBeVisible();
   } finally {
     await connection.reconnect();
   }
 
   // The device connects again by itself and catches up.
   await expect(html).toHaveAttribute('data-theme', 'light', { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: words.today })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
   await expect(html).toHaveAttribute('dir', words.dir);
 });
 
@@ -55,7 +59,7 @@ test(`[T0.5-13] two tabs share one database: a choice in one shows in the other 
   await openSettings(page, words);
   const second = await page.context().newPage();
   await second.goto('/');
-  await expect(second.getByRole('heading', { name: words.today })).toBeVisible();
+  await expect(second.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
 
   // Both tabs have the row of the account before PowerSync goes away.
   await changeSettings(email, { theme: 'light', locale: language });

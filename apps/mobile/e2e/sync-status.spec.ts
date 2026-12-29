@@ -170,7 +170,7 @@ test(`[F0.5-AC12] [T0.5-10] a change that a refused build uploads waits for the 
   // The update: the server takes the new build, and the device sends what it kept.
   await page.unroute('**/v1/sync/upload');
   const update = await updateTheBuild(page, '1');
-  await expect(page.getByRole('heading', { name: words.today })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.settings, exact: true })).toBeVisible();
   expect(update.rewritten()).toBe(1);
   await expect.poll(() => themeOnServer(email), { timeout: 30_000 }).toBe('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 30_000 });

@@ -22,86 +22,82 @@ const ROUTES: [string, (words: Words) => string][] = [
   ['/settings', (words) => words.settings],
 ];
 
-test.beforeEach(async ({ page, words, language }) => {
+// One sign-in for the whole walk: the API limits sign-ins per address, and the other specs need theirs.
+test('[F4.7-AC2] [F4.7-AC7] [F4.7-AC11] the frame: routes, sidebar, tabs and unknown links', async ({
+  page,
+  words,
+  language,
+}) => {
   await signInByCode(page, words, await newOwner(language));
   await expect(page).toHaveURL(/\/today$/);
-});
 
-test('[F4.7-AC2] [F4.7-AC7] every registered route opens from a cold start', async ({
-  page,
-  words,
-}) => {
-  for (const [path, title] of ROUTES) {
-    await page.goto(path);
-    await expect(page).toHaveURL(new RegExp(`${path.replace('?', '\\?')}$`));
-    await expect(page.getByRole('heading', { name: title(words), exact: true })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
-  }
-});
+  await test.step('every registered route opens from a cold start', async () => {
+    for (const [path, title] of ROUTES) {
+      await page.goto(path);
+      await expect(page).toHaveURL(new RegExp(`${path.replace('?', '\\?')}$`));
+      // The first heading is the title of the screen; Workspaces has its list's heading below it.
+      await expect(
+        page.getByRole('heading', { name: title(words), exact: true }).first(),
+      ).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
+    }
+  });
 
-test('a wide window has the sidebar in route-map order, with Settings at the bottom', async ({
-  page,
-  words,
-}) => {
-  const sidebar = page.getByRole('navigation', { name: words.navigation });
-  await expect(sidebar.getByRole('link')).toHaveText([
-    words.search,
-    words.today,
-    words.inbox,
-    words.workspacesTab,
-    words.people,
-    words.settings,
-  ]);
-  await expect(page.getByRole('tablist', { name: words.navigation })).toHaveCount(0);
-  await expect(sidebar.getByRole('link', { name: words.today })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await test.step('a wide window has the sidebar in route-map order, with Settings at the bottom', async () => {
+    await page.goto('/today');
+    const sidebar = page.getByRole('navigation', { name: words.navigation });
+    await expect(sidebar.getByRole('link')).toHaveText([
+      words.search,
+      words.today,
+      words.inbox,
+      words.workspacesTab,
+      words.people,
+      words.settings,
+    ]);
+    await expect(page.getByRole('tablist', { name: words.navigation })).toHaveCount(0);
+    await expect(sidebar.getByRole('link', { name: words.today })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await sidebar.getByRole('link', { name: words.people }).click();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect(sidebar.getByRole('link', { name: words.people })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await sidebar.getByRole('link', { name: words.inbox }).click();
+    await expect(page).toHaveURL(/\/inbox$/);
+  });
 
-  await sidebar.getByRole('link', { name: words.people }).click();
-  await expect(page).toHaveURL(/\/people$/);
-  await expect(sidebar.getByRole('link', { name: words.people })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-  await sidebar.getByRole('link', { name: words.inbox }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
-});
+  await test.step('a link to a place this build does not have opens Today and says so', async () => {
+    await page.goto('/letters');
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(page.getByText(words.notYet)).toBeVisible();
+  });
 
-test('[F4.7-AC11] a narrow window has four tabs in reading order, and أنا opens People', async ({
-  page,
-  words,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const bar = page.getByRole('tablist', { name: words.navigation });
-  await expect(bar.getByRole('tab')).toHaveText([
-    words.today,
-    words.inbox,
-    words.workspacesTab,
-    words.me,
-  ]);
-  // Reading order: in Arabic the first tab is on the right.
-  const first = await bar.getByRole('tab').first().boundingBox();
-  const last = await bar.getByRole('tab').last().boundingBox();
-  expect((first?.x ?? 0) > (last?.x ?? 0)).toBe(words.dir === 'rtl');
+  await test.step('a narrow window has four tabs in reading order, and أنا opens People', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const bar = page.getByRole('tablist', { name: words.navigation });
+    await expect(bar.getByRole('tab')).toHaveText([
+      words.today,
+      words.inbox,
+      words.workspacesTab,
+      words.me,
+    ]);
+    // Reading order: in Arabic the first tab is on the right.
+    const first = await bar.getByRole('tab').first().boundingBox();
+    const last = await bar.getByRole('tab').last().boundingBox();
+    expect((first?.x ?? 0) > (last?.x ?? 0)).toBe(words.dir === 'rtl');
 
-  await bar.getByRole('tab', { name: words.me }).click();
-  await expect(page).toHaveURL(/\/me$/);
-  await page.getByRole('button', { name: words.people }).click();
-  await expect(page).toHaveURL(/\/people$/);
-  await expect(bar.getByRole('tab', { name: words.me })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: words.back }).click();
-  await expect(page).toHaveURL(/\/me$/);
+    await bar.getByRole('tab', { name: words.me }).click();
+    await expect(page).toHaveURL(/\/me$/);
+    await page.getByRole('button', { name: words.people }).click();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect(bar.getByRole('tab', { name: words.me })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: words.back }).click();
+    await expect(page).toHaveURL(/\/me$/);
 
-  await page.getByRole('button', { name: words.search }).click();
-  await expect(page).toHaveURL(/\/search$/);
-});
-
-test('a link to a place this build does not have opens Today and says so', async ({
-  page,
-  words,
-}) => {
-  await page.goto('/letters');
-  await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText(words.notYet)).toBeVisible();
+    await page.getByRole('button', { name: words.search }).click();
+    await expect(page).toHaveURL(/\/search$/);
+  });
 });

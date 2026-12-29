@@ -61,7 +61,7 @@ export async function signInByCode(page: Page, words: Words, email: string) {
   const { code } = await nthMail(email);
   await page.getByLabel(words.code).fill(code);
   await page.getByRole('button', { name: words.submit, exact: true }).click();
-  await expect(page.getByRole('heading', { name: words.today })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
 }
 
 /** أنا → الإعدادات, from the sidebar of the desktop-sized window of every project (E4 F4.7). */
@@ -71,5 +71,5 @@ export async function openSettings(page: Page, words: Words) {
     .getByRole('link', { name: words.settings })
     .click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByRole('heading', { name: words.settings })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.settings, exact: true })).toBeVisible();
 }

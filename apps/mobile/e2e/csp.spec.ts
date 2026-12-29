@@ -64,7 +64,7 @@ test(`[F0.7-AC13] under the policy of csp.json the database opens and a change m
   // Back online, the device uploads the command, and the server's row replaces its own at the next checkpoint.
   await expect.poll(() => themeOnServer(email), { timeout: 30_000 }).toBe('light');
   await page.reload();
-  await expect(page.getByRole('heading', { name: words.settings })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.settings, exact: true })).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
 

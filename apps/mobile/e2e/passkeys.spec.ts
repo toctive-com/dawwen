@@ -64,7 +64,7 @@ test('[T0.4-05] a passkey added after the emailed code signs in again without an
   // No email: the passkey names its account.
   await page.getByRole('button', { name: words.signInWithPasskey }).click();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole('heading', { name: words.today })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
   const [used] = (await cdp.send('WebAuthn.getCredentials', { authenticatorId: id })).credentials;
   expect(used?.signCount).toBeGreaterThan(credentials[0]?.signCount ?? 0);
   // Only the two mails of the sign-in and the step-up: the passkey sent none.
