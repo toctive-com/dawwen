@@ -28,6 +28,7 @@ export {
 } from './settings/groups.js';
 export * from './media/spool.js';
 export * from './aliases.js';
+export * from './items.js';
 export * from './people.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
@@ -35,6 +36,7 @@ export {
   AUTHORED_TABLES,
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
+  type DeviceNaturalKey,
   type DeviceTable,
   NORMALIZED_COLUMNS,
 } from './sync/rows.js';
