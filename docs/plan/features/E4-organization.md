@@ -212,12 +212,17 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 **Behavior.**
 1. **Projects.** Belong to one workspace; optional `group_id` (same workspace), optional `goal_id` (F7.1 link; shown
    as "ليه؟" line). Status `active` → `paused` ⇄ `active` → `done` → `archived`; `archived` is reachable from any state;
-   reopening `done`/`archived` → `active`. Items of a `done` project that are still open trigger a prompt: "فيه 3
+   reopening `done`/`archived` → `active`. An `archived` project may also go back to `paused` or `done`, the state it
+   came from, so that every status change has its undo (02 §5.4: the inverse is checked like any command, and
+   `paused` → `archived` or `done` → `archived` could not be undone otherwise); the screens offer only "reopen" →
+   `active` (`PROJECT_STATUS_TRANSITIONS`, T4.2-03). Items of a `done` project that are still open trigger a prompt: "فيه 3
    حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟".
    Moving a project to another workspace moves its open and closed items with it and is a `bulk` action (confirm with
-   count preview; 02 §5.3 "cross-workspace moves").
+   count preview; 02 §5.3 "cross-workspace moves"). The moved items lose the tags of the old workspace (Behavior 5:
+   a workspace tag sits only on items of its workspace); tenant-wide tags stay, and the undo puts the old ones back.
 2. **Groups.** Optional, one level only, ordered by `sort_key`; deleting a group ungroups its projects (never deletes
-   them).
+   them); a project that is in Recently deleted keeps the group until it is restored, and the restore leaves the
+   deleted group then (`project.restore`, T4.2-03).
 3. **Item statuses** (`items.status`, tasks and follow-ups only; other types have NULL). Chip and filter labels are
    precise labels, so the ar label is clear MSA (D-061); the Egyptian phrasing is used in conversational copy and is
    understood as a voice cue (F2.3). Final strings are confirmed in the T4.2-12 copy review.
@@ -248,7 +253,9 @@ tags, with Egyptian wording, so filing and planning have stable structure.
 5. **Tags.** `workspace_id` NULL = tenant-wide, else workspace-scoped. Name uniqueness per `(tenant, workspace,
    normalized name)`. Typed hashtags in text capture (`#ضرايب`, `#supplier`) become tags (create-if-missing, scope =
    active workspace, else tenant-wide). Rename, merge (re-points `item_tags`; `bulk` when > 5 items), delete (removes
-   links; undoable). Tag names and aliases go to `entity_aliases (entity_type='tag')`.
+   links; undoable). A workspace tag is on items of its own workspace only: applying it elsewhere is refused, and a
+   project moved to another workspace takes it off its items (Behavior 1). Tag names and aliases go to
+   `entity_aliases (entity_type='tag')`.
 6. **Subtasks.** `items.parent_item_id`, depth ≤ 3; subtasks inherit workspace and project on creation; completing
    the last open subtask prompts to complete the parent; completing a parent with open subtasks asks "أخلّص
    الباقي؟". Progress = done / (total − cancelled), shown on parent and project.

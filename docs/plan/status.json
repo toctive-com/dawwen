@@ -633,6 +633,11 @@
       "updated": "2026-12-29",
       "note": "core/items/status-machine.ts: the table of transitions (open states go anywhere, done and cancelled only reopen; every step has its reverse, so undo is never refused; no status for notes, ideas, events, decisions: E_STATUS_TRANSITION). Priority 1-4 stored as is, comparePriority puts NULL last; status and priority labels in packages/i18n (items.*). Offline commands items.setStatus, items.complete, items.reopen, items.setPriority (writes the priority lock of rule 6), items.unlockField and items.lockField (the undo and redo of that lock); every change inverts to a command checked like an upload. COMMAND_RUNS gained given rows (items before items.create, T1.3-04), written first by the recorded sets of a release."
     },
+    "T4.2-03": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "project.create/update/setStatus/regroup/move/delete/restore and project_group.create/update/delete/restore in packages/core, all offline (M1 inventory). Status transitions are PROJECT_STATUS_TRANSITIONS (E_STATUS_TRANSITION otherwise; closed under undo). project.move takes the project and every item of it to the other workspace in one command; item changes invert to null (covered by the project's move back), a contract extension for the undo engine (T3.4-01). Delete leaves the items in the workspace without a project; its undo restores the project and re-attaches each item, and project.removeItems undoes a re-attach. A cross-workspace move takes the old workspace's tags off the moved items (undone with them). The count preview and the done-project prompt are UI (T4.2-07)."
+    },
     "T4.2-04": {
       "status": "done",
       "updated": "2026-12-29",

@@ -72,9 +72,10 @@ export interface Command<
   /**
    * The command that undoes one change of this command, made from its `before` and `after` (02-architecture §5.4). The
    * undo engine (T3.4-01) validates it like any uploaded command, so it never runs a stored inverse. Missing, or
-   * undefined for a change: that change cannot be undone.
+   * undefined for a change: that change cannot be undone. `null`: the inverse of another change of the same group undoes
+   * this one too, as moving a project back moves its items back (`project.move`), so the engine skips it.
    */
-  invert?: (change: Change) => Inverse | undefined;
+  invert?: (change: Change) => Inverse | null | undefined;
 }
 
 /** One write of a command. An update has only the columns that changed. */

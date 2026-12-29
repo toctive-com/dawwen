@@ -18,6 +18,11 @@ export const VICTIM_LOCK = '01900000-0000-7000-8000-00000000f155';
 export const ATTACKER_TAG = '01900000-0000-7000-8000-00000000f156';
 export const ATTACKER_MERGED_TAG = '01900000-0000-7000-8000-00000000f157';
 export const VICTIM_TAG = '01900000-0000-7000-8000-00000000f158';
+/** A group of the attacker in that workspace and a project in it, for the project commands; and the victim's. */
+export const ATTACKER_GROUP = '01900000-0000-7000-8000-00000000f160';
+export const ATTACKER_PROJECT = '01900000-0000-7000-8000-00000000f161';
+export const VICTIM_GROUP = '01900000-0000-7000-8000-00000000f162';
+export const VICTIM_PROJECT = '01900000-0000-7000-8000-00000000f163';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -136,5 +141,88 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'tags.restore': {
     valid: () => ({ id: ATTACKER_TAG }),
     attack: () => ({ id: VICTIM_TAG }),
+  },
+  // In the order of the registry, each valid step applied from what the steps before it leave: the group is deleted and
+  // restored, the project paused, regrouped, moved, deleted and restored (F4.2 Behaviors 1-2). The move stays in the
+  // attacker's one workspace: the fuzz removes the attacker's other workspaces after each command.
+  'project_group.create': {
+    valid: () => ({
+      id: newId(),
+      workspace_id: ATTACKER_WORKSPACE,
+      name: 'fuzz group',
+      sort_key: 'a1',
+    }),
+    attack: (world) => ({
+      id: VICTIM_GROUP,
+      workspace_id: victimWorkspace(world),
+      name: 'fuzz attack',
+      sort_key: 'a1',
+    }),
+  },
+  'project_group.update': {
+    valid: () => ({ id: ATTACKER_GROUP, patch: { name: 'fuzz group 2', sort_key: 'a1' } }),
+    attack: () => ({ id: VICTIM_GROUP, patch: { name: 'fuzz attack' } }),
+  },
+  'project_group.delete': {
+    valid: () => ({ id: ATTACKER_GROUP }),
+    attack: () => ({ id: VICTIM_GROUP }),
+  },
+  'project_group.restore': {
+    valid: () => ({ id: ATTACKER_GROUP }),
+    attack: () => ({ id: VICTIM_GROUP }),
+  },
+  'project.create': {
+    valid: () => ({
+      id: newId(),
+      workspace_id: ATTACKER_WORKSPACE,
+      group_id: ATTACKER_GROUP,
+      name: 'fuzz project',
+      color: 'teal',
+      sort_key: 'a1',
+    }),
+    attack: (world) => ({
+      id: VICTIM_PROJECT,
+      workspace_id: victimWorkspace(world),
+      group_id: VICTIM_GROUP,
+      name: 'fuzz attack',
+      sort_key: 'a1',
+    }),
+  },
+  'project.update': {
+    valid: () => ({ id: ATTACKER_PROJECT, patch: { description: 'fuzz', color: 'teal' } }),
+    attack: () => ({ id: VICTIM_PROJECT, patch: { name: 'fuzz attack' } }),
+  },
+  'project.setStatus': {
+    valid: () => ({ id: ATTACKER_PROJECT, status: 'paused' }),
+    attack: () => ({ id: VICTIM_PROJECT, status: 'archived' }),
+  },
+  'project.regroup': {
+    valid: () => ({ id: ATTACKER_PROJECT, group_id: ATTACKER_GROUP }),
+    attack: () => ({ id: VICTIM_PROJECT, group_id: VICTIM_GROUP }),
+  },
+  'project.move': {
+    valid: () => ({
+      id: ATTACKER_PROJECT,
+      workspace_id: ATTACKER_WORKSPACE,
+      group_id: ATTACKER_GROUP,
+    }),
+    attack: (world) => ({
+      id: VICTIM_PROJECT,
+      workspace_id: victimWorkspace(world),
+      group_id: VICTIM_GROUP,
+    }),
+  },
+  'project.delete': {
+    valid: () => ({ id: ATTACKER_PROJECT }),
+    attack: () => ({ id: VICTIM_PROJECT }),
+  },
+  'project.restore': {
+    valid: () => ({ id: ATTACKER_PROJECT }),
+    attack: () => ({ id: VICTIM_PROJECT, item_ids: [VICTIM_ITEM] }),
+  },
+  // The attacker's item has no project, so this changes nothing, but is applied.
+  'project.removeItems': {
+    valid: () => ({ id: ATTACKER_PROJECT, item_ids: [ATTACKER_ITEM] }),
+    attack: () => ({ id: VICTIM_PROJECT, item_ids: [VICTIM_ITEM] }),
   },
 };
