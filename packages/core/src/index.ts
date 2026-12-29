@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure domain. No I/O, no environment access, and the clock is always injected.
 export * from './capture/inline-tokens.js';
+export * from './capture/processing.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
 export { EnvError, parseEnv } from './env.js';
