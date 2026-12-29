@@ -484,6 +484,27 @@ describe('the index follows a commit, outside the locks of the command', () => {
       return row?.name ?? '';
     });
 
+  const workspaceOf = (item: string) =>
+    withRepo(async (_, tx) => {
+      const [row] = await tx
+        .select({ workspace: items.workspace_id })
+        .from(items)
+        .where(eq(items.id, item));
+      return row?.workspace;
+    });
+  /** The live tags on the item that belong to another workspace than the item's: none, ever (F4.2 Behavior 5). */
+  const foreignTagsOn = (item: string) =>
+    withRepo(async (_, tx) => {
+      const rows = await tx.execute<{ tag_id: string }>(
+        sql`SELECT l.tag_id FROM item_tags l
+          JOIN tags t ON t.tenant_id = l.tenant_id AND t.id = l.tag_id
+          JOIN items i ON i.tenant_id = l.tenant_id AND i.id = l.item_id
+          WHERE l.item_id = ${item} AND l.deleted_at IS NULL
+            AND t.workspace_id IS NOT NULL AND t.workspace_id <> i.workspace_id`,
+      );
+      return rows.rows.map((row) => row.tag_id);
+    });
+
   const deadlocked = (outcomes: PromiseSettledResult<unknown>[]) =>
     outcomes.filter(
       (outcome) =>
@@ -504,6 +525,7 @@ describe('the index follows a commit, outside the locks of the command', () => {
       expect(deadlocked(outcomes)).toEqual([]);
       expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
       for (const item of itemIds) {
+        expect(await foreignTagsOn(item)).toEqual([]);
         expect(await linked(item, tag)).toBe(false);
         expect(await finds(item, 'بضاعة')).toBe(false);
       }
@@ -522,12 +544,104 @@ describe('the index follows a commit, outside the locks of the command', () => {
       ]);
       expect(deadlocked(outcomes)).toEqual([]);
       expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
-      // Whatever came first, the index says what the links say once both have committed.
       for (const item of itemIds) {
+        // Whatever came first, the moved item keeps no tag of the workspace it left (F4.2 Behavior 5)…
+        expect(await workspaceOf(item)).toBe(OTHER);
+        expect(await foreignTagsOn(item)).toEqual([]);
+        // …and the index says what the links say once both have committed.
         for (const tag of tagIds) {
           expect(await finds(item, await tagName(tag))).toBe(await linked(item, tag));
         }
       }
+    }
+  });
+
+  /**
+   * Tx1 runs `first` and holds its locks until `second`, in Tx2, waits for one of them: so `second` reads before Tx1
+   * commits and writes after it.
+   */
+  async function whileHeld(
+    first: (tx: Transaction) => Promise<unknown>,
+    second: (tx: Transaction) => Promise<unknown>,
+  ) {
+    let release = () => undefined as void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let held = () => undefined as void;
+    const isHeld = new Promise<void>((resolve) => (held = resolve));
+    const tx1 = db.withTenant(session, async (tx) => {
+      await first(tx);
+      held();
+      await released;
+    });
+    await isHeld;
+    const tx2 = db.withTenant(session, second);
+    await someoneWaits();
+    release();
+    return Promise.allSettled([tx1, tx2]);
+  }
+
+  const move = (project: string) => (tx: Transaction) =>
+    command(tx, moveProject, { id: project, workspace_id: OTHER });
+
+  test('[T4.2-03] a tag applied while the project moves is taken off its item with the others', async () => {
+    const { project, itemIds, tagIds } = await projectWithTag('بضاعة', 'هدايا');
+    const [item = '', other = ''] = itemIds;
+    const [, added = ''] = tagIds;
+    // tags.apply locks the tag, then the item, and links them; the move reads the links of the item meanwhile.
+    const outcomes = await whileHeld(
+      (tx) => command(tx, applyTag, { item_id: item, tag_id: added }),
+      move(project),
+    );
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+    for (const id of [item, other]) {
+      expect(await workspaceOf(id)).toBe(OTHER);
+      expect(await foreignTagsOn(id)).toEqual([]);
+    }
+    expect(await linked(item, added)).toBe(false);
+    expect(await finds(item, await tagName(added))).toBe(false);
+  });
+
+  test('[T4.2-03] a tag applied after the project moved finds an item of another workspace', async () => {
+    const { project, itemIds, tagIds } = await projectWithTag('بضاعة', 'هدايا');
+    const [item = ''] = itemIds;
+    const [, added = ''] = tagIds;
+    const [moved, apply] = await whileHeld(move(project), (tx) =>
+      command(tx, applyTag, { item_id: item, tag_id: added }),
+    );
+    expect(moved.status).toBe('fulfilled');
+    expect(apply.status === 'rejected' && (apply.reason as { code?: string }).code).toBe(
+      'E_NOT_FOUND',
+    );
+    expect(await foreignTagsOn(item)).toEqual([]);
+  });
+
+  test('[T4.2-03] a merge of the tags of the items while the project moves leaves them no old tag', async () => {
+    const { project, itemIds, tagIds } = await projectWithTag('موردين', 'تجار');
+    const [merged = '', kept = ''] = tagIds;
+    // The merge links the items to `kept` and holds them; the move then waits and must find those links.
+    const outcomes = await whileHeld(
+      (tx) => command(tx, mergeTag, { id: merged, into: kept }),
+      move(project),
+    );
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+    for (const item of itemIds) {
+      expect(await workspaceOf(item)).toBe(OTHER);
+      expect(await foreignTagsOn(item)).toEqual([]);
+      expect(await finds(item, await tagName(kept))).toBe(false);
+    }
+  });
+
+  test('[T4.2-03] a merge after the move read the links does not put the merged tag back on the items', async () => {
+    const { project, itemIds, tagIds } = await projectWithTag('موردين', 'تجار');
+    const [merged = '', kept = ''] = tagIds;
+    // The merge reads the links before the move commits, and writes after it took them off.
+    const outcomes = await whileHeld(move(project), (tx) =>
+      command(tx, mergeTag, { id: merged, into: kept }),
+    );
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
+    for (const item of itemIds) {
+      expect(await foreignTagsOn(item)).toEqual([]);
+      expect(await linked(item, kept)).toBe(false);
     }
   });
 });

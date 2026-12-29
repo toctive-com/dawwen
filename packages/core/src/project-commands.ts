@@ -307,7 +307,13 @@ export const moveProject = defineCommand({
       missing_group === 'ungroup' && !(await isLiveGroup(context, group_id)) ? null : group_id;
     await groupIn(context, workspace_id, group);
     const from = project['workspace_id'];
+    // The project's lock keeps its items as they are: every command that puts an item in a project or takes it out
+    // locks the project first.
     const items = await sorted(context, 'items', { project_id: id });
+    // Each item is locked, in the order of the ids, before its links are read. A tag goes on an item only under the
+    // item's lock (`tags.apply`, `tags.merge`, after the tag's: tag, item, link), so a link added before is read here,
+    // and one added after sees the new workspace: a tag of the old workspace never stays on a moved item.
+    for (const item of items) await context.lock('items', idIn(item));
     if (from !== workspace_id) {
       for (const item of items) {
         for (const link of await sorted(context, 'item_tags', {
