@@ -4,6 +4,13 @@
 // The rules of the F2.4 table arrive task by task (T2.4-02…T2.4-06); a spec that needs one not built yet gives
 // `not_implemented`, which is not a reason to re-parse it (03-ai §5.4.3 counts only `invalid`).
 import type { ResolveContext } from './context.js';
+import {
+  AMBIGUOUS_WITHIN_MS,
+  clockReadings,
+  parseSpokenTime,
+  qualifierOfPartOfDay,
+  type SpokenTime,
+} from './spoken-time.js';
 import { type WhenSpec, type WhenSpecIssue, whenSpecIssues, whenSpecSchema } from './when-spec.js';
 import {
   addDays,
@@ -82,6 +89,8 @@ export interface ResolveOptions {
 }
 
 const MINUTE = 60_000;
+/** R03: a bare hour with two plausible readings. */
+const BARE_HOUR_CONFIDENCE = 0.6;
 
 const instant = (zoned: ZonedInstant, rule: RuleId): Resolution => ({
   value: { kind: 'instant', at: zoned.instant.toISOString() },
@@ -118,6 +127,67 @@ function fromNow(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   return { ok: true, resolution: instant({ instant: at, shift: start.shift }, 'R04') };
 }
 
+/**
+ * The time a spec names: the words of `raw` read by `parseSpokenTime` win (T2.4-04); the model's `time` is the fallback,
+ * read as a spoken hour and its minutes. `part_of_day` qualifies it when the words did not.
+ */
+export function spokenTimeOf(spec: WhenSpec): SpokenTime | null {
+  const parsed = parseSpokenTime(spec.raw);
+  const time: SpokenTime | null =
+    parsed ??
+    (spec.time && {
+      hour: spec.time.hour,
+      offset_min: spec.time.minute,
+      clock: spec.time.clock === '24h' || spec.time.hour === 0 ? '24h' : '12h_spoken',
+      qualifier: null,
+      text: '',
+    });
+  if (!time || time.clock === '24h' || time.qualifier) return time;
+  return { ...time, qualifier: qualifierOfPartOfDay(spec.part_of_day) };
+}
+
+/** The first instant at or after `now` at which the clock in the user's zone shows `minuteOfDay`. */
+function nextAt(minuteOfDay: number, ctx: ResolveContext): ZonedInstant {
+  const today = toLocal(ctx.now, ctx.zone);
+  const time = { hour: Math.floor(minuteOfDay / 60), minute: minuteOfDay % 60 };
+  const zoned = fromLocal({ ...today, ...time }, ctx.zone);
+  if (zoned.instant.getTime() >= ctx.now.getTime()) return zoned;
+  return fromLocal({ ...addDays(today, 1), ...time }, ctx.zone);
+}
+
+/**
+ * R03 «الساعة 5», «ستة إلا ربع», «8 الصبح»: the next time the clock shows it. A spoken hour of 7–11 has two readings
+ * inside the waking window; under `waking_window` the nearer wins, and the user is asked only when both come within
+ * 18 h (confidence 0.6). Under `ask` the user is always asked.
+ */
+function fromClock(time: SpokenTime, spec: WhenSpec, ctx: ResolveContext): ResolveResult {
+  const supported =
+    spec.relation === 'on' &&
+    spec.offset === null &&
+    spec.recurrence === null &&
+    spec.fuzzy === null;
+  if (!supported) return { ok: false, reason: 'not_implemented', feature: 'time_with_qualifiers' };
+  const options = clockReadings(time)
+    .map((reading) => ({ reading, at: nextAt(reading.minute_of_day, ctx) }))
+    .sort((a, b) => a.at.instant.getTime() - b.at.instant.getTime());
+  const [nearer, later] = options as [(typeof options)[number], ...typeof options];
+  const resolution = instant(nearer.at, 'R03');
+  const askAnyway = ctx.time_prefs.bare_hour_policy === 'ask';
+  if (
+    later &&
+    (askAnyway || later.at.instant.getTime() - ctx.now.getTime() <= AMBIGUOUS_WITHIN_MS)
+  ) {
+    resolution.confidence = BARE_HOUR_CONFIDENCE;
+    resolution.ambiguity = {
+      options: options.map(({ reading, at }) => ({
+        key: reading.half,
+        value: { kind: 'instant', at: at.instant.toISOString() },
+      })),
+    };
+  }
+  return { ok: true, resolution };
+}
+
 /** Resolves `spec` (parsed, or as it came from the model) against `ctx`. */
 export function resolveEgyptianExpression(
   input: unknown,
@@ -130,5 +200,9 @@ export function resolveEgyptianExpression(
   const issues = whenSpecIssues(spec, options.text);
   if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
   if (spec.anchor === 'now') return fromNow(spec, ctx);
+  if (spec.anchor === 'none') {
+    const time = spokenTimeOf(spec);
+    if (time) return fromClock(time, spec, ctx);
+  }
   return { ok: false, reason: 'not_implemented', feature: `anchor:${spec.anchor}` };
 }

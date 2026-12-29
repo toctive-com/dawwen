@@ -867,7 +867,8 @@
                     {
                       "type": "string",
                       "enum": [
-                        "waking_window"
+                        "waking_window",
+                        "ask"
                       ]
                     },
                     {

@@ -73,7 +73,8 @@ const time_prefs = {
   week_start: value(weekdaySchema, 6),
   day_rollover: value(z.enum(['fajr', 'midnight']), 'fajr'),
   prayer_method: value(z.enum(['egyptian']), 'egyptian'),
-  bare_hour_policy: value(z.enum(['waking_window']), 'waking_window'),
+  /** R03 (F2.4): `ask` always asks which of the two readings of 7–11 is meant. */
+  bare_hour_policy: value(z.enum(['waking_window', 'ask']), 'waking_window'),
   week_end_convention: value(z.enum(['last_workday']), 'last_workday'),
   month_end_convention: value(z.enum(['calendar']), 'calendar'),
 } as const satisfies Fields;
