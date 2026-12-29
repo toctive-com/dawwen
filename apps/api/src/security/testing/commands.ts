@@ -14,6 +14,10 @@ export const ATTACKER_LOCK = '01900000-0000-7000-8000-00000000f153';
 /** The same rows of the victim, in the victim's workspace. */
 export const VICTIM_ITEM = '01900000-0000-7000-8000-00000000f154';
 export const VICTIM_LOCK = '01900000-0000-7000-8000-00000000f155';
+/** Two tenant-wide tags of the attacker, the second for the merge into the first, and a tag of the victim. */
+export const ATTACKER_TAG = '01900000-0000-7000-8000-00000000f156';
+export const ATTACKER_MERGED_TAG = '01900000-0000-7000-8000-00000000f157';
+export const VICTIM_TAG = '01900000-0000-7000-8000-00000000f158';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -91,5 +95,46 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'items.lockField': {
     valid: () => ({ lock_id: ATTACKER_LOCK }),
     attack: () => ({ lock_id: VICTIM_LOCK }),
+  },
+  // In the order of the registry: the merge leaves the attacker's tag, the delete takes it away and the restore brings it
+  // back. Each valid step is applied from what the steps before it leave (F4.2 Behavior 5).
+  'tags.create': {
+    // A new name each time: the same one would meet the first tag, which the server reconciles (§3.4 rule 11). The id
+    // itself, because a joined string would take the slower path of V8 too (see `newId`).
+    valid: () => {
+      const id = newId();
+      return { id, name: id, color: 'teal' };
+    },
+    attack: (world) => ({
+      id: VICTIM_TAG,
+      name: 'fuzz attack',
+      workspace_id: victimWorkspace(world),
+    }),
+    oracle:
+      'The id names the new row, as for workspace.create: an id that exists in another tenant is refused where an unknown one is applied.',
+  },
+  'tags.update': {
+    valid: () => ({ id: ATTACKER_TAG, patch: { color: 'teal' } }),
+    attack: () => ({ id: VICTIM_TAG, patch: { name: 'fuzz attack' } }),
+  },
+  'tags.apply': {
+    valid: () => ({ item_id: ATTACKER_ITEM, tag_id: ATTACKER_TAG }),
+    attack: () => ({ item_id: VICTIM_ITEM, tag_id: VICTIM_TAG }),
+  },
+  'tags.remove': {
+    valid: () => ({ item_id: ATTACKER_ITEM, tag_id: ATTACKER_TAG }),
+    attack: () => ({ item_id: VICTIM_ITEM, tag_id: VICTIM_TAG }),
+  },
+  'tags.merge': {
+    valid: () => ({ id: ATTACKER_MERGED_TAG, into: ATTACKER_TAG }),
+    attack: () => ({ id: VICTIM_TAG, into: ATTACKER_TAG }),
+  },
+  'tags.delete': {
+    valid: () => ({ id: ATTACKER_TAG }),
+    attack: () => ({ id: VICTIM_TAG }),
+  },
+  'tags.restore': {
+    valid: () => ({ id: ATTACKER_TAG }),
+    attack: () => ({ id: VICTIM_TAG }),
   },
 };

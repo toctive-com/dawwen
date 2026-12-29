@@ -364,6 +364,11 @@
       "updated": "2026-12-25",
       "note": "Written in docs/ops/ (index README.md): deploy and rollback through the Coolify API (deploy.md, the calls SPIKE-15 verified, one deploy at a time, wait for running:healthy), restore with the order of 02 §8.2 and the erasure-replay step as a no-op until T0.10-19 (restore.md), disk full, certificate failure, LUKS unlock after a reboot, the Coolify upgrade checklist, the invalidated PowerSync slot and the WAL archive gap with its forced full backup. Left: none of it has run on a server (O-INF-01 on hold). The pgBackRest repository and service (T0.6-06), the restore drill (T0.6-07) and the LUKS volume with its start guard (T0.6-19) do not exist yet, so the restore, WAL-gap and unlock commands are unverified; the body of the envs call and the status response of the Coolify API are marked (verify). Finish by running each runbook on staging and correcting it."
     },
+    "T0.6-14": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-chaos-suite: tools/scripts/chaos with its own stack (infra/compose/compose.chaos.yml, b2 as an HTTPS stand-in for B2), the nightly job and the milestone-exit checklist. Postgres restart and crash, worker killed mid-job, object-store outage, network flapping and the 48 h B2 outage of AC 11 (unreachable, expired key, wrong scope; bounded queue dropped at its bound, full backup, PITR after it and refused inside the gap) pass locally. Left: duplicate-webhook is pending until the first webhook route (T4.6-07, T1.7-01, T9.2-01); the 25/50 % alerts firing need the backup exporter (T0.6-06) and the telemetry stack (T0.8-04); capture.create, uploads and a pipeline stage killed mid-way join with F1.2 and F2.1; the 3-day offline backlog drain (06-quality §2.1, §2.7) needs the upload route and is the backlog chaos script of T1.2-12. Found and fixed: Postgres as process 1 restarted on every failed async archive-push (init: true)."
+    },
     "T0.6-15": {
       "status": "done",
       "updated": "2026-12-23"
@@ -548,7 +553,16 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T1.2-01": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested with fakes: the CaptureFileStore over expo-file-system (documentDirectory/captures), OPFS and the IndexedDB fallback, atomic audio files (.part + rename) with crash recovery, streaming SHA-256, sidecar manifests with an atomic rewrite, and the iOS module modules/capture-storage (backup exclusion and completeUntilFirstUserAuthentication on the directory). Open, owner checks on real devices: the Swift module builds and runs in an iOS dev build, the directory is excluded from iCloud backup and keeps its protection class, a recording is written while the iPhone is locked (with SPIKE-05 and the lock-screen capture of F1.4), Android leaves the directory out of Google backups; OPFS and IndexedDB in Safari, Firefox and the desktop app on macOS, Windows and Linux."
+    },
     "T1.3-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
+    "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
     },
@@ -562,10 +576,23 @@
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §7): ar on all 8 candidates, ar-EG refused by Scribe, Cohere and Voxtral, speakers and key terms per model, real-time factor 0.03-0.07 on 5 min, chirp-3 takes at most 60 s."
     },
+    "T2.1-96": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."
+    },
+    "T2.2-01": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T2.3-90": {
       "status": "done",
       "updated": "2026-12-25",
       "note": "Tried on the endpoints (docs/plan/research/openrouter-verification-2026-12-25.md §5): the strictSchema output is accepted by OpenAI, Azure, Anthropic, Gemini, Mistral and DeepSeek; the 16-union, oneOf and optional-field rules are needed; new rule: plain z.iso.datetime() is refused because OpenAI answers with an offset."
+    },
+    "T2.4-01": {
+      "status": "done",
+      "updated": "2026-12-29"
     },
     "T2.6-07": {
       "status": "doing",
@@ -611,6 +638,11 @@
       "updated": "2026-12-29",
       "note": "core/items/status-machine.ts: the table of transitions (open states go anywhere, done and cancelled only reopen; every step has its reverse, so undo is never refused; no status for notes, ideas, events, decisions: E_STATUS_TRANSITION). Priority 1-4 stored as is, comparePriority puts NULL last; status and priority labels in packages/i18n (items.*). Offline commands items.setStatus, items.complete, items.reopen, items.setPriority (writes the priority lock of rule 6), items.unlockField and items.lockField (the undo and redo of that lock); every change inverts to a command checked like an upload. COMMAND_RUNS gained given rows (items before items.create, T1.3-04), written first by the recorded sets of a release."
     },
+    "T4.2-04": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "core/tags: offline commands tags.create, tags.update (rename, colour), tags.apply and tags.remove (the item_tags link, by item and tag or by link id for the undo), tags.merge (re-points item_tags, one action group, isBulkTagMerge above 5 items), tags.delete and tags.restore; name uniqueness per workspace and among tenant-wide tags after normalizeArabic (Repo contract on memory, SQLite and Postgres). tagsOfText/tagsOfHashtags turn the #tags of parseInlineTokens into tags (workspace first, then tenant-wide, create-if-missing). The filing of a text capture calls them with the item commands (F4.2-AC4, T1.3-04); the alias of a merged name is T4.2-10 (F4.2-AC5)."
+    },
     "T4.3-20": {
       "status": "done",
       "updated": "2026-12-21"
@@ -624,6 +656,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T4.5-07": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T5.6-01": {
       "status": "done",
       "updated": "2026-12-29"
@@ -631,16 +667,6 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
-    },
-    "T2.1-96": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "Built and tested in packages/pipeline/src/stt: energy VAD with the 0.5 s empty-audio rule, chunk planner (60–300 s at pauses ≥ 400 ms, 1.5 s / 15 s meeting overlap, adapter cap, sequential or parallel ×4), overlap stitcher on the Arabic fold, and per-chunk resume through a ChunkManifest saved after each chunk (crash resume, partial result, Retry of failed chunks). Open: the durable ChunkStateStore. The capture's per-chunk status (03-ai §3.3 item 5) has no column in 02 §2.5 yet, so it needs a migration (or an object next to chunks/{n}.opus once packages/storage exists); the store is an interface with an in-memory version until then. Deferred to the meeting lane (F8.4): the meeting contextText of 03-ai §3.3 item 2 (last ~60 s of labelled transcript + speaker roster); chunks get the last ~200 characters for now."
-    },
-    "T0.6-14": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "feat/m1-chaos-suite: tools/scripts/chaos with its own stack (infra/compose/compose.chaos.yml, b2 as an HTTPS stand-in for B2), the nightly job and the milestone-exit checklist. Postgres restart and crash, worker killed mid-job, object-store outage, network flapping and the 48 h B2 outage of AC 11 (unreachable, expired key, wrong scope; bounded queue dropped at its bound, full backup, PITR after it and refused inside the gap) pass locally. Left: duplicate-webhook is pending until the first webhook route (T4.6-07, T1.7-01, T9.2-01); the 25/50 % alerts firing need the backup exporter (T0.6-06) and the telemetry stack (T0.8-04); capture.create, uploads and a pipeline stage killed mid-way join with F1.2 and F2.1; the 3-day offline backlog drain (06-quality §2.1, §2.7) needs the upload route and is the backlog chaos script of T1.2-12. Found and fixed: Postgres as process 1 restarted on every failed async archive-push (init: true)."
     }
   }
 }
