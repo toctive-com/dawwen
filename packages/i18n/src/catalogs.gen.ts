@@ -56,6 +56,9 @@ export interface Messages {
   "errors.internal": undefined;
   "errors.invalid_args": undefined;
   "errors.invalid_request": undefined;
+  "errors.model_capability": undefined;
+  "errors.model_unavailable": undefined;
+  "errors.model_unevaluated": undefined;
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
@@ -215,6 +218,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "حدث خطأ من جهتنا. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.invalid_args": "تعذّر حفظ التعديل: بعض البيانات غير صحيحة. يلزم مراجعتها.",
     "errors.invalid_request": "تعذّر تنفيذ الطلب: بعض البيانات غير صحيحة. يلزم مراجعتها.",
+    "errors.model_capability": "هذا الموديل لا يستطيع تنفيذ هذه المهمة. يلزم اختيار موديل من المعروض لها.",
+    "errors.model_unavailable": "هذا الموديل لم يعد متاحًا. يلزم اختيار موديل آخر.",
+    "errors.model_unevaluated": "هذا الموديل لم يُقيَّم لهذه المهمة بعد. يلزم تأكيد استخدامه رغم ذلك.",
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
@@ -372,6 +378,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "Something went wrong on our side. Please try again in a little while.",
     "errors.invalid_args": "The change could not be saved: some of the details are not valid. Please check them.",
     "errors.invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
+    "errors.model_capability": "This model cannot do this task. Please choose one of the models offered for it.",
+    "errors.model_unavailable": "This model is no longer available. Please choose another one.",
+    "errors.model_unevaluated": "This model has not been evaluated for this task yet. Please confirm that you want to use it anyway.",
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",

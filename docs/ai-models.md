@@ -65,14 +65,72 @@ its cost is added some seconds later. An empty `cost_usd` means that it is not k
 
 The client was built from OpenRouter's documentation. It has not been tried with a real key yet (T0.9-93).
 
+## Prompts
+
+A prompt is a file: `packages/ai/prompts/<task>/v<version>.md`. Its frontmatter names the `task`, the `version`, the
+output `schema` and a `changelog` line; its body is the system prompt, in English with Arabic examples, with named slots
+such as `{{workspaces}}`. The version in `defaults.ts` (`promptVersion`) picks the file, and every `ai_usage` row records
+it. Change a prompt by adding the next version, never by editing a released one.
+
+```ts
+const prompt = loadPrompt('route.workspace', '1');
+const system = renderPrompt(prompt, { workspaces, projects, recent_corrections });
+```
+
+`renderPrompt` throws when a slot has no value or a value has no slot, and it does not look for slots in the values, so a
+note cannot add one. The model never sees an id: the context builders in `packages/pipeline/src/context` give entities
+short handles (`W1`, `J3`) and map the answer back, and an unknown handle becomes `null` with confidence 0. Text that
+someone else wrote goes into an `<external_content id="…">` block with a random boundary and only to providers that keep
+nothing.
+
+Output schemas are in `packages/ai/src/schemas`. Recorded answers for the unit tests are in
+`packages/ai/prompts/<task>/fixtures/v<version>.json`, with `"synthetic": true` while they are written by hand rather than
+recorded from a model. They hold no personal data (`pnpm check:fixtures`). Tests replay them through the client with no
+network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/context/` runs the AI smoke eval
+(`pnpm check:eval-paths`).
+
+| Task | Prompt | Schema | Context | Fixtures |
+| --- | --- | --- | --- | --- |
+| `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
+
 ## The catalog
 
 The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels of thinking, context, zero retention and announced end. It
 belongs to the system tenant, and every tenant reads it. `pnpm db:migrate` loads `packages/ai/catalog.snapshot.json`;
 newer rows stay as they are.
 
+The worker brings the table to OpenRouter's lists every day at 04:15 Cairo (`ai.catalog.sync`, as `dawwen_ops`). A
+model that is missing from the lists stays, marked as deprecated. A list with fewer than half of the known models fails the
+job, which is tried again. After each sync the worker checks the default chains: a default model that is gone or can no
+longer do its task is logged and fires the alert `DefaultModelMissing` ([runbook](ops/alerts.md#defaultmodelmissing)).
+
 Run `pnpm ai:catalog` to update the file. It needs no key. Then run the tests of `packages/ai`: they fail when a default
 model is gone, has an announced end, cannot do its task or costs more than the limit of the task.
+
+## Settings
+
+The owner changes the tenant layer in Settings → AI models, through `GET /v1/ai/models` and `GET/PUT /v1/ai/config`
+([API](api.md#ai-models)). The API refuses a model that the catalog does not have or that cannot do the task, instead of
+leaving it to `resolveTask` to skip at run time. `describeTask()` gives the screen the layer of every part and the
+problem of every model; `checkOverride()` is the check before a save.
+
+Next to each model the screen shows its last eval score for the task, from `EVAL_SCORES` in
+`packages/ai/src/registry/eval-scores.ts`:
+
+```ts
+export const EVAL_SCORES: unknown = {
+  scores: {
+    'extract.items': {
+      'google/gemini-3.8-flash': { score: 84.2, floorsMet: true, evaluatedAt: '2026-12-15' },
+    },
+  },
+};
+```
+
+`score` is the composite of 03-ai §6.4 (0 to 100). The file is updated in the same PR that merges a new eval baseline
+(03-ai §6.5). It is code, so every build and image carries it; scores that do not fit their schema stop the start of the
+API. A model that has no score is "not
+evaluated", and saving it needs an explicit confirmation.
 
 ## Add a task
 

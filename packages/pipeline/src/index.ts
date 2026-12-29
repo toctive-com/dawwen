@@ -1,3 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Capture pipeline stages: normalize, transcribe, clean up, extract, route, file.
+export {
+  MAX_CORRECTIONS,
+  MAX_PROJECTS,
+  renderRouteRequest,
+  resolveRouteAnswer,
+  ROUTE_PROMPT_VERSION,
+  type RouteCorrection,
+  type RouteDecision,
+  type RouteHandles,
+  type RouteInput,
+  type RouteProject,
+  type RouteRequest,
+  type RouteWorkspace,
+} from './context/route-workspace.js';
 export * from './stt/index.js';

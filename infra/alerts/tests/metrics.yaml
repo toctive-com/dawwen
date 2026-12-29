@@ -74,6 +74,44 @@ cases:
       'dawwen_job_duration_seconds_count{env="production", queue="sync.window_sweep", outcome="done"}': '5x10 6x20'
     at: 27h
 
+  - alert: DefaultModelMissing
+    fires: true
+    title: the first check that finds a default model gone
+    series:
+      'dawwen_ai_default_models_missing{env="production", model_id="google/gemini-3.8-flash", code="model_gone"}': '1x10'
+    at: 5m
+    labels: { env: production, model_id: google/gemini-3.8-flash, code: model_gone }
+  - alert: DefaultModelMissing
+    fires: true
+    title: still missing after the worker restarted and has not reported for hours
+    interval: 1h
+    series:
+      'dawwen_ai_default_models_missing{env="production", model_id="google/gemini-3.8-flash", code="model_gone"}': '1x3 _x10'
+    at: 12h
+    labels: { env: production, model_id: google/gemini-3.8-flash, code: model_gone }
+  - alert: DefaultModelMissing
+    fires: false
+    title: the model is back and the gauge reports 0
+    series:
+      'dawwen_ai_default_models_missing{env="production", model_id="google/gemini-3.8-flash", code="model_gone"}': '1x5 0x10'
+    at: 12m
+
+  - alert: CatalogSyncLate
+    fires: true
+    title: no catalog sync finished for 27 hours
+    interval: 1h
+    series:
+      'dawwen_job_duration_seconds_count{env="production", queue="ai.catalog.sync", outcome="done"}': '5x30'
+    at: 27h
+    labels: { env: production }
+  - alert: CatalogSyncLate
+    fires: false
+    title: the daily catalog sync finished within 26 hours
+    interval: 1h
+    series:
+      'dawwen_job_duration_seconds_count{env="production", queue="ai.catalog.sync", outcome="done"}': '5x10 6x20'
+    at: 27h
+
   # --- host ---------------------------------------------------------------------------------------------------------
   - alert: DiskAlmostFull
     fires: true

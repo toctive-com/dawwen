@@ -26,6 +26,7 @@
     "@dawwen/testing": "workspace:*"
   },
   "dependencies": {
+    "@dawwen/ai": "workspace:*",
     "@dawwen/core": "workspace:*",
     "zod": "catalog:"
   }
