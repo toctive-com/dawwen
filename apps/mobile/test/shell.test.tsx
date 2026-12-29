@@ -75,7 +75,11 @@ const tabNames = () =>
 const selectedTab = () =>
   within(screen.getByTestId('tab-bar'))
     .getAllByRole('tab')
-    .filter((tab) => (tab.props as { 'aria-selected'?: boolean })['aria-selected'] === true)
+    .filter(
+      (tab) =>
+        (tab.props as { accessibilityState?: { selected?: boolean } }).accessibilityState
+          ?.selected === true,
+    )
     .map((tab) => tab.props.accessibilityLabel as string);
 
 interface Node {
