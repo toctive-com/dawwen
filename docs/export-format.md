@@ -33,8 +33,8 @@ dawwen-export-2026-12-29-0194f3a2.zip
 └─ attachments/<attachment_id>.<ext>
 ```
 
-The folders `markdown/`, `audio/` and `attachments/` are there from the milestone that brings their tables (items,
-captures and attachments arrive after M1). An archive has no other entries: whatever `manifest.json` does not list is
+The folders `markdown/`, `audio/` and `attachments/` are there from the milestone that brings their tables: items,
+projects and tags are in the database now; captures and attachments arrive later. An archive has no other entries: whatever `manifest.json` does not list is
 refused by the importer (zip-slip rule, F0.10).
 
 The archive is built in the object store at `t/{tenant_id}/exports/{id}.zip` and lives 7 days (§8.3); how it is
@@ -115,6 +115,14 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `workspaces` | jsonl without `name_norm` | commands | The archive's personal workspace becomes the new tenant's personal workspace (there is one per tenant). |
 | `people` | jsonl | commands | Tenant-level, so one person can span workspaces. |
 | `person_workspaces` | jsonl | commands | The id is recomputed from the new ids (see [Ids on import](#ids-on-import)). |
+| `project_groups` | jsonl | commands | |
+| `projects` | jsonl | commands | `goal_id` follows the map once goals exist; until then it is `null`. |
+| `tags` | jsonl without `name_norm` | commands | `workspace_id` NULL is a tenant-wide tag. Two tags with the same name fold into one, as two devices' tags do (merge `upsert_remap`). |
+| `items` | jsonl without `title_norm`, `search_norm` | commands | Keeps `provenance` and `tainted_fields` (02 §2.4): the importer sets them server-side as the archive says, never trusting a row more than it was. `postponed_count` and `last_postponed_at` are recomputed from `item_postponements`. Links to rows that are not in the archive yet (`goal_id`, `meeting_id`, `source_capture_id`, `extraction_item_id`) become `null`. |
+| `item_tags` | jsonl | commands | The id is recomputed from the new item and tag ids. |
+| `item_people` | jsonl | commands | The id is recomputed from the new item and person ids and the role. |
+| `item_postponements` | jsonl | commands | Insert-only; every row, also those outside the 400-day device window. |
+| `item_field_locks` | jsonl | commands | The id is recomputed from the new item id and the field, so a locked field stays locked. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |
@@ -140,12 +148,11 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 Every table that a later migration adds gets its line above in the same pull request. What the plan already says
 about them, so their authors do not have to decide again:
 
-- **Content tables are exported and imported through commands:** `projects`, `project_groups`, `tags`, `items` and
-  its link tables (`item_tags`, `item_people`, `item_links`), `item_postponements`, `item_field_locks`, `attachments`,
-  `captures` (with `parts`, `provenance` and `audio_deleted_at`), `transcripts`, `memory_facts` (every status and
-  sensitivity), goals, seasons, habits, plans, reviews, reminders, meetings, calendar rows that Dawwen owns,
-  `retention_policies`, `import_jobs`. `items` keeps `provenance` and `tainted_fields` (02 §2.4): the importer sets them
-  server-side from the archive, never trusting them more than the archive says.
+- **Content tables are exported and imported through commands:** `item_links`, `item_occurrence_overrides`,
+  `attachments`, `captures` (with `parts`, `provenance` and `audio_deleted_at`), `transcripts`, `memory_facts` (every
+  status and sensitivity), goals, seasons, habits, plans, reviews, reminders, meetings, calendar rows that Dawwen owns,
+  `retention_policies`, `import_jobs`. When one of them arrives, the `null` links of `items` above to it follow the map
+  instead.
 - **Pipeline rows are exported and not imported** (`none`): `extractions`, `extraction_items`, `extraction_reviews`,
   `capture_events`, `capture_requests`. They explain how an item was understood; the import does not run the pipeline
   again unless the owner asks.
