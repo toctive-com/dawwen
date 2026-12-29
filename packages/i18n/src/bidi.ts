@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Text that mixes Arabic and English (Unicode UAX #9). Also used on the server: a notification is ordered by the phone.
 
+import type { BodyLine } from '@dawwen/core';
+
 export type Direction = 'rtl' | 'ltr';
 
 const LETTER = /\p{L}/u;
@@ -15,9 +17,6 @@ const STARTS = new Set(['\u2066', '\u2067', FSI]);
 /** They end every part that is still open. */
 // eslint-disable-next-line no-control-regex -- Unicode counts these control characters as ends of a paragraph.
 const NEW_PARAGRAPH = /([\n\r\u001C-\u001E\u0085\u2029]+)/;
-/** One break: an empty line between two paragraphs is a paragraph of its own. */
-// eslint-disable-next-line no-control-regex -- as above.
-const PARAGRAPH_END = /\r\n|[\n\r\u001C-\u001E\u0085\u2029]/;
 
 /**
  * The direction of a text of the user, which is not always that of the interface: the one of its first letter.
@@ -41,15 +40,18 @@ export function directionOfText<F extends Direction | undefined>(
 }
 
 /**
- * The direction of each paragraph of a title or body, as the editor lays it out (E4 F4.2 Behavior 8,
- * docs/spikes/bidi-editor.md): every paragraph from its own first letter. A paragraph without letters (`123 456`, an
- * empty line) takes `fallback`; pass `'ltr'` to match the browser and Android, which order such a line left to right.
+ * The direction of each line of an item body (`bodyLines` of `@dawwen/core`), as the inline editor lays it out (E4 F4.2
+ * Behavior 8, docs/spikes/bidi-editor.md): every line from its own first letter, a checklist line from its label,
+ * because the `x` of `- [x] جبنة` would make it a line of English. A line without letters (`123 456`, an empty line)
+ * takes `fallback`; pass `'ltr'` to match the browser and Android, which order such a line from left to right.
  */
-export function paragraphDirections<F extends Direction | undefined>(
-  text: string,
+export function lineDirections<F extends Direction | undefined>(
+  lines: readonly Pick<BodyLine, 'text' | 'checklist'>[],
   fallback: F,
 ): (Direction | F)[] {
-  return text.split(PARAGRAPH_END).map((paragraph) => directionOfText(paragraph, fallback));
+  return lines.map((line) =>
+    directionOfText(line.text.slice(line.checklist?.labelStart ?? 0), fallback),
+  );
 }
 
 /**

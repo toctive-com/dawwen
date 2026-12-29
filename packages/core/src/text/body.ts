@@ -3,8 +3,8 @@
 // their own direction, and the checklist lines of the F2.5 format (`- [ ] لبن`, `- [x] عيش`) that render as rows.
 
 /**
- * Where one line of a body ends: the ends of a paragraph of Unicode (UAX #9), the same as `paragraphDirections` of
- * `@dawwen/i18n`, so line `i` has direction `i`. A body written on Windows or pasted from a document keeps its breaks.
+ * Where one line of a body ends: the ends of a paragraph of Unicode (UAX #9), so a line is what the bidi algorithm
+ * orders as one paragraph (`bodyDirections` of `@dawwen/i18n`). A body from Windows or a document keeps its breaks.
  */
 // eslint-disable-next-line no-control-regex -- Unicode counts these control characters as ends of a paragraph.
 const LINE_BREAK = /\r\n|[\n\r\u001C-\u001E\u0085\u2029]/gu;

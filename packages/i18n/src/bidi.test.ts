@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { directionOfText, isolate, paragraphDirections } from './bidi.js';
+import { directionOfText, isolate, lineDirections } from './bidi.js';
 
 const [LRI, RLI, FSI, PDI] = ['\u2066', '\u2067', '\u2068', '\u2069'];
 
@@ -46,19 +46,48 @@ test('a value is wrapped, and cannot get out', () => {
   expect(isolate(isolate('a'))).toBe(`${FSI}${FSI}a${PDI}${PDI}`);
 });
 
-test.each<[string, ('rtl' | 'ltr')[]]>([
-  ['اطلب offer من المورد\nSend the invoice to Hassan by 3:30', ['rtl', 'ltr']],
-  ['Meeting مع حسن\nاجتماع with Hassan', ['ltr', 'rtl']],
-  ['- [ ] لبن 2 كيلو\n- [x] Bread', ['rtl', 'ltr']],
-  ['عربي\n\nEnglish', ['rtl', 'ltr', 'ltr']],
-  ['عربي\r\n123 456\u2029abc', ['rtl', 'ltr', 'ltr']],
-  [`${FSI}Ahmed${PDI} جه\nok`, ['rtl', 'ltr']],
-  ['', ['ltr']],
-])('each paragraph of %j has its own direction', (text, directions) => {
-  expect(paragraphDirections(text, 'ltr')).toEqual(directions);
+/** Lines as `bodyLines` of core gives them; a checklist mark is 6 long here. */
+const lines = (...texts: string[]) =>
+  texts.map((text) =>
+    /^[-*+] \[[ xX]\] /u.test(text)
+      ? { text, checklist: { checked: text[3] !== ' ', labelStart: 6 } }
+      : { text },
+  );
+
+test.each<[string[], ('rtl' | 'ltr')[]]>([
+  [
+    ['اطلب offer من المورد', 'Send the invoice to Hassan by 3:30'],
+    ['rtl', 'ltr'],
+  ],
+  [
+    ['Meeting مع حسن', 'اجتماع with Hassan'],
+    ['ltr', 'rtl'],
+  ],
+  [
+    ['- [ ] لبن 2 كيلو', '- [x] جبنة', '* [X] Bread'],
+    ['rtl', 'rtl', 'ltr'],
+  ],
+  [
+    ['عربي', '', 'English'],
+    ['rtl', 'ltr', 'ltr'],
+  ],
+  [
+    [`${FSI}Ahmed${PDI} جه`, 'ok'],
+    ['rtl', 'ltr'],
+  ],
+  [[], []],
+])('each line of %j has its own direction', (texts, directions) => {
+  expect(lineDirections(lines(...texts), 'ltr')).toEqual(directions);
 });
 
-test('a paragraph without letters takes the fallback, and an open isolate ends with its paragraph', () => {
-  expect(paragraphDirections('عربي\n\n٣:٣٠\nx', 'rtl')).toEqual(['rtl', 'rtl', 'rtl', 'ltr']);
-  expect(paragraphDirections(`${FSI}never closed\nعربي`, undefined)).toEqual([undefined, 'rtl']);
+test('a line without letters takes the fallback; the mark of a checklist line is not its first letter', () => {
+  expect(lineDirections(lines('عربي', '', '٣:٣٠', '- [x] ', 'x'), 'rtl')).toEqual([
+    'rtl',
+    'rtl',
+    'rtl',
+    'rtl',
+    'ltr',
+  ]);
+  expect(lineDirections([{ text: '- [x] جبنة' }], undefined)).toEqual(['ltr']);
+  expect(lineDirections(lines(`${FSI}never closed`), undefined)).toEqual([undefined]);
 });
