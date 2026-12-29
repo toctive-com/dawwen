@@ -79,9 +79,16 @@ The window will hold all notes, so it gets as few rights as possible (02-archite
 
 - **It keeps the session in the keychain of the system** (Keychain on macOS, Credential Manager on Windows, the Secret
   Service on Linux), under `com.toctive.dawwen`. The window reaches it only through `keychain_read`, `keychain_write` and
-  `keychain_delete` (`src-tauri/src/keychain.rs`), and only for the entries `session` and `device`, up to 2 KB each. A Linux
-  without a Secret Service (no GNOME Keyring or KWallet) keeps the session in memory: the app then asks to sign in at each
-  start. It never writes the token to a file.
+  `keychain_delete` (`src-tauri/src/keychain.rs`), and only for the entries `session`, `device` and `lock` (the record of
+  the app lock), up to 2 KB each. A Linux without a Secret Service (no GNOME Keyring or KWallet) keeps the session in
+  memory: the app then asks to sign in at each start. It never writes the token to a file.
+- **It asks the system to confirm its owner for the app lock** (F0.4, D-045) through `app_lock_available` and
+  `app_lock_authenticate` (`src-tauri/src/app_lock.rs`, with
+  [robius-authentication](https://crates.io/crates/robius-authentication)): Touch ID or the account password on macOS,
+  Windows Hello or the account password on Windows, and polkit on Linux. The window gets only `success`, `cancelled`,
+  `failed` or `unavailable`. Polkit needs the action `com.toctive.dawwen.unlock`, which the `.deb` and the `.rpm` install
+  in `/usr/share/polkit-1/actions/`; an AppImage cannot install it, so the AppImage has no app lock and Settings says so.
+  The app keeps no passcode of its own.
 
 The address for crash reports joins `csp.json` with F0.8. After a change of `csp.json`, copy it to `src-tauri/tauri.conf.json` with the local servers; a test shows the difference.
 
