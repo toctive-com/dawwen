@@ -376,11 +376,16 @@ such as the erasure of a person (D-053), must go through the Repo or call `refre
 leave `search_norm`.
 
 **After the commit.** In a command's transaction the Repo only marks the items whose text, tags or people changed, in
-the server-only table `search_dirty`. Once the transaction commits, each marked item is rewritten in its own short
-transaction: lock the item, read its committed texts, write `search_norm`, drop its marks. So a search may miss a
-write for a few milliseconds after it commits, and the index never takes a lock against the order tag, then item,
-then link that the commands keep. A rewrite that fails, or a process that stops before it, leaves the mark; the
-next rewrite in the tenant takes on up to 100 such marks.
+the server-only table `search_dirty`. Once the transaction commits, and before the request returns, each marked item
+is rewritten in its own short transaction: lock the item, read its committed texts, write `search_norm`, drop its
+marks. So a search may miss a write for a few milliseconds after it commits, and the index never takes a lock against
+the order tag, then item, then link that the commands keep.
+
+A request rewrites at most 50 items of its own commit (`MAX_REFRESH`), so a rename of a tag or person on many items
+does not hold the request for one transaction per item. The other items keep their mark, as does a rewrite that fails
+or a process that stops before it: every later commit in the tenant also rewrites the 10 oldest marks (`SWEEP`). Until
+then a search finds those items by their words before the write. A background sweep in the worker that takes on the
+rest between requests is a follow-up task (it needs grants on `search_dirty` for the worker's role).
 
 ## Sync token
 
