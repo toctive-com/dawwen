@@ -22,6 +22,7 @@ import {
 import {
   type Database,
   DatabaseError,
+  type JobQueue,
   NaturalKeyMatch,
   runCommand,
   schema,
@@ -39,6 +40,8 @@ export interface UploadOptions {
   /** The server's clock: `received_at`, and `now` of the commands. */
   now: () => Date;
   newId: () => string;
+  /** Where the jobs of commands go, in the upload's transaction: `capture.process` of a typed capture (§3.5). */
+  jobs: JobQueue;
   /** For tests. */
   commands?: readonly AnyCommand[];
 }
@@ -62,7 +65,7 @@ let serverOwned: Touches | undefined;
  * device then sends it again, which is safe (rule 10).
  */
 export async function applyUpload(
-  { db, session, now, newId, commands = COMMANDS }: UploadOptions,
+  { db, session, now, newId, jobs, commands = COMMANDS }: UploadOptions,
   upload: UploadRequest,
 ): Promise<CommandOutcome[]> {
   const owned = (serverOwned ??= serverOwnedColumns());
@@ -99,7 +102,17 @@ export async function applyUpload(
         offline_delay_ms: Date.parse(upload.sent_at) - Date.parse(uploaded.issued_at),
         status: 'applied',
       };
-      const context: CommandContext = { tx, session, commands, owned, newId, received, batch, row };
+      const context: CommandContext = {
+        tx,
+        session,
+        commands,
+        owned,
+        newId,
+        jobs,
+        received,
+        batch,
+        row,
+      };
       outcomes.push(await applyOne(context, uploaded));
     }
     return outcomes;
@@ -126,6 +139,7 @@ interface CommandContext {
   commands: readonly AnyCommand[];
   owned: Touches;
   newId: () => string;
+  jobs: JobQueue;
   received: Date;
   batch: Batch;
   row: SyncCommandRow;
@@ -142,7 +156,7 @@ async function applyOne(
   context: CommandContext,
   uploaded: UploadedCommand,
 ): Promise<CommandOutcome> {
-  const { tx, session, commands, owned, newId, received, batch, row } = context;
+  const { tx, session, commands, owned, newId, jobs, received, batch, row } = context;
   let args = uploaded.args;
   try {
     // A row that an earlier command of this batch merged into an existing one now has the id of the server. Inside the
@@ -159,6 +173,7 @@ async function applyOne(
         },
         now: received,
         newId,
+        jobs,
       });
       return store(savepoint, { ...row, action_group_id: group ?? null });
     });

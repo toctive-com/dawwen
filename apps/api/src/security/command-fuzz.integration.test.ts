@@ -29,6 +29,7 @@ import {
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
+  ATTACKER_CAPTURE,
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
   ATTACKER_PROJECT,
@@ -39,6 +40,7 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_CAPTURE,
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
   VICTIM_PROJECT,
@@ -55,6 +57,7 @@ import {
 
 const {
   action_groups,
+  captures,
   entity_aliases,
   item_field_locks,
   item_people,
@@ -207,6 +210,28 @@ beforeAll(async () => {
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   await insertPerson(A.tenant, VICTIM_ITEM, [VICTIM_PERSON, VICTIM_PERSON_LINK]);
   await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
+  // A capture of each: the attacker's recording for capture.reportAudioMissing, the victim's for the attacks.
+  await stack.owner.insert(captures).values([
+    {
+      id: VICTIM_CAPTURE,
+      tenant_id: A.tenant,
+      user_id: A.user,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: new Date('2026-12-23T08:00:00Z'),
+      raw_text: 'victim-capture',
+      upload_state: 'stored',
+    },
+    {
+      id: ATTACKER_CAPTURE,
+      tenant_id: B.tenant,
+      user_id: B.user,
+      source: 'app_voice',
+      kind: 'audio',
+      recorded_at: new Date('2026-12-23T08:00:00Z'),
+      audio_mime: 'audio/mp4',
+    },
+  ]);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
   await stack.owner.insert(item_people).values({
     id: ATTACKER_MERGED_PERSON_LINK,
@@ -240,7 +265,7 @@ beforeAll(async () => {
     victim,
     attacker: attackerParty,
     victimIds: [testId(150), ...ids.filter((id) => id !== testId(150))],
-    canaries: ['victim-workspace', 'victim-city', 'victim-tag'],
+    canaries: ['victim-workspace', 'victim-city', 'victim-tag', 'victim-capture'],
     signInCode: () => Promise.reject(new Error('not used')),
   };
   attacker = new Device(

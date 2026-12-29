@@ -14,13 +14,23 @@ import {
   uploadRequestSchema,
 } from '@dawwen/core';
 import { type OldClientSet, oldClientSetSchema, recordOldClients } from '@dawwen/core/old-clients';
-import { createDatabase, createRepo, type Database, migrate, schema } from '@dawwen/db';
+import {
+  createDatabase,
+  createRepo,
+  type Database,
+  type JobQueue,
+  migrate,
+  schema,
+} from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { applyUpload } from './apply.js';
+
+/** The recorded sets check what the commands change; where their jobs go is `apply.integration.test.ts`. */
+const jobs: JobQueue = { send: () => Promise.resolve() };
 
 const { devices, tenants, user_settings, users } = schema;
 
@@ -116,7 +126,7 @@ async function replay(set: OldClientSet, commands: readonly AnyCommand[] = COMMA
       sent_at: '2026-12-24T09:30:00.000Z',
       commands: envelopes,
     });
-    const outcomes = await applyUpload({ db, session, now, newId, commands }, request);
+    const outcomes = await applyUpload({ db, session, now, newId, jobs, commands }, request);
     batch.forEach(({ source, name }, index) =>
       results.push({ source, name, outcome: outcomes[index] }),
     );

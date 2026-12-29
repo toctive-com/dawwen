@@ -6,6 +6,7 @@
 // The executor's own cases (savepoints, replay, remap) are also in packages/sync/src/server/apply.integration.test.ts.
 // What the devices then hold (remap rewrite, rollback, cascade, crash replay, convergence within 10 s) is the device half,
 // conflict-devices.integration.test.ts, with real clients through PowerSync.
+import { randomUUID } from 'node:crypto';
 import {
   COMMANDS,
   type CommandOutcome,
@@ -69,7 +70,7 @@ afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await stack.owner.execute(
-    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, notification_deliveries, notifications, scheduled_runs, reminders, item_tags, item_people, item_postponements, item_field_locks, items, tags, projects, project_groups, person_workspaces, workspaces`,
+    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, capture_requests, captures, notification_deliveries, notifications, scheduled_runs, reminders, item_tags, item_people, item_postponements, item_field_locks, items, tags, projects, project_groups, person_workspaces, workspaces`,
   );
   await stack.owner.execute(
     sql`UPDATE user_settings SET numerals = 'latn', theme = 'system', location_city = NULL, time_prefs = '{}'::jsonb`,
@@ -316,9 +317,29 @@ describe('rule 3: the command registry is the allow-list', () => {
     expect(view['workspaces']).toMatchObject([{ id, name: 'Bakery' }]);
   });
 
-  test.todo(
-    '[F0.5-AC2] `captures.setProcessingState` and a `capture.create` whose args set `captures.processing_state` (needs `captures` and `capture.create`, T1.1-06, M1)',
-  );
+  test('[F0.5-AC2] [F1.2-AC7] a `capture.create` whose args set the state of the server is rejected; the server sets it, and it reaches the device', async () => {
+    const [own, stored, processed] = [randomUUID(), randomUUID(), randomUUID()];
+    const capture = (id: string, more: object = {}) => ({
+      id,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-29T09:00:00.000Z',
+      raw_text: 'كلم حسن على الفاتورة',
+      ...more,
+    });
+    const typed = phone.issue('capture.create', capture(own));
+    const upload = phone.issue('capture.create', capture(stored, { upload_state: 'stored' }));
+    const state = phone.issue('capture.create', capture(processed, { processing_state: 'filed' }));
+    expect(await phone.sync()).toEqual([
+      applied(typed.id),
+      rejected(upload.id, 'E_SERVER_OWNED'),
+      rejected(state.id, 'E_SERVER_OWNED'),
+    ]);
+    // Only the server sets the state: stored, since a typed capture has nothing to upload, and still pending.
+    expect((await ownersView())['captures']).toMatchObject([
+      { id: own, upload_state: 'stored', processing_state: 'pending', provenance: 'self' },
+    ]);
+  });
 });
 
 describe('rule 4: invariants run on the current state of the server', () => {
