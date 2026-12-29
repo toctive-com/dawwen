@@ -80,6 +80,10 @@ streams:
         FROM "captures"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
+        SELECT "id", "tenant_id", "user_id", "extraction_item_id", "decision", "edited_payload", "option_id", "command_id", "status", "in_window", "created_at", "updated_at"
+        FROM "extraction_reviews"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "user_id", "kind", "title", "body", "deep_link", "payload", "priority", "channels", "dedupe_key", "status", "sent_at", "read_at", "related_entity", "in_window", "created_at", "updated_at"
         FROM "notifications"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true

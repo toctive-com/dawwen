@@ -282,16 +282,44 @@ describe('the table', () => {
     ).rejects.toMatchObject({ code: '23514', constraint: 'captures_upload_state_check' });
   });
 
-  test('a request is insert-only but for its status', async () => {
+  test('a request and an item name a capture of their tenant [02 §2.14.3]', async () => {
     const id = newId();
     await inTenant((tx) => run(tx, createCapture, recording(id)));
-    await inTenant((tx) => run(tx, reportAudioMissing, { capture_id: id }));
-    const request = captureRequestId(A, id, 'audio_missing');
-    await expect(
+    const unknown = newId();
+    // Ids of rows that do not exist, so only the foreign key can refuse them.
+    const request = (capture_id: string) =>
       inTenant((tx) =>
-        tx.update(capture_requests).set({ kind: 'retry' }).where(eq(capture_requests.id, request)),
-      ),
-    ).rejects.toMatchObject({ code: '23514', constraint: 'capture_requests_insert_only_check' });
+        tx.insert(capture_requests).values({
+          id: newId(),
+          tenant_id: A,
+          user_id: session.userId,
+          capture_id,
+          kind: 'needs_review',
+          command_id: newId(),
+        }),
+      );
+    await expect(request(id)).resolves.toBeDefined();
+    await expect(request(unknown)).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'capture_requests_capture_fk',
+    });
+    const workspace = newId();
+    await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [A]);
+    await owner.query(
+      `INSERT INTO workspaces (id, tenant_id, name, kind, sort_key) VALUES ($1, $2, 'Shop', 'business', 'a0')`,
+      [workspace, A],
+    );
+    const item = (source_capture_id: string) =>
+      owner.query(
+        `INSERT INTO items (id, tenant_id, workspace_id, type, status, title, source_capture_id)
+         VALUES ($1, $2, $3, 'task', 'todo', 'كلم المحاسب', $4)`,
+        [newId(), A, workspace, source_capture_id],
+      );
+    await expect(item(id)).resolves.toBeDefined();
+    await expect(item(unknown)).rejects.toMatchObject({
+      code: '23503',
+      constraint: 'items_source_capture_fk',
+    });
   });
 
   test('a filed capture leaves devices after 90 days; one not filed stays', async () => {

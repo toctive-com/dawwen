@@ -61,7 +61,10 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   { session, origin, now, newId, jobs }: RunOptions,
 ): Promise<string | undefined> {
   const repo = createRepo(tx, session.tenantId, origin.actor, session.userId);
-  const changes = await executeCommand(command, args, { repo, session, now });
+  // An uploaded command has its envelope's id; a command the server runs for itself gets one.
+  const commandId =
+    typeof origin.ref?.['command_id'] === 'string' ? origin.ref['command_id'] : newId();
+  const changes = await executeCommand(command, args, { repo, session, now, commandId });
   if (changes.length === 0) return undefined;
   // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.
   await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs });

@@ -89,6 +89,19 @@ export const SYNCED_TABLES = {
     created_at: 'text',
     updated_at: 'text',
   },
+  extraction_reviews: {
+    tenant_id: 'text',
+    user_id: 'text',
+    extraction_item_id: 'text',
+    decision: 'text',
+    edited_payload: 'text',
+    option_id: 'text',
+    command_id: 'text',
+    status: 'text',
+    in_window: 'integer',
+    created_at: 'text',
+    updated_at: 'text',
+  },
   item_field_locks: {
     tenant_id: 'text',
     item_id: 'text',
@@ -352,6 +365,10 @@ export const SYNCED_DECODING = {
   captures: {
     parts: 'json',
     external_ref: 'json',
+    in_window: 'boolean',
+  },
+  extraction_reviews: {
+    edited_payload: 'json',
     in_window: 'boolean',
   },
   item_postponements: {

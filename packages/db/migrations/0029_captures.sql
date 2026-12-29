@@ -1,29 +1,14 @@
--- Captures and the intents of devices against their server-owned state (02-architecture §2.5, §3.4 rule 12, E1 F1.2,
--- T1.2-07). `capture_events`, `attachments` and `transcripts` come with their tasks.
+-- Captures (02-architecture §2.5, E1 F1.2, T1.2-07), and the foreign keys that waited for them (§2.14.3):
+-- `capture_requests.capture_id` (table of migration 0028, T2.9-13) and `items.source_capture_id`. Both columns had no
+-- table to name until now, so no row can break the new keys. `capture_events`, `attachments` and `transcripts` come
+-- with their tasks.
 CREATE TYPE "public"."capture_content" AS ENUM('audio', 'text', 'media', 'link');--> statement-breakpoint
 CREATE TYPE "public"."capture_failure_code" AS ENUM('E_AUDIO_MISSING', 'E_NO_ZDR_PROVIDER', 'E_MEDIA_REJECTED');--> statement-breakpoint
 CREATE TYPE "public"."capture_intent" AS ENUM('capture', 'query');--> statement-breakpoint
 CREATE TYPE "public"."capture_provenance" AS ENUM('self', 'external', 'mixed');--> statement-breakpoint
-CREATE TYPE "public"."capture_request_kind" AS ENUM('reprocess', 'needs_review', 'retry', 'audio_missing');--> statement-breakpoint
-CREATE TYPE "public"."capture_request_status" AS ENUM('queued', 'applied', 'rejected');--> statement-breakpoint
 CREATE TYPE "public"."capture_source" AS ENUM('app_voice', 'app_text', 'shortcut', 'widget', 'watch', 'share', 'desktop_hotkey', 'car', 'email', 'whatsapp', 'meeting', 'agent_voice', 'future_letter', 'onboarding_test');--> statement-breakpoint
 CREATE TYPE "public"."processing_state" AS ENUM('pending', 'normalizing', 'transcribing', 'cleaning', 'extracting', 'routing', 'filed', 'needs_review', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."upload_state" AS ENUM('pending', 'stored', 'failed');--> statement-breakpoint
-CREATE TABLE "capture_requests" (
-	"id" uuid PRIMARY KEY NOT NULL,
-	"tenant_id" uuid NOT NULL,
-	"user_id" uuid NOT NULL,
-	"capture_id" uuid NOT NULL,
-	"kind" "capture_request_kind" NOT NULL,
-	"from_stage" text,
-	"command_id" uuid,
-	"status" "capture_request_status" DEFAULT 'queued' NOT NULL,
-	"in_window" boolean DEFAULT true NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-ALTER TABLE "capture_requests" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "captures" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -65,21 +50,16 @@ CREATE TABLE "captures" (
 );
 --> statement-breakpoint
 ALTER TABLE "captures" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "capture_requests" ADD CONSTRAINT "capture_requests_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "capture_requests" ADD CONSTRAINT "capture_requests_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "capture_requests" ADD CONSTRAINT "capture_requests_capture_fk" FOREIGN KEY ("tenant_id","capture_id") REFERENCES "public"."captures"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "captures" ADD CONSTRAINT "captures_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "captures" ADD CONSTRAINT "captures_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "captures" ADD CONSTRAINT "captures_device_fk" FOREIGN KEY ("tenant_id","device_id") REFERENCES "public"."devices"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "captures" ADD CONSTRAINT "captures_workspace_hint_fk" FOREIGN KEY ("tenant_id","workspace_hint_id") REFERENCES "public"."workspaces"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "capture_requests_tenant_id_capture_id_idx" ON "capture_requests" USING btree ("tenant_id","capture_id");--> statement-breakpoint
 CREATE INDEX "captures_tenant_id_user_id_recorded_at_idx" ON "captures" USING btree ("tenant_id","user_id","recorded_at");--> statement-breakpoint
-CREATE POLICY "tenant" ON "capture_requests" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("capture_requests"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("capture_requests"."tenant_id" = current_setting('app.tenant_id')::uuid);--> statement-breakpoint
+ALTER TABLE "items" ADD CONSTRAINT "items_source_capture_fk" FOREIGN KEY ("tenant_id","source_capture_id") REFERENCES "public"."captures"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "capture_requests" ADD CONSTRAINT "capture_requests_capture_fk" FOREIGN KEY ("tenant_id","capture_id") REFERENCES "public"."captures"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE POLICY "tenant" ON "captures" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("captures"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("captures"."tenant_id" = current_setting('app.tenant_id')::uuid);--> statement-breakpoint
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON captures FOR EACH ROW
   EXECUTE FUNCTION set_updated_at_unless_swept('window_at');--> statement-breakpoint
-CREATE TRIGGER set_updated_at BEFORE UPDATE ON capture_requests FOR EACH ROW
-  EXECUTE FUNCTION set_updated_at_unless_swept();--> statement-breakpoint
 -- `upload_state` is monotonic (02-architecture §3.5 step 4): `pending` → `stored`, or → `failed` → `stored` on a retry;
 -- a stored capture never goes back. The backstop of the code that writes it.
 CREATE FUNCTION captures_upload_state_monotonic() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -92,18 +72,4 @@ BEGIN
 END
 $$;--> statement-breakpoint
 CREATE TRIGGER upload_state_monotonic BEFORE UPDATE OF upload_state ON captures FOR EACH ROW
-  EXECUTE FUNCTION captures_upload_state_monotonic();--> statement-breakpoint
--- Insert-only (§3.4 rule 7): the server decides `status` and notes the command; what was asked never changes. The
--- policy, not this trigger, refuses a move to another tenant.
-CREATE FUNCTION capture_requests_insert_only() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  IF (NEW.user_id, NEW.capture_id, NEW.kind, NEW.from_stage, NEW.created_at)
-    IS DISTINCT FROM (OLD.user_id, OLD.capture_id, OLD.kind, OLD.from_stage, OLD.created_at) THEN
-    RAISE EXCEPTION 'capture_requests are insert-only'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'capture_requests_insert_only_check';
-  END IF;
-  RETURN NEW;
-END
-$$;--> statement-breakpoint
-CREATE TRIGGER insert_only BEFORE UPDATE ON capture_requests FOR EACH ROW
-  EXECUTE FUNCTION capture_requests_insert_only();
+  EXECUTE FUNCTION captures_upload_state_monotonic();

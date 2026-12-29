@@ -63,9 +63,6 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Commands write captures; the server sets their state, the pipeline moves it (§2.5). The sweep moves `in_window`;
   // `retention.purge` deletes a capture 30 days after its soft delete (T0.5-11).
   captures: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
-  // Insert-only for devices (§3.4 rule 7); the server sets `status` when it decides the intent. They go with their
-  // capture.
-  capture_requests: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Commands write reminders; the worker fires them. They go with their item.
   reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.
@@ -73,6 +70,10 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   notification_deliveries: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Cancelling a run clears `next_run_at`; the row goes when its rule goes.
   scheduled_runs: { dawwen_app: WRITE, dawwen_ops: PURGE },
+  // Insert-only (§3.4 rule 7): the commands add them and the server moves `status`; the sweep moves `in_window`, and
+  // the purge of a capture deletes them. A trigger keeps every other column (migration 0028).
+  extraction_reviews: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
+  capture_requests: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Derived from names on every write, also of the Personal workspace at sign-up. An old name is purged at `expires_at`.
   entity_aliases: { dawwen_app: ALL, dawwen_auth: ADD, dawwen_ops: PURGE },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },

@@ -17,6 +17,9 @@ const CAPTURES = {
 
 const SHA256 = 'a'.repeat(64);
 
+/** The id of the command envelope that the runs give every command (`CommandContext.commandId`). */
+export const CONTRACT_COMMAND_ID = '01900000-0000-7000-8000-00000000d300';
+
 /** For every capture command, given the `now` of the runs. */
 export const captureRuns = (moment: string): Readonly<Record<string, readonly Run[]>> => {
   const untyped = { source: 'app_text', kind: 'text', recorded_at: moment, locale_hint: 'ar-EG' };
@@ -107,7 +110,13 @@ export const captureRuns = (moment: string): Readonly<Record<string, readonly Ru
       {
         name: 'records the intent against the capture',
         args: { capture_id: CAPTURES.capture(7).toUpperCase() },
-        after: [{ capture_id: CAPTURES.capture(7), kind: 'audio_missing' }],
+        after: [
+          {
+            capture_id: CAPTURES.capture(7),
+            kind: 'audio_missing',
+            command_id: CONTRACT_COMMAND_ID,
+          },
+        ],
       },
       {
         name: 'records it once',

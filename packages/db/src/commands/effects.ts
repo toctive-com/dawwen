@@ -7,7 +7,8 @@ import { captureProvenanceOf, type Change, type Session } from '@dawwen/core';
 import { eq } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
 import { CAPTURE_PROCESS, type CaptureProcessJob, type JobQueue } from '../jobs.js';
-import { capture_requests, captures } from '../schema/captures.js';
+import { captures } from '../schema/captures.js';
+import { capture_requests } from '../schema/review.js';
 import { notifications } from '../schema/notify.js';
 import type { Actor } from '../schema/organization.js';
 
@@ -76,7 +77,7 @@ const settleCreatedCapture: Effect = async (changes, context) => {
  * `E_AUDIO_MISSING` and the owner is told once; the request records what the server decided and which command asked.
  */
 const decideAudioMissing: Effect = async (changes, context) => {
-  const { tx, session, origin, newId } = context;
+  const { tx, session, newId } = context;
   for (const { entity_type, entity_id } of changes) {
     if (entity_type !== 'capture_requests') continue;
     const [request] = await tx
@@ -87,11 +88,9 @@ const decideAudioMissing: Effect = async (changes, context) => {
     const capture = await lockCapture(tx, request.capture_id);
     if (!capture) continue;
     const held = capture.upload_state === 'stored';
-    const commandId =
-      typeof origin.ref?.['command_id'] === 'string' ? origin.ref['command_id'] : null;
     await tx
       .update(capture_requests)
-      .set({ status: held ? 'rejected' : 'applied', command_id: commandId })
+      .set({ status: held ? 'rejected' : 'applied' })
       .where(eq(capture_requests.id, request.id));
     if (held) continue;
     await tx

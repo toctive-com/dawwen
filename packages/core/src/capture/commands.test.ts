@@ -18,6 +18,7 @@ import {
 import { CAPTURE_TEXT_MAX } from './limits.js';
 
 const moment = '2026-12-29T09:15:00.000Z';
+const COMMAND_ID = '01900000-0000-7000-8000-0000000000c1';
 const typed = { source: 'app_text', kind: 'text', recorded_at: moment, raw_text: 'كلم حسن بكرة' };
 const recording = {
   source: 'app_voice',
@@ -28,7 +29,12 @@ const recording = {
 
 const run = (bench: ContractBench, command: AnyCommand, args: Json) =>
   bench.transact((repo) =>
-    executeCommand(command, args, { repo, session: bench.session, now: new Date(moment) }),
+    executeCommand(command, args, {
+      repo,
+      session: bench.session,
+      now: new Date(moment),
+      commandId: COMMAND_ID,
+    }),
   );
 
 async function codeOf(work: Promise<unknown>): Promise<string | undefined> {
@@ -177,6 +183,7 @@ describe('capture.reportAudioMissing [F1.2-AC7]', () => {
     expect(await bench.transact((repo) => repo.get('capture_requests', request))).toMatchObject({
       capture_id: id,
       kind: 'audio_missing',
+      command_id: COMMAND_ID,
       status: 'queued',
       user_id: bench.session.userId,
     });
@@ -184,6 +191,21 @@ describe('capture.reportAudioMissing [F1.2-AC7]', () => {
       upload_state: 'pending',
       failure_code: null,
     });
+  });
+
+  test('needs the id of its command, which it records', async () => {
+    const bench = createMemoryBench();
+    const id = bench.newId();
+    await run(bench, createCapture, { id, ...recording });
+    await expect(
+      bench.transact((repo) =>
+        executeCommand(
+          reportAudioMissing,
+          { capture_id: id },
+          { repo, session: bench.session, now: new Date(moment) },
+        ),
+      ),
+    ).rejects.toThrow('needs its command id');
   });
 
   test('refuses a capture it does not know', async () => {

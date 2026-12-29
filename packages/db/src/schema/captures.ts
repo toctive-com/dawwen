@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Captures and the intents of devices against their server-owned state (02-architecture §2.5, §3.4 rule 12, E1 F1.2).
+// Captures (02-architecture §2.5, E1 F1.2). Their requests are in review.ts (T2.9-13).
 // `capture_events`, `attachments` and `transcripts` come with their tasks (T2.1-01, T1.6-05, T2.1-04).
 import {
   CAPTURE_PARTS_MAX,
@@ -8,8 +8,6 @@ import {
   captureFailureCodeSchema,
   captureIntentSchema,
   captureProvenanceSchema,
-  captureRequestKindSchema,
-  captureRequestStatusSchema,
   captureSourceSchema,
   processingStateSchema,
   uploadStateSchema,
@@ -38,8 +36,6 @@ export const processingState = enumFrom('processing_state', processingStateSchem
 export const captureProvenance = enumFrom('capture_provenance', captureProvenanceSchema);
 export const captureIntent = enumFrom('capture_intent', captureIntentSchema);
 export const captureFailureCode = enumFrom('capture_failure_code', captureFailureCodeSchema);
-export const captureRequestKind = enumFrom('capture_request_kind', captureRequestKindSchema);
-export const captureRequestStatus = enumFrom('capture_request_status', captureRequestStatusSchema);
 
 /** One part of a two-part capture (§2.5 `parts`). */
 export interface CapturePartRow {
@@ -141,44 +137,5 @@ export const captures = pgTable(
       'captures_failure_check',
       sql`(${table.failure_code} IS NULL) OR ${table.upload_state} = 'failed' OR ${table.processing_state} = 'failed'`,
     ),
-  ],
-);
-
-/**
- * The record of an intent of a device against server-owned capture state (§3.4 rule 12): retry, re-transcribe, return
- * to review, lost audio. Insert-only; the server sets `status` when it decides. The id is
- * `captureRequestId(tenant, capture, kind)` for the kinds that happen once per capture, such as `audio_missing`.
- */
-export const capture_requests = pgTable(
-  'capture_requests',
-  {
-    id: id(),
-    tenant_id: uuid()
-      .notNull()
-      .references(() => tenants.id),
-    /** The owner of the capture. */
-    user_id: uuid().notNull(),
-    capture_id: uuid().notNull(),
-    kind: captureRequestKind().notNull(),
-    from_stage: text(),
-    /** The uploaded command that asked, from its envelope; NULL for a request of the server. */
-    command_id: uuid(),
-    status: captureRequestStatus().notNull().default('queued'),
-    in_window: inWindow(),
-    ...timestamps(),
-  },
-  (table) => [
-    tenantPolicy(table.tenant_id),
-    foreignKey({
-      name: 'capture_requests_user_fk',
-      columns: [table.tenant_id, table.user_id],
-      foreignColumns: [users.tenant_id, users.id],
-    }),
-    foreignKey({
-      name: 'capture_requests_capture_fk',
-      columns: [table.tenant_id, table.capture_id],
-      foreignColumns: [captures.tenant_id, captures.id],
-    }),
-    index('capture_requests_tenant_id_capture_id_idx').on(table.tenant_id, table.capture_id),
   ],
 );

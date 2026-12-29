@@ -118,15 +118,16 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `project_groups` | jsonl | commands | |
 | `projects` | jsonl | commands | `goal_id` follows the map once goals exist; until then it is `null`. |
 | `tags` | jsonl without `name_norm` | commands | `workspace_id` NULL is a tenant-wide tag. Two tags with the same name fold into one, as two devices' tags do (merge `upsert_remap`). |
-| `items` | jsonl without `title_norm`, `search_norm` | commands | Keeps `provenance` and `tainted_fields` (02 §2.4): the importer sets them server-side as the archive says, never trusting a row more than it was. `postponed_count` and `last_postponed_at` are recomputed from `item_postponements`. Links to rows that are not in the archive yet (`goal_id`, `meeting_id`, `source_capture_id`, `extraction_item_id`) become `null`. |
+| `items` | jsonl without `title_norm`, `search_norm` | commands | Keeps `provenance` and `tainted_fields` (02 §2.4): the importer sets them server-side as the archive says, never trusting a row more than it was. `postponed_count` and `last_postponed_at` are recomputed from `item_postponements`. `source_capture_id` follows the map of `captures`. Links to rows that are not in the archive yet (`goal_id`, `meeting_id`, `extraction_item_id`) become `null`. |
 | `item_tags` | jsonl | commands | The id is recomputed from the new item and tag ids. |
 | `item_people` | jsonl | commands | The id is recomputed from the new item and person ids and the role. |
 | `item_postponements` | jsonl | commands | Insert-only; every row, also those outside the 400-day device window. |
 | `item_field_locks` | jsonl | commands | The id is recomputed from the new item id and the field, so a locked field stays locked. |
 | `reminders` | jsonl | commands | Written again by the reminder commands with the new item id; `finished_at` is generated from the status and recomputed. A reminder whose `fire_at` has passed stays as it was, it does not fire again. |
 | `captures` | jsonl without `window_at` | commands | With `parts`, `provenance` and `audio_deleted_at`; the audio is in `files` or `missing`. Written again by `capture.create` with the new ids; the server-owned state (`upload_state`, `processing_state`, the failure) is set as the archive says, and an imported capture is not sent to the pipeline again unless the owner asks. `window_at` is generated. |
-| `capture_requests` | jsonl | none | The retries, re-transcriptions and lost-audio reports of the owner (02 §3.4 rule 12). They explain what happened; the import does not ask again. |
 | `notifications` | jsonl | none | What the owner was told and when they read it. The import does not send them again. |
+| `extraction_reviews` | jsonl | history | The owner's review decisions, as they are. The import does not decide again; the new tenant's items carry the outcome. |
+| `capture_requests` | jsonl | history | What the owner asked of a capture (reprocess, back to review, audio missing), as it is. The import runs nothing again. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |

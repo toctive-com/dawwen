@@ -363,7 +363,22 @@ export const TABLES = {
       'locale_hint',
     ],
   },
-  // Insert-only intents (§3.4 rule 12); they go with their capture.
+  // Insert-only intents against server-owned pipeline state (§3.4 rules 7 and 12); the server sets `status`. On devices
+  // for 30 days; the rows go with their capture (`retention.purge` deletes a capture's derived rows, §9.4.1).
+  extraction_reviews: {
+    ...onServer,
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: ['status'],
+      window: { column: 'created_at', days: 30 },
+    },
+    owner: 'user_id',
+    // An edited item names other people.
+    subject: 'mixed',
+    content: { edited_payload: 'row' },
+    structural: ['option_id'],
+  },
   capture_requests: {
     ...onServer,
     sync: {

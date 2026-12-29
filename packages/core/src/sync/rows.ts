@@ -16,6 +16,7 @@ import {
   captureRequestStatusSchema,
   captureSourceSchema,
   duePrecisionSchema,
+  extractionReviewStatusSchema,
   fieldLockActorSchema,
   filingStateSchema,
   itemEnergySchema,
@@ -35,6 +36,7 @@ import {
   projectStatusSchema,
   reminderRuleSchema,
   reminderStatusSchema,
+  reviewDecisionSchema,
   themeSchema,
   uploadStateSchema,
   workspaceColorSchema,
@@ -56,6 +58,12 @@ import {
   whatsappIdSchema,
 } from '../people.js';
 import { NOTIFICATION_KIND_PATTERN, reminderRuleHolds, snoozeHolds } from '../reminders.js';
+import {
+  CAPTURE_STAGE_PATTERN,
+  captureRequestStageHolds,
+  REVIEW_OPTION_ID_MAX,
+  reviewDecisionHolds,
+} from '../review.js';
 import { SETTINGS_GROUPS } from '../settings/groups.js';
 import { WORKSPACE_NAME_MAX, workspaceVocabularySchema } from '../workspaces.js';
 
@@ -352,17 +360,41 @@ export const DEVICE_ROWS = {
     deleted_at: instant.nullable().default(null),
     in_window: z.boolean().default(true),
   }),
-  // Insert-only; the server sets `status` (§3.4 rule 12).
-  capture_requests: z.strictObject({
-    ...stamps,
-    user_id: z.uuid(),
-    capture_id: z.uuid(),
-    kind: captureRequestKindSchema,
-    from_stage: z.string().nullable().default(null),
-    command_id: z.uuid().nullable().default(null),
-    status: captureRequestStatusSchema.default('queued'),
-    in_window: z.boolean().default(true),
-  }),
+  // `review.decide` writes one on the device (F2.9 AC6, offline review); the server sets `status`.
+  extraction_reviews: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      extraction_item_id: z.uuid(),
+      decision: reviewDecisionSchema,
+      edited_payload: z.record(z.string(), z.json()).nullable().default(null),
+      option_id: z.string().min(1).max(REVIEW_OPTION_ID_MAX).nullable().default(null),
+      command_id: z.uuid(),
+      status: extractionReviewStatusSchema.default('applied'),
+      in_window: z.boolean().default(true),
+    })
+    // `extraction_reviews_edit_check` and `extraction_reviews_answer_check` (packages/db review.ts).
+    .refine(reviewDecisionHolds, {
+      message: 'Only an edit has an edited payload, and only an answer has an option',
+      path: ['decision'],
+    }),
+  // The capture commands of §3.4 rule 12 write one on the device; the server sets `status`.
+  capture_requests: z
+    .strictObject({
+      ...stamps,
+      user_id: z.uuid(),
+      capture_id: z.uuid(),
+      kind: captureRequestKindSchema,
+      from_stage: z.string().regex(new RegExp(CAPTURE_STAGE_PATTERN)).nullable().default(null),
+      command_id: z.uuid(),
+      status: captureRequestStatusSchema.default('queued'),
+      in_window: z.boolean().default(true),
+    })
+    // `capture_requests_from_stage_check` (packages/db review.ts).
+    .refine((row) => captureRequestStageHolds(row.kind, row.from_stage), {
+      message: 'Only reprocessing and retry name a stage, and reprocessing must',
+      path: ['from_stage'],
+    }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),

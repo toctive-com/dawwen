@@ -170,14 +170,22 @@ export const reportAudioMissing = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({ capture_id: idSchema }),
-  touches: { capture_requests: ['capture_id', 'kind'] },
+  touches: { capture_requests: ['capture_id', 'kind', 'command_id'] },
   run: async (context, { capture_id }) => {
+    const { commandId } = context;
+    if (commandId === undefined)
+      throw new TypeError('capture.reportAudioMissing needs its command id');
     const capture: Row | undefined = await context.get('captures', capture_id);
     if (!capture) throw new CommandError('E_NOT_FOUND', ['captures']);
     const id = captureRequestId(context.session.tenantId, capture_id, 'audio_missing');
     // Reported already: the first report decided.
     if (await context.get('capture_requests', id)) return;
-    await context.insert('capture_requests', { id, capture_id, kind: 'audio_missing' });
+    await context.insert('capture_requests', {
+      id,
+      capture_id,
+      kind: 'audio_missing',
+      command_id: commandId,
+    });
   },
 });
 
