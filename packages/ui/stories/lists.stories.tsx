@@ -52,7 +52,10 @@ export function SideBySide() {
   );
 }
 
-const notes = NOTES.map((note) => <ListItem key={note} title={note} onPress={nothing} />);
+// The third note is open beside the list, so its row is marked (`isSelected`).
+const notes = NOTES.map((note, index) => (
+  <ListItem key={note} title={note} onPress={nothing} isSelected={index === 2} />
+));
 
 /** Change the size of the window in the toolbar. */
 export const ListWithDetail = () => (
