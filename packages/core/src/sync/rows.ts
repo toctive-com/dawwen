@@ -235,7 +235,8 @@ export const DEVICE_ROWS = {
     role: itemPersonRoleSchema,
     deleted_at: instant.nullable().default(null),
   }),
-  // Insert-only (§3.4 rule 7): two offline postponements are two rows. The server keeps `in_window`.
+  // Insert-only (§3.4 rule 7): two offline postponements are two rows. The server keeps `in_window`. The undo of a
+  // postpone sets `deleted_at` once, and only rows without it count.
   item_postponements: z.strictObject({
     ...stamps,
     item_id: z.uuid(),
@@ -246,6 +247,7 @@ export const DEVICE_ROWS = {
     source: postponementSourceSchema,
     at: instant,
     in_window: z.boolean().default(true),
+    deleted_at: instant.nullable().default(null),
   }),
   // One row per item and field, id `deterministicId(tenant, 'item_field_locks', item_id, field)`: unlocking sets
   // `unlocked_at`, locking again clears it.

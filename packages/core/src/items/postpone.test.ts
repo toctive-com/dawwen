@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// `items.postpone` and its undo (T5.3-01) on the memory Repo. The cases that every Repo runs are in postpone-contract.ts.
+import { describe, expect, test } from 'vitest';
+import { createMemoryBench } from '../../test/memory-repo.js';
+import type { AnyCommand, Change } from '../commands/define.js';
+import { executeCommand, parseArgs } from '../commands/execute.js';
+import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
+import { COMMANDS, resolveUpload } from '../commands/registry.js';
+import type { Row } from '../commands/repo.js';
+import { deterministicId } from '../ids.js';
+import { POSTPONE_COMMANDS, postponeItem, removePostponement, setItemDates } from './postpone.js';
+
+const NOW = new Date('2027-01-14T12:00:00.000Z');
+const ZONE = 'Africa/Cairo';
+
+async function setUp(item: Row = { type: 'task', status: 'todo' }) {
+  const bench = createMemoryBench();
+  const [workspace, id] = [bench.newId(), bench.newId()];
+  await bench.transact(async (repo) => {
+    await repo.insert('workspaces', {
+      id: workspace,
+      name: 'الشغل',
+      kind: 'business',
+      sort_key: 'a0',
+    });
+    await repo.insert('items', {
+      id,
+      workspace_id: workspace,
+      title: 'ابعت عرض السعر',
+      sort_key: 'a0',
+      ...item,
+    });
+  });
+  const run = (command: AnyCommand, args: unknown) =>
+    bench.transact((repo) =>
+      executeCommand(command, args as never, { repo, session: bench.session, now: NOW }),
+    );
+  const row = (table = 'items', rowId = id) => bench.transact((repo) => repo.get(table, rowId));
+  const rows = () => bench.transact((repo) => repo.find('item_postponements', { item_id: id }));
+  const postpone = (to_date: string, more: Row = {}) =>
+    run(postponeItem, {
+      id,
+      to_date,
+      source: 'ui',
+      postponement_id: bench.newId(),
+      zone: ZONE,
+      ...more,
+    });
+  const lock = () =>
+    bench.transact((repo) =>
+      repo.insert('item_field_locks', {
+        id: deterministicId(bench.session.tenantId, 'item_field_locks', id, 'scheduled_for'),
+        item_id: id,
+        field: 'scheduled_for',
+        locked_at: NOW.toISOString(),
+      }),
+    );
+  const undo = async (command: AnyCommand, changes: Change[]) => {
+    for (const change of [...changes].reverse()) {
+      const inverse = command.invert?.(change);
+      if (!inverse) throw new Error(`${command.name} has no inverse for ${change.entity_type}`);
+      const resolved = resolveUpload(inverse, {});
+      await run(resolved.command, parseArgs(resolved.command, resolved.args));
+    }
+  };
+  return { ...bench, id, run, row, rows, postpone, lock, undo };
+}
+
+describe('items.postpone', () => {
+  test('is an offline command of T5.3-01 with its undo, in the registry', () => {
+    for (const command of POSTPONE_COMMANDS) {
+      expect(COMMANDS).toContain(command);
+      expect(OFFLINE_INVENTORY).toContainEqual({
+        name: command.name,
+        v: 1,
+        milestone: 'M1',
+        task: 'T5.3-01',
+      });
+    }
+  });
+
+  test('[F4.5-AC10] never writes the cached count, which devices may not upload', () => {
+    for (const command of POSTPONE_COMMANDS) {
+      const columns = Object.values(command.touches).flat();
+      expect(columns).not.toContain('postponed_count');
+      expect(columns).not.toContain('last_postponed_at');
+    }
+  });
+
+  test('takes ids in any case and keeps them in lower case', async () => {
+    const { id, run, rows, lock, newId } = await setUp({
+      type: 'task',
+      status: 'todo',
+      scheduled_for: '2027-01-14',
+    });
+    await lock();
+    const postponement_id = newId();
+    await run(postponeItem, {
+      id: id.toUpperCase(),
+      to_date: '2027-01-17',
+      source: 'agent',
+      postponement_id: postponement_id.toUpperCase(),
+      zone: ZONE,
+    });
+    expect(await rows()).toMatchObject([{ id: postponement_id, item_id: id, source: 'agent' }]);
+  });
+
+  test('a locked day moved later is one row with the moment of the run', async () => {
+    const { postpone, rows, row, lock } = await setUp({
+      type: 'follow_up',
+      status: 'waiting',
+      scheduled_for: '2027-01-14',
+    });
+    await lock();
+    await postpone('2027-01-17', { source: 'close_day' });
+    expect(await rows()).toMatchObject([
+      {
+        from_date: '2027-01-14',
+        to_date: '2027-01-17',
+        source: 'close_day',
+        at: NOW.toISOString(),
+        deleted_at: null,
+      },
+    ]);
+    expect(await row()).toMatchObject({ scheduled_for: '2027-01-17', postponed_count: 0 });
+  });
+
+  test('a day of the device before the one of the item does not count when the item is not locked', async () => {
+    const { postpone, rows } = await setUp({
+      type: 'task',
+      status: 'todo',
+      scheduled_for: '2027-01-15',
+    });
+    await postpone('2027-01-17', { from_date: '2027-01-14' });
+    expect(await rows()).toEqual([]);
+  });
+
+  test('a device that saw no day makes no row, also for a due date', async () => {
+    const { postpone, rows, row } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_date: '2027-01-15',
+      due_precision: 'day',
+    });
+    await postpone('2027-01-17', { from_date: null });
+    expect(await rows()).toEqual([]);
+    expect(await row()).toMatchObject({ due_date: '2027-01-17' });
+  });
+
+  test('a note without a status gets a day', async () => {
+    const { postpone, row } = await setUp({ type: 'note' });
+    await postpone('2027-01-17');
+    expect(await row()).toMatchObject({ scheduled_for: '2027-01-17', status: null });
+  });
+
+  test('a cancelled task stays where it is', async () => {
+    const { postpone, row } = await setUp({
+      type: 'task',
+      status: 'cancelled',
+      scheduled_for: '2027-01-14',
+    });
+    expect(await postpone('2027-01-17')).toEqual([]);
+    expect(await row()).toMatchObject({ scheduled_for: '2027-01-14' });
+  });
+
+  test('an event on its day already changes nothing; one without an end moves its start', async () => {
+    const same = await setUp({ type: 'event', start_at: '2027-01-17T08:00:00.000Z' });
+    expect(await same.postpone('2027-01-17')).toEqual([]);
+    const open = await setUp({ type: 'event', start_at: '2027-01-14T08:00:00.123Z' });
+    await open.postpone('2027-01-15');
+    expect(await open.row()).toMatchObject({
+      start_at: '2027-01-15T08:00:00.123Z',
+      end_at: null,
+    });
+  });
+
+  test('an event without a start is postponed like a task', async () => {
+    const { postpone, row } = await setUp({ type: 'event' });
+    await postpone('2027-01-17');
+    expect(await row()).toMatchObject({ scheduled_for: '2027-01-17', start_at: null });
+  });
+
+  test('an exact due time keeps its clock across the change to summer time (Cairo, last Friday of April)', async () => {
+    // 10:00 in Cairo on Thursday 2027-04-29 (UTC+2) is 10:00 on Saturday 05-01 (UTC+3).
+    const { postpone, row } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_at: '2027-04-29T08:00:00.000Z',
+      due_precision: 'exact',
+    });
+    await postpone('2027-05-01');
+    expect(await row()).toMatchObject({
+      due_at: '2027-05-01T07:00:00.000Z',
+      due_precision: 'exact',
+    });
+  });
+
+  test('a due time near midnight is read on the day of its zone', async () => {
+    // 01:30 Friday in Cairo is still Thursday in UTC: the due day is Friday.
+    const { postpone, rows } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_at: '2027-01-14T23:30:00.000Z',
+      due_precision: 'exact',
+    });
+    await postpone('2027-01-17');
+    expect(await rows()).toMatchObject([{ from_date: '2027-01-15', to_date: '2027-01-17' }]);
+  });
+
+  test('a fuzzy due date on its day already counts only with the day the device saw', async () => {
+    const { postpone, rows, row } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_date: '2027-01-17',
+      due_precision: 'fuzzy',
+    });
+    expect(await postpone('2027-01-17')).toEqual([]);
+    expect(await row()).toMatchObject({ due_precision: 'fuzzy' });
+    await postpone('2027-01-17', { from_date: '2027-01-14' });
+    expect(await rows()).toHaveLength(1);
+  });
+
+  test('refuses an unknown item and the row id of a known one', async () => {
+    const { run, id, newId, postpone } = await setUp();
+    await expect(
+      run(postponeItem, {
+        id: newId(),
+        to_date: '2027-01-17',
+        source: 'ui',
+        postponement_id: newId(),
+        zone: ZONE,
+      }),
+    ).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+    await expect(postpone('2027-01-17', { postponement_id: id })).rejects.toMatchObject({
+      code: 'E_INVALID_ARGS',
+    });
+  });
+
+  test('a change of another table, or of no day, has no undo', () => {
+    expect(
+      postponeItem.invert?.({
+        entity_type: 'items',
+        entity_id: 'x',
+        before: { title: 'x' },
+        after: { title: 'y' },
+      }),
+    ).toBeUndefined();
+    expect(
+      setItemDates.invert?.({ entity_type: 'items', entity_id: 'x', before: null, after: {} }),
+    ).toBeUndefined();
+  });
+});
+
+describe('items.setDates and items.removePostponement', () => {
+  test('setDates refuses a deleted item, and its undo sets the days back', async () => {
+    const { run, id, row, undo } = await setUp({
+      type: 'task',
+      status: 'todo',
+      scheduled_for: '2027-01-14',
+    });
+    const changes = await run(setItemDates, { id, patch: { scheduled_for: null } });
+    expect(await row()).toMatchObject({ scheduled_for: null });
+    await undo(setItemDates, changes);
+    expect(await row()).toMatchObject({ scheduled_for: '2027-01-14' });
+    const gone = await setUp({ type: 'task', status: 'todo', deleted_at: NOW.toISOString() });
+    await expect(
+      gone.run(setItemDates, { id: gone.id, patch: { scheduled_for: null } }),
+    ).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+  });
+
+  test('removePostponement refuses an unknown row and has no undo of its own', async () => {
+    const { run, newId } = await setUp();
+    await expect(run(removePostponement, { id: newId() })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+    });
+    expect(removePostponement.invert).toBeUndefined();
+  });
+});
