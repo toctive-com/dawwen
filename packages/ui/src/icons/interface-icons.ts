@@ -21,14 +21,19 @@ import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Hourglass from 'lucide-react-native/icons/hourglass';
 import Inbox from 'lucide-react-native/icons/inbox';
 import Info from 'lucide-react-native/icons/info';
+import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
 import Moon from 'lucide-react-native/icons/moon';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
+import Settings from 'lucide-react-native/icons/settings';
+import Sun from 'lucide-react-native/icons/sun';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import Undo2 from 'lucide-react-native/icons/undo-2';
+import UserRound from 'lucide-react-native/icons/user-round';
+import Users from 'lucide-react-native/icons/users';
 import X from 'lucide-react-native/icons/x';
 
 /** The icons of buttons and messages. Add one here when a screen needs it. */
@@ -54,14 +59,19 @@ export const INTERFACE_ICONS = {
   hourglass: Hourglass,
   inbox: Inbox,
   info: Info,
+  'layout-grid': LayoutGrid,
   mic: Mic,
   minus: Minus,
   moon: Moon,
   plus: Plus,
   search: Search,
+  settings: Settings,
+  sun: Sun,
   'trash-2': Trash2,
   'triangle-alert': TriangleAlert,
   'undo-2': Undo2,
+  'user-round': UserRound,
+  users: Users,
   x: X,
 } as const;
 
