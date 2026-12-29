@@ -215,3 +215,18 @@ test('reports the missing default models on every read, and 0 for one that is ba
   measure.defaultModelsMissing([]);
   expect(await pointsOf('dawwen.ai.default_models_missing')).toEqual([[gone, 0]]);
 });
+
+test('reports the backlog of the search index without a tenant, until the next sweep', async () => {
+  measure.searchBacklog({ marks: 120, oldest_seconds: 75.5 });
+  expect(await pointsOf('dawwen.search.dirty_backlog')).toEqual([[{}, 120]]);
+  expect(await pointsOf('dawwen.search.dirty_oldest')).toEqual([[{}, 75.5]]);
+  // A gauge: the same value on every export until the next sweep.
+  expect(await pointsOf('dawwen.search.dirty_oldest')).toEqual([[{}, 75.5]]);
+  // A broken number never replaces a good one.
+  measure.searchBacklog({ marks: Number.NaN, oldest_seconds: 3 });
+  measure.searchBacklog({ marks: 4, oldest_seconds: -1 });
+  expect(await pointsOf('dawwen.search.dirty_backlog')).toEqual([[{}, 120]]);
+  measure.searchBacklog({ marks: 0, oldest_seconds: 0 });
+  expect(await pointsOf('dawwen.search.dirty_backlog')).toEqual([[{}, 0]]);
+  expect(await pointsOf('dawwen.search.dirty_oldest')).toEqual([[{}, 0]]);
+});

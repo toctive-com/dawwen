@@ -13,6 +13,7 @@ import { BudgetReconcile } from './budget-reconcile.js';
 import { CatalogSync } from './catalog-sync.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
+import { SearchSweep } from './search-sweep.js';
 import { SpoolClient } from './sandbox/spool-client.js';
 import { SpoolSweeper } from './sandbox/spool-sweeper.js';
 
@@ -99,6 +100,11 @@ export class WorkerModule {
           inject: [PgBoss],
           useFactory: (boss: PgBoss) =>
             new BudgetReconcile(boss, app, ops, log, overrides.clock ?? (() => new Date())),
+        },
+        {
+          provide: SearchSweep,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) => new SearchSweep(boss, app, ops, log),
         },
         {
           provide: SecurityAlerts,
