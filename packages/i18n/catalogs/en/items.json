@@ -1,0 +1,13 @@
+{
+  "status_inbox": "Unfiled",
+  "status_todo": "To do",
+  "status_in_progress": "In progress",
+  "status_waiting": "Waiting",
+  "status_done": "Done",
+  "status_cancelled": "Cancelled",
+  "status_someday": "Someday",
+  "priority_1": "Urgent",
+  "priority_2": "High",
+  "priority_3": "Normal",
+  "priority_4": "Low"
+}

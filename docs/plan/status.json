@@ -580,6 +580,11 @@
       "updated": "2026-12-29",
       "note": "Migration 0022: project_groups, projects, tags (name_norm, unique per workspace and tenant-wide, upsert_remap), items (all of 02 2.4 but the recurrence columns of T4.3-04; CHECKs from core: status only for task and follow_up, priority 1-4, completed_at only when done, due precision, title 1-500), item_tags, item_people, item_postponements (window 400 days) and item_field_locks (deferred from T0.5-06). RLS, grants, registry, tenant sync streams, device row schemas, a scoped device natural key for tags, and sample data."
     },
+    "T4.2-02": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "core/items/status-machine.ts: the table of transitions (open states go anywhere, done and cancelled only reopen; every step has its reverse, so undo is never refused; no status for notes, ideas, events, decisions: E_STATUS_TRANSITION). Priority 1-4 stored as is, comparePriority puts NULL last; status and priority labels in packages/i18n (items.*). Offline commands items.setStatus, items.complete, items.reopen, items.setPriority (writes the priority lock of rule 6), items.unlockField and items.lockField (the undo and redo of that lock); every change inverts to a command checked like an upload. COMMAND_RUNS gained given rows (items before items.create, T1.3-04), written first by the recorded sets of a release."
+    },
     "T4.3-20": {
       "status": "done",
       "updated": "2026-12-21"

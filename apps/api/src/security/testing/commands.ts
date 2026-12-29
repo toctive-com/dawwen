@@ -8,6 +8,12 @@ import type { World } from './fuzz.js';
 
 /** A workspace of the attacker's tenant, which the fuzz makes first, for the commands that change one. */
 export const ATTACKER_WORKSPACE = '01900000-0000-7000-8000-00000000f151';
+/** A task of the attacker in that workspace, and a lock of its title, for the item commands. */
+export const ATTACKER_ITEM = '01900000-0000-7000-8000-00000000f152';
+export const ATTACKER_LOCK = '01900000-0000-7000-8000-00000000f153';
+/** The same rows of the victim, in the victim's workspace. */
+export const VICTIM_ITEM = '01900000-0000-7000-8000-00000000f154';
+export const VICTIM_LOCK = '01900000-0000-7000-8000-00000000f155';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -60,5 +66,30 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'workspace.reorder': {
     valid: () => ({ id: ATTACKER_WORKSPACE, sort_key: 'a2' }),
     attack: (world) => ({ id: victimWorkspace(world), sort_key: 'a0' }),
+  },
+  // Every step of these is allowed from every state that the fuzz leaves, or changes nothing (F4.2 Behavior 3).
+  'items.setStatus': {
+    valid: () => ({ id: ATTACKER_ITEM, status: 'in_progress' }),
+    attack: () => ({ id: VICTIM_ITEM, status: 'done' }),
+  },
+  'items.complete': {
+    valid: () => ({ id: ATTACKER_ITEM }),
+    attack: () => ({ id: VICTIM_ITEM }),
+  },
+  'items.reopen': {
+    valid: () => ({ id: ATTACKER_ITEM }),
+    attack: () => ({ id: VICTIM_ITEM }),
+  },
+  'items.setPriority': {
+    valid: () => ({ id: ATTACKER_ITEM, priority: 2 }),
+    attack: () => ({ id: VICTIM_ITEM, priority: 1 }),
+  },
+  'items.unlockField': {
+    valid: () => ({ lock_id: ATTACKER_LOCK }),
+    attack: () => ({ lock_id: VICTIM_LOCK }),
+  },
+  'items.lockField': {
+    valid: () => ({ lock_id: ATTACKER_LOCK }),
+    attack: () => ({ lock_id: VICTIM_LOCK }),
   },
 };

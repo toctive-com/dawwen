@@ -7,6 +7,7 @@
   "already_exists": "This item already exists.",
   "conflict_natural_key": "A matching item already exists. Please change the details and try again.",
   "workspace_personal_locked": "The Personal workspace cannot be archived or deleted: it is where everything can always be filed.",
+  "status_transition": "This item cannot move to that status. Reopen it first, or choose another status.",
   "dependency_rejected": "This change was not saved because it depends on another change that was refused.",
   "invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
   "unauthenticated": "Please sign in to continue.",
