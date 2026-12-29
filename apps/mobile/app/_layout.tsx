@@ -11,7 +11,6 @@ import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { runRequestedCheck } from '../src/sync/check';
 import { AppSyncProvider } from '../src/sync/provider';
-import { SyncStatus } from '../src/sync/status';
 import { AppThemeProvider } from '../src/theme';
 
 export default function RootLayout() {
@@ -45,6 +44,8 @@ function Screens() {
         <Stack screenOptions={{ headerShown: false, contentStyle: background }}>
           <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
             <Stack.Screen name="index" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="search" />
             <Stack.Screen name="passkeys" />
           </Stack.Protected>
           <Stack.Protected guard={!isSignedIn} redirectTo="/">
@@ -53,7 +54,6 @@ function Screens() {
           {/* The emailed link opens in either state; the pages for development need no account. */}
           <Stack.Screen name="auth/verify" />
         </Stack>
-        {session.status === 'signed_in' && <SyncStatus />}
         {session.status === 'loading' && <View style={[StyleSheet.absoluteFill, background]} />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

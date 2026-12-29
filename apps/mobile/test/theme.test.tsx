@@ -41,8 +41,8 @@ test('the app follows the device until the user chooses a theme', async () => {
   expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('auto');
 });
 
-test('the theme can be chosen on the home screen until the settings are there', async () => {
-  await renderRouter('./app');
+test('the theme can be chosen in Settings until its sections are there', async () => {
+  await renderRouter('./app', { initialUrl: '/settings' });
   expect(screen.getByLabelText('Theme')).toBeOnTheScreen();
   expect(screen.getByRole('radio', { name: 'Like the device' })).toBeChecked();
 
@@ -52,11 +52,11 @@ test('the theme can be chosen on the home screen until the settings are there', 
   expect(rendered()).toMatch(new RegExp(`^.*?"backgroundColor":"${COLORS.dark.background}"`));
 });
 
-test('the home screen gets stronger colours when the device asks for them', async () => {
+test('the screens get stronger colours when the device asks for them', async () => {
   await renderRouter('./app');
   expect(rendered()).toContain(COLORS.light.background);
   await act(() => contrastListener?.(true));
-  expect(screen.getByRole('heading', { name: 'Dawwen' })).toHaveStyle({
+  expect(screen.getByRole('heading', { name: 'Today' })).toHaveStyle({
     color: COLORS.lightContrast.text,
   });
 });
@@ -65,5 +65,5 @@ test('a phone that cannot tell about contrast keeps the normal colours', async (
   const failure = new Error('none');
   jest.spyOn(AccessibilityInfo, 'isDarkerSystemColorsEnabled').mockRejectedValue(failure);
   await renderRouter('./app');
-  expect(screen.getByRole('heading', { name: 'Dawwen' })).toHaveStyle({ color: COLORS.light.text });
+  expect(screen.getByRole('heading', { name: 'Today' })).toHaveStyle({ color: COLORS.light.text });
 });

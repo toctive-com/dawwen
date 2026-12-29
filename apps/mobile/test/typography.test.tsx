@@ -40,7 +40,7 @@ test('a developer can look at the typeface, and each text gets the font of its s
 test('a released app does not have the page', async () => {
   Object.assign(globalThis, { __DEV__: false });
   await renderRouter('./app', { initialUrl: '/dev/typography' });
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/today');
 });
 
 test('the web app has a file for every family and weight, and no unused file', () => {

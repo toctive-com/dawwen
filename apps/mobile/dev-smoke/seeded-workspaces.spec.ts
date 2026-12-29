@@ -39,7 +39,13 @@ test('[F0.1-AC1] the sample owner sees the seeded Arabic workspaces on the web a
     .toBe(true);
   await page.getByLabel('الكود (6 أرقام)').fill(code ?? '');
   await page.getByRole('button', { name: 'تسجيل الدخول', exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
 
+  // The Workspaces tab, from the sidebar of the wide window (E4 F4.7).
+  await page
+    .getByRole('navigation', { name: 'التنقل' })
+    .getByRole('link', { name: 'الشغل' })
+    .click();
   const list = page.getByTestId('workspaces');
   await expect(list.getByRole('heading', { name: 'مساحات الشغل' })).toBeVisible();
   await expect(list.getByRole('listitem')).toHaveText(SEEDED);

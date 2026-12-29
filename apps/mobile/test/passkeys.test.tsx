@@ -118,7 +118,7 @@ test('[F0.4-AC13] the first passkey is added after the emailed code and a new ta
   });
   mockAuthenticator.create.mockResolvedValue(REGISTRATION);
   mockAuthenticator.get.mockResolvedValue(ASSERTION);
-  await renderRouter('./app', { initialUrl: '/' });
+  await renderRouter('./app', { initialUrl: '/settings' });
   await fireEvent.press(await screen.findByTestId('open-passkeys'));
   await waitFor(() => {
     expect(screen).toHavePathname('/passkeys');
@@ -198,7 +198,7 @@ test('[F0.4-AC13] a Level 2 change that this device cannot prove says so, and go
   expect(await screen.findByTestId('passkey')).toBeOnTheScreen();
   await fireEvent.press(screen.getByTestId('passkeys-back'));
   await waitFor(() => {
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/today');
   });
 });
 
@@ -255,7 +255,7 @@ test('[T0.4-05] a passkey signs in from the sign-in page without an email', asyn
   expect(await screen.findByText(/That passkey did not work/)).toBeOnTheScreen();
   await fireEvent.press(screen.getByTestId('sign-in-passkey'));
   await waitFor(() => {
-    expect(screen).toHavePathname('/');
+    expect(screen).toHavePathname('/today');
   });
   expect(calls.at(-1)?.body).toEqual({
     credential: ASSERTION,

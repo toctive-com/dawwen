@@ -55,11 +55,21 @@ export async function askForMail(page: Page, words: Words, email: string) {
   await expect(page.getByLabel(words.code)).toBeVisible();
 }
 
-/** Signs `email` in with the code of its first mail and waits for the home screen. */
+/** Signs `email` in with the code of its first mail and waits for Today. */
 export async function signInByCode(page: Page, words: Words, email: string) {
   await askForMail(page, words, email);
   const { code } = await nthMail(email);
   await page.getByLabel(words.code).fill(code);
   await page.getByRole('button', { name: words.submit, exact: true }).click();
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(page.getByRole('heading', { name: words.today })).toBeVisible();
+}
+
+/** أنا → الإعدادات, from the sidebar of the desktop-sized window of every project (E4 F4.7). */
+export async function openSettings(page: Page, words: Words) {
+  await page
+    .getByRole('navigation', { name: words.navigation })
+    .getByRole('link', { name: words.settings })
+    .click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole('heading', { name: words.settings })).toBeVisible();
 }

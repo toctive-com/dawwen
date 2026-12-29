@@ -88,7 +88,7 @@ test('on a phone, a field reads its mistake aloud until it is fixed', async () =
 test('a released app does not have the page', async () => {
   Object.assign(globalThis, { __DEV__: false });
   await open();
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/today');
 });
 
 test('a screen reader on a phone offers the actions of a swipe', async () => {

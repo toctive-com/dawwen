@@ -44,6 +44,10 @@ test(`[F0.1-AC1] [F4.1-AC1] a new account has its Personal workspace, and the ot
 }) => {
   const email = await newOwner(language);
   await signInByCode(page, words, email);
+  await page
+    .getByRole('navigation', { name: words.navigation })
+    .getByRole('link', { name: words.workspacesTab })
+    .click();
   const list = page.getByTestId('workspaces');
   await expect(list.getByRole('heading', { name: words.workspaces })).toBeVisible();
   const rows = list.getByRole('listitem');

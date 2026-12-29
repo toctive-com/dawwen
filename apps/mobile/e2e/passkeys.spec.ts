@@ -5,7 +5,7 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { WEB } from './ports';
-import { newOwner, nthCode, signInByCode } from './steps';
+import { newOwner, nthCode, openSettings, signInByCode } from './steps';
 
 /** A platform authenticator with a fingerprint reader that always says yes, like Touch ID or Windows Hello. */
 async function addAuthenticator(page: Page): Promise<{ cdp: CDPSession; id: string }> {
@@ -35,6 +35,7 @@ test('[T0.4-05] a passkey added after the emailed code signs in again without an
   const email = await newOwner(language);
   await signInByCode(page, words, email);
 
+  await openSettings(page, words);
   await page.getByRole('button', { name: words.passkeys }).click();
   await expect(page).toHaveURL(/\/passkeys$/);
   await expect(page.getByText(words.noPasskey)).toBeVisible();
@@ -56,14 +57,14 @@ test('[T0.4-05] a passkey added after the emailed code signs in again without an
   expect(credentials).toHaveLength(1);
   expect(credentials[0]).toMatchObject({ isResidentCredential: true, rpId: 'localhost' });
 
-  await page.goto('/');
+  await page.goto('/settings');
   await page.getByRole('button', { name: words.signOut }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 
   // No email: the passkey names its account.
   await page.getByRole('button', { name: words.signInWithPasskey }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: words.home })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: words.today })).toBeVisible();
   const [used] = (await cdp.send('WebAuthn.getCredentials', { authenticatorId: id })).credentials;
   expect(used?.signCount).toBeGreaterThan(credentials[0]?.signCount ?? 0);
   // Only the two mails of the sign-in and the step-up: the passkey sent none.
