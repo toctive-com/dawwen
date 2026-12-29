@@ -161,7 +161,7 @@ phones (D-017), so the tablet legs run on simulators/emulators and are not physi
 | Time | All instants `timestamptz` (UTC). Calendar dates `date` + the user's IANA zone (default `Africa/Cairo`). Never fixed offsets (Egypt observes DST again since 2023). |
 | Enums | Postgres enums mirrored as zod enums in `core`; new values via migration only. |
 | Ordering | `sort_key text` fractional index (no renumbering on reorder → no sync conflicts). |
-| Text search | `search_norm tsvector` with three keys per word: folded word (weight A), light stem (B) and sound key (C), plus `pg_trgm` GIN on the folded title (`title_norm`). An ordinary column that the `Repo` writes with `core/text/normalizeArabic`; there is no version of the rules in SQL (SPIKE-08). A new version of the rules rewrites the column in the background. |
+| Text search | `search_norm tsvector` with three keys per word: folded word (weight A), light stem (B) and sound key (C), plus `pg_trgm` GIN on the folded title (`title_norm`). An ordinary column that the `Repo` writes with `core/text/searchKeys` (built on `normalizeArabic`); there is no version of the rules in SQL (SPIKE-08). A new version of the rules (`SEARCH_KEYS_VERSION`, also `local_search.normalizer_version`) rewrites the column in the background. |
 | Naming | snake_case, plural tables, `<thing>_id` FKs, all FKs include `tenant_id` in a composite FK `(tenant_id, x_id)` so cross-tenant references are impossible. One name per concept: the naming resolutions in §2.14.1 are binding for every plan file. |
 | Registry | Every table has one entry in `packages/db/src/registry.ts`: sync direction, bucket, owner column and window rule (§2.13), merge policy (§3.4 rule 11), RLS variant (`tenant` default / `system_readable` / `auth_lookup`; plus a `routing_lookup` key list where a pre-tenant lookup is allowed, §2.1.1), retention row and content columns with their knob (§9.4), workspace scope (§9.4), data-subject class (§9.6), free-text taint fields (§9.3 rule 2a; with the first table that has them). Codegen reads it; a table without an entry, and a text or JSON column that is neither content nor structural, fail CI. |
 
@@ -1700,6 +1700,13 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   no network dependency (works offline, used by the date resolver:
   "بعد الضهر" → after Dhuhr). Within a minute of the times printed in Egypt (`docs/spikes/SPIKE-09.md`).
   The day is passed as year, month and day: `adhan` reads a `Date` in the zone of the process.
+- **Time zones (T2.4-01):** `core/time/zone.ts` takes zone offsets from the engine's `Intl.DateTimeFormat` (IANA
+  data in ICU on Node, browsers and the Tauri webview), with no time-zone library and never a fixed offset. On Hermes,
+  `apps/mobile` loads FormatJS `DateTimeFormat` with every zone (`add-all-tz`) when the `@dawwen/i18n` probe fails;
+  the probe also checks Egypt's summer time, so a phone with zone data from before 2023 gets the bundled data.
+  A local time skipped in spring moves to the first valid minute; one repeated in autumn takes the first occurrence.
+  The resolver context (`resolveContext`) injects `now`, the zone, `time_prefs` with the effective work week, prayer
+  times, the Hijri table and `core/calendar`.
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
