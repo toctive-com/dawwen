@@ -31,6 +31,7 @@ import {
   ATTACKER_MERGED_TAG,
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
+  ATTACKER_POSTPONEMENT,
   ATTACKER_PROJECT,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
@@ -41,6 +42,7 @@ import {
   VICTIM_LOCK,
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
+  VICTIM_POSTPONEMENT,
   VICTIM_PROJECT,
   VICTIM_TAG,
 } from './testing/commands.js';
@@ -58,6 +60,7 @@ const {
   entity_aliases,
   item_field_locks,
   item_people,
+  item_postponements,
   items,
   people,
   project_groups,
@@ -215,6 +218,20 @@ beforeAll(async () => {
     person_id: ATTACKER_PERSON,
     role: 'mentioned',
   });
+  // A postponement of each task, for items.removePostponement (T5.3-01).
+  await stack.owner.insert(item_postponements).values(
+    [
+      [VICTIM_POSTPONEMENT, A.tenant, VICTIM_ITEM],
+      [ATTACKER_POSTPONEMENT, B.tenant, ATTACKER_ITEM],
+    ].map(([id = '', tenant_id = '', item_id = '']) => ({
+      id,
+      tenant_id,
+      item_id,
+      from_date: '2027-01-14',
+      to_date: '2027-01-17',
+      source: 'ui' as const,
+    })),
+  );
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [

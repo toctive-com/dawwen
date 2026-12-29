@@ -33,6 +33,9 @@ export const ATTACKER_PERSON = '01900000-0000-7000-8000-00000000f170';
 export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
 export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
 export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
+/** A postponement of the attacker's task and one of the victim's, for the undo of a postpone (T5.3-01). */
+export const ATTACKER_POSTPONEMENT = '01900000-0000-7000-8000-00000000f180';
+export const VICTIM_POSTPONEMENT = '01900000-0000-7000-8000-00000000f181';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -110,6 +113,32 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'items.lockField': {
     valid: () => ({ lock_id: ATTACKER_LOCK }),
     attack: () => ({ lock_id: VICTIM_LOCK }),
+  },
+  'items.postpone': {
+    // A new row id each time: the attacker's task has no day, so the postpone gives it one and inserts no row.
+    valid: () => ({
+      id: ATTACKER_ITEM,
+      to_date: '2027-01-17',
+      source: 'ui',
+      postponement_id: newId(),
+      zone: 'Africa/Cairo',
+    }),
+    attack: () => ({
+      id: VICTIM_ITEM,
+      to_date: '2027-01-17',
+      source: 'ui',
+      postponement_id: VICTIM_POSTPONEMENT,
+      zone: 'Africa/Cairo',
+      from_date: '2027-01-14',
+    }),
+  },
+  'items.setDates': {
+    valid: () => ({ id: ATTACKER_ITEM, patch: { scheduled_for: '2027-01-14' } }),
+    attack: () => ({ id: VICTIM_ITEM, patch: { scheduled_for: '2027-01-14' } }),
+  },
+  'items.removePostponement': {
+    valid: () => ({ id: ATTACKER_POSTPONEMENT }),
+    attack: () => ({ id: VICTIM_POSTPONEMENT }),
   },
   'items.update': {
     valid: () => ({ id: ATTACKER_ITEM, patch: { title: 'fuzz task', body: 'fuzz body' } }),

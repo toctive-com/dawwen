@@ -130,28 +130,26 @@ export const postponeItem = defineCommand({
   name: 'items.postpone',
   v: 1,
   clientCallable: true,
-  args: z
-    .strictObject({
-      id: idSchema,
-      /** The day the device resolved: `postponeTarget` (the next workday), or a day of the picker. */
-      to_date: daySchema,
-      /** Where the owner postponed: `ui` (F4.5), `close_day` (F5.3) or `agent` (`items.postpone`). */
-      source: postponeSourceSchema,
-      /** The id of the `item_postponements` row, used only when the move counts (F5.4). */
-      postponement_id: idSchema,
-      /**
-       * The day the device saw the item on (`scheduled_for`, else the due day). Two devices that postpone it offline from
-       * that day make two rows, although the second finds it moved already (F4.5-AC10, F5.4-AC9). Missing: the day
-       * the item is on when the command runs.
-       */
-      from_date: daySchema.nullable().optional(),
-      /**
-       * The IANA zone that the item's days are read in: its workspace's, else the user's. An exact due time and an
-       * event keep their clock time in it.
-       */
-      zone: z.string().refine(isZone),
-    })
-    .refine((args) => args.postponement_id !== args.id, { path: ['postponement_id'] }),
+  args: z.strictObject({
+    id: idSchema,
+    /** The day the device resolved: `postponeTarget` (the next workday), or a day of the picker. */
+    to_date: daySchema,
+    /** Where the owner postponed: `ui` (F4.5), `close_day` (F5.3) or `agent` (`items.postpone`). */
+    source: postponeSourceSchema,
+    /** The id of the `item_postponements` row, used only when the move counts (F5.4). */
+    postponement_id: idSchema,
+    /**
+     * The day the device saw the item on (`scheduled_for`, else the due day). Two devices that postpone it offline from
+     * that day make two rows, although the second finds it moved already (F4.5-AC10, F5.4-AC9). Missing: the day
+     * the item is on when the command runs.
+     */
+    from_date: daySchema.nullable().optional(),
+    /**
+     * The IANA zone that the item's days are read in: its workspace's, else the user's. An exact due time and an
+     * event keep their clock time in it.
+     */
+    zone: z.string().refine(isZone),
+  }),
   touches: {
     items: DATE_COLUMNS,
     item_postponements: ['item_id', 'from_date', 'to_date', 'source', 'at'],

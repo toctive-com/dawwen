@@ -131,8 +131,8 @@ export const postponeRuns = (moment: string): Readonly<Record<string, readonly R
       args: postpone(IDS.due, '2026-12-23', IDS.notCounted, { source: 'plan' }),
     },
     {
-      name: 'refuses the id of the item for its row',
-      args: postpone(IDS.due, '2026-12-23', IDS.due),
+      name: 'refuses a source the command does not know',
+      args: postpone(IDS.due, '2026-12-23', IDS.notCounted, { source: 'calendar' }),
     },
   ],
   'items.setDates': [

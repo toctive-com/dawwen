@@ -220,8 +220,8 @@ describe('items.postpone', () => {
     expect(await rows()).toHaveLength(1);
   });
 
-  test('refuses an unknown item and the row id of a known one', async () => {
-    const { run, id, newId, postpone } = await setUp();
+  test('refuses an unknown item, and a day of the device that does not exist', async () => {
+    const { run, newId, postpone } = await setUp();
     await expect(
       run(postponeItem, {
         id: newId(),
@@ -231,7 +231,7 @@ describe('items.postpone', () => {
         zone: ZONE,
       }),
     ).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
-    await expect(postpone('2027-01-17', { postponement_id: id })).rejects.toMatchObject({
+    await expect(postpone('2027-01-17', { from_date: '2027-02-29' })).rejects.toMatchObject({
       code: 'E_INVALID_ARGS',
     });
   });
