@@ -17,12 +17,12 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
   language,
 }) => {
   await signInByCode(page, words, await newOwner(language));
-  const list = page.getByRole('list', { name: words.settingsSections });
-  const sidebar = page.getByRole('navigation', { name: words.navigation });
+  const list = page.getByRole('list', { name: words.settingsSections, exact: true });
+  const sidebar = page.getByRole('navigation', { name: words.navigation, exact: true });
   const row = (id: string) => page.getByTestId(`settings-row-${id}`).getByRole('button');
 
   await test.step('a wide window has the list at the start and a pane for the chosen section', async () => {
-    await sidebar.getByRole('link', { name: words.settings }).click();
+    await sidebar.getByRole('link', { name: words.settings, exact: true }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.locator('html')).toHaveAttribute('dir', words.dir);
     await expect(list.getByRole('button')).toHaveCount(SECTIONS);
@@ -37,7 +37,7 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
     await expect(page.getByRole('heading', { name: words.timeSection, exact: true })).toBeVisible();
     await expect(row('time')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText(words.settingsSoon)).toBeVisible();
-    await expect(sidebar.getByRole('link', { name: words.settings })).toHaveAttribute(
+    await expect(sidebar.getByRole('link', { name: words.settings, exact: true })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -106,10 +106,10 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
       page.getByRole('heading', { name: words.aboutSection, exact: true }),
     ).toBeVisible();
     await expect(list).toBeHidden();
-    await page.getByRole('button', { name: words.back }).click();
+    await page.getByRole('button', { name: words.back, exact: true }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(list).toBeVisible();
-    await page.getByRole('button', { name: words.back }).click();
+    await page.getByRole('button', { name: words.back, exact: true }).click();
     await expect(page).toHaveURL(/\/me$/);
 
     await page.goto('/settings');
