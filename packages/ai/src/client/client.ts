@@ -78,6 +78,8 @@ export interface ChatRequest<T = undefined> {
    * work goes on, only late.
    */
   deadline?: { at: number; reserveMs?: number | undefined } | undefined;
+  /** The length of the audio that the messages carry, for `ai_usage.audio_seconds` (F2.1). */
+  audioSeconds?: number | undefined;
 }
 
 export interface ChatAnswer<T = undefined> {
@@ -349,6 +351,7 @@ export function createAiClient(options: ClientOptions): AiClient {
           subject: request.subject ?? null,
           task,
           ...usage,
+          audioSeconds: request.audioSeconds ?? null,
           servedModel: answer.model,
           servedProvider: answer.provider,
           generationId: answer.generationId,

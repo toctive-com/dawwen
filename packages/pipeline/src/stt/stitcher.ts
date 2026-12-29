@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Joins chunk transcripts into one (03-ai §3.3 item 4): align the overlap by the longest common token run after the
 // Arabic fold, keep it once, drop the duplicate.
+import type { SttSegment } from '@dawwen/ai';
 import { normalizeArabic } from '@dawwen/core';
 import type { Chunk } from './chunker.js';
 
-/** A transcript segment, times in milliseconds (E2 F2.1 Behavior 4). Chunk results are relative to the chunk. */
-export interface TranscriptSegment {
-  start: number;
-  end: number;
-  text: string;
-  speaker?: string;
-  confidence?: number;
-  words?: { start: number; end: number; w: string; confidence?: number }[];
-}
+/** A transcript segment of `SttResult` (03-ai §3.1), times in milliseconds. Chunk results are relative to the chunk. */
+export type TranscriptSegment = SttSegment;
 
 /** What the STT stage keeps of one chunk's `SttResult` (03-ai §3.1) for stitching. */
 export interface ChunkTranscript {

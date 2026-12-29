@@ -557,6 +557,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.1-04": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T2.1-91": {
       "status": "done",
       "updated": "2026-12-25",
@@ -649,6 +653,10 @@
       "note": "people and person_workspaces in migration 0018 (names 1-100, E.164 phone, wa_id, email, relationship default 'other'; composite tenant FKs, a unique pair); item_people with its role enum, a unique (item, person, role) and composite FKs in migration 0022 with items (T4.2-01). RLS, grants, registry, tenant sync streams and device row schemas for all three."
     },
     "T4.4-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
+    "T4.5-07": {
       "status": "done",
       "updated": "2026-12-29"
     },
