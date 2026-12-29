@@ -102,6 +102,23 @@ export interface Messages {
   "items.status_someday": undefined;
   "items.status_todo": undefined;
   "items.status_waiting": undefined;
+  "location.abroad": undefined;
+  "location.change": undefined;
+  "location.denied": undefined;
+  "location.egypt": undefined;
+  "location.failed": undefined;
+  "location.hint": undefined;
+  "location.keep": undefined;
+  "location.locating": undefined;
+  "location.no_results": undefined;
+  "location.privacy": undefined;
+  "location.same": undefined;
+  "location.search": undefined;
+  "location.selected": undefined;
+  "location.suggest": { "city": string };
+  "location.title": undefined;
+  "location.unavailable": undefined;
+  "location.use_location": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -366,6 +383,23 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "لاحقاً",
     "items.status_todo": "للتنفيذ",
     "items.status_waiting": "بانتظار شخص",
+    "location.abroad": "برّه مصر",
+    "location.change": "تغيير المدينة",
+    "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
+    "location.egypt": "مصر",
+    "location.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "location.hint": "مواقيت الصلاة والطقس بتتحسب على المدينة دي.",
+    "location.keep": "مش دلوقتي",
+    "location.locating": "بنحدد أقرب مدينة…",
+    "location.no_results": "مفيش مدينة بالاسم ده.",
+    "location.privacy": "الموقع بيتحوّل لمدينة على الجهاز ده، والمدينة بس هي اللي بتتحفظ.",
+    "location.same": "المدينة المختارة لسه مظبوطة.",
+    "location.search": "البحث عن مدينة",
+    "location.selected": "مختارة",
+    "location.suggest": "أقرب مدينة هي {city}. نغيّر المدينة؟",
+    "location.title": "المدينة",
+    "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
+    "location.use_location": "استخدام موقعي",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -628,6 +662,23 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "Someday",
     "items.status_todo": "To do",
     "items.status_waiting": "Waiting",
+    "location.abroad": "Outside Egypt",
+    "location.change": "Change city",
+    "location.denied": "Without location access, pick the city from the list.",
+    "location.egypt": "Egypt",
+    "location.failed": "That did not go through. Try again.",
+    "location.hint": "Prayer times and the weather use this city.",
+    "location.keep": "Not now",
+    "location.locating": "Finding the nearest city…",
+    "location.no_results": "No city by that name.",
+    "location.privacy": "Your location becomes a city on this device. Only the city is saved.",
+    "location.same": "Your city is still the right one.",
+    "location.search": "Search for a city",
+    "location.selected": "Selected",
+    "location.suggest": "The nearest city is {city}. Change to it?",
+    "location.title": "City",
+    "location.unavailable": "Could not find a location right now. Pick the city from the list.",
+    "location.use_location": "Use my location",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
