@@ -248,7 +248,10 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
 - Ids of new rows come from `args`. A create in an `upsert_remap` table creates only that row (rule 11).
 - Run `pnpm command-schemas`. Its arguments are now a public interface ([rule 15](#the-rules)).
 - Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
-  and `apply.integration.test.ts` shows how an upload is tested.
+  and `apply.integration.test.ts` shows how an upload is tested. Its runs in `COMMAND_RUNS` start from what earlier runs
+  left. When no offline command makes a row that it needs yet (an item before `items.create`), a `given` run writes the
+  row through the `Repo`, as if the server had synced it down; the recorded set of a release writes these rows first,
+  so they may only name each other.
 - Give it an entry in `apps/api/src/security/testing/commands.ts`: arguments that the server applies, and either an
   attack that names another tenant's rows wherever it takes an id, or `noIds` saying why it takes none. A create whose
   id names the new row also needs `oracle`, saying why a foreign id may be refused where a random one is applied
