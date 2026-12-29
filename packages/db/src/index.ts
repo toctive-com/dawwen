@@ -14,11 +14,18 @@ export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.
 export { type AliasOptions, NEW_ROW, writeAliases } from './commands/aliases.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';
+export {
+  checkExportCoverage,
+  type ColumnTypes,
+  databaseColumns,
+  type ExportEntries,
+  exportCells,
+} from './export/coverage.js';
 export { serverOwnedColumns } from './commands/server-owned.js';
 export { lintDatabase } from './lint/lint.js';
 export { listen, type ListenOptions } from './listen.js';
 export { migrate } from './migrate.js';
-export { type TableEntry, TABLES } from './registry.js';
+export { type ExportMapping, type TableEntry, TABLES } from './registry.js';
 export {
   type DeviceDecoding,
   type SqliteType,
