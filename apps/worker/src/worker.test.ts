@@ -43,6 +43,9 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
   expect(boss.schedule).toHaveBeenCalledWith('sync.window_sweep', '30 3 * * *', null, {
     tz: 'Africa/Cairo',
   });
+  expect(boss.schedule).toHaveBeenCalledWith('search.dirty_sweep', '* * * * *', null, {
+    tz: 'Africa/Cairo',
+  });
   // Without an 'error' listener, a database hiccup would crash the process.
   expect(boss.on).toHaveBeenCalledWith('error', expect.any(Function));
   // Database errors can quote the data of a job.
