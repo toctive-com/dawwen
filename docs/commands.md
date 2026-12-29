@@ -43,6 +43,10 @@ Rules for `run`:
   spellings joined ("Mohammed" meets "Muhammad"). The display keeps what the user typed.
 - A phone the user typed goes through `normalizePhone` of core (region EG by default) before it reaches `phone_e164`;
   `{ ok: false }` means the person is saved without it and the number goes to `notes` with a warning (F4.4).
+  `phoneFields(typed, notes)` of core gives the editor both fields and the flag for the warning.
+- Lower-case every uuid of the arguments before it becomes part of a deterministic id: the id hashes the text, and a
+  device keeps ids as text. The person commands (`packages/core/src/people/commands.ts`) take their ids through a
+  schema that does it, so `people.linkWorkspace` with "ABC…" and with "abc…" is one link.
 - Declare `invert(change)` when the change can be undone: the command and arguments that give back `change.before` (02
   §5.4). The undo engine checks the result like an upload, so name the command and `v` as a device would. The workspace
   commands (`packages/core/src/workspace-commands.ts`) show the usual shapes: an update inverts to an update with the
@@ -68,6 +72,11 @@ Rules for `run`:
   it reads them, so a concurrent delete, merge or move is waited for, not read past. Likewise the undo of
   `project.removeItems` is `project.restore {only_items: true}`, which puts the items back and leaves a project that
   was deleted since deleted.
+- `people.delete` takes the person off their items (`item_people`) before it deletes them; the undo brings the person
+  back with `people.restore` and then each link with `people.relinkItem {link_id}`, whose own undo is
+  `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`
+  and `people.unlinkWorkspace` take the pair or `{link_id}`, and an optional `role_title`, so that the undo of either
+  gives back the link and its role together.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
@@ -138,6 +147,13 @@ milestone after the feature is done.
   names as aliases, with their script (`detectScript()`: `arab`, `latn` or `franco`), and a replaced name keeps working
   for 90 days (`expires_at`). They are no change of the command, so its undo derives them again. A row inserted outside
   a command, such as the Personal workspace of sign-up, calls `writeAliases(tx, table, row, NEW_ROW, …)`.
+  A person's `display_name` and `name_alt` are aliases too, and so is the kunya in each (`kunyaOf`); `alias_norm` of a
+  person is `normalizePersonName` of the alias (`aliasNormOf`), of anything else `normalizeArabic`. A deleted row's
+  aliases without an end end at the moment of the delete, so routing stops finding it, and its restore makes those same
+  aliases route again; an old name keeps its own 90 days through both. The other names of a person go through `people.addAlias {id, alias, workspace_id?}` and
+  `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. Adding a spelling
+  that has an end, such as an old name, makes it stay. A removed alias ends now; a name of the person cannot be removed
+  (rename the person instead).
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

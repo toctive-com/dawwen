@@ -39,6 +39,7 @@ export * from './reminders.js';
 export * from './tags/commands.js';
 export * from './tags/hashtags.js';
 export * from './people.js';
+export * from './people/commands.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
