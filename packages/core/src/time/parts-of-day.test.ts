@@ -672,13 +672,59 @@ describe('regressions from QA of T2.4-03', () => {
       resolve({ raw: 'النهارده بالليل', role: 'log', anchor: 'today', part_of_day: 'night' }, ctx)
         .value,
     ).toEqual(instant('2027-01-10T16:00'));
-    // R03 bare hour: both readings (9:00 tomorrow, 21:00 today) cap to now, so nothing is left to ask.
-    const bare = resolve(
-      { raw: 'الساعة 9', role: 'log', time: { hour: 9, minute: 0, clock: '12h_spoken' } },
-      ctx,
+    // R03 bare hour: a log looks back, so «الساعة 9» at 16:00 is 09:00 today, at 08:00 21:00 yesterday.
+    const nine = {
+      raw: 'الساعة 9',
+      role: 'log' as const,
+      time: { hour: 9, minute: 0, clock: '12h_spoken' as const },
+    };
+    expect(resolve(nine, ctx)).toMatchObject({
+      value: instant('2027-01-10T09:00'),
+      rule: 'R03',
+      ambiguity: null,
+    });
+    expect(resolve(nine, context('2027-01-10T08:00:00+02:00'))).toMatchObject({
+      value: instant('2027-01-09T21:00'),
+      ambiguity: null,
+    });
+    // Under `ask` the two choices are the two most recent past readings, in the order of the clock.
+    const asked = resolve(
+      nine,
+      context('2027-01-10T16:00:00+02:00', { time_prefs: { bare_hour_policy: 'ask' } }),
     );
-    expect(bare.value).toEqual(instant('2027-01-10T16:00'));
-    expect(bare.ambiguity).toBeNull();
+    expect(asked.value).toEqual(instant('2027-01-10T09:00'));
+    expect(asked.confidence).toBe(0.6);
+    expect(asked.ambiguity?.options).toEqual([
+      { key: 'pm', value: instant('2027-01-09T21:00') },
+      { key: 'am', value: instant('2027-01-10T09:00') },
+    ]);
+    // Under `waking_window` both are asked only when both are within 18 h: at 22:00, 21:00 (1 h) and 09:00 (13 h).
+    const late = resolve(nine, context('2027-01-10T22:00:00+02:00'));
+    expect(late.value).toEqual(instant('2027-01-10T21:00'));
+    expect(late.ambiguity?.options.map((option) => option.value)).toEqual([
+      instant('2027-01-10T09:00'),
+      instant('2027-01-10T21:00'),
+    ]);
+    // The safety net: «النهارده الساعة 9» logged at 08:00 under `ask` has only readings still ahead today; both cap
+    // to now and merge, so nothing is left to ask.
+    const ahead = resolve(
+      { ...nine, raw: 'النهارده الساعة 9', anchor: 'today' },
+      context('2027-01-10T08:00:00+02:00', { time_prefs: { bare_hour_policy: 'ask' } }),
+    );
+    expect(ahead.value).toEqual(instant('2027-01-10T08:00'));
+    expect(ahead.ambiguity).toBeNull();
+    // A log that no rule resolves yet is passed through untouched.
+    expect(
+      resolveEgyptianExpression(
+        spec({
+          raw: 'كل يوم الصبح',
+          role: 'log',
+          part_of_day: 'morning',
+          recurrence: { freq: 'daily', interval: 1, byday: [], bymonthday: null, month_part: null },
+        }),
+        ctx,
+      ),
+    ).toMatchObject({ ok: false, reason: 'not_implemented' });
     // Readings still in the past stay a choice: «النهارده الساعة 8» logged at 22:00 under `ask` is 08:00 or 20:00.
     const past = resolve(
       {
