@@ -73,6 +73,36 @@ registerDestination({
   },
 });
 
+// A workspace's page: its projects in their groups (F4.2, T4.2-07). The Items, People and Goals sub-tabs of the route map
+// come with F4.5, F4.4 and F7.1, and `?view=` with the views of F4.5.
+registerDestination({
+  id: 'workspace',
+  route: '/w/:workspaceId',
+  title_key: 'shell.workspace',
+  owner: 'F4.1',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'workspaces' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.workspace_missing',
+    primary_action: { label_key: 'shell.workspaces', route: '/w' },
+  },
+});
+
+registerDestination({
+  id: 'project',
+  route: '/p/:projectId',
+  title_key: 'shell.project',
+  owner: 'F4.2',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'workspace' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.project_missing',
+    primary_action: { label_key: 'shell.workspaces', route: '/w' },
+  },
+});
+
 registerDestination({
   id: 'people',
   route: '/people',

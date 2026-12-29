@@ -28,12 +28,15 @@ export function DestinationScreen({
   id,
   isBelowTab = false,
   title: shownTitle,
+  onBack,
   children,
 }: {
   id: string;
   isBelowTab?: boolean;
   /** Instead of the registered title, such as the name of the person a page shows. */
   title?: string | undefined;
+  /** Where Back goes when it is not one step back, such as from a project to its workspace. */
+  onBack?: (() => void) | undefined;
   children?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -47,7 +50,8 @@ export function DestinationScreen({
             icon="chevron-left"
             label={t('shell.back')}
             onPress={() => {
-              if (router.canGoBack()) router.back();
+              if (onBack) onBack();
+              else if (router.canGoBack()) router.back();
               else router.navigate('/today');
             }}
             testID="back"

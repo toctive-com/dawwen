@@ -20,6 +20,7 @@ import {
   WORKSPACE_COLORS,
 } from '@dawwen/ui';
 import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 
@@ -88,6 +89,10 @@ function Rows() {
           <ListItem
             title={row.name}
             leading={<WorkspaceBadge {...lookOf(row)} />}
+            // The workspace's page: its projects in their groups (F4.2, T4.2-07).
+            onPress={() => {
+              router.push({ pathname: '/w/[workspaceId]', params: { workspaceId: row.id } });
+            }}
             testID={`workspace-${row.id}`}
           />
         </View>

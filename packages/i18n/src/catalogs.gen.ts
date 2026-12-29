@@ -148,6 +148,45 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "projects.action_archive": undefined;
+  "projects.action_done": undefined;
+  "projects.action_move": undefined;
+  "projects.action_pause": undefined;
+  "projects.action_reopen": undefined;
+  "projects.action_resume": undefined;
+  "projects.actions": undefined;
+  "projects.cancel": undefined;
+  "projects.choose": undefined;
+  "projects.count": { "count": number };
+  "projects.done_close": undefined;
+  "projects.done_move": undefined;
+  "projects.done_prompt": { "count": number };
+  "projects.done_prompt_message": undefined;
+  "projects.empty": undefined;
+  "projects.failed": undefined;
+  "projects.goal_linked": undefined;
+  "projects.group_count": { "count": number };
+  "projects.hide_archived": undefined;
+  "projects.items_closed": undefined;
+  "projects.items_empty": undefined;
+  "projects.items_open": undefined;
+  "projects.loading": undefined;
+  "projects.move_count": { "count": number };
+  "projects.move_ok": undefined;
+  "projects.move_title": { "project": string; "workspace": string };
+  "projects.no_goal": undefined;
+  "projects.no_group": undefined;
+  "projects.no_progress": undefined;
+  "projects.progress": { "done": number; "total": number };
+  "projects.progress_label": undefined;
+  "projects.show_archived": { "count": number };
+  "projects.status_active": undefined;
+  "projects.status_archived": undefined;
+  "projects.status_done": undefined;
+  "projects.status_paused": undefined;
+  "projects.subtasks": { "done": number; "total": number };
+  "projects.title": undefined;
+  "projects.why": undefined;
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -174,6 +213,8 @@ export interface Messages {
   "shell.person_names": undefined;
   "shell.person_names_soon": undefined;
   "shell.portfolio": undefined;
+  "shell.project": undefined;
+  "shell.project_missing": undefined;
   "shell.record_first": undefined;
   "shell.search": undefined;
   "shell.search_empty": undefined;
@@ -181,6 +222,8 @@ export interface Messages {
   "shell.settings_empty": undefined;
   "shell.today": undefined;
   "shell.today_empty": undefined;
+  "shell.workspace": undefined;
+  "shell.workspace_missing": undefined;
   "shell.workspaces": undefined;
   "shell.workspaces_empty": undefined;
   "shell.write_it": undefined;
@@ -382,6 +425,45 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "projects.action_archive": "أرشفة",
+    "projects.action_done": "إنهاء المشروع",
+    "projects.action_move": "نقل لشغل تاني",
+    "projects.action_pause": "إيقاف مؤقت",
+    "projects.action_reopen": "إعادة فتح",
+    "projects.action_resume": "استئناف",
+    "projects.actions": "إجراءات المشروع",
+    "projects.cancel": "إلغاء",
+    "projects.choose": "المشروع اللي يتختار من القائمة بيظهر هنا.",
+    "projects.count": "{count, plural, zero {مفيش مشاريع} one {مشروع واحد} two {مشروعين} few {# مشاريع} many {# مشروع} other {# مشروع}}",
+    "projects.done_close": "إقفالها",
+    "projects.done_move": "نقلها برّه المشروع",
+    "projects.done_prompt": "{count, plural, zero {مفيش حاجات مفتوحة} one {فيه حاجة واحدة لسه مفتوحة — أقفلها ولا أنقلها؟} two {فيه حاجتين لسه مفتوحين — أقفلهم ولا أنقلهم؟} few {فيه # حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟} many {فيه # حاجة لسه مفتوحة — أقفلهم ولا أنقلهم؟} other {فيه # حاجة لسه مفتوحة — أقفلهم ولا أنقلهم؟}}",
+    "projects.done_prompt_message": "النقل بيطلّعهم من المشروع ويسيبهم في نفس الشغل من غير مشروع.",
+    "projects.empty": "لسه مفيش مشاريع في الشغل ده. المشاريع اللي بتتعمل بتظهر هنا.",
+    "projects.failed": "التغيير ماتمّش، ومفيش حاجة اتغيّرت.",
+    "projects.goal_linked": "مربوط بهدف.",
+    "projects.group_count": "{count, number}",
+    "projects.hide_archived": "إخفاء المؤرشف",
+    "projects.items_closed": "اللي اتقفل",
+    "projects.items_empty": "مفيش حاجات في المشروع ده لسه.",
+    "projects.items_open": "المفتوح",
+    "projects.loading": "المشاريع بتتحمّل…",
+    "projects.move_count": "{count, plural, zero {مفيش حاجات هتتنقل} one {حاجة واحدة هتتنقل} two {حاجتين هيتنقلوا} few {# حاجات هتتنقل} many {# حاجة هتتنقل} other {# حاجة هتتنقل}}",
+    "projects.move_ok": "نقل",
+    "projects.move_title": "نقل «{project}» لـ«{workspace}»",
+    "projects.no_goal": "مش مربوط بهدف لسه.",
+    "projects.no_group": "من غير مجموعة",
+    "projects.no_progress": "مفيش مهام لسه",
+    "projects.progress": "{done, number} من {total, number}",
+    "projects.progress_label": "التقدّم",
+    "projects.show_archived": "عرض المؤرشف ({count, number})",
+    "projects.status_active": "نشط",
+    "projects.status_archived": "مؤرشف",
+    "projects.status_done": "مكتمل",
+    "projects.status_paused": "متوقف مؤقتاً",
+    "projects.subtasks": "{done, number}/{total, number} مهام فرعية",
+    "projects.title": "المشاريع",
+    "projects.why": "ليه؟",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -408,6 +490,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.person_names": "الأسماء والألقاب",
     "shell.person_names_soon": "تعديل الأسماء والألقاب جاي قريب.",
     "shell.portfolio": "كل الشركات",
+    "shell.project": "مشروع",
+    "shell.project_missing": "المشروع ده مش موجود.",
     "shell.record_first": "تسجيل أول فكرة",
     "shell.search": "بحث",
     "shell.search_empty": "البحث في الملاحظات والمهام والناس جاي قريب.",
@@ -415,6 +499,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.settings_empty": "باقي الإعدادات جاية هنا قريب.",
     "shell.today": "النهارده",
     "shell.today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
+    "shell.workspace": "شغل",
+    "shell.workspace_missing": "الشغل ده مش موجود.",
     "shell.workspaces": "الشغل",
     "shell.workspaces_empty": "مفيش غير «شخصي» لسه. كل شغل بيتضاف بيظهر هنا.",
     "shell.write_it": "كتابة ملاحظة",
@@ -614,6 +700,45 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "projects.action_archive": "Archive",
+    "projects.action_done": "Mark as done",
+    "projects.action_move": "Move to another workspace",
+    "projects.action_pause": "Pause",
+    "projects.action_reopen": "Reopen",
+    "projects.action_resume": "Resume",
+    "projects.actions": "Project actions",
+    "projects.cancel": "Cancel",
+    "projects.choose": "The project chosen in the list shows here.",
+    "projects.count": "{count, plural, one {# project} other {# projects}}",
+    "projects.done_close": "Close them",
+    "projects.done_move": "Move out of the project",
+    "projects.done_prompt": "{count, plural, one {# item is still open — close it or move it?} other {# items are still open — close them or move them?}}",
+    "projects.done_prompt_message": "Moving takes them out of the project; they stay in the same workspace without a project.",
+    "projects.empty": "No projects in this workspace yet. New projects show up here.",
+    "projects.failed": "The change did not go through; nothing changed.",
+    "projects.goal_linked": "Linked to a goal.",
+    "projects.group_count": "{count, number}",
+    "projects.hide_archived": "Hide archived",
+    "projects.items_closed": "Closed",
+    "projects.items_empty": "Nothing in this project yet.",
+    "projects.items_open": "Open",
+    "projects.loading": "Loading projects…",
+    "projects.move_count": "{count, plural, one {# item will move} other {# items will move}}",
+    "projects.move_ok": "Move",
+    "projects.move_title": "Move “{project}” to “{workspace}”",
+    "projects.no_goal": "Not linked to a goal yet.",
+    "projects.no_group": "No group",
+    "projects.no_progress": "No tasks yet",
+    "projects.progress": "{done, number} of {total, number}",
+    "projects.progress_label": "Progress",
+    "projects.show_archived": "Show archived ({count, number})",
+    "projects.status_active": "Active",
+    "projects.status_archived": "Archived",
+    "projects.status_done": "Done",
+    "projects.status_paused": "Paused",
+    "projects.subtasks": "{done, number}/{total, number} subtasks",
+    "projects.title": "Projects",
+    "projects.why": "Why?",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
@@ -640,6 +765,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.person_names": "Names and nicknames",
     "shell.person_names_soon": "Editing names and nicknames is coming soon.",
     "shell.portfolio": "All businesses",
+    "shell.project": "Project",
+    "shell.project_missing": "This project is not here.",
     "shell.record_first": "Record your first idea",
     "shell.search": "Search",
     "shell.search_empty": "Search across notes, tasks and people is coming soon.",
@@ -647,6 +774,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.settings_empty": "More settings are coming here soon.",
     "shell.today": "Today",
     "shell.today_empty": "Nothing for today yet. What you record shows up here.",
+    "shell.workspace": "Workspace",
+    "shell.workspace_missing": "This workspace is not here.",
     "shell.workspaces": "Workspaces",
     "shell.workspaces_empty": "Only “Personal” so far. Every workspace you add shows up here.",
     "shell.write_it": "Write a note",

@@ -80,6 +80,8 @@ describe('the route map of this build', () => {
       inbox: 'inbox',
       search: undefined,
       workspaces: 'workspaces',
+      workspace: 'workspaces',
+      project: 'workspaces',
       people: 'me',
       'person-new': 'me',
       person: 'me',
@@ -96,6 +98,11 @@ describe('the route map of this build', () => {
     expect(sidebarRowOf(all, 'person-edit')).toBe('people');
     expect(sidebarRowOf(all, 'today')).toBe('today');
     expect(sidebarRowOf(all, 'me')).toBeUndefined();
+  });
+
+  test('a project lights the Workspaces row, through its workspace', () => {
+    expect(sidebarRowOf(all, 'project')).toBe('workspaces');
+    expect(sidebarRowOf(all, 'workspace')).toBe('workspaces');
   });
 });
 
