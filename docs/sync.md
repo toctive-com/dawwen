@@ -52,7 +52,7 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 3 | **The registry is the allow-list.** Only `clientCallable` commands of `offline-inventory.ts`, with valid arguments, and never a server-owned column. | `resolveUpload()`, `serverOwnedColumns()`, `pnpm check:commands` | Done |
 | 4 | **Invariants on the current state of the server**, inside the transaction. Outcome `applied`, `reconciled` or `rejected`. | `run` of each command, `lock()`; `applyUpload()` | Done. The `sync_rejected` notification waits for notifications (T3.7-14) |
 | 5 | **Deletes are soft** (`deleted_at`). Delete wins over a concurrent edit; the edit stays in `action_log`. | `deleted_at` columns, retention `tombstone` in `registry.ts` | Done for `workspaces`; each table with its migration |
-| 6 | **A person beats a machine.** A user's edit locks its fields (`item_field_locks`); the pipeline and the agent then only suggest. | — | Waits for items (M1, T4.2-01) |
+| 6 | **A person beats a machine.** A user's edit locks its fields (`item_field_locks`); the pipeline and the agent then only suggest. | — | The table is in (T4.2-01); waits for its writers (M1, T4.2-17, T2.3-06) |
 | 7 | **Append-only where history matters.** Only set-once columns (`deleted_at`, `confirmed_at`) change. | The rights of `access.ts` (no `UPDATE` or `DELETE` for `dawwen_app`) | Done for the history tables; each new table with its migration |
 | 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column | Done for `workspaces` |
 | 9 | **Long text is last writer wins** in v1; old versions stay in `action_log.before` for 90 days. | `action_log`, retention | Done; items arrive in M1 |
