@@ -35,6 +35,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every task with its chain, the layer of each part, model problems and eval scores */
+        get: operations["getAiConfig"];
+        /**
+         * Replace the tenant's models for one task, or reset it to the default
+         * @description Every model must be in the catalog, not ended, and able to do the task: else 422 E_MODEL_UNAVAILABLE or E_MODEL_CAPABILITY with the fields. A model without an eval result for the task needs `confirm_unevaluated`: else 409 E_MODEL_UNEVALUATED. The change is written to the history with source `ui`.
+         */
+        put: operations["putAiConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The model catalog, filtered by capability, for the model picker
+         * @description Models that have ended or are missing from OpenRouter are left out. With `task`, only models the task can use, each with its last eval score for the task. 403 E_FORBIDDEN for a member.
+         */
+        get: operations["listAiModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -410,6 +451,148 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AiConfig_Output: {
+            tasks: components["schemas"]["AiTaskConfig_Output"][];
+        };
+        AiEvalScore_Output: {
+            /** Format: date */
+            evaluated_at: string;
+            floors_met: boolean;
+            /** @description Composite score, 0 to 100 (03-ai §6.4) */
+            score: number;
+        };
+        AiModel_Output: {
+            capabilities: ("tools" | "structured" | "audio_in" | "image_in" | "audio_out" | "embeddings" | "long_ctx" | "temperature")[];
+            context_length: number | null;
+            /** @description Only with `task`: the last eval result for that task; null when never evaluated */
+            eval_score: components["schemas"]["AiEvalScore_Output"] | null;
+            expires_on: string | null;
+            has_batch: boolean;
+            /** @description At least one provider keeps nothing at all (03-ai §7.5) */
+            has_zdr: boolean;
+            /** @enum {string} */
+            kind: "chat" | "embedding" | "transcription" | "speech";
+            model_id: string;
+            /** @description As OpenRouter gives it: USD per token as text. A speech model's unit differs per model. */
+            price: {
+                [key: string]: unknown;
+            };
+            reasoning: {
+                efforts: string[] | null;
+                mandatory: boolean;
+            } | null;
+        };
+        AiModelList_Output: {
+            models: components["schemas"]["AiModel_Output"][];
+        };
+        AiModelState_Output: {
+            /** @description Null: not evaluated for this task */
+            eval_score: components["schemas"]["AiEvalScore_Output"] | null;
+            model_id: string;
+            /** @description Why the task cannot use it now, so it is skipped at run time; null when it can */
+            problem: ("unknown_model" | "model_gone" | "missing_capability" | "provider_not_set_up" | "only_for_speech") | null;
+        };
+        AiParams_Output: {
+            max_tokens?: number;
+            /** @enum {string} */
+            reasoning: "off" | "minimal" | "low" | "medium" | "high";
+            temperature?: number;
+        };
+        AiTaskConfig_Output: {
+            budget_fallback: {
+                /**
+                 * @description The layer that set this part: code default, server environment or this tenant
+                 * @enum {string}
+                 */
+                layer: "default" | "env" | "tenant";
+                /** @description Null when it is no model */
+                model: components["schemas"]["AiModelState_Output"] | null;
+                without_model: ("greedy" | "template" | "pause") | null;
+            };
+            defaults: {
+                budget_fallback: string;
+                fallbacks: string[];
+                params: components["schemas"]["AiParams_Output"];
+                primary: string;
+            };
+            fallbacks: {
+                /**
+                 * @description The layer that set this part: code default, server environment or this tenant
+                 * @enum {string}
+                 */
+                layer: "default" | "env" | "tenant";
+                models: components["schemas"]["AiModelState_Output"][];
+            };
+            /** @enum {string} */
+            latency: "L0" | "L1" | "L2" | "L3";
+            /** @description Upper limit of `params.max_tokens` */
+            max_output_tokens: number;
+            /** @description The tenant changed something; "Reset to default" clears it */
+            overridden: boolean;
+            params: {
+                /**
+                 * @description The layer that set this part: code default, server environment or this tenant
+                 * @enum {string}
+                 */
+                layer: "default" | "env" | "tenant";
+                value: components["schemas"]["AiParams_Output"];
+            };
+            primary: {
+                /**
+                 * @description The layer that set this part: code default, server environment or this tenant
+                 * @enum {string}
+                 */
+                layer: "default" | "env" | "tenant";
+                model: components["schemas"]["AiModelState_Output"];
+            };
+            problems: {
+                /** @enum {string} */
+                kind: "model_skipped" | "default_chain_used" | "default_chain_unchecked";
+                model?: string;
+                reason?: string;
+            }[];
+            /** @description Read-only */
+            prompt_version: string;
+            requires: ("tools" | "structured" | "audio_in" | "image_in" | "audio_out" | "embeddings" | "long_ctx" | "temperature")[];
+            /** @description What a call of this task runs with now */
+            resolved: {
+                budget_fallback: string;
+                config_hash: string;
+                enabled: boolean;
+                max_cost_usd: number;
+                models: string[];
+                params: components["schemas"]["AiParams_Output"];
+            };
+            /**
+             * @description Such as `extract.items` (03-ai §1.2)
+             * @enum {string}
+             */
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+        };
+        /** @description Replaces the tenant's layer for one task: a missing or null field takes the default again. With only `task_key`, it is "Reset to default". */
+        AiTaskConfigChange: {
+            /** @description A model, or `greedy`, `template` or `pause` (03-ai §1.2) */
+            budget_fallback?: (("greedy" | "template" | "pause") | string) | null;
+            /**
+             * @description The owner confirmed a model that has no eval result for this task (F0.9 AC 3)
+             * @default false
+             */
+            confirm_unevaluated: boolean;
+            /** @description At most three, in order */
+            fallbacks?: string[] | null;
+            params?: {
+                max_tokens?: number;
+                /** @enum {string} */
+                reasoning?: "off" | "minimal" | "low" | "medium" | "high";
+                temperature?: number;
+            } | null;
+            primary?: string | null;
+            /**
+             * @description Such as `extract.items` (03-ai §1.2)
+             * @enum {string}
+             */
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+        };
         DeviceChange: {
             /**
              * @description The language of the app on this device
@@ -584,7 +767,7 @@ export interface components {
         };
         Problem: {
             /** @enum {string} */
-            code: "E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE";
+            code: "E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE";
             /** @description The parts of the request that are not valid, such as `patch.locale` */
             fields?: string[];
             /** @description Finds the request in our logs */
@@ -662,14 +845,14 @@ export interface components {
         };
         UploadOutcomes_Output: {
             outcomes: {
-                error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
+                error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
                 /** Format: uuid */
                 id: string;
                 id_remap: {
                     [key: string]: string;
                 } | null;
                 root_command_id: string | null;
-                root_error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
+                root_error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
                 /** @enum {string} */
                 status: "applied" | "reconciled" | "rejected";
             }[];
@@ -734,6 +917,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTaskConfigChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTaskConfig_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAiModels: {
+        parameters: {
+            query?: {
+                /** @description Comma list of capabilities that every model must have */
+                requires?: string;
+                /** @description Only the models this task can use, each with its last eval score for the task. Implies the capabilities of the task. */
+                task?: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelList_Output"];
                 };
             };
             /** @description Refused or failed */
