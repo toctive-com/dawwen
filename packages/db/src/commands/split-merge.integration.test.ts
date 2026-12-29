@@ -446,3 +446,41 @@ test('a split of a child and a merge of it into its parent, at once, do not dead
   expect(await itemRow(part)).toMatchObject({ parent_item_id: parent, deleted_at: null });
   expect((await itemRow(child))?.deleted_at).not.toBeNull();
 });
+
+test('a merge of items and a move of the project of the kept item, at once, do not deadlock', async () => {
+  // The merge holds the tag, then both items, and stops at the link it gives the kept item. The move locks the project,
+  // then waits for the kept item; once the merge commits, it reads the new link and takes the tag of the old workspace
+  // off the moved item (F4.2 Behavior 5).
+  const { to, project, parent: kept } = await givenProject();
+  const [merged, tag] = [newId(), newId()];
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, session.tenantId, { kind: 'user', user_id: session.userId });
+    const [row] = await repo.find('items', { id: kept });
+    const workspace = row?.['workspace_id'] ?? null;
+    await repo.insert('tags', { id: tag, workspace_id: workspace, name: `موردين ${tag}` });
+    await repo.insert('items', {
+      id: merged,
+      workspace_id: workspace,
+      type: 'note',
+      title: 'كلم حسن',
+      sort_key: 'a0',
+    });
+    await repo.insert('item_tags', {
+      id: itemTagId(session.tenantId, merged, tag),
+      item_id: merged,
+      tag_id: tag,
+    });
+  });
+  const merge = pausing(
+    mergeItems,
+    { id: kept, from: [merged] },
+    (call, table, locks) => call === 'get' && table === 'item_tags' && locks,
+  );
+  await merge.paused;
+  await meanwhile(merge, () =>
+    db.withTenant(session, (tx) => run(tx, moveProject, { id: project, workspace_id: to })),
+  );
+  expect(await itemRow(kept)).toMatchObject({ project_id: project, workspace_id: to });
+  expect(await tagsOf(kept)).toEqual([]);
+  expect(await tagsOf(merged)).toEqual([tag]);
+});

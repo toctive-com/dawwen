@@ -233,8 +233,14 @@ export const mergeTag = defineCommand({
     if (id === into) throw new CommandError('E_INVALID_ARGS', ['into']);
     if (!tagFits(kept, merged['workspace_id'])) throw new CommandError('E_NOT_FOUND', ['into']);
     for (const old of await linksOf(context, id)) {
+      // The item, then the link again, the order of every tag command: a `project.move` of the item that took the link
+      // off meanwhile is waited for, and its item then gets no tag of the workspace it left (F4.2 Behavior 5).
+      const itemId = idIn(old, 'item_id');
+      await context.lock('items', itemId);
+      const current = await context.lock('item_tags', idIn(old, 'id'));
+      if (current?.['deleted_at'] !== null) continue;
       await context.update('item_tags', idIn(old, 'id'), { deleted_at: context.now });
-      await linkItemTag(context, idIn(old, 'item_id'), into);
+      await linkItemTag(context, itemId, into);
     }
     await context.update('tags', id, { deleted_at: context.now });
   },

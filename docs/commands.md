@@ -70,8 +70,9 @@ Rules for `run`:
 - Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
-  `tags.merge` locks its two tags by id, and `tags.apply` locks its tag before its item, so that two commands cannot each
-  hold the row the other waits for (40P01). An insert locks the rows its foreign keys point at (a share lock), so lock
+  `tags.merge` locks its two tags by id, then each item before its link; `tags.apply` locks its tag before its item;
+  `project.move` locks the project, then its items in id order before it reads their links. So two commands cannot each
+  hold the row the other waits for (40P01), and a tag never lands on an item after a move has read its links. An insert locks the rows its foreign keys point at (a share lock), so lock
   them first: a split locks the project of its item, then the item and its parent in the order of their ids, reading
   the project and the parent once without a lock and refusing with `E_NOT_FOUND` if they keep moving.
 - Ids that end up in a deterministic id go through `idSchema` (`packages/core/src/ids.ts`), which writes them in lower

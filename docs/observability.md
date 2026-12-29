@@ -87,10 +87,10 @@ security; they are `security_barrier`.
 | View | One row per | Columns |
 | --- | --- | --- |
 | `reporting.ai_usage_daily` | tenant, Cairo day, task and model | `synthetic`, `calls`, `failed`, `cancelled`, `fallbacks` (not counting second requests), `hedged`, the tokens, `audio_seconds`, `cost_usd` and `cost_unknown`, `latency_p50_ms`, `latency_p95_ms` |
+| `reporting.ai_budgets_current` | tenant and scope, this Cairo month | `synthetic`, `scope`, `period_start`, `cap_usd`, `spent_usd`, `state`, `spent_ratio`, today's `escalations_today`, `escalation_cap`, `updated_at` |
 | `reporting.queue_stats` | pg-boss queue | the counts that pg-boss keeps (`queued_count`, `active_count`, `failed_count`, …), `ready_oldest_seconds`, `paused`, `counted_at` |
 
-`pipeline_stage_stats` follows with the stage history of captures, and `ai_budgets_current` with the table
-`ai_budgets` (T0.8-92). The connection of the data source counts 2 in the budget of 02 §8.1.1 (T0.8-04).
+`pipeline_stage_stats` follows with the stage history of captures. The connection of the data source counts 2 in the budget of 02 §8.1.1 (T0.8-04).
 
 **Add a view.** Write its query in `REPORTING_VIEWS` of `packages/db/src/reporting.ts`, give `dawwen_reporting_owner`
 `SELECT` on the tables it reads (`TABLE_ACCESS` in `access.ts`, or the grants in `createReports()` outside `public`), and

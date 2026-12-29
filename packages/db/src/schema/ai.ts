@@ -6,6 +6,9 @@ import {
   aiModelKindSchema,
   aiModelPathSchema,
   aiSubjectSchema,
+  budgetPeriodSchema,
+  budgetStateSchema,
+  spendScopeSchema,
 } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import {
@@ -33,6 +36,9 @@ export const aiModelPath = enumFrom('ai_model_path', aiModelPathSchema);
 export const aiSubject = enumFrom('ai_subject', aiSubjectSchema);
 export const aiCallStatus = enumFrom('ai_call_status', aiCallStatusSchema);
 export const aiCostSource = enumFrom('ai_cost_source', aiCostSourceSchema);
+export const spendScope = enumFrom('spend_scope', spendScopeSchema);
+export const budgetPeriod = enumFrom('budget_period', budgetPeriodSchema);
+export const budgetState = enumFrom('budget_state', budgetStateSchema);
 
 const tenantId = () =>
   uuid()
@@ -163,5 +169,63 @@ export const ai_usage = pgTable(
       sql`(${table.subject_type} IS NULL) = (${table.subject_id} IS NULL)`,
     ),
     check('ai_usage_cost_check', sql`(${table.cost_usd} IS NULL) = (${table.cost_source} IS NULL)`),
+  ],
+);
+
+/**
+ * The spend cap of a tenant per scope and month (03-ai §8.2, D-026). `spent_usd` is a cache of `ai_usage`: every call
+ * adds its cost, and the reconciliation every 15 minutes sets it to the sum again. A month gets its row with its first
+ * cost.
+ */
+export const ai_budgets = pgTable(
+  'ai_budgets',
+  {
+    id: id(),
+    tenant_id: tenantId(),
+    period: budgetPeriod().notNull().default('month'),
+    /** The first day of the month in Cairo. */
+    period_start: date().notNull(),
+    scope: spendScope().notNull().default('ai'),
+    /** $50 for `ai` (D-026), $10 for `whatsapp` (D-059) and `ops` (D-084): the code sets the default per scope. */
+    cap_usd: numeric({ precision: 10, scale: 2, mode: 'number' }).notNull().default(50),
+    spent_usd: numeric({ precision: 12, scale: 6, mode: 'number' }).notNull().default(0),
+    /** Percent of the cap where the owner is told, once each per month. */
+    alert_levels: integer()
+      .array()
+      .notNull()
+      .default(sql`'{50,80,100}'`),
+    state: budgetState().notNull().default('ok'),
+    /** The escalations to `agent.chat.deep` on `escalations_day`, a day of Cairo (03-ai §5.8). */
+    escalations_today: integer().notNull().default(0),
+    escalations_day: date(),
+    /** The owner's daily limit of escalations, a hard total over all rules. The pacing guard halves it while it trips. */
+    escalation_cap: smallint().notNull().default(4),
+    /** The share of the cap that the captures of other people over WhatsApp may use (F9.4). */
+    non_owner_capture_pct: smallint().notNull().default(10),
+    ...timestamps(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    unique('ai_budgets_tenant_id_scope_period_start_key').on(
+      table.tenant_id,
+      table.scope,
+      table.period_start,
+    ),
+    check('ai_budgets_period_start_check', sql`extract(day FROM ${table.period_start}) = 1`),
+    check('ai_budgets_cap_usd_check', sql`${table.cap_usd} >= 0`),
+    check('ai_budgets_spent_usd_check', sql`${table.spent_usd} >= 0`),
+    check(
+      'ai_budgets_alert_levels_check',
+      sql`cardinality(${table.alert_levels}) <= 10 AND 0 < ALL (${table.alert_levels}) AND 100 >= ALL (${table.alert_levels})`,
+    ),
+    check(
+      'ai_budgets_escalations_check',
+      sql`${table.escalations_today} >= 0 AND (${table.escalations_day} IS NOT NULL OR ${table.escalations_today} = 0)`,
+    ),
+    check('ai_budgets_escalation_cap_check', sql`${table.escalation_cap} BETWEEN 0 AND 50`),
+    check(
+      'ai_budgets_non_owner_capture_pct_check',
+      sql`${table.non_owner_capture_pct} BETWEEN 0 AND 100`,
+    ),
   ],
 );

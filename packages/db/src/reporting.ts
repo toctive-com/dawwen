@@ -18,8 +18,7 @@ export const REPORTING_OWNER = 'dawwen_reporting_owner';
 
 /**
  * The views by name, with their query. Columns of 06-quality §8.1. Days are those of Cairo, like the budgets.
- * Not here yet: `pipeline_stage_stats` needs the stage history of captures (F1.x), `ai_budgets_current` the table
- * `ai_budgets` (T0.8-92). Each comes with its table.
+ * Not here yet: `pipeline_stage_stats` needs the stage history of captures (F1.x); it comes with its table.
  */
 export const REPORTING_VIEWS: Readonly<Record<string, string>> = {
   // AI use per tenant, day, task and model. No workspace yet: `ai_usage` does not record one.
@@ -43,6 +42,15 @@ export const REPORTING_VIEWS: Readonly<Record<string, string>> = {
         (percentile_cont(0.95) WITHIN GROUP (ORDER BY u.latency_ms))::integer AS latency_p95_ms
       FROM public.ai_usage u JOIN public.tenants t ON t.id = u.tenant_id
       GROUP BY u.tenant_id, t.synthetic, day, u.task_key, u.served_model`,
+  // The cap and spend of this month in Cairo, per tenant and scope; the cost dashboard reads the `ops` line here too.
+  ai_budgets_current: `
+    SELECT b.tenant_id, t.synthetic, b.scope, b.period_start, b.cap_usd, b.spent_usd, b.state,
+        CASE WHEN b.cap_usd > 0 THEN (b.spent_usd / b.cap_usd)::double precision END AS spent_ratio,
+        CASE WHEN b.escalations_day = (now() AT TIME ZONE 'Africa/Cairo')::date THEN b.escalations_today ELSE 0 END
+          AS escalations_today,
+        b.escalation_cap, b.updated_at
+      FROM public.ai_budgets b JOIN public.tenants t ON t.id = b.tenant_id
+      WHERE b.period_start = date_trunc('month', now() AT TIME ZONE 'Africa/Cairo')::date`,
   // The counts that pg-boss keeps per queue; never the jobs, whose data has ids.
   queue_stats: `
     SELECT name AS queue, policy, dead_letter,

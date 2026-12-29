@@ -189,6 +189,23 @@ test('without a collector nothing is measured and nothing fails', async () => {
   expect(read).not.toHaveBeenCalled();
 });
 
+test('reports the spend ratio of each budget scope on every read, until the next reconciliation', async () => {
+  measure.budgetSpent([
+    { scope: 'ai', ratio: 0.82 },
+    { scope: 'ops', ratio: 0.1 },
+    { scope: 'whatsapp', ratio: Number.NaN },
+  ]);
+  expect(await pointsOf('dawwen.budget.spent_ratio')).toEqual([
+    [{ scope: 'ai' }, 0.82],
+    [{ scope: 'ops' }, 0.1],
+  ]);
+  measure.budgetSpent([{ scope: 'ai', ratio: 1.02 }]);
+  expect(await pointsOf('dawwen.budget.spent_ratio')).toEqual([
+    [{ scope: 'ai' }, 1.02],
+    [{ scope: 'ops' }, 0.1],
+  ]);
+});
+
 test('reports the missing default models on every read, and 0 for one that is back', async () => {
   const gone = { model_id: 'google/gemini-3.8-flash', code: 'model_gone' };
   measure.defaultModelsMissing([gone]);
