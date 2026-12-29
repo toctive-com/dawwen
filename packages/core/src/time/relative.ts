@@ -482,7 +482,17 @@ function resolveTimed(
   }
   const offset = spec.offset;
   const minutes = offset ? offset.hours * 60 + offset.minutes : 0;
+  // Only an offset of days, weeks or months fixes the day; «بعد المغرب بساعة» still rolls to tomorrow once past.
+  const dayOffset =
+    offset !== null && (offset.days !== 0 || offset.weeks !== 0 || offset.months !== 0);
   const forward = spec.anchor === 'none' || spec.anchor === 'today';
+  const later = (date: Date) => new Date(date.getTime() + minutes * MINUTE);
+  /** Over once its time, with the offset, has passed; a part «قبل <صلاة>» only once the adhan has. */
+  const over = (result: TimedResult) =>
+    later(result.part ? result.part.over : result.chosen.instant).getTime() < ctx.now.getTime();
+  /** Begun, for a time log: a part once its window has started («قعدت بعد الضهر» at 12:15 is today's). */
+  const begun = (result: TimedResult) =>
+    later(result.part ? result.part.begun : result.chosen.instant).getTime() <= ctx.now.getTime();
   const plainWeekday =
     spec.anchor === 'weekday' &&
     (spec.qualifier === null || spec.qualifier === 'plain' || spec.qualifier === 'this');
@@ -498,18 +508,27 @@ function resolveTimed(
     }
     // «آخر النهار» once the work hours are over, or a time of today that has passed, is the next day's;
     // «الخميس الساعة 11» said on Thursday at noon is next Thursday's. A time log keeps the past.
-    if (spec.role !== 'log' && passed(result.chosen, ctx) && !offset) {
+    if (spec.role !== 'log' && over(result) && !dayOffset) {
       if (forward) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
       else if (plainWeekday) result = timedOn(addDays(date, 7), tod, ctx, spec.role);
     }
     // A time log of a part of the day without a day word is the last one that has begun: «قعدت بعد الضهر» said at
     // 11:00 is yesterday's afternoon (a week back at most, for «بعد صلاة الجمعة»).
-    if (tod.kind === 'part' && spec.role === 'log' && spec.anchor === 'none' && !offset) {
-      for (let back = 1; back <= 7 && !passed(result.chosen, ctx); back += 1) {
+    if (tod.kind === 'part' && spec.role === 'log' && spec.anchor === 'none' && !dayOffset) {
+      for (let back = 1; back <= 7 && !begun(result); back += 1) {
         result = timedOn(addDays(date, -back), tod, ctx, spec.role);
       }
     }
-    const moved = new Date(result.chosen.instant.getTime() + minutes * MINUTE);
+    let moved = later(result.chosen.instant);
+    // «فكرني قبل المغرب» at 16:50, Maghrib 17:12: the half hour before it has begun, so now, not tomorrow.
+    if (
+      spec.role !== 'log' &&
+      result.part &&
+      moved.getTime() < ctx.now.getTime() &&
+      !over(result)
+    ) {
+      moved = ctx.now;
+    }
     return {
       key: reading.key,
       chosen: { instant: moved, shift: result.chosen.shift },
@@ -694,7 +713,8 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
       from,
     };
   };
-  const forward = spec.anchor === 'today';
+  // «من بعد الضهر للمغرب» without a day word is the next one, as «النهارده» is (R02).
+  const forward = spec.anchor === 'today' || spec.anchor === 'none';
   const plainWeekday =
     spec.anchor === 'weekday' &&
     (spec.qualifier === null || spec.qualifier === 'plain' || spec.qualifier === 'this');
@@ -705,6 +725,10 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     if (range.from && spec.role !== 'log' && spec.offset === null && passed(range.from, ctx)) {
       if (forward) return timedRange(shifted(reading, { ...NO_OFFSET, days: 1 }));
       if (plainWeekday) return timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+    }
+    // A time log without a day word looks back: «قعدت من بعد الضهر للمغرب» said at 11:00 is yesterday's.
+    if (range.from && spec.role === 'log' && spec.anchor === 'none' && spec.offset === null) {
+      if (!passed(range.from, ctx)) return timedRange(shifted(reading, { ...NO_OFFSET, days: -1 }));
     }
     return range;
   });

@@ -569,3 +569,85 @@ describe('parts-of-day building blocks', () => {
     });
   });
 });
+
+describe('regressions from QA of T2.4-03', () => {
+  test('R02 a passed part with an hour offset rolls to tomorrow: «بعد المغرب بساعة» at 21:00', () => {
+    const ctx = context('2027-01-10T21:00:00+02:00');
+    expect(
+      resolve(
+        { raw: 'بعد المغرب بساعة', part_of_day: 'maghrib', offset: offset({ hours: 1 }) },
+        ctx,
+      ).value,
+    ).toEqual(instant('2027-01-11T18:14'));
+    // Compared after the offset: Maghrib (17:13) has passed at 17:30, Maghrib + 1 h has not.
+    const between = context('2027-01-10T17:30:00+02:00');
+    expect(
+      resolve(
+        { raw: 'بعد المغرب بساعة', part_of_day: 'maghrib', offset: offset({ hours: 1 }) },
+        between,
+      ).value,
+    ).toEqual(instant('2027-01-10T18:13'));
+  });
+
+  test('R14 a range without a day word rolls forward; a time log of one looks back', () => {
+    const range = {
+      raw: 'من بعد الضهر للمغرب',
+      relation: 'range' as const,
+      part_of_day: 'after_dhuhr' as const,
+      range_end: point({ raw: 'للمغرب', part_of_day: 'maghrib' }),
+    };
+    expect(resolve(range, context('2027-01-10T20:00:00+02:00')).value).toEqual({
+      kind: 'range',
+      start: cairo('2027-01-11T12:33'),
+      end: cairo('2027-01-11T17:14'),
+    });
+    expect(resolve({ ...range, role: 'log' }, context('2027-01-10T11:00:00+02:00')).value).toEqual({
+      kind: 'range',
+      start: cairo('2027-01-09T12:32'),
+      end: cairo('2027-01-09T17:12'),
+    });
+  });
+
+  test('R17 taraweeh belongs to the next fasting day: the eve of Ramadan is in, the eve of Eid is out', () => {
+    for (const part of ['taraweeh', 'after_taraweeh'] as const) {
+      const eve = resolve(
+        { raw: 'التراويح', part_of_day: part },
+        context('2027-02-07T10:00:00+02:00'),
+      );
+      expect(eve.confidence).toBe(1);
+      const eidEve = resolve(
+        { raw: 'التراويح', part_of_day: part },
+        context('2027-03-09T10:00:00+02:00'),
+      );
+      expect(eidEve.confidence).toBe(OUTSIDE_RAMADAN_CONFIDENCE);
+    }
+    // Iftar keeps its own day: the last day of Ramadan is in.
+    expect(
+      resolve({ raw: 'الفطار', part_of_day: 'iftar' }, context('2027-03-09T10:00:00+02:00'))
+        .confidence,
+    ).toBe(1);
+  });
+
+  test('R02 «فكرني قبل المغرب» inside the half hour before the adhan is now, not tomorrow', () => {
+    const ctx = context('2027-01-09T16:50:00+02:00');
+    const remind = {
+      raw: 'فكرني قبل المغرب',
+      role: 'remind' as const,
+      part_of_day: 'before_maghrib' as const,
+    };
+    expect(resolve(remind, ctx).value).toEqual(instant('2027-01-09T16:50'));
+    // Once the adhan has passed it is tomorrow's half hour before it.
+    expect(resolve(remind, context('2027-01-09T17:20:00+02:00')).value).toEqual(
+      instant('2027-01-10T16:43'),
+    );
+    // As a deadline it is still today's adhan.
+    expect(resolve({ ...remind, role: 'due' }, ctx).value).toEqual(instant('2027-01-09T17:12'));
+  });
+
+  test('R02 a time log of «بعد الضهر» said once its window has begun is today’s', () => {
+    const ctx = context('2027-01-10T12:15:00+02:00');
+    expect(
+      resolve({ raw: 'قعدت بعد الضهر', role: 'log', part_of_day: 'after_dhuhr' }, ctx).value,
+    ).toEqual(instant('2027-01-10T12:32'));
+  });
+});

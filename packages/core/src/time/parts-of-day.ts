@@ -52,6 +52,8 @@ interface PartRule {
   due?: Mark;
   /** Only on a Friday: «صلاة الجمعة». */
   friday?: true;
+  /** R17: the fasting day this part belongs to, in days from its own date (taraweeh is the night before it). */
+  fastDay?: number;
 }
 
 const prayer = (name: Prayer, plus = 0): Mark => ({ prayer: name, plus });
@@ -125,12 +127,19 @@ export const PART_RULES: Readonly<Record<PrayerAnchoredPart, PartRule>> = {
     at: prayer('maghrib', AFTER_IFTAR_MIN),
     window: [prayer('maghrib'), prayer('isha')],
   },
+  // Taraweeh is prayed on the night before a fasting day: the first on the eve of Ramadan, none on the eve of Eid.
   taraweeh: {
     rule: 'R17',
     at: prayer('isha'),
     window: [prayer('isha'), prayer('isha', AFTER_TARAWEEH_MIN)],
+    fastDay: 1,
   },
-  after_taraweeh: { rule: 'R17', at: prayer('isha', AFTER_TARAWEEH_MIN), window: null },
+  after_taraweeh: {
+    rule: 'R17',
+    at: prayer('isha', AFTER_TARAWEEH_MIN),
+    window: null,
+    fastDay: 1,
+  },
 };
 
 export const isPrayerAnchoredPart = (part: PartOfDay | null): part is PrayerAnchoredPart =>
@@ -167,6 +176,10 @@ function instantOf(mark: Mark, date: LocalDate, ctx: ResolveContext): ZonedInsta
 
 export interface PartOfDayInstant {
   at: ZonedInstant;
+  /** When the part is over, so that a later one is meant: the adhan of «قبل <صلاة>», else `at`. */
+  over: Date;
+  /** When the part has begun, for a time log: the start of its window, else `at`. */
+  begun: Date;
   /** The day it was computed on: `date`, or the Friday on or after it for «صلاة الجمعة». */
   date: LocalDate;
   rule: RuleId;
@@ -186,10 +199,21 @@ export function partOfDayOn(
   const day = rule.friday ? addDays(date, (FRIDAY - weekdayOf(date) + 7) % 7) : date;
   const mark = role === 'due' && rule.due ? rule.due : rule.at;
   const confidence =
-    rule.rule === 'R17' && !isRamadanDay(day, ctx) ? OUTSIDE_RAMADAN_CONFIDENCE : 1;
+    rule.rule === 'R17' && !isRamadanDay(addDays(day, rule.fastDay ?? 0), ctx)
+      ? OUTSIDE_RAMADAN_CONFIDENCE
+      : 1;
   const window = rule.window && {
     start: instantOf(rule.window[0], day, ctx).instant,
     end: instantOf(rule.window[1], day, ctx).instant,
   };
-  return { at: instantOf(mark, day, ctx), date: day, rule: rule.rule, confidence, window };
+  const at = instantOf(mark, day, ctx);
+  return {
+    at,
+    over: rule.due ? instantOf(rule.due, day, ctx).instant : at.instant,
+    begun: window?.start ?? at.instant,
+    date: day,
+    rule: rule.rule,
+    confidence,
+    window,
+  };
 }
