@@ -20,7 +20,7 @@ import {
 } from '@dawwen/ui';
 import { type Href, router, usePathname } from 'expo-router';
 import { TabSlot, useTabTrigger, useTabsWithTriggers } from 'expo-router/ui';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n';
@@ -64,16 +64,49 @@ export function ShellFrame() {
 function Frame() {
   const isWide = useWindowClass() === 'expanded';
   return (
+    <FrameLayout isWide={isWide} sidebar={<TabsSidebar />} tabBar={<ShellTabBar />}>
+      <TabSlot />
+    </FrameLayout>
+  );
+}
+
+/**
+ * A screen above the tabs, such as search: on a phone it covers them, as it opens from the header; on a wide window it
+ * keeps the sidebar and the header, as search lives in the sidebar there (F4.7 Behavior 1).
+ */
+export function AboveTabsFrame({ children }: { children: ReactNode }) {
+  const isWide = useWindowClass() === 'expanded';
+  if (!isWide) return children;
+  return (
+    <FrameLayout isWide sidebar={<ShellSidebar />}>
+      {children}
+    </FrameLayout>
+  );
+}
+
+/** The sidebar on a wide window, the tab bar (if any) on a narrow one. */
+function FrameLayout({
+  isWide,
+  sidebar,
+  tabBar,
+  children,
+}: {
+  isWide: boolean;
+  sidebar: ReactNode;
+  tabBar?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
     <SafeAreaView edges={isWide ? [] : ['top']} style={styles.frame}>
       <View style={styles.row}>
-        {isWide && <ShellSidebar />}
+        {isWide && sidebar}
         <View style={styles.main}>
           <ShellHeader hasSearch={!isWide} />
           <StorageNotice />
-          <TabSlot />
+          {children}
         </View>
       </View>
-      {!isWide && <ShellTabBar />}
+      {!isWide && tabBar}
     </SafeAreaView>
   );
 }
@@ -110,27 +143,42 @@ function ShellTabBar() {
   );
 }
 
-/** Rows in route-map order: the tabs, People, then the أنا groups; Settings at the bottom. */
-function ShellSidebar() {
+function TabsSidebar() {
+  return <ShellSidebar tabEntryOf={useTabEntries()} />;
+}
+
+/** A row that opens its route; outside the tabs, as above them, the tab navigator takes it from there. */
+function useRouteEntry(): (destination: Destination) => NavigationEntry {
   const { t } = useI18n();
-  const tabEntryOf = useTabEntries();
+  return (destination) => ({
+    key: destination.id,
+    label: t(keyOf(destination.title_key)),
+    icon: iconOf(destination),
+    isSelected: false,
+    onPress: () => {
+      router.navigate(destination.route);
+    },
+  });
+}
+
+/**
+ * Rows in route-map order: the tabs, People, then the أنا groups; Settings at the bottom. Inside the tabs `tabEntryOf`
+ * switches between them.
+ */
+function ShellSidebar({
+  tabEntryOf,
+}: {
+  tabEntryOf?: (destination: Destination) => NavigationEntry;
+}) {
+  const { t } = useI18n();
+  const routeEntryOf = useRouteEntry();
   const all = destinations();
   const current = resolveRoute(all, usePathname())?.destination.id;
   const lit = current === undefined ? undefined : sidebarRowOf(all, current);
   const entryOf = (destination: Destination): NavigationEntry => {
+    const base = destination.phoneEntry.kind === 'tab' && tabEntryOf ? tabEntryOf : routeEntryOf;
     // Lit by the path, so search or a person on top of a tab lights its own row.
-    if (destination.phoneEntry.kind === 'tab') {
-      return { ...tabEntryOf(destination), isSelected: destination.id === lit };
-    }
-    return {
-      key: destination.id,
-      label: t(keyOf(destination.title_key)),
-      icon: iconOf(destination),
-      isSelected: destination.id === lit,
-      onPress: () => {
-        router.navigate(destination.route);
-      },
-    };
+    return { ...base(destination), isSelected: destination.id === lit };
   };
   const parts = sidebarOf(all);
   const sections: SidebarPart[] = parts

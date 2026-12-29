@@ -203,6 +203,30 @@ describe.each(LANGUAGES)('in %s', (language) => {
   });
 });
 
+test('on a wide window search keeps the sidebar, with its own row lit, and the header', async () => {
+  await resize(1280);
+  await open('en-US', '/search');
+  const sidebar = screen.getByTestId('sidebar');
+  expect(within(sidebar).getByTestId('sidebar-search')).toHaveProp('aria-current', 'page');
+  expect(screen.getByTestId('shell-header')).toBeOnTheScreen();
+  expect(screen.getByTestId('screen-search')).toBeOnTheScreen();
+  expect(screen.queryByTestId('tab-bar')).toBeNull();
+
+  await fireEvent.press(within(sidebar).getByTestId('sidebar-inbox'));
+  expect(screen).toHavePathname('/inbox');
+  await fireEvent.press(within(screen.getByTestId('sidebar')).getByTestId('sidebar-search'));
+  expect(screen).toHavePathname('/search');
+  const sidebars = screen.getAllByTestId('sidebar');
+  expect(within(sidebars.at(-1)!).getByTestId('sidebar-search')).toHaveProp('aria-current', 'page');
+});
+
+test('on a phone search covers the tabs, without a sidebar', async () => {
+  await open('en-US', '/search');
+  expect(screen.getByTestId('screen-search')).toBeOnTheScreen();
+  expect(screen.queryByTestId('sidebar')).toBeNull();
+  expect(screen.queryByTestId('tab-bar')).toBeNull();
+});
+
 test('the back chevron points to where reading came from: right in Arabic, left in English', async () => {
   for (const [language, flipped] of [
     ['ar-EG', true],
