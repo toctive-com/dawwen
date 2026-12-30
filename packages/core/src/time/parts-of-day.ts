@@ -127,7 +127,8 @@ export const PART_RULES: Readonly<Record<PrayerAnchoredPart, PartRule>> = {
     at: prayer('maghrib', AFTER_IFTAR_MIN),
     window: [prayer('maghrib'), prayer('isha')],
   },
-  // Taraweeh is prayed on the night before a fasting day: the first on the eve of Ramadan, none on the eve of Eid.
+  // Taraweeh is prayed on the night before a fasting day: the first on the eve of Ramadan, none on the eve of Eid. So
+  // «أول تراويح» is colloquially the eve of the first day; the explanation (T2.7) should say «ليلة أول يوم رمضان».
   taraweeh: {
     rule: 'R17',
     at: prayer('isha'),

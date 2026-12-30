@@ -182,24 +182,38 @@ export function hijriRangeEnd(
   return span ? { date: shift(span.start), rows: span.rows } : null;
 }
 
+const withTime = (): ResolveResult => ({
+  ok: false,
+  reason: 'not_implemented',
+  feature: 'hijri_event_with_time',
+});
+
 /**
  * R16 with a part of the day (R02/R17, T2.4-03): «أول يوم رمضان بعد الفطار» is that day's Maghrib + 45 min. Only when
- * the event resolves to one day with nothing to ask; a span («في رمضان بعد الفطار» is a recurrence) or a clock time is
- * not built yet. The part's rule and window are kept, the calendar flag of the day too.
+ * the event resolves to exactly one day (precision `day`) with nothing to ask: a span («في رمضان بعد الفطار» is a
+ * recurrence), the loose week of «بعد العيد», a range, a recurrence, a clock time or a time log is not built yet, so
+ * F2.9 asks. A part that has already passed on the event's day is refused too (`hijri_event_part_passed`): the event
+ * is the next one from the calendar's point of view, but its evening is over, and no later reading of the phrase
+ * exists to offer.
  */
 function hijriDayWithPart(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const part = spec.part_of_day;
-  if (!isPrayerAnchoredPart(part) || spec.time !== null) {
-    return { ok: false, reason: 'not_implemented', feature: 'hijri_event_with_time' };
-  }
+  const supported =
+    isPrayerAnchoredPart(part) &&
+    spec.time === null &&
+    spec.role !== 'log' &&
+    spec.relation !== 'range' &&
+    spec.recurrence === null;
+  if (!supported) return withTime();
   const day = resolveHijriEvent({ ...spec, part_of_day: null }, ctx);
   if (!day.ok) return day;
-  const { value, ambiguity, calendar_unconfirmed } = day.resolution;
+  const { value, ambiguity, precision, calendar_unconfirmed } = day.resolution;
   const date = value.kind === 'date' ? parseIsoDate(value.date) : null;
-  if (!date || ambiguity !== null) {
-    return { ok: false, reason: 'not_implemented', feature: 'hijri_event_with_time' };
-  }
+  if (!date || ambiguity !== null || precision !== 'day') return withTime();
   const at = partOfDayOn(part, date, ctx, spec.role);
+  if (at.at.instant.getTime() <= ctx.now.getTime()) {
+    return { ok: false, reason: 'not_implemented', feature: 'hijri_event_part_passed' };
+  }
   const resolved: Resolution = {
     value: { kind: 'instant', at: at.at.instant.toISOString() },
     precision: 'exact',

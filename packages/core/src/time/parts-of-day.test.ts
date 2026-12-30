@@ -811,6 +811,105 @@ describe('R16 Hijri days with a part of the day (T2.4-05 × T2.4-03)', () => {
     });
   });
 
+  const refused = (feature: string) => ({ ok: false, reason: 'not_implemented', feature });
+
+  test('R16 «بعد العيد» is a loose week, so a part of the day on it is refused, not made exact', () => {
+    expect(
+      hijri({
+        raw: 'بعد العيد بعد المغرب',
+        relation: 'after',
+        hijri_event: 'eid_fitr',
+        part_of_day: 'after_maghrib',
+      }),
+    ).toEqual(refused('hijri_event_with_time'));
+    // With an offset in days it is one day again: «بعد العيد بيومين بعد المغرب».
+    expect(
+      ok(
+        hijri({
+          raw: 'بعد العيد بيومين بعد المغرب',
+          relation: 'after',
+          hijri_event: 'eid_fitr',
+          part_of_day: 'after_maghrib',
+          offset: offset({ days: 2 }),
+        }),
+      ),
+    ).toMatchObject({ rule: 'R02', precision: 'exact' });
+  });
+
+  test('R16 a part already over on the event’s day is refused, never a past instant', () => {
+    const late = (now: string) =>
+      context(now, { calendar: calendarOf([RAMADAN_1448, EID_FITR_1448]) });
+    for (const role of ['remind', 'due', 'start'] as const) {
+      expect(
+        resolveEgyptianExpression(
+          spec({
+            raw: 'أول يوم رمضان بعد الفطار',
+            role,
+            anchor: 'hijri_event',
+            hijri_event: 'ramadan_start',
+            part_of_day: 'after_iftar',
+          }),
+          late('2027-02-08T22:00:00+02:00'),
+        ),
+      ).toEqual(refused('hijri_event_part_passed'));
+    }
+    expect(
+      resolveEgyptianExpression(
+        spec({
+          raw: 'العيد بعد المغرب',
+          role: 'remind',
+          anchor: 'hijri_event',
+          hijri_event: 'eid_fitr',
+          part_of_day: 'after_maghrib',
+        }),
+        late('2027-03-10T22:00:00+02:00'),
+      ),
+    ).toEqual(refused('hijri_event_part_passed'));
+    // Earlier the same day it is still ahead.
+    expect(
+      ok(
+        resolveEgyptianExpression(
+          spec({
+            raw: 'أول يوم رمضان بعد الفطار',
+            role: 'remind',
+            anchor: 'hijri_event',
+            hijri_event: 'ramadan_start',
+            part_of_day: 'after_iftar',
+          }),
+          late('2027-02-08T12:00:00+02:00'),
+        ),
+      ).value.kind,
+    ).toBe('instant');
+  });
+
+  test('R16 a time log, a range or a recurrence of a Hijri event with a part is refused', () => {
+    expect(
+      hijri({
+        raw: 'فطرت أول يوم رمضان بعد المغرب',
+        role: 'log',
+        hijri_event: 'ramadan_start',
+        part_of_day: 'after_maghrib',
+      }),
+    ).toEqual(refused('hijri_event_with_time'));
+    expect(
+      hijri({
+        raw: 'من أول يوم رمضان بعد الفطار للعيد',
+        relation: 'range',
+        hijri_event: 'ramadan_start',
+        part_of_day: 'after_iftar',
+        range_end: point({ raw: 'للعيد', anchor: 'hijri_event', hijri_event: 'eid_fitr' }),
+      }),
+    ).toEqual(refused('hijri_event_with_time'));
+    expect(
+      hijri({
+        raw: 'كل سنة أول يوم رمضان بعد الفطار',
+        hijri_event: 'ramadan_start',
+        part_of_day: 'after_iftar',
+        recurrence: { freq: 'yearly', interval: 1, byday: [], bymonthday: null, month_part: null },
+      }),
+    ).toEqual(refused('hijri_event_with_time'));
+  });
+
   test('R16 a span, a clock time or «آخر النهار» with a Hijri event is not built yet', () => {
     for (const fields of [
       {
