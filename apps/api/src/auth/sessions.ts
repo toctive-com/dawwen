@@ -3,7 +3,7 @@
 // changes at each use, and revokes the device's sessions when an old one comes back.
 import { type devicePlatformSchema, type formFactorSchema, type localeSchema } from '@dawwen/core';
 import { type AuthDatabase, schema, type Transaction } from '@dawwen/db';
-import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, isNull, ne, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { ApiError } from '../problem/api-error.js';
 import type { Logger } from '@dawwen/observability';
@@ -64,6 +64,23 @@ export interface NewDevice {
   method: SignIn['method'];
   /** The user's other signed-in `full` devices, which get the alert. */
   others: string[];
+}
+
+/** A device on the devices screen (F0.4). */
+export interface DeviceView {
+  id: string;
+  platform: DeviceInput['platform'];
+  form_factor: DeviceInput['form_factor'];
+  app_version: string | null;
+  /** `full`: a signed-in app; `capture`: a watch or share credential. */
+  scope: 'full' | 'capture';
+  capture_kind: 'watch' | 'share' | null;
+  last_seen_at: Date | null;
+  created_at: Date;
+  /** Until then this device cannot export or delete the account (D-109); null once it has passed. */
+  restricted_until: Date | null;
+  /** The device that asks. */
+  is_current: boolean;
 }
 
 export interface SignedIn {
@@ -190,28 +207,141 @@ export class SessionService {
         this.hasher.revoke(tenantId, deviceId, Number(expiry)),
       );
     if (!valid) throw new ApiError('E_UNAUTHENTICATED');
-    await this.db.withTenant({ tenantId }, async (tx) => {
-      const [device] = await tx
-        .update(devices)
-        .set({
-          disabled_at: now,
-          push_provider: 'none',
-          push_token: null,
-          webpush_subscription: null,
+    await this.db.withTenant({ tenantId }, (tx) =>
+      this.disable(tx, { tenantId, deviceId, requester, now, via: 'new_device_alert' }),
+    );
+  }
+
+  /**
+   * The devices screen (F0.4, T0.4-09): the user's `full` devices that are signed in, and their capture credentials
+   * that still work, most recently seen first. Signed-out and revoked devices are not listed: they hold no access.
+   */
+  async devices(claims: TokenClaims): Promise<DeviceView[]> {
+    const now = this.clock();
+    return this.db.withTenant({ tenantId: claims.tenant_id }, async (tx) => {
+      const live = tx
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(
+          and(
+            eq(sessions.device_id, devices.id),
+            isNull(sessions.revoked_at),
+            gt(sessions.expires_at, now),
+          ),
+        );
+      const rows = await tx
+        .select({
+          id: devices.id,
+          platform: devices.platform,
+          form_factor: devices.form_factor,
+          app_version: devices.app_version,
+          scope: devices.scope,
+          capture_kind: devices.capture_kind,
+          last_seen_at: devices.last_seen_at,
+          created_at: devices.created_at,
+          restricted_until: devices.restricted_until,
         })
-        .where(and(eq(devices.id, deviceId), isNull(devices.disabled_at)))
-        .returning({ userId: devices.user_id });
-      if (!device) return;
-      await this.revokeDevice(tx, deviceId, now);
-      await recordEvent(tx, tenantId, now, {
-        kind: 'device.revoked',
-        outcome: 'success',
-        userId: device.userId,
+        .from(devices)
+        .where(
+          and(
+            eq(devices.user_id, claims.sub),
+            isNull(devices.disabled_at),
+            or(
+              and(eq(devices.scope, 'full'), exists(live)),
+              and(eq(devices.scope, 'capture'), gt(devices.credential_expires_at, now)),
+            ),
+          ),
+        )
+        .orderBy(sql`${devices.last_seen_at} DESC NULLS LAST`, devices.id);
+      return rows.map((row) => ({
+        ...row,
+        // The query lists no probe credential.
+        scope: row.scope === 'capture' ? ('capture' as const) : ('full' as const),
+        restricted_until:
+          row.restricted_until && row.restricted_until > now ? row.restricted_until : null,
+        is_current: row.id === claims.device_id,
+      }));
+    });
+  }
+
+  /**
+   * The owner's revoke from the devices screen (F0.4, AC 6): ends the device's sessions, disables it and its push, so
+   * its next request answers `E_SESSION_REVOKED` with `wipe: true` and `/v1/sync/token` refuses it. This device signs
+   * out instead (`400 E_INVALID_REQUEST`, fields `["id"]`): a revoke would wipe the screen that asked. A device of
+   * another user, or none, is `404 E_NOT_FOUND`; a second revoke changes nothing.
+   */
+  async revokeByOwner(claims: TokenClaims, deviceId: string, requester: Requester): Promise<void> {
+    if (deviceId === claims.device_id) throw new ApiError('E_INVALID_REQUEST', { fields: ['id'] });
+    const now = this.clock();
+    await this.db.withTenant({ tenantId: claims.tenant_id }, async (tx) => {
+      const [device] = await tx
+        .select({ disabledAt: devices.disabled_at })
+        .from(devices)
+        .where(
+          and(
+            eq(devices.id, deviceId),
+            eq(devices.user_id, claims.sub),
+            ne(devices.scope, 'probe'),
+          ),
+        );
+      if (!device) throw new ApiError('E_NOT_FOUND');
+      if (device.disabledAt) return;
+      await this.disable(tx, {
+        tenantId: claims.tenant_id,
         deviceId,
-        ipHash: this.hasher.ip(requester.ip),
-        userAgent: requester.userAgent,
-        detail: { via: 'new_device_alert' },
+        requester,
+        now,
+        via: 'devices_screen',
+        by: claims.device_id,
       });
+    });
+  }
+
+  /**
+   * Disables a device for good: its sessions end, its push and capture credential stop, and `disabled_at` makes its next
+   * request answer `wipe: true`. A device already disabled is left as it is.
+   */
+  private async disable(
+    tx: Transaction,
+    {
+      tenantId,
+      deviceId,
+      requester,
+      now,
+      via,
+      by,
+    }: {
+      tenantId: string;
+      deviceId: string;
+      requester: Requester;
+      now: Date;
+      via: 'new_device_alert' | 'devices_screen';
+      /** The device that revoked it. */
+      by?: string;
+    },
+  ): Promise<void> {
+    const [device] = await tx
+      .update(devices)
+      .set({
+        disabled_at: now,
+        push_provider: 'none',
+        push_token: null,
+        webpush_subscription: null,
+        credential_hash: null,
+        credential_prev_hash: null,
+      })
+      .where(and(eq(devices.id, deviceId), isNull(devices.disabled_at)))
+      .returning({ userId: devices.user_id, scope: devices.scope });
+    if (!device) return;
+    await this.revokeDevice(tx, deviceId, now);
+    await recordEvent(tx, tenantId, now, {
+      kind: device.scope === 'capture' ? 'device.capture_credential_revoked' : 'device.revoked',
+      outcome: 'success',
+      userId: device.userId,
+      deviceId,
+      ipHash: this.hasher.ip(requester.ip),
+      userAgent: requester.userAgent,
+      detail: { via, ...(by ? { by_device_id: by } : {}) },
     });
   }
 
