@@ -130,6 +130,7 @@ export function DevicesList() {
                 subtitle={subtitleOf(device)}
                 trailing={
                   <View style={styles.trailing}>
+                    {!device.signed_in && <Badge label={t('devices.signed_out')} />}
                     {device.restricted_until !== null && (
                       <Badge
                         tone="warning"

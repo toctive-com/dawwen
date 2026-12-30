@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The remote wipe (F0.4 "Revoke = remote wipe, and only then", T0.4-09): every registered part of the app deletes what it
 // keeps of the user, and one that fails does not stop the others.
-import { eraseLocalData, registerEraser } from '../src/auth/erase-local';
+import { ERASER_TIMEOUT_MS, eraseLocalData, registerEraser } from '../src/auth/erase-local';
 import { openCaptureBackend } from '../src/capture/backend.native';
 import { unsentLocaleStore } from '../src/sync/unsent-locale.native';
 import { directories, files } from './file-system';
@@ -31,6 +31,7 @@ test('[F0.4-AC6] deletes every capture file and the language waiting for upload,
 });
 
 test('an eraser that fails does not stop the others, and is named', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   const later = jest.fn(() => Promise.resolve());
   const removeFailing = registerEraser('failing', () => Promise.reject(new Error('disk')));
   const removeLater = registerEraser('later', later);
@@ -43,6 +44,8 @@ test('an eraser that fails does not stop the others, and is named', async () => 
   }
   expect(await eraseLocalData(WHO)).toEqual([]);
   expect(later).toHaveBeenCalledTimes(1);
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
 });
 
 test('a removal leaves an eraser registered later under the same name', async () => {
@@ -55,4 +58,31 @@ test('a removal leaves an eraser registered later under the same name', async ()
   expect(first).not.toHaveBeenCalled();
   expect(second).toHaveBeenCalled();
   removeSecond();
+});
+
+test('[F0.4-AC6] an eraser that hangs is given up after its time, the others finish, and it is logged', async () => {
+  jest.useFakeTimers();
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const other = jest.fn(() => Promise.resolve());
+  const removeHanging = registerEraser('hanging', () => new Promise<void>(() => undefined));
+  const removeOther = registerEraser('other', other);
+  try {
+    const erasing = eraseLocalData(WHO);
+    await jest.advanceTimersByTimeAsync(ERASER_TIMEOUT_MS - 1);
+    let done = false;
+    void erasing.then(() => {
+      done = true;
+    });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(done).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await erasing).toEqual(['hanging (timed out)']);
+    expect(other).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('Local data not erased: hanging (timed out)');
+  } finally {
+    removeHanging();
+    removeOther();
+    warn.mockRestore();
+    jest.useRealTimers();
+  }
 });

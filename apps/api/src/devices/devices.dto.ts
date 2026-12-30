@@ -33,6 +33,11 @@ const deviceSchema = z
       .nullable()
       .describe('Until then this device cannot export or delete the account (D-109)'),
     is_current: z.boolean().describe('The device that asks'),
+    signed_in: z
+      .boolean()
+      .describe(
+        'False for an app without a live session (expired, reused or logged out), listed for 180 days after it was last seen because it may still hold local data. Removing it still works',
+      ),
   })
   .meta({ id: 'Device' });
 

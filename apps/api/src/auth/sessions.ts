@@ -17,6 +17,12 @@ import { type Hasher, hashSecret, newId, newSecret, sameHash } from './secrets.j
 export const REFRESH_DAYS = 60;
 /** Two refreshes that race after a resume both succeed if the second comes this soon after the first (F0.4). */
 export const GRACE_SECONDS = 30;
+/**
+ * How long the devices screen keeps listing a device that is signed out, after it was last seen: three times the refresh
+ * lifetime, so a phone stolen and kept offline until its refresh token expired can still be revoked: if it comes back
+ * with that token, even expired, the refresh answers `wipe: true` (`rotate` reads `disabled_at` first).
+ */
+export const SIGNED_OUT_LIST_DAYS = 180;
 /** How long the one-tap revoke of a new-device alert works. */
 export const REVOKE_DAYS = 7;
 
@@ -81,6 +87,8 @@ export interface DeviceView {
   restricted_until: Date | null;
   /** The device that asks. */
   is_current: boolean;
+  /** False for a `full` device without a live session: it may still hold local data. */
+  signed_in: boolean;
 }
 
 export interface SignedIn {
@@ -213,11 +221,15 @@ export class SessionService {
   }
 
   /**
-   * The devices screen (F0.4, T0.4-09): the user's `full` devices that are signed in, and their capture credentials
-   * that still work, most recently seen first. Signed-out and revoked devices are not listed: they hold no access.
+   * The devices screen (F0.4, T0.4-09): the user's `full` devices that were ever signed in, and their capture credentials
+   * that still work, most recently seen first. A device that is signed out (its refresh token expired, was reused or
+   * logged out) is listed with `signed_in: false` for `SIGNED_OUT_LIST_DAYS` after it was last seen: it may still hold
+   * the local database, and a stolen phone kept offline past the refresh lifetime must stay revocable. Revoked devices
+   * are not listed: they hold no access.
    */
   async devices(claims: TokenClaims): Promise<DeviceView[]> {
     const now = this.clock();
+    const oldest = new Date(now.getTime() - SIGNED_OUT_LIST_DAYS * DAY);
     return this.db.withTenant({ tenantId: claims.tenant_id }, async (tx) => {
       const live = tx
         .select({ id: sessions.id })
@@ -229,6 +241,10 @@ export class SessionService {
             gt(sessions.expires_at, now),
           ),
         );
+      const any = tx
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(eq(sessions.device_id, devices.id));
       const rows = await tx
         .select({
           id: devices.id,
@@ -240,6 +256,7 @@ export class SessionService {
           last_seen_at: devices.last_seen_at,
           created_at: devices.created_at,
           restricted_until: devices.restricted_until,
+          signed_in: sql<boolean>`${devices.scope} = 'capture' OR ${exists(live)}`,
         })
         .from(devices)
         .where(
@@ -247,7 +264,16 @@ export class SessionService {
             eq(devices.user_id, claims.sub),
             isNull(devices.disabled_at),
             or(
-              and(eq(devices.scope, 'full'), exists(live)),
+              and(
+                eq(devices.scope, 'full'),
+                or(
+                  exists(live),
+                  and(
+                    exists(any),
+                    gt(sql`coalesce(${devices.last_seen_at}, ${devices.created_at})`, oldest),
+                  ),
+                ),
+              ),
               and(eq(devices.scope, 'capture'), gt(devices.credential_expires_at, now)),
             ),
           ),

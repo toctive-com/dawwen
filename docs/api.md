@@ -279,14 +279,16 @@ live in `SessionService` next to the new-device revoke.
 
 | Route | Needs | Does |
 | --- | --- | --- |
-| `GET /v1/devices` | session | `{ "devices": [...] }`: the user's `full` devices with a live session and capture credentials that have not expired, most recently seen first. Each has `platform`, `form_factor`, `app_version`, `scope`, `capture_kind`, `last_seen_at`, `created_at`, `restricted_until` (only while it lasts) and `is_current` for the device that asks. Signed-out, revoked and probe devices are not listed. |
+| `GET /v1/devices` | session | `{ "devices": [...] }`: the user's `full` devices with a live session, those signed out (expired, reused or logged-out refresh token) for 180 days after they were last seen (`SIGNED_OUT_LIST_DAYS`: they may still hold local data, and a stolen phone kept offline past its 60-day refresh token must stay revocable), and capture credentials that have not expired, most recently seen first. Each has `platform`, `form_factor`, `app_version`, `scope`, `capture_kind`, `last_seen_at`, `created_at`, `restricted_until` (only while it lasts), `signed_in` and `is_current` for the device that asks. Revoked and probe devices are not listed. |
 | `DELETE /v1/devices/:id` | session | The owner revoke (AC 6): sets `disabled_at`, turns its push off, drops a capture credential's hashes, ends its sessions and writes `device.revoked` (or `device.capture_credential_revoked`) with `via: "devices_screen"` and the revoking device. `204`; a second revoke changes nothing. The device that asks: `400` with `fields: ["id"]` (it signs out instead). Another user's or an unknown id: `404`. |
 
 The revoked device learns it at its next request, not when its access token expires: every route with a session, the
 refresh and `GET /v1/sync/token` answer `401 E_SESSION_REVOKED` with `"wipe": true`, so PowerSync gets no new token and
 closes the stream when the current one expires (≤ 10 minutes, SPIKE-02). A revoked device that signs in again gets a new
-row. Only an owner revoke (this route or the one-tap revoke of the new-device alert) sets `disabled_at`; a reused refresh
-token never does (`wipe: false`, AC 2).
+row. A signed-out device that comes back with its old refresh token, even an expired one, also gets `"wipe": true`: the
+refresh reads `disabled_at` first. Only an owner revoke (this route or the one-tap revoke of the new-device alert) sets
+`disabled_at`; a reused refresh token never does (`wipe: false`, AC 2). The revoke locks the device's sessions before the
+device, in the order of a refresh, so the two cannot deadlock.
 
 ### Remote wipe
 
@@ -302,7 +304,8 @@ for the end:
 - the capture files: every audio file, recording in progress and sidecar (`capture/erase.ts`);
 - the language change that waited for upload (`sync/unsent-locale`).
 
-An eraser that fails does not stop the others. A feature that keeps more on the device (drafts, the widget snapshot, a
+An eraser that fails, or takes more than 15 seconds (`ERASER_TIMEOUT_MS`), does not stop the others and is logged; the
+sign-out and the notice follow anyway. A feature that keeps more on the device (drafts, the widget snapshot, a
 paired watch's or share extension's capture credential) registers its own eraser with `registerEraser()` when it lands.
 Pending uploads are not offered for export on a wipe: the revoker may be the owner reporting a theft.
 

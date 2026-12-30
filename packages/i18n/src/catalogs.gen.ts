@@ -118,6 +118,7 @@ export interface Messages {
   "devices.revoke_confirm": undefined;
   "devices.revoke_title": { "device": string };
   "devices.revoked": undefined;
+  "devices.signed_out": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -501,6 +502,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "devices.revoke_confirm": "إزالة ومسح",
     "devices.revoke_title": "إزالة {device}؟",
     "devices.revoked": "اتشال الجهاز",
+    "devices.signed_out": "تم تسجيل الخروج",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -882,6 +884,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "devices.revoke_confirm": "Remove and erase",
     "devices.revoke_title": "Remove {device}?",
     "devices.revoked": "Device removed",
+    "devices.signed_out": "Signed out",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",

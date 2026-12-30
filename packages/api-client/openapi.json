@@ -2253,6 +2253,10 @@
           "is_current": {
             "type": "boolean",
             "description": "The device that asks"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "False for an app without a live session (expired, reused or logged out), listed for 180 days after it was last seen because it may still hold local data. Removing it still works"
           }
         },
         "required": [
@@ -2265,7 +2269,8 @@
           "last_seen_at",
           "created_at",
           "restricted_until",
-          "is_current"
+          "is_current",
+          "signed_in"
         ],
         "additionalProperties": false
       },

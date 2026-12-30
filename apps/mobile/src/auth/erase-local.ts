@@ -27,19 +27,39 @@ export function registerEraser(name: string, eraser: Eraser): () => void {
 }
 
 /**
- * Runs every eraser at once and waits for all of them. One that fails does not stop the others; the names of the ones
- * that failed come back, for the log. Never rejects: the sign-out that follows must happen anyway.
+ * How long one eraser may take. A database that never closes (a stream that does not stop) must not keep the device
+ * signed in with its data on screen while every request is refused: past this, the sign-out happens anyway.
  */
-export async function eraseLocalData(who: ErasedUser): Promise<string[]> {
+export const ERASER_TIMEOUT_MS = 15_000;
+
+/**
+ * Runs every eraser at once and waits for all of them, each at most `timeoutMs`. One that fails or takes too long does
+ * not stop the others; the names of those come back, and are logged. Never rejects: the sign-out that follows must
+ * happen anyway.
+ */
+export async function eraseLocalData(
+  who: ErasedUser,
+  timeoutMs = ERASER_TIMEOUT_MS,
+): Promise<string[]> {
   const running = [...erasers].map(async ([name, eraser]) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => {
+        resolve('late');
+      }, timeoutMs);
+    });
     try {
-      await eraser(who);
-      return undefined;
+      const outcome = await Promise.race([eraser(who).then(() => 'done' as const), late]);
+      return outcome === 'late' ? `${name} (timed out)` : undefined;
     } catch {
       return name;
+    } finally {
+      clearTimeout(timer);
     }
   });
-  return (await Promise.all(running)).filter((name) => name !== undefined);
+  const failed = (await Promise.all(running)).filter((name) => name !== undefined);
+  if (failed.length > 0) console.warn(`Local data not erased: ${failed.join(', ')}`);
+  return failed;
 }
 
 // Loaded only when a wipe runs: the first route does not carry the capture store.

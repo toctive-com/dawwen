@@ -23,5 +23,6 @@
   "revoke_body": "It is signed out, and at its next connection everything Dawwen keeps on it is deleted, including recordings that have not uploaded yet.",
   "revoke_confirm": "Remove and erase",
   "revoke_title": "Remove {device}?",
-  "revoked": "Device removed"
+  "revoked": "Device removed",
+  "signed_out": "Signed out"
 }

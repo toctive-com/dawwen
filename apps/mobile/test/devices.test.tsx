@@ -29,6 +29,7 @@ const device = (overrides: object) => ({
   created_at: '2026-12-01T10:00:00.000Z',
   restricted_until: null,
   is_current: false,
+  signed_in: true,
   ...overrides,
 });
 const THIS = device({
@@ -126,6 +127,23 @@ test('[F0.4-AC6] the owner removes a lost phone after confirming, and the list n
     'No other device is signed in.',
   );
   expect(screen.queryByTestId(`device-revoke-${LOST}`)).toBeNull();
+  expect(calls.map(({ route }) => route)).toContain(`DELETE /v1/devices/${LOST}`);
+});
+
+test('[F0.4-AC6] a signed-out device that may still hold data is marked, and can still be removed', async () => {
+  const stolen = device({ id: LOST, platform: 'android', signed_in: false });
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/devices': [json({ devices: [THIS, stolen] }), json({ devices: [THIS] })],
+    [`DELETE /v1/devices/${LOST}`]: [empty()],
+  });
+  await renderRouter('./app', { initialUrl: '/settings/account' });
+  const row = await screen.findByTestId('device');
+  expect(row).toHaveTextContent(/Android phone.*Signed out/);
+  expect(screen.getByTestId('device-current')).not.toHaveTextContent(/Signed out/);
+  await fireEvent.press(screen.getByTestId(`device-revoke-${LOST}`));
+  await fireEvent.press(await screen.findByTestId('device-revoke-confirm'));
+  expect(await screen.findByText('Device removed')).toBeOnTheScreen();
   expect(calls.map(({ route }) => route)).toContain(`DELETE /v1/devices/${LOST}`);
 });
 

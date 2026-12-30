@@ -674,6 +674,8 @@ export interface components {
              * @enum {string}
              */
             scope: "full" | "capture";
+            /** @description False for an app without a live session (expired, reused or logged out), listed for 180 days after it was last seen because it may still hold local data. Removing it still works */
+            signed_in: boolean;
         };
         DeviceChange: {
             /**
