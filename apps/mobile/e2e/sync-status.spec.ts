@@ -62,8 +62,8 @@ test(`[T0.5-10] the indicator follows the connection, and its details sync now`,
   language,
 }) => {
   await signInByCode(page, words, await newOwner(language));
-  // Settings, for the buttons below the header that must keep working.
-  await openSettings(page, words);
+  // Settings → Account, for the buttons below the header that must keep working.
+  await openSettings(page, words, 'account');
   await expect(indicator(page)).toHaveAccessibleName(words.synced, { timeout: 30_000 });
 
   await indicator(page).click();
@@ -83,7 +83,7 @@ test(`[T0.5-10] the indicator follows the connection, and its details sync now`,
   try {
     await expect(indicator(page)).toHaveAccessibleName(words.offline, { timeout: 30_000 });
     // It never stands in the way: the rest of the page still works.
-    await expect(page.getByRole('button', { name: words.signOut })).toBeEnabled();
+    await expect(page.getByRole('button', { name: words.signOut, exact: true })).toBeEnabled();
   } finally {
     await connection.reconnect();
   }
@@ -120,9 +120,9 @@ test(`[F0.5-AC12] a build that the server refuses shows "update required" and ke
   const banner = page.getByRole('alert').filter({ hasText: words.updateRequired });
   await expect(banner).toBeVisible({ timeout: 30_000 });
   await expect(indicator(page)).toHaveAccessibleName(words.syncProblem);
-  await openSettings(page, words);
-  await expect(page.getByRole('button', { name: words.signOut })).toBeEnabled();
-  await expect(page.getByRole('button', { name: words.passkeys })).toBeEnabled();
+  await openSettings(page, words, 'account');
+  await expect(page.getByRole('button', { name: words.signOut, exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: words.passkeys, exact: true })).toBeEnabled();
 
   // An update arrives (here: the API accepts the build again), and sync goes on.
   await page.unroute('**/v1/sync/token');
@@ -139,7 +139,7 @@ test(`[F0.5-AC12] [T0.5-10] a change that a refused build uploads waits for the 
 }) => {
   const email = await newOwner(language);
   await signInByCode(page, words, email);
-  await openSettings(page, words);
+  await openSettings(page, words, 'language');
   await expect(indicator(page)).toHaveAccessibleName(words.synced, { timeout: 30_000 });
   const before = await themeOnServer(email);
   expect(before).not.toBe('dark');

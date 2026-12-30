@@ -35,7 +35,7 @@ test(`[F0.7-AC13] under the policy of csp.json the database opens and a change m
 
   const email = await newOwner(language);
   await signInByCode(page, words, email);
-  await openSettings(page, words);
+  await openSettings(page, words, 'language');
   const html = page.locator('html');
   // The stream works: a change of another device arrives.
   await changeSettings(email, { theme: 'dark', locale: language });

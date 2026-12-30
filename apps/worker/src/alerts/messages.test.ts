@@ -22,7 +22,7 @@ const alert: Candidate = {
   ipHash: Buffer.from('a1b2c3d4e5f6', 'hex'),
 };
 const links = {
-  devices: 'https://app.example.com/settings/devices',
+  devices: 'https://app.example.com/settings/account',
   runbooks: 'https://github.com/example/dawwen/blob/main/',
 };
 const writer = (locale: 'ar' | 'en') =>
@@ -40,7 +40,7 @@ describe('[F0.8-AC9] security alert emails', () => {
     expect(text).toContain(
       'https://github.com/example/dawwen/blob/main/docs/ops/security-alerts.md#token-reuse',
     );
-    expect(text).toContain('https://app.example.com/settings/devices');
+    expect(text).toContain('https://app.example.com/settings/account');
   });
 
   test('are written in Arabic for an Arabic reader', () => {

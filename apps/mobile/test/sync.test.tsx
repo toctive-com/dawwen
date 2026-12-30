@@ -47,7 +47,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test('[T0.5-07] the signed-in user syncs from the start, and what waits from an older build goes again', async () => {
   startWith();
-  await renderRouter('./app', { initialUrl: '/settings' });
+  await renderRouter('./app', { initialUrl: '/settings/account' });
   expect(startSync).toHaveBeenCalledWith(
     {
       status: 'signed_in',
