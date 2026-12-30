@@ -146,3 +146,105 @@ describe('a start that fails', () => {
     stop();
   });
 });
+
+describe('the remote wipe (F0.4 AC 6)', () => {
+  /** A sync whose calls land in one list, to check their order. */
+  function trackedSync(calls: string[]) {
+    const client = {
+      connect: jest.fn(() => Promise.resolve()),
+      replayRejected: jest.fn(() => Promise.resolve()),
+      close: jest.fn(() => {
+        calls.push('close');
+        return Promise.resolve();
+      }),
+      db: {
+        disconnectAndClear: jest.fn(() => {
+          calls.push('clear');
+          return Promise.resolve();
+        }),
+      },
+    };
+    return { sync: { client, api: {} } as unknown as Sync, client };
+  }
+
+  test('[F0.4-AC6] empties the open database, closes it, then deletes its file', async () => {
+    const calls: string[] = [];
+    const session = fakeSession(signedIn('a'));
+    const open = trackedSync(calls);
+    const deleteFile = jest.fn((user: string) => {
+      calls.push(`delete ${user}`);
+      return Promise.resolve();
+    });
+    const slot = new SyncSlot(() => Promise.resolve(open.sync), deleteFile);
+    const stop = slot.follow(session.manager);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(slot.get()).toBe(open.sync);
+
+    await slot.erase('a');
+    expect(calls).toEqual(['clear', 'close', 'delete a']);
+    expect(slot.get()).toBeUndefined();
+    // The sign-out that follows closes nothing twice and starts nothing.
+    session.become({ status: 'signed_out' });
+    expect(open.client.close).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  test('a database still opening is closed before its file is deleted', async () => {
+    const calls: string[] = [];
+    const session = fakeSession(signedIn('a'));
+    const opening = deferred();
+    const deleteFile = jest.fn(() => {
+      calls.push('delete');
+      return Promise.resolve();
+    });
+    const slot = new SyncSlot(() => opening.promise, deleteFile);
+    const stop = slot.follow(session.manager);
+    const erasing = slot.erase('a');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(deleteFile).not.toHaveBeenCalled();
+    const late = trackedSync(calls);
+    opening.finish(late.sync);
+    await erasing;
+    expect(calls).toEqual(['close', 'delete']);
+    expect(late.client.connect).not.toHaveBeenCalled();
+    stop();
+  });
+
+  test('[F0.4-AC11] a reused refresh token (wipe: false) closes the database without emptying it, and the same user reopens it', async () => {
+    const calls: string[] = [];
+    const session = fakeSession(signedIn('a'));
+    const first = trackedSync(calls);
+    const second = trackedSync(calls);
+    const syncs = [first.sync, second.sync];
+    const start = jest.fn((_who: { userId: string }) => Promise.resolve(syncs.shift() as Sync));
+    const deleteFile = jest.fn(() => Promise.resolve());
+    const slot = new SyncSlot(start, deleteFile);
+    const stop = slot.follow(session.manager);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    session.become({ status: 'signed_out', reason: 'revoked' });
+    session.become(signedIn('a'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // The queue of the first database is in the file that the second start opens: it uploads once connected.
+    expect(calls).toEqual(['close']);
+    expect(deleteFile).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(start.mock.calls.map(([who]) => who.userId)).toEqual(['a', 'a']);
+    expect(second.client.connect).toHaveBeenCalled();
+    expect(second.client.replayRejected).toHaveBeenCalled();
+    stop();
+  });
+
+  test('a start that failed leaves only the file to delete', async () => {
+    const session = fakeSession(signedIn('a'));
+    const deleteFile = jest.fn(() => Promise.resolve());
+    const slot = new SyncSlot(() => Promise.reject(new Error('keystore unavailable')), deleteFile);
+    const stop = slot.follow(session.manager);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await slot.erase('a');
+    expect(deleteFile).toHaveBeenCalledWith('a');
+    expect(slot.isFailing()).toBe(false);
+    stop();
+  });
+});

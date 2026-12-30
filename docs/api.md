@@ -291,15 +291,17 @@ token never does (`wipe: false`, AC 2).
 ### Remote wipe
 
 `SessionManager` calls `onWipe` only when a `401 E_SESSION_REVOKED` carries `"wipe": true` (AC 11: nothing on the device
-sets it). The app (`apps/mobile/src/auth/wipe.ts`) then runs every registered wiper before it shows the sign-in page with
-"This device was removed from your account":
+sets it). The app (`apps/mobile/src/auth/erase-local.ts`) then runs every registered eraser before it shows the sign-in
+page with "This device was removed from your account". Several refused requests at once erase once, and the session ends
+even when an eraser fails:
 
-- the sync (`SyncSlot.wipe`): closes the stream and deletes the user's database file; on a phone also its SQLCipher key;
-- the capture files: every audio file, recording in progress and sidecar (`capture/wipe.ts`);
+- the sync (`SyncSlot.erase`): empties the open database, closes it and deletes the user's database file; on a phone
+  also its SQLCipher key, the databases in quarantine and the lost-edits note;
+- the capture files: every audio file, recording in progress and sidecar (`capture/erase.ts`);
 - the language change that waited for upload (`sync/unsent-locale`).
 
-A wiper that fails does not stop the others. A feature that keeps more on the device (drafts, the widget snapshot, a
-paired watch's or share extension's capture credential) registers its own wiper with `registerWiper()` when it lands.
+An eraser that fails does not stop the others. A feature that keeps more on the device (drafts, the widget snapshot, a
+paired watch's or share extension's capture credential) registers its own eraser with `registerEraser()` when it lands.
 Pending uploads are not offered for export on a wipe: the revoker may be the owner reporting a theft.
 
 ## AI models

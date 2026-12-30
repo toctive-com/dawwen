@@ -163,6 +163,35 @@ test('[F0.4-AC11] only the server flag wipe: true reaches the wipe', async () =>
   api.refresh.mockRejectedValue(revoked(true));
   await manager.start();
   expect(onWipe).toHaveBeenCalledTimes(1);
+  expect(onWipe).toHaveBeenCalledWith({ userId: USER, tenantId: TENANT, deviceId: DEVICE });
+  expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
+});
+
+test('[F0.4-AC6] the session ends after the wipe, also when the wipe fails', async () => {
+  const { api, manager, onWipe, state, states } = setUp(signedIn);
+  onWipe.mockRejectedValue(new Error('disk'));
+  api.refresh.mockRejectedValue(revoked(true));
+  await manager.start();
+  expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
+  expect(state.session).toBeUndefined();
+  // Signed in until the data is gone, so no screen reads a half-deleted database as signed out.
+  expect(states).toEqual(['signed_in', 'signed_out']);
+});
+
+test('[F0.4-AC6] several routes refused at once wipe once', async () => {
+  const { manager, onWipe } = setUp(signedIn);
+  await manager.start();
+  let finish: () => void = () => undefined;
+  onWipe.mockReturnValue(
+    new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const first = manager.handleError(revoked(true));
+  const second = manager.handleError(revoked(true));
+  finish();
+  await Promise.all([first, second]);
+  expect(onWipe).toHaveBeenCalledTimes(1);
   expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
 });
 

@@ -64,8 +64,12 @@ export interface SessionOptions {
   now?: () => number;
   /** Lets one refresh run at a time across tabs of a browser. */
   exclusive?: (<T>(work: () => Promise<T>) => Promise<T>) | undefined;
-  /** The owner removed this device: delete local data (T0.4-09). */
-  onWipe?: (() => Promise<void>) | undefined;
+  /**
+   * The owner removed this device (or signed out everywhere, or deleted the account): delete the local data of who was
+   * signed in (T0.4-09, `erase-local.ts`). The session ends after it, also when it fails.
+   */
+  onWipe?:
+    ((who: { userId: string; tenantId: string; deviceId: string }) => Promise<void>) | undefined;
 }
 
 /** A token that expires within this time is refreshed first, for clocks that differ and slow networks. */
@@ -88,6 +92,8 @@ export class SessionManager {
   private readonly listeners = new Set<(state: SessionState) => void>();
   private access: Access | undefined;
   private refreshing: Promise<string> | undefined;
+  /** Several requests can be refused at once: the first ends the session, the others wait for it. */
+  private ending: Promise<void> | undefined;
   /** The email and nonce of the last request, only in memory (F0.4: "native apps keep the nonce in memory"). */
   private pending: { email: string; nonce?: string | undefined } | undefined;
   private readonly now: () => number;
@@ -250,12 +256,27 @@ export class SessionManager {
     this.set({ status: 'signed_in', ...idsOf(stored), isOffline: false });
   }
 
-  private async end(reason: SignedOutReason, error: RequestError): Promise<void> {
-    if (this.state.status !== 'signed_in') return;
-    // `wipe` comes only from the server's answer (AC 11): nothing here sets it.
-    if (reason === 'removed' && error.details.wipe === true) await this.options.onWipe?.();
-    await this.clear();
-    this.set({ status: 'signed_out', reason });
+  private end(reason: SignedOutReason, error: RequestError): Promise<void> {
+    if (this.state.status !== 'signed_in') return this.ending ?? Promise.resolve();
+    this.ending ??= this.finish(this.state, reason, error).finally(() => {
+      this.ending = undefined;
+    });
+    return this.ending;
+  }
+
+  private async finish(
+    { userId, tenantId, deviceId }: Extract<SessionState, { status: 'signed_in' }>,
+    reason: SignedOutReason,
+    error: RequestError,
+  ): Promise<void> {
+    try {
+      // `wipe` comes only from the server's answer (AC 11): nothing here sets it.
+      if (reason === 'removed' && error.details.wipe === true)
+        await this.options.onWipe?.({ userId, tenantId, deviceId });
+    } finally {
+      await this.clear();
+      this.set({ status: 'signed_out', reason });
+    }
   }
 
   /** Forgets the tokens, never the device id or local data. */
