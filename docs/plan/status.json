@@ -567,6 +567,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T1.3-03": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. TokenSuggestions sit under the sheet's text area since T1.3-01 (PR #183). Left: the pill's search through suggest(kind: 'workspace') (the sheet folds names for now); the EG spelling fold (createSpellingFold, PR #176) once it merges."
+    },
     "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
@@ -574,6 +579,11 @@
     "T2.1-05": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T2.1-12": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-processing-strings: ar/en strings for the nine processing states, every captures.failure_code (title, explanation, action; core enum CAPTURE_FAILURES with E_EMPTY_AUDIO, E_STT_PARTIAL, E_STT_FAILED, E_NO_ZDR_PROVIDER, E_MEDIA_REJECTED, E_AUDIO_MISSING), the slow sheet and the transcript view, with helpers in packages/i18n/src/captures.ts and type plus runtime tests that every code has texts in both languages. Open: the RTL review, because the transcript view (T2.1-09) and the processing timeline (T2.1-10) are not built yet; it belongs with them."
     },
     "T2.1-91": {
       "status": "done",
@@ -735,6 +745,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T5.6-03": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
@@ -743,11 +757,6 @@
       "status": "doing",
       "updated": "2026-12-29",
       "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Stays doing: Save has no writer until T1.3-04 (capture.create / items.create) plugs into QuickCaptureHost, so it is off with a hint; the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
-    },
-    "T1.3-03": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. TokenSuggestions sit under the sheet's text area since T1.3-01 (PR #183). Left: the pill's search through suggest(kind: 'workspace') (the sheet folds names for now); the EG spelling fold (createSpellingFold, PR #176) once it merges."
     }
   }
 }
