@@ -47,7 +47,7 @@ test('[F4.7-AC2] [F4.7-AC7] [F4.7-AC11] the frame: routes, sidebar, tabs and unk
   });
 
   await test.step('the web has no app lock (F0.4): Settings says so, and nothing locks', async () => {
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await expect(page.getByRole('heading', { name: words.appLock, exact: true })).toBeVisible();
     await expect(page.getByTestId('app-lock-unavailable')).toHaveText(words.noAppLock);
     await expect(page.getByTestId('app-lock')).toHaveCount(0);

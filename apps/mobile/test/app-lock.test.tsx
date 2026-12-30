@@ -132,7 +132,7 @@ describe.each(Object.keys(WORDS) as Language[])('in %s', (language) => {
     withPasscode();
     leftAgo(0);
     answer({ success: false, error: 'user_cancel' });
-    await open(language, '/settings');
+    await open(language, '/settings/account');
     expect(await screen.findByText(words.setting)).toBeOnTheScreen();
     const off = screen.getByTestId('app-lock-off');
     await fireEvent.press(off);
@@ -152,7 +152,7 @@ describe.each(Object.keys(WORDS) as Language[])('in %s', (language) => {
   });
 
   test('a device without a screen lock cannot lock, and the setting says why', async () => {
-    await open(language, '/settings');
+    await open(language, '/settings/account');
     expect(await screen.findByTestId('app-lock-unavailable')).toHaveTextContent(words.unavailable, {
       exact: false,
     });

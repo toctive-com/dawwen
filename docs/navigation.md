@@ -31,6 +31,8 @@ rows. A feature registers its row when it ships, never before: there are no dead
   (`people`, then the groups `plan`, `reflect`, `system`), a `header` button (search), or `inside` another destination
   (a person inside People).
 - `sidebar` is a part (`top`, `main`, `plan`, `reflect`, `system`, `footer`) and an order, or `null`.
+- `params` fixes the values of a `:name` part of the route, for a part that names one of a set: the section of
+  `/settings/:section` takes only the ids of `SETTINGS_SECTIONS`, and any other value resolves to no destination.
 - `emptyState` is required. Its actions have a `route` or a `command`; a command that the app has not wired in
   `EMPTY_STATE_COMMANDS` (apps/mobile/src/shell/screen.tsx) shows no button.
 - The registry refuses a second row with the same id, route or place, a tab that D-063 does not place, and an empty
@@ -106,5 +108,28 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `person-names` | `dawwen://people/:personId/names` | From person (tab me) | — | F4.4 (M1) |
 | `me` | `dawwen://me` | Tab 5 | — | F4.7 (M1) |
 | `settings` | `dawwen://settings` | أنا → system | footer 1 | F0.9 (M1) |
+| `settings-section` | `dawwen://settings/:section` | From settings (tab me) | — | F0.9 (M1) |
 
 <!-- route-map:end -->
+
+## Settings
+
+Settings (F0.9, `T0.9-01`) is one destination with a section per row of the IA, in
+`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Workday & energy,
+Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
+About. `dawwen://settings/<section>` (for example `dawwen://settings/usage`) opens one, with the list behind it.
+
+- From 600 px the list is at the start and the chosen section beside it (`ListDetail`); its row is marked
+  (`ListItem isSelected`, `aria-current`). Choosing another section replaces the open one, so the Back button of the bar leaves Settings.
+- On a phone the list is the screen, a section covers it and the bar names the section; Back returns to the list,
+  then to أنا. The title of the bar takes the keyboard focus when the list hides or returns.
+- Settings search, at the top of the list, matches the start of each word of a section's name, summary and keywords
+  (`settings.section_*_keywords`), in Arabic and English whatever the interface speaks, with the Arabic fold of search
+  (`normalizeArabic`) and without «ال». Names hit first. Enter opens the first hit; the count is read out.
+- A section whose task has not shipped says it is coming. A section owned by another destination (`linksTo`, such as
+  Workspaces) links there.
+
+To fill a section: build its screen in `apps/mobile/src/settings/content/` and add it to `SECTION_CONTENT`
+(`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
+summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
+(`apps/mobile/src/settings/sections.ts`), then `pnpm i18n` and `pnpm route-map`.

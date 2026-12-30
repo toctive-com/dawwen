@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The app lock of this device in Settings (F0.4 "App lock"): a device-local choice ("على هذا الجهاز فقط") that never
-// syncs. The account's default (`security_prefs`) is changed with step-up in Settings → Account (T0.9-01).
+// The app lock of this device in Settings → Account (F0.4 "App lock"): a device-local choice ("على هذا الجهاز فقط") that
+// never syncs. Changing the account's default (`security_prefs`) with step-up is not built yet.
 import { Chip, SPACING, Text } from '@dawwen/ui';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
@@ -22,7 +22,7 @@ export function AppLockSetting() {
   return (
     <View style={styles.setting} testID="app-lock-setting">
       <Text variant="heading" isHeading>
-        {t('lock.setting')}
+        {t('settings.app_lock')}
       </Text>
       {!lock.isAvailable && lock.status !== 'checking' ? (
         <Text color="muted" testID="app-lock-unavailable">
