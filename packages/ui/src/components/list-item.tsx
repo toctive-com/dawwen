@@ -2,7 +2,7 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { FOCUS_INSIDE } from '../focus.js';
-import { useTheme } from '../theme.js';
+import { useAccent, useTheme } from '../theme.js';
 import { SPACING } from '../tokens.js';
 import type { SwipeAction, SwipeProps } from './swipe-action.js';
 import { Text } from './text.js';
@@ -17,6 +17,11 @@ export interface ListItemProps {
   /** After the texts. Buttons here work on their own. */
   trailing?: ReactNode;
   onPress?: () => void;
+  /**
+   * The row whose thing is open beside the list, as in `ListDetail` on a wide window: it is marked for the eye and for a
+   * screen reader (`aria-current`).
+   */
+  isSelected?: boolean;
   /** A swipe that begins at the start: from the left in English, from the right in Arabic. */
   startAction?: SwipeAction;
   endAction?: SwipeAction;
@@ -69,11 +74,13 @@ function Row({
   leading,
   trailing,
   onPress,
+  isSelected = false,
   startAction,
   endAction,
   testID,
 }: ListItemProps) {
   const { colors } = useTheme();
+  const { accent } = useAccent();
   const actions = [startAction, endAction].filter((action) => action !== undefined);
   // Nobody can swipe with a screen reader, so it has the actions in its menu.
   const accessibility = {
@@ -96,10 +103,16 @@ function Row({
     </>
   );
   return (
-    <View testID={testID} style={[styles.row, { backgroundColor: colors.background }]}>
+    <View
+      testID={testID}
+      style={[styles.row, { backgroundColor: isSelected ? colors.surface : colors.background }]}
+    >
+      {isSelected && <View style={[styles.mark, { backgroundColor: accent }]} />}
       {onPress ? (
         <Pressable
           role="button"
+          aria-current={isSelected ? 'page' : undefined}
+          accessibilityState={{ selected: isSelected }}
           onPress={onPress}
           {...accessibility}
           style={({ pressed }) => [styles.main, pressed && styles.pressed]}
@@ -107,7 +120,12 @@ function Row({
           {texts}
         </Pressable>
       ) : (
-        <View accessible {...accessibility} style={styles.main}>
+        <View
+          accessible
+          aria-current={isSelected ? 'page' : undefined}
+          {...accessibility}
+          style={styles.main}
+        >
           {texts}
         </View>
       )}
@@ -118,6 +136,8 @@ function Row({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
+  /** At the start edge of the chosen row: on the right in Arabic. */
+  mark: { position: 'absolute', start: 0, top: 0, bottom: 0, width: 3 },
   main: {
     ...FOCUS_INSIDE,
     flex: 1,
