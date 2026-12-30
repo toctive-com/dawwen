@@ -73,6 +73,18 @@ export * from './views/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
 export {
+  type FrancoAlias,
+  francoDigitsToArabic,
+  type FrancoRendered,
+  type FrancoRenderOptions,
+  type FrancoRenderRule,
+  type FrancoRenderSpan,
+  type FrancoRenderToken,
+  type FrancoRendering,
+  francoToArabic,
+  type FrancoUnrendered,
+} from './text/franco-to-arabic.js';
+export {
   createSpellingFold,
   type SpellingFamily,
   type SpellingFold,
