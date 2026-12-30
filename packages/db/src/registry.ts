@@ -19,9 +19,31 @@ interface Sync {
   rows?: Readonly<Record<string, readonly string[]>>;
 }
 
+/**
+ * What an export archive holds of the table (docs/export-format.md, F0.10). Every table says it, so a new table cannot
+ * ship without deciding: `excluded`, or the file `data/<table>.jsonl` with every column except those that no table
+ * exports (binary, `tenant_id`, `in_window`, `tsvector`, `vector`) and those in `omit`.
+ */
+export type ExportMapping =
+  | 'excluded'
+  | {
+      /** `commands`: written again through `core` commands. `history`: to `imported_history`. `none`: to read only. */
+      import: 'commands' | 'history' | 'none';
+      /** More columns left out, such as server-only folds (`*_norm`) that the importer computes again. */
+      omit?: readonly string[];
+      /** Ids inside JSON columns that the importer remaps: `column.key`, or `column.*` for every value of an object. */
+      idPaths?: readonly string[];
+      /** Columns that hold an object key, written again under the new tenant (§8.3). */
+      objectKeys?: readonly string[];
+      /** The Markdown file each row gets under `markdown/`, for reading without Dawwen. */
+      markdown?: 'workspace' | 'project' | 'item';
+    };
+
 export interface TableEntry {
   /** Null: the rows never leave the server. */
   sync: Sync | null;
+  /** Never in a preset below, so that every table states it (`pnpm check:export`). */
+  export: ExportMapping;
   /**
    * When a command creates a row that exists already under its natural key (§3.4 rule 11). `deterministic_id`: the key
    * gives the id, so it is the same row. `upsert_remap`: the server keeps its row and tells the device the id.
@@ -46,6 +68,9 @@ export interface TableEntry {
   structural: readonly string[];
 }
 
+/** A preset has everything but the export mapping, which each table states itself. */
+type Preset = Omit<TableEntry, 'export'>;
+
 const onServer = {
   sync: null,
   merge: 'reject',
@@ -56,39 +81,51 @@ const onServer = {
   retention: 'account',
   content: {},
   structural: [],
-} as const satisfies TableEntry;
+} as const satisfies Preset;
 
-const signIn = { ...onServer, rls: 'auth_lookup' } as const satisfies TableEntry;
+const signIn = { ...onServer, rls: 'auth_lookup' } as const satisfies Preset;
 
 const history = {
   ...onServer,
   owner: 'user_id',
   subject: 'mixed',
-} as const satisfies TableEntry;
+} as const satisfies Preset;
 
 const aged = { redactAfterDays: 90 } as const;
 
+/** The ids of an `Actor`. */
+const CREATED_BY = ['created_by.user_id', 'created_by.device_id'];
+
 export const TABLES = {
-  tenants: { ...onServer, content: { name: 'row' }, structural: ['default_timezone'] },
+  tenants: {
+    ...onServer,
+    export: { import: 'commands' },
+    content: { name: 'row' },
+    structural: ['default_timezone'],
+  },
   users: {
     ...signIn,
+    export: { import: 'commands' },
     content: { email: 'row', phone_e164: 'row', display_name: 'row' },
     structural: ['timezone'],
   },
   devices: {
     ...onServer,
+    export: 'excluded',
     owner: 'user_id',
     content: { push_token: 'row', webpush_subscription: 'row' },
     structural: ['app_version'],
   },
   auth_sessions: {
     ...onServer,
+    export: 'excluded',
     owner: 'user_id',
     retention: { after: 'expires_at', days: 30 },
     content: { user_agent: 'row' },
   },
   auth_passkeys: {
     ...signIn,
+    export: 'excluded',
     owner: 'user_id',
     content: { name: 'row' },
     structural: ['transports'],
@@ -96,23 +133,27 @@ export const TABLES = {
   // Ids and hashes only; a challenge is useless after its 5 minutes.
   auth_challenges: {
     ...onServer,
+    export: 'excluded',
     subject: 'none',
     retention: { after: 'expires_at', days: 1 },
   },
   auth_identities: {
     ...signIn,
+    export: 'excluded',
     owner: 'user_id',
     content: { email: 'row', provider_subject: 'row' },
   },
   // Also has the addresses of people without an account, so it cannot wait for the end of an account.
   auth_verifications: {
     ...signIn,
+    export: 'excluded',
     subject: 'mixed',
     retention: { after: 'expires_at', days: 30 },
     content: { email: 'row' },
   },
   user_settings: {
     ...onServer,
+    export: { import: 'commands' },
     sync: { direction: 'both', bucket: 'user', serverOwned: [] },
     merge: 'deterministic_id',
     owner: 'user_id',
@@ -135,20 +176,23 @@ export const TABLES = {
   },
   idempotency_keys: {
     ...onServer,
+    export: 'excluded',
     subject: 'mixed',
     retention: { after: 'created_at', days: 1 },
     content: { response_body: 'row' },
     structural: ['key', 'route'],
   },
-  tenant_secrets: { ...onServer, structural: ['kind'] },
+  tenant_secrets: { ...onServer, export: 'excluded', structural: ['kind'] },
   security_events: {
     ...onServer,
+    export: { import: 'none' },
     retention: { after: 'at', days: 365 },
     content: { user_agent: 'row' },
     structural: ['detail'],
   },
   workspaces: {
     ...onServer,
+    export: { import: 'commands', omit: ['name_norm'], idPaths: CREATED_BY, markdown: 'workspace' },
     sync: {
       direction: 'both',
       bucket: 'tenant',
@@ -164,6 +208,7 @@ export const TABLES = {
   // No natural key: two "محمد" are two people, and duplicates are suggested, never merged on insert (F4.4).
   people: {
     ...onServer,
+    export: { import: 'commands', idPaths: CREATED_BY, objectKeys: ['avatar_key'] },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
     subject: 'mixed',
     retention: 'tombstone',
@@ -179,6 +224,7 @@ export const TABLES = {
   },
   person_workspaces: {
     ...onServer,
+    export: { import: 'commands', idPaths: CREATED_BY },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
     merge: 'deterministic_id',
     workspace: 'direct',
@@ -189,6 +235,7 @@ export const TABLES = {
   },
   project_groups: {
     ...onServer,
+    export: { import: 'commands', idPaths: CREATED_BY },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
     workspace: 'direct',
     retention: 'tombstone',
@@ -197,6 +244,7 @@ export const TABLES = {
   },
   projects: {
     ...onServer,
+    export: { import: 'commands', idPaths: CREATED_BY, markdown: 'project' },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: ['created_by'] },
     workspace: 'direct',
     retention: 'tombstone',
@@ -206,6 +254,7 @@ export const TABLES = {
   // Two devices that create «مورّدين» offline end with one tag (F0.5-AC8): the server keeps its row and remaps the id.
   tags: {
     ...onServer,
+    export: { import: 'commands', omit: ['name_norm'], idPaths: CREATED_BY },
     sync: {
       direction: 'both',
       bucket: 'tenant',
@@ -221,6 +270,12 @@ export const TABLES = {
   // Items name other people, and can hold forwarded text (§9.3).
   items: {
     ...onServer,
+    export: {
+      import: 'commands',
+      omit: ['title_norm', 'search_norm'],
+      idPaths: CREATED_BY,
+      markdown: 'item',
+    },
     sync: {
       direction: 'both',
       bucket: 'tenant',
@@ -245,12 +300,14 @@ export const TABLES = {
   // Link tables (§2.3): the natural key gives the id, removal is a soft delete.
   item_tags: {
     ...onServer,
+    export: { import: 'commands' },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
     merge: 'deterministic_id',
     retention: 'tombstone',
   },
   item_people: {
     ...onServer,
+    export: { import: 'commands' },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
     merge: 'deterministic_id',
     subject: 'mixed',
@@ -259,6 +316,7 @@ export const TABLES = {
   // Insert-only: the rows go with their item.
   item_postponements: {
     ...onServer,
+    export: { import: 'commands' },
     sync: {
       direction: 'both',
       bucket: 'tenant',
@@ -271,6 +329,7 @@ export const TABLES = {
   // Unlocking sets `unlocked_at`, so the rows go with their item.
   item_field_locks: {
     ...onServer,
+    export: { import: 'commands' },
     sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
     merge: 'deterministic_id',
     structural: ['field'],
@@ -279,6 +338,7 @@ export const TABLES = {
   // On devices while waiting, and 30 days after they fired or were cancelled (`finished_at`, generated).
   reminders: {
     ...onServer,
+    export: { import: 'commands' },
     sync: {
       direction: 'both',
       bucket: 'tenant',
@@ -291,6 +351,7 @@ export const TABLES = {
   // The inbox. A device marks a notification read or dismissed and changes nothing else (F4.3 Behavior 8).
   notifications: {
     ...onServer,
+    export: { import: 'none', idPaths: ['related_entity.id'] },
     sync: {
       direction: 'both',
       bucket: 'user',
@@ -321,11 +382,13 @@ export const TABLES = {
   // Ids, channels and provider codes; they go with their notification.
   notification_deliveries: {
     ...onServer,
+    export: 'excluded',
     retention: { after: 'at', days: 180 },
     structural: ['provider_message_id', 'error'],
   },
   scheduled_runs: {
     ...onServer,
+    export: 'excluded',
     owner: 'user_id',
     structural: ['payload'],
   },
@@ -367,6 +430,7 @@ export const TABLES = {
   // for 30 days; the rows go with their capture (`retention.purge` deletes a capture's derived rows, §9.4.1).
   extraction_reviews: {
     ...onServer,
+    export: { import: 'none' },
     sync: {
       direction: 'both',
       bucket: 'user',
@@ -381,6 +445,7 @@ export const TABLES = {
   },
   capture_requests: {
     ...onServer,
+    export: { import: 'none' },
     sync: {
       direction: 'both',
       bucket: 'user',
@@ -393,6 +458,7 @@ export const TABLES = {
   // Written by the server only (T4.1-03). Retention: an old name ends at `expires_at`; the others go with their entity.
   entity_aliases: {
     ...onServer,
+    export: { import: 'commands', omit: ['alias_norm'] },
     sync: { direction: 'down', bucket: 'tenant', serverOwned: 'all' },
     workspace: 'direct',
     subject: 'mixed',
@@ -402,6 +468,7 @@ export const TABLES = {
   },
   action_groups: {
     ...history,
+    export: { import: 'history', idPaths: ['actor.user_id', 'actor.device_id', 'source_ref.*'] },
     sync: {
       direction: 'down',
       bucket: 'user',
@@ -413,6 +480,7 @@ export const TABLES = {
   },
   action_log: {
     ...history,
+    export: { import: 'history' },
     sync: {
       direction: 'down',
       bucket: 'user',
@@ -424,6 +492,7 @@ export const TABLES = {
   },
   sync_commands: {
     ...history,
+    export: 'excluded',
     sync: {
       direction: 'down',
       bucket: 'user',
@@ -438,6 +507,7 @@ export const TABLES = {
   // Public facts about models, without an account behind them.
   ai_model_catalog: {
     ...onServer,
+    export: 'excluded',
     merge: 'deterministic_id',
     rls: 'system_readable',
     subject: 'none',
@@ -445,6 +515,7 @@ export const TABLES = {
   },
   ai_task_config: {
     ...onServer,
+    export: { import: 'commands' },
     structural: [
       'task_key',
       'primary_model',
@@ -459,23 +530,26 @@ export const TABLES = {
   // Ids, kinds and counts of what the owner was told. Never the content of an event.
   security_alerts: {
     ...onServer,
+    export: { import: 'none' },
     retention: { after: 'fired_at', days: 365 },
     structural: ['rule'],
   },
-  security_alert_cursors: onServer,
+  security_alert_cursors: { ...onServer, export: 'excluded' },
   // The outbox of the alerts: the address and the text stay until the message is sent or given up, at most a day.
   security_alert_messages: {
     ...onServer,
+    export: 'excluded',
     retention: { after: 'created_at', days: 2 },
     content: { payload: 'row' },
     structural: [],
   },
   // Item ids whose search index is behind a commit (T3.5-01): ids only, gone within milliseconds.
-  search_dirty: { ...onServer, subject: 'none' },
+  search_dirty: { ...onServer, export: 'excluded', subject: 'none' },
   // When the search sweep last served a tenant: a time per tenant.
-  search_sweeps: { ...onServer, subject: 'none' },
+  search_sweeps: { ...onServer, export: 'excluded', subject: 'none' },
   ai_usage: {
     ...onServer,
+    export: { import: 'none', omit: ['generation_id'] },
     retention: { after: 'created_at', days: 730 },
     structural: [
       'task_key',
@@ -491,7 +565,7 @@ export const TABLES = {
     ],
   },
   // Caps, sums and counters per month. Nothing that a person wrote.
-  ai_budgets: onServer,
+  ai_budgets: { ...onServer, export: { import: 'none' } },
 } as const satisfies Record<string, TableEntry>;
 
 /** A composite foreign key `(tenant_id, column)` that waits for its parent table. */

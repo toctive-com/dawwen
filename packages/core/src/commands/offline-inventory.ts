@@ -37,6 +37,10 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'items.update', v: 1, milestone: 'M1', task: 'T2.5-06' },
   { name: 'items.delete', v: 1, milestone: 'M1', task: 'T2.5-06' },
   { name: 'items.restore', v: 1, milestone: 'M1', task: 'T2.5-06' },
+  // F4.2 Behavior 6: a subtask is added and moved under another parent offline, like the other item fields (§3.4.1
+  // "Items"); its undo deletes it or moves it back.
+  { name: 'items.createSubtask', v: 1, milestone: 'M1', task: 'T4.2-05' },
+  { name: 'items.setParent', v: 1, milestone: 'M1', task: 'T4.2-05' },
   // F4.2 Behavior 5: tags are made, renamed, merged and deleted offline (§3.4.1 "Organization"), and put on items and
   // taken off them (§3.4.1 "Items": link-table add/remove), also by the undo of a merge or a delete.
   { name: 'tags.create', v: 1, milestone: 'M1', task: 'T4.2-04' },

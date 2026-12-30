@@ -128,7 +128,11 @@ describe.each(LANGUAGES)('in %s', (language) => {
 
   test('[F4.7-AC7] every registered route opens from a cold start', async () => {
     for (const destination of destinations()) {
-      const path = destination.route.replaceAll(/:[a-zA-Z]+/g, PERSON);
+      // A part with fixed values, such as the section of Settings, takes the first; any other an id.
+      const path = destination.route.replaceAll(
+        /:([a-zA-Z]+)/g,
+        (_, name: string) => destination.params?.[name]?.[0] ?? PERSON,
+      );
       await open(language, path);
       expect(screen).toHavePathname(path);
       expect(screen.getByTestId(`screen-${destination.id}`)).toBeOnTheScreen();

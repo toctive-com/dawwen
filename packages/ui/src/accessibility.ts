@@ -50,3 +50,9 @@ export const useScreenReader = () => useSetting('screenReader');
 export function announce(text: string): void {
   if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(text);
 }
+
+/** `aria-expanded` and, in a browser, `aria-haspopup` of a button that opens a panel. */
+export const opensProps = (opens: boolean | undefined): object =>
+  opens === undefined
+    ? {}
+    : { 'aria-expanded': opens, ...(Platform.OS === 'web' && { 'aria-haspopup': 'dialog' }) };

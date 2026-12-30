@@ -14,6 +14,7 @@ export * from './components/item-icons.js';
 export * from './components/list-item.js';
 export * from './components/menu.js';
 export * from './components/navigation.js';
+export * from './components/popover.js';
 export * from './components/progress-ring.js';
 export * from './components/segmented-control.js';
 export * from './components/sheet.js';

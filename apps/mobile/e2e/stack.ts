@@ -139,6 +139,8 @@ export interface NewWorkspace {
   color: string;
   icon: string;
   sortKey: string;
+  /** Archived by another device: it stays in the data and leaves the switcher (F4.1 Behavior 6). */
+  isArchived?: boolean;
 }
 
 /** Names, colours and icons of made-up workspaces: letters, digits, spaces and dashes only, so they fit in SQL as text. */
@@ -149,17 +151,19 @@ const PLAIN = /^[\p{L}\p{N} -]+$/u;
  * commands, until the app can create them itself (F4.1).
  */
 export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): Promise<void> {
-  const values = workspaces.map(({ name, nameNorm, kind, color, icon, sortKey }) => {
+  const values = workspaces.map(({ name, nameNorm, kind, color, icon, sortKey, isArchived }) => {
     if (![name, nameNorm, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
       throw new Error(`Not a workspace of the tests: ${name}`);
     }
-    return `('${name}', '${nameNorm}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
+    const archived = isArchived ? 'true' : 'false';
+    return `('${name}', '${nameNorm}', '${kind}', '${color}', '${icon}', '${sortKey}', ${archived})`;
   });
   const result = await psql(
-    'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, created_by) ' +
+    'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, archived_at, created_by) ' +
       `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.name_norm, v.kind::workspace_kind, ` +
-      `v.color::workspace_color, v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
-      `FROM (VALUES ${values.join(', ')}) AS v (name, name_norm, kind, color, icon, sort_key), ` +
+      `v.color::workspace_color, v.icon::workspace_icon, v.sort_key, ` +
+      `CASE WHEN v.archived THEN now() END, '{"kind":"system"}' ` +
+      `FROM (VALUES ${values.join(', ')}) AS v (name, name_norm, kind, color, icon, sort_key, archived), ` +
       `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
   );
   if (result !== `INSERT 0 ${String(workspaces.length)}`) {
