@@ -396,6 +396,8 @@ export const TABLES = {
   // (`window_at`, generated: NULL while not filed or soft-deleted, so the sweep keeps it).
   captures: {
     ...onServer,
+    // Written again by `capture.create`; `window_at` is generated, and the recording moves to the new tenant's key.
+    export: { import: 'commands', omit: ['window_at'], objectKeys: ['audio_object_key'] },
     sync: {
       direction: 'both',
       bucket: 'user',
