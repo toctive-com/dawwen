@@ -191,3 +191,92 @@ test('PowerSync for the browser loads at the first start of the sync, not with t
   expect(staticImports).toEqual([]);
   expect(source).toContain("await import('@powersync/web')");
 });
+
+/** The modules that opening `/` loads before the sign-in page shows, as Expo Router reaches them. */
+const FIRST_ROUTE = [
+  'apps/mobile/index.ts',
+  'apps/mobile/app/_layout.tsx',
+  'apps/mobile/app/index.tsx',
+  // Loaded for its `unstable_settings` while the stored session is read, also for a visitor who has none.
+  'apps/mobile/app/(tabs)/_layout.tsx',
+  'apps/mobile/app/sign-in.tsx',
+  'apps/mobile/app/+not-found.tsx',
+];
+
+const EXTENSIONS = ['.tsx', '.ts', '.js'];
+
+/** The file of a web build that a path without its extension, or a folder with an index, stands for. */
+function fileOf(path: string): string | undefined {
+  const bare = path.replace(/\.js$/, '');
+  const candidates = [
+    path,
+    ...EXTENSIONS.map((e) => bare + e),
+    ...EXTENSIONS.map((e) => join(bare, 'index' + e)),
+  ];
+  return candidates.find((file) => existsSync(file) && statSync(file).isFile());
+}
+
+/** A package of the repo by its `exports`, as the sources (`@dawwen/source`); undefined for a library. */
+function packageFile(specifier: string): string | undefined {
+  const [, name, subpath] = /^@dawwen\/([^/]+)(\/.+)?$/.exec(specifier) ?? [];
+  if (!name) return undefined;
+  const folder = join(ROOT, 'packages', name);
+  const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as {
+    exports: Record<string, Record<string, string>>;
+  };
+  const entry = manifest.exports[`.${subpath ?? ''}`];
+  if (!entry) throw new Error(`${specifier} is not exported`);
+  return join(folder, entry['@dawwen/source']!);
+}
+
+/**
+ * Every module of the repo that `entries` import, also through others, in the web build: imports of values only, as
+ * `import type` brings no code, and without `import()`, which loads later. Libraries are left out.
+ */
+function staticGraph(entries: string[]): Set<string> {
+  const seen = new Set(entries.map((entry) => join(ROOT, entry)));
+  const queue = [...seen];
+  for (let file = queue.shift(); file; file = queue.shift()) {
+    const source = readFileSync(file, 'utf8');
+    for (const [, specifier] of source.matchAll(
+      /^\s*(?:import|export)\s+(?!type\s)(?:[^;'"]*?\sfrom\s+)?'([^']+)'/gm,
+    )) {
+      const target = specifier!.startsWith('.')
+        ? fileOf(join(dirname(file), specifier!))
+        : packageFile(specifier!);
+      if (target && !seen.has(target)) {
+        seen.add(target);
+        queue.push(target);
+      }
+    }
+  }
+  return new Set([...seen].map((file) => file.slice(ROOT.length + 1)));
+}
+
+describe('the first route of the web app', () => {
+  const graph = staticGraph(FIRST_ROUTE);
+
+  test('reaches the modules of the sign-in page', () => {
+    // The check below means something only while the walk finds these.
+    expect([...graph]).toEqual(
+      expect.arrayContaining([
+        'apps/mobile/src/auth/provider.tsx',
+        'apps/mobile/src/sync/provider.tsx',
+        'apps/mobile/src/shell/tabs-frame.tsx',
+        'packages/sync/src/client/react.ts',
+        'packages/core/src/enums.ts',
+      ]),
+    );
+  });
+
+  // Metro does not tree-shake: one import of an index brings every module behind it. These load when they are needed.
+  test.each([
+    ['the index of @dawwen/core', 'packages/core/src/index.ts'],
+    ['the index of the sync client', 'packages/sync/src/client/index.ts'],
+    ['the sync client itself', 'packages/sync/src/client/client.ts'],
+    ['the start of the sync', 'apps/mobile/src/sync/start.ts'],
+    ['the frame of a signed-in user', 'apps/mobile/src/shell/frame.tsx'],
+  ])('does not import %s', (_, file) => {
+    expect(graph.has(file)).toBe(false);
+  });
+});
