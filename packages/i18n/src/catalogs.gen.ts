@@ -51,6 +51,48 @@ export interface Messages {
   "capture.suggestion_new_person": { "name": string };
   "capture.suggestion_new_tag": { "name": string };
   "capture.suggestions": undefined;
+  "captures.action.discard": undefined;
+  "captures.action.record_again": undefined;
+  "captures.action.retry": undefined;
+  "captures.failure_body.audio_missing": undefined;
+  "captures.failure_body.empty_audio": undefined;
+  "captures.failure_body.media_rejected": undefined;
+  "captures.failure_body.no_zdr_provider": undefined;
+  "captures.failure_body.stt_failed": undefined;
+  "captures.failure_body.stt_partial": undefined;
+  "captures.failure_body.unknown": undefined;
+  "captures.failure_title.audio_missing": undefined;
+  "captures.failure_title.empty_audio": undefined;
+  "captures.failure_title.media_rejected": undefined;
+  "captures.failure_title.no_zdr_provider": undefined;
+  "captures.failure_title.stt_failed": undefined;
+  "captures.failure_title.stt_partial": undefined;
+  "captures.failure_title.unknown": undefined;
+  "captures.slow.attempt": { "count": number };
+  "captures.slow.body": undefined;
+  "captures.slow.offline": undefined;
+  "captures.slow.title": undefined;
+  "captures.state.cleaning": undefined;
+  "captures.state.extracting": undefined;
+  "captures.state.failed": undefined;
+  "captures.state.filed": undefined;
+  "captures.state.needs_review": undefined;
+  "captures.state.normalizing": undefined;
+  "captures.state.pending": undefined;
+  "captures.state.routing": undefined;
+  "captures.state.transcribing": undefined;
+  "captures.transcript.audio_deleted": { "days": number };
+  "captures.transcript.empty": undefined;
+  "captures.transcript.local_audio": undefined;
+  "captures.transcript.low_confidence": undefined;
+  "captures.transcript.no_timing": undefined;
+  "captures.transcript.pause": undefined;
+  "captures.transcript.pending": undefined;
+  "captures.transcript.play": undefined;
+  "captures.transcript.retranscribe": undefined;
+  "captures.transcript.show_clean": undefined;
+  "captures.transcript.show_raw": undefined;
+  "captures.transcript.title": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -357,6 +399,48 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "capture.suggestion_new_person": "شخص جديد؟ «{name}»",
     "capture.suggestion_new_tag": "تاج جديد «{name}»",
     "capture.suggestions": "اقتراحات",
+    "captures.action.discard": "حذف التسجيل",
+    "captures.action.record_again": "تسجيل جديد",
+    "captures.action.retry": "إعادة المحاولة",
+    "captures.failure_body.audio_missing": "{gender, select, m {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. لو فاكر اللي قلته، سجّله تاني.} f {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. لو فاكرة اللي قلتيه، سجّليه تاني.} other {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. ممكن تسجيل الفكرة من جديد.}}",
+    "captures.failure_body.empty_audio": "{gender, select, m {لو كنت بتتكلم، سجّل تاني وقرّب الموبايل منك.} f {لو كنتي بتتكلمي، سجّلي تاني وقرّبي الموبايل منك.} other {لو كان فيه كلام، ممكن تسجيل جديد والموبايل أقرب.}}",
+    "captures.failure_body.media_rejected": "الملف مش بصيغة صوت معروفة أو أكبر من الحد المسموح. الملف الأصلي محفوظ، وممكن إعادة المحاولة.",
+    "captures.failure_body.no_zdr_provider": "التسجيل ده فيه صوت ناس تانية، فبيتبعت بس لخدمة مابتحتفظش بأي حاجة منه، ومفيش خدمة زي دي متاحة دلوقتي. الصوت محفوظ ومااتبعتش لحد، وممكن إعادة المحاولة بعدين.",
+    "captures.failure_body.stt_failed": "خدمة تحويل الصوت لنص ماقدرتش تخلّص دلوقتي. الصوت محفوظ، وممكن إعادة المحاولة بعد شوية.",
+    "captures.failure_body.stt_partial": "الباقي اتحوّل لنص ومستني مراجعة. إعادة المحاولة بتحوّل الجزء الناقص بس.",
+    "captures.failure_body.unknown": "الصوت محفوظ. ممكن سماعه أو إعادة المحاولة.",
+    "captures.failure_title.audio_missing": "الصوت مش موجود على الجهاز",
+    "captures.failure_title.empty_audio": "التسجيل فاضي — مفيش كلام اتسمع",
+    "captures.failure_title.media_rejected": "الملف ده ماينفعش يتفتح",
+    "captures.failure_title.no_zdr_provider": "مفيش مزوّد آمن يحوّل الصوت ده لنص دلوقتي",
+    "captures.failure_title.stt_failed": "التسجيل ماتحوّلش لنص",
+    "captures.failure_title.stt_partial": "جزء من التسجيل ماتحوّلش لنص",
+    "captures.failure_title.unknown": "تعذّر فهم التسجيل",
+    "captures.slow.attempt": "المحاولة رقم {count, number}",
+    "captures.slow.body": "كل تسجيل بيعدّي على كذا خطوة: تجهيز الصوت، تحويله لنص، فهمه، وتوزيعه على مكانه. الخطوة الحالية مكتوبة فوق. لما النت يكون ضعيف أو الخدمة زحمة بياخد وقت أطول، والتسجيل محفوظ في كل الأحوال.",
+    "captures.slow.offline": "الجهاز مش متصل دلوقتي. التسجيل محفوظ عليه، وهيكمّل أول ما النت يرجع.",
+    "captures.slow.title": "ليه واخد وقت؟",
+    "captures.state.cleaning": "بيترتّب النص…",
+    "captures.state.extracting": "بيتفهم…",
+    "captures.state.failed": "ما اتعالجش",
+    "captures.state.filed": "اتسجلت ✓",
+    "captures.state.needs_review": "مستني مراجعة",
+    "captures.state.normalizing": "بيجهّز الصوت…",
+    "captures.state.pending": "مستني دوره…",
+    "captures.state.routing": "بيتوزّع على مكانه…",
+    "captures.state.transcribing": "بيتحوّل لنص…",
+    "captures.transcript.audio_deleted": "{days, plural, zero {الصوت اتمسح — النص لسه موجود} one {الصوت اتمسح بعد يوم — النص لسه موجود} two {الصوت اتمسح بعد يومين — النص لسه موجود} few {الصوت اتمسح بعد # أيام — النص لسه موجود} many {الصوت اتمسح بعد # يوم — النص لسه موجود} other {الصوت اتمسح بعد # يوم — النص لسه موجود}}",
+    "captures.transcript.empty": "مفيش نص في التسجيل ده",
+    "captures.transcript.local_audio": "الصوت من الجهاز — لسه ماترفعش",
+    "captures.transcript.low_confidence": "كلمة مش أكيدة",
+    "captures.transcript.no_timing": "مفيش توقيت دقيق للتسجيل ده",
+    "captures.transcript.pause": "إيقاف مؤقت",
+    "captures.transcript.pending": "النص هيظهر هنا أول ما التحويل يخلص.",
+    "captures.transcript.play": "تشغيل",
+    "captures.transcript.retranscribe": "إعادة التحويل لنص",
+    "captures.transcript.show_clean": "النص المرتّب",
+    "captures.transcript.show_raw": "النص الأصلي",
+    "captures.transcript.title": "النص",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -661,6 +745,48 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "capture.suggestion_new_person": "New person? “{name}”",
     "capture.suggestion_new_tag": "New tag “{name}”",
     "capture.suggestions": "Suggestions",
+    "captures.action.discard": "Delete recording",
+    "captures.action.record_again": "Record again",
+    "captures.action.retry": "Retry",
+    "captures.failure_body.audio_missing": "The file was removed from the device before it uploaded, so there is nothing to turn into text. If you remember what you said, record it again.",
+    "captures.failure_body.empty_audio": "If you were speaking, record again with the phone closer.",
+    "captures.failure_body.media_rejected": "It isn't a known audio format, or it's over the size limit. The original file is kept, and you can retry.",
+    "captures.failure_body.no_zdr_provider": "This recording has other people's voices, so it only goes to a service that keeps nothing of it, and none is available right now. The audio is kept and was not sent anywhere; you can retry later.",
+    "captures.failure_body.stt_failed": "The speech-to-text service couldn't finish right now. The audio is kept, and you can retry in a little while.",
+    "captures.failure_body.stt_partial": "The rest is in text and waiting for review. Retry converts only the missing part.",
+    "captures.failure_body.unknown": "The audio is kept. You can listen to it or retry.",
+    "captures.failure_title.audio_missing": "The audio is missing from the device",
+    "captures.failure_title.empty_audio": "The recording is empty — no speech was heard",
+    "captures.failure_title.media_rejected": "This file can't be opened",
+    "captures.failure_title.no_zdr_provider": "No private service can turn this audio into text right now",
+    "captures.failure_title.stt_failed": "The recording wasn't turned into text",
+    "captures.failure_title.stt_partial": "Part of the recording wasn't turned into text",
+    "captures.failure_title.unknown": "Couldn't understand the recording",
+    "captures.slow.attempt": "Attempt {count, number}",
+    "captures.slow.body": "Every recording goes through a few steps: preparing the audio, turning it into text, understanding it and filing it. The current step is shown above. A weak connection or a busy service makes it slower, and the recording is kept either way.",
+    "captures.slow.offline": "This device is offline. The recording is kept on it and continues once the connection is back.",
+    "captures.slow.title": "Why is this taking a while?",
+    "captures.state.cleaning": "Tidying the text…",
+    "captures.state.extracting": "Understanding…",
+    "captures.state.failed": "Not processed",
+    "captures.state.filed": "Saved ✓",
+    "captures.state.needs_review": "Waiting for review",
+    "captures.state.normalizing": "Preparing the audio…",
+    "captures.state.pending": "Waiting…",
+    "captures.state.routing": "Finding where it goes…",
+    "captures.state.transcribing": "Turning into text…",
+    "captures.transcript.audio_deleted": "{days, plural, one {The audio was deleted after # day — the text is still here} other {The audio was deleted after # days — the text is still here}}",
+    "captures.transcript.empty": "There's no text in this recording",
+    "captures.transcript.local_audio": "Playing from this device — not uploaded yet",
+    "captures.transcript.low_confidence": "Uncertain word",
+    "captures.transcript.no_timing": "This recording has no exact timing",
+    "captures.transcript.pause": "Pause",
+    "captures.transcript.pending": "The text will appear here once it's ready.",
+    "captures.transcript.play": "Play",
+    "captures.transcript.retranscribe": "Re-transcribe",
+    "captures.transcript.show_clean": "Clean text",
+    "captures.transcript.show_raw": "Original text",
+    "captures.transcript.title": "Transcript",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
