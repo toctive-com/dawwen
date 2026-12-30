@@ -20,6 +20,31 @@
       "@dawwen/source": "./src/commands/old-clients.ts",
       "types": "./dist/commands/old-clients.d.ts",
       "default": "./dist/commands/old-clients.js"
+    },
+    "./enums": {
+      "@dawwen/source": "./src/enums.ts",
+      "types": "./dist/enums.d.ts",
+      "default": "./dist/enums.js"
+    },
+    "./workspaces": {
+      "@dawwen/source": "./src/workspaces.ts",
+      "types": "./dist/workspaces.d.ts",
+      "default": "./dist/workspaces.js"
+    },
+    "./deep-link": {
+      "@dawwen/source": "./src/deep-link.ts",
+      "types": "./dist/deep-link.d.ts",
+      "default": "./dist/deep-link.js"
+    },
+    "./shell": {
+      "@dawwen/source": "./src/shell/index.ts",
+      "types": "./dist/shell/index.d.ts",
+      "default": "./dist/shell/index.js"
+    },
+    "./settings": {
+      "@dawwen/source": "./src/settings/update.ts",
+      "types": "./dist/settings/update.d.ts",
+      "default": "./dist/settings/update.js"
     }
   },
   "scripts": {

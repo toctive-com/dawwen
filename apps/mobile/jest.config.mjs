@@ -25,7 +25,7 @@ export default {
   ],
   moduleNameMapper: {
     // PowerSync ships ES modules only, which Jest cannot require.
-    '^@dawwen/sync/client$': '<rootDir>/test/sync-client.ts',
+    '^@dawwen/sync/(client|react)$': '<rootDir>/test/sync-client.ts',
     '^@powersync/react-native$': '<rootDir>/test/native-sqlite.ts',
     '^@op-engineering/op-sqlite$': '<rootDir>/test/native-sqlite.ts',
     // Zod's English for src/zod-locales.ts: its `exports` give the ES module also to `require`.
