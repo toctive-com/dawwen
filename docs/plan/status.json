@@ -689,6 +689,11 @@
       "updated": "2026-12-27",
       "note": "local_kv (local-only key-value table, DEVICE_VALUES) holds active_scope: a workspace or the portfolio (default), never synced or uploaded; SyncClient.setDeviceValue writes it. useActiveScope() reads it live with ACTIVE_SCOPE_QUERY: an archived, deleted or missing workspace reads as the portfolio, and a remapped id is followed. scopeFilter(scope, column) is the condition views add; the views themselves come with F4.5 and the switcher with T4.1-06."
     },
+    "T4.1-06": {
+      "status": "done",
+      "updated": "2026-12-29",
+      "note": "The header's scope chip opens the switcher: a Sheet on phones, the new @dawwen/ui Popover (Menu now uses it) on web and desktop. «كل الشركات» pinned first, then live workspaces by sort_key; a search field from 8 workspaces matches name and name_alt with normalizeArabic. Ctrl/Cmd+0 portfolio, Ctrl/Cmd+1…9 by place (switch-keys.ts, SWITCH_KEYS for T4.7-15 to adopt; shortcut text shown per row). The list (RadioList from @dawwen/ui/radio-list) and the keys load with import(), off the first web route. Jest (ar/en sheet, search, keys) and Playwright (popover, search, reload, keys) in ar/en."
+    },
     "T4.2-01": {
       "status": "done",
       "updated": "2026-12-29",
