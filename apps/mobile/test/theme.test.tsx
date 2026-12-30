@@ -41,8 +41,8 @@ test('the app follows the device until the user chooses a theme', async () => {
   expect(Appearance.setColorScheme).toHaveBeenLastCalledWith('auto');
 });
 
-test('the theme can be chosen in Settings until its sections are there', async () => {
-  await renderRouter('./app', { initialUrl: '/settings' });
+test('the theme is chosen in Settings → Language & region', async () => {
+  await renderRouter('./app', { initialUrl: '/settings/language' });
   expect(screen.getByLabelText('Theme')).toBeOnTheScreen();
   expect(screen.getByRole('radio', { name: 'Like the device' })).toBeChecked();
 

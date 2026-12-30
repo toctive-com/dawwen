@@ -533,6 +533,10 @@
       "updated": "2026-12-29",
       "note": "Built and tested: `ai_budgets` (migration 0025: $50 default cap, alert levels, state, escalations_today/escalations_day, escalation_cap default 4, non_owner_capture_pct; unique per tenant, scope and Cairo month; RLS), spend added by createUsageLog in the usage row's transaction (synthetic tenants in `ops`), `budget_alert` notifications once per level and month (push channel, delivered from F4.3), the §8.2 state table and degradation ladder (`budgetRoute`, `speaks`; `ops` never degrades and stops at its cap), the §5.8 escalation counter (`claimEscalation`: hard daily total, rule 3 only from 80 %, none when capped) with the pacing guard and its `budget_pace` note, reconciliation from `ai_usage` every 15 min (`ai.budget.reconcile`) with the `dawwen.budget.spent_ratio` gauge, and the view `reporting.ai_budgets_current`. Left: reconciling against OpenRouter activity and provider usage APIs (endpoint to verify, SPIKE-04; no live calls allowed here); the $75 key-level limit on the prod OpenRouter key is an owner setting on OpenRouter; push delivery of the alerts waits for the push channel (F4.3) and Prometheus routing for the telemetry stack (T0.8-04). No dedicated speech provider exists yet: its adapters report cost through the same ai_usage row."
     },
+    "T0.9-01": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T0.9-06": {
       "status": "done",
       "updated": "2026-12-29"
