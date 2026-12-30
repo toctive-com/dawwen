@@ -5,7 +5,13 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parsePhoneNumberFromString as library } from 'libphonenumber-js';
 import { z } from 'zod';
-import { firstRouteFile as resolve, type Places, standIns } from '../metro/first-route';
+import config from '../app.config';
+import {
+  firstRouteFile as resolve,
+  type Places,
+  POWERSYNC_FOR_METRO,
+  standIns,
+} from '../metro/first-route';
 import { parsePhoneNumberFromString } from '../src/phone-numbers';
 import * as zodLocales from '../src/zod-locales';
 
@@ -16,6 +22,8 @@ const CORE_PHONE = join(ROOT, 'packages/core/dist/phone.js');
 const PLACES: Places = {
   src: join(ROOT, 'apps/mobile/src'),
   phoneLibrary: dirname(require.resolve('libphonenumber-js/package.json')),
+  // As metro.config.ts finds it: the package exports no package.json, and both of its entries lie one folder deep.
+  powerSyncWeb: dirname(dirname(require.resolve('@powersync/web'))),
 };
 const STAND_INS = standIns(PLACES);
 const firstRouteFile = (moduleName: string, from: string, platform: string | null) =>
@@ -45,6 +53,47 @@ describe('the web build', () => {
     expect(existsSync(parser!)).toBe(true);
   });
 
+  test("takes PowerSync's build for React Native on the web, whose workers are the app's own", () => {
+    const file = firstRouteFile(
+      '@powersync/web',
+      join(ROOT, 'apps/mobile/src/sync/database.ts'),
+      'web',
+    );
+    expect(file).toBe(join(PLACES.powerSyncWeb, POWERSYNC_FOR_METRO));
+    expect(existsSync(file!)).toBe(true);
+    // The build that PowerSync's `exports` give to React Native on the web.
+    const manifest = JSON.parse(
+      readFileSync(join(PLACES.powerSyncWeb, 'package.json'), 'utf8'),
+    ) as {
+      exports: Record<string, Record<string, string>>;
+    };
+    expect(manifest.exports['.']!['react-native-web']).toBe(`./${POWERSYNC_FOR_METRO}`);
+    // It starts no worker by itself, so Expo keeps the granular chunks.
+    expect(readFileSync(file!, 'utf8')).not.toMatch(/new (?:Shared)?Worker\(new URL\(/);
+  });
+
+  test('gives database.ts every value that it takes from @powersync/web', () => {
+    const build = readFileSync(join(PLACES.powerSyncWeb, POWERSYNC_FOR_METRO), 'utf8');
+    const exported = [...build.matchAll(/^export \{([^}]*)\}/gm)].flatMap(([, names]) =>
+      names!.split(',').map((name) =>
+        name
+          .trim()
+          .split(/\s+as\s+/)
+          .pop()!,
+      ),
+    );
+    const source = readFileSync(join(ROOT, 'apps/mobile/src/sync/database.ts'), 'utf8');
+    const taken = [
+      ...source.matchAll(/const \{([^}]*)\} = await import\('@powersync\/web'\)/g),
+    ].flatMap(([, names]) => names!.split(',').map((name) => name.trim()));
+    expect(taken).toEqual(['PowerSyncDatabase', 'WASQLiteVFS']);
+    expect(exported).toEqual(expect.arrayContaining(taken));
+  });
+
+  test('splits the shared modules by the routes that need them', () => {
+    expect(config.experiments?.chunking?.mode).toBe('granular');
+  });
+
   test('leaves every other import to Metro', () => {
     // Another importer may use what the stand-in lacks.
     expect(firstRouteFile('libphonenumber-js', join(ROOT, 'apps/mobile/src/x.ts'), 'web')).toBe(
@@ -64,6 +113,9 @@ describe('the web build', () => {
       undefined,
     );
     expect(firstRouteFile('libphonenumber-js', CORE_PHONE, platform)).toBe(undefined);
+    expect(firstRouteFile('@powersync/web', join(ROOT, 'apps/mobile/src/x.ts'), platform)).toBe(
+      undefined,
+    );
   });
 });
 
