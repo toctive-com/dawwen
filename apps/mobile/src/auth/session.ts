@@ -94,6 +94,8 @@ export class SessionManager {
   private refreshing: Promise<string> | undefined;
   /** Several requests can be refused at once: the first ends the session, the others wait for it. */
   private ending: Promise<void> | undefined;
+  /** The session that ends deletes the local data: nobody may wait for it (see `end`). */
+  private isWiping = false;
   /** The email and nonce of the last request, only in memory (F0.4: "native apps keep the nonce in memory"). */
   private pending: { email: string; nonce?: string | undefined } | undefined;
   private readonly now: () => number;
@@ -172,7 +174,9 @@ export class SessionManager {
    * refusal after the state has changed.
    */
   async accessToken(): Promise<string> {
-    if (this.state.status !== 'signed_in') throw new RequestError('E_UNAUTHENTICATED');
+    // A session that is ending gives no token, also while its local data is being deleted.
+    if (this.state.status !== 'signed_in' || this.ending)
+      throw new RequestError('E_UNAUTHENTICATED');
     if (this.access && this.access.expiresAt - MARGIN_MS > this.now()) return this.access.token;
     // Two refreshes with one token would look like a stolen copy after 30 s, so there is only ever one.
     this.refreshing ??= this.refresh().finally(() => {
@@ -187,6 +191,11 @@ export class SessionManager {
     if (error.code === 'E_SESSION_REVOKED')
       await this.end(error.details.wipe ? 'removed' : 'revoked', error);
     else if (error.code === 'E_UNAUTHENTICATED') this.access = undefined;
+  }
+
+  /** Settles once a session that is ending has ended, its local data deleted if the server said so. */
+  settled(): Promise<void> {
+    return this.ending ?? Promise.resolve();
   }
 
   /** Ends the session here and on the server. Offline, it still ends here. */
@@ -256,23 +265,32 @@ export class SessionManager {
     this.set({ status: 'signed_in', ...idsOf(stored), isOffline: false });
   }
 
+  /**
+   * Ends the session; the first refusal does, the others join it. A wipe is not waited for: the erasers close the sync
+   * stream, and the stream may itself be waiting for the request that brought the refusal (its token or an upload), so
+   * neither would ever end. Meanwhile `accessToken` refuses, which lets the stream stop; `settled` waits for the end.
+   */
   private end(reason: SignedOutReason, error: RequestError): Promise<void> {
-    if (this.state.status !== 'signed_in') return this.ending ?? Promise.resolve();
-    this.ending ??= this.finish(this.state, reason, error).finally(() => {
-      this.ending = undefined;
-    });
-    return this.ending;
+    if (this.state.status === 'signed_in' && !this.ending) {
+      this.access = undefined;
+      // `wipe` comes only from the server's answer (AC 11): nothing here sets it.
+      this.isWiping = reason === 'removed' && error.details.wipe === true;
+      this.ending = this.finish(this.state, reason).finally(() => {
+        this.ending = undefined;
+        this.isWiping = false;
+      });
+    }
+    return this.isWiping ? Promise.resolve() : this.settled();
   }
 
   private async finish(
     { userId, tenantId, deviceId }: Extract<SessionState, { status: 'signed_in' }>,
     reason: SignedOutReason,
-    error: RequestError,
   ): Promise<void> {
     try {
-      // `wipe` comes only from the server's answer (AC 11): nothing here sets it.
-      if (reason === 'removed' && error.details.wipe === true)
-        await this.options.onWipe?.({ userId, tenantId, deviceId });
+      if (this.isWiping) await this.options.onWipe?.({ userId, tenantId, deviceId });
+    } catch {
+      // The session ends all the same: a device that the owner removed must not stay signed in.
     } finally {
       await this.clear();
       this.set({ status: 'signed_out', reason });

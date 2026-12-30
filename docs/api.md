@@ -293,7 +293,9 @@ token never does (`wipe: false`, AC 2).
 `SessionManager` calls `onWipe` only when a `401 E_SESSION_REVOKED` carries `"wipe": true` (AC 11: nothing on the device
 sets it). The app (`apps/mobile/src/auth/erase-local.ts`) then runs every registered eraser before it shows the sign-in
 page with "This device was removed from your account". Several refused requests at once erase once, and the session ends
-even when an eraser fails:
+even when an eraser fails. No request waits for the wipe: the erasers close the sync stream, which may itself be waiting
+for that request (its token or an upload). Until the session has ended, `accessToken()` refuses, and `settled()` waits
+for the end:
 
 - the sync (`SyncSlot.erase`): empties the open database, closes it and deletes the user's database file; on a phone
   also its SQLCipher key, the databases in quarantine and the lost-edits note;

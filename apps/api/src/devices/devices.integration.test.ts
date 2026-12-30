@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomBytes } from 'node:crypto';
 import { schema } from '@dawwen/db';
-import { CONTAINER_STOP_MS } from '@dawwen/testing';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { type DeviceInput, SessionService, type SessionTokens } from '../auth/sessions.js';
-import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
+import { A, addUser, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 
 let stack: AuthStack;
 
@@ -291,6 +291,37 @@ describe('DELETE /v1/devices/:id: the owner revoke (F0.4 AC 6)', () => {
     expect((await deviceRow(mine.device_id))?.disabled_at).toBeNull();
     expect((await deviceRow(other.device_id))?.disabled_at).toBeNull();
     expect((await list(other.access_token)).statusCode).toBe(200);
+  });
+
+  test('another user of the same tenant neither sees nor revokes the owner’s devices', async () => {
+    const member = { tenant: A.tenant, user: testId(103), email: 'member-a@example.com' };
+    await addUser(stack.owner, member.tenant, member.user, member.email);
+    const owners = await signIn();
+    const members = await signIn(phone, member);
+
+    const listed = (await list(members.access_token)).json<{ devices: { id: string }[] }>();
+    expect(listed.devices.map(({ id }) => id)).toEqual([members.device_id]);
+    expect((await revoke(owners.device_id, members.access_token)).statusCode).toBe(404);
+    expect((await deviceRow(owners.device_id))?.disabled_at).toBeNull();
+    expect((await list(owners.access_token)).statusCode).toBe(200);
+  });
+
+  test('a revoke and a refresh of the same device at once both finish', async () => {
+    const mine = await signIn();
+    const lost = await signIn({ ...phone, platform: 'android' });
+    const [revoked, refreshed] = await Promise.all([
+      revoke(lost.device_id, mine.access_token),
+      stack.app.inject({
+        method: 'POST',
+        url: '/v1/auth/refresh',
+        payload: { refresh_token: lost.refresh_token },
+      }),
+    ]);
+    expect(revoked.statusCode).toBe(204);
+    // Whichever ran first, the device ends disabled without a live session.
+    expect([200, 401]).toContain(refreshed.statusCode);
+    expect((await deviceRow(lost.device_id))?.disabled_at).not.toBeNull();
+    expect(await liveSessions(lost.device_id)).toEqual([]);
   });
 
   test('the alert revoke and the screen revoke are one path: refresh reuse still never sets disabled_at', async () => {

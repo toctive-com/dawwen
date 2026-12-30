@@ -162,6 +162,7 @@ test('[F0.4-AC11] only the server flag wipe: true reaches the wipe', async () =>
   const { api, manager, onWipe } = setUp(signedIn);
   api.refresh.mockRejectedValue(revoked(true));
   await manager.start();
+  await manager.settled();
   expect(onWipe).toHaveBeenCalledTimes(1);
   expect(onWipe).toHaveBeenCalledWith({ userId: USER, tenantId: TENANT, deviceId: DEVICE });
   expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
@@ -172,6 +173,7 @@ test('[F0.4-AC6] the session ends after the wipe, also when the wipe fails', asy
   onWipe.mockRejectedValue(new Error('disk'));
   api.refresh.mockRejectedValue(revoked(true));
   await manager.start();
+  await manager.settled();
   expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
   expect(state.session).toBeUndefined();
   // Signed in until the data is gone, so no screen reads a half-deleted database as signed out.
@@ -189,8 +191,34 @@ test('[F0.4-AC6] several routes refused at once wipe once', async () => {
   );
   const first = manager.handleError(revoked(true));
   const second = manager.handleError(revoked(true));
-  finish();
+  // Neither waits for the wipe, and no new token is given meanwhile.
   await Promise.all([first, second]);
+  await expect(manager.accessToken()).rejects.toMatchObject({ code: 'E_UNAUTHENTICATED' });
+  expect(manager.current.status).toBe('signed_in');
+  finish();
+  await manager.settled();
+  expect(onWipe).toHaveBeenCalledTimes(1);
+  expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
+});
+
+test('[F0.4-AC6] a wipe that closes the sync stream does not wait for the stream, which waits for the refresh', async () => {
+  const { api, manager, onWipe } = setUp(signedIn);
+  api.refresh.mockRejectedValue(revoked(true));
+  // PowerSync's stream asks for its credentials through the same refresh, and closing the database waits for the stream.
+  let credentials: Promise<unknown> | undefined;
+  manager.subscribe((state) => {
+    if (state.status === 'signed_in' && !credentials) credentials = manager.accessToken();
+  });
+  onWipe.mockImplementation(async () => {
+    await credentials?.catch(() => undefined);
+  });
+  const timeout = new Promise<string>((resolve) => setTimeout(() => resolve('deadlock'), 2000));
+  const ended = (async () => {
+    await manager.start();
+    await manager.settled();
+    return 'ended';
+  })();
+  expect(await Promise.race([ended, timeout])).toBe('ended');
   expect(onWipe).toHaveBeenCalledTimes(1);
   expect(manager.current).toEqual({ status: 'signed_out', reason: 'removed' });
 });

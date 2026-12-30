@@ -320,6 +320,12 @@ export class SessionService {
       by?: string;
     },
   ): Promise<void> {
+    // The sessions first, then the device: the order of a refresh (`rotate`), so the two never wait for each other.
+    await tx
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.device_id, deviceId))
+      .for('update');
     const [device] = await tx
       .update(devices)
       .set({
