@@ -46,7 +46,8 @@ export function pathOfRoute({ destination, params, query }: ResolvedRoute): stri
 
 /**
  * In a browser the address is the page, so it cannot be rewritten before the router reads it: the canonical path when
- * the address of a destination has a query value the registry does not declare or allow, else null. An address of no
+ * the address of a destination is not already canonical, such as a query value the registry does not declare or allow
+ * or a fixed route value in upper case (`/settings/USAGE`), else null. An address of no
  * destination opens app/+not-found.tsx, or a page of its own such as sign-in.
  */
 export function webRedirectOf(address: string): string | null {
@@ -57,5 +58,8 @@ export function webRedirectOf(address: string): string | null {
   const names = [...new URLSearchParams(given).keys()];
   const kept = Object.keys(route.query);
   const isClean = names.length === kept.length && names.every((name) => kept.includes(name));
-  return isClean ? null : pathOfRoute(route);
+  const canonical = pathOfRoute(route);
+  const path = (at === -1 ? address : address.slice(0, at)).split('#')[0];
+  const isCanonicalPath = path === canonical.split('?')[0];
+  return isClean && isCanonicalPath ? null : canonical;
 }
