@@ -47,6 +47,7 @@ export * from './items/commands.js';
 export * from './items/priority.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
+export * from './items/subtasks.js';
 export * from './reminders.js';
 export * from './review.js';
 export * from './tags/commands.js';
