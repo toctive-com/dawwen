@@ -6,14 +6,18 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   Menu,
   type MenuItem,
+  Popover,
   PriorityIcon,
   ProgressRing,
   SegmentedControl,
+  StatusButton,
   StatusIcon,
   Tabs,
   Text,
+  WorkspaceBadge,
   WorkspacePill,
 } from '../src/index.js';
+import { RadioList } from '../src/components/radio-list.js';
 import { show } from './show.js';
 
 beforeEach(() => {
@@ -196,6 +200,50 @@ test('a menu closes when the window changes its size', async () => {
   expect(screen.queryByRole('menu')).toBeNull();
 });
 
+test.each(['rtl', 'ltr'] as const)(
+  'a popover sits below its button on the side with the space, and closes from next to it (%s)',
+  (direction) => {
+    const onClose = vi.fn();
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768);
+    fireEvent(window, new Event('resize'));
+    show(
+      <Popover
+        isOpen
+        onClose={onClose}
+        anchor={{ x: 966, y: 10, width: 48, height: 48 }}
+        label="الشركات"
+        testID="popover"
+      >
+        <Text>المطعم</Text>
+      </Popover>,
+      direction,
+    );
+    const panel = screen.getByTestId('popover');
+    expect(panel.getAttribute('aria-label')).toBe('الشركات');
+    expect(panel.textContent).toBe('المطعم');
+    const { right, left, top } = getComputedStyle(panel);
+    expect({ right, left: left || 'auto', top }).toEqual({
+      right: '10px',
+      left: 'auto',
+      top: '62px',
+    });
+    const backdrop = screen.getByTestId('backdrop');
+    fireEvent.mouseDown(backdrop, { button: 0, buttons: 1 });
+    fireEvent.mouseUp(backdrop, { button: 0 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('a popover shows nothing until its button is measured', () => {
+  show(
+    <Popover isOpen onClose={vi.fn()} anchor={undefined} label="الشركات">
+      <Text>المطعم</Text>
+    </Popover>,
+  );
+  expect(screen.queryByText('المطعم')).toBeNull();
+});
+
 test('every priority and status says what it is and has a shape of its own', () => {
   // Records, so that a new value must come here too.
   const priorities = Object.keys({ 1: 0, 2: 0, 3: 0, 4: 0 } satisfies Record<ItemPriority, 0>);
@@ -260,4 +308,68 @@ test('a business shows its name, and can be a button', () => {
   update(<WorkspacePill workspace={workspace} onPress={onPress} />);
   fireEvent.click(screen.getByRole('button', { name: 'Toy shop' }));
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test('a pill or a status that opens a panel says so, and whether it is open', () => {
+  const workspace = { name: 'Toy shop', color: 'violet', icon: 'store' } as const;
+  const { update } = show(<WorkspacePill workspace={workspace} onPress={vi.fn()} opens={false} />);
+  const pill = screen.getByRole('button', { name: 'Toy shop' });
+  expect([pill.getAttribute('aria-haspopup'), pill.getAttribute('aria-expanded')]).toEqual([
+    'dialog',
+    'false',
+  ]);
+  update(<StatusButton label="كل الشركات" icon="layout-grid" onPress={vi.fn()} opens />);
+  const status = screen.getByRole('button', { name: 'كل الشركات' });
+  expect(status.getAttribute('aria-expanded')).toBe('true');
+  update(<StatusButton label="متزامن" icon="cloud-check" onPress={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'متزامن' }).hasAttribute('aria-expanded')).toBe(false);
+});
+
+test('the badge of a business is only decoration: the name next to it says it', () => {
+  const { container } = show(<WorkspaceBadge color="violet" icon="store" />);
+  expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
+const ROWS = [
+  { key: 'all', title: 'كل الشركات', note: 'Ctrl+0', hint: 'الاختصار: Ctrl+0' },
+  { key: 'w1', title: 'المطعم', isContent: true, subtitle: 'Zayed Kitchen' },
+  { key: 'w2', title: 'Example Studio', isContent: true },
+];
+
+test('a radio list marks the chosen row, moves with up and down, and chooses with Enter or a press', () => {
+  const onChoose = vi.fn();
+  show(<RadioList label="تغيير الشركة" rows={ROWS} chosen="w1" onChoose={onChoose} />);
+  const group = screen.getByRole('radiogroup', { name: 'تغيير الشركة' });
+  const radios = screen.getAllByRole('radio');
+  expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+    'false',
+    'true',
+    'false',
+  ]);
+  // Tab stops at the chosen row only.
+  expect(radios.map((radio) => radio.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
+  expect(group.textContent).toContain('Zayed Kitchen');
+  expect(group.textContent).toContain('Ctrl+0');
+
+  radios[1]!.focus();
+  key('ArrowDown');
+  expect(document.activeElement).toBe(radios[2]);
+  key('ArrowDown');
+  expect(document.activeElement).toBe(radios[0]);
+  key('ArrowUp');
+  expect(document.activeElement).toBe(radios[2]);
+  // Moving does not choose: choosing closes the switcher.
+  expect(onChoose).not.toHaveBeenCalled();
+  key(' ');
+  expect(onChoose).toHaveBeenLastCalledWith('w2');
+  fireEvent.click(screen.getByRole('radio', { name: 'كل الشركات' }));
+  expect(onChoose).toHaveBeenLastCalledWith('all');
+});
+
+test('when the chosen row is not shown, Tab stops at the first one', () => {
+  show(<RadioList label="تغيير الشركة" rows={ROWS.slice(0, 2)} chosen="w2" onChoose={vi.fn()} />);
+  const radios = screen.getAllByRole('radio');
+  expect(radios.map((radio) => radio.getAttribute('tabindex'))).toEqual(['0', '-1']);
+  expect(radios.every((radio) => radio.getAttribute('aria-checked') === 'false')).toBe(true);
 });

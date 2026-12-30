@@ -56,7 +56,7 @@ test(`[T0.5-13] two tabs share one database: a choice in one shows in the other 
 }) => {
   const email = await newOwner(language);
   await signInByCode(page, words, email);
-  await openSettings(page, words);
+  await openSettings(page, words, 'language');
   const second = await page.context().newPage();
   await second.goto('/');
   await expect(second.getByRole('heading', { name: words.today, exact: true })).toBeVisible();

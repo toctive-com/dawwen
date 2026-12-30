@@ -63,6 +63,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@babel/plugin-transform-dynamic-import": "catalog:",
     "@dawwen/config": "workspace:*",
     "@lhci/cli": "catalog:",
