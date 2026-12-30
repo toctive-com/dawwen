@@ -2,6 +2,7 @@
 // `core/time`: the Egyptian date/time resolver (F2.4, 03-ai §5.4).
 export * from './calendar-events.js';
 export * from './context.js';
+export * from './anchor.js';
 export * from './date-lexicon.js';
 export * from './resolve.js';
 export * from './spoken-time.js';

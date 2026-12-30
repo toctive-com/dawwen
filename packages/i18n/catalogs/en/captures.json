@@ -1,0 +1,53 @@
+{
+  "state.pending": "Waiting…",
+  "state.normalizing": "Preparing the audio…",
+  "state.transcribing": "Turning into text…",
+  "state.cleaning": "Tidying the text…",
+  "state.extracting": "Understanding…",
+  "state.routing": "Finding where it goes…",
+  "state.filed": "Saved ✓",
+  "state.needs_review": "Waiting for review",
+  "state.failed": {
+    "message": "Not processed",
+    "note": "The capture stopped with a failure; the failure title and its action follow"
+  },
+  "failure_title.empty_audio": "The recording is empty — no speech was heard",
+  "failure_body.empty_audio": "If you were speaking, record again with the phone closer.",
+  "failure_title.stt_partial": "Part of the recording wasn't turned into text",
+  "failure_body.stt_partial": "The rest is in text and waiting for review. Retry converts only the missing part.",
+  "failure_title.stt_failed": "The recording wasn't turned into text",
+  "failure_body.stt_failed": "The speech-to-text service couldn't finish right now. The audio is kept, and you can retry in a little while.",
+  "failure_title.no_zdr_provider": "No private service can turn this audio into text right now",
+  "failure_body.no_zdr_provider": "This recording has other people's voices, so it only goes to a service that keeps nothing of it, and none is available right now. The audio is kept and was not sent anywhere; you can retry later.",
+  "failure_title.media_rejected": "This file can't be opened",
+  "failure_body.media_rejected": "It isn't a known audio format, or it's over the size limit. The original file is kept, and you can retry.",
+  "failure_title.audio_missing": "The audio is missing from the device",
+  "failure_body.audio_missing": "The file was removed from the device before it uploaded, so there is nothing to turn into text. If you remember what you said, record it again.",
+  "failure_title.unknown": {
+    "message": "Couldn't understand the recording",
+    "note": "A failed capture without a code, or with a code this version of the app does not know (02 §6.4)"
+  },
+  "failure_body.unknown": "The audio is kept. You can listen to it or retry.",
+  "action.retry": "Retry",
+  "action.record_again": "Record again",
+  "action.discard": "Delete recording",
+  "slow.title": "Why is this taking a while?",
+  "slow.body": "Every recording goes through a few steps: preparing the audio, turning it into text, understanding it and filing it. The current step is shown above. A weak connection or a busy service makes it slower, and the recording is kept either way.",
+  "slow.offline": "This device is offline. The recording is kept on it and continues once the connection is back.",
+  "slow.attempt": "Attempt {count, number}",
+  "transcript.title": "Transcript",
+  "transcript.show_raw": "Original text",
+  "transcript.show_clean": "Clean text",
+  "transcript.no_timing": "This recording has no exact timing",
+  "transcript.audio_deleted": "{days, plural, one {The audio was deleted after # day — the text is still here} other {The audio was deleted after # days — the text is still here}}",
+  "transcript.retranscribe": "Re-transcribe",
+  "transcript.low_confidence": {
+    "message": "Uncertain word",
+    "note": "Accessibility label of a dotted-underlined word whose confidence is under 0.6"
+  },
+  "transcript.play": "Play",
+  "transcript.pause": "Pause",
+  "transcript.local_audio": "Playing from this device — not uploaded yet",
+  "transcript.pending": "The text will appear here once it's ready.",
+  "transcript.empty": "There's no text in this recording"
+}
