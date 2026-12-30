@@ -221,7 +221,7 @@ test('signing out leads to the sign-in page', async () => {
     '/v1/auth/logout': [new Response(null, { status: 204 })],
   });
   speak('en-US');
-  await renderRouter('./app', { initialUrl: '/settings' });
+  await renderRouter('./app', { initialUrl: '/settings/account' });
   await fireEvent.press(await screen.findByTestId('sign-out'));
   await waitFor(() => {
     expect(screen).toHavePathname('/sign-in');

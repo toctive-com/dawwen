@@ -61,6 +61,11 @@ export interface Resolution {
    * Asr; R17): for the explanation, not a range. Absent when the phrase names one moment.
    */
   window?: { start: string; end: string };
+  /**
+   * R16/R21: the day comes from a `calendar_overrides` row the owner has not confirmed. `computed` (Ramadan, the Eids):
+   * «حسب التقويم — أكّد بداية رمضان»; `curated` (the built-in holiday list): «حسب القايمة — ممكن تتغيّر بقرار».
+   */
+  calendar_unconfirmed?: 'computed' | 'curated';
 }
 
 export type ResolveResult =

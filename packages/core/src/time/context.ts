@@ -36,6 +36,8 @@ export interface HijriCalendar {
 export interface CalendarDay {
   kind:
     'ramadan' | 'eid_fitr' | 'eid_adha' | 'public_holiday' | 'company_day_off' | 'personal_day_off';
+  /** The built-in holiday it is (`HolidayKey` of `core/calendar`), whatever its `name`; null for a day off. */
+  key: string | null;
   name: string;
   start: LocalDate;
   /** Inclusive. */

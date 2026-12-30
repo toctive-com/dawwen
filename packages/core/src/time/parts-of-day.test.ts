@@ -39,6 +39,7 @@ const hijri: HijriCalendar = { toHijri: unused('toHijri'), fromHijri: unused('fr
 
 const ramadanRow = (start: LocalDate, end: LocalDate, confirmed = false): CalendarDay => ({
   kind: 'ramadan',
+  key: 'ramadan',
   name: 'رمضان',
   start,
   end,
@@ -746,5 +747,97 @@ describe('regressions from QA of T2.4-03', () => {
     expect(
       resolve({ raw: 'النهارده بالليل', anchor: 'today', part_of_day: 'night' }, ctx).value,
     ).toEqual(instant('2027-01-10T21:00'));
+  });
+});
+
+describe('R16 Hijri days with a part of the day (T2.4-05 × T2.4-03)', () => {
+  const EID_FITR_1448: CalendarDay = {
+    kind: 'eid_fitr',
+    key: 'eid_fitr',
+    name: 'عيد الفطر',
+    start: { year: 2027, month: 3, day: 10 },
+    end: { year: 2027, month: 3, day: 12 },
+    source: 'computed',
+    confirmed: false,
+  };
+  const ctx = context(SUN, { calendar: calendarOf([RAMADAN_1448, EID_FITR_1448]) });
+  const hijri = (fields: Partial<WhenSpec>) =>
+    resolveEgyptianExpression(spec({ anchor: 'hijri_event', ...fields }), ctx);
+
+  test('R17 «أول يوم رمضان بعد الفطار» is Maghrib + 45 on the first day, flagged as computed', () => {
+    const resolution = ok(
+      hijri({
+        raw: 'أول يوم رمضان بعد الفطار',
+        hijri_event: 'ramadan_start',
+        part_of_day: 'after_iftar',
+      }),
+    );
+    const maghrib = prayerTimes({ year: 2027, month: 2, day: 8 }).maghrib;
+    expect(resolution).toMatchObject({
+      value: { kind: 'instant', at: new Date(maghrib.getTime() + 45 * 60_000).toISOString() },
+      precision: 'exact',
+      rule: 'R17',
+      confidence: 1,
+      ambiguity: null,
+      calendar_unconfirmed: 'computed',
+    });
+    expect(resolution.window?.start).toBe(maghrib.toISOString());
+  });
+
+  test('R17 «التراويح أول يوم رمضان» belongs to the next fast, still Ramadan; R02 on Eid is plain', () => {
+    expect(
+      ok(
+        hijri({
+          raw: 'التراويح أول يوم رمضان',
+          hijri_event: 'ramadan_start',
+          part_of_day: 'taraweeh',
+        }),
+      ).confidence,
+    ).toBe(1);
+    // The iftar of the first day of Eid is outside Ramadan: R17 at 0.6.
+    expect(
+      ok(hijri({ raw: 'فطار أول يوم العيد', hijri_event: 'eid_fitr', part_of_day: 'iftar' })),
+    ).toMatchObject({ rule: 'R17', confidence: OUTSIDE_RAMADAN_CONFIDENCE });
+    expect(
+      ok(hijri({ raw: 'العيد بعد المغرب', hijri_event: 'eid_fitr', part_of_day: 'after_maghrib' })),
+    ).toMatchObject({
+      rule: 'R02',
+      value: {
+        kind: 'instant',
+        at: new Date(
+          prayerTimes({ year: 2027, month: 3, day: 10 }).maghrib.getTime() + 30 * 60_000,
+        ).toISOString(),
+      },
+    });
+  });
+
+  test('R16 a span, a clock time or «آخر النهار» with a Hijri event is not built yet', () => {
+    for (const fields of [
+      {
+        raw: 'في رمضان بعد الفطار',
+        hijri_event: 'ramadan' as const,
+        part_of_day: 'after_iftar' as const,
+      },
+      {
+        raw: 'أول يوم رمضان الساعة 5',
+        hijri_event: 'ramadan_start' as const,
+        time: { hour: 5, minute: 0, clock: '12h_spoken' as const },
+      },
+      {
+        raw: 'أول يوم رمضان آخر النهار',
+        hijri_event: 'ramadan_start' as const,
+        part_of_day: 'work_end' as const,
+      },
+    ]) {
+      expect(hijri(fields)).toEqual({
+        ok: false,
+        reason: 'not_implemented',
+        feature: 'hijri_event_with_time',
+      });
+    }
+    // An event beyond the calendar keeps its own answer.
+    expect(
+      hijri({ raw: 'عيد الأضحى بعد الضهر', hijri_event: 'eid_adha', part_of_day: 'after_dhuhr' }),
+    ).toMatchObject({ ok: false, feature: 'hijri_event_beyond_calendar' });
   });
 });

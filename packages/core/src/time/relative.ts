@@ -8,7 +8,8 @@
 // Open owner question: weeks, weekdays and months count from the calendar date of `now`, and only the R01 day words
 // count from the user-day, so «الأسبوع الجاي» said Saturday 01:00 (before Fajr) is the week after the one that just
 // began on the calendar, although the user may still be living the previous week. Kept until the owner decides.
-import type { ResolveContext } from './context.js';
+import { calendarUnconfirmed, hijriRangeEnd } from './calendar-events.js';
+import type { CalendarDay, ResolveContext } from './context.js';
 import {
   isPrayerAnchoredPart,
   partOfDayOn,
@@ -671,9 +672,26 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   if ((startTod.kind === 'none') !== (endTod.kind === 'none')) {
     return { ok: false, reason: 'not_implemented', feature: 'range_mixed' };
   }
+  // «من بكرة لحد العيد»: the end is a day of `core/calendar` (R16), the first occurrence from each reading's start.
+  const calendarEnds = new Map<string, LocalDate>();
+  const calendarRows: CalendarDay[] = [];
+  if (end.anchor === 'hijri_event') {
+    for (const reading of start.readings) {
+      const hit = hijriRangeEnd(end, ctx, reading.first);
+      if (hit === 'unsupported') {
+        return { ok: false, reason: 'not_implemented', feature: 'hijri_event_offset_hours' };
+      }
+      if (!hit)
+        return { ok: false, reason: 'not_implemented', feature: 'hijri_event_beyond_calendar' };
+      calendarEnds.set(reading.key, hit.date);
+      calendarRows.push(...hit.rows);
+    }
+  }
   const timedRange = (reading: DayReading) => {
     const endDay = (): DayReading => {
       // «من ٣ لـ٥»: an end with only a time, or «النهارده», is on the start's day.
+      const calendarEnd = calendarEnds.get(reading.key);
+      if (calendarEnd) return day(calendarEnd);
       if (end.anchor === 'none' || end.anchor === 'today') return reading;
       if (end.anchor === 'weekday' && end.weekday)
         return day(onOrAfter(reading.first, end.weekday));
@@ -734,7 +752,12 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   });
   const [main] = values as [(typeof values)[number]];
   const precision = startTod.kind === 'none' ? 'day' : 'exact';
-  return resolution(start, values, precision, { rule: 'R14', dst_shift: main.shift });
+  const unconfirmed = calendarUnconfirmed(calendarRows);
+  return resolution(start, values, precision, {
+    rule: 'R14',
+    dst_shift: main.shift,
+    ...(unconfirmed ? { calendar_unconfirmed: unconfirmed } : {}),
+  });
 }
 
 /** Resolves a spec whose anchor `isRelative`; the spec has passed `whenSpecIssues`. */

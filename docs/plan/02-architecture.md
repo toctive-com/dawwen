@@ -1739,6 +1739,25 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
 - Egyptian holidays (D-041): curated national rows are maintained under the system tenant in `calendar_overrides`
   (`source='curated'`), Islamic holidays are computed from the Hijri calendar, and a decree that moves a holiday is a
   curated update the owner confirms before it affects plans.
+- **`core/calendar` as built (T2.4-05).** `hijri-table.ts` holds 1440–1480 AH (2018–2058): per year the first day of
+  Muharram, the twelve month lengths and the minutes the moon stays up after sunset in Cairo on the eve of Ramadan,
+  Shawwal and Dhu al-Hijja. `pnpm hijri:table` writes it from Node's ICU and a low-precision Sun/Moon model (within a
+  minute of SPIKE-09's figures); a `tools/scripts` test fails when it is stale, and a `core` test compares every day
+  with the engine's `islamic-umalqura`. Under 30 minutes (`LOW_MOON_MINUTES`) the month is marked `egypt_may_lag`:
+  Egypt's sighting may start it a day after Umm al-Qura, so the confirmation (T7.2-05) offers the next day first.
+  `holidays.ts` is the built-in list (`HolidayKey`s; Coptic Christmas, 25 January, Sham el-Nessim from the Coptic
+  Easter, 25 April, 1 May, 30 June, 23 July, 6 October as `curated` rows; Islamic New Year, the Mawlid, Arafat,
+  Ramadan, Eid al-Fitr (3 days) and Eid al-Adha (4 days) as `computed` rows). `calendarProvider({rows})` is
+  `ctx.calendar`: the built-in rows plus the visible `calendar_overrides` rows (none until T7.2-01), one row per
+  occurrence (Ramadan and the Eids: kind + Hijri year, whatever the name; a public holiday: its `HolidayKey`, from
+  an optional `holiday_key` or else found in the folded `name`/`name_alt`, + Hijri or Gregorian year), `user` beating
+  `curated` beating `computed`, then the narrower scope, the confirmed row and the latest `updated_at`. Each row
+  stands alone: shifting Ramadan does not move Eid al-Fitr, so the owner confirms each (T7.2-01 should store
+  `holiday_key` when the owner confirms a decree move). The resolver flags a day taken from an
+  unconfirmed row as `calendar_unconfirmed: 'computed' | 'curated'` for the explanation. R16 runs from `WhenSpec`
+  (`anchor:'hijri_event'`); R21 is `resolveHoliday({holiday, relation}, ctx)`, because `WhenSpec` v1 has no holiday
+  field: a v2 `anchor:'holiday'` with `holiday: HolidayKey | null` maps onto it one to one, and the date lexicon
+  (T2.4-07) would map holiday words to the same keys.
 - **Every day is a workday by default** (D-097: `time_prefs.work_days` = all seven, hours 09:00–21:00, per-workspace
   overrides); the week starts **Saturday** (D-036) and ends **Friday**; "آخر الأسبوع" resolves to the last workday of
   the week (Friday by default; the last `work_days` day if the owner configures days off) and "الأسبوع الجاي" tasks
