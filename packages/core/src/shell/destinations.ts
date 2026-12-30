@@ -54,6 +54,11 @@ export interface Destination {
   id: string;
   /** The path on the web and after `dawwen://`, with `:name` for a part such as an id. */
   route: string;
+  /**
+   * The values a `:name` part of the route may take, for a part that names one of a fixed set, such as a section of
+   * Settings. A link with another value resolves to no destination. Without an entry a part takes any id.
+   */
+  params?: Readonly<Record<string, readonly [string, ...string[]]>>;
   /** The query parameters a link may carry: the allowed values, or `text`. Others are dropped. */
   query?: Readonly<Record<string, readonly [string, ...string[]] | 'text'>>;
   /** The name of the tab, row or sidebar entry. */
@@ -70,6 +75,8 @@ const ID = /^[a-z][a-z-]*(\.[a-z][a-z-]*)?$/;
 const ROUTE = /^(\/([a-z][a-z-]*|:[a-z][a-zA-Z]*))+$/;
 const OWNER = /^F\d+\.\d+$/;
 const KEY = /^[a-z_]+\.[a-z0-9_]+$/;
+/** A fixed value of a route part is one of its path segments. */
+const PARAM_VALUE = /^[a-z][a-z0-9-]*$/;
 const COMMAND = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
 
 export class RouteRegistryError extends Error {
@@ -112,6 +119,12 @@ export function createRouteRegistry(): RouteRegistry {
         const expected = TAB_POSITIONS[id as keyof typeof TAB_POSITIONS] as number | undefined;
         if (expected !== phoneEntry.position) fail(id, 'a tab that D-063 does not place there');
         if (route.includes(':')) fail(id, 'a tab has no parameter in its route');
+      }
+      for (const [name, values] of Object.entries(destination.params ?? {})) {
+        if (!route.split('/').includes(`:${name}`)) fail(id, `the route has no part :${name}`);
+        if (values.length === 0 || !values.every((value) => PARAM_VALUE.test(value))) {
+          fail(id, `bad values of :${name}`);
+        }
       }
       if (phoneEntry.kind === 'me' && route.includes(':')) fail(id, 'an أنا row has no parameter');
       if (phoneEntry.kind === 'inside' && !rows.has(phoneEntry.parent)) {

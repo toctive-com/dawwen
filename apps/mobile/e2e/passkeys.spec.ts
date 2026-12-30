@@ -35,8 +35,8 @@ test('[T0.4-05] a passkey added after the emailed code signs in again without an
   const email = await newOwner(language);
   await signInByCode(page, words, email);
 
-  await openSettings(page, words);
-  await page.getByRole('button', { name: words.passkeys }).click();
+  await openSettings(page, words, 'account');
+  await page.getByRole('button', { name: words.passkeys, exact: true }).click();
   await expect(page).toHaveURL(/\/passkeys$/);
   await expect(page.getByText(words.noPasskey)).toBeVisible();
 
@@ -57,8 +57,8 @@ test('[T0.4-05] a passkey added after the emailed code signs in again without an
   expect(credentials).toHaveLength(1);
   expect(credentials[0]).toMatchObject({ isResidentCredential: true, rpId: 'localhost' });
 
-  await page.goto('/settings');
-  await page.getByRole('button', { name: words.signOut }).click();
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: words.signOut, exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 
   // No email: the passkey names its account.
