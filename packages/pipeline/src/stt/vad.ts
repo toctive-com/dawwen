@@ -4,6 +4,7 @@
 // 03-ai §3.3 names Silero VAD (ONNX on CPU) as an example with "verify footprint". Until that is measured, the default
 // detector is an adaptive energy gate: no native dependency, linear time, deterministic. Both sit behind
 // `VoiceActivityDetector`, so swapping in a model-based detector changes no caller.
+import type { CaptureFailureCode } from '@dawwen/core';
 
 /** A span of the recording in milliseconds from its start, `end` exclusive. */
 export interface Span {
@@ -32,6 +33,9 @@ export interface VoiceActivityDetector {
 
 /** E2 F2.1 Behavior 2: VAD speech under 0.5 s means an empty recording (`E_EMPTY_AUDIO`). */
 export const EMPTY_AUDIO_SPEECH_MS = 500;
+
+/** The `captures.failure_code` of an empty recording, which then goes to `needs_review` (E2 F2.1 AC 3). */
+export const EMPTY_AUDIO = 'E_EMPTY_AUDIO' satisfies CaptureFailureCode;
 
 export const isEmptyAudio = (vad: VadResult): boolean => vad.speechMs < EMPTY_AUDIO_SPEECH_MS;
 
