@@ -131,6 +131,15 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   not on the device reads as the portfolio, and one the server merged into another row is followed through
   `local_id_remap`. Views that show one workspace add `scopeFilter(scope, 'items.workspace_id')` to their `WHERE`;
   nudges, reminders and the daily plan stay portfolio-wide.
+- **Item views** (F4.5, T4.5-01) are a `ViewQuery` of `core/views` (scope, filters, sort, group, limit), compiled by one
+  compiler for both databases: `deviceViewSql(query, context)` gives the SQL for `useQuery` and `readView(tx, query,
+  context)` the rows on a device, `readView(tx, query, context)` of `@dawwen/db` the same ids in the same order on the
+  server, inside `withTenant`. `viewContextOf(tenantId, resolveContext)` gives the user-day, its start (Fajr under
+  `day_rollover='fajr'`, where due times are cut) and the week start. The compiler
+  writes every value as a parameter, reads only the columns of `VIEW_COLUMNS`, always adds the tenant and
+  `deleted_at IS NULL` (also to the tags, people, projects and sub-items it reads), and bounds ids, text and rows. A
+  postponed count counts the `item_postponements` rows in the sync window, the ones a device has. The text filter `q`
+  is a plain substring of the title or body until the device search index (T3.5-20) lands.
 - **The app** (`apps/mobile/src/sync/`) starts one client per signed-in user and closes it at sign-out; the rows stay on
   the device. The web app and the desktop app use `@powersync/web` with one database per user (`dawwen-<user id>.db`)
   and the worker that `powersync-web copy-assets` puts into `public/@powersync/` before every build. They stream over a

@@ -9,5 +9,8 @@
   "priority_1": "عاجل جداً",
   "priority_2": "مهم",
   "priority_3": "عادي",
-  "priority_4": "منخفض"
+  "priority_4": "منخفض",
+  "subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
+  "subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
+  "subtasks_progress": "{done, number} من {total, number}"
 }
