@@ -22,7 +22,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { DestinationEmptyState, DestinationScreen } from '../shell/screen';
-import type { WorkspaceRow } from '../workspaces/workspace-list';
+import type { WorkspaceSummary } from '../workspaces/workspace-list';
 import {
   type AliasRow,
   buildDirectory,
@@ -69,7 +69,7 @@ function Directory() {
   const people = useQuery<PersonRow>(PEOPLE_QUERY);
   const links = useQuery<PersonWorkspaceRow>(PERSON_WORKSPACES_QUERY);
   const aliases = useQuery<AliasRow>(PERSON_ALIASES_QUERY);
-  const workspaces = useQuery<WorkspaceRow>(LINKABLE_WORKSPACES_QUERY);
+  const workspaces = useQuery<WorkspaceSummary>(LINKABLE_WORKSPACES_QUERY);
   const waitingLinks = useQuery<LinkRow>(WAITING_LINKS_QUERY);
   const waitingItems = useQuery<{ id: string; status: string | null }>(WAITING_ITEMS_QUERY);
   const { hasSynced } = useSyncStatus();

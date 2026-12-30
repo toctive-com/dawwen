@@ -1,41 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The management screen of workspaces (F4.1, T4.1-05): the businesses in the order of the user, a sheet to create and
 // edit them, moving, archiving and restoring, and the way to permanent deletion (F0.10). Every change is a command on
-// this device (`workspace.*` of core), so all of it works offline and syncs later (F4.1-AC6).
-import {
-  archiveWorkspace,
-  moveSortKeys,
-  unarchiveWorkspace,
-  type WorkspaceColor,
-  type WorkspaceIcon,
-} from '@dawwen/core';
+// this device (`workspace.*` of core), so all of it works offline and syncs later (F4.1-AC6). The header switches
+// between the live ones (scope-switcher.tsx).
+import { archiveWorkspace, moveSortKeys, unarchiveWorkspace } from '@dawwen/core';
 import {
   Button,
   Dialog,
   EmptyState,
-  Icon,
   ListItem,
   Menu,
   type MenuItem,
-  RADII,
   Skeleton,
   SPACING,
   Text,
-  textOn,
   useTheme,
   useToast,
+  WORKSPACE_BADGE_SIZE,
   WORKSPACE_COLORS,
+  WorkspaceBadge,
 } from '@dawwen/ui';
 import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { refusalText } from './refusal';
-import { lookOf, type WorkspaceRow, WORKSPACES_QUERY } from './workspace-form';
+import {
+  lookOf,
+  type WorkspaceRow,
+  type WorkspaceSummary,
+  WORKSPACES_QUERY,
+} from './workspace-form';
 import { writeSortKeys } from './sort-keys';
 import { WorkspaceSheet } from './workspace-sheet';
 
-export { lookOf, type WorkspaceRow, WORKSPACES_QUERY };
+export { lookOf, type WorkspaceRow, type WorkspaceSummary, WORKSPACES_QUERY };
 
 const SKELETON_ROWS = 3;
 
@@ -277,27 +276,10 @@ function Loading() {
     >
       {Array.from({ length: SKELETON_ROWS }, (_, n) => (
         <View key={n} style={styles.skeletonRow}>
-          <Skeleton width={BADGE} height={BADGE} radius="full" />
+          <Skeleton width={WORKSPACE_BADGE_SIZE} height={WORKSPACE_BADGE_SIZE} radius="full" />
           <Skeleton width="60%" />
         </View>
       ))}
-    </View>
-  );
-}
-
-const BADGE = 32;
-
-/** The icon on the colour of the workspace, as in `WorkspacePill`: the name next to it says the rest. */
-function WorkspaceBadge({ color, icon }: { color: WorkspaceColor; icon: WorkspaceIcon }) {
-  const { name: theme } = useTheme();
-  const fill = WORKSPACE_COLORS[theme][color];
-  return (
-    <View
-      aria-hidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.badge, { backgroundColor: fill }]}
-    >
-      <Icon name={icon} size={18} color={textOn(fill)} />
     </View>
   );
 }
@@ -306,13 +288,6 @@ const styles = StyleSheet.create({
   section: { alignSelf: 'stretch', gap: SPACING.sm },
   row: { borderStartWidth: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  badge: {
-    width: BADGE,
-    height: BADGE,
-    borderRadius: RADII.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',

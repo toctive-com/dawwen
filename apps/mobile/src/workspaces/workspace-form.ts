@@ -15,14 +15,18 @@ import {
   workspaceVocabularySchema,
 } from '@dawwen/core';
 
-/** The columns of `workspaces` that the screen reads. */
-export interface WorkspaceRow {
+/** The columns of `workspaces` that every place naming a business reads: the name and its look. */
+export interface WorkspaceSummary {
   id: string;
   name: string;
-  name_alt: string | null;
   kind: string;
   color: string | null;
   icon: string | null;
+}
+
+/** The columns of `workspaces` that the management screen reads. */
+export interface WorkspaceRow extends WorkspaceSummary {
+  name_alt: string | null;
   /** JSON in SQLite; the fake client of the tests hands out the array. */
   vocabulary: unknown;
   sort_key: string;
@@ -35,7 +39,7 @@ export const WORKSPACES_QUERY =
   'FROM workspaces WHERE deleted_at IS NULL ORDER BY sort_key, id';
 
 /** A workspace without a colour or an icon of its own still gets a valid one. */
-export function lookOf(row: Pick<WorkspaceRow, 'kind' | 'color' | 'icon'>): {
+export function lookOf(row: Pick<WorkspaceSummary, 'kind' | 'color' | 'icon'>): {
   color: WorkspaceColor;
   icon: WorkspaceIcon;
 } {

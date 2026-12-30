@@ -633,6 +633,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.4-05": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: core/calendar (Umm al-Qura table 1440–1480 AH generated from ICU with Cairo moon-after-sunset minutes and the egypt_may_lag mark, the built-in Egyptian holiday list, calendarProvider with user > curated > computed rows), R16 Hijri events through resolveEgyptianExpression, R21 as resolveHoliday. Open: WhenSpec v1 has no holiday field, so R21 is not reachable from extraction until a WhenSpec v2 anchor 'holiday' (with the prompts and the T2.4-07 lexicon mapping) is decided; T7.2-01 then passes the stored calendar_overrides rows."
+    },
     "T2.4-07": {
       "status": "done",
       "updated": "2026-12-29"
@@ -686,8 +691,13 @@
     },
     "T4.1-05": {
       "status": "done",
+      "updated": "2026-12-30",
+      "note": "Workspaces tab (/w): live list in sort_key order with the colour bar and the shared WorkspaceBadge at the start of each row and a menu (edit, move up/down by sortKeyBetween, archive; none for Personal); create/edit sheet with name, name_alt, WorkspaceColorPicker/WorkspaceIconPicker (packages/ui, gallery pictures) and the vocabulary editor (term, spellings, kind; 200 max); names checked after normalizeArabic, archived ones included; archived part marked Archived, one-tap restore and an archive toast with restore. All through workspace.* commands on the device (offline). The deletion entry explains the 7-day grace: the request itself is T0.10-06 (M7), which wires it. Aliases of the workspace and the user alias writer stay with T2.6-08 (owner decision, T4.1-03)."
+    },
+    "T4.1-06": {
+      "status": "done",
       "updated": "2026-12-29",
-      "note": "Workspaces tab (/w): live list in sort_key order with the colour bar at the start of each row and a menu (edit, move up/down by sortKeyBetween, archive; none for Personal); create/edit sheet with name, name_alt, WorkspaceColorPicker/WorkspaceIconPicker (packages/ui, gallery pictures) and the vocabulary editor (term, spellings, kind; 200 max); names checked after normalizeArabic, archived ones included; archived part with badge, one-tap restore and an archive toast with restore. All through workspace.* commands on the device (offline). The deletion entry explains the 7-day grace: the request itself is T0.10-06 (M7), which wires it. Aliases of the workspace and the user alias writer stay with T2.6-08 (owner decision, T4.1-03)."
+      "note": "The header's scope chip opens the switcher: a Sheet on phones, the new @dawwen/ui Popover (Menu now uses it) on web and desktop. «كل الشركات» pinned first, then live workspaces by sort_key; a search field from 8 workspaces matches name and name_alt with normalizeArabic. Ctrl/Cmd+0 portfolio, Ctrl/Cmd+1…9 by place (switch-keys.ts, SWITCH_KEYS for T4.7-15 to adopt; shortcut text shown per row). The list (RadioList from @dawwen/ui/radio-list) and the keys load with import(), off the first web route. Jest (ar/en sheet, search, keys) and Playwright (popover, search, reload, keys) in ar/en."
     },
     "T4.2-01": {
       "status": "done",
@@ -740,6 +750,11 @@
     "T4.4-05": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T4.5-01": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built (PR #194): core/views ViewQuery grammar and one compiler to SQLite (deviceViewSql/readView of @dawwen/sync) and Postgres (readView/viewQuerySql of @dawwen/db): parameters only, columns from VIEW_COLUMNS, tenant and deleted_at on every table read, no correlated sub-queries, exact times cut at the user-day boundary (Fajr, D-037). Parity: 200 seeded random queries over a 5k-item fixture give the same ordered ids and groups on both (F4.5-AC1). Pending: full-text q (folded keyword search) waits on the device index T3.5-20 and T3.5-06; q is a plain substring of title or body until then. With T5.3-01 (#195): count only live item_postponements (TODO in compile.ts)."
     },
     "T4.5-07": {
       "status": "done",

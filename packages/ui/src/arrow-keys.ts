@@ -19,15 +19,21 @@ interface KeyEvent {
   currentTarget: { querySelectorAll: (selector: string) => Iterable<Entry> };
 }
 
-/** Props for the view around the group. `selects` also presses the entry that the arrow reaches. */
+/**
+ * Props for the view around the group. `selects` also presses the entry that the arrow reaches. A menu, and a group
+ * that is `isVertical` such as a list of choices, moves with up and down; the others with left and right.
+ */
 export function arrowKeys(
   role: 'tab' | 'radio' | 'menuitem',
-  { direction, selects }: { direction: Direction; selects: boolean },
+  {
+    direction,
+    selects,
+    isVertical = role === 'menuitem',
+  }: { direction: Direction; selects: boolean; isVertical?: boolean },
 ): object {
   if (Platform.OS !== 'web') return {};
-  const forward =
-    role === 'menuitem' ? 'ArrowDown' : direction === 'ltr' ? 'ArrowRight' : 'ArrowLeft';
-  const back = role === 'menuitem' ? 'ArrowUp' : direction === 'ltr' ? 'ArrowLeft' : 'ArrowRight';
+  const forward = isVertical ? 'ArrowDown' : direction === 'ltr' ? 'ArrowRight' : 'ArrowLeft';
+  const back = isVertical ? 'ArrowUp' : direction === 'ltr' ? 'ArrowLeft' : 'ArrowRight';
   return {
     onKeyDown: (event: KeyEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser goes back with Alt and an arrow

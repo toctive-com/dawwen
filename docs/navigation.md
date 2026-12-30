@@ -57,6 +57,11 @@ from a cold start in Arabic and English (`apps/mobile/test/shell.test.tsx`).
 - From 1024 px: the sidebar at the start edge (right in Arabic) with search, the destinations in route-map order and
   Settings at the bottom. Search keeps the sidebar there; on a phone it opens above the tabs from the header.
 - The header of every tab: the scope (F4.1) at the inline start, search and the sync indicator at the inline end.
+  The scope chip opens the switcher (`T4.1-06`): a sheet on a phone, a popover on web and desktop. «كل الشركات / All
+  businesses» is pinned first, then the live workspaces in the order of the user; from eight workspaces a search field
+  matches the name and the other name, folded with `normalizeArabic`. On web and desktop `Ctrl/Cmd+0` shows the
+  portfolio and `Ctrl/Cmd+1…9` the workspace at that place. The choice is stored on the device only (`active_scope`).
+  The list and the keys load with `import()`, so the first route of the web build does not carry them.
 - A screen one level below a tab has Back; its chevron points right in Arabic. On iOS the native stack swipes back
   from the right edge in Arabic (docs/spikes/RTL.md, measured on simulators).
 - A link to a place this build does not have opens Today with «الحتة دي لسه مش موجودة».
