@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The routes of a signed-in account that manage its sign-in: passkeys and the step-up that guards them (T0.4-05).
+// The routes of a signed-in account that manage its sign-in: passkeys and the step-up that guards them (T0.4-05), and
+// its devices (T0.4-09).
 import { answerOf, createApiClient } from '@dawwen/api-client';
 import type {
+  Device,
   Passkey,
   PasskeyAssertion,
   PasskeyCreationOptions,
@@ -22,6 +24,10 @@ export interface AccountApi {
   stepUpOptions: () => Promise<PasskeyRequestOptions>;
   /** Level 2. */
   proveWithPasskey: (credential: PasskeyAssertion) => Promise<void>;
+  /** The signed-in devices and capture credentials, this one marked `is_current`. */
+  devices: () => Promise<Device[]>;
+  /** The owner revoke: the device is signed out and erases its local data at its next request. */
+  revokeDevice: (id: string) => Promise<void>;
 }
 
 export interface AccountApiOptions {
@@ -68,6 +74,10 @@ export function createAccountApi({
     stepUpOptions: () => call(answerOf(api.POST('/v1/auth/step-up/passkey/options'))),
     proveWithPasskey: async (credential) => {
       await call(answerOf(api.POST('/v1/auth/step-up/passkey/verify', { body: { credential } })));
+    },
+    devices: async () => (await call(answerOf(api.GET('/v1/devices')))).devices,
+    revokeDevice: async (id) => {
+      await call(answerOf(api.DELETE('/v1/devices/{id}', { params: { path: { id } } })));
     },
   };
 }
