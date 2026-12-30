@@ -746,6 +746,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T4.5-01": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built (PR #194): core/views ViewQuery grammar and one compiler to SQLite (deviceViewSql/readView of @dawwen/sync) and Postgres (readView/viewQuerySql of @dawwen/db): parameters only, columns from VIEW_COLUMNS, tenant and deleted_at on every table read, no correlated sub-queries, exact times cut at the user-day boundary (Fajr, D-037). Parity: 200 seeded random queries over a 5k-item fixture give the same ordered ids and groups on both (F4.5-AC1). Pending: full-text q (folded keyword search) waits on the device index T3.5-20 and T3.5-06; q is a plain substring of title or body until then. With T5.3-01 (#195): count only live item_postponements (TODO in compile.ts)."
+    },
     "T4.5-07": {
       "status": "done",
       "updated": "2026-12-29"
