@@ -580,6 +580,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.1-12": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "feat/m1-processing-strings: ar/en strings for the nine processing states, every captures.failure_code (title, explanation, action; core enum CAPTURE_FAILURES with E_EMPTY_AUDIO, E_STT_PARTIAL, E_STT_FAILED, E_NO_ZDR_PROVIDER, E_MEDIA_REJECTED, E_AUDIO_MISSING), the slow sheet and the transcript view, with helpers in packages/i18n/src/captures.ts and type plus runtime tests that every code has texts in both languages. Open: the RTL review, because the transcript view (T2.1-09) and the processing timeline (T2.1-10) are not built yet; it belongs with them."
+    },
     "T2.1-91": {
       "status": "done",
       "updated": "2026-12-25",
@@ -744,6 +749,10 @@
       "status": "done",
       "updated": "2026-12-30",
       "note": "Built: @dawwen/i18n/places (27 governorate capitals, 22 far towns, 18 cities abroad; GeoNames CC BY 4.0, two decimals, geonameId per entry), nearest-city helpers (suggest when the chosen city is more than 50 km away, none beyond 100 km of every city), cityLocation for the settings patch (city id, its coordinates, its time zone), cityLabel for namesakes; apps/mobile/src/location: CitySetting picker with ar/en search and an optional coarse foreground fix turned into a city on the device (Android blocks ACCESS_FINE_LOCATION, iOS approximate by default). AC 8: client payload-capture test; on the server, settings.update refuses more than two decimals and logs have no place field. Follow-up: the server does not check that the coordinates are those of a listed city. Not mounted yet: Settings → Time & prayer (T0.9-03) and onboarding step 4 mount CitySetting. The iOS permission string is English only until the ar/en store strings of the release work."
+    },
+    "T5.6-03": {
+      "status": "done",
+      "updated": "2026-12-29"
     },
     "T5.6-11": {
       "status": "done",
