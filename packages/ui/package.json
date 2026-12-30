@@ -20,6 +20,11 @@
       "@dawwen/source": "./src/capture.ts",
       "types": "./dist/capture.d.ts",
       "default": "./dist/capture.js"
+    },
+    "./radio-list": {
+      "@dawwen/source": "./src/components/radio-list.tsx",
+      "types": "./dist/components/radio-list.d.ts",
+      "default": "./dist/components/radio-list.js"
     }
   },
   "scripts": {
