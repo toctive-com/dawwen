@@ -1,0 +1,59 @@
+{
+  "state.pending": "مستني دوره…",
+  "state.normalizing": "بيجهّز الصوت…",
+  "state.transcribing": "بيتحوّل لنص…",
+  "state.cleaning": "بيترتّب النص…",
+  "state.extracting": "بيتفهم…",
+  "state.routing": "بيتوزّع على مكانه…",
+  "state.filed": "اتسجلت ✓",
+  "state.needs_review": "مستني مراجعة",
+  "state.failed": {
+    "message": "ما اتعالجش",
+    "note": "The capture stopped with a failure; the failure title and its action follow"
+  },
+  "failure_title.empty_audio": "التسجيل فاضي — مفيش كلام اتسمع",
+  "failure_body.empty_audio": {
+    "message": "{gender, select, m {لو كنت بتتكلم، سجّل تاني وقرّب الموبايل منك.} f {لو كنتي بتتكلمي، سجّلي تاني وقرّبي الموبايل منك.} other {لو كان فيه كلام، ممكن تسجيل جديد والموبايل أقرب.}}",
+    "second_person": true
+  },
+  "failure_title.stt_partial": "جزء من التسجيل ماتحوّلش لنص",
+  "failure_body.stt_partial": "الباقي اتحوّل لنص ومستني مراجعة. إعادة المحاولة بتحوّل الجزء الناقص بس.",
+  "failure_title.stt_failed": "التسجيل ماتحوّلش لنص",
+  "failure_body.stt_failed": "خدمة تحويل الصوت لنص ماقدرتش تخلّص دلوقتي. الصوت محفوظ، وممكن إعادة المحاولة بعد شوية.",
+  "failure_title.no_zdr_provider": "مفيش مزوّد آمن يحوّل الصوت ده لنص دلوقتي",
+  "failure_body.no_zdr_provider": "التسجيل ده فيه صوت ناس تانية، فبيتبعت بس لخدمة مابتحتفظش بأي حاجة منه، ومفيش خدمة زي دي متاحة دلوقتي. الصوت محفوظ ومااتبعتش لحد، وممكن إعادة المحاولة بعدين.",
+  "failure_title.media_rejected": "الملف ده ماينفعش يتفتح",
+  "failure_body.media_rejected": "الملف مش بصيغة صوت معروفة أو أكبر من الحد المسموح. الملف الأصلي محفوظ، وممكن إعادة المحاولة.",
+  "failure_title.audio_missing": "الصوت مش موجود على الجهاز",
+  "failure_body.audio_missing": {
+    "message": "{gender, select, m {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. لو فاكر اللي قلته، سجّله تاني.} f {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. لو فاكرة اللي قلتيه، سجّليه تاني.} other {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. ممكن تسجيل الفكرة من جديد.}}",
+    "second_person": true
+  },
+  "failure_title.unknown": {
+    "message": "تعذّر فهم التسجيل",
+    "note": "A failed capture without a code, or with a code this version of the app does not know (02 §6.4)"
+  },
+  "failure_body.unknown": "الصوت محفوظ. ممكن سماعه أو إعادة المحاولة.",
+  "action.retry": "إعادة المحاولة",
+  "action.record_again": "تسجيل جديد",
+  "action.discard": "حذف التسجيل",
+  "slow.title": "ليه واخد وقت؟",
+  "slow.body": "كل تسجيل بيعدّي على كذا خطوة: تجهيز الصوت، تحويله لنص، فهمه، وتوزيعه على مكانه. الخطوة الحالية مكتوبة فوق. لما النت يكون ضعيف أو الخدمة زحمة بياخد وقت أطول، والتسجيل محفوظ في كل الأحوال.",
+  "slow.offline": "الجهاز مش متصل دلوقتي. التسجيل محفوظ عليه، وهيكمّل أول ما النت يرجع.",
+  "slow.attempt": "المحاولة رقم {count, number}",
+  "transcript.title": "النص",
+  "transcript.show_raw": "النص الأصلي",
+  "transcript.show_clean": "النص المرتّب",
+  "transcript.no_timing": "مفيش توقيت دقيق للتسجيل ده",
+  "transcript.audio_deleted": "{days, plural, zero {الصوت اتمسح — النص لسه موجود} one {الصوت اتمسح بعد يوم — النص لسه موجود} two {الصوت اتمسح بعد يومين — النص لسه موجود} few {الصوت اتمسح بعد # أيام — النص لسه موجود} many {الصوت اتمسح بعد # يوم — النص لسه موجود} other {الصوت اتمسح بعد # يوم — النص لسه موجود}}",
+  "transcript.retranscribe": "إعادة التحويل لنص",
+  "transcript.low_confidence": {
+    "message": "كلمة مش أكيدة",
+    "note": "Accessibility label of a dotted-underlined word whose confidence is under 0.6"
+  },
+  "transcript.play": "تشغيل",
+  "transcript.pause": "إيقاف مؤقت",
+  "transcript.local_audio": "الصوت من الجهاز — لسه ماترفعش",
+  "transcript.pending": "النص هيظهر هنا أول ما التحويل يخلص.",
+  "transcript.empty": "مفيش نص في التسجيل ده"
+}
