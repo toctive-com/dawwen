@@ -30,7 +30,7 @@ const HOUR = 60 * MINUTE;
 
 const log = createLogger({ service: 'worker', level: 'silent' });
 const links = {
-  devices: 'https://app.example.com/settings/devices',
+  devices: 'https://app.example.com/settings/account',
   runbooks: 'https://docs.example.com/',
 };
 

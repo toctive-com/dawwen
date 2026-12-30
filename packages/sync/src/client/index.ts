@@ -37,6 +37,7 @@ export {
   scopeFilter,
   scopeOf,
 } from './scope.js';
+export { deviceViewSql, readView } from './view-query.js';
 export {
   IDLE_SYNC_STATE,
   isRejectedNoticeDue,

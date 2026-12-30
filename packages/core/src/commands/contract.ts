@@ -2,6 +2,7 @@
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
 import { itemCases, itemRuns } from '../items/contract.js';
+import { completeSubtaskRuns, subtaskCases, subtaskRuns } from '../items/subtask-contract.js';
 import { notificationCases, notificationRuns } from '../notifications/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
 import { deleteProject, moveProject } from '../project-commands.js';
@@ -465,6 +466,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   },
   ...tagCases(),
   ...itemCases(),
+  ...subtaskCases(),
   ...PROJECT_CASES(),
   ...personCases(),
   ...notificationCases(),
@@ -1132,6 +1134,8 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
       args: { id: ITEMS.complete },
       after: [],
     },
+
+    ...completeSubtaskRuns(moment),
   ],
   'items.reopen': [
     ...givenItem(ITEMS.reopenWorkspace, ITEMS.reopen, {
@@ -1218,6 +1222,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ],
   ...tagRuns(moment),
   ...itemRuns(moment),
+  ...subtaskRuns(moment),
   ...PROJECT_RUNS,
   ...personRuns(moment),
   ...notificationRuns(moment),

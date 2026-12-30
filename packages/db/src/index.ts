@@ -54,4 +54,5 @@ export {
 } from './search-sweep.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';
+export { readView, viewQuerySql } from './views.js';
 export { assertSyntheticTenants, countsIn, spendTenants, SyntheticTenantError } from './tenants.js';
