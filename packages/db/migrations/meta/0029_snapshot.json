@@ -1,5 +1,5 @@
 {
-  "id": "8bb031bd-8909-4c36-b02a-683a066c8994",
+  "id": "6cb46ffd-426c-4721-9a74-3506f4149bea",
   "prevId": "b2466cd8-4ea4-4f1b-b79a-d87de10bb4d1",
   "version": "7",
   "dialect": "postgresql",
@@ -1501,7 +1501,7 @@
         },
         "captures_failure_check": {
           "name": "captures_failure_check",
-          "value": "(\"captures\".\"failure_code\" IS NULL) OR \"captures\".\"upload_state\" = 'failed' OR \"captures\".\"processing_state\" = 'failed'"
+          "value": "(\"captures\".\"failure_code\" IS NULL) OR \"captures\".\"upload_state\" = 'failed' OR \"captures\".\"processing_state\" IN ('failed', 'needs_review')"
         }
       },
       "isRLSEnabled": false
@@ -8255,9 +8255,12 @@
       "name": "capture_failure_code",
       "schema": "public",
       "values": [
-        "E_AUDIO_MISSING",
+        "E_EMPTY_AUDIO",
+        "E_STT_PARTIAL",
+        "E_STT_FAILED",
         "E_NO_ZDR_PROVIDER",
-        "E_MEDIA_REJECTED"
+        "E_MEDIA_REJECTED",
+        "E_AUDIO_MISSING"
       ]
     },
     "public.capture_intent": {

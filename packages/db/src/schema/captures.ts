@@ -135,7 +135,9 @@ export const captures = pgTable(
     // A failed capture says why; another one carries no stale code.
     check(
       'captures_failure_check',
-      sql`(${table.failure_code} IS NULL) OR ${table.upload_state} = 'failed' OR ${table.processing_state} = 'failed'`,
+      // A code goes with a failed upload or a run that ended (`CAPTURE_FAILURES`: `failed`, or `needs_review` for a run
+      // that produced something, such as `E_STT_PARTIAL`).
+      sql`(${table.failure_code} IS NULL) OR ${table.upload_state} = 'failed' OR ${table.processing_state} IN ('failed', 'needs_review')`,
     ),
   ],
 );

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The value sets of the database enums (02-architecture §2.2, §2.3). The schema in packages/db reads them from here.
 import { z } from 'zod';
+import {
+  CAPTURE_FAILURE_CODES,
+  CAPTURE_PROCESSING_STATES,
+  type CaptureFailureCode,
+} from './capture/processing.js';
 
 export const tenantPlanSchema = z.enum(['self']);
 export const tenantStatusSchema = z.enum(['active', 'deleting']);
@@ -353,19 +358,8 @@ export type CaptureContent = z.infer<typeof captureContentSchema>;
 /** Server-owned and monotonic: `pending` → `stored`, or → `failed` → `stored` on a retry; never backwards (§3.5). */
 export const uploadStateSchema = z.enum(['pending', 'stored', 'failed']);
 export type UploadState = z.infer<typeof uploadStateSchema>;
-/** The stage a capture's pipeline is at (§6.2). Server-owned. */
-export const processingStateSchema = z.enum([
-  'pending',
-  'normalizing',
-  'transcribing',
-  'cleaning',
-  'extracting',
-  'routing',
-  'filed',
-  'needs_review',
-  'failed',
-]);
-export type ProcessingState = z.infer<typeof processingStateSchema>;
+/** The stage a capture's pipeline is at (§6.2), as `capture/processing.ts` lists them. Server-owned. */
+export const processingStateSchema = z.enum(CAPTURE_PROCESSING_STATES);
 /** Whose words a capture holds, from the roles of its parts (§9.3). Server-derived. */
 export const captureProvenanceSchema = z.enum(['self', 'external', 'mixed']);
 export type CaptureProvenance = z.infer<typeof captureProvenanceSchema>;
@@ -373,14 +367,7 @@ export type CaptureProvenance = z.infer<typeof captureProvenanceSchema>;
 export const captureIntentSchema = z.enum(['capture', 'query']);
 /** The role of one part of a capture: the owner's own words, or someone else's content (D-027). */
 export const capturePartRoleSchema = z.enum(['self', 'external']);
-/**
- * Why a capture failed (02-architecture §2.5). `E_AUDIO_MISSING`: the device lost the file before the upload
- * (`capture.reportAudioMissing`); `E_NO_ZDR_PROVIDER`: no zero-data-retention route for external content (D-027);
- * `E_MEDIA_REJECTED`: the sandbox refused the file (F1.2-AC10).
- */
-export const captureFailureCodeSchema = z.enum([
-  'E_AUDIO_MISSING',
-  'E_NO_ZDR_PROVIDER',
-  'E_MEDIA_REJECTED',
-]);
-export type CaptureFailureCode = z.infer<typeof captureFailureCodeSchema>;
+/** Why a capture failed (02-architecture §2.5): every code of `CAPTURE_FAILURES` (`capture/processing.ts`). */
+export const captureFailureCodeSchema = z.enum(
+  CAPTURE_FAILURE_CODES as [CaptureFailureCode, ...CaptureFailureCode[]],
+);

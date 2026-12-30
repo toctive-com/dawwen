@@ -4,6 +4,7 @@ export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
 export * from './capture/commands.js';
 export * from './capture/limits.js';
+export * from './capture/processing.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
 export { EnvError, parseEnv } from './env.js';

@@ -3,7 +3,7 @@
 -- table to name until now, so no row can break the new keys. `capture_events`, `attachments` and `transcripts` come
 -- with their tasks.
 CREATE TYPE "public"."capture_content" AS ENUM('audio', 'text', 'media', 'link');--> statement-breakpoint
-CREATE TYPE "public"."capture_failure_code" AS ENUM('E_AUDIO_MISSING', 'E_NO_ZDR_PROVIDER', 'E_MEDIA_REJECTED');--> statement-breakpoint
+CREATE TYPE "public"."capture_failure_code" AS ENUM('E_EMPTY_AUDIO', 'E_STT_PARTIAL', 'E_STT_FAILED', 'E_NO_ZDR_PROVIDER', 'E_MEDIA_REJECTED', 'E_AUDIO_MISSING');--> statement-breakpoint
 CREATE TYPE "public"."capture_intent" AS ENUM('capture', 'query');--> statement-breakpoint
 CREATE TYPE "public"."capture_provenance" AS ENUM('self', 'external', 'mixed');--> statement-breakpoint
 CREATE TYPE "public"."capture_source" AS ENUM('app_voice', 'app_text', 'shortcut', 'widget', 'watch', 'share', 'desktop_hotkey', 'car', 'email', 'whatsapp', 'meeting', 'agent_voice', 'future_letter', 'onboarding_test');--> statement-breakpoint
@@ -46,7 +46,7 @@ CREATE TABLE "captures" (
 	CONSTRAINT "captures_raw_text_check" CHECK (char_length("captures"."raw_text") BETWEEN 1 AND 20000),
 	CONSTRAINT "captures_parts_check" CHECK (jsonb_typeof("captures"."parts") = 'array' AND jsonb_array_length("captures"."parts") BETWEEN 1 AND 10),
 	CONSTRAINT "captures_audio_sha256_check" CHECK ("captures"."audio_sha256" ~ '^[0-9a-f]{64}$'),
-	CONSTRAINT "captures_failure_check" CHECK (("captures"."failure_code" IS NULL) OR "captures"."upload_state" = 'failed' OR "captures"."processing_state" = 'failed')
+	CONSTRAINT "captures_failure_check" CHECK (("captures"."failure_code" IS NULL) OR "captures"."upload_state" = 'failed' OR "captures"."processing_state" IN ('failed', 'needs_review'))
 );
 --> statement-breakpoint
 ALTER TABLE "captures" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

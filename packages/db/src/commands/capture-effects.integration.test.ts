@@ -278,6 +278,21 @@ describe('capture.reportAudioMissing [F1.2-AC7]', () => {
 });
 
 describe('the table', () => {
+  test('a failure code goes with a failed upload or a run that ended [F2.1]', async () => {
+    const id = newId();
+    await inTenant((tx) => run(tx, createCapture, typed(id)));
+    const set = (patch: Partial<typeof captures.$inferInsert>) =>
+      inTenant((tx) => tx.update(captures).set(patch).where(eq(captures.id, id)));
+    await expect(set({ failure_code: 'E_STT_FAILED' })).rejects.toMatchObject({
+      code: '23514',
+      constraint: 'captures_failure_check',
+    });
+    // A partial transcript goes to review with its code (`CAPTURE_FAILURES`).
+    await expect(
+      set({ processing_state: 'needs_review', failure_code: 'E_STT_PARTIAL' }),
+    ).resolves.toBeDefined();
+  });
+
   test('upload_state never goes back from stored', async () => {
     const id = newId();
     await inTenant((tx) => run(tx, createCapture, typed(id)));
