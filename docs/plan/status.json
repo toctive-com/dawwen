@@ -652,6 +652,11 @@
       "updated": "2026-12-29",
       "note": "Built and tested: core/calendar (Umm al-Qura table 1440–1480 AH generated from ICU with Cairo moon-after-sunset minutes and the egypt_may_lag mark, the built-in Egyptian holiday list, calendarProvider with user > curated > computed rows), R16 Hijri events through resolveEgyptianExpression, R21 as resolveHoliday. Open: WhenSpec v1 has no holiday field, so R21 is not reachable from extraction until a WhenSpec v2 anchor 'holiday' (with the prompts and the T2.4-07 lexicon mapping) is decided; T7.2-01 then passes the stored calendar_overrides rows."
     },
+    "T2.4-06": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built and tested: core/time/rrule.ts resolveRecurrence (R15: WhenSpec recurrence to a canonical RRULE plus a clock time, a prayer AnchorSpec or the whole day, and the first occurrence), parseRRule/formatRRule and nextOccurrences(series, from, zone, n) on the civil days of the user's zone (DST, Ramadan and prayer-anchored tests). Open: resolveEgyptianExpression still returns not_implemented for a recurrence, because resolve.ts and resolution.ts are being changed by PR #190 (T2.4-03); after it merges, resolve.ts dispatches a spec with a recurrence to resolveRecurrence and the recurrence ResolvedValue carries the series (start day, time or anchor), and the part-of-day marks in rrule.ts are read from parts-of-day.ts PART_RULES instead of their own table."
+    },
     "T2.4-07": {
       "status": "done",
       "updated": "2026-12-29"
