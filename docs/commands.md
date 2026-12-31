@@ -88,7 +88,7 @@ Rules for `run`:
   The screens ask with `promptBeforeComplete` and `promptAfterComplete`, and show `subtaskProgress` and
   `projectProgress` (done / (total − cancelled); a subtask counts under its parent, not its project), all pure
   functions of the rows they read; `@dawwen/i18n` words them (`completionPromptText`, `progressText`).
-- Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
+- Lock rows in one order: the user's settings, then tags and people, then projects, then items, then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
   `tags.merge` locks its two tags by id, then each item before its link; `tags.apply` locks its tag before its item;
@@ -122,6 +122,19 @@ Rules for `run`:
   `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`
   and `people.unlinkWorkspace` take the pair or `{link_id}`, and an optional `role_title`, so that the undo of either
   gives back the link and its role together.
+- The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
+  `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
+  `reminder.restore` as the undo of a snooze and of a cancel. Their arguments name the columns of the rule (`rule`,
+  `offset_min`, `anchor`, `fire_at`) and never `status`: only the server fires, and the commands set the status from
+  their own logic. They evaluate `fire_at` with the pure `evaluateReminder` of `reminders/rules.ts` in the owner's zone
+  (`reminderClockOf` reads `user_settings`): `absolute` at `fire_at`, `relative_to_due` `offset_min` before `due_at` (or
+  before `brief_time` on the due day of a day-precision item), `prayer_anchor` at the adhan of that day ± the offset.
+  `relative_to_due` on an item without a due is `E_REMINDER_NO_DUE`. A snooze keeps `fire_at` (the rule's time) and
+  fires at `snoozed_until` (`effectiveFireAt`); the device computes `until` with `snoozeUntil` when the button is
+  pressed. A command that changes an item's due declares `RECOMPUTE_TOUCHES` and calls `recomputeReminders(context,
+  {item_id})` after it changed the item; `settings.update` does it for every waiting reminder when the zone, the place or
+  `planning_prefs` change. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
+  `reminderFromIntent` (`reminders/intent.ts`).
 - `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as

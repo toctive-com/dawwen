@@ -620,7 +620,11 @@ tokens, Web Push subscriptions, `last_seen_at`, `paired_from_device_id`), `captu
 
 **AI.** None owned. Expressions ("بعد المغرب", "آخر الأسبوع", "كل يوم شغل") are parsed by F2.4 (`extract.datetime` /
 `extract.items` `WhenSpec`) and computed deterministically in `core`. Reminder intent ("فكرني …") must be emitted by
-F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 owner; tracked in T4.3-03).
+F2.3 as a reminder flag on the item: `remind_at` / `remind_before_due_min` of `ExtractResult` v2 (03-ai §5.3 rule 4). The
+contract is `reminderFromIntent` in `core/reminders/intent.ts` (T4.3-03): a prayer part without a clock time → `prayer_anchor`
+with the F5.6 default offset; an instant → `absolute` (the earliest reading when ambiguous); a day without a time →
+`absolute` at `brief_time`; `remind_before_due_min` → `relative_to_due` (bare "فكرني" = 0: at the due time, or at
+`brief_time` for a day-precision due); a recurrence, a fuzzy time or a relative reminder without a due → F2.9 asks.
 
 **Edge cases.**
 - Egypt DST transitions (spring forward / fall back; dates per current Egyptian law (verify)): a reminder at a

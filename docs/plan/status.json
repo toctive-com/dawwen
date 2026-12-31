@@ -742,6 +742,10 @@
       "updated": "2026-12-29",
       "note": "Migration 0023: reminders (rule/snooze/channel CHECKs from core, generated finished_at for the 30-day window, tenant stream), notifications (unique dedupe_key, kind/channel/priority/read CHECKs, user stream, 30 days; class, body_purged_at and feedback follow with T3.7-14/F3.7), notification_deliveries (unique per notification, channel and device) and scheduled_runs (kind reminder; no other task owned the table). RLS, grants, registry, device row schemas."
     },
+    "T4.3-03": {
+      "status": "done",
+      "updated": "2026-12-31"
+    },
     "T4.3-09": {
       "status": "doing",
       "updated": "2026-12-29",
