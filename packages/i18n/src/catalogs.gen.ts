@@ -102,6 +102,7 @@ export interface Messages {
   "errors.internal": undefined;
   "errors.invalid_args": undefined;
   "errors.invalid_request": undefined;
+  "errors.item_parent": undefined;
   "errors.model_capability": undefined;
   "errors.model_unavailable": undefined;
   "errors.model_unevaluated": undefined;
@@ -144,6 +145,9 @@ export interface Messages {
   "items.status_someday": undefined;
   "items.status_todo": undefined;
   "items.status_waiting": undefined;
+  "items.subtasks_complete_parent": undefined;
+  "items.subtasks_complete_rest": { "count": number };
+  "items.subtasks_progress": { "done": number; "total": number };
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -489,6 +493,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "حدث خطأ من جهتنا. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.invalid_args": "تعذّر حفظ التعديل: بعض البيانات غير صحيحة. يلزم مراجعتها.",
     "errors.invalid_request": "تعذّر تنفيذ الطلب: بعض البيانات غير صحيحة. يلزم مراجعتها.",
+    "errors.item_parent": "لا يمكن وضعه تحت هذا العنصر: المهام الفرعية تكون تحت مهمة أو متابعة فقط، بحد أقصى 3 مستويات، في مساحة الشغل نفسها، وليس تحت إحدى مهامه الفرعية.",
     "errors.model_capability": "هذا الموديل لا يستطيع تنفيذ هذه المهمة. يلزم اختيار موديل من المعروض لها.",
     "errors.model_unavailable": "هذا الموديل لم يعد متاحًا. يلزم اختيار موديل آخر.",
     "errors.model_unevaluated": "هذا الموديل لم يُقيَّم لهذه المهمة بعد. يلزم تأكيد استخدامه رغم ذلك.",
@@ -531,6 +536,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "لاحقاً",
     "items.status_todo": "للتنفيذ",
     "items.status_waiting": "بانتظار شخص",
+    "items.subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
+    "items.subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
+    "items.subtasks_progress": "{done, number} من {total, number}",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -874,6 +882,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "Something went wrong on our side. Please try again in a little while.",
     "errors.invalid_args": "The change could not be saved: some of the details are not valid. Please check them.",
     "errors.invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
+    "errors.item_parent": "It cannot go under that item: only tasks and follow-ups hold subtasks, at most 3 levels deep, in the same workspace, and never under one of its own subtasks.",
     "errors.model_capability": "This model cannot do this task. Please choose one of the models offered for it.",
     "errors.model_unavailable": "This model is no longer available. Please choose another one.",
     "errors.model_unevaluated": "This model has not been evaluated for this task yet. Please confirm that you want to use it anyway.",
@@ -916,6 +925,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "Someday",
     "items.status_todo": "To do",
     "items.status_waiting": "Waiting",
+    "items.subtasks_complete_parent": "All subtasks are done. Complete the task?",
+    "items.subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
+    "items.subtasks_progress": "{done, number} of {total, number}",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
