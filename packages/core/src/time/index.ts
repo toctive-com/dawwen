@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `core/time`: the Egyptian date/time resolver (F2.4, 03-ai §5.4).
+export * from './calendar-events.js';
 export * from './context.js';
 export * from './anchor.js';
 export * from './date-lexicon.js';

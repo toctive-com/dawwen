@@ -108,6 +108,7 @@ export interface Messages {
   "errors.internal": undefined;
   "errors.invalid_args": undefined;
   "errors.invalid_request": undefined;
+  "errors.item_parent": undefined;
   "errors.model_capability": undefined;
   "errors.model_unavailable": undefined;
   "errors.model_unevaluated": undefined;
@@ -150,6 +151,9 @@ export interface Messages {
   "items.status_someday": undefined;
   "items.status_todo": undefined;
   "items.status_waiting": undefined;
+  "items.subtasks_complete_parent": undefined;
+  "items.subtasks_complete_rest": { "count": number };
+  "items.subtasks_progress": { "done": number; "total": number };
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -211,6 +215,58 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "settings.about_licence": undefined;
+  "settings.about_source": undefined;
+  "settings.about_version": undefined;
+  "settings.about_version_unknown": undefined;
+  "settings.app_lock": undefined;
+  "settings.devices": undefined;
+  "settings.nothing_chosen": undefined;
+  "settings.open_linked": { "name": string };
+  "settings.search": undefined;
+  "settings.search_count": { "count": number };
+  "settings.search_none": { "query": string };
+  "settings.section_about": undefined;
+  "settings.section_about_keywords": undefined;
+  "settings.section_about_summary": undefined;
+  "settings.section_accessibility": undefined;
+  "settings.section_accessibility_keywords": undefined;
+  "settings.section_accessibility_summary": undefined;
+  "settings.section_account": undefined;
+  "settings.section_account_keywords": undefined;
+  "settings.section_account_summary": undefined;
+  "settings.section_agent": undefined;
+  "settings.section_agent_keywords": undefined;
+  "settings.section_agent_summary": undefined;
+  "settings.section_ai_models": undefined;
+  "settings.section_ai_models_keywords": undefined;
+  "settings.section_ai_models_summary": undefined;
+  "settings.section_capture": undefined;
+  "settings.section_capture_keywords": undefined;
+  "settings.section_capture_summary": undefined;
+  "settings.section_language": undefined;
+  "settings.section_language_keywords": undefined;
+  "settings.section_language_summary": undefined;
+  "settings.section_notifications": undefined;
+  "settings.section_notifications_keywords": undefined;
+  "settings.section_notifications_summary": undefined;
+  "settings.section_privacy": undefined;
+  "settings.section_privacy_keywords": undefined;
+  "settings.section_privacy_summary": undefined;
+  "settings.section_time": undefined;
+  "settings.section_time_keywords": undefined;
+  "settings.section_time_summary": undefined;
+  "settings.section_usage": undefined;
+  "settings.section_usage_keywords": undefined;
+  "settings.section_usage_summary": undefined;
+  "settings.section_workday": undefined;
+  "settings.section_workday_keywords": undefined;
+  "settings.section_workday_summary": undefined;
+  "settings.section_workspaces": undefined;
+  "settings.section_workspaces_keywords": undefined;
+  "settings.section_workspaces_summary": undefined;
+  "settings.sections": undefined;
+  "settings.soon": undefined;
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -242,6 +298,7 @@ export interface Messages {
   "shell.search_empty": undefined;
   "shell.settings": undefined;
   "shell.settings_empty": undefined;
+  "shell.settings_section_soon": undefined;
   "shell.today": undefined;
   "shell.today_empty": undefined;
   "shell.workspaces": undefined;
@@ -274,6 +331,13 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "switcher.failed": undefined;
+  "switcher.manage": undefined;
+  "switcher.no_match": { "query": string };
+  "switcher.search": undefined;
+  "switcher.shortcut": { "keys": string };
+  "switcher.title": undefined;
+  "switcher.unavailable": undefined;
   "sync.count": { "count": number };
   "sync.details": undefined;
   "sync.error": undefined;
@@ -420,6 +484,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "حدث خطأ من جهتنا. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.invalid_args": "تعذّر حفظ التعديل: بعض البيانات غير صحيحة. يلزم مراجعتها.",
     "errors.invalid_request": "تعذّر تنفيذ الطلب: بعض البيانات غير صحيحة. يلزم مراجعتها.",
+    "errors.item_parent": "لا يمكن وضعه تحت هذا العنصر: المهام الفرعية تكون تحت مهمة أو متابعة فقط، بحد أقصى 3 مستويات، في مساحة الشغل نفسها، وليس تحت إحدى مهامه الفرعية.",
     "errors.model_capability": "هذا الموديل لا يستطيع تنفيذ هذه المهمة. يلزم اختيار موديل من المعروض لها.",
     "errors.model_unavailable": "هذا الموديل لم يعد متاحًا. يلزم اختيار موديل آخر.",
     "errors.model_unevaluated": "هذا الموديل لم يُقيَّم لهذه المهمة بعد. يلزم تأكيد استخدامه رغم ذلك.",
@@ -462,6 +527,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "لاحقاً",
     "items.status_todo": "للتنفيذ",
     "items.status_waiting": "بانتظار شخص",
+    "items.subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
+    "items.subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
+    "items.subtasks_progress": "{done, number} من {total, number}",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -523,6 +591,58 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "settings.about_licence": "الترخيص",
+    "settings.about_source": "الكود المصدري",
+    "settings.about_version": "الإصدار",
+    "settings.about_version_unknown": "غير معروف",
+    "settings.app_lock": "قفل التطبيق",
+    "settings.devices": "الأجهزة",
+    "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
+    "settings.open_linked": "فتح {name}",
+    "settings.search": "البحث في الإعدادات",
+    "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
+    "settings.search_none": "مفيش إعداد بيطابق «{query}».",
+    "settings.section_about": "عن دوّن",
+    "settings.section_about_keywords": "إصدار، AGPL، GitHub، مشكلة",
+    "settings.section_about_summary": "الإصدار والترخيص والكود المصدري",
+    "settings.section_accessibility": "سهولة الوصول والاستجابة",
+    "settings.section_accessibility_keywords": "خط، تباين، اهتزاز، صوت، حركة",
+    "settings.section_accessibility_summary": "حجم الخط والحركة والاهتزاز والأصوات",
+    "settings.section_account": "الحساب والأجهزة",
+    "settings.section_account_keywords": "تسجيل الخروج، مفتاح مرور، بصمة، قفل، أمان",
+    "settings.section_account_summary": "مفاتيح المرور والأجهزة وقفل التطبيق",
+    "settings.section_agent": "المساعد",
+    "settings.section_agent_keywords": "مخاطبة، صوت، سرعة، نوع",
+    "settings.section_agent_summary": "صيغة الخطاب اللي بيستخدمها دوّن، وصوته",
+    "settings.section_ai_models": "نماذج الذكاء الاصطناعي",
+    "settings.section_ai_models_keywords": "موديل، مزود، مفتاح، تجربة، OpenRouter، ElevenLabs",
+    "settings.section_ai_models_summary": "النموذج لكل مهمة ومزودو الكلام",
+    "settings.section_capture": "التسجيل",
+    "settings.section_capture_keywords": "صوت، ميكروفون، عربية، ساعة، بريد، اختصار",
+    "settings.section_capture_summary": "التسجيل الصوتي والويدجت والاختصارات والبريد الوارد",
+    "settings.section_language": "اللغة والمنطقة",
+    "settings.section_language_keywords": "عربي، إنجليزي، داكن، فاتح، أول الأسبوع، السبت، المنطقة الزمنية",
+    "settings.section_language_summary": "اللغة والأرقام والمظهر والتوقيت",
+    "settings.section_notifications": "الإشعارات",
+    "settings.section_notifications_keywords": "تذكير، هدوء، إزعاج، بريد، WhatsApp",
+    "settings.section_notifications_summary": "التنبيهات وساعات الهدوء ومحتوى الإشعارات",
+    "settings.section_privacy": "الخصوصية والبيانات",
+    "settings.section_privacy_keywords": "حذف الحساب، تصدير، احتفاظ، حقائق حساسة، سجل",
+    "settings.section_privacy_summary": "سياسة بيانات الذكاء الاصطناعي والاحتفاظ والتصدير والحذف",
+    "settings.section_time": "الوقت والصلاة",
+    "settings.section_time_keywords": "فجر، رمضان، جمعة، أذان، عطلة، الملخص الصباحي، المراجعة الأسبوعية",
+    "settings.section_time_summary": "المدينة ومواقيت الصلاة والإجازات والمزايا الدينية",
+    "settings.section_usage": "الاستخدام والميزانية",
+    "settings.section_usage_keywords": "تكلفة، دولار، حد، فلوس",
+    "settings.section_usage_summary": "تكلفة الشهر وحد الإنفاق",
+    "settings.section_workday": "يوم العمل والطاقة",
+    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز",
+    "settings.section_workday_summary": "أيام العمل وساعاته ومستوى الطاقة",
+    "settings.section_workspaces": "مساحات الشغل",
+    "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
+    "settings.section_workspaces_summary": "إضافة مساحات الشغل وترتيبها",
+    "settings.sections": "أقسام الإعدادات",
+    "settings.soon": "قريبًا",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -554,6 +674,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.search_empty": "البحث في الملاحظات والمهام والناس جاي قريب.",
     "shell.settings": "الإعدادات",
     "shell.settings_empty": "باقي الإعدادات جاية هنا قريب.",
+    "shell.settings_section_soon": "القسم ده جاي قريب.",
     "shell.today": "النهارده",
     "shell.today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
     "shell.workspaces": "الشغل",
@@ -586,6 +707,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "switcher.failed": "التغيير ما اتحفظش، والشركة زي ما هي.",
+    "switcher.manage": "إدارة الشركات",
+    "switcher.no_match": "مفيش شركة اسمها «{query}»",
+    "switcher.search": "البحث في الشركات",
+    "switcher.shortcut": "الاختصار: {keys}",
+    "switcher.title": "تغيير الشركة",
+    "switcher.unavailable": "القايمة ما اتحمّلتش. هتظهر لما النت يرجع.",
     "sync.count": "{count, number}",
     "sync.details": "التفاصيل",
     "sync.error": "مشكلة في المزامنة",
@@ -730,6 +858,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "Something went wrong on our side. Please try again in a little while.",
     "errors.invalid_args": "The change could not be saved: some of the details are not valid. Please check them.",
     "errors.invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
+    "errors.item_parent": "It cannot go under that item: only tasks and follow-ups hold subtasks, at most 3 levels deep, in the same workspace, and never under one of its own subtasks.",
     "errors.model_capability": "This model cannot do this task. Please choose one of the models offered for it.",
     "errors.model_unavailable": "This model is no longer available. Please choose another one.",
     "errors.model_unevaluated": "This model has not been evaluated for this task yet. Please confirm that you want to use it anyway.",
@@ -772,6 +901,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "Someday",
     "items.status_todo": "To do",
     "items.status_waiting": "Waiting",
+    "items.subtasks_complete_parent": "All subtasks are done. Complete the task?",
+    "items.subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
+    "items.subtasks_progress": "{done, number} of {total, number}",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
@@ -833,6 +965,58 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "settings.about_licence": "Licence",
+    "settings.about_source": "Source code",
+    "settings.about_version": "Version",
+    "settings.about_version_unknown": "Unknown",
+    "settings.app_lock": "App lock",
+    "settings.devices": "Devices",
+    "settings.nothing_chosen": "Each section opens here.",
+    "settings.open_linked": "Open {name}",
+    "settings.search": "Search settings",
+    "settings.search_count": "{count, plural, one {# result} other {# results}}",
+    "settings.search_none": "No setting matches “{query}”.",
+    "settings.section_about": "About Dawwen",
+    "settings.section_about_keywords": "version, AGPL, GitHub, report",
+    "settings.section_about_summary": "Version, licence and source code",
+    "settings.section_accessibility": "Accessibility & feedback",
+    "settings.section_accessibility_keywords": "font, contrast, vibration, sound, motion",
+    "settings.section_accessibility_summary": "Text size, motion, haptics and sounds",
+    "settings.section_account": "Account & devices",
+    "settings.section_account_keywords": "sign out, passkey, biometrics, lock, security",
+    "settings.section_account_summary": "Passkeys, devices and app lock",
+    "settings.section_agent": "Assistant",
+    "settings.section_agent_keywords": "form of address, voice, speed, gender",
+    "settings.section_agent_summary": "How Dawwen addresses you, and its voice",
+    "settings.section_ai_models": "AI models",
+    "settings.section_ai_models_keywords": "model, provider, key, try, OpenRouter, ElevenLabs",
+    "settings.section_ai_models_summary": "The model for each task, and speech providers",
+    "settings.section_capture": "Capture",
+    "settings.section_capture_keywords": "voice, microphone, car, watch, email, hotkey",
+    "settings.section_capture_summary": "Recording, widgets, shortcuts and email-in",
+    "settings.section_language": "Language & region",
+    "settings.section_language_keywords": "Arabic, English, dark, light, week start, Saturday, timezone",
+    "settings.section_language_summary": "Language, numerals, theme and time zone",
+    "settings.section_notifications": "Notifications",
+    "settings.section_notifications_keywords": "reminder, quiet, do not disturb, email, WhatsApp",
+    "settings.section_notifications_summary": "Alerts, quiet hours and what pushes show",
+    "settings.section_privacy": "Privacy & data",
+    "settings.section_privacy_keywords": "delete account, export, retention, sensitive facts, history",
+    "settings.section_privacy_summary": "AI data policy, retention, export and deletion",
+    "settings.section_time": "Time & prayer",
+    "settings.section_time_keywords": "fajr, Ramadan, Friday, adhan, holiday, morning brief, weekly review",
+    "settings.section_time_summary": "City, prayer times, holidays and religious features",
+    "settings.section_usage": "AI usage & budget",
+    "settings.section_usage_keywords": "cost, dollars, cap, spend",
+    "settings.section_usage_summary": "This month’s cost and the spending cap",
+    "settings.section_workday": "Workday & energy",
+    "settings.section_workday_keywords": "hours, schedule, week, focus",
+    "settings.section_workday_summary": "Work days, work hours and energy",
+    "settings.section_workspaces": "Workspaces",
+    "settings.section_workspaces_keywords": "business, company, colour",
+    "settings.section_workspaces_summary": "Add and arrange workspaces",
+    "settings.sections": "Settings sections",
+    "settings.soon": "Coming soon",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
@@ -864,6 +1048,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.search_empty": "Search across notes, tasks and people is coming soon.",
     "shell.settings": "Settings",
     "shell.settings_empty": "More settings are coming here soon.",
+    "shell.settings_section_soon": "This section is coming soon.",
     "shell.today": "Today",
     "shell.today_empty": "Nothing for today yet. What you record shows up here.",
     "shell.workspaces": "Workspaces",
@@ -896,6 +1081,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "switcher.failed": "The switch was not saved. The business is the same as before.",
+    "switcher.manage": "Manage businesses",
+    "switcher.no_match": "No business is called “{query}”",
+    "switcher.search": "Search businesses",
+    "switcher.shortcut": "Shortcut: {keys}",
+    "switcher.title": "Switch business",
+    "switcher.unavailable": "The list did not load. It shows up once you are online again.",
     "sync.count": "{count, number}",
     "sync.details": "Details",
     "sync.error": "Sync problem",

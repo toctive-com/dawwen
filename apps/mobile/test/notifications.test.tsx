@@ -235,7 +235,8 @@ describe('the app icon (F4.3 Behavior 8)', () => {
   test('takes the count away when the owner signs out', async () => {
     await openInbox('en-US');
     await waitFor(() => expect(lastBadge()).toBe(2));
-    await act(() => router.navigate('/settings'));
+    // Sign-out lives in Settings → Account & devices (T0.9-01).
+    await act(() => router.navigate('/settings/account'));
     await fireEvent.press(await screen.findByTestId('sign-out'));
     await waitFor(() => expect(fake.client.close).toHaveBeenCalled());
     await waitFor(() => expect(lastBadge()).toBe(0));

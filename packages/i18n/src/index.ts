@@ -11,7 +11,7 @@ export {
   transcriptLabels,
 } from './captures.js';
 export { errorText } from './errors.js';
-export { priorityLabel, statusLabel } from './items.js';
+export { completionPromptText, priorityLabel, progressText, statusLabel } from './items.js';
 export * from './format.js';
 export * from './due.js';
 export * from './pseudo.js';
