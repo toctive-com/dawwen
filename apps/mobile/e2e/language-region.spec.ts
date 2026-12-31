@@ -61,22 +61,34 @@ test('[T0.9-02] Language & region: the travel question, numerals, week start, da
   const question = page.getByRole('dialog', { name: words.travelTitle });
 
   await test.step('the first run settles in Dubai without a question', async () => {
-    await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
+    await openSettings(page, words, 'language');
+    // The settings row is on the device, so the question has had all it needs to decide, and asked nothing.
+    await expect(page.getByTestId('time-zone-value')).toContainText('Cairo');
     await expect(question).toBeHidden();
     expect(await regionOnServer(email)).toMatch(/^Africa\/Cairo\|latn\|/);
+  });
+
+  await test.step('the choices of the section reach the server', async () => {
+    await page.getByRole('radio', { name: words.numeralsArab, exact: true }).click();
+    await page.getByRole('radio', { name: words.weekSunday, exact: true }).click();
+    await page.getByRole('radio', { name: words.rolloverMidnight, exact: true }).click();
+    await expect(
+      page.getByRole('radio', { name: words.rolloverMidnight, exact: true }),
+    ).toBeChecked();
+    // Uploaded only once stored on the device, after the zone the first run settled in, which a reload now keeps.
+    await expect.poll(() => regionOnServer(email)).toBe('Africa/Cairo|arab|0|midnight');
   });
 
   await test.step('a move of the device asks once, and keeping Cairo is remembered', async () => {
     await moveDevice(page, 'Europe/London');
     await expect(question).toBeVisible();
+    // Closed once the answer is stored on the device, so the reload below cannot lose it.
     await question.getByRole('button', { name: words.travelKeep, exact: true }).click();
     await expect(question).toBeHidden();
     await page.reload();
-    await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
+    await expect(page.getByTestId('time-zone-value')).toContainText('Cairo');
     await expect(question).toBeHidden();
-    expect(await regionOnServer(email)).toMatch(/^Africa\/Cairo\|latn\|/);
+    expect(await regionOnServer(email)).toBe('Africa/Cairo|arab|0|midnight');
     // Back in Dubai, which is a move too: asked again, and kept again for the rest of the walk.
     await moveDevice(page, 'Asia/Dubai');
     await expect(question).toBeVisible();
@@ -84,17 +96,7 @@ test('[T0.9-02] Language & region: the travel question, numerals, week start, da
     await expect(question).toBeHidden();
   });
 
-  await test.step('the choices of the section reach the server', async () => {
-    await openSettings(page, words, 'language');
-    await page.getByRole('radio', { name: words.numeralsArab, exact: true }).click();
-    await page.getByRole('radio', { name: words.weekSunday, exact: true }).click();
-    await page.getByRole('radio', { name: words.rolloverMidnight, exact: true }).click();
-    await expect(
-      page.getByRole('radio', { name: words.rolloverMidnight, exact: true }),
-    ).toBeChecked();
-    await expect.poll(() => regionOnServer(email)).toBe('Africa/Cairo|arab|0|midnight');
-
-    // The zone of the device is offered, and taken only when asked.
+  await test.step('the zone of the device is offered, and taken only when asked', async () => {
     await page.getByRole('button', { name: words.useDeviceZone, exact: true }).click();
     await expect(page.getByTestId('time-zone-value')).toContainText('Dubai');
     await expect.poll(() => regionOnServer(email)).toBe('Asia/Dubai|arab|0|midnight');

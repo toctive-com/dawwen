@@ -57,31 +57,29 @@ function Prompt() {
     device,
     seen,
   });
-  /**
-   * The move just answered, so the dialog closes before the stored zone comes back from the database. It lasts only
-   * until that zone changes, so a later trip to the same place asks again.
-   */
-  const [answered, setAnswered] = useState<{ to: string; seen: string | null }>();
-  if (answered && answered.seen !== seen) setAnswered(undefined);
   const settle = step.kind === 'settle' && !isLoading ? step.zone : undefined;
 
   useEffect(() => {
     if (settle) void client?.setDeviceValue('seen_zone', settle).catch(() => undefined);
   }, [settle, client]);
 
-  if (isLoading || step.kind !== 'ask' || step.to === answered?.to || !client) return null;
+  if (isLoading || step.kind !== 'ask' || !client) return null;
   const question = step;
+  const failed = (failure: unknown) => {
+    toast.show({ message: errorText(i18n, refusalOf(failure)), tone: 'danger' });
+  };
+  /**
+   * The answer is kept as the zone this device settled in, and the question closes once that zone is stored: a reload
+   * or a crash right after it never asks the same move again.
+   */
   const keep = () => {
-    setAnswered({ to: question.to, seen });
-    client.setDeviceValue('seen_zone', question.to).catch(() => undefined);
+    client.setDeviceValue('seen_zone', question.to).catch(failed);
   };
   const change = () => {
     keep();
     client
       .write(updateSettings, { group: 'general', patch: { timezone: question.to } })
-      .catch((failure: unknown) => {
-        toast.show({ message: errorText(i18n, refusalOf(failure)), tone: 'danger' });
-      });
+      .catch(failed);
   };
   return (
     <Dialog

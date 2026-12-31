@@ -416,6 +416,22 @@ describe('the travel question', () => {
     expect(await screen.findByText('This item no longer exists.')).toBeOnTheScreen();
   });
 
+  test('[T0.9-02] the question stays until the answer is stored on the device, and a failed store says why', async () => {
+    jest.mocked(deviceZone).mockReturnValue('Asia/Dubai');
+    const fake = await open('/today', { tables: { local_kv: seenIn('Africa/Cairo') } });
+    jest.mocked(fake.client.setDeviceValue).mockRejectedValueOnce(new Error('disk full'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Keep Cairo' }));
+    expect(
+      await screen.findByText(
+        'Something went wrong on our side. Please try again in a little while.',
+      ),
+    ).toBeOnTheScreen();
+    // Nothing stored, so the move is still unanswered: a reload now would ask it again.
+    expect(screen.getByText(TITLE)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep Cairo' }));
+    expect(screen.queryByText(TITLE)).toBeNull();
+  });
+
   test('[T0.9-02] keeping the zone settles the device; the way home and the next trip ask again', async () => {
     const comeToFront = comeToFrontWith();
     jest.mocked(deviceZone).mockReturnValue('Asia/Dubai');
