@@ -151,6 +151,10 @@ export const composeEnvSchema = z.object({
     'Master keys of the stored secrets, <version>:<32 bytes in base64>,… (docs/secrets.md). The api only; optional until it is set: without it speech-provider keys can be neither stored nor tested.',
     '1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   ),
+  OPENROUTER_API_KEY: optionalSecret(
+    'OpenRouter key of the api for "Try this model" in Settings (F0.9). Optional until it is set: without it, and without AI_FAKE, a try answers 503.',
+    'sk-or-placeholder',
+  ),
   RESEND_API_KEY: secret(
     'Resend key for the sign-in mails (api) and the alert mails (worker).',
     're_placeholder',

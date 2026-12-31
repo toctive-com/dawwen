@@ -182,3 +182,71 @@ export const aiTaskConfigChangeSchema = z
   });
 
 export class AiTaskConfigChangeDto extends createZodDto(aiTaskConfigChangeSchema) {}
+
+export const aiSamplesQuerySchema = z
+  .strictObject({ task: taskKeySchema })
+  .meta({ id: 'AiSamplesQuery' });
+
+export class AiSamplesQueryDto extends createZodDto(aiSamplesQuerySchema) {}
+
+const aiSampleSchema = z
+  .object({
+    id: z.string(),
+    text: z.string().meta({ description: 'The made-up note, as the owner sees it' }),
+    source: z.enum(['voice', 'typed']),
+  })
+  .meta({ id: 'AiSample' });
+
+export class AiSampleListDto extends createZodDto(
+  z
+    .object({
+      samples: z.array(aiSampleSchema).meta({
+        description: 'Empty for a task that cannot be tried yet (its prompt does not exist)',
+      }),
+    })
+    .meta({ id: 'AiSampleList' }),
+) {}
+
+export const aiTryRequestSchema = z
+  .strictObject({
+    task_key: taskKeySchema,
+    model: modelSchema.meta({ description: 'The model to try; it need not be evaluated' }),
+    sample_id: z.string().min(1).max(64),
+  })
+  .meta({ id: 'AiTryRequest' });
+
+export class AiTryRequestDto extends createZodDto(aiTryRequestSchema) {}
+
+const aiTryRunSchema = z
+  .object({
+    model: z.string(),
+    served_model: z.string().nullable(),
+    status: z.enum(['done', 'failed']),
+    text: z.string().nullable().meta({
+      description: 'One line for the owner: the clean text, or the workspace and the reason',
+    }),
+    output: z.unknown().meta({ description: "The task's structured answer; null when it failed" }),
+    error_code: z
+      .string()
+      .nullable()
+      .meta({ description: 'Such as `E_AI_TIMEOUT` or `E_AI_BAD_ANSWER` when it failed' }),
+    cost_usd: z.number().nullable(),
+    cost_source: z.enum(['provider_reported', 'estimated']).nullable(),
+    latency_ms: z.int().min(0),
+    input_tokens: z.int().nullable(),
+    output_tokens: z.int().nullable(),
+  })
+  .meta({ id: 'AiTryRun' });
+
+export class AiTryResultDto extends createZodDto(
+  z
+    .object({
+      task_key: taskKeySchema,
+      sample_id: z.string(),
+      current: aiTryRunSchema.meta({
+        description: "The tenant's current main model, with the tenant's parameters",
+      }),
+      tried: aiTryRunSchema.meta({ description: 'The model to try, with the same parameters' }),
+    })
+    .meta({ id: 'AiTryResult' }),
+) {}

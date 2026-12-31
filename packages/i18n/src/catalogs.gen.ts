@@ -283,6 +283,7 @@ export interface Messages {
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
+  "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
   "errors.dependency_rejected": undefined;
@@ -1149,6 +1150,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
+    "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
     "errors.dependency_rejected": "لم يُحفظ هذا التعديل لأنه يعتمد على تعديل آخر لم يُقبل.",
@@ -2013,6 +2015,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
+    "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
     "errors.dependency_rejected": "This change was not saved because it depends on another change that was refused.",
