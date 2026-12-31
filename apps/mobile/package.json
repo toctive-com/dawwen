@@ -46,6 +46,7 @@
     "expo-linking": "catalog:",
     "expo-local-authentication": "catalog:",
     "expo-localization": "catalog:",
+    "expo-location": "catalog:",
     "expo-notifications": "catalog:",
     "expo-router": "catalog:",
     "expo-secure-store": "catalog:",

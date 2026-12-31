@@ -224,13 +224,21 @@ describe.each(LANGUAGES)('in %s', (language) => {
   });
 
   test('a section that is still coming says so; Workspaces links to its own place', async () => {
-    await open(language, '/settings/time');
+    await open(language, '/settings/workday');
     expect(screen.getByTestId('settings-soon')).toHaveTextContent(words.soon);
 
     await open(language, '/settings/workspaces');
     await fireEvent.press(screen.getByRole('button', { name: words.openWorkspaces }));
     expect(screen).toHavePathname('/w');
   });
+});
+
+test('Time & prayer holds the city picker (T5.6-02)', async () => {
+  await open('en-US', '/settings/time');
+  const picker = screen.getByTestId('city-picker');
+  expect(within(picker).getByRole('heading', { name: 'City' })).toBeOnTheScreen();
+  expect(within(picker).getByTestId('city-eg-cairo')).toBeOnTheScreen();
+  expect(screen.queryByTestId('settings-soon')).toBeNull();
 });
 
 test('Account holds passkeys, signing out, the devices and the app lock', async () => {
@@ -278,7 +286,7 @@ test('every section has an icon and its words in Arabic and English, and only sh
     }
   }
   for (const id of Object.keys(SECTION_CONTENT)) expect(SETTINGS_SECTION_IDS).toContain(id);
-  expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual(['about', 'account', 'language']);
+  expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual(['about', 'account', 'language', 'time']);
 });
 
 test('[T0.9-01] a browser address with the section in upper case is rewritten to the canonical one', () => {
