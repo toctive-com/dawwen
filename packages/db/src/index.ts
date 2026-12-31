@@ -11,7 +11,14 @@ export {
   type Transaction,
 } from './database.js';
 export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
-export { type AliasOptions, NEW_ROW, writeAliases } from './commands/aliases.js';
+export {
+  type AliasOptions,
+  learnAlias,
+  type LearnedAlias,
+  NEW_ROW,
+  trustedAlias,
+  writeAliases,
+} from './commands/aliases.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';
 export {

@@ -11,7 +11,7 @@ const GENERATED = 'Generated from packages/db/src/registry.ts by `pnpm sync:conf
 const OF_USER = `"user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')`;
 const OF_TENANT = `"tenant_id" = auth.parameter('tenant_id')`;
 
-function renderQuery({ name, bucket, windowed, rows, columns }: SyncedTable): string {
+function renderQuery({ name, bucket, windowed, rows, atLeast, columns }: SyncedTable): string {
   const selected = ['id', ...Object.keys(columns)].map((column) => `"${column}"`).join(', ');
   const filters = [
     bucket === 'user' ? OF_USER : OF_TENANT,
@@ -20,6 +20,7 @@ function renderQuery({ name, bucket, windowed, rows, columns }: SyncedTable): st
     ...Object.entries(rows).map(
       ([column, values]) => `(${values.map((value) => `"${column}" = '${value}'`).join(' OR ')})`,
     ),
+    ...Object.entries(atLeast).map(([column, least]) => `"${column}" >= ${least}`),
   ];
   return [
     '      - >-',

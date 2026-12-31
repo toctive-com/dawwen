@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  ALIAS_VARIANT_WEIGHTS,
   addPersonAlias,
   aliasNormOf,
+  aliasVariants,
+  confirmAlias,
+  createProject,
   type AnyCommand,
   archiveWorkspace,
   COMMANDS,
   createPerson,
   createWorkspace,
   deletePerson,
+  isTrustedAlias,
+  moveProject,
   RENAMED_ALIAS_DAYS,
   removePersonAlias,
   restorePerson,
@@ -16,14 +22,14 @@ import {
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
 import { entity_aliases, tenants, users, workspaces } from '../schema/index.js';
-import { NEW_ROW, writeAliases } from './aliases.js';
+import { learnAlias, NEW_ROW, trustedAlias, writeAliases } from './aliases.js';
 import { withNameNorm } from './repo.js';
 import { type CommandOrigin, runCommand } from './run.js';
 
@@ -68,7 +74,8 @@ afterAll(async () => {
 const run = (command: AnyCommand, args: unknown, now: Date) =>
   db.withTenant(session, (tx) => runCommand(tx, command, args, { session, origin, now, newId }));
 
-const aliasesOf = (id: string) =>
+/** Every alias of an entity, the generated variants (F2.6 Behavior 5) too. */
+const allAliasesOf = (id: string) =>
   db.withTenant(session, (tx) =>
     tx
       .select({
@@ -76,6 +83,8 @@ const aliasesOf = (id: string) =>
         alias_norm: entity_aliases.alias_norm,
         script: entity_aliases.script,
         source: entity_aliases.source,
+        provenance: entity_aliases.provenance,
+        confirmed_at: entity_aliases.confirmed_at,
         weight: entity_aliases.weight,
         workspace_id: entity_aliases.workspace_id,
         expires_at: entity_aliases.expires_at,
@@ -84,6 +93,10 @@ const aliasesOf = (id: string) =>
       .where(eq(entity_aliases.entity_id, id))
       .orderBy(asc(entity_aliases.alias_norm)),
   );
+
+/** The aliases that are names, without the variants that `aliasVariants` adds (tested on their own below). */
+const aliasesOf = async (id: string) =>
+  (await allAliasesOf(id)).filter(({ source }) => source !== 'pipeline');
 
 const create = async (name: string, name_alt?: string) => {
   const id = testId(workspace++);
@@ -100,6 +113,8 @@ describe('[F4.1-AC2] the server writes the names of a workspace as its aliases',
         alias_norm: 'zayed kitchen',
         script: 'latn',
         source: 'user',
+        provenance: 'owner',
+        confirmed_at: null,
         weight: 1,
         workspace_id: id,
         expires_at: null,
@@ -312,5 +327,198 @@ describe('[F4.4] the names of a person are aliases, folded as person names (T4.4
       'سيد السباك',
       'عم سيد الكبير',
     ]);
+  });
+});
+
+describe('[F2.6 Behavior 5] the server writes the variants of every name (T2.6-02)', () => {
+  let next = 700;
+  const variantsOf = async (id: string) =>
+    (await allAliasesOf(id)).filter(({ source }) => source === 'pipeline');
+  const live = async (id: string, now = new Date()) =>
+    (await allAliasesOf(id))
+      .filter(({ expires_at }) => expires_at === null || expires_at > now)
+      .map(({ alias }) => alias)
+      .sort();
+
+  test("[F2.6-AC4] creating person «حسن» writes its Latin and Franco variants, the owner's, with their weight", async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'حسن' }, new Date());
+    const variants = await variantsOf(id);
+    expect(variants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          alias: 'Hassan',
+          script: 'latn',
+          weight: expect.closeTo(ALIAS_VARIANT_WEIGHTS.transliteration, 5) as number,
+          provenance: 'owner',
+          confirmed_at: null,
+          workspace_id: null,
+        }),
+        expect.objectContaining({ alias: '7assan', script: 'franco', provenance: 'owner' }),
+        expect.objectContaining({ alias: 'حسونة', weight: expect.closeTo(0.3, 5) as number }),
+      ]),
+    );
+    expect(variants).toHaveLength(aliasVariants('person', 'حسن').length);
+    expect(variants.every((variant) => isTrustedAlias(variant))).toBe(true);
+  });
+
+  test('a workspace and a project get theirs, in their workspace; a moved project takes them along', async () => {
+    const workspace = await create('الكافيه');
+    expect(
+      (await variantsOf(workspace)).map(({ alias, workspace_id }) => [alias, workspace_id]),
+    ).toEqual([['كافيه', workspace]]);
+    const other = await create('المخبز');
+    const project = testId(next++);
+    await run(
+      createProject,
+      { id: project, workspace_id: workspace, name: 'المنيو', sort_key: 'a1' },
+      new Date(),
+    );
+    expect(await allAliasesOf(project)).toEqual([
+      expect.objectContaining({ alias: 'المنيو', source: 'user', workspace_id: workspace }),
+      expect.objectContaining({ alias: 'منيو', source: 'pipeline', workspace_id: workspace }),
+    ]);
+    await run(moveProject, { id: project, workspace_id: other }, new Date());
+    expect((await allAliasesOf(project)).map(({ workspace_id }) => workspace_id)).toEqual([
+      other,
+      other,
+    ]);
+  });
+
+  test('a rename gives the variants of the old name its 90 days, and a variant of both names stays', async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'محمد علي' }, new Date());
+    const renamed = new Date();
+    await run(updatePerson, { id, patch: { display_name: 'محمد' } }, renamed);
+    const rows = await allAliasesOf(id);
+    const end = renamed.getTime() + RENAMED_ALIAS_DAYS * DAY_MS;
+    expect(rows.find(({ alias }) => alias === 'Mohamed Ali')?.expires_at?.getTime()).toBe(end);
+    // «حمادة» is a nickname of both names.
+    expect(rows.find(({ alias }) => alias === 'حمادة')?.expires_at).toBeNull();
+    expect(rows.find(({ alias }) => alias === 'Mohamed')).toMatchObject({ expires_at: null });
+
+    // The old name back: its variants route again.
+    await run(updatePerson, { id, patch: { display_name: 'محمد علي' } }, new Date());
+    expect(
+      (await allAliasesOf(id)).find(({ alias }) => alias === 'Mohamed Ali')?.expires_at,
+    ).toBeNull();
+  });
+
+  test("a variant never replaces the owner's name, and one the owner removed stays removed", async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'Hassan' }, new Date());
+    await run(updatePerson, { id, patch: { name_alt: 'حسن' } }, new Date());
+    // «حسن» is a name now (weight 1), not the variant of "Hassan".
+    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'حسن')).toMatchObject({
+      source: 'user',
+      weight: 1,
+    });
+    const removed = new Date();
+    await run(removePersonAlias, { id, alias: 'حسونة' }, removed);
+    await run(
+      updatePerson,
+      { id, patch: { display_name: 'Hasan' } },
+      new Date(removed.getTime() + 1000),
+    );
+    expect(await live(id, new Date(removed.getTime() + 2000))).not.toContain('حسونة');
+  });
+
+  test("adding a variant as an alias makes it the owner's, at full weight", async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'محمد' }, new Date());
+    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'ميدو')?.weight).toBeLessThan(
+      0.2,
+    );
+    await run(addPersonAlias, { id, alias: 'ميدو' }, new Date());
+    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'ميدو')).toMatchObject({
+      source: 'user',
+      weight: 1,
+      provenance: 'owner',
+    });
+  });
+});
+
+describe('[F2.6 Behavior 5] learned aliases carry the provenance of their text (T2.6-02)', () => {
+  let next = 800;
+  const options = () => ({ tenantId: A, now: new Date(), newId });
+  const learn = (entityId: string, alias: string, provenance: 'owner' | 'external', weight = 0.6) =>
+    db.withTenant(session, (tx) =>
+      learnAlias(
+        tx,
+        { entityType: 'person', entityId, workspaceId: null, alias, weight, provenance },
+        options(),
+      ),
+    );
+  const trusted = (entityId: string) =>
+    db.withTenant(session, async (tx) =>
+      (
+        await tx
+          .select({ alias: entity_aliases.alias })
+          .from(entity_aliases)
+          .where(and(eq(entity_aliases.entity_id, entityId), trustedAlias()))
+          .orderBy(asc(entity_aliases.alias_norm))
+      ).map(({ alias }) => alias),
+    );
+
+  test('[F2.6-AC7] an alias learned from a forwarded capture waits for alias.confirm, then counts', async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'سلوى' }, new Date());
+    await learn(id, 'مدام سلوى البنك', 'external');
+    const row = (await allAliasesOf(id)).find(({ alias }) => alias === 'مدام سلوى البنك');
+    expect(row).toMatchObject({ source: 'pipeline', provenance: 'external', confirmed_at: null });
+    expect(await trusted(id)).not.toContain('مدام سلوى البنك');
+
+    const [found] = await db.withTenant(session, (tx) =>
+      tx
+        .select({ id: entity_aliases.id })
+        .from(entity_aliases)
+        .where(eq(entity_aliases.alias, 'مدام سلوى البنك')),
+    );
+    if (!found) throw new Error('No alias');
+    const confirmed = new Date();
+    await run(confirmAlias, { alias_id: found.id }, confirmed);
+    expect(
+      (await allAliasesOf(id)).find(({ alias }) => alias === 'مدام سلوى البنك')?.confirmed_at,
+    ).toEqual(confirmed);
+    expect(await trusted(id)).toContain('مدام سلوى البنك');
+
+    // The undo makes it wait again; confirming an alias of the owner changes nothing.
+    await run(confirmAlias, { alias_id: found.id, confirmed: false }, new Date());
+    expect(await trusted(id)).not.toContain('مدام سلوى البنك');
+    const [own] = await db.withTenant(session, (tx) =>
+      tx
+        .select({ id: entity_aliases.id })
+        .from(entity_aliases)
+        .where(eq(entity_aliases.alias, 'سلوى')),
+    );
+    if (!own) throw new Error('No alias');
+    await run(confirmAlias, { alias_id: own.id }, new Date());
+    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'سلوى')?.confirmed_at).toBeNull();
+    await expect(run(confirmAlias, { alias_id: testId(899) }, new Date())).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+    });
+  });
+
+  test("the owner's own words make a learned alias the owner's for good; external text never takes it back", async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'كريم' }, new Date());
+    await learn(id, 'كريم الكهربائي', 'external', 0.4);
+    await learn(id, 'كريم الكهربائي', 'owner', 0.3);
+    await learn(id, 'كريم الكهربائي', 'external', 0.2);
+    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'كريم الكهربائي')).toMatchObject({
+      provenance: 'owner',
+      weight: expect.closeTo(0.4, 5) as number,
+    });
+  });
+
+  test("learning never touches the owner's names", async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'نادر' }, new Date());
+    await learn(id, 'نادر', 'external', 0.1);
+    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'نادر')).toMatchObject({
+      source: 'user',
+      provenance: 'owner',
+      weight: 1,
+    });
   });
 });

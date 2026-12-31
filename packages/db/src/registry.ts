@@ -2,7 +2,7 @@
 // What is true for a table beyond its columns (02-architecture §2.1). A table arrives here with its migration.
 // registry.test.ts compares this file with the schema, and `pnpm check:tables` with the plan (§2.13).
 
-import type { SyncWindow } from '@dawwen/core';
+import { SYNCED_ALIAS_MIN_WEIGHT, type SyncWindow } from '@dawwen/core';
 
 interface Sync {
   /** `both`: devices change it through commands. `down`: they only read it. */
@@ -17,6 +17,8 @@ interface Sync {
   onlyOnServer?: readonly string[];
   /** Only rows with one of these values in the column are on devices. */
   rows?: Readonly<Record<string, readonly string[]>>;
+  /** Only rows whose number in the column is at least this are on devices. */
+  atLeast?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -425,7 +427,13 @@ export const TABLES = {
   entity_aliases: {
     ...onServer,
     export: { import: 'commands', omit: ['alias_norm'] },
-    sync: { direction: 'down', bucket: 'tenant', serverOwned: 'all' },
+    // A weak guess, such as a nickname that several names share, stays on the server (F2.6 Behavior 5).
+    sync: {
+      direction: 'down',
+      bucket: 'tenant',
+      serverOwned: 'all',
+      atLeast: { weight: SYNCED_ALIAS_MIN_WEIGHT },
+    },
     workspace: 'direct',
     subject: 'mixed',
     retention: { after: 'expires_at', days: 0 },
