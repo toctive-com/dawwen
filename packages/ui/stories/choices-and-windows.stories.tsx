@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  type Anchor,
   Button,
+  Chip,
   Dialog,
   Menu,
+  MenuPanel,
   SegmentedControl,
   Sheet,
   Tabs,
@@ -10,7 +13,8 @@ import {
   TextField,
   useToast,
 } from '../src/index.js';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { Column } from './layout.js';
 import { NOTES, nothing, useTexts } from './texts.js';
 
@@ -108,6 +112,68 @@ export function OpenMenu() {
 }
 /** The pictures show it open. */
 OpenMenu.tags = ['press-first'];
+
+/** A chip that opens its values in groups: the chosen one checked, and a group with nothing in it yet. */
+export function OpenValueMenu() {
+  const texts = useTexts({
+    ar: {
+      status: 'الحالة',
+      todo: 'لسه',
+      doing: 'شغال فيها',
+      done: 'خلصت',
+      tags: 'الوسوم',
+      noTags: 'مفيش وسوم لسه',
+    },
+    en: {
+      status: 'Status',
+      todo: 'To do',
+      doing: 'In progress',
+      done: 'Done',
+      tags: 'Tags',
+      noTags: 'No tags yet',
+    },
+  });
+  const chip = useRef<ComponentRef<typeof View>>(null);
+  const [anchor, setAnchor] = useState<Anchor>();
+  return (
+    <Column>
+      <View ref={chip} collapsable={false}>
+        <Chip
+          label={texts.todo}
+          opens={anchor !== undefined}
+          onPress={() => {
+            chip.current?.measureInWindow((x, y, width, height) => {
+              setAnchor({ x, y, width, height });
+            });
+          }}
+        />
+      </View>
+      <MenuPanel
+        isOpen={anchor !== undefined}
+        onClose={() => {
+          setAnchor(undefined);
+        }}
+        anchor={anchor}
+        label={texts.status}
+        groups={[
+          {
+            key: 'status',
+            title: texts.status,
+            choice: 'one',
+            items: [
+              { label: texts.todo, isChecked: true, onPress: nothing },
+              { label: texts.doing, isChecked: false, onPress: nothing },
+              { label: texts.done, isChecked: false, onPress: nothing },
+            ],
+          },
+          { key: 'tags', title: texts.tags, choice: 'many', items: [], empty: texts.noTags },
+        ]}
+      />
+    </Column>
+  );
+}
+/** The pictures show it open. */
+OpenValueMenu.tags = ['press-first'];
 
 export function Question() {
   const texts = useWords();
