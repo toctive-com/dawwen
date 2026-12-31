@@ -100,6 +100,10 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   last attempt failed; PowerSync tries again). `syncNow()` opens the stream again at once, which also uploads the queue.
 - **`@dawwen/sync/status`** reads a `SyncState` without PowerSync, so the app's tests use it as it is:
   `syncIndicator()` (below), `waitingForUpdate()` (`kept`) and `isRejectedNoticeDue()`.
+- **`@dawwen/sync/react`** is what screens use (`SyncProvider`, `useQuery`, `useSyncStatus`, `useSyncClient`,
+  `useActiveScope`) without `SyncClient` and the commands behind it, so the web app's sign-in page does not load
+  them. The app's sync provider takes it, and loads `src/sync/start.ts`, with `SyncClient`, by `import()` at the
+  first start.
 - **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
   the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
   row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app

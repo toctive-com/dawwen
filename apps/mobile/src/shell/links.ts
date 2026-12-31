@@ -2,7 +2,8 @@
 // Every link that opens the app passes here before the router sees it (E4 F4.7 Behavior 2, 02-architecture §9.7): a
 // `dawwen://` link, an app link on https://dawwen.toctive.com, or a path. Any app or page can make one, so it is rebuilt
 // from what the registry declares, and nothing else of it reaches a screen.
-import { linkPath, parseDeepLink, type ResolvedRoute, resolveRoute } from '@dawwen/core';
+import { parseDeepLink } from '@dawwen/core/deep-link';
+import { linkPath, type ResolvedRoute, resolveRoute } from '@dawwen/core/shell';
 import { destinations } from './destinations';
 
 /**
