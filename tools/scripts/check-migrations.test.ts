@@ -102,7 +102,8 @@ describe('[F0.7-AC3] migrations', () => {
     // Triggers, security and a new type for columns of tables that the migration before had made; 0017 adds the
     // checks of F4.1 to workspaces before any release used them, 0019 the trigger that keeps the Personal one
     // personal, and 0020 the folded name key. 0029 adds the foreign keys of `items.source_capture_id` and
-    // `capture_requests.capture_id` to the new `captures`: no row could name a capture before it existed.
+    // `capture_requests.capture_id` to the new `captures`: no row could name a capture before it existed. 0030 makes
+    // the postponements of 0022 insert-only in the database (a trigger, T5.3-01): no released app updates them.
     expect(found).toEqual([
       '0001_updated-at-and-system-tenant.sql',
       '0002_row-level-security.sql',
@@ -115,6 +116,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0019_personal-kind.sql',
       '0020_workspace-name-norm.sql',
       '0029_captures.sql',
+      '0030_item-postponements-tombstone.sql',
     ]);
   });
 });

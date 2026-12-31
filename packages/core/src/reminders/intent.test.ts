@@ -161,7 +161,17 @@ describe('the F2.3 reminder flag → reminder.create (03-ai §5.3 rule 4, T4.3-0
 
   test('a recurrence or a fuzzy time is asked about', () => {
     expect(
-      reminderFromIntent(at('كل يوم', { kind: 'recurrence', rrule: 'FREQ=DAILY' }), NO_DUE, clock),
+      reminderFromIntent(
+        at('كل يوم', {
+          kind: 'recurrence',
+          rrule: 'FREQ=DAILY',
+          start: '2026-12-20',
+          time: { kind: 'day' },
+          first: '2026-12-20',
+        }),
+        NO_DUE,
+        clock,
+      ),
     ).toEqual({
       kind: 'ask',
       reason: 'no_time',

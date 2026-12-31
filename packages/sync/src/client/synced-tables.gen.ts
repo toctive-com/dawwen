@@ -131,6 +131,7 @@ export const SYNCED_TABLES = {
     source: 'text',
     at: 'text',
     in_window: 'integer',
+    deleted_at: 'text',
     created_at: 'text',
     updated_at: 'text',
   },

@@ -23,17 +23,16 @@ import {
   type PrayerTimesOf,
 } from './anchor.js';
 import type { ResolveContext } from './context.js';
-import { DEFAULT_SUHOOR_OFFSET_MIN } from './prayer.js';
 import { resolveRelative, weekStartOf } from './relative.js';
-import type { Resolution, ResolveResult } from './resolution.js';
-import { clockReadings, spokenTimeOf } from './spoken-time.js';
 import {
-  type PartOfDay,
-  type WhenSpec,
-  type WhenWeekday,
-  whenSpecIssues,
-  whenSpecSchema,
-} from './when-spec.js';
+  isPrayerAnchoredPart,
+  isRamadanDay,
+  OUTSIDE_RAMADAN_CONFIDENCE,
+  PART_RULES,
+} from './parts-of-day.js';
+import type { RecurrenceTime, Resolution, ResolvedValue, ResolveResult } from './resolution.js';
+import { clockReadings, spokenTimeOf } from './spoken-time.js';
+import { type WhenSpec, type WhenWeekday, whenSpecIssues, whenSpecSchema } from './when-spec.js';
 import {
   addDays,
   addMonths,
@@ -354,13 +353,7 @@ export function* recurrenceDays(
 // ── A series and its occurrences ────────────────────────────────────────────────────────────────────────────────────
 
 /** The time of day of every occurrence. */
-export type RecurrenceTime =
-  /** All-day / day precision: `items.due_date`, `original_date`. */
-  | { kind: 'day' }
-  /** A wall-clock time in the user's zone. */
-  | { kind: 'clock'; hour: number; minute: number }
-  /** «كل يوم بعد الفجر»: that day's adhan, moved by the anchor's offset (`reminders.rule = 'prayer_anchor'`). */
-  | { kind: 'prayer'; anchor: AnchorSpec };
+export type { RecurrenceTime } from './resolution.js';
 
 export interface RecurrenceSeries {
   /** The canonical RRULE, `items.rrule`. */
@@ -452,16 +445,6 @@ export function nextOccurrences(
 
 // ── From a WhenSpec ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-// The marks of the F2.4 R02/R17 rows, the same as `parts-of-day.ts` (T2.4-03, PR #190) gives a one-off phrase; once
-// that file is on main these are read from its `PART_RULES` and constants instead (T2.4-06 status note).
-/** R02 «بعد الضهر» = Dhuhr + 30, «قبل X» = X − 30; the F2.4 edge case «بعد صلاة الجمعة» = Dhuhr + 45; R17. */
-const AFTER_PRAYER_MIN = 30;
-const BEFORE_PRAYER_MIN = 30;
-const AFTER_JUMUAH_MIN = 45;
-const BEFORE_IFTAR_MIN = 60;
-const AFTER_IFTAR_MIN = 45;
-const AFTER_TARAWEEH_MIN = 90;
-
 const at = (prayer: AnchorSpec['prayer'], minutes = 0): RecurrenceTime => ({
   kind: 'prayer',
   anchor: {
@@ -472,75 +455,6 @@ const at = (prayer: AnchorSpec['prayer'], minutes = 0): RecurrenceTime => ({
 });
 const clockAt = (hour: number, minute = 0): RecurrenceTime => ({ kind: 'clock', hour, minute });
 
-/** A time of day as minutes from the start of the rule's day (1440 is the next midnight), or an adhan ± minutes. */
-type Mark = { minutes: number } | { prayer: AnchorSpec['prayer']; plus: number };
-const mark = (minutes: number): Mark => ({ minutes });
-const adhan = (prayer: AnchorSpec['prayer'], plus = 0): Mark => ({ prayer, plus });
-
-/**
- * The time of each occurrence for a part of the day, by the F2.4 R02/R17 rows. «نص الليل» is 00:00 of the next date
- * (R02), so «كل خميس نص الليل» is the night after each Thursday. «آخر النهار» (R05) depends on the day's work hours and
- * is not a fixed time, so it is not here.
- */
-const PART_MARKS: Readonly<Record<Exclude<PartOfDay, 'work_end'>, Mark>> = {
-  early_morning: adhan('fajr'),
-  morning: mark(9 * 60),
-  noon: adhan('dhuhr'),
-  afternoon: adhan('dhuhr', AFTER_PRAYER_MIN),
-  evening: adhan('maghrib'),
-  night: mark(21 * 60),
-  late_night: mark(23 * 60 + 30),
-  midnight: mark(24 * 60),
-  fajr: adhan('fajr'),
-  dhuhr: adhan('dhuhr'),
-  asr: adhan('asr'),
-  maghrib: adhan('maghrib'),
-  isha: adhan('isha'),
-  before_fajr: adhan('fajr', -BEFORE_PRAYER_MIN),
-  before_dhuhr: adhan('dhuhr', -BEFORE_PRAYER_MIN),
-  before_asr: adhan('asr', -BEFORE_PRAYER_MIN),
-  before_maghrib: adhan('maghrib', -BEFORE_PRAYER_MIN),
-  before_isha: adhan('isha', -BEFORE_PRAYER_MIN),
-  after_fajr: adhan('fajr', AFTER_PRAYER_MIN),
-  after_dhuhr: adhan('dhuhr', AFTER_PRAYER_MIN),
-  after_asr: adhan('asr', AFTER_PRAYER_MIN),
-  after_maghrib: adhan('maghrib', AFTER_PRAYER_MIN),
-  after_isha: adhan('isha', AFTER_PRAYER_MIN),
-  jumuah: adhan('dhuhr'),
-  after_jumuah: adhan('dhuhr', AFTER_JUMUAH_MIN),
-  // `religious_prefs.ramadan_profile.suhoor_offset_min` is not in the resolver context yet: the default meanwhile.
-  suhoor: adhan('fajr', -DEFAULT_SUHOOR_OFFSET_MIN),
-  before_iftar: adhan('maghrib', -BEFORE_IFTAR_MIN),
-  iftar: adhan('maghrib'),
-  after_iftar: adhan('maghrib', AFTER_IFTAR_MIN),
-  taraweeh: adhan('isha'),
-  after_taraweeh: adhan('isha', AFTER_TARAWEEH_MIN),
-};
-
-/** Said as a deadline, «قبل <صلاة>» ends at the adhan itself («لازم أخلص قبل المغرب»), as in T2.4-03. */
-const DUE_MARKS: Partial<Record<PartOfDay, Mark>> = {
-  before_fajr: adhan('fajr'),
-  before_dhuhr: adhan('dhuhr'),
-  before_asr: adhan('asr'),
-  before_maghrib: adhan('maghrib'),
-  before_isha: adhan('isha'),
-};
-
-/**
- * R17: the Ramadan parts, with the fasting day each belongs to in days from its own date (taraweeh is prayed on the
- * night before its fasting day).
- */
-const RAMADAN_PARTS: Partial<Record<PartOfDay, number>> = {
-  suhoor: 0,
-  before_iftar: 0,
-  iftar: 0,
-  after_iftar: 0,
-  taraweeh: 1,
-  after_taraweeh: 1,
-};
-/** R17: a Ramadan phrase whose first occurrence is outside Ramadan still resolves, with this confidence. */
-const OUTSIDE_RAMADAN_CONFIDENCE = 0.6;
-
 const MONTH_PART_DAY = { start: 1, mid: 15, end: -1 } as const;
 /** R03: a bare hour with two plausible readings. */
 const BARE_HOUR_CONFIDENCE = 0.6;
@@ -550,7 +464,7 @@ type Refusal = Extract<ResolveResult, { ok: false }>;
 export type RecurrenceResult =
   | {
       ok: true;
-      /** `value` is `{kind: 'recurrence', rrule}`; precision `exact` with a time, else `day`. */
+      /** `value` is the `recurrence` of `series`; precision `exact` with a time, else `day`. */
       resolution: Resolution;
       series: RecurrenceSeries;
       /** The first occurrence: the item's `due_at`/`start_at` (or `due_date`). */
@@ -595,13 +509,16 @@ function timesOf(spec: WhenSpec): TimeReading[] | string {
   }
   if (spec.part_of_day === 'work_end') return 'work_end';
   if (spec.part_of_day !== null) {
-    const part =
-      (spec.role === 'due' ? DUE_MARKS[spec.part_of_day] : undefined) ??
-      PART_MARKS[spec.part_of_day];
-    if ('minutes' in part) return [clockReading('only', part.minutes + shift)];
-    const signed = part.plus + shift;
+    // The marks of a one-off phrase (R02/R17, `parts-of-day.ts`): «نص الليل» is clock 24:00, so the night after the
+    // day named; «قبل <صلاة>» as a deadline is the adhan itself.
+    const part = PART_RULES[spec.part_of_day];
+    const mark = (spec.role === 'due' ? part.due : undefined) ?? part.at;
+    if ('clock' in mark) return [clockReading('only', mark.clock + shift)];
+    // Sunrise only bounds windows; no part is anchored on it.
+    if (mark.prayer === 'sunrise') return 'sunrise_anchor';
+    const signed = mark.plus + shift;
     if (Math.abs(signed) > MAX_ANCHOR_OFFSET_MIN) return 'anchor_offset';
-    return [{ key: 'only', time: at(part.prayer, signed), day_shift: 0 }];
+    return [{ key: 'only', time: at(mark.prayer, signed), day_shift: 0 }];
   }
   if (shift !== 0) return 'hours_on_day';
   return [{ key: 'only', time: { kind: 'day' }, day_shift: 0 }];
@@ -637,18 +554,6 @@ function shiftRule(rule: RecurrenceRule, days: number): RecurrenceRule | string 
   if (monthShift !== 0 && rule.freq === 'daily' && rule.bymonth.length > 0) return 'time_shift';
   const bymonth = rule.bymonth.map((month) => ((month - 1 + monthShift + 12) % 12) + 1);
   return { ...rule, byday, bymonthday: [bymonthday], bymonth };
-}
-
-/** «Is Ramadan mode active on date D?» (02 §7.3), asked of `core/calendar`, never of `seasons`. */
-function isRamadanDay(date: LocalDate, ctx: ResolveContext): boolean {
-  return ctx.calendar
-    .days(date, date)
-    .some(
-      (row) =>
-        row.kind === 'ramadan' &&
-        compareDates(row.start, date) <= 0 &&
-        compareDates(date, row.end) <= 0,
-    );
 }
 
 /** The day the series may start: today, or the day a day word names («من بكرة كل يوم»). */
@@ -734,8 +639,8 @@ function ruleOf(spec: WhenSpec, ctx: ResolveContext, earliest: LocalDate): Recur
 
 /**
  * F2.4 R15: a `WhenSpec` with a `recurrence` to its RRULE, the time of each occurrence and the first one at or after
- * `ctx.now`, in `ctx.zone`. A prayer part gives a prayer anchor, not a clock time. Pure, like
- * `resolveEgyptianExpression`, which calls this for a spec with a recurrence (wiring: see the T2.4-06 status note).
+ * `ctx.now`, in `ctx.zone`. A prayer part gives a prayer anchor, not a clock time. Pure; `resolveEgyptianExpression`
+ * sends every spec with a recurrence here.
  */
 export function resolveRecurrence(
   input: unknown,
@@ -744,10 +649,27 @@ export function resolveRecurrence(
 ): RecurrenceResult {
   const parsed = whenSpecSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: 'invalid', issues: ['schema'] };
-  const spec = parsed.data;
-  const issues = whenSpecIssues(spec, options.text);
+  const issues = whenSpecIssues(parsed.data, options.text);
   if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
+  return resolveRecurrenceSpec(parsed.data, ctx);
+}
+
+/** The value a recurrence resolves to: the rule, its first day, the time of each occurrence and the first one. */
+function recurrenceValue(series: RecurrenceSeries, first: Occurrence): ResolvedValue {
+  return {
+    kind: 'recurrence',
+    rrule: series.rrule,
+    start: isoDate(series.start),
+    time: series.time,
+    first: first.at ? first.at.toISOString() : isoDate(first.date),
+  };
+}
+
+/** `resolveRecurrence` for a spec that has passed `whenSpecSchema` and `whenSpecIssues`: what the resolver calls. */
+export function resolveRecurrenceSpec(spec: WhenSpec, ctx: ResolveContext): RecurrenceResult {
   if (spec.recurrence === null) return notImplemented('none');
+  // A time log (F6.5) is one past span, never a series.
+  if (spec.role === 'log') return notImplemented('role:log');
   if (spec.relation !== 'on') return notImplemented(`relation:${spec.relation}`);
   if (spec.fuzzy !== null) return notImplemented('fuzzy');
 
@@ -795,7 +717,7 @@ export function resolveRecurrence(
   if (!chosen) return notImplemented('no_occurrence');
 
   const resolution: Resolution = {
-    value: { kind: 'recurrence', rrule: chosen.series.rrule },
+    value: recurrenceValue(chosen.series, chosen.first),
     precision: chosen.first.at === null ? 'day' : 'exact',
     rule: 'R15',
     confidence: 1,
@@ -804,8 +726,8 @@ export function resolveRecurrence(
     dst_shift: chosen.first.dst_shift,
   };
   // R17: a Ramadan phrase whose first fasting day is outside Ramadan.
-  const fastDay = spec.part_of_day === null ? undefined : RAMADAN_PARTS[spec.part_of_day];
-  if (fastDay !== undefined && !isRamadanDay(addDays(chosen.first.date, fastDay), ctx)) {
+  const part = isPrayerAnchoredPart(spec.part_of_day) ? PART_RULES[spec.part_of_day] : null;
+  if (part?.rule === 'R17' && !isRamadanDay(addDays(chosen.first.date, part.fastDay ?? 0), ctx)) {
     resolution.confidence = OUTSIDE_RAMADAN_CONFIDENCE;
   }
   // R03 inside a recurrence: a bare «الساعة 8» keeps both readings, and unlike a one-off time it always asks. R03's
@@ -815,11 +737,9 @@ export function resolveRecurrence(
   if (asks) {
     resolution.confidence = Math.min(resolution.confidence, BARE_HOUR_CONFIDENCE);
     resolution.ambiguity = {
-      options: readings.map(({ key, first }) => ({
+      options: readings.map(({ key, first, series }) => ({
         key,
-        value: first.at
-          ? { kind: 'instant', at: first.at.toISOString() }
-          : { kind: 'date', date: isoDate(first.date) },
+        value: recurrenceValue(series, first),
       })),
     };
   }

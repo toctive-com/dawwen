@@ -32,6 +32,11 @@ test.each([
   ['dawwen://people', { id: 'people', params: {}, query: {} }],
   ['dawwen://people?filter=waiting', { id: 'people', params: {}, query: { filter: 'waiting' } }],
   [`dawwen://people/${PERSON}`, { id: 'person', params: { personId: PERSON }, query: {} }],
+  [`dawwen://w/${PERSON}`, { id: 'workspace', params: { workspaceId: PERSON }, query: {} }],
+  [
+    `https://dawwen.toctive.com/p/${PERSON}`,
+    { id: 'project', params: { projectId: PERSON }, query: {} },
+  ],
   [
     'https://dawwen.toctive.com/inbox?segment=unfiled',
     { id: 'inbox', params: {}, query: { segment: 'unfiled' } },
@@ -129,6 +134,8 @@ test('the app links cover the sign-in link and every destination, a parameter as
     '/inbox',
     '/search',
     '/w',
+    '/w/*',
+    '/p/*',
     '/people',
     '/people/new',
     '/people/*',

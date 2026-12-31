@@ -8,6 +8,7 @@ import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import Bell from 'lucide-react-native/icons/bell';
 import Bot from 'lucide-react-native/icons/bot';
 import Briefcase from 'lucide-react-native/icons/briefcase';
+import Calendar from 'lucide-react-native/icons/calendar';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
@@ -64,6 +65,7 @@ export const INTERFACE_ICONS = {
   bell: Bell,
   bot: Bot,
   briefcase: Briefcase,
+  calendar: Calendar,
   check: Check,
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,

@@ -24,7 +24,14 @@ const streams = config.hydrate({
   sqlite: nodeSqlite(sqlite),
 });
 
-const row: SqliteRow = { tenant_id: 'tenant-a', user_id: 'mona', in_window: 1n, secret: 'x' };
+/** A row of every table that passes its filters: the tenant, the user, the window and the least values. */
+const row: SqliteRow = {
+  tenant_id: 'tenant-a',
+  user_id: 'mona',
+  in_window: 1n,
+  secret: 'x',
+  ...Object.fromEntries(tables.flatMap(({ atLeast }) => Object.entries(atLeast))),
+};
 const received = (name: string, change: SqliteRow = {}) =>
   streams.evaluateRow({
     sourceTable: { connectionTag: 'default', schema: 'public', name },
@@ -89,6 +96,7 @@ test('renders the tables of a device', () => {
       bucket: 'tenant',
       windowed: false,
       rows: {},
+      atLeast: {},
       columns: { name: 'text', uses: 'integer', pinned: 'integer' },
       decoding: { pinned: 'boolean' },
     },
@@ -138,4 +146,13 @@ test('sends only the columns and the rows that the registry allows', () => {
   ]);
   expect(send('side')).toHaveLength(1);
   expect(send('personal')).toEqual([]);
+});
+
+test('[T2.6-02] devices get the aliases of weight 0.2 and more, not the weak guesses (02 §2.13)', () => {
+  const alias = (weight: number) =>
+    received('entity_aliases', { id: '1', alias: 'ميدو', weight }).map(({ data }) => data['alias']);
+  expect(alias(1)).toEqual(['ميدو']);
+  expect(alias(0.2)).toEqual(['ميدو']);
+  expect(alias(0.3)).toEqual(['ميدو']);
+  expect(alias(0.1)).toEqual([]);
 });

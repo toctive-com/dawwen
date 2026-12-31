@@ -3,7 +3,7 @@ import { createFormat, type Day, type Locale, type WallTime } from '@dawwen/i18n
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { DateTimePicker, type DateTimePickerProps } from '../src/index.js';
+import { DateTimePicker, type DateTimePickerProps, TimePicker } from '../src/index.js';
 import { show } from './show.js';
 
 afterEach(cleanup);
@@ -362,4 +362,26 @@ test('the hour stands left of the minutes in Arabic too, as in 3:30 م', () => {
   show(<Picker withTime />);
   const hour = screen.getByRole('spinbutton', { name: 'الساعة' });
   expect(hour.closest('[dir="ltr"]')).not.toBeNull();
+});
+
+test('the time alone, without a month, such as the time of the morning brief', () => {
+  onTime.mockClear();
+  show(
+    <TimePicker
+      format={createFormat({ locale: 'en', timeZone: 'Africa/Cairo' })}
+      time="08:00"
+      onChangeTime={onTime}
+      timeLabels={TIME_LABELS.en}
+      testID="brief"
+    />,
+    'ltr',
+  );
+  expect(screen.queryByRole('grid')).toBeNull();
+  const minute = screen.getByRole('spinbutton', { name: 'Minutes' });
+  expect(minute.getAttribute('aria-valuetext')).toBe('8:00 AM');
+  minute.focus();
+  key('ArrowUp');
+  // Five minutes a step, as in the picker with a day.
+  expect(onTime).toHaveBeenLastCalledWith('08:05');
+  expect(screen.getByTestId('brief')).toBeTruthy();
 });

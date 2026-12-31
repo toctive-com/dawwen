@@ -52,6 +52,7 @@ describe('the names of a person', () => {
     entity_id,
     alias: text,
     alias_norm: norm,
+    source: 'owner',
     expires_at,
   });
 

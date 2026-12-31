@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Credentials of integrations in `tenant_secrets`. They are not changed by commands: the history would keep them.
-import { and, asc, eq, gt, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { assertUuid, type Transaction } from '../database.js';
@@ -56,6 +56,41 @@ export async function replaceSecret(
     .set({ ...keys.seal(value, contextOf(row)), rotated_at: now })
     .where(eq(tenant_secrets.id, id));
   return true;
+}
+
+/** What may be shown of a secret: that it exists, and when it was set. Never its value, nor any piece of it. */
+export interface SecretInfo {
+  id: string;
+  kind: string;
+  created_at: Date;
+  rotated_at: Date | null;
+}
+
+/** The secrets of these kinds in the tenant, oldest first, without their values. */
+export async function listSecrets(
+  tx: Transaction,
+  kinds: readonly string[],
+): Promise<SecretInfo[]> {
+  if (kinds.length === 0) return [];
+  return tx
+    .select({
+      id: tenant_secrets.id,
+      kind: tenant_secrets.kind,
+      created_at: tenant_secrets.created_at,
+      rotated_at: tenant_secrets.rotated_at,
+    })
+    .from(tenant_secrets)
+    .where(inArray(tenant_secrets.kind, [...kinds]))
+    .orderBy(asc(tenant_secrets.created_at), asc(tenant_secrets.id));
+}
+
+/** Returns false when the tenant has no such secret. */
+export async function deleteSecret(tx: Transaction, id: string): Promise<boolean> {
+  const deleted = await tx
+    .delete(tenant_secrets)
+    .where(eq(tenant_secrets.id, id))
+    .returning({ id: tenant_secrets.id });
+  return deleted.length > 0;
 }
 
 export interface Rotation {

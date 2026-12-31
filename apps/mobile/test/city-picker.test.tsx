@@ -2,7 +2,8 @@
 // The city setting (E5 F5.6 Behavior 2, T5.6-02): the offline picker, its search, and "use my location", which only
 // ever proposes a city of the bundled list. The payload-capture test of F5.6 AC 8 (D-042) is here: whatever the device
 // reports, the command carries the city's id and the city's own coordinates, never the fix.
-import { updateSettings } from '@dawwen/core';
+import { CommandError } from '@dawwen/core/errors';
+import { updateSettings } from '@dawwen/core/settings';
 import { cityById, cityLocation } from '@dawwen/i18n/places';
 import { DirectionProvider, ToastProvider } from '@dawwen/ui';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -154,10 +155,16 @@ describe('the list', () => {
     expect(updateSettings.args.safeParse(args).success).toBe(true);
   });
 
-  it('says so when the setting could not be written', async () => {
-    await showSetting('en-US', null, () => Promise.reject(new Error('refused')));
+  it('says why when the command refused the city, such as a settings row that has not synced', async () => {
+    await showSetting('en-US', null, () => Promise.reject(new CommandError('E_NOT_FOUND')));
     await act(() => fireEvent.press(row('eg-luxor')));
-    expect(await screen.findByText('That did not go through. Try again.')).toBeOnTheScreen();
+    expect(await screen.findByText('This item no longer exists.')).toBeOnTheScreen();
+  });
+
+  it('says that something went wrong on any other failure', async () => {
+    await showSetting('en-US', null, () => Promise.reject(new Error('disk full')));
+    await act(() => fireEvent.press(row('eg-luxor')));
+    expect(await screen.findByText('Something unexpected went wrong.')).toBeOnTheScreen();
   });
 });
 

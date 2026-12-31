@@ -3,6 +3,7 @@
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
 import { CONTRACT_COMMAND_ID, captureRuns } from '../capture/contract.js';
 import { itemCases, itemRuns } from '../items/contract.js';
+import { postponeCases, postponeRuns } from '../items/postpone-contract.js';
 import { completeSubtaskRuns, subtaskCases, subtaskRuns } from '../items/subtask-contract.js';
 import { notificationCases, notificationRuns } from '../notifications/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
@@ -473,6 +474,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   },
   ...tagCases(),
   ...itemCases(),
+  ...postponeCases(),
   ...subtaskCases(),
   ...PROJECT_CASES(),
   ...personCases(),
@@ -1230,6 +1232,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ],
   ...tagRuns(moment),
   ...itemRuns(moment),
+  ...postponeRuns(moment),
   ...subtaskRuns(moment),
   ...PROJECT_RUNS,
   ...personRuns(moment),

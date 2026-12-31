@@ -95,6 +95,26 @@ The screens of F4.4 (`T4.4-05`) read only what the device has synced, so they wo
 - A deleted person, or one this device does not have, has no page, editor or names screen: each shows the registered
   "not here" state. Their aliases stop routing on the server when they are deleted (`docs/commands.md`).
 
+## Workspaces and projects
+
+The Workspaces tab holds `/w`, a workspace's page `/w/:workspaceId` and a project `/p/:projectId` (F4.1, F4.2,
+`T4.2-07`). They live in the route group `app/(tabs)/(w)/`, so a project keeps its own path and still has the
+Workspaces tab behind it. Like People, the screens read only what the device has synced, so they work offline.
+
+- `/w/:workspaceId` lists the workspace's projects in their groups (F4.2 Behavior 2): the groups in their `sort_key`
+  order, each one folds away (`aria-expanded`), then the projects of no group. Every row shows the project's status and
+  its progress, done / (total − cancelled) of its items that are not subtasks (Behavior 6). Archived projects show on
+  request. The Items, People and Goals sub-tabs of the route map come with F4.5, F4.4 and F7.1.
+- `/p/:projectId` has the status, the progress, the «ليه؟» line of the project's goal (F7.1; until goals sync it says
+  whether one is linked), and the items: open ones by priority, closed ones folded, each with its subtasks under it.
+  Its menu changes the status with the commands of `T4.2-03` (the screens offer only "reopen" → `active` from `done`
+  and `archived`). Done with open items asks «فيه 3 حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟» first: closing them
+  completes them (subtasks first), moving them takes them out of the project (`project.removeItems`). A move to
+  another workspace shows the count first («12 حاجة هتتنقل», F4.2-AC3), then `project.move` takes the items along.
+- The two pages share `ListDetail` (`apps/mobile/src/projects/layout.tsx`): from 600 px the list of the project's
+  workspace stays beside the project, which is marked in it; on a phone one shows at a time, and Back from a project
+  returns to its workspace's list.
+
 ## Quick capture
 
 The sheet of F1.3 (`T1.3-01`) lives above every screen, in `apps/mobile/src/capture/quick-capture.tsx`, and keeps what
@@ -136,6 +156,8 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
 | `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
 | `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
+| `workspace` | `dawwen://w/:workspaceId` | From workspaces (tab workspaces) | — | F4.1 (M1) |
+| `project` | `dawwen://p/:projectId` | From workspace (tab workspaces) | — | F4.2 (M1) |
 | `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
 | `person-new` | `dawwen://people/new` | From people (tab me) | — | F4.4 (M1) |
 | `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
@@ -169,3 +191,15 @@ To fill a section: build its screen in `apps/mobile/src/settings/content/` and a
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
 (`apps/mobile/src/settings/sections.ts`), then `pnpm i18n` and `pnpm route-map`.
+
+### Report a problem
+
+«بلّغ عن مشكلة» (`T0.9-16`) is a button in About, and later in capture detail (`T1.1-13` passes the capture's ids to
+`ReportProblemButton`, `apps/mobile/src/report/report-problem.tsx`). Its sheet lists the ids it will use and opens a
+new GitHub issue with the `dogfood-capture` form (`.github/ISSUE_TEMPLATE/dogfood-capture.yml`) in the browser; the
+app sends nothing itself. The repository is public (D-006), so the draft holds ids only: capture id, app version,
+platform, OS version, form factor, locale, sync state and pipeline state. `reportIdsOf` in
+`packages/core/src/settings/report-problem.ts` gives every id a closed format and drops anything else. The only text is
+what the owner types in the sheet. The second destination is a private note in Dawwen, tagged `dogfood-capture`, which
+may include the transcript (`dogfoodNoteDraft`). It needs a command that creates an item on the device, so it is not
+built yet.

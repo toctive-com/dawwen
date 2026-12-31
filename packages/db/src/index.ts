@@ -20,7 +20,14 @@ export {
   SENT_QUEUES,
   type SenderOptions,
 } from './jobs.js';
-export { type AliasOptions, NEW_ROW, writeAliases } from './commands/aliases.js';
+export {
+  type AliasOptions,
+  learnAlias,
+  type LearnedAlias,
+  NEW_ROW,
+  trustedAlias,
+  writeAliases,
+} from './commands/aliases.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';
 export {
@@ -45,11 +52,14 @@ export * as schema from './schema/index.js';
 export { Keyring, type Sealed, SecretError } from './secrets/keyring.js';
 export {
   addSecret,
+  deleteSecret,
+  listSecrets,
   type NewSecret,
   readSecret,
   replaceSecret,
   rotateMasterKey,
   type Rotation,
+  type SecretInfo,
 } from './secrets/store.js';
 export {
   type ItemText,

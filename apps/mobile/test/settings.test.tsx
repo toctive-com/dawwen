@@ -6,7 +6,6 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { SETTINGS_SECTION_IDS, SETTINGS_SECTIONS } from '@dawwen/core';
 import { createI18n, LOCALES } from '@dawwen/i18n';
 import { getLocales } from 'expo-localization';
-import * as Linking from 'expo-linking';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
 import { startSync } from '../src/sync/start';
@@ -15,11 +14,14 @@ import { canonicalPathOf, LINK_NOT_FOUND, webRedirectOf } from '../src/shell/lin
 import { SECTION_CONTENT } from '../src/settings/section-screen';
 import { SECTION_ICONS } from '../src/settings/sections';
 import { LICENCE, SOURCE_URL } from '../src/settings/content/about';
+import { openExternal } from '../src/open-external';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient } from './sync-client';
 
 jest.mock('../src/sync/start', () => ({ startSync: jest.fn() }));
 jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
+// The source opens in a new tab on the web, not over the app (open-external.web.test.ts).
+jest.mock('../src/open-external', () => ({ openExternal: jest.fn() }));
 jest.mock('expo-linking', () => ({
   ...jest.requireActual<object>('expo-linking'),
   openURL: jest.fn(() => Promise.resolve(true)),
@@ -92,11 +94,15 @@ const resize = (width: number) =>
     Dimensions.set({ window, screen: window });
   });
 
-async function open(language: Language, initialUrl: string) {
+async function open(
+  language: Language,
+  initialUrl: string,
+  tables: Record<string, Record<string, unknown>[]> = {},
+) {
   jest
     .mocked(getLocales)
     .mockReturnValue([{ languageTag: language }] as unknown as ReturnType<typeof getLocales>);
-  const fake = createFakeClient();
+  const fake = createFakeClient({ tables });
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
   await renderRouter('./app', { initialUrl });
   await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
@@ -234,20 +240,21 @@ describe.each(LANGUAGES)('in %s', (language) => {
 });
 
 test('Time & prayer holds the city picker (T5.6-02)', async () => {
-  await open('en-US', '/settings/time');
+  // The choices of the section wait for the synced settings row (T0.9-03).
+  await open('en-US', '/settings/time', { user_settings: [{ location_city: null }] });
   const picker = screen.getByTestId('city-picker');
   expect(within(picker).getByRole('heading', { name: 'City' })).toBeOnTheScreen();
   expect(within(picker).getByTestId('city-eg-cairo')).toBeOnTheScreen();
   expect(screen.queryByTestId('settings-soon')).toBeNull();
 });
 
-test('Account holds passkeys, signing out and the devices; app lock is named as coming', async () => {
+test('Account holds passkeys, signing out, the devices and the app lock', async () => {
   await open('en-US', '/settings/account');
   expect(screen.getByTestId('open-passkeys')).toBeOnTheScreen();
   expect(screen.getByTestId('sign-out')).toBeOnTheScreen();
-  // devices.test.tsx tests the list itself.
+  // devices.test.tsx tests the list itself, app-lock.test.tsx the setting.
   expect(within(screen.getByTestId('devices')).getByText('Signed-in devices')).toBeOnTheScreen();
-  expect(within(screen.getByTestId('app-lock')).getByText('Coming soon')).toBeOnTheScreen();
+  expect(screen.getByTestId('app-lock-setting')).toBeOnTheScreen();
   await fireEvent.press(screen.getByTestId('open-passkeys'));
   expect(screen).toHavePathname('/passkeys');
 });
@@ -257,7 +264,7 @@ test('About names the licence and opens the source', async () => {
   expect(within(screen.getByTestId('about-licence')).getByText(LICENCE)).toBeOnTheScreen();
   expect(screen.getByTestId('about-version')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'الكود المصدري' }));
-  expect(Linking.openURL).toHaveBeenCalledWith(SOURCE_URL);
+  expect(openExternal).toHaveBeenCalledWith(SOURCE_URL);
 });
 
 test.each([
@@ -286,7 +293,13 @@ test('every section has an icon and its words in Arabic and English, and only sh
     }
   }
   for (const id of Object.keys(SECTION_CONTENT)) expect(SETTINGS_SECTION_IDS).toContain(id);
-  expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual(['about', 'account', 'language', 'time']);
+  expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual([
+    'about',
+    'account',
+    'ai-models',
+    'language',
+    'time',
+  ]);
 });
 
 test('[T0.9-01] a browser address with the section in upper case is rewritten to the canonical one', () => {
