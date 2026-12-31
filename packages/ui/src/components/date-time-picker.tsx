@@ -330,7 +330,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
       </View>
 
       {props.onChangeTime && (
-        <TimePart
+        <TimePicker
           format={format}
           time={props.time}
           onChangeTime={props.onChangeTime}
@@ -352,13 +352,17 @@ function stepMinute(minute: number, step: number, by: 1 | -1): number {
   return (next + 60) % 60;
 }
 
-function TimePart({
+export type TimePickerProps = Pick<DateProps, 'format'> & TimeProps & { testID?: string };
+
+/** The hour and the minutes of a time without a day, such as the time of the morning brief. */
+export function TimePicker({
   format,
   time,
   onChangeTime,
   timeLabels,
-  minuteStep,
-}: Required<Pick<DateTimePickerProps, 'format'>> & Required<TimeProps>) {
+  minuteStep = 5,
+  testID,
+}: TimePickerProps) {
   const [hour, minute] = parseWallTime(time);
   const is12 = format.clock === 12;
   const isPm = hour >= 12;
@@ -373,7 +377,7 @@ function TimePart({
     onChangeTime(wall(next, minute));
   };
   return (
-    <View style={styles.time}>
+    <View style={styles.time} testID={testID}>
       {/* The hour stands left of the minutes in Arabic too, as in "3:30 م". */}
       <View {...directionProps('ltr')} style={[styles.clock, directionProps('ltr').style]}>
         <Spinner
