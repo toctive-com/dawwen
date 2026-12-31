@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Direction } from '@dawwen/i18n';
 import { type ComponentRef, useEffect, useId, useRef } from 'react';
-import { Platform, StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  TextInput,
+  type TextInputProps,
+  type TextStyle,
+  View,
+} from 'react-native';
 import { announce } from '../accessibility.js';
 import { contentStyle, sideOf, useDirection } from '../direction.js';
 import { Icon } from '../icons/icon.js';
@@ -34,6 +41,16 @@ export interface TextFieldProps extends Pick<
   isDisabled?: boolean;
   /** For addresses, links and codes, which have one direction in every language. */
   direction?: Direction;
+  /**
+   * Where the caret is, or what is selected: UTF-16 offsets in `value`, as `String.slice` counts them. For example to
+   * complete the word at the caret.
+   */
+  onSelectionChange?: (selection: TextSelection) => void;
+}
+
+export interface TextSelection {
+  start: number;
+  end: number;
 }
 
 /** One line. The text starts where its own language starts. */
@@ -53,6 +70,7 @@ function Field({
   isMultiline,
   direction: fixed,
   placeholder = '',
+  onSelectionChange,
   ...input
 }: TextFieldProps & { isMultiline: boolean }) {
   const { colors } = useTheme();
@@ -66,11 +84,16 @@ function Field({
   const interfaceDirection = useDirection();
   const shown = value || placeholder;
   const script = scriptOf(shown, interfaceDirection === 'rtl' ? 'arabic' : 'latin');
-  // The system finds the direction of each paragraph, but on iOS not the one of a placeholder (docs/spikes/RTL.md).
+  // Phones find the direction of each paragraph, but iOS not the one of a placeholder (docs/spikes/RTL.md). A browser
+  // takes one direction for the whole text area from its first letter (`dir="auto"`); `plaintext` gives each paragraph
+  // its own, and the browser's `text-align: start` then follows each paragraph (F0.2: auto-direction per paragraph).
+  // No `textAlign` here: react-native-web would turn `start` into one side for all of them.
   const side = fixed
     ? { writingDirection: fixed, textAlign: sideOf('start', fixed) }
     : isMultiline && value !== ''
-      ? undefined
+      ? Platform.OS === 'web'
+        ? PARAGRAPHS_ON_THE_WEB
+        : undefined
       : contentStyle(shown, interfaceDirection);
   return (
     <View style={styles.field}>
@@ -90,6 +113,14 @@ function Field({
         editable={!isDisabled}
         aria-label={label}
         aria-disabled={isDisabled}
+        {...(onSelectionChange && {
+          onSelectionChange: ({ nativeEvent }) => {
+            onSelectionChange({
+              start: nativeEvent.selection.start,
+              end: nativeEvent.selection.end,
+            });
+          },
+        })}
         // Screen readers on phones have no word for "invalid", so they read the message with the field.
         accessibilityHint={message}
         {...(Platform.OS === 'web' && {
@@ -126,6 +157,9 @@ function Field({
     </View>
   );
 }
+
+/** CSS that React Native has no name for; react-native-web hands it to the browser as it is. */
+const PARAGRAPHS_ON_THE_WEB = { unicodeBidi: 'plaintext' } as unknown as TextStyle;
 
 const styles = StyleSheet.create({
   field: { gap: SPACING.xs },

@@ -400,6 +400,42 @@ export const TABLES = {
     owner: 'user_id',
     structural: ['payload'],
   },
+  // Metadata of what the owner said; the audio is in object storage (§2.5). On devices while recent or not filed yet
+  // (`window_at`, generated: NULL while not filed or soft-deleted, so the sweep keeps it).
+  captures: {
+    ...onServer,
+    // Written again by `capture.create`; `window_at` is generated, and the recording moves to the new tenant's key.
+    export: { import: 'commands', omit: ['window_at'], objectKeys: ['audio_object_key'] },
+    sync: {
+      direction: 'both',
+      bucket: 'user',
+      serverOwned: [
+        'upload_state',
+        'processing_state',
+        'failure_stage',
+        'failure_code',
+        'attempt_count',
+        'audio_object_key',
+        'audio_deleted_at',
+        'processed_at',
+        'provenance',
+      ],
+      window: { column: 'window_at', days: 90 },
+      onlyOnServer: ['window_at'],
+    },
+    owner: 'user_id',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { raw_text: 'row', parts: 'row' },
+    structural: [
+      'audio_object_key',
+      'audio_sha256',
+      'audio_mime',
+      'failure_stage',
+      'external_ref',
+      'locale_hint',
+    ],
+  },
   // Insert-only intents against server-owned pipeline state (§3.4 rules 7 and 12); the server sets `status`. On devices
   // for 30 days; the rows go with their capture (`retention.purge` deletes a capture's derived rows, §9.4.1).
   extraction_reviews: {
@@ -563,8 +599,6 @@ export interface PendingForeignKey {
  * parent is in the schema, registry.test.ts fails until the key exists; then the line goes.
  */
 export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
-  { table: 'capture_requests', column: 'capture_id', parent: 'captures', task: 'T1.2-03' },
-  { table: 'items', column: 'source_capture_id', parent: 'captures', task: 'T1.2-03' },
   {
     table: 'extraction_reviews',
     column: 'extraction_item_id',

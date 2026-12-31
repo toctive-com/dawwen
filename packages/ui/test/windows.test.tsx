@@ -100,6 +100,27 @@ test('a sheet is outside the page but keeps the direction of the place that open
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+/** The widest limit on the way from a text up to its window: the panel's. */
+const capOf = (text: string): string | undefined => {
+  for (let at = screen.getByText(text).parentElement; at; at = at.parentElement) {
+    const cap = getComputedStyle(at).maxWidth;
+    if (cap && cap !== 'none') return cap;
+  }
+  return undefined;
+};
+
+test('a centred sheet is a panel of at most 560 in the middle, for tablets and computers (D-100)', () => {
+  const sheet = (isCentred: boolean) => (
+    <Sheet isOpen isCentred={isCentred} onClose={vi.fn()} title="Write" closeLabel="Close">
+      <Text>Inside</Text>
+    </Sheet>
+  );
+  const { update } = show(sheet(false));
+  expect(capOf('Inside')).toBe('640px');
+  update(sheet(true));
+  expect(capOf('Inside')).toBe('560px');
+});
+
 const EVENT = { changedTouches: [{ identifier: 1 }], pointerType: 'mouse' };
 let toasts: Toasts;
 function Page({ inset = 0 }: { inset?: number }) {

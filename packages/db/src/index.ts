@@ -12,6 +12,15 @@ export {
 } from './database.js';
 export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
 export {
+  CAPTURE_PROCESS,
+  type CaptureProcessJob,
+  createJobSender,
+  type Job,
+  type JobQueue,
+  SENT_QUEUES,
+  type SenderOptions,
+} from './jobs.js';
+export {
   type AliasOptions,
   learnAlias,
   type LearnedAlias,
