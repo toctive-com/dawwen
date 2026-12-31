@@ -119,10 +119,12 @@ export function noteText(
   if (first === -1) return { title: [...tidy(text)].slice(0, ITEM_TITLE_MAX).join(''), body: '' };
   const head = [...(lines[first] ?? '')];
   const overflow = head.slice(ITEM_TITLE_MAX).join('');
-  const rest = lines
-    .slice(first + 1)
-    .join('\n')
-    .replace(/^\n+|\n+$/gu, '');
+  // The empty lines at the ends of the body go, by a scan: a pattern such as /\n+$/ backtracks on many newlines.
+  let end = lines.length;
+  while (end > first + 1 && lines[end - 1] === '') end -= 1;
+  let start = first + 1;
+  while (start < end && lines[start] === '') start += 1;
+  const rest = lines.slice(start, end).join('\n');
   return {
     title: head.slice(0, ITEM_TITLE_MAX).join(''),
     body: [overflow, rest].filter((part) => part !== '').join('\n'),

@@ -226,6 +226,14 @@ describe('noteText', () => {
     expect(noteText(text, tokensOf(text))).toEqual(expected);
   });
 
+  test('stays linear on a long run of newlines', () => {
+    const text = `كلم المحاسب${'\n'.repeat(100_000)}الفاتورة${'\n'.repeat(100_000)}`;
+    const started = Date.now();
+    expect(noteText(text, [])).toEqual({ title: 'كلم المحاسب', body: 'الفاتورة' });
+    expect(noteText('\n'.repeat(100_000), [])).toEqual({ title: '', body: '' });
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
   test('a first line longer than a title goes on in the body', () => {
     const line = 'ا'.repeat(ITEM_TITLE_MAX + 3);
     expect(noteText(`${line}\nبعده`, [])).toEqual({
