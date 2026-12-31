@@ -18,6 +18,12 @@ export interface FormatOptions {
   clock?: 12 | 24;
 }
 
+/** A day with a time on the clock of the reader's zone: `{ day: '2027-01-16', time: '03:00' }`. */
+export interface WallDay {
+  day: Day;
+  time: WallTime;
+}
+
 export interface RelativeTo {
   now: Date;
   /**
@@ -147,11 +153,15 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
   };
 
   /** `بكرة`, a weekday for the rest of the coming week, or the date. */
-  const relativeDay = (when: Date | Day, { now, dayStart }: RelativeTo) => {
+  /**
+   * `when` is a moment, a day, or a day with a time on the reader's clock (`{ day, time: '03:00' }`), which counts like
+   * the moment it names: 03:00 tonight, before the day starts, is still today.
+   */
+  const relativeDay = (when: Date | Day | WallDay, { now, dayStart }: RelativeTo) => {
     const current = local(now);
     const beforeStart = current.time < dayStart;
     const today = daysSince1970(current.day) - (beforeStart ? 1 : 0);
-    const target = typeof when === 'string' ? undefined : local(when);
+    const target = typeof when === 'string' ? undefined : when instanceof Date ? local(when) : when;
     const day = target?.day ?? (when as Day);
     // At 01:30, 02:00 is later in the same night: still today. The afternoon after it is tomorrow. Other nights keep
     // the day of the calendar: at 10:00, "today 2:00 AM" would look like a time that has passed.
