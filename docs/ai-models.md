@@ -128,7 +128,8 @@ empty `clean` side, so an answer cannot wipe the note. It never gives an offset;
 glossary goes in the system prompt as `<term>|<kind>|variants: …` lines (at most 100), and the text in a `<transcript
 source="voice|typed">` block, or `<external_content>` when someone else wrote it. Typed text keeps its fillers and
 self-corrections. Some fixture cases are bad answers on purpose (a dropped «مش», a lost time word); their `guard` field
-says the meaning guard must reject them; two more are refused by the schema itself.
+says the meaning guard must reject them (`meaningGuard` replays every case, see [i18n.md](i18n.md#the-meaning-guard)); two
+more are refused by the schema itself.
 
 ### Someone else's text
 

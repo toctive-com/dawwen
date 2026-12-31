@@ -15,6 +15,8 @@ import {
   StatusIcon,
   Text,
   WORKSPACE_COLORS,
+  WorkspaceColorPicker,
+  WorkspaceIconPicker,
   WorkspacePill,
 } from '../src/index.js';
 import { WORKSPACE_ICONS } from '../src/icons/workspace-icons.js';
@@ -95,6 +97,31 @@ export function Workspaces() {
           />
         ))}
       </Row>
+    </Column>
+  );
+}
+
+/** The pickers of the workspace sheet (F4.1), with a colour and an icon chosen. */
+export function WorkspaceLook() {
+  const texts = useTexts({
+    ar: { color: 'اللون', icon: 'الأيقونة' },
+    en: { color: 'Colour', icon: 'Icon' },
+  });
+  return (
+    <Column>
+      <WorkspaceColorPicker
+        label={texts.color}
+        value="teal"
+        onChange={nothing}
+        colorLabel={(color) => color}
+      />
+      <WorkspaceIconPicker
+        label={texts.icon}
+        value="coffee"
+        color="teal"
+        onChange={nothing}
+        iconLabel={(icon) => icon}
+      />
     </Column>
   );
 }
