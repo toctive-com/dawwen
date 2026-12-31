@@ -40,6 +40,23 @@ describe('quickDates', () => {
     ]);
   });
 
+  test('chips collide: on Thursday «بكرة» and «آخر الأسبوع» are the same Friday', () => {
+    const chips = byKey(quickDates(context('2027-01-14T08:00:00Z')));
+    expect(chips['tomorrow']?.picked).toEqual({ day: '2027-01-15', time: null });
+    expect(chips['week_end']?.picked).toEqual({ day: '2027-01-15', time: null });
+    // Same day, different meaning: the editor must keep which chip was pressed (T2.4-11).
+    expect(chips['tomorrow']?.resolution.precision).toBe('day');
+    expect(chips['week_end']?.resolution.precision).toBe('week');
+  });
+
+  test('chips collide: on the last day of Eid al-Fitr 1448 three chips are Friday 2027-03-12', () => {
+    // Thursday 2027-03-11, 10:00 Cairo; Eid al-Fitr runs 03-09…03-11 (core/calendar).
+    const chips = byKey(quickDates(context('2027-03-11T08:00:00Z')));
+    for (const key of ['tomorrow', 'week_end', 'after_eid']) {
+      expect(chips[key]?.picked).toEqual({ day: '2027-03-12', time: null });
+    }
+  });
+
   test('every chip is a valid WhenSpec v1', () => {
     for (const key of QUICK_DATE_KEYS) expect(whenSpecIssues(quickDateSpec(key))).toEqual([]);
   });

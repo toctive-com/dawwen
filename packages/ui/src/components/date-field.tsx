@@ -26,6 +26,15 @@ export interface DateValue {
   time: WallTime | null;
 }
 
+/**
+ * What the editor holds: the day and time, and the key of the quick chip that put them there. Several chips can land
+ * on the same day («بكرة» and «آخر الأسبوع» on a Thursday), so the pressed chip is kept, not found again by its day.
+ * Changing the day or the time by hand clears it.
+ */
+export interface DateDraft extends DateValue {
+  quick: string | null;
+}
+
 /** A quick chip, such as «بعد الضهر», with the day that `core/time` `quickDates()` resolved for it. */
 export interface QuickDateOption {
   key: string;
@@ -50,6 +59,18 @@ export interface DateFieldLabels {
 
 const isSame = (a: DateValue | null, b: DateValue | null) =>
   a?.day === b?.day && (a?.time ?? null) === (b?.time ?? null);
+
+/**
+ * The quick chip a saved value came from, while it still holds: `quick` is resolved at render time, so a «بكرة» saved
+ * yesterday no longer matches and the chip falls back to the near-day word of `dateChipText()`. Pass its label as
+ * `relative`.
+ */
+export const currentQuick = (
+  quick: readonly QuickDateOption[],
+  key: string | null | undefined,
+  value: DateValue | null,
+): QuickDateOption | null =>
+  (value && quick.find((option) => option.key === key && isSame(option.value, value))) ?? null;
 
 export interface DateChipProps {
   /** The field, such as «ميعاد التسليم». Screen readers say it before the date. */
@@ -118,8 +139,8 @@ export interface DateEditorProps {
   label: string;
   format: Format;
   labels: DateFieldLabels;
-  value: DateValue;
-  onChange: (value: DateValue) => void;
+  value: DateDraft;
+  onChange: (value: DateDraft) => void;
   /** In the order to show; a chip that `quickDates()` could not resolve is not there. */
   quick: readonly QuickDateOption[];
   today?: Day | undefined;
@@ -152,7 +173,7 @@ export function DateEditor({
     labels: labels.picker,
     day: value.day,
     onChangeDay: (day: Day) => {
-      onChange({ ...value, day });
+      onChange({ ...value, day, quick: null });
     },
     today,
     min,
@@ -167,9 +188,9 @@ export function DateEditor({
             <Chip
               key={option.key}
               label={option.label}
-              isSelected={isSame(option.value, value)}
+              isSelected={value.quick === option.key}
               onPress={() => {
-                onChange(option.value);
+                onChange({ ...option.value, quick: option.key });
               }}
               testID={`quick-${option.key}`}
             />
@@ -184,7 +205,7 @@ export function DateEditor({
           time={value.time}
           timeLabels={labels.time}
           onChangeTime={(time) => {
-            onChange({ ...value, time });
+            onChange({ ...value, time, quick: null });
           }}
         />
       )}
@@ -194,7 +215,7 @@ export function DateEditor({
           icon="clock"
           label={value.time === null ? labels.addTime : labels.removeTime}
           onPress={() => {
-            onChange({ ...value, time: value.time === null ? defaultTime : null });
+            onChange({ ...value, time: value.time === null ? defaultTime : null, quick: null });
           }}
         />
       </View>
@@ -207,6 +228,11 @@ export interface DateFieldProps extends Omit<DateEditorProps, 'value' | 'onChang
   text: string | null;
   secondary?: string | null | undefined;
   value: DateValue | null;
+  /**
+   * The key of the quick chip the saved value came from, as `onChange` gave it. It shows as chosen only while that
+   * chip still resolves to the saved day and time: a «بكرة» saved yesterday is not today's «بكرة».
+   */
+  quickKey?: string | null | undefined;
   /** The reader's day: marked in the month, and the day the editor starts on without a date. */
   today: Day;
   /**
@@ -219,15 +245,21 @@ export interface DateFieldProps extends Omit<DateEditorProps, 'value' | 'onChang
 
 /** The chip, and the editor it opens. */
 export function DateField(props: DateFieldProps) {
-  const { label, labels, text, secondary, value, onChange, today, testID, ...editor } = props;
+  const { label, labels, text, secondary, value, quickKey, onChange, today, testID, ...editor } =
+    props;
   const isWide = useWindowClass() !== 'compact';
   const chip = useRef<ComponentRef<typeof View>>(null);
   const [isOpen, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor>();
-  const [draft, setDraft] = useState<DateValue>({ day: today, time: null });
+  const [draft, setDraft] = useState<DateDraft>({ day: today, time: null, quick: null });
+  const savedQuick = currentQuick(editor.quick, quickKey, value);
 
   const open = () => {
-    setDraft(value ?? { day: today, time: null });
+    setDraft(
+      value
+        ? { ...value, quick: savedQuick?.key ?? null }
+        : { day: today, time: null, quick: null },
+    );
     if (!isWide) {
       setOpen(true);
       return;
@@ -240,10 +272,11 @@ export function DateField(props: DateFieldProps) {
   const close = () => {
     setOpen(false);
   };
-  const save = (next: DateValue | null) => {
+  const save = (next: DateDraft | null) => {
     setOpen(false);
-    if (isSame(next, value)) return;
-    onChange(next, next && (editor.quick.find((option) => isSame(option.value, next)) ?? null));
+    const option = next && (editor.quick.find(({ key }) => key === next.quick) ?? null);
+    if (isSame(next, value) && (option?.key ?? null) === (savedQuick?.key ?? null)) return;
+    onChange(next && { day: next.day, time: next.time }, option);
   };
 
   const content = (

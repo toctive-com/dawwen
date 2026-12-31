@@ -11,7 +11,7 @@ import {
   type WallTime,
 } from '@dawwen/i18n';
 import { useMemo, useState } from 'react';
-import { DateChip, DateField, type DateValue, DateTimePicker } from '../src/index.js';
+import { currentQuick, DateChip, DateField, type DateValue, DateTimePicker } from '../src/index.js';
 import { Column } from './layout.js';
 import { nothing, useTexts } from './texts.js';
 
@@ -185,7 +185,9 @@ export function DateChips() {
 export function OpenDateEditor() {
   const { i18n, format, labels, label, quick } = useReader();
   const [value, setValue] = useState<DateValue | null>(null);
-  const [said, setSaid] = useState<string | null>(null);
+  // The app stores the key (and `quickDateSpec(key)`), never the words: they are found again at each render.
+  const [quickKey, setQuickKey] = useState<string | null>(null);
+  const said = currentQuick(quick, quickKey, value);
   return (
     <Column>
       <DateField
@@ -197,15 +199,16 @@ export function OpenDateEditor() {
           dateChipText(
             i18n,
             format,
-            { ...value, ...(said !== null && { relative: said }) },
+            { ...value, ...(said && { relative: said.label }) },
             { today: NOW_DAY, relativeTo: RELATIVE_TO },
           )
         }
         secondary={value && format.hijriDate(value.day)}
         value={value}
+        quickKey={quickKey}
         onChange={(next, option) => {
           setValue(next);
-          setSaid(option?.label ?? null);
+          setQuickKey(option?.key ?? null);
         }}
         quick={quick}
         today={NOW_DAY}

@@ -4,7 +4,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
+  currentQuick,
   DateChip,
+  type DateDraft,
   DateEditor,
   DateField,
   type DateFieldLabels,
@@ -81,8 +83,17 @@ const wideWindow = () => {
   );
 };
 
-function Field({ start = null }: { start?: DateValue | null }) {
+function Field({
+  start = null,
+  startQuick = null,
+  quick = QUICK,
+}: {
+  start?: DateValue | null;
+  startQuick?: string | null;
+  quick?: QuickDateOption[];
+}) {
   const [value, setValue] = useState<DateValue | null>(start);
+  const [quickKey, setQuickKey] = useState<string | null>(startQuick);
   const text = value
     ? [format.date(value.day), value.time && format.wallTime(value.time)].filter(Boolean).join(' ')
     : null;
@@ -94,11 +105,13 @@ function Field({ start = null }: { start?: DateValue | null }) {
       text={text}
       secondary={value ? format.hijriDate(value.day) : null}
       value={value}
+      quickKey={quickKey}
       onChange={(next, option) => {
         onChange(next, option);
         setValue(next);
+        setQuickKey(option?.key ?? null);
       }}
-      quick={QUICK}
+      quick={quick}
       today={TODAY}
       testID="due"
     />
@@ -142,67 +155,96 @@ test('without a date the chip says so and shows no secondary line', () => {
   expect(screen.queryByText('7 Shaʻban 1448 AH')).toBeNull();
 });
 
+const changes = vi.fn<(value: DateDraft) => void>();
+
+function Editor({
+  quick = QUICK,
+  start = { day: TODAY, time: null, quick: null },
+}: {
+  quick?: QuickDateOption[];
+  start?: DateDraft;
+}) {
+  const [value, setValue] = useState<DateDraft>(start);
+  return (
+    <DateEditor
+      label="ميعاد التسليم"
+      format={format}
+      labels={LABELS.ar}
+      value={value}
+      onChange={(next) => {
+        changes(next);
+        setValue(next);
+      }}
+      quick={quick}
+      today={TODAY}
+      defaultTime="09:00"
+    />
+  );
+}
+
+const quickChip = (name: string) =>
+  within(screen.getByRole('group', { name: 'اختيارات سريعة' })).getByRole('checkbox', { name });
+const checked = () =>
+  within(screen.getByRole('group', { name: 'اختيارات سريعة' }))
+    .getAllByRole('checkbox')
+    .filter((chip) => chip.getAttribute('aria-checked') === 'true')
+    .map((chip) => chip.getAttribute('aria-label'));
+
 test('[F2.4-AC4] a quick chip moves the picker to its day and time', () => {
-  const changes = vi.fn<(value: DateValue) => void>();
-  function Editor() {
-    const [value, setValue] = useState<DateValue>({ day: TODAY, time: null });
-    return (
-      <DateEditor
-        label="ميعاد التسليم"
-        format={format}
-        labels={LABELS.ar}
-        value={value}
-        onChange={(next) => {
-          changes(next);
-          setValue(next);
-        }}
-        quick={QUICK}
-        today={TODAY}
-      />
-    );
-  }
   show(<Editor />);
-  const group = screen.getByRole('group', { name: 'اختيارات سريعة' });
-  fireEvent.click(within(group).getByRole('checkbox', { name: 'بعد الضهر' }));
-  expect(changes).toHaveBeenLastCalledWith({ day: '2027-01-09', time: '12:32' });
-  expect(
-    within(group).getByRole('checkbox', { name: 'بعد الضهر' }).getAttribute('aria-checked'),
-  ).toBe('true');
+  fireEvent.click(quickChip('بعد الضهر'));
+  expect(changes).toHaveBeenLastCalledWith({
+    day: '2027-01-09',
+    time: '12:32',
+    quick: 'after_dhuhr',
+  });
+  expect(checked()).toEqual(['بعد الضهر']);
   // The time part shows the chosen time, on the 12 hour clock with ص and م.
   expect(screen.getAllByRole('spinbutton')[0]?.getAttribute('aria-valuetext')).toBe('12:32 م');
-  fireEvent.click(within(group).getByRole('checkbox', { name: 'آخر الأسبوع' }));
-  expect(changes).toHaveBeenLastCalledWith({ day: '2027-01-15', time: null });
+  fireEvent.click(quickChip('آخر الأسبوع'));
+  expect(changes).toHaveBeenLastCalledWith({ day: '2027-01-15', time: null, quick: 'week_end' });
   expect(screen.queryByRole('spinbutton')).toBeNull();
   expect(screen.getByRole('gridcell', { selected: true }).getAttribute('aria-label')).toMatch(
     /^الجمعة، 15 يناير 2027/,
   );
 });
 
+// Thursday 2027-01-14: «بكرة» and «آخر الأسبوع» are both Friday 15 (quickDates, core/time/quick-dates.test.ts).
+const THURSDAY: QuickDateOption[] = [
+  { key: 'tomorrow', label: 'بكرة', value: { day: '2027-01-15', time: null } },
+  { key: 'week_end', label: 'آخر الأسبوع', value: { day: '2027-01-15', time: null } },
+  { key: 'next_week', label: 'الأسبوع الجاي', value: { day: '2027-01-22', time: null } },
+];
+
+test('two chips on the same day: only the pressed one is chosen', () => {
+  show(<Editor quick={THURSDAY} start={{ day: '2027-01-14', time: null, quick: null }} />);
+  fireEvent.click(quickChip('آخر الأسبوع'));
+  expect(changes).toHaveBeenLastCalledWith({ day: '2027-01-15', time: null, quick: 'week_end' });
+  expect(checked()).toEqual(['آخر الأسبوع']);
+  fireEvent.click(quickChip('بكرة'));
+  expect(checked()).toEqual(['بكرة']);
+});
+
+test('a day or a time changed by hand is no quick chip any more, even on the same day', () => {
+  show(<Editor quick={THURSDAY} start={{ day: '2027-01-14', time: null, quick: null }} />);
+  fireEvent.click(quickChip('آخر الأسبوع'));
+  fireEvent.click(screen.getByRole('gridcell', { name: /^السبت، 16 يناير/ }));
+  fireEvent.click(screen.getByRole('gridcell', { name: /^الجمعة، 15 يناير/ }));
+  expect(changes).toHaveBeenLastCalledWith({ day: '2027-01-15', time: null, quick: null });
+  expect(checked()).toEqual([]);
+  fireEvent.click(quickChip('آخر الأسبوع'));
+  fireEvent.click(screen.getByRole('button', { name: 'إضافة وقت' }));
+  expect(changes).toHaveBeenLastCalledWith({ day: '2027-01-15', time: '09:00', quick: null });
+  expect(checked()).toEqual([]);
+});
+
 test('a time can be added and taken away', () => {
-  const changes = vi.fn<(value: DateValue) => void>();
-  function Editor() {
-    const [value, setValue] = useState<DateValue>({ day: TODAY, time: null });
-    return (
-      <DateEditor
-        label="ميعاد"
-        format={format}
-        labels={LABELS.ar}
-        value={value}
-        onChange={(next) => {
-          changes(next);
-          setValue(next);
-        }}
-        quick={[]}
-        defaultTime="09:00"
-      />
-    );
-  }
-  show(<Editor />);
+  show(<Editor quick={[]} />);
   expect(screen.queryByRole('group')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'إضافة وقت' }));
-  expect(changes).toHaveBeenLastCalledWith({ day: TODAY, time: '09:00' });
+  expect(changes).toHaveBeenLastCalledWith({ day: TODAY, time: '09:00', quick: null });
   fireEvent.click(screen.getByRole('button', { name: 'إزالة الوقت' }));
-  expect(changes).toHaveBeenLastCalledWith({ day: TODAY, time: null });
+  expect(changes).toHaveBeenLastCalledWith({ day: TODAY, time: null, quick: null });
 });
 
 test('[D-036] the week of the editor starts on week_start', () => {
@@ -211,7 +253,7 @@ test('[D-036] the week of the editor starts on week_start', () => {
       label="Due date"
       format={createFormat({ locale: 'en', timeZone: 'Africa/Cairo' })}
       labels={LABELS.en}
-      value={{ day: TODAY, time: null }}
+      value={{ day: TODAY, time: null, quick: null }}
       onChange={vi.fn()}
       quick={[]}
       weekStart={1}
@@ -284,4 +326,66 @@ test('[D-100] a wide window opens the editor as a popover at the chip', async ()
   fireEvent.click(within(panel).getByRole('gridcell', { name: /^الخميس، 14 يناير/ }));
   fireEvent.click(within(panel).getByRole('button', { name: 'تم' }));
   expect(onChange).toHaveBeenLastCalledWith({ day: '2027-01-14', time: null }, null);
+});
+
+// Thursday 2027-03-11, the last day of Eid al-Fitr 1448: «بكرة», «آخر الأسبوع» and «بعد العيد» are all Friday 12
+// (quickDates, core/time/quick-dates.test.ts).
+const EID_LAST_DAY: QuickDateOption[] = [
+  { key: 'tomorrow', label: 'بكرة', value: { day: '2027-03-12', time: null } },
+  { key: 'week_end', label: 'آخر الأسبوع', value: { day: '2027-03-12', time: null } },
+  { key: 'after_eid', label: 'بعد العيد', value: { day: '2027-03-12', time: null } },
+];
+
+test('Done saves the chip that was pressed, not the first one on the same day', async () => {
+  onChange.mockClear();
+  show(<Field quick={EID_LAST_DAY} start={{ day: '2027-03-11', time: null }} />);
+  fireEvent.click(chip());
+  let sheet = await screen.findByRole('dialog');
+  fireEvent.click(within(sheet).getByRole('checkbox', { name: 'بعد العيد' }));
+  fireEvent.click(within(sheet).getByRole('button', { name: 'تم' }));
+  expect(onChange).toHaveBeenLastCalledWith({ day: '2027-03-12', time: null }, EID_LAST_DAY[2]);
+  await waitFor(() => {
+    expect(chip().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  // Open again: the saved chip is the chosen one, and Done without a change saves nothing.
+  fireEvent.click(chip());
+  sheet = (await screen.findAllByRole('dialog')).at(-1)!;
+  const chosen = within(sheet)
+    .getAllByRole('checkbox')
+    .filter((box) => box.getAttribute('aria-checked') === 'true')
+    .map((box) => box.getAttribute('aria-label'));
+  expect(chosen).toEqual(['بعد العيد']);
+  fireEvent.click(within(sheet).getByRole('button', { name: 'تم' }));
+  expect(onChange).toHaveBeenCalledTimes(1);
+
+  // Another chip on the same day is a change: its phrase is saved.
+  await waitFor(() => {
+    expect(chip().getAttribute('aria-expanded')).toBe('false');
+  });
+  fireEvent.click(chip());
+  sheet = (await screen.findAllByRole('dialog')).at(-1)!;
+  fireEvent.click(within(sheet).getByRole('checkbox', { name: 'آخر الأسبوع' }));
+  fireEvent.click(within(sheet).getByRole('button', { name: 'تم' }));
+  expect(onChange).toHaveBeenLastCalledWith({ day: '2027-03-12', time: null }, EID_LAST_DAY[1]);
+});
+
+test('a saved chip whose day has moved on is not chosen again', async () => {
+  // Saved as «آخر الأسبوع» for Sunday 10 January; today (Saturday 9) «آخر الأسبوع» is the 15th.
+  show(<Field start={{ day: '2027-01-10', time: null }} startQuick="week_end" />);
+  fireEvent.click(chip());
+  const sheet = await screen.findByRole('dialog');
+  expect(
+    within(sheet)
+      .getAllByRole('checkbox')
+      .filter((box) => box.getAttribute('aria-checked') === 'true'),
+  ).toEqual([]);
+});
+
+test('currentQuick keeps a saved phrase only while its chip still gives the saved value', () => {
+  expect(currentQuick(QUICK, 'tomorrow', { day: '2027-01-10', time: null })).toBe(QUICK[0]);
+  expect(currentQuick(QUICK, 'tomorrow', { day: '2027-01-09', time: null })).toBeNull();
+  expect(currentQuick(QUICK, 'after_dhuhr', { day: '2027-01-09', time: '12:00' })).toBeNull();
+  expect(currentQuick(QUICK, null, { day: '2027-01-10', time: null })).toBeNull();
+  expect(currentQuick(QUICK, 'tomorrow', null)).toBeNull();
 });
