@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The relative day, week and month rules of F2.4 (T2.4-02): R01 «النهارده / بكرة / بعد بكرة» with the user-day
 // rollover (D-037, D-114), R05 «آخر النهار», R06/R07 weekdays, R08–R10 weeks by `week_start` and the effective
-// `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد» and R14 ranges; on any of those days, the
-// parts of the day of `parts-of-day.ts` (R02, R17; T2.4-03).
+// `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد», R14 ranges and R19 dates
+// (`absolute-date.ts`); on any of those days, the parts of the day of `parts-of-day.ts` (R02, R17; T2.4-03).
 // A spec is first read into a `DayPoint`, the day or days it names (two or more readings when R07 cannot tell which
 // Thursday is meant), and the relation then turns that into the stored value.
 // Open owner question: weeks, weekdays and months count from the calendar date of `now`, and only the R01 day words
 // count from the user-day, so «الأسبوع الجاي» said Saturday 01:00 (before Fajr) is the week after the one that just
 // began on the calendar, although the user may still be living the previous week. Kept until the owner decides.
+import { dateSpan, type DateSpan } from './absolute-date.js';
 import { calendarUnconfirmed, hijriRangeEnd } from './calendar-events.js';
 import type { CalendarDay, ResolveContext } from './context.js';
 import {
@@ -292,6 +293,7 @@ const RELATIVE_ANCHORS = new Set<WhenPoint['anchor']>([
   'weekday',
   'week',
   'month',
+  'date',
 ]);
 
 /**
@@ -324,8 +326,30 @@ function timeOfDay(point: WhenPoint, rawNamesRange = false): TimeOfDay {
   return { kind: 'none' };
 }
 
-function dayPoint(point: WhenPoint, ctx: ResolveContext, dated: boolean): DayPoint {
+/** R19 «15/3»: the span `dateSpan` found; `resolveRelative` has refused a date without one. */
+function datePoint(span: DateSpan | null, today: LocalDate): DayPoint {
+  const { first, last, precision } = span ?? { first: today, last: today, precision: 'day' };
+  return {
+    rule: 'R19',
+    precision,
+    confidence: 1,
+    rollover_applied: false,
+    ends_at: null,
+    readings: [{ key: 'only', first, last, due: last }],
+  };
+}
+
+/** A time log leans back: «15/3» logged in April is last March's (R19). */
+const leanOf = (spec: WhenSpec) => (spec.role === 'log' ? 'back' : 'forward');
+
+function dayPoint(
+  point: WhenPoint,
+  ctx: ResolveContext,
+  dated: boolean,
+  lean: 'forward' | 'back' = 'forward',
+): DayPoint {
   const today = localDateOf(ctx.now, ctx.zone);
+  if (point.anchor === 'date') return datePoint(dateSpan(point, ctx, today, lean), today);
   if (point.anchor === 'weekday') return weekdayPoint(point, today);
   if (point.anchor === 'week') return weekPoint(point, ctx, today);
   if (point.anchor === 'month') return monthPoint(point, today);
@@ -658,7 +682,7 @@ const onOrAfter = (from: LocalDate, weekday: WhenWeekday) =>
 /** R14 «من الحد للخميس», «من ٣ لـ٥», «الأسبوع الجاي كله». */
 function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const startTod = timeOfDay(spec, true);
-  const start = dayPoint(spec, ctx, startTod.kind !== 'none');
+  const start = dayPoint(spec, ctx, startTod.kind !== 'none', leanOf(spec));
   const end = spec.range_end;
   if (!end) {
     // A whole week or month: `whenSpecIssues` lets only a span through without an end.
@@ -695,6 +719,11 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
       if (end.anchor === 'none' || end.anchor === 'today') return reading;
       if (end.anchor === 'weekday' && end.weekday)
         return day(onOrAfter(reading.first, end.weekday));
+      // «من 28/12 لـ 3/1»: an end date counts from the start, so it is never before it.
+      if (end.anchor === 'date') {
+        const span = dateSpan(end, ctx, reading.first, 'forward');
+        if (span) return { key: reading.key, first: span.first, last: span.last, due: span.last };
+      }
       return dayPoint(end, ctx, endTod.kind !== 'none').readings[0];
     };
     const last = endDay();
@@ -764,9 +793,16 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
 export function resolveRelative(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   if (spec.recurrence !== null)
     return { ok: false, reason: 'not_implemented', feature: 'recurrence' };
+  // R19: a date that no calendar day matches, such as a Hijri date outside the table.
+  const today = localDateOf(ctx.now, ctx.zone);
+  for (const point of [spec, spec.range_end]) {
+    if (point?.anchor === 'date' && !dateSpan(point, ctx, today, leanOf(spec))) {
+      return { ok: false, reason: 'not_implemented', feature: 'date_beyond_calendar' };
+    }
+  }
   if (spec.relation === 'range') return resolveRange(spec, ctx);
   const tod = timeOfDay(spec);
-  const point = dayPoint(spec, ctx, tod.kind !== 'none');
+  const point = dayPoint(spec, ctx, tod.kind !== 'none', leanOf(spec));
   if (tod.kind === 'none') return resolveDated(spec, point, ctx);
   return resolveTimed(spec, point, tod, ctx);
 }

@@ -406,7 +406,7 @@ describe('R03 in the resolver', () => {
     );
   });
 
-  test('a time with a relation, an offset, a recurrence or a day is left to the later rules', () => {
+  test('a time with a relation, an offset or a recurrence is left to the later rules; a date to R19', () => {
     const ctx = context('2027-01-10T10:00:00+02:00');
     const refused = (fields: Partial<WhenSpec>) =>
       resolveEgyptianExpression(spec('الساعة 5', fields), ctx);
@@ -436,10 +436,10 @@ describe('R03 in the resolver', () => {
       anchor: 'date',
       date: { day: 15, month: 3, year: null, calendar: 'gregorian' },
     });
-    expect(resolveEgyptianExpression(absolute, ctx)).toEqual({
-      ok: false,
-      reason: 'not_implemented',
-      feature: 'anchor:date',
+    // R19 decides the day, then R03 the hour on it (f2_4_rows.json R19-date-with-time).
+    expect(resolveEgyptianExpression(absolute, ctx)).toMatchObject({
+      ok: true,
+      resolution: { rule: 'R19', value: { kind: 'instant', at: '2027-03-15T15:00:00.000Z' } },
     });
   });
 });
