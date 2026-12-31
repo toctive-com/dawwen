@@ -181,6 +181,24 @@ export interface Messages {
   "items.subtasks_complete_parent": undefined;
   "items.subtasks_complete_rest": { "count": number };
   "items.subtasks_progress": { "done": number; "total": number };
+  "location.abroad": undefined;
+  "location.change": undefined;
+  "location.denied": undefined;
+  "location.egypt": undefined;
+  "location.failed": undefined;
+  "location.far": undefined;
+  "location.hint": undefined;
+  "location.keep": undefined;
+  "location.locating": undefined;
+  "location.no_results": undefined;
+  "location.privacy": undefined;
+  "location.same": undefined;
+  "location.search": undefined;
+  "location.selected": undefined;
+  "location.suggest": { "city": string };
+  "location.title": undefined;
+  "location.unavailable": undefined;
+  "location.use_location": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -694,6 +712,24 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
     "items.subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
     "items.subtasks_progress": "{done, number} من {total, number}",
+    "location.abroad": "برّه مصر",
+    "location.change": "تغيير المدينة",
+    "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
+    "location.egypt": "مصر",
+    "location.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "location.far": "مفيش مدينة في القائمة قريبة من الموقع ده. المدينة ممكن تتختار من القائمة.",
+    "location.hint": "مواقيت الصلاة والطقس بتتحسب على المدينة دي.",
+    "location.keep": "مش دلوقتي",
+    "location.locating": "بنحدد أقرب مدينة…",
+    "location.no_results": "مفيش مدينة بالاسم ده.",
+    "location.privacy": "الموقع بيتحوّل لمدينة على الجهاز ده، والمدينة بس هي اللي بتتحفظ.",
+    "location.same": "المدينة المختارة لسه مظبوطة.",
+    "location.search": "البحث عن مدينة",
+    "location.selected": "مختارة",
+    "location.suggest": "أقرب مدينة هي {city}. نغيّر المدينة؟",
+    "location.title": "المدينة",
+    "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
+    "location.use_location": "استخدام موقعي",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -1205,6 +1241,24 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.subtasks_complete_parent": "All subtasks are done. Complete the task?",
     "items.subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
     "items.subtasks_progress": "{done, number} of {total, number}",
+    "location.abroad": "Outside Egypt",
+    "location.change": "Change city",
+    "location.denied": "Without location access, pick the city from the list.",
+    "location.egypt": "Egypt",
+    "location.failed": "That did not go through. Try again.",
+    "location.far": "No city on the list is near this location. Pick one from the list.",
+    "location.hint": "Prayer times and the weather use this city.",
+    "location.keep": "Not now",
+    "location.locating": "Finding the nearest city…",
+    "location.no_results": "No city by that name.",
+    "location.privacy": "Your location becomes a city on this device. Only the city is saved.",
+    "location.same": "Your city is still the right one.",
+    "location.search": "Search for a city",
+    "location.selected": "Selected",
+    "location.suggest": "The nearest city is {city}. Change to it?",
+    "location.title": "City",
+    "location.unavailable": "Could not find a location right now. Pick the city from the list.",
+    "location.use_location": "Use my location",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
