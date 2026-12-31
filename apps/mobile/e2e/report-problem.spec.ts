@@ -47,6 +47,17 @@ test('[T0.9-16] Settings → About drafts a dogfood-capture issue with ids only 
   const ids = page.getByTestId('report-ids');
   await expect(ids.getByText('platform: web', { exact: true })).toBeVisible();
   await expect(ids.getByText(`locale: ${language}`, { exact: true })).toBeVisible();
+  // The sheet fades in (the CSS animation of the Modal): checked half-way, its text blends with the backdrop and fails
+  // contrast. Axe looks once every finite animation has ended; endless ones (a spinner) never do.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .include('[data-testid="report-ids"]')
     .withTags(WCAG)
