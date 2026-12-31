@@ -62,6 +62,8 @@ export * from './notifications/inbox.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
+export * from './routing/score.js';
+export * from './routing/vocabulary.js';
 export * from './shell/index.js';
 export {
   AUTHORED_TABLES,
