@@ -122,6 +122,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T0.2-09": {
+      "status": "done",
+      "updated": "2026-12-30"
+    },
     "T0.2-10": {
       "status": "done",
       "updated": "2026-12-19"
@@ -750,6 +754,11 @@
     "T4.3-02": {
       "status": "done",
       "updated": "2026-12-29"
+      },
+    "T4.3-03": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: offline commands reminder.create/update/snooze/cancel (+ unsnooze/restore as their undo, undo_fired for a fired reminder), pure fire_at evaluation of absolute/relative_to_due/prayer_anchor in the owner's zone (DST, Cairo/Aswan anchors), recompute on due change (recomputeReminders) and on zone/place/brief_time change (settings.update), the F2.3 reminder-flag contract (reminderFromIntent), E_REMINDER_NO_DUE. Waits for the owner's approval of the §2.14.4 proposal for reminder.update/unsnooze/restore and of the absolute-reminder zone-change decision in F4.3 Behavior 10."
     },
     "T4.3-09": {
       "status": "doing",

@@ -33,6 +33,7 @@ import {
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
   ATTACKER_PROJECT,
+  ATTACKER_REMINDER,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
@@ -44,6 +45,7 @@ import {
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
   VICTIM_PROJECT,
+  VICTIM_REMINDER,
   VICTIM_TAG,
 } from './testing/commands.js';
 import {
@@ -65,6 +67,7 @@ const {
   people,
   project_groups,
   projects,
+  reminders,
   sync_commands,
   tags,
   workspaces,
@@ -150,6 +153,17 @@ async function insertPerson(
     .values({ id: link, tenant_id: tenant, item_id: item, person_id: person, role: 'waiting_on' });
 }
 
+/** A reminder on a task, as the reminder commands need it. */
+async function insertReminder(tenant: string, item: string, id: string): Promise<void> {
+  await stack.owner.insert(reminders).values({
+    id,
+    tenant_id: tenant,
+    item_id: item,
+    rule: 'absolute',
+    fire_at: new Date('2027-01-02T08:00:00.000Z'),
+  });
+}
+
 /** A sent notification of the user, as the notification commands need it. */
 async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
   await stack.owner.insert(notifications).values({
@@ -225,6 +239,8 @@ beforeAll(async () => {
   await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
   await insertNotification(A.tenant, A.user, VICTIM_NOTIFICATION);
   await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
+  await insertReminder(A.tenant, VICTIM_ITEM, VICTIM_REMINDER);
+  await insertReminder(B.tenant, ATTACKER_ITEM, ATTACKER_REMINDER);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
   await stack.owner.insert(item_people).values({
     id: ATTACKER_MERGED_PERSON_LINK,
