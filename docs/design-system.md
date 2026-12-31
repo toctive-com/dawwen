@@ -117,6 +117,7 @@ development build shows them on a phone.
 | `HorizontalList` | For a few things side by side. It starts again when the direction changes |
 | `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |
+| `containFocus`, `rememberFocus` | For a screen that covers the page in a browser without being a `Window`, such as the item sheet: Tab stays inside it, and the focus goes back to what opened it when it closes. A `Window` does this by itself |
 | `useToast()` | `show()` a short message. See below |
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
 | `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |

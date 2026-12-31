@@ -30,6 +30,7 @@ export * from './components/workspace-pill.js';
 export * from './contrast.js';
 export * from './direction.js';
 export * from './focus.js';
+export * from './focus-trap.js';
 export * from './icons/icon.js';
 export * from './icons/interface-icons.js';
 export * from './icons/mirror.js';

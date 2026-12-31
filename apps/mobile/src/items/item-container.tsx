@@ -6,10 +6,13 @@
 // - `panel` (≥ 1024): the same panel beside the page, which is not darkened. Inside the split pane of F4.5 the content
 //   (`ItemDetailContent`) sits in the pane itself; this one serves links and lists without a pane.
 import {
+  containFocus,
   ELEVATION,
+  type FocusPanel,
   IconButton,
   motionDuration,
   RADII,
+  rememberFocus,
   SPACING,
   Text,
   useReducedMotion,
@@ -70,7 +73,7 @@ export function ItemContainer({
       useNativeDriver: !isWeb,
     }).start();
   }, [isReduced, offset]);
-  useWebFocus(titleRef);
+  useWebFocus(titleRef, kind);
   const handlers = useSheetDrag(offset, onClose);
 
   const isSheet = kind === 'sheet';
@@ -149,11 +152,27 @@ export function ItemContainer({
   );
 }
 
-/** In a browser the keyboard starts in the panel: its title takes the focus, so Tab goes on to its chips. */
-function useWebFocus(ref: RefObject<ComponentRef<typeof View> | null>) {
+/**
+ * The keyboard in a browser (06-quality, F4.2 Behavior 8). The title takes the focus when the screen opens, so Tab goes
+ * on to its chips; the sheet and the overlay keep Tab inside them, as a window does, while the side panel leaves the page
+ * beside it reachable. When the screen goes, the focus returns to what opened it, such as the row of the list.
+ */
+function useWebFocus(ref: RefObject<ComponentRef<typeof View> | null>, kind: Kind) {
   useEffect(() => {
-    if (isWeb) (ref.current as unknown as { focus?: () => void } | null)?.focus?.();
+    if (Platform.OS !== 'web') return undefined;
+    const title = ref.current as unknown as Partial<FocusPanel> | null;
+    if (!title?.ownerDocument) return undefined;
+    const restore = rememberFocus(title.ownerDocument);
+    title.focus?.();
+    return restore;
   }, [ref]);
+  const isContained = kind !== 'panel';
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isContained) return undefined;
+    const title = ref.current as unknown as Partial<FocusPanel> | null;
+    const panel = title?.closest?.('[role="dialog"]') as FocusPanel | null | undefined;
+    return panel ? containFocus(panel) : undefined;
+  }, [ref, isContained]);
 }
 
 /**
