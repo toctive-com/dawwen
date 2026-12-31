@@ -8,6 +8,7 @@ import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { COMMANDS, resolveUpload } from '../commands/registry.js';
 import type { Row } from '../commands/repo.js';
 import { deterministicId } from '../ids.js';
+import { createReminder } from '../reminders/commands.js';
 import { POSTPONE_COMMANDS, postponeItem, removePostponement, setItemDates } from './postpone.js';
 
 const NOW = new Date('2027-01-14T12:00:00.000Z');
@@ -58,6 +59,8 @@ async function setUp(item: Row = { type: 'task', status: 'todo' }) {
   const undo = async (command: AnyCommand, changes: Change[]) => {
     for (const change of [...changes].reverse()) {
       const inverse = command.invert?.(change);
+      // Another change of the group undoes this one too, as the undo engine skips it (02 §5.4).
+      if (inverse === null) continue;
       if (!inverse) throw new Error(`${command.name} has no inverse for ${change.entity_type}`);
       const resolved = resolveUpload(inverse, {});
       await run(resolved.command, parseArgs(resolved.command, resolved.args));
@@ -245,6 +248,57 @@ describe('items.postpone', () => {
     });
     await postpone('2027-10-28');
     expect(await row()).toMatchObject({ due_at: '2027-10-28T20:30:00.000Z' });
+  });
+
+  test('[F4.3] the reminders of the item move with its due, and the undo moves them back', async () => {
+    const { postpone, run, id, newId, row, undo } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_at: '2027-01-14T13:00:00.000Z',
+      due_precision: 'exact',
+    });
+    const reminder = newId();
+    await run(createReminder, {
+      id: reminder,
+      item_id: id,
+      rule: 'relative_to_due',
+      offset_min: 15,
+    });
+    expect(await row('reminders', reminder)).toMatchObject({ fire_at: '2027-01-14T12:45:00.000Z' });
+    const changes = await postpone('2027-01-17');
+    expect(changes.map(({ entity_type }) => entity_type)).toEqual([
+      'items',
+      'reminders',
+      'item_postponements',
+    ]);
+    expect(await row('reminders', reminder)).toMatchObject({
+      fire_at: '2027-01-17T12:45:00.000Z',
+      status: 'scheduled',
+    });
+    // The change of the reminder has no inverse of its own: the undo of the days moves it back.
+    expect(postponeItem.invert?.(changes[1] as Change)).toBeNull();
+    await undo(postponeItem, changes);
+    expect(await row('reminders', reminder)).toMatchObject({ fire_at: '2027-01-14T12:45:00.000Z' });
+  });
+
+  test('a day that is no due leaves the reminders as they are', async () => {
+    const { postpone, run, id, newId, row } = await setUp({
+      type: 'task',
+      status: 'todo',
+      due_at: '2027-01-20T13:00:00.000Z',
+      due_precision: 'exact',
+      scheduled_for: '2027-01-14',
+    });
+    const reminder = newId();
+    await run(createReminder, {
+      id: reminder,
+      item_id: id,
+      rule: 'relative_to_due',
+      offset_min: 15,
+    });
+    const changes = await postpone('2027-01-17');
+    expect(changes.map(({ entity_type }) => entity_type)).toEqual(['items']);
+    expect(await row('reminders', reminder)).toMatchObject({ fire_at: '2027-01-20T12:45:00.000Z' });
   });
 
   test('a due time near midnight is read on the day of its zone', async () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The server's caches of F5.4 (T5.3-01): `items.postponed_count` and `last_postponed_at` follow the live rows of
 // `item_postponements`, which only commands write and only the undo tombstones.
-import { postponeItem, removePostponement } from '@dawwen/core';
+import { createReminder, postponeItem, removePostponement } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq, sql } from 'drizzle-orm';
@@ -10,7 +10,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
-import { item_postponements, items, tenants, users } from '../schema/index.js';
+import { item_postponements, items, reminders, tenants, users } from '../schema/index.js';
 import { createRepo } from './repo.js';
 import { type CommandOrigin, runCommand } from './run.js';
 
@@ -196,5 +196,64 @@ test('[§3.4-7] the database keeps a postponement as it was inserted: only one t
   );
   expect(rows).toEqual([
     { deleted_at: at('2027-01-15T11:00:00.000Z'), to_date: '2027-01-17', in_window: false },
+  ]);
+});
+
+test('[F4.3] a postponed item takes its reminders along: a reminder relative to its due gets a new fire_at', async () => {
+  const task = newId();
+  const reminder = newId();
+  const now = at('2027-02-01T09:00:00.000Z');
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, session.tenantId, origin.actor);
+    await repo.insert('items', {
+      id: task,
+      workspace_id: workspace,
+      type: 'task',
+      status: 'todo',
+      title: 'ادفع الإيجار',
+      sort_key: 'a1',
+      due_at: '2027-02-10T13:00:00.000Z',
+      due_precision: 'exact',
+    });
+    await runCommand(
+      tx,
+      createReminder,
+      { id: reminder, item_id: task, rule: 'relative_to_due', offset_min: 30 },
+      { session, origin, now, newId },
+    );
+  });
+  const fireAt = async () =>
+    db.withTenant(session, async (tx) => {
+      const [row] = await tx
+        .select({ fire_at: reminders.fire_at, status: reminders.status })
+        .from(reminders)
+        .where(eq(reminders.id, reminder));
+      return row;
+    });
+  expect(await fireAt()).toEqual({ fire_at: at('2027-02-10T12:30:00.000Z'), status: 'scheduled' });
+  const group = await db.withTenant(session, (tx) =>
+    runCommand(
+      tx,
+      postponeItem,
+      {
+        id: task,
+        to_date: '2027-02-12',
+        source: 'ui',
+        postponement_id: newId(),
+        zone: 'Africa/Cairo',
+      },
+      { session, origin, now, newId },
+    ),
+  );
+  // Same clock time on the new day, and the reminder half an hour before it, in the same action group.
+  expect(await fireAt()).toEqual({ fire_at: at('2027-02-12T12:30:00.000Z'), status: 'scheduled' });
+  const { rows } = await owner.query<{ entity_type: string }>(
+    'SELECT entity_type FROM action_log WHERE group_id = $1 ORDER BY seq',
+    [group],
+  );
+  expect(rows.map(({ entity_type }) => entity_type)).toEqual([
+    'items',
+    'reminders',
+    'item_postponements',
   ]);
 });

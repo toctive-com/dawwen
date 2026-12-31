@@ -126,7 +126,9 @@ Rules for `run`:
   `core/planning/postponement.ts` says a commitment moved later: a locked `scheduled_for`, or a due date pushed later.
   Two devices that postpone from the same day make two rows. It never writes `postponed_count`: `runCommand` of
   `@dawwen/db` recounts it, and a device counts its live rows. The undo is `items.setDates` (the old days, without a
-  lock) and `items.removePostponement` (the set-once `deleted_at`, which has no undo of its own).
+  lock) and `items.removePostponement` (the set-once `deleted_at`, which has no undo of its own). When the due moves,
+  both `items.postpone` and `items.setDates` run `recomputeReminders`, so the item's relative reminders move with it and
+  move back on undo (their own changes undo to `null`); a reminder that had fired and was re-armed comes back scheduled.
 - `people.delete` takes the person off their items (`item_people`) before it deletes them; the undo brings the person
   back with `people.restore` and then each link with `people.relinkItem {link_id}`, whose own undo is
   `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`

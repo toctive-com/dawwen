@@ -14,6 +14,7 @@ import { duePrecisionSchema, type ItemStatus, postponementSourceSchema } from '.
 import { idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import { type DayMove, isPostponement } from '../planning/postponement.js';
+import { RECOMPUTE_TOUCHES, recomputeReminders } from '../reminders/commands.js';
 import {
   addDays,
   daysBetween,
@@ -46,6 +47,31 @@ const DATE_COLUMNS = [
 type DatePatch = Partial<Record<(typeof DATE_COLUMNS)[number], string | null | undefined>>;
 
 const text = (value: Json | undefined): string | null => (typeof value === 'string' ? value : null);
+
+/** The columns that a reminder relative to the due reads (F4.3 Behavior 4). */
+const DUE_COLUMNS = ['due_at', 'due_date', 'due_precision'] as const;
+
+/**
+ * Writes the days and moves the reminders of the item with its due (F4.3 Behavior 4, `recomputeReminders`), in the same
+ * change. The item is locked already; the reminders come after it (docs/commands.md, lock order).
+ */
+async function writeDates(
+  context: CommandContext<{ items: typeof DATE_COLUMNS } & typeof RECOMPUTE_TOUCHES>,
+  id: string,
+  patch: DatePatch,
+): Promise<void> {
+  if (Object.keys(patch).length === 0) return;
+  await context.update('items', id, patch);
+  if (DUE_COLUMNS.some((column) => Object.hasOwn(patch, column))) {
+    await recomputeReminders(context, { item_id: id });
+  }
+}
+
+/**
+ * The undo of a change of the item's reminders is the undo of its days: `items.setDates` evaluates them again from the
+ * due it gives back, so the change of a reminder needs no inverse of its own (`null`, 02 §5.4).
+ */
+const followsDates = (entityType: string) => entityType === 'reminders';
 
 /**
  * The same clock time `days` later in `zone`, the seconds kept. A time that the new day skips (spring forward) moves to
@@ -153,6 +179,7 @@ export const postponeItem = defineCommand({
   touches: {
     items: DATE_COLUMNS,
     item_postponements: ['item_id', 'from_date', 'to_date', 'source', 'at'],
+    ...RECOMPUTE_TOUCHES,
   },
   run: async (context, { id, to_date, source, postponement_id, from_date, zone }) => {
     const item = await context.lock('items', id);
@@ -163,7 +190,7 @@ export const postponeItem = defineCommand({
     const to = parseIsoDate(to_date);
     const plan = to && planOf(item, to, zone);
     if (!plan) return;
-    if (Object.keys(plan.patch).length > 0) await context.update('items', id, plan.patch);
+    await writeDates(context, id, plan.patch);
     if (!plan.move) return;
     const move = { ...plan.move, from: from_date === undefined ? plan.move.from : from_date };
     const locked = move.field === 'scheduled_for' && (await isLocked(context, id, move.field));
@@ -177,10 +204,12 @@ export const postponeItem = defineCommand({
       at: context.now,
     });
   },
-  invert: ({ entity_type, entity_id, before }): Inverse | undefined =>
-    entity_type === 'item_postponements'
+  invert: ({ entity_type, entity_id, before }): Inverse | null | undefined => {
+    if (followsDates(entity_type)) return null;
+    return entity_type === 'item_postponements'
       ? inverse('items.removePostponement', { id: entity_id })
-      : restoreDates(entity_id, before),
+      : restoreDates(entity_id, before);
+  },
 });
 
 /** A patch of the days: the columns of the item that a postpone moves, as they were. */
@@ -215,14 +244,15 @@ export const setItemDates = defineCommand({
   v: 1,
   clientCallable: true,
   args: z.strictObject({ id: idSchema, patch: datePatchSchema }),
-  touches: { items: DATE_COLUMNS },
+  touches: { items: DATE_COLUMNS, ...RECOMPUTE_TOUCHES },
   run: async (context, { id, patch }) => {
     const item = await context.lock('items', id);
     if (!item || item['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['items']);
     if (!datesFit(item, patch)) throw new CommandError('E_INVALID_ARGS', ['patch']);
-    await context.update('items', id, patch);
+    await writeDates(context, id, patch);
   },
-  invert: ({ entity_id, before }) => restoreDates(entity_id, before),
+  invert: ({ entity_type, entity_id, before }) =>
+    followsDates(entity_type) ? null : restoreDates(entity_id, before),
 });
 
 /**
