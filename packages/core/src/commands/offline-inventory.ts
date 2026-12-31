@@ -29,6 +29,9 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   // The undo of the priority lock, and its redo (§5.4).
   { name: 'items.unlockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
   { name: 'items.lockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  // F1.3 "Plain-note mode": the quick-capture sheet saves a note at once, offline, with its typed tags, people and
+  // priority locked; its undo deletes the note (§3.4.1 "Items": create).
+  { name: 'items.create', v: 1, milestone: 'M1', task: 'T1.3-04' },
   // F2.5 Behavior 6: the result card splits and merges items offline, each as one action group (F2.5-AC5), and its
   // undo sets the text back, deletes the new item or brings the merged ones back (§3.4.1 "Items": update, delete,
   // restore). The item screen (T4.2-17) adds the other fields to the patch of items.update as optional ones.
