@@ -5,7 +5,7 @@
 import { EmptyState, ListDetail, useTheme } from '@dawwen/ui';
 import { Stack, useGlobalSearchParams, useSegments } from 'expo-router';
 import { useI18n } from '../i18n';
-import { ProjectList } from './project-list';
+import { ProjectList } from './project-list-loader';
 
 export function ProjectsLayout() {
   const { colors } = useTheme();
