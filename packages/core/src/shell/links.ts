@@ -5,7 +5,7 @@
 import { APP_HOST, APP_SCHEME, type Destination } from './destinations.js';
 
 const LONGEST = 2048;
-/** An id in a path: our UUIDs and the temporary ids of a device. */
+/** An id in a path: our UUIDs, which are lower case (`createIdGenerator`). */
 const SEGMENT = /^[A-Za-z0-9-]{1,64}$/;
 const TEXT_MAX = 500;
 
@@ -68,8 +68,9 @@ function matchRoute(destination: Destination, segments: string[]): Record<string
     if (part.startsWith(':')) {
       const name = part.slice(1);
       const allowed = destination.params?.[name];
-      // A fixed value is a lower-case word, so `settings/USAGE` is `settings/usage`; an id keeps its case.
-      const value = allowed ? segment.toLowerCase() : segment;
+      // A fixed value is a lower-case word and an id a lower-case UUID, so `settings/USAGE` is `settings/usage` and an id
+      // written in upper case is the same id: the databases compare ids by their bytes.
+      const value = segment.toLowerCase();
       if (allowed ? !allowed.includes(value) : !SEGMENT.test(value)) return null;
       params[name] = value;
     } else if (part !== segment) return null;
