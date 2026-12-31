@@ -84,7 +84,6 @@ export const LANGUAGES = {
     archive: 'أرشفة',
     archived: 'المؤرشفة',
     restore: 'استرجاع',
-    close: 'اقفل',
     portfolio: 'كل الشركات',
     switchBusiness: 'تغيير الشركة',
     searchBusinesses: 'البحث في الشركات',
@@ -107,7 +106,6 @@ export const LANGUAGES = {
     external: 'ده كلام حد تاني',
     save: 'حفظ',
     saveSoon: 'الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.',
-    close: 'اقفل',
   },
   en: {
     locale: 'en-US',
@@ -192,7 +190,6 @@ export const LANGUAGES = {
     archive: 'Archive',
     archived: 'Archived',
     restore: 'Restore',
-    close: 'Close',
     portfolio: 'All businesses',
     switchBusiness: 'Switch business',
     searchBusinesses: 'Search businesses',
@@ -215,7 +212,6 @@ export const LANGUAGES = {
     external: "Someone else's words",
     save: 'Save',
     saveSoon: 'Saving from here is coming soon. What you write stays here until the app closes.',
-    close: 'Close',
   },
 } as const;
 
