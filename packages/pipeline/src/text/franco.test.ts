@@ -2,7 +2,7 @@
 // F2.2 Behaviors 1, 2 and 2a together: the pre-pass, the Franco detector of packages/i18n and the renderer of core.
 import { FRANCO_LEXICON } from '@dawwen/i18n';
 import { describe, expect, test } from 'vitest';
-import { foldFranco, prepassText, renderFranco } from './franco.js';
+import { prepassText, renderFranco } from './franco.js';
 
 const aliases = [
   { alias: '7assan', arabic: 'حسن' },
@@ -95,20 +95,6 @@ describe('the Franco lexicon renders to its own forms', () => {
       return;
     }
     expect(first).toMatchObject({ franco: form, arabic, rule: 'lexicon' });
-  });
-});
-
-describe('foldFranco: the meaning guard sees Franco and Arabic as the same words', () => {
-  test.each([
-    ['kallem 7assan bokra', 'كلم حسن بكره'],
-    ['ana msh fady', 'انا مش فاضي'],
-    ['el meeting m3 el client', 'ال meeting مع ال client'],
-  ])('%s folds like %s', (franco, arabic) => {
-    expect(foldFranco(franco, { aliases })).toBe(foldFranco(arabic, { aliases }));
-  });
-
-  test('a lost negation still differs', () => {
-    expect(foldFranco('ana msh fady')).not.toBe(foldFranco('أنا فاضي'));
   });
 });
 

@@ -4,6 +4,7 @@
 // rules, so the two indexes cannot drift. Changing any output here means bumping `SEARCH_KEYS_VERSION`, which rebuilds
 // both indexes.
 import { normalizeArabic } from './normalize.js';
+import { cachedByText } from './text-cache.js';
 
 /**
  * The version of the rules below. Bump it whenever a key of any word changes; stored keys carry it
@@ -228,6 +229,12 @@ export function wordKeys(word: string): WordKeys {
  * half-typed word with a name by sound, so "7as" and "hass" find «حسن» (F1.3 autocomplete). A number gives itself.
  */
 export function consonantSigns(word: string): string {
+  return cachedConsonantSigns(word);
+}
+
+const cachedConsonantSigns = cachedByText(consonantSignsUncached);
+
+function consonantSignsUncached(word: string): string {
   if (NUMBER.test(word)) return word;
   let sound: Sound;
   if (ARABIC.test(word)) {

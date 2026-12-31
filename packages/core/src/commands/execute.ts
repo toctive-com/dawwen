@@ -9,6 +9,8 @@ export interface Environment {
   repo: Repo;
   session: Session;
   now: Date;
+  /** The id of the command envelope (`CommandContext.commandId`). */
+  commandId?: string | undefined;
 }
 
 /** Checks the arguments without running the command. The error names fields, not values. */
@@ -31,7 +33,7 @@ export function parseArgs<Args extends z.ZodType>(
 export async function executeCommand<Args extends z.ZodType, T extends Touches>(
   command: Command<string, Args, T>,
   args: z.input<Args>,
-  { repo, session, now }: Environment,
+  { repo, session, now, commandId }: Environment,
 ): Promise<Change[]> {
   const parsed = parseArgs(command, args);
   const changes: Change[] = [];
@@ -54,6 +56,7 @@ export async function executeCommand<Args extends z.ZodType, T extends Touches>(
   const context: CommandContext = {
     session,
     now: now.toISOString(),
+    commandId,
     get: (table, id) => repo.get(table, id),
     lock: (table, id) => repo.get(table, id, { lock: true }),
     find: (table, where) => repo.find(table, where),

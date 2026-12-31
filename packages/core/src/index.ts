@@ -2,6 +2,8 @@
 // Pure domain. No I/O, no environment access, and the clock is always injected.
 export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
+export * from './capture/commands.js';
+export * from './capture/limits.js';
 export * from './capture/processing.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
@@ -12,6 +14,7 @@ export { type Problem, problemSchema } from './problem.js';
 export { createIdGenerator, deterministicId, type IdSource } from './ids.js';
 export { instantSchema } from './instant.js';
 export * from './time/prayer.js';
+export * from './time/rrule.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
 export { isInWindow, type SyncWindow, windowEdges } from './sync/window.js';
@@ -64,9 +67,11 @@ export * from './workspaces.js';
 export * from './workspace-commands.js';
 export * from './routing/score.js';
 export * from './routing/vocabulary.js';
+export * from './sort-key.js';
 export * from './shell/index.js';
 export {
   AUTHORED_TABLES,
+  OWNED_TABLES,
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
   type DeviceNaturalKey,
@@ -95,6 +100,19 @@ export {
   type SpellingFamily,
   type SpellingFold,
 } from './text/spelling-fold.js';
+export {
+  checkMeaning,
+  type MeaningGlossaryTerm,
+  type MeaningGuardDeps,
+  type MeaningGuardInput,
+  type MeaningGuardWords,
+  type MeaningLoss,
+  type MeaningName,
+  type MeaningReplacement,
+  type MeaningVerdict,
+  PROTECTED_CLASSES,
+  type ProtectedClass,
+} from './text/meaning-guard.js';
 export { type AliasScript, detectScript } from './text/script.js';
 export {
   consonantSigns,
