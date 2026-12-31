@@ -216,6 +216,14 @@ describe('an item the device does not have', () => {
       'missing',
     ],
     ['the wait is over', { ...online, downloading: true }, MISSING_GRACE_MS, 'missing'],
+    // Connected, nothing failed, but no download ends (PowerSync cannot apply a checkpoint while local changes wait).
+    ['connected, no download ever ends: the wait is over', online, MISSING_GRACE_MS, 'missing'],
+    [
+      'connecting that never ends: the wait is over',
+      { ...online, connected: false, connecting: true },
+      MISSING_GRACE_MS,
+      'missing',
+    ],
   ] as const)('%s', (_, sync, after, expected) => {
     expect(missingItemState(sync, OPENED, OPENED + after)).toBe(expected);
   });
