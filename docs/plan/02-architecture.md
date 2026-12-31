@@ -311,7 +311,7 @@ Companion tables (both synced; written only through `core` commands, §3.4). `it
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `item_postponements` | id, tenant_id, item_id, from_date, to_date NULL, reason_code NULL, reason_text NULL, source (`ui`/`agent`/`close_day`/`plan`), at | One row per postpone (F5.4, F5.3, F6.1 look-back, F6.4 metrics). Two offline postpones = two rows; nothing is lost. |
+| `item_postponements` | id, tenant_id, item_id, from_date, to_date NULL, reason_code NULL, reason_text NULL, source (`ui`/`agent`/`close_day`/`plan`), at, deleted_at NULL | One row per postpone (F5.4, F5.3, F6.1 look-back, F6.4 metrics). Two offline postpones = two rows; nothing is lost. Inserted only by `items.postpone` (T5.3-01) when the F5.4 predicate counts the move; its undo `items.removePostponement` sets the set-once `deleted_at` tombstone (rule 7, migration 0030, whose trigger refuses any other update, a second tombstone or clearing it), and only rows without it count. `runCommand` recounts `items.postponed_count`/`last_postponed_at` in the same transaction. |
 | `item_field_locks` | id (UUIDv5 of tenant + item_id + field), tenant_id, item_id, field, locked_at, unlocked_at NULL, locked_by (`user`) | Set semantics: lock = upsert with `unlocked_at = NULL`; unlock sets `unlocked_at`. Pipeline/agent writers read locks **inside the same transaction** as their write (`SELECT … FOR SHARE`) and turn a locked-field write into a suggestion (§3.4 rule 6). |
 
 ### 2.5 Capture pipeline
@@ -450,7 +450,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `workspaces`, `project_groups`, `projects`, `tags`, `people`, `person_workspaces` | both | `created_by` | all non-purged | tenant |
 | `items` | both | `postponed_count`, `last_postponed_at`, `confidence`, `provenance`, `tainted_fields`, `source_capture_id`, `extraction_item_id`, `created_by` (`search_norm`, `title_norm` not synced) | all non-purged (tombstones until the 30-day purge) | tenant |
 | `item_tags`, `item_people`, `item_links`, `item_occurrence_overrides` | both | — | all non-purged (parent `items` is unwindowed); link tables carry a deterministic `id` (§2.3) | tenant |
-| `item_postponements` | both (insert-only) | — | `at` within 400 days | tenant |
+| `item_postponements` | both (insert-only; set-once `deleted_at` of an undo) | — | `at` within 400 days | tenant |
 | `item_field_locks` | both | — | all non-purged | tenant |
 | `attachments` | both (metadata) | `object_key`, `sha256`, `bytes` | copied from parent (item: always in; capture: the capture's flag) | tenant |
 | `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_stage`, `failure_code`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (derived from the roles of the parts) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it (the generated server-only `window_at`) | user |
