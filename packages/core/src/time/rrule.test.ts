@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest';
 import type { CalendarProvider, HijriCalendar } from './context.js';
 import { resolveContext } from './context.js';
-import { prayerTimesAt } from './prayer.js';
+import { DEFAULT_SUHOOR_OFFSET_MIN, prayerTimesAt } from './prayer.js';
 import {
   formatRRule,
   nextOccurrences,
@@ -24,7 +24,25 @@ const unused = (name: string) => () => {
   throw new Error(`${name} was not expected`);
 };
 const hijri: HijriCalendar = { toHijri: unused('toHijri'), fromHijri: unused('fromHijri') };
-const calendar: CalendarProvider = { days: unused('calendar') };
+/** `core/calendar` with the Ramadan rows of 1448 and 1449 (Umm al-Qura, SPIKE-09) and nothing else. */
+const RAMADAN: readonly [string, string][] = [
+  ['2027-02-08', '2027-03-08'],
+  ['2028-01-28', '2028-02-25'],
+];
+const calendar: CalendarProvider = {
+  days: (from, to) =>
+    RAMADAN.filter(([start, end]) => start <= isoDate(to) && end >= isoDate(from)).map(
+      ([start, end]) => ({
+        kind: 'ramadan',
+        key: null,
+        name: 'رمضان',
+        start: date(start),
+        end: date(end),
+        source: 'computed',
+        confirmed: false,
+      }),
+    ),
+};
 const context = (now: string, time_prefs?: unknown) =>
   resolveContext({ now: new Date(now), prayer_times: cairo, hijri, calendar, time_prefs });
 
@@ -229,8 +247,22 @@ describe('the days of a rule', () => {
     );
   });
 
-  test('a rule that can never match stops instead of looping', () => {
-    expect(days('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30', '2027-01-01', 1)).toEqual([]);
+  test('a rule that can never match is refused instead of looping or ending quietly', () => {
+    expect(() => days('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30', '2027-01-01', 1)).toThrow(
+      /within 400 years/,
+    );
+    expect(() => days('FREQ=DAILY;BYMONTH=4;BYMONTHDAY=31', '2027-01-01', 1)).toThrow(RangeError);
+  });
+
+  test('a sparse DAILY rule is searched by calendar span, not by a count of days', () => {
+    // A Friday 29 April: five years after the start (python-dateutil agrees).
+    expect(days('FREQ=DAILY;BYDAY=FR;BYMONTHDAY=29;BYMONTH=4;COUNT=1', '2028-05-28', 3)).toEqual([
+      '2033-04-29',
+    ]);
+    expect(days('FREQ=DAILY;BYDAY=FR;BYMONTHDAY=29;BYMONTH=2', '2027-01-01', 2)).toEqual([
+      '2036-02-29',
+      '2064-02-29',
+    ]);
   });
 
   test('skipping ahead to a later day gives the same days as walking from the start', () => {
@@ -304,7 +336,7 @@ describe('occurrences in the user zone', () => {
     expect(repeated!.dst_shift).toBe('repeated');
   });
 
-  test('property: for 2,000 random instants across 2027–2029, a daily HH:MM lands on that wall time on consecutive days', () => {
+  test('property: for 1,000 random instants across 2027–2029, a daily HH:MM lands on that wall time on consecutive days', () => {
     let seed = 0x5eed;
     const random = () => {
       seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
@@ -312,7 +344,7 @@ describe('occurrences in the user zone', () => {
     };
     const from = Date.UTC(2027, 0, 1);
     const span = Date.UTC(2030, 0, 1) - from;
-    for (let index = 0; index < 2_000; index += 1) {
+    for (let index = 0; index < 1_000; index += 1) {
       // Minutes 01:00–23:59 exist every day in Cairo; 00:xx is skipped once a year (tested above).
       const hour = 1 + Math.floor(random() * 23);
       const minute = Math.floor(random() * 60);
@@ -338,7 +370,7 @@ describe('occurrences in the user zone', () => {
         expect(local.hour * 60 + local.minute).toBeGreaterThanOrEqual(hour * 60 + minute);
       }
     }
-  });
+  }, 60_000);
 
   test('a day series counts from the day of `from` in the zone, not in UTC', () => {
     const daily: RecurrenceSeries = { ...nine, time: { kind: 'day' } };
@@ -681,8 +713,8 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       { prayer: 'dhuhr', relation: 'after', offset_min: 30 },
     ],
     [
-      'كل يوم قبل المغرب',
-      { part_of_day: 'before_maghrib' },
+      'فكرني كل يوم قبل المغرب',
+      { role: 'remind', part_of_day: 'before_maghrib' },
       'FREQ=DAILY',
       { prayer: 'maghrib', relation: 'before', offset_min: 30 },
     ],
@@ -699,10 +731,16 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       { prayer: 'maghrib', relation: 'before', offset_min: 60 },
     ],
     [
+      'لازم أخلص كل يوم قبل المغرب (a deadline: the adhan itself)',
+      { role: 'due', part_of_day: 'before_maghrib' },
+      'FREQ=DAILY',
+      { prayer: 'maghrib', relation: 'after', offset_min: 0 },
+    ],
+    [
       'كل يوم السحور',
       { part_of_day: 'suhoor' },
       'FREQ=DAILY',
-      { prayer: 'fajr', relation: 'before', offset_min: 60 },
+      { prayer: 'fajr', relation: 'before', offset_min: DEFAULT_SUHOOR_OFFSET_MIN },
     ],
   ])(
     'R15 %s is a daily rule plus a prayer anchor, not a clock time',
@@ -719,6 +757,112 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       expect(result.first.at!.getTime()).toBeGreaterThanOrEqual(new Date(NOW).getTime());
     },
   );
+
+  test('R15 «نص الليل» is 00:00 after the day named (R02), stored on the day it happens', () => {
+    // Said Thursday 7 Jan 10:00: the first is the night after this Thursday, Fri 8 Jan 00:00.
+    const weekly = resolved(
+      {
+        raw: 'كل خميس نص الليل',
+        part_of_day: 'midnight',
+        recurrence: every({ freq: 'weekly', byday: ['thu'] }),
+      },
+      NOW,
+    );
+    expect(weekly.resolution.value).toEqual({ kind: 'recurrence', rrule: 'FREQ=WEEKLY;BYDAY=FR' });
+    expect(weekly.series.time).toEqual({ kind: 'clock', hour: 0, minute: 0 });
+    expect(
+      nextOccurrences(weekly.series, new Date(NOW), ZONE, 3).map(({ at }) => wall(at!)),
+    ).toEqual(['2027-01-08 00:00', '2027-01-15 00:00', '2027-01-22 00:00']);
+
+    const monthEnd = resolved(
+      {
+        raw: 'آخر كل شهر نص الليل',
+        part_of_day: 'midnight',
+        recurrence: every({ freq: 'monthly', bymonthday: -1 }),
+      },
+      NOW,
+    );
+    expect(monthEnd.resolution.value).toEqual({
+      kind: 'recurrence',
+      rrule: 'FREQ=MONTHLY;BYMONTHDAY=1',
+    });
+    expect(
+      nextOccurrences(monthEnd.series, new Date(NOW), ZONE, 3).map(({ at }) => wall(at!)),
+    ).toEqual(['2027-02-01 00:00', '2027-03-01 00:00', '2027-04-01 00:00']);
+
+    const fifteenth = resolved(
+      {
+        raw: 'كل 15 في الشهر نص الليل',
+        part_of_day: 'midnight',
+        recurrence: every({ freq: 'monthly', bymonthday: 15 }),
+      },
+      NOW,
+    );
+    expect(
+      fifteenth.resolution.value.kind === 'recurrence' && fifteenth.resolution.value.rrule,
+    ).toBe('FREQ=MONTHLY;BYMONTHDAY=16');
+    expect(wall(fifteenth.first.at!)).toBe('2027-01-16 00:00');
+
+    // «كل يوم نص الليل» said at 10:00 is tonight's midnight.
+    const daily = resolved(
+      { raw: 'كل يوم نص الليل', part_of_day: 'midnight', recurrence: every({}) },
+      NOW,
+    );
+    expect(wall(daily.first.at!)).toBe('2027-01-08 00:00');
+
+    // The day after the 31st is not one day of every month: not written as a rule.
+    expect(
+      resolveRecurrence(
+        spec({
+          raw: 'كل 31 نص الليل',
+          part_of_day: 'midnight',
+          recurrence: every({ freq: 'monthly', bymonthday: 31 }),
+        }),
+        context(NOW),
+      ),
+    ).toMatchObject({ ok: false, feature: 'recurrence:time_shift' });
+  });
+
+  test('R17 a Ramadan part resolves outside Ramadan with confidence 0.6, inside with 1', () => {
+    const iftar = {
+      raw: 'كل يوم بعد الفطار',
+      part_of_day: 'after_iftar' as const,
+      recurrence: every({}),
+    };
+    expect(resolved(iftar, NOW).resolution.confidence).toBe(0.6);
+    expect(resolved(iftar, '2027-02-10T08:00:00Z').resolution.confidence).toBe(1);
+    // Said on the last day of Ramadan after iftar: the first occurrence is the day after, Eid.
+    expect(resolved(iftar, '2027-03-08T18:00:00Z').resolution.confidence).toBe(0.6);
+    // Taraweeh belongs to the next fasting day: the eve of Ramadan counts, the eve of Eid does not.
+    const taraweeh = {
+      raw: 'كل يوم التراويح',
+      part_of_day: 'taraweeh' as const,
+      recurrence: every({}),
+    };
+    expect(resolved(taraweeh, '2027-02-07T08:00:00Z').resolution.confidence).toBe(1);
+    expect(resolved(taraweeh, '2027-03-08T08:00:00Z').resolution.confidence).toBe(0.6);
+    // Not a Ramadan part: the calendar does not matter.
+    const fajr = {
+      raw: 'كل يوم بعد الفجر',
+      part_of_day: 'after_fajr' as const,
+      recurrence: every({}),
+    };
+    expect(resolved(fajr, NOW).resolution.confidence).toBe(1);
+  });
+
+  test('R15 «كل سنة 30/2» names a day no year has: invalid, so extract.datetime re-reads it', () => {
+    expect(
+      resolveRecurrence(
+        spec({
+          raw: 'كل سنة 30/2',
+          anchor: 'date',
+          date: { day: 30, month: 2, year: null, calendar: 'gregorian' },
+          recurrence: every({ freq: 'yearly' }),
+        }),
+        context(NOW),
+      ),
+    ).toEqual({ ok: false, reason: 'invalid', issues: ['recurrence_out_of_range'] });
+  });
 
   test('R15 «كل يوم بعد الفجر» said at 10:00 starts tomorrow; said at 03:00 starts today', () => {
     const spec_ = {

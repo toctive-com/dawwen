@@ -19,9 +19,11 @@ import {
   type AnchorSpec,
   anchorToInstant,
   assertAnchorSpec,
+  MAX_ANCHOR_OFFSET_MIN,
   type PrayerTimesOf,
 } from './anchor.js';
 import type { ResolveContext } from './context.js';
+import { DEFAULT_SUHOOR_OFFSET_MIN } from './prayer.js';
 import { resolveRelative, weekStartOf } from './relative.js';
 import type { Resolution, ResolveResult } from './resolution.js';
 import { clockReadings, spokenTimeOf } from './spoken-time.js';
@@ -212,8 +214,14 @@ export function formatRRule(rule: RecurrenceRule): string {
 
 // ── The days of a rule ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Rules that can never match (BYMONTH=2;BYMONTHDAY=30) stop after this many empty periods instead of looping. */
-const MAX_EMPTY_PERIODS = 1_500;
+/**
+ * The longest calendar gap searched between two occurrences. The Gregorian calendar repeats every 400 years, so a
+ * day/month/weekday combination that exists at all («a Friday 29 April») comes back within it; a rule that finds nothing
+ * in that span (BYMONTH=2;BYMONTHDAY=30) can never match and is refused. A very large INTERVAL can stretch a real gap
+ * past it; no Egyptian phrase says one.
+ */
+export const MAX_RECURRENCE_GAP_YEARS = 400;
+const MAX_GAP_DAYS = Math.ceil(MAX_RECURRENCE_GAP_YEARS * 365.25);
 
 const monthDays = (rule: RecurrenceRule, year: number, month: number, fallbackDay: number) => {
   const last = daysInMonth(year, month);
@@ -275,6 +283,21 @@ function periodDays(rule: RecurrenceRule, start: LocalDate, k: number): LocalDat
   }
 }
 
+/** The first day of period `k`. */
+function periodStart(rule: RecurrenceRule, start: LocalDate, k: number): LocalDate {
+  const step = k * rule.interval;
+  switch (rule.freq) {
+    case 'daily':
+      return addDays(start, step);
+    case 'weekly':
+      return addDays(weekStartOf(start, dayIndex(rule.wkst)), step * 7);
+    case 'monthly':
+      return addMonths({ year: start.year, month: start.month, day: 1 }, step);
+    case 'yearly':
+      return { year: start.year + step, month: 1, day: 1 };
+  }
+}
+
 /** Whole periods from `start` to `date` (may be negative). */
 function periodsBetween(rule: RecurrenceRule, start: LocalDate, date: LocalDate): number {
   switch (rule.freq) {
@@ -295,7 +318,8 @@ function periodsBetween(rule: RecurrenceRule, start: LocalDate, date: LocalDate)
  * The days of `rule` from `start` (DTSTART's day, inclusive) on, in order, with COUNT applied. `notBefore` lets an
  * evaluation skip the periods before it when there is no COUNT, which needs every occurrence from the start.
  * Unlike RFC 5545, a `start` that does not match the rule is not itself an occurrence: Dawwen always starts a series on
- * its first occurrence.
+ * its first occurrence. Throws a `RangeError` when no next day comes within `MAX_RECURRENCE_GAP_YEARS`, so a caller
+ * never takes an impossible rule for one that ended.
  */
 export function* recurrenceDays(
   rule: RecurrenceRule,
@@ -307,10 +331,18 @@ export function* recurrenceDays(
     k = Math.max(0, Math.floor(periodsBetween(rule, start, notBefore) / rule.interval) - 1);
   }
   let emitted = 0;
-  let empty = 0;
-  for (; empty < MAX_EMPTY_PERIODS; k += 1) {
+  let lastHit = periodStart(rule, start, k);
+  for (; ; k += 1) {
     const days = periodDays(rule, start, k).filter((date) => compareDates(date, start) >= 0);
-    empty = days.length === 0 ? empty + 1 : 0;
+    if (days.length === 0) {
+      if (daysBetween(lastHit, periodStart(rule, start, k)) > MAX_GAP_DAYS) {
+        throw new RangeError(
+          `No occurrence of ${formatRRule(rule)} within ${MAX_RECURRENCE_GAP_YEARS} years of ${isoDate(lastHit)}`,
+        );
+      }
+      continue;
+    }
+    lastHit = days[days.length - 1] as LocalDate;
     for (const date of days) {
       if (rule.count !== null && emitted >= rule.count) return;
       emitted += 1;
@@ -420,11 +452,12 @@ export function nextOccurrences(
 
 // ── From a WhenSpec ─────────────────────────────────────────────────────────────────────────────────────────────────
 
+// The marks of the F2.4 R02/R17 rows, the same as `parts-of-day.ts` (T2.4-03, PR #190) gives a one-off phrase; once
+// that file is on main these are read from its `PART_RULES` and constants instead (T2.4-06 status note).
 /** R02 «بعد الضهر» = Dhuhr + 30, «قبل X» = X − 30; the F2.4 edge case «بعد صلاة الجمعة» = Dhuhr + 45; R17. */
 const AFTER_PRAYER_MIN = 30;
 const BEFORE_PRAYER_MIN = 30;
 const AFTER_JUMUAH_MIN = 45;
-const SUHOOR_MIN = 60;
 const BEFORE_IFTAR_MIN = 60;
 const AFTER_IFTAR_MIN = 45;
 const AFTER_TARAWEEH_MIN = 90;
@@ -439,43 +472,74 @@ const at = (prayer: AnchorSpec['prayer'], minutes = 0): RecurrenceTime => ({
 });
 const clockAt = (hour: number, minute = 0): RecurrenceTime => ({ kind: 'clock', hour, minute });
 
+/** A time of day as minutes from the start of the rule's day (1440 is the next midnight), or an adhan ± minutes. */
+type Mark = { minutes: number } | { prayer: AnchorSpec['prayer']; plus: number };
+const mark = (minutes: number): Mark => ({ minutes });
+const adhan = (prayer: AnchorSpec['prayer'], plus = 0): Mark => ({ prayer, plus });
+
 /**
- * The time of each occurrence for a part of the day, by the F2.4 R02/R17 rows (the same marks as the one-off resolver
- * of T2.4-03). «آخر النهار» (R05) depends on the day's work hours and is not a fixed time, so it is not here.
+ * The time of each occurrence for a part of the day, by the F2.4 R02/R17 rows. «نص الليل» is 00:00 of the next date
+ * (R02), so «كل خميس نص الليل» is the night after each Thursday. «آخر النهار» (R05) depends on the day's work hours and
+ * is not a fixed time, so it is not here.
  */
-const PART_TIMES: Readonly<Record<Exclude<PartOfDay, 'work_end'>, RecurrenceTime>> = {
-  early_morning: at('fajr'),
-  morning: clockAt(9),
-  noon: at('dhuhr'),
-  afternoon: at('dhuhr', AFTER_PRAYER_MIN),
-  evening: at('maghrib'),
-  night: clockAt(21),
-  late_night: clockAt(23, 30),
-  midnight: clockAt(0),
-  fajr: at('fajr'),
-  dhuhr: at('dhuhr'),
-  asr: at('asr'),
-  maghrib: at('maghrib'),
-  isha: at('isha'),
-  before_fajr: at('fajr', -BEFORE_PRAYER_MIN),
-  before_dhuhr: at('dhuhr', -BEFORE_PRAYER_MIN),
-  before_asr: at('asr', -BEFORE_PRAYER_MIN),
-  before_maghrib: at('maghrib', -BEFORE_PRAYER_MIN),
-  before_isha: at('isha', -BEFORE_PRAYER_MIN),
-  after_fajr: at('fajr', AFTER_PRAYER_MIN),
-  after_dhuhr: at('dhuhr', AFTER_PRAYER_MIN),
-  after_asr: at('asr', AFTER_PRAYER_MIN),
-  after_maghrib: at('maghrib', AFTER_PRAYER_MIN),
-  after_isha: at('isha', AFTER_PRAYER_MIN),
-  jumuah: at('dhuhr'),
-  after_jumuah: at('dhuhr', AFTER_JUMUAH_MIN),
-  suhoor: at('fajr', -SUHOOR_MIN),
-  before_iftar: at('maghrib', -BEFORE_IFTAR_MIN),
-  iftar: at('maghrib'),
-  after_iftar: at('maghrib', AFTER_IFTAR_MIN),
-  taraweeh: at('isha'),
-  after_taraweeh: at('isha', AFTER_TARAWEEH_MIN),
+const PART_MARKS: Readonly<Record<Exclude<PartOfDay, 'work_end'>, Mark>> = {
+  early_morning: adhan('fajr'),
+  morning: mark(9 * 60),
+  noon: adhan('dhuhr'),
+  afternoon: adhan('dhuhr', AFTER_PRAYER_MIN),
+  evening: adhan('maghrib'),
+  night: mark(21 * 60),
+  late_night: mark(23 * 60 + 30),
+  midnight: mark(24 * 60),
+  fajr: adhan('fajr'),
+  dhuhr: adhan('dhuhr'),
+  asr: adhan('asr'),
+  maghrib: adhan('maghrib'),
+  isha: adhan('isha'),
+  before_fajr: adhan('fajr', -BEFORE_PRAYER_MIN),
+  before_dhuhr: adhan('dhuhr', -BEFORE_PRAYER_MIN),
+  before_asr: adhan('asr', -BEFORE_PRAYER_MIN),
+  before_maghrib: adhan('maghrib', -BEFORE_PRAYER_MIN),
+  before_isha: adhan('isha', -BEFORE_PRAYER_MIN),
+  after_fajr: adhan('fajr', AFTER_PRAYER_MIN),
+  after_dhuhr: adhan('dhuhr', AFTER_PRAYER_MIN),
+  after_asr: adhan('asr', AFTER_PRAYER_MIN),
+  after_maghrib: adhan('maghrib', AFTER_PRAYER_MIN),
+  after_isha: adhan('isha', AFTER_PRAYER_MIN),
+  jumuah: adhan('dhuhr'),
+  after_jumuah: adhan('dhuhr', AFTER_JUMUAH_MIN),
+  // `religious_prefs.ramadan_profile.suhoor_offset_min` is not in the resolver context yet: the default meanwhile.
+  suhoor: adhan('fajr', -DEFAULT_SUHOOR_OFFSET_MIN),
+  before_iftar: adhan('maghrib', -BEFORE_IFTAR_MIN),
+  iftar: adhan('maghrib'),
+  after_iftar: adhan('maghrib', AFTER_IFTAR_MIN),
+  taraweeh: adhan('isha'),
+  after_taraweeh: adhan('isha', AFTER_TARAWEEH_MIN),
 };
+
+/** Said as a deadline, «قبل <صلاة>» ends at the adhan itself («لازم أخلص قبل المغرب»), as in T2.4-03. */
+const DUE_MARKS: Partial<Record<PartOfDay, Mark>> = {
+  before_fajr: adhan('fajr'),
+  before_dhuhr: adhan('dhuhr'),
+  before_asr: adhan('asr'),
+  before_maghrib: adhan('maghrib'),
+  before_isha: adhan('isha'),
+};
+
+/**
+ * R17: the Ramadan parts, with the fasting day each belongs to in days from its own date (taraweeh is prayed on the
+ * night before its fasting day).
+ */
+const RAMADAN_PARTS: Partial<Record<PartOfDay, number>> = {
+  suhoor: 0,
+  before_iftar: 0,
+  iftar: 0,
+  after_iftar: 0,
+  taraweeh: 1,
+  after_taraweeh: 1,
+};
+/** R17: a Ramadan phrase whose first occurrence is outside Ramadan still resolves, with this confidence. */
+const OUTSIDE_RAMADAN_CONFIDENCE = 0.6;
 
 const MONTH_PART_DAY = { start: 1, mid: 15, end: -1 } as const;
 /** R03: a bare hour with two plausible readings. */
@@ -502,36 +566,89 @@ const notImplemented = (feature: string): RecurrenceResult => ({
   feature: `recurrence:${feature}`,
 });
 
-type Times = { key: string; time: RecurrenceTime }[];
+/**
+ * A reading of the time of each occurrence. `day_shift` is how many days after the day the phrase names it falls:
+ * «نص الليل» (00:00 of the next date) and a clock time moved over midnight by an offset.
+ */
+interface TimeReading {
+  key: string;
+  time: RecurrenceTime;
+  day_shift: number;
+}
+
+const clockReading = (key: string, minutes: number): TimeReading => {
+  const day_shift = Math.floor(minutes / 1440);
+  const minute = minutes - day_shift * 1440;
+  return { key, time: clockAt(Math.floor(minute / 60), minute % 60), day_shift };
+};
 
 /** The time readings of the spec: a spoken time (two for a bare 7–11, R03), else its part of the day, else the day. */
-function timesOf(spec: WhenSpec): Times | string {
+function timesOf(spec: WhenSpec): TimeReading[] | string {
   const { minutes = 0, hours = 0, days = 0, weeks = 0, months = 0 } = spec.offset ?? {};
   if (days !== 0 || weeks !== 0 || months !== 0) return 'day_offset';
   const shift = hours * 60 + minutes;
   const spoken = spokenTimeOf(spec);
   if (spoken) {
-    return clockReadings(spoken).map(({ half, minute_of_day }) => {
-      const minute = (((minute_of_day + shift) % 1440) + 1440) % 1440;
-      return { key: half, time: clockAt(Math.floor(minute / 60), minute % 60) };
-    });
+    return clockReadings(spoken).map(({ half, minute_of_day }) =>
+      clockReading(half, minute_of_day + shift),
+    );
   }
   if (spec.part_of_day === 'work_end') return 'work_end';
   if (spec.part_of_day !== null) {
-    const time = PART_TIMES[spec.part_of_day];
-    if (time.kind === 'clock') {
-      const minute = (((time.hour * 60 + time.minute + shift) % 1440) + 1440) % 1440;
-      return [{ key: 'only', time: clockAt(Math.floor(minute / 60), minute % 60) }];
-    }
-    if (time.kind === 'prayer') {
-      const signed = (time.anchor.relation === 'before' ? -1 : 1) * time.anchor.offset_min + shift;
-      const moved = at(time.anchor.prayer, signed);
-      if (moved.kind === 'prayer' && moved.anchor.offset_min > 720) return 'anchor_offset';
-      return [{ key: 'only', time: moved }];
-    }
+    const part =
+      (spec.role === 'due' ? DUE_MARKS[spec.part_of_day] : undefined) ??
+      PART_MARKS[spec.part_of_day];
+    if ('minutes' in part) return [clockReading('only', part.minutes + shift)];
+    const signed = part.plus + shift;
+    if (Math.abs(signed) > MAX_ANCHOR_OFFSET_MIN) return 'anchor_offset';
+    return [{ key: 'only', time: at(part.prayer, signed), day_shift: 0 }];
   }
   if (shift !== 0) return 'hours_on_day';
-  return [{ key: 'only', time: { kind: 'day' } }];
+  return [{ key: 'only', time: { kind: 'day' }, day_shift: 0 }];
+}
+
+/**
+ * `rule` moved `days` (±1) later, so that a time past midnight is stored on the day it happens: «كل خميس نص الليل» is
+ * `BYDAY=FR` at 00:00. A string when the moved days cannot be written as a rule (the day after the 31st exists only
+ * after a 31-day month).
+ */
+function shiftRule(rule: RecurrenceRule, days: number): RecurrenceRule | string {
+  if (days === 0) return rule;
+  if (Math.abs(days) !== 1) return 'time_shift';
+  const byday = rule.byday.map((day) => WEEKDAYS[(dayIndex(day) + days + 7) % 7] as WhenWeekday);
+  // «Every Friday of the month» at midnight would spill into the next month after its last Friday.
+  const spills =
+    (rule.freq === 'monthly' || rule.freq === 'yearly') &&
+    byday.length > 0 &&
+    rule.bymonthday.length === 0;
+  if (spills || rule.bymonthday.length > 1) return 'time_shift';
+  if (rule.bymonthday.length === 0) return { ...rule, byday };
+  const [day] = rule.bymonthday as [number];
+  // A day that stays inside every month moves by one; the first or the last moves into the next or previous month.
+  let bymonthday: number;
+  let monthShift = 0;
+  if (days === 1) {
+    if ((day >= 1 && day <= 27) || day <= -2) bymonthday = day + 1;
+    else if (day === -1) [bymonthday, monthShift] = [1, 1];
+    else return 'time_shift';
+  } else if ((day >= 2 && day <= 28) || (day >= -27 && day <= -1)) bymonthday = day - 1;
+  else if (day === 1) [bymonthday, monthShift] = [-1, -1];
+  else return 'time_shift';
+  if (monthShift !== 0 && rule.freq === 'daily' && rule.bymonth.length > 0) return 'time_shift';
+  const bymonth = rule.bymonth.map((month) => ((month - 1 + monthShift + 12) % 12) + 1);
+  return { ...rule, byday, bymonthday: [bymonthday], bymonth };
+}
+
+/** «Is Ramadan mode active on date D?» (02 §7.3), asked of `core/calendar`, never of `seasons`. */
+function isRamadanDay(date: LocalDate, ctx: ResolveContext): boolean {
+  return ctx.calendar
+    .days(date, date)
+    .some(
+      (row) =>
+        row.kind === 'ramadan' &&
+        compareDates(row.start, date) <= 0 &&
+        compareDates(date, row.end) <= 0,
+    );
 }
 
 /** The day the series may start: today, or the day a day word names («من بكرة كل يوم»). */
@@ -641,32 +758,44 @@ export function resolveRecurrence(
   const times = timesOf(spec);
   if (typeof times === 'string') return notImplemented(times);
 
-  const rrule = formatRRule(rule);
   const evaluation = { prayer_times: ctx.prayer_times };
-  // The periods of an INTERVAL > 1 count from DTSTART, so the series starts on the first day the phrase can mean
-  // («كل أسبوعين يوم سبت» said on a Thursday starts this Saturday), found with the rule's INTERVAL set to 1.
-  const everyPeriod = formatRRule({ ...rule, interval: 1 });
-  const readings = times
-    .map(({ key, time }) => {
+  const readings: { key: string; first: Occurrence; series: RecurrenceSeries }[] = [];
+  for (const { key, time, day_shift } of times) {
+    const shifted = shiftRule(rule, day_shift);
+    if (typeof shifted === 'string') return notImplemented(shifted);
+    const rrule = formatRRule(shifted);
+    // The periods of an INTERVAL > 1 count from DTSTART, so the series starts on the first day the phrase can mean
+    // («كل أسبوعين يوم سبت» said on a Thursday starts this Saturday), found with the rule's INTERVAL set to 1.
+    const everyPeriod = formatRRule({ ...shifted, interval: 1 });
+    let found: { first: Occurrence; series: RecurrenceSeries } | null = null;
+    try {
       const [next] = nextOccurrences(
-        { rrule: everyPeriod, start: earliest, time },
+        { rrule: everyPeriod, start: addDays(earliest, day_shift), time },
         ctx.now,
         ctx.zone,
         1,
         evaluation,
       );
-      if (!next) return null;
-      const series: RecurrenceSeries = { rrule, start: next.date, time };
-      const [first] = nextOccurrences(series, ctx.now, ctx.zone, 1, evaluation);
-      return first ? { key, first, series } : null;
-    })
-    .filter((reading) => reading !== null)
-    .sort((a, b) => (a.first.at?.getTime() ?? 0) - (b.first.at?.getTime() ?? 0));
+      if (next) {
+        const series: RecurrenceSeries = { rrule, start: next.date, time };
+        const [first] = nextOccurrences(series, ctx.now, ctx.zone, 1, evaluation);
+        if (first) found = { first, series };
+      }
+    } catch (error) {
+      // A day no calendar has («كل سنة 30/2»): the spec cannot be resolved, so `extract.datetime` re-reads it.
+      if (error instanceof RangeError) {
+        return { ok: false, reason: 'invalid', issues: ['recurrence_out_of_range'] };
+      }
+      throw error;
+    }
+    if (found) readings.push({ key, ...found });
+  }
+  readings.sort((a, b) => (a.first.at?.getTime() ?? 0) - (b.first.at?.getTime() ?? 0));
   const [chosen, later] = readings;
   if (!chosen) return notImplemented('no_occurrence');
 
   const resolution: Resolution = {
-    value: { kind: 'recurrence', rrule },
+    value: { kind: 'recurrence', rrule: chosen.series.rrule },
     precision: chosen.first.at === null ? 'day' : 'exact',
     rule: 'R15',
     confidence: 1,
@@ -674,12 +803,17 @@ export function resolveRecurrence(
     rollover_applied: false,
     dst_shift: chosen.first.dst_shift,
   };
+  // R17: a Ramadan phrase whose first fasting day is outside Ramadan.
+  const fastDay = spec.part_of_day === null ? undefined : RAMADAN_PARTS[spec.part_of_day];
+  if (fastDay !== undefined && !isRamadanDay(addDays(chosen.first.date, fastDay), ctx)) {
+    resolution.confidence = OUTSIDE_RAMADAN_CONFIDENCE;
+  }
   // R03 inside a recurrence: a bare «الساعة 8» keeps both readings, and unlike a one-off time it always asks. R03's
   // «the nearer one» depends on when the phrase was said, which says nothing about every later occurrence. The
   // nearer first occurrence is the default.
   const asks = later !== undefined;
   if (asks) {
-    resolution.confidence = BARE_HOUR_CONFIDENCE;
+    resolution.confidence = Math.min(resolution.confidence, BARE_HOUR_CONFIDENCE);
     resolution.ambiguity = {
       options: readings.map(({ key, first }) => ({
         key,
