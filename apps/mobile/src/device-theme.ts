@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The theme in a browser and on the desktop. Phones use device-theme.native.ts.
-import { type ThemeChoice, themeSchema } from '@dawwen/core';
+import { type ThemeChoice, themeSchema } from '@dawwen/core/enums';
 import { useSyncExternalStore } from 'react';
 
 /** Also read by public/first-paint.js. */

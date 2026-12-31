@@ -93,6 +93,32 @@ export interface Messages {
   "captures.transcript.show_clean": undefined;
   "captures.transcript.show_raw": undefined;
   "captures.transcript.title": undefined;
+  "devices.cancel": undefined;
+  "devices.current": undefined;
+  "devices.empty": undefined;
+  "devices.heading": undefined;
+  "devices.intro": undefined;
+  "devices.last_seen": { "time": string };
+  "devices.last_seen_version": { "time": string; "version": string };
+  "devices.never_seen": undefined;
+  "devices.platform_android": undefined;
+  "devices.platform_android_tablet": undefined;
+  "devices.platform_ios": undefined;
+  "devices.platform_ipad": undefined;
+  "devices.platform_linux": undefined;
+  "devices.platform_macos": undefined;
+  "devices.platform_share": undefined;
+  "devices.platform_watchos": undefined;
+  "devices.platform_wearos": undefined;
+  "devices.platform_web": undefined;
+  "devices.platform_windows": undefined;
+  "devices.restricted": { "time": string };
+  "devices.revoke": undefined;
+  "devices.revoke_body": undefined;
+  "devices.revoke_confirm": undefined;
+  "devices.revoke_title": { "device": string };
+  "devices.revoked": undefined;
+  "devices.signed_out": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -109,6 +135,7 @@ export interface Messages {
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
+  "errors.reminder_no_due": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
   "errors.status_transition": undefined;
@@ -209,12 +236,32 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "quick_capture.external": undefined;
+  "quick_capture.mode": undefined;
+  "quick_capture.mode_ai": undefined;
+  "quick_capture.mode_plain": undefined;
+  "quick_capture.open": undefined;
+  "quick_capture.placeholder": undefined;
+  "quick_capture.priority": { "priority": number };
+  "quick_capture.save": undefined;
+  "quick_capture.save_failed": undefined;
+  "quick_capture.save_keys": { "keys": string };
+  "quick_capture.save_soon": undefined;
+  "quick_capture.saved": undefined;
+  "quick_capture.saved_note": undefined;
+  "quick_capture.saved_offline": undefined;
+  "quick_capture.text": undefined;
+  "quick_capture.title": undefined;
+  "quick_capture.workspace": undefined;
+  "quick_capture.workspace_auto": undefined;
+  "quick_capture.workspace_choose": undefined;
+  "quick_capture.workspace_none_found": undefined;
+  "quick_capture.workspace_search": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
   "settings.app_lock": undefined;
-  "settings.devices": undefined;
   "settings.nothing_chosen": undefined;
   "settings.open_linked": { "name": string };
   "settings.search": undefined;
@@ -269,6 +316,8 @@ export interface Messages {
   "shell.add_workspace": undefined;
   "shell.all_people": undefined;
   "shell.back": undefined;
+  "shell.frame_failed": undefined;
+  "shell.frame_retry": undefined;
   "shell.group_plan": undefined;
   "shell.group_reflect": undefined;
   "shell.group_system": undefined;
@@ -463,6 +512,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "النص المرتّب",
     "captures.transcript.show_raw": "النص الأصلي",
     "captures.transcript.title": "النص",
+    "devices.cancel": "إبقاء الجهاز",
+    "devices.current": "الجهاز ده",
+    "devices.empty": "مفيش جهاز تاني مسجّل دخوله.",
+    "devices.heading": "الأجهزة المسجّل دخولها",
+    "devices.intro": "إزالة جهاز ضاع أو مبقاش مستخدم. للخروج من الجهاز ده: تسجيل الخروج.",
+    "devices.last_seen": "آخر نشاط {time}",
+    "devices.last_seen_version": "آخر نشاط {time} · الإصدار {version}",
+    "devices.never_seen": "لسه ما اتستخدمش",
+    "devices.platform_android": "موبايل أندرويد",
+    "devices.platform_android_tablet": "تابلت أندرويد",
+    "devices.platform_ios": "iPhone",
+    "devices.platform_ipad": "iPad",
+    "devices.platform_linux": "كمبيوتر Linux",
+    "devices.platform_macos": "Mac",
+    "devices.platform_share": "قائمة المشاركة",
+    "devices.platform_watchos": "Apple Watch",
+    "devices.platform_wearos": "ساعة Wear OS",
+    "devices.platform_web": "متصفح ويب",
+    "devices.platform_windows": "كمبيوتر Windows",
+    "devices.restricted": "محدود لحد {time}",
+    "devices.revoke": "إزالة",
+    "devices.revoke_body": "سيُسجَّل خروج الجهاز، وعند اتصاله التالي تُحذف كل بيانات دوّن المحفوظة عليه، ومنها التسجيلات التي لم تُرفع بعد.",
+    "devices.revoke_confirm": "إزالة ومسح",
+    "devices.revoke_title": "إزالة {device}؟",
+    "devices.revoked": "اتشال الجهاز",
+    "devices.signed_out": "تم تسجيل الخروج",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -479,6 +554,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
+    "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
     "errors.status_transition": "لا يمكن الانتقال إلى هذه الحالة من الحالة الحالية. يلزم اختيار حالة أخرى أو إعادة الفتح أولًا.",
@@ -579,12 +655,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "quick_capture.external": "ده كلام حد تاني",
+    "quick_capture.mode": "طريقة الحفظ",
+    "quick_capture.mode_ai": "افهمها",
+    "quick_capture.mode_plain": "ملاحظة بس",
+    "quick_capture.open": "كتابة سريعة",
+    "quick_capture.placeholder": "اللي في دماغك… #وسم @شخص !1",
+    "quick_capture.priority": "أولوية {priority, number}",
+    "quick_capture.save": "حفظ",
+    "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
+    "quick_capture.save_keys": "{keys} للحفظ",
+    "quick_capture.save_soon": "الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.",
+    "quick_capture.saved": "اتسجّل ✓",
+    "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
+    "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
+    "quick_capture.text": "الفكرة",
+    "quick_capture.title": "كتابة سريعة",
+    "quick_capture.workspace": "رايحة فين",
+    "quick_capture.workspace_auto": "دوّن يختار",
+    "quick_capture.workspace_choose": "اختيار مساحة شغل",
+    "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
+    "quick_capture.workspace_search": "بحث في مساحات الشغل",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
     "settings.app_lock": "قفل التطبيق",
-    "settings.devices": "الأجهزة",
     "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
     "settings.open_linked": "فتح {name}",
     "settings.search": "البحث في الإعدادات",
@@ -639,6 +735,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "إضافة شغل",
     "shell.all_people": "كل الناس",
     "shell.back": "رجوع",
+    "shell.frame_failed": "التطبيق ماتحمّلش. اتأكد من النت وجرّب تاني.",
+    "shell.frame_retry": "جرّب تاني",
     "shell.group_plan": "تخطيط",
     "shell.group_reflect": "تأمل",
     "shell.group_system": "النظام",
@@ -831,6 +929,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "Clean text",
     "captures.transcript.show_raw": "Original text",
     "captures.transcript.title": "Transcript",
+    "devices.cancel": "Keep it",
+    "devices.current": "This device",
+    "devices.empty": "No other device is signed in.",
+    "devices.heading": "Signed-in devices",
+    "devices.intro": "Remove a device you lost or no longer use. To leave this one, sign out.",
+    "devices.last_seen": "Last active {time}",
+    "devices.last_seen_version": "Last active {time} · version {version}",
+    "devices.never_seen": "Not used yet",
+    "devices.platform_android": "Android phone",
+    "devices.platform_android_tablet": "Android tablet",
+    "devices.platform_ios": "iPhone",
+    "devices.platform_ipad": "iPad",
+    "devices.platform_linux": "Linux computer",
+    "devices.platform_macos": "Mac",
+    "devices.platform_share": "Share menu",
+    "devices.platform_watchos": "Apple Watch",
+    "devices.platform_wearos": "Wear OS watch",
+    "devices.platform_web": "Web browser",
+    "devices.platform_windows": "Windows computer",
+    "devices.restricted": "Limited until {time}",
+    "devices.revoke": "Remove",
+    "devices.revoke_body": "It is signed out, and at its next connection everything Dawwen keeps on it is deleted, including recordings that have not uploaded yet.",
+    "devices.revoke_confirm": "Remove and erase",
+    "devices.revoke_title": "Remove {device}?",
+    "devices.revoked": "Device removed",
+    "devices.signed_out": "Signed out",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
@@ -847,6 +971,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+    "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
     "errors.status_transition": "It cannot move to that status from its current one. Choose another status, or reopen it first.",
@@ -947,12 +1072,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "quick_capture.external": "Someone else's words",
+    "quick_capture.mode": "How to save it",
+    "quick_capture.mode_ai": "Understand it",
+    "quick_capture.mode_plain": "Just a note",
+    "quick_capture.open": "Quick capture",
+    "quick_capture.placeholder": "What's on your mind… #tag @person !1",
+    "quick_capture.priority": "Priority {priority, number}",
+    "quick_capture.save": "Save",
+    "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
+    "quick_capture.save_keys": "{keys} to save",
+    "quick_capture.save_soon": "Saving from here is coming soon. What you write stays here until the app closes.",
+    "quick_capture.saved": "Saved ✓",
+    "quick_capture.saved_note": "Note saved ✓",
+    "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",
+    "quick_capture.text": "Your thought",
+    "quick_capture.title": "Quick capture",
+    "quick_capture.workspace": "Goes to",
+    "quick_capture.workspace_auto": "Dawwen decides",
+    "quick_capture.workspace_choose": "Choose a workspace",
+    "quick_capture.workspace_none_found": "No workspace by that name",
+    "quick_capture.workspace_search": "Find a workspace",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
     "settings.app_lock": "App lock",
-    "settings.devices": "Devices",
     "settings.nothing_chosen": "Each section opens here.",
     "settings.open_linked": "Open {name}",
     "settings.search": "Search settings",
@@ -1007,6 +1152,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "Add a workspace",
     "shell.all_people": "All people",
     "shell.back": "Back",
+    "shell.frame_failed": "The app could not load. Check the connection and try again.",
+    "shell.frame_retry": "Try again",
     "shell.group_plan": "Plan",
     "shell.group_reflect": "Reflect",
     "shell.group_system": "System",

@@ -58,7 +58,7 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 9 | **Long text is last writer wins** in v1; old versions stay in `action_log.before` for 90 days. | `action_log`, retention | Done; items arrive in M1 |
 | 10 | **Uploads are idempotent.** The stored outcome answers a repeated command, so a crash between commit and answer is harmless. | `sync_commands`, `applyUpload()` | Done |
 | 11 | **Natural keys have a merge policy:** `deterministic_id` (the key gives the id), `upsert_remap` (the server keeps its row and answers `id_remap`), or `reject`. | `merge` in `registry.ts`, `NATURAL_KEYS` of `@dawwen/db`, `remapIds()`; `applyRemap()` of `@dawwen/sync/client` | Done. The server rewrites the later commands of the device; the device moves its row to the server's id and rewrites its local tables |
-| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
+| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | The effects of `runCommand()` (`packages/db/src/commands/effects.ts`): server-owned state, jobs and notifications in the command's transaction | `capture.create` (a typed capture is stored and sent to `capture.process`) and `capture.reportAudioMissing` (T1.2-07); the others with their features (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
 | 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, a `426` on the upload moves its whole batch there and holds every later command behind it (never expired before it is sent, replayed under its own id for rule 10), and `SyncClient.replayRejected()` (or the uploader, when the queue was not empty at the start) queues them again after an update. The banner and the "N تعديلات مستنية تحديث" row: `src/sync/status.tsx` of the app (T0.5-10) |
@@ -100,6 +100,10 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   last attempt failed; PowerSync tries again). `syncNow()` opens the stream again at once, which also uploads the queue.
 - **`@dawwen/sync/status`** reads a `SyncState` without PowerSync, so the app's tests use it as it is:
   `syncIndicator()` (below), `waitingForUpdate()` (`kept`) and `isRejectedNoticeDue()`.
+- **`@dawwen/sync/react`** is what screens use (`SyncProvider`, `useQuery`, `useSyncStatus`, `useSyncClient`,
+  `useActiveScope`) without `SyncClient` and the commands behind it, so the web app's sign-in page does not load
+  them. The app's sync provider takes it, and loads `src/sync/start.ts`, with `SyncClient`, by `import()` at the
+  first start.
 - **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
   the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
   row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app

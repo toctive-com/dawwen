@@ -760,6 +760,74 @@
         ]
       }
     },
+    "/v1/devices": {
+      "get": {
+        "description": "Most recently seen first. `is_current` marks the device that asks.",
+        "operationId": "listDevices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceList_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The user's signed-in devices and capture credentials (F0.4 devices screen)",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/v1/devices/{id}": {
+      "delete": {
+        "description": "Ends its sessions, disables it and its push. Its next request answers 401 E_SESSION_REVOKED with wipe=true, and `/v1/sync/token` refuses it. The device that asks signs out instead: 400 E_INVALID_REQUEST with fields [\"id\"]. Not this user’s: 404 E_NOT_FOUND. A second revoke changes nothing.",
+        "operationId": "revokeDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Refused or failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Revoke a device: it is signed out and deletes its local data",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
     "/v1/devices/current": {
       "patch": {
         "description": "The language that the server uses for what it sends to this device. The app also writes `user_settings.locale`, which the other devices follow.",
@@ -1984,6 +2052,7 @@
                         "E_WORKSPACE_PERSONAL_LOCKED",
                         "E_STATUS_TRANSITION",
                         "E_ITEM_PARENT",
+                        "E_REMINDER_NO_DUE",
                         "E_DEPENDENCY_REJECTED",
                         "E_INVALID_REQUEST",
                         "E_UNAUTHENTICATED",
@@ -2034,6 +2103,7 @@
                         "E_WORKSPACE_PERSONAL_LOCKED",
                         "E_STATUS_TRANSITION",
                         "E_ITEM_PARENT",
+                        "E_REMINDER_NO_DUE",
                         "E_DEPENDENCY_REJECTED",
                         "E_INVALID_REQUEST",
                         "E_UNAUTHENTICATED",
@@ -2092,6 +2162,134 @@
         },
         "required": [
           "outcomes"
+        ],
+        "additionalProperties": false
+      },
+      "Device_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "web",
+              "macos",
+              "windows",
+              "linux",
+              "watchos",
+              "wearos"
+            ]
+          },
+          "form_factor": {
+            "type": "string",
+            "enum": [
+              "phone",
+              "tablet",
+              "desktop",
+              "watch",
+              "web"
+            ]
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "full",
+              "capture"
+            ],
+            "description": "`full`: a signed-in app; `capture`: a watch or share credential"
+          },
+          "capture_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "watch",
+                  "share"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "restricted_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until then this device cannot export or delete the account (D-109)"
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "The device that asks"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "False for an app without a live session (expired, reused or logged out), listed for 180 days after it was last seen because it may still hold local data. Removing it still works"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "form_factor",
+          "app_version",
+          "scope",
+          "capture_kind",
+          "last_seen_at",
+          "created_at",
+          "restricted_until",
+          "is_current",
+          "signed_in"
+        ],
+        "additionalProperties": false
+      },
+      "DeviceList_Output": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Device_Output"
+            }
+          }
+        },
+        "required": [
+          "devices"
         ],
         "additionalProperties": false
       },
@@ -2980,6 +3178,7 @@
               "E_WORKSPACE_PERSONAL_LOCKED",
               "E_STATUS_TRANSITION",
               "E_ITEM_PARENT",
+              "E_REMINDER_NO_DUE",
               "E_DEPENDENCY_REJECTED",
               "E_INVALID_REQUEST",
               "E_UNAUTHENTICATED",

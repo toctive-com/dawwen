@@ -387,6 +387,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The user's signed-in devices and capture credentials (F0.4 devices screen)
+         * @description Most recently seen first. `is_current` marks the device that asks.
+         */
+        get: operations["listDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a device: it is signed out and deletes its local data
+         * @description Ends its sessions, disables it and its push. Its next request answers 401 E_SESSION_REVOKED with wipe=true, and `/v1/sync/token` refuses it. The device that asks signs out instead: 400 E_INVALID_REQUEST with fields ["id"]. Not this user’s: 404 E_NOT_FOUND. A second revoke changes nothing.
+         */
+        delete: operations["revokeDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices/current": {
         parameters: {
             query?: never;
@@ -613,6 +653,30 @@ export interface components {
              */
             task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
         };
+        Device_Output: {
+            app_version: string | null;
+            capture_kind: ("watch" | "share") | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            form_factor: "phone" | "tablet" | "desktop" | "watch" | "web";
+            /** Format: uuid */
+            id: string;
+            /** @description The device that asks */
+            is_current: boolean;
+            last_seen_at: string | null;
+            /** @enum {string} */
+            platform: "ios" | "android" | "web" | "macos" | "windows" | "linux" | "watchos" | "wearos";
+            /** @description Until then this device cannot export or delete the account (D-109) */
+            restricted_until: string | null;
+            /**
+             * @description `full`: a signed-in app; `capture`: a watch or share credential
+             * @enum {string}
+             */
+            scope: "full" | "capture";
+            /** @description False for an app without a live session (expired, reused or logged out), listed for 180 days after it was last seen because it may still hold local data. Removing it still works */
+            signed_in: boolean;
+        };
         DeviceChange: {
             /**
              * @description The language of the app on this device
@@ -633,6 +697,9 @@ export interface components {
             locale: "ar" | "en";
             /** @enum {string} */
             platform: "ios" | "android" | "web" | "macos" | "windows" | "linux" | "watchos" | "wearos";
+        };
+        DeviceList_Output: {
+            devices: components["schemas"]["Device_Output"][];
         };
         Health_Output: {
             /** @constant */
@@ -787,7 +854,7 @@ export interface components {
         };
         Problem: {
             /** @enum {string} */
-            code: "E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE";
+            code: "E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE";
             /** @description The parts of the request that are not valid, such as `patch.locale` */
             fields?: string[];
             /** @description Finds the request in our logs */
@@ -902,14 +969,14 @@ export interface components {
         };
         UploadOutcomes_Output: {
             outcomes: {
-                error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
+                error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
                 /** Format: uuid */
                 id: string;
                 id_remap: {
                     [key: string]: string;
                 } | null;
                 root_command_id: string | null;
-                root_error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
+                root_error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
                 /** @enum {string} */
                 status: "applied" | "reconciled" | "rejected";
             }[];
@@ -1554,6 +1621,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepUpProof_Output"];
                 };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceList_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revokeDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Refused or failed */
             default: {

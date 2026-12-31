@@ -4,6 +4,7 @@ export * from './calendar-events.js';
 export * from './context.js';
 export * from './anchor.js';
 export * from './date-lexicon.js';
+export * from './parts-of-day.js';
 export * from './resolve.js';
 export * from './spoken-time.js';
 export * from './when-spec.js';

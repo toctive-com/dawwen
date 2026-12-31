@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The active scope of this device (E4 F4.1 Behavior 4): what is stored in `local_kv`, checked against the workspaces that
 // the device has, and the condition that views add to their queries.
-import { type ActiveScope, PORTFOLIO_SCOPE } from '@dawwen/core';
+import { type ActiveScope, PORTFOLIO_SCOPE } from '@dawwen/core/workspaces';
 import { parseDeviceValue } from './device-values.js';
 import type { SqlExecutor } from './repo.js';
 
