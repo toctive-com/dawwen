@@ -56,6 +56,8 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | The side of a text | `<Text>` chooses it, with `isContent` for a text of the user. Never write `left` or `right` yourself: phones turn them around in a text, but not in an input |
 | A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
 | The text or placeholder of an input of your own | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
+| An input of several paragraphs with text | No `writingDirection` and no `textAlign`: the system gives each paragraph its own direction ([spikes/bidi-editor.md](spikes/bidi-editor.md)) |
+| The lines of an item body, with checklist rows | `bodySegments(body)` of `@dawwen/core`, and `lineDirections(bodyLines(body), 'ltr')` of `@dawwen/i18n`: a checklist line takes the direction of its label |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
 | An icon | `<Icon name="arrow-left" />`: it turns around by itself |
 | A horizontal list | `<HorizontalList>`. A list of your own needs `key={direction}`, or it stays at the wrong end after a change |
