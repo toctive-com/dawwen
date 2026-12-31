@@ -52,8 +52,13 @@ test.each([
   ],
   [`dawwen://i/${PERSON}`, { id: 'item', params: { itemId: PERSON }, query: {} }],
   [
+    // The same id in upper case: the databases would not find it, so it is read in lower case.
     `https://dawwen.toctive.com/i/${PERSON.toUpperCase()}`,
-    { id: 'item', params: { itemId: PERSON.toUpperCase() }, query: {} },
+    { id: 'item', params: { itemId: PERSON }, query: {} },
+  ],
+  [
+    `dawwen://people/${PERSON.toUpperCase()}`,
+    { id: 'person', params: { personId: PERSON }, query: {} },
   ],
   ['/today/', { id: 'today', params: {}, query: {} }],
   ['/today#top', { id: 'today', params: {}, query: {} }],
