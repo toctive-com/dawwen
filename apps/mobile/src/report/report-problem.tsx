@@ -7,11 +7,11 @@
 import { githubIssueDraftUrl, type ReportIds, reportIdLines, reportIdsOf } from '@dawwen/core';
 import { syncIndicator, useSyncStatus } from '@dawwen/sync/client';
 import { Button, Sheet, SPACING, Text, TextArea } from '@dawwen/ui';
-import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { deviceOf } from '../auth/device';
 import { useI18n } from '../i18n';
+import { openExternal } from '../open-external';
 
 /** What a caller knows about the capture the report is about. Only ids: the transcript is never passed in. */
 export type CaptureIds = Pick<ReportIds, 'capture_id' | 'pipeline_state' | 'failure_code'>;
@@ -48,7 +48,7 @@ export function ReportProblemSheet({ isOpen, onClose, capture }: ReportProblemSh
   const ids = useReportIds(capture);
   const [details, setDetails] = useState('');
   const openDraft = () => {
-    void Linking.openURL(githubIssueDraftUrl(ids, details));
+    openExternal(githubIssueDraftUrl(ids, details));
     setDetails('');
     onClose();
   };
