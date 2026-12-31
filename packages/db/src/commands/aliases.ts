@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The aliases that follow from names (E4 F4.1 Behavior 3, T4.1-03). Devices never write `entity_aliases`: the server
-// derives them while it applies a command, in the same transaction, so they cannot differ from the names.
+// The aliases that follow from names (E4 F4.1 Behavior 3, T4.1-03) and their variants (E2 F2.6 Behavior 5, T2.6-02).
+// Devices never write `entity_aliases`: the server derives them while it applies a command, in the same transaction, so
+// they cannot differ from the names.
 import {
+  type AliasedTable,
   ALIASED_TABLES,
   aliasNormOf,
   aliasTextsOf,
+  aliasVariants,
+  type AliasVariant,
   type Change,
   detectScript,
   RENAMED_ALIAS_DAYS,
   type Row,
 } from '@dawwen/core';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
 import { entity_aliases } from '../schema/index.js';
 
@@ -36,10 +40,48 @@ export interface NameChange {
 /** A row that a command or sign-up just inserted. */
 export const NEW_ROW: NameChange = { fresh: true, replaced: [] };
 
+/** The workspace of the aliases of a row (`AliasedTable.workspace`). */
+function workspaceOf(aliased: AliasedTable, row: Named & { id: string }): string | null {
+  if (aliased.workspace === 'self') return row.id;
+  if (aliased.workspace === 'none') return null;
+  const workspace = row['workspace_id'];
+  return typeof workspace === 'string' ? workspace : null;
+}
+
+/** The variants of names (F2.6 Behavior 5) by folded text, the strongest of each, without the names themselves. */
+function variantsOf(
+  entityType: AliasedTable['entity_type'],
+  texts: readonly string[],
+  names: ReadonlySet<string>,
+): Map<string, AliasVariant> {
+  const variants = new Map<string, AliasVariant>();
+  for (const text of texts) {
+    for (const variant of aliasVariants(entityType, text)) {
+      if (names.has(variant.alias_norm)) continue;
+      const known = variants.get(variant.alias_norm);
+      if (!known || known.weight < variant.weight) variants.set(variant.alias_norm, variant);
+    }
+  }
+  return variants;
+}
+
 /**
- * Writes the names of a row as its aliases (`source='user'`, weight 1, the script detected), and gives the names it
- * `replaced` the 90 days of a renamed alias. A name written again renews its row, also an old name that comes back.
- * An insert outside a command, such as the Personal workspace of sign-up, calls it with `NEW_ROW`.
+ * A pipeline row that may change: not one that the owner ended (an alias removed, a deleted entity), whose end has come.
+ * An old name's variant in its 90 days may come back.
+ */
+const changeablePipelineRow = (now: Date): SQL =>
+  and(
+    eq(entity_aliases.source, 'pipeline'),
+    or(isNull(entity_aliases.expires_at), gt(entity_aliases.expires_at, now)),
+  ) as SQL;
+
+/**
+ * Writes the names of a row as its aliases (`source='user'`, weight 1, the script detected) and their variants
+ * (`source='pipeline'`, `provenance='owner'`, the weight of `aliasVariants`), and gives the names it `replaced`, with
+ * their variants, the 90 days of a renamed alias. A name written again renews its row, also an old name that comes
+ * back. A variant never replaces a name, nor a row of the owner or of a correction with the same text, and one that
+ * the owner removed stays removed. An insert outside a command, such as the Personal workspace of sign-up, calls it
+ * with `NEW_ROW`.
  */
 export async function writeAliases(
   tx: Transaction,
@@ -51,20 +93,29 @@ export async function writeAliases(
   const aliased = Object.hasOwn(ALIASED_TABLES, table) ? ALIASED_TABLES[table] : undefined;
   if (!aliased) return;
   const key = { tenant_id: tenantId, entity_type: aliased.entity_type, entity_id: row.id };
+  const workspace_id = workspaceOf(aliased, row);
   // By folded text, the main name first: "المطعم" and "المطعّم" are one alias, as "الواد حسن" and "حسن" of a person.
   const normOf = (alias: string) => aliasNormOf(aliased.entity_type, alias);
+  const texts = aliasTextsOf(aliased, row);
   const names = new Map<string, string>();
-  for (const alias of aliasTextsOf(aliased, row)) {
+  for (const alias of texts) {
     const norm = normOf(alias);
     if (norm !== '' && !names.has(norm)) names.set(norm, alias);
   }
+  const variants = variantsOf(aliased.entity_type, texts, new Set(names.keys()));
+  const target = [
+    entity_aliases.tenant_id,
+    entity_aliases.entity_type,
+    entity_aliases.entity_id,
+    entity_aliases.alias_norm,
+  ];
 
   if (names.size > 0) {
     const insert = tx.insert(entity_aliases).values(
       [...names].map(([alias_norm, alias]) => ({
         ...key,
         id: newId(),
-        workspace_id: aliased.workspace === 'self' ? row.id : null,
+        workspace_id,
         alias,
         alias_norm,
         script: detectScript(alias),
@@ -75,12 +126,7 @@ export async function writeAliases(
     await (fresh
       ? insert.onConflictDoNothing()
       : insert.onConflictDoUpdate({
-          target: [
-            entity_aliases.tenant_id,
-            entity_aliases.entity_type,
-            entity_aliases.entity_id,
-            entity_aliases.alias_norm,
-          ],
+          target,
           // The name is the owner's now, whoever guessed the spelling first.
           set: {
             alias: sql`excluded.alias`,
@@ -93,20 +139,67 @@ export async function writeAliases(
         }));
   }
 
-  const old = [...new Set(replaced.map(normOf))].filter((norm) => norm !== '' && !names.has(norm));
-  if (old.length === 0) return;
-  await tx
-    .update(entity_aliases)
-    .set({ expires_at: new Date(now.getTime() + RENAMED_ALIAS_DAYS * DAY_MS) })
-    .where(
-      and(
-        eq(entity_aliases.tenant_id, key.tenant_id),
-        eq(entity_aliases.entity_type, key.entity_type),
-        eq(entity_aliases.entity_id, key.entity_id),
-        inArray(entity_aliases.alias_norm, old),
-        isNull(entity_aliases.expires_at),
-      ),
+  if (variants.size > 0) {
+    const insert = tx.insert(entity_aliases).values(
+      [...variants.values()].map(({ alias, alias_norm, script, weight }) => ({
+        ...key,
+        id: newId(),
+        workspace_id,
+        alias,
+        alias_norm,
+        script,
+        weight,
+        source: 'pipeline' as const,
+        provenance: 'owner' as const,
+      })),
     );
+    await (fresh
+      ? insert.onConflictDoNothing()
+      : insert.onConflictDoUpdate({
+          target,
+          // A variant of the owner's name is the owner's, and as strong as its strongest reason.
+          set: {
+            weight: sql`GREATEST(${entity_aliases.weight}, excluded.weight)`,
+            provenance: 'owner',
+            expires_at: null,
+          },
+          setWhere: changeablePipelineRow(now),
+        }));
+  }
+
+  const kept = new Set([...names.keys(), ...variants.keys()]);
+  const oldNames = [...new Set(replaced.map(normOf))].filter(
+    (norm) => norm !== '' && !kept.has(norm),
+  );
+  const oldVariants = [
+    ...variantsOf(aliased.entity_type, replaced, new Set(oldNames)).keys(),
+  ].filter((norm) => !kept.has(norm));
+  const end = new Date(now.getTime() + RENAMED_ALIAS_DAYS * DAY_MS);
+  const ofEntity = and(
+    eq(entity_aliases.tenant_id, key.tenant_id),
+    eq(entity_aliases.entity_type, key.entity_type),
+    eq(entity_aliases.entity_id, key.entity_id),
+    isNull(entity_aliases.expires_at),
+  );
+  if (oldNames.length > 0) {
+    await tx
+      .update(entity_aliases)
+      .set({ expires_at: end })
+      .where(and(ofEntity, inArray(entity_aliases.alias_norm, oldNames)));
+  }
+  // The variants of an old name go with it; a row of the owner with the same text stays.
+  if (oldVariants.length > 0) {
+    await tx
+      .update(entity_aliases)
+      .set({ expires_at: end })
+      .where(
+        and(
+          ofEntity,
+          eq(entity_aliases.source, 'pipeline'),
+          inArray(entity_aliases.alias_norm, oldVariants),
+        ),
+      );
+  }
 }
 
 /**
@@ -131,6 +224,9 @@ export async function deriveAliases(
     const deletedAt = before?.['deleted_at'];
     const restored = deleted === null && typeof deletedAt === 'string';
     if (restored) await reviveAliases(tx, aliased.entity_type, id, deletedAt, options);
+    if (before !== null && aliased.workspace === 'column' && Object.hasOwn(after, 'workspace_id')) {
+      await moveAliases(tx, aliased.entity_type, id, after['workspace_id'], options);
+    }
     const named = aliased.columns.filter((column) => Object.hasOwn(after, column));
     if (before !== null && named.length === 0 && !restored) continue;
     const row = await get(table, id);
@@ -194,3 +290,94 @@ async function reviveAliases(
       ),
     );
 }
+
+/** A project moved to another workspace (`project.move`): its aliases go with it. */
+async function moveAliases(
+  tx: Transaction,
+  entityType: EntityType,
+  entityId: string,
+  workspaceId: unknown,
+  { tenantId }: AliasOptions,
+): Promise<void> {
+  if (typeof workspaceId !== 'string') return;
+  await tx
+    .update(entity_aliases)
+    .set({ workspace_id: workspaceId })
+    .where(
+      and(
+        eq(entity_aliases.tenant_id, tenantId),
+        eq(entity_aliases.entity_type, entityType),
+        eq(entity_aliases.entity_id, entityId),
+      ),
+    );
+}
+
+/** An alias that the pipeline learned from a capture, such as a mention merged into a person (F2.6 Behavior 3). */
+export interface LearnedAlias {
+  entityType: EntityType;
+  entityId: string;
+  /** The workspace it was learned in, or null for a tenant-wide one. */
+  workspaceId: string | null;
+  alias: string;
+  weight: number;
+  /** `aliasProvenanceOf` the capture's provenance: `external` when someone else's text taught it. */
+  provenance: 'owner' | 'external';
+}
+
+/**
+ * Writes an alias that the pipeline learned (`source='pipeline'`, 02 §2.6), with the provenance of the text it was
+ * learned from: an `external` one waits for `alias.confirm` before keyterms, context packs and routing use it (F2.6
+ * Behavior 5). Learned again, it keeps its strongest weight, and the owner's own words make it `owner` for good; it
+ * never becomes `external` again, never replaces a row of the owner or of a correction, and one that the owner removed
+ * stays removed. Returns false when there is nothing to write (an empty key).
+ */
+export async function learnAlias(
+  tx: Transaction,
+  { entityType, entityId, workspaceId, alias, weight, provenance }: LearnedAlias,
+  { tenantId, now, newId }: AliasOptions,
+): Promise<boolean> {
+  const text = alias.trim();
+  const alias_norm = aliasNormOf(entityType, text);
+  if (alias_norm === '') return false;
+  await tx
+    .insert(entity_aliases)
+    .values({
+      id: newId(),
+      tenant_id: tenantId,
+      workspace_id: workspaceId,
+      entity_type: entityType,
+      entity_id: entityId,
+      alias: text,
+      alias_norm,
+      script: detectScript(text),
+      weight,
+      source: 'pipeline',
+      provenance,
+    })
+    .onConflictDoUpdate({
+      target: [
+        entity_aliases.tenant_id,
+        entity_aliases.entity_type,
+        entity_aliases.entity_id,
+        entity_aliases.alias_norm,
+      ],
+      set: {
+        weight: sql`GREATEST(${entity_aliases.weight}, excluded.weight)`,
+        provenance: sql`CASE WHEN excluded.provenance = 'owner' THEN excluded.provenance ELSE ${entity_aliases.provenance} END`,
+        expires_at: null,
+      },
+      setWhere: changeablePipelineRow(now),
+    });
+  return true;
+}
+
+/**
+ * The provenance gate of F2.6 Behavior 5 in SQL (`isTrustedAlias` of core): the aliases that keyterms, context packs and
+ * routing may use. An `external` pipeline alias counts once the owner confirmed it.
+ */
+export const trustedAlias = (): SQL =>
+  or(
+    ne(entity_aliases.source, 'pipeline'),
+    eq(entity_aliases.provenance, 'owner'),
+    isNotNull(entity_aliases.confirmed_at),
+  ) as SQL;

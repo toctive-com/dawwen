@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ALIAS_COMMANDS } from '../alias-commands.js';
 import { CAPTURE_COMMANDS } from '../capture/commands.js';
 import { ITEM_COMMANDS } from '../items/commands.js';
 import { POSTPONE_COMMANDS } from '../items/postpone.js';
@@ -40,6 +41,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...TAG_COMMANDS,
   ...PROJECT_COMMANDS,
   ...PERSON_COMMANDS,
+  ...ALIAS_COMMANDS,
   ...CAPTURE_COMMANDS,
   ...NOTIFICATION_COMMANDS,
   ...REMINDER_COMMANDS,

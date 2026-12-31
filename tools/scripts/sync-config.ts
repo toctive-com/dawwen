@@ -17,7 +17,10 @@ const OF_SYSTEM = `"tenant_id" = '${SYSTEM_TENANT_ID}'`;
 /** The stream of the system tenant's rows of `system_readable` tables. */
 const REFERENCE = 'reference';
 
-function renderQuery({ name, windowed, rows, columns }: SyncedTable, owner: string): string {
+function renderQuery(
+  { name, windowed, rows, atLeast, columns }: SyncedTable,
+  owner: string,
+): string {
   const selected = ['id', ...Object.keys(columns)].map((column) => `"${column}"`).join(', ');
   const filters = [
     owner,
@@ -26,6 +29,7 @@ function renderQuery({ name, windowed, rows, columns }: SyncedTable, owner: stri
     ...Object.entries(rows).map(
       ([column, values]) => `(${values.map((value) => `"${column}" = '${value}'`).join(' OR ')})`,
     ),
+    ...Object.entries(atLeast).map(([column, least]) => `"${column}" >= ${least}`),
   ];
   return [
     '      - >-',

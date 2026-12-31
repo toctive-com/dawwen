@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ALIAS_VARIANT_WEIGHTS, REMOVED_VARIANT_WEIGHT } from '@dawwen/core';
 import { getTableColumns, is } from 'drizzle-orm';
 import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, test } from 'vitest';
@@ -48,7 +49,9 @@ describe.each(entries)('%s', (name, entry) => {
     expect('deleted_at' in columns).toBe(entry.retention === 'tombstone');
     expect('in_window' in columns).toBe(entry.sync?.window !== undefined);
     const used = [
-      ...(typeof entry.retention === 'object' ? [entry.retention.after] : []),
+      ...(typeof entry.retention === 'object'
+        ? [entry.retention.after, ...Object.keys(entry.retention.keep ?? {})]
+        : []),
       ...(entry.sync?.window ? [entry.sync.window.column] : []),
       ...(Array.isArray(entry.sync?.serverOwned) ? (entry.sync.serverOwned as string[]) : []),
     ];
@@ -110,4 +113,15 @@ test('[F2.9] extraction_items.decision has the type extraction_decision once the
   if (!items) return;
   const decision = (getTableColumns(items) as Record<string, PgColumn | undefined>).decision;
   expect(decision?.getSQLType()).toBe('extraction_decision');
+});
+
+test('[F2.6 Behavior 5] the retention keeps a variant that the owner removed, so it is not generated again', () => {
+  const { retention } = TABLES['entity_aliases'] ?? {};
+  expect(retention).toEqual({
+    after: 'expires_at',
+    days: 0,
+    keep: { weight: REMOVED_VARIANT_WEIGHT },
+  });
+  // No generated variant is that weak by itself: only a removal makes it.
+  expect(Math.min(...Object.values(ALIAS_VARIANT_WEIGHTS))).toBeGreaterThan(REMOVED_VARIANT_WEIGHT);
 });

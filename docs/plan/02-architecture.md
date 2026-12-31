@@ -459,7 +459,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
 | `extraction_reviews` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `corrections` | both (insert-only) | `embedding_id`, `applied_at` | 365 days (F2.8 "what I learned") | tenant |
-| `entity_aliases` | down | all | all rows with a weight of at least 0.2 (F1.3 Franco/alias autocomplete, F4.4, F2.8). Until weaker pipeline variants arrive (T2.6-02, which adds the filter) every row has weight 1, so the stream sends all rows | tenant |
+| `entity_aliases` | down | all | `weight ≥ 0.2` (F1.3 Franco/alias autocomplete, F4.4, F2.8): the names and their likely variants; weak guesses such as a nickname that several names share (F2.6 Behavior 5, T2.6-02) stay on the server, where routing reads every row | tenant |
 | `memory_facts` (projection) | down (+ `memory.accept`/`memory.reject`/`memory.forget` commands) | all | `sensitivity='normal'`, `status IN ('suggested','accepted')`, not deleted; columns `id, user_id, subject_type, subject_id, fact, status, source_item_id, created_at` | user (facts derive from one user's private items) |
 | `goals`, `seasons` | both | — | all non-purged | tenant |
 | `habits` | both | — | all non-purged | user |
@@ -1745,9 +1745,15 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
   DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
   any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
-  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides whether the `rrule` package is
-  needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's «nearer reading» says nothing
-  about later occurrences).
+  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides
+  whether the `rrule` package is needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's
+  «nearer reading» says nothing about later occurrences). `resolveEgyptianExpression` sends every spec with a
+  `recurrence` here (after the `now` and Hijri-event rules, which refuse one; a time log with one is refused): the
+  value is `{kind: 'recurrence', rrule, start, time, first}`, where `start` is DTSTART's day, `time` the clock time,
+  prayer anchor (`reminders.anchor` + `offset_min`) or whole day, and `first` the first occurrence (an instant, or a day
+  for a day series); each R03 ambiguity option is such a series. The marks of the parts of the day, the Ramadan check
+  and the R17 confidence are `parts-of-day.ts`'s (`PART_RULES`, `isRamadanDay`), one source for one-off and repeating
+  phrases.
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
@@ -2539,7 +2545,7 @@ Additional rules, all tiers:
 | `calendar_events.title`, `description`, `location` (attendee names, if stored) | follows the provider sync window | while inside the F4.6 server window and the account is connected | Rows leaving the window are hard-deleted (not soft); disconnecting a calendar account hard-deletes its `calendar_events` and `calendar_links` within 24 h |
 | `notifications.title`, `body`, `payload` text | fixed | 30 days | `retention.apply` nulls them and sets `body_purged_at` (row kept for counts/feedback until the 30-day sync window ends, then deleted at 180 days) |
 | `notification_deliveries` (ids, channel, provider id and error code; no text) | follows the notification | 180 days | Deleted with their notification at 180 days (registry retention `at` + 180 days) |
-| `entity_aliases.alias`, `alias_norm` (people's names, nicknames) | follows the entity | while the entity exists; an old name after a rename until its `expires_at` (90 days, F4.1) | Hard-deleted with the entity (purge, workspace deletion) or by `person.erase` (§9.6); an expired old name by the retention job (`dawwen_ops`) |
+| `entity_aliases.alias`, `alias_norm` (people's names, nicknames) | follows the entity | while the entity exists; an old name after a rename until its `expires_at` (90 days, F4.1); a generated variant the owner removed (weight 0, F2.6 Behavior 5) stays, ended, while the entity exists, so it is not generated again | Hard-deleted with the entity (purge, workspace deletion) or by `person.erase` (§9.6); an expired old name by the retention job (`dawwen_ops`) |
 | `memory_facts.fact` | follows sources | until deleted | Deleted when every source item/capture is purged; `memory.forget`; `person.erase` |
 | `action_log.before`, `after`, `inverse`, `explanation` | rule (a) on hard purge; fixed age | 90 days | `retention.apply`: rows older than 90 days keep ids, `command`, `entity_type`, `entity_id`, `seq`, `at` and **field names only** (`{redacted:true, fields:[…]}`), set `redacted_at` |
 | `action_groups.summary` | fixed | 90 days | Replaced by a content-free template summary ("edited 3 items") at 90 days |

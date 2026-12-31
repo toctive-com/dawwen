@@ -62,6 +62,7 @@ export {
 } from './settings/report-problem.js';
 export * from './media/spool.js';
 export * from './aliases.js';
+export * from './alias-commands.js';
 export * from './items.js';
 export * from './items/commands.js';
 export * from './items/postpone.js';
@@ -172,4 +173,13 @@ export {
 } from './text/body.js';
 export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
 export { type PersonTitle } from './text/titles.js';
+export {
+  ALIAS_VARIANT_WEIGHTS,
+  type AliasVariant,
+  type AliasVariantKind,
+  aliasVariants,
+  MAX_ALIAS_VARIANTS,
+  SYNCED_ALIAS_MIN_WEIGHT,
+} from './text/alias-variants.js';
+export { NAME_SPELLINGS, type NameSpelling, NICKNAMES } from './lexicon/names.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';
