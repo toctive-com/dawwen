@@ -410,6 +410,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-11": {
+      "status": "done",
+      "updated": "2026-12-30",
+      "note": "pnpm release version|notes|check (tools/scripts/release.ts): semver per app from the Conventional Commits since its tag, bilingual draft notes in docs/releases/ with Release-Note-ar/en trailers and a TODO(ar) gate in pnpm check; ar/en store texts in apps/mobile/store/ checked against the store limits (pnpm check:store). The owner reviews the texts against the build at each submission (public listing M7, T0.7-12)."
+    },
     "T0.7-13": {
       "status": "doing",
       "updated": "2026-12-25",
@@ -566,6 +571,11 @@
     "T0.10-02": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T0.10-14": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: the per-table export mapping in packages/db/src/registry.ts (required by the type, so a table cannot ship without one) and the CI check in pnpm check:export: every database table has a mapping, its omitted, id-path and object-key columns exist, server-only folds are omitted, actor ids are listed, and docs/export-format.md agrees with the mapping. Open: the serializer (packages/db/export), JSON Schemas generated from the registry, and the harness of AC 13 (export the seeded tenant, schema validation, row-count and content-hash parity, test-only same-id restore in packages/testing)."
     },
     "T1.2-01": {
       "status": "doing",

@@ -128,6 +128,8 @@ minimumReleaseAge: 10080
 # Exact versions let in early because they fix a published advisory. Remove each once it is 7 days old.
 minimumReleaseAgeExclude:
   - node-forge@1.5.0 # GHSA-q5xr-2c22-5qfr, GHSA-9qhm-wq3j-j774 and others; @expo/cli only (2027-01-03)
+  - minimatch@11.0.25 # GHSA-p9q2-3w37-w9wr; eslint and other dev tools (2027-01-01)
+  - '@isaacs/nonrecursive-glob-match@1.1.13' # a new dependency of minimatch 11.0.25 (2027-01-01)
 
 # Dependency install scripts are denied unless listed as true.
 allowBuilds:
@@ -167,7 +169,7 @@ overrides:
   'test-exclude@<8': ^8.0.0
   'glob@<14.0.6': ^14.0.6
   'esbuild@<0.25': ^0.25.0 # drizzle-kit
-  'minimatch@>=7 <11.0.10': ^11.0.10
+  'minimatch@>=7 <11.0.25': ^11.0.25
   'css-what@<8.1.0': ^8.1.0 # webdriverio
   # Expo's iOS project tooling (xcode > simple-plist). simple-plist reads the default export, which Node's require() of the ES module still gives.
   'plist@<5.0.1': ^5.2.2
