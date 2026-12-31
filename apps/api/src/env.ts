@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { OldestBuilds } from '@dawwen/core';
+import { Keyring } from '@dawwen/db';
 import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
 import { signupModeSchema } from './auth/accounts.js';
@@ -143,6 +144,25 @@ export const envSchema = z
       description:
         'Who may create an account by email: closed (nobody; the owner comes from admin:bootstrap), invite (with an invite of admin:invite) or open. Production is always closed.',
     }),
+    DAWWEN_MASTER_KEY: z
+      .string()
+      .transform((text, context) => {
+        try {
+          return new Keyring(text);
+        } catch {
+          // Never the value in the message.
+          context.addIssue({
+            code: 'custom',
+            message: 'not of the form <version>:<32 bytes in base64>,…',
+          });
+          return z.NEVER;
+        }
+      })
+      .optional()
+      .meta({
+        description:
+          'Secret. Master keys of the stored secrets, such as 1:<base64>,2:<base64> (docs/secrets.md). Empty: speech-provider keys can be neither stored nor tested.',
+      }),
     MAIL_FROM: z
       .string()
       .default('Dawwen <signin@dawwen.toctive.com>')

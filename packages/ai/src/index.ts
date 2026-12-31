@@ -158,6 +158,21 @@ export {
   type SttModelAbilities,
 } from './speech/openrouter-stt.js';
 export {
+  isSpeechProvider,
+  MAX_SPEECH_KEY_LENGTH,
+  needsRegion,
+  SPEECH_PROVIDER_IDS,
+  SPEECH_TEST_SENTENCE,
+  SPEECH_TEST_MAX_BYTES,
+  SPEECH_TEST_TIMEOUT_MS,
+  type SpeechProviderId,
+  speechKeyKind,
+  type SpeechTestFailure,
+  type SpeechTestRequest,
+  type SpeechTestResult,
+  testSpeechProvider,
+} from './speech/providers.js';
+export {
   AUDIO_FORMATS,
   type AudioFormat,
   type AudioRef,

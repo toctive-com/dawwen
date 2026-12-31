@@ -220,6 +220,9 @@ describe('[T4.5-01] ViewQuery compiler', () => {
     expect(postponed!.sql.match(/LEFT JOIN/g)).toHaveLength(1);
     expect(postponed!.sql).toContain('coalesce(pc.n, 0) >= ?');
     expect(pg!.sql).toContain('pp.in_window = TRUE');
+    // An undone postponement keeps a tombstoned row that does not count.
+    expect(postponed!.sql).toContain('pp.deleted_at IS NULL');
+    expect(pg!.sql).toContain('pp.deleted_at IS NULL');
   });
 
   test('groups: a key and an order for each', () => {

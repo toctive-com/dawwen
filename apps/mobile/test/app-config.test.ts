@@ -70,6 +70,30 @@ describe('app.config', () => {
     );
   });
 
+  it('asks only for approximate location, while the app is open (D-042)', () => {
+    expect(configOf('production').android?.blockedPermissions).toContain(
+      'android.permission.ACCESS_FINE_LOCATION',
+    );
+    const plugin = configOf('production').plugins?.find(
+      (entry) => Array.isArray(entry) && entry[0] === 'expo-location',
+    );
+    expect(plugin).toEqual([
+      'expo-location',
+      expect.objectContaining({
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosReducedAccuracyByDefault: true,
+      }),
+    ]);
+    // No background location and no foreground service: both are off unless asked for.
+    const options = (plugin as [string, Record<string, unknown>])[1];
+    expect(options.isAndroidBackgroundLocationEnabled).toBeUndefined();
+    expect(options.isIosBackgroundLocationEnabled).toBeUndefined();
+    expect(options.isAndroidForegroundServiceEnabled).toBeUndefined();
+  });
+
   it.each(['development', 'preview', 'production'])(
     'tells the %s app its variant, so checks for testers stay out of production',
     (variant) => {

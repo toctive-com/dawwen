@@ -3,6 +3,7 @@ import type { ItemPriority, ItemStatus, WorkspaceIcon } from '@dawwen/core';
 import {
   Avatar,
   Badge,
+  Checkbox,
   Chip,
   EmptyState,
   Icon,
@@ -15,6 +16,8 @@ import {
   StatusIcon,
   Text,
   WORKSPACE_COLORS,
+  WorkspaceColorPicker,
+  WorkspaceIconPicker,
   WorkspacePill,
 } from '../src/index.js';
 import { WORKSPACE_ICONS } from '../src/icons/workspace-icons.js';
@@ -62,6 +65,59 @@ export function LabelsAndPeople() {
   );
 }
 
+/** The values of an item: chips that open their choices, one that only shows, and the box that completes it. */
+export function ItemValues() {
+  const texts = useTexts({
+    ar: {
+      todo: 'لسه',
+      urgent: 'عاجل',
+      project: 'بدون مشروع',
+      complete: 'إكمال «اطلب offer»',
+      reopen: 'فتح «اطلب offer» تاني',
+    },
+    en: {
+      todo: 'To do',
+      urgent: 'Urgent',
+      project: 'No project',
+      complete: 'Complete “Ask for an offer”',
+      reopen: 'Reopen “Ask for an offer”',
+    },
+  });
+  return (
+    <Column>
+      <Row>
+        <Checkbox label={texts.complete} isChecked={false} onPress={nothing} />
+        <Checkbox label={texts.reopen} isChecked onPress={nothing} />
+      </Row>
+      <Row>
+        <Chip
+          label={texts.todo}
+          leading={<StatusIcon status="todo" label={null} size={16} />}
+          opens={false}
+          onPress={nothing}
+        />
+        <Chip
+          label={texts.urgent}
+          leading={<PriorityIcon priority={1} label={null} size={16} />}
+          opens={false}
+          onPress={nothing}
+        />
+        <Chip label={texts.project} icon="briefcase" isStatic />
+      </Row>
+      <Row>
+        <Chip
+          label={texts.todo}
+          leading={<StatusIcon status="todo" label={null} size={16} />}
+          opens={false}
+          onPress={nothing}
+          isSmall
+        />
+        <Chip label="suppliers, tax" isContent opens={false} onPress={nothing} isSmall />
+      </Row>
+    </Column>
+  );
+}
+
 export function States() {
   const texts = useTexts({
     ar: { synced: 'متزامن', offline: 'غير متصل · 3 تعديلات مستنية', error: 'مشكلة في المزامنة' },
@@ -95,6 +151,31 @@ export function Workspaces() {
           />
         ))}
       </Row>
+    </Column>
+  );
+}
+
+/** The pickers of the workspace sheet (F4.1), with a colour and an icon chosen. */
+export function WorkspaceLook() {
+  const texts = useTexts({
+    ar: { color: 'اللون', icon: 'الأيقونة' },
+    en: { color: 'Colour', icon: 'Icon' },
+  });
+  return (
+    <Column>
+      <WorkspaceColorPicker
+        label={texts.color}
+        value="teal"
+        onChange={nothing}
+        colorLabel={(color) => color}
+      />
+      <WorkspaceIconPicker
+        label={texts.icon}
+        value="coffee"
+        color="teal"
+        onChange={nothing}
+        iconLabel={(icon) => icon}
+      />
     </Column>
   );
 }

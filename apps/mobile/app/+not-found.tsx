@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useToast } from '@dawwen/ui';
-import { Redirect } from 'expo-router';
 import { useEffect } from 'react';
 import { useSession } from '../src/auth/provider';
 import { useI18n } from '../src/i18n';
+import { useToToday } from '../src/shell/to-today';
 
 /**
  * A link to a place this build does not have, such as `dawwen://letters` before M6 (E4 F4.7 edge case): Today, and a toast
@@ -17,6 +17,6 @@ export default function NotFound() {
     if (status === 'signed_in') toast.show({ message: t('shell.not_yet') });
   }, [status, toast, t]);
   // While the stored session is read: whether to say it is known only after.
-  if (status === 'loading') return null;
-  return <Redirect href="/today" />;
+  useToToday(status !== 'loading');
+  return null;
 }
