@@ -148,7 +148,7 @@ const WORDS = {
     noGoal: 'مش مربوط بهدف لسه.',
     open: 'المفتوح',
     closed: 'اللي اتقفل',
-    staffSubtitle: 'للتنفيذ · 1/2 مهام فرعية',
+    staffSubtitle: '1/2 مهام فرعية',
     itemsEmpty: 'مفيش حاجات في المشروع ده لسه.',
     actions: 'إجراءات المشروع',
     pause: 'إيقاف مؤقت',
@@ -184,7 +184,7 @@ const WORDS = {
     noGoal: 'Not linked to a goal yet.',
     open: 'Open',
     closed: 'Closed',
-    staffSubtitle: 'To do · 1/2 subtasks',
+    staffSubtitle: '1/2 subtasks',
     itemsEmpty: 'Nothing in this project yet.',
     actions: 'Project actions',
     pause: 'Pause',
@@ -375,6 +375,12 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(
       within(screen.getByTestId('project-items-closed')).getByText('اليافطة'),
     ).toBeOnTheScreen();
+  });
+
+  test('an item row opens the item screen, a subtask too (T4.2-08)', async () => {
+    await open(language, `/p/${OPENING}`);
+    await fireEvent.press(screen.getByText('Hire waiters'));
+    expect(screen).toHavePathname('/i/i-waiters');
   });
 
   test('a project without a goal or items says so', async () => {

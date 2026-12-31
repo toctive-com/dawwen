@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type ComponentType, lazy, type ReactNode, Suspense, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  type ComponentRef,
+  type ComponentType,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useRef,
+} from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { FOCUS_INSIDE } from '../focus.js';
 import { useAccent, useTheme } from '../theme.js';
+import type { Anchor } from './popover.js';
 import { SPACING } from '../tokens.js';
 import type { SwipeAction, SwipeProps } from './swipe-action.js';
 import { Text } from './text.js';
@@ -27,7 +35,18 @@ export interface ListItemProps {
   /** A swipe that begins at the start: from the left in English, from the right in Arabic. */
   startAction?: SwipeAction;
   endAction?: SwipeAction;
+  /**
+   * The actions of the row in a menu: a long press opens it on a phone, a right click or the context-menu key in a
+   * browser, and a screen reader has it among its actions. `onOpen` gets where the menu belongs, for a `MenuPanel`.
+   */
+  menu?: RowMenu;
   testID?: string;
+}
+
+export interface RowMenu {
+  /** What screen readers say for the action that opens it, for example "Actions". */
+  label: string;
+  onOpen: (anchor: Anchor) => void;
 }
 
 // Without a network it may not load. Then the row does everything except the swipe, until the page loads again.
@@ -80,17 +99,37 @@ function Row({
   isSelected = false,
   startAction,
   endAction,
+  menu,
   testID,
 }: ListItemProps) {
   const { colors } = useTheme();
   const { accent } = useAccent();
+  const main = useRef<ComponentRef<typeof View>>(null);
   const actions = [startAction, endAction].filter((action) => action !== undefined);
+  // The whole row, for a menu that was not opened at a point: by a screen reader or by the context-menu key.
+  const openAtRow = () => {
+    main.current?.measureInWindow((x, y, width, height) => menu?.onOpen({ x, y, width, height }));
+  };
   // Nobody can swipe with a screen reader, so it has the actions in its menu.
   const accessibility = {
-    accessibilityActions: actions.map(({ label }) => ({ name: label, label })),
+    accessibilityActions: [
+      ...actions.map(({ label }) => ({ name: label, label })),
+      ...(menu ? [{ name: 'longpress', label: menu.label }] : []),
+    ],
     onAccessibilityAction: ({ nativeEvent }: { nativeEvent: { actionName: string } }) => {
-      actions.find(({ label }) => label === nativeEvent.actionName)?.onAction();
+      if (menu && nativeEvent.actionName === 'longpress') openAtRow();
+      else actions.find(({ label }) => label === nativeEvent.actionName)?.onAction();
     },
+    // A right click opens the menu of the row instead of the browser's. The context-menu key clicks at no point.
+    ...(menu &&
+      Platform.OS === 'web' && {
+        onContextMenu: (event: { preventDefault: () => void; nativeEvent: PointerAt }) => {
+          event.preventDefault();
+          const { pageX, pageY } = event.nativeEvent;
+          if (pageX === 0 && pageY === 0) openAtRow();
+          else menu.onOpen({ x: pageX, y: pageY, width: 0, height: 0 });
+        },
+      }),
   };
   const texts = (
     <>
@@ -121,6 +160,11 @@ function Row({
           }}
           onPress={onPress}
           {...(isExpanded !== undefined && { 'aria-expanded': isExpanded })}
+          {...(menu && {
+            onLongPress: ({ nativeEvent }: { nativeEvent: PointerAt }) =>
+              menu.onOpen({ x: nativeEvent.pageX, y: nativeEvent.pageY, width: 0, height: 0 }),
+          })}
+          ref={main}
           {...accessibility}
           style={({ pressed }) => [styles.main, pressed && styles.pressed]}
         >
@@ -128,6 +172,7 @@ function Row({
         </Pressable>
       ) : (
         <View
+          ref={main}
           accessible
           aria-current={isSelected ? 'page' : undefined}
           {...accessibility}
@@ -139,6 +184,11 @@ function Row({
       {trailing !== undefined && <View style={styles.trailing}>{trailing}</View>}
     </View>
   );
+}
+
+interface PointerAt {
+  pageX: number;
+  pageY: number;
 }
 
 const styles = StyleSheet.create({

@@ -21,7 +21,6 @@ import {
   ProgressRing,
   Skeleton,
   SPACING,
-  StatusIcon,
   Text,
   useToast,
   useWindowClass,
@@ -34,6 +33,8 @@ import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { DestinationScreen } from '../shell/screen';
 import { lookOf, WORKSPACES_QUERY, type WorkspaceRow } from '../workspaces/workspace-list';
+import { ItemRow } from '../items/item-row';
+import { factsOf } from '../items/item-model';
 import { CollapsibleHeading } from './collapsible';
 import {
   actionsOf,
@@ -63,16 +64,6 @@ const ACTION_LABELS: Readonly<Record<ProjectAction, MessageKey>> = {
   archive: 'projects.action_archive',
   reopen: 'projects.action_reopen',
 };
-
-const ITEM_STATUS_LABELS = {
-  inbox: 'items.status_inbox',
-  todo: 'items.status_todo',
-  in_progress: 'items.status_in_progress',
-  waiting: 'items.status_waiting',
-  done: 'items.status_done',
-  cancelled: 'items.status_cancelled',
-  someday: 'items.status_someday',
-} as const satisfies Record<string, MessageKey>;
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   // While the database of the user opens, nothing can be read yet.
@@ -405,33 +396,33 @@ function ItemTree({ nodes, testID }: { nodes: readonly ItemNode[]; testID: strin
   return (
     <View role="list" testID={testID}>
       {nodes.map((node) => (
-        <ItemRowView key={node.item.id} node={node} depth={0} />
+        <ItemNodeView key={node.item.id} node={node} depth={0} />
       ))}
     </View>
   );
 }
 
-function ItemRowView({ node, depth }: { node: ItemNode; depth: number }) {
+/**
+ * An item with its subtasks under it. The row is the item row of every list (F4.2 Behaviors 7 and 8): a press opens the
+ * item screen, a long press or a right click its menu; the line under the title is the progress of its subtasks.
+ */
+function ItemNodeView({ node, depth }: { node: ItemNode; depth: number }) {
   const { t } = useI18n();
-  const { item, status, children, progress } = node;
-  const parts = [
-    status && t(ITEM_STATUS_LABELS[status]),
-    progress &&
-      progress.total > 0 &&
-      t('projects.subtasks', { done: progress.done, total: progress.total }),
-  ].filter((part): part is string => !!part);
+  const { item, children, progress } = node;
   return (
     <View role="listitem" style={{ paddingStart: depth * SPACING.xl }}>
-      <ListItem
-        title={item.title}
-        {...(parts.length > 0 && { subtitle: parts.join(' · ') })}
-        {...(status && { leading: <StatusIcon status={status} label={null} /> })}
+      <ItemRow
+        values={{ item: factsOf(item) }}
+        {...(progress &&
+          progress.total > 0 && {
+            subtitle: t('projects.subtasks', { done: progress.done, total: progress.total }),
+          })}
         testID={`item-${item.id}`}
       />
       {children.length > 0 && (
         <View role="list">
           {children.map((child) => (
-            <ItemRowView key={child.item.id} node={child} depth={depth + 1} />
+            <ItemNodeView key={child.item.id} node={child} depth={depth + 1} />
           ))}
         </View>
       )}
