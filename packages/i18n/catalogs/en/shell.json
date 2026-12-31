@@ -31,5 +31,7 @@
   "today_empty": "Nothing for today yet. What you record shows up here.",
   "workspaces": "Workspaces",
   "workspaces_empty": "Only “Personal” so far. Every workspace you add shows up here.",
-  "write_it": "Write a note"
+  "write_it": "Write a note",
+  "item": "Details",
+  "item_missing": "This item is not here."
 }

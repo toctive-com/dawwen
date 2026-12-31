@@ -192,3 +192,20 @@ registerDestination({
     primary_action: { label_key: 'shell.settings', route: '/settings' },
   },
 });
+
+// The item screen (E4 F4.2 Behavior 8, T4.2-08): one screen for every type of item, opened from any list. A sheet over
+// the list on a phone, a panel at the end of a wide window; a cold link opens it over Today, its parent here. The "ليه؟"
+// panel (`?panel=why`) is declared by F2.7 when it lands.
+registerDestination({
+  id: 'item',
+  route: '/i/:itemId',
+  title_key: 'shell.item',
+  owner: 'F4.2',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'today' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.item_missing',
+    primary_action: { label_key: 'shell.today', route: '/today' },
+  },
+});

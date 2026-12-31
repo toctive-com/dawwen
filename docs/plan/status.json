@@ -768,6 +768,11 @@
       "updated": "2026-12-29",
       "note": "core/items/subtasks.ts: offline commands items.createSubtask (a task under a task or follow-up, in its workspace and project, taken once; undo deletes it) and items.setParent (move under another parent or to the top; undo moves back), refused with E_ITEM_PARENT depth/cycle/type/workspace_id: at most ITEM_DEPTH_MAX=3 levels under the top item, deleted subtasks counted. items.complete {subtasks: true} is the yes of \"أخلّص الباقي؟\" (the open tree in one group). Locks: the parent's whole ancestry with the item in id order (project first for a create), the tree in id order for complete; Postgres race tests for concurrent moves (cycle, depth), move vs new subtask, move vs complete, create vs project.move. Pure promptBeforeComplete/promptAfterComplete and subtaskProgress/projectProgress (done / (total - cancelled), a subtask counts by its parent); ar/en wording in @dawwen/i18n (completionPromptText, progressText). The screens that show them are T4.2-08 (header, subtasks section) and T4.2-19 (prompt with undo toast)."
     },
+    "T4.2-08": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Item screen dawwen://i/:itemId (destination item, apps/mobile/src/items): phone sheet, overlay 600-1023 and side panel from 1024 over the list it came from; header (workspace colour, type, checkbox complete/reopen, done time, deleted and offline banners) and the chips section (status, priority, project, tags, parent) with quick menus; ItemRow (row chips, long press, right click and the context-menu key) used by the person page; keys 1-4, s, t and Esc on web/desktop; ui Checkbox, Chip opens/isStatic, MenuPanel groups, ListItem menu. Open: the project chip's menu and the p key need a command that moves an item to a project (core has none; T4.2-06 holds its invariant) and the project picker (T4.2-19); the Recently deleted link waits on the deleted destination (T0.5-11); the subtask prompt, undo toast, haptic and Mod+Enter/d/r keys are T4.2-19; the split-pane embedding (ItemDetailContent) is F4.5's: until then the side panel from 1024 closes on a press beside it instead of staying open while j/k moves the list."
+    },
     "T4.3-01": {
       "status": "done",
       "updated": "2026-12-29",
@@ -831,6 +836,11 @@
     "T5.6-01": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T5.6-02": {
+      "status": "done",
+      "updated": "2026-12-30",
+      "note": "Built: @dawwen/i18n/places (27 governorate capitals, 22 far towns, 18 cities abroad; GeoNames CC BY 4.0, two decimals, geonameId per entry), nearest-city helpers (suggest when the chosen city is more than 50 km away, none beyond 100 km of every city), cityLocation for the settings patch (city id, its coordinates, its time zone), cityLabel for namesakes; apps/mobile/src/location: CitySetting picker with ar/en search and an optional coarse foreground fix turned into a city on the device (Android blocks ACCESS_FINE_LOCATION, iOS approximate by default). AC 8: client payload-capture test; on the server, settings.update refuses more than two decimals and logs have no place field. Follow-up: the server does not check that the coordinates are those of a listed city. CitySetting is mounted in Settings → Time & prayer (the rest of that section is T0.9-03); onboarding step 4 mounts it when it is built. The iOS permission string is English only until the ar/en store strings of the release work."
     },
     "T5.6-03": {
       "status": "done",
