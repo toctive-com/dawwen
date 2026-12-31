@@ -150,6 +150,39 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     attack: () => ({ payload: { task_key: 'extract.items' } }),
     answers: [200],
   },
+  'GET /v1/ai/speech-providers': {
+    access: 'session',
+    // Reads the caller's own tenant from the session; a provider is a fixed name, never an id of the victim.
+    attack: () => ({}),
+    answers: [200],
+  },
+  'PUT /v1/ai/speech-providers/:provider': {
+    access: 'session',
+    // Writes the caller's own settings row, found from the session.
+    attack: () => ({
+      params: { provider: 'azure' },
+      payload: { enabled: true, region: 'westeurope' },
+    }),
+    answers: [200],
+  },
+  'PUT /v1/ai/speech-providers/:provider/key': {
+    access: 'session',
+    // The key lands in the caller's own tenant; this stack has no master key, so it is refused before any write.
+    attack: () => ({ params: { provider: 'google' }, payload: { key: 'made-up-speech-key' } }),
+    answers: [200, 503],
+  },
+  'DELETE /v1/ai/speech-providers/:provider/key': {
+    access: 'session',
+    // Deletes only the caller's own key, found by kind in its own tenant.
+    attack: () => ({ params: { provider: 'google' } }),
+    answers: [200],
+  },
+  'POST /v1/ai/speech-providers/:provider/test': {
+    access: 'session',
+    // Opens only the caller's own key; without a master key (or a key) nothing is called.
+    attack: () => ({ params: { provider: 'google' } }),
+    answers: [400, 503],
+  },
   'GET /v1/search': {
     access: 'session',
     // The words of the victim's item, in its workspace: the tenant comes from the session, so nothing is found.

@@ -290,6 +290,8 @@ async function seedPostgres() {
         source: 'ui',
         // Outside the sync window: the device does not have it, so neither side counts it.
         in_window: !rand.chance(0.2),
+        // An undone postponement keeps its row with a tombstone (F4.5 Behavior 2): neither side counts it.
+        deleted_at: rand.chance(0.2) ? new Date(NOW) : null,
       });
     }
   }
@@ -504,6 +506,23 @@ describe('[T4.5-01] ViewQuery parity: SQLite (PowerSync) and Postgres', () => {
       expect(await deviceView(device.db, query, context), JSON.stringify(query)).toEqual(server);
     }
   }, 120_000);
+
+  test('an undone postponement does not count, on both', async () => {
+    const context = CONTEXTS[0]!;
+    // The items whose in-window rows reach 2 only with the tombstoned ones.
+    const { rows } = await owner.query<{ item_id: string }>(
+      `SELECT item_id FROM item_postponements WHERE tenant_id = $1 AND in_window
+       GROUP BY item_id HAVING count(*) >= 2 AND count(*) FILTER (WHERE deleted_at IS NULL) < 2`,
+      [A],
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    const undone = new Set(rows.map((row) => row.item_id));
+    const query: ViewQueryInput = { filters: { postponed_min: 2 } };
+    const server = await onServer(query, context);
+    expect(server.length).toBeGreaterThan(0);
+    expect(server.some((row) => undone.has(row.id))).toBe(false);
+    expect(await deviceView(device.db, query, context)).toEqual(server);
+  }, 60_000);
 
   test('SQL in the text filter is a value, on both: it matches titles and runs nothing', async () => {
     const context = CONTEXTS[0]!;

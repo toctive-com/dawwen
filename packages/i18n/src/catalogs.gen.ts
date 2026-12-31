@@ -93,6 +93,27 @@ export interface Messages {
   "captures.transcript.show_clean": undefined;
   "captures.transcript.show_raw": undefined;
   "captures.transcript.title": undefined;
+  "dates.add_time": undefined;
+  "dates.chip": { "date": string; "relative": string };
+  "dates.clear": undefined;
+  "dates.close": undefined;
+  "dates.day_off": undefined;
+  "dates.day_period": undefined;
+  "dates.done": undefined;
+  "dates.due": undefined;
+  "dates.hour": undefined;
+  "dates.minute": undefined;
+  "dates.next_month": undefined;
+  "dates.none": undefined;
+  "dates.previous_month": undefined;
+  "dates.quick": undefined;
+  "dates.quick_after_dhuhr": undefined;
+  "dates.quick_after_eid": undefined;
+  "dates.quick_next_week": undefined;
+  "dates.quick_tomorrow": undefined;
+  "dates.quick_week_end": undefined;
+  "dates.remove_time": undefined;
+  "dates.today": undefined;
   "devices.cancel": undefined;
   "devices.current": undefined;
   "devices.empty": undefined;
@@ -233,6 +254,18 @@ export interface Messages {
   "location.title": undefined;
   "location.unavailable": undefined;
   "location.use_location": undefined;
+  "lock.after": { "count": number };
+  "lock.body": undefined;
+  "lock.cancel": undefined;
+  "lock.failed": undefined;
+  "lock.immediately": undefined;
+  "lock.off": undefined;
+  "lock.reason": undefined;
+  "lock.setting_hint": undefined;
+  "lock.title": undefined;
+  "lock.unavailable": undefined;
+  "lock.unavailable_web": undefined;
+  "lock.unlock": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -315,6 +348,14 @@ export interface Messages {
   "quick_capture.workspace_choose": undefined;
   "quick_capture.workspace_none_found": undefined;
   "quick_capture.workspace_search": undefined;
+  "report.details": undefined;
+  "report.details_hint": undefined;
+  "report.ids_title": undefined;
+  "report.nothing_sent": undefined;
+  "report.open": undefined;
+  "report.private_note_later": undefined;
+  "report.public_notice": undefined;
+  "report.title": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -376,7 +417,6 @@ export interface Messages {
   "settings.section_workspaces_keywords": undefined;
   "settings.section_workspaces_summary": undefined;
   "settings.sections": undefined;
-  "settings.soon": undefined;
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -460,6 +500,46 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "speech.cost_rule": undefined;
+  "speech.heading": undefined;
+  "speech.intro": undefined;
+  "speech.key_cancel": undefined;
+  "speech.key_hint": undefined;
+  "speech.key_invalid": undefined;
+  "speech.key_label": undefined;
+  "speech.key_none": undefined;
+  "speech.key_remove": undefined;
+  "speech.key_removed": undefined;
+  "speech.key_replace": undefined;
+  "speech.key_save": undefined;
+  "speech.key_saved": undefined;
+  "speech.key_set": { "time": string };
+  "speech.name_azure": undefined;
+  "speech.name_elevenlabs": undefined;
+  "speech.name_google": undefined;
+  "speech.no_master_key": undefined;
+  "speech.off": undefined;
+  "speech.on": undefined;
+  "speech.region_hint": undefined;
+  "speech.region_invalid": undefined;
+  "speech.region_label": undefined;
+  "speech.region_save": undefined;
+  "speech.state_needs_key": undefined;
+  "speech.state_needs_region": undefined;
+  "speech.state_off": undefined;
+  "speech.state_ready": undefined;
+  "speech.switch_label": { "provider": string };
+  "speech.test": undefined;
+  "speech.test_about": undefined;
+  "speech.test_empty_transcript": undefined;
+  "speech.test_key_rejected": undefined;
+  "speech.test_key_unreadable": undefined;
+  "speech.test_ok": { "heard": string; "seconds": string };
+  "speech.test_provider_error": undefined;
+  "speech.test_rate_limited": undefined;
+  "speech.test_request_rejected": undefined;
+  "speech.test_timeout": undefined;
+  "speech.test_unreachable": undefined;
   "switcher.failed": undefined;
   "switcher.manage": undefined;
   "switcher.no_match": { "query": string };
@@ -686,6 +766,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "النص المرتّب",
     "captures.transcript.show_raw": "النص الأصلي",
     "captures.transcript.title": "النص",
+    "dates.add_time": "إضافة وقت",
+    "dates.chip": "{date} · {relative}",
+    "dates.clear": "إزالة الميعاد",
+    "dates.close": "إغلاق",
+    "dates.day_off": "يوم إجازة",
+    "dates.day_period": "صباحًا أو مساءً",
+    "dates.done": "تم",
+    "dates.due": "ميعاد التسليم",
+    "dates.hour": "الساعة",
+    "dates.minute": "الدقائق",
+    "dates.next_month": "الشهر التالي",
+    "dates.none": "من غير ميعاد",
+    "dates.previous_month": "الشهر السابق",
+    "dates.quick": "اختيارات سريعة",
+    "dates.quick_after_dhuhr": "بعد الضهر",
+    "dates.quick_after_eid": "بعد العيد",
+    "dates.quick_next_week": "الأسبوع الجاي",
+    "dates.quick_tomorrow": "بكرة",
+    "dates.quick_week_end": "آخر الأسبوع",
+    "dates.remove_time": "إزالة الوقت",
+    "dates.today": "النهارده",
     "devices.cancel": "إبقاء الجهاز",
     "devices.current": "الجهاز ده",
     "devices.empty": "مفيش جهاز تاني مسجّل دخوله.",
@@ -826,6 +927,18 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.title": "المدينة",
     "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
     "location.use_location": "استخدام موقعي",
+    "lock.after": "{count, plural, zero {فورًا} one {بعد دقيقة} two {بعد دقيقتين} few {بعد # دقائق} many {بعد # دقيقة} other {بعد # دقيقة}}",
+    "lock.body": "يُفتح بالوجه أو البصمة أو رمز قفل الجهاز.",
+    "lock.cancel": "إلغاء",
+    "lock.failed": "لم يتم التحقق من الهوية.",
+    "lock.immediately": "فورًا",
+    "lock.off": "إيقاف",
+    "lock.reason": "فتح دوّن",
+    "lock.setting_hint": "على هذا الجهاز فقط. التسجيل يعمل والتطبيق مقفول، ولا يعرض أي شيء آخر.",
+    "lock.title": "دوّن مقفول",
+    "lock.unavailable": "لا يوجد قفل شاشة على هذا الجهاز، فلا يمكن قفل التطبيق. يمكن ضبط رمز قفل من إعدادات الجهاز.",
+    "lock.unavailable_web": "تطبيق الويب ليس له قفل: يعتمد على تسجيل الدخول وملف المتصفح.",
+    "lock.unlock": "فتح",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -908,6 +1021,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.workspace_choose": "اختيار مساحة شغل",
     "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
     "quick_capture.workspace_search": "بحث في مساحات الشغل",
+    "report.details": "إيه اللي حصل؟",
+    "report.details_hint": "مثلاً «التفريغ غلط» أو «اتحط في مكان غلط». من غير نقل كلام التسجيل، لأن المشكلة هتبقى عامة.",
+    "report.ids_title": "اللي في المسودة",
+    "report.nothing_sent": "مفيش حاجة بتتبعت من التطبيق لوحدها: المشكلة بتتبعت من GitHub بس، لو اتأكدت منها.",
+    "report.open": "فتح المسودة على GitHub",
+    "report.private_note_later": "الملاحظة الخاصة جوه دوّن، ومعاها التفريغ عند الطلب، جاية مع شاشة التسجيل.",
+    "report.public_notice": "المشكلة هتتفتح على GitHub، وده مكان عام. المسودة فيها أرقام تعريفية بس، ومفيهاش أي حاجة اتقالت أو اتكتبت في دوّن.",
+    "report.title": "بلّغ عن مشكلة",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -969,7 +1090,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
     "settings.section_workspaces_summary": "إضافة مساحات الشغل وترتيبها",
     "settings.sections": "أقسام الإعدادات",
-    "settings.soon": "قريبًا",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -1053,6 +1173,46 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "speech.cost_rule": "قاعدة تكلفة الصوت: الصوت اللي بيتستخدم في كل حتة بيفضل جوّه الميزانية الشهرية. صوت مميّز لملخّص الصبح بس لما يكون فيه توفير معروف بيغطّيه، ومن غير ما نعدّي حد الـ 50 دولار من وراك أبداً.",
+    "speech.heading": "مزوّدين الصوت",
+    "speech.intro": "دوّن يقدر كمان يبعت الصوت لمزوّدين دول على طول بمفتاح الحساب. المفتاح بيتحفظ متشفّر على السيرفر ومش بيظهر تاني أبداً، ولا حتى على الجهاز ده.",
+    "speech.key_cancel": "إلغاء",
+    "speech.key_hint": "الصقه مرة واحدة. مش هيظهر تاني.",
+    "speech.key_invalid": "الصق المفتاح كله من غير مسافات.",
+    "speech.key_label": "مفتاح الـ API",
+    "speech.key_none": "لسه مفيش مفتاح",
+    "speech.key_remove": "امسح المفتاح",
+    "speech.key_removed": "المفتاح اتمسح",
+    "speech.key_replace": "غيّر المفتاح",
+    "speech.key_save": "احفظ المفتاح",
+    "speech.key_saved": "المفتاح اتحفظ",
+    "speech.key_set": "المفتاح اتحفظ {time}",
+    "speech.name_azure": "Azure Speech",
+    "speech.name_elevenlabs": "ElevenLabs",
+    "speech.name_google": "Google Cloud speech",
+    "speech.no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
+    "speech.off": "مقفول",
+    "speech.on": "شغّال",
+    "speech.region_hint": "زي ما هي في بوابة Azure، مثلاً westeurope.",
+    "speech.region_invalid": "حروف إنجليزي صغيرة وأرقام بس، مثلاً westeurope.",
+    "speech.region_label": "المنطقة",
+    "speech.region_save": "احفظ المنطقة",
+    "speech.state_needs_key": "ناقصه مفتاح",
+    "speech.state_needs_region": "ناقصه منطقة",
+    "speech.state_off": "مقفول",
+    "speech.state_ready": "جاهز",
+    "speech.switch_label": "استخدم {provider}",
+    "speech.test": "جرّب الاتصال",
+    "speech.test_about": "التجربة بتخلّي المزوّد يقرا جملة عربي طولها 3 ثواني بصوت عالي وبعدين يكتبها تاني. بتتكلّف سعر المزوّد للـ 3 ثواني دول.",
+    "speech.test_empty_transcript": "المزوّد ردّ بس ماسمعش حاجة.",
+    "speech.test_key_rejected": "المزوّد رفض المفتاح.",
+    "speech.test_key_unreadable": "المفتاح المحفوظ مش بيتقري. لازم يتدخل تاني.",
+    "speech.test_ok": "شغّال. سمع: «{heard}» ({seconds} ث)",
+    "speech.test_provider_error": "المزوّد عنده مشكلة. جرّب تاني بعدين.",
+    "speech.test_rate_limited": "طلبات كتير للمزوّد. جرّب تاني بعدين.",
+    "speech.test_request_rejected": "المزوّد رفض الطلب. راجع المنطقة.",
+    "speech.test_timeout": "المزوّد اتأخّر في الرد.",
+    "speech.test_unreachable": "مقدرناش نوصل للمزوّد.",
     "switcher.failed": "التغيير ما اتحفظش، والشركة زي ما هي.",
     "switcher.manage": "إدارة الشركات",
     "switcher.no_match": "مفيش شركة اسمها «{query}»",
@@ -1277,6 +1437,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "Clean text",
     "captures.transcript.show_raw": "Original text",
     "captures.transcript.title": "Transcript",
+    "dates.add_time": "Add time",
+    "dates.chip": "{date} · {relative}",
+    "dates.clear": "Clear date",
+    "dates.close": "Close",
+    "dates.day_off": "Day off",
+    "dates.day_period": "AM or PM",
+    "dates.done": "Done",
+    "dates.due": "Due date",
+    "dates.hour": "Hour",
+    "dates.minute": "Minutes",
+    "dates.next_month": "Next month",
+    "dates.none": "No date",
+    "dates.previous_month": "Previous month",
+    "dates.quick": "Quick picks",
+    "dates.quick_after_dhuhr": "After Dhuhr",
+    "dates.quick_after_eid": "After Eid",
+    "dates.quick_next_week": "Next week",
+    "dates.quick_tomorrow": "Tomorrow",
+    "dates.quick_week_end": "End of the week",
+    "dates.remove_time": "Remove time",
+    "dates.today": "Today",
     "devices.cancel": "Keep it",
     "devices.current": "This device",
     "devices.empty": "No other device is signed in.",
@@ -1417,6 +1598,18 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.title": "City",
     "location.unavailable": "Could not find a location right now. Pick the city from the list.",
     "location.use_location": "Use my location",
+    "lock.after": "{count, plural, one {After 1 minute} other {After # minutes}}",
+    "lock.body": "Open it with your face, your fingerprint or the passcode of this device.",
+    "lock.cancel": "Cancel",
+    "lock.failed": "That did not work.",
+    "lock.immediately": "Immediately",
+    "lock.off": "Off",
+    "lock.reason": "Unlock Dawwen",
+    "lock.setting_hint": "On this device only. Recording still works while the app is locked, and shows nothing else.",
+    "lock.title": "Dawwen is locked",
+    "lock.unavailable": "This device has no screen lock, so the app cannot lock. Set a passcode in the settings of the device.",
+    "lock.unavailable_web": "The web app has no app lock: it relies on your sign-in and your browser profile.",
+    "lock.unlock": "Unlock",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
@@ -1499,6 +1692,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.workspace_choose": "Choose a workspace",
     "quick_capture.workspace_none_found": "No workspace by that name",
     "quick_capture.workspace_search": "Find a workspace",
+    "report.details": "What went wrong?",
+    "report.details_hint": "For example “wrong transcript” or “filed in the wrong place”. Don’t quote the recording: the issue is public.",
+    "report.ids_title": "What the draft carries",
+    "report.nothing_sent": "Nothing is sent from the app. The issue is only sent from GitHub, once you confirm it there.",
+    "report.open": "Open the draft on GitHub",
+    "report.private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen.",
+    "report.public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
+    "report.title": "Report a problem",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
@@ -1560,7 +1761,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_workspaces_keywords": "business, company, colour",
     "settings.section_workspaces_summary": "Add and arrange workspaces",
     "settings.sections": "Settings sections",
-    "settings.soon": "Coming soon",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
@@ -1644,6 +1844,46 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "speech.cost_rule": "Voice cost rule: the voice used everywhere stays within the monthly budget. A premium voice for the morning brief only when a named saving pays for it, and never silently above the $50 cap.",
+    "speech.heading": "Speech providers",
+    "speech.intro": "Dawwen can also send speech straight to these providers, with your own key. A key is stored encrypted on the server and never shown again, not even on this device.",
+    "speech.key_cancel": "Cancel",
+    "speech.key_hint": "Paste it once. It is never shown again.",
+    "speech.key_invalid": "Paste the whole key, without spaces.",
+    "speech.key_label": "API key",
+    "speech.key_none": "No key yet",
+    "speech.key_remove": "Delete key",
+    "speech.key_removed": "Key deleted",
+    "speech.key_replace": "Replace key",
+    "speech.key_save": "Save key",
+    "speech.key_saved": "Key saved",
+    "speech.key_set": "Key saved {time}",
+    "speech.name_azure": "Azure Speech",
+    "speech.name_elevenlabs": "ElevenLabs",
+    "speech.name_google": "Google Cloud speech",
+    "speech.no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
+    "speech.off": "Off",
+    "speech.on": "On",
+    "speech.region_hint": "As in the Azure portal, such as westeurope.",
+    "speech.region_invalid": "Lowercase letters and digits only, such as westeurope.",
+    "speech.region_label": "Region",
+    "speech.region_save": "Save region",
+    "speech.state_needs_key": "Needs a key",
+    "speech.state_needs_region": "Needs a region",
+    "speech.state_off": "Off",
+    "speech.state_ready": "Ready",
+    "speech.switch_label": "Use {provider}",
+    "speech.test": "Test connection",
+    "speech.test_about": "The test reads a 3-second Arabic sentence aloud with this provider and transcribes it back. It costs the provider's price for those 3 seconds.",
+    "speech.test_empty_transcript": "The provider answered but heard nothing.",
+    "speech.test_key_rejected": "The provider refused the key.",
+    "speech.test_key_unreadable": "The stored key can't be read. Enter it again.",
+    "speech.test_ok": "Works. It heard: «{heard}» ({seconds} s)",
+    "speech.test_provider_error": "The provider had a problem. Try again later.",
+    "speech.test_rate_limited": "Too many requests to the provider. Try again later.",
+    "speech.test_request_rejected": "The provider refused the request. Check the region.",
+    "speech.test_timeout": "The provider took too long to answer.",
+    "speech.test_unreachable": "The provider could not be reached.",
     "switcher.failed": "The switch was not saved. The business is the same as before.",
     "switcher.manage": "Manage businesses",
     "switcher.no_match": "No business is called “{query}”",

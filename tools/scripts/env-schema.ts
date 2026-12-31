@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 /** A variable as Compose reads it: `${NAME}`, `${NAME:-default}`, `${NAME:?message}`; `$$` is a literal dollar. */
 const REFERENCE = /\$\{(\w+)(?::?[-?][^}]*)?\}/g;
@@ -22,9 +22,32 @@ const HEADER = `# Generated from infra/compose/docker-compose.yml and tools/scri
 #   optional   Compose or the schema has a default, or the service works without it
 `;
 
-interface Flags {
+export interface Flags {
   secret?: boolean;
   generated?: boolean;
+}
+
+/**
+ * The flags of a variable. `.optional()`, `.nullable()` and `.default()` make a new schema without the meta of the one
+ * they wrap, so the flags are looked for on each layer, outermost first.
+ */
+export function flagsOf(variable: z.ZodType): Flags {
+  let schema: z.ZodType = variable;
+  for (;;) {
+    const { secret, generated } = (schema.meta() ?? {}) as Flags;
+    if (secret === true || generated === true) {
+      return { ...(secret === true && { secret }), ...(generated === true && { generated }) };
+    }
+    if (
+      schema instanceof z.ZodOptional ||
+      schema instanceof z.ZodNullable ||
+      schema instanceof z.ZodDefault
+    ) {
+      schema = schema.unwrap() as z.ZodType;
+    } else {
+      return {};
+    }
+  }
 }
 
 /** The variables that each service of a Compose file refers to, each once. */
@@ -50,7 +73,7 @@ export function renderEnvSchema(compose: string, schema: z.ZodObject): string {
   if (unused.length > 0) throw new Error(`No service uses ${unused.join(', ')}`);
   const describe = (name: string) => {
     const variable = known[name] as z.ZodType;
-    const { secret, generated } = (variable.meta() ?? {}) as Flags;
+    const { secret, generated } = flagsOf(variable);
     const kind = secret ? 'secret' : generated ? 'generated' : 'plain';
     return `${name.padEnd(32)} ${kind.padEnd(10)} ${variable.safeParse(undefined).success ? 'optional' : 'required'}`;
   };

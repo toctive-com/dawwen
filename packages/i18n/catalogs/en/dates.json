@@ -1,0 +1,23 @@
+{
+  "due": "Due date",
+  "none": "No date",
+  "chip": "{date} · {relative}",
+  "quick": "Quick picks",
+  "quick_tomorrow": "Tomorrow",
+  "quick_after_dhuhr": "After Dhuhr",
+  "quick_week_end": "End of the week",
+  "quick_next_week": "Next week",
+  "quick_after_eid": "After Eid",
+  "add_time": "Add time",
+  "remove_time": "Remove time",
+  "clear": "Clear date",
+  "done": "Done",
+  "close": "Close",
+  "previous_month": "Previous month",
+  "next_month": "Next month",
+  "day_off": "Day off",
+  "today": "Today",
+  "hour": "Hour",
+  "minute": "Minutes",
+  "day_period": "AM or PM"
+}

@@ -26,6 +26,7 @@ import { registerEraser } from '../auth/erase-local';
 import { useSession, useSessionManager } from '../auth/provider';
 import type { SessionManager } from '../auth/session';
 import { DEFAULT_READER, useLanguageSetting, useLanguageSync } from '../i18n';
+import { SyncedLockDefaults } from '../lock/provider';
 import { useThemeSync } from '../theme';
 import { DeviceLanguage } from './device-language';
 import type { StartSync, Sync } from './start';
@@ -237,6 +238,7 @@ export function AppSyncProvider({
     <SyncStartContext.Provider value={starting}>
       <SyncProvider client={sync?.client}>
         {sync && who && <SyncedSettings sync={sync} userId={who.userId} deviceId={who.deviceId} />}
+        {sync && who && <SyncedLockDefaults userId={who.userId} />}
         {children}
       </SyncProvider>
     </SyncStartContext.Provider>

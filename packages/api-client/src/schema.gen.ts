@@ -76,6 +76,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/speech-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every direct speech provider: on or off, its region, and whether a key is stored */
+        get: operations["listSpeechProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/speech-providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn a provider on or off, and set the region of Azure
+         * @description A region for another provider is 422 E_INVALID_REQUEST. Written to the history and the security trail.
+         */
+        put: operations["putSpeechProvider"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/speech-providers/{provider}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store or replace the key of a provider (write-only)
+         * @description Stored encrypted in `tenant_secrets` and never returned: the answer says only that a key is set, and when. 503 E_UNAVAILABLE while the server has no master key.
+         */
+        put: operations["putSpeechProviderKey"];
+        post?: never;
+        /** Delete the key of a provider */
+        delete: operations["deleteSpeechProviderKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/speech-providers/{provider}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the connection: the provider reads a 3-second Arabic sentence aloud and transcribes it back
+         * @description A refusal of the provider is an answer with `ok: false` and a reason, not an error. Without a key (or the region of Azure): 422 E_INVALID_REQUEST. 503 E_UNAVAILABLE while the server has no master key.
+         */
+        post: operations["testSpeechProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -925,6 +1003,48 @@ export interface components {
             /** Format: uuid */
             user_id: string;
         };
+        SpeechKey: {
+            /** @description Write-only: stored encrypted and never returned */
+            key: string;
+        };
+        SpeechProvider_Output: {
+            enabled: boolean;
+            key: components["schemas"]["SpeechProviderKey_Output"];
+            /** @description Azure: a key belongs to one region */
+            needs_region: boolean;
+            /**
+             * @description A speech provider that Dawwen calls directly (03-ai §3.1)
+             * @enum {string}
+             */
+            provider: "elevenlabs" | "azure" | "google";
+            region: string | null;
+            /** @description On, with a key and, where needed, a region: a model chain may use it */
+            usable: boolean;
+        };
+        SpeechProviderChange: {
+            enabled: boolean;
+            /** @description Azure only, such as `westeurope`. Left out: the region stays */
+            region?: string | null;
+        };
+        SpeechProviderKey_Output: {
+            set: boolean;
+            /** @description When the key was stored or last replaced. Never the key, nor any piece of it */
+            set_at: string | null;
+        };
+        SpeechProviderList_Output: {
+            /** @description False while the server has no master key (DAWWEN_MASTER_KEY): keys can be neither stored nor tested */
+            can_store_keys: boolean;
+            providers: components["schemas"]["SpeechProvider_Output"][];
+        };
+        SpeechTest_Output: {
+            /** @description What the provider heard when it read the test sentence back */
+            heard: string | null;
+            latency_ms: number;
+            ok: boolean;
+            /** @description Why the test failed. key_unreadable: the stored key cannot be opened with the master keys of the server, so the owner enters it again; nothing was sent */
+            reason: ("key_rejected" | "rate_limited" | "request_rejected" | "provider_error" | "timeout" | "unreachable" | "empty_transcript" | "key_unreadable") | null;
+            step: ("speak" | "transcribe") | null;
+        };
         StepUpCode: {
             code: string;
         };
@@ -1134,6 +1254,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiModelList_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSpeechProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechProviderList_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putSpeechProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
+                provider: "elevenlabs" | "azure" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechProviderChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechProvider_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putSpeechProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
+                provider: "elevenlabs" | "azure" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechKey"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechProvider_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteSpeechProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
+                provider: "elevenlabs" | "azure" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechProvider_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    testSpeechProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
+                provider: "elevenlabs" | "azure" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechTest_Output"];
                 };
             };
             /** @description Refused or failed */
