@@ -1745,8 +1745,14 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
   DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
   any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
-  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides
-  whether the `rrule` package is needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's
+  cycle) throws instead of ending quietly. No RRULE library (decided in T4.3-04): the `rrule` package's TZID support
+  returns floating dates that every caller must convert, and the DST fixtures of `core/time/recurrence.test.ts`
+  (Cairo's skipped 00:30 and repeated 23:30, wall clocks kept across both changes) hold on this engine by construction.
+  `X-DAWWEN-FROM=COMPLETION` marks a rule that counts from the last completion («كل 3 أيام من آخر مرة»; no BY part,
+  no COUNT). `core/time/recurrence.ts` builds F4.3 on it: `expand(series, overrides, range, zone)` (skipped, moved and
+  edited occurrences; overrides the rule no longer has come back as `orphans` for «مواعيد اتغيرت»), the picker presets
+  (`presetRule`/`presetOf`; «كل يوم شغل» writes out the owner's work days), `nextOccurrenceAfter` (by the rule from the
+  owner's day, or from the completion) and `splitRule` for «دي والجاية». A bare 7–11 inside a recurrence always asks (R03's
   «nearer reading» says nothing about later occurrences). `resolveEgyptianExpression` sends every spec with a
   `recurrence` here (after the `now` and Hijri-event rules, which refuse one; a time log with one is refused): the
   value is `{kind: 'recurrence', rrule, start, time, first}`, where `start` is DTSTART's day, `time` the clock time,
