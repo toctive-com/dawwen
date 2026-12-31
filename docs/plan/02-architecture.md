@@ -1743,9 +1743,15 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
   DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
   any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
-  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides whether the `rrule` package is
-  needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's «nearer reading» says nothing
-  about later occurrences).
+  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides
+  whether the `rrule` package is needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's
+  «nearer reading» says nothing about later occurrences). `resolveEgyptianExpression` sends every spec with a
+  `recurrence` here (after the `now` and Hijri-event rules, which refuse one; a time log with one is refused): the
+  value is `{kind: 'recurrence', rrule, start, time, first}`, where `start` is DTSTART's day, `time` the clock time,
+  prayer anchor (`reminders.anchor` + `offset_min`) or whole day, and `first` the first occurrence (an instant, or a day
+  for a day series); each R03 ambiguity option is such a series. The marks of the parts of the day, the Ramadan check
+  and the R17 confidence are `parts-of-day.ts`'s (`PART_RULES`, `isRamadanDay`), one source for one-off and repeating
+  phrases.
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
