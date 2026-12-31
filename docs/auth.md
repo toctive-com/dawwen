@@ -95,6 +95,38 @@ A passkey is a WebAuthn credential of the relying party `WEBAUTHN_RP_ID` (by def
   `auth.sign_in_failed` (`reason`: `challenge`, `assertion` or `counter`) and `auth.step_up_verified`/`_failed` with
   `method: "passkey"`.
 
+## App lock
+
+The app asks for biometrics or the device passcode after it was in the background for a while (F0.4, D-045). The code
+is in `apps/mobile/src/lock/`.
+
+| | Phone (iOS, Android) | Desktop | Web |
+| --- | --- | --- | --- |
+| Prompt | `expo-local-authentication`: Face ID, Touch ID, fingerprint, falling back to the device passcode | The system (`docs/desktop.md`) | None: no OS biometric API |
+| Record | Keychain/Keystore (`dawwen.lock`, this device only) | System keychain (`lock`) | — |
+| Background | The app is not `active` | The window is hidden, or another app has the focus | — |
+| App switcher | A blank cover from `inactive` (iOS); Android 13+ refuses the picture (`plugins/private-recents.ts`), older Android sees the cover if it is drawn in time | The cover while hidden | — |
+
+- **Setting.** The account's default is `user_settings.security_prefs.app_lock` / `app_lock_after_min` (on, 5 minutes),
+  changed with step-up. Each device may override it (immediately, 1, 5 or 15 minutes, off) "on this device only"; the
+  override lives in the lock record and never syncs. Off, or a longer wait, asks for the prompt first.
+- **The timer survives a killed app.** When the app goes to the background it writes the time and whether it was locked.
+  A cold start reads it and locks when the time is up, when the app was locked, when the record is missing or unreadable,
+  when the clock went backwards, or when the app ended without going to the background first.
+- **Nothing shows under the lock.** The screens of the account are not rendered at all until it opens (`app/_layout.tsx`),
+  so no note can show through, be read by a screen reader, or be queried. A sign-in opens the lock.
+- **Capture without unlocking.** Screens listed in `LOCK_FREE_SCREENS` (the record button overlay and quick capture, F1.1)
+  stay rendered while locked. They read `useAppLock().status` and show no title, Inbox or reply until it is `unlocked`.
+- **No screen lock on the device** (or no polkit action on Linux): the app cannot lock, so it does not, and Settings says
+  why. A prompt that answers "unavailable" opens the app only when the device confirms it has no screen lock any more
+  (a removed passcode); a busy sensor, a killed polkit agent or a D-Bus timeout keeps it locked.
+  A check that throws counts as a device that can lock, a device that could not lock is checked again at every resume,
+  and the stored lock is kept for when it can.
+- **A background during the start-up read** never shortens the stored absence: the decision uses the stored time, and
+  if the app is still away the absence keeps counting from the older time.
+- **The prompt of the setting** does not stop the timer: only the unlock prompt of a locked app does, because the
+  system's passcode screen sends the app to the background.
+
 ## Security events
 
 Every sign-in decision writes one row of `security_events`, with hashed email and IP. A change and its event share a

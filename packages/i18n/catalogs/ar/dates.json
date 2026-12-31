@@ -1,0 +1,56 @@
+{
+  "due": {
+    "message": "ميعاد التسليم",
+    "note": "The name of the due-date field on an item; screen readers say it before the date (F2.4 Behavior 6)"
+  },
+  "none": {
+    "message": "من غير ميعاد",
+    "note": "A date chip with no date yet; pressing it opens the date editor"
+  },
+  "chip": {
+    "message": "{date} · {relative}",
+    "note": "A date chip: the date first, then how it was said or how far it is, «الجمعة 25 ديسمبر · آخر الأسبوع»"
+  },
+  "quick": {
+    "message": "اختيارات سريعة",
+    "note": "The name of the row of quick chips in the date editor"
+  },
+  "quick_tomorrow": "بكرة",
+  "quick_after_dhuhr": "بعد الضهر",
+  "quick_week_end": "آخر الأسبوع",
+  "quick_next_week": "الأسبوع الجاي",
+  "quick_after_eid": "بعد العيد",
+  "add_time": {
+    "message": "إضافة وقت",
+    "note": "Button in the date editor: the date gets a time on the clock"
+  },
+  "remove_time": {
+    "message": "إزالة الوقت",
+    "note": "Button in the date editor: the date keeps its day only"
+  },
+  "clear": {
+    "message": "إزالة الميعاد",
+    "note": "Button in the date editor: the item has no date any more"
+  },
+  "done": {
+    "message": "تم",
+    "note": "Button that saves the date chosen in the editor"
+  },
+  "close": {
+    "message": "إغلاق",
+    "note": "What screen readers say for ✕ of the date editor; nothing is saved"
+  },
+  "previous_month": "الشهر السابق",
+  "next_month": "الشهر التالي",
+  "day_off": {
+    "message": "يوم إجازة",
+    "note": "Said after a day that is not a workday in the calendar of the picker (D-097)"
+  },
+  "today": "النهارده",
+  "hour": "الساعة",
+  "minute": "الدقائق",
+  "day_period": {
+    "message": "صباحًا أو مساءً",
+    "note": "The question of ص and م in the time of the picker"
+  }
+}

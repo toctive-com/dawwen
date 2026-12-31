@@ -103,6 +103,8 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   last attempt failed; PowerSync tries again). `syncNow()` opens the stream again at once, which also uploads the queue.
 - **`@dawwen/sync/status`** reads a `SyncState` without PowerSync, so the app's tests use it as it is:
   `syncIndicator()` (below), `waitingForUpdate()` (`kept`) and `isRejectedNoticeDue()`.
+- **`@dawwen/sync/tables`** is the columns of the synced tables (`SYNCED_TABLES`) without PowerSync, so the app's
+  tests build them on Node's SQLite to run the SQL of its screens.
 - **`@dawwen/sync/react`** is what screens use (`SyncProvider`, `useQuery`, `useSyncStatus`, `useSyncClient`,
   `useActiveScope`) without `SyncClient` and the commands behind it, so the web app's sign-in page does not load
   them. The app's sync provider takes it, and loads `src/sync/start.ts`, with `SyncClient`, by `import()` at the

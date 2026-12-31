@@ -93,6 +93,27 @@ export interface Messages {
   "captures.transcript.show_clean": undefined;
   "captures.transcript.show_raw": undefined;
   "captures.transcript.title": undefined;
+  "dates.add_time": undefined;
+  "dates.chip": { "date": string; "relative": string };
+  "dates.clear": undefined;
+  "dates.close": undefined;
+  "dates.day_off": undefined;
+  "dates.day_period": undefined;
+  "dates.done": undefined;
+  "dates.due": undefined;
+  "dates.hour": undefined;
+  "dates.minute": undefined;
+  "dates.next_month": undefined;
+  "dates.none": undefined;
+  "dates.previous_month": undefined;
+  "dates.quick": undefined;
+  "dates.quick_after_dhuhr": undefined;
+  "dates.quick_after_eid": undefined;
+  "dates.quick_next_week": undefined;
+  "dates.quick_tomorrow": undefined;
+  "dates.quick_week_end": undefined;
+  "dates.remove_time": undefined;
+  "dates.today": undefined;
   "devices.cancel": undefined;
   "devices.current": undefined;
   "devices.empty": undefined;
@@ -233,6 +254,18 @@ export interface Messages {
   "location.title": undefined;
   "location.unavailable": undefined;
   "location.use_location": undefined;
+  "lock.after": { "count": number };
+  "lock.body": undefined;
+  "lock.cancel": undefined;
+  "lock.failed": undefined;
+  "lock.immediately": undefined;
+  "lock.off": undefined;
+  "lock.reason": undefined;
+  "lock.setting_hint": undefined;
+  "lock.title": undefined;
+  "lock.unavailable": undefined;
+  "lock.unavailable_web": undefined;
+  "lock.unlock": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -294,6 +327,45 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "projects.action_archive": undefined;
+  "projects.action_done": undefined;
+  "projects.action_move": undefined;
+  "projects.action_pause": undefined;
+  "projects.action_reopen": undefined;
+  "projects.action_resume": undefined;
+  "projects.actions": undefined;
+  "projects.cancel": undefined;
+  "projects.choose": undefined;
+  "projects.count": { "count": number };
+  "projects.done_close": undefined;
+  "projects.done_move": undefined;
+  "projects.done_prompt": { "count": number };
+  "projects.done_prompt_message": undefined;
+  "projects.empty": undefined;
+  "projects.failed": undefined;
+  "projects.goal_linked": undefined;
+  "projects.group_count": { "count": number };
+  "projects.hide_archived": undefined;
+  "projects.items_closed": undefined;
+  "projects.items_empty": undefined;
+  "projects.items_open": undefined;
+  "projects.loading": undefined;
+  "projects.move_count": { "count": number };
+  "projects.move_ok": undefined;
+  "projects.move_title": { "project": string; "workspace": string };
+  "projects.no_goal": undefined;
+  "projects.no_group": undefined;
+  "projects.no_progress": undefined;
+  "projects.progress": { "done": number; "total": number };
+  "projects.progress_label": undefined;
+  "projects.show_archived": { "count": number };
+  "projects.status_active": undefined;
+  "projects.status_archived": undefined;
+  "projects.status_done": undefined;
+  "projects.status_paused": undefined;
+  "projects.subtasks": { "done": number; "total": number };
+  "projects.title": undefined;
+  "projects.why": undefined;
   "quick_capture.external": undefined;
   "quick_capture.mode": undefined;
   "quick_capture.mode_ai": undefined;
@@ -315,6 +387,14 @@ export interface Messages {
   "quick_capture.workspace_choose": undefined;
   "quick_capture.workspace_none_found": undefined;
   "quick_capture.workspace_search": undefined;
+  "report.details": undefined;
+  "report.details_hint": undefined;
+  "report.ids_title": undefined;
+  "report.nothing_sent": undefined;
+  "report.open": undefined;
+  "report.private_note_later": undefined;
+  "report.public_notice": undefined;
+  "report.title": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -365,7 +445,6 @@ export interface Messages {
   "settings.section_workspaces_keywords": undefined;
   "settings.section_workspaces_summary": undefined;
   "settings.sections": undefined;
-  "settings.soon": undefined;
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -396,6 +475,8 @@ export interface Messages {
   "shell.person_names": undefined;
   "shell.person_names_soon": undefined;
   "shell.portfolio": undefined;
+  "shell.project": undefined;
+  "shell.project_missing": undefined;
   "shell.record_first": undefined;
   "shell.search": undefined;
   "shell.search_empty": undefined;
@@ -404,6 +485,8 @@ export interface Messages {
   "shell.settings_section_soon": undefined;
   "shell.today": undefined;
   "shell.today_empty": undefined;
+  "shell.workspace": undefined;
+  "shell.workspace_missing": undefined;
   "shell.workspaces": undefined;
   "shell.workspaces_empty": undefined;
   "shell.write_it": undefined;
@@ -700,6 +783,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "النص المرتّب",
     "captures.transcript.show_raw": "النص الأصلي",
     "captures.transcript.title": "النص",
+    "dates.add_time": "إضافة وقت",
+    "dates.chip": "{date} · {relative}",
+    "dates.clear": "إزالة الميعاد",
+    "dates.close": "إغلاق",
+    "dates.day_off": "يوم إجازة",
+    "dates.day_period": "صباحًا أو مساءً",
+    "dates.done": "تم",
+    "dates.due": "ميعاد التسليم",
+    "dates.hour": "الساعة",
+    "dates.minute": "الدقائق",
+    "dates.next_month": "الشهر التالي",
+    "dates.none": "من غير ميعاد",
+    "dates.previous_month": "الشهر السابق",
+    "dates.quick": "اختيارات سريعة",
+    "dates.quick_after_dhuhr": "بعد الضهر",
+    "dates.quick_after_eid": "بعد العيد",
+    "dates.quick_next_week": "الأسبوع الجاي",
+    "dates.quick_tomorrow": "بكرة",
+    "dates.quick_week_end": "آخر الأسبوع",
+    "dates.remove_time": "إزالة الوقت",
+    "dates.today": "النهارده",
     "devices.cancel": "إبقاء الجهاز",
     "devices.current": "الجهاز ده",
     "devices.empty": "مفيش جهاز تاني مسجّل دخوله.",
@@ -840,6 +944,18 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.title": "المدينة",
     "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
     "location.use_location": "استخدام موقعي",
+    "lock.after": "{count, plural, zero {فورًا} one {بعد دقيقة} two {بعد دقيقتين} few {بعد # دقائق} many {بعد # دقيقة} other {بعد # دقيقة}}",
+    "lock.body": "يُفتح بالوجه أو البصمة أو رمز قفل الجهاز.",
+    "lock.cancel": "إلغاء",
+    "lock.failed": "لم يتم التحقق من الهوية.",
+    "lock.immediately": "فورًا",
+    "lock.off": "إيقاف",
+    "lock.reason": "فتح دوّن",
+    "lock.setting_hint": "على هذا الجهاز فقط. التسجيل يعمل والتطبيق مقفول، ولا يعرض أي شيء آخر.",
+    "lock.title": "دوّن مقفول",
+    "lock.unavailable": "لا يوجد قفل شاشة على هذا الجهاز، فلا يمكن قفل التطبيق. يمكن ضبط رمز قفل من إعدادات الجهاز.",
+    "lock.unavailable_web": "تطبيق الويب ليس له قفل: يعتمد على تسجيل الدخول وملف المتصفح.",
+    "lock.unlock": "فتح",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -901,6 +1017,45 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "projects.action_archive": "أرشفة",
+    "projects.action_done": "إنهاء المشروع",
+    "projects.action_move": "نقل لشغل تاني",
+    "projects.action_pause": "إيقاف مؤقت",
+    "projects.action_reopen": "إعادة فتح",
+    "projects.action_resume": "استئناف",
+    "projects.actions": "إجراءات المشروع",
+    "projects.cancel": "إلغاء",
+    "projects.choose": "المشروع اللي يتختار من القائمة بيظهر هنا.",
+    "projects.count": "{count, plural, zero {مفيش مشاريع} one {مشروع واحد} two {مشروعين} few {# مشاريع} many {# مشروع} other {# مشروع}}",
+    "projects.done_close": "إقفالها",
+    "projects.done_move": "نقلها برّه المشروع",
+    "projects.done_prompt": "{count, plural, zero {مفيش حاجات مفتوحة} one {فيه حاجة واحدة لسه مفتوحة — أقفلها ولا أنقلها؟} two {فيه حاجتين لسه مفتوحين — أقفلهم ولا أنقلهم؟} few {فيه # حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟} many {فيه # حاجة لسه مفتوحة — أقفلهم ولا أنقلهم؟} other {فيه # حاجة لسه مفتوحة — أقفلهم ولا أنقلهم؟}}",
+    "projects.done_prompt_message": "النقل بيطلّعهم من المشروع ويسيبهم في نفس الشغل من غير مشروع.",
+    "projects.empty": "لسه مفيش مشاريع في الشغل ده. المشاريع اللي بتتعمل بتظهر هنا.",
+    "projects.failed": "التغيير ماتمّش، ومفيش حاجة اتغيّرت.",
+    "projects.goal_linked": "مربوط بهدف.",
+    "projects.group_count": "{count, number}",
+    "projects.hide_archived": "إخفاء المؤرشف",
+    "projects.items_closed": "اللي اتقفل",
+    "projects.items_empty": "مفيش حاجات في المشروع ده لسه.",
+    "projects.items_open": "المفتوح",
+    "projects.loading": "المشاريع بتتحمّل…",
+    "projects.move_count": "{count, plural, zero {مفيش حاجات هتتنقل} one {حاجة واحدة هتتنقل} two {حاجتين هيتنقلوا} few {# حاجات هتتنقل} many {# حاجة هتتنقل} other {# حاجة هتتنقل}}",
+    "projects.move_ok": "نقل",
+    "projects.move_title": "نقل «{project}» لـ«{workspace}»",
+    "projects.no_goal": "مش مربوط بهدف لسه.",
+    "projects.no_group": "من غير مجموعة",
+    "projects.no_progress": "مفيش مهام لسه",
+    "projects.progress": "{done, number} من {total, number}",
+    "projects.progress_label": "التقدّم",
+    "projects.show_archived": "عرض المؤرشف ({count, number})",
+    "projects.status_active": "نشط",
+    "projects.status_archived": "مؤرشف",
+    "projects.status_done": "مكتمل",
+    "projects.status_paused": "متوقف مؤقتاً",
+    "projects.subtasks": "{done, number}/{total, number} مهام فرعية",
+    "projects.title": "المشاريع",
+    "projects.why": "ليه؟",
     "quick_capture.external": "ده كلام حد تاني",
     "quick_capture.mode": "طريقة الحفظ",
     "quick_capture.mode_ai": "افهمها",
@@ -922,6 +1077,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.workspace_choose": "اختيار مساحة شغل",
     "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
     "quick_capture.workspace_search": "بحث في مساحات الشغل",
+    "report.details": "إيه اللي حصل؟",
+    "report.details_hint": "مثلاً «التفريغ غلط» أو «اتحط في مكان غلط». من غير نقل كلام التسجيل، لأن المشكلة هتبقى عامة.",
+    "report.ids_title": "اللي في المسودة",
+    "report.nothing_sent": "مفيش حاجة بتتبعت من التطبيق لوحدها: المشكلة بتتبعت من GitHub بس، لو اتأكدت منها.",
+    "report.open": "فتح المسودة على GitHub",
+    "report.private_note_later": "الملاحظة الخاصة جوه دوّن، ومعاها التفريغ عند الطلب، جاية مع شاشة التسجيل.",
+    "report.public_notice": "المشكلة هتتفتح على GitHub، وده مكان عام. المسودة فيها أرقام تعريفية بس، ومفيهاش أي حاجة اتقالت أو اتكتبت في دوّن.",
+    "report.title": "بلّغ عن مشكلة",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -972,7 +1135,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
     "settings.section_workspaces_summary": "إضافة مساحات الشغل وترتيبها",
     "settings.sections": "أقسام الإعدادات",
-    "settings.soon": "قريبًا",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -1003,6 +1165,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.person_names": "الأسماء والألقاب",
     "shell.person_names_soon": "تعديل الأسماء والألقاب جاي قريب.",
     "shell.portfolio": "كل الشركات",
+    "shell.project": "مشروع",
+    "shell.project_missing": "المشروع ده مش موجود.",
     "shell.record_first": "تسجيل أول فكرة",
     "shell.search": "بحث",
     "shell.search_empty": "البحث في الملاحظات والمهام والناس جاي قريب.",
@@ -1011,6 +1175,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.settings_section_soon": "القسم ده جاي قريب.",
     "shell.today": "النهارده",
     "shell.today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
+    "shell.workspace": "شغل",
+    "shell.workspace_missing": "الشغل ده مش موجود.",
     "shell.workspaces": "الشغل",
     "shell.workspaces_empty": "مفيش غير «شخصي» لسه. كل شغل بيتضاف بيظهر هنا.",
     "shell.write_it": "كتابة ملاحظة",
@@ -1305,6 +1471,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "Clean text",
     "captures.transcript.show_raw": "Original text",
     "captures.transcript.title": "Transcript",
+    "dates.add_time": "Add time",
+    "dates.chip": "{date} · {relative}",
+    "dates.clear": "Clear date",
+    "dates.close": "Close",
+    "dates.day_off": "Day off",
+    "dates.day_period": "AM or PM",
+    "dates.done": "Done",
+    "dates.due": "Due date",
+    "dates.hour": "Hour",
+    "dates.minute": "Minutes",
+    "dates.next_month": "Next month",
+    "dates.none": "No date",
+    "dates.previous_month": "Previous month",
+    "dates.quick": "Quick picks",
+    "dates.quick_after_dhuhr": "After Dhuhr",
+    "dates.quick_after_eid": "After Eid",
+    "dates.quick_next_week": "Next week",
+    "dates.quick_tomorrow": "Tomorrow",
+    "dates.quick_week_end": "End of the week",
+    "dates.remove_time": "Remove time",
+    "dates.today": "Today",
     "devices.cancel": "Keep it",
     "devices.current": "This device",
     "devices.empty": "No other device is signed in.",
@@ -1445,6 +1632,18 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.title": "City",
     "location.unavailable": "Could not find a location right now. Pick the city from the list.",
     "location.use_location": "Use my location",
+    "lock.after": "{count, plural, one {After 1 minute} other {After # minutes}}",
+    "lock.body": "Open it with your face, your fingerprint or the passcode of this device.",
+    "lock.cancel": "Cancel",
+    "lock.failed": "That did not work.",
+    "lock.immediately": "Immediately",
+    "lock.off": "Off",
+    "lock.reason": "Unlock Dawwen",
+    "lock.setting_hint": "On this device only. Recording still works while the app is locked, and shows nothing else.",
+    "lock.title": "Dawwen is locked",
+    "lock.unavailable": "This device has no screen lock, so the app cannot lock. Set a passcode in the settings of the device.",
+    "lock.unavailable_web": "The web app has no app lock: it relies on your sign-in and your browser profile.",
+    "lock.unlock": "Unlock",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
@@ -1506,6 +1705,45 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "projects.action_archive": "Archive",
+    "projects.action_done": "Mark as done",
+    "projects.action_move": "Move to another workspace",
+    "projects.action_pause": "Pause",
+    "projects.action_reopen": "Reopen",
+    "projects.action_resume": "Resume",
+    "projects.actions": "Project actions",
+    "projects.cancel": "Cancel",
+    "projects.choose": "The project chosen in the list shows here.",
+    "projects.count": "{count, plural, one {# project} other {# projects}}",
+    "projects.done_close": "Close them",
+    "projects.done_move": "Move out of the project",
+    "projects.done_prompt": "{count, plural, one {# item is still open — close it or move it?} other {# items are still open — close them or move them?}}",
+    "projects.done_prompt_message": "Moving takes them out of the project; they stay in the same workspace without a project.",
+    "projects.empty": "No projects in this workspace yet. New projects show up here.",
+    "projects.failed": "The change did not go through; nothing changed.",
+    "projects.goal_linked": "Linked to a goal.",
+    "projects.group_count": "{count, number}",
+    "projects.hide_archived": "Hide archived",
+    "projects.items_closed": "Closed",
+    "projects.items_empty": "Nothing in this project yet.",
+    "projects.items_open": "Open",
+    "projects.loading": "Loading projects…",
+    "projects.move_count": "{count, plural, one {# item will move} other {# items will move}}",
+    "projects.move_ok": "Move",
+    "projects.move_title": "Move “{project}” to “{workspace}”",
+    "projects.no_goal": "Not linked to a goal yet.",
+    "projects.no_group": "No group",
+    "projects.no_progress": "No tasks yet",
+    "projects.progress": "{done, number} of {total, number}",
+    "projects.progress_label": "Progress",
+    "projects.show_archived": "Show archived ({count, number})",
+    "projects.status_active": "Active",
+    "projects.status_archived": "Archived",
+    "projects.status_done": "Done",
+    "projects.status_paused": "Paused",
+    "projects.subtasks": "{done, number}/{total, number} subtasks",
+    "projects.title": "Projects",
+    "projects.why": "Why?",
     "quick_capture.external": "Someone else's words",
     "quick_capture.mode": "How to save it",
     "quick_capture.mode_ai": "Understand it",
@@ -1527,6 +1765,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.workspace_choose": "Choose a workspace",
     "quick_capture.workspace_none_found": "No workspace by that name",
     "quick_capture.workspace_search": "Find a workspace",
+    "report.details": "What went wrong?",
+    "report.details_hint": "For example “wrong transcript” or “filed in the wrong place”. Don’t quote the recording: the issue is public.",
+    "report.ids_title": "What the draft carries",
+    "report.nothing_sent": "Nothing is sent from the app. The issue is only sent from GitHub, once you confirm it there.",
+    "report.open": "Open the draft on GitHub",
+    "report.private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen.",
+    "report.public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
+    "report.title": "Report a problem",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
@@ -1577,7 +1823,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_workspaces_keywords": "business, company, colour",
     "settings.section_workspaces_summary": "Add and arrange workspaces",
     "settings.sections": "Settings sections",
-    "settings.soon": "Coming soon",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
@@ -1608,6 +1853,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.person_names": "Names and nicknames",
     "shell.person_names_soon": "Editing names and nicknames is coming soon.",
     "shell.portfolio": "All businesses",
+    "shell.project": "Project",
+    "shell.project_missing": "This project is not here.",
     "shell.record_first": "Record your first idea",
     "shell.search": "Search",
     "shell.search_empty": "Search across notes, tasks and people is coming soon.",
@@ -1616,6 +1863,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.settings_section_soon": "This section is coming soon.",
     "shell.today": "Today",
     "shell.today_empty": "Nothing for today yet. What you record shows up here.",
+    "shell.workspace": "Workspace",
+    "shell.workspace_missing": "This workspace is not here.",
     "shell.workspaces": "Workspaces",
     "shell.workspaces_empty": "Only “Personal” so far. Every workspace you add shows up here.",
     "shell.write_it": "Write a note",

@@ -13,3 +13,4 @@ jest.mock('expo-file-system', () => jest.requireActual<object>('./file-system'))
 
 // No test reaches a server: a refresh finds the device offline and keeps the session.
 globalThis.fetch = () => Promise.reject(new TypeError('Network request failed'));
+jest.mock('expo-local-authentication', () => jest.requireActual<object>('./local-authentication'));

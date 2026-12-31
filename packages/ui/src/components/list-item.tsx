@@ -25,6 +25,8 @@ export interface ListItemProps {
   /** After the texts. Buttons here work on their own. */
   trailing?: ReactNode;
   onPress?: () => void;
+  /** For a row that shows or hides the rows below it, such as a group: whether they are shown. Needs `onPress`. */
+  isExpanded?: boolean;
   /**
    * The row whose thing is open beside the list, as in `ListDetail` on a wide window: it is marked for the eye and for a
    * screen reader (`aria-current`).
@@ -93,6 +95,7 @@ function Row({
   leading,
   trailing,
   onPress,
+  isExpanded,
   isSelected = false,
   startAction,
   endAction,
@@ -151,8 +154,12 @@ function Row({
         <Pressable
           role="button"
           aria-current={isSelected ? 'page' : undefined}
-          accessibilityState={{ selected: isSelected }}
+          accessibilityState={{
+            selected: isSelected,
+            ...(isExpanded !== undefined && { expanded: isExpanded }),
+          }}
           onPress={onPress}
+          {...(isExpanded !== undefined && { 'aria-expanded': isExpanded })}
           {...(menu && {
             onLongPress: ({ nativeEvent }: { nativeEvent: PointerAt }) =>
               menu.onOpen({ x: nativeEvent.pageX, y: nativeEvent.pageY, width: 0, height: 0 }),

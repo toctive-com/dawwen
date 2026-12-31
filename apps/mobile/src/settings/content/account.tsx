@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Account & devices (F0.4): passkeys, signing out, the signed-in devices (T0.4-09). App lock (T0.4-12) is named here so
-// the section reads complete, and its task replaces the row.
-import { Button, ListItem, SPACING } from '@dawwen/ui';
+// Account & devices (F0.4): passkeys, signing out, the signed-in devices (T0.4-09) and the app lock of this device
+// (T0.4-12).
+import { Button, SPACING } from '@dawwen/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSessionManager } from '../../auth/provider';
 import { useI18n } from '../../i18n';
+import { AppLockSetting } from '../../lock/setting';
 import { DevicesList } from './devices';
 
 export function AccountSection() {
@@ -31,15 +32,7 @@ export function AccountSection() {
         />
       </View>
       <DevicesList />
-      <View role="list">
-        <View role="listitem">
-          <ListItem
-            title={t('settings.app_lock')}
-            subtitle={t('settings.soon')}
-            testID="app-lock"
-          />
-        </View>
-      </View>
+      <AppLockSetting />
     </View>
   );
 }

@@ -11,3 +11,4 @@ export * from './spoken-time.js';
 export * from './when-spec.js';
 export * from './workday.js';
 export * from './zone.js';
+export * from './quick-dates.js';
