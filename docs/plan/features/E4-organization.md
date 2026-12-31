@@ -611,6 +611,12 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    every redirect, ≤ 3 redirects, timeouts, response size cap). Rejected endpoints are logged without the URL path.
 10. **Travel.** When the device zone differs from `user_settings.timezone` for > 6 h, the app asks "إنت مسافر؟ أخلّي
     المواعيد على توقيت القاهرة ولا المكان الجديد؟"; answer updates the setting and recomputes reminders.
+    **Decision (T4.3-03, owner to confirm):** `reminders` stores no zone and does not tell a wall-clock time from an
+    instant, so on a zone change every `absolute` reminder keeps its wall clock ("الساعة 6" stays 18:00 in the new
+    zone), `relative_to_due` follows the due and `prayer_anchor` keeps its day with the new place's prayer times. A
+    reminder made from a relative phrase moves too: «بعد ساعة» said at 10:00 Cairo (fires 09:00 UTC) fires at 11:00
+    UTC after a switch to Europe/London, two hours late. Keeping the instant for such reminders needs a column (for
+    example `wall_clock bool`) through §2.14.4.
 
 **Data.** `items` (`due_at`, `due_date`, `due_precision`, `rrule`, `start_at`, `end_at`, `all_day`,
 `series_id`, `original_start`, `original_date` — 02 §2.4), `item_occurrence_overrides` (02 §2.14.3), `reminders`,

@@ -124,7 +124,8 @@ Rules for `run`:
   gives back the link and its role together.
 - The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
   `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
-  `reminder.restore` as the undo of a snooze and of a cancel. Their arguments name the columns of the rule (`rule`,
+  `reminder.restore` as the undo of a snooze and of a cancel. The undo of a snooze or an edit of a fired reminder sends
+  `undo_fired: true`, so the reminder is fired again instead of waiting with a time that has passed. Their arguments name the columns of the rule (`rule`,
   `offset_min`, `anchor`, `fire_at`) and never `status`: only the server fires, and the commands set the status from
   their own logic. They evaluate `fire_at` with the pure `evaluateReminder` of `reminders/rules.ts` in the owner's zone
   (`reminderClockOf` reads `user_settings`): `absolute` at `fire_at`, `relative_to_due` `offset_min` before `due_at` (or
@@ -132,8 +133,9 @@ Rules for `run`:
   `relative_to_due` on an item without a due is `E_REMINDER_NO_DUE`. A snooze keeps `fire_at` (the rule's time) and
   fires at `snoozed_until` (`effectiveFireAt`); the device computes `until` with `snoozeUntil` when the button is
   pressed. A command that changes an item's due declares `RECOMPUTE_TOUCHES` and calls `recomputeReminders(context,
-  {item_id})` after it changed the item; `settings.update` does it for every waiting reminder when the zone, the place or
-  `planning_prefs` change. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
+  {item_id})` after it changed the item; `settings.update` does it for the waiting reminders of the rules that
+  `rulesMovedBy` names: all of them for a new zone, `prayer_anchor` for a new place or prayer method, `relative_to_due`
+  for a new `brief_time`. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
   `reminderFromIntent` (`reminders/intent.ts`).
 - `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is

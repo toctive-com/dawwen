@@ -711,8 +711,13 @@ column changes go through §2.14.4.
   command as "proposed", or leaves a "note for the 02 owner". List a new one under "Pending proposals" below instead. Every Postgres
   role name used in any plan file must be a row of the §9.2 role table.
 
-**Pending proposals: none.** The merge pass `T0.5-26` (2026-12-20) replaced the last markers by links to the sections
-above and merged the four that were still missing (the 2026-12-20 rows of §2.14.3).
+**Pending proposals.** The merge pass `T0.5-26` (2026-12-20) replaced the last markers by links to the sections
+above and merged the four that were still missing (the 2026-12-20 rows of §2.14.3). Since then:
+
+| Proposal | Owning task | Section | Why | Status |
+|---|---|---|---|---|
+| Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
@@ -993,7 +998,7 @@ the name (the inventory file is the single place the final names are recorded).
 | Review and undo | `review.decide`, `actions.undo` (redo = undo of the undo group), `alias.confirm` | M1 | F2.9, T3.4-01, T2.6 |
 | Items | create, update `{id, patch}`, complete, reopen, postpone, move, reorder, delete, restore; link-table add/remove (tag, person role, item link) | M1 | T4.2-01, T4.4-01, T4.3 |
 | Organization | workspaces and projects/groups create/update/archive, tags create/update, `people.create`/`people.update`/`people.merge`, person-workspace link | M1 | F4.1, F4.2, F4.4 |
-| Reminders | `reminder.create`, `reminder.update`, `reminder.snooze`, `reminder.cancel`, and `reminder.unsnooze`/`reminder.restore` (their undo) | M1 | T4.3-03 |
+| Reminders | create, snooze, cancel (`reminder.create`, `reminder.snooze`, `reminder.cancel`; `reminder.update`, `reminder.unsnooze` and `reminder.restore` pending, §2.14.4) | M1 | F4.3, T4.3-03 |
 | Notification inbox | `notification.read {ids}` (one, or all for "mark all read"), `notification.dismiss {id}` | M1 | T4.3-09 |
 | Notifications, memory, planning (M2) | `notification.feedback`, `memory.accept`/`reject`/`forget`, `brief.markPlayed`, daily-plan edits (entry add/move/drop, `plan.energy_checkin`, manual plan commit), `timer.start`/`timer.stop` (reconciled on the server, rule 4), saved views create/update/delete | M2 | T3.7-14, F3.6, F5.1, F5.2, F5.7, T4.5-05 |
 | Goals, time, week (M3) | goals/seasons create/update/move, `capacity.set_budget`, `theme_days` set, `time.log`/edit/confirm, `plan.commit_week` and review commits (day close, weekly), conflict `status`/`snoozed_until` | M3 | F7.1, F6.2, F6.3, F6.5, F6.1, T8.2-01 |

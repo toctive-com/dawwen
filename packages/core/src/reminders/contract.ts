@@ -327,6 +327,34 @@ export const reminderCases = (): ContractCase[] => [
     },
   },
   {
+    name: '[F4.3] the undo of a snooze or an edit of a fired reminder leaves it fired, never waiting with a passed time',
+    run: async (bench) => {
+      const item = await itemDue(bench, { due_at: DUE_AT, due_precision: 'exact' });
+      for (const [command, args] of [
+        [snoozeReminder, { until: '2026-12-19T10:10:00.000Z' }],
+        [updateReminder, { patch: { fire_at: '2026-12-21T06:00:00.000Z' } }],
+      ] as const) {
+        const id = bench.newId();
+        await run(bench, createReminder, {
+          id,
+          item_id: item,
+          rule: 'absolute',
+          fire_at: '2026-12-19T09:00:00.000Z',
+        });
+        // The server fired it at 09:00 (T4.3-05).
+        await bench.transact((repo) => repo.update('reminders', id, { status: 'fired' }));
+        const changes = await run(bench, command, { id, ...args });
+        check((await stateOf(bench, id)).status === 'fired', false, `${command.name} wakes it`);
+        await undo(bench, command, changes);
+        check(
+          await stateOf(bench, id),
+          { fire_at: '2026-12-19T09:00:00.000Z', status: 'fired', snoozed_until: null },
+          `the undo of ${command.name}`,
+        );
+      }
+    },
+  },
+  {
     name: '[F4.3] a reminder relative to the due needs a due, and a second create of one id makes no second reminder',
     run: async (bench) => {
       const item = await itemDue(bench, {});

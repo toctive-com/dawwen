@@ -16,6 +16,7 @@ import {
   recomputeReminders,
   REMINDER_COMMANDS,
   restoreReminder,
+  rulesMovedBy,
   snoozeReminder,
   unsnoozeReminder,
   updateReminder,
@@ -182,6 +183,77 @@ describe('the reminder commands (F4.3 Behaviors 4 and 7, T4.3-03)', () => {
         }),
       ).not.toThrow();
     }
+  });
+
+  test('the undo of a change that woke a fired reminder says so, and only then', () => {
+    const id = '01900000-0000-7000-8000-00000000abcd';
+    const change = (before: Row) => ({
+      entity_type: 'reminders',
+      entity_id: id,
+      before,
+      after: {},
+    });
+    expect(snoozeReminder.invert?.(change({ status: 'fired', snoozed_until: null }))).toEqual({
+      name: 'reminder.unsnooze',
+      v: 1,
+      args: { id, undo_fired: true },
+    });
+    expect(updateReminder.invert?.(change({ fire_at: NOW, status: 'fired' }))).toEqual({
+      name: 'reminder.update',
+      v: 1,
+      args: { id, patch: { fire_at: NOW }, undo_fired: true },
+    });
+    expect(updateReminder.invert?.(change({ fire_at: NOW }))).toEqual({
+      name: 'reminder.update',
+      v: 1,
+      args: { id, patch: { fire_at: NOW } },
+    });
+    // A device may send it: it is no status, and it can only make a reminder wait for nothing.
+    expect(() =>
+      resolveUpload(
+        { name: 'reminder.unsnooze', v: 1, args: { id, undo_fired: true } },
+        { reminders: ['status'] },
+      ),
+    ).not.toThrow();
+  });
+
+  test('undo_fired leaves a reminder that does not wait as it is', async () => {
+    const { run, item, reminder, newId } = await setUp();
+    const id = newId();
+    await run(createReminder, {
+      id,
+      item_id: item,
+      rule: 'absolute',
+      fire_at: '2026-12-21T14:00:00.000Z',
+    });
+    await run(cancelReminder, { id });
+    expect(await run(unsnoozeReminder, { id, undo_fired: true })).toEqual([]);
+    expect(
+      await run(updateReminder, {
+        id,
+        patch: { fire_at: '2026-12-21T15:00:00.000Z' },
+        undo_fired: true,
+      }),
+    ).toHaveLength(1);
+    expect(await reminder(id)).toMatchObject({ status: 'cancelled' });
+  });
+
+  test('rulesMovedBy: only the rules a settings change can move', () => {
+    const base: Row = { timezone: 'Africa/Cairo', location_lat: null, location_lng: null };
+    expect(rulesMovedBy(base, { ...base, theme: 'dark' })).toEqual([]);
+    expect(rulesMovedBy(base, { ...base, timezone: 'Asia/Dubai' })).toEqual([
+      'absolute',
+      'relative_to_due',
+      'prayer_anchor',
+    ]);
+    expect(rulesMovedBy(base, { ...base, location_lat: 24.09, location_lng: 32.9 })).toEqual([
+      'prayer_anchor',
+    ]);
+    expect(rulesMovedBy(base, { ...base, planning_prefs: { v: 1, brief_time: '09:30' } })).toEqual([
+      'relative_to_due',
+    ]);
+    // Another planning field moves nothing.
+    expect(rulesMovedBy(base, { ...base, planning_prefs: { v: 1, slack_pct: 30 } })).toEqual([]);
   });
 
   test('a snoozed reminder keeps the time of its rule; a cancelled one cannot be snoozed', async () => {

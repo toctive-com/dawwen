@@ -203,6 +203,14 @@ export const createReminder = defineCommand({
   invert: ({ entity_id }): Inverse => inverse(cancelReminder, { id: entity_id }),
 });
 
+/**
+ * Only in the inverse of a change that took a fired reminder out of `fired` (a snooze from the notification, an edit
+ * of its time): the undo puts it back to `fired`, not to `scheduled` with a time that has passed, which the worker
+ * would fire again. Not named `status`, which devices never send (§2.13); it can only make a reminder wait for
+ * nothing, as `reminder.cancel` can.
+ */
+const undoFiredSchema = z.literal(true).optional();
+
 const UPDATE_COLUMNS = ['rule', 'offset_min', 'anchor', 'fire_at', 'channel_pref'] as const;
 
 export const updateReminder = defineCommand({
@@ -221,9 +229,10 @@ export const updateReminder = defineCommand({
         channel_pref: channelPrefSchema.optional(),
       })
       .refine((patch) => Object.keys(patch).length > 0),
+    undo_fired: undoFiredSchema,
   }),
   touches: { reminders: [...UPDATE_COLUMNS, 'status'] },
-  run: async (context, { id, patch }) => {
+  run: async (context, { id, patch, undo_fired }) => {
     const clock = await reminderClockOf(context, true);
     // Read once to find the item, which is locked before the reminder (lock order: items, then their rows).
     const known = await context.get('reminders', id);
@@ -252,6 +261,8 @@ export const updateReminder = defineCommand({
       // A new time arms a reminder that fired. Its old time, given back by an undo, does not fire again: the
       // notification of that firing exists (`reminderDedupeKey`).
       ...(row.status === 'fired' && fire_at !== row.fire_at ? { status: 'scheduled' } : {}),
+      // The undo of an edit that armed a fired reminder: it is fired again, so it waits for nothing.
+      ...(undo_fired && row.status === 'scheduled' ? { status: 'fired' } : {}),
     });
   },
   invert: ({ entity_id, before }): Inverse | undefined => {
@@ -261,19 +272,24 @@ export const updateReminder = defineCommand({
         before?.[column] ?? null,
       ]),
     );
-    return Object.keys(patch).length > 0
-      ? inverse(updateReminder, { id: entity_id, patch })
-      : undefined;
+    if (Object.keys(patch).length === 0) return undefined;
+    return inverse(updateReminder, {
+      id: entity_id,
+      patch,
+      ...(before?.['status'] === 'fired' ? { undo_fired: true } : {}),
+    });
   },
 });
 
-/** The undo of a snooze: the snooze before it, or none. */
+/** The undo of a snooze: the snooze before it, or none, and fired again when it had fired. */
 function restoreSnooze({ entity_id, before }: Change): Inverse | undefined {
   if (!before) return undefined;
   const until = before['snoozed_until'];
-  return typeof until === 'string'
-    ? inverse(snoozeReminder, { id: entity_id, until })
-    : inverse(unsnoozeReminder, { id: entity_id });
+  if (typeof until === 'string') return inverse(snoozeReminder, { id: entity_id, until });
+  return inverse(unsnoozeReminder, {
+    id: entity_id,
+    ...(before['status'] === 'fired' ? { undo_fired: true } : {}),
+  });
 }
 
 /**
@@ -295,17 +311,23 @@ export const snoozeReminder = defineCommand({
   invert: restoreSnooze,
 });
 
-/** Ends a snooze: the reminder waits for its rule's time again. Undoes a snooze that followed no other one. */
+/**
+ * Ends a snooze: the reminder waits for its rule's time again. Undoes a snooze that followed no other one; with
+ * `undo_fired`, of a reminder that had fired, which is fired again.
+ */
 export const unsnoozeReminder = defineCommand({
   name: 'reminder.unsnooze',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({ id: idSchema }),
+  args: z.strictObject({ id: idSchema, undo_fired: undoFiredSchema }),
   touches: { reminders: ['status', 'snoozed_until'] },
-  run: async (context, { id }) => {
+  run: async (context, { id, undo_fired }) => {
     const row = await reminderRow(context, id);
     if (row.status !== 'snoozed') return;
-    await context.update('reminders', id, { status: 'scheduled', snoozed_until: null });
+    await context.update('reminders', id, {
+      status: undo_fired ? 'fired' : 'scheduled',
+      snoozed_until: null,
+    });
   },
   invert: restoreSnooze,
 });
@@ -347,7 +369,30 @@ export const restoreReminder = defineCommand({
 });
 
 /** Which reminders `recomputeReminders` takes: one item's (its due changed), or every waiting one (the owner's clock). */
-export type RecomputeScope = { item_id: string } | { all: true };
+export type RecomputeScope =
+  | { item_id: string }
+  /** `rules`: only the waiting reminders of these rules, the ones a settings change can move. */
+  | { all: true; rules: readonly ReminderRule[] };
+
+const ALL_RULES: readonly ReminderRule[] = ['absolute', 'relative_to_due', 'prayer_anchor'];
+
+/**
+ * The rules whose `fire_at` a change of `user_settings` from `before` to `after` can move: every rule when the zone
+ * changed; `prayer_anchor` when the place or the prayer method did; `relative_to_due` when `brief_time` did. Empty:
+ * no reminder moves, and `settings.update` reads none (a theme, a nudge level, another planning field).
+ */
+export function rulesMovedBy(before: Row, after: Row): ReminderRule[] {
+  const same = (column: string) => (before[column] ?? null) === (after[column] ?? null);
+  if (!same('timezone')) return [...ALL_RULES];
+  const method = (row: Row) => readSettings('time_prefs', row['time_prefs']).prayer_method;
+  const brief = (row: Row) => readSettings('planning_prefs', row['planning_prefs']).brief_time;
+  return [
+    ...(brief(before) === brief(after) ? [] : (['relative_to_due'] as const)),
+    ...(same('location_lat') && same('location_lng') && method(before) === method(after)
+      ? []
+      : (['prayer_anchor'] as const)),
+  ];
+}
 
 /**
  * Evaluates `fire_at` again (Behavior 4): for the reminders of an item whose due changed, inside the command that
@@ -365,13 +410,18 @@ export async function recomputeReminders(
 ): Promise<void> {
   const clock = await reminderClockOf(context);
   const now = new Date(context.now);
-  const rows =
-    'item_id' in scope
-      ? await context.find('reminders', { item_id: scope.item_id })
-      : [
-          ...(await context.find('reminders', { status: 'scheduled' })),
-          ...(await context.find('reminders', { status: 'snoozed' })),
-        ];
+  const rows: Row[] = [];
+  if ('item_id' in scope)
+    rows.push(...(await context.find('reminders', { item_id: scope.item_id })));
+  else {
+    // One after the other: a transaction runs one statement at a time.
+    for (const rule of scope.rules) {
+      for (const status of ['scheduled', 'snoozed'] as const) {
+        rows.push(...(await context.find('reminders', { status, rule })));
+      }
+    }
+  }
+  // One read per item, not per reminder: the Repo finds by equal columns only, so a batch of ids is no query of its.
   const items = new Map<string, ReminderItem | null>();
   // In the order of their ids, so that the device and the server write the same changes in the same order.
   for (const id of rows.map((row) => row['id'] as string).sort()) {
