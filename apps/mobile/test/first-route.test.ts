@@ -280,3 +280,13 @@ describe('the first route of the web app', () => {
     expect(graph.has(file)).toBe(false);
   });
 });
+
+test('loads the frame of the tabs without a Suspense boundary, which holds every signed-in start back', () => {
+  // React reveals a boundary that waited at the earliest 300 ms after its fallback; Expo Router's screens wait again
+  // below it. On WebKit that doubled the time to every signed-in page (src/shell/tabs-frame.tsx).
+  const source = readFileSync(join(ROOT, 'apps/mobile/src/shell/tabs-frame.tsx'), 'utf8');
+  expect(source).not.toMatch(/\blazy\(|<Suspense\b/);
+  expect(readFileSync(join(ROOT, 'apps/mobile/app/_layout.tsx'), 'utf8')).toContain(
+    'preloadTabsFrame()',
+  );
+});

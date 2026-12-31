@@ -290,8 +290,10 @@ uploaded anywhere: the reports are an artifact of the run (`web-budgets`).
     build of `@powersync/web` does; the web build therefore takes PowerSync's build for React Native on the web, which
     starts only the app's own workers (`POWERSYNC_FOR_METRO` in `metro/first-route.ts`).
   - Expo Router loads `app/(tabs)/_layout.tsx` at every start to read its `unstable_settings`, also for a visitor on
-    the way to sign-in, so in a browser it loads the shell's frame only when the tabs first show
-    (`src/shell/tabs-frame.tsx`; phones keep it in their bundle).
+    the way to sign-in, so in a browser the shell's frame loads with `import()` once the app knows a session
+    (`src/shell/tabs-frame.tsx`; phones keep it in their bundle). Not with `React.lazy`: React reveals a Suspense
+    boundary that waited no sooner than 300 ms after its fallback, and with Expo Router's own boundaries below it that
+    doubled the time to every signed-in page on WebKit.
   - The root layout imports the leaves it needs, not the indexes: `@dawwen/core/enums`, `/shell`, `/deep-link`,
     `/settings` and `/workspaces`, and `@dawwen/sync/react`. The sync client and the commands behind it load with
     `import()` at the first start of the sync (`src/sync/provider.tsx`).
