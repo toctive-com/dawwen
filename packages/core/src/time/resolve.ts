@@ -6,7 +6,7 @@
 import { resolveHijriEvent } from './calendar-events.js';
 import type { ResolveContext } from './context.js';
 import { isRelative, resolveRelative } from './relative.js';
-import type { Resolution, ResolveResult, RuleId } from './resolution.js';
+import type { Resolution, ResolvedValue, ResolveResult, RuleId } from './resolution.js';
 import {
   AMBIGUOUS_WITHIN_MS,
   clockReadings,
@@ -85,10 +85,20 @@ function nextAt(minuteOfDay: number, ctx: ResolveContext): ZonedInstant {
   return fromLocal({ ...addDays(today, 1), ...time }, ctx.zone);
 }
 
+/** The last instant at or before `now` at which the clock in the user's zone showed `minuteOfDay` (a time log). */
+function lastAt(minuteOfDay: number, ctx: ResolveContext): ZonedInstant {
+  const today = toLocal(ctx.now, ctx.zone);
+  const time = { hour: Math.floor(minuteOfDay / 60), minute: minuteOfDay % 60 };
+  const zoned = fromLocal({ ...today, ...time }, ctx.zone);
+  if (zoned.instant.getTime() <= ctx.now.getTime()) return zoned;
+  return fromLocal({ ...addDays(today, -1), ...time }, ctx.zone);
+}
+
 /**
- * R03 «الساعة 5», «ستة إلا ربع», «8 الصبح»: the next time the clock shows it. A spoken hour of 7–11 has two readings
- * inside the waking window; under `waking_window` the nearer wins, and the user is asked only when both come within
- * 18 h (confidence 0.6). Under `ask` the user is always asked.
+ * R03 «الساعة 5», «ستة إلا ربع», «8 الصبح»: the next time the clock shows it; for a time log (F6.5), the last time it
+ * showed it, since what is logged has happened («قعدت الساعة 9» at 16:00 is 09:00 today, at 08:00 21:00 yesterday).
+ * A spoken hour of 7–11 has two readings inside the waking window; under `waking_window` the nearer wins, and the user
+ * is asked only when both are within 18 h of `now` (confidence 0.6). Under `ask` the user is always asked.
  */
 function fromClock(time: SpokenTime, spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const supported =
@@ -97,16 +107,20 @@ function fromClock(time: SpokenTime, spec: WhenSpec, ctx: ResolveContext): Resol
     spec.recurrence === null &&
     spec.fuzzy === null;
   if (!supported) return { ok: false, reason: 'not_implemented', feature: 'time_with_qualifiers' };
+  const log = spec.role === 'log';
+  const distance = (zoned: ZonedInstant) => Math.abs(zoned.instant.getTime() - ctx.now.getTime());
   const options = clockReadings(time)
-    .map((reading) => ({ reading, at: nextAt(reading.minute_of_day, ctx) }))
-    .sort((a, b) => a.at.instant.getTime() - b.at.instant.getTime());
+    .map((reading) => ({
+      reading,
+      at: (log ? lastAt : nextAt)(reading.minute_of_day, ctx),
+    }))
+    .sort((a, b) => distance(a.at) - distance(b.at));
   const [nearer, later] = options as [(typeof options)[number], ...typeof options];
   const resolution = instant(nearer.at, 'R03');
   const askAnyway = ctx.time_prefs.bare_hour_policy === 'ask';
-  if (
-    later &&
-    (askAnyway || later.at.instant.getTime() - ctx.now.getTime() <= AMBIGUOUS_WITHIN_MS)
-  ) {
+  if (later && (askAnyway || distance(later.at) <= AMBIGUOUS_WITHIN_MS)) {
+    // In the order of the clock, whichever is the default.
+    options.sort((a, b) => a.at.instant.getTime() - b.at.instant.getTime());
     resolution.confidence = BARE_HOUR_CONFIDENCE;
     resolution.ambiguity = {
       options: options.map(({ reading, at }) => ({
@@ -118,6 +132,48 @@ function fromClock(time: SpokenTime, spec: WhenSpec, ctx: ResolveContext): Resol
   return { ok: true, resolution };
 }
 
+/** An instant of a time log, never later than `now`: what is logged has happened. */
+function capInstant(at: string, now: Date): string {
+  return new Date(at).getTime() > now.getTime() ? now.toISOString() : at;
+}
+
+function capValue(value: ResolvedValue, now: Date): ResolvedValue {
+  if (value.kind === 'instant') return { kind: 'instant', at: capInstant(value.at, now) };
+  // A range of instants (a range of days has `YYYY-MM-DD` ends, which `capInstant` would misread).
+  if (value.kind === 'range' && value.start.includes('T')) {
+    return { kind: 'range', start: capInstant(value.start, now), end: capInstant(value.end, now) };
+  }
+  return value;
+}
+
+/**
+ * A time log (role `log`, F6.5) never resolves after the moment it was said. The rules already look back for a log;
+ * this is the safety net for a reading still in progress: «قعدت بعد الضهر» said at 12:15, while Dhuhr + 30 is 12:32,
+ * is today's at 12:15. Applied to every rule, to the value and to each ambiguity option.
+ */
+function capLog(result: ResolveResult, now: Date): ResolveResult {
+  if (!result.ok) return result;
+  const { resolution } = result;
+  // Readings that the cap made the same moment are one reading: nothing is left to ask.
+  const seen = new Set<string>();
+  const options = (resolution.ambiguity?.options ?? [])
+    .map((option) => ({ ...option, value: capValue(option.value, now) }))
+    .filter((option) => {
+      const key = JSON.stringify(option.value);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return {
+    ok: true,
+    resolution: {
+      ...resolution,
+      value: capValue(resolution.value, now),
+      ambiguity: options.length > 1 ? { options } : null,
+    },
+  };
+}
+
 /** Resolves `spec` (parsed, or as it came from the model) against `ctx`. */
 export function resolveEgyptianExpression(
   input: unknown,
@@ -126,7 +182,15 @@ export function resolveEgyptianExpression(
 ): ResolveResult {
   const parsed = whenSpecSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: 'invalid', issues: ['schema'] };
-  const spec = parsed.data;
+  const result = resolveParsed(parsed.data, ctx, options);
+  return parsed.data.role === 'log' ? capLog(result, ctx.now) : result;
+}
+
+function resolveParsed(
+  spec: WhenSpec,
+  ctx: ResolveContext,
+  options: ResolveOptions,
+): ResolveResult {
   const issues = whenSpecIssues(spec, options.text);
   if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
   if (spec.anchor === 'now') return fromNow(spec, ctx);

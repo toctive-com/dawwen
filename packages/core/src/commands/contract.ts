@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What every Repo must do, so that a command gives the same result on a device and on the server (ADR-02). It needs no
 // test runner, so it also runs inside the app on a real device, on the database that the app uses.
+import { CONTRACT_COMMAND_ID, captureRuns } from '../capture/contract.js';
 import { itemCases, itemRuns } from '../items/contract.js';
 import { completeSubtaskRuns, subtaskCases, subtaskRuns } from '../items/subtask-contract.js';
 import { notificationCases, notificationRuns } from '../notifications/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
+import { reminderCases, reminderRuns } from '../reminders/contract.js';
 import { deleteProject, moveProject } from '../project-commands.js';
 import { tagCases, tagRuns } from '../tags/contract.js';
 import type { AnyCommand, Change, Session } from './define.js';
@@ -91,7 +93,12 @@ const VALUES: Row = {
 /** Runs a command as the user, now. */
 const runAs = (bench: ContractBench, command: AnyCommand, args: Json) =>
   bench.transact((repo) =>
-    executeCommand(command, args, { repo, session: bench.session, now: new Date(moment) }),
+    executeCommand(command, args, {
+      repo,
+      session: bench.session,
+      now: new Date(moment),
+      commandId: CONTRACT_COMMAND_ID,
+    }),
   );
 
 /**
@@ -470,6 +477,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   ...PROJECT_CASES(),
   ...personCases(),
   ...notificationCases(),
+  ...reminderCases(),
 ];
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
@@ -1225,7 +1233,9 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...subtaskRuns(moment),
   ...PROJECT_RUNS,
   ...personRuns(moment),
+  ...captureRuns(moment),
   ...notificationRuns(moment),
+  ...reminderRuns(),
 };
 
 /** The same commands with the same arguments must change the same on every Repo. */
@@ -1247,7 +1257,14 @@ export const COMMAND_CONTRACT: readonly ContractCase[] = COMMANDS.filter(
       const step = other ? COMMANDS.find((known) => known.name === other) : command;
       if (!step?.clientCallable) throw new Error(`${name}: ${other ?? ''} is no offline command`);
       const execute = () =>
-        transact((repo) => executeCommand(step, args, { repo, session, now: new Date(moment) }));
+        transact((repo) =>
+          executeCommand(step, args, {
+            repo,
+            session,
+            now: new Date(moment),
+            commandId: CONTRACT_COMMAND_ID,
+          }),
+        );
       if (!after) {
         await refused(execute, 'E_INVALID_ARGS');
         continue;

@@ -7,9 +7,11 @@ import { type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
+import { QuickCaptureHost } from '../src/capture/quick-capture';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { useCanonicalWebLink } from '../src/shell/canonical-link';
+import { preloadTabsFrame } from '../src/shell/tabs-frame';
 import { runRequestedCheck } from '../src/sync/check';
 import { AppSyncProvider } from '../src/sync/provider';
 import { AppThemeProvider } from '../src/theme';
@@ -32,7 +34,12 @@ export default function RootLayout() {
 }
 
 /** The screens for an account only, mounted once the stored session is known. */
-const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set(['(tabs)', 'search', 'passkeys']);
+const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set([
+  '(tabs)',
+  'search',
+  'passkeys',
+  'capture/text',
+]);
 
 function Screens() {
   const { colors, isDark } = useTheme();
@@ -44,6 +51,10 @@ function Screens() {
   // While the stored session is read. A device with one is signed in, also offline (F0.4 AC 1).
   const isSignedIn = session.status !== 'signed_out';
   const isLoading = session.status === 'loading';
+  // The frame of the tabs loads with the session in a browser, so a signed-in start does not wait for it afterwards.
+  useEffect(() => {
+    if (session.status === 'signed_in') preloadTabsFrame();
+  }, [session.status]);
   // Behind the cover nobody sees them, but a screen reader would read them and their queries would run: they wait.
   const screenLayout = (screen: { route: { name: string }; children: ReactNode }) => (
     <>{isLoading && SIGNED_IN_SCREENS.has(screen.route.name) ? null : screen.children}</>
@@ -68,6 +79,8 @@ function Screens() {
           {/* Only a redirect to Today, which is guarded itself. */}
           <Stack.Screen name="index" />
         </Stack>
+        {/* Over every screen, once the database of the user is open. Save writes through T1.3-04 once it lands. */}
+        <QuickCaptureHost />
         {isLoading && <View style={[StyleSheet.absoluteFill, background]} />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

@@ -231,6 +231,21 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # F5.6 AC 2: the prayer times of packages/core are the same instants in Chromium, Firefox and WebKit as in Node, and
+  # each engine passes the golden timetable (apps/mobile/parity). Hermes runs the same checks on a phone (T0.7-22).
+  parity:
+    name: Prayer times in three browser engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Browsers
+        run: pnpm --filter @dawwen/mobile exec playwright install --with-deps --only-shell chromium firefox webkit
+      - run: pnpm --filter @dawwen/mobile parity
+
   # The ephemeral stack of infra/compose/compose.e2e.yml, three engines, Arabic and English (web-e2e.yml).
   e2e:
     name: Browser tests
@@ -239,7 +254,7 @@ jobs:
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, e2e]
+    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, parity, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
