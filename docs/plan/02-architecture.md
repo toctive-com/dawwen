@@ -1780,6 +1780,13 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   (`anchor:'hijri_event'`); R21 is `resolveHoliday({holiday, relation}, ctx)`, because `WhenSpec` v1 has no holiday
   field: a v2 `anchor:'holiday'` with `holiday: HolidayKey | null` maps onto it one to one, and the date lexicon
   (T2.4-07) would map holiday words to the same keys.
+- **The date chip's quick chips (T2.4-11).** `core/time` `quickDates(ctx)` resolves the editor's quick chips
+  (`QUICK_DATE_KEYS`: «بكرة», «بعد الضهر», «آخر الأسبوع», «الأسبوع الجاي», «بعد العيد») as fixed `WhenSpec`s through
+  `resolveEgyptianExpression`, so a chip gives the same day as the phrase said in a capture (rollover, `week_start`,
+  prayer times, `calendar_overrides`); a chip that does not resolve is left out. `pickedWhenOf(value, zone)` turns a
+  resolved value into the picker's `{day, time}`; `quickDateSpec(key)` is the spec to store with the item.
+  `@dawwen/i18n` `dateChipText()` writes the chip («الجمعة، 15 يناير · آخر الأسبوع») and `dateFieldTexts()` the
+  editor's words; `@dawwen/ui` `DateField` is the chip and its editor (docs/design-system.md).
 - **Every day is a workday by default** (D-097: `time_prefs.work_days` = all seven, hours 09:00–21:00, per-workspace
   overrides); the week starts **Saturday** (D-036) and ends **Friday**; "آخر الأسبوع" resolves to the last workday of
   the week (Friday by default; the last `work_days` day if the owner configures days off) and "الأسبوع الجاي" tasks

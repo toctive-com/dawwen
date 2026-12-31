@@ -1,0 +1,24 @@
+name: Dogfood capture
+description: A capture that went wrong during dogfooding, sent from «بلّغ عن مشكلة» in the app (ids only)
+title: 'dogfood: '
+labels: [dogfood-capture]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** It carries ids only: never a transcript, a note, a name or anything the capture said. The app fills in the ids; the private note in Dawwen is where the content goes.
+  - type: textarea
+    id: ids
+    attributes:
+      label: Ids
+      description: Capture id, app version, platform and OS, device form factor, locale, sync state and pipeline state, as the app filled them in.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: For example "wrong transcript" or "filed in the wrong workspace". Do not quote what the capture said.
+    validations:
+      required: true
