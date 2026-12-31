@@ -25,6 +25,11 @@ export interface CommandContext<T extends Touches = Touches> {
   session: Session;
   /** ISO 8601 text in UTC. */
   now: string;
+  /**
+   * The id of the command envelope being run: the same on the device and on the server, so a row that records which
+   * command wrote it (`capture_requests.command_id`) is the same on both. Undefined where no envelope exists (tests).
+   */
+  commandId: string | undefined;
   get: (table: string, id: string) => Promise<Row | undefined>;
   /** Like `get`, for a row that the command changes or bases a decision on. */
   lock: (table: string, id: string) => Promise<Row | undefined>;

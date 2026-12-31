@@ -10,6 +10,8 @@ export interface Places {
   src: string;
   /** The folder of the package libphonenumber-js. */
   phoneLibrary: string;
+  /** The folder of the package @powersync/web. */
+  powerSyncWeb: string;
 }
 
 /** Zod's index of its ~50 languages, as its own entry modules import it: see src/zod-locales.ts. */
@@ -26,6 +28,15 @@ const isCorePhone = (moduleName: string, from: string): boolean =>
 
 /** The one module of libphonenumber-js that src/phone-numbers.ts takes, which its `exports` do not list. */
 const PHONE_PARSER = 'libphonenumber-js/es6/parsePhoneNumber.js';
+
+/**
+ * PowerSync's build for React Native on the web, which its `exports` give to the condition `react-native-web` that Metro
+ * does not set. Its default build starts workers of its own with `new Worker(new URL(…))`, and one of them loads SQLite
+ * with `import()`: Expo then splits the whole export the legacy way, which puts every module that two routes share
+ * into the first route (`experiments.chunking` in app.config.ts). This build has no such workers: it needs the URLs of
+ * the app's own, which src/sync/database.ts gives.
+ */
+export const POWERSYNC_FOR_METRO = 'dist/index.react_native_web.js';
 
 /** The stand-ins, by what they replace. */
 export const standIns = ({ src }: Places) => ({
@@ -47,6 +58,7 @@ export function firstRouteFile(
   const files = standIns(places);
   if (isZodLocales(moduleName, from)) return files.zodLocales;
   if (isCorePhone(moduleName, from)) return files.phoneNumbers;
+  if (moduleName === '@powersync/web') return join(places.powerSyncWeb, POWERSYNC_FOR_METRO);
   if (moduleName === PHONE_PARSER && from === files.phoneNumbers)
     return join(places.phoneLibrary, 'es6/parsePhoneNumber.js');
   return undefined;

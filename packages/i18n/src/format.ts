@@ -208,6 +208,9 @@ export function createFormat({ locale, numerals = 'latn', timeZone, clock = 12 }
     /** `10 رجب 1448 هـ`, or nothing on a device without this calendar. Egypt can be a day off: it follows the moon. */
     hijriDate: (when: Date | Day): string | undefined =>
       hijriDay(dayOf(when), { day: 'numeric', month: 'long', year: 'numeric' }),
+    /** `10 رجب`, the Hijri day next to a Gregorian one (F4.3 Behavior 2), or nothing without this calendar. */
+    hijriDayMonth: (day: Day): string | undefined =>
+      hijriDay(day, { day: 'numeric', month: 'long' }),
     /** `رجب 1448 هـ` */
     hijriMonth: (day: Day): string | undefined => hijriDay(day, { month: 'long', year: 'numeric' }),
     /** `10`, the day in the Hijri month. */

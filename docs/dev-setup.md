@@ -300,6 +300,25 @@ uploaded anywhere: the reports are an artifact of the run (`web-budgets`).
   small metadata, which is all `normalizePhone` of `@dawwen/core` takes (`src/phone-numbers.ts`). PowerSync for the
   browser (`@powersync/web` with SQLite) loads with `import()` when the sync starts after sign-in
   (`src/sync/database.ts`). Code that only a later screen needs belongs behind such an `import()` too.
+  Since then (about 509 kB at the end of December 2026, from 625 kB):
+  - The export splits by route the granular way (`experiments.chunking` in `apps/mobile/app.config.ts`): a module
+    that several routes share goes into a chunk for just those routes, not into one `__common` chunk that every page
+    loads. Expo falls back to the old way when a worker in the bundle loads code with `import()`, which the default
+    build of `@powersync/web` does; the web build therefore takes PowerSync's build for React Native on the web, which
+    starts only the app's own workers (`POWERSYNC_FOR_METRO` in `metro/first-route.ts`).
+  - Expo Router loads `app/(tabs)/_layout.tsx` at every start to read its `unstable_settings`, also for a visitor on
+    the way to sign-in, so in a browser the shell's frame loads with `import()` once the app knows a session
+    (`src/shell/tabs-frame.tsx`; phones keep it in their bundle). Not with `React.lazy`: React reveals a Suspense
+    boundary that waited no sooner than 300 ms after its fallback, and with Expo Router's own boundaries below it that
+    doubled the time to every signed-in page on WebKit. A load that fails is tried again after 1, 2 and 4 s and when
+    the browser is back online; then the page says so with a button to try again, and a try that fails while the
+    browser is online reloads the page, for a tab left open across a deploy whose old chunks are gone.
+  - The root layout imports the leaves it needs, not the indexes: `@dawwen/core/enums`, `/shell`, `/deep-link`,
+    `/settings` and `/workspaces`, and `@dawwen/sync/react`. The sync client and the commands behind it load with
+    `import()` at the first start of the sync (`src/sync/provider.tsx`).
+
+  `test/first-route.test.ts` walks the imports from the modules of `/` and fails when they reach the index of
+  `@dawwen/core`, the sync client or the shell's frame again.
 - **LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1** on a mid-range phone on 4G: Lighthouse CI
   (`apps/mobile/lighthouserc.cjs`) loads `/` three times with Lighthouse's mobile profile (Moto G Power, slow 4G, CPU
   4× slower) and checks the median run. The throttling is applied in the browser: Lighthouse's default simulation

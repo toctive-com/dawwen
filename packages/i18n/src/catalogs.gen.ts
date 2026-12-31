@@ -140,6 +140,12 @@ export interface Messages {
   "devices.revoke_title": { "device": string };
   "devices.revoked": undefined;
   "devices.signed_out": undefined;
+  "due.clock": { "part": "afternoon" | "evening" | "morning" | "night" | "noon" | "other"; "time": string };
+  "due.fuzzy": { "state": "near" | "other" };
+  "due.month_end": { "which": "next" | "other" };
+  "due.overdue_days": { "count": number };
+  "due.overdue_since": { "when": string };
+  "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -196,6 +202,24 @@ export interface Messages {
   "items.subtasks_complete_parent": undefined;
   "items.subtasks_complete_rest": { "count": number };
   "items.subtasks_progress": { "done": number; "total": number };
+  "location.abroad": undefined;
+  "location.change": undefined;
+  "location.denied": undefined;
+  "location.egypt": undefined;
+  "location.failed": undefined;
+  "location.far": undefined;
+  "location.hint": undefined;
+  "location.keep": undefined;
+  "location.locating": undefined;
+  "location.no_results": undefined;
+  "location.privacy": undefined;
+  "location.same": undefined;
+  "location.search": undefined;
+  "location.selected": undefined;
+  "location.suggest": { "city": string };
+  "location.title": undefined;
+  "location.unavailable": undefined;
+  "location.use_location": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -257,6 +281,27 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "quick_capture.external": undefined;
+  "quick_capture.mode": undefined;
+  "quick_capture.mode_ai": undefined;
+  "quick_capture.mode_plain": undefined;
+  "quick_capture.open": undefined;
+  "quick_capture.placeholder": undefined;
+  "quick_capture.priority": { "priority": number };
+  "quick_capture.save": undefined;
+  "quick_capture.save_failed": undefined;
+  "quick_capture.save_keys": { "keys": string };
+  "quick_capture.save_soon": undefined;
+  "quick_capture.saved": undefined;
+  "quick_capture.saved_note": undefined;
+  "quick_capture.saved_offline": undefined;
+  "quick_capture.text": undefined;
+  "quick_capture.title": undefined;
+  "quick_capture.workspace": undefined;
+  "quick_capture.workspace_auto": undefined;
+  "quick_capture.workspace_choose": undefined;
+  "quick_capture.workspace_none_found": undefined;
+  "quick_capture.workspace_search": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -316,6 +361,8 @@ export interface Messages {
   "shell.add_workspace": undefined;
   "shell.all_people": undefined;
   "shell.back": undefined;
+  "shell.frame_failed": undefined;
+  "shell.frame_retry": undefined;
   "shell.group_plan": undefined;
   "shell.group_reflect": undefined;
   "shell.group_system": undefined;
@@ -397,6 +444,10 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "vocabulary_kinds.brand": undefined;
+  "vocabulary_kinds.jargon": undefined;
+  "vocabulary_kinds.place": undefined;
+  "vocabulary_kinds.product": undefined;
   "when.explain": { "date": string; "phrase": string };
   "when.explain_before": { "date": string; "phrase": string };
   "when.explain_by": { "date": string; "phrase": string };
@@ -412,10 +463,94 @@ export interface Messages {
   "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
   "when.option": { "date": string; "which": "later" | "nearer" | "other" };
   "when.question": { "first": string; "second": string };
+  "workspace_colors.amber": undefined;
+  "workspace_colors.blue": undefined;
+  "workspace_colors.green": undefined;
+  "workspace_colors.lime": undefined;
+  "workspace_colors.orange": undefined;
+  "workspace_colors.pink": undefined;
+  "workspace_colors.purple": undefined;
+  "workspace_colors.red": undefined;
+  "workspace_colors.sky": undefined;
+  "workspace_colors.slate": undefined;
+  "workspace_colors.teal": undefined;
+  "workspace_colors.violet": undefined;
+  "workspace_icons.briefcase": undefined;
+  "workspace_icons.building_2": undefined;
+  "workspace_icons.camera": undefined;
+  "workspace_icons.car": undefined;
+  "workspace_icons.code": undefined;
+  "workspace_icons.coffee": undefined;
+  "workspace_icons.factory": undefined;
+  "workspace_icons.graduation_cap": undefined;
+  "workspace_icons.hammer": undefined;
+  "workspace_icons.heart": undefined;
+  "workspace_icons.house": undefined;
+  "workspace_icons.megaphone": undefined;
+  "workspace_icons.palette": undefined;
+  "workspace_icons.plane": undefined;
+  "workspace_icons.scale": undefined;
+  "workspace_icons.scissors": undefined;
+  "workspace_icons.shirt": undefined;
+  "workspace_icons.shopping_cart": undefined;
+  "workspace_icons.sprout": undefined;
+  "workspace_icons.stethoscope": undefined;
+  "workspace_icons.store": undefined;
+  "workspace_icons.truck": undefined;
+  "workspace_icons.user": undefined;
+  "workspace_icons.utensils": undefined;
+  "workspace_icons.wallet": undefined;
+  "workspaces.archive": undefined;
+  "workspaces.archived_badge": undefined;
+  "workspaces.archived_hint": undefined;
+  "workspaces.archived_title": undefined;
+  "workspaces.archived_toast": { "name": string };
+  "workspaces.color": undefined;
+  "workspaces.create": undefined;
+  "workspaces.created_toast": { "name": string };
+  "workspaces.delete_message": undefined;
+  "workspaces.delete_ok": undefined;
+  "workspaces.delete_permanently": undefined;
+  "workspaces.delete_title": { "name": string };
+  "workspaces.edit": undefined;
   "workspaces.empty_message": undefined;
   "workspaces.empty_title": undefined;
+  "workspaces.icon": undefined;
   "workspaces.loading": undefined;
+  "workspaces.more": { "name": string };
+  "workspaces.move_down": undefined;
+  "workspaces.move_up": undefined;
+  "workspaces.name": undefined;
+  "workspaces.name_alt": undefined;
+  "workspaces.name_alt_hint": undefined;
+  "workspaces.name_hint": undefined;
+  "workspaces.name_required": undefined;
+  "workspaces.name_taken": undefined;
+  "workspaces.new": undefined;
+  "workspaces.order_failed": undefined;
+  "workspaces.personal": undefined;
+  "workspaces.restore": undefined;
+  "workspaces.restored_toast": { "name": string };
+  "workspaces.save": undefined;
+  "workspaces.saved_toast": undefined;
+  "workspaces.sheet_edit": undefined;
+  "workspaces.sheet_new": undefined;
+  "workspaces.term": undefined;
+  "workspaces.term_add": undefined;
+  "workspaces.term_kind": undefined;
+  "workspaces.term_remove": { "term": string };
+  "workspaces.term_required": undefined;
+  "workspaces.term_taken": undefined;
+  "workspaces.term_too_many_variants": { "max": number };
+  "workspaces.term_variant_too_long": { "max": number };
+  "workspaces.term_variants": undefined;
+  "workspaces.term_variants_hint": undefined;
   "workspaces.title": undefined;
+  "workspaces.vocabulary": undefined;
+  "workspaces.vocabulary_count": { "count": number; "max": number };
+  "workspaces.vocabulary_empty": undefined;
+  "workspaces.vocabulary_full": { "max": number };
+  "workspaces.vocabulary_hint": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -557,6 +692,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "devices.revoke_title": "إزالة {device}؟",
     "devices.revoked": "اتشال الجهاز",
     "devices.signed_out": "تم تسجيل الخروج",
+    "due.clock": "{time} {part, select, morning {الصبح} noon {الضهر} afternoon {العصر} evening {المغرب} night {بالليل} other {}}",
+    "due.fuzzy": "{state, select, near {قرّب} other {قريب}}",
+    "due.month_end": "{which, select, next {آخر الشهر الجاي} other {آخر الشهر}}",
+    "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
+    "due.overdue_since": "متأخرة من {when}",
+    "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -613,6 +754,24 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
     "items.subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
     "items.subtasks_progress": "{done, number} من {total, number}",
+    "location.abroad": "برّه مصر",
+    "location.change": "تغيير المدينة",
+    "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
+    "location.egypt": "مصر",
+    "location.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "location.far": "مفيش مدينة في القائمة قريبة من الموقع ده. المدينة ممكن تتختار من القائمة.",
+    "location.hint": "مواقيت الصلاة والطقس بتتحسب على المدينة دي.",
+    "location.keep": "مش دلوقتي",
+    "location.locating": "بنحدد أقرب مدينة…",
+    "location.no_results": "مفيش مدينة بالاسم ده.",
+    "location.privacy": "الموقع بيتحوّل لمدينة على الجهاز ده، والمدينة بس هي اللي بتتحفظ.",
+    "location.same": "المدينة المختارة لسه مظبوطة.",
+    "location.search": "البحث عن مدينة",
+    "location.selected": "مختارة",
+    "location.suggest": "أقرب مدينة هي {city}. نغيّر المدينة؟",
+    "location.title": "المدينة",
+    "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
+    "location.use_location": "استخدام موقعي",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -674,6 +833,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "quick_capture.external": "ده كلام حد تاني",
+    "quick_capture.mode": "طريقة الحفظ",
+    "quick_capture.mode_ai": "افهمها",
+    "quick_capture.mode_plain": "ملاحظة بس",
+    "quick_capture.open": "كتابة سريعة",
+    "quick_capture.placeholder": "اللي في دماغك… #وسم @شخص !1",
+    "quick_capture.priority": "أولوية {priority, number}",
+    "quick_capture.save": "حفظ",
+    "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
+    "quick_capture.save_keys": "{keys} للحفظ",
+    "quick_capture.save_soon": "الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.",
+    "quick_capture.saved": "اتسجّل ✓",
+    "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
+    "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
+    "quick_capture.text": "الفكرة",
+    "quick_capture.title": "كتابة سريعة",
+    "quick_capture.workspace": "رايحة فين",
+    "quick_capture.workspace_auto": "دوّن يختار",
+    "quick_capture.workspace_choose": "اختيار مساحة شغل",
+    "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
+    "quick_capture.workspace_search": "بحث في مساحات الشغل",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -733,6 +913,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "إضافة شغل",
     "shell.all_people": "كل الناس",
     "shell.back": "رجوع",
+    "shell.frame_failed": "التطبيق ماتحمّلش. اتأكد من النت وجرّب تاني.",
+    "shell.frame_retry": "جرّب تاني",
     "shell.group_plan": "تخطيط",
     "shell.group_reflect": "تأمل",
     "shell.group_system": "النظام",
@@ -814,6 +996,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "vocabulary_kinds.brand": "علامة تجارية",
+    "vocabulary_kinds.jargon": "مصطلح",
+    "vocabulary_kinds.place": "مكان",
+    "vocabulary_kinds.product": "منتج",
     "when.explain": "الميعاد: «{phrase}» = {date}",
     "when.explain_before": "الميعاد: «{phrase}» = لحد {date}",
     "when.explain_by": "الميعاد: «{phrase}» = {date} بالكتير",
@@ -829,10 +1015,94 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
     "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
     "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
+    "workspace_colors.amber": "كهرماني",
+    "workspace_colors.blue": "أزرق",
+    "workspace_colors.green": "أخضر",
+    "workspace_colors.lime": "ليموني",
+    "workspace_colors.orange": "برتقالي",
+    "workspace_colors.pink": "وردي",
+    "workspace_colors.purple": "أرجواني",
+    "workspace_colors.red": "أحمر",
+    "workspace_colors.sky": "سماوي",
+    "workspace_colors.slate": "رمادي",
+    "workspace_colors.teal": "أخضر مزرق",
+    "workspace_colors.violet": "بنفسجي",
+    "workspace_icons.briefcase": "حقيبة",
+    "workspace_icons.building_2": "مبنى مكاتب",
+    "workspace_icons.camera": "كاميرا",
+    "workspace_icons.car": "عربية",
+    "workspace_icons.code": "برمجة",
+    "workspace_icons.coffee": "قهوة",
+    "workspace_icons.factory": "مصنع",
+    "workspace_icons.graduation_cap": "تعليم",
+    "workspace_icons.hammer": "شاكوش",
+    "workspace_icons.heart": "قلب",
+    "workspace_icons.house": "بيت",
+    "workspace_icons.megaphone": "مكبر صوت",
+    "workspace_icons.palette": "ألوان",
+    "workspace_icons.plane": "سفر",
+    "workspace_icons.scale": "قانون",
+    "workspace_icons.scissors": "مقص",
+    "workspace_icons.shirt": "ملابس",
+    "workspace_icons.shopping_cart": "عربة تسوق",
+    "workspace_icons.sprout": "زراعة",
+    "workspace_icons.stethoscope": "عيادة",
+    "workspace_icons.store": "محل",
+    "workspace_icons.truck": "شاحنة",
+    "workspace_icons.user": "شخص",
+    "workspace_icons.utensils": "مطعم",
+    "workspace_icons.wallet": "فلوس",
+    "workspaces.archive": "أرشفة",
+    "workspaces.archived_badge": "مؤرشف",
+    "workspaces.archived_hint": "الشغل المؤرشف بيفضل بكل تاريخه وبيظهر في البحث. استرجعه عشان يرجع في قائمة التبديل.",
+    "workspaces.archived_title": "المؤرشفة",
+    "workspaces.archived_toast": "«{name}» اتأرشف",
+    "workspaces.color": "اللون",
+    "workspaces.create": "إنشاء",
+    "workspaces.created_toast": "«{name}» اتعمل",
+    "workspaces.delete_message": "الحذف النهائي للنشاط غير متاح بعد. وعند إتاحته، سيُنتظر 7 أيام قبل حذف أي شيء. وحتى ذلك الحين، تُبعد الأرشفة النشاط عن الطريق، ويمكن استرجاعه في أي وقت.",
+    "workspaces.delete_ok": "حسنًا",
+    "workspaces.delete_permanently": "حذف نهائي",
+    "workspaces.delete_title": "حذف «{name}» نهائيًا؟",
+    "workspaces.edit": "تعديل",
     "workspaces.empty_message": "مساحات الشغل الجديدة هتظهر هنا.",
     "workspaces.empty_title": "مفيش مساحات شغل لسه",
+    "workspaces.icon": "الأيقونة",
     "workspaces.loading": "مساحات الشغل بتتحمّل…",
+    "workspaces.more": "المزيد عن {name}",
+    "workspaces.move_down": "نقل لأسفل",
+    "workspaces.move_up": "نقل لأعلى",
+    "workspaces.name": "الاسم",
+    "workspaces.name_alt": "الاسم باللغة التانية",
+    "workspaces.name_alt_hint": "اختياري، مثلًا «Zayed Kitchen» لـ«مطبخ زايد».",
+    "workspaces.name_hint": "حتى 60 حرفًا.",
+    "workspaces.name_required": "الاسم مطلوب.",
+    "workspaces.name_taken": "فيه مساحة شغل تانية بنفس الاسم.",
+    "workspaces.new": "مساحة شغل جديدة",
+    "workspaces.order_failed": "تعذّر تغيير الترتيب. حاول مرة أخرى.",
+    "workspaces.personal": "شخصي",
+    "workspaces.restore": "استرجاع",
+    "workspaces.restored_toast": "«{name}» رجع",
+    "workspaces.save": "حفظ",
+    "workspaces.saved_toast": "اتحفظ ✓",
+    "workspaces.sheet_edit": "تعديل مساحة الشغل",
+    "workspaces.sheet_new": "مساحة شغل جديدة",
+    "workspaces.term": "الكلمة",
+    "workspaces.term_add": "إضافة كلمة",
+    "workspaces.term_kind": "نوع الكلمة",
+    "workspaces.term_remove": "إزالة «{term}»",
+    "workspaces.term_required": "الكلمة مطلوبة.",
+    "workspaces.term_taken": "الكلمة دي موجودة في القائمة.",
+    "workspaces.term_too_many_variants": "حتى {max, number} كتابات للكلمة.",
+    "workspaces.term_variant_too_long": "كل كتابة حتى {max, number} حرفًا.",
+    "workspaces.term_variants": "كتابات تانية",
+    "workspaces.term_variants_hint": "اختياري. افصل بينها بفاصلة، مثلًا «Maadi، el ma3adi».",
     "workspaces.title": "مساحات الشغل",
+    "workspaces.vocabulary": "المفردات",
+    "workspaces.vocabulary_count": "{count, number} من {max, number} كلمة",
+    "workspaces.vocabulary_empty": "مفيش كلمات لسه.",
+    "workspaces.vocabulary_full": "القائمة مليانة: {max, number} كلمة بالأكثر.",
+    "workspaces.vocabulary_hint": "كلمات الشغل ده اللي التفريغ والتصنيف لازم يعرفوها: الفروع، المنتجات، أسامي الموردين.",
   },
   en: {
     "alerts.action": "Check devices",
@@ -972,6 +1242,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "devices.revoke_title": "Remove {device}?",
     "devices.revoked": "Device removed",
     "devices.signed_out": "Signed out",
+    "due.clock": "{time}{part, select, morning {} noon {} afternoon {} evening {} night {} other {}}",
+    "due.fuzzy": "{state, select, near {Due soon} other {Soon}}",
+    "due.month_end": "{which, select, next {End of next month} other {End of the month}}",
+    "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
+    "due.overdue_since": "Overdue since {when}",
+    "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
@@ -1028,6 +1304,24 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.subtasks_complete_parent": "All subtasks are done. Complete the task?",
     "items.subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
     "items.subtasks_progress": "{done, number} of {total, number}",
+    "location.abroad": "Outside Egypt",
+    "location.change": "Change city",
+    "location.denied": "Without location access, pick the city from the list.",
+    "location.egypt": "Egypt",
+    "location.failed": "That did not go through. Try again.",
+    "location.far": "No city on the list is near this location. Pick one from the list.",
+    "location.hint": "Prayer times and the weather use this city.",
+    "location.keep": "Not now",
+    "location.locating": "Finding the nearest city…",
+    "location.no_results": "No city by that name.",
+    "location.privacy": "Your location becomes a city on this device. Only the city is saved.",
+    "location.same": "Your city is still the right one.",
+    "location.search": "Search for a city",
+    "location.selected": "Selected",
+    "location.suggest": "The nearest city is {city}. Change to it?",
+    "location.title": "City",
+    "location.unavailable": "Could not find a location right now. Pick the city from the list.",
+    "location.use_location": "Use my location",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
@@ -1089,6 +1383,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "quick_capture.external": "Someone else's words",
+    "quick_capture.mode": "How to save it",
+    "quick_capture.mode_ai": "Understand it",
+    "quick_capture.mode_plain": "Just a note",
+    "quick_capture.open": "Quick capture",
+    "quick_capture.placeholder": "What's on your mind… #tag @person !1",
+    "quick_capture.priority": "Priority {priority, number}",
+    "quick_capture.save": "Save",
+    "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
+    "quick_capture.save_keys": "{keys} to save",
+    "quick_capture.save_soon": "Saving from here is coming soon. What you write stays here until the app closes.",
+    "quick_capture.saved": "Saved ✓",
+    "quick_capture.saved_note": "Note saved ✓",
+    "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",
+    "quick_capture.text": "Your thought",
+    "quick_capture.title": "Quick capture",
+    "quick_capture.workspace": "Goes to",
+    "quick_capture.workspace_auto": "Dawwen decides",
+    "quick_capture.workspace_choose": "Choose a workspace",
+    "quick_capture.workspace_none_found": "No workspace by that name",
+    "quick_capture.workspace_search": "Find a workspace",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
@@ -1148,6 +1463,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "Add a workspace",
     "shell.all_people": "All people",
     "shell.back": "Back",
+    "shell.frame_failed": "The app could not load. Check the connection and try again.",
+    "shell.frame_retry": "Try again",
     "shell.group_plan": "Plan",
     "shell.group_reflect": "Reflect",
     "shell.group_system": "System",
@@ -1229,6 +1546,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "vocabulary_kinds.brand": "Brand",
+    "vocabulary_kinds.jargon": "Jargon",
+    "vocabulary_kinds.place": "Place",
+    "vocabulary_kinds.product": "Product",
     "when.explain": "Date: “{phrase}” = {date}",
     "when.explain_before": "Date: “{phrase}” = by the end of {date}",
     "when.explain_by": "Date: “{phrase}” = {date} at the latest",
@@ -1244,9 +1565,93 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
     "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
     "when.question": "Do you mean {first} or {second}?",
+    "workspace_colors.amber": "Amber",
+    "workspace_colors.blue": "Blue",
+    "workspace_colors.green": "Green",
+    "workspace_colors.lime": "Lime",
+    "workspace_colors.orange": "Orange",
+    "workspace_colors.pink": "Pink",
+    "workspace_colors.purple": "Purple",
+    "workspace_colors.red": "Red",
+    "workspace_colors.sky": "Sky blue",
+    "workspace_colors.slate": "Slate",
+    "workspace_colors.teal": "Teal",
+    "workspace_colors.violet": "Violet",
+    "workspace_icons.briefcase": "Briefcase",
+    "workspace_icons.building_2": "Office building",
+    "workspace_icons.camera": "Camera",
+    "workspace_icons.car": "Car",
+    "workspace_icons.code": "Code",
+    "workspace_icons.coffee": "Coffee",
+    "workspace_icons.factory": "Factory",
+    "workspace_icons.graduation_cap": "Education",
+    "workspace_icons.hammer": "Hammer",
+    "workspace_icons.heart": "Heart",
+    "workspace_icons.house": "Home",
+    "workspace_icons.megaphone": "Megaphone",
+    "workspace_icons.palette": "Palette",
+    "workspace_icons.plane": "Travel",
+    "workspace_icons.scale": "Law",
+    "workspace_icons.scissors": "Scissors",
+    "workspace_icons.shirt": "Clothes",
+    "workspace_icons.shopping_cart": "Shopping cart",
+    "workspace_icons.sprout": "Farm",
+    "workspace_icons.stethoscope": "Clinic",
+    "workspace_icons.store": "Shop",
+    "workspace_icons.truck": "Truck",
+    "workspace_icons.user": "Person",
+    "workspace_icons.utensils": "Restaurant",
+    "workspace_icons.wallet": "Money",
+    "workspaces.archive": "Archive",
+    "workspaces.archived_badge": "Archived",
+    "workspaces.archived_hint": "Archived businesses keep all their history and stay searchable. Restore one to bring it back to the switcher.",
+    "workspaces.archived_title": "Archived",
+    "workspaces.archived_toast": "“{name}” archived",
+    "workspaces.color": "Colour",
+    "workspaces.create": "Create",
+    "workspaces.created_toast": "“{name}” created",
+    "workspaces.delete_message": "Permanent deletion of a business is not available yet. When it is, it will wait 7 days before anything is deleted. Until then, archiving keeps the business out of the way, and it can be restored at any time.",
+    "workspaces.delete_ok": "OK",
+    "workspaces.delete_permanently": "Delete permanently",
+    "workspaces.delete_title": "Delete “{name}” permanently?",
+    "workspaces.edit": "Edit",
     "workspaces.empty_message": "New workspaces show up here.",
     "workspaces.empty_title": "No workspaces yet",
+    "workspaces.icon": "Icon",
     "workspaces.loading": "Loading workspaces…",
+    "workspaces.more": "More about {name}",
+    "workspaces.move_down": "Move down",
+    "workspaces.move_up": "Move up",
+    "workspaces.name": "Name",
+    "workspaces.name_alt": "Name in the other language",
+    "workspaces.name_alt_hint": "Optional, for example “Zayed Kitchen” for «مطبخ زايد».",
+    "workspaces.name_hint": "Up to 60 letters.",
+    "workspaces.name_required": "A name is required.",
+    "workspaces.name_taken": "Another workspace already has this name.",
+    "workspaces.new": "New workspace",
+    "workspaces.order_failed": "The order could not be changed. Please try again.",
+    "workspaces.personal": "Personal",
+    "workspaces.restore": "Restore",
+    "workspaces.restored_toast": "“{name}” is back",
+    "workspaces.save": "Save",
+    "workspaces.saved_toast": "Saved",
+    "workspaces.sheet_edit": "Edit workspace",
+    "workspaces.sheet_new": "New workspace",
+    "workspaces.term": "Word",
+    "workspaces.term_add": "Add word",
+    "workspaces.term_kind": "Kind of word",
+    "workspaces.term_remove": "Remove “{term}”",
+    "workspaces.term_required": "The word is required.",
+    "workspaces.term_taken": "This word is already in the list.",
+    "workspaces.term_too_many_variants": "Up to {max, number} spellings per word.",
+    "workspaces.term_variant_too_long": "Each spelling can be up to {max, number} letters.",
+    "workspaces.term_variants": "Other spellings",
+    "workspaces.term_variants_hint": "Optional. Separate them with commas, for example “Maadi, el ma3adi”.",
     "workspaces.title": "Workspaces",
+    "workspaces.vocabulary": "Vocabulary",
+    "workspaces.vocabulary_count": "{count, number} of {max, number} words",
+    "workspaces.vocabulary_empty": "No words yet.",
+    "workspaces.vocabulary_full": "The list is full: {max, number} words at most.",
+    "workspaces.vocabulary_hint": "Words of this business that transcription and filing should recognise: branches, products, suppliers’ nicknames.",
   },
 };
