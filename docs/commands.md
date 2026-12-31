@@ -218,6 +218,17 @@ milestone after the feature is done.
   `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. Adding a spelling
   that has an end, such as an old name, makes it stay. A removed alias ends now; a name of the person cannot be removed
   (rename the person instead).
+- **Effects of the server.** Some commands change state that no device writes (02-architecture §3.4 rule 12): an intent
+  such as `capture.reportAudioMissing`, or `capture.create`, after which a typed capture is `upload_state='stored'`
+  and goes to the pipeline. The command itself writes only what a device knows; `runCommand` then runs the command's
+  effect (`packages/db/src/commands/effects.ts`, by name) in the same transaction, after the changes and before the
+  history. An effect writes server-owned columns, notifications and jobs; it is no change of the command, so its undo
+  does not see it, and a device gets the result through the sync. A job goes through `jobs` of `RunOptions`
+  (`createJobSender()` of `@dawwen/db`): pg-boss inserts its row in the command's transaction, so a rollback leaves no
+  job and a job never names a row that did not commit. Each job has a `singletonKey` (the capture's id for
+  `capture.process`) on a `stately` queue, so a retry with a new command id sends nothing new. A command whose effect
+  sends a job fails without `jobs`; `applyUpload()` requires it, and the API passes its sender (`AppOptions.jobs`).
+  A device never writes `upload_state` (F1.2-AC7): `capture.create` declares only the device's columns.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

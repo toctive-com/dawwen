@@ -13,12 +13,14 @@ import { AboutSection } from './content/about';
 import { AccessibilitySection } from './content/accessibility';
 import { AccountSection } from './content/account';
 import { LanguageSection } from './content/language';
+import { TimeSection } from './content/time';
 
 /** The sections that hold settings in this build, by id. */
 export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   account: AccountSection,
   language: LanguageSection,
   accessibility: AccessibilitySection,
+  time: TimeSection,
   about: AboutSection,
 };
 

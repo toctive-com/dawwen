@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `devices.locale` of the signed-in device (T0.3-04): the language that the server's mails and pushes to it use.
-import { localeSchema } from '@dawwen/core';
+import { localeSchema } from '@dawwen/core/enums';
 import type { Locale } from '@dawwen/i18n';
 import { unsentLocaleStore } from './unsent-locale';
 

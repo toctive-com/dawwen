@@ -10,6 +10,11 @@
       "@dawwen/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./places": {
+      "@dawwen/source": "./src/places/index.ts",
+      "types": "./dist/places/index.d.ts",
+      "default": "./dist/places/index.js"
     }
   },
   "scripts": {

@@ -14,7 +14,7 @@ import {
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -132,31 +132,48 @@ async function depths(ids: readonly string[]): Promise<number[]> {
   );
 }
 
+/** Resolves once some backend waits for a lock that the backend `pid` holds; fails after `ms`. */
+async function blockedBehind(pid: number, ms = 20_000): Promise<void> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const { rows } = await owner.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND $1 = ANY(pg_blocking_pids(pid))',
+      [pid],
+    );
+    if ((rows[0]?.n ?? 0) > 0) return;
+    if (Date.now() > until) throw new Error(`nothing waited behind backend ${pid} within ${ms} ms`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 /**
- * Runs `first` in a transaction that stays open until `second`, started meanwhile in another one, has had the time to
- * reach a lock that `first` holds; then commits `first`, and returns how `second` ended.
+ * Runs `first` in a transaction that stays open until `second`, started meanwhile in another one, waits for a lock that
+ * `first` holds (as Postgres reports it, not after a fixed sleep: on a busy runner `second` could otherwise still be
+ * reading its rows when `first` commits, and decide on what `first` left without ever waiting); then commits `first`,
+ * and returns how `second` ended.
  */
 async function race(
   first: (tx: Transaction) => Promise<unknown>,
   second: () => Promise<unknown>,
 ): Promise<unknown> {
-  let started!: () => void;
-  const ready = new Promise<void>((resolve) => (started = resolve));
+  let started!: (pid: number) => void;
+  const ready = new Promise<number>((resolve) => (started = resolve));
   let release!: () => void;
   const open = new Promise<void>((resolve) => (release = resolve));
   const one = db.withTenant(session, async (tx) => {
     await first(tx);
-    started();
+    const [row] = (await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)).rows;
+    started(Number(row?.pid));
     await open;
   });
-  await ready;
+  const pid = await ready;
   let finished = false;
   const two = second().then(
     () => undefined,
     (error: unknown) => error,
   );
   void two.finally(() => (finished = true));
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await blockedBehind(pid);
   // It waits for a lock that the first one holds.
   expect(finished).toBe(false);
   release();

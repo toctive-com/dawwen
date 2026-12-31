@@ -8,6 +8,7 @@ import { AiConfigModule, type AiOptions } from './ai-config/ai-config.module.js'
 import { AuthModule } from './auth/auth.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
 import { DatabaseModule } from './database/database.module.js';
+import { type AppJobs, JobsModule } from './database/jobs.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
 import { SearchModule } from './search/search.module.js';
@@ -19,6 +20,8 @@ export interface AppOptions {
   auth: AuthOptions;
   /** Connected as `dawwen_app`. */
   database: Database;
+  /** Sends the jobs of commands in their transaction (`createJobSender()` of @dawwen/db). The app stops it. */
+  jobs: AppJobs;
   /** The `MIN_CLIENT_BUILD_*` of the environment. */
   oldestBuilds: OldestBuilds;
   /** The commands that uploads may run. Default: every command of the product. Tests add their own. */
@@ -33,7 +36,7 @@ export interface AppOptions {
 export class AppModule {
   /** `controllers`: for tests only, such as a route behind `@StepUp`. */
   static forRoot(
-    { auth, database, oldestBuilds, commands, ai, search }: AppOptions,
+    { auth, database, jobs, oldestBuilds, commands, ai, search }: AppOptions,
     controllers: Type[] = [],
   ): DynamicModule {
     return {
@@ -42,6 +45,7 @@ export class AppModule {
         HealthModule,
         AuthModule.forRoot(auth),
         DatabaseModule.forRoot(database),
+        JobsModule.forRoot(jobs),
         SyncModule.forRoot(oldestBuilds, commands),
         DevicesModule,
         AiConfigModule.forRoot(ai),

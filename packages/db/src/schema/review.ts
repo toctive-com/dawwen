@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Review decisions and capture requests: what a device asks of server-owned pipeline state (02-architecture §2.5,
 // §3.4 rule 12, E2 F2.9, T2.9-13). Both are insert-only (§3.4 rule 7); the server sets `status`.
-// `captures` and `extraction_items` arrive later (T1.2-03, T2.3-04), and their migrations add the foreign keys of
-// `capture_id` and `extraction_item_id`, as `items.source_capture_id` waits for them.
+// `extraction_items` arrives later (T2.3-04), and its migration adds the foreign key of `extraction_item_id`.
 import {
   CAPTURE_STAGE_PATTERN,
   captureRequestKindSchema,
@@ -14,6 +13,7 @@ import {
 } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { captures } from './captures.js';
 import { enumFrom, id, inWindow, timestamps } from './columns.js';
 import { tenants, users } from './identity.js';
 import { tenantPolicy } from './policies.js';
@@ -127,6 +127,12 @@ export const capture_requests = pgTable(
       name: 'capture_requests_user_fk',
       columns: [table.tenant_id, table.user_id],
       foreignColumns: [users.tenant_id, users.id],
+    }),
+    // Added with `captures` (migration 0029).
+    foreignKey({
+      name: 'capture_requests_capture_fk',
+      columns: [table.tenant_id, table.capture_id],
+      foreignColumns: [captures.tenant_id, captures.id],
     }),
     index('capture_requests_tenant_id_capture_id_idx').on(table.tenant_id, table.capture_id),
     index('capture_requests_tenant_id_user_id_created_at_idx').on(
