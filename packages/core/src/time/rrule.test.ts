@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import type { CalendarProvider, HijriCalendar } from './context.js';
 import { resolveContext } from './context.js';
 import { DEFAULT_SUHOOR_OFFSET_MIN, prayerTimesAt } from './prayer.js';
+import { resolveEgyptianExpression } from './resolve.js';
 import {
   formatRRule,
   nextOccurrences,
@@ -502,7 +503,7 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       },
       NOW,
     );
-    expect(result.resolution.value).toEqual({
+    expect(result.resolution.value).toMatchObject({
       kind: 'recurrence',
       rrule: 'FREQ=WEEKLY;INTERVAL=3;BYDAY=SU,TU;WKST=SA',
     });
@@ -679,7 +680,7 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
     ],
   ])('%s %s', (_rule, raw, fields, rrule, first, precision) => {
     const result = resolved({ raw, ...fields }, NOW);
-    expect(result.resolution.value).toEqual({ kind: 'recurrence', rrule });
+    expect(result.resolution.value).toMatchObject({ kind: 'recurrence', rrule });
     expect(result.resolution.rule).toBe('R15');
     expect(result.resolution.precision).toBe(precision);
     expect(result.resolution.ambiguity).toBeNull();
@@ -746,7 +747,7 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
     'R15 %s is a daily rule plus a prayer anchor, not a clock time',
     (raw, fields, rrule, anchor) => {
       const result = resolved({ raw, recurrence: every({}), ...fields }, NOW);
-      expect(result.resolution.value).toEqual({ kind: 'recurrence', rrule });
+      expect(result.resolution.value).toMatchObject({ kind: 'recurrence', rrule });
       expect(result.series.time).toEqual({ kind: 'prayer', anchor });
       expect(result.resolution.precision).toBe('exact');
       const signed = anchor.relation === 'before' ? -anchor.offset_min : anchor.offset_min;
@@ -768,7 +769,10 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       },
       NOW,
     );
-    expect(weekly.resolution.value).toEqual({ kind: 'recurrence', rrule: 'FREQ=WEEKLY;BYDAY=FR' });
+    expect(weekly.resolution.value).toMatchObject({
+      kind: 'recurrence',
+      rrule: 'FREQ=WEEKLY;BYDAY=FR',
+    });
     expect(weekly.series.time).toEqual({ kind: 'clock', hour: 0, minute: 0 });
     expect(
       nextOccurrences(weekly.series, new Date(NOW), ZONE, 3).map(({ at }) => wall(at!)),
@@ -782,7 +786,7 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       },
       NOW,
     );
-    expect(monthEnd.resolution.value).toEqual({
+    expect(monthEnd.resolution.value).toMatchObject({
       kind: 'recurrence',
       rrule: 'FREQ=MONTHLY;BYMONTHDAY=1',
     });
@@ -883,7 +887,10 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       },
       NOW,
     );
-    expect(result.resolution.value).toEqual({ kind: 'recurrence', rrule: 'FREQ=WEEKLY;BYDAY=FR' });
+    expect(result.resolution.value).toMatchObject({
+      kind: 'recurrence',
+      rrule: 'FREQ=WEEKLY;BYDAY=FR',
+    });
     expect(result.series.time).toEqual({
       kind: 'prayer',
       anchor: { prayer: 'dhuhr', relation: 'after', offset_min: 45 },
@@ -894,15 +901,37 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
       { raw: 'كل جمعة', part_of_day: 'jumuah', recurrence: every({ freq: 'weekly' }) },
       NOW,
     );
-    expect(bare.resolution.value).toEqual({ kind: 'recurrence', rrule: 'FREQ=WEEKLY;BYDAY=FR' });
+    expect(bare.resolution.value).toMatchObject({
+      kind: 'recurrence',
+      rrule: 'FREQ=WEEKLY;BYDAY=FR',
+    });
   });
 
   test('R03 inside R15: a bare 7–11 always asks between both readings, the nearer first', () => {
     const result = resolved({ raw: 'كل يوم الساعة 8', recurrence: every({}) }, NOW);
     expect(result.resolution.confidence).toBe(0.6);
+    // Each option is a whole series: the same rule at the other time of day.
     expect(result.resolution.ambiguity?.options).toEqual([
-      { key: 'pm', value: { kind: 'instant', at: '2027-01-07T18:00:00.000Z' } },
-      { key: 'am', value: { kind: 'instant', at: '2027-01-08T06:00:00.000Z' } },
+      {
+        key: 'pm',
+        value: {
+          kind: 'recurrence',
+          rrule: 'FREQ=DAILY',
+          start: '2027-01-07',
+          time: { kind: 'clock', hour: 20, minute: 0 },
+          first: '2027-01-07T18:00:00.000Z',
+        },
+      },
+      {
+        key: 'am',
+        value: {
+          kind: 'recurrence',
+          rrule: 'FREQ=DAILY',
+          start: '2027-01-08',
+          time: { kind: 'clock', hour: 8, minute: 0 },
+          first: '2027-01-08T06:00:00.000Z',
+        },
+      },
     ]);
     expect(result.series.time).toEqual({ kind: 'clock', hour: 20, minute: 0 });
     expect(result.series_options.map(({ key, series }) => [key, series.time])).toEqual([
@@ -1003,3 +1032,141 @@ describe('R15: a WhenSpec recurrence to RRULE + time', () => {
 });
 
 const compareIso = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+describe('R15 through resolveEgyptianExpression (F2.4 Behavior 1)', () => {
+  // Thursday 7 Jan 2027, 10:00 Cairo.
+  const NOW = '2027-01-07T08:00:00Z';
+  const resolve = (fields: Partial<WhenSpec>, now = NOW) => {
+    const result = resolveEgyptianExpression(spec(fields), context(now), {
+      text: fields.raw ?? '',
+    });
+    if (!result.ok) throw new Error(`not resolved: ${JSON.stringify(result)}`);
+    return result.resolution;
+  };
+
+  test('R15 weekly «كل اتنين وخميس»: the rule, its first day and the whole-day time', () => {
+    expect(
+      resolve({
+        raw: 'كل اتنين وخميس',
+        recurrence: every({ freq: 'weekly', byday: ['mon', 'thu'] }),
+      }),
+    ).toEqual({
+      value: {
+        kind: 'recurrence',
+        rrule: 'FREQ=WEEKLY;BYDAY=MO,TH',
+        start: '2027-01-07',
+        time: { kind: 'day' },
+        first: '2027-01-07',
+      },
+      precision: 'day',
+      rule: 'R15',
+      confidence: 1,
+      ambiguity: null,
+      rollover_applied: false,
+      dst_shift: null,
+    });
+  });
+
+  test('R15 monthly «أول كل شهر الساعة 10 الصبح»: a clock time on the 1st', () => {
+    expect(
+      resolve({
+        raw: 'أول كل شهر الساعة 10 الصبح',
+        part_of_day: 'morning',
+        recurrence: every({ freq: 'monthly', month_part: 'start' }),
+      }),
+    ).toMatchObject({
+      value: {
+        kind: 'recurrence',
+        rrule: 'FREQ=MONTHLY;BYMONTHDAY=1',
+        start: '2027-02-01',
+        time: { kind: 'clock', hour: 10, minute: 0 },
+        first: '2027-02-01T08:00:00.000Z',
+      },
+      precision: 'exact',
+      rule: 'R15',
+    });
+  });
+
+  test('R15 prayer-anchored «كل يوم بعد الفجر»: a daily rule with a Fajr anchor, not a clock time', () => {
+    const resolution = resolve({
+      raw: 'كل يوم بعد الفجر',
+      part_of_day: 'after_fajr',
+      recurrence: every({}),
+    });
+    expect(resolution.value).toMatchObject({
+      kind: 'recurrence',
+      rrule: 'FREQ=DAILY',
+      start: '2027-01-08',
+      time: { kind: 'prayer', anchor: { prayer: 'fajr', relation: 'after', offset_min: 30 } },
+    });
+    const first = resolution.value.kind === 'recurrence' ? resolution.value.first : '';
+    expect(first).toBe(
+      new Date(cairo(date('2027-01-08')).fajr.getTime() + 30 * 60_000).toISOString(),
+    );
+    expect(resolution.confidence).toBe(1);
+  });
+
+  test('R15 × R17 Ramadan-only «كل يوم بعد الفطار»: Maghrib + 45, confidence 1 in Ramadan, 0.6 outside', () => {
+    const iftar = {
+      raw: 'كل يوم بعد الفطار',
+      part_of_day: 'after_iftar' as const,
+      recurrence: every({}),
+    };
+    const inRamadan = resolve(iftar, '2027-02-10T08:00:00Z');
+    expect(inRamadan).toMatchObject({
+      rule: 'R15',
+      confidence: 1,
+      value: {
+        rrule: 'FREQ=DAILY',
+        start: '2027-02-10',
+        time: { kind: 'prayer', anchor: { prayer: 'maghrib', relation: 'after', offset_min: 45 } },
+      },
+    });
+    expect(resolve(iftar).confidence).toBe(0.6);
+    // «السحور» uses the suhoor offset of `parts-of-day.ts`.
+    expect(
+      resolve(
+        { raw: 'كل يوم السحور', part_of_day: 'suhoor', recurrence: every({}) },
+        '2027-02-10T08:00:00Z',
+      ).value,
+    ).toMatchObject({
+      time: {
+        kind: 'prayer',
+        anchor: { prayer: 'fajr', relation: 'before', offset_min: DEFAULT_SUHOOR_OFFSET_MIN },
+      },
+    });
+  });
+
+  test('refusals keep their reasons: a log, an impossible day, a Hijri event, an unknown raw', () => {
+    const refused = (fields: Partial<WhenSpec>) =>
+      resolveEgyptianExpression(spec(fields), context(NOW), { text: fields.raw ?? '' });
+    expect(
+      refused({ raw: 'كل يوم الصبح', role: 'log', part_of_day: 'morning', recurrence: every({}) }),
+    ).toEqual({
+      ok: false,
+      reason: 'not_implemented',
+      feature: 'recurrence:role:log',
+    });
+    expect(
+      refused({
+        raw: 'كل سنة 30/2',
+        anchor: 'date',
+        date: { day: 30, month: 2, year: null, calendar: 'gregorian' },
+        recurrence: every({ freq: 'yearly' }),
+      }),
+    ).toEqual({ ok: false, reason: 'invalid', issues: ['recurrence_out_of_range'] });
+    expect(
+      refused({
+        raw: 'كل سنة أول يوم رمضان',
+        anchor: 'hijri_event',
+        hijri_event: 'ramadan_start',
+        recurrence: every({ freq: 'yearly' }),
+      }),
+    ).toMatchObject({ ok: false, feature: 'hijri_event_recurrence' });
+    expect(
+      resolveEgyptianExpression(spec({ raw: 'كل يوم', recurrence: every({}) }), context(NOW), {
+        text: 'مفيش تاريخ',
+      }),
+    ).toEqual({ ok: false, reason: 'invalid', issues: ['raw_not_found'] });
+  });
+});
