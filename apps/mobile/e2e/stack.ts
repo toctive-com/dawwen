@@ -128,6 +128,17 @@ export async function themeOnServer(email: string): Promise<string> {
   return psql(`SELECT theme FROM user_settings WHERE ${rowOfOwner(email)}`);
 }
 
+/**
+ * The Language & region settings of the owner of `email` that the server has (F0.9, T0.9-02), as
+ * `timezone|numerals|week_start|day_rollover`: only an upload of a device changes them.
+ */
+export async function regionOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT concat_ws('|', timezone, numerals, coalesce(time_prefs->>'week_start', '-'), " +
+      `coalesce(time_prefs->>'day_rollover', '-')) FROM user_settings WHERE ${rowOfOwner(email)}`,
+  );
+}
+
 export interface NewWorkspace {
   name: string;
   /**

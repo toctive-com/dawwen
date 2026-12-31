@@ -134,6 +134,20 @@ About. `dawwen://settings/<section>` (for example `dawwen://settings/usage`) ope
 - A section whose task has not shipped says it is coming. A section owned by another destination (`linksTo`, such as
   Workspaces) links there.
 
+### Language & region
+
+`apps/mobile/src/settings/content/language.tsx` (`T0.9-02`): language, numerals (Western `latn` by default, D-062),
+theme, time zone (Cairo by default), week start (Saturday, D-036) and where «بكرة» begins (Fajr, D-037). Each choice is
+the account's: it is written with `settings.update` (`general` for numerals and the zone, `time_prefs` for the week
+start and the day boundary), applies on the device at once, also offline, and syncs to the others.
+
+The owner's zone never follows the device by itself. When the device is in another zone, the frame asks «إنت مسافر؟
+نغيّر التوقيت؟» (`apps/mobile/src/settings/travel-prompt.tsx`, checked again whenever the app comes to the front). Keeping
+the zone stores the device zone in `local_kv.declined_zone`, so that trip is not asked about again; back in the
+owner's zone the answer is forgotten and the next trip asks. The section itself offers the device zone as a button,
+and any other zone from a searchable sheet. The browser tests run in `Africa/Cairo` (`timezoneId` in
+`e2e/playwright.config.ts`); a spec about the question sets another zone.
+
 To fill a section: build its screen in `apps/mobile/src/settings/content/` and add it to `SECTION_CONTENT`
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
