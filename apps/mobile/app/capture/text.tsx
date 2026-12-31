@@ -4,12 +4,13 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { openQuickCapture } from '../../src/capture/quick-capture-store';
+import { toToday } from '../../src/shell/to-today';
 
 export default function CaptureText() {
   useEffect(() => {
     openQuickCapture();
     if (router.canGoBack()) router.back();
-    else router.replace('/today');
+    else toToday();
   }, []);
   return null;
 }
