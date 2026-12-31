@@ -109,6 +109,21 @@ export {
   wordKeys,
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export {
+  type Canonical,
+  type CanonMap,
+  canonicalizeForChecks,
+  KNOWN_TLDS,
+  toOriginalRange,
+} from './text/canonical.js';
+export {
+  findUnsafeSpans,
+  removeSpans,
+  trustedDetails,
+  type UnsafeKind,
+  type UnsafeSpan,
+  untrustedSpans,
+} from './text/unsafe.js';
 export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
 export { type PersonTitle } from './text/titles.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';
