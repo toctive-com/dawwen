@@ -243,13 +243,13 @@ test('Time & prayer holds the city picker (T5.6-02)', async () => {
   expect(screen.queryByTestId('settings-soon')).toBeNull();
 });
 
-test('Account holds passkeys, signing out and the devices; app lock is named as coming', async () => {
+test('Account holds passkeys, signing out, the devices and the app lock', async () => {
   await open('en-US', '/settings/account');
   expect(screen.getByTestId('open-passkeys')).toBeOnTheScreen();
   expect(screen.getByTestId('sign-out')).toBeOnTheScreen();
-  // devices.test.tsx tests the list itself.
+  // devices.test.tsx tests the list itself, app-lock.test.tsx the setting.
   expect(within(screen.getByTestId('devices')).getByText('Signed-in devices')).toBeOnTheScreen();
-  expect(within(screen.getByTestId('app-lock')).getByText('Coming soon')).toBeOnTheScreen();
+  expect(screen.getByTestId('app-lock-setting')).toBeOnTheScreen();
   await fireEvent.press(screen.getByTestId('open-passkeys'));
   expect(screen).toHavePathname('/passkeys');
 });

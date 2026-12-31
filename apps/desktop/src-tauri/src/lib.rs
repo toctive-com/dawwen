@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowResponse};
 
+mod app_lock;
 mod keychain;
 
 pub fn run() {
@@ -37,7 +38,9 @@ fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         .invoke_handler(tauri::generate_handler![
             keychain::keychain_read,
             keychain::keychain_write,
-            keychain::keychain_delete
+            keychain::keychain_delete,
+            app_lock::app_lock_available,
+            app_lock::app_lock_authenticate
         ])
         .setup(|app| {
             for window in &app.config().app.windows {

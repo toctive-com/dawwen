@@ -254,6 +254,18 @@ export interface Messages {
   "location.title": undefined;
   "location.unavailable": undefined;
   "location.use_location": undefined;
+  "lock.after": { "count": number };
+  "lock.body": undefined;
+  "lock.cancel": undefined;
+  "lock.failed": undefined;
+  "lock.immediately": undefined;
+  "lock.off": undefined;
+  "lock.reason": undefined;
+  "lock.setting_hint": undefined;
+  "lock.title": undefined;
+  "lock.unavailable": undefined;
+  "lock.unavailable_web": undefined;
+  "lock.unlock": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -394,7 +406,6 @@ export interface Messages {
   "settings.section_workspaces_keywords": undefined;
   "settings.section_workspaces_summary": undefined;
   "settings.sections": undefined;
-  "settings.soon": undefined;
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -890,6 +901,18 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.title": "المدينة",
     "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
     "location.use_location": "استخدام موقعي",
+    "lock.after": "{count, plural, zero {فورًا} one {بعد دقيقة} two {بعد دقيقتين} few {بعد # دقائق} many {بعد # دقيقة} other {بعد # دقيقة}}",
+    "lock.body": "يُفتح بالوجه أو البصمة أو رمز قفل الجهاز.",
+    "lock.cancel": "إلغاء",
+    "lock.failed": "لم يتم التحقق من الهوية.",
+    "lock.immediately": "فورًا",
+    "lock.off": "إيقاف",
+    "lock.reason": "فتح دوّن",
+    "lock.setting_hint": "على هذا الجهاز فقط. التسجيل يعمل والتطبيق مقفول، ولا يعرض أي شيء آخر.",
+    "lock.title": "دوّن مقفول",
+    "lock.unavailable": "لا يوجد قفل شاشة على هذا الجهاز، فلا يمكن قفل التطبيق. يمكن ضبط رمز قفل من إعدادات الجهاز.",
+    "lock.unavailable_web": "تطبيق الويب ليس له قفل: يعتمد على تسجيل الدخول وملف المتصفح.",
+    "lock.unlock": "فتح",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -1030,7 +1053,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
     "settings.section_workspaces_summary": "إضافة مساحات الشغل وترتيبها",
     "settings.sections": "أقسام الإعدادات",
-    "settings.soon": "قريبًا",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -1524,6 +1546,18 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.title": "City",
     "location.unavailable": "Could not find a location right now. Pick the city from the list.",
     "location.use_location": "Use my location",
+    "lock.after": "{count, plural, one {After 1 minute} other {After # minutes}}",
+    "lock.body": "Open it with your face, your fingerprint or the passcode of this device.",
+    "lock.cancel": "Cancel",
+    "lock.failed": "That did not work.",
+    "lock.immediately": "Immediately",
+    "lock.off": "Off",
+    "lock.reason": "Unlock Dawwen",
+    "lock.setting_hint": "On this device only. Recording still works while the app is locked, and shows nothing else.",
+    "lock.title": "Dawwen is locked",
+    "lock.unavailable": "This device has no screen lock, so the app cannot lock. Set a passcode in the settings of the device.",
+    "lock.unavailable_web": "The web app has no app lock: it relies on your sign-in and your browser profile.",
+    "lock.unlock": "Unlock",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
@@ -1664,7 +1698,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_workspaces_keywords": "business, company, colour",
     "settings.section_workspaces_summary": "Add and arrange workspaces",
     "settings.sections": "Settings sections",
-    "settings.soon": "Coming soon",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
