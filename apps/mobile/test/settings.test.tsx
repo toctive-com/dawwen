@@ -233,11 +233,12 @@ describe.each(LANGUAGES)('in %s', (language) => {
   });
 });
 
-test('Account holds passkeys and signing out; devices and app lock are named as coming', async () => {
+test('Account holds passkeys, signing out and the devices; app lock is named as coming', async () => {
   await open('en-US', '/settings/account');
   expect(screen.getByTestId('open-passkeys')).toBeOnTheScreen();
   expect(screen.getByTestId('sign-out')).toBeOnTheScreen();
-  expect(within(screen.getByTestId('devices')).getByText('Coming soon')).toBeOnTheScreen();
+  // devices.test.tsx tests the list itself.
+  expect(within(screen.getByTestId('devices')).getByText('Signed-in devices')).toBeOnTheScreen();
   expect(within(screen.getByTestId('app-lock')).getByText('Coming soon')).toBeOnTheScreen();
   await fireEvent.press(screen.getByTestId('open-passkeys'));
   expect(screen).toHavePathname('/passkeys');
