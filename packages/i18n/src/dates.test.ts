@@ -52,6 +52,22 @@ test('[F2.4-AC5] before Fajr, «بكرة» is the calendar day of the moment (D-
   );
 });
 
+test('with a time, the same night before Fajr is still «النهارده»', () => {
+  // 01:30 on Saturday 2027-01-16: the user-day is still Friday's until Fajr.
+  const night = { now: new Date('2027-01-15T23:30:00Z'), dayStart: '05:20' };
+  expect(
+    dateChipText(ar, arFormat, { day: '2027-01-16', time: '03:00' }, { relativeTo: night }),
+  ).toBe('السبت، 16 يناير 3:00 ص · النهارده');
+  // The afternoon of the same calendar day is the day after sleep.
+  expect(
+    dateChipText(ar, arFormat, { day: '2027-01-16', time: '15:00' }, { relativeTo: night }),
+  ).toBe('السبت، 16 يناير 3:00 م · بكرة');
+  // Without a time, the day is the coming one.
+  expect(dateChipText(ar, arFormat, { day: '2027-01-16', time: null }, { relativeTo: night })).toBe(
+    'السبت، 16 يناير · بكرة',
+  );
+});
+
 test('the year shows only for a day of another year', () => {
   expect(
     dateChipText(en, enFormat, { day: '2028-01-02', time: null }, { today: '2027-12-30' }),

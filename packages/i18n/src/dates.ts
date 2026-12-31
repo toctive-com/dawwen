@@ -45,7 +45,11 @@ export interface DateChipValue {
   day: Day;
   /** A time on the clock of the reader's zone, or null for a day only. */
   time: WallTime | null;
-  /** How the date was said or chosen, such as «آخر الأسبوع» or «بعد الضهر», or the label of `formatDue` (F4.3). */
+  /**
+   * How the date was said or chosen, such as «آخر الأسبوع» or «بعد الضهر», or the label of `formatDue` (F4.3). Only
+   * while it still holds: a phrase is relative to the day it was said, so pass a quick chip's label only while
+   * `currentQuick()` of `@dawwen/ui` finds it, and leave it out otherwise to get the near-day word of today.
+   */
   relative?: string | null;
 }
 
@@ -74,7 +78,8 @@ export function dateChipText(
     : date;
   let said = relative ?? undefined;
   if (said === undefined && relativeTo) {
-    const word = format.relativeDay(day, relativeTo);
+    // With a time, the same-night rule applies: 03:00 before Fajr is still «النهارده».
+    const word = format.relativeDay(time ? { day, time } : day, relativeTo);
     // A weekday or a date only repeats what the chip already shows.
     if (word !== format.weekday(day) && !date.includes(word)) said = word;
   }
