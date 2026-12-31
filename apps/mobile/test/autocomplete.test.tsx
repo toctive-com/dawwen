@@ -5,7 +5,11 @@
 import { DirectionProvider } from '@dawwen/ui';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
-import { TokenSuggestions, type TokenSuggestionsProps } from '../src/capture/autocomplete';
+import {
+  TokenSuggestions,
+  type TokenSuggestionsProps,
+  useAutocompleteIndex,
+} from '../src/capture/autocomplete';
 import { I18nProvider } from '../src/i18n';
 import { AppThemeProvider } from '../src/theme';
 import { createFakeClient, SyncProvider } from './sync-client';
@@ -51,6 +55,11 @@ const TABLES = {
   ],
 };
 
+/** The list with the index of the rows, as the sheet gives it. */
+function Suggestions(props: Omit<TokenSuggestionsProps, 'index'>) {
+  return <TokenSuggestions {...props} index={useAutocompleteIndex()} />;
+}
+
 async function show(language: 'ar-EG' | 'en-US', props: Partial<TokenSuggestionsProps> = {}) {
   jest
     .mocked(getLocales)
@@ -63,7 +72,7 @@ async function show(language: 'ar-EG' | 'en-US', props: Partial<TokenSuggestions
       <I18nProvider>
         <AppThemeProvider>
           <DirectionProvider direction={language === 'ar-EG' ? 'rtl' : 'ltr'}>
-            <TokenSuggestions
+            <Suggestions
               text={text}
               caret={caret}
               workspaceId={null}
