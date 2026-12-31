@@ -63,7 +63,7 @@ jobs:
         run: zstd --decompress --stdout images.tar.zst | docker load
       - name: Browser
         run: pnpm --filter @dawwen/mobile exec playwright install --with-deps "$ENGINE"
-      - run: pnpm e2e --project "$PROJECT"
+      - run: pnpm e2e --project "$PROJECT" --reporter=list sync-reload
       - name: Logs of the stack
         if: ${{ failure() }}
         run: pnpm --silent e2e:compose logs --no-color > apps/mobile/build/stack.log

@@ -37,5 +37,6 @@ export const startSync: StartSync = async ({ userId, tenantId, deviceId }, sessi
     // same transport, so one path through the proxy serves every device; React Native has WebSockets of its own.
     transport: 'web-socket',
   });
+  (globalThis as Record<string, unknown>)['__dawwenSync'] = client;
   return { client, api };
 };

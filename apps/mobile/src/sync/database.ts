@@ -131,8 +131,16 @@ export async function openDatabase(userId: string): Promise<CommonPowerSyncDatab
   const isDesktop = isTauri();
   // Loaded at the first sign-in, not with the first route (06-quality §5): PowerSync, its SQLite and its streams are
   // about a fifth of the JavaScript the sign-in page would otherwise wait for.
-  const { PowerSyncDatabase, WASQLiteVFS } = await import('@powersync/web');
+  const { PowerSyncDatabase, WASQLiteVFS, createConsoleLogger, LogLevels } =
+    await import('@powersync/web');
+  let debug = false;
+  try {
+    debug = localStorage.getItem('dawwen.debug_sync') === '1';
+  } catch {
+    // No storage.
+  }
   return new PowerSyncDatabase({
+    ...(debug ? { logger: createConsoleLogger({ minLevel: LogLevels.debug }) } : {}),
     schema: APP_SCHEMA,
     database: {
       dbFilename,
