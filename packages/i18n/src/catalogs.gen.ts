@@ -236,6 +236,14 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "report.details": undefined;
+  "report.details_hint": undefined;
+  "report.ids_title": undefined;
+  "report.nothing_sent": undefined;
+  "report.open": undefined;
+  "report.private_note_later": undefined;
+  "report.public_notice": undefined;
+  "report.title": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -632,6 +640,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "report.details": "إيه اللي حصل؟",
+    "report.details_hint": "مثلاً «التفريغ غلط» أو «اتحط في مكان غلط». من غير نقل كلام التسجيل، لأن المشكلة هتبقى عامة.",
+    "report.ids_title": "اللي في المسودة",
+    "report.nothing_sent": "مفيش حاجة بتتبعت من التطبيق لوحدها: المشكلة بتتبعت من GitHub بس، لو اتأكدت منها.",
+    "report.open": "فتح المسودة على GitHub",
+    "report.private_note_later": "الملاحظة الخاصة جوه دوّن، ومعاها التفريغ عند الطلب، جاية مع شاشة التسجيل.",
+    "report.public_notice": "المشكلة هتتفتح على GitHub، وده مكان عام. المسودة فيها أرقام تعريفية بس، ومفيهاش أي حاجة اتقالت أو اتكتبت في دوّن.",
+    "report.title": "بلّغ عن مشكلة",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -1026,6 +1042,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "report.details": "What went wrong?",
+    "report.details_hint": "For example “wrong transcript” or “filed in the wrong place”. Don’t quote the recording: the issue is public.",
+    "report.ids_title": "What the draft carries",
+    "report.nothing_sent": "Nothing is sent from the app. The issue is only sent from GitHub, once you confirm it there.",
+    "report.open": "Open the draft on GitHub",
+    "report.private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen.",
+    "report.public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
+    "report.title": "Report a problem",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",

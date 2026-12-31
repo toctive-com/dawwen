@@ -1,0 +1,10 @@
+{
+  "title": "Report a problem",
+  "public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
+  "ids_title": "What the draft carries",
+  "details": "What went wrong?",
+  "details_hint": "For example “wrong transcript” or “filed in the wrong place”. Don’t quote the recording: the issue is public.",
+  "open": "Open the draft on GitHub",
+  "nothing_sent": "Nothing is sent from the app. The issue is only sent from GitHub, once you confirm it there.",
+  "private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen."
+}
