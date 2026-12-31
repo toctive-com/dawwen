@@ -407,6 +407,7 @@ export interface Messages {
   "speech.test_about": undefined;
   "speech.test_empty_transcript": undefined;
   "speech.test_key_rejected": undefined;
+  "speech.test_key_unreadable": undefined;
   "speech.test_ok": { "heard": string; "seconds": string };
   "speech.test_provider_error": undefined;
   "speech.test_rate_limited": undefined;
@@ -865,6 +866,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.test_about": "التجربة بتخلّي المزوّد يقرا جملة عربي طولها 3 ثواني بصوت عالي وبعدين يكتبها تاني. بتتكلّف سعر المزوّد للـ 3 ثواني دول.",
     "speech.test_empty_transcript": "المزوّد ردّ بس ماسمعش حاجة.",
     "speech.test_key_rejected": "المزوّد رفض المفتاح.",
+    "speech.test_key_unreadable": "المفتاح المحفوظ مش بيتقري. لازم يتدخل تاني.",
     "speech.test_ok": "شغّال. سمع: «{heard}» ({seconds} ث)",
     "speech.test_provider_error": "المزوّد عنده مشكلة. جرّب تاني بعدين.",
     "speech.test_rate_limited": "طلبات كتير للمزوّد. جرّب تاني بعدين.",
@@ -1321,6 +1323,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.test_about": "The test reads a 3-second Arabic sentence aloud with this provider and transcribes it back. It costs the provider's price for those 3 seconds.",
     "speech.test_empty_transcript": "The provider answered but heard nothing.",
     "speech.test_key_rejected": "The provider refused the key.",
+    "speech.test_key_unreadable": "The stored key can't be read. Enter it again.",
     "speech.test_ok": "Works. It heard: «{heard}» ({seconds} s)",
     "speech.test_provider_error": "The provider had a problem. Try again later.",
     "speech.test_rate_limited": "Too many requests to the provider. Try again later.",

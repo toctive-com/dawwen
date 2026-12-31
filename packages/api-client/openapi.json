@@ -3389,13 +3389,15 @@
                   "provider_error",
                   "timeout",
                   "unreachable",
-                  "empty_transcript"
+                  "empty_transcript",
+                  "key_unreadable"
                 ]
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Why the test failed. key_unreadable: the stored key cannot be opened with the master keys of the server, so the owner enters it again; nothing was sent"
           },
           "step": {
             "anyOf": [

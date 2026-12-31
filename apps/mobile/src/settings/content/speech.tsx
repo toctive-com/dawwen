@@ -318,6 +318,8 @@ function failureText(t: T, reason: SpeechTest['reason']): string {
   switch (reason) {
     case 'key_rejected':
       return t('speech.test_key_rejected');
+    case 'key_unreadable':
+      return t('speech.test_key_unreadable');
     case 'rate_limited':
       return t('speech.test_rate_limited');
     case 'request_rejected':

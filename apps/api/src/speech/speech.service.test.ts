@@ -6,15 +6,33 @@ import { SpeechService } from './speech.service.js';
 
 const session: DeviceSession = { tenantId: 't', userId: 'u', deviceId: 'd' };
 
-test('without a master key, no key is stored or tested, and the database is not touched', async () => {
-  const db = {
-    withTenant: () => {
-      throw new Error('the database was used');
-    },
-  } as unknown as Database;
-  const service = new SpeechService(db, { clock: () => new Date(), newId: () => 'id' });
-  expect(() => service.setKey(session, 'google', 'fake-key-for-tests')).toThrow(
-    expect.objectContaining({ code: 'E_UNAVAILABLE' }) as Error,
-  );
+/** A database whose only answer is the role of the user: any other query fails the test. */
+const withRole = (role: 'owner' | 'member') =>
+  ({
+    withTenant: (_: unknown, work: (tx: unknown) => Promise<unknown>) =>
+      work({
+        select: () => ({ from: () => ({ where: () => Promise.resolve([{ role }]) }) }),
+        execute: () => {
+          throw new Error('the database was used past the owner check');
+        },
+      }),
+  }) as unknown as Database;
+
+const serviceOf = (role: 'owner' | 'member') =>
+  new SpeechService(withRole(role), { clock: () => new Date(), newId: () => 'id' });
+
+test('without a master key, the owner gets 503 and nothing past the owner check runs', async () => {
+  const service = serviceOf('owner');
+  await expect(service.setKey(session, 'google', 'fake-key-for-tests')).rejects.toMatchObject({
+    code: 'E_UNAVAILABLE',
+  });
   await expect(service.test(session, 'google')).rejects.toMatchObject({ code: 'E_UNAVAILABLE' });
+});
+
+test('a member gets 403 first, whether or not the server has a master key', async () => {
+  const service = serviceOf('member');
+  await expect(service.setKey(session, 'google', 'fake-key-for-tests')).rejects.toMatchObject({
+    code: 'E_FORBIDDEN',
+  });
+  await expect(service.test(session, 'google')).rejects.toMatchObject({ code: 'E_FORBIDDEN' });
 });

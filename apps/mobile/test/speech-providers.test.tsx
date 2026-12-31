@@ -164,6 +164,7 @@ test('[F0.9] the connection test says what the provider heard, or why it failed'
     'POST /v1/ai/speech-providers/elevenlabs/test': [
       json({ ok: true, heard: 'ده اختبار صغير', reason: null, step: null, latency_ms: 2140 }),
       json({ ok: false, heard: null, reason: 'key_rejected', step: 'speak', latency_ms: 300 }),
+      json({ ok: false, heard: null, reason: 'key_unreadable', step: null, latency_ms: 0 }),
     ],
   });
   await open();
@@ -175,6 +176,12 @@ test('[F0.9] the connection test says what the provider heard, or why it failed'
   await waitFor(() => {
     expect(screen.getByTestId('speech-elevenlabs-test-result')).toHaveTextContent(
       'The provider refused the key.',
+    );
+  });
+  await fireEvent.press(screen.getByTestId('speech-elevenlabs-test'));
+  await waitFor(() => {
+    expect(screen.getByTestId('speech-elevenlabs-test-result')).toHaveTextContent(
+      "The stored key can't be read. Enter it again.",
     );
   });
 });

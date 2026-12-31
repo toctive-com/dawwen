@@ -32,6 +32,7 @@
   "test_about": "The test reads a 3-second Arabic sentence aloud with this provider and transcribes it back. It costs the provider's price for those 3 seconds.",
   "test_empty_transcript": "The provider answered but heard nothing.",
   "test_key_rejected": "The provider refused the key.",
+  "test_key_unreadable": "The stored key can't be read. Enter it again.",
   "test_ok": "Works. It heard: «{heard}» ({seconds} s)",
   "test_provider_error": "The provider had a problem. Try again later.",
   "test_rate_limited": "Too many requests to the provider. Try again later.",

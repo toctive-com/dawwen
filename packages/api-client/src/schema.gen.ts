@@ -1041,7 +1041,8 @@ export interface components {
             heard: string | null;
             latency_ms: number;
             ok: boolean;
-            reason: ("key_rejected" | "rate_limited" | "request_rejected" | "provider_error" | "timeout" | "unreachable" | "empty_transcript") | null;
+            /** @description Why the test failed. key_unreadable: the stored key cannot be opened with the master keys of the server, so the owner enters it again; nothing was sent */
+            reason: ("key_rejected" | "rate_limited" | "request_rejected" | "provider_error" | "timeout" | "unreachable" | "empty_transcript" | "key_unreadable") | null;
             step: ("speak" | "transcribe") | null;
         };
         StepUpCode: {

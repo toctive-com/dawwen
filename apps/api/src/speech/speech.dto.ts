@@ -89,8 +89,13 @@ export class SpeechTestDto extends createZodDto(
           'timeout',
           'unreachable',
           'empty_transcript',
+          'key_unreadable',
         ])
-        .nullable(),
+        .nullable()
+        .meta({
+          description:
+            'Why the test failed. key_unreadable: the stored key cannot be opened with the master keys of the server, so the owner enters it again; nothing was sent',
+        }),
       step: z.enum(['speak', 'transcribe']).nullable(),
       latency_ms: z.int(),
     })

@@ -8,11 +8,14 @@ import {
   type Database,
   deleteSecret,
   type Keyring,
+  listSecrets,
   readSecret,
   replaceSecret,
   runCommand,
+  SecretError,
   type Transaction,
 } from '@dawwen/db';
+import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { asOwner } from '../ai-config/owner.js';
 import { recordEvent } from '../auth/audit.js';
@@ -31,6 +34,9 @@ interface Dependencies extends SpeechOptions {
   clock: () => Date;
   newId: () => string;
 }
+
+/** Separates the key writes of one tenant and provider from each other, and from the advisory locks of other code. */
+const SPEECH_KEY_LOCK = 0x5350_4b59; // "SPKY"
 
 type View = z.infer<(typeof SpeechProviderDto)['schema']>;
 type TestView = z.infer<(typeof SpeechTestDto)['schema']>;
@@ -94,10 +100,10 @@ export class SpeechService {
 
   /** Stores a new key, or replaces the one there is. Answers with the provider: never with the key. */
   setKey(session: DeviceSession, provider: SpeechProviderId, key: string): Promise<View> {
-    const keyring = this.keyring();
     return asOwner(this.db, session, async (tx) => {
+      const keyring = this.keyring();
       const now = this.options.clock();
-      const stored = await this.stored(tx, provider);
+      const [stored, ...extra] = await this.lockKeys(tx, session, provider);
       if (stored) {
         await replaceSecret(tx, keyring, { id: stored.id, value: key, now });
       } else {
@@ -108,6 +114,8 @@ export class SpeechService {
           value: key,
         });
       }
+      // Rows that two saves left before the lock was taken: one key per provider.
+      for (const { id } of extra) await deleteSecret(tx, id);
       await this.audit(tx, session, now, {
         provider,
         change: stored ? 'key_replaced' : 'key_set',
@@ -118,9 +126,9 @@ export class SpeechService {
 
   removeKey(session: DeviceSession, provider: SpeechProviderId): Promise<View> {
     return asOwner(this.db, session, async (tx) => {
-      const stored = await this.stored(tx, provider);
-      if (stored) {
-        await deleteSecret(tx, stored.id);
+      const stored = await this.lockKeys(tx, session, provider);
+      for (const { id } of stored) await deleteSecret(tx, id);
+      if (stored.length > 0) {
         await this.audit(tx, session, this.options.clock(), { provider, change: 'key_removed' });
       }
       return this.view(tx, provider);
@@ -132,15 +140,25 @@ export class SpeechService {
    * the call, so no connection waits on the network; the key lives only in this call.
    */
   async test(session: DeviceSession, provider: SpeechProviderId): Promise<TestView> {
-    const keyring = this.keyring();
-    const { key, region } = await asOwner(this.db, session, async (tx) => {
+    const opened = await asOwner(this.db, session, async (tx) => {
+      const keyring = this.keyring();
       const setup = await this.setupOf(tx, provider);
       if (!setup.key) throw new ApiError('E_INVALID_REQUEST', { fields: ['key'] });
       if (needsRegion(provider) && setup.region === null) {
         throw new ApiError('E_INVALID_REQUEST', { fields: ['region'] });
       }
-      return { key: await readSecret(tx, keyring, setup.key.id), region: setup.region };
+      try {
+        return { key: await readSecret(tx, keyring, setup.key.id), region: setup.region };
+      } catch (error) {
+        // Stored under a master key that is gone, or damaged: the owner enters the key again. Not a 500.
+        if (error instanceof SecretError) return undefined;
+        throw error;
+      }
     });
+    if (opened === undefined) {
+      return { ok: false, heard: null, reason: 'key_unreadable', step: null, latency_ms: 0 };
+    }
+    const { key, region } = opened;
     if (key === undefined) throw new ApiError('E_INVALID_REQUEST', { fields: ['key'] });
     const result = await testSpeechProvider({
       provider,
@@ -159,6 +177,7 @@ export class SpeechService {
         };
   }
 
+  /** Called after the owner check, so a member gets 403 whether or not the server has a master key. */
   private keyring(): Keyring {
     // A key could be stored but never opened again: refuse before anything is written.
     if (!this.options.keyring) throw new ApiError('E_UNAVAILABLE');
@@ -171,8 +190,16 @@ export class SpeechService {
     return setup;
   }
 
-  private async stored(tx: Transaction, provider: SpeechProviderId) {
-    return (await this.setupOf(tx, provider)).key;
+  /**
+   * Takes the lock of the tenant's key of this provider, then lists its rows, oldest first. Two saves at once take turns,
+   * so the second replaces the key that the first stored instead of adding a second row.
+   */
+  private async lockKeys(tx: Transaction, { tenantId }: DeviceSession, provider: SpeechProviderId) {
+    const kind = speechKeyKind(provider);
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${SPEECH_KEY_LOCK}, hashtext(${`${tenantId}:${kind}`}))`,
+    );
+    return listSecrets(tx, [kind]);
   }
 
   private async view(tx: Transaction, provider: SpeechProviderId): Promise<View> {

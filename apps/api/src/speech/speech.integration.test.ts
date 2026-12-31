@@ -333,6 +333,59 @@ describe('the connection test', () => {
     expect((await call('POST', '/azure/test')).json()).toMatchObject({ fields: ['region'] });
     expect(sent).toHaveLength(0);
   });
+
+  test('a stored key that cannot be opened asks for it again: no 500, and nothing is called', async () => {
+    await call('PUT', '/google/key', 'a', { key: KEY });
+    const [row] = (await secretsOf(A.tenant)).filter(({ kind }) => kind === 'speech_key:google');
+    const damaged = Buffer.from(row!.ciphertext);
+    damaged[0] = (damaged[0] ?? 0) ^ 0xff;
+    await stack.owner
+      .update(schema.tenant_secrets)
+      .set({ ciphertext: damaged })
+      .where(eq(schema.tenant_secrets.id, row!.id));
+    sent.length = 0;
+    const response = await call('POST', '/google/test');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      ok: false,
+      heard: null,
+      reason: 'key_unreadable',
+      step: null,
+    });
+    expect(sent).toHaveLength(0);
+    // Entering it again replaces the damaged row.
+    await call('PUT', '/google/key', 'a', { key: KEY });
+    answer = () => new Response(null, { status: 401 });
+    expect((await call('POST', '/google/test')).json()).toMatchObject({ reason: 'key_rejected' });
+    await call('DELETE', '/google/key');
+  });
+});
+
+describe('saves at once', () => {
+  const googleRows = async () =>
+    (await secretsOf(A.tenant)).filter(({ kind }) => kind === 'speech_key:google');
+
+  test('two saves of a key at once leave one row, and a delete leaves none', async () => {
+    const saves = await Promise.all(
+      [KEY, OTHER_KEY, KEY, OTHER_KEY].map((key) => call('PUT', '/google/key', 'a', { key })),
+    );
+    expect(saves.map(({ statusCode }) => statusCode)).toEqual([200, 200, 200, 200]);
+    expect(await googleRows()).toHaveLength(1);
+    expect((await call('DELETE', '/google/key')).json()).toMatchObject({ key: { set: false } });
+    expect(await googleRows()).toHaveLength(0);
+  });
+
+  test('rows that two saves left before there was a lock: a save keeps one, a delete removes all', async () => {
+    await call('PUT', '/google/key', 'a', { key: KEY });
+    const [row] = await googleRows();
+    await stack.owner.insert(schema.tenant_secrets).values({ ...row!, id: testId(104) });
+    expect(await googleRows()).toHaveLength(2);
+    await call('PUT', '/google/key', 'a', { key: OTHER_KEY });
+    expect(await googleRows()).toHaveLength(1);
+    await stack.owner.insert(schema.tenant_secrets).values({ ...row!, id: testId(105) });
+    await call('DELETE', '/google/key');
+    expect(await googleRows()).toHaveLength(0);
+  });
 });
 
 test('deleting the key makes the provider unusable', async () => {
