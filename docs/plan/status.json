@@ -405,6 +405,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-11": {
+      "status": "done",
+      "updated": "2026-12-30",
+      "note": "pnpm release version|notes|check (tools/scripts/release.ts): semver per app from the Conventional Commits since its tag, bilingual draft notes in docs/releases/ with Release-Note-ar/en trailers and a TODO(ar) gate in pnpm check; ar/en store texts in apps/mobile/store/ checked against the store limits (pnpm check:store). The owner reviews the texts against the build at each submission (public listing M7, T0.7-12)."
+    },
     "T0.7-13": {
       "status": "doing",
       "updated": "2026-12-25",
