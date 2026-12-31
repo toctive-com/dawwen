@@ -119,6 +119,12 @@ export interface Messages {
   "devices.revoke_title": { "device": string };
   "devices.revoked": undefined;
   "devices.signed_out": undefined;
+  "due.clock": { "part": "afternoon" | "evening" | "morning" | "night" | "noon" | "other"; "time": string };
+  "due.fuzzy": { "state": "near" | "other" };
+  "due.month_end": { "which": "next" | "other" };
+  "due.overdue_days": { "count": number };
+  "due.overdue_since": { "when": string };
+  "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -538,6 +544,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "devices.revoke_title": "إزالة {device}؟",
     "devices.revoked": "اتشال الجهاز",
     "devices.signed_out": "تم تسجيل الخروج",
+    "due.clock": "{time} {part, select, morning {الصبح} noon {الضهر} afternoon {العصر} evening {المغرب} night {بالليل} other {}}",
+    "due.fuzzy": "{state, select, near {قرّب} other {قريب}}",
+    "due.month_end": "{which, select, next {آخر الشهر الجاي} other {آخر الشهر}}",
+    "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
+    "due.overdue_since": "متأخرة من {when}",
+    "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -955,6 +967,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "devices.revoke_title": "Remove {device}?",
     "devices.revoked": "Device removed",
     "devices.signed_out": "Signed out",
+    "due.clock": "{time}{part, select, morning {} noon {} afternoon {} evening {} night {} other {}}",
+    "due.fuzzy": "{state, select, near {Due soon} other {Soon}}",
+    "due.month_end": "{which, select, next {End of next month} other {End of the month}}",
+    "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
+    "due.overdue_since": "Overdue since {when}",
+    "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
