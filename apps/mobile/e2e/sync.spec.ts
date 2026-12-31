@@ -59,22 +59,27 @@ test(`[T0.5-13] after a burst of writes and a reload, the page opens its databas
   await changeSettings(email, { theme: 'dark', locale: language });
   await expect(html).toHaveAttribute('data-theme', 'dark');
 
-  // Commands that are uploaded, or still waiting, when the page goes away.
+  // A burst of commands that ends on light, which the server does not have yet. The reloads come once the server has
+  // it and the device says nothing waits: a command still being written when the page goes away is not on the device
+  // (Firefox writes through its shared worker, slower than the 70 ms between a last click and a reload), and a command
+  // that uploads after another device's change wins over it (§3.4), as it should.
   await openSettings(page, words, 'language');
   const themes = page.getByRole('radiogroup', { name: words.theme });
-  for (const choice of [words.lightTheme, words.darkTheme, words.lightTheme, words.darkTheme]) {
+  for (const choice of [words.lightTheme, words.darkTheme, words.lightTheme]) {
     await themes.getByRole('radio', { name: choice }).click();
   }
-  await page.reload();
-  await expect(themes.getByRole('radio', { name: words.darkTheme })).toBeChecked();
+  await expect.poll(() => themeOnServer(email), { timeout: 15_000 }).toBe('light');
+  await expect(page.getByTestId('sync-status')).toHaveAccessibleName(words.synced, {
+    timeout: 30_000,
+  });
 
-  // Once more right away, as a user who reloads twice. The last choice reached the server first, so the change of
-  // another device below is the newer one.
   await page.reload();
-  await expect.poll(() => themeOnServer(email), { timeout: 15_000 }).toBe('dark');
-  await changeSettings(email, { theme: 'light', locale: language });
-  await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(themes.getByRole('radio', { name: words.lightTheme })).toBeChecked();
+  // Once more right away, as a user who reloads twice; then another device changes the theme.
+  await page.reload();
+  await changeSettings(email, { theme: 'dark', locale: language });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(themes.getByRole('radio', { name: words.darkTheme })).toBeChecked();
 });
 
 test(`[T0.5-13] two tabs share one database: a choice in one shows in the other without PowerSync`, async ({
