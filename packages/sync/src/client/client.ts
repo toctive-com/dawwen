@@ -47,7 +47,8 @@ export class SyncClient {
   private state: SyncState = IDLE_SYNC_STATE;
   private readonly listeners = new Set<(state: SyncState) => void>();
   private readonly clock: () => Date;
-  private readonly newId: () => string;
+  /** A UUIDv7 for a row that a command of this device creates, such as `workspace.create`. */
+  readonly newId: () => string;
   private readonly stopListening: () => void;
   /** The last refresh started: an older one that ends later would publish counts from before a write. */
   private refreshes = 0;
