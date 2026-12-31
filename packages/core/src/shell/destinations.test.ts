@@ -88,6 +88,8 @@ describe('the route map of this build', () => {
       me: 'me',
       settings: 'me',
       'settings-section': 'me',
+      // Opened from any list; a cold link opens it over Today.
+      item: 'today',
     });
     expect(tabOf(all, 'letters')).toBeUndefined();
   });
@@ -97,6 +99,13 @@ describe('the route map of this build', () => {
     expect(sidebarRowOf(all, 'person-edit')).toBe('people');
     expect(sidebarRowOf(all, 'today')).toBe('today');
     expect(sidebarRowOf(all, 'me')).toBeUndefined();
+  });
+
+  test('[F4.2-AC7] an item has no row of its own: no tab, no أنا row, no sidebar row', () => {
+    const item = all.find((d) => d.id === 'item');
+    expect(item).toMatchObject({ route: '/i/:itemId', owner: 'F4.2', sidebar: null });
+    expect(item?.phoneEntry).toEqual({ kind: 'inside', parent: 'today' });
+    expect(sidebarRowOf(all, 'item')).toBe('today');
   });
 
   test('[T0.9-01] a section of Settings lights the Settings row', () => {
