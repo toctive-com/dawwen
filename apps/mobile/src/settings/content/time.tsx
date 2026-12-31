@@ -6,7 +6,7 @@
 // by F6.1) and a link to quiet hours in Notifications. The religious switches are T0.9-13.
 import { updateSettings } from '@dawwen/core/settings';
 import { localDateOf } from '@dawwen/core/zone';
-import type { WallTime } from '@dawwen/i18n';
+import { createFormat, type WallTime } from '@dawwen/i18n';
 import { cityById, cityLabel, DEFAULT_CITY_ID } from '@dawwen/i18n/places';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import { Badge, Button, Chip, SPACING, Text, TimePicker, useToast } from '@dawwen/ui';
@@ -15,9 +15,10 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { z } from 'zod';
 import { useI18n } from '../../i18n';
-import { CITY_QUERY, CitySetting } from '../../location/city-picker';
+import { CitySetting } from '../../location/city-picker';
 import { useReaderFormat } from '../../notifications/unread';
 import {
+  cityZone,
   dayOfWeekday,
   groupOf,
   prayerPlace,
@@ -80,7 +81,7 @@ export function TimeSection() {
       <CitySetting />
       <PrayerTimes row={row} now={now} />
       <DaysOff row={row} />
-      <Holidays now={now} />
+      <Holidays row={row} now={now} />
       <Rituals row={row} />
       <WeeklyReview row={row} />
       <QuietHours />
@@ -101,11 +102,10 @@ function Part({ title, children, testID }: { title: string; children: ReactNode;
 
 function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
   const { t, locale } = useI18n();
-  const { format, timeZone } = useReaderFormat();
-  const { data: cityRows } = useQuery<{ location_city: string | null }>(CITY_QUERY);
+  const format = useCityFormat(row);
   const religious = groupOf('religious_prefs', row?.religious_prefs);
   const place = prayerPlace(row);
-  const today = localDateOf(now, timeZone);
+  const today = localDateOf(now, format.timeZone);
   const todayKey = `${today.year}-${today.month}-${today.day}`;
   // Computed again when the city, the day or the minute changes; `prayerTimes` keeps the day in its cache.
   const prayers = useMemo(
@@ -113,7 +113,7 @@ function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` is a new object each render; its key is not.
     [todayKey, place.latitude, place.longitude, now],
   );
-  const city = cityById(cityRows[0]?.location_city) ?? cityById(DEFAULT_CITY_ID);
+  const city = cityById(row?.location_city) ?? cityById(DEFAULT_CITY_ID);
 
   return (
     <Part title={t('time_settings.prayer_heading')} testID="time-prayer">
@@ -145,6 +145,20 @@ function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date
   );
 }
 
+/**
+ * Dates and times on the clock of the chosen city, in the reader's language and digits: the table is "today in Cairo"
+ * even while `user_settings.timezone` follows a trip (T0.9-02).
+ */
+function useCityFormat(row: TimeSettingsRow | undefined) {
+  const { locale } = useI18n();
+  const timeZone = cityZone(row?.location_city);
+  const numerals = row?.numerals === 'arab' ? 'arab' : 'latn';
+  return useMemo(
+    () => ({ ...createFormat({ locale, numerals, timeZone }), timeZone }),
+    [locale, numerals, timeZone],
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.texts}>
@@ -162,15 +176,23 @@ function DaysOff({ row }: { row: TimeSettingsRow | undefined }) {
   const toast = useToast();
   const write = useSettingsWrite();
   const time = groupOf('time_prefs', row?.time_prefs);
+  // Taps faster than the synced row: each one builds on the last written value, not on the last rendered one.
+  const [pending, setPending] = useState<number[]>();
+  const stored = time.work_days.join();
+  if (pending && pending.join() === stored) setPending(undefined);
+  const workDays = pending ?? time.work_days;
   const toggle = (day: number) => {
-    const work_days = toggleDayOff(time.work_days, day);
+    const work_days = toggleDayOff(workDays, day);
     if (!work_days) {
       toast.show({ message: t('time_settings.days_off_last'), tone: 'neutral' });
       return;
     }
-    void write({ group: 'time_prefs', patch: { work_days } });
+    setPending(work_days);
+    void write({ group: 'time_prefs', patch: { work_days } }).then((isWritten) => {
+      if (!isWritten) setPending(undefined);
+    });
   };
-  const isOff = (day: number) => !time.work_days.includes(day);
+  const isOff = (day: number) => !workDays.includes(day);
   const none = weekOrder(time.week_start).every((day) => !isOff(day));
   return (
     <Part title={t('time_settings.days_off_heading')} testID="time-days-off">
@@ -195,10 +217,10 @@ function DaysOff({ row }: { row: TimeSettingsRow | undefined }) {
   );
 }
 
-function Holidays({ now }: { now: Date }) {
+function Holidays({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
   const { t, locale } = useI18n();
-  const { format, timeZone } = useReaderFormat();
-  const today = localDateOf(now, timeZone);
+  const format = useCityFormat(row);
+  const today = localDateOf(now, format.timeZone);
   const holidays = upcomingHolidays(today, locale);
   return (
     <Part title={t('time_settings.holidays_heading')} testID="time-holidays">

@@ -4,11 +4,15 @@
 import { builtInDays, type BuiltInDay, HOLIDAYS } from '@dawwen/core/calendar';
 import { CAIRO, type DayPrayerTimes, type PrayerLocation, prayerTimes } from '@dawwen/core/prayer';
 import { type GroupSettings, readSettings, type SettingsGroup } from '@dawwen/core/settings/groups';
-import { addDays, compareDates, isoDate, type LocalDate } from '@dawwen/core/zone';
+import { addDays, compareDates, DEFAULT_ZONE, isoDate, type LocalDate } from '@dawwen/core/zone';
 import type { Day, Locale } from '@dawwen/i18n';
+import { cityById } from '@dawwen/i18n/places';
 
 /** The columns of `user_settings` that the section reads. Groups arrive as JSON text from the device's database. */
 export interface TimeSettingsRow {
+  /** `user_settings.location_city`: the id of a city of the bundled list, null until one is chosen. */
+  location_city: string | null;
+  numerals: string | null;
   location_lat: number | null;
   location_lng: number | null;
   /** SQLite has no booleans: 1, 0 or null (not answered yet, which counts as off, D-038). */
@@ -19,7 +23,7 @@ export interface TimeSettingsRow {
 }
 
 export const TIME_SETTINGS_QUERY =
-  'SELECT location_lat, location_lng, religious_features_enabled, time_prefs, planning_prefs, religious_prefs FROM user_settings LIMIT 1';
+  'SELECT location_city, numerals, location_lat, location_lng, religious_features_enabled, time_prefs, planning_prefs, religious_prefs FROM user_settings LIMIT 1';
 
 /** A group of the row with its defaults; a value that is missing or broken reads as its default (`readSettings`). */
 export function groupOf<G extends SettingsGroup>(group: G, text: string | null | undefined) {
@@ -44,6 +48,14 @@ export function prayerPlace(
   return typeof latitude === 'number' && typeof longitude === 'number'
     ? { latitude, longitude }
     : CAIRO;
+}
+
+/**
+ * The zone of the chosen city (Cairo's until one is chosen). "Today" of the prayer table and of the holidays is the
+ * city's day: the travel prompt (T0.9-02) can move `user_settings.timezone` without moving the city.
+ */
+export function cityZone(locationCity: string | null | undefined): string {
+  return cityById(locationCity)?.timeZone ?? DEFAULT_ZONE;
 }
 
 /**
@@ -109,7 +121,9 @@ export interface HolidayRow {
  */
 export function upcomingHolidays(today: LocalDate, locale: Locale): HolidayRow[] {
   const until = addDays(today, 365);
-  return [...builtInDays(today.year), ...builtInDays(today.year + 1)]
+  // Last year's too: Ramadan or an Eid that started in December may still be going on.
+  return [today.year - 1, today.year, today.year + 1]
+    .flatMap((year) => builtInDays(year))
     .filter((day) => compareDates(day.end, today) >= 0 && compareDates(day.start, until) < 0)
     .map((day) => ({
       key: day.key,

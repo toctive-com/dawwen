@@ -6,6 +6,7 @@ import { CAIRO, prayerTimes } from '@dawwen/core/prayer';
 import { readSettings } from '@dawwen/core/settings/groups';
 import { cityById } from '@dawwen/i18n/places';
 import {
+  cityZone,
   dayOfWeekday,
   groupOf,
   prayerPlace,
@@ -24,7 +25,7 @@ const religious = (prayer_display: boolean) =>
 describe('the row', () => {
   it('reads no column that could hold more than the city', () => {
     expect(TIME_SETTINGS_QUERY).toBe(
-      'SELECT location_lat, location_lng, religious_features_enabled, time_prefs, planning_prefs, religious_prefs FROM user_settings LIMIT 1',
+      'SELECT location_city, numerals, location_lat, location_lng, religious_features_enabled, time_prefs, planning_prefs, religious_prefs FROM user_settings LIMIT 1',
     );
   });
 
@@ -39,6 +40,13 @@ describe('the row', () => {
 });
 
 describe('the prayer times', () => {
+  it("take today from the chosen city's zone, Cairo's until one is chosen", () => {
+    expect(cityZone('eg-aswan')).toBe('Africa/Cairo');
+    expect(cityZone('sa-makkah')).toBe('Asia/Riyadh');
+    expect(cityZone(null)).toBe('Africa/Cairo');
+    expect(cityZone('nowhere')).toBe('Africa/Cairo');
+  });
+
   it('are computed at the city that is stored, and at Cairo before one is chosen', () => {
     expect(prayerPlace({ location_lat: 31.2, location_lng: 29.92 })).toEqual({
       latitude: 31.2,
@@ -137,6 +145,15 @@ describe('the holidays (D-041)', () => {
     expect(ramadan.end > ramadan.start).toBe(true);
     expect(rows.find(({ key }) => key === 'eid_adha')?.mayMove).toBe(true);
     expect(rows.find(({ key }) => key === 'labour_day')?.mayMove).toBe(false);
+  });
+
+  it('keep a holiday that started last year and is not over', () => {
+    // Ramadan 1452 runs from 26 December 2030 to 23 January 2031.
+    const ramadan = upcomingHolidays({ year: 2031, month: 1, day: 10 }, 'en').find(
+      ({ key }) => key === 'ramadan',
+    );
+    expect(ramadan?.start.startsWith('2030-12-')).toBe(true);
+    expect(ramadan?.end.startsWith('2031-01-')).toBe(true);
   });
 
   it('keep a holiday that started before today and is not over', () => {

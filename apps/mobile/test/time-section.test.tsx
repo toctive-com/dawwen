@@ -89,7 +89,17 @@ const shownTimes = () =>
 const writes = (client: FakeClient): unknown[] =>
   jest.mocked(client.write).mock.calls.map(([, args]) => args);
 
-afterEach(() => jest.clearAllMocks());
+/** 10:00 in Cairo, between Sunrise and Dhuhr. Timers still run, so the screen and its promises go on as usual. */
+const NOW = new Date('2026-12-31T08:00:00Z');
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW, advanceTimers: true });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.clearAllMocks();
+});
 
 describe('the prayer times', () => {
   it('shows today in Cairo before a city is chosen, with the method, in Arabic', async () => {
@@ -114,11 +124,25 @@ describe('the prayer times', () => {
     expect(shownTimes()).not.toEqual(expectedTimes('en-US'));
   });
 
-  it('marks at most one prayer as the next', async () => {
+  it('marks the next prayer only: Dhuhr at 10:00', async () => {
     await show('en-US');
-    expect(within(screen.getByTestId('time-prayer-table')).queryAllByText('Next').length).toBe(
-      new Date() < prayerTimes(localDateOf(new Date(), 'Africa/Cairo'), CAIRO).isha ? 1 : 0,
+    const table = screen.getByTestId('time-prayer-table');
+    expect(within(table).getAllByText('Next')).toHaveLength(1);
+    expect(within(screen.getByTestId('prayer-dhuhr')).getByText('Next')).toBeOnTheScreen();
+  });
+
+  it('is today of the chosen city, on its clock, when the time zone follows a trip', async () => {
+    // 03:30 on 5 January in Cairo, still 4 January in New York: Fajr of the 5th is next.
+    jest.setSystemTime(new Date('2027-01-05T01:30:00Z'));
+    const cairo = cityOf('eg-cairo');
+    await show('en-US', { ...cityLocation(cairo), timezone: 'America/New_York' });
+    const place = { latitude: cairo.latitude, longitude: cairo.longitude };
+    const format = createFormat({ locale: 'en', timeZone: 'Africa/Cairo' });
+    const times = prayerTimes({ year: 2027, month: 1, day: 5 }, place);
+    expect(shownTimes()).toEqual(
+      (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((p) => format.time(times[p])),
     );
+    expect(within(screen.getByTestId('prayer-fajr')).getByText('Next')).toBeOnTheScreen();
   });
 
   it('hides the table while the religious features are off or not chosen, and keeps the method', async () => {
@@ -163,6 +187,16 @@ describe('the days off (D-097)', () => {
     await act(() => fireEvent.press(screen.getByTestId('day-off-6')));
     expect(writes(client)).toEqual([
       { group: 'time_prefs', patch: { work_days: [0, 1, 2, 3, 4, 6] } },
+    ]);
+  });
+
+  it('two quick taps both count, before the synced row comes back', async () => {
+    const { client } = await show('en-US');
+    await act(() => fireEvent.press(screen.getByTestId('day-off-5')));
+    await act(() => fireEvent.press(screen.getByTestId('day-off-6')));
+    expect(writes(client)).toEqual([
+      { group: 'time_prefs', patch: { work_days: [0, 1, 2, 3, 4, 6] } },
+      { group: 'time_prefs', patch: { work_days: [0, 1, 2, 3, 4] } },
     ]);
   });
 

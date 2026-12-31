@@ -2,7 +2,7 @@
 // The city setting (E5 F5.6 Behavior 2, D-042): an offline picker of the bundled cities with Arabic and English search,
 // and an optional "use my location" that only proposes a city. Settings → Time & prayer (E0 T0.9-03) and onboarding
 // step 4 mount `CitySetting`; the list is its own module, so it loads with them and not with the first page.
-import { updateSettings } from '@dawwen/core';
+import { updateSettings } from '@dawwen/core/settings';
 import { type City, cityLabel, cityLocation, DEFAULT_CITY_ID } from '@dawwen/i18n/places';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import {
