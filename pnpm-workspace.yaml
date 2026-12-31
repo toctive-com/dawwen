@@ -166,10 +166,13 @@ overrides:
   # Security fixes for build and test tools whose own ranges still select vulnerable versions.
   # test-exclude 6 calls the old glob API, so it moves to a release that uses the new one.
   'test-exclude@<8': ^8.0.0
-  'glob@<14.0.6': ^14.0.6
+  'glob@<15.0.5': ^15.0.5 # GHSA-ph72-6qx5-m2gq (webdriverio, test-exclude)
   'esbuild@<0.25': ^0.25.0 # drizzle-kit
   'minimatch@>=7 <11.0.25': ^11.0.25
   'css-what@<8.1.0': ^8.1.0 # webdriverio
+  # GHSA-8862-65x6-997w: Metro and the React Native dev server (ws 7), webdriverio and others (ws 8).
+  'ws@>=7 <7.5.16': ^7.5.16
+  'ws@>=8 <8.23.4': ^8.23.4
   # Expo's iOS project tooling (xcode > simple-plist). simple-plist reads the default export, which Node's require() of the ES module still gives.
   'plist@<5.0.1': ^5.2.2
   # jest-environment-jsdom (jsdom 26) and webdriverio (cheerio); both parse only our own pages in tests.
