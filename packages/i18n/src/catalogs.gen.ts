@@ -246,12 +246,14 @@ export interface Messages {
   "quick_capture.save": undefined;
   "quick_capture.save_failed": undefined;
   "quick_capture.save_keys": { "keys": string };
-  "quick_capture.save_soon": undefined;
   "quick_capture.saved": undefined;
   "quick_capture.saved_note": undefined;
   "quick_capture.saved_offline": undefined;
   "quick_capture.text": undefined;
   "quick_capture.title": undefined;
+  "quick_capture.undo": undefined;
+  "quick_capture.undo_failed": undefined;
+  "quick_capture.undone_note": undefined;
   "quick_capture.workspace": undefined;
   "quick_capture.workspace_auto": undefined;
   "quick_capture.workspace_choose": undefined;
@@ -665,12 +667,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.save": "حفظ",
     "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
     "quick_capture.save_keys": "{keys} للحفظ",
-    "quick_capture.save_soon": "الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.",
     "quick_capture.saved": "اتسجّل ✓",
     "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
     "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
     "quick_capture.text": "الفكرة",
     "quick_capture.title": "كتابة سريعة",
+    "quick_capture.undo": "تراجع",
+    "quick_capture.undo_failed": "التراجع ما نفعش. الملاحظة لسه موجودة.",
+    "quick_capture.undone_note": "الملاحظة اتشالت",
     "quick_capture.workspace": "رايحة فين",
     "quick_capture.workspace_auto": "دوّن يختار",
     "quick_capture.workspace_choose": "اختيار مساحة شغل",
@@ -1082,12 +1086,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.save": "Save",
     "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
     "quick_capture.save_keys": "{keys} to save",
-    "quick_capture.save_soon": "Saving from here is coming soon. What you write stays here until the app closes.",
     "quick_capture.saved": "Saved ✓",
     "quick_capture.saved_note": "Note saved ✓",
     "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",
     "quick_capture.text": "Your thought",
     "quick_capture.title": "Quick capture",
+    "quick_capture.undo": "Undo",
+    "quick_capture.undo_failed": "Couldn't undo. The note is still there.",
+    "quick_capture.undone_note": "Note removed",
     "quick_capture.workspace": "Goes to",
     "quick_capture.workspace_auto": "Dawwen decides",
     "quick_capture.workspace_choose": "Choose a workspace",

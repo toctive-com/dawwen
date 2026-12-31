@@ -74,6 +74,8 @@ export interface TokenSuggestionsProps {
   /** The text with the pick in it, where typing goes on, and what was picked. */
   onComplete: (next: { text: string; caret: number }, pick: TokenPick) => void;
   limit?: number;
+  /** `useAutocompleteIndex()` of the sheet, which Save reads too: one index per change of the rows. */
+  index: AutocompleteIndex;
 }
 
 /**
@@ -87,8 +89,8 @@ export function TokenSuggestions({
   workspaceId,
   onComplete,
   limit,
+  index,
 }: TokenSuggestionsProps) {
-  const index = useAutocompleteIndex();
   const token = activeTokenAt(text, caret);
   // The React Compiler memoizes this per token and index; one call takes a few milliseconds at most.
   const suggestions: AutocompleteSuggestion[] = token

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The quick-capture sheet (E1 F1.3, T1.3-01): its entry points, its fields in Arabic and English, the workspace pill,
-// the two modes, the external toggle and Save. The commands Save calls are T1.3-04; here a fake writer stands for them.
+// the two modes, the external toggle and Save. Most tests give a fake writer; the ones of T1.3-04 let Save issue its
+// commands to the fake client, in both modes, and take a note back with Undo.
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { router } from 'expo-router';
@@ -18,6 +19,7 @@ import {
   workspaceOf,
 } from '../src/capture/quick-capture';
 import { closeQuickCapture } from '../src/capture/quick-capture-store';
+import type { SavedQuickCapture } from '../src/capture/save-capture';
 import { startSync } from '../src/sync/start';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient, type FakeState } from './sync-client';
@@ -27,7 +29,7 @@ jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
 
 /** The writer of T1.3-04, when a test gives it to the sheet of the app. */
 const mockWiring: {
-  save?: jest.Mock<Promise<void>, [QuickCapture, unknown]>;
+  save?: jest.Mock<Promise<SavedQuickCapture | undefined>, [QuickCapture, unknown, unknown]>;
 } = {};
 jest.mock('../src/capture/quick-capture', () => {
   const real = jest.requireActual<typeof QuickCaptureModule>('../src/capture/quick-capture');
@@ -39,8 +41,8 @@ jest.mock('../src/capture/quick-capture', () => {
   };
 });
 
-const writer = (write: () => Promise<void>) =>
-  jest.fn<Promise<void>, [QuickCapture, unknown]>(write);
+const writer = (write: () => Promise<undefined>) =>
+  jest.fn<Promise<SavedQuickCapture | undefined>, [QuickCapture, unknown, unknown]>(write);
 
 type Language = 'ar-EG' | 'en-US';
 const SYNCED: SyncState = { ...IDLE_SYNC_STATE, connected: true, hasSynced: true };
@@ -50,6 +52,31 @@ const WORKSPACES = [
   { id: 'w-kitchen', name: 'مطبخ تجريبي', kind: 'business', color: 'orange', icon: 'utensils' },
   { id: 'w-studio', name: 'Example Studio', kind: 'business', color: 'blue', icon: 'palette' },
 ];
+const OFFICE_TAG = '01900000-0000-7000-8000-0000000000c1';
+const HASSAN = '01900000-0000-7000-8000-0000000000c2';
+/** What a plain note's tokens are found in: a tag of Personal, and a person with a Franco alias. */
+const NOTE_TABLES = {
+  workspaces: WORKSPACES,
+  tags: [
+    {
+      id: OFFICE_TAG,
+      workspace_id: 'w-personal',
+      name: 'مكتب',
+      updated_at: null,
+      deleted_at: null,
+    },
+  ],
+  people: [
+    {
+      id: HASSAN,
+      display_name: 'حسن',
+      name_alt: null,
+      last_interaction_at: null,
+      deleted_at: null,
+    },
+  ],
+  entity_aliases: [{ entity_type: 'person', entity_id: HASSAN, alias: '7assan', expires_at: null }],
+};
 const scopeOn = (id: string) => [
   { id: 'active_scope', value: JSON.stringify({ kind: 'workspace', id }) },
 ];
@@ -63,7 +90,9 @@ const WORDS = {
     plain: 'ملاحظة بس',
     external: 'ده كلام حد تاني',
     auto: 'دوّن يختار',
-    soon: 'الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.',
+    savedNote: 'اتحفظت الملاحظة ✓',
+    undo: 'تراجع',
+    undone: 'الملاحظة اتشالت',
     saved: 'اتسجّل ✓',
     writeIt: 'كتابة ملاحظة',
   },
@@ -75,7 +104,9 @@ const WORDS = {
     plain: 'Just a note',
     external: "Someone else's words",
     auto: 'Dawwen decides',
-    soon: 'Saving from here is coming soon. What you write stays here until the app closes.',
+    savedNote: 'Note saved ✓',
+    undo: 'Undo',
+    undone: 'Note removed',
     saved: 'Saved ✓',
     writeIt: 'Write a note',
   },
@@ -171,12 +202,11 @@ describe.each(['ar-EG', 'en-US'] as const)('in %s', (language) => {
     await waitFor(() => expect(field()).toBeOnTheScreen());
   });
 
-  test('until the commands of T1.3-04 land, Save is off and says so, and closing keeps the text', async () => {
+  test('[F1.3] closing keeps the text', async () => {
     await open(language);
     await openSheet();
     await type('اشتري ورق طباعة');
-    expect(isDisabled(saveButton())).toBe(true);
-    expect(screen.getByTestId('quick-capture-hint')).toHaveTextContent(words.soon);
+    expect(isDisabled(saveButton())).toBe(false);
     await act(() => {
       closeQuickCapture();
     });
@@ -184,8 +214,69 @@ describe.each(['ar-EG', 'en-US'] as const)('in %s', (language) => {
     expect(field()).toHaveProp('value', 'اشتري ورق طباعة');
   });
 
+  test('[F1.3-AC1] AI mode saves one text capture through the command queue, offline too', async () => {
+    await open(language, '/today', { sync: { ...SYNCED, connected: false } });
+    await openSheet();
+    await type('ana lazem a3mel follow up m3 7assan #مورّدين !1');
+    await pressSave();
+    expect(fake.client.write).toHaveBeenCalledTimes(1);
+    expect(fake.client.write).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'capture.create' }),
+      expect.objectContaining({
+        source: 'app_text',
+        kind: 'text',
+        raw_text: 'ana lazem a3mel follow up m3 7assan #مورّدين !1',
+        workspace_hint_id: null,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('quick-capture-text')).toBeNull());
+  });
+
+  test('[F1.3-AC2] plain mode saves a note with its tokens, new tags first, and Undo deletes it', async () => {
+    await open(language, '/today', { tables: { ...NOTE_TABLES } });
+    await openSheet();
+    await fireEvent.press(screen.getByRole('radio', { name: words.plain }));
+    await type('اشتري ورق طباعة #مكتب #ورق !2 @7assan');
+    await pressSave();
+    const calls = jest.mocked(fake.client.write).mock.calls;
+    expect(calls.map(([command]) => command.name)).toEqual(['tags.create', 'items.create']);
+    const [tag, note] = calls.map(([, args]) => args as { id: string });
+    expect(tag).toMatchObject({ workspace_id: 'w-personal', name: 'ورق' });
+    expect(note).toMatchObject({
+      workspace_id: 'w-personal',
+      type: 'note',
+      title: 'اشتري ورق طباعة',
+      priority: 2,
+      tag_ids: [OFFICE_TAG, tag?.id],
+      person_ids: [HASSAN],
+    });
+    const toast = within(screen.getByTestId('toast'));
+    expect(toast.getByText(words.savedNote)).toBeOnTheScreen();
+    await act(async () => {
+      await fireEvent.press(toast.getByRole('button', { name: words.undo }));
+    });
+    expect(fake.client.write).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'items.delete' }),
+      { id: note?.id },
+    );
+    await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent(words.undone));
+  });
+
+  test('[F1.3-AC5] with the external toggle, the capture holds the text as an external part', async () => {
+    await open(language);
+    await openSheet();
+    await fireEvent.press(screen.getByTestId('quick-capture-external'));
+    await type('[12/18/26, 9:41 PM] حسن: ابعتلي الفاتورة');
+    await pressSave();
+    const args = jest.mocked(fake.client.write).mock.calls[0]?.[1];
+    expect(args).not.toHaveProperty('raw_text');
+    expect(args).toMatchObject({
+      parts: [{ ix: 0, role: 'external', text: '[12/18/26, 9:41 PM] حسن: ابعتلي الفاتورة' }],
+    });
+  });
+
   test('[F1.3] AI mode hands on the text verbatim with its tokens, and the toast says it is saved', async () => {
-    mockWiring.save = writer(() => Promise.resolve());
+    mockWiring.save = writer(() => Promise.resolve(undefined));
     await open(language);
     await openSheet();
     expect(isDisabled(saveButton())).toBe(true);
@@ -194,6 +285,7 @@ describe.each(['ar-EG', 'en-US'] as const)('in %s', (language) => {
     expect(mockWiring.save).toHaveBeenCalledWith(
       { text: 'اشتري ورق طباعة #مكتب !2', mode: 'ai', isExternal: false, workspaceId: null },
       fake.client,
+      expect.anything(),
     );
     await waitFor(() => expect(screen.queryByTestId('quick-capture-text')).toBeNull());
     expect(screen.getByTestId('toast')).toHaveTextContent(words.saved);
@@ -204,7 +296,7 @@ describe.each(['ar-EG', 'en-US'] as const)('in %s', (language) => {
 });
 
 test('[F1.3] the pill starts on the workspace the views show', async () => {
-  mockWiring.save = writer(() => Promise.resolve());
+  mockWiring.save = writer(() => Promise.resolve(undefined));
   await open('en-US', '/today', {
     tables: { workspaces: WORKSPACES, local_kv: scopeOn('w-kitchen') },
   });
@@ -215,11 +307,12 @@ test('[F1.3] the pill starts on the workspace the views show', async () => {
   expect(mockWiring.save).toHaveBeenCalledWith(
     expect.objectContaining({ workspaceId: 'w-kitchen' }),
     fake.client,
+    expect.anything(),
   );
 });
 
 test('[F1.3] the pill picks another workspace, or lets Dawwen decide in AI mode', async () => {
-  mockWiring.save = writer(() => Promise.resolve());
+  mockWiring.save = writer(() => Promise.resolve(undefined));
   await open('en-US', '/today', {
     tables: { workspaces: WORKSPACES, local_kv: scopeOn('w-kitchen') },
   });
@@ -240,11 +333,12 @@ test('[F1.3] the pill picks another workspace, or lets Dawwen decide in AI mode'
   expect(mockWiring.save).toHaveBeenCalledWith(
     expect.objectContaining({ workspaceId: null }),
     fake.client,
+    expect.anything(),
   );
 });
 
 test('[F1.3] a plain note goes to Personal from the portfolio, with the external toggle as set', async () => {
-  mockWiring.save = writer(() => Promise.resolve());
+  mockWiring.save = writer(() => Promise.resolve(undefined));
   await open('en-US');
   await openSheet();
   await fireEvent.press(screen.getByRole('radio', { name: 'Just a note' }));
@@ -264,12 +358,13 @@ test('[F1.3] a plain note goes to Personal from the portfolio, with the external
       workspaceId: 'w-personal',
     },
     fake.client,
+    expect.anything(),
   );
   expect(screen.getByTestId('toast')).toHaveTextContent('Note saved ✓');
 });
 
 test('[F1.3] offline, the toast says the capture is understood once the network is back', async () => {
-  mockWiring.save = writer(() => Promise.resolve());
+  mockWiring.save = writer(() => Promise.resolve(undefined));
   await open('ar-EG', '/today', { sync: { ...SYNCED, connected: false } });
   await openSheet();
   await type('كلم حسن بكرة');
@@ -292,8 +387,8 @@ test('a second press while saving writes once, and the field is read-only until 
   let finish = () => undefined as void;
   mockWiring.save = writer(
     () =>
-      new Promise<void>((resolve) => {
-        finish = resolve;
+      new Promise<undefined>((resolve) => {
+        finish = () => resolve(undefined);
       }),
   );
   await open('en-US');
@@ -313,6 +408,7 @@ test('a second press while saving writes once, and the field is read-only until 
   expect(mockWiring.save).toHaveBeenCalledWith(
     expect.objectContaining({ text: 'Order paper' }),
     fake.client,
+    expect.anything(),
   );
   await openSheet();
   expect(field()).toHaveProp('value', '');
@@ -364,7 +460,7 @@ test('[F1.3] the suggestions of T1.3-03 under the field complete the @person at 
 });
 
 test('[F1.3] with no workspace on the device yet, a plain note asks for one and Save stays off', async () => {
-  mockWiring.save = writer(() => Promise.resolve());
+  mockWiring.save = writer(() => Promise.resolve(undefined));
   await open('en-US', '/today', { tables: { workspaces: [] } });
   await openSheet();
   await type('Jot this down');

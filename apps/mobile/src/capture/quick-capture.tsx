@@ -2,10 +2,17 @@
 // The quick-capture sheet (E1 F1.3 "Quick-capture sheet", T1.3-01): a text area whose paragraphs each take their own
 // direction, with the `#tag` and `@person` suggestions of T1.3-03 under it; the workspace pill; "افهمها" (AI) or
 // "ملاحظة بس" (a plain note); the "ده كلام حد تاني" toggle; and Save, which `Mod+Enter` presses on the web and the
-// desktop (Enter is a new line). From the bottom edge on a phone, in the middle and at most 560 wide on a tablet or a
+// desktop (Enter is a new line), and which writes through the commands of T1.3-04 (save-capture.ts). From the bottom edge on a phone, in the middle and at most 560 wide on a tablet or a
 // computer (D-100). What is written lives here, above the sheet, so closing it, turning the device or resizing the
 // window keeps it; drafts that outlive the app are `local_drafts` (T1.3-06).
-import { type InlineTokens, normalizeArabic, parseInlineTokens } from '@dawwen/core';
+import {
+  type InlineTokens,
+  type KnownTag,
+  normalizeArabic,
+  parseInlineTokens,
+  type QuickCaptureInput,
+  type QuickCaptureMode,
+} from '@dawwen/core';
 import {
   Badge,
   Button,
@@ -37,28 +44,19 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { lookOf, WORKSPACES_QUERY, type WorkspaceRow } from '../workspaces/workspace-list';
-import { TokenSuggestions } from './autocomplete';
+import { AUTOCOMPLETE_TAGS_QUERY, TokenSuggestions, useAutocompleteIndex } from './autocomplete';
 import { closeQuickCapture, openQuickCapture, useIsQuickCaptureOpen } from './quick-capture-store';
+import { type SaveQuickCapture, saveQuickCapture } from './save-capture';
 
-/** "افهمها": `capture.create` into the pipeline. "ملاحظة بس": `items.create` with `type='note'`, no AI (F1.3). */
-export type QuickCaptureMode = 'ai' | 'plain';
+export type { QuickCaptureMode };
+export type { SaveQuickCapture };
 
-/** What Save hands on: the text as it is in the field at that moment, never a draft (F1.3 "Edge cases"). */
-export interface QuickCapture {
-  /** Verbatim, Franco and inline tokens included: the pipeline parses them again as the authority. */
-  text: string;
-  mode: QuickCaptureMode;
-  /** "ده كلام حد تاني": the text goes into `parts` with `role='external'` (D-027). */
-  isExternal: boolean;
-  /**
-   * `workspace_hint_id` in AI mode (null: Dawwen decides). `workspace_id` of the note in plain mode: never null, because
-   * Save stays off in plain mode until there is a workspace (a device that has not synced yet may have none).
-   */
-  workspaceId: string | null;
-}
-
-/** Writes the capture through the commands of T1.3-04 (`capture.create`, `items.create`), offline too. */
-export type SaveQuickCapture = (capture: QuickCapture, client: SyncClient) => Promise<void>;
+/**
+ * What Save hands on: the text as it is in the field at that moment, never a draft (F1.3 "Edge cases"). In plain mode
+ * `workspaceId` is never null, because Save stays off until there is a workspace (a device that has not synced yet may
+ * have none).
+ */
+export type QuickCapture = QuickCaptureInput;
 
 /** `Mod+Enter` saves where there is a hardware keyboard; in the field too, where Enter alone is a new line. */
 export const SAVE_KEYS: KeyBinding = { code: 'Enter', mod: true, on: ['web', 'desktop'] };
@@ -107,19 +105,20 @@ export const canSaveCapture = ({
 const SEARCH_FROM = 6;
 
 interface HostProps {
+  /** The writer: the commands of T1.3-04 (`saveQuickCapture`). Tests give their own. */
   save?: SaveQuickCapture | undefined;
 }
 
-/**
- * Holds the sheet and what is written in it, for every entry point at once, once the database of the user is open.
- * `save` is the writer of T1.3-04; without it Save stays off and says so, and nothing written is lost.
- */
+/** Holds the sheet and what is written in it, for every entry point at once, once the database of the user is open. */
 export function QuickCaptureHost(props: HostProps) {
   const client = useSyncClient();
   return client ? <QuickCaptureSheet client={client} {...props} /> : null;
 }
 
-function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient }) {
+function QuickCaptureSheet({
+  client,
+  save = saveQuickCapture,
+}: HostProps & { client: SyncClient }) {
   const isOpen = useIsQuickCaptureOpen();
   const { t } = useI18n();
   const toast = useToast();
@@ -135,16 +134,19 @@ function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient })
   const isSavingNow = useRef(false);
   const { scope } = useActiveScope();
   const { data: workspaces } = useQuery<WorkspaceRow>(WORKSPACES_QUERY);
+  // Read for the suggestions and for Save, which turns the tokens into tags and people of a plain note.
+  const index = useAutocompleteIndex();
+  const { data: tags } = useQuery<KnownTag>(AUTOCOMPLETE_TAGS_QUERY);
   const chosen = picked !== undefined ? picked : scope.kind === 'workspace' ? scope.id : null;
   const workspaceId = workspaceOf(mode, chosen, workspaces);
-  const canSave = canSaveCapture({ text, mode, workspaceId }) && save !== undefined && !isSaving;
+  const canSave = canSaveCapture({ text, mode, workspaceId }) && !isSaving;
 
   async function submit() {
-    if (!canSave || save === undefined || isSavingNow.current) return;
+    if (!canSave || isSavingNow.current) return;
     isSavingNow.current = true;
     setIsSaving(true);
     try {
-      await save({ text, mode, isExternal, workspaceId }, client);
+      const saved = await save({ text, mode, isExternal, workspaceId }, client, { tags, index });
       // The field is read-only while it saves, so what was saved is all that it holds.
       setText('');
       setCaret(0);
@@ -160,6 +162,10 @@ function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient })
               : 'quick_capture.saved_offline',
         ),
         tone: 'success',
+        // A note is undone at once, offline too: `items.create` inverts to `items.delete` (Recently deleted).
+        ...(saved?.undo && {
+          actions: [{ label: t('quick_capture.undo'), onPress: undoWith(saved.undo) }],
+        }),
       });
     } catch {
       toast.show({ message: t('quick_capture.save_failed'), tone: 'danger' });
@@ -168,6 +174,17 @@ function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient })
       setIsSaving(false);
     }
   }
+
+  const undoWith = (undo: () => Promise<unknown>) => () => {
+    undo().then(
+      () => {
+        toast.show({ message: t('quick_capture.undone_note') });
+      },
+      () => {
+        toast.show({ message: t('quick_capture.undo_failed'), tone: 'danger' });
+      },
+    );
+  };
 
   const onSaveKeys = useEffectEvent(() => {
     void submit();
@@ -187,11 +204,9 @@ function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient })
   }, [isOpen]);
 
   const hint =
-    save === undefined
-      ? t('quick_capture.save_soon')
-      : Platform.OS === 'web'
-        ? t('quick_capture.save_keys', { keys: isMacLike() ? '⌘ Enter' : 'Ctrl+Enter' })
-        : undefined;
+    Platform.OS === 'web'
+      ? t('quick_capture.save_keys', { keys: isMacLike() ? '⌘ Enter' : 'Ctrl+Enter' })
+      : undefined;
   return (
     <Sheet
       isOpen={isOpen}
@@ -234,6 +249,7 @@ function QuickCaptureSheet({ client, save }: HostProps & { client: SyncClient })
         text={text}
         caret={caret}
         workspaceId={workspaceId}
+        index={index}
         onComplete={(next) => {
           setText(next.text);
           setCaret(next.caret);
@@ -314,8 +330,8 @@ function WorkspaceChoice({
     onPick(id);
     setIsChoosing(false);
   };
-  // A plain fold of the names for now; the T1.3-03 index (`suggest` with `kind: 'workspace'`) also knows aliases and
-  // Franco, but `TokenSuggestions` builds its own index, and a second one per change of the rows is not worth it here.
+  // A plain fold of the names for now; the search of the sheet's index (`suggest` with `kind: 'workspace'`), which also
+  // knows aliases and Franco, is left to T1.3-03.
   const shown = matchingWorkspaces(workspaces, query);
   return (
     <View style={styles.choice}>
