@@ -288,7 +288,10 @@ describe.each(LANGUAGES)('in %s', (language) => {
       .map((row) => (row.props as { testID: string }).testID);
     expect(shown.sort()).toEqual(['item-i-invoice', 'item-i-stock']);
     expect(within(waiting).getByText('Hassan sends the invoice')).toBeOnTheScreen();
-    expect(within(waiting).getByText('مطبخ تجريبي · ' + words.todo)).toBeOnTheScreen();
+    // An item row (F4.2 Behavior 7): the workspace under the title, the status as its chip.
+    const stock = within(waiting).getByTestId('item-i-stock');
+    expect(within(stock).getByText('مطبخ تجريبي')).toBeOnTheScreen();
+    expect(within(stock).getByTestId('chip-status')).toHaveTextContent(words.todo);
     expect(within(waiting).queryByText('جرد الشهر اللي فات')).toBeNull();
     expect(within(waiting).queryByText('كريم يركّب الشباك')).toBeNull();
 
