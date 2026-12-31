@@ -141,12 +141,19 @@ theme, time zone (Cairo by default), week start (Saturday, D-036) and where «ب
 the account's: it is written with `settings.update` (`general` for numerals and the zone, `time_prefs` for the week
 start and the day boundary), applies on the device at once, also offline, and syncs to the others.
 
-The owner's zone never follows the device by itself. When the device is in another zone, the frame asks «إنت مسافر؟
-نغيّر التوقيت؟» (`apps/mobile/src/settings/travel-prompt.tsx`, checked again whenever the app comes to the front). Keeping
-the zone stores the device zone in `local_kv.declined_zone`, so that trip is not asked about again; back in the
-owner's zone the answer is forgotten and the next trip asks. The section itself offers the device zone as a button,
+The owner's zone never follows the device by itself. When this device's own zone moves away from the zone it last
+settled in (`local_kv.seen_zone`), the frame asks «إنت مسافر؟ نغيّر التوقيت؟» (`apps/mobile/src/settings/travel-prompt.tsx`,
+checked again whenever the app comes to the front). Either answer settles the device in its new zone, so each move is
+asked about once; a move to where the owner's zone already is settles without a question. A change of the owner's
+zone made on another device is no move of this one, so devices never ask each other back and forth. The first run
+settles where the device is without asking. Nothing is decided before both the settings row and `local_kv` have
+loaded. Aliases of one zone (`Egypt`, `Africa/Cairo`) count as one. The section offers the device zone as a button,
 and any other zone from a searchable sheet. The browser tests run in `Africa/Cairo` (`timezoneId` in
-`e2e/playwright.config.ts`); a spec about the question sets another zone.
+`e2e/playwright.config.ts`); `e2e/language-region.spec.ts` sets another zone.
+
+The digits (`user_settings.numerals`) and the form of address (`address_gender`) of the account reach every text of
+the app: `SyncedSettings` passes them to `I18nProvider` (`LanguageSync.adoptReader`), and they return to Western digits
+and neutral wording at sign-out.
 
 To fill a section: build its screen in `apps/mobile/src/settings/content/` and add it to `SECTION_CONTENT`
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,

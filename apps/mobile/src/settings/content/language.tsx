@@ -20,7 +20,8 @@ import { StyleSheet, View } from 'react-native';
 import { useI18n, useLanguageSetting } from '../../i18n';
 import { useThemeSetting } from '../../theme';
 import { type DayRollover, type RegionPatch, useRegion } from '../region';
-import { cityOf, deviceZone, filterZones, offsetText, zoneChoices } from '../time-zones';
+import { cityOf, filterZones, offsetText, sameZone, zoneChoices } from '../time-zones';
+import { useDeviceZone } from '../travel-prompt';
 
 /** `time_prefs.week_start`, 0 being Sunday. */
 const WEEK_STARTS = { saturday: 6, sunday: 0, monday: 1 } as const;
@@ -172,7 +173,8 @@ function TimeZone({
   const { t, locale } = useI18n();
   const [isOpen, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const device = useMemo(() => deviceZone(), []);
+  // Read again when the app comes to the front, as the travel prompt does.
+  const device = useDeviceZone();
   const label = useMemo(() => {
     const format = createFormat({ locale, numerals, timeZone: zone });
     const now = new Date();
@@ -204,7 +206,7 @@ function TimeZone({
           }}
           testID="time-zone-change"
         />
-        {device && device !== zone && (
+        {device && !sameZone(device, zone) && (
           <Button
             kind="quiet"
             label={t('settings.time_zone_use_device', { city: cityOf(device) })}

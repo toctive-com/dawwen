@@ -1,33 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// «إنت مسافر؟ نغيّر التوقيت؟» (F0.9 Language & region, T0.9-02): when this device is in another zone than the owner's,
-// Dawwen asks instead of switching by itself. «لا» is kept on this device (`local_kv.declined_zone`) for as long as the
-// device stays in that zone; back home, the next trip asks again. Checked again whenever the app comes to the front.
+// «إنت مسافر؟ نغيّر التوقيت؟» (F0.9 Language & region, T0.9-02): when this device's own zone moves (a trip, or the way
+// back), Dawwen asks instead of switching the owner's zone by itself. The zone the device settled in is kept on the
+// device (`local_kv.seen_zone`), so each move is asked about once, whatever the answer, and a change of the owner's zone
+// made on another device is never a question here. Checked again whenever the app comes to the front.
 import { updateSettings } from '@dawwen/core';
-import { useQuery, useSyncClient } from '@dawwen/sync/client';
+import { parseDeviceValue, useQuery, useSyncClient } from '@dawwen/sync/client';
 import { Dialog, useToast } from '@dawwen/ui';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { z } from 'zod';
 import { useI18n } from '../i18n';
 import { regionOf, REGION_QUERY, type RegionRow } from './region';
-import { cityOf, deviceZone, isDeclineOver, travelQuestion } from './time-zones';
+import { cityOf, deviceZone, travelStep } from './time-zones';
 
-const DECLINED_QUERY = "SELECT id, value FROM local_kv WHERE id = 'declined_zone'";
-const declinedSchema = z.string().nullable();
+const SEEN_QUERY = "SELECT id, value FROM local_kv WHERE id = 'seen_zone'";
 
-/** The stored JSON of `local_kv`, or null; a bad row is no answer. */
-export function declinedOf(rows: readonly { id: string; value: string | null }[]): string | null {
-  const text = rows.find(({ id }) => id === 'declined_zone')?.value;
-  if (typeof text !== 'string') return null;
-  try {
-    return declinedSchema.safeParse(JSON.parse(text)).data ?? null;
-  } catch {
-    return null;
-  }
+/** The settled zone from the `local_kv` rows; a missing or bad row is nothing seen. */
+export function seenOf(rows: readonly { id: string; value: string | null }[]): string | null {
+  return parseDeviceValue('seen_zone', rows.find(({ id }) => id === 'seen_zone')?.value);
 }
 
 /** The zone of the device, read again when the app comes to the front: the owner may have landed meanwhile. */
-function useDeviceZone(): string | undefined {
+export function useDeviceZone(): string | undefined {
   const [zone, setZone] = useState(deviceZone);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -50,31 +43,38 @@ function Prompt() {
   const toast = useToast();
   const client = useSyncClient();
   const device = useDeviceZone();
-  const { data: settings } = useQuery<RegionRow>(REGION_QUERY);
-  const { data: kept } = useQuery<{ id: string; value: string | null }>(DECLINED_QUERY);
-  const row = settings[0];
-  const facts = {
+  const settings = useQuery<RegionRow>(REGION_QUERY);
+  const kept = useQuery<{ id: string; value: string | null }>(SEEN_QUERY);
+  // Before both answers are in, an empty list is not "nothing stored": deciding then could ask a settled device.
+  const isLoading = settings.isLoading || kept.isLoading;
+  const row = settings.data[0];
+  const seen = seenOf(kept.data);
+  const step = travelStep({
     // Only a zone the row really holds: nothing is asked before the account's settings are on the device.
     ownerZone: row?.timezone ? regionOf(row).timeZone : undefined,
     device,
-    declined: declinedOf(kept),
-  };
-  /** The zone answered in this run, so a write that is still on its way does not ask again. */
-  const [answered, setAnswered] = useState<string>();
-  const question = facts.device === answered ? undefined : travelQuestion(facts);
-  const isOver = isDeclineOver(facts);
+    seen,
+  });
+  /**
+   * The move just answered, so the dialog closes before the stored zone comes back from the database. It lasts only
+   * until that zone changes, so a later trip to the same place asks again.
+   */
+  const [answered, setAnswered] = useState<{ to: string; seen: string | null }>();
+  if (answered && answered.seen !== seen) setAnswered(undefined);
+  const settle = step.kind === 'settle' && !isLoading ? step.zone : undefined;
 
   useEffect(() => {
-    if (isOver) void client?.setDeviceValue('declined_zone', null).catch(() => undefined);
-  }, [isOver, client]);
+    if (settle) void client?.setDeviceValue('seen_zone', settle).catch(() => undefined);
+  }, [settle, client]);
 
-  if (!question || !client) return null;
+  if (isLoading || step.kind !== 'ask' || step.to === answered?.to || !client) return null;
+  const question = step;
   const keep = () => {
-    setAnswered(question.to);
-    client.setDeviceValue('declined_zone', question.to).catch(() => undefined);
+    setAnswered({ to: question.to, seen });
+    client.setDeviceValue('seen_zone', question.to).catch(() => undefined);
   };
   const change = () => {
-    setAnswered(question.to);
+    keep();
     client
       .write(updateSettings, { group: 'general', patch: { timezone: question.to } })
       .catch(() => {

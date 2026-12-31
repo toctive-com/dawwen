@@ -18,28 +18,31 @@ export interface TravelFacts {
   /** The owner's zone, `user_settings.timezone`; `undefined` until the row is on the device. */
   ownerZone: string | undefined;
   device: string | undefined;
-  /** The device zone the owner said no to on this device (`local_kv.declined_zone`). */
-  declined: string | null;
+  /** The zone this device was last settled in (`local_kv.seen_zone`); null before the first run. */
+  seen: string | null;
 }
 
-/** The zones to ask about, or `undefined` when there is nothing to ask. */
-export function travelQuestion({
-  ownerZone,
-  device,
-  declined,
-}: TravelFacts): { from: string; to: string } | undefined {
-  if (!ownerZone || !device || sameClock(ownerZone, device) || device === declined)
-    return undefined;
-  return { from: ownerZone, to: device };
+/** What the travel prompt does now: nothing, keep the device's zone as settled, or ask. */
+export type TravelStep =
+  { kind: 'none' } | { kind: 'settle'; zone: string } | { kind: 'ask'; from: string; to: string };
+
+/**
+ * Asks only when this device's own zone moved since it last settled, and the owner's zone is not already the new one.
+ * Another device changing the owner's zone is no trip of this one, so two devices never ask each other back and forth.
+ * The first run, with nothing seen yet, settles where the device is without asking.
+ */
+export function travelStep({ ownerZone, device, seen }: TravelFacts): TravelStep {
+  if (!device) return { kind: 'none' };
+  if (seen === null) return { kind: 'settle', zone: device };
+  if (sameZone(seen, device)) return { kind: 'none' };
+  // The device moved: wait for the account's zone before deciding.
+  if (!ownerZone) return { kind: 'none' };
+  if (sameZone(ownerZone, device)) return { kind: 'settle', zone: device };
+  return { kind: 'ask', from: ownerZone, to: device };
 }
 
-/** A «no» is kept only for the trip: once the device is back in the owner's zone, the next trip asks again. */
-export function isDeclineOver({ ownerZone, device, declined }: TravelFacts): boolean {
-  return declined !== null && !!ownerZone && !!device && sameClock(ownerZone, device);
-}
-
-/** Two names of one zone, such as `Asia/Calcutta` and `Asia/Kolkata`, are not a trip. */
-function sameClock(a: string, b: string): boolean {
+/** Two names of one zone, such as `Asia/Calcutta` and `Asia/Kolkata` or `Egypt` and `Africa/Cairo`, are one zone. */
+export function sameZone(a: string, b: string): boolean {
   return a === b || canonical(a) === canonical(b);
 }
 
@@ -92,10 +95,14 @@ export const ZONES: readonly string[] = [
   'UTC',
 ];
 
-/** The zones to offer: the owner's and the device's first, then the list, each once. */
+/** The zones to offer: the owner's and the device's first, then the list, each zone once whatever its name. */
 export function zoneChoices(ownerZone: string, device: string | undefined): string[] {
   const first = device ? [ownerZone, device] : [ownerZone];
-  return [...new Set([...first, ...ZONES])].filter(isZone);
+  const choices: string[] = [];
+  for (const zone of [...first, ...ZONES]) {
+    if (isZone(zone) && !choices.some((chosen) => sameZone(chosen, zone))) choices.push(zone);
+  }
+  return choices;
 }
 
 /** The place of a zone as people read it: `America/New_York` → `New York`. */

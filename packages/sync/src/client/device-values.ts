@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Settings of this device alone (E4 F4.1 Behavior 4, F4.7): the local-only key-value table `local_kv`. Never synced and
+// Settings of this device alone (E4 F4.1 Behavior 4, F4.7, F0.9): the local-only key-value table `local_kv`. Never synced and
 // never uploaded, so the phone can show "المطعم" while the desktop shows the portfolio. Gone with the database at
 // sign-out, like every local table.
 import { type ActiveScope, activeScopeSchema, PORTFOLIO_SCOPE } from '@dawwen/core';
@@ -11,10 +11,10 @@ interface DeviceValues {
   /** What the views show (F4.1). The default after install is the portfolio. */
   active_scope: ActiveScope;
   /**
-   * The zone of the device that the owner chose not to switch to when asked «إنت مسافر؟» (F0.9, T0.9-02): not asked
-   * again while the device stays in it. Null: nothing declined.
+   * The time zone this device was last settled in (F0.9 Language & region, T0.9-02). «إنت مسافر؟» is asked only when the
+   * device's own zone moves away from it, never because another device changed the owner's zone. Null: not seen yet.
    */
-  declined_zone: string | null;
+  seen_zone: string | null;
 }
 
 export type DeviceKey = keyof DeviceValues;
@@ -28,7 +28,7 @@ export const DEVICE_VALUES: {
   };
 } = {
   active_scope: { schema: activeScopeSchema, fallback: PORTFOLIO_SCOPE },
-  declined_zone: { schema: z.string().min(1).max(64).nullable(), fallback: null },
+  seen_zone: { schema: z.string().min(1).max(64).nullable(), fallback: null },
 };
 
 /** The value of the stored JSON text, or the fallback of the key. Never throws: a bad row must not break a screen. */

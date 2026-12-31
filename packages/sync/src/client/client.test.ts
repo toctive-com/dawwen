@@ -187,12 +187,12 @@ describe('setDeviceValue', () => {
     expect(client.status$.get().pending).toBe(0);
   });
 
-  test('[T0.9-02] keeps the declined zone of the travel question on this device, and forgets it', async () => {
-    expect(await readDeviceValue(device.db, 'declined_zone')).toBeNull();
-    await client.setDeviceValue('declined_zone', 'Asia/Dubai');
-    expect(await readDeviceValue(device.db, 'declined_zone')).toBe('Asia/Dubai');
-    await client.setDeviceValue('declined_zone', null);
-    expect(await readDeviceValue(device.db, 'declined_zone')).toBeNull();
+  test('[T0.9-02] keeps the zone this device was last settled in on this device only', async () => {
+    expect(await readDeviceValue(device.db, 'seen_zone')).toBeNull();
+    await client.setDeviceValue('seen_zone', 'Asia/Dubai');
+    expect(await readDeviceValue(device.db, 'seen_zone')).toBe('Asia/Dubai');
+    await client.setDeviceValue('seen_zone', 'Africa/Cairo');
+    expect(await readDeviceValue(device.db, 'seen_zone')).toBe('Africa/Cairo');
     expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
   });
 });

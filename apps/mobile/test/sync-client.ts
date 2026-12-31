@@ -13,6 +13,7 @@ import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/status';
 
 // What has no PowerSync in it is the real code.
 export * from '@dawwen/sync/status';
+export * from '@dawwen/sync/device-values';
 
 type Row = Record<string, unknown>;
 
@@ -20,8 +21,8 @@ export interface FakeState {
   connected: boolean;
   /** The rows of each table, which `useQuery` hands out by the table after its `FROM`. */
   tables: Record<string, Row[]>;
-  /** Whether `useQuery` still waits for its first answer. */
-  loading?: boolean;
+  /** Whether `useQuery` still waits for its first answer: every query, or only those of the named tables. */
+  loading?: boolean | readonly string[];
   /** Whether storing the scope fails, as a write to a broken database would. */
   scopeFails?: boolean;
   /** The whole status, for the screens of sync. Without it, the idle state with `connected`. */
@@ -99,7 +100,9 @@ const EMPTY: Row[] = [];
 export function useQuery(sql: string) {
   const state = useFakeState();
   const table = /\bFROM\s+(\w+)/i.exec(sql)?.[1] ?? '';
-  return { data: state?.tables[table] ?? EMPTY, isLoading: state?.loading ?? false };
+  const loading = state?.loading ?? false;
+  const isLoading = typeof loading === 'boolean' ? loading : loading.includes(table);
+  return { data: isLoading ? EMPTY : (state?.tables[table] ?? EMPTY), isLoading };
 }
 
 /** Stores a scope in the `local_kv` rows of the fake, as `SyncClient.setDeviceValue` does in the real one. */

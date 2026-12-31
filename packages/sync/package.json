@@ -8,7 +8,8 @@
   "dawwen": {
     "clientEntries": [
       "client",
-      "status"
+      "status",
+      "device-values"
     ]
   },
   "exports": {
@@ -21,6 +22,11 @@
       "@dawwen/source": "./src/client/status.ts",
       "types": "./dist/client/status.d.ts",
       "default": "./dist/client/status.js"
+    },
+    "./device-values": {
+      "@dawwen/source": "./src/client/device-values.ts",
+      "types": "./dist/client/device-values.d.ts",
+      "default": "./dist/client/device-values.js"
     },
     "./server": {
       "@dawwen/source": "./src/server/index.ts",
