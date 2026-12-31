@@ -363,6 +363,9 @@ catalogs:
     drizzle-orm:
       specifier: 0.45.4
       version: 0.45.4
+    esbuild:
+      specifier: 0.28.2
+      version: 0.28.2
     eslint:
       specifier: 10.16.0
       version: 10.16.0
@@ -845,6 +848,9 @@ importers:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@dawwen/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@lhci/cli':
         specifier: 'catalog:'
         version: 0.18.0(@types/node@26.6.12)
@@ -860,6 +866,9 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       fake-indexeddb:
         specifier: 'catalog:'
         version: 6.2.9
@@ -1055,6 +1064,9 @@ importers:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../config
+      '@dawwen/testing':
+        specifier: workspace:*
+        version: link:../testing
 
   packages/db:
     dependencies:
@@ -8044,6 +8056,7 @@ packages:
 
   openapi-typescript@7.13.0:
     resolution: {integrity: sha512-EFP392gcqXS7ntPvbhBzbF8TyBA+baIYEm791Hy5YkjDYKTnk/Tn5OQeKm5BIZvJihpp8Zzr4hzx0Irde1LNGQ==}
+    deprecated: openapi-typescript is in maintenance mode, and will not be getting any new updates or security fixes. please move to an alternative package.
     hasBin: true
     peerDependencies:
       typescript: ^6.0.0

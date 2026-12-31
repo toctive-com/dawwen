@@ -56,6 +56,7 @@ prints it in its terminal, with the 6-digit code and the link.
 | `pnpm db:seed` | Adds the sample data again and keeps your changes ([synthetic tenant](#synthetic-tenants)) |
 | `pnpm dev:objectstore` | Prepares the object store again: layout, bucket and key, where they are missing |
 | `pnpm dev:smoke` | Checks `pnpm dev` from start to the workspace list ([below](#check-pnpm-dev)) |
+| `pnpm prayer:golden` | Writes the golden prayer timetable again ([below](#prayer-times-on-every-engine)) |
 | `pnpm web:budget` | Checks the JavaScript of the web app's first route against its budget ([below](#performance-budgets)) |
 | `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
@@ -139,6 +140,22 @@ that block skip it (`QUARANTINE=skip`), and the job "Quarantined tests" of `web-
 (`QUARANTINE=only`). Locally, without `QUARANTINE`, every test runs. Fix or delete the test by `until`, at most 7 days
 later, and remove the entry; from the day after, `nightly.yml` reports the entry as a failure. `pnpm check` checks the
 file.
+
+## Prayer times on every engine
+
+`core/time/prayer.ts` is checked against a golden timetable of Cairo, Alexandria and Aswan
+(`packages/testing/src/prayer/fixtures/timetable.gen.ts`, F5.6, T5.6-08): 26 days, among them the days Egypt's clocks
+move, Ramadan days and the four days of SPIKE-09 whose newspaper times it also carries. Its times come from a second
+implementation that shares no code with `adhan` (`tools/scripts/prayer-golden.ts`: NOAA's solar equations with the
+Egyptian method), so the file is not a snapshot of our own output. A computed time may differ by ±1 minute (F5.6 AC 1).
+`pnpm prayer:golden` writes the file again after a change to the script or its list of days; a unit test fails when it
+is stale. `@dawwen/testing/prayer` holds the checks themselves, in plain ECMAScript, so every engine runs the same ones.
+
+`pnpm --filter @dawwen/mobile parity` bundles `packages/core` with those checks and runs the bundle in Node and in
+Chromium, Firefox and WebKit, in four time zones, and fails when an engine misses the golden timetable or gives a single
+instant that Node does not (F5.6 AC 2). It needs no stack and no app build; install the browsers as for the end-to-end
+tests. The job "Prayer times in three browser engines" of `ci.yml` runs it for every change. Hermes is not there: it
+runs only on a phone, through the on-device core-parity screen of the device harness (T0.7-22).
 
 ## Database roles
 
