@@ -167,6 +167,33 @@ export interface Messages {
   "format.today": undefined;
   "format.tomorrow": undefined;
   "format.yesterday": undefined;
+  "items.chip_no_priority": undefined;
+  "items.chip_no_project": undefined;
+  "items.chip_no_tags": undefined;
+  "items.chip_parent": { "title": string };
+  "items.chip_priority": { "priority": string };
+  "items.chip_project": { "project": string };
+  "items.chip_status": { "status": string };
+  "items.chip_tags": undefined;
+  "items.detail_chips": undefined;
+  "items.detail_close": undefined;
+  "items.detail_complete": { "title": string };
+  "items.detail_deleted": undefined;
+  "items.detail_done_at": { "when": string };
+  "items.detail_loading": undefined;
+  "items.detail_offline": undefined;
+  "items.detail_reopen": { "title": string };
+  "items.menu_actions": { "title": string };
+  "items.menu_complete": undefined;
+  "items.menu_no_tags": undefined;
+  "items.menu_open": undefined;
+  "items.menu_open_parent": undefined;
+  "items.menu_parent": undefined;
+  "items.menu_priority": undefined;
+  "items.menu_reopen": undefined;
+  "items.menu_status": undefined;
+  "items.menu_tags": undefined;
+  "items.menu_top_level": undefined;
   "items.priority_1": undefined;
   "items.priority_2": undefined;
   "items.priority_3": undefined;
@@ -181,6 +208,13 @@ export interface Messages {
   "items.subtasks_complete_parent": undefined;
   "items.subtasks_complete_rest": { "count": number };
   "items.subtasks_progress": { "done": number; "total": number };
+  "items.type_decision": undefined;
+  "items.type_event": undefined;
+  "items.type_follow_up": undefined;
+  "items.type_idea": undefined;
+  "items.type_note": undefined;
+  "items.type_task": undefined;
+  "items.write_failed": undefined;
   "location.abroad": undefined;
   "location.change": undefined;
   "location.denied": undefined;
@@ -355,6 +389,8 @@ export interface Messages {
   "shell.group_system": undefined;
   "shell.inbox": undefined;
   "shell.inbox_empty": undefined;
+  "shell.item": undefined;
+  "shell.item_missing": undefined;
   "shell.me": undefined;
   "shell.me_empty": undefined;
   "shell.navigation": undefined;
@@ -706,6 +742,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "النهارده",
     "format.tomorrow": "بكرة",
     "format.yesterday": "امبارح",
+    "items.chip_no_priority": "بدون أولوية",
+    "items.chip_no_project": "بدون مشروع",
+    "items.chip_no_tags": "بدون وسوم",
+    "items.chip_parent": "تحت: {title}",
+    "items.chip_priority": "الأولوية: {priority}",
+    "items.chip_project": "المشروع: {project}",
+    "items.chip_status": "الحالة: {status}",
+    "items.chip_tags": "الوسوم",
+    "items.detail_chips": "التفاصيل",
+    "items.detail_close": "إغلاق",
+    "items.detail_complete": "إكمال «{title}»",
+    "items.detail_deleted": "اتمسحت",
+    "items.detail_done_at": "اتقفلت {when}",
+    "items.detail_loading": "جاري تحميل العنصر…",
+    "items.detail_offline": "مفيش نت. التعديلات محفوظة على الجهاز وهتتزامن بعدين.",
+    "items.detail_reopen": "إعادة فتح «{title}»",
+    "items.menu_actions": "إجراءات «{title}»",
+    "items.menu_complete": "إكمال",
+    "items.menu_no_tags": "مفيش وسوم في الشغل ده لسه.",
+    "items.menu_open": "فتح",
+    "items.menu_open_parent": "فتح المهمة الأم",
+    "items.menu_parent": "المهمة الأم",
+    "items.menu_priority": "الأولوية",
+    "items.menu_reopen": "إعادة فتح",
+    "items.menu_status": "الحالة",
+    "items.menu_tags": "الوسوم",
+    "items.menu_top_level": "نقل للمستوى الأعلى",
     "items.priority_1": "عاجل جداً",
     "items.priority_2": "مهم",
     "items.priority_3": "عادي",
@@ -720,6 +783,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
     "items.subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
     "items.subtasks_progress": "{done, number} من {total, number}",
+    "items.type_decision": "قرار",
+    "items.type_event": "موعد",
+    "items.type_follow_up": "متابعة",
+    "items.type_idea": "فكرة",
+    "items.type_note": "ملاحظة",
+    "items.type_task": "مهمة",
+    "items.write_failed": "محصلش. جرّب تاني.",
     "location.abroad": "برّه مصر",
     "location.change": "تغيير المدينة",
     "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
@@ -894,6 +964,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.group_system": "النظام",
     "shell.inbox": "الوارد",
     "shell.inbox_empty": "الوارد فاضي. أي حاجة لازم تتراجع هتظهر هنا.",
+    "shell.item": "التفاصيل",
+    "shell.item_missing": "الحاجة دي مش موجودة.",
     "shell.me": "أنا",
     "shell.me_empty": "مفيش حاجة هنا لسه.",
     "shell.navigation": "التنقل",
@@ -1243,6 +1315,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "Today",
     "format.tomorrow": "Tomorrow",
     "format.yesterday": "Yesterday",
+    "items.chip_no_priority": "No priority",
+    "items.chip_no_project": "No project",
+    "items.chip_no_tags": "No tags",
+    "items.chip_parent": "Under: {title}",
+    "items.chip_priority": "Priority: {priority}",
+    "items.chip_project": "Project: {project}",
+    "items.chip_status": "Status: {status}",
+    "items.chip_tags": "Tags",
+    "items.detail_chips": "Details",
+    "items.detail_close": "Close",
+    "items.detail_complete": "Complete “{title}”",
+    "items.detail_deleted": "Deleted",
+    "items.detail_done_at": "Done {when}",
+    "items.detail_loading": "Loading the item…",
+    "items.detail_offline": "Offline. Changes are kept on this device and sync later.",
+    "items.detail_reopen": "Reopen “{title}”",
+    "items.menu_actions": "Actions for “{title}”",
+    "items.menu_complete": "Complete",
+    "items.menu_no_tags": "No tags in this workspace yet.",
+    "items.menu_open": "Open",
+    "items.menu_open_parent": "Open the parent task",
+    "items.menu_parent": "Parent task",
+    "items.menu_priority": "Priority",
+    "items.menu_reopen": "Reopen",
+    "items.menu_status": "Status",
+    "items.menu_tags": "Tags",
+    "items.menu_top_level": "Move to the top level",
     "items.priority_1": "Urgent",
     "items.priority_2": "High",
     "items.priority_3": "Normal",
@@ -1257,6 +1356,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.subtasks_complete_parent": "All subtasks are done. Complete the task?",
     "items.subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
     "items.subtasks_progress": "{done, number} of {total, number}",
+    "items.type_decision": "Decision",
+    "items.type_event": "Event",
+    "items.type_follow_up": "Follow-up",
+    "items.type_idea": "Idea",
+    "items.type_note": "Note",
+    "items.type_task": "Task",
+    "items.write_failed": "That did not work. Try again.",
     "location.abroad": "Outside Egypt",
     "location.change": "Change city",
     "location.denied": "Without location access, pick the city from the list.",
@@ -1431,6 +1537,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.group_system": "System",
     "shell.inbox": "Inbox",
     "shell.inbox_empty": "Your Inbox is empty. Anything that needs you shows up here.",
+    "shell.item": "Details",
+    "shell.item_missing": "This item is not here.",
     "shell.me": "Me",
     "shell.me_empty": "Nothing here yet.",
     "shell.navigation": "Navigation",
