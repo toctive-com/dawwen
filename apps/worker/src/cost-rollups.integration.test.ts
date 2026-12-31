@@ -45,12 +45,20 @@ const recording = JSON.parse(
 const urlOf = (input: string | URL | Request) =>
   new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
 
-/** OpenRouter, answering the main key from the recording and the ops key with no activity. */
-function openRouter({ refuse = false } = {}) {
+/**
+ * OpenRouter, answering the main key from the recording and the ops key with no activity. `failWith` gives the status
+ * of a request that fails, by day and key hash; undefined answers.
+ */
+function openRouter({
+  failWith = () => undefined,
+}: { failWith?: (day: string | null, hash: string | null) => number | undefined } = {}) {
   const fetch = vi.fn<typeof globalThis.fetch>((input) => {
     const url = urlOf(input);
     const [day, hash] = [url.searchParams.get('date'), url.searchParams.get('api_key_hash')];
-    if (refuse) return Promise.resolve(Response.json({ error: { code: 403 } }, { status: 403 }));
+    const status = failWith(day, hash);
+    if (status !== undefined) {
+      return Promise.resolve(Response.json({ error: { code: status } }, { status }));
+    }
     const found =
       hash === MAIN_HASH &&
       recording.cases.find((entry) => entry.date === day && entry.status === 200);
@@ -226,13 +234,33 @@ describe('ai.cost.reconcile', () => {
     expect(output).not.toContain('mgmt-test');
   });
 
-  test('a refused key fails the run after trying every day, without the key in the log', async () => {
-    const { keys } = openRouter({ refuse: true });
+  test('a refused key fails the run after trying every day, and leaves the drift gauge as it was', async () => {
+    const gauge = vi.spyOn(measure, 'costDrift');
+    // Nothing was compared: a gauge of 0 would clear an AiCostDrift that is still firing.
+    const { keys } = openRouter({ failWith: () => 403 });
     await expect(jobs(keys).reconcile()).rejects.toThrow(/6 days could not be compared/);
     expect(
       lines().filter(({ msg }) => msg === 'A day could not be compared with OpenRouter'),
     ).toHaveLength(6);
+    expect(gauge).not.toHaveBeenCalled();
     expect(output).not.toContain('mgmt-test');
+  });
+
+  test('[F0.8-AC3] when only the drifting day fails, its scope keeps its last gauge value; other scopes report', async () => {
+    const gauge = vi.spyOn(measure, 'costDrift');
+    // 29 December drifts 17 % (as in the test above), but OpenRouter answers 502 for it this time.
+    await calls(REAL, '2026-12-29T10:00:00Z', 25, 0.02);
+    const { keys } = openRouter({
+      failWith: (day, hash) => (day === '2026-12-29' && hash === MAIN_HASH ? 502 : undefined),
+    });
+    await expect(jobs(keys).reconcile()).rejects.toThrow(/1 days could not be compared/);
+    // The other days of `ai` agree, yet `ai` is not reported as 0; `ops` compared every day and is.
+    expect(gauge).toHaveBeenCalledTimes(1);
+    expect(gauge).toHaveBeenCalledWith([{ scope: 'ops', ratio: 0 }]);
+    const { rows } = await owner.query<{ day: string }>(
+      `SELECT day::text FROM ai_cost_reconciliations WHERE scope = 'ai' AND model IS NULL ORDER BY day`,
+    );
+    expect(rows.map(({ day }) => day)).toEqual(['2026-12-27', '2026-12-28']);
   });
 
   test('without keys there is nothing to compare', async () => {

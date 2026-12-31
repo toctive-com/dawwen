@@ -246,7 +246,9 @@ Spend reached a threshold of its monthly cap: AI 50/80/100 % of $50 (D-026), ops
 On a completed UTC day, the AI cost that Dawwen recorded (`ai_usage`) and what OpenRouter charged the key differ by more
 than 1 % and more than $0.001 (F0.8-AC3). The worker job `ai.cost.reconcile` compares the last three days every day at
 04:30 Cairo, per key: `scope="ai"` is the main key against the real tenants, `scope="ops"` the ops key against the
-synthetic tenants (D-084).
+synthetic tenants (D-084). A run that could not read every day of a scope from OpenRouter (logged as `A day could not
+be compared with OpenRouter`, and the job fails) leaves that scope's gauge at its last value, so the alert never clears
+without a full check.
 
 1. Read the day's rows: `SELECT * FROM ai_cost_reconciliations WHERE mismatch ORDER BY day DESC, model NULLS FIRST`
    (system tenant). `model` NULL is the day's total; the other rows say which model drifted.

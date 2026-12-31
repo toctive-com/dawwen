@@ -111,7 +111,11 @@ export class CostRollups implements OnApplicationBootstrap {
     if (failed > 0) throw new Error(`${String(failed)} tenants could not be rolled up`);
   }
 
-  /** Compares each configured key over the last completed UTC days. */
+  /**
+   * Compares each configured key over the last completed UTC days. The drift gauge of a scope is set only when every
+   * day of it was compared: a day that could not be read may be the one that drifts, and reporting the others (or 0)
+   * would clear `AiCostDrift` without anything having been checked. The scope then keeps its last value.
+   */
   async reconcile(): Promise<void> {
     if (!this.keys) return;
     const now = this.clock();
@@ -119,7 +123,7 @@ export class CostRollups implements OnApplicationBootstrap {
     let failed = 0;
     for (const [scope, keyHash] of Object.entries(this.keys.hashes) as [SpendScope, string][]) {
       const tenantIds = await spendTenants(this.ops, scope);
-      let worst = 0;
+      let [worst, complete] = [0, true];
       for (const day of completedUtcDays(now, RECONCILE_DAYS)) {
         let rows: DayComparison[];
         try {
@@ -134,6 +138,7 @@ export class CostRollups implements OnApplicationBootstrap {
           });
         } catch (error) {
           failed++;
+          complete = false;
           this.log.error('A day could not be compared with OpenRouter', { scope, error });
           continue;
         }
@@ -141,9 +146,9 @@ export class CostRollups implements OnApplicationBootstrap {
         if (total?.mismatch) worst = Math.max(worst, total.driftRatio);
         for (const row of rows.filter(({ mismatch }) => mismatch)) this.reportMismatch(row);
       }
-      drift.push({ scope, ratio: worst });
+      if (complete) drift.push({ scope, ratio: worst });
     }
-    measure.costDrift(drift);
+    if (drift.length > 0) measure.costDrift(drift);
     if (failed > 0) throw new Error(`${String(failed)} days could not be compared with OpenRouter`);
   }
 
