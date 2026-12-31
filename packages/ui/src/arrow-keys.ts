@@ -19,6 +19,12 @@ interface KeyEvent {
   currentTarget: { querySelectorAll: (selector: string) => Iterable<Entry> };
 }
 
+/** The entries that can be used. A menu's entries may also be values: `menuitemradio` and `menuitemcheckbox`. */
+const selectorOf = (role: 'tab' | 'radio' | 'menuitem') =>
+  (role === 'menuitem' ? ['menuitem', 'menuitemradio', 'menuitemcheckbox'] : [role])
+    .map((one) => `[role="${one}"]:not([aria-disabled="true"])`)
+    .join(', ');
+
 /**
  * Props for the view around the group. `selects` also presses the entry that the arrow reaches. A menu, and a group
  * that is `isVertical` such as a list of choices, moves with up and down; the others with left and right.
@@ -37,9 +43,7 @@ export function arrowKeys(
   return {
     onKeyDown: (event: KeyEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return; // the browser goes back with Alt and an arrow
-      const entries = [
-        ...event.currentTarget.querySelectorAll(`[role="${role}"]:not([aria-disabled="true"])`),
-      ];
+      const entries = [...event.currentTarget.querySelectorAll(selectorOf(role))];
       const at = entries.findIndex((entry) => entry.contains(event.target));
       const next = {
         [forward]: (at + 1) % entries.length,

@@ -20,7 +20,7 @@ Rules that hold for every step below:
 | Secret | Where it works | Made by | Escrow |
 |---|---|---|---|
 | Compose secrets: the passwords of the database roles, the PowerSync and object-store tokens | Coolify, on the resource of each environment | [Generate](#generate) | Password manager only: they can be replaced |
-| `DAWWEN_MASTER_KEY` (every version still referenced) | Coolify, for the services that open stored secrets (not in the Compose file yet) | `openssl rand -base64 32` ([docs/secrets.md](../secrets.md)) | [Two off-server copies](#escrow) |
+| `DAWWEN_MASTER_KEY` (every version still referenced) | Coolify, `api` (optional in Compose: without it speech-provider keys can be neither stored nor tested, T0.9-09); later the other services that open stored secrets | `openssl rand -base64 32` ([docs/secrets.md](../secrets.md)) | [Two off-server copies](#escrow) |
 | pgBackRest repository passphrase, `OBJECT_REPLICA_KEY`, read key of the erasure ledger | Coolify (from T0.6-06) | [Generate](#generate) | [Two off-server copies](#escrow) |
 | JWT signing key (`JWT_SIGNING_KEY_PEM`; its public half in `JWT_PUBLIC_KEYS`, its id in `JWT_SIGNING_KID`) | Coolify, `api` only | Its own runbook (02 §8.4) | **Never**: losing it costs one rotation |
 | `AUTH_HASH_KEY` | Coolify, `api`; the owner's computer for `pnpm dawwen admin:invite` | [Generate](#generate) | Password manager only: a new key makes older hashes of the security trail unmatched, nothing more |

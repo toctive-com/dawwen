@@ -3,8 +3,14 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { z } from 'zod';
-import { composeEnvSchema } from './compose-env.ts';
-import { ENV_SCHEMA, envSchemaOf, renderEnvSchema, variablesByService } from './env-schema.ts';
+import { composeEnvSchema, SECRET_VARIABLES } from './compose-env.ts';
+import {
+  ENV_SCHEMA,
+  envSchemaOf,
+  flagsOf,
+  renderEnvSchema,
+  variablesByService,
+} from './env-schema.ts';
 
 const compose = `
 services:
@@ -56,4 +62,34 @@ test('fails on a variable without a schema, and on one that no service uses', ()
 test('the committed file matches the Compose file (`pnpm env:example`)', () => {
   const root = resolve(import.meta.dirname, '../..');
   expect(readFileSync(join(root, ENV_SCHEMA), 'utf8')).toBe(envSchemaOf(root, composeEnvSchema));
+});
+
+test('a secret stays a secret when it is optional, nullable or has a default', () => {
+  const wrapped = z.object({
+    TAG: z.string().meta({ description: 'x', example: 'x' }),
+    DB_PASSWORD: z.string().meta({ description: 'x', example: 'x', secret: true }).optional(),
+    LEVEL: z.string().meta({ description: 'x', secret: true }).nullable().default('info'),
+  });
+  const kinds = renderEnvSchema(compose, wrapped)
+    .split('\n')
+    .filter((line) => /^[A-Z]/.test(line))
+    .map((line) => line.split(/\s+/).slice(0, 2).join(' '));
+  expect(kinds).toEqual(
+    expect.arrayContaining(['DB_PASSWORD secret', 'LEVEL secret', 'TAG plain']),
+  );
+  expect(flagsOf(wrapped.shape.TAG)).toEqual({});
+});
+
+test('every variable marked secret in compose-env.ts is a secret in env.schema, optional ones too', () => {
+  const rendered = readFileSync(join(resolve(import.meta.dirname, '../..'), ENV_SCHEMA), 'utf8');
+  const secrets = Object.entries(composeEnvSchema.shape).filter(
+    ([, schema]) => flagsOf(schema).secret === true,
+  );
+  expect(secrets.map(([name]) => name)).toContain('DAWWEN_MASTER_KEY');
+  for (const [name] of secrets) {
+    for (const line of rendered.split('\n').filter((one) => one.startsWith(`${name} `))) {
+      expect(line.split(/\s+/)[1], name).toBe('secret');
+    }
+  }
+  expect(SECRET_VARIABLES).toContain('DAWWEN_MASTER_KEY');
 });

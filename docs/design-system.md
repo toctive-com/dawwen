@@ -56,6 +56,8 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | The side of a text | `<Text>` chooses it, with `isContent` for a text of the user. Never write `left` or `right` yourself: phones turn them around in a text, but not in an input |
 | A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
 | The text or placeholder of an input of your own | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
+| An input of several paragraphs with text | No `writingDirection` and no `textAlign`: the system gives each paragraph its own direction ([spikes/bidi-editor.md](spikes/bidi-editor.md)) |
+| The lines of an item body, with checklist rows | `bodySegments(body)` of `@dawwen/core`, and `lineDirections(bodyLines(body), 'ltr')` of `@dawwen/i18n`: a checklist line takes the direction of its label |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
 | An icon | `<Icon name="arrow-left" />`: it turns around by itself |
 | A horizontal list | `<HorizontalList>`. A list of your own needs `key={direction}`, or it stays at the wrong end after a change |
@@ -109,18 +111,21 @@ development build shows them on a phone.
 | `Button` | One `primary` per screen; `danger` deletes something. The label is a verb. `isBusy` ignores more presses |
 | `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
 | `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes. Each paragraph of a `TextArea` takes the direction of its own text, in browsers too (`unicode-bidi: plaintext`). `onSelectionChange` gives the caret as offsets in the text |
-| `Chip`, `Badge` | A chip is a choice (`isSelected`) or a tag that can be taken away (`onRemove`). A badge only shows a state or a number |
+| `Chip`, `Badge` | A chip is a choice (`isSelected`), a tag that can be taken away (`onRemove`), a value that opens its choices in a `MenuPanel` (`opens`, such as the status of an item), or a value that only shows (`isStatic`). `readerLabel` says what the value is ("Status: To do"); `isSmall` makes the chips of a row 32 high, with a target of 48. A badge only shows a state or a number |
+| `Checkbox` | The round box before a task. Its `label` says what pressing does, with the name of the thing ("Complete “Call the supplier”") |
 | `StatusButton` | A small state that opens its details, such as the sync indicator. The label says the state; `tone` colours only the icon. `opens` (also on `WorkspacePill`) says that it opens a panel and whether it is open |
 | `Avatar` | Two initials. Screen readers skip it, unless it `isAlone` without the name next to it |
-| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded |
+| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded. `menu` gives the row a menu of its actions: a long press, a right click or the context-menu key opens it, and screen readers have it among their actions; `onOpen` gets the place for a `MenuPanel` |
 | `HorizontalList` | For a few things side by side. It starts again when the direction changes |
 | `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content. `isCentred` puts it in the middle, at most 560 wide, for writing on a tablet or a computer (D-100) |
+| `containFocus`, `rememberFocus` | For a screen that covers the page in a browser without being a `Window`, such as the item sheet: Tab stays inside it, and the focus goes back to what opened it when it closes. A `Window` does this by itself |
 | `useToast()` | `show()` a short message. See below |
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
 | `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |
 | `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
 | `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
+| `MenuPanel` | The list of a menu without its button, for a chip with `opens` and for the menu of a row. `groups` stand one under the other with a `title`; a group with a `choice` (`one` or `many`) holds values, and `isChecked` marks the chosen ones with a check that screen readers say |
 | `Popover` | A small panel at the button that opened it, on web and desktop, such as the workspace switcher; a phone opens a `Sheet` instead. Give it the `anchor` from `measureInWindow()`. It opens towards the side with more space and closes like a `Menu`, which is built on it |
 | `WorkspacePill` | Which business something belongs to. It always has the icon and the name. `WorkspaceBadge` is the icon on the colour at the start of a row; screen readers skip it, so the name must stand next to it |
 | `WorkspaceColorPicker`, `WorkspaceIconPicker` | The colour and the icon of a business, as named radio choices: the colour is never the only signal |
@@ -142,7 +147,7 @@ Home and End go to the ends of the week, Page Up and Page Down to the month befo
 the space bar chooses. Up and down change the hour and the minutes.
 
 **Shortcuts.** Screens register them in the shortcut registry (T4.7-15), which compares keys with `matchesKeys()`. Until it exists, the
-workspace switch `Mod+0…9` (F4.1) listens in `apps/mobile/src/workspaces/switch-keys.ts`, whose `SWITCH_KEYS` the registry adopts. A shortcut names a place on the
+workspace switch `Mod+0…9` (F4.1) listens in `apps/mobile/src/workspaces/switch-keys.ts`, whose `SWITCH_KEYS` the registry adopts, and the keys of the open item (`1`–`4`, `s`, `t`, Esc; F4.2) listen in `apps/mobile/src/items/item-keys.ts`, whose `ITEM_KEYS` it adopts too. A shortcut names a place on the
 keyboard, such as `KeyK`, so it works in the Arabic layout too. While somebody writes, only Escape and shortcuts with Ctrl or Cmd
 work; `whileWriting` changes that, for example for undo. `isKeptByBrowsers()` tells which keys a web page cannot have. That list comes from the
 source of Chromium ([`accelerator_table.cc`](https://github.com/chromium/chromium/blob/main/chrome/browser/ui/accelerator_table.cc): the keys of
