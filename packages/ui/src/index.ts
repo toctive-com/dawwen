@@ -7,6 +7,7 @@ export * from './components/badge.js';
 export * from './components/button.js';
 export * from './components/checkbox.js';
 export * from './components/chip.js';
+export * from './components/date-field.js';
 export * from './components/date-time-picker.js';
 export * from './components/dialog.js';
 export * from './components/empty-state.js';

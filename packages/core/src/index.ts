@@ -129,6 +129,17 @@ export {
   wordKeys,
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export {
+  type BodyLine,
+  type BodySegment,
+  bodyLines,
+  bodySegments,
+  type ChecklistMark,
+  insertChecklistRowAfter,
+  replaceChecklistLabel,
+  replaceSegment,
+  toggleChecklistText,
+} from './text/body.js';
 export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
 export { type PersonTitle } from './text/titles.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';

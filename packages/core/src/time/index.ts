@@ -13,3 +13,4 @@ export * from './when-triggers.js';
 export * from './when-wire.js';
 export * from './workday.js';
 export * from './zone.js';
+export * from './quick-dates.js';
