@@ -236,6 +236,27 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "quick_capture.external": undefined;
+  "quick_capture.mode": undefined;
+  "quick_capture.mode_ai": undefined;
+  "quick_capture.mode_plain": undefined;
+  "quick_capture.open": undefined;
+  "quick_capture.placeholder": undefined;
+  "quick_capture.priority": { "priority": number };
+  "quick_capture.save": undefined;
+  "quick_capture.save_failed": undefined;
+  "quick_capture.save_keys": { "keys": string };
+  "quick_capture.save_soon": undefined;
+  "quick_capture.saved": undefined;
+  "quick_capture.saved_note": undefined;
+  "quick_capture.saved_offline": undefined;
+  "quick_capture.text": undefined;
+  "quick_capture.title": undefined;
+  "quick_capture.workspace": undefined;
+  "quick_capture.workspace_auto": undefined;
+  "quick_capture.workspace_choose": undefined;
+  "quick_capture.workspace_none_found": undefined;
+  "quick_capture.workspace_search": undefined;
   "report.details": undefined;
   "report.details_hint": undefined;
   "report.ids_title": undefined;
@@ -640,6 +661,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "quick_capture.external": "ده كلام حد تاني",
+    "quick_capture.mode": "طريقة الحفظ",
+    "quick_capture.mode_ai": "افهمها",
+    "quick_capture.mode_plain": "ملاحظة بس",
+    "quick_capture.open": "كتابة سريعة",
+    "quick_capture.placeholder": "اللي في دماغك… #وسم @شخص !1",
+    "quick_capture.priority": "أولوية {priority, number}",
+    "quick_capture.save": "حفظ",
+    "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
+    "quick_capture.save_keys": "{keys} للحفظ",
+    "quick_capture.save_soon": "الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.",
+    "quick_capture.saved": "اتسجّل ✓",
+    "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
+    "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
+    "quick_capture.text": "الفكرة",
+    "quick_capture.title": "كتابة سريعة",
+    "quick_capture.workspace": "رايحة فين",
+    "quick_capture.workspace_auto": "دوّن يختار",
+    "quick_capture.workspace_choose": "اختيار مساحة شغل",
+    "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
+    "quick_capture.workspace_search": "بحث في مساحات الشغل",
     "report.details": "إيه اللي حصل؟",
     "report.details_hint": "مثلاً «التفريغ غلط» أو «اتحط في مكان غلط». من غير نقل كلام التسجيل، لأن المشكلة هتبقى عامة.",
     "report.ids_title": "اللي في المسودة",
@@ -1042,6 +1084,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "quick_capture.external": "Someone else's words",
+    "quick_capture.mode": "How to save it",
+    "quick_capture.mode_ai": "Understand it",
+    "quick_capture.mode_plain": "Just a note",
+    "quick_capture.open": "Quick capture",
+    "quick_capture.placeholder": "What's on your mind… #tag @person !1",
+    "quick_capture.priority": "Priority {priority, number}",
+    "quick_capture.save": "Save",
+    "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
+    "quick_capture.save_keys": "{keys} to save",
+    "quick_capture.save_soon": "Saving from here is coming soon. What you write stays here until the app closes.",
+    "quick_capture.saved": "Saved ✓",
+    "quick_capture.saved_note": "Note saved ✓",
+    "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",
+    "quick_capture.text": "Your thought",
+    "quick_capture.title": "Quick capture",
+    "quick_capture.workspace": "Goes to",
+    "quick_capture.workspace_auto": "Dawwen decides",
+    "quick_capture.workspace_choose": "Choose a workspace",
+    "quick_capture.workspace_none_found": "No workspace by that name",
+    "quick_capture.workspace_search": "Find a workspace",
     "report.details": "What went wrong?",
     "report.details_hint": "For example “wrong transcript” or “filed in the wrong place”. Don’t quote the recording: the issue is public.",
     "report.ids_title": "What the draft carries",

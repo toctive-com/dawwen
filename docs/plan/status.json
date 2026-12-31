@@ -593,7 +593,7 @@
     "T1.3-03": {
       "status": "doing",
       "updated": "2026-12-29",
-      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. Left: placing TokenSuggestions under the sheet's text area and the pill's search, which come with the sheet (T1.3-01, not built); the EG spelling fold (createSpellingFold, PR #176) once it merges."
+      "note": "core/capture/autocomplete: suggest() over an index of people, tags and workspaces with their alt names and live aliases (Arabic fold, person-name fold, consonant sound for Franco, typos), ranked exact, prefix, fuzzy; no deleted people, archived workspaces or expired aliases; tags and people follow the capture's workspace. activeTokenAt/completeToken for the caret. Mobile: useAutocompleteIndex() on the local rows and TokenSuggestions with «شخص جديد؟» and new-tag rows, ar/en. 5,000 entities: a keystroke takes a few ms. TokenSuggestions sit under the sheet's text area since T1.3-01 (PR #183). Left: the pill's search through suggest(kind: 'workspace') (the sheet folds names for now); the EG spelling fold (createSpellingFold, PR #176) once it merges."
     },
     "T2.1-04": {
       "status": "done",
@@ -814,6 +814,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T5.6-08": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: golden timetable of Cairo, Alexandria and Aswan (26 days: Egypt's summer-time changes of 2026 and 2027, Ramadan 1447-1449 days, seasons, the four SPIKE-09 printed days) in packages/testing/src/prayer/fixtures/timetable.gen.ts, computed by an implementation independent of adhan (tools/scripts/prayer-golden.ts, NOAA/Meeus solar equations, pnpm prayer:golden) and carrying the printed newspaper times; shared engine-agnostic checks in @dawwen/testing/prayer; core tests: golden and printed within ±1 min in five process zones, seeded ordering property (Egypt 1900-2200 and ±55° latitude), monotonic anchors, anchors across the clock changes, AC 3; parity of Node, Chromium, Firefox and WebKit in four zones (apps/mobile/parity, ci.yml job). Left: Hermes, which runs only on a phone; the same @dawwen/testing/prayer checks go into the on-device core-parity screen of T0.7-22."
+    },
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
@@ -822,6 +827,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: the dogfood-capture issue form, the ids-only GitHub draft (core reportIdsOf/githubIssueDraftUrl, closed formats per id, unit tests that a transcript never reaches it), the «بلّغ عن مشكلة» sheet in Settings → About (ar/en, component and web E2E tests) and ReportProblemButton for capture detail. Open: the capture detail entry (T1.1-13, no capture detail screen yet) and saving the private dogfood-capture note (dogfoodNoteDraft builds it, but no device command creates an item yet)."
+    },
+    "T1.3-01": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Stays doing: Save has no writer until T1.3-04 (capture.create / items.create) plugs into QuickCaptureHost, so it is off with a hint; the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
     }
   }
 }
