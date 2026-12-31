@@ -18,7 +18,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { DestinationScreen } from '../shell/screen';
-import { lookOf, type WorkspaceRow } from '../workspaces/workspace-list';
+import { lookOf, type WorkspaceSummary } from '../workspaces/workspace-list';
 import { callUrl, openContact, whatsappUrl } from './contact';
 import {
   type AliasRow,
@@ -55,7 +55,7 @@ function Page({ personId }: { personId: string }) {
   const people = useQuery<PersonDetailRow>(PERSON_QUERY, [personId]);
   const links = useQuery<PersonWorkspaceRow>(PERSON_WORKSPACES_QUERY);
   const aliases = useQuery<AliasRow>(PERSON_ALIASES_QUERY);
-  const workspaces = useQuery<WorkspaceRow>(LINKABLE_WORKSPACES_QUERY);
+  const workspaces = useQuery<WorkspaceSummary>(LINKABLE_WORKSPACES_QUERY);
   const itemLinks = useQuery<LinkRow>(PERSON_LINKS_QUERY, [personId]);
   const items = useQuery<ItemRow>(PERSON_ITEMS_QUERY, [personId]);
   const { hasSynced } = useSyncStatus();
@@ -124,7 +124,7 @@ function Header({
   person: PersonDetailRow;
   relationship: keyof typeof RELATIONSHIP_LABELS;
   aliases: readonly string[];
-  businesses: readonly WorkspaceRow[];
+  businesses: readonly WorkspaceSummary[];
   roles: ReadonlyMap<string, string | null>;
 }) {
   const { t } = useI18n();

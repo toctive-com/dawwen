@@ -3,6 +3,7 @@
 import type { ContractBench } from '../src/commands/contract.js';
 import {
   AUTHORED_TABLES,
+  OWNED_TABLES,
   CommandError,
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
@@ -64,6 +65,7 @@ function createRepo(tables: Tables, tenantId: string, userId: string, now: () =>
         tenant_id: tenantId,
         created_at: now(),
         updated_at: now(),
+        ...(OWNED_TABLES.includes(table as DeviceTable) && { user_id: userId }),
         ...(AUTHORED_TABLES.includes(table as DeviceTable) && {
           created_by: { kind: 'user', user_id: userId },
         }),

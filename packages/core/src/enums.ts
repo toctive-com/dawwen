@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The value sets of the database enums (02-architecture §2.2, §2.3). The schema in packages/db reads them from here.
 import { z } from 'zod';
+import {
+  CAPTURE_FAILURE_CODES,
+  CAPTURE_PROCESSING_STATES,
+  type CaptureFailureCode,
+} from './capture/processing.js';
 
 export const tenantPlanSchema = z.enum(['self']);
 export const tenantStatusSchema = z.enum(['active', 'deleting']);
@@ -328,3 +333,42 @@ export type BudgetPeriod = z.infer<typeof budgetPeriodSchema>;
 /** How far the spend of a period is: below 50 %, from 50 %, from 80 % and from 100 % of the cap (03-ai §8.2). */
 export const budgetStateSchema = z.enum(['ok', 'warn', 'degraded', 'capped']);
 export type BudgetState = z.infer<typeof budgetStateSchema>;
+
+// Captures (02-architecture §2.5, E1). `captureKindSchema` above is the kind of a capture credential, not of a capture.
+/** Where a capture came from. Devices send the first ones; the server makes the others (email, WhatsApp, the agent). */
+export const captureSourceSchema = z.enum([
+  'app_voice',
+  'app_text',
+  'shortcut',
+  'widget',
+  'watch',
+  'share',
+  'desktop_hotkey',
+  'car',
+  'email',
+  'whatsapp',
+  'meeting',
+  'agent_voice',
+  'future_letter',
+  'onboarding_test',
+]);
+export type CaptureSource = z.infer<typeof captureSourceSchema>;
+/** What a capture holds: the column `captures.kind`. */
+export const captureContentSchema = z.enum(['audio', 'text', 'media', 'link']);
+export type CaptureContent = z.infer<typeof captureContentSchema>;
+/** Server-owned and monotonic: `pending` → `stored`, or → `failed` → `stored` on a retry; never backwards (§3.5). */
+export const uploadStateSchema = z.enum(['pending', 'stored', 'failed']);
+export type UploadState = z.infer<typeof uploadStateSchema>;
+/** The stage a capture's pipeline is at (§6.2), as `capture/processing.ts` lists them. Server-owned. */
+export const processingStateSchema = z.enum(CAPTURE_PROCESSING_STATES);
+/** Whose words a capture holds, from the roles of its parts (§9.3). Server-derived. */
+export const captureProvenanceSchema = z.enum(['self', 'external', 'mixed']);
+export type CaptureProvenance = z.infer<typeof captureProvenanceSchema>;
+/** `query`: the cleanup stage found a question for search (F3.5). Server-owned. */
+export const captureIntentSchema = z.enum(['capture', 'query']);
+/** The role of one part of a capture: the owner's own words, or someone else's content (D-027). */
+export const capturePartRoleSchema = z.enum(['self', 'external']);
+/** Why a capture failed (02-architecture §2.5): every code of `CAPTURE_FAILURES` (`capture/processing.ts`). */
+export const captureFailureCodeSchema = z.enum(
+  CAPTURE_FAILURE_CODES as [CaptureFailureCode, ...CaptureFailureCode[]],
+);
