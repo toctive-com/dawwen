@@ -690,7 +690,7 @@ clean transcript; the model never emits character offsets or UUIDs. `when` uses 
 never the nested `WhenSpec` domain type: root → `action_items` → item → `when` → `rec_byday` is depth 5, within
 the strict-mode depth limit of 5 that T2.3-90 lints (the nested form would reach depth 7 via `range_end` → `date` →
 `day`). Code
-maps it with `core/time/whenWire.ts` `fromWire()`; a `fromWire` rejection leaves the item undated and flagged for
+maps it with `core/time/when-wire.ts` `fromWire()`; a `fromWire` rejection leaves the item undated and flagged for
 review (F2.4).
 **Code-side rules.** (1) Handles map to UUIDs through the per-request handle map; an unknown handle or one of the
 wrong prefix becomes `null` (that row goes to review with "مين؟") and is counted as a hallucinated reference.
