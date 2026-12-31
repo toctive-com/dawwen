@@ -552,6 +552,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T0.9-03": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built (after #202): Settings \u2192 Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
+    },
     "T0.9-06": {
       "status": "done",
       "updated": "2026-12-29"
