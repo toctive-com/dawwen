@@ -47,7 +47,7 @@ function Screens() {
   const isLoading = session.status === 'loading';
   // The frame of the tabs loads with the session in a browser, so a signed-in start does not wait for it afterwards.
   useEffect(() => {
-    if (session.status === 'signed_in') void preloadTabsFrame();
+    if (session.status === 'signed_in') preloadTabsFrame();
   }, [session.status]);
   // Behind the cover nobody sees them, but a screen reader would read them and their queries would run: they wait.
   const screenLayout = (screen: { route: { name: string }; children: ReactNode }) => (

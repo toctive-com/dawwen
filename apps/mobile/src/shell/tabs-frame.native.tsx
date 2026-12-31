@@ -3,4 +3,4 @@
 export { ShellFrame as TabsFrame } from './frame';
 
 /** Nothing to load: the frame is in the bundle. */
-export const preloadTabsFrame = (): Promise<void> => Promise.resolve();
+export const preloadTabsFrame = (): void => undefined;

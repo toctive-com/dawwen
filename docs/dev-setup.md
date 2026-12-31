@@ -293,7 +293,9 @@ uploaded anywhere: the reports are an artifact of the run (`web-budgets`).
     the way to sign-in, so in a browser the shell's frame loads with `import()` once the app knows a session
     (`src/shell/tabs-frame.tsx`; phones keep it in their bundle). Not with `React.lazy`: React reveals a Suspense
     boundary that waited no sooner than 300 ms after its fallback, and with Expo Router's own boundaries below it that
-    doubled the time to every signed-in page on WebKit.
+    doubled the time to every signed-in page on WebKit. A load that fails is tried again after 1, 2 and 4 s and when
+    the browser is back online; then the page says so with a button to try again, and a try that fails while the
+    browser is online reloads the page, for a tab left open across a deploy whose old chunks are gone.
   - The root layout imports the leaves it needs, not the indexes: `@dawwen/core/enums`, `/shell`, `/deep-link`,
     `/settings` and `/workspaces`, and `@dawwen/sync/react`. The sync client and the commands behind it load with
     `import()` at the first start of the sync (`src/sync/provider.tsx`).

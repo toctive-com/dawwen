@@ -269,6 +269,8 @@ export interface Messages {
   "shell.add_workspace": undefined;
   "shell.all_people": undefined;
   "shell.back": undefined;
+  "shell.frame_failed": undefined;
+  "shell.frame_retry": undefined;
   "shell.group_plan": undefined;
   "shell.group_reflect": undefined;
   "shell.group_system": undefined;
@@ -639,6 +641,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "إضافة شغل",
     "shell.all_people": "كل الناس",
     "shell.back": "رجوع",
+    "shell.frame_failed": "التطبيق ماتحمّلش. اتأكد من النت وجرّب تاني.",
+    "shell.frame_retry": "جرّب تاني",
     "shell.group_plan": "تخطيط",
     "shell.group_reflect": "تأمل",
     "shell.group_system": "النظام",
@@ -1007,6 +1011,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "Add a workspace",
     "shell.all_people": "All people",
     "shell.back": "Back",
+    "shell.frame_failed": "The app could not load. Check the connection and try again.",
+    "shell.frame_retry": "Try again",
     "shell.group_plan": "Plan",
     "shell.group_reflect": "Reflect",
     "shell.group_system": "System",

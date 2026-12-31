@@ -286,7 +286,12 @@ test('loads the frame of the tabs without a Suspense boundary, which holds every
   // below it. On WebKit that doubled the time to every signed-in page (src/shell/tabs-frame.tsx).
   const source = readFileSync(join(ROOT, 'apps/mobile/src/shell/tabs-frame.tsx'), 'utf8');
   expect(source).not.toMatch(/\blazy\(|<Suspense\b/);
-  expect(readFileSync(join(ROOT, 'apps/mobile/app/_layout.tsx'), 'utf8')).toContain(
-    'preloadTabsFrame()',
+  // The root layout starts the load once a session is known. Comments do not count.
+  const layout = readFileSync(join(ROOT, 'apps/mobile/app/_layout.tsx'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+  expect(layout).toMatch(
+    /import \{[^}]*\bpreloadTabsFrame\b[^}]*\} from '\.\.\/src\/shell\/tabs-frame';/,
   );
+  expect(layout).toMatch(/\bpreloadTabsFrame\(\);/);
 });
