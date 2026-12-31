@@ -8,6 +8,7 @@ import { Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import type { SessionManager } from '../src/auth/session';
 import {
+  deleteDatabase,
   keyNameOf,
   keyOf,
   newKey,
@@ -206,4 +207,38 @@ test('[T0.5-07] a phone syncs with the client of the web: channel ios, the WebSo
     buildId: 'ios-0',
     transport: 'web-socket',
   });
+});
+
+test('[F0.4-AC6] the remote wipe deletes the database, its journal, the quarantine and the key of that user only', async () => {
+  const user = newUser();
+  const other = newUser();
+  await openDatabase(user);
+  await openDatabase(other);
+  files.set(fileOf(user), 'rows');
+  files.set(`${fileOf(user)}-wal`, 'journal');
+  files.set(`${fileOf(user)}.orphaned-1`, 'old rows');
+  files.set(`dawwen-${user}.lost-edits`, NOW.toISOString());
+  files.set(fileOf(other), 'their rows');
+  const otherKey = items.get(keyNameOf(other));
+
+  await deleteDatabase(user);
+
+  expect([...files.keys()]).toEqual([fileOf(other)]);
+  expect(items.has(keyNameOf(user))).toBe(false);
+  expect(items.get(keyNameOf(other))).toBe(otherKey);
+  // A later sign-in of that user starts empty, with a new key, and is told of no loss.
+  await openDatabase(user);
+  expect(items.get(keyNameOf(user))).toMatch(RAW_KEY);
+  expect(lostEditsOf(user)).toBeUndefined();
+});
+
+test('the remote wipe deletes the key even when a file cannot be deleted', async () => {
+  const user = newUser();
+  await openDatabase(user);
+  const list = jest.spyOn(Paths.document, 'list').mockImplementationOnce(() => {
+    throw new Error('disk');
+  });
+  await expect(deleteDatabase(user)).rejects.toThrow('disk');
+  expect(items.has(keyNameOf(user))).toBe(false);
+  list.mockRestore();
 });

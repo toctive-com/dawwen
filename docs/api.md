@@ -159,7 +159,8 @@ Phones send no `Origin` and are not affected.
 - **The device stays signed in without a network.** A refresh without an answer, a server error or a limit change
   nothing: the app keeps working and tries again when it is back or every 30 seconds. `E_UNAUTHENTICATED` and
   `E_SESSION_REVOKED` with `"wipe": false` show the sign-in page with "your files are saved" and delete nothing. Only
-  `"wipe": true` from the server calls `onWipe` (T0.4-09). The device id stays after a sign-out, so the device keeps its row.
+  `"wipe": true` from the server calls `onWipe`, which runs the [remote wipe](#remote-wipe). The device id stays after a
+  sign-out, so the device keeps its row.
 - Give errors of other routes to `handleError()`: a revoked session there ends it the same way.
 - `/sign-in` asks for the email, then the code; `/auth/verify#t=…` is the page of the emailed link. Opening it sends
   nothing; the tap signs in. In a browser the token then leaves the address bar.
@@ -270,6 +271,43 @@ user changes the language, next to the synced `settings.update`.
 - It runs the command `devices.setLocale` (`packages/core/src/settings/device-locale.ts`, not for uploads) and writes its
   history like every change. The same language again changes nothing.
 - An unknown language or any other field is `400`.
+
+## Devices
+
+The devices screen (Settings → Account & devices, F0.4, T0.4-09) uses two routes of `apps/api/src/devices`; the rules
+live in `SessionService` next to the new-device revoke.
+
+| Route | Needs | Does |
+| --- | --- | --- |
+| `GET /v1/devices` | session | `{ "devices": [...] }`: the user's `full` devices with a live session, those signed out (expired, reused or logged-out refresh token) for 180 days after they were last seen (`SIGNED_OUT_LIST_DAYS`: they may still hold local data, and a stolen phone kept offline past its 60-day refresh token must stay revocable), and capture credentials that have not expired, most recently seen first. Each has `platform`, `form_factor`, `app_version`, `scope`, `capture_kind`, `last_seen_at`, `created_at`, `restricted_until` (only while it lasts), `signed_in` and `is_current` for the device that asks. Revoked and probe devices are not listed. |
+| `DELETE /v1/devices/:id` | session | The owner revoke (AC 6): sets `disabled_at`, turns its push off, drops a capture credential's hashes, ends its sessions and writes `device.revoked` (or `device.capture_credential_revoked`) with `via: "devices_screen"` and the revoking device. `204`; a second revoke changes nothing. The device that asks: `400` with `fields: ["id"]` (it signs out instead). Another user's or an unknown id: `404`. |
+
+The revoked device learns it at its next request, not when its access token expires: every route with a session, the
+refresh and `GET /v1/sync/token` answer `401 E_SESSION_REVOKED` with `"wipe": true`, so PowerSync gets no new token and
+closes the stream when the current one expires (≤ 10 minutes, SPIKE-02). A revoked device that signs in again gets a new
+row. A signed-out device that comes back with its old refresh token, even an expired one, also gets `"wipe": true`: the
+refresh reads `disabled_at` first. Only an owner revoke (this route or the one-tap revoke of the new-device alert) sets
+`disabled_at`; a reused refresh token never does (`wipe: false`, AC 2). The revoke locks the device's sessions before the
+device, in the order of a refresh, so the two cannot deadlock.
+
+### Remote wipe
+
+`SessionManager` calls `onWipe` only when a `401 E_SESSION_REVOKED` carries `"wipe": true` (AC 11: nothing on the device
+sets it). The app (`apps/mobile/src/auth/erase-local.ts`) then runs every registered eraser before it shows the sign-in
+page with "This device was removed from your account". Several refused requests at once erase once, and the session ends
+even when an eraser fails. No request waits for the wipe: the erasers close the sync stream, which may itself be waiting
+for that request (its token or an upload). Until the session has ended, `accessToken()` refuses, and `settled()` waits
+for the end:
+
+- the sync (`SyncSlot.erase`): empties the open database, closes it and deletes the user's database file; on a phone
+  also its SQLCipher key, the databases in quarantine and the lost-edits note;
+- the capture files: every audio file, recording in progress and sidecar (`capture/erase.ts`);
+- the language change that waited for upload (`sync/unsent-locale`).
+
+An eraser that fails, or takes more than 15 seconds (`ERASER_TIMEOUT_MS`), does not stop the others and is logged; the
+sign-out and the notice follow anyway. A feature that keeps more on the device (drafts, the widget snapshot, a
+paired watch's or share extension's capture credential) registers its own eraser with `registerEraser()` when it lands.
+Pending uploads are not offered for export on a wipe: the revoker may be the owner reporting a theft.
 
 ## AI models
 

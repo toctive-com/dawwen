@@ -27,3 +27,10 @@ export function lostEditsOf(userId: string): Date | undefined {
   read.set(userId, at);
   return at;
 }
+
+/** Deletes the note of `userId` (the remote wipe). */
+export function forgetLostEdits(userId: string): void {
+  const note = noteOf(userId);
+  if (note.exists) note.delete();
+  read.delete(userId);
+}
