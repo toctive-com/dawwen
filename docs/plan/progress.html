@@ -247,6 +247,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T0.9-01":{"status":"done","updated":"2026-12-29"}
 ,"T0.9-06":{"status":"done","updated":"2026-12-29"}
 ,"T0.9-07":{"status":"done","updated":"2026-12-31"}
+,"T0.9-09":{"status":"doing","updated":"2026-12-31","note":"Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."}
 ,"T0.9-90":{"status":"done","updated":"2026-12-20"}
 ,"T0.9-91":{"status":"done","updated":"2026-12-20"}
 ,"T0.9-92":{"status":"done","updated":"2026-12-20"}

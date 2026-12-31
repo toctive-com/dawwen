@@ -131,7 +131,6 @@
   "temperature": "Temperature",
   "temperature_hint": "From 0 to 2. Empty uses the model's default.",
   "temperature_invalid": "A number from 0 to 2.",
-  "tts_cost_rule": "Voice cost rule: the voice used everywhere stays within the monthly budget. A premium voice for the morning brief only when a named saving pays for it, and never silently above the $50 cap.",
   "unevaluated_body": "These models have no eval result for this task, so nobody knows how well they do it: {models}. The change is recorded.",
   "unevaluated_confirm": "Use anyway",
   "unevaluated_title": "Use a model that was not evaluated?",

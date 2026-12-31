@@ -91,7 +91,7 @@ export function ModelPicker({
       <View style={styles.content} testID="ai-model-picker">
         {isVoiceTask(task) && (
           <Text color="muted" testID="ai-model-picker-cost-rule">
-            {t('ai_models.tts_cost_rule')}
+            {t('speech.cost_rule')}
           </Text>
         )}
         <TextField

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Settings → AI models (F0.9, T0.9-07; 03-ai §1.7): one row per AI task with its label, its main model, the layer its
 // chain came from (code default, server or the owner's own) and a red mark when the run skips a model; a row opens the
-// task's editor. Owner only and online only: the configuration is server-side and never synced.
+// task's editor. The speech providers (T0.9-09) follow the rows. Owner only and online only: the configuration is
+// server-side and never synced.
 import { RequestError } from '@dawwen/api-client';
 import { errorText } from '@dawwen/i18n';
 import { Badge, Button, ListItem, Skeleton, SPACING, Text } from '@dawwen/ui';
@@ -11,6 +12,7 @@ import { useSession } from '../../auth/provider';
 import { useI18n } from '../../i18n';
 import { useAiModelsApi } from '../ai-models/api';
 import { TaskEditor } from '../ai-models/editor';
+import { SpeechProvidersSection } from './speech';
 import {
   layerOf,
   problemOf,
@@ -81,76 +83,81 @@ export function AiModelsSection() {
       />
     );
 
+  // The model tasks first, then the speech providers of T0.9-09 in the same section.
   return (
-    <View style={styles.section} testID="ai-models">
-      <Text color="muted">{t('ai_models.intro')}</Text>
-      {tasks === undefined && error === undefined && (
-        <View style={styles.loading} testID="ai-models-loading">
-          <Text color="muted">{t('ai_models.loading')}</Text>
-          <Skeleton height={48} />
-          <Skeleton height={48} />
-          <Skeleton height={48} />
-        </View>
-      )}
-      {error !== undefined && (
-        <View style={styles.failed}>
-          <Text color="danger" testID="ai-models-error">
-            {error}
-          </Text>
-          <Button
-            kind="secondary"
-            label={t('ai_models.retry')}
-            isBusy={isLoading}
-            onPress={retry}
-            testID="ai-models-retry"
-          />
-        </View>
-      )}
-      {tasks !== undefined && (
-        <>
-          <Text variant="heading" isHeading>
-            {t('ai_models.tasks_heading')}
-          </Text>
-          <View role="list" testID="ai-tasks">
-            {tasks.map((one) => {
-              const layer = layerOf(one);
-              const problem = problemOf(one);
-              return (
-                <View role="listitem" key={one.task_key}>
-                  <ListItem
-                    title={t(`ai_models.task.${taskKeyName(one.task_key)}`)}
-                    subtitle={shownId(one, one.primary.model.model_id)}
-                    onPress={() => {
-                      setChosen(one.task_key);
-                    }}
-                    trailing={
-                      <View style={styles.badges}>
-                        <Badge
-                          tone={layer === 'tenant' ? 'accent' : 'neutral'}
-                          label={t(`ai_models.layer.${layer}`)}
-                        />
-                        {problem && (
-                          <Badge
-                            tone="danger"
-                            icon="circle-alert"
-                            label={t(`ai_models.problem.${problem}`)}
-                          />
-                        )}
-                      </View>
-                    }
-                    testID={`ai-task-${one.task_key}`}
-                  />
-                </View>
-              );
-            })}
+    <View style={styles.whole}>
+      <View style={styles.section} testID="ai-models">
+        <Text color="muted">{t('ai_models.intro')}</Text>
+        {tasks === undefined && error === undefined && (
+          <View style={styles.loading} testID="ai-models-loading">
+            <Text color="muted">{t('ai_models.loading')}</Text>
+            <Skeleton height={48} />
+            <Skeleton height={48} />
+            <Skeleton height={48} />
           </View>
-        </>
-      )}
+        )}
+        {error !== undefined && (
+          <View style={styles.failed}>
+            <Text color="danger" testID="ai-models-error">
+              {error}
+            </Text>
+            <Button
+              kind="secondary"
+              label={t('ai_models.retry')}
+              isBusy={isLoading}
+              onPress={retry}
+              testID="ai-models-retry"
+            />
+          </View>
+        )}
+        {tasks !== undefined && (
+          <>
+            <Text variant="heading" isHeading>
+              {t('ai_models.tasks_heading')}
+            </Text>
+            <View role="list" testID="ai-tasks">
+              {tasks.map((one) => {
+                const layer = layerOf(one);
+                const problem = problemOf(one);
+                return (
+                  <View role="listitem" key={one.task_key}>
+                    <ListItem
+                      title={t(`ai_models.task.${taskKeyName(one.task_key)}`)}
+                      subtitle={shownId(one, one.primary.model.model_id)}
+                      onPress={() => {
+                        setChosen(one.task_key);
+                      }}
+                      trailing={
+                        <View style={styles.badges}>
+                          <Badge
+                            tone={layer === 'tenant' ? 'accent' : 'neutral'}
+                            label={t(`ai_models.layer.${layer}`)}
+                          />
+                          {problem && (
+                            <Badge
+                              tone="danger"
+                              icon="circle-alert"
+                              label={t(`ai_models.problem.${problem}`)}
+                            />
+                          )}
+                        </View>
+                      }
+                      testID={`ai-task-${one.task_key}`}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </View>
+      <SpeechProvidersSection />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  whole: { alignSelf: 'stretch', gap: SPACING.xxl },
   section: { alignSelf: 'stretch', gap: SPACING.md },
   loading: { gap: SPACING.sm },
   failed: { gap: SPACING.md, alignItems: 'flex-start' },

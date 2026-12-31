@@ -15,16 +15,20 @@ const TASKS = 29;
 const CHOSEN = 'openai/gpt-6-luna';
 
 /** The words of the section, from the catalog the app uses, so this spec needs no copy of them. */
-function wordsOf(language: string): (key: string, values?: Record<string, string>) => string {
+function wordsOf(
+  language: string,
+  namespace = 'ai_models',
+): (key: string, values?: Record<string, string>) => string {
   const catalog = JSON.parse(
     readFileSync(
-      join(__dirname, '../../../packages/i18n/catalogs', language, 'ai_models.json'),
+      join(__dirname, '../../../packages/i18n/catalogs', language, `${namespace}.json`),
       'utf8',
     ),
   ) as Record<string, string | undefined>;
   return (key, values = {}) => {
     const text = catalog[key];
-    if (text === undefined) throw new Error(`ai_models.${key} is not in the ${language} catalog`);
+    if (text === undefined)
+      throw new Error(`${namespace}.${key} is not in the ${language} catalog`);
     return text.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '');
   };
 }
@@ -94,6 +98,9 @@ test('[F0.9-AC3] the owner picks an unevaluated model after confirming, keeps it
     await page.getByRole('button', { name: say('back') }).click();
     await page.getByTestId('ai-task-tts.speak').click();
     await expect(page.getByTestId('ai-chain-primary')).toContainText('openrouter:');
-    await expect(page.getByTestId('ai-tts-cost-rule')).toHaveText(say('tts_cost_rule'));
+    // The same rule as the speech providers below (D-105), one string for both.
+    await expect(page.getByTestId('ai-tts-cost-rule')).toHaveText(
+      wordsOf(language, 'speech')('cost_rule'),
+    );
   });
 });

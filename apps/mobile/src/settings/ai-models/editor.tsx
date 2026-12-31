@@ -293,7 +293,7 @@ export function TaskEditor({
         </Text>
         {isVoiceTask(task) && (
           <Text color="muted" testID="ai-tts-cost-rule">
-            {t('ai_models.tts_cost_rule')}
+            {t('speech.cost_rule')}
           </Text>
         )}
       </View>

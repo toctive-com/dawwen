@@ -484,3 +484,20 @@ test('[T0.9-07] a member is refused, in Arabic too', async () => {
   expect(screen.queryByTestId('ai-tasks')).toBeNull();
   expect(screen.getByText('إعادة المحاولة')).toBeOnTheScreen();
 });
+
+test('[T0.9-07] the section holds the model tasks first, then the speech providers (T0.9-09)', async () => {
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/speech-providers': [json({ can_store_keys: true, providers: [] })],
+  });
+  await open();
+  const tasks = await screen.findByTestId('ai-models');
+  const speech = await screen.findByTestId('speech-providers');
+  const parts = screen.getAllByTestId(/^(ai-models|speech-providers)$/);
+  expect(parts).toEqual([tasks, speech]);
+  // One string for the voice cost rule (D-105), here and in the voice task's picker.
+  expect(within(speech).getByTestId('speech-cost-rule')).toHaveTextContent(
+    /never silently above the \$50 cap/,
+  );
+});
