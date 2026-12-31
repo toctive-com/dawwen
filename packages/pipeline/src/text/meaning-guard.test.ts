@@ -9,6 +9,7 @@ const names = [
   { name: 'حسن', aliases: ['7assan', 'Hassan'] },
   { name: 'حسين', aliases: ['7ussein'] },
   { name: 'مطبخ زايد', aliases: ['Zayed Kitchen'] },
+  { name: 'علي', aliases: ['3aly'] },
 ];
 const vocabulary = [
   { term: 'meeting', variants: ['ميتنج', 'el meeting'] },
@@ -351,5 +352,90 @@ describe('edit report (allowed edits)', () => {
     const verdict = guard({ raw: 'اشتري عيش وجبنة', clean: 'اشتري عيش ولبن', replacements: [] });
     expect(verdict.accepted).toBe(true);
     expect(verdict.unexplained).toEqual({ removed: ['وجبنه'], added: ['ولبن'] });
+  });
+});
+
+describe('false accepts found in review (QA on #230)', () => {
+  const correction = (raw: string, clean: string) => ({ raw, clean, kind: 'self_correction' });
+
+  test.each([
+    // B1: time words with the same kind of fact are different words.
+    ['في مارس', 'في ابريل', 'مارس'],
+    ['يناير', 'فبراير', 'يناير'],
+    ['بعد أسبوعين', 'بعد الأسبوع', 'أسبوعين'],
+    ['بعد شهرين', 'بعد الشهر', 'شهرين'],
+    ['بعد ساعتين', 'بعد ساعة', 'ساعتين'],
+    ['يوم السبت', 'يوم الأحد', 'يوم السبت'],
+  ])('B1: «%s» → «%s» loses «%s»', (raw, clean, token) => {
+    const verdict = guard({ raw, clean, replacements: [] });
+    expect(verdict.accepted).toBe(false);
+    expect(verdict.losses).toContainEqual({ class: 'time', token });
+  });
+
+  test.each([
+    ['يوم السبت', 'السبت'],
+    ['الحد', 'الأحد'],
+    ['bokra', 'بكرة'],
+    ['tomorrow', 'بكرة'],
+    ['el gom3a', 'الجمعة'],
+  ])('B1: listed equivalents stay one word: «%s» → «%s»', (raw, clean) => {
+    expect(guard({ raw: `هكلمه ${raw}`, clean: `هكلمه ${clean}`, replacements: [] }).accepted).toBe(
+      true,
+    );
+  });
+
+  test.each([
+    // B2: one correction forgives one copy.
+    ['ادفع 3 لحسن و 3 لعلي', 'ادفع 4 لحسن و لعلي', correction('3', '4'), 'number', '3'],
+    ['كلم حسن وبعدين حسن تاني', 'كلم حسين وبعدين تاني', correction('حسن', 'حسين'), 'name', 'حسن'],
+    ['ادفع 3 لا 4 لحسن و 3 لعلي', 'ادفع 4 لحسن و لعلي', correction('3 لا 4', '4'), 'number', '3'],
+    // B3: the clean side must bring a new word of the class, not one the raw text already had.
+    ['كلم حسن وحسين', 'كلم حسين', correction('حسن', 'حسين'), 'name', 'حسن'],
+    ['كلم حسن وحسين', 'كلم حسين', correction('حسن وحسين', 'حسين'), 'name', 'حسن'],
+    // B3: an empty clean side, or a marker at the edge, is no correction, and its «لا» stays a negation.
+    ['لا تدفع لحسن', 'ادفع لحسن', correction('لا', ''), 'negation', 'لا'],
+    ['لا تدفع لحسن', 'تدفع لحسن', correction('لا تدفع', 'تدفع'), 'negation', 'لا'],
+  ])('B2/B3: «%s» → «%s» is rejected', (raw, clean, replacement, kind, token) => {
+    const verdict = guard({ raw, clean, replacements: [replacement] });
+    expect(verdict.accepted).toBe(false);
+    expect(verdict.losses).toContainEqual({ class: kind, token });
+  });
+
+  test('B2: a correction with a marker still forgives its own copy', () => {
+    const verdict = guard({
+      raw: 'ادفع 3 لا 4 لحسن و 3 لعلي',
+      clean: 'ادفع 4 لحسن و 3 لعلي',
+      replacements: [correction('3 لا 4', '4')],
+    });
+    expect(verdict).toMatchObject({ accepted: true, untrusted: [] });
+  });
+
+  test.each([
+    ['م\u200Cش هروح', 'هروح', 'negation', 'مش'],
+    ['م\u200Dش هروح', 'هروح', 'negation', 'مش'],
+    ['ماعمل\u200Cتش حاجة', 'عملت حاجة', 'negation', 'ماعملتش'],
+    ['هكلمه بك\u200Cرة', 'هكلمه', 'time', 'بكرة'],
+  ])('B5: format characters do not hide a word: %s', (raw, clean, kind, token) => {
+    const verdict = guard({ raw, clean, replacements: [] });
+    expect(verdict.accepted).toBe(false);
+    expect(verdict.losses).toContainEqual({ class: kind, token });
+  });
+
+  test.each([
+    ['٢٬٧٥٠ جنيه', '2,750 جنيه'],
+    ['٢٫٥ كيلو', '2.5 كيلو'],
+  ])('Arabic separators: «%s» = «%s»', (raw, clean) => {
+    expect(guard({ raw, clean, replacements: [] }).accepted).toBe(true);
+  });
+
+  test('B4: a long transcript is checked in bounded time', () => {
+    const sentence = 'آآ يعني هكلم حسن بكرة الساعة 5 عشان الفاتورة ومش هروح المخزن يوم السبت. ';
+    const raw = sentence.repeat(1100); // about 15 000 words
+    const started = performance.now();
+    const verdict = guard({ raw, clean: raw.replaceAll('آآ يعني ', ''), replacements: [] });
+    const elapsed = performance.now() - started;
+    expect(verdict.accepted).toBe(true);
+    // About 0.3 s on a dev machine; the bound leaves room for a loaded CI runner, and a quadratic scan takes > 8 s.
+    expect(elapsed).toBeLessThan(3000);
   });
 });

@@ -4,7 +4,7 @@
 // fold, the workspace glossary to one key), so "7assan" → "حسن" or "ميتنج" → "meeting" is not an edit. Then the
 // protected words are compared class by class (numbers, time words, names, glossary terms) and negation is counted
 // morphologically. A protected word may disappear only through a `self_correction` replacement that leaves a word of the
-// same class; any other loss, or fewer negations, rejects the answer. Pure and deterministic: the words and the
+// same class after a correction marker ("بكرة… لا بعد بكرة"); any other loss, or fewer negations, rejects the answer. Pure and deterministic: the words and the
 // Franco renderer come in as data (`MeaningGuardDeps`), since core imports no other package (02 §1 rule 1);
 // `@dawwen/pipeline` binds them (`meaningGuard`).
 import type { DateScanner } from '../time/date-lexicon.js';
@@ -65,6 +65,13 @@ export interface MeaningGuardWords {
   };
   /** Lower-case English words: a capitalized one («Call», «Meeting») is not a name. */
   readonly englishWords: ReadonlySet<string>;
+  /** Words that mark a self-correction: «لا», «قصدي», `sorry`. */
+  readonly correctionMarkers: readonly string[];
+  /**
+   * Date-lexicon entry ids that are the same time word in another form (`weekday_sat_day` → `weekday_sat`). Every other
+   * entry is its own key, so «مارس» and «ابريل», or «أسبوعين» and «الأسبوع», differ.
+   */
+  readonly timeEquivalents: Readonly<Record<string, string>>;
 }
 
 export interface MeaningGuardDeps {
@@ -104,6 +111,12 @@ export interface MeaningVerdict {
     { readonly removed: readonly string[]; readonly added: readonly string[] } | undefined;
   /** Replacements whose `raw` (or `clean`) is not in its text after folding: they explain nothing. */
   readonly unlocated: readonly MeaningReplacement[];
+  /**
+   * `self_correction` replacements found in both texts that are not a correction the guard can trust: an empty `clean`
+   * side, no marker inside the raw side, a dropped word after the marker, or no word of the same class kept. They
+   * forgive nothing.
+   */
+  readonly untrusted: readonly MeaningReplacement[];
 }
 
 // Words.
@@ -121,8 +134,15 @@ interface Word {
  * A word: letters, digits and marks (tatweel included, so «الـ» is one word), the apostrophe of Franco `3'`, and the
  * `.`, `,`, `:` or `/` between two digits («2,750», «5:30», «15/3»).
  */
-const WORD = /(?:[\p{L}\p{N}\p{M}]|(?<=[379])'(?=\p{L})|(?<=\p{N})[.,:/](?=\p{N}))+/gu;
+const WORD = /(?:[\p{L}\p{N}\p{M}]|(?<=[379])'(?=\p{L})|(?<=\p{N})[.,:/\u066B\u066C](?=\p{N}))+/gu;
 const NUMERIC = /^\p{N}+(?:[.,:/]\p{N}+)*$/u;
+/** The Arabic decimal and thousands separators («٢٫٥», «٢٬٧٥٠») as their Latin forms. */
+const SEPARATORS: Readonly<Record<string, string>> = { '\u066B': '.', '\u066C': ',' };
+/**
+ * Format characters (zero-width joiners and non-joiners, direction marks, the BOM): invisible, and they would split a
+ * word («م\u200Cش» is «مش»), so both texts lose them before anything else.
+ */
+const FORMAT = /\p{Cf}/gu;
 const LATIN = /^\p{Script=Latin}/u;
 const CAPITAL = /^\p{Lu}/u;
 /** Clitics a word may carry in front: the article and the prepositions and conjunctions joined to it. */
@@ -133,8 +153,6 @@ const CONJUNCTIONS = ['و', 'ف'];
 const CIRCUMFIX = /^ما?\S{2,}ش$/u;
 /** The Franco circumfix of Behavior 4 (iii): `ma3maltsh`, `mab3atsh`. */
 const FRANCO_CIRCUMFIX = /^ma\S{2,}sh$/u;
-/** The self-correction marker «لا» (and «لأ», which folds to it). */
-const MARKER = 'لا';
 /** Above this many word pairs the edit diff is skipped (it is a report, not a decision). */
 const MAX_DIFF_CELLS = 4_000_000;
 
@@ -161,6 +179,31 @@ function add(bag: Bag, key: string, surface: string) {
   const list = bag.get(key) ?? [];
   list.push(surface);
   bag.set(key, list);
+}
+
+const countOf = (bag: Bag, key: string) => bag.get(key)?.length ?? 0;
+
+/** The keys `bag` has more copies of than `other`, one entry per extra copy. */
+function excess(bag: Bag, other: Bag): string[] {
+  return [...bag].flatMap(([key, surfaces]) =>
+    Array.from({ length: Math.max(0, surfaces.length - countOf(other, key)) }, () => key),
+  );
+}
+
+/** Whether every copy in `bag` is also in `other`. */
+const within = (bag: Bag, other: Bag) => excess(bag, other).length === 0;
+
+/** The index of the first run of `needle` in `haystack` that uses no word marked in `used`, or -1. */
+function indexOfFreeRun(
+  haystack: readonly string[],
+  needle: readonly string[],
+  used: readonly boolean[],
+): number {
+  let start = indexOfRun(haystack, needle);
+  while (start >= 0 && needle.some((_, offset) => used[start + offset])) {
+    start = indexOfRun(haystack, needle, start + 1);
+  }
+  return start;
 }
 
 /** Phrases (glossary terms, names) by key, matched longest first, with a clitic allowed on the first word. */
@@ -218,16 +261,21 @@ interface Classified {
 /** Checks a `text.cleanup` answer against its raw text (F2.2 Behavior 4). */
 export function checkMeaning(input: MeaningGuardInput, deps: MeaningGuardDeps): MeaningVerdict {
   const { words: lists, spelling, dates } = deps;
+  const strip = (text: string) => text.replace(FORMAT, '');
   const fold = (text: string) => spelling.word(normalizeArabic(text));
   const setOf = (list: readonly string[]) => new Set(list.map(fold));
   const fillers = setOf(lists.fillers);
   const numberWords = setOf(lists.numberWords);
   const freeNegations = setOf([...lists.negation.free, ...lists.negation.franco]);
   const exceptions = new Set(lists.negation.exceptions.map((word) => normalizeArabic(word)));
+  const markers = setOf(lists.correctionMarkers);
 
   function wordsOf(text: string): Word[] {
-    return [...deps.render(text).matchAll(WORD)].map(([surface]) => {
-      const norm = normalizeArabic(surface);
+    return [...deps.render(strip(text)).matchAll(WORD)].map(([surface]) => {
+      const norm = normalizeArabic(surface).replace(
+        /[\u066B\u066C]/gu,
+        (sign) => SEPARATORS[sign] ?? sign,
+      );
       return { surface, norm, key: spelling.word(norm) };
     });
   }
@@ -302,12 +350,16 @@ export function checkMeaning(input: MeaningGuardInput, deps: MeaningGuardDeps): 
         add(bags.name, word.norm, word.surface);
       }
     }
-    // Time words: the scanner reads the text as written (it knows Franco forms such as `el gom3a`), and a word is
-    // keyed by the facts it carries, so «يوم السبت» and «السبت», or «bokra» and «بكرة», are the same word.
-    for (const mention of dates.findDateMentions(text)) {
+    // Time words: the scanner reads the text as written (it knows Franco forms such as `el gom3a`, so `bokra` and
+    // «بكرة» are one entry). A word is keyed by its lexicon entry, and only the listed equivalents share a key
+    // («يوم السبت» and «السبت»): «مارس» and «ابريل» carry the same kind of fact but are not the same date. Clock times
+    // and written dates are one key each; their digits are counted as numbers.
+    for (const mention of dates.findDateMentions(strip(text))) {
       for (const token of mention.tokens) {
-        if (token.source === 'number') continue;
-        add(bags.time, JSON.stringify(token.facts), token.text);
+        // A bare number is a number: the scanner reads a lone «6» as a clock time, which would differ between a
+        // correction's side read alone and the same words inside the text.
+        if (token.source === 'number' || NUMERIC.test(normalizeArabic(token.text))) continue;
+        add(bags.time, lists.timeEquivalents[token.source] ?? token.source, token.text);
       }
     }
     return { bags, negations };
@@ -335,40 +387,57 @@ export function checkMeaning(input: MeaningGuardInput, deps: MeaningGuardDeps): 
       ? [sides]
       : [];
   });
-  const corrections = located.filter(({ replacement }) => replacement.kind === 'self_correction');
-  const correctionClasses = corrections.map(({ replacement }) => ({
-    raw: classify(replacement.raw).bags,
-    clean: classify(replacement.clean).bags,
-  }));
+
+  // Behavior 4: what the clean text should hold is the raw text with each trusted self-correction applied once, at its
+  // own place: its raw-side words leave and its clean-side words come in. Any other missing word is a loss, so a
+  // correction never forgives a second copy of a word, nor a word it does not itself replace.
+  const expected = {
+    number: new Map(raw.bags.number),
+    time: new Map(raw.bags.time),
+    name: new Map(raw.bags.name),
+    glossary: new Map(raw.bags.glossary),
+  } satisfies Classified['bags'];
+  const used: boolean[] = [];
+  const untrusted: MeaningReplacement[] = [];
+  let correctionMarkers = 0;
+  for (const { replacement, raw: from } of located) {
+    if (replacement.kind !== 'self_correction') continue;
+    const correction = trustedCorrection(replacement, from);
+    const at = correction ? indexOfFreeRun(rawKeys, from, used) : -1;
+    if (!correction || at < 0) {
+      untrusted.push(replacement);
+      continue;
+    }
+    for (let offset = 0; offset < from.length; offset += 1) used[at + offset] = true;
+    for (const kind of ['number', 'time', 'name', 'glossary'] as const) {
+      const bag = new Map(expected[kind]);
+      for (const key of [...correction.raw[kind].keys()]) {
+        const left = (bag.get(key) ?? []).slice(countOf(correction.raw[kind], key));
+        if (left.length > 0) bag.set(key, left);
+        else bag.delete(key);
+      }
+      for (const [key, surfaces] of correction.clean[kind]) {
+        for (const surface of surfaces) add(bag, key, surface);
+      }
+      expected[kind] = bag;
+    }
+    if (correction.negationMarker) correctionMarkers += 1;
+  }
 
   const losses: MeaningLoss[] = [];
   for (const kind of ['number', 'time', 'name', 'glossary'] as const) {
-    for (const [key, surfaces] of raw.bags[kind]) {
-      const missing = surfaces.length - (clean.bags[kind].get(key)?.length ?? 0);
+    for (const [key, surfaces] of expected[kind]) {
+      const missing = surfaces.length - countOf(clean.bags[kind], key);
       if (missing <= 0) continue;
-      // Behavior 4: only a self-correction that keeps a word of the same class may drop a protected word.
-      const corrected = correctionClasses.some(
-        (sides) => sides.raw[kind].has(key) && sides.clean[kind].size > 0,
-      );
-      if (corrected) continue;
-      for (const surface of surfaces.slice(surfaces.length - missing))
+      for (const surface of surfaces.slice(surfaces.length - missing)) {
         losses.push({ class: kind, token: surface });
+      }
     }
   }
 
-  // Negation: clean must count at least as many markers as raw, without the «لا» of a self-correction.
-  const markers = corrections.reduce(
-    (sum, { raw: before, clean: after }) =>
-      sum +
-      Math.max(
-        0,
-        before.filter((key) => key === MARKER).length -
-          after.filter((key) => key === MARKER).length,
-      ),
-    0,
-  );
+  // Negation: clean must count at least as many markers as raw, without the «لا» that marks a trusted self-correction.
   const negations = {
-    raw: Math.max(0, raw.negations.length - markers),
+    raw: Math.max(0, raw.negations.length - correctionMarkers),
     clean: clean.negations.length,
   };
   if (negations.clean < negations.raw) {
@@ -377,7 +446,7 @@ export function checkMeaning(input: MeaningGuardInput, deps: MeaningGuardDeps): 
     const lost = raw.negations.filter((word) => {
       const left = kept.get(word.key) ?? 0;
       if (left > 0) kept.set(word.key, left - 1);
-      return left === 0 && word.key !== MARKER;
+      return left === 0 && !markers.has(word.key);
     });
     const reported = lost.length > 0 ? lost : raw.negations.slice(-1);
     for (const word of reported) losses.push({ class: 'negation', token: word.surface });
@@ -389,7 +458,35 @@ export function checkMeaning(input: MeaningGuardInput, deps: MeaningGuardDeps): 
     negations,
     unexplained: unexplainedEdits(rawKeys, cleanKeys, [...located, ...spans], fillers),
     unlocated,
+    untrusted,
   };
+
+  /**
+   * A `self_correction` the guard trusts, with the protected words of its two sides; `undefined` otherwise. Its raw side
+   * must have a marker («لا», «قصدي») with words on both sides of it, and its clean side must not be empty. Per class,
+   * the words it drops must come before the marker, and when it drops any, its clean side must keep a word of that
+   * class, taken from after the marker ("حسن… قصدي حسين" → "حسين"; "حسن وحسين" → "حسين" is not a correction).
+   */
+  function trustedCorrection(replacement: MeaningReplacement, keys: readonly string[]) {
+    if (keysOf(replacement.clean).length === 0) return undefined;
+    let marker = -1;
+    for (let index = keys.length - 2; index >= 1 && marker < 0; index -= 1) {
+      if (markers.has(keys[index] ?? '')) marker = index;
+    }
+    if (marker < 0) return undefined;
+    const surfaces = wordsOf(replacement.raw).map((word) => word.surface);
+    const before = classify(surfaces.slice(0, marker).join(' ')).bags;
+    const after = classify(surfaces.slice(marker + 1).join(' ')).bags;
+    const sides = { raw: classify(replacement.raw).bags, clean: classify(replacement.clean).bags };
+    for (const kind of ['number', 'time', 'name', 'glossary'] as const) {
+      const dropped = new Map<string, string[]>();
+      for (const key of excess(sides.raw[kind], sides.clean[kind])) add(dropped, key, key);
+      if (dropped.size === 0) continue;
+      if (!within(dropped, before[kind])) return undefined;
+      if (sides.clean[kind].size === 0 || !within(sides.clean[kind], after[kind])) return undefined;
+    }
+    return { ...sides, negationMarker: freeNegations.has(keys[marker] ?? '') };
+  }
 }
 
 /**

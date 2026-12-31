@@ -41,6 +41,8 @@ const deps: MeaningGuardDeps = {
     numberWords: ['مية'],
     negation: { free: ['مش', 'لا'], franco: ['mesh'], exceptions: ['مشمش'] },
     englishWords: new Set(['call']),
+    correctionMarkers: ['لا', 'قصدي'],
+    timeEquivalents: { today_word: 'today' },
   },
   isNumberForm: (token) => /^\d+pm$/u.test(token),
 };
@@ -58,6 +60,7 @@ describe('checkMeaning', () => {
       negations: { raw: 0, clean: 0 },
       unexplained: { removed: [], added: [] },
       unlocated: [],
+      untrusted: [],
     });
   });
 
@@ -116,7 +119,7 @@ describe('checkMeaning', () => {
           replacements: [{ raw: 'النهارده لا بكرة', clean: '', kind: 'self_correction' }],
         }),
       ),
-    ).toEqual(['time:النهارده', 'time:بكرة']);
+    ).toEqual(['time:النهارده', 'time:بكرة', 'negation:لا']);
     expect(
       lost(
         check({
@@ -126,6 +129,51 @@ describe('checkMeaning', () => {
         }),
       ),
     ).toEqual(['time:النهارده', 'negation:لا']);
+  });
+
+  test('a correction is trusted only with a marker inside its raw side, its dropped word before it', () => {
+    const correction = (raw: string, clean: string) => ({ raw, clean, kind: 'self_correction' });
+    // No marker: «بكرة» is not corrected, it is lost.
+    const unmarked = check({
+      raw: 'النهارده بكرة',
+      clean: 'بكرة',
+      replacements: [correction('النهارده بكرة', 'بكرة')],
+    });
+    expect(lost(unmarked)).toEqual(['time:النهارده']);
+    expect(unmarked.untrusted).toHaveLength(1);
+    // The marker at an edge marks nothing.
+    expect(
+      check({ raw: 'لا بكرة', clean: 'بكرة', replacements: [correction('لا بكرة', 'بكرة')] })
+        .accepted,
+    ).toBe(false);
+    // The dropped word after the marker: the speaker kept it.
+    expect(
+      check({
+        raw: 'النهارده لا بكرة',
+        clean: 'النهارده',
+        replacements: [correction('النهارده لا بكرة', 'النهارده')],
+      }).accepted,
+    ).toBe(false);
+  });
+
+  test('a correction applies once: a second copy of the word it replaces is still a loss', () => {
+    const verdict = check({
+      raw: '3 لا مية و 3',
+      clean: 'مية و',
+      replacements: [{ raw: '3 لا مية', clean: 'مية', kind: 'self_correction' }],
+    });
+    expect(lost(verdict)).toEqual(['number:3']);
+  });
+
+  test('format characters do not split words', () => {
+    expect(lost(check({ raw: 'م\u200Cش هروح', clean: 'هروح' }))).toEqual(['negation:مش']);
+    expect(check({ raw: 'كلمه\u200F بكرة', clean: 'كلمه بكرة' }).accepted).toBe(true);
+  });
+
+  test('Arabic decimal and thousands separators are the Latin ones', () => {
+    expect(check({ raw: '٢٬٧٥٠ جنيه', clean: '2,750 جنيه' }).accepted).toBe(true);
+    expect(check({ raw: '٢٫٥ كيلو', clean: '2.5 كيلو' }).accepted).toBe(true);
+    expect(lost(check({ raw: '٢٬٧٥٠ جنيه', clean: '2,700 جنيه' }))).toEqual(['number:٢٬٧٥٠']);
   });
 
   test('a replacement is used only when both sides are found in their texts', () => {

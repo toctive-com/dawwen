@@ -20,6 +20,8 @@ import {
   NEGATION_FRANCO_TOKENS,
   NEGATION_FREE_TOKENS,
   NUMBER_WORDS,
+  SELF_CORRECTION_MARKERS,
+  TIME_WORD_EQUIVALENTS,
 } from '@dawwen/i18n';
 import { egyptianDates, egyptianSpelling } from '../lexicon/egyptian.js';
 import { prepassText } from './franco.js';
@@ -33,6 +35,8 @@ export const MEANING_GUARD_WORDS: MeaningGuardWords = {
     exceptions: NEGATION_EXCEPTIONS,
   },
   englishWords: ENGLISH_WORDS,
+  correctionMarkers: SELF_CORRECTION_MARKERS,
+  timeEquivalents: TIME_WORD_EQUIVALENTS,
 };
 
 export interface MeaningGuardRequest {

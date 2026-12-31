@@ -4,10 +4,13 @@ import { normalizeArabic } from '@dawwen/core';
 import { describe, expect, test } from 'vitest';
 import {
   CLEANUP_FILLERS,
+  DATE_LEXICON,
   NEGATION_EXCEPTIONS,
   NEGATION_FRANCO_TOKENS,
   NEGATION_FREE_TOKENS,
   NUMBER_WORDS,
+  SELF_CORRECTION_MARKERS,
+  TIME_WORD_EQUIVALENTS,
 } from '@dawwen/i18n';
 
 /** The circumfix patterns of F2.2 Behavior 4 (ii) and (iii), as the guard applies them to folded words. */
@@ -54,5 +57,20 @@ describe('meaning guard words (F2.2 Behavior 4)', () => {
     );
     for (const filler of CLEANUP_FILLERS)
       expect(protectedWords.has(normalizeArabic(filler))).toBe(false);
+  });
+
+  test('every time-word equivalent maps a date-lexicon entry to one with the same facts', () => {
+    const entries = new Map(DATE_LEXICON.map((entry) => [entry.id, entry]));
+    for (const [id, same] of Object.entries(TIME_WORD_EQUIVALENTS)) {
+      expect(entries.has(id), id).toBe(true);
+      expect(entries.get(id)?.facts, id).toEqual(entries.get(same)?.facts);
+      expect(TIME_WORD_EQUIVALENTS[same], same).toBeUndefined();
+    }
+  });
+
+  test('the self-correction markers are single words, and the free «لا» is one of them', () => {
+    for (const word of SELF_CORRECTION_MARKERS) expect(word).toMatch(/^\S+$/u);
+    expect(SELF_CORRECTION_MARKERS).toContain('لا');
+    expect(new Set(SELF_CORRECTION_MARKERS).size).toBe(SELF_CORRECTION_MARKERS.length);
   });
 });

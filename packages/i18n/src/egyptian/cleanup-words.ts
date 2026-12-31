@@ -60,3 +60,50 @@ export const NUMBER_WORDS: readonly string[] = [
   'تلت',
   'تلتين',
 ];
+
+/**
+ * Words that mark a self-correction: the speaker drops what came before and keeps what comes after ("بكرة… لا بعد
+ * بكرة", "حسن… قصدي حسين"). The meaning guard accepts a `self_correction` replacement only when one of them stands
+ * inside its raw side, between the dropped word and the one that replaces it.
+ */
+export const SELF_CORRECTION_MARKERS: readonly string[] = [
+  'لا',
+  'لأ',
+  'قصدي',
+  'أقصد',
+  'اقصد',
+  'آسف',
+  'اسف',
+  'سوري',
+  'la2',
+  'la',
+  '2asdi',
+  '2asdy',
+  'a2sad',
+  'sorry',
+];
+
+/**
+ * Date-lexicon entries (`DATE_LEXICON` ids) that say the same thing in another form: «يوم السبت», «السبت» and «سبت» are
+ * one day. The meaning guard keys a time word by its entry, through this map, so «مارس» → «ابريل» or «أسبوعين» →
+ * «الأسبوع» is a loss while «يوم السبت» → «السبت» is not. Only the forms listed here are equal.
+ */
+export const TIME_WORD_EQUIVALENTS: Readonly<Record<string, string>> = {
+  weekday_sat_bare: 'weekday_sat',
+  weekday_sat_day: 'weekday_sat',
+  weekday_sun_colloquial: 'weekday_sun',
+  weekday_sun_bare: 'weekday_sun',
+  weekday_sun_day: 'weekday_sun',
+  weekday_mon_colloquial: 'weekday_mon',
+  weekday_mon_day: 'weekday_mon',
+  weekday_tue_colloquial: 'weekday_tue',
+  weekday_tue_day: 'weekday_tue',
+  weekday_wed_colloquial: 'weekday_wed',
+  weekday_wed_day: 'weekday_wed',
+  weekday_thu_bare: 'weekday_thu',
+  weekday_thu_day: 'weekday_thu',
+  weekday_fri_bare: 'weekday_fri',
+  weekday_fri_day: 'weekday_fri',
+  month_05_en: 'month_05',
+  soon_weak: 'soon',
+};
