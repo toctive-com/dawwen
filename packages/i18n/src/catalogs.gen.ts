@@ -51,6 +51,80 @@ export interface Messages {
   "capture.suggestion_new_person": { "name": string };
   "capture.suggestion_new_tag": { "name": string };
   "capture.suggestions": undefined;
+  "captures.action.discard": undefined;
+  "captures.action.record_again": undefined;
+  "captures.action.retry": undefined;
+  "captures.failure_body.audio_missing": undefined;
+  "captures.failure_body.empty_audio": undefined;
+  "captures.failure_body.media_rejected": undefined;
+  "captures.failure_body.no_zdr_provider": undefined;
+  "captures.failure_body.stt_failed": undefined;
+  "captures.failure_body.stt_partial": undefined;
+  "captures.failure_body.unknown": undefined;
+  "captures.failure_title.audio_missing": undefined;
+  "captures.failure_title.empty_audio": undefined;
+  "captures.failure_title.media_rejected": undefined;
+  "captures.failure_title.no_zdr_provider": undefined;
+  "captures.failure_title.stt_failed": undefined;
+  "captures.failure_title.stt_partial": undefined;
+  "captures.failure_title.unknown": undefined;
+  "captures.slow.attempt": { "count": number };
+  "captures.slow.body": undefined;
+  "captures.slow.offline": undefined;
+  "captures.slow.title": undefined;
+  "captures.state.cleaning": undefined;
+  "captures.state.extracting": undefined;
+  "captures.state.failed": undefined;
+  "captures.state.filed": undefined;
+  "captures.state.needs_review": undefined;
+  "captures.state.normalizing": undefined;
+  "captures.state.pending": undefined;
+  "captures.state.routing": undefined;
+  "captures.state.transcribing": undefined;
+  "captures.transcript.audio_deleted": { "days": number };
+  "captures.transcript.empty": undefined;
+  "captures.transcript.local_audio": undefined;
+  "captures.transcript.low_confidence": undefined;
+  "captures.transcript.no_timing": undefined;
+  "captures.transcript.pause": undefined;
+  "captures.transcript.pending": undefined;
+  "captures.transcript.play": undefined;
+  "captures.transcript.retranscribe": undefined;
+  "captures.transcript.show_clean": undefined;
+  "captures.transcript.show_raw": undefined;
+  "captures.transcript.title": undefined;
+  "devices.cancel": undefined;
+  "devices.current": undefined;
+  "devices.empty": undefined;
+  "devices.heading": undefined;
+  "devices.intro": undefined;
+  "devices.last_seen": { "time": string };
+  "devices.last_seen_version": { "time": string; "version": string };
+  "devices.never_seen": undefined;
+  "devices.platform_android": undefined;
+  "devices.platform_android_tablet": undefined;
+  "devices.platform_ios": undefined;
+  "devices.platform_ipad": undefined;
+  "devices.platform_linux": undefined;
+  "devices.platform_macos": undefined;
+  "devices.platform_share": undefined;
+  "devices.platform_watchos": undefined;
+  "devices.platform_wearos": undefined;
+  "devices.platform_web": undefined;
+  "devices.platform_windows": undefined;
+  "devices.restricted": { "time": string };
+  "devices.revoke": undefined;
+  "devices.revoke_body": undefined;
+  "devices.revoke_confirm": undefined;
+  "devices.revoke_title": { "device": string };
+  "devices.revoked": undefined;
+  "devices.signed_out": undefined;
+  "due.clock": { "part": "afternoon" | "evening" | "morning" | "night" | "noon" | "other"; "time": string };
+  "due.fuzzy": { "state": "near" | "other" };
+  "due.month_end": { "which": "next" | "other" };
+  "due.overdue_days": { "count": number };
+  "due.overdue_since": { "when": string };
+  "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -60,12 +134,14 @@ export interface Messages {
   "errors.internal": undefined;
   "errors.invalid_args": undefined;
   "errors.invalid_request": undefined;
+  "errors.item_parent": undefined;
   "errors.model_capability": undefined;
   "errors.model_unavailable": undefined;
   "errors.model_unevaluated": undefined;
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
+  "errors.reminder_no_due": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
   "errors.status_transition": undefined;
@@ -91,6 +167,33 @@ export interface Messages {
   "format.today": undefined;
   "format.tomorrow": undefined;
   "format.yesterday": undefined;
+  "items.chip_no_priority": undefined;
+  "items.chip_no_project": undefined;
+  "items.chip_no_tags": undefined;
+  "items.chip_parent": { "title": string };
+  "items.chip_priority": { "priority": string };
+  "items.chip_project": { "project": string };
+  "items.chip_status": { "status": string };
+  "items.chip_tags": undefined;
+  "items.detail_chips": undefined;
+  "items.detail_close": undefined;
+  "items.detail_complete": { "title": string };
+  "items.detail_deleted": undefined;
+  "items.detail_done_at": { "when": string };
+  "items.detail_loading": undefined;
+  "items.detail_offline": undefined;
+  "items.detail_reopen": { "title": string };
+  "items.menu_actions": { "title": string };
+  "items.menu_complete": undefined;
+  "items.menu_no_tags": undefined;
+  "items.menu_open": undefined;
+  "items.menu_open_parent": undefined;
+  "items.menu_parent": undefined;
+  "items.menu_priority": undefined;
+  "items.menu_reopen": undefined;
+  "items.menu_status": undefined;
+  "items.menu_tags": undefined;
+  "items.menu_top_level": undefined;
   "items.priority_1": undefined;
   "items.priority_2": undefined;
   "items.priority_3": undefined;
@@ -102,6 +205,34 @@ export interface Messages {
   "items.status_someday": undefined;
   "items.status_todo": undefined;
   "items.status_waiting": undefined;
+  "items.subtasks_complete_parent": undefined;
+  "items.subtasks_complete_rest": { "count": number };
+  "items.subtasks_progress": { "done": number; "total": number };
+  "items.type_decision": undefined;
+  "items.type_event": undefined;
+  "items.type_follow_up": undefined;
+  "items.type_idea": undefined;
+  "items.type_note": undefined;
+  "items.type_task": undefined;
+  "items.write_failed": undefined;
+  "location.abroad": undefined;
+  "location.change": undefined;
+  "location.denied": undefined;
+  "location.egypt": undefined;
+  "location.failed": undefined;
+  "location.far": undefined;
+  "location.hint": undefined;
+  "location.keep": undefined;
+  "location.locating": undefined;
+  "location.no_results": undefined;
+  "location.privacy": undefined;
+  "location.same": undefined;
+  "location.search": undefined;
+  "location.selected": undefined;
+  "location.suggest": { "city": string };
+  "location.title": undefined;
+  "location.unavailable": undefined;
+  "location.use_location": undefined;
   "notifications.dismiss": undefined;
   "notifications.empty_message": undefined;
   "notifications.empty_title": undefined;
@@ -163,6 +294,78 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "quick_capture.external": undefined;
+  "quick_capture.mode": undefined;
+  "quick_capture.mode_ai": undefined;
+  "quick_capture.mode_plain": undefined;
+  "quick_capture.open": undefined;
+  "quick_capture.placeholder": undefined;
+  "quick_capture.priority": { "priority": number };
+  "quick_capture.save": undefined;
+  "quick_capture.save_failed": undefined;
+  "quick_capture.save_keys": { "keys": string };
+  "quick_capture.save_soon": undefined;
+  "quick_capture.saved": undefined;
+  "quick_capture.saved_note": undefined;
+  "quick_capture.saved_offline": undefined;
+  "quick_capture.text": undefined;
+  "quick_capture.title": undefined;
+  "quick_capture.workspace": undefined;
+  "quick_capture.workspace_auto": undefined;
+  "quick_capture.workspace_choose": undefined;
+  "quick_capture.workspace_none_found": undefined;
+  "quick_capture.workspace_search": undefined;
+  "settings.about_licence": undefined;
+  "settings.about_source": undefined;
+  "settings.about_version": undefined;
+  "settings.about_version_unknown": undefined;
+  "settings.app_lock": undefined;
+  "settings.nothing_chosen": undefined;
+  "settings.open_linked": { "name": string };
+  "settings.search": undefined;
+  "settings.search_count": { "count": number };
+  "settings.search_none": { "query": string };
+  "settings.section_about": undefined;
+  "settings.section_about_keywords": undefined;
+  "settings.section_about_summary": undefined;
+  "settings.section_accessibility": undefined;
+  "settings.section_accessibility_keywords": undefined;
+  "settings.section_accessibility_summary": undefined;
+  "settings.section_account": undefined;
+  "settings.section_account_keywords": undefined;
+  "settings.section_account_summary": undefined;
+  "settings.section_agent": undefined;
+  "settings.section_agent_keywords": undefined;
+  "settings.section_agent_summary": undefined;
+  "settings.section_ai_models": undefined;
+  "settings.section_ai_models_keywords": undefined;
+  "settings.section_ai_models_summary": undefined;
+  "settings.section_capture": undefined;
+  "settings.section_capture_keywords": undefined;
+  "settings.section_capture_summary": undefined;
+  "settings.section_language": undefined;
+  "settings.section_language_keywords": undefined;
+  "settings.section_language_summary": undefined;
+  "settings.section_notifications": undefined;
+  "settings.section_notifications_keywords": undefined;
+  "settings.section_notifications_summary": undefined;
+  "settings.section_privacy": undefined;
+  "settings.section_privacy_keywords": undefined;
+  "settings.section_privacy_summary": undefined;
+  "settings.section_time": undefined;
+  "settings.section_time_keywords": undefined;
+  "settings.section_time_summary": undefined;
+  "settings.section_usage": undefined;
+  "settings.section_usage_keywords": undefined;
+  "settings.section_usage_summary": undefined;
+  "settings.section_workday": undefined;
+  "settings.section_workday_keywords": undefined;
+  "settings.section_workday_summary": undefined;
+  "settings.section_workspaces": undefined;
+  "settings.section_workspaces_keywords": undefined;
+  "settings.section_workspaces_summary": undefined;
+  "settings.sections": undefined;
+  "settings.soon": undefined;
   "settings.theme": undefined;
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
@@ -171,11 +374,15 @@ export interface Messages {
   "shell.add_workspace": undefined;
   "shell.all_people": undefined;
   "shell.back": undefined;
+  "shell.frame_failed": undefined;
+  "shell.frame_retry": undefined;
   "shell.group_plan": undefined;
   "shell.group_reflect": undefined;
   "shell.group_system": undefined;
   "shell.inbox": undefined;
   "shell.inbox_empty": undefined;
+  "shell.item": undefined;
+  "shell.item_missing": undefined;
   "shell.me": undefined;
   "shell.me_empty": undefined;
   "shell.navigation": undefined;
@@ -194,6 +401,7 @@ export interface Messages {
   "shell.search_empty": undefined;
   "shell.settings": undefined;
   "shell.settings_empty": undefined;
+  "shell.settings_section_soon": undefined;
   "shell.today": undefined;
   "shell.today_empty": undefined;
   "shell.workspaces": undefined;
@@ -226,6 +434,53 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "speech.cost_rule": undefined;
+  "speech.heading": undefined;
+  "speech.intro": undefined;
+  "speech.key_cancel": undefined;
+  "speech.key_hint": undefined;
+  "speech.key_invalid": undefined;
+  "speech.key_label": undefined;
+  "speech.key_none": undefined;
+  "speech.key_remove": undefined;
+  "speech.key_removed": undefined;
+  "speech.key_replace": undefined;
+  "speech.key_save": undefined;
+  "speech.key_saved": undefined;
+  "speech.key_set": { "time": string };
+  "speech.name_azure": undefined;
+  "speech.name_elevenlabs": undefined;
+  "speech.name_google": undefined;
+  "speech.no_master_key": undefined;
+  "speech.off": undefined;
+  "speech.on": undefined;
+  "speech.region_hint": undefined;
+  "speech.region_invalid": undefined;
+  "speech.region_label": undefined;
+  "speech.region_save": undefined;
+  "speech.state_needs_key": undefined;
+  "speech.state_needs_region": undefined;
+  "speech.state_off": undefined;
+  "speech.state_ready": undefined;
+  "speech.switch_label": { "provider": string };
+  "speech.test": undefined;
+  "speech.test_about": undefined;
+  "speech.test_empty_transcript": undefined;
+  "speech.test_key_rejected": undefined;
+  "speech.test_key_unreadable": undefined;
+  "speech.test_ok": { "heard": string; "seconds": string };
+  "speech.test_provider_error": undefined;
+  "speech.test_rate_limited": undefined;
+  "speech.test_request_rejected": undefined;
+  "speech.test_timeout": undefined;
+  "speech.test_unreachable": undefined;
+  "switcher.failed": undefined;
+  "switcher.manage": undefined;
+  "switcher.no_match": { "query": string };
+  "switcher.search": undefined;
+  "switcher.shortcut": { "keys": string };
+  "switcher.title": undefined;
+  "switcher.unavailable": undefined;
   "sync.count": { "count": number };
   "sync.details": undefined;
   "sync.error": undefined;
@@ -244,6 +499,10 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "vocabulary_kinds.brand": undefined;
+  "vocabulary_kinds.jargon": undefined;
+  "vocabulary_kinds.place": undefined;
+  "vocabulary_kinds.product": undefined;
   "when.explain": { "date": string; "phrase": string };
   "when.explain_before": { "date": string; "phrase": string };
   "when.explain_by": { "date": string; "phrase": string };
@@ -259,10 +518,94 @@ export interface Messages {
   "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
   "when.option": { "date": string; "which": "later" | "nearer" | "other" };
   "when.question": { "first": string; "second": string };
+  "workspace_colors.amber": undefined;
+  "workspace_colors.blue": undefined;
+  "workspace_colors.green": undefined;
+  "workspace_colors.lime": undefined;
+  "workspace_colors.orange": undefined;
+  "workspace_colors.pink": undefined;
+  "workspace_colors.purple": undefined;
+  "workspace_colors.red": undefined;
+  "workspace_colors.sky": undefined;
+  "workspace_colors.slate": undefined;
+  "workspace_colors.teal": undefined;
+  "workspace_colors.violet": undefined;
+  "workspace_icons.briefcase": undefined;
+  "workspace_icons.building_2": undefined;
+  "workspace_icons.camera": undefined;
+  "workspace_icons.car": undefined;
+  "workspace_icons.code": undefined;
+  "workspace_icons.coffee": undefined;
+  "workspace_icons.factory": undefined;
+  "workspace_icons.graduation_cap": undefined;
+  "workspace_icons.hammer": undefined;
+  "workspace_icons.heart": undefined;
+  "workspace_icons.house": undefined;
+  "workspace_icons.megaphone": undefined;
+  "workspace_icons.palette": undefined;
+  "workspace_icons.plane": undefined;
+  "workspace_icons.scale": undefined;
+  "workspace_icons.scissors": undefined;
+  "workspace_icons.shirt": undefined;
+  "workspace_icons.shopping_cart": undefined;
+  "workspace_icons.sprout": undefined;
+  "workspace_icons.stethoscope": undefined;
+  "workspace_icons.store": undefined;
+  "workspace_icons.truck": undefined;
+  "workspace_icons.user": undefined;
+  "workspace_icons.utensils": undefined;
+  "workspace_icons.wallet": undefined;
+  "workspaces.archive": undefined;
+  "workspaces.archived_badge": undefined;
+  "workspaces.archived_hint": undefined;
+  "workspaces.archived_title": undefined;
+  "workspaces.archived_toast": { "name": string };
+  "workspaces.color": undefined;
+  "workspaces.create": undefined;
+  "workspaces.created_toast": { "name": string };
+  "workspaces.delete_message": undefined;
+  "workspaces.delete_ok": undefined;
+  "workspaces.delete_permanently": undefined;
+  "workspaces.delete_title": { "name": string };
+  "workspaces.edit": undefined;
   "workspaces.empty_message": undefined;
   "workspaces.empty_title": undefined;
+  "workspaces.icon": undefined;
   "workspaces.loading": undefined;
+  "workspaces.more": { "name": string };
+  "workspaces.move_down": undefined;
+  "workspaces.move_up": undefined;
+  "workspaces.name": undefined;
+  "workspaces.name_alt": undefined;
+  "workspaces.name_alt_hint": undefined;
+  "workspaces.name_hint": undefined;
+  "workspaces.name_required": undefined;
+  "workspaces.name_taken": undefined;
+  "workspaces.new": undefined;
+  "workspaces.order_failed": undefined;
+  "workspaces.personal": undefined;
+  "workspaces.restore": undefined;
+  "workspaces.restored_toast": { "name": string };
+  "workspaces.save": undefined;
+  "workspaces.saved_toast": undefined;
+  "workspaces.sheet_edit": undefined;
+  "workspaces.sheet_new": undefined;
+  "workspaces.term": undefined;
+  "workspaces.term_add": undefined;
+  "workspaces.term_kind": undefined;
+  "workspaces.term_remove": { "term": string };
+  "workspaces.term_required": undefined;
+  "workspaces.term_taken": undefined;
+  "workspaces.term_too_many_variants": { "max": number };
+  "workspaces.term_variant_too_long": { "max": number };
+  "workspaces.term_variants": undefined;
+  "workspaces.term_variants_hint": undefined;
   "workspaces.title": undefined;
+  "workspaces.vocabulary": undefined;
+  "workspaces.vocabulary_count": { "count": number; "max": number };
+  "workspaces.vocabulary_empty": undefined;
+  "workspaces.vocabulary_full": { "max": number };
+  "workspaces.vocabulary_hint": undefined;
 }
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
@@ -315,6 +658,80 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "capture.suggestion_new_person": "شخص جديد؟ «{name}»",
     "capture.suggestion_new_tag": "تاج جديد «{name}»",
     "capture.suggestions": "اقتراحات",
+    "captures.action.discard": "حذف التسجيل",
+    "captures.action.record_again": "تسجيل جديد",
+    "captures.action.retry": "إعادة المحاولة",
+    "captures.failure_body.audio_missing": "{gender, select, m {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. لو فاكر اللي قلته، سجّله تاني.} f {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. لو فاكرة اللي قلتيه، سجّليه تاني.} other {الملف اتمسح من الجهاز قبل ما يترفع، فمفيش حاجة تتحوّل لنص. ممكن تسجيل الفكرة من جديد.}}",
+    "captures.failure_body.empty_audio": "{gender, select, m {لو كنت بتتكلم، سجّل تاني وقرّب الموبايل منك.} f {لو كنتي بتتكلمي، سجّلي تاني وقرّبي الموبايل منك.} other {لو كان فيه كلام، ممكن تسجيل جديد والموبايل أقرب.}}",
+    "captures.failure_body.media_rejected": "الملف مش بصيغة صوت معروفة أو أكبر من الحد المسموح. الملف الأصلي محفوظ، وممكن إعادة المحاولة.",
+    "captures.failure_body.no_zdr_provider": "التسجيل ده فيه صوت ناس تانية، فبيتبعت بس لخدمة مابتحتفظش بأي حاجة منه، ومفيش خدمة زي دي متاحة دلوقتي. الصوت محفوظ ومااتبعتش لحد، وممكن إعادة المحاولة بعدين.",
+    "captures.failure_body.stt_failed": "خدمة تحويل الصوت لنص ماقدرتش تخلّص دلوقتي. الصوت محفوظ، وممكن إعادة المحاولة بعد شوية.",
+    "captures.failure_body.stt_partial": "الباقي اتحوّل لنص ومستني مراجعة. إعادة المحاولة بتحوّل الجزء الناقص بس.",
+    "captures.failure_body.unknown": "الصوت محفوظ. ممكن سماعه أو إعادة المحاولة.",
+    "captures.failure_title.audio_missing": "الصوت مش موجود على الجهاز",
+    "captures.failure_title.empty_audio": "التسجيل فاضي — مفيش كلام اتسمع",
+    "captures.failure_title.media_rejected": "الملف ده ماينفعش يتفتح",
+    "captures.failure_title.no_zdr_provider": "مفيش مزوّد آمن يحوّل الصوت ده لنص دلوقتي",
+    "captures.failure_title.stt_failed": "التسجيل ماتحوّلش لنص",
+    "captures.failure_title.stt_partial": "جزء من التسجيل ماتحوّلش لنص",
+    "captures.failure_title.unknown": "تعذّر فهم التسجيل",
+    "captures.slow.attempt": "المحاولة رقم {count, number}",
+    "captures.slow.body": "كل تسجيل بيعدّي على كذا خطوة: تجهيز الصوت، تحويله لنص، فهمه، وتوزيعه على مكانه. الخطوة الحالية مكتوبة فوق. لما النت يكون ضعيف أو الخدمة زحمة بياخد وقت أطول، والتسجيل محفوظ في كل الأحوال.",
+    "captures.slow.offline": "الجهاز مش متصل دلوقتي. التسجيل محفوظ عليه، وهيكمّل أول ما النت يرجع.",
+    "captures.slow.title": "ليه واخد وقت؟",
+    "captures.state.cleaning": "بيترتّب النص…",
+    "captures.state.extracting": "بيتفهم…",
+    "captures.state.failed": "ما اتعالجش",
+    "captures.state.filed": "اتسجلت ✓",
+    "captures.state.needs_review": "مستني مراجعة",
+    "captures.state.normalizing": "بيجهّز الصوت…",
+    "captures.state.pending": "مستني دوره…",
+    "captures.state.routing": "بيتوزّع على مكانه…",
+    "captures.state.transcribing": "بيتحوّل لنص…",
+    "captures.transcript.audio_deleted": "{days, plural, zero {الصوت اتمسح — النص لسه موجود} one {الصوت اتمسح بعد يوم — النص لسه موجود} two {الصوت اتمسح بعد يومين — النص لسه موجود} few {الصوت اتمسح بعد # أيام — النص لسه موجود} many {الصوت اتمسح بعد # يوم — النص لسه موجود} other {الصوت اتمسح بعد # يوم — النص لسه موجود}}",
+    "captures.transcript.empty": "مفيش نص في التسجيل ده",
+    "captures.transcript.local_audio": "الصوت من الجهاز — لسه ماترفعش",
+    "captures.transcript.low_confidence": "كلمة مش أكيدة",
+    "captures.transcript.no_timing": "مفيش توقيت دقيق للتسجيل ده",
+    "captures.transcript.pause": "إيقاف مؤقت",
+    "captures.transcript.pending": "النص هيظهر هنا أول ما التحويل يخلص.",
+    "captures.transcript.play": "تشغيل",
+    "captures.transcript.retranscribe": "إعادة التحويل لنص",
+    "captures.transcript.show_clean": "النص المرتّب",
+    "captures.transcript.show_raw": "النص الأصلي",
+    "captures.transcript.title": "النص",
+    "devices.cancel": "إبقاء الجهاز",
+    "devices.current": "الجهاز ده",
+    "devices.empty": "مفيش جهاز تاني مسجّل دخوله.",
+    "devices.heading": "الأجهزة المسجّل دخولها",
+    "devices.intro": "إزالة جهاز ضاع أو مبقاش مستخدم. للخروج من الجهاز ده: تسجيل الخروج.",
+    "devices.last_seen": "آخر نشاط {time}",
+    "devices.last_seen_version": "آخر نشاط {time} · الإصدار {version}",
+    "devices.never_seen": "لسه ما اتستخدمش",
+    "devices.platform_android": "موبايل أندرويد",
+    "devices.platform_android_tablet": "تابلت أندرويد",
+    "devices.platform_ios": "iPhone",
+    "devices.platform_ipad": "iPad",
+    "devices.platform_linux": "كمبيوتر Linux",
+    "devices.platform_macos": "Mac",
+    "devices.platform_share": "قائمة المشاركة",
+    "devices.platform_watchos": "Apple Watch",
+    "devices.platform_wearos": "ساعة Wear OS",
+    "devices.platform_web": "متصفح ويب",
+    "devices.platform_windows": "كمبيوتر Windows",
+    "devices.restricted": "محدود لحد {time}",
+    "devices.revoke": "إزالة",
+    "devices.revoke_body": "سيُسجَّل خروج الجهاز، وعند اتصاله التالي تُحذف كل بيانات دوّن المحفوظة عليه، ومنها التسجيلات التي لم تُرفع بعد.",
+    "devices.revoke_confirm": "إزالة ومسح",
+    "devices.revoke_title": "إزالة {device}؟",
+    "devices.revoked": "اتشال الجهاز",
+    "devices.signed_out": "تم تسجيل الخروج",
+    "due.clock": "{time} {part, select, morning {الصبح} noon {الضهر} afternoon {العصر} evening {المغرب} night {بالليل} other {}}",
+    "due.fuzzy": "{state, select, near {قرّب} other {قريب}}",
+    "due.month_end": "{which, select, next {آخر الشهر الجاي} other {آخر الشهر}}",
+    "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
+    "due.overdue_since": "متأخرة من {when}",
+    "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -324,12 +741,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "حدث خطأ من جهتنا. يمكن المحاولة مرة أخرى بعد قليل.",
     "errors.invalid_args": "تعذّر حفظ التعديل: بعض البيانات غير صحيحة. يلزم مراجعتها.",
     "errors.invalid_request": "تعذّر تنفيذ الطلب: بعض البيانات غير صحيحة. يلزم مراجعتها.",
+    "errors.item_parent": "لا يمكن وضعه تحت هذا العنصر: المهام الفرعية تكون تحت مهمة أو متابعة فقط، بحد أقصى 3 مستويات، في مساحة الشغل نفسها، وليس تحت إحدى مهامه الفرعية.",
     "errors.model_capability": "هذا الموديل لا يستطيع تنفيذ هذه المهمة. يلزم اختيار موديل من المعروض لها.",
     "errors.model_unavailable": "هذا الموديل لم يعد متاحًا. يلزم اختيار موديل آخر.",
     "errors.model_unevaluated": "هذا الموديل لم يُقيَّم لهذه المهمة بعد. يلزم تأكيد استخدامه رغم ذلك.",
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
+    "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
     "errors.status_transition": "لا يمكن الانتقال إلى هذه الحالة من الحالة الحالية. يلزم اختيار حالة أخرى أو إعادة الفتح أولًا.",
@@ -355,6 +774,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "النهارده",
     "format.tomorrow": "بكرة",
     "format.yesterday": "امبارح",
+    "items.chip_no_priority": "بدون أولوية",
+    "items.chip_no_project": "بدون مشروع",
+    "items.chip_no_tags": "بدون وسوم",
+    "items.chip_parent": "تحت: {title}",
+    "items.chip_priority": "الأولوية: {priority}",
+    "items.chip_project": "المشروع: {project}",
+    "items.chip_status": "الحالة: {status}",
+    "items.chip_tags": "الوسوم",
+    "items.detail_chips": "التفاصيل",
+    "items.detail_close": "إغلاق",
+    "items.detail_complete": "إكمال «{title}»",
+    "items.detail_deleted": "اتمسحت",
+    "items.detail_done_at": "اتقفلت {when}",
+    "items.detail_loading": "جاري تحميل العنصر…",
+    "items.detail_offline": "مفيش نت. التعديلات محفوظة على الجهاز وهتتزامن بعدين.",
+    "items.detail_reopen": "إعادة فتح «{title}»",
+    "items.menu_actions": "إجراءات «{title}»",
+    "items.menu_complete": "إكمال",
+    "items.menu_no_tags": "مفيش وسوم في الشغل ده لسه.",
+    "items.menu_open": "فتح",
+    "items.menu_open_parent": "فتح المهمة الأم",
+    "items.menu_parent": "المهمة الأم",
+    "items.menu_priority": "الأولوية",
+    "items.menu_reopen": "إعادة فتح",
+    "items.menu_status": "الحالة",
+    "items.menu_tags": "الوسوم",
+    "items.menu_top_level": "نقل للمستوى الأعلى",
     "items.priority_1": "عاجل جداً",
     "items.priority_2": "مهم",
     "items.priority_3": "عادي",
@@ -366,6 +812,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "لاحقاً",
     "items.status_todo": "للتنفيذ",
     "items.status_waiting": "بانتظار شخص",
+    "items.subtasks_complete_parent": "كل المهام الفرعية خلصت — أقفل المهمة؟",
+    "items.subtasks_complete_rest": "{count, plural, zero {أخلّص الباقي؟} one {فيه مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} two {فيه مهمتين فرعيتين لسه مفتوحين — أخلّص الباقي؟} few {فيه # مهام فرعية لسه مفتوحة — أخلّص الباقي؟} many {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟} other {فيه # مهمة فرعية لسه مفتوحة — أخلّص الباقي؟}}",
+    "items.subtasks_progress": "{done, number} من {total, number}",
+    "items.type_decision": "قرار",
+    "items.type_event": "موعد",
+    "items.type_follow_up": "متابعة",
+    "items.type_idea": "فكرة",
+    "items.type_note": "ملاحظة",
+    "items.type_task": "مهمة",
+    "items.write_failed": "محصلش. جرّب تاني.",
+    "location.abroad": "برّه مصر",
+    "location.change": "تغيير المدينة",
+    "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
+    "location.egypt": "مصر",
+    "location.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "location.far": "مفيش مدينة في القائمة قريبة من الموقع ده. المدينة ممكن تتختار من القائمة.",
+    "location.hint": "مواقيت الصلاة والطقس بتتحسب على المدينة دي.",
+    "location.keep": "مش دلوقتي",
+    "location.locating": "بنحدد أقرب مدينة…",
+    "location.no_results": "مفيش مدينة بالاسم ده.",
+    "location.privacy": "الموقع بيتحوّل لمدينة على الجهاز ده، والمدينة بس هي اللي بتتحفظ.",
+    "location.same": "المدينة المختارة لسه مظبوطة.",
+    "location.search": "البحث عن مدينة",
+    "location.selected": "مختارة",
+    "location.suggest": "أقرب مدينة هي {city}. نغيّر المدينة؟",
+    "location.title": "المدينة",
+    "location.unavailable": "تعذّر تحديد الموقع دلوقتي. المدينة ممكن تتختار من القائمة.",
+    "location.use_location": "استخدام موقعي",
     "notifications.dismiss": "إخفاء",
     "notifications.empty_message": "التذكيرات والتنبيهات بتظهر هنا.",
     "notifications.empty_title": "مفيش تنبيهات",
@@ -427,6 +901,78 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "quick_capture.external": "ده كلام حد تاني",
+    "quick_capture.mode": "طريقة الحفظ",
+    "quick_capture.mode_ai": "افهمها",
+    "quick_capture.mode_plain": "ملاحظة بس",
+    "quick_capture.open": "كتابة سريعة",
+    "quick_capture.placeholder": "اللي في دماغك… #وسم @شخص !1",
+    "quick_capture.priority": "أولوية {priority, number}",
+    "quick_capture.save": "حفظ",
+    "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
+    "quick_capture.save_keys": "{keys} للحفظ",
+    "quick_capture.save_soon": "الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.",
+    "quick_capture.saved": "اتسجّل ✓",
+    "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
+    "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
+    "quick_capture.text": "الفكرة",
+    "quick_capture.title": "كتابة سريعة",
+    "quick_capture.workspace": "رايحة فين",
+    "quick_capture.workspace_auto": "دوّن يختار",
+    "quick_capture.workspace_choose": "اختيار مساحة شغل",
+    "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
+    "quick_capture.workspace_search": "بحث في مساحات الشغل",
+    "settings.about_licence": "الترخيص",
+    "settings.about_source": "الكود المصدري",
+    "settings.about_version": "الإصدار",
+    "settings.about_version_unknown": "غير معروف",
+    "settings.app_lock": "قفل التطبيق",
+    "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
+    "settings.open_linked": "فتح {name}",
+    "settings.search": "البحث في الإعدادات",
+    "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
+    "settings.search_none": "مفيش إعداد بيطابق «{query}».",
+    "settings.section_about": "عن دوّن",
+    "settings.section_about_keywords": "إصدار، AGPL، GitHub، مشكلة",
+    "settings.section_about_summary": "الإصدار والترخيص والكود المصدري",
+    "settings.section_accessibility": "سهولة الوصول والاستجابة",
+    "settings.section_accessibility_keywords": "خط، تباين، اهتزاز، صوت، حركة",
+    "settings.section_accessibility_summary": "حجم الخط والحركة والاهتزاز والأصوات",
+    "settings.section_account": "الحساب والأجهزة",
+    "settings.section_account_keywords": "تسجيل الخروج، مفتاح مرور، بصمة، قفل، أمان",
+    "settings.section_account_summary": "مفاتيح المرور والأجهزة وقفل التطبيق",
+    "settings.section_agent": "المساعد",
+    "settings.section_agent_keywords": "مخاطبة، صوت، سرعة، نوع",
+    "settings.section_agent_summary": "صيغة الخطاب اللي بيستخدمها دوّن، وصوته",
+    "settings.section_ai_models": "نماذج الذكاء الاصطناعي",
+    "settings.section_ai_models_keywords": "موديل، مزود، مفتاح، تجربة، OpenRouter، ElevenLabs",
+    "settings.section_ai_models_summary": "النموذج لكل مهمة ومزودو الكلام",
+    "settings.section_capture": "التسجيل",
+    "settings.section_capture_keywords": "صوت، ميكروفون، عربية، ساعة، بريد، اختصار",
+    "settings.section_capture_summary": "التسجيل الصوتي والويدجت والاختصارات والبريد الوارد",
+    "settings.section_language": "اللغة والمنطقة",
+    "settings.section_language_keywords": "عربي، إنجليزي، داكن، فاتح، أول الأسبوع، السبت، المنطقة الزمنية",
+    "settings.section_language_summary": "اللغة والأرقام والمظهر والتوقيت",
+    "settings.section_notifications": "الإشعارات",
+    "settings.section_notifications_keywords": "تذكير، هدوء، إزعاج، بريد، WhatsApp",
+    "settings.section_notifications_summary": "التنبيهات وساعات الهدوء ومحتوى الإشعارات",
+    "settings.section_privacy": "الخصوصية والبيانات",
+    "settings.section_privacy_keywords": "حذف الحساب، تصدير، احتفاظ، حقائق حساسة، سجل",
+    "settings.section_privacy_summary": "سياسة بيانات الذكاء الاصطناعي والاحتفاظ والتصدير والحذف",
+    "settings.section_time": "الوقت والصلاة",
+    "settings.section_time_keywords": "فجر، رمضان، جمعة، أذان، عطلة، الملخص الصباحي، المراجعة الأسبوعية",
+    "settings.section_time_summary": "المدينة ومواقيت الصلاة والإجازات والمزايا الدينية",
+    "settings.section_usage": "الاستخدام والميزانية",
+    "settings.section_usage_keywords": "تكلفة، دولار، حد، فلوس",
+    "settings.section_usage_summary": "تكلفة الشهر وحد الإنفاق",
+    "settings.section_workday": "يوم العمل والطاقة",
+    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز",
+    "settings.section_workday_summary": "أيام العمل وساعاته ومستوى الطاقة",
+    "settings.section_workspaces": "مساحات الشغل",
+    "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
+    "settings.section_workspaces_summary": "إضافة مساحات الشغل وترتيبها",
+    "settings.sections": "أقسام الإعدادات",
+    "settings.soon": "قريبًا",
     "settings.theme": "المظهر",
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
@@ -435,11 +981,15 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "إضافة شغل",
     "shell.all_people": "كل الناس",
     "shell.back": "رجوع",
+    "shell.frame_failed": "التطبيق ماتحمّلش. اتأكد من النت وجرّب تاني.",
+    "shell.frame_retry": "جرّب تاني",
     "shell.group_plan": "تخطيط",
     "shell.group_reflect": "تأمل",
     "shell.group_system": "النظام",
     "shell.inbox": "الوارد",
     "shell.inbox_empty": "الوارد فاضي. أي حاجة لازم تتراجع هتظهر هنا.",
+    "shell.item": "التفاصيل",
+    "shell.item_missing": "الحاجة دي مش موجودة.",
     "shell.me": "أنا",
     "shell.me_empty": "مفيش حاجة هنا لسه.",
     "shell.navigation": "التنقل",
@@ -458,6 +1008,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.search_empty": "البحث في الملاحظات والمهام والناس جاي قريب.",
     "shell.settings": "الإعدادات",
     "shell.settings_empty": "باقي الإعدادات جاية هنا قريب.",
+    "shell.settings_section_soon": "القسم ده جاي قريب.",
     "shell.today": "النهارده",
     "shell.today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
     "shell.workspaces": "الشغل",
@@ -490,6 +1041,53 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "speech.cost_rule": "قاعدة تكلفة الصوت: الصوت اللي بيتستخدم في كل حتة بيفضل جوّه الميزانية الشهرية. صوت مميّز لملخّص الصبح بس لما يكون فيه توفير معروف بيغطّيه، ومن غير ما نعدّي حد الـ 50 دولار من وراك أبداً.",
+    "speech.heading": "مزوّدين الصوت",
+    "speech.intro": "دوّن يقدر كمان يبعت الصوت لمزوّدين دول على طول بمفتاح الحساب. المفتاح بيتحفظ متشفّر على السيرفر ومش بيظهر تاني أبداً، ولا حتى على الجهاز ده.",
+    "speech.key_cancel": "إلغاء",
+    "speech.key_hint": "الصقه مرة واحدة. مش هيظهر تاني.",
+    "speech.key_invalid": "الصق المفتاح كله من غير مسافات.",
+    "speech.key_label": "مفتاح الـ API",
+    "speech.key_none": "لسه مفيش مفتاح",
+    "speech.key_remove": "امسح المفتاح",
+    "speech.key_removed": "المفتاح اتمسح",
+    "speech.key_replace": "غيّر المفتاح",
+    "speech.key_save": "احفظ المفتاح",
+    "speech.key_saved": "المفتاح اتحفظ",
+    "speech.key_set": "المفتاح اتحفظ {time}",
+    "speech.name_azure": "Azure Speech",
+    "speech.name_elevenlabs": "ElevenLabs",
+    "speech.name_google": "Google Cloud speech",
+    "speech.no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
+    "speech.off": "مقفول",
+    "speech.on": "شغّال",
+    "speech.region_hint": "زي ما هي في بوابة Azure، مثلاً westeurope.",
+    "speech.region_invalid": "حروف إنجليزي صغيرة وأرقام بس، مثلاً westeurope.",
+    "speech.region_label": "المنطقة",
+    "speech.region_save": "احفظ المنطقة",
+    "speech.state_needs_key": "ناقصه مفتاح",
+    "speech.state_needs_region": "ناقصه منطقة",
+    "speech.state_off": "مقفول",
+    "speech.state_ready": "جاهز",
+    "speech.switch_label": "استخدم {provider}",
+    "speech.test": "جرّب الاتصال",
+    "speech.test_about": "التجربة بتخلّي المزوّد يقرا جملة عربي طولها 3 ثواني بصوت عالي وبعدين يكتبها تاني. بتتكلّف سعر المزوّد للـ 3 ثواني دول.",
+    "speech.test_empty_transcript": "المزوّد ردّ بس ماسمعش حاجة.",
+    "speech.test_key_rejected": "المزوّد رفض المفتاح.",
+    "speech.test_key_unreadable": "المفتاح المحفوظ مش بيتقري. لازم يتدخل تاني.",
+    "speech.test_ok": "شغّال. سمع: «{heard}» ({seconds} ث)",
+    "speech.test_provider_error": "المزوّد عنده مشكلة. جرّب تاني بعدين.",
+    "speech.test_rate_limited": "طلبات كتير للمزوّد. جرّب تاني بعدين.",
+    "speech.test_request_rejected": "المزوّد رفض الطلب. راجع المنطقة.",
+    "speech.test_timeout": "المزوّد اتأخّر في الرد.",
+    "speech.test_unreachable": "مقدرناش نوصل للمزوّد.",
+    "switcher.failed": "التغيير ما اتحفظش، والشركة زي ما هي.",
+    "switcher.manage": "إدارة الشركات",
+    "switcher.no_match": "مفيش شركة اسمها «{query}»",
+    "switcher.search": "البحث في الشركات",
+    "switcher.shortcut": "الاختصار: {keys}",
+    "switcher.title": "تغيير الشركة",
+    "switcher.unavailable": "القايمة ما اتحمّلتش. هتظهر لما النت يرجع.",
     "sync.count": "{count, number}",
     "sync.details": "التفاصيل",
     "sync.error": "مشكلة في المزامنة",
@@ -508,6 +1106,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "vocabulary_kinds.brand": "علامة تجارية",
+    "vocabulary_kinds.jargon": "مصطلح",
+    "vocabulary_kinds.place": "مكان",
+    "vocabulary_kinds.product": "منتج",
     "when.explain": "الميعاد: «{phrase}» = {date}",
     "when.explain_before": "الميعاد: «{phrase}» = لحد {date}",
     "when.explain_by": "الميعاد: «{phrase}» = {date} بالكتير",
@@ -523,10 +1125,94 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
     "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
     "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
+    "workspace_colors.amber": "كهرماني",
+    "workspace_colors.blue": "أزرق",
+    "workspace_colors.green": "أخضر",
+    "workspace_colors.lime": "ليموني",
+    "workspace_colors.orange": "برتقالي",
+    "workspace_colors.pink": "وردي",
+    "workspace_colors.purple": "أرجواني",
+    "workspace_colors.red": "أحمر",
+    "workspace_colors.sky": "سماوي",
+    "workspace_colors.slate": "رمادي",
+    "workspace_colors.teal": "أخضر مزرق",
+    "workspace_colors.violet": "بنفسجي",
+    "workspace_icons.briefcase": "حقيبة",
+    "workspace_icons.building_2": "مبنى مكاتب",
+    "workspace_icons.camera": "كاميرا",
+    "workspace_icons.car": "عربية",
+    "workspace_icons.code": "برمجة",
+    "workspace_icons.coffee": "قهوة",
+    "workspace_icons.factory": "مصنع",
+    "workspace_icons.graduation_cap": "تعليم",
+    "workspace_icons.hammer": "شاكوش",
+    "workspace_icons.heart": "قلب",
+    "workspace_icons.house": "بيت",
+    "workspace_icons.megaphone": "مكبر صوت",
+    "workspace_icons.palette": "ألوان",
+    "workspace_icons.plane": "سفر",
+    "workspace_icons.scale": "قانون",
+    "workspace_icons.scissors": "مقص",
+    "workspace_icons.shirt": "ملابس",
+    "workspace_icons.shopping_cart": "عربة تسوق",
+    "workspace_icons.sprout": "زراعة",
+    "workspace_icons.stethoscope": "عيادة",
+    "workspace_icons.store": "محل",
+    "workspace_icons.truck": "شاحنة",
+    "workspace_icons.user": "شخص",
+    "workspace_icons.utensils": "مطعم",
+    "workspace_icons.wallet": "فلوس",
+    "workspaces.archive": "أرشفة",
+    "workspaces.archived_badge": "مؤرشف",
+    "workspaces.archived_hint": "الشغل المؤرشف بيفضل بكل تاريخه وبيظهر في البحث. استرجعه عشان يرجع في قائمة التبديل.",
+    "workspaces.archived_title": "المؤرشفة",
+    "workspaces.archived_toast": "«{name}» اتأرشف",
+    "workspaces.color": "اللون",
+    "workspaces.create": "إنشاء",
+    "workspaces.created_toast": "«{name}» اتعمل",
+    "workspaces.delete_message": "الحذف النهائي للنشاط غير متاح بعد. وعند إتاحته، سيُنتظر 7 أيام قبل حذف أي شيء. وحتى ذلك الحين، تُبعد الأرشفة النشاط عن الطريق، ويمكن استرجاعه في أي وقت.",
+    "workspaces.delete_ok": "حسنًا",
+    "workspaces.delete_permanently": "حذف نهائي",
+    "workspaces.delete_title": "حذف «{name}» نهائيًا؟",
+    "workspaces.edit": "تعديل",
     "workspaces.empty_message": "مساحات الشغل الجديدة هتظهر هنا.",
     "workspaces.empty_title": "مفيش مساحات شغل لسه",
+    "workspaces.icon": "الأيقونة",
     "workspaces.loading": "مساحات الشغل بتتحمّل…",
+    "workspaces.more": "المزيد عن {name}",
+    "workspaces.move_down": "نقل لأسفل",
+    "workspaces.move_up": "نقل لأعلى",
+    "workspaces.name": "الاسم",
+    "workspaces.name_alt": "الاسم باللغة التانية",
+    "workspaces.name_alt_hint": "اختياري، مثلًا «Zayed Kitchen» لـ«مطبخ زايد».",
+    "workspaces.name_hint": "حتى 60 حرفًا.",
+    "workspaces.name_required": "الاسم مطلوب.",
+    "workspaces.name_taken": "فيه مساحة شغل تانية بنفس الاسم.",
+    "workspaces.new": "مساحة شغل جديدة",
+    "workspaces.order_failed": "تعذّر تغيير الترتيب. حاول مرة أخرى.",
+    "workspaces.personal": "شخصي",
+    "workspaces.restore": "استرجاع",
+    "workspaces.restored_toast": "«{name}» رجع",
+    "workspaces.save": "حفظ",
+    "workspaces.saved_toast": "اتحفظ ✓",
+    "workspaces.sheet_edit": "تعديل مساحة الشغل",
+    "workspaces.sheet_new": "مساحة شغل جديدة",
+    "workspaces.term": "الكلمة",
+    "workspaces.term_add": "إضافة كلمة",
+    "workspaces.term_kind": "نوع الكلمة",
+    "workspaces.term_remove": "إزالة «{term}»",
+    "workspaces.term_required": "الكلمة مطلوبة.",
+    "workspaces.term_taken": "الكلمة دي موجودة في القائمة.",
+    "workspaces.term_too_many_variants": "حتى {max, number} كتابات للكلمة.",
+    "workspaces.term_variant_too_long": "كل كتابة حتى {max, number} حرفًا.",
+    "workspaces.term_variants": "كتابات تانية",
+    "workspaces.term_variants_hint": "اختياري. افصل بينها بفاصلة، مثلًا «Maadi، el ma3adi».",
     "workspaces.title": "مساحات الشغل",
+    "workspaces.vocabulary": "المفردات",
+    "workspaces.vocabulary_count": "{count, number} من {max, number} كلمة",
+    "workspaces.vocabulary_empty": "مفيش كلمات لسه.",
+    "workspaces.vocabulary_full": "القائمة مليانة: {max, number} كلمة بالأكثر.",
+    "workspaces.vocabulary_hint": "كلمات الشغل ده اللي التفريغ والتصنيف لازم يعرفوها: الفروع، المنتجات، أسامي الموردين.",
   },
   en: {
     "alerts.action": "Check devices",
@@ -577,6 +1263,80 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "capture.suggestion_new_person": "New person? “{name}”",
     "capture.suggestion_new_tag": "New tag “{name}”",
     "capture.suggestions": "Suggestions",
+    "captures.action.discard": "Delete recording",
+    "captures.action.record_again": "Record again",
+    "captures.action.retry": "Retry",
+    "captures.failure_body.audio_missing": "The file was removed from the device before it uploaded, so there is nothing to turn into text. If you remember what you said, record it again.",
+    "captures.failure_body.empty_audio": "If you were speaking, record again with the phone closer.",
+    "captures.failure_body.media_rejected": "It isn't a known audio format, or it's over the size limit. The original file is kept, and you can retry.",
+    "captures.failure_body.no_zdr_provider": "This recording has other people's voices, so it only goes to a service that keeps nothing of it, and none is available right now. The audio is kept and was not sent anywhere; you can retry later.",
+    "captures.failure_body.stt_failed": "The speech-to-text service couldn't finish right now. The audio is kept, and you can retry in a little while.",
+    "captures.failure_body.stt_partial": "The rest is in text and waiting for review. Retry converts only the missing part.",
+    "captures.failure_body.unknown": "The audio is kept. You can listen to it or retry.",
+    "captures.failure_title.audio_missing": "The audio is missing from the device",
+    "captures.failure_title.empty_audio": "The recording is empty — no speech was heard",
+    "captures.failure_title.media_rejected": "This file can't be opened",
+    "captures.failure_title.no_zdr_provider": "No private service can turn this audio into text right now",
+    "captures.failure_title.stt_failed": "The recording wasn't turned into text",
+    "captures.failure_title.stt_partial": "Part of the recording wasn't turned into text",
+    "captures.failure_title.unknown": "Couldn't understand the recording",
+    "captures.slow.attempt": "Attempt {count, number}",
+    "captures.slow.body": "Every recording goes through a few steps: preparing the audio, turning it into text, understanding it and filing it. The current step is shown above. A weak connection or a busy service makes it slower, and the recording is kept either way.",
+    "captures.slow.offline": "This device is offline. The recording is kept on it and continues once the connection is back.",
+    "captures.slow.title": "Why is this taking a while?",
+    "captures.state.cleaning": "Tidying the text…",
+    "captures.state.extracting": "Understanding…",
+    "captures.state.failed": "Not processed",
+    "captures.state.filed": "Saved ✓",
+    "captures.state.needs_review": "Waiting for review",
+    "captures.state.normalizing": "Preparing the audio…",
+    "captures.state.pending": "Waiting…",
+    "captures.state.routing": "Finding where it goes…",
+    "captures.state.transcribing": "Turning into text…",
+    "captures.transcript.audio_deleted": "{days, plural, one {The audio was deleted after # day — the text is still here} other {The audio was deleted after # days — the text is still here}}",
+    "captures.transcript.empty": "There's no text in this recording",
+    "captures.transcript.local_audio": "Playing from this device — not uploaded yet",
+    "captures.transcript.low_confidence": "Uncertain word",
+    "captures.transcript.no_timing": "This recording has no exact timing",
+    "captures.transcript.pause": "Pause",
+    "captures.transcript.pending": "The text will appear here once it's ready.",
+    "captures.transcript.play": "Play",
+    "captures.transcript.retranscribe": "Re-transcribe",
+    "captures.transcript.show_clean": "Clean text",
+    "captures.transcript.show_raw": "Original text",
+    "captures.transcript.title": "Transcript",
+    "devices.cancel": "Keep it",
+    "devices.current": "This device",
+    "devices.empty": "No other device is signed in.",
+    "devices.heading": "Signed-in devices",
+    "devices.intro": "Remove a device you lost or no longer use. To leave this one, sign out.",
+    "devices.last_seen": "Last active {time}",
+    "devices.last_seen_version": "Last active {time} · version {version}",
+    "devices.never_seen": "Not used yet",
+    "devices.platform_android": "Android phone",
+    "devices.platform_android_tablet": "Android tablet",
+    "devices.platform_ios": "iPhone",
+    "devices.platform_ipad": "iPad",
+    "devices.platform_linux": "Linux computer",
+    "devices.platform_macos": "Mac",
+    "devices.platform_share": "Share menu",
+    "devices.platform_watchos": "Apple Watch",
+    "devices.platform_wearos": "Wear OS watch",
+    "devices.platform_web": "Web browser",
+    "devices.platform_windows": "Windows computer",
+    "devices.restricted": "Limited until {time}",
+    "devices.revoke": "Remove",
+    "devices.revoke_body": "It is signed out, and at its next connection everything Dawwen keeps on it is deleted, including recordings that have not uploaded yet.",
+    "devices.revoke_confirm": "Remove and erase",
+    "devices.revoke_title": "Remove {device}?",
+    "devices.revoked": "Device removed",
+    "devices.signed_out": "Signed out",
+    "due.clock": "{time}{part, select, morning {} noon {} afternoon {} evening {} night {} other {}}",
+    "due.fuzzy": "{state, select, near {Due soon} other {Soon}}",
+    "due.month_end": "{which, select, next {End of next month} other {End of the month}}",
+    "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
+    "due.overdue_since": "Overdue since {when}",
+    "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
@@ -586,12 +1346,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.internal": "Something went wrong on our side. Please try again in a little while.",
     "errors.invalid_args": "The change could not be saved: some of the details are not valid. Please check them.",
     "errors.invalid_request": "The request could not be completed: some of the details are not valid. Please check them.",
+    "errors.item_parent": "It cannot go under that item: only tasks and follow-ups hold subtasks, at most 3 levels deep, in the same workspace, and never under one of its own subtasks.",
     "errors.model_capability": "This model cannot do this task. Please choose one of the models offered for it.",
     "errors.model_unavailable": "This model is no longer available. Please choose another one.",
     "errors.model_unevaluated": "This model has not been evaluated for this task yet. Please confirm that you want to use it anyway.",
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+    "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
     "errors.status_transition": "It cannot move to that status from its current one. Choose another status, or reopen it first.",
@@ -617,6 +1379,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "format.today": "Today",
     "format.tomorrow": "Tomorrow",
     "format.yesterday": "Yesterday",
+    "items.chip_no_priority": "No priority",
+    "items.chip_no_project": "No project",
+    "items.chip_no_tags": "No tags",
+    "items.chip_parent": "Under: {title}",
+    "items.chip_priority": "Priority: {priority}",
+    "items.chip_project": "Project: {project}",
+    "items.chip_status": "Status: {status}",
+    "items.chip_tags": "Tags",
+    "items.detail_chips": "Details",
+    "items.detail_close": "Close",
+    "items.detail_complete": "Complete “{title}”",
+    "items.detail_deleted": "Deleted",
+    "items.detail_done_at": "Done {when}",
+    "items.detail_loading": "Loading the item…",
+    "items.detail_offline": "Offline. Changes are kept on this device and sync later.",
+    "items.detail_reopen": "Reopen “{title}”",
+    "items.menu_actions": "Actions for “{title}”",
+    "items.menu_complete": "Complete",
+    "items.menu_no_tags": "No tags in this workspace yet.",
+    "items.menu_open": "Open",
+    "items.menu_open_parent": "Open the parent task",
+    "items.menu_parent": "Parent task",
+    "items.menu_priority": "Priority",
+    "items.menu_reopen": "Reopen",
+    "items.menu_status": "Status",
+    "items.menu_tags": "Tags",
+    "items.menu_top_level": "Move to the top level",
     "items.priority_1": "Urgent",
     "items.priority_2": "High",
     "items.priority_3": "Normal",
@@ -628,6 +1417,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "items.status_someday": "Someday",
     "items.status_todo": "To do",
     "items.status_waiting": "Waiting",
+    "items.subtasks_complete_parent": "All subtasks are done. Complete the task?",
+    "items.subtasks_complete_rest": "{count, plural, one {One subtask is still open. Complete it too?} other {# subtasks are still open. Complete them too?}}",
+    "items.subtasks_progress": "{done, number} of {total, number}",
+    "items.type_decision": "Decision",
+    "items.type_event": "Event",
+    "items.type_follow_up": "Follow-up",
+    "items.type_idea": "Idea",
+    "items.type_note": "Note",
+    "items.type_task": "Task",
+    "items.write_failed": "That did not work. Try again.",
+    "location.abroad": "Outside Egypt",
+    "location.change": "Change city",
+    "location.denied": "Without location access, pick the city from the list.",
+    "location.egypt": "Egypt",
+    "location.failed": "That did not go through. Try again.",
+    "location.far": "No city on the list is near this location. Pick one from the list.",
+    "location.hint": "Prayer times and the weather use this city.",
+    "location.keep": "Not now",
+    "location.locating": "Finding the nearest city…",
+    "location.no_results": "No city by that name.",
+    "location.privacy": "Your location becomes a city on this device. Only the city is saved.",
+    "location.same": "Your city is still the right one.",
+    "location.search": "Search for a city",
+    "location.selected": "Selected",
+    "location.suggest": "The nearest city is {city}. Change to it?",
+    "location.title": "City",
+    "location.unavailable": "Could not find a location right now. Pick the city from the list.",
+    "location.use_location": "Use my location",
     "notifications.dismiss": "Dismiss",
     "notifications.empty_message": "Reminders and alerts show up here.",
     "notifications.empty_title": "No notifications",
@@ -689,6 +1506,78 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "quick_capture.external": "Someone else's words",
+    "quick_capture.mode": "How to save it",
+    "quick_capture.mode_ai": "Understand it",
+    "quick_capture.mode_plain": "Just a note",
+    "quick_capture.open": "Quick capture",
+    "quick_capture.placeholder": "What's on your mind… #tag @person !1",
+    "quick_capture.priority": "Priority {priority, number}",
+    "quick_capture.save": "Save",
+    "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
+    "quick_capture.save_keys": "{keys} to save",
+    "quick_capture.save_soon": "Saving from here is coming soon. What you write stays here until the app closes.",
+    "quick_capture.saved": "Saved ✓",
+    "quick_capture.saved_note": "Note saved ✓",
+    "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",
+    "quick_capture.text": "Your thought",
+    "quick_capture.title": "Quick capture",
+    "quick_capture.workspace": "Goes to",
+    "quick_capture.workspace_auto": "Dawwen decides",
+    "quick_capture.workspace_choose": "Choose a workspace",
+    "quick_capture.workspace_none_found": "No workspace by that name",
+    "quick_capture.workspace_search": "Find a workspace",
+    "settings.about_licence": "Licence",
+    "settings.about_source": "Source code",
+    "settings.about_version": "Version",
+    "settings.about_version_unknown": "Unknown",
+    "settings.app_lock": "App lock",
+    "settings.nothing_chosen": "Each section opens here.",
+    "settings.open_linked": "Open {name}",
+    "settings.search": "Search settings",
+    "settings.search_count": "{count, plural, one {# result} other {# results}}",
+    "settings.search_none": "No setting matches “{query}”.",
+    "settings.section_about": "About Dawwen",
+    "settings.section_about_keywords": "version, AGPL, GitHub, report",
+    "settings.section_about_summary": "Version, licence and source code",
+    "settings.section_accessibility": "Accessibility & feedback",
+    "settings.section_accessibility_keywords": "font, contrast, vibration, sound, motion",
+    "settings.section_accessibility_summary": "Text size, motion, haptics and sounds",
+    "settings.section_account": "Account & devices",
+    "settings.section_account_keywords": "sign out, passkey, biometrics, lock, security",
+    "settings.section_account_summary": "Passkeys, devices and app lock",
+    "settings.section_agent": "Assistant",
+    "settings.section_agent_keywords": "form of address, voice, speed, gender",
+    "settings.section_agent_summary": "How Dawwen addresses you, and its voice",
+    "settings.section_ai_models": "AI models",
+    "settings.section_ai_models_keywords": "model, provider, key, try, OpenRouter, ElevenLabs",
+    "settings.section_ai_models_summary": "The model for each task, and speech providers",
+    "settings.section_capture": "Capture",
+    "settings.section_capture_keywords": "voice, microphone, car, watch, email, hotkey",
+    "settings.section_capture_summary": "Recording, widgets, shortcuts and email-in",
+    "settings.section_language": "Language & region",
+    "settings.section_language_keywords": "Arabic, English, dark, light, week start, Saturday, timezone",
+    "settings.section_language_summary": "Language, numerals, theme and time zone",
+    "settings.section_notifications": "Notifications",
+    "settings.section_notifications_keywords": "reminder, quiet, do not disturb, email, WhatsApp",
+    "settings.section_notifications_summary": "Alerts, quiet hours and what pushes show",
+    "settings.section_privacy": "Privacy & data",
+    "settings.section_privacy_keywords": "delete account, export, retention, sensitive facts, history",
+    "settings.section_privacy_summary": "AI data policy, retention, export and deletion",
+    "settings.section_time": "Time & prayer",
+    "settings.section_time_keywords": "fajr, Ramadan, Friday, adhan, holiday, morning brief, weekly review",
+    "settings.section_time_summary": "City, prayer times, holidays and religious features",
+    "settings.section_usage": "AI usage & budget",
+    "settings.section_usage_keywords": "cost, dollars, cap, spend",
+    "settings.section_usage_summary": "This month’s cost and the spending cap",
+    "settings.section_workday": "Workday & energy",
+    "settings.section_workday_keywords": "hours, schedule, week, focus",
+    "settings.section_workday_summary": "Work days, work hours and energy",
+    "settings.section_workspaces": "Workspaces",
+    "settings.section_workspaces_keywords": "business, company, colour",
+    "settings.section_workspaces_summary": "Add and arrange workspaces",
+    "settings.sections": "Settings sections",
+    "settings.soon": "Coming soon",
     "settings.theme": "Theme",
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
@@ -697,11 +1586,15 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.add_workspace": "Add a workspace",
     "shell.all_people": "All people",
     "shell.back": "Back",
+    "shell.frame_failed": "The app could not load. Check the connection and try again.",
+    "shell.frame_retry": "Try again",
     "shell.group_plan": "Plan",
     "shell.group_reflect": "Reflect",
     "shell.group_system": "System",
     "shell.inbox": "Inbox",
     "shell.inbox_empty": "Your Inbox is empty. Anything that needs you shows up here.",
+    "shell.item": "Details",
+    "shell.item_missing": "This item is not here.",
     "shell.me": "Me",
     "shell.me_empty": "Nothing here yet.",
     "shell.navigation": "Navigation",
@@ -720,6 +1613,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.search_empty": "Search across notes, tasks and people is coming soon.",
     "shell.settings": "Settings",
     "shell.settings_empty": "More settings are coming here soon.",
+    "shell.settings_section_soon": "This section is coming soon.",
     "shell.today": "Today",
     "shell.today_empty": "Nothing for today yet. What you record shows up here.",
     "shell.workspaces": "Workspaces",
@@ -752,6 +1646,53 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "speech.cost_rule": "Voice cost rule: the voice used everywhere stays within the monthly budget. A premium voice for the morning brief only when a named saving pays for it, and never silently above the $50 cap.",
+    "speech.heading": "Speech providers",
+    "speech.intro": "Dawwen can also send speech straight to these providers, with your own key. A key is stored encrypted on the server and never shown again, not even on this device.",
+    "speech.key_cancel": "Cancel",
+    "speech.key_hint": "Paste it once. It is never shown again.",
+    "speech.key_invalid": "Paste the whole key, without spaces.",
+    "speech.key_label": "API key",
+    "speech.key_none": "No key yet",
+    "speech.key_remove": "Delete key",
+    "speech.key_removed": "Key deleted",
+    "speech.key_replace": "Replace key",
+    "speech.key_save": "Save key",
+    "speech.key_saved": "Key saved",
+    "speech.key_set": "Key saved {time}",
+    "speech.name_azure": "Azure Speech",
+    "speech.name_elevenlabs": "ElevenLabs",
+    "speech.name_google": "Google Cloud speech",
+    "speech.no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
+    "speech.off": "Off",
+    "speech.on": "On",
+    "speech.region_hint": "As in the Azure portal, such as westeurope.",
+    "speech.region_invalid": "Lowercase letters and digits only, such as westeurope.",
+    "speech.region_label": "Region",
+    "speech.region_save": "Save region",
+    "speech.state_needs_key": "Needs a key",
+    "speech.state_needs_region": "Needs a region",
+    "speech.state_off": "Off",
+    "speech.state_ready": "Ready",
+    "speech.switch_label": "Use {provider}",
+    "speech.test": "Test connection",
+    "speech.test_about": "The test reads a 3-second Arabic sentence aloud with this provider and transcribes it back. It costs the provider's price for those 3 seconds.",
+    "speech.test_empty_transcript": "The provider answered but heard nothing.",
+    "speech.test_key_rejected": "The provider refused the key.",
+    "speech.test_key_unreadable": "The stored key can't be read. Enter it again.",
+    "speech.test_ok": "Works. It heard: «{heard}» ({seconds} s)",
+    "speech.test_provider_error": "The provider had a problem. Try again later.",
+    "speech.test_rate_limited": "Too many requests to the provider. Try again later.",
+    "speech.test_request_rejected": "The provider refused the request. Check the region.",
+    "speech.test_timeout": "The provider took too long to answer.",
+    "speech.test_unreachable": "The provider could not be reached.",
+    "switcher.failed": "The switch was not saved. The business is the same as before.",
+    "switcher.manage": "Manage businesses",
+    "switcher.no_match": "No business is called “{query}”",
+    "switcher.search": "Search businesses",
+    "switcher.shortcut": "Shortcut: {keys}",
+    "switcher.title": "Switch business",
+    "switcher.unavailable": "The list did not load. It shows up once you are online again.",
     "sync.count": "{count, number}",
     "sync.details": "Details",
     "sync.error": "Sync problem",
@@ -770,6 +1711,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "vocabulary_kinds.brand": "Brand",
+    "vocabulary_kinds.jargon": "Jargon",
+    "vocabulary_kinds.place": "Place",
+    "vocabulary_kinds.product": "Product",
     "when.explain": "Date: “{phrase}” = {date}",
     "when.explain_before": "Date: “{phrase}” = by the end of {date}",
     "when.explain_by": "Date: “{phrase}” = {date} at the latest",
@@ -785,9 +1730,93 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
     "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
     "when.question": "Do you mean {first} or {second}?",
+    "workspace_colors.amber": "Amber",
+    "workspace_colors.blue": "Blue",
+    "workspace_colors.green": "Green",
+    "workspace_colors.lime": "Lime",
+    "workspace_colors.orange": "Orange",
+    "workspace_colors.pink": "Pink",
+    "workspace_colors.purple": "Purple",
+    "workspace_colors.red": "Red",
+    "workspace_colors.sky": "Sky blue",
+    "workspace_colors.slate": "Slate",
+    "workspace_colors.teal": "Teal",
+    "workspace_colors.violet": "Violet",
+    "workspace_icons.briefcase": "Briefcase",
+    "workspace_icons.building_2": "Office building",
+    "workspace_icons.camera": "Camera",
+    "workspace_icons.car": "Car",
+    "workspace_icons.code": "Code",
+    "workspace_icons.coffee": "Coffee",
+    "workspace_icons.factory": "Factory",
+    "workspace_icons.graduation_cap": "Education",
+    "workspace_icons.hammer": "Hammer",
+    "workspace_icons.heart": "Heart",
+    "workspace_icons.house": "Home",
+    "workspace_icons.megaphone": "Megaphone",
+    "workspace_icons.palette": "Palette",
+    "workspace_icons.plane": "Travel",
+    "workspace_icons.scale": "Law",
+    "workspace_icons.scissors": "Scissors",
+    "workspace_icons.shirt": "Clothes",
+    "workspace_icons.shopping_cart": "Shopping cart",
+    "workspace_icons.sprout": "Farm",
+    "workspace_icons.stethoscope": "Clinic",
+    "workspace_icons.store": "Shop",
+    "workspace_icons.truck": "Truck",
+    "workspace_icons.user": "Person",
+    "workspace_icons.utensils": "Restaurant",
+    "workspace_icons.wallet": "Money",
+    "workspaces.archive": "Archive",
+    "workspaces.archived_badge": "Archived",
+    "workspaces.archived_hint": "Archived businesses keep all their history and stay searchable. Restore one to bring it back to the switcher.",
+    "workspaces.archived_title": "Archived",
+    "workspaces.archived_toast": "“{name}” archived",
+    "workspaces.color": "Colour",
+    "workspaces.create": "Create",
+    "workspaces.created_toast": "“{name}” created",
+    "workspaces.delete_message": "Permanent deletion of a business is not available yet. When it is, it will wait 7 days before anything is deleted. Until then, archiving keeps the business out of the way, and it can be restored at any time.",
+    "workspaces.delete_ok": "OK",
+    "workspaces.delete_permanently": "Delete permanently",
+    "workspaces.delete_title": "Delete “{name}” permanently?",
+    "workspaces.edit": "Edit",
     "workspaces.empty_message": "New workspaces show up here.",
     "workspaces.empty_title": "No workspaces yet",
+    "workspaces.icon": "Icon",
     "workspaces.loading": "Loading workspaces…",
+    "workspaces.more": "More about {name}",
+    "workspaces.move_down": "Move down",
+    "workspaces.move_up": "Move up",
+    "workspaces.name": "Name",
+    "workspaces.name_alt": "Name in the other language",
+    "workspaces.name_alt_hint": "Optional, for example “Zayed Kitchen” for «مطبخ زايد».",
+    "workspaces.name_hint": "Up to 60 letters.",
+    "workspaces.name_required": "A name is required.",
+    "workspaces.name_taken": "Another workspace already has this name.",
+    "workspaces.new": "New workspace",
+    "workspaces.order_failed": "The order could not be changed. Please try again.",
+    "workspaces.personal": "Personal",
+    "workspaces.restore": "Restore",
+    "workspaces.restored_toast": "“{name}” is back",
+    "workspaces.save": "Save",
+    "workspaces.saved_toast": "Saved",
+    "workspaces.sheet_edit": "Edit workspace",
+    "workspaces.sheet_new": "New workspace",
+    "workspaces.term": "Word",
+    "workspaces.term_add": "Add word",
+    "workspaces.term_kind": "Kind of word",
+    "workspaces.term_remove": "Remove “{term}”",
+    "workspaces.term_required": "The word is required.",
+    "workspaces.term_taken": "This word is already in the list.",
+    "workspaces.term_too_many_variants": "Up to {max, number} spellings per word.",
+    "workspaces.term_variant_too_long": "Each spelling can be up to {max, number} letters.",
+    "workspaces.term_variants": "Other spellings",
+    "workspaces.term_variants_hint": "Optional. Separate them with commas, for example “Maadi, el ma3adi”.",
     "workspaces.title": "Workspaces",
+    "workspaces.vocabulary": "Vocabulary",
+    "workspaces.vocabulary_count": "{count, number} of {max, number} words",
+    "workspaces.vocabulary_empty": "No words yet.",
+    "workspaces.vocabulary_full": "The list is full: {max, number} words at most.",
+    "workspaces.vocabulary_hint": "Words of this business that transcription and filing should recognise: branches, products, suppliers’ nicknames.",
   },
 };

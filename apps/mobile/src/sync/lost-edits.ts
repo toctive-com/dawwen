@@ -4,3 +4,5 @@
 export function markLostEdits(_userId: string, _at: Date): void {}
 
 export const lostEditsOf = (_userId: string): Date | undefined => undefined;
+
+export function forgetLostEdits(_userId: string): void {}

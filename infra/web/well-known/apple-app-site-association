@@ -3,7 +3,7 @@
 {{- $apps := splitList "," (env "WELL_KNOWN_APPLE_APP_IDS" | default "TEAMID0000.com.toctive.dawwen") -}}
 {
   "applinks": {
-    "details": [{ "appIDs": {{ toJson $apps }}, "components": [{ "/": "/auth/*" }, { "/": "/today" }, { "/": "/inbox" }, { "/": "/search" }, { "/": "/w" }, { "/": "/people" }, { "/": "/people/new" }, { "/": "/people/*" }, { "/": "/me" }, { "/": "/settings" }] }]
+    "details": [{ "appIDs": {{ toJson $apps }}, "components": [{ "/": "/auth/*" }, { "/": "/today" }, { "/": "/inbox" }, { "/": "/search" }, { "/": "/w" }, { "/": "/people" }, { "/": "/people/new" }, { "/": "/people/*" }, { "/": "/me" }, { "/": "/settings" }, { "/": "/settings/*" }, { "/": "/i/*" }] }]
   },
   "webcredentials": { "apps": {{ toJson $apps }} }
 }

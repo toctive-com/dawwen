@@ -4,8 +4,9 @@
 import { type EmptyStateAction, destinationOf } from '@dawwen/core';
 import { EmptyState, IconButton, Pane, SPACING, Text } from '@dawwen/ui';
 import { type Href, router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { openQuickCapture } from '../capture/quick-capture-store';
 import { useI18n } from '../i18n';
 import { iconOf, keyOf } from './destinations';
 
@@ -14,6 +15,8 @@ import { iconOf, keyOf } from './destinations';
  * not shipped has no entry, and its button is not shown: an empty state never offers what does not work yet.
  */
 export const EMPTY_STATE_COMMANDS: Readonly<Record<string, () => void>> = {
+  // The quick-capture sheet (F1.3), over the screen that offered it.
+  'capture.text': openQuickCapture,
   // The person editor (T4.4-06) opens on its registered route; people are created there, offline too.
   'person.create': () => {
     router.push('/people/new');
@@ -28,12 +31,15 @@ export function DestinationScreen({
   id,
   isBelowTab = false,
   title: shownTitle,
+  actions,
   children,
 }: {
   id: string;
   isBelowTab?: boolean;
   /** Instead of the registered title, such as the name of the person a page shows. */
   title?: string | undefined;
+  /** Buttons at the inline end of the bar, such as the "+" of Inbox and Today. */
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useI18n();
@@ -41,25 +47,62 @@ export function DestinationScreen({
   const title = shownTitle ?? t(keyOf(destination?.title_key ?? 'app.name'));
   return (
     <View style={styles.screen} testID={`screen-${id}`}>
-      <View style={styles.bar}>
-        {isBelowTab && (
-          <IconButton
-            icon="chevron-left"
-            label={t('shell.back')}
-            onPress={() => {
-              if (router.canGoBack()) router.back();
-              else router.navigate('/today');
-            }}
-            testID="back"
-          />
-        )}
-        <Text variant="title" isHeading style={styles.title}>
-          {title}
-        </Text>
-      </View>
+      <ScreenBar title={title} {...(isBelowTab && { onBack: backAlongPath })} actions={actions} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pane>{children ?? <DestinationEmptyState id={id} />}</Pane>
       </ScrollView>
+    </View>
+  );
+}
+
+/** Back returns along the path taken, or to Today when the screen was the first one opened. */
+export function backAlongPath(): void {
+  if (router.canGoBack()) router.back();
+  else router.navigate('/today');
+}
+
+/** The title of a screen, with Back before it when `onBack` is given. */
+export function ScreenBar({
+  title,
+  onBack,
+  focusKey,
+  actions,
+}: {
+  title: string;
+  onBack?: () => void;
+  /** Buttons at the inline end, such as the "+" of Inbox and Today. */
+  actions?: ReactNode;
+  /**
+   * When it changes after the first paint, the title takes the keyboard focus (web): for a screen that hides the part
+   * that had it, such as the list of Settings when a section covers it on a phone.
+   */
+  focusKey?: string;
+}) {
+  const { t } = useI18n();
+  const titleRef = useRef<ComponentRef<typeof View>>(null);
+  const shown = useRef(focusKey);
+  useEffect(() => {
+    if (shown.current === focusKey) return;
+    shown.current = focusKey;
+    if (Platform.OS === 'web')
+      (titleRef.current as unknown as { focus?: () => void } | null)?.focus?.();
+  }, [focusKey]);
+  return (
+    <View style={styles.bar}>
+      {onBack && (
+        <IconButton icon="chevron-left" label={t('shell.back')} onPress={onBack} testID="back" />
+      )}
+      <View
+        ref={titleRef}
+        style={styles.title}
+        {...(Platform.OS === 'web' && { tabIndex: -1 as const })}
+        testID="screen-title"
+      >
+        <Text variant="title" isHeading>
+          {title}
+        </Text>
+      </View>
+      {actions}
     </View>
   );
 }
@@ -100,6 +143,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: SPACING.lg,
   },
-  title: { flexShrink: 1 },
+  title: { flex: 1 },
   content: { flexGrow: 1, padding: SPACING.lg, gap: SPACING.xl },
 });

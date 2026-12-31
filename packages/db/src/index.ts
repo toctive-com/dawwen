@@ -11,14 +11,30 @@ export {
   type Transaction,
 } from './database.js';
 export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
+export {
+  CAPTURE_PROCESS,
+  type CaptureProcessJob,
+  createJobSender,
+  type Job,
+  type JobQueue,
+  SENT_QUEUES,
+  type SenderOptions,
+} from './jobs.js';
 export { type AliasOptions, NEW_ROW, writeAliases } from './commands/aliases.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';
+export {
+  checkExportCoverage,
+  type ColumnTypes,
+  databaseColumns,
+  type ExportEntries,
+  exportCells,
+} from './export/coverage.js';
 export { serverOwnedColumns } from './commands/server-owned.js';
 export { lintDatabase } from './lint/lint.js';
 export { listen, type ListenOptions } from './listen.js';
 export { migrate } from './migrate.js';
-export { type TableEntry, TABLES } from './registry.js';
+export { type ExportMapping, type TableEntry, TABLES } from './registry.js';
 export {
   type DeviceDecoding,
   type SqliteType,
@@ -29,11 +45,14 @@ export * as schema from './schema/index.js';
 export { Keyring, type Sealed, SecretError } from './secrets/keyring.js';
 export {
   addSecret,
+  deleteSecret,
+  listSecrets,
   type NewSecret,
   readSecret,
   replaceSecret,
   rotateMasterKey,
   type Rotation,
+  type SecretInfo,
 } from './secrets/store.js';
 export {
   type ItemText,
@@ -54,4 +73,5 @@ export {
 } from './search-sweep.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';
+export { readView, viewQuerySql } from './views.js';
 export { assertSyntheticTenants, countsIn, spendTenants, SyntheticTenantError } from './tenants.js';

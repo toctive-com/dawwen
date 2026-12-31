@@ -33,6 +33,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { captures } from './captures.js';
 import { enumFrom, id, instant, inWindow, sortKey, timestamps, tsvector } from './columns.js';
 import { tenants } from './identity.js';
 import { type Actor, projects, tags, workspaces } from './organization.js';
@@ -131,6 +132,12 @@ export const items = pgTable(
       name: 'items_parent_fk',
       columns: [table.tenant_id, table.parent_item_id],
       foreignColumns: [table.tenant_id, table.id],
+    }),
+    // Added with `captures` (migration 0029).
+    foreignKey({
+      name: 'items_source_capture_fk',
+      columns: [table.tenant_id, table.source_capture_id],
+      foreignColumns: [captures.tenant_id, captures.id],
     }),
     index('items_tenant_id_workspace_id_status_due_date_idx').on(
       table.tenant_id,
@@ -254,7 +261,8 @@ export const item_people = pgTable(
 
 /**
  * One row per postponement (F5.4), insert-only (§3.4 rule 7): two offline postponements are two rows, and
- * `items.postponed_count` is counted from them.
+ * `items.postponed_count` is counted from the rows without `deleted_at`. The undo of a postpone sets it, once
+ * (`items.removePostponement`); no value column ever changes.
  */
 export const item_postponements = pgTable(
   'item_postponements',
@@ -274,6 +282,8 @@ export const item_postponements = pgTable(
     source: postponementSource().notNull(),
     at: instant().notNull().defaultNow(),
     in_window: inWindow(),
+    /** Set once by the undo of the postpone; the row then no longer counts. */
+    deleted_at: instant(),
     ...timestamps(),
   },
   (table) => [

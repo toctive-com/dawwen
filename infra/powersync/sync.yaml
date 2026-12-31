@@ -25,7 +25,7 @@ streams:
         FROM "item_people"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
-        SELECT "id", "tenant_id", "item_id", "from_date", "to_date", "reason_code", "reason_text", "source", "at", "in_window", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "item_id", "from_date", "to_date", "reason_code", "reason_text", "source", "at", "in_window", "deleted_at", "created_at", "updated_at"
         FROM "item_postponements"
         WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
@@ -78,6 +78,10 @@ streams:
       - >-
         SELECT "id", "tenant_id", "user_id", "capture_id", "kind", "from_stage", "command_id", "status", "in_window", "created_at", "updated_at"
         FROM "capture_requests"
+        WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
+        SELECT "id", "tenant_id", "user_id", "device_id", "workspace_hint_id", "source", "kind", "recorded_at", "duration_ms", "raw_text", "parts", "audio_object_key", "audio_sha256", "audio_mime", "audio_deleted_at", "upload_state", "processing_state", "failure_stage", "failure_code", "attempt_count", "provenance", "intent", "external_ref", "locale_hint", "processed_at", "deleted_at", "in_window", "created_at", "updated_at"
+        FROM "captures"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
         SELECT "id", "tenant_id", "user_id", "extraction_item_id", "decision", "edited_payload", "option_id", "command_id", "status", "in_window", "created_at", "updated_at"

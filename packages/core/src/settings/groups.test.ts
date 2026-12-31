@@ -214,6 +214,26 @@ describe('settings.update', () => {
     expect(accepts(group, patch)).toBe(false);
   });
 
+  // The server runs this same command, so the check holds there too. Whether the two decimals are a city of the
+  // bundled list is checked on the device (packages/i18n may not be read by core).
+  test('[F5.6-AC8] a device fix is refused; a city with its zone is accepted (D-042)', () => {
+    expect(
+      accepts('general', {
+        location_city: 'eg-aswan',
+        location_lat: 24.0889123,
+        location_lng: 32.8998456,
+      }),
+    ).toBe(false);
+    expect(
+      accepts('general', {
+        location_city: 'ae-dubai',
+        location_lat: 25.08,
+        location_lng: 55.31,
+        timezone: 'Asia/Dubai',
+      }),
+    ).toBe(true);
+  });
+
   test.each(Object.entries(SETTINGS_GROUPS.security_prefs))('never changes %s', (name, field) => {
     const patch = { [name]: field.default };
     expect(groupPatchSchema('security_prefs').safeParse(patch).success).toBe(false);

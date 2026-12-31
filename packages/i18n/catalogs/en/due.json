@@ -1,0 +1,11 @@
+{
+  "clock": {
+    "message": "{time}{part, select, morning {} noon {} afternoon {} evening {} night {} other {}}",
+    "note": "{time} already has AM or PM; English does not add the Egyptian part of the day"
+  },
+  "overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
+  "overdue_since": "Overdue since {when}",
+  "week_end": "{which, select, next {End of next week} other {End of the week}}",
+  "month_end": "{which, select, next {End of next month} other {End of the month}}",
+  "fuzzy": "{state, select, near {Due soon} other {Soon}}"
+}

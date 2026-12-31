@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, type Ref, useImperativeHandle } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { Button, Chip, HorizontalList, ListItem, type SwipeAction } from '../src/index.js';
@@ -129,4 +129,42 @@ test('a horizontal list starts again after a change of the direction', () => {
   expect(screen.getByTestId('list')).toBe(before);
   turn('rtl');
   expect(screen.getByTestId('list')).not.toBe(before);
+});
+
+test('[T0.9-01] the row whose thing is open beside the list is the current one for a screen reader', () => {
+  show(
+    <>
+      <ListItem title="اللغة" onPress={() => undefined} isSelected />
+      <ListItem title="الوقت" onPress={() => undefined} />
+      <ListItem title="عن دوّن" isSelected />
+    </>,
+  );
+  expect(screen.getByRole('button', { name: 'اللغة' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('button', { name: 'الوقت' }).getAttribute('aria-current')).toBeNull();
+  expect(screen.getByText('عن دوّن').closest('[aria-current]')?.getAttribute('aria-current')).toBe(
+    'page',
+  );
+});
+
+test('a right click opens the menu of a row where it was, and the context-menu key at the row', async () => {
+  const onOpen = vi.fn();
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 100, 390, 56),
+  );
+  show(<ListItem title="اتصل" onPress={vi.fn()} menu={{ label: 'أكتر عن «اتصل»', onOpen }} />);
+  const row = screen.getByRole('button', { name: 'اتصل' });
+  const opened = fireEvent.contextMenu(row, { clientX: 40, clientY: 120, pageX: 40, pageY: 120 });
+  expect(opened).toBe(false); // the browser's own menu does not show
+  expect(onOpen).toHaveBeenLastCalledWith({ x: 40, y: 120, width: 0, height: 0 });
+  fireEvent.contextMenu(row, { pageX: 0, pageY: 0 });
+  // A browser measures the row a moment later.
+  await waitFor(() => {
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+  expect(onOpen.mock.lastCall?.[0]).toMatchObject({ width: 390, height: 56 });
+});
+
+test('a row without a menu leaves the right click to the browser', () => {
+  show(<ListItem title="اتصل" onPress={vi.fn()} />);
+  expect(fireEvent.contextMenu(screen.getByRole('button', { name: 'اتصل' }))).toBe(true);
 });

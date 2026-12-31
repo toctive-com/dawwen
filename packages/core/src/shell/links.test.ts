@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, test } from 'vitest';
-import { appLinkPaths, deepLinkTable, destinations, linkPath, resolveRoute } from '../index.js';
+import {
+  appLinkPaths,
+  deepLinkTable,
+  type Destination,
+  destinations,
+  linkPath,
+  resolveRoute,
+  SETTINGS_SECTION_IDS,
+} from '../index.js';
 
 const PERSON = '01900000-0000-7000-9000-000000000021';
+/** A link to the destination: a part with fixed values takes the first, any other part an id. */
+const pathOf = (d: Destination) =>
+  d.route.replaceAll(/:([a-zA-Z]+)/g, (_, name: string) => d.params?.[name]?.[0] ?? PERSON);
 const resolve = (link: string) => {
   const route = resolveRoute(destinations(), link);
   return route && { id: route.destination.id, params: route.params, query: route.query };
@@ -10,7 +21,7 @@ const resolve = (link: string) => {
 
 test('[F4.7-AC7] every registered route resolves from its own link, on a phone and on the web', () => {
   for (const d of destinations()) {
-    const path = d.route.replaceAll(/:[a-zA-Z]+/g, PERSON);
+    const path = pathOf(d);
     for (const link of [`dawwen:/${path}`, `https://dawwen.toctive.com${path}`, path]) {
       expect(resolve(link)?.id, link).toBe(d.id);
     }
@@ -33,6 +44,22 @@ test.each([
       query: { q: 'فاتورة المورد' },
     },
   ],
+  ['dawwen://settings', { id: 'settings', params: {}, query: {} }],
+  ['dawwen://settings/usage', { id: 'settings-section', params: { section: 'usage' }, query: {} }],
+  [
+    'https://dawwen.toctive.com/settings/ai-models',
+    { id: 'settings-section', params: { section: 'ai-models' }, query: {} },
+  ],
+  [`dawwen://i/${PERSON}`, { id: 'item', params: { itemId: PERSON }, query: {} }],
+  [
+    // The same id in upper case: the databases would not find it, so it is read in lower case.
+    `https://dawwen.toctive.com/i/${PERSON.toUpperCase()}`,
+    { id: 'item', params: { itemId: PERSON }, query: {} },
+  ],
+  [
+    `dawwen://people/${PERSON.toUpperCase()}`,
+    { id: 'person', params: { personId: PERSON }, query: {} },
+  ],
   ['/today/', { id: 'today', params: {}, query: {} }],
   ['/today#top', { id: 'today', params: {}, query: {} }],
 ])('%s opens its destination', (link, expected) => {
@@ -53,6 +80,9 @@ test.each([
   'dawwen://letters',
   'dawwen://people/a/b',
   'dawwen://people/<script>',
+  'dawwen://i',
+  'dawwen://i/a/b',
+  'dawwen://i/%3Cscript%3E',
   'https://example.com/today',
   'https://dawwen.toctive.com.example.com/today',
   'https://dawwen.toctive.com@example.com/today',
@@ -84,6 +114,11 @@ test('the deep-link table names both links of each destination', () => {
     milestone: 'M1',
   });
   expect(table.find((row) => row.id === 'person')?.deepLink).toBe('dawwen://people/:personId');
+  expect(table.find((row) => row.id === 'item')).toMatchObject({
+    deepLink: 'dawwen://i/:itemId',
+    webLink: 'https://dawwen.toctive.com/i/:itemId',
+    owner: 'F4.2',
+  });
   expect(table.map((row) => row.id)).toEqual(destinations().map((d) => d.id));
 });
 
@@ -99,5 +134,24 @@ test('the app links cover the sign-in link and every destination, a parameter as
     '/people/*',
     '/me',
     '/settings',
+    '/settings/*',
+    '/i/*',
   ]);
+});
+
+test('[T0.9-01] the section of a link is read in lower case', () => {
+  for (const link of ['dawwen://settings/USAGE', 'https://dawwen.toctive.com/settings/Ai-Models']) {
+    expect(resolve(link)?.params, link).toEqual({
+      section: link.slice(link.lastIndexOf('/') + 1).toLowerCase(),
+    });
+  }
+});
+
+test('[T0.9-01] every section of Settings has a link, and only those do', () => {
+  for (const id of SETTINGS_SECTION_IDS) {
+    expect(resolve(`dawwen://settings/${id}`)?.params, id).toEqual({ section: id });
+  }
+  for (const link of ['dawwen://settings/letters', '/settings/usage/x']) {
+    expect(resolve(link), link).toBeNull();
+  }
 });

@@ -334,6 +334,7 @@ test('[§2.1] moving a postponement in or out of the window is no change of the 
     .set({ in_window: false })
     .where(eq(item_postponements.id, id));
   expect(await updatedAt()).toEqual(past);
-  await db.execute(sql`UPDATE item_postponements SET reason_code = 'busy' WHERE id = ${id}`);
+  // The tombstone of an undo is a change (its values never change, migration 0030).
+  await db.execute(sql`UPDATE item_postponements SET deleted_at = now() WHERE id = ${id}`);
   expect((await updatedAt())?.getTime()).toBeGreaterThan(past.getTime());
 });

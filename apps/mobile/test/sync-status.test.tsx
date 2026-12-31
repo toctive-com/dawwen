@@ -38,8 +38,8 @@ async function openApp(language: 'en-US' | 'ar-EG' = 'en-US') {
     .mockReturnValue([{ languageTag: language }] as unknown as ReturnType<typeof getLocales>);
   fake = createFakeClient();
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
-  // Settings, for its sign-out button below the header.
-  await renderRouter('./app', { initialUrl: '/settings' });
+  // Settings → Account, for its sign-out button below the header.
+  await renderRouter('./app', { initialUrl: '/settings/account' });
   await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
 }
 

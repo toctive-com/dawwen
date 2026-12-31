@@ -7,7 +7,7 @@ import { type CommonPowerSyncDatabase, PowerSyncDatabase } from '@powersync/reac
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { fileOf } from './file';
-import { markLostEdits } from './lost-edits';
+import { forgetLostEdits, markLostEdits } from './lost-edits';
 
 /** Readable after the first unlock, so that sync in the background works; never in a backup or on another device. */
 const KEYCHAIN: SecureStore.SecureStoreOptions = {
@@ -128,4 +128,22 @@ export async function openDatabase(userId: string): Promise<CommonPowerSyncDatab
       sqliteOptions: { encryptionKey },
     },
   });
+}
+
+/**
+ * Deletes `userId`'s database, the ones in quarantine and its key, for the remote wipe only (auth/erase-local.ts). The
+ * database must be closed first (`SyncSlot`). Without the key, a copy that escaped deletion can be read by nobody.
+ */
+export async function deleteDatabase(userId: string): Promise<void> {
+  const file = fileOf(userId);
+  keys.delete(userId);
+  try {
+    removeDatabase(file);
+    for (const entry of Paths.document.list()) {
+      if (entry instanceof File && entry.name.startsWith(`${file}.orphaned-`)) entry.delete();
+    }
+    forgetLostEdits(userId);
+  } finally {
+    await SecureStore.deleteItemAsync(keyNameOf(userId), KEYCHAIN);
+  }
 }

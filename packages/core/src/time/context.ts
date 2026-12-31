@@ -37,6 +37,8 @@ export interface HijriCalendar {
 /** A row of `calendar_overrides` as the resolver needs it (02 §2.7). */
 export interface CalendarDay {
   kind: z.infer<typeof calendarOverrideKindSchema>;
+  /** The built-in holiday it is (`HolidayKey` of `core/calendar`), whatever its `name`; null for a day off. */
+  key: string | null;
   name: string;
   start: LocalDate;
   /** Inclusive. */

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The local database of the signed-in user and its sync (02-architecture §3, T0.5-07), and the settings that every device
 // of the user shares: `user_settings.theme` and `user_settings.locale`.
-import { localeSchema, themeSchema, type ThemeChoice, updateSettings } from '@dawwen/core';
+import { localeSchema, themeSchema, type ThemeChoice } from '@dawwen/core/enums';
+import { updateSettings } from '@dawwen/core/settings';
 import type { Locale } from '@dawwen/i18n';
-import { SyncProvider, useQuery, useSyncStatus } from '@dawwen/sync/client';
+import { SyncProvider, useQuery, useSyncStatus } from '@dawwen/sync/react';
 import {
   createContext,
   type ReactNode,
@@ -15,12 +16,24 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { AppState } from 'react-native';
+import { registerEraser } from '../auth/erase-local';
 import { useSession, useSessionManager } from '../auth/provider';
 import type { SessionManager } from '../auth/session';
 import { useLanguageSetting, useLanguageSync } from '../i18n';
 import { useThemeSync } from '../theme';
 import { DeviceLanguage } from './device-language';
-import { type StartSync, type Sync, startSync } from './start';
+import type { StartSync, Sync } from './start';
+
+/**
+ * The sync client, the database and the commands load at the first start, after sign-in: the sign-in page, the first
+ * route of the web app, does without them (06-quality §5).
+ */
+const startLater: StartSync = async (who, session) =>
+  (await import('./start')).startSync(who, session);
+
+/** The remote wipe loads the database's module too, which brings the sync client: it is not for the first route. */
+const deleteLater = async (userId: string): Promise<void> =>
+  (await import('./database')).deleteDatabase(userId);
 
 /** The wait before the next try of a start that failed: 1 s, 2 s, 4 s … then once a minute. */
 export function retryDelay(failures: number): number {
@@ -40,12 +53,17 @@ export class SyncSlot {
   /** Starts the sync of the current user again. */
   private restart: (() => Promise<Sync>) | undefined;
   private starting = false;
+  /** The start that runs, settled or not: a database it opens late must be closed before it is deleted. */
+  private opening: Promise<unknown> | undefined;
   private failing = false;
   private failures = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly start: StartSync) {}
+  constructor(
+    private readonly start: StartSync,
+    private readonly deleteFile: (userId: string) => Promise<void> = deleteLater,
+  ) {}
 
   readonly get = (): Sync | undefined => this.sync;
 
@@ -64,7 +82,7 @@ export class SyncSlot {
       const who = state.status === 'signed_in' ? state : undefined;
       const key = who && `${who.tenantId}/${who.userId}/${who.deviceId}`;
       if (key === this.key) return;
-      this.stop();
+      void this.stop();
       this.key = key;
       if (!who) return;
       this.restart = () => this.start(who, session);
@@ -75,8 +93,20 @@ export class SyncSlot {
     return () => {
       unsubscribe();
       this.key = undefined;
-      this.stop();
+      void this.stop();
     };
+  }
+
+  /**
+   * The remote wipe of `userId` (auth/erase-local.ts): empties the open database (so a tab that shares it sees nothing
+   * either), closes it, waits for a start that is still opening one, then deletes the file and, on a phone, its key.
+   */
+  async erase(userId: string): Promise<void> {
+    const sync = this.key?.split('/')[1] === userId ? this.sync : undefined;
+    if (sync) await sync.client.db.disconnectAndClear().catch(() => undefined);
+    await this.stop();
+    await this.opening;
+    await this.deleteFile(userId);
   }
 
   /** Tries a failed start again now, without waiting for its turn. */
@@ -96,6 +126,13 @@ export class SyncSlot {
   private async begin(starting: Promise<Sync>): Promise<void> {
     const generation = ++this.generation;
     this.starting = true;
+    // Settles once a database that opened too late is closed again.
+    const opened = starting
+      .then(async (sync) => {
+        if (generation !== this.generation) await sync.client.close();
+      })
+      .catch(() => undefined);
+    this.opening = opened;
     let sync: Sync;
     try {
       sync = await starting;
@@ -104,7 +141,7 @@ export class SyncSlot {
       return;
     }
     if (generation !== this.generation) {
-      void sync.client.close().catch(() => undefined);
+      await opened;
       return;
     }
     this.starting = false;
@@ -126,7 +163,8 @@ export class SyncSlot {
     this.notify();
   }
 
-  private stop(): void {
+  /** Settles when the database is closed. */
+  private stop(): Promise<void> {
     this.generation += 1;
     this.restart = undefined;
     this.starting = false;
@@ -138,10 +176,10 @@ export class SyncSlot {
     this.failing = false;
     if (sync) {
       this.set(undefined);
-      void sync.client.close().catch(() => undefined);
-    } else if (wasFailing) {
-      this.notify();
+      return sync.client.close().catch(() => undefined);
     }
+    if (wasFailing) this.notify();
+    return Promise.resolve();
   }
 
   private set(sync: Sync | undefined): void {
@@ -168,7 +206,7 @@ export const useSyncStart = (): SyncStart => useContext(SyncStartContext);
 /** Below `SessionProvider`. Screens read with `useQuery` and write with `useSyncClient().write()`. */
 export function AppSyncProvider({
   children,
-  start = startSync,
+  start = startLater,
 }: {
   children: ReactNode;
   /** For tests. */
@@ -177,6 +215,7 @@ export function AppSyncProvider({
   const manager = useSessionManager();
   const [slot] = useState(() => new SyncSlot(start));
   useEffect(() => slot.follow(manager), [slot, manager]);
+  useEffect(() => registerEraser('sync-database', ({ userId }) => slot.erase(userId)), [slot]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') slot.retryNow();

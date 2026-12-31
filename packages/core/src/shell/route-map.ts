@@ -2,6 +2,7 @@
 // The route map (E4 F4.7 Behavior 2, the normative table there). One row per destination that this build has; a
 // destination that has not shipped is not registered, so the tab bar, أنا and the sidebar never show a dead row. A feature
 // registers its own row here when it lands. docs/navigation.md has the generated deep-link table (`pnpm route-map`).
+import { SETTINGS_SECTION_IDS } from '../settings/sections.js';
 import { createRouteRegistry, type Destination } from './destinations.js';
 
 const registry = createRouteRegistry();
@@ -172,6 +173,38 @@ registerDestination({
   sidebar: { section: 'footer', order: 1 },
   emptyState: {
     copy_key: 'shell.settings_empty',
+    primary_action: { label_key: 'shell.today', route: '/today' },
+  },
+});
+
+registerDestination({
+  id: 'settings-section',
+  route: '/settings/:section',
+  params: { section: SETTINGS_SECTION_IDS },
+  title_key: 'shell.settings',
+  owner: 'F0.9',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'settings' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.settings_section_soon',
+    primary_action: { label_key: 'shell.settings', route: '/settings' },
+  },
+});
+
+// The item screen (E4 F4.2 Behavior 8, T4.2-08): one screen for every type of item, opened from any list. A sheet over
+// the list on a phone, a panel at the end of a wide window; a cold link opens it over Today, its parent here. The "ليه؟"
+// panel (`?panel=why`) is declared by F2.7 when it lands.
+registerDestination({
+  id: 'item',
+  route: '/i/:itemId',
+  title_key: 'shell.item',
+  owner: 'F4.2',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'today' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.item_missing',
     primary_action: { label_key: 'shell.today', route: '/today' },
   },
 });

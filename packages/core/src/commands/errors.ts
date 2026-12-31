@@ -16,6 +16,17 @@ export const COMMAND_ERRORS = [
    * statuses, does not allow it, or the type of the item has no status (F4.2 Behaviors 1 and 3, F4.2-AC2).
    */
   'E_STATUS_TRANSITION',
+  /**
+   * The item cannot go under that parent (F4.2 Behavior 6): the parent has no status, is the item or one of its subtasks,
+   * is in another workspace, or would put the item more than `ITEM_DEPTH_MAX` levels under its top item. The second
+   * field says which: `type`, `cycle`, `workspace_id` or `depth`.
+   */
+  'E_ITEM_PARENT',
+  /**
+   * A reminder relative to the due time (`relative_to_due`) on an item without a due date or time (F4.3 Behavior 4):
+   * there is nothing to be before. F2.9 asks «أفكرك إمتى؟» instead (F2.3 Behavior 6).
+   */
+  'E_REMINDER_NO_DUE',
 ] as const;
 
 export type CommandErrorCode = (typeof COMMAND_ERRORS)[number];
