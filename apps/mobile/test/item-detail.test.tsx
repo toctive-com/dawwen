@@ -16,6 +16,7 @@ import { getLocales } from 'expo-localization';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions, type HostInstance, View } from 'react-native';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
+import { MISSING_GRACE_MS } from '../src/items/item-model';
 import { startSync } from '../src/sync/start';
 import { items as stored, SIGNED_IN } from './secure-store';
 import { createFakeClient, type FakeState } from './sync-client';
@@ -351,14 +352,40 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(screen.queryByTestId('item-chips')).toBeNull();
   });
 
-  test('a link to an item this device does not have shows the registered "not here" state', async () => {
+  test('a link to an item this device does not have waits for sync, then shows the "not here" state', async () => {
     await open(language, '/i/i-unknown');
+    // It may have been made a moment ago on another device, and still be on its way.
+    expect(screen.getByTestId('item-loading')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTimeAsync(MISSING_GRACE_MS));
     expect(within(screen.getByTestId('empty-item')).getByText(words.missing)).toBeOnTheScreen();
+    expect(screen.queryByTestId('item-offline')).toBeNull();
   });
 
-  test('before the first sync the screen loads instead of saying the item is missing', async () => {
-    await open(language, '/i/i-unknown', { sync: { ...SYNCED, hasSynced: false } });
+  test('a download that ends after the link opened, without the item, says at once that it is not here', async () => {
+    await open(language, '/i/i-unknown', { sync: { ...SYNCED, downloading: true } });
     expect(screen.getByTestId('item-loading')).toBeOnTheScreen();
+    await act(() => {
+      fake.set({ sync: { ...SYNCED, lastSyncedAt: new Date(Date.now() + 1).toISOString() } });
+    });
+    expect(screen.getByTestId('empty-item')).toBeOnTheScreen();
+  });
+
+  test('an item made on another device a moment ago opens when it arrives', async () => {
+    await open(language, '/i/i-new');
+    expect(screen.getByTestId('item-loading')).toBeOnTheScreen();
+    await act(() => {
+      fake.set({ tables: { items: [...TABLES.items, { ...TABLES.items[0]!, id: 'i-new' }] } });
+    });
+    expect(screen.getByTestId('item-title')).toBeOnTheScreen();
+    expect(screen.queryByTestId('empty-item')).toBeNull();
+  });
+
+  test('offline, a missing item is "not here" at once, with the reason it may be', async () => {
+    await open(language, '/i/i-unknown', {
+      sync: { ...SYNCED, connected: false, hasSynced: false },
+    });
+    expect(screen.getByTestId('empty-item')).toBeOnTheScreen();
+    expect(screen.getByTestId('item-offline')).toHaveTextContent(words.offline);
   });
 
   test('offline, the header says that changes wait on the device', async () => {

@@ -199,6 +199,34 @@ export function liveRowOf<Row extends { id: string; deleted_at?: string | null }
   return row && (row.deleted_at ?? null) === null ? row : undefined;
 }
 
+/** How long a connected device may wait for an item it does not have yet, before it says the item is not here. */
+export const MISSING_GRACE_MS = 5000;
+
+/**
+ * What the screen shows while the item is not on the device. A link to an item made a moment ago on another device
+ * arrives before the item, so a connected device waits: while it downloads, until a download ends after the screen
+ * opened, and at most `MISSING_GRACE_MS`. Without a connection nothing more will come: the item is not here, and the
+ * offline banner says why it may be.
+ */
+export function missingItemState(
+  sync: {
+    connected: boolean;
+    connecting: boolean;
+    downloading: boolean;
+    /** The end of the last complete download, as an ISO time. */
+    lastSyncedAt: string | undefined;
+  },
+  /** When the screen opened, in ms. */
+  openedAt: number,
+  now: number,
+): 'loading' | 'missing' {
+  if (!sync.connected && !sync.connecting) return 'missing';
+  if (now - openedAt >= MISSING_GRACE_MS) return 'missing';
+  if (sync.downloading || sync.connecting) return 'loading';
+  const synced = sync.lastSyncedAt === undefined ? Number.NaN : Date.parse(sync.lastSyncedAt);
+  return synced >= openedAt ? 'missing' : 'loading';
+}
+
 /** What a key does while the item screen is open on web or desktop (Behavior 7 and 8). */
 export type ItemKeyAction =
   | { kind: 'priority'; priority: ItemPriority }

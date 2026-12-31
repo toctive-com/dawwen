@@ -16,6 +16,8 @@ import {
   PRIORITY_CHOICES,
   sheetClosesAfter,
   statusChoices,
+  MISSING_GRACE_MS,
+  missingItemState,
 } from '../src/items/item-model';
 import { canonicalPathOf, LINK_NOT_FOUND, webRedirectOf } from '../src/shell/links';
 
@@ -181,6 +183,37 @@ const key = (code: string, more: Partial<PressedKey> = {}): PressedKey => ({
 });
 const WEB = { place: 'web', isMac: false } as const;
 
+describe('an item the device does not have', () => {
+  const OPENED = Date.parse('2026-12-31T10:00:00Z');
+  const online = {
+    connected: true,
+    connecting: false,
+    downloading: false,
+    lastSyncedAt: undefined,
+  };
+  test.each([
+    ['offline: nothing more will come', { ...online, connected: false }, 0, 'missing'],
+    ['connecting', { ...online, connected: false, connecting: true }, 0, 'loading'],
+    ['connected, no download since the link opened', online, 1000, 'loading'],
+    ['downloading', { ...online, downloading: true }, 1000, 'loading'],
+    [
+      'a download ended before the link opened',
+      { ...online, lastSyncedAt: '2026-12-31T09:59:59Z' },
+      1000,
+      'loading',
+    ],
+    [
+      'a download ended after the link opened',
+      { ...online, lastSyncedAt: '2026-12-31T10:00:01Z' },
+      1000,
+      'missing',
+    ],
+    ['the wait is over', { ...online, downloading: true }, MISSING_GRACE_MS, 'missing'],
+  ] as const)('%s', (_, sync, after, expected) => {
+    expect(missingItemState(sync, OPENED, OPENED + after)).toBe(expected);
+  });
+});
+
 describe('the keys of web and desktop', () => {
   test('1 to 4 set the priority, s and t open the status and tag menus, Esc closes', () => {
     expect(itemKeyActionOf(key('Digit1'), WEB)).toEqual({ kind: 'priority', priority: 1 });
@@ -277,6 +310,14 @@ describe('the link dawwen://i/:itemId', () => {
     expect(canonicalPathOf(`dawwen://i/${ITEM}?panel=why&x=1`)).toBe(`/i/${ITEM}`);
     expect(webRedirectOf(`/i/${ITEM}?x=1`)).toBe(`/i/${ITEM}`);
     expect(webRedirectOf(`/i/${ITEM}`)).toBeNull();
+  });
+
+  test('an id in upper case is the same item, and the same person: the path is in lower case', () => {
+    const upper = ITEM.toUpperCase();
+    expect(canonicalPathOf(`dawwen://i/${upper}`)).toBe(`/i/${ITEM}`);
+    expect(webRedirectOf(`/i/${upper}`)).toBe(`/i/${ITEM}`);
+    expect(canonicalPathOf(`https://dawwen.toctive.com/people/${upper}`)).toBe(`/people/${ITEM}`);
+    expect(webRedirectOf(`/people/${upper}`)).toBe(`/people/${ITEM}`);
   });
 
   test('anything that is not one id is no item', () => {

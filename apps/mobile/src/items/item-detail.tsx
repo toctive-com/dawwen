@@ -42,6 +42,8 @@ import {
   type ItemFacts,
   type ItemTagRow,
   liveRowOf,
+  MISSING_GRACE_MS,
+  missingItemState,
   type NamedRow,
   PARENT_QUERY,
   PROJECT_QUERY,
@@ -104,12 +106,35 @@ export function ItemDetailScreen({ itemId }: { itemId: string }) {
   );
 }
 
+/**
+ * Whether a missing item is still on its way (`missingItemState`), and whether the device is connected. The screen
+ * looks again when the wait is over.
+ */
+function useMissingState(isMissing: boolean) {
+  const sync = useSyncStatus();
+  const [openedAt] = useState(() => Date.now());
+  const [isGraceOver, setGraceOver] = useState(false);
+  const now = isGraceOver ? openedAt + MISSING_GRACE_MS : openedAt;
+  const state = isMissing ? missingItemState(sync, openedAt, now) : 'missing';
+  const isWaiting = isMissing && state === 'loading';
+  useEffect(() => {
+    if (!isWaiting) return undefined;
+    const timer = setTimeout(() => {
+      setGraceOver(true);
+    }, MISSING_GRACE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isWaiting]);
+  return { state, connected: sync.connected };
+}
+
 /** `hasKeys`: whether the keys of `ITEM_KEYS` work, which only one item on the screen may. */
 function Detail({ itemId, hasKeys = true }: { itemId: string; hasKeys?: boolean }) {
-  const { locale } = useI18n();
-  const { hasSynced } = useSyncStatus();
+  const { locale, t } = useI18n();
   const items = useQuery<ItemDetailRow>(ITEM_QUERY, [itemId]);
   const row = items.data.find((one) => one.id === itemId);
+  const missing = useMissingState(row === undefined);
   const parents = useQuery<NamedRow>(PARENT_QUERY, [row?.parent_item_id ?? '']);
   const projects = useQuery<NamedRow>(PROJECT_QUERY, [row?.project_id ?? '']);
   const workspaces = useQuery<WorkspaceRow>(WORKSPACE_QUERY, [row?.workspace_id ?? '']);
@@ -130,9 +155,18 @@ function Detail({ itemId, hasKeys = true }: { itemId: string; hasKeys?: boolean 
     };
   }, [row, projects.data, parents.data, links.data, tags.data, locale]);
 
-  if (items.isLoading || (!row && !hasSynced)) return <Loading />;
+  if (items.isLoading || (!row && missing.state === 'loading')) return <Loading />;
   // A link to an item that was never here, or not synced to this device: the registered "not here" state.
-  if (!row || !chips) return <DestinationEmptyState id="item" />;
+  if (!row || !chips) {
+    return (
+      <View style={styles.sections}>
+        {!missing.connected && (
+          <Banner icon="cloud-off" text={t('items.detail_offline')} testID="item-offline" />
+        )}
+        <DestinationEmptyState id="item" />
+      </View>
+    );
+  }
 
   const workspaceRow = liveRowOf(workspaces.data, row.workspace_id);
   const props: ItemSectionProps = {
