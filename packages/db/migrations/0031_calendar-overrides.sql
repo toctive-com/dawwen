@@ -2,6 +2,8 @@
 -- `system_readable` (§2.1). The curated national holidays are rows of the system tenant (D-041), which every tenant
 -- reads and only `dawwen_ops` and the owner write. `system_write` holds that for the application whatever its scope,
 -- here and on `ai_model_catalog`, where it changes nothing because the application only reads that table.
+-- `holiday_key` names the built-in holiday a row is (`HolidayKey` of core/calendar); its CHECK is a format, so a new
+-- holiday needs no migration.
 CREATE TYPE "public"."calendar_override_kind" AS ENUM('ramadan', 'eid_fitr', 'eid_adha', 'public_holiday', 'company_day_off', 'personal_day_off');--> statement-breakpoint
 CREATE TYPE "public"."calendar_override_source" AS ENUM('computed', 'curated', 'user');--> statement-breakpoint
 CREATE TABLE "calendar_overrides" (
@@ -10,6 +12,7 @@ CREATE TABLE "calendar_overrides" (
 	"user_id" uuid,
 	"workspace_id" uuid,
 	"kind" "calendar_override_kind" NOT NULL,
+	"holiday_key" text,
 	"name" text NOT NULL,
 	"name_alt" text,
 	"start_date" date NOT NULL,
@@ -24,6 +27,7 @@ CREATE TABLE "calendar_overrides" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "calendar_overrides_dates_check" CHECK ("calendar_overrides"."end_date" >= "calendar_overrides"."start_date"),
 	CONSTRAINT "calendar_overrides_name_check" CHECK (char_length(btrim("calendar_overrides"."name")) BETWEEN 1 AND 100 AND char_length(btrim("calendar_overrides"."name_alt")) BETWEEN 1 AND 100),
+	CONSTRAINT "calendar_overrides_holiday_key_check" CHECK ("calendar_overrides"."holiday_key" IS NULL OR ("calendar_overrides"."holiday_key" ~ '^[a-z][a-z0-9]*(_[a-z0-9]+)*$' AND char_length("calendar_overrides"."holiday_key") <= 40 AND "calendar_overrides"."kind" IN ('ramadan', 'eid_fitr', 'eid_adha', 'public_holiday'))),
 	CONSTRAINT "calendar_overrides_hijri_year_check" CHECK ("calendar_overrides"."hijri_year" BETWEEN 1400 AND 1600),
 	CONSTRAINT "calendar_overrides_curated_check" CHECK (("calendar_overrides"."source" = 'curated') = ("calendar_overrides"."tenant_id" = '00000000-0000-0000-0000-000000000000'::uuid)),
 	CONSTRAINT "calendar_overrides_computed_check" CHECK ("calendar_overrides"."source" <> 'computed' OR ("calendar_overrides"."hijri_year" IS NOT NULL AND "calendar_overrides"."kind" IN ('ramadan', 'eid_fitr', 'eid_adha')))

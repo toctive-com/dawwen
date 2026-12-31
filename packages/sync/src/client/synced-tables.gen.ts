@@ -35,6 +35,7 @@ export const SYNCED_TABLES = {
     user_id: 'text',
     workspace_id: 'text',
     kind: 'text',
+    holiday_key: 'text',
     name: 'text',
     name_alt: 'text',
     start_date: 'text',

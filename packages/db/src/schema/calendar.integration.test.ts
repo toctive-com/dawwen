@@ -2,7 +2,13 @@
 // Ramadan, the Eids and days off (02-architecture §2.7, §2.1 reference data, E7 F7.2, T7.2-01): who reads and writes
 // the curated rows of the system tenant, the constraints of the table, and the window of devices. The generic checks of
 // every table are in rls.integration.test.ts.
-import { SYSTEM_TENANT_ID } from '@dawwen/core';
+import {
+  type CalendarOverrideRow,
+  calendarProvider,
+  HOLIDAY_KEYS,
+  HOLIDAYS,
+  SYSTEM_TENANT_ID,
+} from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { eq, inArray } from 'drizzle-orm';
@@ -347,6 +353,69 @@ describe('[F7.2] constraints', () => {
       .insert(calendar_overrides)
       .values(dayOff({ kind: 'personal_day_off', user_id: USER_A }));
   });
+
+  test('a holiday key has the format of the built-in keys, and only a holiday has one', async () => {
+    for (const key of HOLIDAY_KEYS) {
+      const kind = HOLIDAYS[key].kind;
+      await owner
+        .insert(calendar_overrides)
+        .values(dayOff({ kind, holiday_key: key, name: HOLIDAYS[key].name }));
+    }
+    // A key that a later build adds is stored too: its format is checked, not the list.
+    await owner
+      .insert(calendar_overrides)
+      .values(dayOff({ kind: 'public_holiday', holiday_key: 'new_holiday_2030' }));
+    for (const bad of [
+      'June_30',
+      'june-30',
+      'june__30',
+      '_june',
+      'june_',
+      '30_june',
+      'عيد',
+      '',
+      'x'.repeat(41),
+    ]) {
+      await refuses(
+        dayOff({ kind: 'public_holiday', holiday_key: bad }),
+        'calendar_overrides_holiday_key_check',
+      );
+    }
+    await refuses(
+      dayOff({ kind: 'company_day_off', holiday_key: 'july_23' }),
+      'calendar_overrides_holiday_key_check',
+    );
+  });
+});
+
+test('[F7.2] core/calendar reads a stored decree move by its holiday key, whatever its name', async () => {
+  const move = dayOff({
+    tenant_id: B,
+    kind: 'public_holiday',
+    holiday_key: 'armed_forces_day',
+    name: 'إجازة رسمية',
+    start_date: '2031-10-09',
+    end_date: '2031-10-09',
+  });
+  await owner.insert(calendar_overrides).values(move);
+  const stored = await owner
+    .select()
+    .from(calendar_overrides)
+    .where(eq(calendar_overrides.id, move.id));
+  const rows: CalendarOverrideRow[] = stored.map((row) => ({
+    ...row,
+    confirmed_at: row.confirmed_at?.toISOString() ?? null,
+    updated_at: row.updated_at.toISOString(),
+    deleted_at: row.deleted_at?.toISOString() ?? null,
+  }));
+  const days = calendarProvider({ rows }).days(
+    { year: 2031, month: 10, day: 1 },
+    { year: 2031, month: 10, day: 31 },
+  );
+  // The owner's day replaces 6 October; without the key, «إجازة رسمية» would stand beside it.
+  expect(days.map(({ key, source, start }) => [key, source, start.day])).toEqual([
+    ['armed_forces_day', 'user', 9],
+  ]);
 });
 
 test('[F7.2] devices hold the rows that start from two years before to two years after, curated ones included', async () => {

@@ -9,7 +9,7 @@ streams:
     auto_subscribe: true
     queries:
       - >-
-        SELECT "id", "tenant_id", "user_id", "workspace_id", "kind", "name", "name_alt", "start_date", "end_date", "hijri_year", "source", "confirmed_at", "created_by", "deleted_at", "in_window", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "user_id", "workspace_id", "kind", "holiday_key", "name", "name_alt", "start_date", "end_date", "hijri_year", "source", "confirmed_at", "created_by", "deleted_at", "in_window", "created_at", "updated_at"
         FROM "calendar_overrides"
         WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
@@ -103,6 +103,6 @@ streams:
     auto_subscribe: true
     queries:
       - >-
-        SELECT "id", "tenant_id", "user_id", "workspace_id", "kind", "name", "name_alt", "start_date", "end_date", "hijri_year", "source", "confirmed_at", "created_by", "deleted_at", "in_window", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "user_id", "workspace_id", "kind", "holiday_key", "name", "name_alt", "start_date", "end_date", "hijri_year", "source", "confirmed_at", "created_by", "deleted_at", "in_window", "created_at", "updated_at"
         FROM "calendar_overrides"
         WHERE "tenant_id" = '00000000-0000-0000-0000-000000000000' AND "in_window" = true

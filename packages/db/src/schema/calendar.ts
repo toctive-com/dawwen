@@ -3,6 +3,8 @@
 import {
   CALENDAR_OVERRIDE_NAME_MAX,
   calendarOverrideKindSchema,
+  HOLIDAY_KEY_MAX,
+  HOLIDAY_KEY_PATTERN,
   calendarOverrideSourceSchema,
   SYSTEM_TENANT_ID,
 } from '@dawwen/core';
@@ -32,6 +34,8 @@ export const calendarOverrideSource = enumFrom(
 
 const SYSTEM = sql.raw(`'${SYSTEM_TENANT_ID}'::uuid`);
 const NAME_MAX = sql.raw(String(CALENDAR_OVERRIDE_NAME_MAX));
+const KEY_FORMAT = sql.raw(`'${HOLIDAY_KEY_PATTERN}'`);
+const KEY_MAX = sql.raw(String(HOLIDAY_KEY_MAX));
 
 /**
  * Reference data with rows of the tenant (`system_readable`, §2.1): the curated national holidays belong to the system
@@ -50,6 +54,12 @@ export const calendar_overrides = pgTable(
     /** NULL: for every workspace. */
     workspace_id: uuid(),
     kind: calendarOverrideKind().notNull(),
+    /**
+     * The built-in holiday the row is (`HolidayKey` of `core/calendar`), whatever its name: the seeded rows and an
+     * owner-confirmed decree move have it, so «إجازة رسمية» on 7 October replaces 6 October. NULL: a day off, or a
+     * holiday found by its name.
+     */
+    holiday_key: text(),
     name: text().notNull(),
     /** The name in the other language. */
     name_alt: text(),
@@ -88,6 +98,11 @@ export const calendar_overrides = pgTable(
     check(
       'calendar_overrides_name_check',
       sql`char_length(btrim(${table.name})) BETWEEN 1 AND ${NAME_MAX} AND char_length(btrim(${table.name_alt})) BETWEEN 1 AND ${NAME_MAX}`,
+    ),
+    // A format, not the list: a holiday that a later build adds needs no migration.
+    check(
+      'calendar_overrides_holiday_key_check',
+      sql`${table.holiday_key} IS NULL OR (${table.holiday_key} ~ ${KEY_FORMAT} AND char_length(${table.holiday_key}) <= ${KEY_MAX} AND ${table.kind} IN ('ramadan', 'eid_fitr', 'eid_adha', 'public_holiday'))`,
     ),
     check('calendar_overrides_hijri_year_check', sql`${table.hijri_year} BETWEEN 1400 AND 1600`),
     // Only the built-in list is curated, and it belongs to the system tenant, which has nothing else (D-041).

@@ -1,5 +1,5 @@
 {
-  "id": "2a4d3981-51e1-4dc6-abda-9a67494655d1",
+  "id": "e8194a55-d042-4f48-830d-49dcf0b48283",
   "prevId": "429808e6-4954-495d-a293-0772c541d7e2",
   "version": "7",
   "dialect": "postgresql",
@@ -1778,6 +1778,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "holiday_key": {
+          "name": "holiday_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -1994,6 +2000,10 @@
         "calendar_overrides_name_check": {
           "name": "calendar_overrides_name_check",
           "value": "char_length(btrim(\"calendar_overrides\".\"name\")) BETWEEN 1 AND 100 AND char_length(btrim(\"calendar_overrides\".\"name_alt\")) BETWEEN 1 AND 100"
+        },
+        "calendar_overrides_holiday_key_check": {
+          "name": "calendar_overrides_holiday_key_check",
+          "value": "\"calendar_overrides\".\"holiday_key\" IS NULL OR (\"calendar_overrides\".\"holiday_key\" ~ '^[a-z][a-z0-9]*(_[a-z0-9]+)*$' AND char_length(\"calendar_overrides\".\"holiday_key\") <= 40 AND \"calendar_overrides\".\"kind\" IN ('ramadan', 'eid_fitr', 'eid_adha', 'public_holiday'))"
         },
         "calendar_overrides_hijri_year_check": {
           "name": "calendar_overrides_hijri_year_check",

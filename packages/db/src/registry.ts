@@ -525,7 +525,7 @@ export const TABLES = {
     workspace: 'direct',
     retention: 'tombstone',
     content: { name: 'row', name_alt: 'row' },
-    structural: ['created_by'],
+    structural: ['holiday_key', 'created_by'],
   },
   // Public facts about models, without an account behind them.
   ai_model_catalog: {
