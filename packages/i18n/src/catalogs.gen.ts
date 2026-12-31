@@ -374,6 +374,45 @@ export interface Messages {
   "sign_in.submit": undefined;
   "sign_in.title": undefined;
   "sign_in.to_sign_in": undefined;
+  "speech.cost_rule": undefined;
+  "speech.heading": undefined;
+  "speech.intro": undefined;
+  "speech.key_cancel": undefined;
+  "speech.key_hint": undefined;
+  "speech.key_invalid": undefined;
+  "speech.key_label": undefined;
+  "speech.key_none": undefined;
+  "speech.key_remove": undefined;
+  "speech.key_removed": undefined;
+  "speech.key_replace": undefined;
+  "speech.key_save": undefined;
+  "speech.key_saved": undefined;
+  "speech.key_set": { "time": string };
+  "speech.name_azure": undefined;
+  "speech.name_elevenlabs": undefined;
+  "speech.name_google": undefined;
+  "speech.no_master_key": undefined;
+  "speech.off": undefined;
+  "speech.on": undefined;
+  "speech.region_hint": undefined;
+  "speech.region_invalid": undefined;
+  "speech.region_label": undefined;
+  "speech.region_save": undefined;
+  "speech.state_needs_key": undefined;
+  "speech.state_needs_region": undefined;
+  "speech.state_off": undefined;
+  "speech.state_ready": undefined;
+  "speech.switch_label": { "provider": string };
+  "speech.test": undefined;
+  "speech.test_about": undefined;
+  "speech.test_empty_transcript": undefined;
+  "speech.test_key_rejected": undefined;
+  "speech.test_ok": { "heard": string; "seconds": string };
+  "speech.test_provider_error": undefined;
+  "speech.test_rate_limited": undefined;
+  "speech.test_request_rejected": undefined;
+  "speech.test_timeout": undefined;
+  "speech.test_unreachable": undefined;
   "switcher.failed": undefined;
   "switcher.manage": undefined;
   "switcher.no_match": { "query": string };
@@ -793,6 +832,45 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "تسجيل الدخول",
     "sign_in.title": "تسجيل الدخول",
     "sign_in.to_sign_in": "صفحة الدخول",
+    "speech.cost_rule": "قاعدة تكلفة الصوت: الصوت اللي بيتستخدم في كل حتة بيفضل جوّه الميزانية الشهرية. صوت مميّز لملخّص الصبح بس لما يكون فيه توفير معروف بيغطّيه، ومن غير ما نعدّي حد الـ 50 دولار من وراك أبداً.",
+    "speech.heading": "مزوّدين الصوت",
+    "speech.intro": "دوّن يقدر كمان يبعت الصوت لمزوّدين دول على طول بمفتاح الحساب. المفتاح بيتحفظ متشفّر على السيرفر ومش بيظهر تاني أبداً، ولا حتى على الجهاز ده.",
+    "speech.key_cancel": "إلغاء",
+    "speech.key_hint": "الصقه مرة واحدة. مش هيظهر تاني.",
+    "speech.key_invalid": "الصق المفتاح كله من غير مسافات.",
+    "speech.key_label": "مفتاح الـ API",
+    "speech.key_none": "لسه مفيش مفتاح",
+    "speech.key_remove": "امسح المفتاح",
+    "speech.key_removed": "المفتاح اتمسح",
+    "speech.key_replace": "غيّر المفتاح",
+    "speech.key_save": "احفظ المفتاح",
+    "speech.key_saved": "المفتاح اتحفظ",
+    "speech.key_set": "المفتاح اتحفظ {time}",
+    "speech.name_azure": "Azure Speech",
+    "speech.name_elevenlabs": "ElevenLabs",
+    "speech.name_google": "Google Cloud speech",
+    "speech.no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
+    "speech.off": "مقفول",
+    "speech.on": "شغّال",
+    "speech.region_hint": "زي ما هي في بوابة Azure، مثلاً westeurope.",
+    "speech.region_invalid": "حروف إنجليزي صغيرة وأرقام بس، مثلاً westeurope.",
+    "speech.region_label": "المنطقة",
+    "speech.region_save": "احفظ المنطقة",
+    "speech.state_needs_key": "ناقصه مفتاح",
+    "speech.state_needs_region": "ناقصه منطقة",
+    "speech.state_off": "مقفول",
+    "speech.state_ready": "جاهز",
+    "speech.switch_label": "استخدم {provider}",
+    "speech.test": "جرّب الاتصال",
+    "speech.test_about": "التجربة بتخلّي المزوّد يقرا جملة عربي طولها 3 ثواني بصوت عالي وبعدين يكتبها تاني. بتتكلّف سعر المزوّد للـ 3 ثواني دول.",
+    "speech.test_empty_transcript": "المزوّد ردّ بس ماسمعش حاجة.",
+    "speech.test_key_rejected": "المزوّد رفض المفتاح.",
+    "speech.test_ok": "شغّال. سمع: «{heard}» ({seconds} ث)",
+    "speech.test_provider_error": "المزوّد عنده مشكلة. جرّب تاني بعدين.",
+    "speech.test_rate_limited": "طلبات كتير للمزوّد. جرّب تاني بعدين.",
+    "speech.test_request_rejected": "المزوّد رفض الطلب. راجع المنطقة.",
+    "speech.test_timeout": "المزوّد اتأخّر في الرد.",
+    "speech.test_unreachable": "مقدرناش نوصل للمزوّد.",
     "switcher.failed": "التغيير ما اتحفظش، والشركة زي ما هي.",
     "switcher.manage": "إدارة الشركات",
     "switcher.no_match": "مفيش شركة اسمها «{query}»",
@@ -1210,6 +1288,45 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sign_in.submit": "Sign in",
     "sign_in.title": "Sign in",
     "sign_in.to_sign_in": "Go to sign-in",
+    "speech.cost_rule": "Voice cost rule: the voice used everywhere stays within the monthly budget. A premium voice for the morning brief only when a named saving pays for it, and never silently above the $50 cap.",
+    "speech.heading": "Speech providers",
+    "speech.intro": "Dawwen can also send speech straight to these providers, with your own key. A key is stored encrypted on the server and never shown again, not even on this device.",
+    "speech.key_cancel": "Cancel",
+    "speech.key_hint": "Paste it once. It is never shown again.",
+    "speech.key_invalid": "Paste the whole key, without spaces.",
+    "speech.key_label": "API key",
+    "speech.key_none": "No key yet",
+    "speech.key_remove": "Delete key",
+    "speech.key_removed": "Key deleted",
+    "speech.key_replace": "Replace key",
+    "speech.key_save": "Save key",
+    "speech.key_saved": "Key saved",
+    "speech.key_set": "Key saved {time}",
+    "speech.name_azure": "Azure Speech",
+    "speech.name_elevenlabs": "ElevenLabs",
+    "speech.name_google": "Google Cloud speech",
+    "speech.no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
+    "speech.off": "Off",
+    "speech.on": "On",
+    "speech.region_hint": "As in the Azure portal, such as westeurope.",
+    "speech.region_invalid": "Lowercase letters and digits only, such as westeurope.",
+    "speech.region_label": "Region",
+    "speech.region_save": "Save region",
+    "speech.state_needs_key": "Needs a key",
+    "speech.state_needs_region": "Needs a region",
+    "speech.state_off": "Off",
+    "speech.state_ready": "Ready",
+    "speech.switch_label": "Use {provider}",
+    "speech.test": "Test connection",
+    "speech.test_about": "The test reads a 3-second Arabic sentence aloud with this provider and transcribes it back. It costs the provider's price for those 3 seconds.",
+    "speech.test_empty_transcript": "The provider answered but heard nothing.",
+    "speech.test_key_rejected": "The provider refused the key.",
+    "speech.test_ok": "Works. It heard: «{heard}» ({seconds} s)",
+    "speech.test_provider_error": "The provider had a problem. Try again later.",
+    "speech.test_rate_limited": "Too many requests to the provider. Try again later.",
+    "speech.test_request_rejected": "The provider refused the request. Check the region.",
+    "speech.test_timeout": "The provider took too long to answer.",
+    "speech.test_unreachable": "The provider could not be reached.",
     "switcher.failed": "The switch was not saved. The business is the same as before.",
     "switcher.manage": "Manage businesses",
     "switcher.no_match": "No business is called “{query}”",

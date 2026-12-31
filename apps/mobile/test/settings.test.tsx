@@ -278,7 +278,12 @@ test('every section has an icon and its words in Arabic and English, and only sh
     }
   }
   for (const id of Object.keys(SECTION_CONTENT)) expect(SETTINGS_SECTION_IDS).toContain(id);
-  expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual(['about', 'account', 'language']);
+  expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual([
+    'about',
+    'account',
+    'ai-models',
+    'language',
+  ]);
 });
 
 test('[T0.9-01] a browser address with the section in upper case is rewritten to the canonical one', () => {
