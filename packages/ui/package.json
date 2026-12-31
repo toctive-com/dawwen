@@ -16,6 +16,11 @@
       "types": "./dist/tokens-css.d.ts",
       "default": "./dist/tokens-css.js"
     },
+    "./capture": {
+      "@dawwen/source": "./src/capture.ts",
+      "types": "./dist/capture.d.ts",
+      "default": "./dist/capture.js"
+    },
     "./radio-list": {
       "@dawwen/source": "./src/components/radio-list.tsx",
       "types": "./dist/components/radio-list.d.ts",

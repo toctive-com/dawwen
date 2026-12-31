@@ -22,6 +22,7 @@ import CloudAlert from 'lucide-react-native/icons/cloud-alert';
 import CloudCheck from 'lucide-react-native/icons/cloud-check';
 import CloudOff from 'lucide-react-native/icons/cloud-off';
 import CloudSync from 'lucide-react-native/icons/cloud-sync';
+import CloudUpload from 'lucide-react-native/icons/cloud-upload';
 import Cpu from 'lucide-react-native/icons/cpu';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Hourglass from 'lucide-react-native/icons/hourglass';
@@ -29,6 +30,7 @@ import Inbox from 'lucide-react-native/icons/inbox';
 import Info from 'lucide-react-native/icons/info';
 import Languages from 'lucide-react-native/icons/languages';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
+import Lock from 'lucide-react-native/icons/lock';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
@@ -38,6 +40,8 @@ import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
 import Shield from 'lucide-react-native/icons/shield';
+import Smartphone from 'lucide-react-native/icons/smartphone';
+import Square from 'lucide-react-native/icons/square';
 import Sun from 'lucide-react-native/icons/sun';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
@@ -71,6 +75,7 @@ export const INTERFACE_ICONS = {
   'cloud-check': CloudCheck,
   'cloud-off': CloudOff,
   'cloud-sync': CloudSync,
+  'cloud-upload': CloudUpload,
   cpu: Cpu,
   ellipsis: Ellipsis,
   hourglass: Hourglass,
@@ -78,6 +83,7 @@ export const INTERFACE_ICONS = {
   info: Info,
   languages: Languages,
   'layout-grid': LayoutGrid,
+  lock: Lock,
   'message-circle': MessageCircle,
   mic: Mic,
   minus: Minus,
@@ -87,6 +93,8 @@ export const INTERFACE_ICONS = {
   search: Search,
   settings: Settings,
   shield: Shield,
+  smartphone: Smartphone,
+  square: Square,
   sun: Sun,
   'trash-2': Trash2,
   'triangle-alert': TriangleAlert,

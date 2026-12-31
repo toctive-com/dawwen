@@ -93,6 +93,32 @@ export interface Messages {
   "captures.transcript.show_clean": undefined;
   "captures.transcript.show_raw": undefined;
   "captures.transcript.title": undefined;
+  "devices.cancel": undefined;
+  "devices.current": undefined;
+  "devices.empty": undefined;
+  "devices.heading": undefined;
+  "devices.intro": undefined;
+  "devices.last_seen": { "time": string };
+  "devices.last_seen_version": { "time": string; "version": string };
+  "devices.never_seen": undefined;
+  "devices.platform_android": undefined;
+  "devices.platform_android_tablet": undefined;
+  "devices.platform_ios": undefined;
+  "devices.platform_ipad": undefined;
+  "devices.platform_linux": undefined;
+  "devices.platform_macos": undefined;
+  "devices.platform_share": undefined;
+  "devices.platform_watchos": undefined;
+  "devices.platform_wearos": undefined;
+  "devices.platform_web": undefined;
+  "devices.platform_windows": undefined;
+  "devices.restricted": { "time": string };
+  "devices.revoke": undefined;
+  "devices.revoke_body": undefined;
+  "devices.revoke_confirm": undefined;
+  "devices.revoke_title": { "device": string };
+  "devices.revoked": undefined;
+  "devices.signed_out": undefined;
   "errors.already_exists": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
@@ -258,7 +284,6 @@ export interface Messages {
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
   "settings.app_lock": undefined;
-  "settings.devices": undefined;
   "settings.nothing_chosen": undefined;
   "settings.open_linked": { "name": string };
   "settings.search": undefined;
@@ -505,6 +530,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "النص المرتّب",
     "captures.transcript.show_raw": "النص الأصلي",
     "captures.transcript.title": "النص",
+    "devices.cancel": "إبقاء الجهاز",
+    "devices.current": "الجهاز ده",
+    "devices.empty": "مفيش جهاز تاني مسجّل دخوله.",
+    "devices.heading": "الأجهزة المسجّل دخولها",
+    "devices.intro": "إزالة جهاز ضاع أو مبقاش مستخدم. للخروج من الجهاز ده: تسجيل الخروج.",
+    "devices.last_seen": "آخر نشاط {time}",
+    "devices.last_seen_version": "آخر نشاط {time} · الإصدار {version}",
+    "devices.never_seen": "لسه ما اتستخدمش",
+    "devices.platform_android": "موبايل أندرويد",
+    "devices.platform_android_tablet": "تابلت أندرويد",
+    "devices.platform_ios": "iPhone",
+    "devices.platform_ipad": "iPad",
+    "devices.platform_linux": "كمبيوتر Linux",
+    "devices.platform_macos": "Mac",
+    "devices.platform_share": "قائمة المشاركة",
+    "devices.platform_watchos": "Apple Watch",
+    "devices.platform_wearos": "ساعة Wear OS",
+    "devices.platform_web": "متصفح ويب",
+    "devices.platform_windows": "كمبيوتر Windows",
+    "devices.restricted": "محدود لحد {time}",
+    "devices.revoke": "إزالة",
+    "devices.revoke_body": "سيُسجَّل خروج الجهاز، وعند اتصاله التالي تُحذف كل بيانات دوّن المحفوظة عليه، ومنها التسجيلات التي لم تُرفع بعد.",
+    "devices.revoke_confirm": "إزالة ومسح",
+    "devices.revoke_title": "إزالة {device}؟",
+    "devices.revoked": "اتشال الجهاز",
+    "devices.signed_out": "تم تسجيل الخروج",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
@@ -670,7 +721,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
     "settings.app_lock": "قفل التطبيق",
-    "settings.devices": "الأجهزة",
     "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
     "settings.open_linked": "فتح {name}",
     "settings.search": "البحث في الإعدادات",
@@ -915,6 +965,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "Clean text",
     "captures.transcript.show_raw": "Original text",
     "captures.transcript.title": "Transcript",
+    "devices.cancel": "Keep it",
+    "devices.current": "This device",
+    "devices.empty": "No other device is signed in.",
+    "devices.heading": "Signed-in devices",
+    "devices.intro": "Remove a device you lost or no longer use. To leave this one, sign out.",
+    "devices.last_seen": "Last active {time}",
+    "devices.last_seen_version": "Last active {time} · version {version}",
+    "devices.never_seen": "Not used yet",
+    "devices.platform_android": "Android phone",
+    "devices.platform_android_tablet": "Android tablet",
+    "devices.platform_ios": "iPhone",
+    "devices.platform_ipad": "iPad",
+    "devices.platform_linux": "Linux computer",
+    "devices.platform_macos": "Mac",
+    "devices.platform_share": "Share menu",
+    "devices.platform_watchos": "Apple Watch",
+    "devices.platform_wearos": "Wear OS watch",
+    "devices.platform_web": "Web browser",
+    "devices.platform_windows": "Windows computer",
+    "devices.restricted": "Limited until {time}",
+    "devices.revoke": "Remove",
+    "devices.revoke_body": "It is signed out, and at its next connection everything Dawwen keeps on it is deleted, including recordings that have not uploaded yet.",
+    "devices.revoke_confirm": "Remove and erase",
+    "devices.revoke_title": "Remove {device}?",
+    "devices.revoked": "Device removed",
+    "devices.signed_out": "Signed out",
     "errors.already_exists": "This item already exists.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
@@ -1080,7 +1156,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
     "settings.app_lock": "App lock",
-    "settings.devices": "Devices",
     "settings.nothing_chosen": "Each section opens here.",
     "settings.open_linked": "Open {name}",
     "settings.search": "Search settings",

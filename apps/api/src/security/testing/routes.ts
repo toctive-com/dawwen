@@ -121,6 +121,17 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     attack: () => ({ payload: { locale: 'en' } }),
     answers: [204],
   },
+  'GET /v1/devices': {
+    access: 'session',
+    // Lists the caller's own devices, from the session; it takes no id, so there is nothing of the victim to name.
+    attack: () => ({}),
+    answers: [200],
+  },
+  'DELETE /v1/devices/:id': {
+    access: 'session',
+    // A victim's device and an unknown id are both 404: the revoke looks only among the caller's devices.
+    attack: ({ victim }) => ({ params: { id: victim.session.device_id } }),
+  },
   'GET /v1/ai/models': {
     access: 'session',
     // The catalog is the same for every tenant, and the caller's role is read from its own session.
