@@ -3,6 +3,7 @@ import type { ItemPriority, ItemStatus, WorkspaceIcon } from '@dawwen/core';
 import {
   Avatar,
   Badge,
+  Checkbox,
   Chip,
   EmptyState,
   Icon,
@@ -57,6 +58,59 @@ export function LabelsAndPeople() {
         <Chip label={texts.important} isSelected onPress={nothing} />
         <Chip label={texts.late} isSelected={false} onPress={nothing} />
         <Chip label="suppliers" isContent removeLabel={texts.remove} onRemove={nothing} />
+      </Row>
+    </Column>
+  );
+}
+
+/** The values of an item: chips that open their choices, one that only shows, and the box that completes it. */
+export function ItemValues() {
+  const texts = useTexts({
+    ar: {
+      todo: 'لسه',
+      urgent: 'عاجل',
+      project: 'بدون مشروع',
+      complete: 'إكمال «اطلب offer»',
+      reopen: 'فتح «اطلب offer» تاني',
+    },
+    en: {
+      todo: 'To do',
+      urgent: 'Urgent',
+      project: 'No project',
+      complete: 'Complete “Ask for an offer”',
+      reopen: 'Reopen “Ask for an offer”',
+    },
+  });
+  return (
+    <Column>
+      <Row>
+        <Checkbox label={texts.complete} isChecked={false} onPress={nothing} />
+        <Checkbox label={texts.reopen} isChecked onPress={nothing} />
+      </Row>
+      <Row>
+        <Chip
+          label={texts.todo}
+          leading={<StatusIcon status="todo" label={null} size={16} />}
+          opens={false}
+          onPress={nothing}
+        />
+        <Chip
+          label={texts.urgent}
+          leading={<PriorityIcon priority={1} label={null} size={16} />}
+          opens={false}
+          onPress={nothing}
+        />
+        <Chip label={texts.project} icon="briefcase" isStatic />
+      </Row>
+      <Row>
+        <Chip
+          label={texts.todo}
+          leading={<StatusIcon status="todo" label={null} size={16} />}
+          opens={false}
+          onPress={nothing}
+          isSmall
+        />
+        <Chip label="suppliers, tax" isContent opens={false} onPress={nothing} isSmall />
       </Row>
     </Column>
   );
