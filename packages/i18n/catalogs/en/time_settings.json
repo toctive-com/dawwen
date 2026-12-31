@@ -29,11 +29,11 @@
   "day_period": "Morning or evening",
   "save": "Save {name} at {time}",
   "saved": "Saved",
-  "failed": "That did not go through. Try again.",
   "review_heading": "Weekly review",
   "review_at": "{weekday} at {time}",
   "review_after": "{weekday}, {duration} after {prayer}",
   "review_before": "{weekday}, {duration} before {prayer}",
   "quiet_hours_heading": "Quiet hours",
-  "quiet_hours_hint": "Quiet hours are set in Notifications."
+  "quiet_hours_hint": "Quiet hours are set in Notifications.",
+  "waiting": "Your city, days off and ritual times can be changed once your settings have synced to this device."
 }

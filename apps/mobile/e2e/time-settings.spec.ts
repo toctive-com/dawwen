@@ -6,6 +6,7 @@
 // leaves the religious features unanswered, so the table is hidden here and the page says why.
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from './fixtures';
+import { restartPowerSync } from './stack';
 import { newOwner, signInByCode } from './steps';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -47,12 +48,18 @@ const WORDS = {
   },
 } as const;
 
+// A fresh sync service for this spec: without it WebKit may never get the user_settings row (as in #228, #231).
+test.beforeAll(restartPowerSync);
+
 test('[T0.9-03] Settings → Time & prayer', async ({ page, words, language }) => {
   const own = WORDS[language];
   await signInByCode(page, words, await newOwner(language));
   await page.goto('/settings/time');
   await expect(page.getByRole('heading', { name: words.timeSection, exact: true })).toBeVisible();
   const section = page.getByTestId('settings-section-time');
+  // The choices wait for the synced user_settings row; then the city picker replaces the note.
+  await expect(section.getByTestId('city-picker')).toBeVisible();
+  await expect(section.getByTestId('time-waiting')).toHaveCount(0);
 
   await test.step('the city and the prayer method', async () => {
     const prayer = section.getByTestId('time-prayer');

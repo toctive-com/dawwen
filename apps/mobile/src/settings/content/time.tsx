@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import { useI18n } from '../../i18n';
 import { CitySetting } from '../../location/city-picker';
 import { useReaderFormat } from '../../notifications/unread';
+import { refusalText } from '../refusal';
 import {
   cityZone,
   dayOfWeekday,
@@ -59,14 +60,14 @@ type SettingsPatch = z.input<(typeof updateSettings)['args']>;
 function useSettingsWrite() {
   const client = useSyncClient();
   const toast = useToast();
-  const { t } = useI18n();
+  const i18n = useI18n();
   return async (args: SettingsPatch): Promise<boolean> => {
     if (!client) return false;
     try {
       await client.write(updateSettings, args);
       return true;
-    } catch {
-      toast.show({ message: t('time_settings.failed'), tone: 'danger' });
+    } catch (failure) {
+      toast.show({ message: refusalText(i18n, failure), tone: 'danger' });
       return false;
     }
   };
@@ -76,13 +77,22 @@ export function TimeSection() {
   const { data } = useQuery<TimeSettingsRow>(TIME_SETTINGS_QUERY);
   const row = data[0];
   const now = useClock();
+  const { t } = useI18n();
+  // `settings.update` changes the synced row, so the choices wait for it; what is only shown uses the defaults.
+  const isReady = Boolean(useSyncClient()) && row !== undefined;
   return (
     <View style={styles.section}>
-      <CitySetting />
+      {isReady ? (
+        <CitySetting />
+      ) : (
+        <Text color="muted" testID="time-waiting">
+          {t('time_settings.waiting')}
+        </Text>
+      )}
       <PrayerTimes row={row} now={now} />
-      <DaysOff row={row} />
+      {isReady && <DaysOff row={row} />}
       <Holidays row={row} now={now} />
-      <Rituals row={row} />
+      {isReady && <Rituals row={row} />}
       <WeeklyReview row={row} />
       <QuietHours />
     </View>

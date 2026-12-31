@@ -219,7 +219,6 @@ export interface Messages {
   "location.change": undefined;
   "location.denied": undefined;
   "location.egypt": undefined;
-  "location.failed": undefined;
   "location.far": undefined;
   "location.hint": undefined;
   "location.keep": undefined;
@@ -470,7 +469,6 @@ export interface Messages {
   "time_settings.days_off_last": undefined;
   "time_settings.days_off_none": undefined;
   "time_settings.dhuhr": undefined;
-  "time_settings.failed": undefined;
   "time_settings.fajr": undefined;
   "time_settings.holiday_may_move": undefined;
   "time_settings.holiday_range": { "end": string; "start": string };
@@ -496,6 +494,7 @@ export interface Messages {
   "time_settings.save": { "name": string; "time": string };
   "time_settings.saved": undefined;
   "time_settings.today_in": { "city": string };
+  "time_settings.waiting": undefined;
   "vocabulary_kinds.brand": undefined;
   "vocabulary_kinds.jargon": undefined;
   "vocabulary_kinds.place": undefined;
@@ -823,7 +822,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.change": "تغيير المدينة",
     "location.denied": "من غير إذن الموقع، المدينة بتتختار من القائمة.",
     "location.egypt": "مصر",
-    "location.failed": "ما اتنفذش. ممكن المحاولة تاني.",
     "location.far": "مفيش مدينة في القائمة قريبة من الموقع ده. المدينة ممكن تتختار من القائمة.",
     "location.hint": "مواقيت الصلاة والطقس بتتحسب على المدينة دي.",
     "location.keep": "مش دلوقتي",
@@ -1074,7 +1072,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "time_settings.days_off_last": "لازم يفضل يوم شغل واحد على الأقل.",
     "time_settings.days_off_none": "مفيش أيام إجازة",
     "time_settings.dhuhr": "الضهر",
-    "time_settings.failed": "ما اتنفذش. ممكن المحاولة تاني.",
     "time_settings.fajr": "الفجر",
     "time_settings.holiday_may_move": "ممكن يتأخر يوم حسب رؤية الهلال",
     "time_settings.holiday_range": "{start} – {end}",
@@ -1100,6 +1097,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "time_settings.save": "حفظ {name} الساعة {time}",
     "time_settings.saved": "اتحفظ",
     "time_settings.today_in": "النهارده في {city}",
+    "time_settings.waiting": "المدينة وأيام الإجازة ومواعيد اليوم هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
     "vocabulary_kinds.brand": "علامة تجارية",
     "vocabulary_kinds.jargon": "مصطلح",
     "vocabulary_kinds.place": "مكان",
@@ -1425,7 +1423,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "location.change": "Change city",
     "location.denied": "Without location access, pick the city from the list.",
     "location.egypt": "Egypt",
-    "location.failed": "That did not go through. Try again.",
     "location.far": "No city on the list is near this location. Pick one from the list.",
     "location.hint": "Prayer times and the weather use this city.",
     "location.keep": "Not now",
@@ -1676,7 +1673,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "time_settings.days_off_last": "At least one day stays a workday.",
     "time_settings.days_off_none": "No days off",
     "time_settings.dhuhr": "Dhuhr",
-    "time_settings.failed": "That did not go through. Try again.",
     "time_settings.fajr": "Fajr",
     "time_settings.holiday_may_move": "May move by a day with the moon sighting",
     "time_settings.holiday_range": "{start} – {end}",
@@ -1702,6 +1698,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "time_settings.save": "Save {name} at {time}",
     "time_settings.saved": "Saved",
     "time_settings.today_in": "Today in {city}",
+    "time_settings.waiting": "Your city, days off and ritual times can be changed once your settings have synced to this device.",
     "vocabulary_kinds.brand": "Brand",
     "vocabulary_kinds.jargon": "Jargon",
     "vocabulary_kinds.place": "Place",

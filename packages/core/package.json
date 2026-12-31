@@ -65,6 +65,11 @@
       "@dawwen/source": "./src/calendar/index.ts",
       "types": "./dist/calendar/index.d.ts",
       "default": "./dist/calendar/index.js"
+    },
+    "./errors": {
+      "@dawwen/source": "./src/commands/errors.ts",
+      "types": "./dist/commands/errors.d.ts",
+      "default": "./dist/commands/errors.js"
     }
   },
   "scripts": {

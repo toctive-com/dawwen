@@ -4,6 +4,7 @@
 // quiet hours. The section's D-042 test is here too: whatever the device reports and whatever is changed in the section,
 // no write carries more of a place than the city, and the prayer times use the city's coordinates, not the fix.
 import { CAIRO, prayerTimes } from '@dawwen/core/prayer';
+import { CommandError } from '@dawwen/core/errors';
 import { updateSettings } from '@dawwen/core/settings';
 import { localDateOf } from '@dawwen/core/zone';
 import { createFormat } from '@dawwen/i18n';
@@ -50,13 +51,20 @@ function cityOf(id: string) {
   return city;
 }
 
-async function show(language: Language, row: Partial<Row> = {}) {
+/** `row` null: the synced settings row has not reached this device yet. */
+async function show(
+  language: Language,
+  row: Partial<Row> | null = {},
+  { hasClient = true }: { hasClient?: boolean } = {},
+) {
   jest
     .mocked(getLocales)
     .mockReturnValue([{ languageTag: language }] as unknown as ReturnType<typeof getLocales>);
-  const fake = createFakeClient({ tables: { user_settings: [{ ...OWNER_ROW, ...row }] } });
+  const fake = createFakeClient({
+    tables: { user_settings: row === null ? [] : [{ ...OWNER_ROW, ...row }] },
+  });
   await render(
-    <SyncProvider client={fake.client}>
+    <SyncProvider {...(hasClient && { client: fake.client })}>
       <I18nProvider>
         <AppThemeProvider>
           <DirectionProvider direction={language === 'ar-EG' ? 'rtl' : 'ltr'}>
@@ -200,6 +208,14 @@ describe('the days off (D-097)', () => {
     ]);
   });
 
+  it('says why when settings.update refuses the change, and shows the stored days again', async () => {
+    const { client } = await show('en-US');
+    jest.mocked(client.write).mockRejectedValueOnce(new CommandError('E_NOT_FOUND'));
+    await act(() => fireEvent.press(screen.getByTestId('day-off-5')));
+    expect(await screen.findByText('This item no longer exists.')).toBeOnTheScreen();
+    expect(screen.getByText('No days off')).toBeOnTheScreen();
+  });
+
   it('keeps the last workday and says why', async () => {
     const { client } = await show('en-US', { time_prefs: '{"v":1,"work_days":[2]}' });
     await act(() => fireEvent.press(screen.getByTestId('day-off-2')));
@@ -319,4 +335,36 @@ it('[F0.9-AC9][D-042] from the device location, only the city is written, and th
   );
   const city = { latitude: alexandria.latitude, longitude: alexandria.longitude };
   expect(shownTimes()).toEqual(expectedTimes('en-US', city));
+});
+
+describe('before the synced settings row is on this device', () => {
+  it.each([
+    ['the row has not synced', null, true],
+    ['no sync client yet', {}, false],
+  ] as const)(
+    '%s: the choices wait and say so, what is only shown stays',
+    async (_, row, hasClient) => {
+      await show('en-US', row, { hasClient });
+      expect(
+        screen.getByText(
+          'Your city, days off and ritual times can be changed once your settings have synced to this device.',
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId('city-picker')).toBeNull();
+      expect(screen.queryByTestId('time-days-off')).toBeNull();
+      expect(screen.queryByTestId('time-rituals')).toBeNull();
+      expect(screen.getByText('Egyptian General Authority of Survey')).toBeOnTheScreen();
+      expect(screen.getByTestId('time-holidays')).toBeOnTheScreen();
+      expect(screen.getByTestId('time-open-notifications')).toBeOnTheScreen();
+    },
+  );
+
+  it('shows the choices once the row arrives', async () => {
+    const { set } = await show('ar-EG', null);
+    expect(screen.getByTestId('time-waiting')).toBeOnTheScreen();
+    await act(() => set({ tables: { user_settings: [OWNER_ROW] } }));
+    expect(screen.queryByTestId('time-waiting')).toBeNull();
+    expect(screen.getByTestId('city-picker')).toBeOnTheScreen();
+    expect(screen.getByTestId('day-off-5')).toBeOnTheScreen();
+  });
 });

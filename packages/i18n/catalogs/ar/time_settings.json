@@ -29,11 +29,11 @@
   "day_period": "الصبح ولا بالليل",
   "save": "حفظ {name} الساعة {time}",
   "saved": "اتحفظ",
-  "failed": "ما اتنفذش. ممكن المحاولة تاني.",
   "review_heading": "مراجعة الأسبوع",
   "review_at": "{weekday} الساعة {time}",
   "review_after": "{weekday}، بعد {prayer} بـ{duration}",
   "review_before": "{weekday}، قبل {prayer} بـ{duration}",
   "quiet_hours_heading": "ساعات الهدوء",
-  "quiet_hours_hint": "ساعات الهدوء بتتظبط من الإشعارات."
+  "quiet_hours_hint": "ساعات الهدوء بتتظبط من الإشعارات.",
+  "waiting": "المدينة وأيام الإجازة ومواعيد اليوم هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده."
 }
