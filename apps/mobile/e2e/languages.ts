@@ -141,6 +141,11 @@ export const LANGUAGES = {
     understandIt: 'افهمها',
     justANote: 'ملاحظة بس',
     external: 'ده كلام حد تاني',
+    saved: 'اتسجّل ✓',
+    savedOffline: 'اتسجّل ✓ — هيتفهم أول ما النت يرجع',
+    savedNote: 'اتحفظت الملاحظة ✓',
+    undo: 'تراجع',
+    undoneNote: 'الملاحظة اتشالت',
     saveSoon: 'الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.',
   },
   en: {
@@ -283,6 +288,11 @@ export const LANGUAGES = {
     understandIt: 'Understand it',
     justANote: 'Just a note',
     external: "Someone else's words",
+    saved: 'Saved ✓',
+    savedOffline: "Saved ✓ — it gets understood once you're back online",
+    savedNote: 'Note saved ✓',
+    undo: 'Undo',
+    undoneNote: 'Note removed',
     saveSoon: 'Saving from here is coming soon. What you write stays here until the app closes.',
   },
 } as const;
