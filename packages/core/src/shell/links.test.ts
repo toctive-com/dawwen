@@ -50,6 +50,11 @@ test.each([
     'https://dawwen.toctive.com/settings/ai-models',
     { id: 'settings-section', params: { section: 'ai-models' }, query: {} },
   ],
+  [`dawwen://i/${PERSON}`, { id: 'item', params: { itemId: PERSON }, query: {} }],
+  [
+    `https://dawwen.toctive.com/i/${PERSON.toUpperCase()}`,
+    { id: 'item', params: { itemId: PERSON.toUpperCase() }, query: {} },
+  ],
   ['/today/', { id: 'today', params: {}, query: {} }],
   ['/today#top', { id: 'today', params: {}, query: {} }],
 ])('%s opens its destination', (link, expected) => {
@@ -70,6 +75,9 @@ test.each([
   'dawwen://letters',
   'dawwen://people/a/b',
   'dawwen://people/<script>',
+  'dawwen://i',
+  'dawwen://i/a/b',
+  'dawwen://i/%3Cscript%3E',
   'https://example.com/today',
   'https://dawwen.toctive.com.example.com/today',
   'https://dawwen.toctive.com@example.com/today',
@@ -101,6 +109,11 @@ test('the deep-link table names both links of each destination', () => {
     milestone: 'M1',
   });
   expect(table.find((row) => row.id === 'person')?.deepLink).toBe('dawwen://people/:personId');
+  expect(table.find((row) => row.id === 'item')).toMatchObject({
+    deepLink: 'dawwen://i/:itemId',
+    webLink: 'https://dawwen.toctive.com/i/:itemId',
+    owner: 'F4.2',
+  });
   expect(table.map((row) => row.id)).toEqual(destinations().map((d) => d.id));
 });
 
@@ -117,6 +130,7 @@ test('the app links cover the sign-in link and every destination, a parameter as
     '/me',
     '/settings',
     '/settings/*',
+    '/i/*',
   ]);
 });
 

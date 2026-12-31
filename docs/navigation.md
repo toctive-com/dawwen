@@ -114,6 +114,7 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `me` | `dawwen://me` | Tab 5 | — | F4.7 (M1) |
 | `settings` | `dawwen://settings` | أنا → system | footer 1 | F0.9 (M1) |
 | `settings-section` | `dawwen://settings/:section` | From settings (tab me) | — | F0.9 (M1) |
+| `item` | `dawwen://i/:itemId` | From today (tab today) | — | F4.2 (M1) |
 
 <!-- route-map:end -->
 
