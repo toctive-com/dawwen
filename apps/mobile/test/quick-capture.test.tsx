@@ -337,8 +337,8 @@ test('[F1.3] the pill picks another workspace, or lets Dawwen decide in AI mode'
   );
 });
 
-test('[F1.3] a plain note goes to Personal from the portfolio, with the external toggle as set', async () => {
-  mockWiring.save = writer(() => Promise.resolve(undefined));
+test('[F1.3] a plain note goes to Personal from the portfolio, and items.create carries the external toggle', async () => {
+  // The real writer: the toggle must reach the command, where the server marks the text as someone else's (§9.3).
   await open('en-US');
   await openSheet();
   await fireEvent.press(screen.getByRole('radio', { name: 'Just a note' }));
@@ -347,20 +347,21 @@ test('[F1.3] a plain note goes to Personal from the portfolio, with the external
   await fireEvent.press(screen.getByTestId('quick-capture-workspace'));
   expect(screen.queryByTestId('quick-capture-workspace-auto')).toBeNull();
   await fireEvent.press(screen.getByTestId('quick-capture-workspace'));
+  // The toggle stays in plain mode.
   await fireEvent.press(screen.getByTestId('quick-capture-external'));
   await type('Supplier said the price goes up in March');
   await pressSave();
-  expect(mockWiring.save).toHaveBeenCalledWith(
-    {
-      text: 'Supplier said the price goes up in March',
-      mode: 'plain',
-      isExternal: true,
-      workspaceId: 'w-personal',
-    },
-    fake.client,
-    expect.anything(),
+  expect(fake.client.write).toHaveBeenCalledTimes(1);
+  expect(fake.client.write).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'items.create' }),
+    expect.objectContaining({
+      workspace_id: 'w-personal',
+      type: 'note',
+      title: 'Supplier said the price goes up in March',
+      external: true,
+    }),
   );
-  expect(screen.getByTestId('toast')).toHaveTextContent('Note saved ✓');
+  expect(screen.getByTestId('toast')).toHaveTextContent(/^Note saved ✓/);
 });
 
 test('[F1.3] offline, the toast says the capture is understood once the network is back', async () => {

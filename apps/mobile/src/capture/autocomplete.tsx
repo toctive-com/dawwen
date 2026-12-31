@@ -30,6 +30,8 @@ export const AUTOCOMPLETE_TAGS_QUERY =
 /** Archived ones too: the core needs them to tell a link to an archived workspace from one to a deleted workspace. */
 export const AUTOCOMPLETE_WORKSPACES_QUERY =
   'SELECT id, name, name_alt, archived_at, deleted_at FROM workspaces WHERE deleted_at IS NULL';
+// TODO(T2.6-02): once the alias provenance gate lands (PR #229), read only trusted aliases (`isTrustedAlias`, or filter
+// `provenance`/`confirmed_at`): Save links an `@handle` to the person of an alias read here.
 export const AUTOCOMPLETE_ALIASES_QUERY =
   'SELECT entity_type, entity_id, alias, expires_at FROM entity_aliases ' +
   "WHERE entity_type IN ('person', 'workspace')";

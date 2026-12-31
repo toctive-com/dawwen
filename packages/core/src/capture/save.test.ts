@@ -133,6 +133,18 @@ describe('the save of "ملاحظة بس" [T1.3-04]', () => {
     });
   });
 
+  test('[F1.3-AC5] keeps the external toggle on a plain note, for the server to mark its text', () => {
+    const input = { text: 'السعر هيزيد في مارس', mode: 'plain', workspaceId: WORKSPACE } as const;
+    const external = quickCaptureSave({ ...input, isExternal: true }, scopeOf(), {
+      now,
+      newId: ids(),
+    });
+    const own = quickCaptureSave({ ...input, isExternal: false }, scopeOf(), { now, newId: ids() });
+    if (external.kind !== 'note' || own.kind !== 'note') throw new Error('Notes');
+    expect(external.note.external).toBe(true);
+    expect(own.note).not.toHaveProperty('external');
+  });
+
   test('keeps an @handle that no person, or more than one, has in the text', () => {
     const scope = scopeOf([
       { id: HASSAN, display_name: 'حسن' },

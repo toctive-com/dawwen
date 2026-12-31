@@ -68,6 +68,12 @@ export const createItem = defineCommand({
     /** `@people` that are known: each is `mentioned` on the item. A handle nobody has is left in the text. */
     person_ids: idsSchema.optional(),
     sort_key: sortKeySchema.optional(),
+    /**
+     * "ده كلام حد تاني": the words are someone else's. The note stays the owner's (`provenance='user'`, F1.3), but the
+     * server marks its title and body as external text (`tainted_fields`, §9.3 rule 2a), so search, embeddings and the
+     * context pack treat them as untrusted. A device writes no server-owned column; `packages/db` (effects.ts) does.
+     */
+    external: z.boolean().optional(),
   }),
   touches: {
     items: ['workspace_id', 'type', 'title', 'body', 'priority', 'sort_key'],

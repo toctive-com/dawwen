@@ -67,7 +67,7 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   const changes = await executeCommand(command, args, { repo, session, now, commandId });
   if (changes.length === 0) return undefined;
   // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.
-  await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs });
+  await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs, args });
   // Derived rows that no device writes: they are no change of the command, and its undo derives them again.
   await deriveAliases(tx, changes, (table, id) => repo.get(table, id), {
     tenantId: session.tenantId,

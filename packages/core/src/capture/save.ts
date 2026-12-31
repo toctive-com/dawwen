@@ -52,6 +52,8 @@ export interface PlainNoteArgs {
   tag_ids?: string[];
   person_ids?: string[];
   sort_key: string;
+  /** "ده كلام حد تاني": the server marks the title and body as external text (§9.3 rule 2a). */
+  external?: true;
 }
 
 export type QuickCaptureSave =
@@ -79,7 +81,11 @@ export function textCaptureArgs(
   };
 }
 
-/** The person of an `@handle`: the only one whose whole name or alias it is, in the note's workspace. */
+/**
+ * The person of an `@handle`: the only one whose whole name or alias it is, in the note's workspace.
+ * TODO(T2.6-02): once the alias provenance gate lands (PR #229), count only trusted aliases (`isTrustedAlias`), so an
+ * unconfirmed alias from external text cannot link a person.
+ */
 export function personOfHandle(
   index: AutocompleteIndex,
   handle: string,
@@ -125,7 +131,7 @@ export function noteText(
 
 /** The note of "ملاحظة بس", and the tags to make before it. */
 export function plainNoteArgs(
-  { text, workspaceId }: { text: string; workspaceId: string },
+  { text, workspaceId, isExternal }: { text: string; workspaceId: string; isExternal: boolean },
   { tags, index }: PlainNoteScope,
   { newId }: Pick<SaveEnvironment, 'newId'>,
 ): { createTags: NewTag[]; note: PlainNoteArgs } {
@@ -156,6 +162,7 @@ export function plainNoteArgs(
       ...(hashtags.tagIds.length > 0 ? { tag_ids: hashtags.tagIds } : {}),
       ...(personIds.length > 0 ? { person_ids: personIds } : {}),
       sort_key: NEW_ITEM_SORT_KEY,
+      ...(isExternal ? { external: true as const } : {}),
     },
   };
 }
@@ -170,6 +177,10 @@ export function quickCaptureSave(
   if (input.workspaceId === null) throw new TypeError('A plain note needs its workspace');
   return {
     kind: 'note',
-    ...plainNoteArgs({ text: input.text, workspaceId: input.workspaceId }, scope, environment),
+    ...plainNoteArgs(
+      { text: input.text, workspaceId: input.workspaceId, isExternal: input.isExternal },
+      scope,
+      environment,
+    ),
   };
 }

@@ -19,6 +19,7 @@ const IDS = {
   note: '01900000-0000-7000-8000-00000000d407',
   plain: '01900000-0000-7000-8000-00000000d408',
   refused: '01900000-0000-7000-8000-00000000d409',
+  external: '01900000-0000-7000-8000-00000000d40a',
 };
 const earlier = '2026-12-18T08:00:00.000Z';
 
@@ -99,6 +100,37 @@ export const itemCreateRuns = (moment: string): Readonly<Record<string, readonly
           sort_key: 'a0',
         },
       ],
+    },
+    {
+      // The server marks the title and body as external text; a device writes no column of the server (effects.ts).
+      name: 'takes someone else’s words as a note of the owner, with the external flag for the server',
+      args: {
+        id: IDS.external,
+        workspace_id: IDS.workspace,
+        type: 'note',
+        title: 'ابعتلي الفاتورة النهارده',
+        external: true,
+      },
+      after: [
+        {
+          workspace_id: IDS.workspace,
+          type: 'note',
+          title: 'ابعتلي الفاتورة النهارده',
+          body: '',
+          priority: null,
+          sort_key: 'a0',
+        },
+      ],
+    },
+    {
+      name: 'refuses an external flag that is no boolean',
+      args: {
+        id: IDS.refused,
+        workspace_id: IDS.workspace,
+        type: 'note',
+        title: 'كلم حسن',
+        external: 'yes',
+      },
     },
     {
       name: 'refuses a type that it does not make yet',

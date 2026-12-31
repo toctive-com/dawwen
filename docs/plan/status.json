@@ -606,7 +606,8 @@
     },
     "T1.3-04": {
       "status": "done",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Built: items.create (note with typed priority, tags and people, each locked; undo items.delete; external: true makes the server set tainted_fields {title, body}, provenance stays user), quickCaptureSave in core, and Save of the sheet through the command queue. Follow-up for T2.6-02: @handle linking (core/capture/save.ts personOfHandle) and the device alias query (apps/mobile/src/capture/autocomplete.tsx) must apply the alias provenance gate (isTrustedAlias) once PR #229 merges; TODO(T2.6-02) marks both places."
     },
     "T2.1-04": {
       "status": "done",

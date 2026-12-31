@@ -94,6 +94,9 @@ Rules for `run`:
   sets (§3.4 rule 6). A tag or a person that is gone, or a tag of another workspace, is dropped and the note kept. New
   `#tags` are made first with `tags.create`, so the server can remap one that another device made with the same name
   (rule 11) before the note names it. Its undo is `items.delete` of the note; its links and locks go with it (`null`).
+  With `external: true` ("ده كلام حد تاني" in plain mode) the note stays the owner's (`provenance='user'`), and the
+  server's effect sets `tainted_fields` to `{title, body}` (§9.3 rule 2a), so search, embeddings and the context pack
+  treat its text as untrusted. Effects get the command's arguments for such flags (`EffectContext.args`).
   Only `type: 'note'` for now; the other types come with the screens that make them. The quick-capture sheet plans
   its commands with `quickCaptureSave` (`packages/core/src/capture/save.ts`): one `capture.create` in AI mode (an
   `external` part with "ده كلام حد تاني"), or the `tags.create`s and the `items.create` of a plain note.
