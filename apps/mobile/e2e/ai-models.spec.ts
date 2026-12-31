@@ -18,7 +18,7 @@ const CHOSEN = 'openai/gpt-6-luna';
 function wordsOf(language: string): (key: string, values?: Record<string, string>) => string {
   const catalog = JSON.parse(
     readFileSync(
-      join(import.meta.dirname, '../../../packages/i18n/catalogs', language, 'ai_models.json'),
+      join(__dirname, '../../../packages/i18n/catalogs', language, 'ai_models.json'),
       'utf8',
     ),
   ) as Record<string, string | undefined>;
