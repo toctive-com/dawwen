@@ -2,10 +2,10 @@
 // About Dawwen (F0.9 IA): the version of this build, the licence and the source (D-006: a public AGPL repository).
 // «بلّغ عن مشكلة» (T0.9-16) opens the ids-only issue draft.
 import { Button, ListItem, SPACING } from '@dawwen/ui';
-import * as Linking from 'expo-linking';
 import { StyleSheet, View } from 'react-native';
 import { versionOf } from '../../auth/app-version';
 import { useI18n } from '../../i18n';
+import { openExternal } from '../../open-external';
 import { ReportProblemButton } from '../../report/report-problem';
 
 /** SPDX ids and addresses are the same in every language. */
@@ -28,7 +28,7 @@ export function AboutSection() {
       <Button
         kind="secondary"
         label={t('settings.about_source')}
-        onPress={() => void Linking.openURL(SOURCE_URL)}
+        onPress={() => openExternal(SOURCE_URL)}
         testID="about-source"
       />
       <ReportProblemButton />

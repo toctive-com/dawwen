@@ -6,7 +6,6 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { SETTINGS_SECTION_IDS, SETTINGS_SECTIONS } from '@dawwen/core';
 import { createI18n, LOCALES } from '@dawwen/i18n';
 import { getLocales } from 'expo-localization';
-import * as Linking from 'expo-linking';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
 import { startSync } from '../src/sync/start';
@@ -15,11 +14,14 @@ import { canonicalPathOf, LINK_NOT_FOUND, webRedirectOf } from '../src/shell/lin
 import { SECTION_CONTENT } from '../src/settings/section-screen';
 import { SECTION_ICONS } from '../src/settings/sections';
 import { LICENCE, SOURCE_URL } from '../src/settings/content/about';
+import { openExternal } from '../src/open-external';
 import { items, SIGNED_IN } from './secure-store';
 import { createFakeClient } from './sync-client';
 
 jest.mock('../src/sync/start', () => ({ startSync: jest.fn() }));
 jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
+// The source opens in a new tab on the web, not over the app (open-external.web.test.ts).
+jest.mock('../src/open-external', () => ({ openExternal: jest.fn() }));
 jest.mock('expo-linking', () => ({
   ...jest.requireActual<object>('expo-linking'),
   openURL: jest.fn(() => Promise.resolve(true)),
@@ -257,7 +259,7 @@ test('About names the licence and opens the source', async () => {
   expect(within(screen.getByTestId('about-licence')).getByText(LICENCE)).toBeOnTheScreen();
   expect(screen.getByTestId('about-version')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'الكود المصدري' }));
-  expect(Linking.openURL).toHaveBeenCalledWith(SOURCE_URL);
+  expect(openExternal).toHaveBeenCalledWith(SOURCE_URL);
 });
 
 test.each([
