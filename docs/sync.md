@@ -54,11 +54,11 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 5 | **Deletes are soft** (`deleted_at`). Delete wins over a concurrent edit; the edit stays in `action_log`. | `deleted_at` columns, retention `tombstone` in `registry.ts` | Done for `workspaces`; each table with its migration |
 | 6 | **A person beats a machine.** A user's edit locks its fields (`item_field_locks`); the pipeline and the agent then only suggest. | — | The table is in (T4.2-01); waits for its writers (M1, T4.2-17, T2.3-06) |
 | 7 | **Append-only where history matters.** Only set-once columns (`deleted_at`, `confirmed_at`) change. | The rights of `access.ts` (no `UPDATE` or `DELETE` for `dawwen_app`) | Done for the history tables; each new table with its migration |
-| 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column | Done for `workspaces` |
+| 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column; `moveSortKeys()`/`appendSortKey()` of core | Done for `workspaces` |
 | 9 | **Long text is last writer wins** in v1; old versions stay in `action_log.before` for 90 days. | `action_log`, retention | Done; items arrive in M1 |
 | 10 | **Uploads are idempotent.** The stored outcome answers a repeated command, so a crash between commit and answer is harmless. | `sync_commands`, `applyUpload()` | Done |
 | 11 | **Natural keys have a merge policy:** `deterministic_id` (the key gives the id), `upsert_remap` (the server keeps its row and answers `id_remap`), or `reject`. | `merge` in `registry.ts`, `NATURAL_KEYS` of `@dawwen/db`, `remapIds()`; `applyRemap()` of `@dawwen/sync/client` | Done. The server rewrites the later commands of the device; the device moves its row to the server's id and rewrites its local tables |
-| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
+| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | The effects of `runCommand()` (`packages/db/src/commands/effects.ts`): server-owned state, jobs and notifications in the command's transaction | `capture.create` (a typed capture is stored and sent to `capture.process`) and `capture.reportAudioMissing` (T1.2-07); the others with their features (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
 | 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, a `426` on the upload moves its whole batch there and holds every later command behind it (never expired before it is sent, replayed under its own id for rule 10), and `SyncClient.replayRejected()` (or the uploader, when the queue was not empty at the start) queues them again after an update. The banner and the "N تعديلات مستنية تحديث" row: `src/sync/status.tsx` of the app (T0.5-10) |
@@ -100,6 +100,10 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   last attempt failed; PowerSync tries again). `syncNow()` opens the stream again at once, which also uploads the queue.
 - **`@dawwen/sync/status`** reads a `SyncState` without PowerSync, so the app's tests use it as it is:
   `syncIndicator()` (below), `waitingForUpdate()` (`kept`) and `isRejectedNoticeDue()`.
+- **`@dawwen/sync/react`** is what screens use (`SyncProvider`, `useQuery`, `useSyncStatus`, `useSyncClient`,
+  `useActiveScope`) without `SyncClient` and the commands behind it, so the web app's sign-in page does not load
+  them. The app's sync provider takes it, and loads `src/sync/start.ts`, with `SyncClient`, by `import()` at the
+  first start.
 - **After an upload** `settleOutcomes()` handles each answer: a `reconciled` one with `id_remap` moves the local row to
   the server's id (`applyRemap()`); a `rejected` one drops its `local_action_log` rows, and PowerSync puts the server's
   row back at the next checkpoint, so the local effect is undone without code of ours. Refusals that only a newer app
@@ -122,7 +126,13 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   the server has never seen it, and AC 12's "nothing is dropped" wins over its "kept 30 days". Only an update releases
   it. Its protection against running twice is the server's row of it in `sync_commands`, so that row must outlive
   it: a retention rule for `sync_commands` has to keep the rows of commands that may still be replayed.
-- **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. Local-only tables:
+- **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. A command that creates
+  a row takes its id from `client.newId()` (UUIDv7). A row that has a place in a list takes its key from core:
+  `appendSortKey(rows)` at the end, `moveSortKeys(rows, from, to)` for a move. Each key ends in random digits, so two
+  devices that fill one gap offline make different keys. Two rows can still arrive with one key (rows written before,
+  or by another writer): ties sort by id, and a move that finds no gap, or a key past 24 characters, gives the whole
+  list new evenly spread keys, one `reorder` command per row. The workspace screen (`apps/mobile/src/workspaces/`)
+  does all of this. Local-only tables:
   `local_action_log`, `local_rejected_commands`, `local_id_remap`, `local_counters` (the next `client_seq`) and
   `local_kv`, settings of this device alone as JSON by key (`DEVICE_VALUES`), written with
   `client.setDeviceValue(key, value)`: no command, nothing uploaded.
@@ -131,6 +141,15 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   not on the device reads as the portfolio, and one the server merged into another row is followed through
   `local_id_remap`. Views that show one workspace add `scopeFilter(scope, 'items.workspace_id')` to their `WHERE`;
   nudges, reminders and the daily plan stay portfolio-wide.
+- **Item views** (F4.5, T4.5-01) are a `ViewQuery` of `core/views` (scope, filters, sort, group, limit), compiled by one
+  compiler for both databases: `deviceViewSql(query, context)` gives the SQL for `useQuery` and `readView(tx, query,
+  context)` the rows on a device, `readView(tx, query, context)` of `@dawwen/db` the same ids in the same order on the
+  server, inside `withTenant`. `viewContextOf(tenantId, resolveContext)` gives the user-day, its start (Fajr under
+  `day_rollover='fajr'`, where due times are cut) and the week start. The compiler
+  writes every value as a parameter, reads only the columns of `VIEW_COLUMNS`, always adds the tenant and
+  `deleted_at IS NULL` (also to the tags, people, projects and sub-items it reads), and bounds ids, text and rows. A
+  postponed count counts the `item_postponements` rows in the sync window, the ones a device has. The text filter `q`
+  is a plain substring of the title or body until the device search index (T3.5-20) lands.
 - **The app** (`apps/mobile/src/sync/`) starts one client per signed-in user and closes it at sign-out; the rows stay on
   the device. The web app and the desktop app use `@powersync/web` with one database per user (`dawwen-<user id>.db`)
   and the worker that `powersync-web copy-assets` puts into `public/@powersync/` before every build. They stream over a
@@ -286,7 +305,8 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
   and `apply.integration.test.ts` shows how an upload is tested. Its runs in `COMMAND_RUNS` start from what earlier runs
   left. When no offline command makes a row that it needs yet (an item before `items.create`), a `given` run writes the
   row through the `Repo`, as if the server had synced it down; the recorded set of a release writes these rows first,
-  so they may only name each other.
+  so they may only name each other. A row of a user (`notifications.user_id`) names them with `SESSION_USER`, which
+  the contract and the replay put in place of the session's user (`givenRow`).
 - Give it an entry in `apps/api/src/security/testing/commands.ts`: arguments that the server applies, and either an
   attack that names another tenant's rows wherever it takes an id, or `noIds` saying why it takes none. A create whose
   id names the new row also needs `oracle`, saying why a foreign id may be refused where a random one is applied

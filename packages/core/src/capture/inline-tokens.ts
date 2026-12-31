@@ -4,6 +4,7 @@
 // same tokens from the same text. Deterministic and pure: no lookup of tags or people happens here.
 import { type AliasScript, detectScript } from '../text/script.js';
 import { normalizeArabic } from '../text/normalize.js';
+import { addressRanges } from './addresses.js';
 
 /** `items.priority`: 1 is the highest (02-architecture §2.4). */
 export type InlinePriority = 1 | 2 | 3 | 4;
@@ -83,19 +84,7 @@ const TIME = /^\p{Nd}{1,2}(?:[:.]\p{Nd}{2})?(?:am|pm|a|p|ص|م)?$/iu;
 const PRIORITY = /[1-4١-٤۱-۴]/uy;
 const AFTER_PRIORITY = /[\p{L}\p{M}\p{Nd}_]/u;
 
-/**
- * Links and e-mail addresses: a sign inside one is never a token ("https://x.com/#top", "a.b@c.org"). The scheme
- * and the local part are bounded (RFC 3986 schemes are short; RFC 5321 local parts are at most 64 characters), so a
- * long run of letters costs linear time, not quadratic.
- */
-const ADDRESSES =
-  /(?:[a-z][a-z0-9+.-]{0,31}:\/\/|www\.)[^\s<>"«»]+|[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+/giu;
-
 const digitValue = (digit: string) => (digit.codePointAt(0) ?? 0) % 16;
-
-function addressRanges(text: string): [number, number][] {
-  return [...text.matchAll(ADDRESSES)].map((match) => [match.index, match.index + match[0].length]);
-}
 
 /** Skips direction marks right after the sign: some keyboards put one there. */
 function skipBidi(text: string, at: number): number {
@@ -213,4 +202,58 @@ export function parseInlineTokens(text: string): InlineTokens {
     priority: priorities.at(-1) ?? null,
     text: stripTokens(text, tokens),
   };
+}
+
+/** The `#tag` or `@person` that the caret is in while it is typed: what autocomplete completes (F1.3). */
+export interface ActiveToken {
+  kind: 'tag' | 'person';
+  /** UTF-16 offset of the sign. */
+  start: number;
+  /** UTF-16 offset after the word that the caret is in, so a pick replaces the whole word. */
+  end: number;
+  /** What is typed between the sign and the caret; empty right after the sign. */
+  query: string;
+}
+
+const WORD_CHAR = /^(?:[\p{L}\p{M}\p{Nd}_'-]|\u200C|\u200D)$/u;
+
+/**
+ * The token being typed at `caret`, or `null`. It follows the rules of `parseInlineTokens` for where a sign may stand
+ * and for addresses, and also returns a sign with nothing after it yet (`query` empty), so the list opens on "@". A
+ * `#` followed by digits only is no tag ("#15"); an `@` followed by digits may still be Franco ("@7" for 7assan).
+ */
+export function activeTokenAt(text: string, caret: number): ActiveToken | null {
+  if (caret < 0 || caret > text.length) return null;
+  let wordStart = caret;
+  while (wordStart > 0 && WORD_CHAR.test(text[wordStart - 1] ?? '')) wordStart -= 1;
+  let sign = wordStart - 1;
+  while (sign >= 0 && BIDI.test(text[sign] ?? '')) sign -= 1;
+  const kind = SIGNS[text[sign] ?? ''];
+  if (kind !== 'tag' && kind !== 'person') return null;
+  const before = text[sign - 1];
+  if (before !== undefined && !BEFORE.test(before)) return null;
+  if (addressRanges(text).some(([start, end]) => sign >= start && sign < end)) return null;
+  const word = readWord(text, wordStart);
+  const query = text.slice(wordStart, Math.min(caret, wordStart + word.length));
+  if (kind === 'tag' && query !== '' && !LETTER.test(query)) return null;
+  return { kind, start: sign, end: wordStart + Math.max(word.length, query.length), query };
+}
+
+/** A name as one token word: spaces become `_` ("حسن علي" → "حسن_علي"), since a space ends a token. */
+export const tokenWordOf = (name: string): string => name.trim().replace(/\s+/gu, '_');
+
+/**
+ * The text after picking a suggestion for `token`: the sign stays, the typed word becomes `word`, and one space follows
+ * unless one is already there. `caret` is where typing goes on.
+ */
+export function completeToken(
+  text: string,
+  token: Pick<ActiveToken, 'start' | 'end'>,
+  word: string,
+): { text: string; caret: number } {
+  const sign = text[token.start] ?? '';
+  const rest = text.slice(token.end);
+  const head = `${text.slice(0, token.start)}${sign}${tokenWordOf(word)}`;
+  const spaced = /^\s/u.test(rest) ? rest : ` ${rest}`;
+  return { text: head + spaced, caret: head.length + 1 };
 }

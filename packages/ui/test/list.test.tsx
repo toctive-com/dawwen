@@ -145,3 +145,18 @@ test('a horizontal list starts again after a change of the direction', () => {
   turn('rtl');
   expect(screen.getByTestId('list')).not.toBe(before);
 });
+
+test('[T0.9-01] the row whose thing is open beside the list is the current one for a screen reader', () => {
+  show(
+    <>
+      <ListItem title="اللغة" onPress={() => undefined} isSelected />
+      <ListItem title="الوقت" onPress={() => undefined} />
+      <ListItem title="عن دوّن" isSelected />
+    </>,
+  );
+  expect(screen.getByRole('button', { name: 'اللغة' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('button', { name: 'الوقت' }).getAttribute('aria-current')).toBeNull();
+  expect(screen.getByText('عن دوّن').closest('[aria-current]')?.getAttribute('aria-current')).toBe(
+    'page',
+  );
+});

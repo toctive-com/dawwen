@@ -3,18 +3,9 @@
 // no group come last, and archived ones show on request. Every row has its status and progress. Everything is read on
 // the device, so the list works offline.
 import type { MessageKey } from '@dawwen/i18n';
-import {
-  Button,
-  EmptyState,
-  ListItem,
-  ProgressRing,
-  Skeleton,
-  SPACING,
-  Text,
-  useTheme,
-} from '@dawwen/ui';
+import { Button, EmptyState, ListItem, ProgressRing, Skeleton, SPACING, Text } from '@dawwen/ui';
 import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
-import type { ProjectStatus } from '@dawwen/core';
+import type { Progress, ProjectStatus } from '@dawwen/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -24,6 +15,7 @@ import { WORKSPACES_QUERY, type WorkspaceRow } from '../workspaces/workspace-lis
 import { CollapsibleHeading } from './collapsible';
 import {
   buildProjectList,
+  isLiveWorkspace,
   type GroupRow,
   PROJECT_GROUPS_QUERY,
   PROJECT_ITEMS_QUERY,
@@ -31,7 +23,6 @@ import {
   type ProjectItemRow,
   type ProjectRow,
   PROJECTS_QUERY,
-  type Progress,
 } from './model';
 
 export const PROJECT_STATUS_LABELS: Readonly<Record<ProjectStatus, MessageKey>> = {
@@ -93,7 +84,10 @@ function List({
 
   const shownWorkspaceId =
     workspaceId ?? projects.data.find((project) => project.id === chosenProjectId)?.workspace_id;
-  const workspace = workspaces.data.find((row) => row.id === shownWorkspaceId);
+  // An archived workspace has no page: its link shows the registered "not here" state.
+  const workspace = workspaces.data.find(
+    (row) => row.id === shownWorkspaceId && isLiveWorkspace(row),
+  );
   const list = useMemo(
     () =>
       shownWorkspaceId === undefined
@@ -202,16 +196,13 @@ function ProjectRowView({
   isAnyChosen: boolean;
 }) {
   const { t } = useI18n();
-  const { colors } = useTheme();
   const progressText = useProgressText();
   return (
-    <View
-      role="listitem"
-      aria-current={isChosen ? 'page' : undefined}
-      style={[styles.row, isChosen && { borderColor: colors.accent }]}
-    >
+    <View role="listitem">
       <ListItem
         title={project.name}
+        // Marked while it is open beside the list.
+        isSelected={isChosen}
         subtitle={`${t(PROJECT_STATUS_LABELS[status])} · ${progressText(progress)}`}
         leading={
           <ProgressRing
@@ -251,8 +242,6 @@ function Loading() {
 const styles = StyleSheet.create({
   page: { alignSelf: 'stretch', gap: SPACING.md },
   heading: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm },
-  // The chosen project is marked at the start edge, beside the open page.
-  row: { borderStartWidth: 3, borderColor: 'transparent' },
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',

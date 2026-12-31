@@ -9,8 +9,13 @@ import {
   type ItemStatus,
   isClosedStatus,
   itemStatusSchema,
+  itemTypeSchema,
+  type Progress,
   type ProjectStatus,
+  projectProgress,
   projectStatusSchema,
+  subtaskProgress,
+  type TreeItem,
 } from '@dawwen/core';
 
 export interface ProjectRow {
@@ -60,10 +65,9 @@ export const PROJECT_ITEMS_QUERY =
   'SELECT id, workspace_id, project_id, parent_item_id, type, title, status, priority, sort_key FROM items ' +
   'WHERE deleted_at IS NULL AND (project_id IS NOT NULL OR parent_item_id IS NOT NULL) ORDER BY sort_key, id';
 
-/** Where a workspace may be moved to: the live ones, as the switcher lists them. */
-export const MOVE_TARGETS_QUERY =
-  'SELECT id, name, kind, color, icon FROM workspaces ' +
-  'WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY sort_key, id';
+/** A workspace that is not archived: one projects are shown in and moved to (F4.1 Behavior 1). */
+export const isLiveWorkspace = (workspace: { archived_at: string | null }): boolean =>
+  workspace.archived_at === null;
 
 /** A status the database does not know reads as `active`, so the project still shows. */
 export const projectStatusOf = (project: Pick<ProjectRow, 'status'>): ProjectStatus =>
@@ -72,35 +76,18 @@ export const projectStatusOf = (project: Pick<ProjectRow, 'status'>): ProjectSta
 const itemStatusOf = (item: Pick<ProjectItemRow, 'status'>): ItemStatus | null =>
   itemStatusSchema.safeParse(item.status).data ?? null;
 
-/** `done / (total − cancelled)` (F4.2 Behavior 6); `ratio` is null when nothing counts. */
-export interface Progress {
-  done: number;
-  /** Without the cancelled ones. */
-  total: number;
-  ratio: number | null;
-}
-
-// TODO(#180): use `progressOf`, `projectProgress` and `subtaskProgress` of packages/core once T4.2-05 is merged; these
-// follow the same rule: only items with a status count, cancelled ones do not, and a subtask counts through its parent.
-export function progressOf(items: readonly Pick<ProjectItemRow, 'status'>[]): Progress {
-  const counted = items
-    .map(itemStatusOf)
-    .filter((status): status is ItemStatus => status !== null && status !== 'cancelled');
-  const done = counted.filter((status) => status === 'done').length;
-  return {
-    done,
-    total: counted.length,
-    ratio: counted.length === 0 ? null : done / counted.length,
-  };
-}
-
-/** The progress of a project: of its items that are not subtasks. */
-export const projectProgress = (items: readonly ProjectItemRow[], projectId: string): Progress =>
-  progressOf(items.filter((item) => item.project_id === projectId && item.parent_item_id === null));
-
-/** The progress of an item: of its own subtasks, wherever their project is. */
-export const subtaskProgress = (items: readonly ProjectItemRow[], parentId: string): Progress =>
-  progressOf(items.filter((item) => item.parent_item_id === parentId));
+/**
+ * The rows as the subtask functions of core read them (T4.2-05): a type or a status this build does not know counts as
+ * none, so such an item is in no progress.
+ */
+export const treeItemsOf = (items: readonly ProjectItemRow[]): TreeItem[] =>
+  items.map((item) => ({
+    id: item.id,
+    parent_item_id: item.parent_item_id,
+    project_id: item.project_id,
+    type: itemTypeSchema.safeParse(item.type).data ?? 'note',
+    status: itemStatusOf(item),
+  }));
 
 export interface ProjectEntry {
   project: ProjectRow;
@@ -146,10 +133,12 @@ export function buildProjectList({
   const own = projects.filter((project) => project.workspace_id === workspaceId).sort(bySortKey);
   const ownGroups = groups.filter((group) => group.workspace_id === workspaceId).sort(bySortKey);
   const groupIds = new Set(ownGroups.map((group) => group.id));
+  // Done / (total − cancelled) of the items that are not subtasks (F4.2 Behavior 6).
+  const tree = treeItemsOf(items);
   const entries = own.map((project): ProjectEntry => ({
     project,
     status: projectStatusOf(project),
-    progress: projectProgress(items, project.id),
+    progress: projectProgress(tree, project.id),
   }));
   const shown = entries.filter((entry) => showArchived || entry.status !== 'archived');
   const inGroup = (id: string | null) =>
@@ -205,6 +194,7 @@ export function buildProjectItems(
     if (item.parent_item_id === null) continue;
     children.set(item.parent_item_id, [...(children.get(item.parent_item_id) ?? []), item]);
   }
+  const tree = treeItemsOf(items);
   const inProject = items.filter((item) => item.project_id === projectId);
   const ids = new Set(inProject.map((item) => item.id));
   const seen = new Set<string>();
@@ -215,7 +205,8 @@ export function buildProjectItems(
       item,
       status: itemStatusOf(item),
       children: own.map(nodeOf).sort(byPriority),
-      progress: own.length > 0 ? progressOf(own) : null,
+      // Of its direct subtasks, wherever their project is.
+      progress: own.length > 0 ? subtaskProgress(tree, item.id) : null,
     };
   };
   const roots = inProject

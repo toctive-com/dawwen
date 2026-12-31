@@ -56,6 +56,7 @@ prints it in its terminal, with the 6-digit code and the link.
 | `pnpm db:seed` | Adds the sample data again and keeps your changes ([synthetic tenant](#synthetic-tenants)) |
 | `pnpm dev:objectstore` | Prepares the object store again: layout, bucket and key, where they are missing |
 | `pnpm dev:smoke` | Checks `pnpm dev` from start to the workspace list ([below](#check-pnpm-dev)) |
+| `pnpm prayer:golden` | Writes the golden prayer timetable again ([below](#prayer-times-on-every-engine)) |
 | `pnpm web:budget` | Checks the JavaScript of the web app's first route against its budget ([below](#performance-budgets)) |
 | `pnpm sync:config` | Writes the sync rules and the tables on devices after a change to the schema |
 | `pnpm i18n` | Checks the interface texts and generates their types |
@@ -140,6 +141,22 @@ that block skip it (`QUARANTINE=skip`), and the job "Quarantined tests" of `web-
 later, and remove the entry; from the day after, `nightly.yml` reports the entry as a failure. `pnpm check` checks the
 file.
 
+## Prayer times on every engine
+
+`core/time/prayer.ts` is checked against a golden timetable of Cairo, Alexandria and Aswan
+(`packages/testing/src/prayer/fixtures/timetable.gen.ts`, F5.6, T5.6-08): 26 days, among them the days Egypt's clocks
+move, Ramadan days and the four days of SPIKE-09 whose newspaper times it also carries. Its times come from a second
+implementation that shares no code with `adhan` (`tools/scripts/prayer-golden.ts`: NOAA's solar equations with the
+Egyptian method), so the file is not a snapshot of our own output. A computed time may differ by ±1 minute (F5.6 AC 1).
+`pnpm prayer:golden` writes the file again after a change to the script or its list of days; a unit test fails when it
+is stale. `@dawwen/testing/prayer` holds the checks themselves, in plain ECMAScript, so every engine runs the same ones.
+
+`pnpm --filter @dawwen/mobile parity` bundles `packages/core` with those checks and runs the bundle in Node and in
+Chromium, Firefox and WebKit, in four time zones, and fails when an engine misses the golden timetable or gives a single
+instant that Node does not (F5.6 AC 2). It needs no stack and no app build; install the browsers as for the end-to-end
+tests. The job "Prayer times in three browser engines" of `ci.yml` runs it for every change. Hermes is not there: it
+runs only on a phone, through the on-device core-parity screen of the device harness (T0.7-22).
+
 ## Database roles
 
 The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
@@ -172,8 +189,9 @@ Usage, costs and budgets of the `ai` and `whatsapp` scopes leave synthetic tenan
    A new table needs `tenant_id`, a policy from `schema/policies.ts`, foreign keys that start with the tenant, and an
    entry in `packages/db/src/access.ts` with the rights of each role.
    With `sync` in `packages/db/src/registry.ts`, the rows also go to the devices of their user or tenant.
-   Add the table's line to the [export format](export-format.md#tables) too: whether it is exported, and how it is
-   imported. `pnpm check:export` fails until you do.
+   Give its registry entry an `export` mapping and add the table's line to the
+   [export format](export-format.md#adding-a-table): whether it is exported, and how it is imported.
+   `pnpm check:export` fails until you do.
 3. Run `pnpm sync:config`. It writes the streams of PowerSync (`infra/powersync/sync.yaml`) and the tables of the
    database on devices (`packages/sync/src/client/synced-tables.gen.ts`).
 4. Run `pnpm db:migrate`, then `pnpm db:lint`. The migration also lets PowerSync read the tables for devices.
@@ -275,6 +293,32 @@ uploaded anywhere: the reports are an artifact of the run (`web-budgets`).
   when the router asks, so a fixed list of files, as size-limit takes, cannot say which belong to the first route.
   In a pull request the job also builds the base branch and measures it the same way; **more than 5 % growth fails**
   unless the pull request has the label `budget-waiver`. The table of scripts is in the job's summary.
+  What keeps it down (about 594 kB in December 2026, from 698 kB): Metro bundles whole modules and does not tree-shake,
+  so a library that re-exports everything from one index brings all of it. `apps/mobile/metro.config.ts` swaps two
+  such indexes in the web build only (`apps/mobile/metro/first-route.ts`, tested by `test/first-route.test.ts`): Zod's
+  ~50 languages for English alone (`src/zod-locales.ts`), and the index of libphonenumber-js for its parser with the
+  small metadata, which is all `normalizePhone` of `@dawwen/core` takes (`src/phone-numbers.ts`). PowerSync for the
+  browser (`@powersync/web` with SQLite) loads with `import()` when the sync starts after sign-in
+  (`src/sync/database.ts`). Code that only a later screen needs belongs behind such an `import()` too.
+  Since then (about 509 kB at the end of December 2026, from 625 kB):
+  - The export splits by route the granular way (`experiments.chunking` in `apps/mobile/app.config.ts`): a module
+    that several routes share goes into a chunk for just those routes, not into one `__common` chunk that every page
+    loads. Expo falls back to the old way when a worker in the bundle loads code with `import()`, which the default
+    build of `@powersync/web` does; the web build therefore takes PowerSync's build for React Native on the web, which
+    starts only the app's own workers (`POWERSYNC_FOR_METRO` in `metro/first-route.ts`).
+  - Expo Router loads `app/(tabs)/_layout.tsx` at every start to read its `unstable_settings`, also for a visitor on
+    the way to sign-in, so in a browser the shell's frame loads with `import()` once the app knows a session
+    (`src/shell/tabs-frame.tsx`; phones keep it in their bundle). Not with `React.lazy`: React reveals a Suspense
+    boundary that waited no sooner than 300 ms after its fallback, and with Expo Router's own boundaries below it that
+    doubled the time to every signed-in page on WebKit. A load that fails is tried again after 1, 2 and 4 s and when
+    the browser is back online; then the page says so with a button to try again, and a try that fails while the
+    browser is online reloads the page, for a tab left open across a deploy whose old chunks are gone.
+  - The root layout imports the leaves it needs, not the indexes: `@dawwen/core/enums`, `/shell`, `/deep-link`,
+    `/settings` and `/workspaces`, and `@dawwen/sync/react`. The sync client and the commands behind it load with
+    `import()` at the first start of the sync (`src/sync/provider.tsx`).
+
+  `test/first-route.test.ts` walks the imports from the modules of `/` and fails when they reach the index of
+  `@dawwen/core`, the sync client or the shell's frame again.
 - **LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1** on a mid-range phone on 4G: Lighthouse CI
   (`apps/mobile/lighthouserc.cjs`) loads `/` three times with Lighthouse's mobile profile (Moto G Power, slow 4G, CPU
   4× slower) and checks the median run. The throttling is applied in the browser: Lighthouse's default simulation

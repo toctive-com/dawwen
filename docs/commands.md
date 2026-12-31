@@ -41,6 +41,12 @@ Rules for `run`:
 - A person's name compares after `normalizePersonName` of core instead: the same fold, titles stripped ("أستاذ"، "د."،
   "Eng."), the kunya kept ("أبو علي", which `kunyaOf` returns for its own alias), Franco digits as letters and Latin
   spellings joined ("Mohammed" meets "Muhammad"). The display keeps what the user typed.
+- A person *mentioned* in a capture ("يا أستاذ حسن"، "الواد حسن بتاع المخزن"، "ya 3am Sayed") goes through
+  `normalizeMention` of core (F2.6 Behavior 3): `key` is `normalizePersonName` of the name part, so it looks up
+  `alias_norm` directly; `bareKey` drops a leading article («السيد» → «سيد», "el Sayed" → "sayed"); `titles`,
+  `vocative` and `qualifier` ("المخزن") are the signals the fold throws away, for the resolver to tell two "حسن" apart.
+  The titles of both live in `core/src/text/titles.ts`: its `forms` are part of `alias_norm` (changing one needs a
+  backfill), its `mentionForms` only of mentions.
 - A phone the user typed goes through `normalizePhone` of core (region EG by default) before it reaches `phone_e164`;
   `{ ok: false }` means the person is saved without it and the number goes to `notes` with a warning (F4.4).
   `phoneFields(typed, notes)` of core gives the editor both fields and the flag for the warning.
@@ -67,7 +73,22 @@ Rules for `run`:
   to `items.update` (the old title and body), `items.delete` (the new item), `items.restore` (a merged item),
   `tags.remove`/`tags.apply` and `people.removeItemLinks`. The undo gives the text back, but not `tainted_fields`: a
   field that held text from outside stays tainted (§9.3 rule 2a).
-- Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
+- Subtasks (`packages/core/src/items/subtasks.ts`, F4.2 Behavior 6) hang under a task or a follow-up through
+  `items.parent_item_id`, at most `ITEM_DEPTH_MAX` (3) levels under their top item. `items.createSubtask` makes a task
+  in the workspace and the project of its parent (taken once: a later move of the parent does not move it) and inverts
+  to `items.delete`; `items.setParent {id, parent_item_id | null}` moves an item and inverts to a move back. Both refuse
+  with `E_ITEM_PARENT` and a second field that says why: `depth`, `cycle` (under itself or one of its subtasks),
+  `type` (a parent without a status) or `workspace_id` (a move to a parent of another workspace). The depth counts
+  deleted subtasks too, because a restore brings them back where they were. A link across workspaces can exist all the
+  same: when a parent leaves a project (`project.removeItems`) and `project.move` then takes the project to another
+  workspace, its subtasks go along and keep their parent. The undo of `items.setParent` sends `restore: true`, which
+  puts back the old link without the workspace rule; only a new link by the owner is refused. "Complete the rest"
+  follows the links, so it completes such a subtask too. `items.complete {id, subtasks: true}` is
+  the "yes" of "أخلّص الباقي؟": it completes the open subtasks at every depth before the item, in one action group.
+  The screens ask with `promptBeforeComplete` and `promptAfterComplete`, and show `subtaskProgress` and
+  `projectProgress` (done / (total − cancelled); a subtask counts under its parent, not its project), all pure
+  functions of the rows they read; `@dawwen/i18n` words them (`completionPromptText`, `progressText`).
+- Lock rows in one order: the user's settings, then tags and people, then projects, then items, then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
   `tags.merge` locks its two tags by id, then each item before its link; `tags.apply` locks its tag before its item;
@@ -76,6 +97,12 @@ Rules for `run`:
   them first: a split locks the project of its item, then the item and its parent in the order of their ids, reading
   the project and the parent once without a lock. If they changed by the time it holds the item, it refuses with
   `E_NOT_FOUND` rather than lock a project after an item; an item that left both goes on.
+  A command that puts an item under a parent locks the parent and all its ancestors with the item, in the order of
+  their ids (`items.createSubtask` locks the parent's project before them). So two moves that together would make a
+  cycle or nest too deep, or a move and a new subtask in the moved tree, always hold a row in common and run one after
+  the other. The ancestors are read once without a lock; a chain that reaches a row it does not hold by then is
+  refused with `E_NOT_FOUND`. `items.complete {subtasks: true}` locks the item and its subtasks in id order, reading the
+  tree again until it holds all of it; a subtask of a lower id that arrived meanwhile is refused the same way.
 - Ids that end up in a deterministic id go through `idSchema` (`packages/core/src/ids.ts`), which writes them in lower
   case: the id hashes their text.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
@@ -95,6 +122,25 @@ Rules for `run`:
   `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`
   and `people.unlinkWorkspace` take the pair or `{link_id}`, and an optional `role_title`, so that the undo of either
   gives back the link and its role together.
+- The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
+  `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
+  `reminder.restore` as the undo of a snooze and of a cancel. The undo of a snooze or an edit of a fired reminder sends
+  `undo_fired: true`, so the reminder is fired again instead of waiting with a time that has passed. Their arguments name the columns of the rule (`rule`,
+  `offset_min`, `anchor`, `fire_at`) and never `status`: only the server fires, and the commands set the status from
+  their own logic. They evaluate `fire_at` with the pure `evaluateReminder` of `reminders/rules.ts` in the owner's zone
+  (`reminderClockOf` reads `user_settings`): `absolute` at `fire_at`, `relative_to_due` `offset_min` before `due_at` (or
+  before `brief_time` on the due day of a day-precision item), `prayer_anchor` at the adhan of that day ± the offset.
+  `relative_to_due` on an item without a due is `E_REMINDER_NO_DUE`. A snooze keeps `fire_at` (the rule's time) and
+  fires at `snoozed_until` (`effectiveFireAt`); the device computes `until` with `snoozeUntil` when the button is
+  pressed. A command that changes an item's due declares `RECOMPUTE_TOUCHES` and calls `recomputeReminders(context,
+  {item_id})` after it changed the item; `settings.update` does it for the waiting reminders of the rules that
+  `rulesMovedBy` names: all of them for a new zone, `prayer_anchor` for a new place or prayer method, `relative_to_due`
+  for a new `brief_time`. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
+  `reminderFromIntent` (`reminders/intent.ts`).
+- `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
+  Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
+  `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as
+  read. "Mark all read" sends every unread id, at most `NOTIFICATIONS_READ_MAX` per command. Neither has an undo.
 - This works because the undo engine undoes a whole action group, never a single change of it: a `null` inverse relies
   on another change of the same group. `actions.undo {entity_ids}` (§3.4 rule 13) restricts a group to the rows of some
   entities only for groups whose changes each have their own inverse, such as the items filed from one capture.
@@ -172,6 +218,17 @@ milestone after the feature is done.
   `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. Adding a spelling
   that has an end, such as an old name, makes it stay. A removed alias ends now; a name of the person cannot be removed
   (rename the person instead).
+- **Effects of the server.** Some commands change state that no device writes (02-architecture §3.4 rule 12): an intent
+  such as `capture.reportAudioMissing`, or `capture.create`, after which a typed capture is `upload_state='stored'`
+  and goes to the pipeline. The command itself writes only what a device knows; `runCommand` then runs the command's
+  effect (`packages/db/src/commands/effects.ts`, by name) in the same transaction, after the changes and before the
+  history. An effect writes server-owned columns, notifications and jobs; it is no change of the command, so its undo
+  does not see it, and a device gets the result through the sync. A job goes through `jobs` of `RunOptions`
+  (`createJobSender()` of `@dawwen/db`): pg-boss inserts its row in the command's transaction, so a rollback leaves no
+  job and a job never names a row that did not commit. Each job has a `singletonKey` (the capture's id for
+  `capture.process`) on a `stately` queue, so a retry with a new command id sends nothing new. A command whose effect
+  sends a job fails without `jobs`; `applyUpload()` requires it, and the API passes its sender (`AppOptions.jobs`).
+  A device never writes `upload_state` (F1.2-AC7): `capture.create` declares only the device's columns.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

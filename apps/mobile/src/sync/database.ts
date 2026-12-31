@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // PowerSync's database in a browser and in the desktop app. Phones use database.native.ts.
 import { APP_SCHEMA } from '@dawwen/sync/client';
-import { type CommonPowerSyncDatabase, PowerSyncDatabase, WASQLiteVFS } from '@powersync/web';
+import type { CommonPowerSyncDatabase, WASQLiteVFS } from '@powersync/web';
 import { isTauri } from '@tauri-apps/api/core';
 import { fileOf } from './file';
 
@@ -14,11 +14,11 @@ const WORKER = '/@powersync/worker.js';
 /** Where the SQLite file lives: the origin private file system, or IndexedDB where a browser has no OPFS. */
 export type Storage = 'opfs' | 'indexeddb';
 
-const VFS: Record<Storage, WASQLiteVFS> = {
+const VFS = {
   // Two pre-opened files in a dedicated worker; needs no cross-origin isolation (docs/sync.md, "Web and desktop").
-  opfs: WASQLiteVFS.SimpleOpfsVFS,
-  indexeddb: WASQLiteVFS.IDBBatchAtomicVFS,
-};
+  opfs: 'SimpleOpfsVFS',
+  indexeddb: 'IDBBatchAtomicVFS',
+} as const satisfies Record<Storage, `${WASQLiteVFS}`>;
 
 /**
  * The store that already holds `file`, otherwise OPFS where the browser has it, otherwise IndexedDB. A database never
@@ -129,14 +129,40 @@ export async function openDatabase(userId: string): Promise<CommonPowerSyncDatab
   // The desktop's web view can evict its data on a full disk too (WebView2 is Chromium).
   void keepStorage();
   const isDesktop = isTauri();
+  // Loaded at the first sign-in, not with the first route (06-quality §5): PowerSync, its SQLite and its streams are
+  // about a fifth of the JavaScript the sign-in page would otherwise wait for.
+  const { PowerSyncDatabase, WASQLiteVFS } = await import('@powersync/web');
   return new PowerSyncDatabase({
     schema: APP_SCHEMA,
     database: {
       dbFilename,
       worker: WORKER,
-      vfs: VFS[storage],
+      vfs: WASQLiteVFS[VFS[storage]],
       ...(isDesktop ? { enableMultiTabs: false } : {}),
     },
     sync: { worker: WORKER },
+  });
+}
+
+/**
+ * Deletes `userId`'s database from both stores, for the remote wipe only (auth/erase-local.ts). The database must be
+ * closed first (`SyncSlot`). A tab that still holds it keeps IndexedDB's deletion waiting until it closes, which its own
+ * refused session makes it do.
+ */
+export async function deleteDatabase(userId: string): Promise<void> {
+  const file = fileOf(userId);
+  try {
+    const root = await globalThis.navigator.storage.getDirectory();
+    await (await root.getDirectoryHandle('powersync')).removeEntry(file, { recursive: true });
+  } catch {
+    // No OPFS, or no database there.
+  }
+  const indexedDb = globalThis.indexedDB as IDBFactory | undefined;
+  if (!indexedDb) return;
+  await new Promise<void>((resolve) => {
+    const request = indexedDb.deleteDatabase(file);
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
   });
 }

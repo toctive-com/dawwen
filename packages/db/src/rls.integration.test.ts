@@ -19,6 +19,7 @@ import {
 } from './database.js';
 import { migrate } from './migrate.js';
 import { TABLES } from './registry.js';
+import { JOBS_READABLE } from './schema/policies.js';
 
 /** Two tenants; every test acts as A on the rows of B. */
 const TENANTS = [uuidOf('rls tenant 1'), uuidOf('rls tenant 2'), SYSTEM_TENANT_ID] as const;
@@ -75,6 +76,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   notifications: () => ({ kind: 'reminder' }),
   // A reminder's run names its reminder.
   scheduled_runs: (n, v) => ({ rule_id: uuidOf(`scheduled run ${n} ${v}`) }),
+  // The first kind, `reprocess`, names a stage, which is a lowercase name.
+  capture_requests: () => ({ from_stage: 'stt' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
 };
@@ -376,8 +379,9 @@ describe.each(Object.keys(TABLES).sort())('[F0.4-AC3] %s', (name) => {
     for (const { name: role, db } of roles) {
       const outcome = await asA(db, `SELECT ${shape.tenantColumn} AS tenant FROM ${name}`);
       if (outcome.kind === 'denied') continue;
-      // The only exception: the jobs list the tenants, to work on one after the other.
-      if (name === 'tenants' && role === 'dawwen_ops') continue;
+      // The only exceptions: the jobs list the tenants, to work on one after the other, and the search sweep finds
+      // the tenants with marks. Both hold ids and times only.
+      if (JOBS_READABLE.includes(name) && role === 'dawwen_ops') continue;
       expect(visible(outcome.tenants), role).toEqual([A]);
       seen.push(role);
     }

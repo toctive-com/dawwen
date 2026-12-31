@@ -4,123 +4,8 @@
 // The Arabic fold is `normalizeArabic` (F4.1), never a copy of it.
 import { normalizeArabic } from './normalize.js';
 import { detectScript } from './script.js';
-
-/**
- * Titles that come before a name, as `normalizeArabic` folds them (lower case, أ → ا, ة → ه). Stripped for matching
- * only: "أستاذ حسن", "الحاج حسن" and "حسن" are the same person.
- */
-const LEADING_TITLES = new Set([
-  // Arabic
-  'استاذ',
-  'الاستاذ',
-  'استاذه',
-  'الاستاذه',
-  'مستر',
-  'مهندس',
-  'المهندس',
-  'مهندسه',
-  'المهندسه',
-  'باشمهندس',
-  'الباشمهندس',
-  'بشمهندس',
-  'البشمهندس',
-  'باشمهندسه',
-  'دكتور',
-  'الدكتور',
-  'دكتوره',
-  'الدكتوره',
-  'حاج',
-  'الحاج',
-  'حاجه',
-  'الحاجه',
-  'حج',
-  'الحج',
-  'حجه',
-  'الحجه',
-  'مدام',
-  'المدام',
-  'انسه',
-  'الانسه',
-  'ست',
-  'الست',
-  'طنط',
-  'عم',
-  'عمو',
-  'ابله',
-  'الواد',
-  'البت',
-  'اسطى',
-  'الاسطى',
-  'اسطي',
-  'الاسطي',
-  'المعلم',
-  'معلم',
-  'كابتن',
-  'الكابتن',
-  'شيخ',
-  'الشيخ',
-  'يا',
-  // Latin and Franco
-  'mr',
-  'mrs',
-  'ms',
-  'miss',
-  'mister',
-  'madam',
-  'madame',
-  'mme',
-  'dr',
-  'doctor',
-  'dktor',
-  'eng',
-  'engineer',
-  'prof',
-  'professor',
-  'capt',
-  'captain',
-  'sheikh',
-  'shaikh',
-  'haj',
-  'hajj',
-  'hag',
-  'hagg',
-  'hajja',
-  'hagga',
-  'ostaz',
-  'ostaza',
-  'ostaaz',
-  'ustaz',
-  'ustaza',
-  'ustadh',
-  'mohandes',
-  'bashmohandes',
-  'bashmohandis',
-  'tant',
-  'tante',
-  'abla',
-  '3am',
-  '3amo',
-  'amo',
-  'ya',
-]);
-/** Abbreviated titles, which count only with their dot or slash: "أ. حسن", "د/ منى", "م.كريم". */
-const ABBREVIATED_TITLES = new Set(['ا', 'م', 'د']);
-/** Titles that come after a name: "حسن باشا", "سلوى هانم". */
-const TRAILING_TITLES = new Set([
-  'باشا',
-  'بيه',
-  'بك',
-  'هانم',
-  'افندي',
-  'basha',
-  'pasha',
-  'bey',
-  'beh',
-  'bek',
-  'hanem',
-  'afandi',
-  'effendi',
-]);
+import { cachedByText } from './text-cache.js';
+import { isVocative, leadingTitleOf, trailingTitleOf } from './titles.js';
 
 /** The first word of a kunya, folded: أبو for a father, أم for a mother. */
 const KUNYA_ARABIC = new Set(['ابو', 'ام']);
@@ -252,11 +137,15 @@ function spellWord(word: string): string {
   return spell(word.replace(ABD_JOINED, 'abdel'));
 }
 
+/** Printable ASCII only: no marks to drop, and NFD leaves it as it is. */
+const ASCII = /^[ -~]*$/;
 /** A word in Latin letters, with the digits and apostrophe of Franco. */
 const LATIN_WORD = /^[a-z0-9']+$/;
 
 /** One word of a name, folded: Arabic by `normalizeArabic`; Latin and Franco by the digits, rules and name table. */
-function foldWord(word: string): string {
+const foldWord = cachedByText(foldWordUncached);
+
+function foldWordUncached(word: string): string {
   if (!LATIN_WORD.test(word)) return word;
   if (/^[0-9]+$/.test(word)) return word;
   if (detectScript(word) === 'franco') {
@@ -273,54 +162,55 @@ function foldWord(word: string): string {
   return NAME_TABLE.get(spelled) ?? spelled;
 }
 
-interface Word {
-  /** As typed, for `kunyaOf`. */
-  raw: string;
+export interface NameWord {
+  /** As typed, for `kunyaOf` and the mention normalizer (`mention.ts`). */
+  readonly raw: string;
   /** Folded by `normalizeArabic`, with the dot or slash of an abbreviation. */
-  folded: string;
+  readonly folded: string;
 }
 
 /**
  * Splits a name into words: spaces, hyphens and underscores separate them, and a dot or slash ends one ("د.أحمد"). The
  * Latin marks go ("José" → "jose") and an Arabic "أبوعلي" becomes "ابو علي", the spelling of the kunya.
  */
-function words(name: string): Word[] {
-  const parts = name
-    .normalize('NFKC')
-    .replace(/([./])/g, '$1 ')
+export function nameWords(name: string): NameWord[] {
+  const text = name.normalize('NFKC');
+  const parts = (/[./]/.test(text) ? text.replace(/([./])/g, '$1 ') : text)
     .split(/[\s\-_،,]+/u)
     .filter(Boolean);
-  const result: Word[] = [];
-  for (const raw of parts) {
-    const folded = normalizeArabic(
-      raw.normalize('NFD').replace(/(?<=\p{Script=Latin})\p{M}+/gu, ''),
-    );
-    if (!folded) continue;
-    const kunya = /^(ابو)(\p{Script=Arabic}{2,})$/u.exec(folded);
-    if (kunya?.[1] && kunya[2]) {
-      result.push({ raw, folded: kunya[1] }, { raw: '', folded: kunya[2] });
-      continue;
-    }
-    result.push({ raw, folded });
-  }
-  return result;
+  return parts.flatMap(wordsOfPart);
 }
 
-const isLeadingTitle = (word: string) => {
-  const abbreviation = /^(.+)[./]$/u.exec(word)?.[1];
-  if (abbreviation !== undefined)
-    return ABBREVIATED_TITLES.has(abbreviation) || LEADING_TITLES.has(abbreviation);
-  return LEADING_TITLES.has(word);
-};
+/** The words of one typed part: none when it folds to nothing, two for a joined kunya ("أبوعلي"). Kept per part. */
+const wordsOfPart = cachedByText((raw: string): readonly NameWord[] => {
+  const unmarked = ASCII.test(raw)
+    ? raw
+    : raw.normalize('NFD').replace(/(?<=\p{Script=Latin})\p{M}+/gu, '');
+  const folded = normalizeArabic(unmarked);
+  if (!folded) return [];
+  const kunya = folded.startsWith('ابو') ? /^(ابو)(\p{Script=Arabic}{2,})$/u.exec(folded) : null;
+  if (kunya?.[1] && kunya[2]) {
+    return [
+      { raw, folded: kunya[1] },
+      { raw: '', folded: kunya[2] },
+    ];
+  }
+  return [{ raw, folded }];
+});
+
+/** A title or the vocative before a name, among the forms that are part of `alias_norm` (`titles.ts`). */
+const isLeadingTitle = (word: string) =>
+  isVocative(word, 'name') || leadingTitleOf(word, 'name') !== null;
 /** A word without its punctuation: the dot of an abbreviation, brackets, quotes. The apostrophe of Franco "3'" stays. */
-const bare = (word: string) => word.replace(/[^\p{L}\p{N}']+/gu, '');
+const bare = cachedByText((word: string) => word.replace(/[^\p{L}\p{N}']+/gu, ''));
 
 /** The words left once titles are gone: leading ones (any number), then trailing ones. A name that is only titles stays. */
-function withoutTitles(all: readonly Word[]): Word[] {
+function withoutTitles(all: readonly NameWord[]): NameWord[] {
   let start = 0;
   let end = all.length;
   while (start < end - 1 && isLeadingTitle(all[start]?.folded ?? '')) start += 1;
-  while (end - 1 > start && TRAILING_TITLES.has(bare(all[end - 1]?.folded ?? ''))) end -= 1;
+  while (end - 1 > start && trailingTitleOf(bare(all[end - 1]?.folded ?? ''), 'name') !== null)
+    end -= 1;
   return all.slice(start, end);
 }
 
@@ -360,7 +250,7 @@ function joined(list: readonly string[]): string[] {
  * same text are the same name; the display keeps what the user typed.
  */
 export function normalizePersonName(name: string): string {
-  const kept = withoutTitles(words(name)).map((word) => bare(word.folded));
+  const kept = withoutTitles(nameWords(name)).map((word) => bare(word.folded));
   const text = joined(kept.filter(Boolean)).map(foldWord).join(' ');
   // The fold again: a Franco "2" became "ء", which the fold drops like any other hamza.
   return normalizeArabic(text);
@@ -371,7 +261,7 @@ export function normalizePersonName(name: string): string {
  * "Om Youssef". The first "أبو"/"أم" (or Abu/Abo/Om/Umm) with the word after it; `null` when there is none.
  */
 export function kunyaOf(name: string): string | null {
-  const all = words(name);
+  const all = nameWords(name);
   for (let index = 0; index < all.length - 1; index += 1) {
     const word = all[index];
     const next = all[index + 1];

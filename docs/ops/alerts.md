@@ -85,6 +85,30 @@ models are not noticed.
    against a broken answer: check OpenRouter's status before running it again.
 2. Run it again by sending a job to the queue once the cause is fixed.
 
+### SearchIndexBehind
+
+An item has waited more than 30 minutes, for 10 minutes, for its search index to follow a write (02-architecture §2.1
+*Text search*). Search then finds it by its old words, and an erased name (D-053) can still be found. The worker's
+`search.dirty_sweep` is scheduled every minute, one run at a time, and rewrites up to 6,000 marked items per run,
+shared among the tenants with marks (at most 500 each), within 240 seconds; the tenants served longest ago go first.
+A mark with k marks before it in its tenant is rewritten within about 1 + ⌈k / s⌉ runs, s = min(500, 6,000 / n) for
+n tenants with marks, and runs follow each other every max(1 minute, the run's time). A healthy sweep therefore stays
+under the threshold while a run takes at most about a minute (a rewrite of about 10 ms or less) and the backlog is at
+most about 30 tenants × 5,000 marks. The alert also fires when the backlog is larger than that, or the database slower:
+the "Search index swept" log line says how many items a run rewrote, and `dawwen.job.duration` of
+`queue="search.dirty_sweep"` how long it took. `dawwen.search.dirty_backlog` says how many
+marks wait. A worker reports both gauges for 5 minutes after its last run; if every run fails before it reads the
+backlog, the gauges go absent and this alert resolves, but the failed runs raise [DeadLetterJob](#deadletterjob).
+
+1. Look for failed runs in `dead_letters` ([DeadLetterJob](#deadletterjob)) and in the worker's logs:
+   `{service="worker"} |= "search index"`. "A search index rewrite failed" names the tenant; a lock timeout means a
+   long transaction held the item, which the next run takes on by itself. `"code":"stopped"` on "Search index swept"
+   means a run used its 240 s: the database is slow, or many items wait on locks.
+2. If the backlog only grows, count it with `psql` as `dawwen_ops`:
+   `SELECT tenant_id, count(*), min(created_at) FROM search_dirty GROUP BY tenant_id;` (ids and times only). A
+   tenant whose marks never shrink points at an item that fails every time: find it in the logs by `tenant_id`.
+3. Once the cause is fixed, the next run catches up by itself; nothing needs to be sent.
+
 ## Host
 
 ### DiskAlmostFull

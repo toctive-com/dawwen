@@ -40,7 +40,14 @@ test('[F4.2-AC3] projects: groups, the project page beside the list, status and 
       .getByRole('navigation', { name: words.navigation })
       .getByRole('link', { name: words.workspacesTab })
       .click();
-    await page.getByTestId('workspaces').getByRole('button', { name: 'شخصي' }).click();
+    // Personal is first; the row's own button opens the page (its menu has the editing).
+    await page
+      .getByTestId('workspaces-live')
+      .getByRole('listitem')
+      .first()
+      .getByRole('button')
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/w\/[0-9a-f-]{36}$/);
     await expect(list.getByRole('heading', { name: words.projects })).toBeVisible();
     await expect(rows).toHaveCount(2);

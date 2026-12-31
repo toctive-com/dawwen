@@ -161,7 +161,7 @@ phones (D-017), so the tablet legs run on simulators/emulators and are not physi
 | Time | All instants `timestamptz` (UTC). Calendar dates `date` + the user's IANA zone (default `Africa/Cairo`). Never fixed offsets (Egypt observes DST again since 2023). |
 | Enums | Postgres enums mirrored as zod enums in `core`; new values via migration only. |
 | Ordering | `sort_key text` fractional index (no renumbering on reorder → no sync conflicts). |
-| Text search | `search_norm tsvector` with three keys per word: folded word (weight A), light stem (B) and sound key (C), plus `pg_trgm` GIN on the folded title (`title_norm`). An ordinary column that the `Repo` writes with `core/text/searchKeys` (built on `normalizeArabic`); there is no version of the rules in SQL (SPIKE-08). A new version of the rules (`SEARCH_KEYS_VERSION`, also `local_search.normalizer_version`) rewrites the column in the background. The column trails the commit: in the command's transaction the `Repo` only marks the items it touched (`search_dirty`); after the commit, before the request returns, each one is rewritten in its own short transaction (lock the item, read the committed texts, write, drop its marks), so the index never takes a lock out of the order tag → item → link. A request rewrites at most 50 items of its own commit (`MAX_REFRESH`), so for most writes the column trails by milliseconds; a rename of a tag or person on more items leaves the rest marked. Every later commit in the tenant also rewrites the 10 oldest marks (`SWEEP`), including those a crash left; a background sweep in the worker that takes on the rest between requests is a follow-up (it needs grants on `search_dirty`). |
+| Text search | `search_norm tsvector` with three keys per word: folded word (weight A), light stem (B) and sound key (C), plus `pg_trgm` GIN on the folded title (`title_norm`). An ordinary column that the `Repo` writes with `core/text/searchKeys` (built on `normalizeArabic`); there is no version of the rules in SQL (SPIKE-08). A new version of the rules (`SEARCH_KEYS_VERSION`, also `local_search.normalizer_version`) rewrites the column in the background. The column trails the commit: in the command's transaction the `Repo` only marks the items it touched (`search_dirty`); after the commit, before the request returns, each one is rewritten in its own short transaction (lock the item, read the committed texts, write, drop its marks), so the index never takes a lock out of the order tag → item → link. A request rewrites at most 50 items of its own commit (`MAX_REFRESH`), so for most writes the column trails by milliseconds; every commit in the tenant also rewrites the 10 oldest marks left before it (`SWEEP`). The rest (a rename of a tag or person on more items, a rewrite that failed, marks a crash left) wait for the worker's `search.dirty_sweep` (scheduled every minute, pg-boss policy `stately`, so one run at a time): `dawwen_ops` reads which tenants have marks (policy `jobs`, ids and times only), then `dawwen_app` rewrites them, oldest mark first, one item per transaction with a 2 s `lock_timeout`. A run rewrites up to 6,000 items, shared evenly among the n tenants with marks (at least 50 and at most 500 each; a share a tenant does not need goes to the others), stops between items after 240 s and leaves a tenant after 5 lock timeouts in a row. It serves first the tenants it served longest ago (`search_sweeps`, below), then the oldest mark, so with more than 120 tenants with marks each is still served at least every ⌈n / 120⌉ runs, whichever worker runs the sweep and across restarts. **Worst case, in runs:** a mark with k marks before it in its tenant is rewritten within about 1 + ⌈k / s⌉ runs, s = min(500, 6,000 / n), even if no tenant sends another request (one tenant renaming a tag on 5,000 items: about 11 runs; 20 tenants doing so at once: about 18; 30: about 26). Runs follow each other every max(60 s, the run's time), and a run of 6,000 rewrites takes 6,000 × the time of one rewrite, at most 240 s. Later commits only shorten this; an item a long transaction holds is tried again on the next run. The `SearchIndexBehind` alert fires when the oldest mark is older than 30 minutes for 10 minutes. A healthy sweep stays under that while a run takes at most about a minute (a rewrite of about 10 ms or less) and the backlog is at most about 30 tenants × 5,000 marks; a slower database or a larger backlog makes it fire. |
 | Naming | snake_case, plural tables, `<thing>_id` FKs, all FKs include `tenant_id` in a composite FK `(tenant_id, x_id)` so cross-tenant references are impossible. One name per concept: the naming resolutions in §2.14.1 are binding for every plan file. |
 | Registry | Every table has one entry in `packages/db/src/registry.ts`: sync direction, bucket, owner column and window rule (§2.13), merge policy (§3.4 rule 11), RLS variant (`tenant` default / `system_readable` / `auth_lookup`; plus a `routing_lookup` key list where a pre-tenant lookup is allowed, §2.1.1), retention row and content columns with their knob (§9.4), workspace scope (§9.4), data-subject class (§9.6), free-text taint fields (§9.3 rule 2a; with the first table that has them). Codegen reads it; a table without an entry, and a text or JSON column that is neither content nor structural, fail CI. |
 
@@ -224,6 +224,7 @@ New keys are added only through §2.14.4.
 | `security_alerts` | id, tenant_id, rule (row id of `infra/alerts/security.yaml`), kind (`security_events.kind`), device_id NULL, first_event_at, last_event_at, events, repeats, email and push (`alert_delivery`: `pending`/`sent`/`collapsed`/`rate_limited`/`failed`/`no_recipient`/`unavailable`), fired_at | **Security alert class** (06-quality §8.3, F0.8, T0.8-05): one row per alert the worker rule raised; dedupe reads it (same kind and device within 1 h adds to `repeats`). Server-only, ids and counts only; alerts of the system tenant and synthetic tenants are rows of those tenants and go to the operator. Retention 1 year. |
 | `security_alert_cursors` | tenant_id (PK), evaluated_until | Where the worker rule stopped reading `security_events` per tenant, so a restart catches up (≤ 24 h). It trails the clock by 2 min, so events whose transaction commits late are still read. Server-only. |
 | `search_dirty` | id (PK), tenant_id, item_id, created_at | Items whose `search_norm` waits for its rewrite after the commit (§2.1 *Text search*). No FK and no unique key: a mark outlives a hard delete harmlessly, and two transactions may mark one item. Server-only. |
+| `search_sweeps` | tenant_id (PK), swept_at | When `search.dirty_sweep` last served the tenant (§2.1 *Text search*): a run serves the tenants served longest ago first. Written per tenant by the sweep as `dawwen_app`; `dawwen_ops` reads all rows with the backlog (policy `jobs`). Server-only, ids and a time only. |
 | `security_alert_messages` | id, tenant_id, channel (`alert_channel`: `email`/`push`), alerts uuid[], payload jsonb NULL, status (`pending`/`sent`/`failed`), attempts, next_attempt_at NULL, created_at | **Outbox of the security alerts**: each email or push is written with its alerts and sent after the commit; a failed or interrupted send is tried again with the same idempotency key (`security-alert/<id>`) and backoff for 24 h, then `payload` (address and text) is emptied. The hourly delivery limits count these rows, so retries never exceed them. Server-only. Retention 2 days. |
 
 **Religious master switch.** `user_settings.religious_features_enabled` gates every religious behaviour: Ramadan
@@ -301,7 +302,7 @@ others; `priority` 1–4 or NULL for every type; `completed_at` only with `statu
 (`ITEM_TITLE_MAX`); `due_precision` set exactly when `due_at` or `due_date` is; `start_at ≤ end_at`; `parent_item_id ≠
 id`; `estimate_min > 0`, `postponed_count ≥ 0`, `confidence` 0–1; `lang` in `ar-EG`/`en`/`mixed`; `tainted_fields ⊆
 {title, body}`. Composite FKs to `workspaces`, `projects` and the parent item; `goal_id`, `meeting_id`,
-`source_capture_id` and `extraction_item_id` get theirs with their tables. That `workspace_id` equals the project's
+`source_capture_id` got its own with `captures` (migration 0029); `extraction_item_id` gets its own with its table. That `workspace_id` equals the project's
 workspace is a command invariant (§3.4 rule 4, T4.2-06), not a FK, because a project moves with its items in one bulk
 command. `title_norm` is written by the `Repo` (`NORMALIZED_COLUMNS`); `search_norm` by F3.5.
 
@@ -356,7 +357,7 @@ Companion tables (both synced; written only through `core` commands, §3.4). `it
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `reminders` | id, tenant_id, item_id, fire_at, rule (`absolute`/`relative_to_due`/`prayer_anchor`), offset_min, anchor (enum `prayer`: `fajr`/`dhuhr`/`asr`/`maghrib`/`isha`), channel_pref text[], status (`scheduled`/`fired`/`snoozed`/`cancelled`), snoozed_until, finished_at (generated, server-only), in_window | Synced; fired by the server scheduler, also scheduled as local OS notifications on device as an offline fallback (dedupe by reminder id). CHECKs (from `core/reminders.ts`): `absolute` has neither offset nor anchor; `relative_to_due` has no anchor and an offset ≥ 0 or none (none = `brief_time` on the due day); `prayer_anchor` has both (offset may be negative); `snoozed` needs `snoozed_until`; `channel_pref` ⊆ the `notify_channel` values. `finished_at` = `updated_at` while `status IN ('fired','cancelled')`, else NULL: the moment of the §2.13 window (migration 0023, T4.3-01). |
+| `reminders` | id, tenant_id, item_id, fire_at, rule (`absolute`/`relative_to_due`/`prayer_anchor`), offset_min, anchor (enum `prayer`: `fajr`/`dhuhr`/`asr`/`maghrib`/`isha`), channel_pref text[], status (`scheduled`/`fired`/`snoozed`/`cancelled`), snoozed_until, finished_at (generated, server-only), in_window | Synced; fired by the server scheduler, also scheduled as local OS notifications on device as an offline fallback (dedupe by reminder id). CHECKs (from `core/reminders.ts`): `absolute` has neither offset nor anchor; `relative_to_due` has no anchor and an offset ≥ 0 or none (none = `brief_time` on the due day); `prayer_anchor` has both (offset may be negative); `snoozed` needs `snoozed_until`; `channel_pref` ⊆ the `notify_channel` values. `finished_at` = `updated_at` while `status IN ('fired','cancelled')`, else NULL: the moment of the §2.13 window (migration 0023, T4.3-01). `fire_at` is the time of the rule, evaluated by `core/reminders/rules.ts` in `user_settings.timezone` (T4.3-03); a snoozed reminder fires at `snoozed_until` and keeps `fire_at` for the undo of the snooze (`effectiveFireAt`). The notification of one firing has `dedupe_key = reminder:<id>:<effective fire time>` (`reminderDedupeKey`), so an undo that gives back a time that already fired sends nothing again. |
 | `nudge_rules` | id (UUIDv5 of tenant + user + kind), tenant_id, user_id, kind, enabled, schedule jsonb, max_per_day, channels text[] | User-controlled (principle 7). `kind` enum (complete list; new values only via §2.14 + T0.5-17): `morning_brief`, `day_close`, `postponement`, `starving_goal`, `waiting_for_overdue`, `orphan_tasks`, `weekly_review`, `conflict` (F8.2), `capacity_drift`, `monthly_letter`, `timer_forgotten` (E6), `habit_checkin`, `season_review`, `ramadan_confirm`, `future_letter_delivery`, `wrapped_ready` (E7), `deadline_risk`, `review_inbox` (F3.7, F2.9). One rule per kind per user. |
 | `scheduled_runs` | id, tenant_id, user_id, rule_id NULL, kind (enum `scheduled_run_kind`), next_run_at NULL, last_run_at, payload jsonb, lock_version | Materialized next fire times (§7.2). Unique `(tenant_id, user_id, kind, rule_id)` with NULLs not distinct; `next_run_at` NULL = nothing to run. `kind` values arrive with their jobs: `reminder` (rule_id = the reminder, required) with T4.3-01; the brief, plan, review and nudge kinds with F5.1, F5.2, F6.1 and F3.7. |
 | `notifications` | id, tenant_id, user_id, kind, class (`scheduled`/`ritual`/`nudge`/`system`, NOT NULL; derived from `kind` by the class registry in `packages/notify`, T3.7-14), title, body, deep_link, payload jsonb, priority, channels text[], dedupe_key, status (`queued`/`sent`/`failed`/`read`/`dismissed`), sent_at, read_at, related_entity jsonb, feedback (`useful`/`not_useful`) NULL, body_purged_at NULL | Synced (inbox). Unique `(tenant_id, dedupe_key)`; `kind` matches `^[a-z][a-z0-9_]*$` (the class registry knows the kinds), `channels` ⊆ the `notify_channel` values, `priority` 1–4, `read` needs `read_at`; `title`/`body`/`payload` are nullable for the purge. Migration 0023 (T4.3-01) creates the table with `in_window` and without `class`, `body_purged_at` (T3.7-14) and `feedback` (F3.7), which follow as nullable/backfilled columns. `title`/`body`/`payload` text is purged after 30 days (§9.4.1), leaving `kind`, `class`, ids and timestamps. Clients change only `read_at`/`dismissed`/`feedback` (commands `notification.read/dismiss/feedback`). **Fan-out (D-078):** reminders, nudges and rituals are delivered to **all** of the owner's devices (one `notification_deliveries` row per device); dismissing or acting on one sets `status='dismissed'`, which syncs to the others and cancels their delivered and locally scheduled notifications (a silent data push wakes a backgrounded phone to remove it; delivery and timing are best-effort, verify per OS in SPIKE-10). Capture confirmations (`class='system'` confirmation kind) go **only to the capturing device**. |
@@ -452,11 +453,11 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `item_postponements` | both (insert-only) | — | `at` within 400 days | tenant |
 | `item_field_locks` | both | — | all non-purged | tenant |
 | `attachments` | both (metadata) | `object_key`, `sha256`, `bytes` | copied from parent (item: always in; capture: the capture's flag) | tenant |
-| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_*`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (computed from `parts`) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it | user |
-| `capture_requests` | both (insert-only) | `status` | 30 days | user |
+| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_stage`, `failure_code`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (derived from the roles of the parts) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it (the generated server-only `window_at`) | user |
+| `capture_requests` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
-| `extraction_reviews` | both (insert-only) | `status` | 30 days | user |
+| `extraction_reviews` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `corrections` | both (insert-only) | `embedding_id`, `applied_at` | 365 days (F2.8 "what I learned") | tenant |
 | `entity_aliases` | down | all | all rows with a weight of at least 0.2 (F1.3 Franco/alias autocomplete, F4.4, F2.8). Until weaker pipeline variants arrive (T2.6-02, which adds the filter) every row has weight 1, so the stream sends all rows | tenant |
 | `memory_facts` (projection) | down (+ `memory.accept`/`memory.reject`/`memory.forget` commands) | all | `sensitivity='normal'`, `status IN ('suggested','accepted')`, not deleted; columns `id, user_id, subject_type, subject_id, fact, status, source_item_id, created_at` | user (facts derive from one user's private items) |
@@ -578,7 +579,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `item_postponements`, `item_field_locks` | §2.4 | T4.2-01 (both, migration 0022; the locks were deferred from T0.5-06 because they need `items`) | M1 |
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `reminders` (+ generated `finished_at`, enum `prayer`), `notifications` (without `class`/`body_purged_at`/`feedback`), `notification_deliveries`, `scheduled_runs` (enum `scheduled_run_kind`, value `reminder`), enum `notify_channel` | §2.8, §2.13 | T4.3-01 (migration 0023; `scheduled_runs` had no owning task and is created here for reminders; later kinds come with their jobs) | M1 |
-| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | E2 F2.9 migration task (E2 owner to add) | M1 |
+| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`). `captures` came with T1.2-07 (migration 0029), which added the composite foreign keys of `capture_requests.capture_id` and `items.source_capture_id`; the migration that creates `extraction_items` (T2.3-04) adds the one of `extraction_reviews.extraction_item_id` and uses that type | M1 |
 | `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
 | `memory_facts.sensitivity`/`created_by`/`deleted_at` + projection | §2.6 | E3 F3.6 migration task | M2 |
 | `notifications.feedback`, `workspaces.weekend_active` | §2.8, §2.3 | E3 F3.7 migration task | M2 |
@@ -710,8 +711,13 @@ column changes go through §2.14.4.
   command as "proposed", or leaves a "note for the 02 owner". List a new one under "Pending proposals" below instead. Every Postgres
   role name used in any plan file must be a row of the §9.2 role table.
 
-**Pending proposals: none.** The merge pass `T0.5-26` (2026-12-20) replaced the last markers by links to the sections
-above and merged the four that were still missing (the 2026-12-20 rows of §2.14.3).
+**Pending proposals.** The merge pass `T0.5-26` (2026-12-20) replaced the last markers by links to the sections
+above and merged the four that were still missing (the 2026-12-20 rows of §2.14.3). Since then:
+
+| Proposal | Owning task | Section | Why | Status |
+|---|---|---|---|---|
+| Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
@@ -992,8 +998,9 @@ the name (the inventory file is the single place the final names are recorded).
 | Review and undo | `review.decide`, `actions.undo` (redo = undo of the undo group), `alias.confirm` | M1 | F2.9, T3.4-01, T2.6 |
 | Items | create, update `{id, patch}`, complete, reopen, postpone, move, reorder, delete, restore; link-table add/remove (tag, person role, item link) | M1 | T4.2-01, T4.4-01, T4.3 |
 | Organization | workspaces and projects/groups create/update/archive, tags create/update, `people.create`/`people.update`/`people.merge`, person-workspace link | M1 | F4.1, F4.2, F4.4 |
-| Reminders | create, snooze, cancel | M1 | F4.3 |
-| Notifications, memory, planning (M2) | `notification.read`/`dismiss`/`feedback`, `memory.accept`/`reject`/`forget`, `brief.markPlayed`, daily-plan edits (entry add/move/drop, `plan.energy_checkin`, manual plan commit), `timer.start`/`timer.stop` (reconciled on the server, rule 4), saved views create/update/delete | M2 | T3.7-14, F3.6, F5.1, F5.2, F5.7, T4.5-05 |
+| Reminders | create, snooze, cancel (`reminder.create`, `reminder.snooze`, `reminder.cancel`; `reminder.update`, `reminder.unsnooze` and `reminder.restore` pending, §2.14.4) | M1 | F4.3, T4.3-03 |
+| Notification inbox | `notification.read {ids}` (one, or all for "mark all read"), `notification.dismiss {id}` | M1 | T4.3-09 |
+| Notifications, memory, planning (M2) | `notification.feedback`, `memory.accept`/`reject`/`forget`, `brief.markPlayed`, daily-plan edits (entry add/move/drop, `plan.energy_checkin`, manual plan commit), `timer.start`/`timer.stop` (reconciled on the server, rule 4), saved views create/update/delete | M2 | T3.7-14, F3.6, F5.1, F5.2, F5.7, T4.5-05 |
 | Goals, time, week (M3) | goals/seasons create/update/move, `capacity.set_budget`, `theme_days` set, `time.log`/edit/confirm, `plan.commit_week` and review commits (day close, weekly), conflict `status`/`snoozed_until` | M3 | F7.1, F6.2, F6.3, F6.5, F6.1, T8.2-01 |
 | Meetings, delegation (M4) | `meeting.start`/stop/set speaker map/confirm items, delegation create/acknowledge/done/cancel, `outbound.confirm` (queued offline; the held/late-slot rules of rule 12 apply) | M4 | F8.4, F8.3, F9.5 |
 | Habits, letters (M6) | habit create/update/archive, `habit.log`, future-letter create | M6 | T7.3-05, F7.5 |
@@ -1544,6 +1551,7 @@ one in-process retry after ≤ 300 ms jitter, then the next model/adapter in the
 | `calendar.sync` | 2 | 10 tries |
 | `scheduler.tick` (cron, every minute) | 1 | singleton |
 | `retention.*`, `export.*`, `deletion.*`, `sync.window_sweep` | 1 | 3 tries, alert on DLQ |
+| `search.dirty_sweep` (cron, every minute, §2.1 *Text search*) | 1 | `stately` (one running, at most one waiting), 3 tries, alert on DLQ and on `SearchIndexBehind` |
 
 **Two audio lanes (no head-of-line blocking).** pg-boss `priority` only orders jobs that have **not started**, and
 `pipeline.audio` has concurrency 1, so a single shared audio queue would let a running 3 h meeting transcode (or a long
@@ -1576,7 +1584,8 @@ expiration (verify option name and default for the pinned version, SPIKE-06), so
 `expireInSeconds` near its stage budget: `pipeline.capture`/`pipeline.stt`/`pipeline.llm` 120 s,
 `pipeline.audio` 120 s (short lane: cap 600 s of audio, finishes in seconds), `pipeline.audio.long` 600 s (one 10-minute chunk, at most 300 s of ffmpeg wall time, §8.1.2 item 3), `pipeline.embed` 300 s,
 `agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s,
-`retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes).
+`retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes),
+`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself).
 Shutdown: on `SIGTERM` the worker stops fetching and calls `boss.stop({ graceful: true, timeout: 60_000 })`
 (verify signature), so in-flight stages finish; `api` stops accepting new agent turns and uploads (`503` +
 `Retry-After`, clients retry), lets open SSE turns finish within their 60 s bound (§5.1) and then exits. Compose sets
@@ -1701,6 +1710,12 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   no network dependency (works offline, used by the date resolver:
   "بعد الضهر" → after Dhuhr). Within a minute of the times printed in Egypt (`docs/spikes/SPIKE-09.md`).
   The day is passed as year, month and day: `adhan` reads a `Date` in the zone of the process.
+- **Parts of the day (T2.4-03):** `core/time/parts-of-day.ts` maps every `part_of_day` but `work_end` to an instant
+  on the day it is said of: the F2.4 R02/R17 rows, and for the parts those rows do not list, «بعد <صلاة>» = the adhan
+  + 30 min (window to the next prayer), «قبل <صلاة>» = the adhan as a deadline and 30 min before it as a reminder or
+  start, «صلاة الجمعة» = Friday's Dhuhr (+45 min after it), «التراويح» = Isha (window to Isha + 90). Prayer times
+  come through the context's `prayer_times`; whether a day is in Ramadan (R17 confidence 0.6 outside it) is asked of
+  `core/calendar` (`ramadan` rows), never `seasons`. The resolution carries the part's `window` for the explanation.
 - **Time zones (T2.4-01):** `core/time/zone.ts` takes zone offsets from the engine's `Intl.DateTimeFormat` (IANA
   data in ICU on Node, browsers and the Tauri webview), with no time-zone library and never a fixed offset. On Hermes,
   `apps/mobile` loads FormatJS `DateTimeFormat` with every zone (`add-all-tz`) when the `@dawwen/i18n` probe fails;
@@ -1708,6 +1723,29 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   A local time skipped in spring moves to the first valid minute; one repeated in autumn takes the first occurrence.
   The resolver context (`resolveContext`) injects `now`, the zone, `time_prefs` with the effective work week, prayer
   times, the Hijri table and `core/calendar`.
+- **Prayer anchors (T5.6-03, F5.6 Behavior 3):** `core/time/anchor.ts` holds `AnchorSpec = {prayer, relation:
+  'after'|'before', offset_min ≥ 0}` (offset at most 720) and `anchorToInstant(date, spec, prayerTimes)` = the adhan
+  of that day's prayer ± the offset in elapsed minutes, so clock changes cannot move it; `nextAnchorInstant(now, spec,
+  zone, prayerTimes)` gives the first one at or after `now` (said after it has passed: the next day's). Defaults:
+  «بعد X» = X + `religious_prefs.prayer_buffer_min[X]` (15), «قبل X» = X − 30 (`defaultAnchor`, `anchorForPart` for
+  the resolver's five-prayer parts of the day). `anchorFromColumns` / `anchorToColumns` convert to the signed
+  `offset_min` that `reminders` (`prayer_anchor`) and `habits.anchor_offset_min` store. Pure: `now` and the prayer
+  times are passed in.
+- **Recurrence (T2.4-06, F2.4 R15):** `core/time/rrule.ts` turns a `WhenSpec` with a `recurrence` into a canonical
+  RFC 5545 RRULE (`items.rrule`; BYDAY in the order of the user's week, WKST written only for WEEKLY with INTERVAL > 1,
+  where Saturday weeks (D-036) change the occurrences) plus the time of each occurrence: a wall-clock time, a prayer
+  `AnchorSpec` («كل يوم بعد الفجر» = daily + Fajr + 30 min, never a fixed clock time) or the whole day. What the phrase
+  leaves to DTSTART is written out («كل أسبوع» said on a Monday = `BYDAY=MO`), and the series starts on its first
+  matching day, so an INTERVAL counts from there. `nextOccurrences(series, from, zone, n, {prayer_times})` evaluates
+  the rule on the civil days of the zone and only then makes instants, so clock times keep their wall time across
+  Egypt's clock changes and anchors follow each day's adhan. A time past midnight is stored on the day it happens:
+  «كل خميس نص الليل» (R02: 00:00 of the next date) is `BYDAY=FR` at 00:00. «قبل <صلاة>» as a deadline is the adhan
+  itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
+  DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
+  any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
+  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides whether the `rrule` package is
+  needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's «nearer reading» says nothing
+  about later occurrences).
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
@@ -1721,6 +1759,25 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
 - Egyptian holidays (D-041): curated national rows are maintained under the system tenant in `calendar_overrides`
   (`source='curated'`), Islamic holidays are computed from the Hijri calendar, and a decree that moves a holiday is a
   curated update the owner confirms before it affects plans.
+- **`core/calendar` as built (T2.4-05).** `hijri-table.ts` holds 1440–1480 AH (2018–2058): per year the first day of
+  Muharram, the twelve month lengths and the minutes the moon stays up after sunset in Cairo on the eve of Ramadan,
+  Shawwal and Dhu al-Hijja. `pnpm hijri:table` writes it from Node's ICU and a low-precision Sun/Moon model (within a
+  minute of SPIKE-09's figures); a `tools/scripts` test fails when it is stale, and a `core` test compares every day
+  with the engine's `islamic-umalqura`. Under 30 minutes (`LOW_MOON_MINUTES`) the month is marked `egypt_may_lag`:
+  Egypt's sighting may start it a day after Umm al-Qura, so the confirmation (T7.2-05) offers the next day first.
+  `holidays.ts` is the built-in list (`HolidayKey`s; Coptic Christmas, 25 January, Sham el-Nessim from the Coptic
+  Easter, 25 April, 1 May, 30 June, 23 July, 6 October as `curated` rows; Islamic New Year, the Mawlid, Arafat,
+  Ramadan, Eid al-Fitr (3 days) and Eid al-Adha (4 days) as `computed` rows). `calendarProvider({rows})` is
+  `ctx.calendar`: the built-in rows plus the visible `calendar_overrides` rows (none until T7.2-01), one row per
+  occurrence (Ramadan and the Eids: kind + Hijri year, whatever the name; a public holiday: its `HolidayKey`, from
+  an optional `holiday_key` or else found in the folded `name`/`name_alt`, + Hijri or Gregorian year), `user` beating
+  `curated` beating `computed`, then the narrower scope, the confirmed row and the latest `updated_at`. Each row
+  stands alone: shifting Ramadan does not move Eid al-Fitr, so the owner confirms each (T7.2-01 should store
+  `holiday_key` when the owner confirms a decree move). The resolver flags a day taken from an
+  unconfirmed row as `calendar_unconfirmed: 'computed' | 'curated'` for the explanation. R16 runs from `WhenSpec`
+  (`anchor:'hijri_event'`); R21 is `resolveHoliday({holiday, relation}, ctx)`, because `WhenSpec` v1 has no holiday
+  field: a v2 `anchor:'holiday'` with `holiday: HolidayKey | null` maps onto it one to one, and the date lexicon
+  (T2.4-07) would map holiday words to the same keys.
 - **Every day is a workday by default** (D-097: `time_prefs.work_days` = all seven, hours 09:00–21:00, per-workspace
   overrides); the week starts **Saturday** (D-036) and ends **Friday**; "آخر الأسبوع" resolves to the last workday of
   the week (Friday by default; the last `work_days` day if the owner configures days off) and "الأسبوع الجاي" tasks
@@ -2313,7 +2370,7 @@ and desktop artifacts never go through Coolify.
   | `dawwen_app` | yes | **no** | nothing | DML on product tables under RLS, none on `auth_*` (variant per registry; append-only tables get column-level `UPDATE` only on their set-once columns and no `DELETE`; `security_events` insert-only); `USAGE` on `pgboss` + the DML/`EXECUTE` grants pg-boss runtime operations need (send/fetch/complete/fail/maintenance; exact list verified against the pinned version in SPIKE-06, no DDL); `EXECUTE` on `resolve_wa_channel`, `resolve_email_inbox`, `resolve_calendar_channel`, `resolve_capture_credential` | `api`, `worker` (main pools) |
   | `dawwen_auth` | yes | no | nothing | `SELECT` on auth tables through the `auth_lookup` policy (by `email`/`credential_id`/`provider_subject`/`token_hash` only); tenant-scoped DML on auth tables under RLS; `EXECUTE` on `resolve_refresh` | `api` auth module (separate pool) |
   | `dawwen_routing` | **no** | no | the `resolve_*` `SECURITY DEFINER` functions (§2.1.1) | column `SELECT` (key, `id`, `tenant_id`) on `whatsapp_channels`, `email_inboxes`, `calendars`, `auth_sessions`, `devices` via `routing_lookup` policies `TO dawwen_routing` | nobody logs in; functions run as it |
-  | `dawwen_ops` | yes | no | nothing | writes to system-tenant rows (`system_readable` policy `WITH CHECK` for this role), `ai_model_catalog` upsert; retention/deletion privileges: `DELETE` on `security_events`, redaction `UPDATE` on `action_log`/`action_groups`, hard deletes; `INSERT`/`SELECT` on `ops.erasure_log` (no `UPDATE`/`DELETE`); `SELECT` on `tenants` with a policy `jobs` for all rows, because a nightly job lists the tenants and then works on one at a time (the only table it reads across tenants); column-level `UPDATE (in_window)` on every registry table with a window rule (or on the whole table where it redacts anyway, as on `action_log`; from `TABLE_ACCESS`, which `db:lint` compares with the database); `INSERT` into `imported_history` (importer); always inside `withTenant()` for tenant rows (the ledger insert happens in the same job, keyed by the row's `tenant_id`) | `worker` ops pool: `ai.catalog.sync`, `retention.*`, `deletion.execute`, `person.erase` purge steps, `sync.window_sweep`, `ops:erasure-replay`, the T0.10-07 importer's audit copy |
+  | `dawwen_ops` | yes | no | nothing | writes to system-tenant rows (`system_readable` policy `WITH CHECK` for this role), `ai_model_catalog` upsert; retention/deletion privileges: `DELETE` on `security_events`, redaction `UPDATE` on `action_log`/`action_groups`, hard deletes; `INSERT`/`SELECT` on `ops.erasure_log` (no `UPDATE`/`DELETE`); `SELECT` on `tenants` with a policy `jobs` for all rows, because a nightly job lists the tenants and then works on one at a time, and the same on `search_dirty` and `search_sweeps`, whose ids and times tell `search.dirty_sweep` which tenants to rewrite and in which order (the only tables it reads across tenants, `JOBS_READABLE` in `schema/policies.ts`, checked by `db:lint`); column-level `UPDATE (in_window)` on every registry table with a window rule (or on the whole table where it redacts anyway, as on `action_log`; from `TABLE_ACCESS`, which `db:lint` compares with the database); `INSERT` into `imported_history` (importer); always inside `withTenant()` for tenant rows (the ledger insert happens in the same job, keyed by the row's `tenant_id`) | `worker` ops pool: `ai.catalog.sync`, `retention.*`, `deletion.execute`, `person.erase` purge steps, `sync.window_sweep`, `ops:erasure-replay`, the T0.10-07 importer's audit copy |
   | `dawwen_reporting` | yes | no | nothing | `SELECT` only on views in schema `reporting` (`ai_usage_daily`, `pipeline_stage_stats`, `queue_stats`, `ai_budgets_current`; columns in 06-quality §8.1; ids, enums and numbers only); no table grant (CI asserts `permission denied`, T0.8-15) | Grafana data source (06-quality §8.1) |
   | `dawwen_reporting_owner` | **no** | **yes** | the `reporting` views (`security_barrier`, no user-content text column; defined in `packages/db/src/reporting.ts` and made again by every `migrate` run, so they never block a migration of the columns they read) | `SELECT` on the base tables the views read | nobody logs in; views run with its rights |
   | `powersync_repl` | yes | no (a policy serves its snapshot, SPIKE-02; the service's warning `PSYNC_S1145` is expected) | nothing | `REPLICATION`; `SELECT` on synced tables only, through a permissive RLS policy `TO powersync_repl`; publication `powersync` | `powersync` service |
@@ -2672,8 +2729,9 @@ with a preview of counts per table (and, for `full`, the list of items to be del
    the name set is replaced by the placeholder, by server-side updates logged as one action group (its own content
    redacted per rule (a)). `action_log` content is redacted per rule (a), not rewritten. `ai_debug_bodies` rows of
    the tenant are deleted (encrypted bodies cannot be searched). Every entity whose text
-   changed is **re-embedded** (old `embeddings` rows deleted first) and its `search_norm` is marked and written again right after the commit (§2.1 *Text search*), so the
-   person is no longer findable by FTS, trigram or vector search. A new content column without a registry entry
+   changed is **re-embedded** (old `embeddings` rows deleted first) and its `search_norm` is marked and written again after the commit, or by `search.dirty_sweep` within the bound
+   of §2.1 *Text search* for items past the cap of one commit (the job may call `sweepSearchDirty` for its tenant before
+   step 7 to finish sooner), so the person is no longer findable by FTS, trigram or vector search. A new content column without a registry entry
    fails CI (§9.4), so this step cannot silently miss a copy.
 6. Purges eval samples whose manifest lists the person (§9.4.1), **deletes every unexpired `data_exports` archive
    that predates the erasure** (object, all versions, replica purge; the row is marked expired, the owner can simply

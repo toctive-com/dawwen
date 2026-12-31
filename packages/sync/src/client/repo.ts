@@ -4,6 +4,7 @@
 // itself, inside the write transaction. It passes `@dawwen/core/contract` on the real PowerSync schema.
 import {
   AUTHORED_TABLES,
+  OWNED_TABLES,
   CommandError,
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
@@ -96,6 +97,7 @@ export function createDeviceRepo(tx: SqlExecutor, { session, clock }: DeviceRepo
         tenant_id: session.tenantId,
         created_at: now,
         updated_at: now,
+        ...(OWNED_TABLES.includes(table as DeviceTable) && { user_id: session.userId }),
         ...(AUTHORED_TABLES.includes(table as DeviceTable) && {
           created_by: { kind: 'user', user_id: session.userId },
         }),

@@ -183,6 +183,34 @@
       "when": 1798557668319,
       "tag": "0025_ai-budgets",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798560369107,
+      "tag": "0026_search-dirty-jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798562240585,
+      "tag": "0027_search-sweeps",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798568729711,
+      "tag": "0028_review-capture-requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798589042310,
+      "tag": "0029_captures",
+      "breakpoints": true
     }
   ]
 }

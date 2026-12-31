@@ -12,6 +12,7 @@ import { API_URL } from '../api-url';
 import { type AccountApi, createAccountApi } from './account';
 import { createAuthApi } from './api';
 import { deviceOf } from './device';
+import { eraseLocalData } from './erase-local';
 import { SessionManager, type SessionOptions, type SessionState } from './session';
 import { createTokenStore, tokenMode } from './token-store';
 
@@ -45,6 +46,9 @@ export function SessionProvider({
         store: createTokenStore(),
         device: deviceOf,
         exclusive: exclusiveOf(),
+        onWipe: async (who) => {
+          await eraseLocalData(who);
+        },
       }),
   );
   useEffect(() => {

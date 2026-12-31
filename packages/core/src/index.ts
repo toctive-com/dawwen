@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Pure domain. No I/O, no environment access, and the clock is always injected.
+export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
+export * from './capture/commands.js';
+export * from './capture/limits.js';
+export * from './capture/processing.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
 export { EnvError, parseEnv } from './env.js';
@@ -10,6 +14,7 @@ export { type Problem, problemSchema } from './problem.js';
 export { createIdGenerator, deterministicId, type IdSource } from './ids.js';
 export { instantSchema } from './instant.js';
 export * from './time/prayer.js';
+export * from './time/rrule.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
 export { isInWindow, type SyncWindow, windowEdges } from './sync/window.js';
@@ -20,6 +25,15 @@ export { setAiTaskConfig } from './settings/ai-config.js';
 export { setDeviceLocale } from './settings/device-locale.js';
 export { readFlags, setFlag } from './settings/flags.js';
 export { enableDebugBodies, updateSecurity } from './settings/guarded.js';
+export {
+  SETTINGS_SECTION_IDS,
+  SETTINGS_SECTIONS,
+  type SettingsSearchEntry,
+  type SettingsSearchHit,
+  type SettingsSection,
+  searchSettings,
+  settingsSectionOf,
+} from './settings/sections.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   type GroupPatch,
@@ -36,28 +50,70 @@ export * from './items/commands.js';
 export * from './items/priority.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
+export * from './items/subtasks.js';
 export * from './reminders.js';
+export * from './reminders/commands.js';
+export * from './reminders/intent.js';
+export * from './reminders/rules.js';
+export * from './review.js';
 export * from './tags/commands.js';
 export * from './tags/hashtags.js';
 export * from './people.js';
 export * from './people/commands.js';
+export * from './notifications/commands.js';
+export * from './notifications/inbox.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
+export * from './sort-key.js';
 export * from './shell/index.js';
 export {
   AUTHORED_TABLES,
+  OWNED_TABLES,
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
   type DeviceNaturalKey,
   type DeviceTable,
   NORMALIZED_COLUMNS,
 } from './sync/rows.js';
+export * from './calendar/index.js';
 export * from './time/index.js';
+export * from './views/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
+export {
+  type FrancoAlias,
+  francoDigitsToArabic,
+  type FrancoRendered,
+  type FrancoRenderOptions,
+  type FrancoRenderRule,
+  type FrancoRenderSpan,
+  type FrancoRenderToken,
+  type FrancoRendering,
+  francoToArabic,
+  type FrancoUnrendered,
+} from './text/franco-to-arabic.js';
+export {
+  createSpellingFold,
+  type SpellingFamily,
+  type SpellingFold,
+} from './text/spelling-fold.js';
+export {
+  checkMeaning,
+  type MeaningGlossaryTerm,
+  type MeaningGuardDeps,
+  type MeaningGuardInput,
+  type MeaningGuardWords,
+  type MeaningLoss,
+  type MeaningName,
+  type MeaningReplacement,
+  type MeaningVerdict,
+  PROTECTED_CLASSES,
+  type ProtectedClass,
+} from './text/meaning-guard.js';
 export { type AliasScript, detectScript } from './text/script.js';
 export {
+  consonantSigns,
   foldWords,
   queryKeys,
   SEARCH_KEYS_VERSION,
@@ -67,4 +123,6 @@ export {
   wordKeys,
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
+export { type PersonTitle } from './text/titles.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';

@@ -4,6 +4,7 @@
 // rules, so the two indexes cannot drift. Changing any output here means bumping `SEARCH_KEYS_VERSION`, which rebuilds
 // both indexes.
 import { normalizeArabic } from './normalize.js';
+import { cachedByText } from './text-cache.js';
 
 /**
  * The version of the rules below. Bump it whenever a key of any word changes; stored keys carry it
@@ -220,6 +221,37 @@ export function wordKeys(word: string): WordKeys {
     if (hamza !== sounds[0]) sounds.push(hamza);
   }
   return { word, stem, sounds };
+}
+
+/**
+ * The consonant signs of one folded word, in order: the sound key without its long vowels, a doubled sign once, and no
+ * minimum length, after an article written onto the word (ال، لل، بال… or `el`, `al`). Not a search key: it compares a
+ * half-typed word with a name by sound, so "7as" and "hass" find «حسن» (F1.3 autocomplete). A number gives itself.
+ */
+export function consonantSigns(word: string): string {
+  return cachedConsonantSigns(word);
+}
+
+const cachedConsonantSigns = cachedByText(consonantSignsUncached);
+
+function consonantSignsUncached(word: string): string {
+  if (NUMBER.test(word)) return word;
+  let sound: Sound;
+  if (ARABIC.test(word)) {
+    const prefix = PREFIXES.find((p) => word.startsWith(p) && word.length - p.length >= MIN_STEM);
+    sound = arabicSound(prefix ? word.slice(prefix.length) : word);
+  } else {
+    const latin = word.normalize('NFD').replace(/\p{M}/gu, '');
+    const article = LATIN_ARTICLES.find(
+      (a) => latin.startsWith(a) && latin.length - a.length >= MIN_STEM,
+    );
+    sound = latinSound(article ? latin.slice(article.length) : latin);
+  }
+  return sound
+    .filter((s) => !s.vowel)
+    .map((s) => s.sign)
+    .filter((sign, i, signs) => sign !== signs[i - 1])
+    .join('');
 }
 
 /** The keys of every word of `text`, in order, for an index (the server's `search_norm`, the device's `local_search`). */

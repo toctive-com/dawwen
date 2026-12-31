@@ -237,17 +237,16 @@ describe('what the skeleton refuses', () => {
   });
 
   test('rules that later tasks build say so, without calling the injected providers', () => {
-    expect(resolveEgyptianExpression(spec({ raw: 'بكرة', anchor: 'tomorrow' }), ctx)).toEqual({
-      ok: false,
-      reason: 'not_implemented',
-      feature: 'anchor:tomorrow',
+    // R16 «بعد العيد» is built (calendar-events.test.ts); an absolute date (R15) is not yet.
+    const date = spec({
+      raw: '15/3',
+      anchor: 'date',
+      date: { day: 15, month: 3, year: null, calendar: 'gregorian' },
     });
-    expect(
-      resolveEgyptianExpression(spec({ raw: 'بعد الضهر', part_of_day: 'after_dhuhr' }), ctx),
-    ).toEqual({
+    expect(resolveEgyptianExpression(date, ctx)).toEqual({
       ok: false,
       reason: 'not_implemented',
-      feature: 'anchor:none',
+      feature: 'anchor:date',
     });
     const remind = spec({ raw: 'كمان ساعتين الصبح', anchor: 'now', part_of_day: 'morning' });
     expect(resolveEgyptianExpression(remind, ctx)).toEqual({

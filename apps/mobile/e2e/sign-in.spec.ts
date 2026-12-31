@@ -46,8 +46,8 @@ test(`[F0.4-AC7] the emailed code signs in on the browser that asked`, async ({
   await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/today$/);
 
-  await openSettings(page, words);
-  await page.getByRole('button', { name: words.signOut }).click();
+  await openSettings(page, words, 'account');
+  await page.getByRole('button', { name: words.signOut, exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in$/);

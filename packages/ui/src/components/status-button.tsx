@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Pressable, StyleSheet } from 'react-native';
+import { opensProps } from '../accessibility.js';
 import { Icon, type IconName } from '../icons/icon.js';
 import { useTheme } from '../theme.js';
 import { RADII, SPACING } from '../tokens.js';
@@ -13,6 +14,8 @@ export interface StatusButtonProps {
   tone?: 'neutral' | 'success' | 'danger';
   /** Opens the details of the state. */
   onPress: () => void;
+  /** For a button that opens a panel: whether it is open. */
+  opens?: boolean;
   testID?: string;
 }
 
@@ -22,6 +25,7 @@ export function StatusButton({
   icon,
   tone = 'neutral',
   onPress,
+  opens,
   testID,
 }: StatusButtonProps) {
   const { colors } = useTheme();
@@ -30,6 +34,7 @@ export function StatusButton({
     <Pressable
       role="button"
       aria-label={label}
+      {...opensProps(opens)}
       onPress={onPress}
       // 32 high and 8 around: a finger-sized target (48) around the small pill.
       hitSlop={SPACING.sm}

@@ -6,6 +6,7 @@
 import {
   completeTask,
   moveProject,
+  projectProgress,
   type ProjectStatus,
   removeProjectItems,
   setProjectStatus,
@@ -37,16 +38,17 @@ import { CollapsibleHeading } from './collapsible';
 import {
   actionsOf,
   buildProjectItems,
+  isLiveWorkspace,
   type ItemNode,
   movingItemsOf,
   openItemsOf,
   type ProjectAction,
   type ProjectItemRow,
-  projectProgress,
   type ProjectRow,
   PROJECT_ITEMS_QUERY,
   PROJECTS_QUERY,
   projectStatusOf,
+  treeItemsOf,
   statusOfAction,
 } from './model';
 import { PROJECT_STATUS_LABELS, useProgressText } from './project-list';
@@ -146,10 +148,13 @@ function Content({
   const [isClosedOpen, setClosedOpen] = useState(false);
 
   const status = projectStatusOf(project);
-  const progress = projectProgress(items, project.id);
+  const progress = projectProgress(treeItemsOf(items), project.id);
   const tree = useMemo(() => buildProjectItems(items, project.id), [items, project.id]);
   const workspace = workspaces.find((row) => row.id === project.workspace_id);
-  const otherWorkspaces = workspaces.filter((row) => row.id !== project.workspace_id);
+  // An archived workspace takes no projects.
+  const otherWorkspaces = workspaces.filter(
+    (row) => row.id !== project.workspace_id && isLiveWorkspace(row),
+  );
 
   /** Runs the commands one after the other; a refusal stops the rest and says so. Each is undoable on its own. */
   const run = async (writes: (() => Promise<unknown>)[]) => {

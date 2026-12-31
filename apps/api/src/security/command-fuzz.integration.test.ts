@@ -29,9 +29,12 @@ import {
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
+  ATTACKER_CAPTURE,
+  ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
   ATTACKER_PROJECT,
+  ATTACKER_REMINDER,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
@@ -39,9 +42,12 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_CAPTURE,
+  VICTIM_NOTIFICATION,
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
   VICTIM_PROJECT,
+  VICTIM_REMINDER,
   VICTIM_TAG,
 } from './testing/commands.js';
 import {
@@ -55,13 +61,16 @@ import {
 
 const {
   action_groups,
+  captures,
   entity_aliases,
   item_field_locks,
   item_people,
   items,
+  notifications,
   people,
   project_groups,
   projects,
+  reminders,
   sync_commands,
   tags,
   workspaces,
@@ -147,6 +156,30 @@ async function insertPerson(
     .values({ id: link, tenant_id: tenant, item_id: item, person_id: person, role: 'waiting_on' });
 }
 
+/** A reminder on a task, as the reminder commands need it. */
+async function insertReminder(tenant: string, item: string, id: string): Promise<void> {
+  await stack.owner.insert(reminders).values({
+    id,
+    tenant_id: tenant,
+    item_id: item,
+    rule: 'absolute',
+    fire_at: new Date('2027-01-02T08:00:00.000Z'),
+  });
+}
+
+/** A sent notification of the user, as the notification commands need it. */
+async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
+  await stack.owner.insert(notifications).values({
+    id,
+    tenant_id: tenant,
+    user_id: user,
+    kind: 'reminder',
+    title: 'fuzz notification',
+    dedupe_key: `fuzz:${id}`,
+    status: 'sent',
+  });
+}
+
 const CALLABLE = COMMANDS.filter(({ clientCallable }) => clientCallable);
 const ONLINE_ONLY = COMMANDS.filter(({ clientCallable }) => !clientCallable);
 
@@ -207,6 +240,32 @@ beforeAll(async () => {
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   await insertPerson(A.tenant, VICTIM_ITEM, [VICTIM_PERSON, VICTIM_PERSON_LINK]);
   await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
+  // A capture of each: the attacker's recording for capture.reportAudioMissing, the victim's for the attacks.
+  await stack.owner.insert(captures).values([
+    {
+      id: VICTIM_CAPTURE,
+      tenant_id: A.tenant,
+      user_id: A.user,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: new Date('2026-12-23T08:00:00Z'),
+      raw_text: 'victim-capture',
+      upload_state: 'stored',
+    },
+    {
+      id: ATTACKER_CAPTURE,
+      tenant_id: B.tenant,
+      user_id: B.user,
+      source: 'app_voice',
+      kind: 'audio',
+      recorded_at: new Date('2026-12-23T08:00:00Z'),
+      audio_mime: 'audio/mp4',
+    },
+  ]);
+  await insertNotification(A.tenant, A.user, VICTIM_NOTIFICATION);
+  await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
+  await insertReminder(A.tenant, VICTIM_ITEM, VICTIM_REMINDER);
+  await insertReminder(B.tenant, ATTACKER_ITEM, ATTACKER_REMINDER);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
   await stack.owner.insert(item_people).values({
     id: ATTACKER_MERGED_PERSON_LINK,
@@ -240,7 +299,7 @@ beforeAll(async () => {
     victim,
     attacker: attackerParty,
     victimIds: [testId(150), ...ids.filter((id) => id !== testId(150))],
-    canaries: ['victim-workspace', 'victim-city', 'victim-tag'],
+    canaries: ['victim-workspace', 'victim-city', 'victim-tag', 'victim-capture'],
     signInCode: () => Promise.reject(new Error('not used')),
   };
   attacker = new Device(

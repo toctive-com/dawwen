@@ -28,9 +28,31 @@ const LOOSE = '01900000-0000-7000-8000-0000000000d3';
 const OLD = '01900000-0000-7000-8000-0000000000d4';
 const ELSEWHERE = '01900000-0000-7000-8000-0000000000d5';
 
+const OLD_SHOP = '01900000-0000-7000-8000-0000000000b3';
+
+const workspace = (
+  id: string,
+  name: string,
+  color: string,
+  icon: string,
+  sort_key: string,
+  archived_at: string | null = null,
+) => ({
+  id,
+  name,
+  name_alt: null,
+  kind: 'business',
+  color,
+  icon,
+  vocabulary: [],
+  sort_key,
+  archived_at,
+});
+
 const WORKSPACES = [
-  { id: KITCHEN, name: 'مطبخ تجريبي', kind: 'business', color: 'orange', icon: 'utensils' },
-  { id: STUDIO, name: 'Example Studio', kind: 'business', color: 'blue', icon: 'palette' },
+  workspace(KITCHEN, 'مطبخ تجريبي', 'orange', 'utensils', 'a1'),
+  workspace(STUDIO, 'Example Studio', 'blue', 'palette', 'a2'),
+  workspace(OLD_SHOP, 'ورشة قديمة', 'slate', 'hammer', 'a3', '2026-12-01T10:00:00.000Z'),
 ];
 
 const GROUPS = [
@@ -263,7 +285,9 @@ describe.each(LANGUAGES)('in %s', (language) => {
   test('a workspace on the Workspaces tab opens its page, and Back returns to the tab', async () => {
     await phoneWidth();
     await open(language, '/w');
-    await fireEvent.press(within(screen.getByTestId(`workspace-${KITCHEN}`)).getByRole('button'));
+    await fireEvent.press(
+      within(screen.getByTestId(`workspace-${KITCHEN}`)).getByText('مطبخ تجريبي'),
+    );
     expect(screen).toHavePathname(`/w/${KITCHEN}`);
     expect(shownProjects()).toEqual([OPENING, ADS, LOOSE]);
     await fireEvent.press(
@@ -297,6 +321,11 @@ describe.each(LANGUAGES)('in %s', (language) => {
     await open(language, `/w/${STUDIO}`, { tables: { ...TABLES, projects: [] } });
     expect(screen.getByText(words.empty)).toBeOnTheScreen();
     await open(language, '/w/01900000-0000-7000-8000-0000000000ff');
+    expect(
+      within(screen.getByTestId('empty-workspace')).getByText(words.workspaceMissing),
+    ).toBeOnTheScreen();
+    // An archived workspace has no page either.
+    await open(language, `/w/${OLD_SHOP}`);
     expect(
       within(screen.getByTestId('empty-workspace')).getByText(words.workspaceMissing),
     ).toBeOnTheScreen();
@@ -407,9 +436,10 @@ describe.each(LANGUAGES)('in %s', (language) => {
     );
     await open(language, `/p/${OPENING}`, { tables: { ...TABLES, items: twelve } });
     await chooseAction(words.move, words.actions);
-    await fireEvent.press(
-      within(await screen.findByTestId(`move-to-${STUDIO}`)).getByRole('button'),
-    );
+    const studio = await screen.findByTestId(`move-to-${STUDIO}`);
+    // Only a live workspace takes the project.
+    expect(screen.queryByTestId(`move-to-${OLD_SHOP}`)).toBeNull();
+    await fireEvent.press(within(studio).getByRole('button'));
     expect(screen.getByText(words.moveTitle)).toBeOnTheScreen();
     expect(screen.getByText(words.moveCount)).toBeOnTheScreen();
     expect(writes()).toEqual([]);

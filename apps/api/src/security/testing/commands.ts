@@ -33,6 +33,15 @@ export const ATTACKER_PERSON = '01900000-0000-7000-8000-00000000f170';
 export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
 export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
 export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
+/** A recording of the attacker whose audio never arrived, and a capture of the victim (T1.2-07). */
+export const ATTACKER_CAPTURE = '01900000-0000-7000-8000-00000000f190';
+export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f191';
+/** A notification of the attacker, and one of the victim (T4.3-09). */
+export const ATTACKER_NOTIFICATION = '01900000-0000-7000-8000-00000000f180';
+export const VICTIM_NOTIFICATION = '01900000-0000-7000-8000-00000000f181';
+/** A reminder on the attacker's task, and one on the victim's (T4.3-03). */
+export const ATTACKER_REMINDER = '01900000-0000-7000-8000-00000000f190';
+export const VICTIM_REMINDER = '01900000-0000-7000-8000-00000000f191';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -135,6 +144,28 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     // Applied once: the merged item is deleted after that, so later valid arguments are refused with E_NOT_FOUND.
     valid: () => ({ id: ATTACKER_ITEM, from: [ATTACKER_MERGED_ITEM] }),
     attack: () => ({ id: ATTACKER_ITEM, from: [VICTIM_ITEM] }),
+  },
+  'items.createSubtask': {
+    // A new id each time, as for items.split: a subtask of the attacker's task, one level down.
+    valid: () => ({
+      id: newId(),
+      parent_item_id: ATTACKER_ITEM,
+      title: 'fuzz subtask',
+      sort_key: 'a1',
+    }),
+    attack: () => ({
+      id: newId(),
+      parent_item_id: VICTIM_ITEM,
+      title: 'fuzz attack',
+      sort_key: 'a1',
+    }),
+    oracle:
+      'The id names the new row, as for workspace.create: an id that exists in another tenant is refused where an unknown one is applied.',
+  },
+  'items.setParent': {
+    // The attacker's task stays a top item, so the subtasks made above never nest deeper: applied, with no change.
+    valid: () => ({ id: ATTACKER_ITEM, parent_item_id: null }),
+    attack: () => ({ id: VICTIM_ITEM, parent_item_id: VICTIM_ITEM }),
   },
   // In the order of the registry: the merge leaves the attacker's tag, the delete takes it away and the restore brings it
   // back. Each valid step is applied from what the steps before it leave (F4.2 Behavior 5).
@@ -309,5 +340,72 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'people.unlinkWorkspace': {
     valid: () => ({ person_id: ATTACKER_PERSON, workspace_id: ATTACKER_WORKSPACE }),
     attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
+  },
+  // A new id each time; the server stores it and sends it to the pipeline in the upload's transaction (§3.5).
+  'capture.create': {
+    valid: () => ({
+      id: newId(),
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-23T09:00:00.000Z',
+      raw_text: 'fuzz capture',
+      workspace_hint_id: ATTACKER_WORKSPACE,
+    }),
+    attack: (world) => ({
+      id: VICTIM_CAPTURE,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-23T09:00:00.000Z',
+      raw_text: 'fuzz attack',
+      workspace_hint_id: victimWorkspace(world),
+    }),
+    oracle:
+      "The id names the new capture. Ids are global primary keys, so an id that exists in another tenant is refused where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown. The victim's workspace as a hint is dropped, as any workspace the server does not see.",
+  },
+  'capture.reportAudioMissing': {
+    valid: () => ({ capture_id: ATTACKER_CAPTURE }),
+    attack: () => ({ capture_id: VICTIM_CAPTURE }),
+  },
+  'notification.read': {
+    valid: () => ({ ids: [ATTACKER_NOTIFICATION] }),
+    attack: () => ({ ids: [VICTIM_NOTIFICATION] }),
+  },
+  'notification.dismiss': {
+    valid: () => ({ id: ATTACKER_NOTIFICATION }),
+    attack: () => ({ id: VICTIM_NOTIFICATION }),
+  },
+  'reminder.create': {
+    valid: () => ({
+      id: newId(),
+      item_id: ATTACKER_ITEM,
+      rule: 'absolute',
+      fire_at: '2027-01-03T08:00:00.000Z',
+    }),
+    attack: () => ({
+      id: newId(),
+      item_id: VICTIM_ITEM,
+      rule: 'absolute',
+      fire_at: '2027-01-03T08:00:00.000Z',
+    }),
+  },
+  'reminder.update': {
+    valid: () => ({ id: ATTACKER_REMINDER, patch: { fire_at: '2027-01-04T08:00:00.000Z' } }),
+    attack: () => ({ id: VICTIM_REMINDER, patch: { fire_at: '2027-01-04T08:00:00.000Z' } }),
+  },
+  'reminder.snooze': {
+    valid: () => ({ id: ATTACKER_REMINDER, until: '2027-01-04T09:00:00.000Z' }),
+    attack: () => ({ id: VICTIM_REMINDER, until: '2027-01-04T09:00:00.000Z' }),
+  },
+  'reminder.unsnooze': {
+    valid: () => ({ id: ATTACKER_REMINDER }),
+    attack: () => ({ id: VICTIM_REMINDER }),
+  },
+  'reminder.cancel': {
+    valid: () => ({ id: ATTACKER_REMINDER }),
+    attack: () => ({ id: VICTIM_REMINDER }),
+  },
+  'reminder.restore': {
+    valid: () => ({ id: ATTACKER_REMINDER }),
+    attack: () => ({ id: VICTIM_REMINDER }),
   },
 };

@@ -4,7 +4,10 @@
 import {
   canChangeProjectStatus,
   PROJECT_STATUS_TRANSITIONS,
+  progressOf,
+  projectProgress,
   type ProjectStatus,
+  subtaskProgress,
 } from '@dawwen/core';
 import {
   actionsOf,
@@ -15,10 +18,8 @@ import {
   openItemsOf,
   type ProjectItemRow,
   type ProjectRow,
-  progressOf,
-  projectProgress,
   statusOfAction,
-  subtaskProgress,
+  treeItemsOf,
 } from '../src/projects/model';
 
 const W = 'w-kitchen';
@@ -55,30 +56,29 @@ const item = (id: string, fields: Partial<ProjectItemRow> = {}): ProjectItemRow 
   ...fields,
 });
 
-describe('progress', () => {
-  test('is done / (total − cancelled); items without a status do not count', () => {
+describe('progress of the synced rows, with the functions of core (T4.2-05)', () => {
+  test('is done / (total − cancelled); items without a status, or of an unknown kind, do not count', () => {
     expect(
-      progressOf([
-        item('a', { status: 'done' }),
-        item('b', { status: 'todo' }),
-        item('c', { status: 'cancelled' }),
-        item('d', { type: 'note', status: null }),
-      ]),
+      progressOf(
+        treeItemsOf([
+          item('a', { status: 'done' }),
+          item('b', { status: 'todo' }),
+          item('c', { status: 'cancelled' }),
+          item('d', { type: 'note', status: null }),
+          item('e', { type: 'later-kind', status: 'done' }),
+          item('f', { status: 'unknown-status' }),
+        ]),
+      ),
     ).toEqual({ done: 1, total: 2, ratio: 0.5 });
-    expect(progressOf([item('x', { status: 'cancelled' })])).toEqual({
-      done: 0,
-      total: 0,
-      ratio: null,
-    });
   });
 
   test('a project counts its top-level items; a subtask counts through its parent, also in another project', () => {
-    const items = [
+    const items = treeItemsOf([
       item('parent', { status: 'todo' }),
       item('sub-1', { parent_item_id: 'parent', status: 'done' }),
       item('sub-2', { parent_item_id: 'parent', project_id: 'p-other', status: 'done' }),
       item('done', { status: 'done' }),
-    ];
+    ]);
     expect(projectProgress(items, 'p-branch')).toEqual({ done: 1, total: 2, ratio: 0.5 });
     expect(projectProgress(items, 'p-other')).toEqual({ done: 0, total: 0, ratio: null });
     expect(subtaskProgress(items, 'parent')).toEqual({ done: 2, total: 2, ratio: 1 });

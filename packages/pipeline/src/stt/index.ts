@@ -43,6 +43,7 @@ export {
   type TranscriptSegment,
 } from './stitcher.js';
 export {
+  EMPTY_AUDIO,
   EMPTY_AUDIO_SPEECH_MS,
   createEnergyVad,
   isEmptyAudio,
