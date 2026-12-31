@@ -150,6 +150,31 @@ export const composeEnvSchema = z.object({
     'The operator: receives the security alerts of the system tenant and of synthetic tenants. Personal data, so only in Coolify.',
     'operator@example.com',
   ),
+  OPENROUTER_MANAGEMENT_KEY: z
+    .string()
+    .regex(/^sk-or-[\w-]+$/)
+    .optional()
+    .meta({
+      description:
+        "OpenRouter management key for the worker's daily cost reconciliation with the account's activity (F0.8, T0.8-08); it reads activity and never calls a model. Empty: the reconciliation is skipped.",
+      secret: true,
+    }),
+  OPENROUTER_KEY_HASH: z
+    .string()
+    .regex(/^[\da-f]{64}$/)
+    .optional()
+    .meta({
+      description:
+        "SHA-256 of the main OpenRouter key, from OpenRouter's keys API: the reconciliation compares it with the real tenants' spend. Empty: not compared.",
+    }),
+  OPENROUTER_OPS_KEY_HASH: z
+    .string()
+    .regex(/^[\da-f]{64}$/)
+    .optional()
+    .meta({
+      description:
+        'SHA-256 of the ops key (D-084): compared with the spend of the synthetic tenants. Empty: not compared.',
+    }),
   POWERSYNC_DB_PASSWORD: secret(
     'Password of powersync_repl, which reads the changes.',
     'powersync_repl',
