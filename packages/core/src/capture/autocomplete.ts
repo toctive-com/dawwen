@@ -7,6 +7,7 @@ import { ALIASED_TABLES, aliasTextsOf } from '../aliases.js';
 import { normalizeArabic } from '../text/normalize.js';
 import { normalizePersonName } from '../text/person-name.js';
 import { consonantSigns } from '../text/search.js';
+import { cachedByText } from '../text/text-cache.js';
 
 export type AutocompleteKind = 'tag' | 'person' | 'workspace';
 
@@ -78,44 +79,83 @@ const withoutArticle = (word: string): string | null => {
 };
 
 /** `_` joins the words of a token ("@حسن_علي"), so it reads as a space here. */
-const unjoin = (text: string): string => text.replace(/_+/gu, ' ');
+const unjoin = (text: string): string => (text.includes('_') ? text.replace(/_+/gu, ' ') : text);
 
-/** Whole-name folds: plain and, for a person, as a person's name; each also without the article of its first word. */
-function foldsOf(kind: AutocompleteKind, text: string): string[] {
-  const plain = normalizeArabic(unjoin(text));
+/** The Arabic fold of a name or query, its `_` read as a space. */
+const plainFold = (text: string): string => normalizeArabic(unjoin(text));
+
+/**
+ * Whole-name folds: plain and, for a person, as a person's name; each also without the article of its first word.
+ * `plain` is the `plainFold` of `text`, when the caller has it already.
+ */
+function foldsOf(kind: AutocompleteKind, text: string, plain = plainFold(text)): string[] {
   const folds = kind === 'person' ? [plain, normalizePersonName(unjoin(text))] : [plain];
-  const out = new Set<string>();
+  const out: string[] = [];
+  const add = (fold: string) => {
+    if (!out.includes(fold)) out.push(fold);
+  };
   for (const fold of folds) {
     if (fold === '') continue;
-    out.add(fold);
-    const [first = '', ...rest] = fold.split(' ');
+    add(fold);
+    const space = fold.indexOf(' ');
+    const first = space < 0 ? fold : fold.slice(0, space);
     const bare = withoutArticle(first);
-    if (bare) out.add([bare, ...rest].join(' '));
+    if (bare) add(bare + fold.slice(first.length));
   }
-  return [...out];
+  return out;
 }
 
 /** The folds from each later word on, each also without that word's article. */
 function laterFoldsOf(folds: readonly string[]): string[] {
   const out = new Set<string>();
   for (const fold of folds) {
-    const words = fold.split(' ');
-    for (let at = 1; at < words.length; at += 1) {
-      const rest = words.slice(at);
-      out.add(rest.join(' '));
-      const bare = withoutArticle(rest[0] ?? '');
-      if (bare) out.add([bare, ...rest.slice(1)].join(' '));
+    // From each word after a space on: the rest of the fold, and the same without that word's article.
+    for (let space = fold.indexOf(' '); space >= 0; space = fold.indexOf(' ', space + 1)) {
+      const rest = fold.slice(space + 1);
+      out.add(rest);
+      const end = rest.indexOf(' ');
+      const word = end < 0 ? rest : rest.slice(0, end);
+      const bare = withoutArticle(word);
+      if (bare) out.add(bare + rest.slice(word.length));
     }
   }
   for (const fold of folds) out.delete(fold);
-  return [...out];
+  return Array.from(out);
 }
 
-/** The consonant signs of the words of a name, from each word on: [from the first word, from the second, …]. */
-function soundsOf(text: string): string[] {
-  const signs = normalizeArabic(unjoin(text)).split(' ').map(consonantSigns);
+/**
+ * The consonant signs of the words of a name, from each word on: [from the first word, from the second, …], given its
+ * `plainFold`.
+ */
+function soundsOf(plain: string): string[] {
+  const signs = plain.split(' ').map(consonantSigns);
   return signs.map((_, at) => signs.slice(at).join('')).filter(Boolean);
 }
+
+/** The keys of one name: they depend only on its text and whether it is a person's. */
+interface NameKeys {
+  /** `foldsOf`; empty when the name folds to nothing. */
+  readonly whole: readonly string[];
+  readonly later: readonly string[];
+  readonly sounds: readonly string[];
+}
+
+function nameKeys(kind: AutocompleteKind, text: string): NameKeys {
+  const plain = plainFold(text);
+  const whole = foldsOf(kind, text, plain);
+  return { whole, later: laterFoldsOf(whole), sounds: soundsOf(plain) };
+}
+
+/**
+ * Names kept per generation of the key caches: every name of 5,000 people with two other names each, so that building
+ * the index again after a change of the rows folds only the names that changed.
+ */
+const NAME_CACHE_LIMIT = 16_384;
+const personNameKeys = cachedByText((text) => nameKeys('person', text), NAME_CACHE_LIMIT);
+/** Tags and workspaces fold the same way. */
+const otherNameKeys = cachedByText((text) => nameKeys('tag', text), NAME_CACHE_LIMIT);
+const keysOf = (kind: AutocompleteKind, text: string): NameKeys =>
+  kind === 'person' ? personNameKeys(text) : otherNameKeys(text);
 
 const byKey = (a: Key, b: Key): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
@@ -130,15 +170,15 @@ function indexKind(entities: readonly AutocompleteEntity[]): KindIndex {
     const texts: string[] = [];
     const at = kept.length;
     for (const text of [entity.name, ...entity.otherNames]) {
-      const whole = foldsOf(entity.kind, text);
-      const first = whole[0];
+      const keys = keysOf(entity.kind, text);
+      const first = keys.whole[0];
       if (first === undefined || seen.has(first)) continue;
       seen.add(first);
       const name = texts.length;
       texts.push(text);
-      for (const key of whole) folds.push({ key, entity: at, name, place: 0 });
-      for (const key of laterFoldsOf(whole)) laterFolds.push({ key, entity: at, name, place: 1 });
-      soundsOf(text).forEach((key, word) =>
+      for (const key of keys.whole) folds.push({ key, entity: at, name, place: 0 });
+      for (const key of keys.later) laterFolds.push({ key, entity: at, name, place: 1 });
+      keys.sounds.forEach((key, word) =>
         sounds.push({ key, entity: at, name, place: word === 0 ? 0 : 1 }),
       );
     }
@@ -283,7 +323,7 @@ export function suggest(
   }
   if (folds.length > 0 && matches.size < limit) {
     // By sound: "7as" and «حسن», "hassan" and «حسن», "mat3am" and «مطعم». Two signs at least, so "@7a" is not everyone.
-    const sound = normalizeArabic(unjoin(options.query)).split(' ').map(consonantSigns).join('');
+    const sound = soundsOf(plainFold(options.query))[0] ?? '';
     if ([...sound].length >= 2) {
       for (const key of startingWith(kind.sounds, sound)) record(key, 'fuzzy', key.place);
     }
