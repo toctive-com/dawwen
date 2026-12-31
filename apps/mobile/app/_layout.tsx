@@ -7,7 +7,7 @@ import { type ComponentProps, type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
-import { QuickCaptureHost } from '../src/capture/quick-capture';
+import { QuickCaptureHost } from '../src/capture/quick-capture-host';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { useCanonicalWebLink } from '../src/shell/canonical-link';
