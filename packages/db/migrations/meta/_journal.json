@@ -218,6 +218,13 @@
       "when": 1798704910863,
       "tag": "0030_item-postponements-tombstone",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798739499428,
+      "tag": "0031_recurrence-series",
+      "breakpoints": true
     }
   ]
 }
