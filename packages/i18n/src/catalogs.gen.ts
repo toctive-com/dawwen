@@ -332,7 +332,7 @@ export interface Messages {
   "settings.numerals_arab": undefined;
   "settings.numerals_latn": undefined;
   "settings.open_linked": { "name": string };
-  "settings.save_failed": undefined;
+  "settings.region_waiting": undefined;
   "settings.search": undefined;
   "settings.search_count": { "count": number };
   "settings.search_none": { "query": string };
@@ -925,7 +925,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.numerals_arab": "هندية (١٢٣)",
     "settings.numerals_latn": "غربية (123)",
     "settings.open_linked": "فتح {name}",
-    "settings.save_failed": "ما اتحفظش. ممكن المحاولة تاني.",
+    "settings.region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
     "settings.search": "البحث في الإعدادات",
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
@@ -1516,7 +1516,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.numerals_arab": "Arabic-Indic (١٢٣)",
     "settings.numerals_latn": "Western (123)",
     "settings.open_linked": "Open {name}",
-    "settings.save_failed": "Not saved. It can be tried again.",
+    "settings.region_waiting": "Available once your settings have synced to this device.",
     "settings.search": "Search settings",
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",

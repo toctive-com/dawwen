@@ -16,7 +16,7 @@
   "numerals_arab": "Arabic-Indic (١٢٣)",
   "numerals_latn": "Western (123)",
   "open_linked": "Open {name}",
-  "save_failed": "Not saved. It can be tried again.",
+  "region_waiting": "Available once your settings have synced to this device.",
   "search": "Search settings",
   "search_count": "{count, plural, one {# result} other {# results}}",
   "search_none": "No setting matches “{query}”.",

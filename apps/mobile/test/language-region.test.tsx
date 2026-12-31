@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Settings → Language & region (F0.9, T0.9-02): language, numerals (D-062), theme, time zone, week start (D-036) and day
 // boundary (D-037) written through `settings.update`, and the travel question when the device is in another zone.
+import { CommandError } from '@dawwen/core';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { AppState, type AppStateStatus } from 'react-native';
-import { regionOf } from '../src/settings/region';
+import { refusalOf, regionOf } from '../src/settings/region';
 import {
   cityOf,
   deviceZone,
@@ -316,11 +317,57 @@ describe('Settings → Language & region', () => {
     ).toBeOnTheScreen();
   });
 
-  test('a write that fails says so', async () => {
+  test('[T0.9-02] a write the device refuses says why, and the choice stays as it was', async () => {
     const fake = await open('/settings/language');
-    jest.mocked(fake.client.write).mockRejectedValueOnce(new Error('E_INVALID_ARGS'));
+    jest.mocked(fake.client.write).mockRejectedValueOnce(new CommandError('E_INVALID_ARGS'));
     await fireEvent.press(radio('Sunday'));
-    expect(await screen.findByText('Not saved. It can be tried again.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        'The change could not be saved: some of the details are not valid. Please check them.',
+      ),
+    ).toBeOnTheScreen();
+    expect(radio('Saturday')).toBeChecked();
+  });
+
+  test('a write that fails for another reason says so too', async () => {
+    const fake = await open('/settings/language');
+    jest.mocked(fake.client.write).mockRejectedValueOnce(new Error('disk full'));
+    await fireEvent.press(radio('At midnight'));
+    expect(
+      await screen.findByText(
+        'Something went wrong on our side. Please try again in a little while.',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  test('[T0.9-02] the synced choices wait for the settings row; language and theme do not', async () => {
+    const fake = await open('/settings/language', { tables: { user_settings: [] } });
+    expect(screen.getByTestId('region-waiting')).toHaveTextContent(
+      'Available once your settings have synced to this device.',
+    );
+    for (const name of ['Western (123)', 'Saturday', 'At Fajr']) {
+      expect(screen.queryByRole('radio', { name })).toBeNull();
+    }
+    expect(screen.queryByTestId('time-zone')).toBeNull();
+    expect(radio('English')).toBeChecked();
+    expect(radio('Like the device')).toBeChecked();
+    expect(writes(fake)).toEqual([]);
+
+    // The first sync brings the row: the choices appear, and a choice is written.
+    await act(() => {
+      fake.set({ tables: { user_settings: [CAIRO_ROW] } });
+    });
+    expect(screen.queryByTestId('region-waiting')).toBeNull();
+    await fireEvent.press(radio('At midnight'));
+    expect(writes(fake)).toEqual([
+      ['settings.update', { group: 'time_prefs', patch: { day_rollover: 'midnight' } }],
+    ]);
+  });
+
+  test('a refusal reads as its code, anything else as an internal error', () => {
+    expect(refusalOf(new CommandError('E_NOT_FOUND'))).toBe('E_NOT_FOUND');
+    expect(refusalOf(new Error('E_NOT_FOUND'))).toBe('E_INTERNAL');
+    expect(refusalOf('nope')).toBe('E_INTERNAL');
   });
 });
 
@@ -359,6 +406,14 @@ describe('the travel question', () => {
     ]);
     expect(fake.client.setDeviceValue).toHaveBeenLastCalledWith('seen_zone', 'Asia/Dubai');
     expect(screen.queryByText(arabicTitle)).toBeNull();
+  });
+
+  test('[T0.9-02] switching that the device refuses says why', async () => {
+    jest.mocked(deviceZone).mockReturnValue('Asia/Dubai');
+    const fake = await open('/today', { tables: { local_kv: seenIn('Africa/Cairo') } });
+    jest.mocked(fake.client.write).mockRejectedValueOnce(new CommandError('E_NOT_FOUND'));
+    await fireEvent.press(await screen.findByTestId('travel-switch'));
+    expect(await screen.findByText('This item no longer exists.')).toBeOnTheScreen();
   });
 
   test('[T0.9-02] keeping the zone settles the device; the way home and the next trip ask again', async () => {

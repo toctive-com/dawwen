@@ -1,24 +1,61 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Settings → Language & region (F0.9, T0.9-02) in the browser, against the real API and PowerSync: a browser in Dubai
-// settles there on its first run without a question, is asked «إنت مسافر؟» once its own zone moves (Chromium, which can
-// change the zone of a running page), and the choices of the section reach the server. The rules of the question and
-// of each control are unit tests (apps/mobile/test/language-region.test.tsx).
+// settles there on its first run without a question, is asked «إنت مسافر؟» once its own zone moves, and the choices of
+// the section reach the server. The rules of the question and of each control are unit tests
+// (apps/mobile/test/language-region.test.tsx).
+import type { Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from './fixtures';
-import { regionOnServer } from './stack';
+import { regionOnServer, restartPowerSync } from './stack';
 import { newOwner, openSettings, signInByCode } from './steps';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+// `freshApi` gives the API new keys, which PowerSync reads only now and then: without a restart no row reaches the page,
+// and `settings.update` has nothing to change (as in sync.spec.ts and people.spec.ts).
+test.beforeAll(restartPowerSync);
+
 // A device away from the owner's zone (Cairo, the default of a fresh owner).
 test.use({ timezoneId: 'Asia/Dubai' });
+
+const MOVED_ZONE = 'dawwen.e2e.device-zone';
+
+/**
+ * Moves the device to `zone` at the next load, in every engine. The zone of a context is fixed once it is open, and
+ * Chromium refuses a second DevTools override over Playwright's own, so the page's formatters without a zone of their
+ * own take this one instead: what `deviceZone()` reads, as on a device that landed there. Kept for the tab's session.
+ */
+async function moveDevice(page: Page, zone: string): Promise<void> {
+  await page.evaluate(
+    ({ key, value }) => {
+      sessionStorage.setItem(key, value);
+    },
+    { key: MOVED_ZONE, value: zone },
+  );
+  await page.reload();
+}
 
 test('[T0.9-02] Language & region: the travel question, numerals, week start, day boundary and zone', async ({
   page,
   words,
   language,
-  browserName,
 }) => {
+  await page.addInitScript((key) => {
+    const zone = sessionStorage.getItem(key);
+    if (!zone) return;
+    // Every formatter without a zone of its own is made in `zone`; with `new` or without, like the original.
+    const inZone = (args: unknown[]) => {
+      const [locales, options] = args as [
+        string | undefined,
+        Intl.DateTimeFormatOptions | undefined,
+      ];
+      return [locales, options?.timeZone ? options : { ...options, timeZone: zone }] as const;
+    };
+    Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+      construct: (target, args) => new target(...inZone(args)),
+      apply: (target, _this, args) => target(...inZone(args)),
+    });
+  }, MOVED_ZONE);
   const email = await newOwner(language);
   await signInByCode(page, words, email);
   const question = page.getByRole('dialog', { name: words.travelTitle });
@@ -31,26 +68,21 @@ test('[T0.9-02] Language & region: the travel question, numerals, week start, da
     expect(await regionOnServer(email)).toMatch(/^Africa\/Cairo\|latn\|/);
   });
 
-  // Only Chromium can move a running page to another zone (DevTools protocol); the unit tests cover the rule everywhere.
-  if (browserName === 'chromium') {
-    await test.step('a move of the device asks once, and keeping Cairo is remembered', async () => {
-      const devtools = await page.context().newCDPSession(page);
-      await devtools.send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/London' });
-      await page.reload();
-      await expect(question).toBeVisible();
-      await question.getByRole('button', { name: words.travelKeep, exact: true }).click();
-      await expect(question).toBeHidden();
-      await page.reload();
-      await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
-      await expect(question).toBeHidden();
-      expect(await regionOnServer(email)).toMatch(/^Africa\/Cairo\|latn\|/);
-      await devtools.send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Dubai' });
-      await page.reload();
-      // Back in Dubai, which is a move too: asked again, and kept again for the rest of the walk.
-      await question.getByRole('button', { name: words.travelKeep, exact: true }).click();
-      await expect(question).toBeHidden();
-    });
-  }
+  await test.step('a move of the device asks once, and keeping Cairo is remembered', async () => {
+    await moveDevice(page, 'Europe/London');
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: words.travelKeep, exact: true }).click();
+    await expect(question).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
+    await expect(question).toBeHidden();
+    expect(await regionOnServer(email)).toMatch(/^Africa\/Cairo\|latn\|/);
+    // Back in Dubai, which is a move too: asked again, and kept again for the rest of the walk.
+    await moveDevice(page, 'Asia/Dubai');
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: words.travelKeep, exact: true }).click();
+    await expect(question).toBeHidden();
+  });
 
   await test.step('the choices of the section reach the server', async () => {
     await openSettings(page, words, 'language');

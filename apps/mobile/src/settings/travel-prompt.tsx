@@ -4,12 +4,13 @@
 // device (`local_kv.seen_zone`), so each move is asked about once, whatever the answer, and a change of the owner's zone
 // made on another device is never a question here. Checked again whenever the app comes to the front.
 import { updateSettings } from '@dawwen/core';
+import { errorText } from '@dawwen/i18n';
 import { parseDeviceValue, useQuery, useSyncClient } from '@dawwen/sync/client';
 import { Dialog, useToast } from '@dawwen/ui';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useI18n } from '../i18n';
-import { regionOf, REGION_QUERY, type RegionRow } from './region';
+import { refusalOf, regionOf, REGION_QUERY, type RegionRow } from './region';
 import { cityOf, deviceZone, travelStep } from './time-zones';
 
 const SEEN_QUERY = "SELECT id, value FROM local_kv WHERE id = 'seen_zone'";
@@ -39,7 +40,8 @@ export function TravelPrompt() {
 }
 
 function Prompt() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const toast = useToast();
   const client = useSyncClient();
   const device = useDeviceZone();
@@ -77,8 +79,8 @@ function Prompt() {
     keep();
     client
       .write(updateSettings, { group: 'general', patch: { timezone: question.to } })
-      .catch(() => {
-        toast.show({ message: t('settings.save_failed'), tone: 'danger' });
+      .catch((failure: unknown) => {
+        toast.show({ message: errorText(i18n, refusalOf(failure)), tone: 'danger' });
       });
   };
   return (

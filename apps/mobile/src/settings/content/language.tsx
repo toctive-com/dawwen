@@ -3,8 +3,7 @@
 // the time zone (Cairo by default; the device's zone is only offered, and asked about by the travel prompt), the first
 // day of the week (Saturday, D-036) and where «بكرة» begins (Fajr, D-037). Every choice is the account's and syncs.
 import type { ThemeChoice } from '@dawwen/core';
-import type { Locale, Numerals } from '@dawwen/i18n';
-import { createFormat } from '@dawwen/i18n';
+import { createFormat, errorText, type Locale, type Numerals } from '@dawwen/i18n';
 import {
   Button,
   ListItem,
@@ -19,7 +18,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n, useLanguageSetting } from '../../i18n';
 import { useThemeSetting } from '../../theme';
-import { type DayRollover, type RegionPatch, useRegion } from '../region';
+import { type DayRollover, refusalOf, type RegionPatch, useRegion } from '../region';
 import { cityOf, filterZones, offsetText, sameZone, zoneChoices } from '../time-zones';
 import { useDeviceZone } from '../travel-prompt';
 
@@ -30,14 +29,16 @@ const weekStartOf = (day: number): WeekStart =>
   (Object.keys(WEEK_STARTS) as WeekStart[]).find((key) => WEEK_STARTS[key] === day) ?? 'saturday';
 
 export function LanguageSection() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const toast = useToast();
   const { chosen, locale, setLocale } = useLanguageSetting();
   const { choice, setChoice } = useThemeSetting();
-  const { region, write } = useRegion();
+  const { region, isReady, write } = useRegion();
+  // Offline it waits in the queue of the sync, like every command (F0.5). A refusal on the device says why.
   const save = (change: RegionPatch) => {
-    write(change).catch(() => {
-      toast.show({ message: t('settings.save_failed'), tone: 'danger' });
+    write(change).catch((failure: unknown) => {
+      toast.show({ message: errorText(i18n, refusalOf(failure)), tone: 'danger' });
     });
   };
 
@@ -79,17 +80,6 @@ export function LanguageSection() {
           testID="language"
         />
       </Setting>
-      <Setting label={t('settings.numerals')}>
-        <SegmentedControl
-          label={t('settings.numerals')}
-          options={numerals}
-          value={region.numerals}
-          onChange={(value) => {
-            save({ group: 'general', patch: { numerals: value } });
-          }}
-          testID="numerals"
-        />
-      </Setting>
       <Setting label={t('settings.theme')}>
         <SegmentedControl
           label={t('settings.theme')}
@@ -99,35 +89,55 @@ export function LanguageSection() {
           testID="theme"
         />
       </Setting>
-      <TimeZone
-        zone={region.timeZone}
-        numerals={region.numerals}
-        onChange={(timezone) => {
-          save({ group: 'general', patch: { timezone } });
-        }}
-      />
-      <Setting label={t('settings.week_start')}>
-        <SegmentedControl
-          label={t('settings.week_start')}
-          options={weekStarts}
-          value={weekStartOf(region.weekStart)}
-          onChange={(value) => {
-            save({ group: 'time_prefs', patch: { week_start: WEEK_STARTS[value] } });
-          }}
-          testID="week-start"
-        />
-      </Setting>
-      <Setting label={t('settings.day_rollover')} hint={t('settings.day_rollover_hint')}>
-        <SegmentedControl
-          label={t('settings.day_rollover')}
-          options={rollovers}
-          value={region.dayRollover}
-          onChange={(value) => {
-            save({ group: 'time_prefs', patch: { day_rollover: value } });
-          }}
-          testID="day-rollover"
-        />
-      </Setting>
+      {/* Choices of the synced settings row: they wait for it, as `settings.update` can only change a row that is here. */}
+      {isReady ? (
+        <>
+          <Setting label={t('settings.numerals')}>
+            <SegmentedControl
+              label={t('settings.numerals')}
+              options={numerals}
+              value={region.numerals}
+              onChange={(value) => {
+                save({ group: 'general', patch: { numerals: value } });
+              }}
+              testID="numerals"
+            />
+          </Setting>
+          <TimeZone
+            zone={region.timeZone}
+            numerals={region.numerals}
+            onChange={(timezone) => {
+              save({ group: 'general', patch: { timezone } });
+            }}
+          />
+          <Setting label={t('settings.week_start')}>
+            <SegmentedControl
+              label={t('settings.week_start')}
+              options={weekStarts}
+              value={weekStartOf(region.weekStart)}
+              onChange={(value) => {
+                save({ group: 'time_prefs', patch: { week_start: WEEK_STARTS[value] } });
+              }}
+              testID="week-start"
+            />
+          </Setting>
+          <Setting label={t('settings.day_rollover')} hint={t('settings.day_rollover_hint')}>
+            <SegmentedControl
+              label={t('settings.day_rollover')}
+              options={rollovers}
+              value={region.dayRollover}
+              onChange={(value) => {
+                save({ group: 'time_prefs', patch: { day_rollover: value } });
+              }}
+              testID="day-rollover"
+            />
+          </Setting>
+        </>
+      ) : (
+        <Text color="muted" testID="region-waiting">
+          {t('settings.region_waiting')}
+        </Text>
+      )}
     </View>
   );
 }

@@ -16,7 +16,7 @@
   "numerals_arab": "هندية (١٢٣)",
   "numerals_latn": "غربية (123)",
   "open_linked": "فتح {name}",
-  "save_failed": "ما اتحفظش. ممكن المحاولة تاني.",
+  "region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
   "search": "البحث في الإعدادات",
   "search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
   "search_none": "مفيش إعداد بيطابق «{query}».",

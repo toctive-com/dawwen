@@ -3,6 +3,7 @@
 // change them: numerals and time zone are columns, week start and day boundary are fields of `time_prefs`. Every write
 // goes through `settings.update`, so it applies on this device at once, also offline, and reaches the others by sync.
 import {
+  CommandError,
   DEFAULT_ZONE,
   type GroupPatch,
   numeralsSchema,
@@ -61,11 +62,20 @@ export type RegionPatch =
   | { group: 'general'; patch: { numerals: Numerals } | { timezone: string } }
   | { group: 'time_prefs'; patch: GroupPatch<'time_prefs'> };
 
+/** The code of a refused write, for `errorText`: what the device's run of the command said, or `E_INTERNAL`. */
+export const refusalOf = (failure: unknown): string =>
+  failure instanceof CommandError ? failure.code : 'E_INTERNAL';
+
 /**
- * The settings of the signed-in owner and their writer. `write` rejects while the database of the user is not open,
- * which the section tells the owner.
+ * The settings of the signed-in owner and their writer. Until the first sync brings the settings row, `settings.update`
+ * has nothing to change on the device (`E_NOT_FOUND`): `isReady` is false and the section waits instead of offering
+ * choices that would be refused. A write that is refused anyway rejects, with a `CommandError` when the command said why.
  */
-export function useRegion(): { region: Region; write: (change: RegionPatch) => Promise<void> } {
+export function useRegion(): {
+  region: Region;
+  isReady: boolean;
+  write: (change: RegionPatch) => Promise<void>;
+} {
   const client = useSyncClient();
   const { data } = useQuery<RegionRow>(REGION_QUERY);
   const row = data[0];
@@ -77,5 +87,5 @@ export function useRegion(): { region: Region; write: (change: RegionPatch) => P
     },
     [client],
   );
-  return { region, write };
+  return { region, isReady: Boolean(client) && region.hasRow, write };
 }

@@ -158,7 +158,9 @@ About. `dawwen://settings/<section>` (for example `dawwen://settings/usage`) ope
 `apps/mobile/src/settings/content/language.tsx` (`T0.9-02`): language, numerals (Western `latn` by default, D-062),
 theme, time zone (Cairo by default), week start (Saturday, D-036) and where «بكرة» begins (Fajr, D-037). Each choice is
 the account's: it is written with `settings.update` (`general` for numerals and the zone, `time_prefs` for the week
-start and the day boundary), applies on the device at once, also offline, and syncs to the others.
+start and the day boundary), applies on the device at once, also offline, and syncs to the others. Until the first sync brings
+the settings row, `settings.update` has nothing to change on the device (`E_NOT_FOUND`), so those four choices wait
+(«هتبقى متاحة أول ما الإعدادات تتزامن…»); language and theme work at once. A refused write shows its `errorText`.
 
 The owner's zone never follows the device by itself. When this device's own zone moves away from the zone it last
 settled in (`local_kv.seen_zone`), the frame asks «إنت مسافر؟ نغيّر التوقيت؟» (`apps/mobile/src/settings/travel-prompt.tsx`,
