@@ -47,6 +47,7 @@ export * from './items/commands.js';
 export * from './items/priority.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
+export * from './items/subtasks.js';
 export * from './reminders.js';
 export * from './review.js';
 export * from './tags/commands.js';
@@ -73,6 +74,18 @@ export * from './views/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
 export {
+  type FrancoAlias,
+  francoDigitsToArabic,
+  type FrancoRendered,
+  type FrancoRenderOptions,
+  type FrancoRenderRule,
+  type FrancoRenderSpan,
+  type FrancoRenderToken,
+  type FrancoRendering,
+  francoToArabic,
+  type FrancoUnrendered,
+} from './text/franco-to-arabic.js';
+export {
   createSpellingFold,
   type SpellingFamily,
   type SpellingFold,
@@ -89,4 +102,6 @@ export {
   wordKeys,
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
+export { type PersonTitle } from './text/titles.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';
