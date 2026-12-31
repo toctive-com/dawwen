@@ -118,7 +118,7 @@ test('[F0.4-AC13] the first passkey is added after the emailed code and a new ta
   });
   mockAuthenticator.create.mockResolvedValue(REGISTRATION);
   mockAuthenticator.get.mockResolvedValue(ASSERTION);
-  await renderRouter('./app', { initialUrl: '/settings' });
+  await renderRouter('./app', { initialUrl: '/settings/account' });
   await fireEvent.press(await screen.findByTestId('open-passkeys'));
   await waitFor(() => {
     expect(screen).toHavePathname('/passkeys');

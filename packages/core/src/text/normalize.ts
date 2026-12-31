@@ -19,6 +19,13 @@ const LETTERS: Readonly<Record<string, string>> = {
 const FOLDED = new RegExp(`[${Object.keys(LETTERS).join('')}]`, 'g');
 /** Arabic-Indic and Persian digits. NFKC keeps them, so they are mapped by hand. */
 const DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g;
+/** Any character of `MARKS`, `FOLDED` or `DIGITS`. Not global, so `test` keeps no state. */
+const TO_FOLD = new RegExp(
+  `[\\u064B-\\u065F\\u0670\\u0640${Object.keys(LETTERS).join('')}\\u0660-\\u0669\\u06F0-\\u06F9]`,
+  'u',
+);
+/** Spacing that the fold changes: a run of spaces, or a space other than U+0020. Without it only `trim` is left. */
+const UNEVEN_SPACE = /\s\s|[^\S ]/u;
 
 /**
  * Folds text for comparison: NFKC, lower case, no harakat or tatweel, أ إ آ ٱ → ا, ى ئ → ي, ة → ه, ؤ → و, no ء, digits
@@ -26,12 +33,14 @@ const DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g;
  * for search is a later step (T3.5-01).
  */
 export function normalizeArabic(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(MARKS, '')
-    .replace(FOLDED, (letter) => LETTERS[letter] ?? letter)
-    .replace(DIGITS, (digit) => String((digit.codePointAt(0) ?? 0) % 16))
-    .replace(/\s+/gu, ' ')
-    .trim();
+  let folded = text.normalize('NFKC').toLowerCase();
+  // Most words hold none of the letters below: one test then spares the three replacements (a name index folds
+  // thousands of words per build).
+  if (TO_FOLD.test(folded)) {
+    folded = folded
+      .replace(MARKS, '')
+      .replace(FOLDED, (letter) => LETTERS[letter] ?? letter)
+      .replace(DIGITS, (digit) => String((digit.codePointAt(0) ?? 0) % 16));
+  }
+  return (UNEVEN_SPACE.test(folded) ? folded.replace(/\s+/gu, ' ') : folded).trim();
 }

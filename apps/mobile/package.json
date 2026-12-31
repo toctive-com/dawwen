@@ -14,7 +14,8 @@
     "test": "jest",
     "e2e": "playwright test --config e2e",
     "e2e:pseudo": "node pseudo/run.ts",
-    "lighthouse": "lhci autorun"
+    "lighthouse": "lhci autorun",
+    "parity": "playwright test --config parity"
   },
   "dependencies": {
     "@dawwen/api-client": "workspace:*",
@@ -44,10 +45,12 @@
     "expo-font": "catalog:",
     "expo-linking": "catalog:",
     "expo-localization": "catalog:",
+    "expo-notifications": "catalog:",
     "expo-router": "catalog:",
     "expo-secure-store": "catalog:",
     "expo-status-bar": "catalog:",
     "expo-system-ui": "catalog:",
+    "libphonenumber-js": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "catalog:",
@@ -61,13 +64,16 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@babel/plugin-transform-dynamic-import": "catalog:",
     "@dawwen/config": "workspace:*",
+    "@dawwen/testing": "workspace:*",
     "@lhci/cli": "catalog:",
     "@playwright/test": "catalog:",
     "@testing-library/react-native": "catalog:",
     "@types/jest": "catalog:",
     "@types/react": "catalog:",
+    "esbuild": "catalog:",
     "fake-indexeddb": "catalog:",
     "jest": "catalog:",
     "jest-expo": "catalog:",

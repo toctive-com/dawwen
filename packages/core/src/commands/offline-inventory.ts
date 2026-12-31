@@ -37,6 +37,10 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'items.update', v: 1, milestone: 'M1', task: 'T2.5-06' },
   { name: 'items.delete', v: 1, milestone: 'M1', task: 'T2.5-06' },
   { name: 'items.restore', v: 1, milestone: 'M1', task: 'T2.5-06' },
+  // F4.2 Behavior 6: a subtask is added and moved under another parent offline, like the other item fields (§3.4.1
+  // "Items"); its undo deletes it or moves it back.
+  { name: 'items.createSubtask', v: 1, milestone: 'M1', task: 'T4.2-05' },
+  { name: 'items.setParent', v: 1, milestone: 'M1', task: 'T4.2-05' },
   // F4.2 Behavior 5: tags are made, renamed, merged and deleted offline (§3.4.1 "Organization"), and put on items and
   // taken off them (§3.4.1 "Items": link-table add/remove), also by the undo of a merge or a delete.
   { name: 'tags.create', v: 1, milestone: 'M1', task: 'T4.2-04' },
@@ -75,4 +79,20 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'people.relinkItem', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.linkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.unlinkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  // F1.3: a typed capture is saved offline and goes to the pipeline once the server has it; F1.1 records the same way.
+  // F1.2: the startup reconciler reports a lost recording offline (§3.4.1 "Capture", rule 12).
+  { name: 'capture.create', v: 1, milestone: 'M1', task: 'T1.2-07' },
+  { name: 'capture.reportAudioMissing', v: 1, milestone: 'M1', task: 'T1.2-07' },
+  // F4.3 Behavior 8: the notification inbox of M1 reads and dismisses offline, and the badges follow at once (02 §3.4.1;
+  // `notification.feedback` follows with T3.7-14 in M2).
+  { name: 'notification.read', v: 1, milestone: 'M1', task: 'T4.3-09' },
+  { name: 'notification.dismiss', v: 1, milestone: 'M1', task: 'T4.3-09' },
+  // F4.3 Behaviors 4 and 7: reminders are set, changed, snoozed and cancelled offline (02 §3.4.1 "Reminders"), also from
+  // a notification's buttons with the app closed (T4.3-07). Unsnooze and restore are the undo of a snooze and a cancel.
+  { name: 'reminder.create', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.update', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.snooze', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.unsnooze', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.cancel', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.restore', v: 1, milestone: 'M1', task: 'T4.3-03' },
 ];

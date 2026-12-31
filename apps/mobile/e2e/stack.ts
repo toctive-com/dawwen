@@ -139,6 +139,8 @@ export interface NewWorkspace {
   color: string;
   icon: string;
   sortKey: string;
+  /** Archived by another device: it stays in the data and leaves the switcher (F4.1 Behavior 6). */
+  isArchived?: boolean;
 }
 
 /** Names, colours and icons of made-up workspaces: letters, digits, spaces and dashes only, so they fit in SQL as text. */
@@ -149,17 +151,19 @@ const PLAIN = /^[\p{L}\p{N} -]+$/u;
  * commands, until the app can create them itself (F4.1).
  */
 export async function addWorkspaces(email: string, workspaces: NewWorkspace[]): Promise<void> {
-  const values = workspaces.map(({ name, nameNorm, kind, color, icon, sortKey }) => {
+  const values = workspaces.map(({ name, nameNorm, kind, color, icon, sortKey, isArchived }) => {
     if (![name, nameNorm, kind, color, icon, sortKey].every((value) => PLAIN.test(value))) {
       throw new Error(`Not a workspace of the tests: ${name}`);
     }
-    return `('${name}', '${nameNorm}', '${kind}', '${color}', '${icon}', '${sortKey}')`;
+    const archived = isArchived ? 'true' : 'false';
+    return `('${name}', '${nameNorm}', '${kind}', '${color}', '${icon}', '${sortKey}', ${archived})`;
   });
   const result = await psql(
-    'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, created_by) ' +
+    'INSERT INTO workspaces (id, tenant_id, name, name_norm, kind, color, icon, sort_key, archived_at, created_by) ' +
       `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.name_norm, v.kind::workspace_kind, ` +
-      `v.color::workspace_color, v.icon::workspace_icon, v.sort_key, '{"kind":"system"}' ` +
-      `FROM (VALUES ${values.join(', ')}) AS v (name, name_norm, kind, color, icon, sort_key), ` +
+      `v.color::workspace_color, v.icon::workspace_icon, v.sort_key, ` +
+      `CASE WHEN v.archived THEN now() END, '{"kind":"system"}' ` +
+      `FROM (VALUES ${values.join(', ')}) AS v (name, name_norm, kind, color, icon, sort_key, archived), ` +
       `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
   );
   if (result !== `INSERT 0 ${String(workspaces.length)}`) {
@@ -206,4 +210,41 @@ export async function addPeople(email: string): Promise<void> {
       '(SELECT count(*) FROM i), (SELECT count(*) FROM ip))',
   );
   if (result !== '2,1,5,3,3') throw new Error(`No people for ${email}: ${result}`);
+}
+
+export interface NewNotification {
+  kind: 'reminder' | 'capture_result';
+  title: string;
+}
+
+/**
+ * Adds sent notifications for the owner of `email` straight in Postgres, as the worker would (T4.3-05), from where
+ * PowerSync streams them to every signed-in device.
+ */
+export async function addNotifications(
+  email: string,
+  notifications: NewNotification[],
+): Promise<void> {
+  const values = notifications.map(({ kind, title }) => {
+    if (!PLAIN.test(title)) throw new Error(`Not a notification of the tests: ${title}`);
+    return `('${kind}', '${title}')`;
+  });
+  const result = await psql(
+    'INSERT INTO notifications (id, tenant_id, user_id, kind, title, dedupe_key, status, sent_at) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.id, v.kind, v.title, 'e2e:' || gen_random_uuid(), " +
+      "'sent', now() " +
+      `FROM (VALUES ${values.join(', ')}) AS v (kind, title), ` +
+      `(SELECT id, tenant_id FROM users WHERE email = ${addressOfTests(email)}) AS owner`,
+  );
+  if (result !== `INSERT 0 ${String(notifications.length)}`) {
+    throw new Error(`No notifications for ${email}: ${result}`);
+  }
+}
+
+/** How many notifications of the owner of `email` the server has as read and as dismissed: `read dismissed`. */
+export async function notificationStatesOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT count(*) FILTER (WHERE read_at IS NOT NULL) || ' ' || count(*) FILTER (WHERE status = 'dismissed') " +
+      `FROM notifications WHERE ${rowOfOwner(email)}`,
+  );
 }

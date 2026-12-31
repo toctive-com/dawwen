@@ -33,6 +33,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { captures } from './captures.js';
 import { enumFrom, id, instant, inWindow, sortKey, timestamps, tsvector } from './columns.js';
 import { tenants } from './identity.js';
 import { type Actor, projects, tags, workspaces } from './organization.js';
@@ -131,6 +132,12 @@ export const items = pgTable(
       name: 'items_parent_fk',
       columns: [table.tenant_id, table.parent_item_id],
       foreignColumns: [table.tenant_id, table.id],
+    }),
+    // Added with `captures` (migration 0029).
+    foreignKey({
+      name: 'items_source_capture_fk',
+      columns: [table.tenant_id, table.source_capture_id],
+      foreignColumns: [captures.tenant_id, captures.id],
     }),
     index('items_tenant_id_workspace_id_status_due_date_idx').on(
       table.tenant_id,

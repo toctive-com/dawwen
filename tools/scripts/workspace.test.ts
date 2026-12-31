@@ -50,7 +50,7 @@ test.each(libraries)('$dir: every export points to the build of an existing sour
   for (const entry of entries) {
     const source = entry['@dawwen/source'] ?? '';
     expect(existsSync(join(packagesDir, library.dir, source)), source).toBe(true);
-    const built = source.replace('./src/', './dist/').replace(/\.ts$/, '');
+    const built = source.replace('./src/', './dist/').replace(/\.tsx?$/, '');
     expect(entry).toMatchObject({ types: `${built}.d.ts`, default: `${built}.js` });
   }
 });

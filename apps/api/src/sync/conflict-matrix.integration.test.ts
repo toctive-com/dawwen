@@ -6,6 +6,7 @@
 // The executor's own cases (savepoints, replay, remap) are also in packages/sync/src/server/apply.integration.test.ts.
 // What the devices then hold (remap rewrite, rollback, cascade, crash replay, convergence within 10 s) is the device half,
 // conflict-devices.integration.test.ts, with real clients through PowerSync.
+import { randomUUID } from 'node:crypto';
 import {
   COMMANDS,
   type CommandOutcome,
@@ -30,7 +31,16 @@ import {
 } from './testing/commands.js';
 import { Device, viewOf, type Who } from './testing/devices.js';
 
-const { action_groups, action_log, sync_commands, user_settings, workspaces } = schema;
+const {
+  action_groups,
+  action_log,
+  items,
+  notifications,
+  reminders,
+  sync_commands,
+  user_settings,
+  workspaces,
+} = schema;
 
 let stack: AuthStack;
 /** Two devices of the owner of tenant A, and one of tenant B. */
@@ -69,7 +79,7 @@ afterAll(() => stack.close(), CONTAINER_STOP_MS);
 
 beforeEach(async () => {
   await stack.owner.execute(
-    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, notification_deliveries, notifications, scheduled_runs, reminders, item_tags, item_people, item_postponements, item_field_locks, items, tags, projects, project_groups, person_workspaces, workspaces`,
+    sql`TRUNCATE sync_commands, action_log, action_groups, entity_aliases, capture_requests, captures, notification_deliveries, notifications, scheduled_runs, reminders, item_tags, item_people, item_postponements, item_field_locks, items, tags, projects, project_groups, person_workspaces, workspaces`,
   );
   await stack.owner.execute(
     sql`UPDATE user_settings SET numerals = 'latn', theme = 'system', location_city = NULL, time_prefs = '{}'::jsonb`,
@@ -273,6 +283,88 @@ describe('rule 2: field-level last writer wins, in the order the server receives
     expect(groups.map(({ source }) => source)).toEqual(['ui', 'pipeline', 'ui']);
   });
 
+  test('[§3.4-2] [F4.3] one notification read on one device and dismissed on the other offline: dismissed in either order, read once, on both devices', async () => {
+    for (const [first, second] of [
+      [phone, laptop],
+      [laptop, phone],
+    ] as const) {
+      const id = phone.newId();
+      await stack.owner.insert(notifications).values({
+        id,
+        tenant_id: A.tenant,
+        user_id: A.user,
+        kind: 'reminder',
+        title: 'ابعت الفاتورة',
+        dedupe_key: `reminder:${id}`,
+        status: 'sent',
+      });
+      first.issue('notification.read', { ids: [id] });
+      second.issue('notification.dismiss', { id });
+      expect(statusOf([...(await first.sync()), ...(await second.sync())])).toEqual([
+        'applied',
+        'applied',
+      ]);
+      const [row] = await stack.owner
+        .select({ status: notifications.status, read_at: notifications.read_at })
+        .from(notifications)
+        .where(eq(notifications.id, id));
+      expect(row?.status).toBe('dismissed');
+      // The first arrival set it; the second kept it.
+      const [log] = await logOf(id);
+      expect(log?.after).toMatchObject({ read_at: expect.any(String) as unknown });
+      expect(row?.read_at?.toISOString()).toBe((log?.after as { read_at: string }).read_at);
+      const view = await ownersView();
+      expect(view['notifications']).toContainEqual(
+        expect.objectContaining({ id, status: 'dismissed' }),
+      );
+    }
+  });
+
+  test('[§3.4-2] [F4.3] a reminder snoozed on one device and cancelled on the other offline: cancelled in either order, never brought back by the stale snooze', async () => {
+    const workspace = await sharedWorkspace();
+    for (const [first, second] of [
+      [phone, laptop],
+      [laptop, phone],
+    ] as const) {
+      const [item, id] = [phone.newId(), phone.newId()];
+      await stack.owner.insert(items).values({
+        id: item,
+        tenant_id: A.tenant,
+        workspace_id: workspace,
+        type: 'task',
+        status: 'todo',
+        title: 'كلم المورد',
+        sort_key: 'a0',
+        created_by: { kind: 'system' },
+      });
+      phone.issue('reminder.create', {
+        id,
+        item_id: item,
+        rule: 'absolute',
+        fire_at: '2027-01-03T16:00:00.000Z',
+      });
+      expect(statusOf(await phone.sync())).toEqual(['applied']);
+      const snoozer = first === phone ? first : second;
+      const canceller = snoozer === phone ? laptop : phone;
+      snoozer.issue('reminder.snooze', { id, until: '2027-01-03T16:10:00.000Z' });
+      canceller.issue('reminder.cancel', { id });
+      const outcomes = [...(await first.sync()), ...(await second.sync())];
+      const [row] = await stack.owner
+        .select({ status: reminders.status, snoozed_until: reminders.snoozed_until })
+        .from(reminders)
+        .where(eq(reminders.id, id));
+      expect(row?.status).toBe('cancelled');
+      // A snooze that arrives after the cancel is refused: the reminder stays cancelled on every device.
+      expect(statusOf(outcomes)).toEqual(
+        first === snoozer ? ['applied', 'applied'] : ['applied', 'rejected'],
+      );
+      const view = await ownersView();
+      expect(view['reminders']).toContainEqual(
+        expect.objectContaining({ id, status: 'cancelled' }),
+      );
+    }
+  });
+
   test.todo(
     '[F0.5-AC1] items: phone edits `title`, desktop edits `priority` of one item offline; both survive within 10 s on both clients (needs the item commands, T4.2-02 and T4.2-17, M1; the tables are in since T4.2-01; the same on workspaces and user_settings runs on devices in conflict-devices.integration.test.ts)',
   );
@@ -316,9 +408,29 @@ describe('rule 3: the command registry is the allow-list', () => {
     expect(view['workspaces']).toMatchObject([{ id, name: 'Bakery' }]);
   });
 
-  test.todo(
-    '[F0.5-AC2] `captures.setProcessingState` and a `capture.create` whose args set `captures.processing_state` (needs `captures` and `capture.create`, T1.1-06, M1)',
-  );
+  test('[F0.5-AC2] [F1.2-AC7] a `capture.create` whose args set the state of the server is rejected; the server sets it, and it reaches the device', async () => {
+    const [own, stored, processed] = [randomUUID(), randomUUID(), randomUUID()];
+    const capture = (id: string, more: object = {}) => ({
+      id,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-29T09:00:00.000Z',
+      raw_text: 'كلم حسن على الفاتورة',
+      ...more,
+    });
+    const typed = phone.issue('capture.create', capture(own));
+    const upload = phone.issue('capture.create', capture(stored, { upload_state: 'stored' }));
+    const state = phone.issue('capture.create', capture(processed, { processing_state: 'filed' }));
+    expect(await phone.sync()).toEqual([
+      applied(typed.id),
+      rejected(upload.id, 'E_SERVER_OWNED'),
+      rejected(state.id, 'E_SERVER_OWNED'),
+    ]);
+    // Only the server sets the state: stored, since a typed capture has nothing to upload, and still pending.
+    expect((await ownersView())['captures']).toMatchObject([
+      { id: own, upload_state: 'stored', processing_state: 'pending', provenance: 'self' },
+    ]);
+  });
 });
 
 describe('rule 4: invariants run on the current state of the server', () => {

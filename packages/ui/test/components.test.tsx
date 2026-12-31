@@ -180,5 +180,30 @@ test('a text area leaves the side of each paragraph to the system, but not that 
   const typed = screen.getByRole('textbox');
   expect(typed.tagName).toBe('TEXTAREA');
   expect(typed.getAttribute('dir')).toBe('auto');
+  // A browser would take the side of the first paragraph for all of them: each one finds its own.
+  expect(typed.style.unicodeBidi).toBe('plaintext');
   expect(typed.style.textAlign).toBe('');
+});
+
+test('[F1.3-AC6] in the English interface, an Arabic paragraph of a text area starts on the right', () => {
+  show(<TextArea label="Note" value={'Call him\nاتصل بحسن'} onChangeText={nothing} />, 'ltr');
+  const typed = screen.getByRole('textbox');
+  expect(typed.getAttribute('dir')).toBe('auto');
+  expect(typed.style.unicodeBidi).toBe('plaintext');
+});
+
+test('a text area says where the caret is, in the offsets of its text', () => {
+  const onSelectionChange = vi.fn();
+  show(
+    <TextArea
+      label="ملاحظة"
+      value="كلم @حسن"
+      onChangeText={nothing}
+      onSelectionChange={onSelectionChange}
+    />,
+  );
+  const typed = screen.getByRole<HTMLTextAreaElement>('textbox');
+  typed.setSelectionRange(5, 8);
+  fireEvent.select(typed);
+  expect(onSelectionChange).toHaveBeenLastCalledWith({ start: 5, end: 8 });
 });

@@ -382,9 +382,14 @@ describe('long input', () => {
     ['a tag ending in quotes', `#a${"'".repeat(50_000)}`],
     ['letters and a sign', `${'a'.repeat(50_000)} @x`],
   ])('%s parse in linear time', (_name, text) => {
-    const started = Date.now();
-    parseInlineTokens(text);
-    expect(Date.now() - started).toBeLessThan(250);
+    // Quadratic work over 50,000 characters takes seconds; linear takes about a millisecond. The fastest of three runs,
+    // so a busy machine pausing one run does not fail it.
+    const runs = Array.from({ length: 3 }, () => {
+      const started = Date.now();
+      parseInlineTokens(text);
+      return Date.now() - started;
+    });
+    expect(Math.min(...runs)).toBeLessThan(250);
   });
 
   test('an e-mail with a long local part still hides its sign', () => {

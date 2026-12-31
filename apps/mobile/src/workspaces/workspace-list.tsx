@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The workspaces of the tenant, as they arrived on this device through sync (F0.1 AC 1). Until the workspace switcher
-// of F4.1, the home screen shows them here.
+// The workspaces of the tenant, as they arrived on this device through sync (F0.1 AC 1). The header switches between
+// them (scope-switcher.tsx).
 import {
   type WorkspaceColor,
   workspaceColorSchema,
@@ -9,15 +9,12 @@ import {
 } from '@dawwen/core';
 import {
   EmptyState,
-  Icon,
   ListItem,
-  RADII,
   Skeleton,
   SPACING,
   Text,
-  textOn,
-  useTheme,
-  WORKSPACE_COLORS,
+  WORKSPACE_BADGE_SIZE,
+  WorkspaceBadge,
 } from '@dawwen/ui';
 import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
 import { StyleSheet, View } from 'react-native';
@@ -107,7 +104,7 @@ function Loading() {
     >
       {Array.from({ length: SKELETON_ROWS }, (_, n) => (
         <View key={n} style={styles.skeletonRow}>
-          <Skeleton width={BADGE} height={BADGE} radius="full" />
+          <Skeleton width={WORKSPACE_BADGE_SIZE} height={WORKSPACE_BADGE_SIZE} radius="full" />
           <Skeleton width="60%" />
         </View>
       ))}
@@ -115,32 +112,8 @@ function Loading() {
   );
 }
 
-const BADGE = 32;
-
-/** The icon on the colour of the workspace, as in `WorkspacePill`: the name next to it says the rest. */
-function WorkspaceBadge({ color, icon }: { color: WorkspaceColor; icon: WorkspaceIcon }) {
-  const { name: theme } = useTheme();
-  const fill = WORKSPACE_COLORS[theme][color];
-  return (
-    <View
-      aria-hidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.badge, { backgroundColor: fill }]}
-    >
-      <Icon name={icon} size={18} color={textOn(fill)} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   section: { alignSelf: 'stretch', gap: SPACING.sm },
-  badge: {
-    width: BADGE,
-    height: BADGE,
-    borderRadius: RADII.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -135,6 +135,8 @@ test('every code has its HTTP status', async () => {
       'E_CONFLICT_NATURAL_KEY',
       'E_WORKSPACE_PERSONAL_LOCKED',
       'E_STATUS_TRANSITION',
+      'E_ITEM_PARENT',
+      'E_REMINDER_NO_DUE',
       'E_DEPENDENCY_REJECTED',
       'E_MODEL_UNEVALUATED',
     ],

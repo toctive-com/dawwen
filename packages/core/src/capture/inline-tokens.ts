@@ -4,6 +4,7 @@
 // same tokens from the same text. Deterministic and pure: no lookup of tags or people happens here.
 import { type AliasScript, detectScript } from '../text/script.js';
 import { normalizeArabic } from '../text/normalize.js';
+import { addressRanges } from './addresses.js';
 
 /** `items.priority`: 1 is the highest (02-architecture §2.4). */
 export type InlinePriority = 1 | 2 | 3 | 4;
@@ -83,19 +84,7 @@ const TIME = /^\p{Nd}{1,2}(?:[:.]\p{Nd}{2})?(?:am|pm|a|p|ص|م)?$/iu;
 const PRIORITY = /[1-4١-٤۱-۴]/uy;
 const AFTER_PRIORITY = /[\p{L}\p{M}\p{Nd}_]/u;
 
-/**
- * Links and e-mail addresses: a sign inside one is never a token ("https://x.com/#top", "a.b@c.org"). The scheme
- * and the local part are bounded (RFC 3986 schemes are short; RFC 5321 local parts are at most 64 characters), so a
- * long run of letters costs linear time, not quadratic.
- */
-const ADDRESSES =
-  /(?:[a-z][a-z0-9+.-]{0,31}:\/\/|www\.)[^\s<>"«»]+|[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+/giu;
-
 const digitValue = (digit: string) => (digit.codePointAt(0) ?? 0) % 16;
-
-function addressRanges(text: string): [number, number][] {
-  return [...text.matchAll(ADDRESSES)].map((match) => [match.index, match.index + match[0].length]);
-}
 
 /** Skips direction marks right after the sign: some keyboards put one there. */
 function skipBidi(text: string, at: number): number {
