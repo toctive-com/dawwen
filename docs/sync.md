@@ -297,7 +297,7 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
 - Run `pnpm command-schemas`. Its arguments are now a public interface ([rule 15](#the-rules)).
 - Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
   and `apply.integration.test.ts` shows how an upload is tested. Its runs in `COMMAND_RUNS` start from what earlier runs
-  left. When no offline command makes a row that it needs yet (an item before `items.create`), a `given` run writes the
+  left. When no offline command makes a row that it needs (an alias, which only the server writes), a `given` run writes the
   row through the `Repo`, as if the server had synced it down; the recorded set of a release writes these rows first,
   so they may only name each other. A row of a user (`notifications.user_id`) names them with `SESSION_USER`, which
   the contract and the replay put in place of the session's user (`givenRow`).

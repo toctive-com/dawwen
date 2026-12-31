@@ -88,6 +88,15 @@ Rules for `run`:
   The screens ask with `promptBeforeComplete` and `promptAfterComplete`, and show `subtaskProgress` and
   `projectProgress` (done / (total − cancelled); a subtask counts under its parent, not its project), all pure
   functions of the rows they read; `@dawwen/i18n` words them (`completionPromptText`, `progressText`).
+- `items.create` (`packages/core/src/items/create.ts`, F1.3 "Plain-note mode") makes a note offline, with the id from
+  the device, the workspace of the pill and what was typed as inline tokens: `priority`, `tag_ids` and `person_ids`
+  (each person `mentioned`). It writes an `item_field_locks` row for each of `priority`, `tags` and `people` that it
+  sets (§3.4 rule 6). A tag or a person that is gone, or a tag of another workspace, is dropped and the note kept. New
+  `#tags` are made first with `tags.create`, so the server can remap one that another device made with the same name
+  (rule 11) before the note names it. Its undo is `items.delete` of the note; its links and locks go with it (`null`).
+  Only `type: 'note'` for now; the other types come with the screens that make them. The quick-capture sheet plans
+  its commands with `quickCaptureSave` (`packages/core/src/capture/save.ts`): one `capture.create` in AI mode (an
+  `external` part with "ده كلام حد تاني"), or the `tags.create`s and the `items.create` of a plain note.
 - Lock rows in one order: the user's settings, then tags and people, then projects, then items, then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.

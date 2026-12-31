@@ -535,8 +535,9 @@ export interface CommandRun {
 
 /**
  * A row that the device holds before the commands, as the server synced it down: written through the Repo, not by a
- * command. For a table that no offline command creates yet, such as `items` before `items.create` (T1.3-04). It may
- * name only rows that other `given` runs make, because a recorded set writes all of them first (`old-clients.ts`).
+ * command. For a row that no offline command creates, such as an alias that only the server writes, or one that is
+ * shorter to give than to make, such as the item of a status run. It may name only rows that other `given` runs make,
+ * because a recorded set writes all of them first (`old-clients.ts`).
  */
 export interface GivenRun {
   name: string;
