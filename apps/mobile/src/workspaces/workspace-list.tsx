@@ -21,6 +21,7 @@ import {
   WorkspaceBadge,
 } from '@dawwen/ui';
 import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
+import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
@@ -141,7 +142,10 @@ function Manager() {
                 subtitle={
                   row.name_alt ?? (row.kind === 'personal' ? t('workspaces.personal') : undefined)
                 }
-                onPress={() => setSheet({ isOpen: true, workspace: row })}
+                // The workspace's page: its projects in their groups (F4.2, T4.2-07). Editing is in the menu.
+                onPress={() => {
+                  router.push({ pathname: '/w/[workspaceId]', params: { workspaceId: row.id } });
+                }}
                 trailing={
                   <Menu
                     label={t('workspaces.more', { name: row.name })}
