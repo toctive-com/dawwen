@@ -2,6 +2,8 @@
 // Settings → Accessibility & feedback (F0.9, T0.9-14): text size, motion and contrast change the theme of every screen;
 // haptics and earcons are kept for the capture screens; all of these stay on this device, while spoken confirmations are
 // a setting of the account (`capture_prefs.spoken_confirmations`).
+import { CommandError } from '@dawwen/core';
+import { createI18n, errorText } from '@dawwen/i18n';
 import { COLORS, TEXT, useReducedMotion } from '@dawwen/ui';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
@@ -88,7 +90,7 @@ describe('the choices of this device', () => {
 });
 
 test('[T0.9-14] the section shows every choice, in Arabic, with the defaults', async () => {
-  await open('ar-EG');
+  await open('ar-EG', JSON.stringify({ v: 1 }));
   expect(screen.getByText('حجم الخط')).toBeOnTheScreen();
   expect(option('a11y-text', 'عادي')).toBeChecked();
   expect(option('a11y-motion', 'حسب الجهاز')).toBeChecked();
@@ -141,6 +143,27 @@ test('[T0.9-14] haptics and earcons are kept on this device; spoken confirmation
       patch: { spoken_confirmations: false },
     },
   );
+});
+
+test('spoken confirmation waits for the first sync: before the row there is nothing to change', async () => {
+  const fake = await open('en-US');
+  expect(screen.queryByTestId('a11y-spoken')).toBeNull();
+  expect(screen.getByTestId('a11y-spoken-waiting')).toHaveTextContent(
+    'Available once your settings have synced to this device.',
+  );
+  await act(() => fake.set({ tables: { user_settings: [{ capture_prefs: '{"v":1}' }] } }));
+  expect(option('a11y-spoken', 'Off')).toBeChecked();
+});
+
+test('a write that the device refuses says so instead of failing silently', async () => {
+  const fake = await open('en-US', JSON.stringify({ v: 1 }));
+  jest
+    .mocked(fake.client.write)
+    .mockRejectedValueOnce(new CommandError('E_NOT_FOUND', ['user_settings']));
+  await choose('a11y-spoken', 'On');
+  expect(
+    await screen.findByText(errorText(createI18n({ locale: 'en' }), 'E_NOT_FOUND')),
+  ).toBeOnTheScreen();
 });
 
 test('a broken group of the account reads as spoken confirmation off', async () => {

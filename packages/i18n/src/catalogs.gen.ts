@@ -270,6 +270,7 @@ export interface Messages {
   "settings.a11y_on": undefined;
   "settings.a11y_spoken": undefined;
   "settings.a11y_spoken_hint": undefined;
+  "settings.a11y_spoken_waiting": undefined;
   "settings.a11y_text": undefined;
   "settings.a11y_text_default": undefined;
   "settings.a11y_text_hint": undefined;
@@ -706,6 +707,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.a11y_on": "شغّال",
     "settings.a11y_spoken": "تأكيد بالصوت",
     "settings.a11y_spoken_hint": "يقول «تمام، اتسجّلت» بعد كل تسجيل، حتى برّه وضع العربية.",
+    "settings.a11y_spoken_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
     "settings.a11y_text": "حجم الخط",
     "settings.a11y_text_default": "عادي",
     "settings.a11y_text_hint": "فوق حجم الخط اللي على الجهاز.",
@@ -1140,6 +1142,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.a11y_on": "On",
     "settings.a11y_spoken": "Spoken confirmation",
     "settings.a11y_spoken_hint": "Says “Done, saved” after each capture, also outside car mode.",
+    "settings.a11y_spoken_waiting": "Available once your settings have synced to this device.",
     "settings.a11y_text": "Text size",
     "settings.a11y_text_default": "Default",
     "settings.a11y_text_hint": "On top of the text size of the device.",

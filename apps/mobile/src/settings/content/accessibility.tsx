@@ -2,9 +2,10 @@
 // Accessibility & feedback (E0 F0.9, T0.9-14): text size on top of the device's, reduced motion and high contrast (each
 // "like the device" by default), haptics, earcons, and spoken confirmations. All but the last are kept on this device
 // (accessibility/prefs.ts); spoken confirmations are `capture_prefs.spoken_confirmations` and reach every device.
-import { readSettings, updateSettings } from '@dawwen/core';
+import { CommandError, readSettings, updateSettings } from '@dawwen/core';
+import { errorText } from '@dawwen/i18n';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
-import { SegmentedControl, SPACING, Text } from '@dawwen/ui';
+import { SegmentedControl, SPACING, Text, useToast } from '@dawwen/ui';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { type Follow, TEXT_SCALES, type TextScale } from '../../accessibility/prefs';
@@ -48,13 +49,28 @@ function Choice({ label, hint, children }: { label: string; hint?: string; child
   );
 }
 
-/** Spoken confirmations of the account. Signed out there is no account to keep them in, so the choice is not shown. */
+/**
+ * Spoken confirmations of the account. Signed out there is no account to keep them in, so the choice is not shown. Until
+ * the first sync brings the settings row, `settings.update` has nothing to change (`E_NOT_FOUND`), so the choice waits.
+ */
 function SpokenConfirmations({ onOff }: { onOff: { value: OnOff; label: string }[] }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
+  const toast = useToast();
   const client = useSyncClient();
   const { data } = useQuery<{ capture_prefs: unknown }>(CAPTURE_PREFS_QUERY);
   if (!client) return null;
-  const isOn = readSettings('capture_prefs', groupOf(data[0]?.capture_prefs)).spoken_confirmations;
+  const row = data[0];
+  if (!row) {
+    return (
+      <Choice label={t('settings.a11y_spoken')} hint={t('settings.a11y_spoken_hint')}>
+        <Text color="muted" testID="a11y-spoken-waiting">
+          {t('settings.a11y_spoken_waiting')}
+        </Text>
+      </Choice>
+    );
+  }
+  const isOn = readSettings('capture_prefs', groupOf(row.capture_prefs)).spoken_confirmations;
   return (
     <Choice label={t('settings.a11y_spoken')} hint={t('settings.a11y_spoken_hint')}>
       <SegmentedControl
@@ -62,11 +78,16 @@ function SpokenConfirmations({ onOff }: { onOff: { value: OnOff; label: string }
         options={onOff}
         value={isOn ? 'on' : 'off'}
         onChange={(value) => {
-          // Offline it waits in the queue of the sync, like every command (F0.5).
-          void client.write(updateSettings, {
-            group: 'capture_prefs',
-            patch: { spoken_confirmations: value === 'on' },
-          });
+          // Offline it waits in the queue of the sync, like every command (F0.5). A refusal on the device says why.
+          client
+            .write(updateSettings, {
+              group: 'capture_prefs',
+              patch: { spoken_confirmations: value === 'on' },
+            })
+            .catch((failure: unknown) => {
+              const code = failure instanceof CommandError ? failure.code : 'E_INTERNAL';
+              toast.show({ message: errorText(i18n, code), tone: 'danger' });
+            });
         }}
         testID="a11y-spoken"
       />

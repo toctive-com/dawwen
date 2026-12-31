@@ -6,7 +6,11 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { restartPowerSync } from './stack';
 import { newOwner, signInByCode } from './steps';
+
+// After `freshApi` of fixtures.ts, which gave the API new keys: spoken confirmation needs the synced settings row.
+test.beforeAll(restartPowerSync);
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

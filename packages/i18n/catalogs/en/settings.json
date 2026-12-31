@@ -12,6 +12,7 @@
   "a11y_on": "On",
   "a11y_spoken": "Spoken confirmation",
   "a11y_spoken_hint": "Says “Done, saved” after each capture, also outside car mode.",
+  "a11y_spoken_waiting": "Available once your settings have synced to this device.",
   "a11y_text": "Text size",
   "a11y_text_default": "Default",
   "a11y_text_hint": "On top of the text size of the device.",
