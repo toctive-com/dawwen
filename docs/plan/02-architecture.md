@@ -302,7 +302,7 @@ others; `priority` 1–4 or NULL for every type; `completed_at` only with `statu
 (`ITEM_TITLE_MAX`); `due_precision` set exactly when `due_at` or `due_date` is; `start_at ≤ end_at`; `parent_item_id ≠
 id`; `estimate_min > 0`, `postponed_count ≥ 0`, `confidence` 0–1; `lang` in `ar-EG`/`en`/`mixed`; `tainted_fields ⊆
 {title, body}`. Composite FKs to `workspaces`, `projects` and the parent item; `goal_id`, `meeting_id`,
-`source_capture_id` and `extraction_item_id` get theirs with their tables. That `workspace_id` equals the project's
+`source_capture_id` got its own with `captures` (migration 0029); `extraction_item_id` gets its own with its table. That `workspace_id` equals the project's
 workspace is a command invariant (§3.4 rule 4, T4.2-06), not a FK, because a project moves with its items in one bulk
 command. `title_norm` is written by the `Repo` (`NORMALIZED_COLUMNS`); `search_norm` by F3.5.
 
@@ -453,7 +453,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `item_postponements` | both (insert-only) | — | `at` within 400 days | tenant |
 | `item_field_locks` | both | — | all non-purged | tenant |
 | `attachments` | both (metadata) | `object_key`, `sha256`, `bytes` | copied from parent (item: always in; capture: the capture's flag) | tenant |
-| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_*`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (computed from `parts`) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it | user |
+| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_stage`, `failure_code`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (derived from the roles of the parts) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it (the generated server-only `window_at`) | user |
 | `capture_requests` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
@@ -579,7 +579,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `item_postponements`, `item_field_locks` | §2.4 | T4.2-01 (both, migration 0022; the locks were deferred from T0.5-06 because they need `items`) | M1 |
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `reminders` (+ generated `finished_at`, enum `prayer`), `notifications` (without `class`/`body_purged_at`/`feedback`), `notification_deliveries`, `scheduled_runs` (enum `scheduled_run_kind`, value `reminder`), enum `notify_channel` | §2.8, §2.13 | T4.3-01 (migration 0023; `scheduled_runs` had no owning task and is created here for reminders; later kinds come with their jobs) | M1 |
-| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`; the migrations that create `captures` (T1.2-03) and `extraction_items` (T2.3-04) add the composite foreign keys of `capture_requests.capture_id` and `extraction_reviews.extraction_item_id` and use that type) | M1 |
+| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`). `captures` came with T1.2-07 (migration 0029), which added the composite foreign keys of `capture_requests.capture_id` and `items.source_capture_id`; the migration that creates `extraction_items` (T2.3-04) adds the one of `extraction_reviews.extraction_item_id` and uses that type | M1 |
 | `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
 | `memory_facts.sensitivity`/`created_by`/`deleted_at` + projection | §2.6 | E3 F3.6 migration task | M2 |
 | `notifications.feedback`, `workspaces.weekend_active` | §2.8, §2.3 | E3 F3.7 migration task | M2 |
@@ -1733,6 +1733,21 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   the resolver's five-prayer parts of the day). `anchorFromColumns` / `anchorToColumns` convert to the signed
   `offset_min` that `reminders` (`prayer_anchor`) and `habits.anchor_offset_min` store. Pure: `now` and the prayer
   times are passed in.
+- **Recurrence (T2.4-06, F2.4 R15):** `core/time/rrule.ts` turns a `WhenSpec` with a `recurrence` into a canonical
+  RFC 5545 RRULE (`items.rrule`; BYDAY in the order of the user's week, WKST written only for WEEKLY with INTERVAL > 1,
+  where Saturday weeks (D-036) change the occurrences) plus the time of each occurrence: a wall-clock time, a prayer
+  `AnchorSpec` («كل يوم بعد الفجر» = daily + Fajr + 30 min, never a fixed clock time) or the whole day. What the phrase
+  leaves to DTSTART is written out («كل أسبوع» said on a Monday = `BYDAY=MO`), and the series starts on its first
+  matching day, so an INTERVAL counts from there. `nextOccurrences(series, from, zone, n, {prayer_times})` evaluates
+  the rule on the civil days of the zone and only then makes instants, so clock times keep their wall time across
+  Egypt's clock changes and anchors follow each day's adhan. A time past midnight is stored on the day it happens:
+  «كل خميس نص الليل» (R02: 00:00 of the next date) is `BYDAY=FR` at 00:00. «قبل <صلاة>» as a deadline is the adhan
+  itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
+  DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
+  any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
+  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides whether the `rrule` package is
+  needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's «nearer reading» says nothing
+  about later occurrences).
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the

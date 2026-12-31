@@ -11,6 +11,15 @@ export {
   type Transaction,
 } from './database.js';
 export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
+export {
+  CAPTURE_PROCESS,
+  type CaptureProcessJob,
+  createJobSender,
+  type Job,
+  type JobQueue,
+  SENT_QUEUES,
+  type SenderOptions,
+} from './jobs.js';
 export { type AliasOptions, NEW_ROW, writeAliases } from './commands/aliases.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';

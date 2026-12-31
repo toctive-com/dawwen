@@ -33,6 +33,9 @@ export const ATTACKER_PERSON = '01900000-0000-7000-8000-00000000f170';
 export const ATTACKER_PERSON_LINK = '01900000-0000-7000-8000-00000000f171';
 export const VICTIM_PERSON = '01900000-0000-7000-8000-00000000f172';
 export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
+/** A recording of the attacker whose audio never arrived, and a capture of the victim (T1.2-07). */
+export const ATTACKER_CAPTURE = '01900000-0000-7000-8000-00000000f190';
+export const VICTIM_CAPTURE = '01900000-0000-7000-8000-00000000f191';
 /** A notification of the attacker, and one of the victim (T4.3-09). */
 export const ATTACKER_NOTIFICATION = '01900000-0000-7000-8000-00000000f180';
 export const VICTIM_NOTIFICATION = '01900000-0000-7000-8000-00000000f181';
@@ -337,6 +340,31 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'people.unlinkWorkspace': {
     valid: () => ({ person_id: ATTACKER_PERSON, workspace_id: ATTACKER_WORKSPACE }),
     attack: (world) => ({ person_id: VICTIM_PERSON, workspace_id: victimWorkspace(world) }),
+  },
+  // A new id each time; the server stores it and sends it to the pipeline in the upload's transaction (§3.5).
+  'capture.create': {
+    valid: () => ({
+      id: newId(),
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-23T09:00:00.000Z',
+      raw_text: 'fuzz capture',
+      workspace_hint_id: ATTACKER_WORKSPACE,
+    }),
+    attack: (world) => ({
+      id: VICTIM_CAPTURE,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-23T09:00:00.000Z',
+      raw_text: 'fuzz attack',
+      workspace_hint_id: victimWorkspace(world),
+    }),
+    oracle:
+      "The id names the new capture. Ids are global primary keys, so an id that exists in another tenant is refused where an unknown one is applied. Accepted: the ids are random UUIDv7 that a device makes, and nothing of the other row is shown. The victim's workspace as a hint is dropped, as any workspace the server does not see.",
+  },
+  'capture.reportAudioMissing': {
+    valid: () => ({ capture_id: ATTACKER_CAPTURE }),
+    attack: () => ({ capture_id: VICTIM_CAPTURE }),
   },
   'notification.read': {
     valid: () => ({ ids: [ATTACKER_NOTIFICATION] }),

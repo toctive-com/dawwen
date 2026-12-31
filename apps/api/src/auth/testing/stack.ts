@@ -2,7 +2,14 @@
 // For integration tests of the API: a migrated database with two tenants, and the API on top of it. Needs Docker.
 import { randomBytes } from 'node:crypto';
 import { type AnyCommand, deterministicId, type OldestBuilds } from '@dawwen/core';
-import { type AuthDatabase, createAuthDatabase, createDatabase, migrate, schema } from '@dawwen/db';
+import {
+  type AuthDatabase,
+  createAuthDatabase,
+  createDatabase,
+  createJobSender,
+  migrate,
+  schema,
+} from '@dawwen/db';
 import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
 import { FakeClock, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
@@ -94,6 +101,7 @@ export async function startAuthStack(
       auth: { ...base, ...extra },
       // Its own pool for each app: an app closes its pools.
       database: createDatabase(appUrl, { max: 2, onError: () => undefined }),
+      jobs: createJobSender({ connectionString: appUrl, onError: () => undefined }),
       oldestBuilds,
       commands,
       ai,
