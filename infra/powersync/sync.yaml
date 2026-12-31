@@ -9,6 +9,10 @@ streams:
     auto_subscribe: true
     queries:
       - >-
+        SELECT "id", "tenant_id", "workspace_id", "item_id", "capture_id", "extraction_item_id", "action_group_id", "field", "ai_value", "user_value", "context_snippet", "embedding_id", "applied_at", "in_window", "created_at", "updated_at"
+        FROM "corrections"
+        WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "workspace_id", "entity_type", "entity_id", "alias", "alias_norm", "script", "weight", "source", "provenance", "confirmed_at", "last_hit_at", "expires_at", "created_at", "updated_at"
         FROM "entity_aliases"
         WHERE "tenant_id" = auth.parameter('tenant_id')

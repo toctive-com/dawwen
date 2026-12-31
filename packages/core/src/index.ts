@@ -52,6 +52,7 @@ export * from './reminders.js';
 export * from './reminders/commands.js';
 export * from './reminders/intent.js';
 export * from './reminders/rules.js';
+export * from './corrections.js';
 export * from './review.js';
 export * from './tags/commands.js';
 export * from './tags/hashtags.js';

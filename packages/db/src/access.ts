@@ -73,6 +73,10 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   capture_requests: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Derived from names on every write, also of the Personal workspace at sign-up. An old name is purged at `expires_at`.
   entity_aliases: { dawwen_app: ALL, dawwen_auth: ADD, dawwen_ops: PURGE },
+  // Insert-only (§3.4 rule 7): the commands add them, the server sets `embedding_id` and `applied_at`, and the owner
+  // deletes what was learned (F2.8). The sweep moves `in_window`; the purge of a transcript empties `context_snippet`.
+  // A trigger keeps every other column (migration 0033).
+  corrections: { dawwen_app: ALL, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },

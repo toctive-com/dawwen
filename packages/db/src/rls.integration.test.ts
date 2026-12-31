@@ -78,6 +78,8 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   scheduled_runs: (n, v) => ({ rule_id: uuidOf(`scheduled run ${n} ${v}`) }),
   // The first kind, `reprocess`, names a stage, which is a lowercase name.
   capture_requests: () => ({ from_stage: 'stt' }),
+  // A field is a lowercase name, and a snippet at most 200 characters.
+  corrections: () => ({ field: 'workspace', context_snippet: 'snippet' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
 };

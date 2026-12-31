@@ -432,6 +432,25 @@ export const TABLES = {
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
   },
+  // Insert-only (§3.4 rule 7): the edit command writes it, on the device too (F2.8 works offline); the server sets
+  // `embedding_id` and `applied_at`. On devices for 365 days ("what Dawwen learned"); kept with the account, deleted
+  // with their workspace or by the owner (F2.8 Behavior 5). The importer writes them again with the new ids; the
+  // embedding is made again (embeddings are not exported).
+  corrections: {
+    ...onServer,
+    export: { import: 'commands', omit: ['embedding_id'] },
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: ['embedding_id', 'applied_at'],
+      window: { column: 'created_at', days: 365 },
+    },
+    workspace: 'direct',
+    // A value or a snippet can name another person (D-053).
+    subject: 'mixed',
+    content: { ai_value: 'row', user_value: 'row', context_snippet: 'row' },
+    structural: ['field'],
+  },
   action_groups: {
     ...history,
     export: { import: 'history', idPaths: ['actor.user_id', 'actor.device_id', 'source_ref.*'] },
@@ -557,4 +576,13 @@ export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
     task: 'T2.3-04',
   },
   { table: 'items', column: 'extraction_item_id', parent: 'extraction_items', task: 'T2.3-04' },
+  { table: 'corrections', column: 'capture_id', parent: 'captures', task: 'T1.2-03' },
+  {
+    table: 'corrections',
+    column: 'extraction_item_id',
+    parent: 'extraction_items',
+    task: 'T2.3-04',
+  },
+  // A purged embedding (§9.4) must not take its correction with it: this key wants `ON DELETE SET NULL`.
+  { table: 'corrections', column: 'embedding_id', parent: 'embeddings', task: 'T3.5-02' },
 ];

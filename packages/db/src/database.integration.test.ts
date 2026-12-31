@@ -28,6 +28,7 @@ import {
   auth_sessions,
   auth_verifications,
   capture_requests,
+  corrections,
   devices,
   entity_aliases,
   extraction_reviews,
@@ -212,6 +213,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(action_groups)
     .values({ id, tenant_id, user_id, actor, source: 'ui', created_at: later });
+  await db.insert(corrections).values({
+    id,
+    tenant_id,
+    workspace_id: id,
+    item_id: id,
+    action_group_id: id,
+    field: 'workspace',
+    ai_value: id,
+    user_value: id,
+    context_snippet: 'طلبية الكراتين',
+  });
   await db.insert(action_log).values({
     id,
     tenant_id,
