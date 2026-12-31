@@ -1731,6 +1731,21 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   the resolver's five-prayer parts of the day). `anchorFromColumns` / `anchorToColumns` convert to the signed
   `offset_min` that `reminders` (`prayer_anchor`) and `habits.anchor_offset_min` store. Pure: `now` and the prayer
   times are passed in.
+- **Recurrence (T2.4-06, F2.4 R15):** `core/time/rrule.ts` turns a `WhenSpec` with a `recurrence` into a canonical
+  RFC 5545 RRULE (`items.rrule`; BYDAY in the order of the user's week, WKST written only for WEEKLY with INTERVAL > 1,
+  where Saturday weeks (D-036) change the occurrences) plus the time of each occurrence: a wall-clock time, a prayer
+  `AnchorSpec` («كل يوم بعد الفجر» = daily + Fajr + 30 min, never a fixed clock time) or the whole day. What the phrase
+  leaves to DTSTART is written out («كل أسبوع» said on a Monday = `BYDAY=MO`), and the series starts on its first
+  matching day, so an INTERVAL counts from there. `nextOccurrences(series, from, zone, n, {prayer_times})` evaluates
+  the rule on the civil days of the zone and only then makes instants, so clock times keep their wall time across
+  Egypt's clock changes and anchors follow each day's adhan. A time past midnight is stored on the day it happens:
+  «كل خميس نص الليل» (R02: 00:00 of the next date) is `BYDAY=FR` at 00:00. «قبل <صلاة>» as a deadline is the adhan
+  itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
+  DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
+  any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
+  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides whether the `rrule` package is
+  needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's «nearer reading» says nothing
+  about later occurrences).
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the
