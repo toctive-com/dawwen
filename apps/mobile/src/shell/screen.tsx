@@ -31,6 +31,7 @@ export function DestinationScreen({
   id,
   isBelowTab = false,
   title: shownTitle,
+  onBack,
   actions,
   children,
 }: {
@@ -38,6 +39,8 @@ export function DestinationScreen({
   isBelowTab?: boolean;
   /** Instead of the registered title, such as the name of the person a page shows. */
   title?: string | undefined;
+  /** Where Back goes when it is not one step back, such as from a project to its workspace. */
+  onBack?: (() => void) | undefined;
   /** Buttons at the inline end of the bar, such as the "+" of Inbox and Today. */
   actions?: ReactNode;
   children?: ReactNode;
@@ -47,7 +50,11 @@ export function DestinationScreen({
   const title = shownTitle ?? t(keyOf(destination?.title_key ?? 'app.name'));
   return (
     <View style={styles.screen} testID={`screen-${id}`}>
-      <ScreenBar title={title} {...(isBelowTab && { onBack: backAlongPath })} actions={actions} />
+      <ScreenBar
+        title={title}
+        {...(isBelowTab && { onBack: onBack ?? backAlongPath })}
+        actions={actions}
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pane>{children ?? <DestinationEmptyState id={id} />}</Pane>
       </ScrollView>

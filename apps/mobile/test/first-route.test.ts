@@ -201,7 +201,21 @@ const FIRST_ROUTE = [
   'apps/mobile/app/(tabs)/_layout.tsx',
   'apps/mobile/app/sign-in.tsx',
   'apps/mobile/app/+not-found.tsx',
+  // The layouts of the groups inside it, which have no path of their own: Expo Router loads those of app/(tabs)/(w) at
+  // `/` too (seen in the web export), so every such layout counts, also one that a later change adds.
+  ...groupLayouts('apps/mobile/app/(tabs)'),
 ];
+
+/** The `_layout.tsx` of every folder under `folder` that is a group, `(name)`, inside groups only. */
+function groupLayouts(folder: string): string[] {
+  return readdirSync(join(ROOT, folder), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^\(.+\)$/.test(entry.name))
+    .flatMap((entry) => {
+      const group = `${folder}/${entry.name}`;
+      const layout = `${group}/_layout.tsx`;
+      return [...(existsSync(join(ROOT, layout)) ? [layout] : []), ...groupLayouts(group)];
+    });
+}
 
 const EXTENSIONS = ['.tsx', '.ts', '.js'];
 
@@ -265,6 +279,8 @@ describe('the first route of the web app', () => {
         'apps/mobile/src/shell/tabs-frame.tsx',
         'packages/sync/src/client/react.ts',
         'packages/core/src/enums.ts',
+        'apps/mobile/app/(tabs)/(w)/(projects)/_layout.tsx',
+        'apps/mobile/src/projects/layout.tsx',
       ]),
     );
   });
@@ -276,6 +292,11 @@ describe('the first route of the web app', () => {
     ['the sync client itself', 'packages/sync/src/client/client.ts'],
     ['the start of the sync', 'apps/mobile/src/sync/start.ts'],
     ['the frame of a signed-in user', 'apps/mobile/src/shell/frame.tsx'],
+    [
+      'the list of projects, which the layout of a workspace loads',
+      'apps/mobile/src/projects/project-list.tsx',
+    ],
+    ['the models of projects', 'apps/mobile/src/projects/model.ts'],
   ])('does not import %s', (_, file) => {
     expect(graph.has(file)).toBe(false);
   });
