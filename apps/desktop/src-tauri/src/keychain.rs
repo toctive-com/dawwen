@@ -5,8 +5,9 @@
 use keyring::{Entry, Error};
 
 const SERVICE: &str = "com.toctive.dawwen";
-/// The session with its refresh token, and the id of this device, which outlives a sign-out.
-const ENTRIES: [&str; 2] = ["session", "device"];
+/// The session with its refresh token, the id of this device, which outlives a sign-out, and the record of the app lock
+/// (when the window last left the screen, whether it was locked, the timeout of this computer; app_lock.rs).
+const ENTRIES: [&str; 3] = ["session", "device", "lock"];
 /// Windows keeps at most 2560 bytes in one credential; a session needs a few hundred.
 const MAX_BYTES: usize = 2048;
 

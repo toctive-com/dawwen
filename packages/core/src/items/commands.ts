@@ -140,7 +140,7 @@ export const reopenTask = defineCommand({
 });
 
 /** The lock of one field of an item: one row per (item, field), with the id of its natural key (§2.4, §3.4 rule 11). */
-const lockIdOf = (context: CommandContext, itemId: string, field: string): string =>
+export const lockIdOf = (context: CommandContext, itemId: string, field: string): string =>
   deterministicId(context.session.tenantId, 'item_field_locks', itemId, field);
 
 export const setPriority = defineCommand({

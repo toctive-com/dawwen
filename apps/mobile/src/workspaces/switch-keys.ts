@@ -81,8 +81,10 @@ export function listenForSwitchKeys({
     event.preventDefault();
     onSwitch(scope);
   };
-  document.addEventListener('keydown', listener);
+  // The capture phase: the TextInput of react-native-web stops every keydown at the root of React, so a listener that
+  // waits for the key to bubble up to `document` never hears it from a text field, where `matchesKeys` lets Mod work.
+  document.addEventListener('keydown', listener, { capture: true });
   return () => {
-    document.removeEventListener('keydown', listener);
+    document.removeEventListener('keydown', listener, { capture: true });
   };
 }
