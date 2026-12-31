@@ -2,6 +2,7 @@
 // The context of `route.workspace` (03-ai §1.2, F2.6 Behavior 1 (d)): workspaces and projects as handles `W<n>` / `J<n>`
 // (§5.3 rule 1), the owner's recent corrections, and the note in a delimited block (§7.3 rules 3 and 6). The answer's
 // handles become ids here again; an unknown handle becomes null with confidence 0, so no invented id reaches the database.
+import { findUnsafeSpans } from '@dawwen/core';
 import { loadPrompt, type Message, type Prompt, renderPrompt, type RouteResult } from '@dawwen/ai';
 import { delimit, type DelimitOptions, isThirdParty, type Provenance } from './delimit.js';
 
@@ -163,17 +164,6 @@ export function renderRouteRequest(input: RouteInput, options: RenderOptions = {
   };
 }
 
-/**
- * Text that the explanation must never carry (§7.3 rule 6): a link, an email address, or a run of 7 or more digits,
- * also in Arabic-Indic or Persian digits and with separators. The shared canonical form of T3.4-93 replaces this.
- */
-const UNSAFE = [
-  /(?:https?:\/\/|www\.)\S+/i,
-  /\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|eg|co|io|me|info|biz)\b/i,
-  /[\w.+-]+@[\w-]+\.[\w.-]+/,
-  /(?:[0-9\u0660-\u0669\u06f0-\u06f9][\s().\-/]*){7,}/,
-];
-
 /** Maps the handles of the answer back to ids. */
 export function resolveRouteAnswer(answer: RouteResult, handles: RouteHandles): RouteDecision {
   const unknownHandles: string[] = [];
@@ -190,7 +180,8 @@ export function resolveRouteAnswer(answer: RouteResult, handles: RouteHandles): 
     workspaceId,
     projectId: workspaceId === null ? null : projectId,
     confidence: workspaceId === null ? 0 : answer.confidence,
-    reason: UNSAFE.some((pattern) => pattern.test(answer.reason)) ? '' : answer.reason,
+    // The explanation never carries a link, an email or a number (§7.3 rules 6 and 7), in any spelling.
+    reason: findUnsafeSpans(answer.reason).length ? '' : answer.reason,
     unknownHandles,
   };
 }
