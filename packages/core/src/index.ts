@@ -22,6 +22,7 @@ export { setAiTaskConfig } from './settings/ai-config.js';
 export { setDeviceLocale } from './settings/device-locale.js';
 export { readFlags, setFlag } from './settings/flags.js';
 export { enableDebugBodies, updateSecurity } from './settings/guarded.js';
+export { setSpeechProvider } from './settings/speech-providers.js';
 export {
   SETTINGS_SECTION_IDS,
   SETTINGS_SECTIONS,
@@ -33,12 +34,15 @@ export {
 } from './settings/sections.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
+  azureRegionSchema,
   type GroupPatch,
   type GroupSettings,
   mergeSettings,
   readSettings,
   SETTINGS_GROUPS,
   type SettingsGroup,
+  SPEECH_PROVIDERS,
+  type SpeechProvider,
 } from './settings/groups.js';
 export * from './media/spool.js';
 export * from './aliases.js';

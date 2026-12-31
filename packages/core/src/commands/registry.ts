@@ -9,6 +9,7 @@ import { REMINDER_COMMANDS } from '../reminders/commands.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
 import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
+import { setSpeechProvider } from '../settings/speech-providers.js';
 import { enableDebugBodies, updateSecurity } from '../settings/guarded.js';
 import { updateSettings } from '../settings/update.js';
 import { TAG_COMMANDS } from '../tags/commands.js';
@@ -28,6 +29,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   enableDebugBodies,
   setDeviceLocale,
   setAiTaskConfig,
+  setSpeechProvider,
   ...WORKSPACE_COMMANDS,
   ...ITEM_COMMANDS,
   ...SPLIT_MERGE_COMMANDS,

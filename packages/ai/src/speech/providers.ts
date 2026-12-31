@@ -4,10 +4,11 @@
 // them with a provider-qualified id such as `elevenlabs:scribe_v2`. The connection test (T0.9-09) reads a 3-second
 // Arabic sentence aloud with the provider's own voice and transcribes it back, so it proves both halves with one key and
 // needs no recording in the repository. Never a word of the key in a result, an error or a log.
+import { azureRegionSchema, SPEECH_PROVIDERS, type SpeechProvider } from '@dawwen/core';
 
 /** Every provider offers both halves, so the round trip of the test works with its key alone. */
-export const SPEECH_PROVIDER_IDS = ['elevenlabs', 'azure', 'google'] as const;
-export type SpeechProviderId = (typeof SPEECH_PROVIDER_IDS)[number];
+export const SPEECH_PROVIDER_IDS = SPEECH_PROVIDERS;
+export type SpeechProviderId = SpeechProvider;
 
 export const isSpeechProvider = (id: string): id is SpeechProviderId =>
   SPEECH_PROVIDER_IDS.some((known) => known === id);
@@ -15,22 +16,11 @@ export const isSpeechProvider = (id: string): id is SpeechProviderId =>
 /** The `tenant_secrets.kind` of a provider's key. */
 export const speechKeyKind = (provider: SpeechProviderId) => `speech_key:${provider}`;
 
-export interface SpeechProviderInfo {
-  id: SpeechProviderId;
-  /** Azure keys belong to one region of its cloud. */
-  needsRegion: boolean;
-  /** Longest key the provider issues, with room to spare; anything longer is pasted text, not a key. */
-  maxKeyLength: number;
-}
+/** Longest key any of them issues, with room to spare: anything longer is pasted text, not a key. */
+export const MAX_SPEECH_KEY_LENGTH = 512;
 
-export const SPEECH_PROVIDERS: Readonly<Record<SpeechProviderId, SpeechProviderInfo>> = {
-  elevenlabs: { id: 'elevenlabs', needsRegion: false, maxKeyLength: 200 },
-  azure: { id: 'azure', needsRegion: true, maxKeyLength: 200 },
-  google: { id: 'google', needsRegion: false, maxKeyLength: 200 },
-};
-
-/** An Azure region name such as `westeurope`: it becomes part of a host name, so nothing else may pass. */
-export const AZURE_REGION = /^[a-z][a-z0-9]{2,30}$/;
+/** Azure keys belong to one region of its cloud. */
+export const needsRegion = (provider: SpeechProviderId) => provider === 'azure';
 
 /** About 3 seconds read aloud (F0.9). Egyptian, like what the owner says. */
 export const SPEECH_TEST_SENTENCE = 'ده اختبار صغير من دوّن علشان نتأكد إن المفتاح شغّال';
@@ -260,7 +250,7 @@ export async function testSpeechProvider({
     }
   };
 
-  if (SPEECH_PROVIDERS[provider].needsRegion && !AZURE_REGION.test(region ?? '')) {
+  if (needsRegion(provider) && !azureRegionSchema.safeParse(region).success) {
     return { ok: false, reason: 'request_rejected', step: 'speak', latencyMs: 0 };
   }
   const where = region ?? '';

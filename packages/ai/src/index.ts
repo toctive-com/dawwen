@@ -158,14 +158,13 @@ export {
   type SttModelAbilities,
 } from './speech/openrouter-stt.js';
 export {
-  AZURE_REGION,
   isSpeechProvider,
+  MAX_SPEECH_KEY_LENGTH,
+  needsRegion,
   SPEECH_PROVIDER_IDS,
-  SPEECH_PROVIDERS,
   SPEECH_TEST_SENTENCE,
   SPEECH_TEST_TIMEOUT_MS,
   type SpeechProviderId,
-  type SpeechProviderInfo,
   speechKeyKind,
   type SpeechTestFailure,
   type SpeechTestRequest,
