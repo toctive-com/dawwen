@@ -47,11 +47,26 @@ export {
   SPEECH_PROVIDERS,
   type SpeechProvider,
 } from './settings/groups.js';
+export {
+  DOGFOOD_TAG,
+  DOGFOOD_TEMPLATE,
+  type DogfoodNoteDraft,
+  dogfoodNoteDraft,
+  githubIssueDraftUrl,
+  REPORT_ID_KEYS,
+  REPORT_REPOSITORY_URL,
+  type ReportIdKey,
+  type ReportIds,
+  reportIdLines,
+  reportIdsOf,
+} from './settings/report-problem.js';
 export * from './media/spool.js';
 export * from './aliases.js';
 export * from './items.js';
 export * from './items/commands.js';
+export * from './items/postpone.js';
 export * from './items/priority.js';
+export * from './planning/postponement.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './items/subtasks.js';
@@ -69,6 +84,8 @@ export * from './notifications/inbox.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
+export * from './routing/score.js';
+export * from './routing/vocabulary.js';
 export * from './sort-key.js';
 export * from './shell/index.js';
 export {
@@ -127,6 +144,17 @@ export {
   wordKeys,
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export {
+  type BodyLine,
+  type BodySegment,
+  bodyLines,
+  bodySegments,
+  type ChecklistMark,
+  insertChecklistRowAfter,
+  replaceChecklistLabel,
+  replaceSegment,
+  toggleChecklistText,
+} from './text/body.js';
 export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
 export { type PersonTitle } from './text/titles.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';

@@ -229,6 +229,27 @@ export interface Messages {
   "captures.transcript.show_clean": undefined;
   "captures.transcript.show_raw": undefined;
   "captures.transcript.title": undefined;
+  "dates.add_time": undefined;
+  "dates.chip": { "date": string; "relative": string };
+  "dates.clear": undefined;
+  "dates.close": undefined;
+  "dates.day_off": undefined;
+  "dates.day_period": undefined;
+  "dates.done": undefined;
+  "dates.due": undefined;
+  "dates.hour": undefined;
+  "dates.minute": undefined;
+  "dates.next_month": undefined;
+  "dates.none": undefined;
+  "dates.previous_month": undefined;
+  "dates.quick": undefined;
+  "dates.quick_after_dhuhr": undefined;
+  "dates.quick_after_eid": undefined;
+  "dates.quick_next_week": undefined;
+  "dates.quick_tomorrow": undefined;
+  "dates.quick_week_end": undefined;
+  "dates.remove_time": undefined;
+  "dates.today": undefined;
   "devices.cancel": undefined;
   "devices.current": undefined;
   "devices.empty": undefined;
@@ -451,6 +472,14 @@ export interface Messages {
   "quick_capture.workspace_choose": undefined;
   "quick_capture.workspace_none_found": undefined;
   "quick_capture.workspace_search": undefined;
+  "report.details": undefined;
+  "report.details_hint": undefined;
+  "report.ids_title": undefined;
+  "report.nothing_sent": undefined;
+  "report.open": undefined;
+  "report.private_note_later": undefined;
+  "report.public_notice": undefined;
+  "report.title": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -972,6 +1001,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "النص المرتّب",
     "captures.transcript.show_raw": "النص الأصلي",
     "captures.transcript.title": "النص",
+    "dates.add_time": "إضافة وقت",
+    "dates.chip": "{date} · {relative}",
+    "dates.clear": "إزالة الميعاد",
+    "dates.close": "إغلاق",
+    "dates.day_off": "يوم إجازة",
+    "dates.day_period": "صباحًا أو مساءً",
+    "dates.done": "تم",
+    "dates.due": "ميعاد التسليم",
+    "dates.hour": "الساعة",
+    "dates.minute": "الدقائق",
+    "dates.next_month": "الشهر التالي",
+    "dates.none": "من غير ميعاد",
+    "dates.previous_month": "الشهر السابق",
+    "dates.quick": "اختيارات سريعة",
+    "dates.quick_after_dhuhr": "بعد الضهر",
+    "dates.quick_after_eid": "بعد العيد",
+    "dates.quick_next_week": "الأسبوع الجاي",
+    "dates.quick_tomorrow": "بكرة",
+    "dates.quick_week_end": "آخر الأسبوع",
+    "dates.remove_time": "إزالة الوقت",
+    "dates.today": "النهارده",
     "devices.cancel": "إبقاء الجهاز",
     "devices.current": "الجهاز ده",
     "devices.empty": "مفيش جهاز تاني مسجّل دخوله.",
@@ -1194,6 +1244,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.workspace_choose": "اختيار مساحة شغل",
     "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
     "quick_capture.workspace_search": "بحث في مساحات الشغل",
+    "report.details": "إيه اللي حصل؟",
+    "report.details_hint": "مثلاً «التفريغ غلط» أو «اتحط في مكان غلط». من غير نقل كلام التسجيل، لأن المشكلة هتبقى عامة.",
+    "report.ids_title": "اللي في المسودة",
+    "report.nothing_sent": "مفيش حاجة بتتبعت من التطبيق لوحدها: المشكلة بتتبعت من GitHub بس، لو اتأكدت منها.",
+    "report.open": "فتح المسودة على GitHub",
+    "report.private_note_later": "الملاحظة الخاصة جوه دوّن، ومعاها التفريغ عند الطلب، جاية مع شاشة التسجيل.",
+    "report.public_notice": "المشكلة هتتفتح على GitHub، وده مكان عام. المسودة فيها أرقام تعريفية بس، ومفيهاش أي حاجة اتقالت أو اتكتبت في دوّن.",
+    "report.title": "بلّغ عن مشكلة",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -1713,6 +1771,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "captures.transcript.show_clean": "Clean text",
     "captures.transcript.show_raw": "Original text",
     "captures.transcript.title": "Transcript",
+    "dates.add_time": "Add time",
+    "dates.chip": "{date} · {relative}",
+    "dates.clear": "Clear date",
+    "dates.close": "Close",
+    "dates.day_off": "Day off",
+    "dates.day_period": "AM or PM",
+    "dates.done": "Done",
+    "dates.due": "Due date",
+    "dates.hour": "Hour",
+    "dates.minute": "Minutes",
+    "dates.next_month": "Next month",
+    "dates.none": "No date",
+    "dates.previous_month": "Previous month",
+    "dates.quick": "Quick picks",
+    "dates.quick_after_dhuhr": "After Dhuhr",
+    "dates.quick_after_eid": "After Eid",
+    "dates.quick_next_week": "Next week",
+    "dates.quick_tomorrow": "Tomorrow",
+    "dates.quick_week_end": "End of the week",
+    "dates.remove_time": "Remove time",
+    "dates.today": "Today",
     "devices.cancel": "Keep it",
     "devices.current": "This device",
     "devices.empty": "No other device is signed in.",
@@ -1935,6 +2014,14 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.workspace_choose": "Choose a workspace",
     "quick_capture.workspace_none_found": "No workspace by that name",
     "quick_capture.workspace_search": "Find a workspace",
+    "report.details": "What went wrong?",
+    "report.details_hint": "For example “wrong transcript” or “filed in the wrong place”. Don’t quote the recording: the issue is public.",
+    "report.ids_title": "What the draft carries",
+    "report.nothing_sent": "Nothing is sent from the app. The issue is only sent from GitHub, once you confirm it there.",
+    "report.open": "Open the draft on GitHub",
+    "report.private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen.",
+    "report.public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
+    "report.title": "Report a problem",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",

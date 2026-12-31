@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { CAPTURE_COMMANDS } from '../capture/commands.js';
 import { ITEM_COMMANDS } from '../items/commands.js';
+import { POSTPONE_COMMANDS } from '../items/postpone.js';
 import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { SUBTASK_COMMANDS } from '../items/subtasks.js';
 import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
@@ -33,6 +34,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   setSpeechProvider,
   ...WORKSPACE_COMMANDS,
   ...ITEM_COMMANDS,
+  ...POSTPONE_COMMANDS,
   ...SPLIT_MERGE_COMMANDS,
   ...SUBTASK_COMMANDS,
   ...TAG_COMMANDS,
