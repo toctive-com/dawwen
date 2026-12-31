@@ -10,6 +10,15 @@ export {
   slowSheetText,
   transcriptLabels,
 } from './captures.js';
+export {
+  type DateChipOptions,
+  type DateChipValue,
+  dateChipText,
+  dateFieldTexts,
+  type DateFieldTexts,
+  dueFieldLabel,
+  quickDateLabel,
+} from './dates.js';
 export { errorText } from './errors.js';
 export { completionPromptText, priorityLabel, progressText, statusLabel } from './items.js';
 export * from './format.js';
