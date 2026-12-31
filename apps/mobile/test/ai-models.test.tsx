@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Settings → AI models (F0.9, T0.9-07) with a fake server: the task list with its chain badges, the capability-filtered
+// picker with price, context, ZDR, batch and eval score, fallback order, params, the unevaluated-save confirmation and
+// "Reset to default". No model is called: the answers are fixtures in the API's shape. The real API is in
+// e2e/ai-models.spec.ts.
+import { getLocales } from 'expo-localization';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { aiModel, aiTask, SCORE } from './ai-models-fixtures';
+import { items, SIGNED_IN } from './secure-store';
+
+jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
+
+const SESSION = {
+  access_token: 'access',
+  expires_in: 600,
+  refresh_token: 'n'.repeat(43),
+  device_id: SIGNED_IN.deviceId,
+  user_id: SIGNED_IN.userId,
+  tenant_id: SIGNED_IN.tenantId,
+};
+
+const EXTRACT = aiTask();
+const VOICE = aiTask({
+  task_key: 'tts.speak',
+  requires: ['audio_out'],
+  latency: 'L0',
+  primary: {
+    layer: 'tenant',
+    model: { model_id: 'a/gone-voice', problem: 'model_gone', eval_score: null },
+  },
+  fallbacks: { layer: 'default', models: [] },
+  problems: [{ kind: 'model_skipped', model: 'a/gone-voice' }],
+  overridden: true,
+});
+const CONFIG = { tasks: [EXTRACT, VOICE] };
+
+const HAIKU = aiModel({
+  model_id: 'anthropic/claude-haiku-5.5',
+  price: { prompt: '0.000001', completion: '0.000005' },
+  context_length: 200_000,
+  has_batch: true,
+  eval_score: SCORE,
+});
+const LUNA = aiModel({
+  model_id: 'openai/gpt-6-luna',
+  price: { prompt: '0.0000004', completion: '0.0000016' },
+  context_length: 400_000,
+  has_zdr: false,
+});
+const FLASH = aiModel();
+const MODELS = { models: [FLASH, HAIKU, LUNA] };
+
+interface Call {
+  route: string;
+  query: string;
+  body: string;
+}
+
+/** A server that answers each `METHOD path` with the next of its answers. */
+function serve(answers: Record<string, Response[]>): Call[] {
+  const calls: Call[] = [];
+  globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    const request = input as Request;
+    const url = new URL(request.url);
+    const route = `${request.method} ${url.pathname}`;
+    calls.push({ route, query: url.search, body: await request.clone().text() });
+    const answer = answers[route]?.shift();
+    if (!answer) throw new TypeError('Network request failed');
+    return answer;
+  });
+  return calls;
+}
+
+const json = (body: unknown, status = 200) => Response.json(body, { status });
+const problem = (status: number, code: string, fields: string[] = []) =>
+  json({ type: 'about:blank', title: 'x', status, code, fields }, status);
+const bodies = (calls: Call[], route: string) =>
+  calls.filter((call) => call.route === route).map(({ body }) => JSON.parse(body) as unknown);
+
+function speak(tag: string) {
+  jest
+    .mocked(getLocales)
+    .mockReturnValue([{ languageTag: tag }] as unknown as ReturnType<typeof getLocales>);
+}
+
+beforeEach(() => {
+  items.clear();
+  items.set('dawwen.session', JSON.stringify(SIGNED_IN));
+  items.set('dawwen.device', SIGNED_IN.deviceId);
+  speak('en-US');
+});
+
+const open = () => renderRouter('./app', { initialUrl: '/settings/ai-models' });
+
+async function openTask(key: string) {
+  await fireEvent.press(await screen.findByTestId(`ai-task-${key}`));
+  return screen.findByTestId(`ai-task-editor-${key}`);
+}
+
+test('[T0.9-07] one row per task with its label, main model, chain badge and a red mark for a skipped model', async () => {
+  serve({ 'POST /v1/auth/refresh': [json(SESSION)], 'GET /v1/ai/config': [json(CONFIG)] });
+  await open();
+  const extract = await screen.findByTestId('ai-task-extract.items');
+  expect(extract).toHaveTextContent(/Extract items.*google\/gemini-3\.8-flash.*Default/);
+  const voice = screen.getByTestId('ai-task-tts.speak');
+  // A speech task names the way to the model.
+  expect(voice).toHaveTextContent(/Voice.*openrouter:a\/gone-voice.*Yours.*No longer available/);
+});
+
+test('[T0.9-07] the editor shows the chain with its layers, the read-only prompt version and the budget fallback', async () => {
+  serve({ 'POST /v1/auth/refresh': [json(SESSION)], 'GET /v1/ai/config': [json(CONFIG)] });
+  await open();
+  await openTask('extract.items');
+  expect(screen.getByTestId('ai-task-facts')).toHaveTextContent(
+    /extract\.items.*Prompt version 1.*Pipeline.*Needs: Structured output/,
+  );
+  expect(screen.getByTestId('ai-chain-primary')).toHaveTextContent(
+    /google\/gemini-3\.8-flash.*Default.*Not evaluated/,
+  );
+  expect(screen.getAllByTestId('ai-chain-fallback')[0]).toHaveTextContent(
+    /anthropic\/claude-haiku-5\.5.*Default/,
+  );
+  expect(screen.getByTestId('ai-budget-fallback')).toHaveTextContent(
+    'When the budget runs out: anthropic/claude-haiku-5.5',
+  );
+  // Nothing to reset, nothing to save.
+  expect(screen.queryByTestId('ai-task-reset')).toBeNull();
+  expect(screen.getByTestId('ai-task-save')).toBeDisabled();
+  expect(screen.queryByTestId('ai-tts-cost-rule')).toBeNull();
+});
+
+test('[F0.9-AC2] the picker asks for the task only, and shows price, context, ZDR, batch and eval score', async () => {
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  const haiku = await screen.findByTestId('ai-model-option-anthropic/claude-haiku-5.5');
+  // The server filters by the task's capabilities.
+  expect(calls.find(({ route }) => route === 'GET /v1/ai/models')?.query).toBe(
+    '?task=extract.items',
+  );
+  expect(haiku).toHaveTextContent(
+    /\$1(\.00)? in · \$5(\.00)? out per 1M tokens, 200K context.*ZDR.*Batch.*Eval 85/,
+  );
+  const luna = screen.getByTestId('ai-model-option-openai/gpt-6-luna');
+  expect(luna).toHaveTextContent(/\$0\.40 in · \$1\.60 out.*400K context.*Not evaluated/);
+  expect(within(luna).queryByText('ZDR')).toBeNull();
+  // The scored model comes first.
+  const options = screen.getAllByTestId(/^ai-model-option-/);
+  expect(options[0]).toHaveProp('testID', 'ai-model-option-anthropic/claude-haiku-5.5');
+
+  await fireEvent.changeText(screen.getByLabelText('Search models'), 'luna');
+  await waitFor(() => {
+    expect(screen.getAllByTestId(/^ai-model-option-/)).toHaveLength(1);
+  });
+});
+
+test('[F0.9-AC3] saving a model without an eval result asks first, and the confirmed save says so', async () => {
+  const saved = aiTask({
+    overridden: true,
+    primary: {
+      layer: 'tenant',
+      model: { model_id: 'openai/gpt-6-luna', problem: null, eval_score: null },
+    },
+  });
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'PUT /v1/ai/config': [json(saved)],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-openai/gpt-6-luna'));
+  expect(screen.getByTestId('ai-chain-primary')).toHaveTextContent(/openai\/gpt-6-luna.*Yours/);
+
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  expect(await screen.findByText('Use a model that was not evaluated?')).toBeOnTheScreen();
+  expect(screen.getByText(/openai\/gpt-6-luna\. The change is recorded/)).toBeOnTheScreen();
+  // Cancel sends nothing.
+  await fireEvent.press(screen.getByTestId('ai-unevaluated-cancel'));
+  expect(calls.some(({ route }) => route === 'PUT /v1/ai/config')).toBe(false);
+
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  await fireEvent.press(await screen.findByTestId('ai-unevaluated-confirm'));
+  expect(await screen.findByText('Saved')).toBeOnTheScreen();
+  expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
+    {
+      task_key: 'extract.items',
+      primary: 'openai/gpt-6-luna',
+      confirm_unevaluated: true,
+    },
+  ]);
+  expect(await screen.findByTestId('ai-task-reset')).toBeOnTheScreen();
+});
+
+test('[F0.9-AC3] a scored model saves without the question; a 409 from the server still asks', async () => {
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'PUT /v1/ai/config': [problem(409, 'E_MODEL_UNEVALUATED', ['primary']), json(EXTRACT)],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-anthropic/claude-haiku-5.5'));
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  // The app thought it scored; the server knows better.
+  expect(await screen.findByText('Use a model that was not evaluated?')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByTestId('ai-unevaluated-confirm'));
+  await waitFor(() => {
+    expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
+      {
+        task_key: 'extract.items',
+        primary: 'anthropic/claude-haiku-5.5',
+        fallbacks: [],
+        confirm_unevaluated: false,
+      },
+      {
+        task_key: 'extract.items',
+        primary: 'anthropic/claude-haiku-5.5',
+        fallbacks: [],
+        confirm_unevaluated: true,
+      },
+    ]);
+  });
+});
+
+test('[T0.9-07] fallbacks are added from the picker, reordered and removed, at most three', async () => {
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [
+      json({
+        models: [
+          ...MODELS.models,
+          aiModel({ model_id: 'a/two', eval_score: SCORE }),
+          aiModel({ model_id: 'a/three', eval_score: SCORE }),
+        ],
+      }),
+    ],
+    'PUT /v1/ai/config': [json(EXTRACT)],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-add-fallback'));
+  // What is already in the chain is not offered again.
+  await screen.findByTestId('ai-model-option-a/two');
+  expect(screen.queryByTestId('ai-model-option-anthropic/claude-haiku-5.5')).toBeNull();
+  expect(screen.queryByTestId('ai-model-option-google/gemini-3.8-flash')).toBeNull();
+  await fireEvent.press(screen.getByTestId('ai-model-option-a/two'));
+  await fireEvent.press(screen.getByTestId('ai-add-fallback'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-a/three'));
+  expect(screen.getByTestId('ai-add-fallback')).toBeDisabled();
+  expect(screen.getByText('A chain has at most three fallbacks.')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByTestId('ai-fallback-up-2'));
+  await fireEvent.press(screen.getByTestId('ai-fallback-remove-0'));
+  const rows = screen.getAllByTestId('ai-chain-fallback');
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent(/a\/three/);
+  expect(rows[1]).toHaveTextContent(/a\/two/);
+
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  await waitFor(() => {
+    expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
+      { task_key: 'extract.items', fallbacks: ['a/three', 'a/two'], confirm_unevaluated: false },
+    ]);
+  });
+});
+
+test('[T0.9-07] params: reasoning, temperature and max tokens within the task budget', async () => {
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'PUT /v1/ai/config': [json(EXTRACT)],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.changeText(screen.getByLabelText('Max output tokens'), '9000');
+  expect(screen.getByText('A whole number from 1 to 4,000.')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Temperature'), '3');
+  expect(screen.getByText('A number from 0 to 2.')).toBeOnTheScreen();
+  expect(screen.getByTestId('ai-task-save')).toBeDisabled();
+
+  await fireEvent.changeText(screen.getByLabelText('Max output tokens'), '1200');
+  await fireEvent.changeText(screen.getByLabelText('Temperature'), '0.4');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Medium' }));
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  await waitFor(() => {
+    expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
+      {
+        task_key: 'extract.items',
+        params: { reasoning: 'medium', temperature: 0.4, max_tokens: 1200 },
+        confirm_unevaluated: false,
+      },
+    ]);
+  });
+});
+
+test('[T0.9-07] Reset to default sends only the task, and the voice task repeats the cost rule (D-105)', async () => {
+  const reset = aiTask({
+    task_key: 'tts.speak',
+    requires: ['audio_out'],
+    latency: 'L0',
+    primary: {
+      layer: 'default',
+      model: {
+        model_id: 'google/gemini-3.8-flash-lite-tts',
+        problem: null,
+        eval_score: null,
+      },
+    },
+    fallbacks: { layer: 'default', models: [] },
+  });
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json({ models: [] })],
+    'PUT /v1/ai/config': [json(reset)],
+  });
+  await open();
+  await openTask('tts.speak');
+  expect(screen.getByTestId('ai-tts-cost-rule')).toHaveTextContent(
+    /never silently above the \$50 cap/,
+  );
+  expect(screen.getByTestId('ai-chain-primary')).toHaveTextContent(/No longer available/);
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  expect(await screen.findByTestId('ai-model-picker-cost-rule')).toBeOnTheScreen();
+  expect(await screen.findByText('No model matches.')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Cancel'));
+
+  await fireEvent.press(screen.getByTestId('ai-task-reset'));
+  expect(await screen.findByText('Back to the default')).toBeOnTheScreen();
+  expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
+    { task_key: 'tts.speak', confirm_unevaluated: false },
+  ]);
+  expect(screen.getByTestId('ai-chain-primary')).toHaveTextContent(
+    /openrouter:google\/gemini-3\.8-flash-lite-tts.*Default/,
+  );
+  expect(screen.queryByTestId('ai-task-reset')).toBeNull();
+
+  await fireEvent.press(screen.getByText('All tasks'));
+  expect(await screen.findByTestId('ai-task-tts.speak')).toHaveTextContent(/Default/);
+});
+
+test('offline: the section says it needs the internet', async () => {
+  serve({ 'POST /v1/auth/refresh': [json(SESSION)] });
+  await open();
+  expect(await screen.findByTestId('ai-models-error')).toHaveTextContent(
+    'These settings need an internet connection.',
+  );
+});
+
+test('[T0.9-07] a member is refused, in Arabic too', async () => {
+  speak('ar-EG');
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [problem(403, 'E_FORBIDDEN')],
+  });
+  await open();
+  expect(await screen.findByTestId('ai-models-error')).toBeOnTheScreen();
+  expect(screen.queryByTestId('ai-tasks')).toBeNull();
+  expect(
+    screen.getByText(
+      'اختيار النموذج اللي ورا كل مهمة ذكاء اصطناعي. كل نموذج بيظهر بسعره وسياقه وآخر تقييم ليه في المهمة.',
+    ),
+  ).toBeOnTheScreen();
+});

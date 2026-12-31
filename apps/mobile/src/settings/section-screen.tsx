@@ -11,11 +11,13 @@ import { useI18n } from '../i18n';
 import { keyOf } from '../shell/destinations';
 import { AboutSection } from './content/about';
 import { AccountSection } from './content/account';
+import { AiModelsSection } from './content/ai-models';
 import { LanguageSection } from './content/language';
 
 /** The sections that hold settings in this build, by id. */
 export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   account: AccountSection,
+  'ai-models': AiModelsSection,
   language: LanguageSection,
   about: AboutSection,
 };
