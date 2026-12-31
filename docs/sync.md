@@ -205,7 +205,10 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
     desktop app on Linux. A database never moves, because a new one would start empty and lose the commands that wait
     for upload: at each start the app looks for the file in OPFS first (where an empty one in IndexedDB may sit beside
     it, after a start on which OPFS failed), then in IndexedDB (opening the name without creating it where
-    `indexedDB.databases()` is missing, Firefox before 126). Neither store is encrypted (F0.5).
+    `indexedDB.databases()` is missing, Firefox before 126). Neither store is encrypted (F0.5). This store needs
+    wa-sqlite's asyncify build (2.2 MB, twice the synchronous one of OPFS); in WebKit its optimizing compilation keeps
+    two cores busy for about 15 s after each page load, which the browser tests switch off
+    ([dev-setup.md](dev-setup.md#end-to-end-tests)). The desktop app on Linux pays it once per start.
   - **Several tabs** share one database. PowerSync's default runs it and the one stream of all tabs in a shared worker;
     where PowerSync does not use one (Safari, browsers on phones), each tab opens the file in turn under navigator
     locks, and one tab at a time streams. A choice in one tab shows in the other without the server
@@ -308,7 +311,7 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
 - Run `pnpm command-schemas`. Its arguments are now a public interface ([rule 15](#the-rules)).
 - Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
   and `apply.integration.test.ts` shows how an upload is tested. Its runs in `COMMAND_RUNS` start from what earlier runs
-  left. When no offline command makes a row that it needs yet (an item before `items.create`), a `given` run writes the
+  left. When no offline command makes a row that it needs (an alias, which only the server writes), a `given` run writes the
   row through the `Repo`, as if the server had synced it down; the recorded set of a release writes these rows first,
   so they may only name each other. A row of a user (`notifications.user_id`) names them with `SESSION_USER`, which
   the contract and the replay put in place of the session's user (`givenRow`).
