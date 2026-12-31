@@ -29,6 +29,7 @@ export type PasskeyRequestOptions = components['schemas']['PasskeyRequestOptions
 export type PasskeyRegistration = components['schemas']['PasskeyRegistrationResponse'];
 export type PasskeyAssertion = components['schemas']['PasskeyAuthenticationResponse'];
 export type Passkey = components['schemas']['Passkey_Output'];
+export type Device = components['schemas']['Device_Output'];
 
 /**
  * The passkeys of this platform (WebAuthn, T0.4-05). The browser has them through `navigator.credentials`; the phones

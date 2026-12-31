@@ -5,6 +5,7 @@
 // `religious_features_enabled` (language, 02 §2.2) nor `seasons`. A date that the owner has not confirmed is flagged
 // `calendar_unconfirmed` for the explanation: «حسب التقويم — أكّد بداية رمضان» or «حسب القايمة — ممكن تتغيّر بقرار».
 import type { CalendarDay, ResolveContext } from './context.js';
+import { isPrayerAnchoredPart, partOfDayOn } from './parts-of-day.js';
 import type {
   AmbiguityOption,
   Precision,
@@ -21,6 +22,7 @@ import {
   isoDate,
   type LocalDate,
   localDateOf,
+  parseIsoDate,
   weekdayOf,
 } from './zone.js';
 
@@ -180,11 +182,60 @@ export function hijriRangeEnd(
   return span ? { date: shift(span.start), rows: span.rows } : null;
 }
 
+const withTime = (): ResolveResult => ({
+  ok: false,
+  reason: 'not_implemented',
+  feature: 'hijri_event_with_time',
+});
+
+/**
+ * R16 with a part of the day (R02/R17, T2.4-03): «أول يوم رمضان بعد الفطار» is that day's Maghrib + 45 min. Only when
+ * the event resolves to exactly one day (precision `day`) with nothing to ask: a span («في رمضان بعد الفطار» is a
+ * recurrence), the loose week of «بعد العيد», a range, a recurrence, a clock time or a time log is not built yet, so
+ * F2.9 asks. A part that has already passed on the event's day is refused too (`hijri_event_part_passed`): the event
+ * is the next one from the calendar's point of view, but its evening is over, and no later reading of the phrase
+ * exists to offer.
+ */
+function hijriDayWithPart(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
+  const part = spec.part_of_day;
+  const supported =
+    isPrayerAnchoredPart(part) &&
+    spec.time === null &&
+    spec.role !== 'log' &&
+    spec.relation !== 'range' &&
+    spec.recurrence === null;
+  if (!supported) return withTime();
+  const day = resolveHijriEvent({ ...spec, part_of_day: null }, ctx);
+  if (!day.ok) return day;
+  const { value, ambiguity, precision, calendar_unconfirmed } = day.resolution;
+  const date = value.kind === 'date' ? parseIsoDate(value.date) : null;
+  if (!date || ambiguity !== null || precision !== 'day') return withTime();
+  const at = partOfDayOn(part, date, ctx, spec.role);
+  if (at.at.instant.getTime() <= ctx.now.getTime()) {
+    return { ok: false, reason: 'not_implemented', feature: 'hijri_event_part_passed' };
+  }
+  const resolved: Resolution = {
+    value: { kind: 'instant', at: at.at.instant.toISOString() },
+    precision: 'exact',
+    rule: at.rule,
+    confidence: at.confidence,
+    ambiguity: null,
+    rollover_applied: false,
+    dst_shift: at.at.shift === 'exact' ? null : at.at.shift,
+  };
+  if (at.window) {
+    resolved.window = { start: at.window.start.toISOString(), end: at.window.end.toISOString() };
+  }
+  if (calendar_unconfirmed) resolved.calendar_unconfirmed = calendar_unconfirmed;
+  return { ok: true, resolution: resolved };
+}
+
 /** R16: a spec with `anchor: 'hijri_event'`. */
 export function resolveHijriEvent(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const event = spec.hijri_event;
   if (event === null) return { ok: false, reason: 'invalid', issues: ['hijri_event_mismatch'] };
-  if (spec.time !== null || spec.part_of_day !== null) {
+  if (spec.part_of_day !== null) return hijriDayWithPart(spec, ctx);
+  if (spec.time !== null) {
     return { ok: false, reason: 'not_implemented', feature: 'hijri_event_with_time' };
   }
   if (spec.recurrence !== null) {

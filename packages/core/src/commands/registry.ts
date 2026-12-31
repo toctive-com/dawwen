@@ -5,6 +5,7 @@ import { SUBTASK_COMMANDS } from '../items/subtasks.js';
 import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
 import { PERSON_COMMANDS } from '../people/commands.js';
 import { PROJECT_COMMANDS } from '../project-commands.js';
+import { REMINDER_COMMANDS } from '../reminders/commands.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
 import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
@@ -35,6 +36,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   ...PROJECT_COMMANDS,
   ...PERSON_COMMANDS,
   ...NOTIFICATION_COMMANDS,
+  ...REMINDER_COMMANDS,
 ];
 
 /**
