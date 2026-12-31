@@ -12,6 +12,8 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AiOptions } from '../../ai-config/ai-config.module.js';
 import { createApp } from '../../app.js';
 import type { SearchOptions } from '../../search/search.service.js';
+import type { SpeechOptions } from '../../speech/speech.service.js';
+import type { Logger } from '@dawwen/observability';
 import type { AuthOptions } from '../auth.options.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../keys.js';
 
@@ -49,11 +51,15 @@ export interface StackApp {
   ai?: AiOptions;
   /** The time limit of keyword search. */
   search?: SearchOptions;
+  /** The master key and the fetch of the speech providers. */
+  speech?: SpeechOptions;
+  /** Where the app writes its log lines, such as to check that a secret is never among them. */
+  log?: Logger;
 }
 
 export async function startAuthStack(
   options: Partial<AuthOptions> = {},
-  { testControllers = [], oldestBuilds = {}, commands, ai, search }: StackApp = {},
+  { testControllers = [], oldestBuilds = {}, commands, ai, search, speech, log }: StackApp = {},
 ): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
@@ -92,6 +98,8 @@ export async function startAuthStack(
       commands,
       ai,
       search,
+      speech,
+      log,
       testControllers,
     });
     await app.init();

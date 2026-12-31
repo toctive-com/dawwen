@@ -142,6 +142,10 @@ export const composeEnvSchema = z.object({
     'Base64 key, 32 bytes or more, of the hashes of emails and addresses in the security trail. The admin CLI needs the same.',
     'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   ),
+  DAWWEN_MASTER_KEY: secret(
+    'Master keys of the stored secrets, <version>:<32 bytes in base64>,… (docs/secrets.md). The api only; optional until it is set: without it speech-provider keys can be neither stored nor tested.',
+    '1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+  ).optional(),
   RESEND_API_KEY: secret(
     'Resend key for the sign-in mails (api) and the alert mails (worker).',
     're_placeholder',

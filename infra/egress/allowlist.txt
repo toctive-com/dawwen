@@ -8,3 +8,13 @@ openrouter.ai
 
 # Resend: mail (D-020): sign-in mails of the api, alert mails of the worker.
 api.resend.com
+
+# Direct speech providers (F0.9, T0.9-09; 03-ai §3.1): the owner's own keys, used only once he turns one on.
+# ElevenLabs.
+api.elevenlabs.io
+# Azure AI Speech, one host per region: <region>.tts.speech.microsoft.com, <region>.stt.speech.microsoft.com.
+.tts.speech.microsoft.com
+.stt.speech.microsoft.com
+# Google Cloud speech.
+texttospeech.googleapis.com
+speech.googleapis.com

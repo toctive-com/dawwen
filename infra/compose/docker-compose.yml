@@ -127,6 +127,8 @@ services:
       JWT_MIN_IAT: ${JWT_MIN_IAT:-}
       AUTH_HASH_KEY: ${AUTH_HASH_KEY:?}
       RESEND_API_KEY: ${RESEND_API_KEY:?}
+      # Optional until Coolify has it: without it speech-provider keys can be neither stored nor tested (T0.9-09).
+      DAWWEN_MASTER_KEY: ${DAWWEN_MASTER_KEY:-}
       # HOST, PORT and MAIL_FROM keep the defaults of apps/api/src/env.ts (tools/scripts/service-env.ts).
       # The internet only through egress-proxy (02 §8.1.2 item 7). Node's fetch reads these only with NODE_USE_ENV_PROXY.
       NODE_USE_ENV_PROXY: '1'

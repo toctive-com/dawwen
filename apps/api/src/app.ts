@@ -59,6 +59,7 @@ export async function createApp({
     commands: given.commands,
     ai: given.ai,
     search: given.search,
+    speech: given.speech,
   };
   const module = AppModule.forRoot(options, testControllers);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {
