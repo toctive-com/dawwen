@@ -157,3 +157,15 @@ To fill a section: build its screen in `apps/mobile/src/settings/content/` and a
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
 (`apps/mobile/src/settings/sections.ts`), then `pnpm i18n` and `pnpm route-map`.
+
+### Report a problem
+
+«بلّغ عن مشكلة» (`T0.9-16`) is a button in About, and later in capture detail (`T1.1-13` passes the capture's ids to
+`ReportProblemButton`, `apps/mobile/src/report/report-problem.tsx`). Its sheet lists the ids it will use and opens a
+new GitHub issue with the `dogfood-capture` form (`.github/ISSUE_TEMPLATE/dogfood-capture.yml`) in the browser; the
+app sends nothing itself. The repository is public (D-006), so the draft holds ids only: capture id, app version,
+platform, OS version, form factor, locale, sync state and pipeline state. `reportIdsOf` in
+`packages/core/src/settings/report-problem.ts` gives every id a closed format and drops anything else. The only text is
+what the owner types in the sheet. The second destination is a private note in Dawwen, tagged `dogfood-capture`, which
+may include the transcript (`dogfoodNoteDraft`). It needs a command that creates an item on the device, so it is not
+built yet.
