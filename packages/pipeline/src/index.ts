@@ -71,3 +71,10 @@ export {
   meaningGuard,
   type MeaningGuardRequest,
 } from './text/meaning-guard.js';
+export {
+  TRY_TASKS,
+  type TryRequest,
+  tryRequest,
+  type TrySample,
+  trySamples,
+} from './try/samples.js';
