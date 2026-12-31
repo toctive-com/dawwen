@@ -101,6 +101,9 @@ test('[F4.7-AC2] [F4.7-AC7] [F4.7-AC11] the frame: routes, sidebar, tabs and unk
     await page.goto('/letters');
     await expect(page).toHaveURL(/\/today$/);
     await expect(page.getByText(words.notYet)).toBeVisible();
+    // Read, so closed: in the narrow window of the next step it would lie on the tab bar until it times out.
+    await page.getByRole('button', { name: words.close, exact: true }).click();
+    await expect(page.getByText(words.notYet)).toHaveCount(0);
   });
 
   await test.step('a narrow window has four tabs in reading order, and أنا opens People', async () => {

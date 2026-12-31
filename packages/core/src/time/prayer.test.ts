@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { GOLDEN_DAYS, type GoldenTimes } from '@dawwen/testing/prayer';
 import { CalculationMethod, Coordinates, PrayerTimes as AdhanPrayerTimes } from 'adhan';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -21,31 +22,13 @@ const ALEXANDRIA: PrayerLocation = { latitude: 31.2001, longitude: 29.9187 };
 const ASWAN: PrayerLocation = { latitude: 24.0889, longitude: 32.8998 };
 const CITIES = { Cairo: CAIRO, Alexandria: ALEXANDRIA, Aswan: ASWAN } as const;
 
-// The times printed in Egyptian newspapers that SPIKE-09 quotes (docs/spikes/SPIKE-09.md), Cairo wall clock.
-type Row = readonly [string, string, string, string, string, string];
-const PRINTED: Record<string, Record<keyof typeof CITIES, Row>> = {
-  '2026-01-11': {
-    Cairo: ['05:20', '06:52', '12:03', '14:55', '17:14', '18:36'],
-    Alexandria: ['05:27', '07:00', '12:08', '14:57', '17:17', '18:40'],
-    Aswan: ['05:06', '06:33', '11:56', '14:59', '17:20', '18:37'],
-  },
-  // The first day of summer time.
-  '2026-04-24': {
-    Cairo: ['04:46', '06:19', '12:53', '16:30', '19:28', '20:51'],
-    Alexandria: ['04:48', '06:23', '12:59', '16:37', '19:35', '20:59'],
-    Aswan: ['04:53', '06:19', '12:47', '16:15', '19:14', '20:31'],
-  },
-  '2026-07-29': {
-    Cairo: ['04:33', '06:12', '13:01', '16:38', '19:51', '21:18'],
-    Alexandria: ['04:34', '06:15', '13:07', '16:46', '19:58', '21:27'],
-    Aswan: ['04:45', '06:16', '12:55', '16:19', '19:33', '20:54'],
-  },
-  '2026-10-23': {
-    Cairo: ['05:35', '07:02', '12:39', '15:51', '18:16', '19:34'],
-    Alexandria: ['05:40', '07:09', '12:44', '15:55', '18:20', '19:39'],
-    Aswan: ['05:27', '06:49', '12:33', '15:49', '18:16', '19:29'],
-  },
-};
+// The times printed in Egyptian newspapers that SPIKE-09 quotes (docs/spikes/SPIKE-09.md), Cairo wall clock, as the
+// golden timetable of `@dawwen/testing/prayer` carries them.
+type Row = GoldenTimes;
+const PRINTED: Record<string, Partial<Record<keyof typeof CITIES, Row>>> = {};
+for (const { date, city, printed } of GOLDEN_DAYS) {
+  if (printed) PRINTED[date] = { ...PRINTED[date], [city]: printed };
+}
 
 // Zones on both sides of the date line and of Greenwich, and Cairo itself, whose clocks move at midnight.
 const PROCESS_ZONES = [
@@ -106,7 +89,11 @@ afterEach(() => {
 
 describe('prayerTimes against the times printed in Egypt (SPIKE-09)', () => {
   const cases = Object.entries(PRINTED).flatMap(([date, cities]) =>
-    Object.entries(cities).map(([city, row]) => ({ date, city: city as keyof typeof CITIES, row })),
+    Object.entries(cities).map(([city, row]) => ({
+      date,
+      city: city as keyof typeof CITIES,
+      row,
+    })),
   );
 
   it('really runs in another process zone when TZ changes', () => {

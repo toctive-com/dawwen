@@ -4,6 +4,8 @@ import { defineCommand } from '../commands/define.js';
 import type { Json } from '../commands/repo.js';
 import { addressGenderSchema, localeSchema, numeralsSchema, themeSchema } from '../enums.js';
 import { groupPatchSchema, mergeSettings, type SettingsGroup } from './groups.js';
+import { RECOMPUTE_TOUCHES, recomputeReminders, rulesMovedBy } from '../reminders/commands.js';
+import { DEFAULT_ZONE } from '../time/zone.js';
 import { lockSettings } from './row.js';
 
 export const timeZoneSchema = z.string().refine((zone) => {
@@ -90,13 +92,28 @@ export const updateSettings = defineCommand({
       'portfolio_prefs',
       'shell_prefs',
     ],
+    ...RECOMPUTE_TOUCHES,
   },
   run: async (context, args) => {
     const { id, ...settings } = await lockSettings(context);
-    if (args.group === 'general') return context.update('user_settings', id, args.patch);
-    const patch = args.patch as Record<string, Json>;
-    await context.update('user_settings', id, {
-      [args.group]: mergeSettings(args.group, settings[args.group], patch),
-    });
+    if (args.group === 'general') {
+      await context.update('user_settings', id, args.patch);
+    } else {
+      const patch = args.patch as Record<string, Json>;
+      await context.update('user_settings', id, {
+        [args.group]: mergeSettings(args.group, settings[args.group], patch),
+      });
+    }
+    // The owner's clock moved: the reminders follow it in the same change (F4.3 Behaviors 4 and 10).
+    const after = (await context.get('user_settings', id)) ?? {};
+    const rules = rulesMovedBy(settings, after);
+    if (rules.length > 0) {
+      const zone = settings['timezone'];
+      await recomputeReminders(
+        context,
+        { all: true, rules },
+        typeof zone === 'string' ? zone : DEFAULT_ZONE,
+      );
+    }
   },
 });

@@ -20,6 +20,11 @@
       "@dawwen/source": "./src/powersync/index.ts",
       "types": "./dist/powersync/index.d.ts",
       "default": "./dist/powersync/index.js"
+    },
+    "./prayer": {
+      "@dawwen/source": "./src/prayer/index.ts",
+      "types": "./dist/prayer/index.d.ts",
+      "default": "./dist/prayer/index.js"
     }
   },
   "scripts": {

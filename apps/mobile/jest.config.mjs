@@ -16,16 +16,17 @@ export default {
   // The first test that shows a list row also compiles the libraries for gestures.
   testTimeout: 60_000,
   setupFiles: ['<rootDir>/test/setup.ts'],
-  // Playwright runs e2e/, pseudo/ and dev-smoke/ in a browser (docs/dev-setup.md, docs/i18n.md).
+  // Playwright runs e2e/, pseudo/, dev-smoke/ and parity/ in a browser (docs/dev-setup.md, docs/i18n.md).
   testPathIgnorePatterns: [
     '/node_modules/',
     '<rootDir>/e2e/',
     '<rootDir>/pseudo/',
     '<rootDir>/dev-smoke/',
+    '<rootDir>/parity/',
   ],
   moduleNameMapper: {
     // PowerSync ships ES modules only, which Jest cannot require.
-    '^@dawwen/sync/client$': '<rootDir>/test/sync-client.ts',
+    '^@dawwen/sync/(client|react)$': '<rootDir>/test/sync-client.ts',
     '^@powersync/react-native$': '<rootDir>/test/native-sqlite.ts',
     '^@op-engineering/op-sqlite$': '<rootDir>/test/native-sqlite.ts',
     // Zod's English for src/zod-locales.ts: its `exports` give the ES module also to `require`.

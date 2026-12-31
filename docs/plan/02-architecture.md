@@ -357,7 +357,7 @@ Companion tables (both synced; written only through `core` commands, §3.4). `it
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `reminders` | id, tenant_id, item_id, fire_at, rule (`absolute`/`relative_to_due`/`prayer_anchor`), offset_min, anchor (enum `prayer`: `fajr`/`dhuhr`/`asr`/`maghrib`/`isha`), channel_pref text[], status (`scheduled`/`fired`/`snoozed`/`cancelled`), snoozed_until, finished_at (generated, server-only), in_window | Synced; fired by the server scheduler, also scheduled as local OS notifications on device as an offline fallback (dedupe by reminder id). CHECKs (from `core/reminders.ts`): `absolute` has neither offset nor anchor; `relative_to_due` has no anchor and an offset ≥ 0 or none (none = `brief_time` on the due day); `prayer_anchor` has both (offset may be negative); `snoozed` needs `snoozed_until`; `channel_pref` ⊆ the `notify_channel` values. `finished_at` = `updated_at` while `status IN ('fired','cancelled')`, else NULL: the moment of the §2.13 window (migration 0023, T4.3-01). |
+| `reminders` | id, tenant_id, item_id, fire_at, rule (`absolute`/`relative_to_due`/`prayer_anchor`), offset_min, anchor (enum `prayer`: `fajr`/`dhuhr`/`asr`/`maghrib`/`isha`), channel_pref text[], status (`scheduled`/`fired`/`snoozed`/`cancelled`), snoozed_until, finished_at (generated, server-only), in_window | Synced; fired by the server scheduler, also scheduled as local OS notifications on device as an offline fallback (dedupe by reminder id). CHECKs (from `core/reminders.ts`): `absolute` has neither offset nor anchor; `relative_to_due` has no anchor and an offset ≥ 0 or none (none = `brief_time` on the due day); `prayer_anchor` has both (offset may be negative); `snoozed` needs `snoozed_until`; `channel_pref` ⊆ the `notify_channel` values. `finished_at` = `updated_at` while `status IN ('fired','cancelled')`, else NULL: the moment of the §2.13 window (migration 0023, T4.3-01). `fire_at` is the time of the rule, evaluated by `core/reminders/rules.ts` in `user_settings.timezone` (T4.3-03); a snoozed reminder fires at `snoozed_until` and keeps `fire_at` for the undo of the snooze (`effectiveFireAt`). The notification of one firing has `dedupe_key = reminder:<id>:<effective fire time>` (`reminderDedupeKey`), so an undo that gives back a time that already fired sends nothing again. |
 | `nudge_rules` | id (UUIDv5 of tenant + user + kind), tenant_id, user_id, kind, enabled, schedule jsonb, max_per_day, channels text[] | User-controlled (principle 7). `kind` enum (complete list; new values only via §2.14 + T0.5-17): `morning_brief`, `day_close`, `postponement`, `starving_goal`, `waiting_for_overdue`, `orphan_tasks`, `weekly_review`, `conflict` (F8.2), `capacity_drift`, `monthly_letter`, `timer_forgotten` (E6), `habit_checkin`, `season_review`, `ramadan_confirm`, `future_letter_delivery`, `wrapped_ready` (E7), `deadline_risk`, `review_inbox` (F3.7, F2.9). One rule per kind per user. |
 | `scheduled_runs` | id, tenant_id, user_id, rule_id NULL, kind (enum `scheduled_run_kind`), next_run_at NULL, last_run_at, payload jsonb, lock_version | Materialized next fire times (§7.2). Unique `(tenant_id, user_id, kind, rule_id)` with NULLs not distinct; `next_run_at` NULL = nothing to run. `kind` values arrive with their jobs: `reminder` (rule_id = the reminder, required) with T4.3-01; the brief, plan, review and nudge kinds with F5.1, F5.2, F6.1 and F3.7. |
 | `notifications` | id, tenant_id, user_id, kind, class (`scheduled`/`ritual`/`nudge`/`system`, NOT NULL; derived from `kind` by the class registry in `packages/notify`, T3.7-14), title, body, deep_link, payload jsonb, priority, channels text[], dedupe_key, status (`queued`/`sent`/`failed`/`read`/`dismissed`), sent_at, read_at, related_entity jsonb, feedback (`useful`/`not_useful`) NULL, body_purged_at NULL | Synced (inbox). Unique `(tenant_id, dedupe_key)`; `kind` matches `^[a-z][a-z0-9_]*$` (the class registry knows the kinds), `channels` ⊆ the `notify_channel` values, `priority` 1–4, `read` needs `read_at`; `title`/`body`/`payload` are nullable for the purge. Migration 0023 (T4.3-01) creates the table with `in_window` and without `class`, `body_purged_at` (T3.7-14) and `feedback` (F3.7), which follow as nullable/backfilled columns. `title`/`body`/`payload` text is purged after 30 days (§9.4.1), leaving `kind`, `class`, ids and timestamps. Clients change only `read_at`/`dismissed`/`feedback` (commands `notification.read/dismiss/feedback`). **Fan-out (D-078):** reminders, nudges and rituals are delivered to **all** of the owner's devices (one `notification_deliveries` row per device); dismissing or acting on one sets `status='dismissed'`, which syncs to the others and cancels their delivered and locally scheduled notifications (a silent data push wakes a backgrounded phone to remove it; delivery and timing are best-effort, verify per OS in SPIKE-10). Capture confirmations (`class='system'` confirmation kind) go **only to the capturing device**. |
@@ -711,8 +711,13 @@ column changes go through §2.14.4.
   command as "proposed", or leaves a "note for the 02 owner". List a new one under "Pending proposals" below instead. Every Postgres
   role name used in any plan file must be a row of the §9.2 role table.
 
-**Pending proposals: none.** The merge pass `T0.5-26` (2026-12-20) replaced the last markers by links to the sections
-above and merged the four that were still missing (the 2026-12-20 rows of §2.14.3).
+**Pending proposals.** The merge pass `T0.5-26` (2026-12-20) replaced the last markers by links to the sections
+above and merged the four that were still missing (the 2026-12-20 rows of §2.14.3). Since then:
+
+| Proposal | Owning task | Section | Why | Status |
+|---|---|---|---|---|
+| Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
@@ -993,7 +998,7 @@ the name (the inventory file is the single place the final names are recorded).
 | Review and undo | `review.decide`, `actions.undo` (redo = undo of the undo group), `alias.confirm` | M1 | F2.9, T3.4-01, T2.6 |
 | Items | create, update `{id, patch}`, complete, reopen, postpone, move, reorder, delete, restore; link-table add/remove (tag, person role, item link) | M1 | T4.2-01, T4.4-01, T4.3 |
 | Organization | workspaces and projects/groups create/update/archive, tags create/update, `people.create`/`people.update`/`people.merge`, person-workspace link | M1 | F4.1, F4.2, F4.4 |
-| Reminders | create, snooze, cancel | M1 | F4.3 |
+| Reminders | create, snooze, cancel (`reminder.create`, `reminder.snooze`, `reminder.cancel`; `reminder.update`, `reminder.unsnooze` and `reminder.restore` pending, §2.14.4) | M1 | F4.3, T4.3-03 |
 | Notification inbox | `notification.read {ids}` (one, or all for "mark all read"), `notification.dismiss {id}` | M1 | T4.3-09 |
 | Notifications, memory, planning (M2) | `notification.feedback`, `memory.accept`/`reject`/`forget`, `brief.markPlayed`, daily-plan edits (entry add/move/drop, `plan.energy_checkin`, manual plan commit), `timer.start`/`timer.stop` (reconciled on the server, rule 4), saved views create/update/delete | M2 | T3.7-14, F3.6, F5.1, F5.2, F5.7, T4.5-05 |
 | Goals, time, week (M3) | goals/seasons create/update/move, `capacity.set_budget`, `theme_days` set, `time.log`/edit/confirm, `plan.commit_week` and review commits (day close, weekly), conflict `status`/`snoozed_until` | M3 | F7.1, F6.2, F6.3, F6.5, F6.1, T8.2-01 |
@@ -1705,6 +1710,12 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   no network dependency (works offline, used by the date resolver:
   "بعد الضهر" → after Dhuhr). Within a minute of the times printed in Egypt (`docs/spikes/SPIKE-09.md`).
   The day is passed as year, month and day: `adhan` reads a `Date` in the zone of the process.
+- **Parts of the day (T2.4-03):** `core/time/parts-of-day.ts` maps every `part_of_day` but `work_end` to an instant
+  on the day it is said of: the F2.4 R02/R17 rows, and for the parts those rows do not list, «بعد <صلاة>» = the adhan
+  + 30 min (window to the next prayer), «قبل <صلاة>» = the adhan as a deadline and 30 min before it as a reminder or
+  start, «صلاة الجمعة» = Friday's Dhuhr (+45 min after it), «التراويح» = Isha (window to Isha + 90). Prayer times
+  come through the context's `prayer_times`; whether a day is in Ramadan (R17 confidence 0.6 outside it) is asked of
+  `core/calendar` (`ramadan` rows), never `seasons`. The resolution carries the part's `window` for the explanation.
 - **Time zones (T2.4-01):** `core/time/zone.ts` takes zone offsets from the engine's `Intl.DateTimeFormat` (IANA
   data in ICU on Node, browsers and the Tauri webview), with no time-zone library and never a fixed offset. On Hermes,
   `apps/mobile` loads FormatJS `DateTimeFormat` with every zone (`add-all-tz`) when the `@dawwen/i18n` probe fails;
@@ -1720,6 +1731,21 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   the resolver's five-prayer parts of the day). `anchorFromColumns` / `anchorToColumns` convert to the signed
   `offset_min` that `reminders` (`prayer_anchor`) and `habits.anchor_offset_min` store. Pure: `now` and the prayer
   times are passed in.
+- **Recurrence (T2.4-06, F2.4 R15):** `core/time/rrule.ts` turns a `WhenSpec` with a `recurrence` into a canonical
+  RFC 5545 RRULE (`items.rrule`; BYDAY in the order of the user's week, WKST written only for WEEKLY with INTERVAL > 1,
+  where Saturday weeks (D-036) change the occurrences) plus the time of each occurrence: a wall-clock time, a prayer
+  `AnchorSpec` («كل يوم بعد الفجر» = daily + Fajr + 30 min, never a fixed clock time) or the whole day. What the phrase
+  leaves to DTSTART is written out («كل أسبوع» said on a Monday = `BYDAY=MO`), and the series starts on its first
+  matching day, so an INTERVAL counts from there. `nextOccurrences(series, from, zone, n, {prayer_times})` evaluates
+  the rule on the civil days of the zone and only then makes instants, so clock times keep their wall time across
+  Egypt's clock changes and anchors follow each day's adhan. A time past midnight is stored on the day it happens:
+  «كل خميس نص الليل» (R02: 00:00 of the next date) is `BYDAY=FR` at 00:00. «قبل <صلاة>» as a deadline is the adhan
+  itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
+  DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
+  any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
+  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides whether the `rrule` package is
+  needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's «nearer reading» says nothing
+  about later occurrences).
 - Hijri dates that drive behavior come from a table of Umm al-Qura months in `core/calendar/hijri.ts`, generated from
   Node's ICU and compared with it in a test, so every device agrees with the server (SPIKE-09). `Intl`
   (`islamic-umalqura`) only displays them. Egypt starts a month a day later when the moon sets soon after the

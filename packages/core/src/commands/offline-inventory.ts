@@ -78,4 +78,12 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   // `notification.feedback` follows with T3.7-14 in M2).
   { name: 'notification.read', v: 1, milestone: 'M1', task: 'T4.3-09' },
   { name: 'notification.dismiss', v: 1, milestone: 'M1', task: 'T4.3-09' },
+  // F4.3 Behaviors 4 and 7: reminders are set, changed, snoozed and cancelled offline (02 §3.4.1 "Reminders"), also from
+  // a notification's buttons with the app closed (T4.3-07). Unsnooze and restore are the undo of a snooze and a cancel.
+  { name: 'reminder.create', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.update', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.snooze', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.unsnooze', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.cancel', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  { name: 'reminder.restore', v: 1, milestone: 'M1', task: 'T4.3-03' },
 ];
