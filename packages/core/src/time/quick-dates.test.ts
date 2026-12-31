@@ -164,7 +164,18 @@ describe('pickedWhenOf', () => {
   });
 
   test('a recurrence or a fuzzy value has no single day', () => {
-    expect(pickedWhenOf({ kind: 'recurrence', rrule: 'FREQ=WEEKLY' }, 'Africa/Cairo')).toBeNull();
+    expect(
+      pickedWhenOf(
+        {
+          kind: 'recurrence',
+          rrule: 'FREQ=WEEKLY',
+          start: '2027-01-10',
+          time: { kind: 'day' },
+          first: '2027-01-10',
+        },
+        'Africa/Cairo',
+      ),
+    ).toBeNull();
     expect(pickedWhenOf({ kind: 'fuzzy' }, 'Africa/Cairo')).toBeNull();
   });
 });

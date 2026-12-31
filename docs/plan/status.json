@@ -591,11 +591,6 @@
       "updated": "2026-12-29",
       "note": "Built and tested with fakes: the CaptureFileStore over expo-file-system (documentDirectory/captures), OPFS and the IndexedDB fallback, atomic audio files (.part + rename) with crash recovery, streaming SHA-256, sidecar manifests with an atomic rewrite, and the iOS module modules/capture-storage (backup exclusion and completeUntilFirstUserAuthentication on the directory). Open, owner checks on real devices: the Swift module builds and runs in an iOS dev build, the directory is excluded from iCloud backup and keeps its protection class, a recording is written while the iPhone is locked (with SPIKE-05 and the lock-screen capture of F1.4), Android leaves the directory out of Google backups; OPFS and IndexedDB in Safari, Firefox and the desktop app on macOS, Windows and Linux."
     },
-    "T1.3-01": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Stays doing: Save has no writer until T1.3-04 (capture.create / items.create) plugs into QuickCaptureHost, so it is off with a hint; the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
-    },
     "T1.2-07": {
       "status": "done",
       "updated": "2026-12-29"
@@ -705,6 +700,10 @@
     "T2.6-01": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T2.6-03": {
+      "status": "done",
+      "updated": "2026-12-31"
     },
     "T2.6-07": {
       "status": "doing",
@@ -879,6 +878,16 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T0.9-16": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: the dogfood-capture issue form, the ids-only GitHub draft (core reportIdsOf/githubIssueDraftUrl, closed formats per id, unit tests that a transcript never reaches it), the «بلّغ عن مشكلة» sheet in Settings → About (ar/en, component and web E2E tests) and ReportProblemButton for capture detail. Open: the capture detail entry (T1.1-13, no capture detail screen yet) and saving the private dogfood-capture note (dogfoodNoteDraft builds it, but no device command creates an item yet)."
+    },
+    "T1.3-01": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Stays doing: Save has no writer until T1.3-04 (capture.create / items.create) plugs into QuickCaptureHost, so it is off with a hint; the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
     }
   }
 }
