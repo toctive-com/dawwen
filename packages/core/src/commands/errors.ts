@@ -22,6 +22,11 @@ export const COMMAND_ERRORS = [
    * field says which: `type`, `cycle`, `workspace_id` or `depth`.
    */
   'E_ITEM_PARENT',
+  /**
+   * A reminder relative to the due time (`relative_to_due`) on an item without a due date or time (F4.3 Behavior 4):
+   * there is nothing to be before. F2.9 asks «أفكرك إمتى؟» instead (F2.3 Behavior 6).
+   */
+  'E_REMINDER_NO_DUE',
 ] as const;
 
 export type CommandErrorCode = (typeof COMMAND_ERRORS)[number];

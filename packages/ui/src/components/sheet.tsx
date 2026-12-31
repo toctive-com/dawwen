@@ -15,17 +15,30 @@ export interface SheetProps {
   children: ReactNode;
   /** Stays visible below the content, for example the button that saves. */
   footer?: ReactNode;
+  /**
+   * In the middle of the window and at most 560 wide, instead of from the bottom edge: for a sheet that people write in
+   * on a tablet or a computer (D-100), where a sheet as wide as the window would make long lines.
+   */
+  isCentred?: boolean;
 }
 
 /** A small page over the current one, from the bottom edge. */
-export function Sheet({ isOpen, onClose, title, closeLabel, children, footer }: SheetProps) {
+export function Sheet({
+  isOpen,
+  onClose,
+  title,
+  closeLabel,
+  children,
+  footer,
+  isCentred = false,
+}: SheetProps) {
   return (
     <Overlay
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      place="bottom"
-      panelStyle={styles.panel}
+      place={isCentred ? 'middle' : 'bottom'}
+      panelStyle={isCentred ? styles.centred : styles.panel}
     >
       <View style={styles.header}>
         <Text variant="heading" isHeading style={styles.title}>
@@ -52,6 +65,7 @@ const styles = StyleSheet.create({
     borderTopStartRadius: RADII.lg,
     borderTopEndRadius: RADII.lg,
   },
+  centred: { maxWidth: 560, width: '90%', maxHeight: '90%', borderRadius: RADII.lg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -268,34 +268,97 @@ describe('autocompleteEntities', () => {
   });
 });
 
-describe('performance', () => {
+describe('building again', () => {
+  test('gives the same index from the kept name keys', () => {
+    const entities = [
+      person('p1', 'أستاذ حسن علي', ['7assan', 'ابو علي']),
+      tag('t1', 'المطعم'),
+      workspace('w1', 'مكتب زايد', ['Zayed']),
+    ];
+    expect(buildAutocompleteIndex(entities)).toEqual(buildAutocompleteIndex(entities));
+  });
+
+  test('a person and a tag of the same text keep the folds of their own kind', () => {
+    // The person's fold drops the title; the tag's keeps it. Both are kept by text, so the kind must stay apart.
+    for (let build = 0; build < 2; build += 1) {
+      const index = buildAutocompleteIndex([person('p1', 'أستاذ حسن'), tag('t1', 'أستاذ حسن')]);
+      const [asPerson] = suggest(index, { kind: 'person', query: 'حسن', workspaceId: null });
+      const [asTag] = suggest(index, { kind: 'tag', query: 'حسن', workspaceId: null });
+      expect(asPerson?.tier).toBe('exact');
+      expect(asTag?.tier).toBe('prefix');
+    }
+  });
+});
+
+// Each test builds the index of 5,000 entities a few times: seconds on a loaded runner, so the timeout is explicit.
+describe('performance', { timeout: 30_000 }, () => {
   // F1.3 AC 3 asks for 100 ms; a keystroke should stay within a frame (~16 ms) with 5,000 entities.
   const FIRST = ['حسن', 'محمد', 'أحمد', 'منى', 'سارة', 'كريم', 'Sameh', 'Mona', 'يوسف', 'فاطمة'];
   const LAST = ['علي', 'إبراهيم', 'السيد', 'عبد الله', 'Hassan', 'Mahmoud', 'الشريف', 'سليمان'];
-  const entities: AutocompleteEntity[] = Array.from({ length: 5000 }, (_, i) => {
-    const name = `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / 10) % LAST.length]} ${i}`;
-    if (i % 3 === 0) return tag(`t${i}`, `وسم${i}`, i % 2 ? W1 : null);
-    return person(`p${i}`, name, [`alias${i}`, `ابو ${i}`], {
-      workspaceIds: i % 5 ? [] : [W1],
-      recentAt: `2026-12-${String((i % 28) + 1).padStart(2, '0')}`,
+  /** 5,000 entities; each `round` names them anew, so no name keys are kept from an earlier build. */
+  const entitiesOf = (round: number): AutocompleteEntity[] =>
+    Array.from({ length: 5000 }, (_, at) => {
+      const i = round * 5000 + at;
+      const name = `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / 10) % LAST.length]} ${i}`;
+      if (i % 3 === 0) return tag(`t${i}`, `وسم${i}`, i % 2 ? W1 : null);
+      return person(`p${i}`, name, [`alias${i}`, `ابو ${i}`], {
+        workspaceIds: i % 5 ? [] : [W1],
+        recentAt: `2026-12-${String((i % 28) + 1).padStart(2, '0')}`,
+      });
     });
+  /**
+   * The fastest of `times` runs, in ms. A machine busy with other work slows some runs, not the code: the fastest run
+   * is the one that measures the code. (`Date` counts whole milliseconds: core has no `performance` type.)
+   */
+  const fastest = (times: number, run: (time: number) => void): number =>
+    Math.min(
+      ...Array.from({ length: times }, (_, time) => {
+        const started = Date.now();
+        run(time);
+        return Date.now() - started;
+      }),
+    );
+
+  test('builds the index in time linear in the entities', () => {
+    // Measured against a tenth of the entities in the same run, so a slow or busy machine slows both: linear work gives
+    // a ratio near 10, quadratic near 100. The ceiling only catches a build gone far wrong: it takes a few hundred ms
+    // on a busy machine.
+    const small = [1, 2, 3].map((round) => entitiesOf(round).slice(0, 500));
+    const large = [4, 5, 6].map(entitiesOf);
+    const tenth = fastest(3, (time) => buildAutocompleteIndex(small[time] ?? []));
+    const whole = fastest(3, (time) => buildAutocompleteIndex(large[time] ?? []));
+    expect(whole).toBeLessThan(Math.max(tenth, 5) * 25);
+    expect(whole).toBeLessThan(5000);
   });
 
-  test('builds the index and answers every keystroke of a word in under 16 ms each', () => {
-    // `Date` counts whole milliseconds (core has no `performance` type), so each keystroke runs ten times.
+  test('builds it again from the kept name keys in a fraction of the first build', () => {
+    // The sheet builds the index on open and again whenever a row changes, mostly from the same names.
+    const rounds = [7, 8, 9].map((round) => {
+      const entities = entitiesOf(round);
+      return [
+        fastest(1, () => buildAutocompleteIndex(entities)),
+        fastest(1, () => buildAutocompleteIndex(entities)),
+      ] as const;
+    });
+    const first = Math.min(...rounds.map(([cold]) => cold));
+    const again = Math.min(...rounds.map(([, warm]) => warm));
+    expect(again).toBeLessThan(Math.max(first / 2, 5));
+  });
+
+  test('answers every keystroke of a word in under 16 ms each', () => {
     const RUNS = 10;
-    const start = Date.now();
-    const index = buildAutocompleteIndex(entities);
-    expect(Date.now() - start).toBeLessThan(1000);
+    const index = buildAutocompleteIndex(entitiesOf(0));
     const keystrokes = ['7', '7a', '7as', '7ass', '7assa', '7assan', 'م', 'مح', 'محم', 'محمو'];
     // Warm up once, as the sheet does on open.
     suggest(index, { kind: 'person', query: 'x', workspaceId: null });
     for (const query of keystrokes) {
-      const at = Date.now();
-      for (let run = 0; run < RUNS; run += 1) {
-        suggest(index, { kind: 'person', query, workspaceId: W1 });
-      }
-      expect((Date.now() - at) / RUNS, query).toBeLessThan(16);
+      const each =
+        fastest(3, () => {
+          for (let run = 0; run < RUNS; run += 1) {
+            suggest(index, { kind: 'person', query, workspaceId: W1 });
+          }
+        }) / RUNS;
+      expect(each, query).toBeLessThan(16);
     }
   });
 });

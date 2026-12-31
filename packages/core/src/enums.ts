@@ -128,6 +128,7 @@ export const itemTypeSchema = z.enum(['note', 'task', 'idea', 'event', 'decision
 export type ItemType = z.infer<typeof itemTypeSchema>;
 /** How exact a due date is: "آخر الأسبوع" is the last workday of the week with precision `week` (F2.4). */
 export const duePrecisionSchema = z.enum(['exact', 'day', 'week', 'month', 'fuzzy']);
+export type DuePrecision = z.infer<typeof duePrecisionSchema>;
 export const itemEnergySchema = z.enum(['low', 'medium', 'high']);
 /** How an item was filed (F2.9). */
 export const filingStateSchema = z.enum(['manual', 'auto_filed', 'needs_review', 'confirmed']);

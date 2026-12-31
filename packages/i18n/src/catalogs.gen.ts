@@ -135,6 +135,7 @@ export interface Messages {
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
+  "errors.reminder_no_due": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
   "errors.status_transition": undefined;
@@ -279,6 +280,27 @@ export interface Messages {
   "people.waiting_count": { "count": number };
   "people.whatsapp": undefined;
   "people.whatsapp_unavailable": undefined;
+  "quick_capture.external": undefined;
+  "quick_capture.mode": undefined;
+  "quick_capture.mode_ai": undefined;
+  "quick_capture.mode_plain": undefined;
+  "quick_capture.open": undefined;
+  "quick_capture.placeholder": undefined;
+  "quick_capture.priority": { "priority": number };
+  "quick_capture.save": undefined;
+  "quick_capture.save_failed": undefined;
+  "quick_capture.save_keys": { "keys": string };
+  "quick_capture.save_soon": undefined;
+  "quick_capture.saved": undefined;
+  "quick_capture.saved_note": undefined;
+  "quick_capture.saved_offline": undefined;
+  "quick_capture.text": undefined;
+  "quick_capture.title": undefined;
+  "quick_capture.workspace": undefined;
+  "quick_capture.workspace_auto": undefined;
+  "quick_capture.workspace_choose": undefined;
+  "quick_capture.workspace_none_found": undefined;
+  "quick_capture.workspace_search": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -572,6 +594,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
+    "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
     "errors.status_transition": "لا يمكن الانتقال إلى هذه الحالة من الحالة الحالية. يلزم اختيار حالة أخرى أو إعادة الفتح أولًا.",
@@ -716,6 +739,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.waiting_count": "في الانتظار: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp مش بيفتح على الجهاز ده.",
+    "quick_capture.external": "ده كلام حد تاني",
+    "quick_capture.mode": "طريقة الحفظ",
+    "quick_capture.mode_ai": "افهمها",
+    "quick_capture.mode_plain": "ملاحظة بس",
+    "quick_capture.open": "كتابة سريعة",
+    "quick_capture.placeholder": "اللي في دماغك… #وسم @شخص !1",
+    "quick_capture.priority": "أولوية {priority, number}",
+    "quick_capture.save": "حفظ",
+    "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
+    "quick_capture.save_keys": "{keys} للحفظ",
+    "quick_capture.save_soon": "الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.",
+    "quick_capture.saved": "اتسجّل ✓",
+    "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
+    "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
+    "quick_capture.text": "الفكرة",
+    "quick_capture.title": "كتابة سريعة",
+    "quick_capture.workspace": "رايحة فين",
+    "quick_capture.workspace_auto": "دوّن يختار",
+    "quick_capture.workspace_choose": "اختيار مساحة شغل",
+    "quick_capture.workspace_none_found": "مفيش مساحة شغل بالاسم ده",
+    "quick_capture.workspace_search": "بحث في مساحات الشغل",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -1007,6 +1051,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+    "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
     "errors.status_transition": "It cannot move to that status from its current one. Choose another status, or reopen it first.",
@@ -1151,6 +1196,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.waiting_count": "Waiting: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp does not open on this device.",
+    "quick_capture.external": "Someone else's words",
+    "quick_capture.mode": "How to save it",
+    "quick_capture.mode_ai": "Understand it",
+    "quick_capture.mode_plain": "Just a note",
+    "quick_capture.open": "Quick capture",
+    "quick_capture.placeholder": "What's on your mind… #tag @person !1",
+    "quick_capture.priority": "Priority {priority, number}",
+    "quick_capture.save": "Save",
+    "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
+    "quick_capture.save_keys": "{keys} to save",
+    "quick_capture.save_soon": "Saving from here is coming soon. What you write stays here until the app closes.",
+    "quick_capture.saved": "Saved ✓",
+    "quick_capture.saved_note": "Note saved ✓",
+    "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",
+    "quick_capture.text": "Your thought",
+    "quick_capture.title": "Quick capture",
+    "quick_capture.workspace": "Goes to",
+    "quick_capture.workspace_auto": "Dawwen decides",
+    "quick_capture.workspace_choose": "Choose a workspace",
+    "quick_capture.workspace_none_found": "No workspace by that name",
+    "quick_capture.workspace_search": "Find a workspace",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",

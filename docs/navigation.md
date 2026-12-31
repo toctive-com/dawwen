@@ -95,6 +95,24 @@ The screens of F4.4 (`T4.4-05`) read only what the device has synced, so they wo
 - A deleted person, or one this device does not have, has no page, editor or names screen: each shows the registered
   "not here" state. Their aliases stop routing on the server when they are deleted (`docs/commands.md`).
 
+## Quick capture
+
+The sheet of F1.3 (`T1.3-01`) lives above every screen, in `apps/mobile/src/capture/quick-capture.tsx`, and keeps what
+is written while it is closed, the device turns or the window is resized. Anything opens it with `openQuickCapture()`
+(`src/capture/quick-capture-store.ts`):
+
+- the "+" at the inline end of the bar of Today and Inbox (`QuickCaptureButton`, the `actions` of `DestinationScreen`);
+- an empty state whose action is the command `capture.text`, such as search;
+- the link `dawwen://capture/text`: `canonicalPathOf` opens `/capture/text` (`app/capture/text.tsx`), which opens the
+  sheet and goes back to the screen that was open, or to Today at a cold start. The link only opens the sheet;
+- later the keyboard icon of the recording overlay (F1.1) and the capture-menu chevron (D-075), with the same call.
+
+From the bottom on a phone, in the middle and at most 560 wide from 600 px (D-100). On the web and the desktop
+`Mod+Enter` saves (`SAVE_KEYS`; Enter is a new line); the keyboard shortcuts that open it are `T1.3-08`. Save hands
+`{ text, mode, isExternal, workspaceId }` to the writer given to `QuickCaptureHost` (`save`), which runs the commands of
+`T1.3-04`; until it is given, Save is off and says so, and in plain mode it also waits for a workspace. The
+`TokenSuggestions` of `T1.3-03` complete the `#tag` or `@person` at the caret under the field.
+
 ## Links
 
 Native links use `dawwen://`, the web the same path, and the production app also opens

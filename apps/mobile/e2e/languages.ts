@@ -95,6 +95,13 @@ export const LANGUAGES = {
     waitingOn: 'مستنيه منه',
     noMatch: 'مفيش حد بالاسم ده أو في الفلاتر دي.',
     edit: 'تعديل',
+    quickCapture: 'كتابة سريعة',
+    thought: 'الفكرة',
+    understandIt: 'افهمها',
+    justANote: 'ملاحظة بس',
+    external: 'ده كلام حد تاني',
+    saveSoon: 'الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.',
+    close: 'اقفل',
   },
   en: {
     locale: 'en-US',
@@ -190,6 +197,13 @@ export const LANGUAGES = {
     waitingOn: 'Waiting on them',
     noMatch: 'Nobody matches this name or these filters.',
     edit: 'Edit',
+    quickCapture: 'Quick capture',
+    thought: 'Your thought',
+    understandIt: 'Understand it',
+    justANote: 'Just a note',
+    external: "Someone else's words",
+    saveSoon: 'Saving from here is coming soon. What you write stays here until the app closes.',
+    close: 'Close',
   },
 } as const;
 
