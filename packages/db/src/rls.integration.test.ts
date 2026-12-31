@@ -80,6 +80,14 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   capture_requests: () => ({ from_stage: 'stt' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
+  // Failures and costs are part of the calls.
+  ai_usage_rollups: () => ({
+    calls: '2',
+    failed: '0',
+    cancelled: '0',
+    estimated: '0',
+    cost_unknown: '0',
+  }),
 };
 
 /** The column of the `lookup` policy of each sign-in table (02-architecture §2.1.1) and how its key is written. */
