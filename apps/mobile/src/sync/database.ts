@@ -143,3 +143,26 @@ export async function openDatabase(userId: string): Promise<CommonPowerSyncDatab
     sync: { worker: WORKER },
   });
 }
+
+/**
+ * Deletes `userId`'s database from both stores, for the remote wipe only (auth/erase-local.ts). The database must be
+ * closed first (`SyncSlot`). A tab that still holds it keeps IndexedDB's deletion waiting until it closes, which its own
+ * refused session makes it do.
+ */
+export async function deleteDatabase(userId: string): Promise<void> {
+  const file = fileOf(userId);
+  try {
+    const root = await globalThis.navigator.storage.getDirectory();
+    await (await root.getDirectoryHandle('powersync')).removeEntry(file, { recursive: true });
+  } catch {
+    // No OPFS, or no database there.
+  }
+  const indexedDb = globalThis.indexedDB as IDBFactory | undefined;
+  if (!indexedDb) return;
+  await new Promise<void>((resolve) => {
+    const request = indexedDb.deleteDatabase(file);
+    request.onsuccess = () => resolve();
+    request.onerror = () => resolve();
+    request.onblocked = () => resolve();
+  });
+}
