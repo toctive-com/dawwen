@@ -11,8 +11,10 @@ architecture in [02-architecture](plan/02-architecture.md) §9.4 (export, retent
 D-069 decides that Dawwen has its own import format; D-052, D-090, D-101 and D-102 decide that facts about people,
 sensitive facts with their AI-use flag, and `address_gender` are part of it.
 
-`pnpm check:export` compares the [table list](#tables) with `packages/db/src/registry.ts`, so a new table cannot be
-added without saying here whether it is exported.
+Every table's entry in `packages/db/src/registry.ts` carries its export mapping (`export`, see
+[Adding a table](#adding-a-table)). `pnpm check:export` fails when a table of the database has no mapping, when a
+mapping names a column the table does not have, and when the [table list](#tables) says something else than the
+mappings, so a new table cannot be added without deciding whether it is exported.
 
 ## The archive
 
@@ -98,8 +100,8 @@ keys without breaking an older reader of the same `format_version`.
 and facts about them included (D-052), and sensitive facts with their `ai_use_allowed` flag (D-090, D-102). Secrets,
 sessions, credentials, sign-in tokens and bookkeeping of the system are never in an archive.
 
-The registry entry of a table decides, from `T0.10-14` on; this list says the same in words and `pnpm check:export`
-fails when the two disagree about which tables exist. **Export** is `jsonl` (with the columns left out, if any) or
+The registry entry of a table decides; this list says the same in words, and `pnpm check:export` fails when the two
+disagree about a table, its Export or its Import. **Export** is `jsonl` (with the columns left out, if any) or
 `excluded`. **Import** says what the importer does with the rows:
 
 - `commands`: live rows are created through `core` commands run on the server (F0.10), with new ids.
@@ -125,8 +127,8 @@ fails when the two disagree about which tables exist. **Export** is `jsonl` (wit
 | `item_field_locks` | jsonl | commands | The id is recomputed from the new item id and the field, so a locked field stays locked. |
 | `reminders` | jsonl | commands | Written again by the reminder commands with the new item id; `finished_at` is generated from the status and recomputed. A reminder whose `fire_at` has passed stays as it was, it does not fire again. |
 | `notifications` | jsonl | none | What the owner was told and when they read it. The import does not send them again. |
-| `extraction_reviews` | jsonl | history | The owner's review decisions, as they are. The import does not decide again; the new tenant's items carry the outcome. |
-| `capture_requests` | jsonl | history | What the owner asked of a capture (reprocess, back to review, audio missing), as it is. The import runs nothing again. |
+| `extraction_reviews` | jsonl | none | The owner's review decisions, as they are. The import does not decide again; the new tenant's items carry the outcome. |
+| `capture_requests` | jsonl | none | What the owner asked of a capture (reprocess, back to review, audio missing), as it is. The import runs nothing again. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |
@@ -370,8 +372,14 @@ it loads an archive into an empty database as it is, to prove that the export lo
 
 When your migration adds a table:
 
-1. Add its registry entry; from `T0.10-14` on, that entry carries the export mapping (file, columns left out, id
-   paths, Markdown renderer if any).
-2. Add its line to [Tables](#tables), with its Export and Import, in the same pull request. `pnpm check:export` fails
-   until you do.
+1. Add its registry entry with its export mapping. The type requires `export`, so typecheck and `pnpm check:export`
+   fail without it. It is `'excluded'`, or an object:
+   - `import`: `commands`, `history` or `none` ([Tables](#tables));
+   - `omit`: columns left out besides those no table exports ([Columns](#columns)); every `*_norm` fold must be here;
+   - `idPaths`: ids inside jsonb columns, as `column.key` or `column.*` ([Ids on import](#ids-on-import), rule 4);
+     `created_by` and `actor` must be listed;
+   - `objectKeys`: columns that hold an object key (rule 6);
+   - `markdown`: `workspace`, `project` or `item`, when each row gets a [Markdown](#markdown) file.
+2. Add its line to [Tables](#tables), with the Export and Import that the mapping says, in the same pull request.
+   `pnpm check:export` fails until you do.
 3. If the table changes what an existing file means, read [Versions](#versions) first.
