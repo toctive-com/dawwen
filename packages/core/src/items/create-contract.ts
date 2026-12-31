@@ -27,12 +27,12 @@ export const itemCreateRuns = (moment: string): Readonly<Record<string, readonly
     {
       name: 'holds a workspace',
       given: 'workspaces',
-      row: { id: IDS.workspace, name: 'محل الألوميتال', kind: 'business', sort_key: 'd4' },
+      row: { id: IDS.workspace, name: 'مكتب التصميم', kind: 'business', sort_key: 'd4' },
     },
     {
       name: 'holds another workspace',
       given: 'workspaces',
-      row: { id: IDS.otherWorkspace, name: 'المخزن', kind: 'business', sort_key: 'd5' },
+      row: { id: IDS.otherWorkspace, name: 'مخزن الدهانات', kind: 'business', sort_key: 'd5' },
     },
     {
       name: 'holds a person',

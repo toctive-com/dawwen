@@ -133,6 +133,28 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     valid: () => ({ id: ATTACKER_DELETED_ITEM }),
     attack: () => ({ id: VICTIM_ITEM }),
   },
+  'items.create': {
+    // A new id each time, as for workspace.create: a note of the quick-capture sheet with its typed fields (T1.3-04).
+    valid: () => ({
+      id: newId(),
+      workspace_id: ATTACKER_WORKSPACE,
+      type: 'note',
+      title: 'fuzz note',
+      priority: 3,
+      tag_ids: [ATTACKER_TAG],
+      person_ids: [ATTACKER_PERSON],
+    }),
+    attack: (world) => ({
+      id: newId(),
+      workspace_id: victimWorkspace(world),
+      type: 'note',
+      title: 'fuzz attack',
+      tag_ids: [VICTIM_TAG],
+      person_ids: [VICTIM_PERSON],
+    }),
+    oracle:
+      'The id names the new row, as for workspace.create: an id that exists in another tenant is refused where an unknown one is applied.',
+  },
   'items.split': {
     // A new id each time, as for workspace.create.
     valid: () => ({ id: ATTACKER_ITEM, new_id: newId(), title: 'fuzz part', rest: { body: '' } }),
