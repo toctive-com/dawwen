@@ -2,6 +2,8 @@
 // Pure domain. No I/O, no environment access, and the clock is always injected.
 export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
+export * from './capture/commands.js';
+export * from './capture/limits.js';
 export * from './capture/processing.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
@@ -66,6 +68,7 @@ export * from './workspace-commands.js';
 export * from './shell/index.js';
 export {
   AUTHORED_TABLES,
+  OWNED_TABLES,
   DEVICE_NATURAL_KEYS,
   DEVICE_ROWS,
   type DeviceNaturalKey,
