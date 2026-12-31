@@ -224,13 +224,18 @@ milestone after the feature is done.
   0.8), without its article («السيد» → «سيد»; a one-word place or business also with it, «مطعم» → «المطعم»; 0.9), a
   Franco word outside the table spelled by the digit-letter map (0.5), and a person's nicknames by the first name
   ("محمد" → "حمادة"; 0.3, or 0.1 when several names share the nickname). They are rows with `source='pipeline'`,
-  `provenance='owner'`; they never replace a name or a row of the owner, a removed one stays removed, and the variants
-  of a replaced name get its 90 days. Projects are in `ALIASED_TABLES` too: their aliases carry the project's
+  `provenance='owner'`; they never replace a name or a row of the owner, and the variants of a replaced name get its
+  90 days. A variant the owner removes (`people.removeAlias`) also gets weight 0 (`REMOVED_VARIANT_WEIGHT`): the
+  retention keeps such rows while the entity exists (`retention.keep` in the registry), so a rename does not generate
+  them again. The undo of making a variant the owner's, or of removing one, gives back its source, weight and
+  provenance (`people.addAlias {alias_id, expires_at, restore}`). Existing entities get variants at their next
+  rename: there is no backfill. Projects are in `ALIASED_TABLES` too: their aliases carry the project's
   workspace and follow a `project.move`. Devices receive the aliases of weight ≥ 0.2 (`SYNCED_ALIAS_MIN_WEIGHT`).
   Aliases that the pipeline learns from a capture go through `learnAlias(tx, {…, provenance}, …)`, with
   `aliasProvenanceOf(capture.provenance)`: one learned from someone else's text is `external` and is no keyterm,
   context-pack entry or routing signal (`isTrustedAlias()` in code, `trustedAlias()` in SQL) until the owner confirms
-  it with `alias.confirm {alias_id}` (online-only; its undo is `{alias_id, confirmed: false}`).
+  it with `alias.confirm {alias_id}` (online-only; its undo is `{alias_id, confirmed: false}`, whose undo confirms
+  again).
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

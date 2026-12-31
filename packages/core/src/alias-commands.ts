@@ -34,8 +34,14 @@ export const confirmAlias = defineCommand({
     if (alias['provenance'] !== 'external' || alias['confirmed_at'] !== null) return;
     await context.update('entity_aliases', alias_id, { confirmed_at: context.now });
   },
-  invert: ({ entity_id }): Inverse =>
-    inverse(confirmAlias, { alias_id: entity_id, confirmed: false }),
+  // The undo of a confirmation makes the alias wait again; the undo of that (the redo) confirms it again.
+  invert: ({ entity_id, before }): Inverse =>
+    inverse(
+      confirmAlias,
+      before?.['confirmed_at'] === null
+        ? { alias_id: entity_id, confirmed: false }
+        : { alias_id: entity_id },
+    ),
 });
 
 export const ALIAS_COMMANDS = [confirmAlias] as const;

@@ -84,6 +84,24 @@ describe('[F2.6 Behavior 5] with and without the article', () => {
     expect(aliases(aliasVariants('workspace', 'مطبخ جديد'))).not.toContain('المطبخ جديد');
   });
 
+  test('only the name itself loses its article as an article variant', () => {
+    const variants = aliasVariants('person', 'Al Hassan');
+    expect(byAlias(variants, 'Hassan')).toMatchObject({
+      kind: 'article',
+      weight: ALIAS_VARIANT_WEIGHTS.article,
+    });
+    // The Franco form without the article is another script: a transliteration.
+    expect(byAlias(variants, '7assan')).toMatchObject({
+      kind: 'transliteration',
+      weight: ALIAS_VARIANT_WEIGHTS.transliteration,
+    });
+  });
+
+  test('a one-word name whose «ال» is no article gets no second one', () => {
+    expect(aliases(aliasVariants('workspace', 'الف'))).not.toContain('الالف');
+    expect(aliases(aliasVariants('project', 'الف'))).toEqual([]);
+  });
+
   test('a name that starts with «ال» of its own keeps it («إلهام»)', () => {
     expect(aliases(aliasVariants('person', 'إلهام'))).toEqual([]);
   });

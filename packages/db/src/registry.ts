@@ -2,7 +2,7 @@
 // What is true for a table beyond its columns (02-architecture §2.1). A table arrives here with its migration.
 // registry.test.ts compares this file with the schema, and `pnpm check:tables` with the plan (§2.13).
 
-import { SYNCED_ALIAS_MIN_WEIGHT, type SyncWindow } from '@dawwen/core';
+import { REMOVED_VARIANT_WEIGHT, SYNCED_ALIAS_MIN_WEIGHT, type SyncWindow } from '@dawwen/core';
 
 interface Sync {
   /** `both`: devices change it through commands. `down`: they only read it. */
@@ -62,8 +62,14 @@ export interface TableEntry {
   workspace: 'direct' | 'self' | 'none';
   /** Whose personal data it can contain (§9.6). */
   subject: 'owner' | 'mixed' | 'none';
-  /** When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). */
-  retention: 'account' | 'tombstone' | { after: string; days: number };
+  /**
+   * When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). `keep`:
+   * rows with these values do not go at that moment but with what they belong to (its purge, or the account).
+   */
+  retention:
+    | 'account'
+    | 'tombstone'
+    | { after: string; days: number; keep?: Readonly<Record<string, string | number>> };
   /** Columns that can hold what a person wrote or is: gone with the `row`, or emptied after some days. */
   content: Readonly<Record<string, 'row' | { redactAfterDays: number }>>;
   /** The other text and JSON columns: ids, codes, enums and settings of the system. */
@@ -436,7 +442,8 @@ export const TABLES = {
     },
     workspace: 'direct',
     subject: 'mixed',
-    retention: { after: 'expires_at', days: 0 },
+    // A generated variant that the owner removed stays, so that the next rename does not generate it again (F2.6).
+    retention: { after: 'expires_at', days: 0, keep: { weight: REMOVED_VARIANT_WEIGHT } },
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
   },

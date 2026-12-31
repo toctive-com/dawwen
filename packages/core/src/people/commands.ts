@@ -14,7 +14,7 @@ import {
 } from '../commands/define.js';
 import { CommandError } from '../commands/errors.js';
 import type { Json, Row } from '../commands/repo.js';
-import { personRelationshipSchema } from '../enums.js';
+import { aliasProvenanceSchema, aliasSourceSchema, personRelationshipSchema } from '../enums.js';
 import { deterministicId, idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import {
@@ -388,6 +388,35 @@ const isLive = (alias: Row, now: string) => {
   return typeof end !== 'string' || end > now;
 };
 
+/**
+ * What an undo gives back to an alias besides its end: the source, weight and provenance of a generated variant that
+ * `people.addAlias` made the owner's, or that `people.removeAlias` set aside (F2.6 Behavior 5).
+ */
+const restoreSchema = z
+  .strictObject({
+    source: aliasSourceSchema.optional(),
+    weight: z.number().min(0).max(1).optional(),
+    provenance: aliasProvenanceSchema.optional(),
+  })
+  .refine((restore) => Object.keys(restore).length > 0);
+
+/** The columns of `restoreSchema` that a change wrote, as they were before it. */
+function restoreOf(before: Row | null): { restore?: Record<string, Json> } {
+  if (!before) return {};
+  const restore = Object.fromEntries(
+    (['source', 'weight', 'provenance'] as const)
+      .filter((column) => Object.hasOwn(before, column))
+      .map((column) => [column, before[column] ?? null]),
+  );
+  return Object.keys(restore).length > 0 ? { restore } : {};
+}
+
+/**
+ * The weight of a generated variant that the owner removed: it stays, ended, so that the next rename does not generate
+ * it again, and the retention keeps it while the person exists (`entity_aliases` in `registry.ts` of `@dawwen/db`).
+ */
+export const REMOVED_VARIANT_WEIGHT = 0;
+
 /** The alias of a person, locked, and checked to be one: an id of another entity is not found. */
 async function personAlias(context: CommandContext, id: string): Promise<Row> {
   const alias = await context.lock('entity_aliases', id);
@@ -399,7 +428,9 @@ async function personAlias(context: CommandContext, id: string): Promise<Row> {
  * Adds another name of a person, such as "الواد حسن", "Hassan" or "7assan", so that routing finds them without a model
  * (F4.4-AC1). A spelling the person has already (after `normalizePersonName`) is no change; one with an end, such as
  * an old name in its 90 days or a removed alias, loses the end and stays. `workspace_id` scopes it to a business, for the two "محمد" of two
- * businesses (F4.4 "Edge cases"). By `alias_id`: the undo of `people.removeAlias`, which gives back the end it had.
+ * businesses (F4.4 "Edge cases"). A generated variant ("ميدو") becomes the owner's: `source='user'`, weight 1. By
+ * `alias_id`: an undo, which gives back the end it had and, with `restore`, what it was before (the undo of making a
+ * variant the owner's, or of removing one).
  */
 export const addPersonAlias = defineCommand({
   name: 'people.addAlias',
@@ -411,7 +442,11 @@ export const addPersonAlias = defineCommand({
       alias: aliasSchema,
       workspace_id: idSchema.nullable().optional(),
     }),
-    z.strictObject({ alias_id: idSchema, expires_at: instantSchema.nullable().optional() }),
+    z.strictObject({
+      alias_id: idSchema,
+      expires_at: instantSchema.nullable().optional(),
+      restore: restoreSchema.optional(),
+    }),
   ]),
   touches: {
     entity_aliases: [
@@ -435,6 +470,7 @@ export const addPersonAlias = defineCommand({
       if (person?.['deleted_at'] !== null) return;
       await context.update('entity_aliases', args.alias_id, {
         expires_at: args.expires_at ?? null,
+        ...args.restore,
       });
       return;
     }
@@ -470,16 +506,27 @@ export const addPersonAlias = defineCommand({
       source: 'user',
     });
   },
-  invert: ({ entity_id, before }): Inverse =>
-    inverse(removePersonAlias, {
+  invert: ({ entity_id, before }): Inverse => {
+    const restored = restoreOf(before);
+    // A variant made the owner's (or a restore by an undo) goes back to what it was, and keeps routing.
+    if (restored.restore) {
+      return inverse(addPersonAlias, {
+        alias_id: entity_id,
+        expires_at: before?.['expires_at'] ?? null,
+        ...restored,
+      });
+    }
+    return inverse(removePersonAlias, {
       alias_id: entity_id,
-      ...(before ? { expires_at: before['expires_at'] ?? null } : {}),
-    }),
+      ...(typeof before?.['expires_at'] === 'string' ? { expires_at: before['expires_at'] } : {}),
+    });
+  },
 });
 
 /**
  * Takes a name off a person: the alias ends now, so routing stops finding it, and the retention purges it (02 §9.4).
- * The names of the person themselves stay: rename the person instead. By `alias_id` with `expires_at`: the undo of
+ * The names of the person themselves stay: rename the person instead. A generated variant that the owner removes also
+ * gets `REMOVED_VARIANT_WEIGHT`, so that it is not generated again. By `alias_id` with `expires_at`: the undo of
  * bringing an old name back, which gives back its end.
  */
 export const removePersonAlias = defineCommand({
@@ -490,7 +537,7 @@ export const removePersonAlias = defineCommand({
     z.strictObject({ id: idSchema, alias: aliasSchema }),
     z.strictObject({ alias_id: idSchema, expires_at: instantSchema.optional() }),
   ]),
-  touches: { entity_aliases: ['expires_at'] },
+  touches: { entity_aliases: ['expires_at', 'weight'] },
   run: async (context, args) => {
     let row: Row | undefined;
     if ('alias_id' in args) {
@@ -514,11 +561,23 @@ export const removePersonAlias = defineCommand({
         throw new CommandError('E_INVALID_ARGS', ['alias']);
       }
     }
-    const end = 'alias_id' in args ? (args.expires_at ?? context.now) : context.now;
-    await context.update('entity_aliases', idIn(row), { expires_at: end });
+    if ('alias_id' in args) {
+      await context.update('entity_aliases', idIn(row), {
+        expires_at: args.expires_at ?? context.now,
+      });
+      return;
+    }
+    await context.update('entity_aliases', idIn(row), {
+      expires_at: context.now,
+      ...(row['source'] === 'pipeline' ? { weight: REMOVED_VARIANT_WEIGHT } : {}),
+    });
   },
   invert: ({ entity_id, before }): Inverse =>
-    inverse(addPersonAlias, { alias_id: entity_id, expires_at: before?.['expires_at'] ?? null }),
+    inverse(addPersonAlias, {
+      alias_id: entity_id,
+      expires_at: before?.['expires_at'] ?? null,
+      ...restoreOf(before),
+    }),
 });
 
 export const PERSON_COMMANDS = [

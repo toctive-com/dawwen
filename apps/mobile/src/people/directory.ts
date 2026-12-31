@@ -33,7 +33,7 @@ export const PERSON_WORKSPACES_QUERY =
  * has none until it syncs: the search also reads the names of the row itself.
  */
 export const PERSON_ALIASES_QUERY =
-  "SELECT entity_id, alias, alias_norm, expires_at FROM entity_aliases WHERE entity_type = 'person'";
+  "SELECT entity_id, alias, alias_norm, source, expires_at FROM entity_aliases WHERE entity_type = 'person'";
 
 /** The workspaces a person can be linked to, archived ones too: an old link still names its business. */
 export const LINKABLE_WORKSPACES_QUERY =
@@ -77,6 +77,8 @@ export interface AliasRow {
   entity_id: string;
   alias: string;
   alias_norm: string;
+  /** `pipeline`: a variant the server generated or learned ("Hassan" of «حسن», F2.6 Behavior 5). */
+  source: string;
   expires_at: string | null;
 }
 
@@ -103,7 +105,7 @@ export interface DirectoryEntry {
   nameAlt: string | null;
   relationship: Relationship;
   workspaceIds: string[];
-  /** The other names, as the user wrote them, for the page. */
+  /** The other names, as the user wrote them, for the page: not the variants the server generated. */
   aliases: string[];
   /** What a query is compared with: every name, folded two ways. */
   keys: string[];
@@ -165,11 +167,17 @@ export function buildDirectory({
     const own = [person.display_name, person.name_alt].filter((name): name is string => !!name);
     const named = aliasesOf.get(person.id) ?? [];
     const otherNames = [
-      ...new Set(named.map((alias) => alias.alias).filter((alias) => !own.includes(alias))),
+      ...new Set(
+        named
+          .filter((alias) => alias.source !== 'pipeline')
+          .map((alias) => alias.alias)
+          .filter((alias) => !own.includes(alias)),
+      ),
     ];
+    // The search still finds a person by every variant.
     const keys = new Set([
       ...own.flatMap(keysOf),
-      ...otherNames.flatMap(keysOf),
+      ...named.flatMap((alias) => keysOf(alias.alias)),
       ...named.map((alias) => alias.alias_norm).filter(Boolean),
     ]);
     return {

@@ -14,6 +14,7 @@ import {
   deletePerson,
   isTrustedAlias,
   moveProject,
+  REMOVED_VARIANT_WEIGHT,
   RENAMED_ALIAS_DAYS,
   removePersonAlias,
   restorePerson,
@@ -22,13 +23,13 @@ import {
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
-import { entity_aliases, tenants, users, workspaces } from '../schema/index.js';
+import { action_log, entity_aliases, tenants, users, workspaces } from '../schema/index.js';
 import { learnAlias, NEW_ROW, trustedAlias, writeAliases } from './aliases.js';
 import { withNameNorm } from './repo.js';
 import { type CommandOrigin, runCommand } from './run.js';
@@ -73,6 +74,35 @@ afterAll(async () => {
 
 const run = (command: AnyCommand, args: unknown, now: Date) =>
   db.withTenant(session, (tx) => runCommand(tx, command, args, { session, origin, now, newId }));
+
+/**
+ * Undoes a group as the undo engine does (02 §5.4): the inverse of each change, computed again from its `before` and
+ * `after`, the last change first. Returns the group of the undo.
+ */
+async function undo(group: string | undefined, now: Date): Promise<string | undefined> {
+  if (!group) throw new Error('No group');
+  const changes = await db.withTenant(session, (tx) =>
+    tx
+      .select()
+      .from(action_log)
+      .where(eq(action_log.group_id, group))
+      .orderBy(desc(action_log.seq)),
+  );
+  let last: string | undefined;
+  for (const { command: name, entity_type, entity_id, before, after } of changes) {
+    const inverse = COMMANDS.find((one) => one.name === name)?.invert?.({
+      entity_type,
+      entity_id,
+      before,
+      after,
+    });
+    if (!inverse) throw new Error(`${name} has no inverse`);
+    const command = COMMANDS.find((one) => one.name === inverse.name);
+    if (!command) throw new Error(`No command ${inverse.name}`);
+    last = await run(command, inverse.args, now);
+  }
+  return last;
+}
 
 /** Every alias of an entity, the generated variants (F2.6 Behavior 5) too. */
 const allAliasesOf = (id: string) =>
@@ -429,11 +459,34 @@ describe('[F2.6 Behavior 5] the server writes the variants of every name (T2.6-0
     expect((await allAliasesOf(id)).find(({ alias }) => alias === 'ميدو')?.weight).toBeLessThan(
       0.2,
     );
-    await run(addPersonAlias, { id, alias: 'ميدو' }, new Date());
-    expect((await allAliasesOf(id)).find(({ alias }) => alias === 'ميدو')).toMatchObject({
-      source: 'user',
-      weight: 1,
+    const added = await run(addPersonAlias, { id, alias: 'ميدو' }, new Date());
+    const mido = async () => (await allAliasesOf(id)).find(({ alias }) => alias === 'ميدو');
+    expect(await mido()).toMatchObject({ source: 'user', weight: 1, provenance: 'owner' });
+
+    // The undo gives the variant back, still routing; the redo makes it the owner's again.
+    const undone = await undo(added, new Date());
+    expect(await mido()).toMatchObject({
+      source: 'pipeline',
+      weight: expect.closeTo(ALIAS_VARIANT_WEIGHTS.sharedNickname, 5) as number,
       provenance: 'owner',
+      expires_at: null,
+    });
+    await undo(undone, new Date());
+    expect(await mido()).toMatchObject({ source: 'user', weight: 1, expires_at: null });
+  });
+
+  test('a removed variant is set aside, survives the retention, and its undo brings it back', async () => {
+    const id = testId(next++);
+    await run(createPerson, { id, display_name: 'حسن' }, new Date());
+    const removed = new Date();
+    const group = await run(removePersonAlias, { id, alias: 'حسونة' }, removed);
+    const row = async () => (await allAliasesOf(id)).find(({ alias }) => alias === 'حسونة');
+    expect(await row()).toMatchObject({ weight: REMOVED_VARIANT_WEIGHT, expires_at: removed });
+
+    await undo(group, new Date(removed.getTime() + 1000));
+    expect(await row()).toMatchObject({
+      weight: expect.closeTo(ALIAS_VARIANT_WEIGHTS.nickname, 5) as number,
+      expires_at: null,
     });
   });
 });
@@ -476,15 +529,20 @@ describe('[F2.6 Behavior 5] learned aliases carry the provenance of their text (
     );
     if (!found) throw new Error('No alias');
     const confirmed = new Date();
-    await run(confirmAlias, { alias_id: found.id }, confirmed);
+    const confirmGroup = await run(confirmAlias, { alias_id: found.id }, confirmed);
     expect(
       (await allAliasesOf(id)).find(({ alias }) => alias === 'مدام سلوى البنك')?.confirmed_at,
     ).toEqual(confirmed);
     expect(await trusted(id)).toContain('مدام سلوى البنك');
 
-    // The undo makes it wait again; confirming an alias of the owner changes nothing.
+    // The undo makes it wait again, and the redo confirms it again.
+    const undone = await undo(confirmGroup, new Date());
+    expect(await trusted(id)).not.toContain('مدام سلوى البنك');
+    await undo(undone, new Date());
+    expect(await trusted(id)).toContain('مدام سلوى البنك');
     await run(confirmAlias, { alias_id: found.id, confirmed: false }, new Date());
     expect(await trusted(id)).not.toContain('مدام سلوى البنك');
+    // Confirming an alias of the owner changes nothing.
     const [own] = await db.withTenant(session, (tx) =>
       tx
         .select({ id: entity_aliases.id })

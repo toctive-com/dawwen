@@ -218,32 +218,35 @@ function inLatin(
 /** Every rendering of the words, as variants before the check against the name. */
 function renderings(
   words: readonly Word[],
-  nameScript: 'arab' | 'latin',
+  isName: (text: string) => boolean,
 ): { text: string; kind: AliasVariantKind }[] {
   const found: { text: string; kind: AliasVariantKind }[] = [];
   const articleFirst = words[0]?.article === true;
-  const add = (rendering: Rendering | undefined, inNameScript: boolean, dropped: boolean) => {
-    if (!rendering) return;
-    const kind: AliasVariantKind = rendering.spelled
-      ? 'spelling'
-      : inNameScript && dropped
-        ? 'article'
-        : 'transliteration';
-    found.push({ text: rendering.text, kind });
+  const kindOf = (rendering: Rendering): AliasVariantKind =>
+    rendering.spelled ? 'spelling' : 'transliteration';
+  const add = (render: (dropped: boolean) => Rendering | undefined) => {
+    const full = render(false);
+    if (full) found.push({ text: full.text, kind: kindOf(full) });
+    if (!articleFirst) return;
+    const bare = render(true);
+    if (!bare) return;
+    // Only the name itself without its article is an article variant; "7assan" of "Al Hassan" is a transliteration.
+    const kind = full && !full.spelled && isName(full.text) ? 'article' : kindOf(bare);
+    found.push({ text: bare.text, kind });
   };
-  for (const dropped of articleFirst ? [false, true] : [false]) {
-    add(inArabic(words, dropped), nameScript === 'arab', dropped);
-    add(inLatin(words, false, dropped), nameScript === 'latin', dropped);
-    add(inLatin(words, true, dropped), nameScript === 'latin', dropped);
-  }
+  add((dropped) => inArabic(words, dropped));
+  add((dropped) => inLatin(words, false, dropped));
+  add((dropped) => inLatin(words, true, dropped));
   // The other spellings of each word, one word at a time ("Hasan", "7asan").
   for (const [at, word] of words.entries()) {
     if (!word.entry) continue;
     for (let pick = 1; pick < word.entry.latin.length; pick += 1) {
-      add(inLatin(words, false, false, { at, pick }), nameScript === 'latin', false);
+      const rendering = inLatin(words, false, false, { at, pick });
+      if (rendering) found.push({ text: rendering.text, kind: 'transliteration' });
     }
     for (let pick = 1; pick < word.entry.franco.length; pick += 1) {
-      add(inLatin(words, true, false, { at, pick }), nameScript === 'latin', false);
+      const rendering = inLatin(words, true, false, { at, pick });
+      if (rendering) found.push({ text: rendering.text, kind: 'transliteration' });
     }
   }
   return found;
@@ -283,11 +286,11 @@ export function aliasVariants(entityType: AliasEntityType, name: string): AliasV
   const text = person ? normalizeMention(name).name || name : name;
   const words = readWords(text);
   if (words.length === 0) return [];
-  const nameScript = words.every((word) => word.script === 'arab') ? 'arab' : 'latin';
+  const isName = (alias: string) => aliasNorm(alias) === own;
 
   const candidates: { text: string; weight: number; kind: AliasVariantKind }[] = renderings(
     words,
-    nameScript,
+    isName,
   ).map(({ text: variant, kind }) => ({
     text: variant,
     kind,
@@ -295,7 +298,15 @@ export function aliasVariants(entityType: AliasEntityType, name: string): AliasV
   }));
   // «مطعم» is also said «المطعم»; a person's name does not take the article.
   const [only] = words;
-  if (!person && words.length === 1 && only && !only.article && only.script === 'arab') {
+  if (
+    !person &&
+    words.length === 1 &&
+    only &&
+    !only.article &&
+    only.script === 'arab' &&
+    // «الف», «الله»: an «ال» that is no article («withoutArticle» kept it) takes no second one.
+    !normalizeArabic(only.raw).startsWith('ال')
+  ) {
     candidates.push({
       text: `ال${only.raw}`,
       kind: 'article',

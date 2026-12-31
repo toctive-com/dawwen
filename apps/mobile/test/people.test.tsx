@@ -61,8 +61,15 @@ const PERSON_WORKSPACES = [
 ];
 
 const ALIASES = [
-  { entity_id: HASSAN, alias: 'الواد حسن', alias_norm: 'حسن', expires_at: null },
-  { entity_id: HASSAN, alias: '7assan', alias_norm: 'حasan', expires_at: null },
+  { entity_id: HASSAN, alias: 'الواد حسن', alias_norm: 'حسن', source: 'user', expires_at: null },
+  { entity_id: HASSAN, alias: '7assan', alias_norm: 'حasan', source: 'user', expires_at: null },
+  {
+    entity_id: HASSAN,
+    alias: 'Hassouna',
+    alias_norm: 'hasona',
+    source: 'pipeline',
+    expires_at: null,
+  },
 ];
 
 const task = (id: string, title: string, workspace_id: string, status: string) => ({
@@ -280,6 +287,8 @@ describe.each(LANGUAGES)('in %s', (language) => {
     const aliases = within(header).getByTestId('person-aliases');
     expect(within(aliases).getByText(words.aliases)).toBeOnTheScreen();
     expect(within(aliases).getByText('7assan')).toBeOnTheScreen();
+    // A generated variant (F2.6 Behavior 5) is no name the owner gave.
+    expect(within(aliases).queryByText('Hassouna')).toBeNull();
 
     const waiting = screen.getByTestId('section-waiting');
     expect(within(waiting).getByRole('heading', { name: words.waiting })).toBeOnTheScreen();
