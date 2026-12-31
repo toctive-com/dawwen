@@ -459,7 +459,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
 | `extraction_reviews` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `corrections` | both (insert-only) | `embedding_id`, `applied_at` | 365 days (F2.8 "what I learned") | tenant |
-| `entity_aliases` | down | all | all rows with a weight of at least 0.2 (F1.3 Franco/alias autocomplete, F4.4, F2.8). Until weaker pipeline variants arrive (T2.6-02, which adds the filter) every row has weight 1, so the stream sends all rows | tenant |
+| `entity_aliases` | down | all | `weight ≥ 0.2` (F1.3 Franco/alias autocomplete, F4.4, F2.8): the names and their likely variants; weak guesses such as a nickname that several names share (F2.6 Behavior 5, T2.6-02) stay on the server, where routing reads every row | tenant |
 | `memory_facts` (projection) | down (+ `memory.accept`/`memory.reject`/`memory.forget` commands) | all | `sensitivity='normal'`, `status IN ('suggested','accepted')`, not deleted; columns `id, user_id, subject_type, subject_id, fact, status, source_item_id, created_at` | user (facts derive from one user's private items) |
 | `goals`, `seasons` | both | — | all non-purged | tenant |
 | `habits` | both | — | all non-purged | user |

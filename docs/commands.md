@@ -216,8 +216,21 @@ milestone after the feature is done.
   aliases without an end end at the moment of the delete, so routing stops finding it, and its restore makes those same
   aliases route again; an old name keeps its own 90 days through both. The other names of a person go through `people.addAlias {id, alias, workspace_id?}` and
   `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. Adding a spelling
-  that has an end, such as an old name, makes it stay. A removed alias ends now; a name of the person cannot be removed
-  (rename the person instead).
+  that has an end, such as an old name, makes it stay, and adding a generated variant makes it the owner's
+  (`source='user'`, weight 1). A removed alias ends now; a name of the person cannot be removed (rename the person
+  instead).
+  Each name also gets its **variants** (E2 F2.6 Behavior 5, `aliasVariants()` of core, table and nicknames in
+  `core/src/lexicon/names.ts`): the name in the other scripts («حسن» → "Hassan", "7assan"; "Hassan" → «حسن»; weight
+  0.8), without its article («السيد» → «سيد»; a one-word place or business also with it, «مطعم» → «المطعم»; 0.9), a
+  Franco word outside the table spelled by the digit-letter map (0.5), and a person's nicknames by the first name
+  ("محمد" → "حمادة"; 0.3, or 0.1 when several names share the nickname). They are rows with `source='pipeline'`,
+  `provenance='owner'`; they never replace a name or a row of the owner, a removed one stays removed, and the variants
+  of a replaced name get its 90 days. Projects are in `ALIASED_TABLES` too: their aliases carry the project's
+  workspace and follow a `project.move`. Devices receive the aliases of weight ≥ 0.2 (`SYNCED_ALIAS_MIN_WEIGHT`).
+  Aliases that the pipeline learns from a capture go through `learnAlias(tx, {…, provenance}, …)`, with
+  `aliasProvenanceOf(capture.provenance)`: one learned from someone else's text is `external` and is no keyterm,
+  context-pack entry or routing signal (`isTrustedAlias()` in code, `trustedAlias()` in SQL) until the owner confirms
+  it with `alias.confirm {alias_id}` (online-only; its undo is `{alias_id, confirmed: false}`).
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and
