@@ -222,6 +222,11 @@
       "updated": "2026-12-23",
       "note": "PRs #97 and #98. Built: sign-in pages in Arabic and English, the session of a device (offline-tolerant, wipe only from the server), token storage on the web (HttpOnly cookie), on phones (secure store) and on the desktop (OS keychain), CORS of the API, web E2E. Left to other tasks: the wipe itself (T0.4-09), app links of the emailed link on phones (T0.4-05), tests on real phones (Maestro)."
     },
+    "T0.4-09": {
+      "status": "doing",
+      "updated": "2026-12-30",
+      "note": "Built: GET/DELETE /v1/devices (list with the current device, owner revoke that sets disabled_at, turns push off, ends the sessions and writes device.revoked), sync-token and API refusal with wipe:true (integration tests), the devices list in Settings → Account & devices, the client remote wipe only on wipe:true (database, SQLCipher key, capture files, unsent language) and wipe:false keeping the database and files (unit, component and web E2E tests). Missing: the security activity view (GET /v1/security/events, 02 §2.2 assigns it here), the sign-out-everywhere route (§4.2), erasers for drafts, the widget snapshot and paired capture credentials (their features are not built), the AC 11 upload of 3 pending captures after re-sign-in (the capture upload of F1.2 is not built), Maestro on real phones."
+    },
     "T0.4-10": {
       "status": "done",
       "updated": "2026-12-19"
@@ -781,6 +786,11 @@
     "T4.5-07": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T4.6-01": {
+      "status": "doing",
+      "updated": "2026-12-30",
+      "note": "docs/spikes/calendar-providers.md answers every question of the row from the public Google, Microsoft Graph and CalDAV/iCloud documentation and the RFCs. The decisions are in F4.6 Behavior 2/4/5: the scope sets, masters plus local expansion for Google and CalDAV, a new Graph calendarView/delta baseline when its range falls 7 days behind, the organizer_is_self markers, and notification control per provider. Pure helpers with tests are in packages/integrations/src/calendar: watch renewal, the testing-mode consent window, sync-failure classification and the server window. Left for the owner: the five live checks under 'Owner items'. They need a Google Cloud project, a Microsoft account and an iCloud app password, and no live calls were allowed here. They cover the scope sensitivity labels, the granted channel expiry, events.watch with only events.readonly, the 7-day token, Graph isOrganizer and extended properties, and iCloud sync-collection, X-DAWWEN and SCHEDULE-AGENT. Each ends as a recorded fixture."
     },
     "T4.7-01": {
       "status": "doing",

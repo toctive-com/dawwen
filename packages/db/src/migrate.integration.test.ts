@@ -42,41 +42,58 @@ test('fails for a role without rights, instead of reporting success', async () =
   });
 });
 
-test('a migration repairs what PowerSync may read, and leaves the rest alone', async () => {
+/** Lists the `replication` policies by oid, so a no-op migrate can be told from one that rebuilt them. */
+async function replicationPolicies(owner: pg.Client): Promise<{ oid: number }[]> {
+  return (
+    await owner.query<{ oid: number }>(
+      `SELECT oid FROM pg_policy WHERE polname = 'replication' ORDER BY 1`,
+    )
+  ).rows;
+}
+
+test('a second migrate leaves what PowerSync may read alone', async () => {
   const { ownerUrl } = await postgres.createDatabase();
   await migrate(ownerUrl);
   const owner = new pg.Client({ connectionString: ownerUrl });
   await owner.connect();
-  const policies = async () =>
-    (
-      await owner.query<{ oid: number }>(
-        `SELECT oid FROM pg_policy WHERE polname = 'replication' ORDER BY 1`,
-      )
-    ).rows;
   try {
-    const before = await policies();
+    const before = await replicationPolicies(owner);
     await migrate(ownerUrl);
-    expect(await policies()).toEqual(before);
-
-    for (const damage of [
-      'DROP POLICY replication ON workspaces; ALTER PUBLICATION powersync SET TABLE users',
-      'CREATE POLICY replication ON users FOR SELECT TO powersync_repl USING (true)',
-      'ALTER POLICY replication ON workspaces USING (false)',
-      'ALTER POLICY replication ON workspaces TO dawwen_app',
-      `ALTER PUBLICATION powersync SET (publish = 'insert')`,
-      'ALTER PUBLICATION powersync SET TABLE workspaces (id)',
-      'DROP PUBLICATION powersync',
-    ]) {
-      await owner.query(damage);
-      expect(await lintDatabase(ownerUrl), damage).not.toEqual([]);
-      await migrate(ownerUrl);
-      expect(await lintDatabase(ownerUrl), damage).toEqual([]);
-    }
+    expect(await replicationPolicies(owner)).toEqual(before);
   } finally {
     await owner.end();
   }
-  // Nine full migrate runs and fourteen lints, each over every table: 8–14 s here, several times that on a busy runner.
 }, 120_000);
+
+// One fresh database per kind of damage: two migrate runs and two lints each. A single test that
+// repaired them all in turn ran nine migrates and fourteen lints and passed its 120 s on a busy
+// runner only some of the time.
+test.each([
+  'DROP POLICY replication ON workspaces; ALTER PUBLICATION powersync SET TABLE users',
+  'CREATE POLICY replication ON users FOR SELECT TO powersync_repl USING (true)',
+  'ALTER POLICY replication ON workspaces USING (false)',
+  'ALTER POLICY replication ON workspaces TO dawwen_app',
+  `ALTER PUBLICATION powersync SET (publish = 'insert')`,
+  'ALTER PUBLICATION powersync SET TABLE workspaces (id)',
+  'DROP PUBLICATION powersync',
+])(
+  'a migration repairs what PowerSync may read after: %s',
+  async (damage) => {
+    const { ownerUrl } = await postgres.createDatabase();
+    await migrate(ownerUrl);
+    const owner = new pg.Client({ connectionString: ownerUrl });
+    await owner.connect();
+    try {
+      await owner.query(damage);
+    } finally {
+      await owner.end();
+    }
+    expect(await lintDatabase(ownerUrl)).not.toEqual([]);
+    await migrate(ownerUrl);
+    expect(await lintDatabase(ownerUrl)).toEqual([]);
+  },
+  120_000,
+);
 
 /** Runs the migrations before `tag` only, as a database that an older release left behind. */
 async function migrateBefore(ownerUrl: string, tag: string): Promise<void> {
