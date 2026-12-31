@@ -211,8 +211,14 @@ test('[F0.9-AC3] a scored model saves without the question; a 409 from the serve
   await fireEvent.press(screen.getByTestId('ai-change-primary'));
   await fireEvent.press(await screen.findByTestId('ai-model-option-anthropic/claude-haiku-5.5'));
   await fireEvent.press(screen.getByTestId('ai-task-save'));
-  // The app thought it scored; the server knows better.
+  // The app thought it scored; the server knows better, and its fields name the model.
   expect(await screen.findByText('Use a model that was not evaluated?')).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      'These models have no eval result for this task, so nobody knows how well they do it: ' +
+        'anthropic/claude-haiku-5.5. The change is recorded.',
+    ),
+  ).toBeOnTheScreen();
   await fireEvent.press(screen.getByTestId('ai-unevaluated-confirm'));
   await waitFor(() => {
     expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
@@ -230,6 +236,90 @@ test('[F0.9-AC3] a scored model saves without the question; a 409 from the serve
       },
     ]);
   });
+});
+
+test('[F0.9-AC3] a 409 for the tenant-owned budget fallback names it, though the app knew nothing against it', async () => {
+  const owned = aiTask({
+    overridden: true,
+    budget_fallback: {
+      layer: 'tenant',
+      model: { model_id: 'a/budget', problem: null, eval_score: SCORE },
+      without_model: null,
+    },
+  });
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json({ tasks: [owned] })],
+    'PUT /v1/ai/config': [problem(409, 'E_MODEL_UNEVALUATED', ['budget_fallback']), json(owned)],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByRole('radio', { name: 'High' }));
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  expect(await screen.findByText(/how well they do it: a\/budget\. The change/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByTestId('ai-unevaluated-confirm'));
+  expect(await screen.findByText('Saved')).toBeOnTheScreen();
+  expect(bodies(calls, 'PUT /v1/ai/config')).toEqual([
+    {
+      task_key: 'extract.items',
+      params: { reasoning: 'high' },
+      budget_fallback: 'a/budget',
+      confirm_unevaluated: false,
+    },
+    {
+      task_key: 'extract.items',
+      params: { reasoning: 'high' },
+      budget_fallback: 'a/budget',
+      confirm_unevaluated: true,
+    },
+  ]);
+});
+
+test('[T0.9-07] a refused save or reset says why and keeps the draft', async () => {
+  const owned = aiTask({
+    overridden: true,
+    params: { layer: 'tenant', value: { reasoning: 'low' } },
+  });
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json({ tasks: [owned] })],
+    'PUT /v1/ai/config': [
+      problem(422, 'E_MODEL_CAPABILITY', ['primary']),
+      problem(403, 'E_FORBIDDEN'),
+    ],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Off' }));
+  await fireEvent.press(screen.getByTestId('ai-task-save'));
+  expect(await screen.findByTestId('ai-task-error')).toHaveTextContent(
+    'This model cannot do this task. Please choose one of the models offered for it.',
+  );
+  expect(screen.queryByText('Use a model that was not evaluated?')).toBeNull();
+  // The change is still there to try again.
+  expect(screen.getByTestId('ai-task-save')).toBeEnabled();
+
+  await fireEvent.press(screen.getByTestId('ai-task-reset'));
+  await waitFor(() => {
+    expect(screen.getByTestId('ai-task-error')).toHaveTextContent(
+      'This account is not allowed to do this.',
+    );
+  });
+  expect(screen.getByTestId('ai-task-reset')).toBeOnTheScreen();
+});
+
+test('[T0.9-07] a picker whose models cannot load says so, and offers none', async () => {
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [problem(500, 'E_INTERNAL')],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  expect(await screen.findByTestId('ai-model-picker-error')).toBeOnTheScreen();
+  expect(screen.queryAllByTestId(/^ai-model-option-/)).toHaveLength(0);
+  expect(screen.queryByText('No model matches.')).toBeNull();
 });
 
 test('[T0.9-07] fallbacks are added from the picker, reordered and removed, at most three', async () => {
@@ -350,12 +440,35 @@ test('[T0.9-07] Reset to default sends only the task, and the voice task repeats
   expect(await screen.findByTestId('ai-task-tts.speak')).toHaveTextContent(/Default/);
 });
 
-test('offline: the section says it needs the internet', async () => {
-  serve({ 'POST /v1/auth/refresh': [json(SESSION)] });
+test('offline: the section says it needs the internet, and Try again recovers in place', async () => {
+  const answers: Record<string, Response[]> = { 'POST /v1/auth/refresh': [json(SESSION)] };
+  serve(answers);
   await open();
   expect(await screen.findByTestId('ai-models-error')).toHaveTextContent(
     'These settings need an internet connection.',
   );
+  answers['GET /v1/ai/config'] = [json(CONFIG)];
+  await fireEvent.press(screen.getByTestId('ai-models-retry'));
+  expect(await screen.findByTestId('ai-task-extract.items')).toBeOnTheScreen();
+  expect(screen.queryByTestId('ai-models-error')).toBeNull();
+});
+
+test('while the tasks load, the section says so', async () => {
+  serve({ 'POST /v1/auth/refresh': [json(SESSION)] });
+  const answer = Promise.withResolvers<Response>();
+  const server = jest.mocked(globalThis.fetch);
+  const others = server.getMockImplementation();
+  server.mockImplementation((input) =>
+    new URL((input as Request).url).pathname === '/v1/ai/config'
+      ? answer.promise
+      : (others?.(input) ?? Promise.reject(new TypeError('Network request failed'))),
+  );
+  await open();
+  expect(await screen.findByText('Loading tasks…')).toBeOnTheScreen();
+  expect(screen.queryByTestId('ai-tasks')).toBeNull();
+  answer.resolve(json(CONFIG));
+  expect(await screen.findByTestId('ai-tasks')).toBeOnTheScreen();
+  expect(screen.queryByTestId('ai-models-loading')).toBeNull();
 });
 
 test('[T0.9-07] a member is refused, in Arabic too', async () => {
@@ -365,11 +478,9 @@ test('[T0.9-07] a member is refused, in Arabic too', async () => {
     'GET /v1/ai/config': [problem(403, 'E_FORBIDDEN')],
   });
   await open();
-  expect(await screen.findByTestId('ai-models-error')).toBeOnTheScreen();
+  expect(await screen.findByTestId('ai-models-error')).toHaveTextContent(
+    'هذا الإجراء غير مسموح لهذا الحساب.',
+  );
   expect(screen.queryByTestId('ai-tasks')).toBeNull();
-  expect(
-    screen.getByText(
-      'اختيار النموذج اللي ورا كل مهمة ذكاء اصطناعي. كل نموذج بيظهر بسعره وسياقه وآخر تقييم ليه في المهمة.',
-    ),
-  ).toBeOnTheScreen();
+  expect(screen.getByText('إعادة المحاولة')).toBeOnTheScreen();
 });

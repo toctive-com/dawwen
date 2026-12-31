@@ -39,6 +39,7 @@ export interface Messages {
   "ai_models.layer.default": undefined;
   "ai_models.layer.env": undefined;
   "ai_models.layer.tenant": undefined;
+  "ai_models.loading": undefined;
   "ai_models.max_tokens": undefined;
   "ai_models.max_tokens_hint": { "max": number };
   "ai_models.max_tokens_invalid": { "max": number };
@@ -98,6 +99,7 @@ export interface Messages {
   "ai_models.requires": { "list": string };
   "ai_models.reset": undefined;
   "ai_models.reset_done": undefined;
+  "ai_models.retry": undefined;
   "ai_models.save": undefined;
   "ai_models.saved": undefined;
   "ai_models.task.agent_chat": undefined;
@@ -687,6 +689,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.layer.default": "الافتراضي",
     "ai_models.layer.env": "الخادم",
     "ai_models.layer.tenant": "اختيارك",
+    "ai_models.loading": "جاري تحميل المهام…",
     "ai_models.max_tokens": "أقصى عدد توكنز للرد",
     "ai_models.max_tokens_hint": "لحد {max, number}. فاضي = حد المهمة.",
     "ai_models.max_tokens_invalid": "رقم صحيح من 1 لـ {max, number}.",
@@ -746,6 +749,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.requires": "المطلوب: {list}",
     "ai_models.reset": "رجوع للافتراضي",
     "ai_models.reset_done": "رجع للافتراضي",
+    "ai_models.retry": "إعادة المحاولة",
     "ai_models.save": "حفظ",
     "ai_models.saved": "اتحفظ",
     "ai_models.task.agent_chat": "محادثة المساعد",
@@ -1333,6 +1337,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.layer.default": "Default",
     "ai_models.layer.env": "Server",
     "ai_models.layer.tenant": "Yours",
+    "ai_models.loading": "Loading tasks…",
     "ai_models.max_tokens": "Max output tokens",
     "ai_models.max_tokens_hint": "Up to {max, number}. Empty uses the task's limit.",
     "ai_models.max_tokens_invalid": "A whole number from 1 to {max, number}.",
@@ -1392,6 +1397,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.requires": "Needs: {list}",
     "ai_models.reset": "Reset to default",
     "ai_models.reset_done": "Back to the default",
+    "ai_models.retry": "Try again",
     "ai_models.save": "Save",
     "ai_models.saved": "Saved",
     "ai_models.task.agent_chat": "Assistant chat",

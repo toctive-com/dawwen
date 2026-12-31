@@ -34,6 +34,7 @@ import {
   latencyKey,
   MAX_FALLBACKS,
   type ModelState,
+  modelsOfFields,
   moveFallback,
   parseNumber,
   REASONING_LEVELS,
@@ -111,16 +112,18 @@ export function TaskEditor({
   const save = async (confirmUnevaluated: boolean) => {
     setBusy('save');
     setError(undefined);
+    const change = changeOf(task, draft, confirmUnevaluated);
     try {
-      const saved = await api.change(changeOf(task, draft, confirmUnevaluated));
+      const saved = await api.change(change);
       setAsking(undefined);
       toast.show({ message: t('ai_models.saved'), tone: 'success' });
       onSaved(saved);
       setDraft(draftOf(saved));
     } catch (failure) {
       if (codeOf(failure) === 'E_MODEL_UNEVALUATED') {
-        // The server knows a score the app did not, or one was dropped: ask now.
-        setAsking([draft.primary.id, ...draft.fallbacks.ids].filter((id) => !scores.get(id)));
+        // The server knows better than the app: name the models it refused, by the fields of the request sent.
+        const fields = failure instanceof RequestError ? failure.details.fields : undefined;
+        setAsking(modelsOfFields(change, fields));
       } else {
         setAsking(undefined);
         setError(errorText(i18n, codeOf(failure)));
@@ -148,7 +151,7 @@ export function TaskEditor({
   };
 
   const onSave = () => {
-    const unevaluated = unevaluatedOf(task, draft, scores);
+    const unevaluated = unevaluatedOf(changeOf(task, draft, false), scores);
     if (unevaluated.length > 0) setAsking(unevaluated);
     else void save(false);
   };

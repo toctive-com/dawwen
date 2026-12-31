@@ -4,8 +4,8 @@
 // task's editor. Owner only and online only: the configuration is server-side and never synced.
 import { RequestError } from '@dawwen/api-client';
 import { errorText } from '@dawwen/i18n';
-import { Badge, ListItem, SPACING, Text } from '@dawwen/ui';
-import { useEffect, useState } from 'react';
+import { Badge, Button, ListItem, Skeleton, SPACING, Text } from '@dawwen/ui';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSession } from '../../auth/provider';
 import { useI18n } from '../../i18n';
@@ -32,21 +32,38 @@ export function AiModelsSection() {
   const [error, setError] = useState<string>();
   const [chosen, setChosen] = useState<TaskKey>();
 
+  const [isLoading, setLoading] = useState(false);
+
+  /** Sets state only once the answer is in, so the first load can start from an effect. */
+  const fetchTasks = useCallback(() => {
+    void api
+      .config()
+      .then(
+        (list) => {
+          setTasks(list);
+          setError(undefined);
+        },
+        (failure: unknown) => {
+          const code = codeOf(failure);
+          setError(code === 'E_UNAVAILABLE' ? t('ai_models.needs_online') : errorText(i18n, code));
+        },
+      )
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [api, i18n, t]);
+
+  const retry = () => {
+    setLoading(true);
+    setError(undefined);
+    fetchTasks();
+  };
+
   // The section can render while the stored session is still read.
   const isSignedIn = session.status === 'signed_in';
   useEffect(() => {
-    if (!isSignedIn) return;
-    api.config().then(
-      (list) => {
-        setTasks(list);
-        setError(undefined);
-      },
-      (failure: unknown) => {
-        const code = codeOf(failure);
-        setError(code === 'E_UNAVAILABLE' ? t('ai_models.needs_online') : errorText(i18n, code));
-      },
-    );
-  }, [isSignedIn, api, i18n, t]);
+    if (isSignedIn) fetchTasks();
+  }, [isSignedIn, fetchTasks]);
 
   const task = tasks?.find(({ task_key }) => task_key === chosen);
   if (task)
@@ -67,10 +84,27 @@ export function AiModelsSection() {
   return (
     <View style={styles.section} testID="ai-models">
       <Text color="muted">{t('ai_models.intro')}</Text>
+      {tasks === undefined && error === undefined && (
+        <View style={styles.loading} testID="ai-models-loading">
+          <Text color="muted">{t('ai_models.loading')}</Text>
+          <Skeleton height={48} />
+          <Skeleton height={48} />
+          <Skeleton height={48} />
+        </View>
+      )}
       {error !== undefined && (
-        <Text color="danger" testID="ai-models-error">
-          {error}
-        </Text>
+        <View style={styles.failed}>
+          <Text color="danger" testID="ai-models-error">
+            {error}
+          </Text>
+          <Button
+            kind="secondary"
+            label={t('ai_models.retry')}
+            isBusy={isLoading}
+            onPress={retry}
+            testID="ai-models-retry"
+          />
+        </View>
       )}
       {tasks !== undefined && (
         <>
@@ -118,5 +152,7 @@ export function AiModelsSection() {
 
 const styles = StyleSheet.create({
   section: { alignSelf: 'stretch', gap: SPACING.md },
+  loading: { gap: SPACING.sm },
+  failed: { gap: SPACING.md, alignItems: 'flex-start' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.xs },
 });

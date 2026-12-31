@@ -159,21 +159,47 @@ export const resetOf = (task: Pick<TaskConfig, 'task_key'>): Change => ({
   confirm_unevaluated: false,
 });
 
+/** Instead of a model, a budget fallback may be plain code, a fixed text or a pause (03-ai §1.2). */
+const WITHOUT_MODEL: readonly string[] = ['greedy', 'template', 'pause'];
+
 /**
- * The models the draft newly brings into the chain that have no eval result for this task (F0.9 AC 3). `scores` holds
- * what the client knows: the states of the saved chain and the picker's list. A model already saved was confirmed then.
+ * Every model a change sends, by the field the server names it with in a refusal: `primary`, `fallbacks.0`, …,
+ * `budget_fallback`. The server checks each of them again on every save, also the ones saved before.
  */
-export function unevaluatedOf(
-  task: TaskConfig,
-  draft: Draft,
+export function sentModels(change: Change): { field: string; model: string }[] {
+  const sent: { field: string; model: string }[] = [];
+  if (change.primary) sent.push({ field: 'primary', model: change.primary });
+  change.fallbacks?.forEach((model, index) => {
+    sent.push({ field: `fallbacks.${String(index)}`, model });
+  });
+  const budget = change.budget_fallback;
+  if (budget && !WITHOUT_MODEL.includes(budget))
+    sent.push({ field: 'budget_fallback', model: budget });
+  return sent;
+}
+
+const unique = (ids: readonly string[]) => [...new Set(ids)];
+
+/**
+ * The models of a change without an eval result for the task, as far as the client knows (F0.9 AC 3), so the owner is
+ * asked before the server would refuse with 409 `E_MODEL_UNEVALUATED`. `known` holds the states of the saved chain and
+ * the picker's list; a model missing from it counts as not evaluated, as the server would find.
+ */
+export const unevaluatedOf = (
+  change: Change,
   known: ReadonlyMap<string, EvalScore | null>,
-): string[] {
-  const saved = new Set([
-    task.primary.model.model_id,
-    ...task.fallbacks.models.map(({ model_id }) => model_id),
-  ]);
-  const chosen = [draft.primary.id, ...draft.fallbacks.ids];
-  return chosen.filter((id) => !saved.has(id) && (known.get(id) ?? null) === null);
+): string[] =>
+  unique(
+    sentModels(change)
+      .filter(({ model }) => (known.get(model) ?? null) === null)
+      .map(({ model }) => model),
+  );
+
+/** The models a 409 names by its `fields`. Without fields, every model the change sent. */
+export function modelsOfFields(change: Change, fields: readonly string[] | undefined): string[] {
+  const sent = sentModels(change);
+  const named = fields?.length ? sent.filter(({ field }) => fields.includes(field)) : sent;
+  return unique((named.length > 0 ? named : sent).map(({ model }) => model));
 }
 
 /** Every eval score the client has for the task, by model. */
@@ -182,9 +208,11 @@ export function scoresOf(
   models: readonly CatalogModel[] | undefined,
 ): Map<string, EvalScore | null> {
   const scores = new Map<string, EvalScore | null>();
-  for (const model of models ?? []) scores.set(model.model_id, model.eval_score);
-  for (const state of [task.primary.model, ...task.fallbacks.models])
+  const budget = task.budget_fallback.model;
+  for (const state of [task.primary.model, ...task.fallbacks.models, ...(budget ? [budget] : [])])
     scores.set(state.model_id, state.eval_score);
+  // The picker's list was read later than the chain, so its scores win.
+  for (const model of models ?? []) scores.set(model.model_id, model.eval_score);
   return scores;
 }
 
