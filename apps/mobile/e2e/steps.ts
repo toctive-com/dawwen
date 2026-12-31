@@ -64,12 +64,24 @@ export async function signInByCode(page: Page, words: Words, email: string) {
   await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
 }
 
-/** أنا → الإعدادات, from the sidebar of the desktop-sized window of every project (E4 F4.7). */
-export async function openSettings(page: Page, words: Words) {
+/**
+ * أنا → الإعدادات, from the sidebar of the desktop-sized window of every project (E4 F4.7), then a section from the list
+ * beside it (F0.9, T0.9-01): Account has sign-out and passkeys, Language & region the theme.
+ */
+export async function openSettings(page: Page, words: Words, section: 'account' | 'language') {
   await page
-    .getByRole('navigation', { name: words.navigation })
-    .getByRole('link', { name: words.settings })
+    .getByRole('navigation', { name: words.navigation, exact: true })
+    .getByRole('link', { name: words.settings, exact: true })
     .click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: words.settings, exact: true })).toBeVisible();
+  const title = section === 'account' ? words.accountSection : words.languageSection;
+  // A row is named by its title and its summary, so it is found by its id, not by a part of its name.
+  await page
+    .getByRole('list', { name: words.settingsSections, exact: true })
+    .getByTestId(`settings-row-${section}`)
+    .getByRole('button')
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/settings/${section}$`));
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 }

@@ -41,6 +41,12 @@ Rules for `run`:
 - A person's name compares after `normalizePersonName` of core instead: the same fold, titles stripped ("أستاذ"، "د."،
   "Eng."), the kunya kept ("أبو علي", which `kunyaOf` returns for its own alias), Franco digits as letters and Latin
   spellings joined ("Mohammed" meets "Muhammad"). The display keeps what the user typed.
+- A person *mentioned* in a capture ("يا أستاذ حسن"، "الواد حسن بتاع المخزن"، "ya 3am Sayed") goes through
+  `normalizeMention` of core (F2.6 Behavior 3): `key` is `normalizePersonName` of the name part, so it looks up
+  `alias_norm` directly; `bareKey` drops a leading article («السيد» → «سيد», "el Sayed" → "sayed"); `titles`,
+  `vocative` and `qualifier` ("المخزن") are the signals the fold throws away, for the resolver to tell two "حسن" apart.
+  The titles of both live in `core/src/text/titles.ts`: its `forms` are part of `alias_norm` (changing one needs a
+  backfill), its `mentionForms` only of mentions.
 - A phone the user typed goes through `normalizePhone` of core (region EG by default) before it reaches `phone_e164`;
   `{ ok: false }` means the person is saved without it and the number goes to `notes` with a warning (F4.4).
   `phoneFields(typed, notes)` of core gives the editor both fields and the flag for the warning.
@@ -67,6 +73,21 @@ Rules for `run`:
   to `items.update` (the old title and body), `items.delete` (the new item), `items.restore` (a merged item),
   `tags.remove`/`tags.apply` and `people.removeItemLinks`. The undo gives the text back, but not `tainted_fields`: a
   field that held text from outside stays tainted (§9.3 rule 2a).
+- Subtasks (`packages/core/src/items/subtasks.ts`, F4.2 Behavior 6) hang under a task or a follow-up through
+  `items.parent_item_id`, at most `ITEM_DEPTH_MAX` (3) levels under their top item. `items.createSubtask` makes a task
+  in the workspace and the project of its parent (taken once: a later move of the parent does not move it) and inverts
+  to `items.delete`; `items.setParent {id, parent_item_id | null}` moves an item and inverts to a move back. Both refuse
+  with `E_ITEM_PARENT` and a second field that says why: `depth`, `cycle` (under itself or one of its subtasks),
+  `type` (a parent without a status) or `workspace_id` (a move to a parent of another workspace). The depth counts
+  deleted subtasks too, because a restore brings them back where they were. A link across workspaces can exist all the
+  same: when a parent leaves a project (`project.removeItems`) and `project.move` then takes the project to another
+  workspace, its subtasks go along and keep their parent. The undo of `items.setParent` sends `restore: true`, which
+  puts back the old link without the workspace rule; only a new link by the owner is refused. "Complete the rest"
+  follows the links, so it completes such a subtask too. `items.complete {id, subtasks: true}` is
+  the "yes" of "أخلّص الباقي؟": it completes the open subtasks at every depth before the item, in one action group.
+  The screens ask with `promptBeforeComplete` and `promptAfterComplete`, and show `subtaskProgress` and
+  `projectProgress` (done / (total − cancelled); a subtask counts under its parent, not its project), all pure
+  functions of the rows they read; `@dawwen/i18n` words them (`completionPromptText`, `progressText`).
 - Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
@@ -76,6 +97,12 @@ Rules for `run`:
   them first: a split locks the project of its item, then the item and its parent in the order of their ids, reading
   the project and the parent once without a lock. If they changed by the time it holds the item, it refuses with
   `E_NOT_FOUND` rather than lock a project after an item; an item that left both goes on.
+  A command that puts an item under a parent locks the parent and all its ancestors with the item, in the order of
+  their ids (`items.createSubtask` locks the parent's project before them). So two moves that together would make a
+  cycle or nest too deep, or a move and a new subtask in the moved tree, always hold a row in common and run one after
+  the other. The ancestors are read once without a lock; a chain that reaches a row it does not hold by then is
+  refused with `E_NOT_FOUND`. `items.complete {subtasks: true}` locks the item and its subtasks in id order, reading the
+  tree again until it holds all of it; a subtask of a lower id that arrived meanwhile is refused the same way.
 - Ids that end up in a deterministic id go through `idSchema` (`packages/core/src/ids.ts`), which writes them in lower
   case: the id hashes their text.
 - A command that changes several rows declares an inverse for each change, and the undo engine runs them backwards. Write
