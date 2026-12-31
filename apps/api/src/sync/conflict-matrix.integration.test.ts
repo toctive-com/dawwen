@@ -30,8 +30,16 @@ import {
 } from './testing/commands.js';
 import { Device, viewOf, type Who } from './testing/devices.js';
 
-const { action_groups, action_log, notifications, sync_commands, user_settings, workspaces } =
-  schema;
+const {
+  action_groups,
+  action_log,
+  items,
+  notifications,
+  reminders,
+  sync_commands,
+  user_settings,
+  workspaces,
+} = schema;
 
 let stack: AuthStack;
 /** Two devices of the owner of tenant A, and one of tenant B. */
@@ -307,6 +315,51 @@ describe('rule 2: field-level last writer wins, in the order the server receives
       const view = await ownersView();
       expect(view['notifications']).toContainEqual(
         expect.objectContaining({ id, status: 'dismissed' }),
+      );
+    }
+  });
+
+  test('[§3.4-2] [F4.3] a reminder snoozed on one device and cancelled on the other offline: cancelled in either order, never brought back by the stale snooze', async () => {
+    const workspace = await sharedWorkspace();
+    for (const [first, second] of [
+      [phone, laptop],
+      [laptop, phone],
+    ] as const) {
+      const [item, id] = [phone.newId(), phone.newId()];
+      await stack.owner.insert(items).values({
+        id: item,
+        tenant_id: A.tenant,
+        workspace_id: workspace,
+        type: 'task',
+        status: 'todo',
+        title: 'كلم المورد',
+        sort_key: 'a0',
+        created_by: { kind: 'system' },
+      });
+      phone.issue('reminder.create', {
+        id,
+        item_id: item,
+        rule: 'absolute',
+        fire_at: '2027-01-03T16:00:00.000Z',
+      });
+      expect(statusOf(await phone.sync())).toEqual(['applied']);
+      const snoozer = first === phone ? first : second;
+      const canceller = snoozer === phone ? laptop : phone;
+      snoozer.issue('reminder.snooze', { id, until: '2027-01-03T16:10:00.000Z' });
+      canceller.issue('reminder.cancel', { id });
+      const outcomes = [...(await first.sync()), ...(await second.sync())];
+      const [row] = await stack.owner
+        .select({ status: reminders.status, snoozed_until: reminders.snoozed_until })
+        .from(reminders)
+        .where(eq(reminders.id, id));
+      expect(row?.status).toBe('cancelled');
+      // A snooze that arrives after the cancel is refused: the reminder stays cancelled on every device.
+      expect(statusOf(outcomes)).toEqual(
+        first === snoozer ? ['applied', 'applied'] : ['applied', 'rejected'],
+      );
+      const view = await ownersView();
+      expect(view['reminders']).toContainEqual(
+        expect.objectContaining({ id, status: 'cancelled' }),
       );
     }
   });

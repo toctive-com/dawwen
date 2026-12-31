@@ -135,6 +135,7 @@ export interface Messages {
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
+  "errors.reminder_no_due": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
   "errors.status_transition": undefined;
@@ -530,6 +531,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
+    "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
     "errors.status_transition": "لا يمكن الانتقال إلى هذه الحالة من الحالة الحالية. يلزم اختيار حالة أخرى أو إعادة الفتح أولًا.",
@@ -923,6 +925,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+    "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
     "errors.status_transition": "It cannot move to that status from its current one. Choose another status, or reopen it first.",

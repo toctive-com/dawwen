@@ -5,6 +5,7 @@ import { itemCases, itemRuns } from '../items/contract.js';
 import { completeSubtaskRuns, subtaskCases, subtaskRuns } from '../items/subtask-contract.js';
 import { notificationCases, notificationRuns } from '../notifications/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
+import { reminderCases, reminderRuns } from '../reminders/contract.js';
 import { deleteProject, moveProject } from '../project-commands.js';
 import { tagCases, tagRuns } from '../tags/contract.js';
 import type { AnyCommand, Change, Session } from './define.js';
@@ -470,6 +471,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   ...PROJECT_CASES(),
   ...personCases(),
   ...notificationCases(),
+  ...reminderCases(),
 ];
 
 /** Fixed ids, because the runs are recorded for old clients. One workspace per command, so the lists do not meet. */
@@ -1226,6 +1228,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...PROJECT_RUNS,
   ...personRuns(moment),
   ...notificationRuns(moment),
+  ...reminderRuns(),
 };
 
 /** The same commands with the same arguments must change the same on every Repo. */
