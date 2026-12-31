@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   Menu,
   type MenuItem,
+  MenuPanel,
   Popover,
   PriorityIcon,
   ProgressRing,
@@ -372,4 +373,45 @@ test('when the chosen row is not shown, Tab stops at the first one', () => {
   const radios = screen.getAllByRole('radio');
   expect(radios.map((radio) => radio.getAttribute('tabindex'))).toEqual(['0', '-1']);
   expect(radios.every((radio) => radio.getAttribute('aria-checked') === 'false')).toBe(true);
+});
+
+test('a menu of groups marks the chosen values, and the arrows go through all of its entries', async () => {
+  const onStatus = vi.fn();
+  const onTag = vi.fn();
+  show(
+    <MenuPanel
+      isOpen
+      onClose={vi.fn()}
+      anchor={{ x: 10, y: 10, width: 0, height: 0 }}
+      label="الحالة"
+      groups={[
+        {
+          key: 'status',
+          title: 'الحالة',
+          choice: 'one',
+          items: [
+            { label: 'لسه', isChecked: true, onPress: onStatus },
+            { label: 'شغال', isChecked: false, onPress: onStatus },
+          ],
+        },
+        { key: 'tags', title: 'الوسوم', choice: 'many', items: [], empty: 'مفيش وسوم لسه' },
+      ]}
+    />,
+  );
+  const menu = await screen.findByRole('menu', { name: 'الحالة' });
+  const radios = screen.getAllByRole('menuitemradio');
+  expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+  expect(menu.textContent).toContain('الوسوم');
+  expect(menu.textContent).toContain('مفيش وسوم لسه');
+  await waitFor(() => {
+    expect(document.activeElement).toBe(radios[0]);
+  });
+  key('ArrowDown');
+  expect(document.activeElement).toBe(radios[1]);
+  fireEvent.click(radios[1]!);
+  // It runs once the menu has gone (see `Menu`).
+  await waitFor(() => {
+    expect(onStatus).toHaveBeenCalledTimes(1);
+  });
+  expect(onTag).not.toHaveBeenCalled();
 });

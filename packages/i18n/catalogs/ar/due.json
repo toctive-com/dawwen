@@ -1,0 +1,26 @@
+{
+  "clock": {
+    "message": "{time} {part, select, morning {الصبح} noon {الضهر} afternoon {العصر} evening {المغرب} night {بالليل} other {}}",
+    "note": "F4.3 Behavior 2: a 12-hour clock time with its Egyptian part of the day, «3 العصر», «2 بالليل». {time} has no ص/م"
+  },
+  "overdue_days": {
+    "message": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
+    "note": "A deadline that passed this many days ago; 0 is today. Feminine: it agrees with مهمة"
+  },
+  "overdue_since": {
+    "message": "متأخرة من {when}",
+    "note": "A deadline that passed: {when} is a time today («3 العصر») or a date more than a week ago"
+  },
+  "week_end": {
+    "message": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
+    "note": "A week deadline on the last workday of this or next week (D-097, D-098)"
+  },
+  "month_end": {
+    "message": "{which, select, next {آخر الشهر الجاي} other {آخر الشهر}}",
+    "note": "A month deadline on the last day of this or next month"
+  },
+  "fuzzy": {
+    "message": "{state, select, near {قرّب} other {قريب}}",
+    "note": "A fuzzy deadline («في أقرب وقت»): never overdue, «قرّب» once its day has passed"
+  }
+}
