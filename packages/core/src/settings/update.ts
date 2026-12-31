@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { z } from 'zod';
 import { defineCommand } from '../commands/define.js';
+import { isSame } from '../commands/execute.js';
 import type { Json } from '../commands/repo.js';
 import { addressGenderSchema, localeSchema, numeralsSchema, themeSchema } from '../enums.js';
 import { groupPatchSchema, mergeSettings, type SettingsGroup } from './groups.js';
+import { RECOMPUTE_TOUCHES, recomputeReminders } from '../reminders/commands.js';
+import { DEFAULT_ZONE } from '../time/zone.js';
 import { lockSettings } from './row.js';
 
 export const timeZoneSchema = z.string().refine((zone) => {
@@ -44,6 +47,12 @@ const general = z
   .refine(({ location_lat: lat, location_lng: lng }) => kindOf(lat) === kindOf(lng), {
     path: ['location_lat'],
   });
+
+/**
+ * The settings that `fire_at` of reminders depends on: the zone, the place of the prayer times, and `brief_time` (in
+ * `planning_prefs`, compared as a whole: a change of another field of the group leaves every `fire_at` as it is).
+ */
+const CLOCK_COLUMNS = ['timezone', 'location_lat', 'location_lng', 'planning_prefs'] as const;
 
 const kindOf = (degrees: number | null | undefined) =>
   typeof degrees === 'number' ? 'set' : degrees;
@@ -90,13 +99,27 @@ export const updateSettings = defineCommand({
       'portfolio_prefs',
       'shell_prefs',
     ],
+    ...RECOMPUTE_TOUCHES,
   },
   run: async (context, args) => {
     const { id, ...settings } = await lockSettings(context);
-    if (args.group === 'general') return context.update('user_settings', id, args.patch);
-    const patch = args.patch as Record<string, Json>;
-    await context.update('user_settings', id, {
-      [args.group]: mergeSettings(args.group, settings[args.group], patch),
-    });
+    if (args.group === 'general') {
+      await context.update('user_settings', id, args.patch);
+    } else {
+      const patch = args.patch as Record<string, Json>;
+      await context.update('user_settings', id, {
+        [args.group]: mergeSettings(args.group, settings[args.group], patch),
+      });
+    }
+    // The owner's clock moved: the reminders follow it in the same change (F4.3 Behaviors 4 and 10).
+    const after = (await context.get('user_settings', id)) ?? {};
+    if (CLOCK_COLUMNS.some((column) => !isSame(settings[column] ?? null, after[column] ?? null))) {
+      const zone = settings['timezone'];
+      await recomputeReminders(
+        context,
+        { all: true },
+        typeof zone === 'string' ? zone : DEFAULT_ZONE,
+      );
+    }
   },
 });

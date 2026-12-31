@@ -36,6 +36,9 @@ export const VICTIM_PERSON_LINK = '01900000-0000-7000-8000-00000000f173';
 /** A notification of the attacker, and one of the victim (T4.3-09). */
 export const ATTACKER_NOTIFICATION = '01900000-0000-7000-8000-00000000f180';
 export const VICTIM_NOTIFICATION = '01900000-0000-7000-8000-00000000f181';
+/** A reminder on the attacker's task, and one on the victim's (T4.3-03). */
+export const ATTACKER_REMINDER = '01900000-0000-7000-8000-00000000f190';
+export const VICTIM_REMINDER = '01900000-0000-7000-8000-00000000f191';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -342,5 +345,39 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
   'notification.dismiss': {
     valid: () => ({ id: ATTACKER_NOTIFICATION }),
     attack: () => ({ id: VICTIM_NOTIFICATION }),
+  },
+  'reminder.create': {
+    valid: () => ({
+      id: newId(),
+      item_id: ATTACKER_ITEM,
+      rule: 'absolute',
+      fire_at: '2027-01-03T08:00:00.000Z',
+    }),
+    attack: () => ({
+      id: newId(),
+      item_id: VICTIM_ITEM,
+      rule: 'absolute',
+      fire_at: '2027-01-03T08:00:00.000Z',
+    }),
+  },
+  'reminder.update': {
+    valid: () => ({ id: ATTACKER_REMINDER, patch: { fire_at: '2027-01-04T08:00:00.000Z' } }),
+    attack: () => ({ id: VICTIM_REMINDER, patch: { fire_at: '2027-01-04T08:00:00.000Z' } }),
+  },
+  'reminder.snooze': {
+    valid: () => ({ id: ATTACKER_REMINDER, until: '2027-01-04T09:00:00.000Z' }),
+    attack: () => ({ id: VICTIM_REMINDER, until: '2027-01-04T09:00:00.000Z' }),
+  },
+  'reminder.unsnooze': {
+    valid: () => ({ id: ATTACKER_REMINDER }),
+    attack: () => ({ id: VICTIM_REMINDER }),
+  },
+  'reminder.cancel': {
+    valid: () => ({ id: ATTACKER_REMINDER }),
+    attack: () => ({ id: VICTIM_REMINDER }),
+  },
+  'reminder.restore': {
+    valid: () => ({ id: ATTACKER_REMINDER }),
+    attack: () => ({ id: VICTIM_REMINDER }),
   },
 };
