@@ -11,7 +11,7 @@ import { newOwner, signInByCode } from './steps';
 function wordsOf(language: string): (key: string) => string {
   const catalog = JSON.parse(
     readFileSync(
-      join(import.meta.dirname, '../../../packages/i18n/catalogs', language, 'speech.json'),
+      join(__dirname, '../../../packages/i18n/catalogs', language, 'speech.json'),
       'utf8',
     ),
   ) as Record<string, string | undefined>;
