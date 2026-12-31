@@ -12,6 +12,8 @@ import { type AppJobs, JobsModule } from './database/jobs.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthModule } from './health/health.module.js';
 import { SearchModule } from './search/search.module.js';
+import { SpeechModule } from './speech/speech.module.js';
+import type { SpeechOptions } from './speech/speech.service.js';
 import type { SearchOptions } from './search/search.service.js';
 import { SyncModule } from './sync/sync.module.js';
 
@@ -30,13 +32,15 @@ export interface AppOptions {
   ai?: AiOptions | undefined;
   /** The time limit of keyword search. Default: `SEARCH_BUDGET_MS`. */
   search?: SearchOptions | undefined;
+  /** The master key of stored secrets, and the fetch of the speech connection test. */
+  speech?: SpeechOptions | undefined;
 }
 
 @Module({})
 export class AppModule {
   /** `controllers`: for tests only, such as a route behind `@StepUp`. */
   static forRoot(
-    { auth, database, jobs, oldestBuilds, commands, ai, search }: AppOptions,
+    { auth, database, jobs, oldestBuilds, commands, ai, search, speech }: AppOptions,
     controllers: Type[] = [],
   ): DynamicModule {
     return {
@@ -49,6 +53,7 @@ export class AppModule {
         SyncModule.forRoot(oldestBuilds, commands),
         DevicesModule,
         AiConfigModule.forRoot(ai),
+        SpeechModule.forRoot(speech),
         SearchModule.forRoot(search),
       ],
       controllers,
