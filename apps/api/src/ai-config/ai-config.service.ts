@@ -20,10 +20,11 @@ import {
   whyNot,
 } from '@dawwen/ai';
 import { deterministicId, type DeviceSession, type ErrorCode, setAiTaskConfig } from '@dawwen/core';
-import { type Database, runCommand, schema, type Transaction } from '@dawwen/db';
-import { eq } from 'drizzle-orm';
+import { type Database, runCommand, type Transaction } from '@dawwen/db';
 import type { z } from 'zod';
 import { ApiError } from '../problem/api-error.js';
+import { usableSpeechProviders } from '../speech/setup.js';
+import { asOwner } from './owner.js';
 import type { aiTaskConfigChangeSchema, aiTaskConfigSchema } from './ai-config.dto.js';
 
 export interface AiConfigOptions {
@@ -103,7 +104,8 @@ export class AiConfigService {
     const catalog = await readCatalog(this.db);
     return this.inTenant(session, async (tx) => {
       const tasks: TaskConfig[] = [];
-      for (const key of TASK_KEYS) tasks.push(await this.describe(tx, key, catalog));
+      const direct = await usableSpeechProviders(tx);
+      for (const key of TASK_KEYS) tasks.push(await this.describe(tx, key, catalog, direct));
       return { tasks };
     });
   }
@@ -111,7 +113,7 @@ export class AiConfigService {
   /** Checks the change against the catalog and the task, then writes it with its history (`action_groups`, `ui`). */
   async change(session: DeviceSession, change: Change): Promise<TaskConfig> {
     // Before any check: a member must not learn which models exist or have eval scores from the codes.
-    await this.inTenant(session, () => Promise.resolve());
+    const direct = await this.inTenant(session, usableSpeechProviders);
     const key = change.task_key;
     const override: Override = {
       // Null and missing both mean the default; an empty list of fallbacks is a choice.
@@ -121,7 +123,11 @@ export class AiConfigService {
       ...(change.params && Object.keys(change.params).length > 0 && { params: change.params }),
     };
     const catalog = await readCatalog(this.db);
-    const { issues, unevaluated } = checkOverride(key, override, this.resolveOptions(catalog));
+    const { issues, unevaluated } = checkOverride(
+      key,
+      override,
+      this.resolveOptions(catalog, direct),
+    );
     for (const [kind, code] of CODES) {
       const fields = issues.filter((issue) => issue.kind === kind).map(({ field }) => field);
       if (fields.length > 0) throw new ApiError(code, { fields: fields.map(apiField) });
@@ -166,32 +172,24 @@ export class AiConfigService {
           newId: this.options.newId,
         },
       );
-      return this.describe(tx, key, catalog);
+      return this.describe(tx, key, catalog, direct);
     });
   }
 
-  /** AI settings are the owner's only (F0.9 Permissions); a member gets 403 for every route. */
-  private inTenant<T>(
-    { tenantId, userId }: DeviceSession,
-    work: (tx: Transaction) => Promise<T>,
-  ): Promise<T> {
-    return this.db.withTenant({ tenantId, userId }, async (tx) => {
-      const [user] = await tx
-        .select({ role: schema.users.role })
-        .from(schema.users)
-        .where(eq(schema.users.id, userId));
-      if (user?.role !== 'owner') throw new ApiError('E_FORBIDDEN');
-      return work(tx);
-    });
+  private inTenant<T>(session: DeviceSession, work: (tx: Transaction) => Promise<T>): Promise<T> {
+    return asOwner(this.db, session, work);
   }
 
-  private resolveOptions(catalog: Awaited<ReturnType<typeof readCatalog>>) {
-    // Direct speech providers need their keys in `tenant_secrets` (T0.9-09); until then none is set up.
+  /** `direct`: the speech providers that are on and have a key (T0.9-09). */
+  private resolveOptions(
+    catalog: Awaited<ReturnType<typeof readCatalog>>,
+    direct: ReadonlySet<string>,
+  ) {
     return {
       catalog,
       now: this.options.clock(),
       scores: this.options.scores,
-      hasDirect: () => false,
+      hasDirect: (provider: string) => direct.has(provider),
     };
   }
 
@@ -199,10 +197,15 @@ export class AiConfigService {
     tx: Transaction,
     key: TaskKey,
     catalog: Awaited<ReturnType<typeof readCatalog>>,
+    direct: ReadonlySet<string>,
   ): Promise<TaskConfig> {
     const tenant = (await readTenantOverride(tx, key))?.override;
     return toDto(
-      describeTask(key, { env: this.options.env[key], tenant }, this.resolveOptions(catalog)),
+      describeTask(
+        key,
+        { env: this.options.env[key], tenant },
+        this.resolveOptions(catalog, direct),
+      ),
     );
   }
 }

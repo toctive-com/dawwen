@@ -6,7 +6,14 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
 import { Keyring } from './keyring.js';
-import { addSecret, readSecret, replaceSecret, rotateMasterKey } from './store.js';
+import {
+  addSecret,
+  deleteSecret,
+  listSecrets,
+  readSecret,
+  replaceSecret,
+  rotateMasterKey,
+} from './store.js';
 
 const key = (byte: number) => Buffer.alloc(32, byte).toString('base64');
 const old = new Keyring(`1:${key(1)}`);
@@ -138,4 +145,25 @@ test('does not touch rows whose key is missing', async () => {
   await add(300, A, 'x', new Keyring(`3:${key(3)}`));
   await expect(rotateMasterKey(ownerUrl, both)).rejects.toThrow('Master key version 3 is missing');
   expect(await read(300, A, new Keyring(`3:${key(3)}`))).toBe('x');
+});
+
+test('lists secrets by kind without their values, and deletes one only in its tenant', async () => {
+  await db.withTenant(A, (tx) =>
+    addSecret(tx, old, {
+      id: testId(400),
+      tenant_id: A.tenantId,
+      kind: 'speech_key:azure',
+      value: 'k',
+    }),
+  );
+  const listed = await db.withTenant(A, (tx) => listSecrets(tx, ['speech_key:azure', 'none']));
+  expect(
+    listed.map(({ created_at, ...rest }) => ({ ...rest, dated: created_at instanceof Date })),
+  ).toEqual([{ id: testId(400), kind: 'speech_key:azure', rotated_at: null, dated: true }]);
+  expect(await db.withTenant(B, (tx) => listSecrets(tx, ['speech_key:azure']))).toEqual([]);
+  expect(await db.withTenant(A, (tx) => listSecrets(tx, []))).toEqual([]);
+
+  expect(await db.withTenant(B, (tx) => deleteSecret(tx, testId(400)))).toBe(false);
+  expect(await db.withTenant(A, (tx) => deleteSecret(tx, testId(400)))).toBe(true);
+  expect(await read(400, A, old)).toBeUndefined();
 });

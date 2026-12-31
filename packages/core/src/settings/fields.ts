@@ -107,20 +107,24 @@ export function readFields<F extends Fields>(fields: F, stored: unknown): Settin
  */
 export function patchSchema<F extends Fields>(
   fields: F,
-  { guarded = false }: { guarded?: boolean } = {},
+  options: { guarded?: boolean } = {},
 ): z.ZodType<Patch<F>> {
+  return (objectPatch(fields, options) ?? z.never()) as unknown as z.ZodType<Patch<F>>;
+}
+
+/** Undefined when nothing in `fields` may change: such an object is left out of the patch, not offered empty. */
+function objectPatch(fields: Fields, { guarded = false }: { guarded?: boolean }) {
   const schemaOf = (field: Fields[string]): z.ZodType | undefined => {
     if (field.kind === 'value') return (guarded ? field.schema : field.change)?.nullable();
-    if (field.kind === 'object') return patchSchema(field.fields, { guarded });
+    if (field.kind === 'object') return objectPatch(field.fields, { guarded });
     return z.record(field.key, field.value.nullable()).refine(hasEntries);
   };
   const shape = Object.entries(fields).flatMap(([name, field]) => {
     const schema = schemaOf(field);
     return schema ? [[name, schema.optional()]] : [];
   });
-  return z
-    .strictObject(Object.fromEntries(shape) as z.ZodRawShape)
-    .refine(hasEntries) as unknown as z.ZodType<Patch<F>>;
+  if (shape.length === 0) return undefined;
+  return z.strictObject(Object.fromEntries(shape) as z.ZodRawShape).refine(hasEntries);
 }
 
 const hasEntries = (patch: object) => Object.keys(patch).length > 0;
