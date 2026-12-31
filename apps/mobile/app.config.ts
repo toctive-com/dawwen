@@ -53,6 +53,8 @@ const config: ExpoConfig = {
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // A city is all "use my location" needs (D-042): coarse location only, never the precise one.
+      'android.permission.ACCESS_FINE_LOCATION',
     ],
     ...(appLinks && {
       intentFilters: [
@@ -84,6 +86,20 @@ const config: ExpoConfig = {
     // The app-icon badge of the notification inbox (T4.3-09). Without remote notifications for now: a free Apple account
     // cannot sign `aps-environment` (SPIKE-10 rule 10). The pushes of T4.3-22 turn it on with the paid account.
     ['expo-notifications', { enableRemoteNotifications: false }],
+    // "Use my location" for the city (E5 F5.6, D-042): while the app is open, approximate, turned into a city on the
+    // device. No background location, no motion, never a request for full accuracy.
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'Dawwen turns your location into the nearest city on this device, for prayer times. Only the city is saved.',
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosReducedAccuracyByDefault: true,
+      },
+    ],
     // The address that opens the app with the code of a computer.
     ['expo-dev-client', { addGeneratedScheme: variant === VARIANTS.development }],
     [
