@@ -18,6 +18,8 @@ export * from './pseudo.js';
 export * from './egyptian/spelling-variants.js';
 export * from './egyptian/date-lexicon.js';
 export * from './egyptian/when-explanation.js';
+export * from './egyptian/negation-exceptions.js';
+export * from './egyptian/cleanup-words.js';
 export * from './franco/detect.js';
 export {
   ENGLISH_ALPHANUMERICS,
