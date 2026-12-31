@@ -422,6 +422,8 @@ export const addPersonAlias = defineCommand({
       'alias_norm',
       'script',
       'source',
+      'weight',
+      'provenance',
       'expires_at',
     ],
   },
@@ -447,10 +449,14 @@ export const addPersonAlias = defineCommand({
       alias_norm,
     });
     if (found) {
-      // An end of any kind goes: an old name in its 90 days is the owner's again, for good.
-      if (found['expires_at'] !== null) {
-        await context.update('entity_aliases', idIn(found), { expires_at: null });
-      }
+      // An end of any kind goes: an old name in its 90 days is the owner's again, for good. A spelling that the
+      // pipeline guessed or learned ("ميدو", F2.6 Behavior 5) is the owner's now, at full weight.
+      await context.update('entity_aliases', idIn(found), {
+        expires_at: null,
+        ...(found['source'] === 'pipeline'
+          ? { source: 'user', weight: 1, provenance: 'owner' }
+          : {}),
+      });
       return;
     }
     await context.insert('entity_aliases', {
