@@ -5,7 +5,7 @@
 import { newOwner, openSettings, signInByCode } from './steps';
 import { expect, test } from './fixtures';
 import { LANGUAGES } from './languages';
-import { changeSettings, losePowerSync, restartPowerSync } from './stack';
+import { changeSettings, losePowerSync, restartPowerSync, themeOnServer } from './stack';
 import { DATABASE, stores } from './storage';
 
 // After `freshApi` of fixtures.ts, which gave the API new keys.
@@ -46,6 +46,35 @@ test(`[T0.5-07] the theme and the language of the account reach the browser, als
   await expect(html).toHaveAttribute('data-theme', 'light', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: words.today, exact: true })).toBeVisible();
   await expect(html).toHaveAttribute('dir', words.dir);
+});
+
+test(`[T0.5-13] after a burst of writes and a reload, the page opens its database and changes still arrive`, async ({
+  page,
+  words,
+  language,
+}) => {
+  const email = await newOwner(language);
+  await signInByCode(page, words, email);
+  const html = page.locator('html');
+  await changeSettings(email, { theme: 'dark', locale: language });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+
+  // Commands that are uploaded, or still waiting, when the page goes away.
+  await openSettings(page, words, 'language');
+  const themes = page.getByRole('radiogroup', { name: words.theme });
+  for (const choice of [words.lightTheme, words.darkTheme, words.lightTheme, words.darkTheme]) {
+    await themes.getByRole('radio', { name: choice }).click();
+  }
+  await page.reload();
+  await expect(themes.getByRole('radio', { name: words.darkTheme })).toBeChecked();
+
+  // Once more right away, as a user who reloads twice. The last choice reached the server first, so the change of
+  // another device below is the newer one.
+  await page.reload();
+  await expect.poll(() => themeOnServer(email), { timeout: 15_000 }).toBe('dark');
+  await changeSettings(email, { theme: 'light', locale: language });
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(themes.getByRole('radio', { name: words.lightTheme })).toBeChecked();
 });
 
 test(`[T0.5-13] two tabs share one database: a choice in one shows in the other without PowerSync`, async ({
