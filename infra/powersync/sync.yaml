@@ -21,7 +21,7 @@ streams:
         FROM "item_people"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
-        SELECT "id", "tenant_id", "item_id", "from_date", "to_date", "reason_code", "reason_text", "source", "at", "in_window", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "item_id", "from_date", "to_date", "reason_code", "reason_text", "source", "at", "in_window", "deleted_at", "created_at", "updated_at"
         FROM "item_postponements"
         WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-

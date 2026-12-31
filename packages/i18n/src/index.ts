@@ -10,13 +10,25 @@ export {
   slowSheetText,
   transcriptLabels,
 } from './captures.js';
+export {
+  type DateChipOptions,
+  type DateChipValue,
+  dateChipText,
+  dateFieldTexts,
+  type DateFieldTexts,
+  dueFieldLabel,
+  quickDateLabel,
+} from './dates.js';
 export { errorText } from './errors.js';
 export { completionPromptText, priorityLabel, progressText, statusLabel } from './items.js';
 export * from './format.js';
+export * from './due.js';
 export * from './pseudo.js';
 export * from './egyptian/spelling-variants.js';
 export * from './egyptian/date-lexicon.js';
 export * from './egyptian/when-explanation.js';
+export * from './egyptian/negation-exceptions.js';
+export * from './egyptian/cleanup-words.js';
 export * from './franco/detect.js';
 export {
   ENGLISH_ALPHANUMERICS,

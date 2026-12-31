@@ -321,7 +321,7 @@ export const TABLES = {
     subject: 'mixed',
     retention: 'tombstone',
   },
-  // Insert-only: the rows go with their item.
+  // Insert-only, but for the set-once tombstone of an undo (§3.4 rule 7): the rows go with their item.
   item_postponements: {
     ...onServer,
     export: { import: 'commands' },
@@ -331,6 +331,7 @@ export const TABLES = {
       serverOwned: [],
       window: { column: 'at', days: 400 },
     },
+    retention: 'tombstone',
     content: { reason_text: 'row' },
     structural: ['reason_code'],
   },

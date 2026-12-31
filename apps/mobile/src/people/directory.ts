@@ -2,7 +2,6 @@
 // The people directory as a device holds it (E4 F4.4, T4.4-05): who is there, by which names, in which businesses, and
 // what is open with each. Every query reads one table, so the screens join here, where it is tested without SQLite.
 import {
-  type ItemStatus,
   isClosedStatus,
   itemStatusSchema,
   normalizeArabic,
@@ -281,10 +280,6 @@ export function sectionItems(
     mentioned: of(SECTION_ROLES.mentioned).sort(byLatest).slice(0, RECENT_MENTIONS),
   };
 }
-
-/** The status of an item that has one, for its icon and label. */
-export const statusOf = (item: Pick<ItemRow, 'status'>): ItemStatus | undefined =>
-  itemStatusSchema.safeParse(item.status).data;
 
 function byDueDate(a: ItemRow, b: ItemRow): number {
   if (a.due_date !== b.due_date) {

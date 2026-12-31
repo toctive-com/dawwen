@@ -2,6 +2,7 @@
 import { ALIAS_COMMANDS } from '../alias-commands.js';
 import { CAPTURE_COMMANDS } from '../capture/commands.js';
 import { ITEM_COMMANDS } from '../items/commands.js';
+import { POSTPONE_COMMANDS } from '../items/postpone.js';
 import { SPLIT_MERGE_COMMANDS } from '../items/split-merge.js';
 import { SUBTASK_COMMANDS } from '../items/subtasks.js';
 import { NOTIFICATION_COMMANDS } from '../notifications/commands.js';
@@ -11,6 +12,7 @@ import { REMINDER_COMMANDS } from '../reminders/commands.js';
 import { setAiTaskConfig } from '../settings/ai-config.js';
 import { setDeviceLocale } from '../settings/device-locale.js';
 import { setFlag } from '../settings/flags.js';
+import { setSpeechProvider } from '../settings/speech-providers.js';
 import { enableDebugBodies, updateSecurity } from '../settings/guarded.js';
 import { updateSettings } from '../settings/update.js';
 import { TAG_COMMANDS } from '../tags/commands.js';
@@ -30,8 +32,10 @@ export const COMMANDS: readonly AnyCommand[] = [
   enableDebugBodies,
   setDeviceLocale,
   setAiTaskConfig,
+  setSpeechProvider,
   ...WORKSPACE_COMMANDS,
   ...ITEM_COMMANDS,
+  ...POSTPONE_COMMANDS,
   ...SPLIT_MERGE_COMMANDS,
   ...SUBTASK_COMMANDS,
   ...TAG_COMMANDS,

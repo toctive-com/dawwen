@@ -114,25 +114,36 @@ const at = (date: LocalDate, minuteOfDay: number, zone: string): ZonedInstant =>
     zone,
   );
 
+/** What the user-day needs to know: the zone, the rollover setting and the prayer times for Fajr. */
+export type UserDayContext = Pick<ResolveContext, 'zone' | 'time_prefs' | 'prayer_times'>;
+
 /**
- * The user-day (D-037, D-114): with `day_rollover = fajr`, the hours after midnight and before today's Fajr still
- * belong to yesterday's day. `rollover` is the instant the running user-day ends when it has not rolled over yet.
+ * The user-day of `instant` (D-037, D-114): with `day_rollover = fajr`, the hours after midnight and before that day's
+ * Fajr still belong to the day before. `rollover` is the instant that user-day ends when it has not rolled over yet.
  */
-export function userDay(ctx: ResolveContext): {
-  date: LocalDate;
-  calendar: LocalDate;
-  rollover: Date | null;
-} {
-  const wall = toLocal(ctx.now, ctx.zone);
+export function userDayAt(
+  instant: Date,
+  ctx: UserDayContext,
+): { date: LocalDate; calendar: LocalDate; rollover: Date | null } {
+  const wall = toLocal(instant, ctx.zone);
   const calendar: LocalDate = { year: wall.year, month: wall.month, day: wall.day };
   // Fajr is never after noon, so the prayer times are not needed for the rest of the day.
   if (ctx.time_prefs.day_rollover === 'fajr' && wall.hour < 12) {
     const { fajr } = ctx.prayer_times(calendar);
-    if (ctx.now.getTime() < fajr.getTime()) {
+    if (instant.getTime() < fajr.getTime()) {
       return { date: addDays(calendar, -1), calendar, rollover: fajr };
     }
   }
   return { date: calendar, calendar, rollover: null };
+}
+
+/** The user-day running at `ctx.now`. */
+export function userDay(ctx: UserDayContext & Pick<ResolveContext, 'now'>): {
+  date: LocalDate;
+  calendar: LocalDate;
+  rollover: Date | null;
+} {
+  return userDayAt(ctx.now, ctx);
 }
 
 /** The first day of the week holding `date`, by `week_start` (D-036). */

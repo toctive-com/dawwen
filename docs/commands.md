@@ -117,6 +117,18 @@ Rules for `run`:
   it reads them, so a concurrent delete, merge or move is waited for, not read past. Likewise the undo of
   `project.removeItems` is `project.restore {only_items: true}`, which puts the items back and leaves a project that
   was deleted since deleted.
+- `items.postpone` (`packages/core/src/items/postpone.ts`, T5.3-01) is the one postpone of the F4.5 swipe, picker and
+  `z`, of close-the-day and of the agent. The device resolves the day: `postponeTarget(ctx, dayOff?)` of core (the next
+  workday after the user-day, D-037, D-097; `dayOff` is the days-off resolver of T7.2-02) or a day of the picker, and
+  sends it as `to_date` with the `zone` of the item and the `from_date` it saw. The command moves `scheduled_for`, else
+  the due date (`exact` keeps its clock time, other precisions become the day), an event's start and end, or gives a
+  dayless item a day. It inserts one `item_postponements` row (id `postponement_id`) only when `isPostponement()` of
+  `core/planning/postponement.ts` says a commitment moved later: a locked `scheduled_for`, or a due date pushed later.
+  Two devices that postpone from the same day make two rows. It never writes `postponed_count`: `runCommand` of
+  `@dawwen/db` recounts it, and a device counts its live rows. The undo is `items.setDates` (the old days, without a
+  lock) and `items.removePostponement` (the set-once `deleted_at`, which has no undo of its own). When the due moves,
+  both `items.postpone` and `items.setDates` run `recomputeReminders`, so the item's relative reminders move with it and
+  move back on undo (their own changes undo to `null`); a reminder that had fired and was re-armed comes back scheduled.
 - `people.delete` takes the person off their items (`item_people`) before it deletes them; the undo brings the person
   back with `people.restore` and then each link with `people.relinkItem {link_id}`, whose own undo is
   `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`
