@@ -37,6 +37,11 @@ import { useI18n } from '../i18n';
 import { type ItemContainer as Kind, PANEL_WIDTH, sheetClosesAfter } from './item-model';
 
 const isWeb = Platform.OS === 'web';
+/**
+ * `data-item-container` on the web: the keys of the item work inside it, unlike under another window (`item-keys.ts`).
+ * React Native has no type for `dataSet`, which react-native-web reads.
+ */
+const ITEM_CONTAINER: object = isWeb ? { dataSet: { itemContainer: true } } : {};
 const EASE_OUT = Easing.bezier(0.2, 0.6, 0.35, 1);
 
 export function ItemContainer({
@@ -101,8 +106,9 @@ export function ItemContainer({
     <Animated.View
       role="dialog"
       aria-label={title}
-      // VoiceOver stays inside the sheet and the overlay; the side panel leaves the page beside it readable.
-      accessibilityViewIsModal={kind !== 'panel'}
+      // Screen readers stay inside the sheet and the overlay; the side panel leaves the page beside it readable.
+      aria-modal={kind !== 'panel'}
+      {...ITEM_CONTAINER}
       style={[
         styles.panel,
         { backgroundColor: colors.raised, borderColor: colors.border },

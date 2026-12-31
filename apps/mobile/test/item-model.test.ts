@@ -231,7 +231,7 @@ describe('the keys of web and desktop', () => {
       removeEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
         listeners.delete(listener),
       querySelector: (selector: string) =>
-        isMenuOpen && selector === '[aria-modal="true"]' ? {} : null,
+        isMenuOpen && selector.startsWith('[aria-modal="true"]') ? {} : null,
     };
     Object.defineProperty(globalThis, 'document', { value: document, configurable: true });
     const onAction = jest.fn((action: { kind: string }) => action.kind !== 'priority');

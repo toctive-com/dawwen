@@ -6,8 +6,11 @@ import type { ShortcutPlace } from '@dawwen/ui';
 import { type ItemKeyAction, itemKeyActionOf } from './item-model';
 import { browserPlatform, isMacKeyboard } from '../workspaces/switch-keys';
 
-/** A menu, a dialog or a sheet above the screen: react-native-web marks each open `Modal` so. */
-const MODAL = '[aria-modal="true"]';
+/**
+ * A menu, a dialog or a sheet above the screen: react-native-web marks each open `Modal` so. The sheet and the overlay
+ * of the item are modal too, but the keys are theirs.
+ */
+const MODAL = '[aria-modal="true"]:not([data-item-container])';
 
 /**
  * Listens to the keys on the page. `onAction` returns whether it used the key: then the browser does nothing more with

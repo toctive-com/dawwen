@@ -19,6 +19,7 @@ import {
   WorkspacePill,
 } from '@dawwen/ui';
 import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
+import { useIsFocused } from 'expo-router';
 import { isTauri } from '@tauri-apps/api/core';
 import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -94,14 +95,17 @@ export function ItemDetailScreen({ itemId }: { itemId: string }) {
   const container = containerOf(useWindowClass());
   // While the database of the user opens, nothing can be read yet.
   const client = useSyncClient();
+  // Only the screen on top listens to the keys: another item can be open above this one (its parent, say).
+  const isFocused = useIsFocused();
   return (
     <ItemContainer kind={container} title={t('shell.item')} onClose={backAlongPath}>
-      {client ? <Detail itemId={itemId} /> : <Loading />}
+      {client ? <Detail itemId={itemId} hasKeys={isFocused} /> : <Loading />}
     </ItemContainer>
   );
 }
 
-function Detail({ itemId }: { itemId: string }) {
+/** `hasKeys`: whether the keys of `ITEM_KEYS` work, which only one item on the screen may. */
+function Detail({ itemId, hasKeys = true }: { itemId: string; hasKeys?: boolean }) {
   const { locale } = useI18n();
   const { hasSynced } = useSyncStatus();
   const items = useQuery<ItemDetailRow>(ITEM_QUERY, [itemId]);
@@ -111,7 +115,7 @@ function Detail({ itemId }: { itemId: string }) {
   const workspaces = useQuery<WorkspaceRow>(WORKSPACE_QUERY, [row?.workspace_id ?? '']);
   const links = useQuery<ItemTagRow>(ITEM_TAGS_QUERY, [itemId]);
   const tags = useQuery<TagRow>(TAGS_QUERY);
-  const request = useItemKeys(row);
+  const request = useItemKeys(row, hasKeys);
 
   const chips = useMemo((): ChipValues | undefined => {
     if (!row) return undefined;
@@ -155,7 +159,7 @@ function Detail({ itemId }: { itemId: string }) {
  * through their chips, `Esc` closes. The listener loads with the screen, which is a route of its own, so the first route
  * of the web app does not carry it.
  */
-function useItemKeys(row: ItemDetailRow | undefined): MenuRequest | undefined {
+function useItemKeys(row: ItemDetailRow | undefined, isOn: boolean): MenuRequest | undefined {
   const actions = useItemActions();
   const [request, setRequest] = useState<MenuRequest>();
   const latest = useRef(row);
@@ -163,7 +167,7 @@ function useItemKeys(row: ItemDetailRow | undefined): MenuRequest | undefined {
     latest.current = row;
   });
   useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
+    if (Platform.OS !== 'web' || !isOn) return undefined;
     return listenForItemKeys({
       place: isTauri() ? 'desktop' : 'web',
       onAction: (action) => {
@@ -179,7 +183,7 @@ function useItemKeys(row: ItemDetailRow | undefined): MenuRequest | undefined {
         return true;
       },
     });
-  }, [actions]);
+  }, [actions, isOn]);
   return request;
 }
 

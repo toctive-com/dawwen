@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { type HostInstance, Platform, View } from 'react-native';
 import { I18nProvider } from '../src/i18n';
 import { ItemDetailContent } from '../src/items/item-detail';
+import { listenForItemKeys } from '../src/items/item-keys';
 import { ItemRow } from '../src/items/item-row';
 import { backAlongPath } from '../src/shell/screen';
 import { AppThemeProvider } from '../src/theme';
@@ -196,5 +197,59 @@ describe('the keys of the open item', () => {
       await unmount();
     });
     expect(listeners.size).toBe(0);
+  });
+
+  test('only the item on top listens: the one under it (its child open above) does not', async () => {
+    const { rerender } = await render(
+      app(
+        <>
+          <ItemDetailContent itemId={TASK} hasKeys={false} />
+          <ItemDetailContent itemId={TASK} />
+        </>,
+      ),
+    );
+    expect(listeners.size).toBe(1);
+    await act(async () => {
+      await rerender(app(<ItemDetailContent itemId={TASK} hasKeys={false} />));
+    });
+    expect(listeners.size).toBe(0);
+  });
+
+  test('the sheet and the overlay of the item do not count as a window above it', () => {
+    let asked = '';
+    Object.defineProperty(globalThis, 'document', {
+      value: {
+        addEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
+          listeners.add(listener),
+        removeEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
+          listeners.delete(listener),
+        querySelector: (selector: string) => {
+          asked = selector;
+          return null;
+        },
+      },
+      configurable: true,
+    });
+    const onAction = jest.fn(() => true);
+    const stop = listenForItemKeys({ place: 'web', onAction });
+    for (const listener of listeners) {
+      listener({
+        code: 'Digit1',
+        key: '1',
+        keyCode: 0,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        isComposing: false,
+        defaultPrevented: false,
+        target: null,
+        getModifierState: () => false,
+        preventDefault: jest.fn(),
+      } as unknown as KeyboardEvent);
+    }
+    expect(asked).toBe('[aria-modal="true"]:not([data-item-container])');
+    expect(onAction).toHaveBeenCalledWith({ kind: 'priority', priority: 1 });
+    stop();
   });
 });
