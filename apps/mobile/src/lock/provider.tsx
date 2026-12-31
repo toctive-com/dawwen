@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The app lock of this device for the screens (F0.4 "App lock", D-045). Below `SessionProvider`: a sign-in opens it.
-import { readSettings } from '@dawwen/core';
-import { useQuery } from '@dawwen/sync/client';
+import { useQuery } from '@dawwen/sync/react';
 import {
   createContext,
   type ReactNode,
@@ -17,7 +16,7 @@ import { useI18n } from '../i18n';
 import { followAppState } from './app-state';
 import { type AuthPrompt, type AuthResult, LockController, type LockState } from './controller';
 import { createAuthenticator, createLockStore } from './platform';
-import type { LockChoice } from './policy';
+import { type LockChoice, readSyncedLock } from './policy';
 
 const LockContext = createContext<LockController | undefined>(undefined);
 
@@ -99,11 +98,7 @@ export function SyncedLockDefaults({ userId }: { userId: string }) {
   const raw = data[0]?.security_prefs;
   useEffect(() => {
     if (raw === undefined) return;
-    const prefs = readSettings('security_prefs', parse(raw));
-    lock.adoptSynced({
-      app_lock: prefs.app_lock,
-      app_lock_after_min: prefs.app_lock_after_min,
-    });
+    lock.adoptSynced(readSyncedLock(parse(raw)));
   }, [lock, raw]);
   return null;
 }

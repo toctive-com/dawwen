@@ -6,9 +6,11 @@ import {
   effectiveLock,
   isLoosening,
   parseRecord,
+  readSyncedLock,
   serializeRecord,
   shouldLock,
 } from '../src/lock/policy';
+import { readSettings } from '@dawwen/core';
 
 const MIN = 60_000;
 const NOW = Date.UTC(2026, 11, 29, 12);
@@ -108,5 +110,32 @@ describe('the record', () => {
 
   test('refuses an override that is not a choice', () => {
     expect(parseRecord('{"v":1,"isLocked":false,"override":7}')).toBeUndefined();
+  });
+});
+
+describe('readSyncedLock', () => {
+  test.each([
+    [undefined, DEFAULT_LOCK],
+    [null, DEFAULT_LOCK],
+    ['text', DEFAULT_LOCK],
+    [{ v: 1 }, DEFAULT_LOCK],
+    [
+      { v: 1, app_lock: false, app_lock_after_min: 15 },
+      { app_lock: false, app_lock_after_min: 15 },
+    ],
+    [{ app_lock: 'no', app_lock_after_min: 61 }, DEFAULT_LOCK],
+    [
+      { app_lock: false, app_lock_after_min: 2.5 },
+      { app_lock: false, app_lock_after_min: 5 },
+    ],
+  ])('reads %j as %j, like readSettings of the core', (stored, expected) => {
+    expect(readSyncedLock(stored)).toEqual(expected);
+  });
+
+  test('agrees with readSettings of the core', () => {
+    const stored = { v: 1, app_lock: false, app_lock_after_min: 1, lock_screen_capture: false };
+    expect(readSyncedLock(stored)).toEqual({ app_lock: false, app_lock_after_min: 1 });
+    expect(readSettings('security_prefs', stored)).toMatchObject(readSyncedLock(stored));
+    expect(readSettings('security_prefs', { v: 1 })).toMatchObject(readSyncedLock({ v: 1 }));
   });
 });

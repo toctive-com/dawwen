@@ -18,6 +18,20 @@ export interface SyncedLock {
 /** D-045: on, after 5 minutes. */
 export const DEFAULT_LOCK: SyncedLock = { app_lock: true, app_lock_after_min: 5 };
 
+const syncedSchema = z.object({
+  app_lock: z.boolean().catch(DEFAULT_LOCK.app_lock),
+  app_lock_after_min: z.number().int().min(0).max(60).catch(DEFAULT_LOCK.app_lock_after_min),
+});
+
+/**
+ * The two fields of `security_prefs` the lock needs, each falling back to D-045's default, as `readSettings` of
+ * packages/core does for the group. Read here so the first route of the web app does without the index of the core
+ * (06-quality §5, apps/mobile/test/first-route.test.ts).
+ */
+export function readSyncedLock(stored: unknown): SyncedLock {
+  return syncedSchema.catch(DEFAULT_LOCK).parse(stored ?? {});
+}
+
 export interface EffectiveLock {
   isEnabled: boolean;
   afterMin: number;
