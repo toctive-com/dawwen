@@ -2,7 +2,7 @@
 // Settings of this device alone (E4 F4.1 Behavior 4, F4.7, F0.9): the local-only key-value table `local_kv`. Never synced and
 // never uploaded, so the phone can show "المطعم" while the desktop shows the portfolio. Gone with the database at
 // sign-out, like every local table.
-import { type ActiveScope, activeScopeSchema, PORTFOLIO_SCOPE } from '@dawwen/core';
+import { type ActiveScope, activeScopeSchema, PORTFOLIO_SCOPE } from '@dawwen/core/workspaces';
 import { z } from 'zod';
 import type { SqlExecutor } from './repo.js';
 

@@ -7,10 +7,10 @@ import {
   numeralsSchema,
   themeSchema,
   type ThemeChoice,
-  updateSettings,
-} from '@dawwen/core';
+} from '@dawwen/core/enums';
+import { updateSettings } from '@dawwen/core/settings';
 import type { Locale } from '@dawwen/i18n';
-import { SyncProvider, useQuery, useSyncStatus } from '@dawwen/sync/client';
+import { SyncProvider, useQuery, useSyncStatus } from '@dawwen/sync/react';
 import {
   createContext,
   type ReactNode,
@@ -29,7 +29,14 @@ import { DEFAULT_READER, useLanguageSetting, useLanguageSync } from '../i18n';
 import { useThemeSync } from '../theme';
 import { deleteDatabase } from './database';
 import { DeviceLanguage } from './device-language';
-import { type StartSync, type Sync, startSync } from './start';
+import type { StartSync, Sync } from './start';
+
+/**
+ * The sync client, the database and the commands load at the first start, after sign-in: the sign-in page, the first
+ * route of the web app, does without them (06-quality §5).
+ */
+const startLater: StartSync = async (who, session) =>
+  (await import('./start')).startSync(who, session);
 
 /** The wait before the next try of a start that failed: 1 s, 2 s, 4 s … then once a minute. */
 export function retryDelay(failures: number): number {
@@ -202,7 +209,7 @@ export const useSyncStart = (): SyncStart => useContext(SyncStartContext);
 /** Below `SessionProvider`. Screens read with `useQuery` and write with `useSyncClient().write()`. */
 export function AppSyncProvider({
   children,
-  start = startSync,
+  start = startLater,
 }: {
   children: ReactNode;
   /** For tests. */
