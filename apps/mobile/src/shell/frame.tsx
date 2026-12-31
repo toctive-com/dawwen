@@ -25,6 +25,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '../i18n';
 import { UnreadBadge } from '../notifications/unread';
+import { TravelPrompt } from '../settings/travel-prompt';
 import { StorageNotice } from '../storage-notice';
 import { destinations, iconOf, keyOf, TAB_SCREENS } from './destinations';
 import { ShellHeader } from './header';
@@ -69,6 +70,8 @@ function Frame() {
       <TabSlot />
       {/* The unread count on the app icon or the title of the tab, while signed in (F4.3 Behavior 8). */}
       <UnreadBadge />
+      {/* «إنت مسافر؟» when the device is in another zone than the owner's (F0.9 Language & region). */}
+      <TravelPrompt />
     </FrameLayout>
   );
 }

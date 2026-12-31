@@ -33,6 +33,8 @@ export interface FakeClient {
   state: FakeState;
   listeners: Set<() => void>;
   write: (command: { name: string }, args: unknown) => Promise<string>;
+  /** Stores the value in the `local_kv` rows, as JSON, like the real client. */
+  setDeviceValue: (key: string, value: unknown) => Promise<void>;
   connect: () => Promise<void>;
   syncNow: () => Promise<void>;
   replayRejected: () => Promise<number>;
@@ -46,6 +48,10 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     state: { connected: false, tables: {}, ...state },
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),
+    setDeviceValue: jest.fn((key: string, value: unknown) => {
+      storeDeviceValue(client, key, value);
+      return Promise.resolve();
+    }),
     connect: jest.fn(() => Promise.resolve()),
     syncNow: jest.fn(() => Promise.resolve()),
     replayRejected: jest.fn(() => Promise.resolve(0)),
@@ -98,8 +104,12 @@ export function useQuery(sql: string) {
 
 /** Stores a scope in the `local_kv` rows of the fake, as `SyncClient.setDeviceValue` does in the real one. */
 function storeScope(client: FakeClient, scope: ActiveScope) {
-  const others = (client.state.tables['local_kv'] ?? []).filter((r) => r['id'] !== 'active_scope');
-  const row = { id: 'active_scope', value: JSON.stringify(scope) };
+  storeDeviceValue(client, 'active_scope', scope);
+}
+
+function storeDeviceValue(client: FakeClient, key: string, value: unknown) {
+  const others = (client.state.tables['local_kv'] ?? []).filter((r) => r['id'] !== key);
+  const row = { id: key, value: JSON.stringify(value) };
   client.state = {
     ...client.state,
     tables: { ...client.state.tables, local_kv: [...others, row] },

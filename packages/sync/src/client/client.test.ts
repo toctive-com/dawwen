@@ -186,6 +186,15 @@ describe('setDeviceValue', () => {
     expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
     expect(client.status$.get().pending).toBe(0);
   });
+
+  test('[T0.9-02] keeps the declined zone of the travel question on this device, and forgets it', async () => {
+    expect(await readDeviceValue(device.db, 'declined_zone')).toBeNull();
+    await client.setDeviceValue('declined_zone', 'Asia/Dubai');
+    expect(await readDeviceValue(device.db, 'declined_zone')).toBe('Asia/Dubai');
+    await client.setDeviceValue('declined_zone', null);
+    expect(await readDeviceValue(device.db, 'declined_zone')).toBeNull();
+    expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
+  });
 });
 
 describe('the upload', () => {
