@@ -417,6 +417,43 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "time_settings.asr": undefined;
+  "time_settings.asr_method": undefined;
+  "time_settings.asr_shafi": undefined;
+  "time_settings.brief_time": undefined;
+  "time_settings.close_day_time": undefined;
+  "time_settings.day_period": undefined;
+  "time_settings.days_off_heading": undefined;
+  "time_settings.days_off_hint": undefined;
+  "time_settings.days_off_last": undefined;
+  "time_settings.days_off_none": undefined;
+  "time_settings.dhuhr": undefined;
+  "time_settings.failed": undefined;
+  "time_settings.fajr": undefined;
+  "time_settings.holiday_may_move": undefined;
+  "time_settings.holiday_range": { "end": string; "start": string };
+  "time_settings.holidays_heading": undefined;
+  "time_settings.holidays_hint": undefined;
+  "time_settings.hour": undefined;
+  "time_settings.isha": undefined;
+  "time_settings.jumuah": undefined;
+  "time_settings.maghrib": undefined;
+  "time_settings.method": undefined;
+  "time_settings.method_egyptian": undefined;
+  "time_settings.minute": undefined;
+  "time_settings.next": undefined;
+  "time_settings.prayer_heading": undefined;
+  "time_settings.prayer_hidden": undefined;
+  "time_settings.quiet_hours_heading": undefined;
+  "time_settings.quiet_hours_hint": undefined;
+  "time_settings.review_after": { "duration": string; "prayer": string; "weekday": string };
+  "time_settings.review_at": { "time": string; "weekday": string };
+  "time_settings.review_before": { "duration": string; "prayer": string; "weekday": string };
+  "time_settings.review_heading": undefined;
+  "time_settings.rituals_heading": undefined;
+  "time_settings.save": { "name": string; "time": string };
+  "time_settings.saved": undefined;
+  "time_settings.today_in": { "city": string };
   "when.explain": { "date": string; "phrase": string };
   "when.explain_before": { "date": string; "phrase": string };
   "when.explain_by": { "date": string; "phrase": string };
@@ -854,6 +891,43 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "time_settings.asr": "العصر",
+    "time_settings.asr_method": "وقت العصر",
+    "time_settings.asr_shafi": "الجمهور (الشافعي)",
+    "time_settings.brief_time": "ملخص الصبح",
+    "time_settings.close_day_time": "قفلة اليوم",
+    "time_settings.day_period": "الصبح ولا بالليل",
+    "time_settings.days_off_heading": "أيام الإجازة",
+    "time_settings.days_off_hint": "أي يوم تاني يوم شغل. من غير أيام إجازة، كل الأيام أيام شغل.",
+    "time_settings.days_off_last": "لازم يفضل يوم شغل واحد على الأقل.",
+    "time_settings.days_off_none": "مفيش أيام إجازة",
+    "time_settings.dhuhr": "الضهر",
+    "time_settings.failed": "ما اتنفذش. ممكن المحاولة تاني.",
+    "time_settings.fajr": "الفجر",
+    "time_settings.holiday_may_move": "ممكن يتأخر يوم حسب رؤية الهلال",
+    "time_settings.holiday_range": "{start} – {end}",
+    "time_settings.holidays_heading": "الإجازات المصرية",
+    "time_settings.holidays_hint": "قائمة جاهزة. رمضان والعيدين وباقي المناسبات الإسلامية بتتحسب من التقويم الهجري.",
+    "time_settings.hour": "الساعة",
+    "time_settings.isha": "العشا",
+    "time_settings.jumuah": "الجمعة",
+    "time_settings.maghrib": "المغرب",
+    "time_settings.method": "طريقة الحساب",
+    "time_settings.method_egyptian": "الهيئة المصرية العامة للمساحة",
+    "time_settings.minute": "الدقايق",
+    "time_settings.next": "الجاية",
+    "time_settings.prayer_heading": "مواقيت الصلاة",
+    "time_settings.prayer_hidden": "مواقيت الصلاة مش ظاهرة: المزايا الدينية مقفولة.",
+    "time_settings.quiet_hours_heading": "ساعات الهدوء",
+    "time_settings.quiet_hours_hint": "ساعات الهدوء بتتظبط من الإشعارات.",
+    "time_settings.review_after": "{weekday}، بعد {prayer} بـ{duration}",
+    "time_settings.review_at": "{weekday} الساعة {time}",
+    "time_settings.review_before": "{weekday}، قبل {prayer} بـ{duration}",
+    "time_settings.review_heading": "مراجعة الأسبوع",
+    "time_settings.rituals_heading": "ملخص الصبح وقفلة اليوم",
+    "time_settings.save": "حفظ {name} الساعة {time}",
+    "time_settings.saved": "اتحفظ",
+    "time_settings.today_in": "النهارده في {city}",
     "when.explain": "الميعاد: «{phrase}» = {date}",
     "when.explain_before": "الميعاد: «{phrase}» = لحد {date}",
     "when.explain_by": "الميعاد: «{phrase}» = {date} بالكتير",
@@ -1289,6 +1363,43 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "time_settings.asr": "Asr",
+    "time_settings.asr_method": "Asr time",
+    "time_settings.asr_shafi": "Standard (Shafi'i)",
+    "time_settings.brief_time": "Morning brief",
+    "time_settings.close_day_time": "Close the day",
+    "time_settings.day_period": "Morning or evening",
+    "time_settings.days_off_heading": "Days off",
+    "time_settings.days_off_hint": "Every other day is a workday. With no day off, every day is a workday.",
+    "time_settings.days_off_last": "At least one day stays a workday.",
+    "time_settings.days_off_none": "No days off",
+    "time_settings.dhuhr": "Dhuhr",
+    "time_settings.failed": "That did not go through. Try again.",
+    "time_settings.fajr": "Fajr",
+    "time_settings.holiday_may_move": "May move by a day with the moon sighting",
+    "time_settings.holiday_range": "{start} – {end}",
+    "time_settings.holidays_heading": "Egyptian holidays",
+    "time_settings.holidays_hint": "Built in. Ramadan, the Eids and the other Islamic holidays come from the Hijri calendar.",
+    "time_settings.hour": "Hour",
+    "time_settings.isha": "Isha",
+    "time_settings.jumuah": "Jumu'ah",
+    "time_settings.maghrib": "Maghrib",
+    "time_settings.method": "Calculation method",
+    "time_settings.method_egyptian": "Egyptian General Authority of Survey",
+    "time_settings.minute": "Minutes",
+    "time_settings.next": "Next",
+    "time_settings.prayer_heading": "Prayer times",
+    "time_settings.prayer_hidden": "Prayer times are hidden: the religious features are off.",
+    "time_settings.quiet_hours_heading": "Quiet hours",
+    "time_settings.quiet_hours_hint": "Quiet hours are set in Notifications.",
+    "time_settings.review_after": "{weekday}, {duration} after {prayer}",
+    "time_settings.review_at": "{weekday} at {time}",
+    "time_settings.review_before": "{weekday}, {duration} before {prayer}",
+    "time_settings.review_heading": "Weekly review",
+    "time_settings.rituals_heading": "Morning brief and closing the day",
+    "time_settings.save": "Save {name} at {time}",
+    "time_settings.saved": "Saved",
+    "time_settings.today_in": "Today in {city}",
     "when.explain": "Date: “{phrase}” = {date}",
     "when.explain_before": "Date: “{phrase}” = by the end of {date}",
     "when.explain_by": "Date: “{phrase}” = {date} at the latest",
