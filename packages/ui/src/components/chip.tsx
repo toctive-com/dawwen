@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '../icons/icon.js';
 import { useAccent, useTheme } from '../theme.js';
 import { RADII, SPACING } from '../tokens.js';
@@ -8,8 +9,14 @@ import { Text } from './text.js';
 interface Common {
   label: string;
   icon?: IconName;
+  /** Before the label instead of `icon`, such as the coloured icon of a status. */
+  leading?: ReactNode;
   /** The label is a text of the user, such as a tag. */
   isContent?: boolean;
+  /** What screen readers say instead of the label, when the label alone does not say what it is: "Status: To do". */
+  readerLabel?: string;
+  /** 32 high, for the chips of a row; the target around it stays 48. */
+  isSmall?: boolean;
   testID?: string;
 }
 
@@ -26,16 +33,24 @@ export type ChipProps = Common &
         /** What screen readers say for ✕, with the name in it. */
         removeLabel: string;
       }
+    | {
+        /** A value that opens a menu of its choices, such as the status of a task: whether the menu is open. */
+        opens: boolean;
+        onPress: () => void;
+      }
+    /** Only shows a value, such as a project that is chosen elsewhere. */
+    | { isStatic: true }
   );
 
 export function Chip(props: ChipProps) {
-  const { label, icon, isContent = false, testID } = props;
+  const { label, icon, leading, isContent = false, readerLabel, isSmall = false, testID } = props;
   const { colors } = useTheme();
   const { accent, onAccent } = useAccent();
   const isSelected = 'isSelected' in props && props.isSelected;
   const text = isSelected ? onAccent : colors.text;
   const look = [
     styles.chip,
+    isSmall && styles.small,
     isSelected
       ? { backgroundColor: accent, borderColor: accent }
       : { backgroundColor: colors.surface, borderColor: colors.control },
@@ -43,10 +58,18 @@ export function Chip(props: ChipProps) {
   const shownIcon = isSelected ? 'check' : icon;
   const content = (
     <>
-      {shownIcon && <Icon name={shownIcon} size={16} color={text} />}
-      <Text variant="label" isContent={isContent} style={[styles.label, { color: text }]}>
+      {isSelected || !leading
+        ? shownIcon && <Icon name={shownIcon} size={16} color={text} />
+        : leading}
+      <Text
+        variant={isSmall ? 'caption' : 'label'}
+        isContent={isContent}
+        {...(isSmall && { numberOfLines: 1 })}
+        style={[styles.label, { color: text }]}
+      >
         {label}
       </Text>
+      {'opens' in props && !isSmall && <Icon name="chevron-down" size={16} color={text} />}
     </>
   );
   if ('onRemove' in props) {
@@ -64,10 +87,34 @@ export function Chip(props: ChipProps) {
       </View>
     );
   }
+  if ('isStatic' in props) {
+    return (
+      <View accessible aria-label={readerLabel ?? label} testID={testID} style={look}>
+        {content}
+      </View>
+    );
+  }
+  if ('opens' in props) {
+    return (
+      <Pressable
+        role="button"
+        aria-label={readerLabel ?? label}
+        aria-expanded={props.opens}
+        {...(Platform.OS === 'web' && { 'aria-haspopup': 'menu' })}
+        onPress={props.onPress}
+        // A small chip is 32 high: 8 around it make a target for a finger.
+        {...(isSmall && { hitSlop: SPACING.sm })}
+        testID={testID}
+        style={({ pressed }) => [look, pressed && styles.pressed]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       role="checkbox"
-      aria-label={label}
+      aria-label={readerLabel ?? label}
       aria-checked={isSelected}
       onPress={props.onPress}
       testID={testID}
@@ -89,6 +136,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RADII.full,
   },
+  small: { minHeight: 32, maxWidth: 200, paddingHorizontal: SPACING.sm },
   label: { flexShrink: 1 },
   // As large as a finger, and its end is the end of the chip.
   remove: {
