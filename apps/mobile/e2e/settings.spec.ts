@@ -36,7 +36,11 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
     await expect(page).toHaveURL(/\/settings\/time$/);
     await expect(page.getByRole('heading', { name: words.timeSection, exact: true })).toBeVisible();
     await expect(row('time')).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByText(words.settingsSoon)).toBeVisible();
+    // Time & prayer holds the city picker (T5.6-02): Cairo is the city until the user chooses.
+    const picker = page.getByTestId('city-picker');
+    await expect(picker.getByRole('heading', { name: words.city, exact: true })).toBeVisible();
+    await expect(picker.getByRole('button', { name: words.useMyLocation })).toBeVisible();
+    await expect(picker.getByTestId('city-eg-cairo')).toContainText(words.cairo);
     await expect(sidebar.getByRole('link', { name: words.settings, exact: true })).toHaveAttribute(
       'aria-current',
       'page',
