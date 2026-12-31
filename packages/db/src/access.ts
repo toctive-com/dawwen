@@ -60,6 +60,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   search_dirty: { dawwen_app: ALL, dawwen_ops: READ },
   // The sweep notes per tenant, as `dawwen_app`, when it last served it; it orders the tenants by it as `dawwen_ops`.
   search_sweeps: { dawwen_app: WRITE, dawwen_ops: READ },
+  // Commands write captures; the server sets their state, the pipeline moves it (§2.5). The sweep moves `in_window`;
+  // `retention.purge` deletes a capture 30 days after its soft delete (T0.5-11).
+  captures: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // Commands write reminders; the worker fires them. They go with their item.
   reminders: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   // The worker writes notifications and their deliveries; the cleaning job empties the text and deletes old rows.

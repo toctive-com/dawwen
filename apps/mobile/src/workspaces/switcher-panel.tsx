@@ -17,13 +17,13 @@ import { RadioList, type RadioRow } from '@dawwen/ui/radio-list';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
-import { lookOf, type WorkspaceRow } from './workspace-list';
+import { lookOf, type WorkspaceSummary } from './workspace-list';
 
 /** The switcher has a search field from this many workspaces on (F4.1: "search field when > 7 workspaces"). */
 export const SEARCH_FROM = 8;
 
 /** A workspace of the switcher: the list's columns and the name in the other language, which search also finds. */
-export interface SwitcherRow extends WorkspaceRow {
+export interface SwitcherRow extends WorkspaceSummary {
   name_alt: string | null;
 }
 

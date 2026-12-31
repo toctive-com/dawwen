@@ -26,6 +26,7 @@ export * from './components/tabs.js';
 export * from './components/text-field.js';
 export * from './components/text.js';
 export * from './components/toast.js';
+export * from './components/workspace-look.js';
 export * from './components/workspace-pill.js';
 export * from './contrast.js';
 export * from './direction.js';

@@ -126,6 +126,7 @@ development build shows them on a phone.
 | `MenuPanel` | The list of a menu without its button, for a chip with `opens` and for the menu of a row. `groups` stand one under the other with a `title`; a group with a `choice` (`one` or `many`) holds values, and `isChecked` marks the chosen ones with a check that screen readers say |
 | `Popover` | A small panel at the button that opened it, on web and desktop, such as the workspace switcher; a phone opens a `Sheet` instead. Give it the `anchor` from `measureInWindow()`. It opens towards the side with more space and closes like a `Menu`, which is built on it |
 | `WorkspacePill` | Which business something belongs to. It always has the icon and the name. `WorkspaceBadge` is the icon on the colour at the start of a row; screen readers skip it, so the name must stand next to it |
+| `WorkspaceColorPicker`, `WorkspaceIconPicker` | The colour and the icon of a business, as named radio choices: the colour is never the only signal |
 | `RadioList` | One of a list of rows, with a check mark, such as the workspace switcher. Import it from `@dawwen/ui/radio-list`: it is not in the index, so the first web route does not carry it. Up and down move, Enter or the space bar chooses |
 | `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
 | `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
