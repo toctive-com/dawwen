@@ -715,6 +715,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.6-02": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: aliasVariants of core (name table and nickname lexicon in core/src/lexicon/names.ts; Arabic, Latin and Franco, with and without the article, nicknames at 0.3 or 0.1 when shared), written by deriveAliases for every create and rename of a workspace, project (now in ALIASED_TABLES, aliases follow project.move) or person (source pipeline, provenance owner, the 90 days of an old name); learnAlias writes learned aliases with the capture's provenance; isTrustedAlias/trustedAlias is the gate; alias.confirm (online-only) sets confirmed_at; the entity_aliases stream sends weight >= 0.2. Left: the confirm button of the vocabulary editor (T2.6-08) and a route for online commands (POST /v1/commands); the gate's readers are the keyterm builder (T2.1-03), the context pack and the route stage (T2.6-04), none built yet."
+    },
     "T2.6-03": {
       "status": "done",
       "updated": "2026-12-31"

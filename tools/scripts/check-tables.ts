@@ -25,7 +25,7 @@ function checkContent(table: string, entry: TableEntry, owned: string, window: s
       .filter((column) => hidden.includes(column) || (only && !only.includes(column)))
       .map((column) => `${table}: ${column} goes to devices, but the plan keeps it on the server`),
     ...conditions
-      .filter((column) => !(column in (synced?.rows ?? {})))
+      .filter((column) => !(column in (synced?.rows ?? {})) && !(column in (synced?.atLeast ?? {})))
       .map((column) => `${table}: the plan sends only some rows, by ${column}`),
   ];
 }
