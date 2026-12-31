@@ -79,7 +79,7 @@ export function CityPicker({ selectedId, onSelect, locate = locateCity }: CityPi
         returnKeyType="search"
         testID="city-search"
       />
-      <View role="list" aria-label={t('location.title')} testID="city-list">
+      <View testID="city-list">
         {cities.length === 0 && (
           <Text color="muted" testID="city-search-empty">
             {t('location.no_results')}
@@ -168,14 +168,17 @@ function Group({
       <Text variant="caption" color="muted" isHeading>
         {title}
       </Text>
-      {cities.map((city) => (
-        <CityRow
-          key={city.id}
-          city={city}
-          isSelected={city.id === selectedId}
-          onPress={() => onSelect(city)}
-        />
-      ))}
+      {/* One list per group, so each row sits right inside its list. */}
+      <View role="list" aria-label={title}>
+        {cities.map((city) => (
+          <CityRow
+            key={city.id}
+            city={city}
+            isSelected={city.id === selectedId}
+            onPress={() => onSelect(city)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
