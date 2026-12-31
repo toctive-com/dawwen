@@ -78,16 +78,21 @@ const itemStatusOf = (item: Pick<ProjectItemRow, 'status'>): ItemStatus | null =
 
 /**
  * The rows as the subtask functions of core read them (T4.2-05): a type or a status this build does not know counts as
- * none, so such an item is in no progress.
+ * none, so such an item is in no progress. A subtask whose parent is not among the rows (deleted, which does not take its
+ * subtasks with it, or not synced) is top-level, as the list shows it: it counts in its project's progress, like the
+ * done prompt counts it.
  */
-export const treeItemsOf = (items: readonly ProjectItemRow[]): TreeItem[] =>
-  items.map((item) => ({
+export function treeItemsOf(items: readonly ProjectItemRow[]): TreeItem[] {
+  const ids = new Set(items.map((item) => item.id));
+  return items.map((item) => ({
     id: item.id,
-    parent_item_id: item.parent_item_id,
+    parent_item_id:
+      item.parent_item_id !== null && ids.has(item.parent_item_id) ? item.parent_item_id : null,
     project_id: item.project_id,
     type: itemTypeSchema.safeParse(item.type).data ?? 'note',
     status: itemStatusOf(item),
   }));
+}
 
 export interface ProjectEntry {
   project: ProjectRow;

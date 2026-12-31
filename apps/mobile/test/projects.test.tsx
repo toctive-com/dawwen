@@ -462,6 +462,26 @@ describe.each(LANGUAGES)('in %s', (language) => {
       within(screen.getByTestId('empty-project')).getByText(words.projectMissing),
     ).toBeOnTheScreen();
   });
+
+  test('a project of an archived or missing workspace is not here, like the workspace', async () => {
+    const shut = '01900000-0000-7000-8000-0000000000c9';
+    const lost = '01900000-0000-7000-8000-0000000000ca';
+    const tables = {
+      ...TABLES,
+      projects: [
+        ...PROJECTS,
+        { ...project(shut, 'مشروع في ورشة قديمة'), workspace_id: OLD_SHOP },
+        { ...project(lost, 'Lost project'), workspace_id: '01900000-0000-7000-8000-0000000000fe' },
+      ],
+    };
+    for (const id of [shut, lost]) {
+      await open(language, `/p/${id}`, { tables });
+      expect(
+        within(screen.getByTestId('empty-project')).getByText(words.projectMissing),
+      ).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: words.actions })).toBeNull();
+    }
+  });
 });
 
 test('while the first sync runs, the list and the page load instead of saying nothing is there', async () => {

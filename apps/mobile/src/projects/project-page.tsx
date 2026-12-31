@@ -97,15 +97,19 @@ function Page({ projectId, client }: { projectId: string; client: SyncClient }) 
   const isCompact = useWindowClass() === 'compact';
 
   const project = projects.data.find((row) => row.id === projectId);
-  if (projects.isLoading || (!project && !hasSynced)) {
+  const workspace = project && workspaces.data.find((row) => row.id === project.workspace_id);
+  if (projects.isLoading || workspaces.isLoading || (!workspace && !hasSynced)) {
     return (
       <DestinationScreen id="project" isBelowTab={isCompact}>
         <Loading />
       </DestinationScreen>
     );
   }
-  // A link to a project that is deleted or not on this device: the registered "not here" state.
-  if (!project) return <DestinationScreen id="project" isBelowTab={isCompact} />;
+  // A link to a project that is deleted or not on this device, or whose workspace is archived (it has no page either):
+  // the registered "not here" state.
+  if (!project || !workspace || !isLiveWorkspace(workspace)) {
+    return <DestinationScreen id="project" isBelowTab={isCompact} />;
+  }
 
   return (
     <DestinationScreen

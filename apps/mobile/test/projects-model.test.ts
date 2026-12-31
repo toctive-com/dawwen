@@ -83,6 +83,23 @@ describe('progress of the synced rows, with the functions of core (T4.2-05)', ()
     expect(projectProgress(items, 'p-other')).toEqual({ done: 0, total: 0, ratio: null });
     expect(subtaskProgress(items, 'parent')).toEqual({ done: 2, total: 2, ratio: 1 });
   });
+
+  test('a subtask whose parent is deleted is top-level: listed, counted in progress and in the done prompt alike', () => {
+    // items.delete does not take the subtasks with it, and PROJECT_ITEMS_QUERY reads no deleted row.
+    const rows = [
+      item('orphan-open', { parent_item_id: 'deleted-parent', status: 'todo' }),
+      item('orphan-done', { parent_item_id: 'deleted-parent', status: 'done' }),
+    ];
+    const tree = buildProjectItems(rows, 'p-branch');
+    expect(tree.open.map((node) => node.item.id)).toEqual(['orphan-open']);
+    expect(tree.closed.map((node) => node.item.id)).toEqual(['orphan-done']);
+    expect(projectProgress(treeItemsOf(rows), 'p-branch')).toEqual({
+      done: 1,
+      total: 2,
+      ratio: 0.5,
+    });
+    expect(openItemsOf(rows, 'p-branch').map((row) => row.id)).toEqual(['orphan-open']);
+  });
 });
 
 describe('the project list of a workspace', () => {
