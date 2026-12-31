@@ -10,6 +10,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { keyOf } from '../shell/destinations';
 import { AboutSection } from './content/about';
+import { AccessibilitySection } from './content/accessibility';
 import { AccountSection } from './content/account';
 import { LanguageSection } from './content/language';
 
@@ -17,6 +18,7 @@ import { LanguageSection } from './content/language';
 export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   account: AccountSection,
   language: LanguageSection,
+  accessibility: AccessibilitySection,
   about: AboutSection,
 };
 

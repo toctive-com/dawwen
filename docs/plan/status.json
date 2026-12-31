@@ -551,6 +551,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T0.9-14": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: Settings → Accessibility & feedback with text size (1–1.5× on top of the device), reduced motion and high contrast (each like the device, on or off) through the ui theme, haptics and earcons on/off, all device-local (localStorage / an app file, never synced), and spoken confirmations as the synced capture_prefs.spoken_confirmations (default off); unit, component and web E2E tests. Open: earcons and the spoken «تمام، اتسجّلت» are only stored until their player lands (T1.9-03); phones get no haptic yet because the app has no haptics module (the capture screen T1.1-04 adds it and passes useCaptureHaptic() to RecordButton); Maestro on real phones. Owner question: the field name and its default (off) are not in 02 §2.14.2 before this PR."
+    },
     "T0.9-90": {
       "status": "done",
       "updated": "2026-12-20"
