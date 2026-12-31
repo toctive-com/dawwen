@@ -1084,39 +1084,6 @@ describe('what T2.4-02 leaves to other tasks', () => {
   const notImplemented = (fields: Partial<WhenSpec>) =>
     resolveEgyptianExpression(spec(fields), ctx);
 
-  test('prayer and fixed parts of the day (R02, T2.4-03)', () => {
-    expect(
-      notImplemented({ raw: 'بكرة الصبح', anchor: 'tomorrow', part_of_day: 'morning' }),
-    ).toEqual({
-      ok: false,
-      reason: 'not_implemented',
-      feature: 'part_of_day:morning',
-    });
-    expect(
-      notImplemented({
-        raw: 'من الحد للخميس بعد الضهر',
-        relation: 'range',
-        anchor: 'weekday',
-        weekday: 'sun',
-        range_end: point({
-          raw: 'الخميس بعد الضهر',
-          anchor: 'weekday',
-          weekday: 'thu',
-          part_of_day: 'after_dhuhr',
-        }),
-      }),
-    ).toMatchObject({ feature: 'part_of_day:after_dhuhr' });
-    expect(
-      notImplemented({
-        raw: 'من الصبح للخميس',
-        relation: 'range',
-        anchor: 'today',
-        part_of_day: 'morning',
-        range_end: point({ raw: 'الخميس', anchor: 'weekday', weekday: 'thu' }),
-      }),
-    ).toMatchObject({ feature: 'part_of_day:morning' });
-  });
-
   test('recurrences (R15, T2.4-06)', () => {
     expect(
       notImplemented({

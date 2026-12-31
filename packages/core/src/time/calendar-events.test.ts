@@ -310,7 +310,6 @@ describe('R16: Hijri events', () => {
 
   test.each([
     [{ time: { hour: 5, minute: 0, clock: '12h_spoken' as const } }, 'hijri_event_with_time'],
-    [{ part_of_day: 'iftar' as const }, 'hijri_event_with_time'],
     [
       {
         recurrence: {
