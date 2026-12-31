@@ -388,6 +388,26 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(screen.getByTestId('item-offline')).toHaveTextContent(words.offline);
   });
 
+  test('connecting again after a failure is offline too: "not here" at once, and a later connection keeps it', async () => {
+    // The sync indicator says "Offline" then (connecting, the last attempt failed): nothing is on its way soon.
+    await open(language, '/i/i-unknown', {
+      sync: { ...SYNCED, connected: false, connecting: true, downloadFailed: true },
+    });
+    expect(screen.getByTestId('empty-item')).toBeOnTheScreen();
+    expect(screen.getByTestId('item-offline')).toHaveTextContent(words.offline);
+    // The connection comes back: the answer stays, it does not turn into loading again.
+    await act(() => {
+      fake.set({ sync: { ...SYNCED, downloading: true } });
+    });
+    expect(screen.getByTestId('empty-item')).toBeOnTheScreen();
+    expect(screen.queryByTestId('item-loading')).toBeNull();
+    // And the item, if it comes, replaces it.
+    await act(() => {
+      fake.set({ tables: { items: [...TABLES.items, { ...TABLES.items[0]!, id: 'i-unknown' }] } });
+    });
+    expect(screen.getByTestId('item-title')).toBeOnTheScreen();
+  });
+
   test('offline, the header says that changes wait on the device', async () => {
     await open(language, `/i/${TASK}`, { sync: { ...SYNCED, connected: false } });
     expect(screen.getByTestId('item-offline')).toHaveTextContent(words.offline);

@@ -189,11 +189,18 @@ describe('an item the device does not have', () => {
     connected: true,
     connecting: false,
     downloading: false,
+    downloadFailed: false,
     lastSyncedAt: undefined,
   };
   test.each([
     ['offline: nothing more will come', { ...online, connected: false }, 0, 'missing'],
     ['connecting', { ...online, connected: false, connecting: true }, 0, 'loading'],
+    [
+      'connecting again after a failure, which the indicator calls offline',
+      { ...online, connected: false, connecting: true, downloadFailed: true },
+      0,
+      'missing',
+    ],
     ['connected, no download since the link opened', online, 1000, 'loading'],
     ['downloading', { ...online, downloading: true }, 1000, 'loading'],
     [

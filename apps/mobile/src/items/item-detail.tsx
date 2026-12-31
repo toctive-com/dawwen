@@ -114,8 +114,13 @@ function useMissingState(isMissing: boolean) {
   const sync = useSyncStatus();
   const [openedAt] = useState(() => Date.now());
   const [isGraceOver, setGraceOver] = useState(false);
+  // Once the screen says the item is not here, it keeps saying so: a connection that comes back later does not turn
+  // it into loading again. The item itself still replaces it when it arrives.
+  const [hasAnswered, setAnswered] = useState(false);
   const now = isGraceOver ? openedAt + MISSING_GRACE_MS : openedAt;
-  const state = isMissing ? missingItemState(sync, openedAt, now) : 'missing';
+  const computed = isMissing ? missingItemState(sync, openedAt, now) : 'missing';
+  if (isMissing && computed === 'missing' && !hasAnswered) setAnswered(true);
+  const state = hasAnswered ? 'missing' : computed;
   const isWaiting = isMissing && state === 'loading';
   useEffect(() => {
     if (!isWaiting) return undefined;

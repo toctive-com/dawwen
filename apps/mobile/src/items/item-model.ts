@@ -204,15 +204,18 @@ export const MISSING_GRACE_MS = 5000;
 
 /**
  * What the screen shows while the item is not on the device. A link to an item made a moment ago on another device
- * arrives before the item, so a connected device waits: while it downloads, until a download ends after the screen
- * opened, and at most `MISSING_GRACE_MS`. Without a connection nothing more will come: the item is not here, and the
- * offline banner says why it may be.
+ * arrives before the item, so a device that syncs waits: while it connects or downloads, until a download ends after
+ * the screen opened, and at most `MISSING_GRACE_MS`. A device that the sync indicator calls offline (no stream, or a
+ * connection that failed and is tried again) gets nothing more soon: the item is not here at once, and the offline
+ * banner says why it may be. The screen keeps that answer (`useMissingState`); the item replaces it if it comes.
  */
 export function missingItemState(
   sync: {
     connected: boolean;
     connecting: boolean;
     downloading: boolean;
+    /** The last download or attempt to connect failed, and PowerSync will try again. */
+    downloadFailed: boolean;
     /** The end of the last complete download, as an ISO time. */
     lastSyncedAt: string | undefined;
   },
@@ -220,7 +223,8 @@ export function missingItemState(
   openedAt: number,
   now: number,
 ): 'loading' | 'missing' {
-  if (!sync.connected && !sync.connecting) return 'missing';
+  // As the indicator (syncIndicator of @dawwen/sync): connecting again after a failure is offline.
+  if (!sync.connected && (!sync.connecting || sync.downloadFailed)) return 'missing';
   if (now - openedAt >= MISSING_GRACE_MS) return 'missing';
   if (sync.downloading || sync.connecting) return 'loading';
   const synced = sync.lastSyncedAt === undefined ? Number.NaN : Date.parse(sync.lastSyncedAt);
