@@ -203,13 +203,22 @@ export function ItemChips({
   }
 
   if (chips.length === 0) return null;
+  // On the item screen the chips are a list of their own. In a row they are a group: the row is already one item of its
+  // list, and a list inside it would make a screen reader count every chip as another item of the list.
+  if (isRow) {
+    return (
+      <View
+        role="group"
+        aria-label={t('items.detail_chips')}
+        style={[styles.chips, styles.rowChips]}
+        testID={testID}
+      >
+        {chips}
+      </View>
+    );
+  }
   return (
-    <View
-      role="list"
-      aria-label={t('items.detail_chips')}
-      style={[styles.chips, isRow && styles.rowChips]}
-      testID={testID}
-    >
+    <View role="list" aria-label={t('items.detail_chips')} style={styles.chips} testID={testID}>
       {chips.map((chip, index) => (
         <View key={index} role="listitem">
           {chip}

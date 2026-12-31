@@ -5,6 +5,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
+import type { TestInstance } from 'test-renderer';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import { startSync } from '../src/sync/start';
 import { personSections, registerPersonSection, SectionFrame } from '../src/people/sections';
@@ -124,6 +125,7 @@ const WORDS = {
     aliases: 'أسماء تانية',
     waitingBadge: 'في الانتظار: 2',
     todo: 'للتنفيذ',
+    details: 'التفاصيل',
     back: 'رجوع',
   },
   'en-US': {
@@ -148,6 +150,7 @@ const WORDS = {
     aliases: 'Other names',
     waitingBadge: 'Waiting: 2',
     todo: 'To do',
+    details: 'Details',
     back: 'Back',
   },
 } as const;
@@ -176,6 +179,11 @@ const search = (text: string) => fireEvent.changeText(screen.getByTestId('people
 beforeEach(() => {
   items.set('dawwen.session', JSON.stringify(SIGNED_IN));
 });
+
+/** The host views under an element that have a role, as a browser exposes them to a screen reader. */
+function withRole(element: TestInstance, role: string): TestInstance[] {
+  return element.queryAll((node) => node.props.role === role);
+}
 
 describe.each(LANGUAGES)('in %s', (language) => {
   const words = WORDS[language];
@@ -287,6 +295,14 @@ describe.each(LANGUAGES)('in %s', (language) => {
       .getAllByTestId(/^item-/)
       .map((row) => (row.props as { testID: string }).testID);
     expect(shown.sort()).toEqual(['item-i-invoice', 'item-i-stock']);
+    // One item of the list per row: the chips of a row are a group in it, not a list of their own. (The views of a list
+    // are not accessible elements in Jest, so they are found by their role here, as a browser exposes them.)
+    expect(withRole(waiting, 'listitem')).toHaveLength(2);
+    expect(withRole(waiting, 'list')).toHaveLength(1);
+    expect(withRole(waiting, 'group').map((group) => group.props['aria-label'] as string)).toEqual([
+      words.details,
+      words.details,
+    ]);
     expect(within(waiting).getByText('Hassan sends the invoice')).toBeOnTheScreen();
     // An item row (F4.2 Behavior 7): the workspace under the title, the status as its chip.
     const stock = within(waiting).getByTestId('item-i-stock');
