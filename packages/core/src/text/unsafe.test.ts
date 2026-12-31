@@ -84,11 +84,28 @@ describe('QA of #238', () => {
     ['"a at " × 25k', 'a at '.repeat(25_000)],
     ['"a.co " × 25k', 'a.co '.repeat(25_000)],
     ['"x@" × 50k', 'x@'.repeat(50_000)],
+    // CodeQL js/polynomial-redos on #238: the URL key trimmed trailing punctuation with `[…]+$`.
+    ['100k "!"', '!'.repeat(100_000)],
+    ['a URL then 100k "!" and a letter', `https://example.com/${'!'.repeat(100_000)}x`],
+    ['a URL then 100k "!"', `https://example.com/${'!'.repeat(100_000)}`],
   ])('%s is scanned in under 1.5 s', (_name, text) => {
     const started = Date.now();
     findUnsafeSpans(text);
     expect(Date.now() - started).toBeLessThan(1500);
   });
+});
+
+test('removeSpans tidies a 100k run of spaces and punctuation in linear time', () => {
+  const text = `010 1234 5678${' '.repeat(50_000)}${'-'.repeat(50_000)}x${' '.repeat(50_000)}`;
+  const started = Date.now();
+  expect(removeSpans(text, findUnsafeSpans(text))).toBe('x');
+  expect(Date.now() - started).toBeLessThan(1500);
+});
+
+test('a URL key drops the punctuation that ends the sentence', () => {
+  expect(findUnsafeSpans('شوف https://example.com/pay!!!').map(({ value }) => value)).toEqual([
+    'example.com/pay',
+  ]);
 });
 
 describe('trusted details', () => {

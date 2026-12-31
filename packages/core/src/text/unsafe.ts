@@ -45,14 +45,38 @@ const PATTERNS: readonly (readonly [UnsafeKind, RegExp])[] = [
   ['digits', /(?<!\d)\d{7,}(?!\d)/g],
 ];
 
+/** Punctuation that ends a sentence, not a URL. */
+const URL_TAIL = new Set('/.,;:!?)]');
+/** Characters `removeSpans` trims from the start and the end of what is left. */
+const LEAD = new Set(' \t\n\r\u00A0,،.:;-–—');
+const TAIL = new Set(' \t\n\r\u00A0,،:;-–—');
+
+/**
+ * `text` without trailing characters of `set`, by a linear scan: a regex like `[…]+$` retries from every position and
+ * is quadratic on a long run of them ("!!!!…x").
+ */
+function trimEnd(text: string, set: ReadonlySet<string>): string {
+  let end = text.length;
+  while (end > 0 && set.has(text[end - 1] ?? '')) end--;
+  return text.slice(0, end);
+}
+
+function trimStart(text: string, set: ReadonlySet<string>): string {
+  let start = 0;
+  while (start < text.length && set.has(text[start] ?? '')) start++;
+  return text.slice(start);
+}
+
 function keyOf(kind: UnsafeKind, match: string): string {
   switch (kind) {
     case 'url':
-      return match
-        .toLowerCase()
-        .replace(/^https?:\/\//, '')
-        .replace(/^www\./, '')
-        .replace(/[/.,;:!?)\]]+$/, '');
+      return trimEnd(
+        match
+          .toLowerCase()
+          .replace(/^https?:\/\//, '')
+          .replace(/^www\./, ''),
+        URL_TAIL,
+      );
     case 'email':
       return match.toLowerCase();
     case 'iban':
@@ -141,8 +165,7 @@ export function removeSpans(text: string, spans: readonly UnsafeSpan[]): string 
     at = end;
   }
   out += text.slice(at);
-  return out
-    .replace(/[^\S\n]{2,}/g, ' ')
-    .replace(/[^\S\n]+([,،.:;!?؟])/g, '$1')
-    .replace(/^[\s,،.:;\-–—]+|[\s,،:;\-–—]+$/g, '');
+  // Each pattern starts once per run of spaces (a run is collapsed to one space first), so no input is quadratic.
+  const tidy = out.replace(/[^\S\n]{2,}/g, ' ').replace(/[^\S\n](?=[,،.:;!?؟])/g, '');
+  return trimEnd(trimStart(tidy, LEAD), TAIL);
 }

@@ -199,11 +199,11 @@ function applyEdits(units: readonly Unit[], edits: readonly Edit[]): Unit[] {
       continue;
     }
     flush();
-    out.push(...units.slice(next, first));
+    for (let index = next; index < first; index++) out.push(units[index] as Unit);
     group = { first, last, edits: [edit] };
   }
   flush();
-  out.push(...units.slice(next));
+  for (let index = next; index < units.length; index++) out.push(units[index] as Unit);
   return out;
 }
 
