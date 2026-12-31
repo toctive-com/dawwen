@@ -217,6 +217,20 @@ test('archiving a business writes the command and offers to restore it; Personal
   expect(write()).toHaveBeenLastCalledWith(unarchiveWorkspace, { id: 'w2' });
 });
 
+test('[T4.2-07] a live workspace opens its page of projects; an archived one does not open', async () => {
+  await openHome('en-US', { sync: SYNCED, tables: { workspaces: [...SEEDED, ARCHIVED] } });
+  // Only the restore button and the menu of an archived row can be pressed, not the row itself.
+  expect(within(screen.getByTestId('workspace-w4')).queryByText('ورشة قديمة')).toBeOnTheScreen();
+  expect(
+    within(screen.getByTestId('workspace-w4'))
+      .queryAllByRole('button')
+      .some((button) => within(button).queryByText('ورشة قديمة') !== null),
+  ).toBe(false);
+  await fireEvent.press(screen.getByText('Toctive'));
+  expect(screen).toHavePathname('/w/w2');
+  expect(screen.queryByText('Edit workspace')).toBeNull();
+});
+
 test('[F4.1-AC6] a new business is created on the device with its look and vocabulary, at the end of the list', async () => {
   await openHome('en-US', { sync: SYNCED, tables: { workspaces: [...SEEDED, ARCHIVED] } });
   await fireEvent.press(screen.getByRole('button', { name: 'New workspace' }));
@@ -281,14 +295,14 @@ test('a name is required, and a refusal from the device database shows on the na
 
 test('editing sends only the fields that changed; the Personal workspace can be renamed', async () => {
   await openHome('en-US', { sync: SYNCED, tables: { workspaces: SEEDED } });
-  await fireEvent.press(screen.getByText('شخصي'));
+  await fireEvent.press(menuItem('شخصي', 'Edit'));
   expect(screen.getByText('Edit workspace')).toBeOnTheScreen();
   expect(screen.getByTestId('workspace-name').props).toMatchObject({ value: 'شخصي' });
   // Saving without a change writes nothing.
   await fireEvent.press(screen.getByTestId('workspace-save'));
   expect(write()).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByText('شخصي'));
+  await fireEvent.press(menuItem('شخصي', 'Edit'));
   await fireEvent.changeText(screen.getByTestId('workspace-name'), 'البيت');
   await fireEvent.press(screen.getByTestId('workspace-save'));
   expect(write()).toHaveBeenCalledWith(updateWorkspace, { id: 'w3', patch: { name: 'البيت' } });
@@ -300,7 +314,7 @@ test('words are added and removed in the vocabulary, with their limits', async (
     sync: SYNCED,
     tables: { workspaces: [row('w1', 'مطعم زايد', { vocabulary: JSON.stringify(vocabulary) })] },
   });
-  await fireEvent.press(screen.getByText('مطعم زايد'));
+  await fireEvent.press(menuItem('مطعم زايد', 'Edit'));
   expect(screen.getByText('المنيو')).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByTestId('term-add'));
@@ -388,7 +402,7 @@ test('[F4.1-AC6] two businesses that two devices created offline with one key ca
 
 test('a spelling longer than 60 letters is refused at the field instead of failing the save', async () => {
   await openHome('en-US', { sync: SYNCED, tables: { workspaces: SEEDED } });
-  await fireEvent.press(screen.getByText('Toctive'));
+  await fireEvent.press(menuItem('Toctive', 'Edit'));
   await fireEvent.changeText(screen.getByTestId('term'), 'المعادي');
   await fireEvent.changeText(screen.getByTestId('term-variants'), `Maadi, ${'m'.repeat(61)}`);
   await fireEvent.press(screen.getByTestId('term-add'));

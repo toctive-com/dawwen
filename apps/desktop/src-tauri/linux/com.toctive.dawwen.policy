@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The app lock of Dawwen (src/app_lock.rs): polkit asks for the password of the user, every time. -->
+<policyconfig>
+  <vendor>Toctive</vendor>
+  <vendor_url>https://github.com/toctive-com/dawwen</vendor_url>
+  <action id="com.toctive.dawwen.unlock">
+    <description>Unlock Dawwen</description>
+    <description xml:lang="ar">فتح دوّن</description>
+    <message>Dawwen needs your password to open your notes</message>
+    <message xml:lang="ar">دوّن يحتاج كلمة مرورك لفتح ملاحظاتك</message>
+    <defaults>
+      <allow_any>auth_self</allow_any>
+      <allow_inactive>auth_self</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

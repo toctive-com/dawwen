@@ -2,6 +2,7 @@
 import type { ExpoConfig } from 'expo/config';
 import type { AndroidConfig, Mod } from 'expo/config-plugins';
 import withKeepOpen from '../plugins/keep-open';
+import { withoutRecentsPicture } from '../plugins/private-recents';
 
 const environment = process.env;
 
@@ -141,5 +142,23 @@ describe('app.config', () => {
       'expo-notifications',
       { enableRemoteNotifications: false },
     ]);
+  });
+
+  it('keeps the notes out of the app switcher of Android 13 and later (D-045)', () => {
+    const activity = `class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    setTheme(R.style.AppTheme);
+    super.onCreate(null)
+  }
+}`;
+    const changed = withoutRecentsPicture(activity);
+    expect(changed).toContain(
+      'super.onCreate(null)\n    if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)',
+    );
+    expect(withoutRecentsPicture(changed)).toBe(changed);
+    expect(() => withoutRecentsPicture('class MainActivity')).toThrow('super.onCreate');
+    const plugins = configOf('production').plugins;
+    expect(plugins).toContain('./plugins/private-recents.ts');
+    expect(plugins).toContainEqual(['expo-local-authentication', expect.objectContaining({})]);
   });
 });

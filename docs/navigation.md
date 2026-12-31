@@ -83,6 +83,26 @@ The screens of F4.4 (`T4.4-05`) read only what the device has synced, so they wo
 - `/people/new`, `/people/:personId/edit` and `/people/:personId/names` are the person and alias editors of `T4.4-06`.
   Their rows are registered, and their screens show the registered empty state until the editors land.
 
+## Workspaces and projects
+
+The Workspaces tab holds `/w`, a workspace's page `/w/:workspaceId` and a project `/p/:projectId` (F4.1, F4.2,
+`T4.2-07`). They live in the route group `app/(tabs)/(w)/`, so a project keeps its own path and still has the
+Workspaces tab behind it. Like People, the screens read only what the device has synced, so they work offline.
+
+- `/w/:workspaceId` lists the workspace's projects in their groups (F4.2 Behavior 2): the groups in their `sort_key`
+  order, each one folds away (`aria-expanded`), then the projects of no group. Every row shows the project's status and
+  its progress, done / (total − cancelled) of its items that are not subtasks (Behavior 6). Archived projects show on
+  request. The Items, People and Goals sub-tabs of the route map come with F4.5, F4.4 and F7.1.
+- `/p/:projectId` has the status, the progress, the «ليه؟» line of the project's goal (F7.1; until goals sync it says
+  whether one is linked), and the items: open ones by priority, closed ones folded, each with its subtasks under it.
+  Its menu changes the status with the commands of `T4.2-03` (the screens offer only "reopen" → `active` from `done`
+  and `archived`). Done with open items asks «فيه 3 حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟» first: closing them
+  completes them (subtasks first), moving them takes them out of the project (`project.removeItems`). A move to
+  another workspace shows the count first («12 حاجة هتتنقل», F4.2-AC3), then `project.move` takes the items along.
+- The two pages share `ListDetail` (`apps/mobile/src/projects/layout.tsx`): from 600 px the list of the project's
+  workspace stays beside the project, which is marked in it; on a phone one shows at a time, and Back from a project
+  returns to its workspace's list.
+
 ## Quick capture
 
 The sheet of F1.3 (`T1.3-01`) lives above every screen, in `apps/mobile/src/capture/quick-capture.tsx`, and keeps what
@@ -124,6 +144,8 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
 | `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
 | `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
+| `workspace` | `dawwen://w/:workspaceId` | From workspaces (tab workspaces) | — | F4.1 (M1) |
+| `project` | `dawwen://p/:projectId` | From workspace (tab workspaces) | — | F4.2 (M1) |
 | `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
 | `person-new` | `dawwen://people/new` | From people (tab me) | — | F4.4 (M1) |
 | `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |

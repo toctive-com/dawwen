@@ -145,6 +145,21 @@ export {
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
 export {
+  type Canonical,
+  type CanonMap,
+  canonicalizeForChecks,
+  KNOWN_TLDS,
+  toOriginalRange,
+} from './text/canonical.js';
+export {
+  findUnsafeSpans,
+  removeSpans,
+  trustedDetails,
+  type UnsafeKind,
+  type UnsafeSpan,
+  untrustedSpans,
+} from './text/unsafe.js';
+export {
   type BodyLine,
   type BodySegment,
   bodyLines,

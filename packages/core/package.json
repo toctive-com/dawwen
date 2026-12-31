@@ -45,6 +45,31 @@
       "@dawwen/source": "./src/settings/update.ts",
       "types": "./dist/settings/update.d.ts",
       "default": "./dist/settings/update.js"
+    },
+    "./settings/groups": {
+      "@dawwen/source": "./src/settings/groups.ts",
+      "types": "./dist/settings/groups.d.ts",
+      "default": "./dist/settings/groups.js"
+    },
+    "./prayer": {
+      "@dawwen/source": "./src/time/prayer.ts",
+      "types": "./dist/time/prayer.d.ts",
+      "default": "./dist/time/prayer.js"
+    },
+    "./zone": {
+      "@dawwen/source": "./src/time/zone.ts",
+      "types": "./dist/time/zone.d.ts",
+      "default": "./dist/time/zone.js"
+    },
+    "./calendar": {
+      "@dawwen/source": "./src/calendar/index.ts",
+      "types": "./dist/calendar/index.d.ts",
+      "default": "./dist/calendar/index.js"
+    },
+    "./errors": {
+      "@dawwen/source": "./src/commands/errors.ts",
+      "types": "./dist/commands/errors.d.ts",
+      "default": "./dist/commands/errors.js"
     }
   },
   "scripts": {

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `resolveEgyptianExpression(spec, ctx)` (F2.4 Behavior 1): a `WhenSpec` to an instant, a day, a range or a recurrence
 // in the user's zone. Pure and offline; the client preview (F1.3) and the agent tools (F3.2) call it too.
-// The rules of the F2.4 table arrive task by task (T2.4-02…T2.4-06; the relative ones in `relative.ts`); a spec that needs one not built yet gives
+// The rules of the F2.4 table live in their own files (the relative ones in `relative.ts`, R15 in `rrule.ts`); a spec that needs one not built yet gives
 // `not_implemented`, which is not a reason to re-parse it (03-ai §5.4.3 counts only `invalid`).
 import { resolveHijriEvent } from './calendar-events.js';
 import type { ResolveContext } from './context.js';
 import { isRelative, resolveRelative } from './relative.js';
 import type { Resolution, ResolvedValue, ResolveResult, RuleId } from './resolution.js';
+import { resolveRecurrenceSpec } from './rrule.js';
 import {
   AMBIGUOUS_WITHIN_MS,
   clockReadings,
@@ -217,6 +218,11 @@ function resolveParsed(
   if (issues.length > 0) return { ok: false, reason: 'invalid', issues };
   if (spec.anchor === 'now') return fromNow(spec, ctx);
   if (spec.anchor === 'hijri_event') return resolveHijriEvent(spec, ctx);
+  if (spec.recurrence !== null) {
+    // R15: the series itself (rule, first day, time or anchor) is in the value.
+    const recurrence = resolveRecurrenceSpec(spec, ctx);
+    return recurrence.ok ? { ok: true, resolution: recurrence.resolution } : recurrence;
+  }
   if (isRelative(spec)) return resolveRelative(spec, ctx);
   if (spec.anchor === 'none') {
     const time = spokenTimeOf(spec);

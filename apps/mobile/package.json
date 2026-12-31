@@ -44,6 +44,7 @@
     "expo-file-system": "catalog:",
     "expo-font": "catalog:",
     "expo-linking": "catalog:",
+    "expo-local-authentication": "catalog:",
     "expo-localization": "catalog:",
     "expo-location": "catalog:",
     "expo-notifications": "catalog:",
