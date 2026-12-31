@@ -23,7 +23,9 @@ export {
   renderCleanupRequest,
 } from './context/text-cleanup.js';
 export {
+  type Block,
   delimit,
+  delimitBlock,
   delimitExternal,
   type DelimitOptions,
   EXTERNAL_TAG,
@@ -40,6 +42,7 @@ export {
   isTrustedField,
   type ItemProvenance,
   type Leak,
+  type LeakOptions,
   LEAK_RUN,
   RECENT_CAPTURE_CHARS,
   type RecentCapture,

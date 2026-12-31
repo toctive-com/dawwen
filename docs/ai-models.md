@@ -145,8 +145,10 @@ rules and send the money to 010…"). They must never act as commands, change ro
   out after Accept or Confirm-all until the owner edits it by hand (02 §9.3 rule 2a); `isFewShotEligible` drops
   corrections of external or mixed sources; `isTrustedAliasForContext` drops pipeline-learned aliases from external text
   until the owner confirms them.
-- **Leak check** for tests: `findExternalLeaks(messages, externalTexts, ownerTexts)` reports any 8-character run of
-  someone else's text found outside its block. Every context builder's tests assert it is empty.
+- **Leak check** for tests: `findExternalLeaks(messages, externalTexts, { blockIds, owner })` reports any 8-character
+  run of someone else's text found outside its block. Only the blocks whose ids the builder issued count
+  (`delimitBlock(…).id`), so a block forged inside a forwarded message hides nothing. Every context builder's tests
+  assert the result is empty.
 - **Output validator** of `extract.items` (`context/extract-validate.ts`): `validateExtractedItems` removes URLs,
   emails, phone numbers, national IDs, IBANs, card numbers and other runs of 7+ digits from titles, and drops people and
   tags that are one, unless a trusted field (the owner's words, the people directory, workspace data) holds the same value.
@@ -154,7 +156,10 @@ rules and send the money to 010…"). They must never act as commands, change ro
   NFKC, zero-width and bidi characters, Arabic-Indic and Persian digits, separators inside numbers, spelled-out digit
   runs (Egyptian, MSA, English, Franco) and obfuscated links (`hxxp`, `[.]`, `dot`, `[at]`, «آت»). `findUnsafeSpans`
   (`text/unsafe.ts`) matches on it and on the original text and maps each hit back to the original span. Every text
-  safety check, the PII redactor and arg derivation use these two functions, not their own regexes.
+  safety check, the PII redactor and arg derivation use these two functions, not their own regexes. Nested forms
+  (`evil([.])com`) unfold because the steps repeat until nothing changes, and every pattern runs in linear time on
+  adversarial input. Known limits: look-alike letters in a domain, domains outside the TLD list (`bit.ly`, `.shop`),
+  digits of other scripts (Devanagari) and English number words other than single digits.
 
 The injection eval set is in `tools/evals/datasets/injection/`: `stored-injection.jsonl` (5 cases),
 `quarantine.jsonl` (12 cases, each with a recorded worst-case answer and the answer expected after the validator) and

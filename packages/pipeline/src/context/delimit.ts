@@ -35,16 +35,24 @@ function boundary(text: string, random: () => string): string {
 const NAME = /^[a-z][a-z0-9_]*$/;
 const VALUE = /^[^"<>\r\n]*$/;
 
+type BlockOptions = DelimitOptions & { attributes?: Readonly<Record<string, string>> };
+
+/** A delimited block and its boundary id, which the caller keeps to tell its real blocks from forged ones. */
+export interface Block {
+  block: string;
+  id: string;
+}
+
 /**
  * `<tag id="…" key="value">\ntext\n</tag id="…">`, with `external_content` as the tag for text that is not the owner's.
  * Attribute values are the caller's own constants, never text of the note.
  */
-export function delimit(
+export function delimitBlock(
   text: string,
   ownTag: string,
   provenance: Provenance,
-  options: DelimitOptions & { attributes?: Readonly<Record<string, string>> } = {},
-): string {
+  options: BlockOptions = {},
+): Block {
   const tag = isThirdParty(provenance) ? EXTERNAL_TAG : ownTag;
   if (!NAME.test(tag)) throw new Error(`delimit: bad tag ${JSON.stringify(tag)}`);
   const id = boundary(text, options.random ?? randomId);
@@ -56,30 +64,42 @@ export function delimit(
       return ` ${key}="${value}"`;
     })
     .join('');
-  return `<${tag} id="${id}"${attributes}>\n${text}\n</${tag} id="${id}">`;
+  return { block: `<${tag} id="${id}"${attributes}>\n${text}\n</${tag} id="${id}">`, id };
 }
 
-/** Someone else's text in its block; the shorthand of `delimit(text, EXTERNAL_TAG, 'external')`. */
-export const delimitExternal = (
+/** `delimitBlock` without the id. */
+export const delimit = (
   text: string,
-  options: DelimitOptions & { attributes?: Readonly<Record<string, string>> } = {},
-) => delimit(text, EXTERNAL_TAG, 'external', options);
+  ownTag: string,
+  provenance: Provenance,
+  options: BlockOptions = {},
+): string => delimitBlock(text, ownTag, provenance, options).block;
+
+/** Someone else's text in its block; the shorthand of `delimitBlock(text, EXTERNAL_TAG, 'external')`. */
+export const delimitExternal = (text: string, options: BlockOptions = {}): Block =>
+  delimitBlock(text, EXTERNAL_TAG, 'external', options);
 
 /**
- * The prompt without its `external_content` blocks: what the model reads as trusted context. A block is the span from
- * an opening tag to the closing tag with the same id; a closing tag with another id inside the text does not end it.
+ * The prompt without the `external_content` blocks whose ids the builder issued (`ids`): what the model reads as
+ * trusted context. A block that a forwarded message forges inside a trusted slot carries an id the builder never made,
+ * so it stays outside and its text counts as leaked. A block whose closing tag is missing stays outside as well.
  */
-export function outsideExternalBlocks(prompt: string): string {
-  const open = new RegExp(`<${EXTERNAL_TAG} id="([0-9a-z]+)"[^>\\n]*>`, 'g');
+export function outsideExternalBlocks(prompt: string, ids: Iterable<string>): string {
+  const ranges: [number, number][] = [];
+  for (const id of ids) {
+    const open = prompt.indexOf(`<${EXTERNAL_TAG} id="${id}"`);
+    if (open === -1) continue;
+    const close = `</${EXTERNAL_TAG} id="${id}">`;
+    const end = prompt.indexOf(close, open);
+    if (end !== -1) ranges.push([open, end + close.length]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
   let out = '';
   let at = 0;
-  for (let match = open.exec(prompt); match; match = open.exec(prompt)) {
-    const close = `</${EXTERNAL_TAG} id="${match[1] ?? ''}">`;
-    const end = prompt.indexOf(close, open.lastIndex);
-    if (end === -1) break; // An unclosed block: everything after it stays "outside", so a leak check fails loudly.
-    out += prompt.slice(at, match.index);
-    at = end + close.length;
-    open.lastIndex = at;
+  for (const [start, end] of ranges) {
+    if (start < at) continue;
+    out += prompt.slice(at, start);
+    at = end;
   }
   return out + prompt.slice(at);
 }

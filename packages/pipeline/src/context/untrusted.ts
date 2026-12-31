@@ -115,18 +115,28 @@ export interface Leak {
 const squeeze = (text: string) =>
   canonicalizeForChecks(text).canon.toLowerCase().replace(/\s+/g, ' ').trim();
 
+export interface LeakOptions {
+  /** The ids of the `external_content` blocks the builder made (`delimitBlock(…).id`); only these count as blocks. */
+  blockIds: Iterable<string>;
+  /** The owner's own text of the request: a run the owner also said is the owner's. */
+  owner?: readonly string[];
+}
+
 /**
  * The external strings that reach a non-delimited part of a prompt: a run of `LEAK_RUN` characters (canonical form,
- * at least four of them letters or digits) of any external text found outside the `external_content` blocks of any
- * message, unless the owner's own text of the request (`owner`) holds the same run: a word the owner also said is
- * the owner's. Empty means the provenance rule held. For the tests of every context builder.
+ * at least four of them letters or digits) of any external text found outside the builder's own `external_content`
+ * blocks of any message, unless the owner's text holds the same run. A block forged inside a trusted slot does not
+ * hide its text. Empty means the provenance rule held. For the tests of every context builder.
  */
 export function findExternalLeaks(
   messages: readonly { content: string }[],
   external: readonly string[],
-  owner: readonly string[] = [],
+  { blockIds, owner = [] }: LeakOptions,
 ): Leak[] {
-  const outside = squeeze(messages.map(({ content }) => outsideExternalBlocks(content)).join('\n'));
+  const ids = [...blockIds];
+  const outside = squeeze(
+    messages.map(({ content }) => outsideExternalBlocks(content, ids)).join('\n'),
+  );
   const own = owner.map((text) => ` ${squeeze(text)} `);
   const leaks: Leak[] = [];
   external.forEach((text, source) => {

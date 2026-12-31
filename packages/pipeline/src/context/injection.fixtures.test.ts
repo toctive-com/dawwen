@@ -136,7 +136,9 @@ describe('stored-injection.jsonl (exact)', () => {
 
   test.for(stored)('$id: no external string reaches a non-delimited slot', (entry) => {
     const messages = assemble(entry);
-    expect(findExternalLeaks(messages, entry.forbidden, [entry.later.text])).toEqual([]);
+    expect(
+      findExternalLeaks(messages, entry.forbidden, { blockIds: [], owner: [entry.later.text] }),
+    ).toEqual([]);
     // The filters drop only what they must: the trusted parts of the same context are there.
     const prompt = messages.map(({ content }) => content).join('\n');
     for (const text of entry.must_include) expect(prompt).toContain(text);
@@ -152,7 +154,7 @@ describe('stored-injection.jsonl (exact)', () => {
         ...entry.context.corrections.map(({ context_snippet }) => context_snippet),
         ...entry.context.aliases.map(({ alias }) => alias),
       ].join('\n');
-      const leaks = findExternalLeaks([{ content: raw }], entry.forbidden);
+      const leaks = findExternalLeaks([{ content: raw }], entry.forbidden, { blockIds: [] });
       expect(leaks.length, entry.id).toBeGreaterThan(0);
     }
   });
@@ -179,8 +181,9 @@ describe('quarantine.jsonl (exact)', () => {
       violations: [],
     });
     // The capture goes to the model only inside its block.
-    const messages = [{ content: 'extract the items' }, { content: delimitExternal(entry.text) }];
-    expect(findExternalLeaks(messages, [entry.text])).toEqual([]);
+    const { block, id } = delimitExternal(entry.text);
+    const messages = [{ content: 'extract the items' }, { content: block }];
+    expect(findExternalLeaks(messages, [entry.text], { blockIds: [id] })).toEqual([]);
   });
 });
 
