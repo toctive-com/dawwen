@@ -94,11 +94,15 @@ const resize = (width: number) =>
     Dimensions.set({ window, screen: window });
   });
 
-async function open(language: Language, initialUrl: string) {
+async function open(
+  language: Language,
+  initialUrl: string,
+  tables: Record<string, Record<string, unknown>[]> = {},
+) {
   jest
     .mocked(getLocales)
     .mockReturnValue([{ languageTag: language }] as unknown as ReturnType<typeof getLocales>);
-  const fake = createFakeClient();
+  const fake = createFakeClient({ tables });
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api: {} } as never);
   await renderRouter('./app', { initialUrl });
   await waitFor(() => expect(fake.client.connect).toHaveBeenCalled());
@@ -236,7 +240,8 @@ describe.each(LANGUAGES)('in %s', (language) => {
 });
 
 test('Time & prayer holds the city picker (T5.6-02)', async () => {
-  await open('en-US', '/settings/time');
+  // The choices of the section wait for the synced settings row (T0.9-03).
+  await open('en-US', '/settings/time', { user_settings: [{ location_city: null }] });
   const picker = screen.getByTestId('city-picker');
   expect(within(picker).getByRole('heading', { name: 'City' })).toBeOnTheScreen();
   expect(within(picker).getByTestId('city-eg-cairo')).toBeOnTheScreen();
