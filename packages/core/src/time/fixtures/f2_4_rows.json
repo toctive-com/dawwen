@@ -1034,6 +1034,29 @@
       }
     },
     {
+      "id": "R19-absolute-date-month-name",
+      "example": "١٥ مارس",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "١٥ مارس",
+        "anchor": "date",
+        "date": {
+          "day": 15,
+          "month": 3,
+          "year": null,
+          "calendar": "gregorian"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-03-15"
+        }
+      }
+    },
+    {
       "id": "R19-absolute-date-words",
       "example": "خمستاشر تلاتة",
       "now": "2027-01-10T10:00:00+02:00",

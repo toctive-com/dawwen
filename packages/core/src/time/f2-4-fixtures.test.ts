@@ -21,7 +21,9 @@ const rowOf = (fixture: FixtureRow) => /^R\d\d(?=-)/.exec(fixture.id)?.[0];
  */
 function f24RuleIds(markdown: string): string[] {
   const section = /^## F2\.4 [^]*?(?=^## )/m.exec(markdown)?.[0] ?? '';
-  return [...section.matchAll(/^\| (R\d\d) \|/gm)].map(([, id = '']) => id);
+  return [...section.matchAll(/^\|\s*(?:\*\*)?(R\d{2,3})(?:\*\*)?\s*\|/gm)].map(
+    ([, id = '']) => id,
+  );
 }
 
 /** The ids of the table that have neither a fixture nor a recorded reason why `WhenSpec` v1 cannot say them. */
@@ -146,10 +148,11 @@ describe('the F2.4 doc-lint (T2.4-90)', () => {
       '| R01 | بكرة | +1 |',
       '| ~~R02~~ | retired | |',
       '| R22 | بعد المولد | new |',
+      '|  **R23**  | bold | new |',
       '## F2.5 next',
     ].join('\n');
     const live = f24RuleIds(table);
-    expect(live).toEqual(['R01', 'R22']);
-    expect(rowsWithoutFixture(live, new Set(['R01']), {})).toEqual(['R22']);
+    expect(live).toEqual(['R01', 'R22', 'R23']);
+    expect(rowsWithoutFixture(live, new Set(['R01']), {})).toEqual(['R22', 'R23']);
   });
 });

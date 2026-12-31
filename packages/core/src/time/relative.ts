@@ -609,7 +609,12 @@ function before(
   if (compareDates(addDays(first, -1), today) < 0) {
     if (spec.anchor === 'weekday' || spec.anchor === 'week') first = addDays(first, 7);
     else if (spec.anchor === 'month') first = addMonths(first, 1);
-    else {
+    else if (spec.anchor === 'date') {
+      // R19 «قبل 15/3» said on 15/3 (or «قبل مارس» in March): the next such date. A year that was said stays.
+      const next =
+        spec.date?.year === null ? dateSpan(spec, ctx, addDays(reading.last, 1), 'forward') : null;
+      if (next) first = next.first;
+    } else {
       const { rollover } = userDay(ctx);
       if (rollover) return { value: instantValue(rollover), precision: 'day' };
       first = addDays(today, 1);
@@ -798,6 +803,15 @@ export function resolveRelative(spec: WhenSpec, ctx: ResolveContext): ResolveRes
   for (const point of [spec, spec.range_end]) {
     if (point?.anchor === 'date' && !dateSpan(point, ctx, today, leanOf(spec))) {
       return { ok: false, reason: 'not_implemented', feature: 'date_beyond_calendar' };
+    }
+  }
+  // An end date counts from the start, so only a year that was said can put it before the start («من 1/1 لـ 5/1/2027»
+  // said 10 January 2027): an inconsistent spec, which `extract.datetime` re-reads (03-ai §5.4.3 trigger 1).
+  if (spec.relation === 'range' && spec.range_end?.anchor === 'date') {
+    const start = dayPoint(spec, ctx, false, leanOf(spec)).readings[0].first;
+    const end = dateSpan(spec.range_end, ctx, start, 'forward');
+    if (end && compareDates(end.last, start) < 0) {
+      return { ok: false, reason: 'invalid', issues: ['range_end_before_start'] };
     }
   }
   if (spec.relation === 'range') return resolveRange(spec, ctx);

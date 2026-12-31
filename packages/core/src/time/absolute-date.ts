@@ -94,10 +94,10 @@ function hijri(
   const step = lean === 'forward' ? 1 : -1;
   const inMonth = (span: DateSpan | null): DateSpan | null => {
     if (!span || day === null) return span;
+    // «٣٠ رمضان» in a month of 29 days, which sighting decides, is its last day, not the 30th of a later year.
     const one = addDays(span.first, day - 1);
-    // Day 30 of a 29-day month does not exist.
-    if (compareDates(one, span.last) > 0) return null;
-    return { first: one, last: one, precision: 'day' };
+    const last = compareDates(one, span.last) > 0 ? span.last : one;
+    return { first: last, last, precision: 'day' };
   };
   const fits = (span: DateSpan) =>
     lean === 'forward' ? compareDates(span.last, today) >= 0 : compareDates(span.first, today) <= 0;

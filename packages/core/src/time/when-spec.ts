@@ -143,9 +143,15 @@ export type WhenSpecIssue =
   | 'offset_without_anchor'
   | 'time_out_of_range'
   | 'range_without_end'
+  /** A range whose end date, with its year, falls before its start (found by the resolver, which knows `now`). */
+  | 'range_end_before_start'
   | 'end_without_range'
   | 'fuzzy_with_date'
   | 'recurrence_out_of_range';
+
+/** The years a spoken date may name, inclusive (four digits, so the wire text `D/M/Y` holds them). */
+const GREGORIAN_YEARS = [1900, 2199] as const;
+const HIJRI_YEARS = [1300, 1599] as const;
 
 const inRange = (value: number | null, min: number, max: number) =>
   value === null || (value >= min && value <= max);
@@ -164,13 +170,18 @@ function pointIssues(point: WhenPoint, where: 'start' | 'end'): WhenSpecIssue[] 
   if (point.date) {
     const { day, month, calendar } = point.date;
     const fits = inRange(day, 1, calendar === 'hijri' ? 30 : 31) && inRange(month, 1, 12);
-    // A Gregorian date with its year must exist: «31/2/2027» is no day; without a year, 29/2 waits for a leap year.
+    // A year is two digits («15/3/27») or a plausible one: «202» is a slip, not the year 202. A Gregorian date with
+    // its year must exist: «31/2/2027» is no day; without a year, 29/2 waits for a leap year.
     const year = point.date.year;
+    const [first, last] = calendar === 'hijri' ? HIJRI_YEARS : GREGORIAN_YEARS;
+    const yearFits = year === null || inRange(year, 0, 99) || inRange(year, first, last);
     const exists =
       calendar === 'hijri' || year === null || day === null || month === null || !fits
         ? true
         : day <= daysInMonth(year < 100 ? 2000 + year : year, month);
-    if (!fits || !exists || (day === null && month === null)) issues.push('date_out_of_range');
+    if (!fits || !yearFits || !exists || (day === null && month === null)) {
+      issues.push('date_out_of_range');
+    }
   }
   if (point.week_part !== null && point.anchor !== 'week') issues.push('week_part_without_week');
   if (point.month_part !== null && point.anchor !== 'month')

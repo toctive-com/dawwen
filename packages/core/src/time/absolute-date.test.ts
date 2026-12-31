@@ -93,6 +93,45 @@ describe('R19 Gregorian dates', () => {
     expect(resolve(spec(gregorian(29, 2, 2028))).ok).toBe(true);
   });
 
+  test('a year must be two digits or plausible: «202» is a slip, refused for a re-read', () => {
+    for (const year of [202, 12345, -1, 1899, 2200]) {
+      expect(resolve(spec(gregorian(15, 3, year))), String(year)).toEqual({
+        ok: false,
+        reason: 'invalid',
+        issues: ['date_out_of_range'],
+      });
+    }
+    expect(resolve(spec(hijri(1, 9, 1700))).ok).toBe(false);
+  });
+
+  test("«قبل 15/3» said on 15/3 is before next year's; «قبل مارس» in March before next March", () => {
+    expect(
+      day(spec(gregorian(15, 3), { relation: 'before' }), '2027-03-15T10:00:00+02:00'),
+    ).toEqual({
+      kind: 'date',
+      date: '2028-03-14',
+    });
+    expect(
+      day(spec(gregorian(null, 3), { relation: 'before' }), '2027-03-10T10:00:00+02:00'),
+    ).toEqual({ kind: 'date', date: '2028-02-29' });
+    // A year that was said stays, even when its day has passed.
+    expect(
+      day(spec(gregorian(15, 3, 2027), { relation: 'before' }), '2027-03-15T10:00:00+02:00'),
+    ).toEqual({ kind: 'date', date: '2027-03-14' });
+  });
+
+  test('a range whose end, with its year, is before its start is refused', () => {
+    const range = spec(gregorian(1, 1), {
+      relation: 'range',
+      range_end: point(gregorian(5, 1, 2027)),
+    });
+    expect(resolve(range)).toEqual({
+      ok: false,
+      reason: 'invalid',
+      issues: ['range_end_before_start'],
+    });
+  });
+
   test('a time log leans back: «15/3» logged in January is last March', () => {
     expect(day(spec(gregorian(15, 3), { role: 'log' }))).toEqual({
       kind: 'date',
@@ -160,6 +199,11 @@ describe('R19 Hijri dates', () => {
     expect(day(spec(hijri(10, 9)))).toEqual({ kind: 'date', date: '2027-02-17' });
   });
 
+  test('«٣٠ رمضان» in a Ramadan of 29 days is its last day, not a later year', () => {
+    // Ramadan 1448 is 2027-02-08 … 2027-03-08 in the table: 29 days.
+    expect(day(spec(hijri(30, 9)))).toEqual({ kind: 'date', date: '2027-03-08' });
+  });
+
   test('a Hijri month alone is the whole month', () => {
     expect(day(spec(hijri(null, 9), { relation: 'range' }))).toEqual({
       kind: 'range',
@@ -169,7 +213,7 @@ describe('R19 Hijri dates', () => {
   });
 
   test('a Hijri date outside the Umm al-Qura table is not resolved yet, not refused', () => {
-    expect(resolve(spec(hijri(1, 9, 1600)))).toEqual({
+    expect(resolve(spec(hijri(1, 9, 1500)))).toEqual({
       ok: false,
       reason: 'not_implemented',
       feature: 'date_beyond_calendar',
