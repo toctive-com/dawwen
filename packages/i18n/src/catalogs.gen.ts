@@ -3,6 +3,142 @@
 
 /** The values that each message needs. */
 export interface Messages {
+  "ai_models.add_fallback": undefined;
+  "ai_models.back": undefined;
+  "ai_models.batch": undefined;
+  "ai_models.budget_fallback": { "name": string };
+  "ai_models.cancel": undefined;
+  "ai_models.capability.audio_in": undefined;
+  "ai_models.capability.audio_out": undefined;
+  "ai_models.capability.embeddings": undefined;
+  "ai_models.capability.image_in": undefined;
+  "ai_models.capability.long_ctx": undefined;
+  "ai_models.capability.structured": undefined;
+  "ai_models.capability.temperature": undefined;
+  "ai_models.capability.tools": undefined;
+  "ai_models.chain_heading": undefined;
+  "ai_models.chain_hint": undefined;
+  "ai_models.change_primary": undefined;
+  "ai_models.choose_fallback": undefined;
+  "ai_models.choose_primary": undefined;
+  "ai_models.context": { "tokens": string };
+  "ai_models.eval_below_floor": { "score": number };
+  "ai_models.eval_not_evaluated": undefined;
+  "ai_models.eval_score": { "score": number };
+  "ai_models.fallback": { "position": number };
+  "ai_models.fallback_down": { "model": string };
+  "ai_models.fallback_remove": { "model": string };
+  "ai_models.fallback_up": { "model": string };
+  "ai_models.fallbacks_full": undefined;
+  "ai_models.fallbacks_none": undefined;
+  "ai_models.intro": undefined;
+  "ai_models.latency.l0": undefined;
+  "ai_models.latency.l1": undefined;
+  "ai_models.latency.l2": undefined;
+  "ai_models.latency.l3": undefined;
+  "ai_models.layer.default": undefined;
+  "ai_models.layer.env": undefined;
+  "ai_models.layer.tenant": undefined;
+  "ai_models.loading": undefined;
+  "ai_models.max_tokens": undefined;
+  "ai_models.max_tokens_hint": { "max": number };
+  "ai_models.max_tokens_invalid": { "max": number };
+  "ai_models.models_empty": undefined;
+  "ai_models.models_more": { "count": number };
+  "ai_models.models_search": undefined;
+  "ai_models.needs_online": undefined;
+  "ai_models.no_model.greedy": undefined;
+  "ai_models.no_model.pause": undefined;
+  "ai_models.no_model.template": undefined;
+  "ai_models.params_heading": undefined;
+  "ai_models.price": { "input": string; "output": string };
+  "ai_models.price_speech": undefined;
+  "ai_models.primary": undefined;
+  "ai_models.problem.default_chain": undefined;
+  "ai_models.problem.missing_capability": undefined;
+  "ai_models.problem.model_gone": undefined;
+  "ai_models.problem.only_for_speech": undefined;
+  "ai_models.problem.provider_not_set_up": undefined;
+  "ai_models.problem.unknown_model": undefined;
+  "ai_models.prompt_version": { "version": string };
+  "ai_models.purpose.agent_chat": undefined;
+  "ai_models.purpose.agent_chat_deep": undefined;
+  "ai_models.purpose.agent_summarize": undefined;
+  "ai_models.purpose.agent_tool_use": undefined;
+  "ai_models.purpose.brief_morning_script": undefined;
+  "ai_models.purpose.close_day": undefined;
+  "ai_models.purpose.detect_conflicts": undefined;
+  "ai_models.purpose.extract_datetime": undefined;
+  "ai_models.purpose.extract_image": undefined;
+  "ai_models.purpose.extract_items": undefined;
+  "ai_models.purpose.goal_breakdown": undefined;
+  "ai_models.purpose.goal_match": undefined;
+  "ai_models.purpose.intent_whatsapp": undefined;
+  "ai_models.purpose.letter_monthly": undefined;
+  "ai_models.purpose.nudge_compose": undefined;
+  "ai_models.purpose.parse_email": undefined;
+  "ai_models.purpose.plan_daily": undefined;
+  "ai_models.purpose.pulse_business": undefined;
+  "ai_models.purpose.review_season": undefined;
+  "ai_models.purpose.review_weekly": undefined;
+  "ai_models.purpose.route_workspace": undefined;
+  "ai_models.purpose.search_rewrite": undefined;
+  "ai_models.purpose.stt_diarize": undefined;
+  "ai_models.purpose.stt_transcribe": undefined;
+  "ai_models.purpose.stt_utterance": undefined;
+  "ai_models.purpose.summarize_meeting": undefined;
+  "ai_models.purpose.text_cleanup": undefined;
+  "ai_models.purpose.tts_speak": undefined;
+  "ai_models.purpose.wrapped_yearly": undefined;
+  "ai_models.reasoning": undefined;
+  "ai_models.reasoning_level.high": undefined;
+  "ai_models.reasoning_level.low": undefined;
+  "ai_models.reasoning_level.medium": undefined;
+  "ai_models.reasoning_level.minimal": undefined;
+  "ai_models.reasoning_level.off": undefined;
+  "ai_models.requires": { "list": string };
+  "ai_models.reset": undefined;
+  "ai_models.reset_done": undefined;
+  "ai_models.retry": undefined;
+  "ai_models.save": undefined;
+  "ai_models.saved": undefined;
+  "ai_models.task.agent_chat": undefined;
+  "ai_models.task.agent_chat_deep": undefined;
+  "ai_models.task.agent_summarize": undefined;
+  "ai_models.task.agent_tool_use": undefined;
+  "ai_models.task.brief_morning_script": undefined;
+  "ai_models.task.close_day": undefined;
+  "ai_models.task.detect_conflicts": undefined;
+  "ai_models.task.extract_datetime": undefined;
+  "ai_models.task.extract_image": undefined;
+  "ai_models.task.extract_items": undefined;
+  "ai_models.task.goal_breakdown": undefined;
+  "ai_models.task.goal_match": undefined;
+  "ai_models.task.intent_whatsapp": undefined;
+  "ai_models.task.letter_monthly": undefined;
+  "ai_models.task.nudge_compose": undefined;
+  "ai_models.task.parse_email": undefined;
+  "ai_models.task.plan_daily": undefined;
+  "ai_models.task.pulse_business": undefined;
+  "ai_models.task.review_season": undefined;
+  "ai_models.task.review_weekly": undefined;
+  "ai_models.task.route_workspace": undefined;
+  "ai_models.task.search_rewrite": undefined;
+  "ai_models.task.stt_diarize": undefined;
+  "ai_models.task.stt_transcribe": undefined;
+  "ai_models.task.stt_utterance": undefined;
+  "ai_models.task.summarize_meeting": undefined;
+  "ai_models.task.text_cleanup": undefined;
+  "ai_models.task.tts_speak": undefined;
+  "ai_models.task.wrapped_yearly": undefined;
+  "ai_models.tasks_heading": undefined;
+  "ai_models.temperature": undefined;
+  "ai_models.temperature_hint": undefined;
+  "ai_models.temperature_invalid": undefined;
+  "ai_models.unevaluated_body": { "models": string };
+  "ai_models.unevaluated_confirm": undefined;
+  "ai_models.unevaluated_title": undefined;
+  "ai_models.zdr": undefined;
   "alerts.action": undefined;
   "alerts.count": { "count": number };
   "alerts.device": { "device": string };
@@ -693,6 +829,142 @@ export interface Messages {
 
 export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
   ar: {
+    "ai_models.add_fallback": "إضافة نموذج احتياطي",
+    "ai_models.back": "كل المهام",
+    "ai_models.batch": "دفعات",
+    "ai_models.budget_fallback": "لما الميزانية تخلص: {name}",
+    "ai_models.cancel": "إلغاء",
+    "ai_models.capability.audio_in": "سماع الصوت",
+    "ai_models.capability.audio_out": "الكلام",
+    "ai_models.capability.embeddings": "التضمين",
+    "ai_models.capability.image_in": "قراءة الصور",
+    "ai_models.capability.long_ctx": "سياق طويل",
+    "ai_models.capability.structured": "مخرجات منظمة",
+    "ai_models.capability.temperature": "درجة الحرارة",
+    "ai_models.capability.tools": "الأدوات",
+    "ai_models.chain_heading": "سلسلة النماذج",
+    "ai_models.chain_hint": "أول نموذج هو اللي بيرد. لو فشل، اللي بعده في القائمة بيجرب، بالترتيب.",
+    "ai_models.change_primary": "تغيير النموذج الأساسي",
+    "ai_models.choose_fallback": "اختيار نموذج احتياطي",
+    "ai_models.choose_primary": "اختيار النموذج الأساسي",
+    "ai_models.context": "سياق {tokens} ألف",
+    "ai_models.eval_below_floor": "التقييم {score, number}، تحت الحد الأدنى",
+    "ai_models.eval_not_evaluated": "غير مُقيَّم",
+    "ai_models.eval_score": "التقييم {score, number}",
+    "ai_models.fallback": "احتياطي {position, number}",
+    "ai_models.fallback_down": "تأخير {model}",
+    "ai_models.fallback_remove": "إزالة {model}",
+    "ai_models.fallback_up": "تقديم {model}",
+    "ai_models.fallbacks_full": "السلسلة فيها 3 نماذج احتياطية بالكتير.",
+    "ai_models.fallbacks_none": "مفيش نموذج احتياطي: لو النموذج الأساسي فشل، المهمة بتستنى.",
+    "ai_models.intro": "اختيار النموذج اللي ورا كل مهمة ذكاء اصطناعي. كل نموذج بيظهر بسعره وسياقه وآخر تقييم ليه في المهمة.",
+    "ai_models.latency.l0": "تفاعلي",
+    "ai_models.latency.l1": "خطوة معالجة",
+    "ai_models.latency.l2": "في الخلفية",
+    "ai_models.latency.l3": "خلال يوم",
+    "ai_models.layer.default": "الافتراضي",
+    "ai_models.layer.env": "الخادم",
+    "ai_models.layer.tenant": "اختيارك",
+    "ai_models.loading": "جاري تحميل المهام…",
+    "ai_models.max_tokens": "أقصى عدد توكنز للرد",
+    "ai_models.max_tokens_hint": "لحد {max, number}. فاضي = حد المهمة.",
+    "ai_models.max_tokens_invalid": "رقم صحيح من 1 لـ {max, number}.",
+    "ai_models.models_empty": "مفيش نموذج بيطابق.",
+    "ai_models.models_more": "و{count, number} كمان. البحث بيضيّق القائمة.",
+    "ai_models.models_search": "البحث في النماذج",
+    "ai_models.needs_online": "الإعدادات دي بتشتغل بالإنترنت بس.",
+    "ai_models.no_model.greedy": "كود عادي من غير نموذج",
+    "ai_models.no_model.pause": "إيقاف لحد الشهر الجاي",
+    "ai_models.no_model.template": "نص ثابت",
+    "ai_models.params_heading": "الإعدادات الفنية",
+    "ai_models.price": "{input} دخل · {output} خرج لكل مليون توكن",
+    "ai_models.price_speech": "السعر حسب الاستخدام",
+    "ai_models.primary": "النموذج الأساسي",
+    "ai_models.problem.default_chain": "السلسلة الافتراضية هي اللي شغالة",
+    "ai_models.problem.missing_capability": "مايقدرش يعمل المهمة دي",
+    "ai_models.problem.model_gone": "مبقاش متاح",
+    "ai_models.problem.only_for_speech": "للكلام بس",
+    "ai_models.problem.provider_not_set_up": "المزود مش متجهز",
+    "ai_models.problem.unknown_model": "نموذج غير معروف",
+    "ai_models.prompt_version": "إصدار التعليمات {version}",
+    "ai_models.purpose.agent_chat": "ردود المساعد، مع قراءة حاجاتك وتعديلها.",
+    "ai_models.purpose.agent_chat_deep": "ردود المساعد اللي فيها تفكير أكتر.",
+    "ai_models.purpose.agent_summarize": "ملخص قصير وعنوان لمحادثة طويلة مع المساعد.",
+    "ai_models.purpose.agent_tool_use": "مهام مجدولة وتعديلات بالجملة بيعملها المساعد من غير محادثة.",
+    "ai_models.purpose.brief_morning_script": "كتابة ملخص الصبح المسموع في دقيقتين.",
+    "ai_models.purpose.close_day": "ملخص اللي اتعمل واللي اتأجل وليه.",
+    "ai_models.purpose.detect_conflicts": "شرح التعارض بين الأنشطة والأهداف اللي مش واخدة وقت.",
+    "ai_models.purpose.extract_datetime": "قراءة تعبير تاريخ أو وقت القواعد الجاهزة ماقدرتش عليه.",
+    "ai_models.purpose.extract_image": "قراءة لقطات الشاشة والفواتير والسبورات وصور المستندات.",
+    "ai_models.purpose.extract_items": "تحويل التسجيل لمهام وملاحظات وتذكيرات بتفاصيلها.",
+    "ai_models.purpose.goal_breakdown": "تقسيم الهدف لمراحل وعادات.",
+    "ai_models.purpose.goal_match": "اقتراح الهدف اللي المهمة تبعه.",
+    "ai_models.purpose.intent_whatsapp": "تحديد هل رسالة WhatsApp تسجيل ولا أمر ولا رد.",
+    "ai_models.purpose.letter_monthly": "كتابة ملخص الشهر وأنماطه.",
+    "ai_models.purpose.nudge_compose": "كتابة تنبيه واحد قصير ومحدد.",
+    "ai_models.purpose.parse_email": "تحويل إيميل متحوّل لتسجيل.",
+    "ai_models.purpose.plan_daily": "تخطيط اليوم حسب الطاقة والصلوات وآخر المواعيد.",
+    "ai_models.purpose.pulse_business": "كتابة نبض الأسبوع لكل نشاط.",
+    "ai_models.purpose.review_season": "محادثة بداية ونهاية موسم الـ12 أسبوع.",
+    "ai_models.purpose.review_weekly": "محادثة المراجعة الأسبوعية، والخطة قصاد اللي حصل.",
+    "ai_models.purpose.route_workspace": "نقل الحاجة لمساحة العمل والمشروع الصح.",
+    "ai_models.purpose.search_rewrite": "تحويل السؤال لكلمات بحث وفلاتر.",
+    "ai_models.purpose.stt_diarize": "تفريغ تسجيل طويل وتمييز المتكلمين.",
+    "ai_models.purpose.stt_transcribe": "تحويل التسجيل الصوتي لكلامه بالظبط.",
+    "ai_models.purpose.stt_utterance": "سماع أمر أو رد قصير.",
+    "ai_models.purpose.summarize_meeting": "القرارات والمهام لكل شخص والمتابعات من الاجتماع.",
+    "ai_models.purpose.text_cleanup": "علامات الترقيم والحشو وتحويل الفرانكو لحروف عربي.",
+    "ai_models.purpose.tts_speak": "قراءة الردود وملخص الصبح بصوت عالي باللهجة المصرية.",
+    "ai_models.purpose.wrapped_yearly": "حكاية سنتك.",
+    "ai_models.reasoning": "التفكير",
+    "ai_models.reasoning_level.high": "عالي",
+    "ai_models.reasoning_level.low": "قليل",
+    "ai_models.reasoning_level.medium": "متوسط",
+    "ai_models.reasoning_level.minimal": "أقل حاجة",
+    "ai_models.reasoning_level.off": "مقفول",
+    "ai_models.requires": "المطلوب: {list}",
+    "ai_models.reset": "رجوع للافتراضي",
+    "ai_models.reset_done": "رجع للافتراضي",
+    "ai_models.retry": "إعادة المحاولة",
+    "ai_models.save": "حفظ",
+    "ai_models.saved": "اتحفظ",
+    "ai_models.task.agent_chat": "محادثة المساعد",
+    "ai_models.task.agent_chat_deep": "المساعد، الأسئلة الأصعب",
+    "ai_models.task.agent_summarize": "ملخص المحادثة",
+    "ai_models.task.agent_tool_use": "شغل المساعد في الخلفية",
+    "ai_models.task.brief_morning_script": "نص ملخص الصبح",
+    "ai_models.task.close_day": "قفل اليوم",
+    "ai_models.task.detect_conflicts": "التعارضات",
+    "ai_models.task.extract_datetime": "التواريخ والمواعيد",
+    "ai_models.task.extract_image": "الصور",
+    "ai_models.task.extract_items": "استخراج الحاجات",
+    "ai_models.task.goal_breakdown": "تقسيم الهدف",
+    "ai_models.task.goal_match": "ربط بالهدف",
+    "ai_models.task.intent_whatsapp": "رسايل WhatsApp",
+    "ai_models.task.letter_monthly": "الرسالة الشهرية",
+    "ai_models.task.nudge_compose": "التنبيهات",
+    "ai_models.task.parse_email": "البريد الوارد",
+    "ai_models.task.plan_daily": "خطة اليوم",
+    "ai_models.task.pulse_business": "نبض النشاط",
+    "ai_models.task.review_season": "مراجعة الموسم",
+    "ai_models.task.review_weekly": "المراجعة الأسبوعية",
+    "ai_models.task.route_workspace": "اختيار مساحة العمل",
+    "ai_models.task.search_rewrite": "أسئلة البحث",
+    "ai_models.task.stt_diarize": "تفريغ الاجتماعات",
+    "ai_models.task.stt_transcribe": "التفريغ",
+    "ai_models.task.stt_utterance": "الأوامر الصوتية القصيرة",
+    "ai_models.task.summarize_meeting": "ملخص الاجتماع",
+    "ai_models.task.text_cleanup": "تنظيف النص",
+    "ai_models.task.tts_speak": "الصوت",
+    "ai_models.task.wrapped_yearly": "حصاد السنة",
+    "ai_models.tasks_heading": "المهام",
+    "ai_models.temperature": "درجة الحرارة",
+    "ai_models.temperature_hint": "من 0 لـ 2. فاضي = الافتراضي بتاع النموذج.",
+    "ai_models.temperature_invalid": "رقم من 0 لـ 2.",
+    "ai_models.unevaluated_body": "النماذج دي ملهاش نتيجة تقييم في المهمة دي، فمحدش عارف أداءها: {models}. التغيير بيتسجل.",
+    "ai_models.unevaluated_confirm": "استخدام على أي حال",
+    "ai_models.unevaluated_title": "استخدام نموذج ما اتقيّمش؟",
+    "ai_models.zdr": "ZDR",
     "alerts.action": "مراجعة الأجهزة",
     "alerts.count": "عدد الأحداث: {count, number}",
     "alerts.device": "الجهاز: {device}",
@@ -1381,6 +1653,142 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "workspaces.vocabulary_hint": "كلمات الشغل ده اللي التفريغ والتصنيف لازم يعرفوها: الفروع، المنتجات، أسامي الموردين.",
   },
   en: {
+    "ai_models.add_fallback": "Add fallback",
+    "ai_models.back": "All tasks",
+    "ai_models.batch": "Batch",
+    "ai_models.budget_fallback": "When the budget runs out: {name}",
+    "ai_models.cancel": "Cancel",
+    "ai_models.capability.audio_in": "Hears audio",
+    "ai_models.capability.audio_out": "Speaks",
+    "ai_models.capability.embeddings": "Embeddings",
+    "ai_models.capability.image_in": "Reads images",
+    "ai_models.capability.long_ctx": "Long context",
+    "ai_models.capability.structured": "Structured output",
+    "ai_models.capability.temperature": "Temperature",
+    "ai_models.capability.tools": "Tools",
+    "ai_models.chain_heading": "Model chain",
+    "ai_models.chain_hint": "The first model answers. When it fails, the next one in the list tries, in order.",
+    "ai_models.change_primary": "Change main model",
+    "ai_models.choose_fallback": "Choose a fallback",
+    "ai_models.choose_primary": "Choose the main model",
+    "ai_models.context": "{tokens}K context",
+    "ai_models.eval_below_floor": "Eval {score, number}, below a floor",
+    "ai_models.eval_not_evaluated": "Not evaluated",
+    "ai_models.eval_score": "Eval {score, number}",
+    "ai_models.fallback": "Fallback {position, number}",
+    "ai_models.fallback_down": "Move {model} later",
+    "ai_models.fallback_remove": "Remove {model}",
+    "ai_models.fallback_up": "Move {model} earlier",
+    "ai_models.fallbacks_full": "A chain has at most three fallbacks.",
+    "ai_models.fallbacks_none": "No fallback: when the main model fails, the task waits.",
+    "ai_models.intro": "Choose the model behind each AI task. Each model shows its price, its context and its last eval score for the task.",
+    "ai_models.latency.l0": "Interactive",
+    "ai_models.latency.l1": "Pipeline",
+    "ai_models.latency.l2": "Background",
+    "ai_models.latency.l3": "Within a day",
+    "ai_models.layer.default": "Default",
+    "ai_models.layer.env": "Server",
+    "ai_models.layer.tenant": "Yours",
+    "ai_models.loading": "Loading tasks…",
+    "ai_models.max_tokens": "Max output tokens",
+    "ai_models.max_tokens_hint": "Up to {max, number}. Empty uses the task's limit.",
+    "ai_models.max_tokens_invalid": "A whole number from 1 to {max, number}.",
+    "ai_models.models_empty": "No model matches.",
+    "ai_models.models_more": "{count, number} more. Type to narrow the list.",
+    "ai_models.models_search": "Search models",
+    "ai_models.needs_online": "These settings need an internet connection.",
+    "ai_models.no_model.greedy": "plain code, no model",
+    "ai_models.no_model.pause": "pause until next month",
+    "ai_models.no_model.template": "a fixed text",
+    "ai_models.params_heading": "Parameters",
+    "ai_models.price": "{input} in · {output} out per 1M tokens",
+    "ai_models.price_speech": "Priced per use",
+    "ai_models.primary": "Main model",
+    "ai_models.problem.default_chain": "The default chain is used",
+    "ai_models.problem.missing_capability": "Can't do this task",
+    "ai_models.problem.model_gone": "No longer available",
+    "ai_models.problem.only_for_speech": "Only for speech",
+    "ai_models.problem.provider_not_set_up": "Provider not set up",
+    "ai_models.problem.unknown_model": "Unknown model",
+    "ai_models.prompt_version": "Prompt version {version}",
+    "ai_models.purpose.agent_chat": "The assistant's replies, with reading and changing your things.",
+    "ai_models.purpose.agent_chat_deep": "Turns of the assistant that need more thought.",
+    "ai_models.purpose.agent_summarize": "A short summary and title of a long chat with the assistant.",
+    "ai_models.purpose.agent_tool_use": "Scheduled jobs and bulk changes the assistant does without a chat.",
+    "ai_models.purpose.brief_morning_script": "Writes the two-minute spoken morning brief.",
+    "ai_models.purpose.close_day": "Summarises what was done, what moved and why.",
+    "ai_models.purpose.detect_conflicts": "Explains clashes between businesses and goals that get no time.",
+    "ai_models.purpose.extract_datetime": "Reads a date or time phrase the built-in rules could not.",
+    "ai_models.purpose.extract_image": "Reads screenshots, receipts, whiteboards and photos of documents.",
+    "ai_models.purpose.extract_items": "Turns a note into tasks, notes and reminders with their details.",
+    "ai_models.purpose.goal_breakdown": "Breaks a goal into milestones and habits.",
+    "ai_models.purpose.goal_match": "Suggests the goal a task belongs to.",
+    "ai_models.purpose.intent_whatsapp": "Decides whether a WhatsApp message is a capture, a command or a reply.",
+    "ai_models.purpose.letter_monthly": "Writes the monthly recap and its patterns.",
+    "ai_models.purpose.nudge_compose": "Writes one short, specific nudge.",
+    "ai_models.purpose.parse_email": "Turns a forwarded email into a capture.",
+    "ai_models.purpose.plan_daily": "Plans the day around capacity, energy, prayers and deadlines.",
+    "ai_models.purpose.pulse_business": "Writes the weekly health pulse of each business.",
+    "ai_models.purpose.review_season": "The conversation that opens and closes a 12-week season.",
+    "ai_models.purpose.review_weekly": "The weekly review conversation and plan against actual.",
+    "ai_models.purpose.route_workspace": "Moves an item to the right workspace and project.",
+    "ai_models.purpose.search_rewrite": "Turns a question into search queries and filters.",
+    "ai_models.purpose.stt_diarize": "Transcribes long audio and tells the speakers apart.",
+    "ai_models.purpose.stt_transcribe": "Turns a voice note into its exact words.",
+    "ai_models.purpose.stt_utterance": "Hears a short spoken command or answer.",
+    "ai_models.purpose.summarize_meeting": "Decisions, action items per person and follow-ups of a meeting.",
+    "ai_models.purpose.text_cleanup": "Punctuation, filler words and Franco to Arabic letters.",
+    "ai_models.purpose.tts_speak": "Reads replies and the morning brief aloud in Egyptian Arabic.",
+    "ai_models.purpose.wrapped_yearly": "The story of your year.",
+    "ai_models.reasoning": "Reasoning",
+    "ai_models.reasoning_level.high": "High",
+    "ai_models.reasoning_level.low": "Low",
+    "ai_models.reasoning_level.medium": "Medium",
+    "ai_models.reasoning_level.minimal": "Minimal",
+    "ai_models.reasoning_level.off": "Off",
+    "ai_models.requires": "Needs: {list}",
+    "ai_models.reset": "Reset to default",
+    "ai_models.reset_done": "Back to the default",
+    "ai_models.retry": "Try again",
+    "ai_models.save": "Save",
+    "ai_models.saved": "Saved",
+    "ai_models.task.agent_chat": "Assistant chat",
+    "ai_models.task.agent_chat_deep": "Assistant, harder questions",
+    "ai_models.task.agent_summarize": "Chat summary",
+    "ai_models.task.agent_tool_use": "Background assistant runs",
+    "ai_models.task.brief_morning_script": "Morning brief script",
+    "ai_models.task.close_day": "Close the day",
+    "ai_models.task.detect_conflicts": "Conflicts",
+    "ai_models.task.extract_datetime": "Dates and times",
+    "ai_models.task.extract_image": "Images",
+    "ai_models.task.extract_items": "Extract items",
+    "ai_models.task.goal_breakdown": "Goal breakdown",
+    "ai_models.task.goal_match": "Goal match",
+    "ai_models.task.intent_whatsapp": "WhatsApp messages",
+    "ai_models.task.letter_monthly": "Monthly letter",
+    "ai_models.task.nudge_compose": "Nudges",
+    "ai_models.task.parse_email": "Email in",
+    "ai_models.task.plan_daily": "Daily plan",
+    "ai_models.task.pulse_business": "Business pulse",
+    "ai_models.task.review_season": "Season review",
+    "ai_models.task.review_weekly": "Weekly review",
+    "ai_models.task.route_workspace": "Choose workspace",
+    "ai_models.task.search_rewrite": "Search questions",
+    "ai_models.task.stt_diarize": "Meeting transcription",
+    "ai_models.task.stt_transcribe": "Transcription",
+    "ai_models.task.stt_utterance": "Short voice commands",
+    "ai_models.task.summarize_meeting": "Meeting summary",
+    "ai_models.task.text_cleanup": "Clean up text",
+    "ai_models.task.tts_speak": "Voice",
+    "ai_models.task.wrapped_yearly": "Year wrapped",
+    "ai_models.tasks_heading": "Tasks",
+    "ai_models.temperature": "Temperature",
+    "ai_models.temperature_hint": "From 0 to 2. Empty uses the model's default.",
+    "ai_models.temperature_invalid": "A number from 0 to 2.",
+    "ai_models.unevaluated_body": "These models have no eval result for this task, so nobody knows how well they do it: {models}. The change is recorded.",
+    "ai_models.unevaluated_confirm": "Use anyway",
+    "ai_models.unevaluated_title": "Use a model that was not evaluated?",
+    "ai_models.zdr": "ZDR",
     "alerts.action": "Check devices",
     "alerts.count": "Events: {count, number}",
     "alerts.device": "Device: {device}",
