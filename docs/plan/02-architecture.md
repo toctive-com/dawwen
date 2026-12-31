@@ -302,7 +302,7 @@ others; `priority` 1–4 or NULL for every type; `completed_at` only with `statu
 (`ITEM_TITLE_MAX`); `due_precision` set exactly when `due_at` or `due_date` is; `start_at ≤ end_at`; `parent_item_id ≠
 id`; `estimate_min > 0`, `postponed_count ≥ 0`, `confidence` 0–1; `lang` in `ar-EG`/`en`/`mixed`; `tainted_fields ⊆
 {title, body}`. Composite FKs to `workspaces`, `projects` and the parent item; `goal_id`, `meeting_id`,
-`source_capture_id` and `extraction_item_id` get theirs with their tables. That `workspace_id` equals the project's
+`source_capture_id` got its own with `captures` (migration 0029); `extraction_item_id` gets its own with its table. That `workspace_id` equals the project's
 workspace is a command invariant (§3.4 rule 4, T4.2-06), not a FK, because a project moves with its items in one bulk
 command. `title_norm` is written by the `Repo` (`NORMALIZED_COLUMNS`); `search_norm` by F3.5.
 
@@ -453,7 +453,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `item_postponements` | both (insert-only) | — | `at` within 400 days | tenant |
 | `item_field_locks` | both | — | all non-purged | tenant |
 | `attachments` | both (metadata) | `object_key`, `sha256`, `bytes` | copied from parent (item: always in; capture: the capture's flag) | tenant |
-| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_*`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (computed from `parts`) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it | user |
+| `captures` | both (metadata) | `upload_state`, `processing_state`, `failure_stage`, `failure_code`, `attempt_count`, `audio_object_key`, `audio_deleted_at`, `processed_at`, `provenance` (derived from the roles of the parts) | `recorded_at` within 90 days, or `processing_state ≠ filed`; a soft-deleted capture (`deleted_at`) stays until its 30-day purge so Recently deleted can restore it (the generated server-only `window_at`) | user |
 | `capture_requests` | both (insert-only) | `status` | `created_at` within 30 days | user |
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
@@ -579,7 +579,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `item_postponements`, `item_field_locks` | §2.4 | T4.2-01 (both, migration 0022; the locks were deferred from T0.5-06 because they need `items`) | M1 |
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `reminders` (+ generated `finished_at`, enum `prayer`), `notifications` (without `class`/`body_purged_at`/`feedback`), `notification_deliveries`, `scheduled_runs` (enum `scheduled_run_kind`, value `reminder`), enum `notify_channel` | §2.8, §2.13 | T4.3-01 (migration 0023; `scheduled_runs` had no owning task and is created here for reminders; later kinds come with their jobs) | M1 |
-| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`; the migrations that create `captures` (T1.2-03) and `extraction_items` (T2.3-04) add the composite foreign keys of `capture_requests.capture_id` and `extraction_reviews.extraction_item_id` and use that type) | M1 |
+| `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`). `captures` came with T1.2-07 (migration 0029), which added the composite foreign keys of `capture_requests.capture_id` and `items.source_capture_id`; the migration that creates `extraction_items` (T2.3-04) adds the one of `extraction_reviews.extraction_item_id` and uses that type | M1 |
 | `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
 | `memory_facts.sensitivity`/`created_by`/`deleted_at` + projection | §2.6 | E3 F3.6 migration task | M2 |
 | `notifications.feedback`, `workspaces.weekend_active` | §2.8, §2.3 | E3 F3.7 migration task | M2 |

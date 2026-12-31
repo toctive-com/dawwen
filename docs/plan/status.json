@@ -586,6 +586,10 @@
       "updated": "2026-12-29",
       "note": "Built and tested with fakes: the CaptureFileStore over expo-file-system (documentDirectory/captures), OPFS and the IndexedDB fallback, atomic audio files (.part + rename) with crash recovery, streaming SHA-256, sidecar manifests with an atomic rewrite, and the iOS module modules/capture-storage (backup exclusion and completeUntilFirstUserAuthentication on the directory). Open, owner checks on real devices: the Swift module builds and runs in an iOS dev build, the directory is excluded from iCloud backup and keeps its protection class, a recording is written while the iPhone is locked (with SPIKE-05 and the lock-screen capture of F1.4), Android leaves the directory out of Google backups; OPFS and IndexedDB in Safari, Firefox and the desktop app on macOS, Windows and Linux."
     },
+    "T1.2-07": {
+      "status": "done",
+      "updated": "2026-12-29"
+    },
     "T1.3-02": {
       "status": "done",
       "updated": "2026-12-29"
@@ -634,6 +638,10 @@
     "T2.2-03": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T2.2-05": {
+      "status": "done",
+      "updated": "2026-12-31"
     },
     "T2.2-12": {
       "status": "done",
@@ -725,6 +733,11 @@
       "updated": "2026-12-27",
       "note": "local_kv (local-only key-value table, DEVICE_VALUES) holds active_scope: a workspace or the portfolio (default), never synced or uploaded; SyncClient.setDeviceValue writes it. useActiveScope() reads it live with ACTIVE_SCOPE_QUERY: an archived, deleted or missing workspace reads as the portfolio, and a remapped id is followed. scopeFilter(scope, column) is the condition views add; the views themselves come with F4.5 and the switcher with T4.1-06."
     },
+    "T4.1-05": {
+      "status": "done",
+      "updated": "2026-12-30",
+      "note": "Workspaces tab (/w): live list in sort_key order with the colour bar and the shared WorkspaceBadge at the start of each row and a menu (edit, move up/down by sortKeyBetween, archive; none for Personal); create/edit sheet with name, name_alt, WorkspaceColorPicker/WorkspaceIconPicker (packages/ui, gallery pictures) and the vocabulary editor (term, spellings, kind; 200 max); names checked after normalizeArabic, archived ones included; archived part marked Archived, one-tap restore and an archive toast with restore. All through workspace.* commands on the device (offline). The deletion entry explains the 7-day grace: the request itself is T0.10-06 (M7), which wires it. Aliases of the workspace and the user alias writer stay with T2.6-08 (owner decision, T4.1-03)."
+    },
     "T4.1-06": {
       "status": "done",
       "updated": "2026-12-29",
@@ -760,6 +773,10 @@
       "updated": "2026-12-29",
       "note": "Migration 0023: reminders (rule/snooze/channel CHECKs from core, generated finished_at for the 30-day window, tenant stream), notifications (unique dedupe_key, kind/channel/priority/read CHECKs, user stream, 30 days; class, body_purged_at and feedback follow with T3.7-14/F3.7), notification_deliveries (unique per notification, channel and device) and scheduled_runs (kind reminder; no other task owned the table). RLS, grants, registry, device row schemas."
     },
+    "T4.3-02": {
+      "status": "done",
+      "updated": "2026-12-29"
+      },
     "T4.3-03": {
       "status": "doing",
       "updated": "2026-12-31",
