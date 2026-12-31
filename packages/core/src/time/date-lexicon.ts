@@ -292,21 +292,21 @@ export function createDateScanner(
   }
 
   function matchesOf(words: readonly Word[]): Match[] {
-    const times = timeSpans(words);
+    const times = new Map(timeSpans(words));
     const matches: Match[] = [];
     let at = 0;
     while (at < words.length) {
-      const time = times.find(([from]) => from === at);
-      if (time) {
+      const timeEnd = times.get(at);
+      if (timeEnd !== undefined) {
         matches.push({
           from: at,
-          to: time[1],
+          to: timeEnd,
           source: 'time',
           facts: TIME_FACT,
           weak: false,
           entry: null,
         });
-        at = time[1];
+        at = timeEnd;
         continue;
       }
       const phrase = lexiconAt(words, at);
@@ -421,18 +421,34 @@ export function createDateScanner(
   return { findDateMentions, lexiconCoverageMisses, missedDateMentions, keysOf };
 }
 
-/** The word spans `[from, to)` of the clock times, left to right, by the spoken-time parser (T2.4-04). */
+/** How many words the spoken-time parser reads at a time, and the overlap that keeps a time from being cut in two. */
+const TIME_WINDOW = 48;
+const TIME_MARGIN = 12;
+
+/**
+ * The word spans `[from, to)` of the clock times, left to right, by the spoken-time parser (T2.4-04). The parser reads
+ * a window of `TIME_WINDOW` words, not the rest of the text, so a long transcript costs linear time: its evidence for
+ * an hour is local (a marker before it, minutes or a part of the day after it), except «nothing else in raw», which
+ * holds only when the window is the whole text. A time found near the end of a window is read again from its start,
+ * so minutes after a cut are not lost; a window with no time moves on, keeping `TIME_MARGIN` words.
+ */
 function timeSpans(words: readonly Word[]): [number, number][] {
   const spans: [number, number][] = [];
   let from = 0;
   while (from < words.length) {
+    const to = Math.min(words.length, from + TIME_WINDOW);
+    const rest = words.slice(from, to).map((word) => word.norm);
     // A leading «-» keeps the rest from counting as «nothing else in raw», which makes a lone number a time.
-    const rest = words.slice(from).map((word) => word.norm);
-    const time = parseSpokenTime((from === 0 ? rest : ['-', ...rest]).join(' '));
-    if (!time) break;
+    const whole = from === 0 && to === words.length;
+    const time = parseSpokenTime((whole ? rest : ['-', ...rest]).join(' '));
+    if (!time) {
+      if (to === words.length) break;
+      from = to - TIME_MARGIN;
+      continue;
+    }
     const target = squash(time.text);
     let found: [number, number] | null = null;
-    for (let start = from; start < words.length && !found; start += 1) {
+    for (let start = from; start < to && !found; start += 1) {
       let joined = '';
       for (let end = start; end < words.length; end += 1) {
         joined += squash(words[end]?.norm ?? '');
@@ -445,6 +461,10 @@ function timeSpans(words: readonly Word[]): [number, number][] {
       }
     }
     if (!found) break;
+    if (to < words.length && found[1] > to - TIME_MARGIN && found[0] > from) {
+      from = found[0];
+      continue;
+    }
     spans.push(found);
     from = found[1];
   }

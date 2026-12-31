@@ -257,3 +257,15 @@ test('a collector that is away does not delay or fail the shutdown', async () =>
   collector.closeAllConnections();
   await new Promise((resolve) => collector.close(resolve));
 }, 10_000);
+
+test('[F5.6-AC8] a place never reaches a log or a span: its fields are not on the list (D-042)', () => {
+  expect(
+    safeFields({
+      location_city: 'eg-aswan',
+      location_lat: 24.09,
+      location_lng: 32.9,
+      latitude: 24.0889123,
+      longitude: 32.8998456,
+    }),
+  ).toEqual({});
+});

@@ -36,6 +36,7 @@ export interface FakeClient {
   write: (command: { name: string }, args: unknown) => Promise<string>;
   /** Stores the value in the `local_kv` rows, as JSON, like the real client. */
   setDeviceValue: (key: string, value: unknown) => Promise<void>;
+  newId: () => string;
   connect: () => Promise<void>;
   syncNow: () => Promise<void>;
   replayRejected: () => Promise<number>;
@@ -53,6 +54,7 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
       storeDeviceValue(client, key, value);
       return Promise.resolve();
     }),
+    newId: jest.fn(() => '019b6a00-0000-7000-8000-000000000001'),
     connect: jest.fn(() => Promise.resolve()),
     syncNow: jest.fn(() => Promise.resolve()),
     replayRejected: jest.fn(() => Promise.resolve(0)),
