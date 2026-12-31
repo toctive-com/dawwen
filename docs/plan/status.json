@@ -782,6 +782,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T4.6-01": {
+      "status": "doing",
+      "updated": "2026-12-30",
+      "note": "docs/spikes/calendar-providers.md answers every question of the row from the public Google, Microsoft Graph and CalDAV/iCloud documentation and the RFCs. The decisions are in F4.6 Behavior 2/4/5: the scope sets, masters plus local expansion for Google and CalDAV, a new Graph calendarView/delta baseline when its range falls 7 days behind, the organizer_is_self markers, and notification control per provider. Pure helpers with tests are in packages/integrations/src/calendar: watch renewal, the testing-mode consent window, sync-failure classification and the server window. Left for the owner: the five live checks under 'Owner items'. They need a Google Cloud project, a Microsoft account and an iCloud app password, and no live calls were allowed here. They cover the scope sensitivity labels, the granted channel expiry, events.watch with only events.readonly, the 7-day token, Graph isOrganizer and extended properties, and iCloud sync-collection, X-DAWWEN and SCHEDULE-AGENT. Each ends as a recorded fixture."
+    },
     "T4.7-01": {
       "status": "doing",
       "updated": "2026-12-29",
