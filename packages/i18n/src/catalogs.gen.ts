@@ -268,8 +268,10 @@ export interface Messages {
   "quick_capture.placeholder": undefined;
   "quick_capture.priority": { "priority": number };
   "quick_capture.save": undefined;
+  "quick_capture.save_empty": undefined;
   "quick_capture.save_failed": undefined;
   "quick_capture.save_keys": { "keys": string };
+  "quick_capture.save_no_workspace": undefined;
   "quick_capture.saved": undefined;
   "quick_capture.saved_note": undefined;
   "quick_capture.saved_offline": undefined;
@@ -801,8 +803,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.placeholder": "اللي في دماغك… #وسم @شخص !1",
     "quick_capture.priority": "أولوية {priority, number}",
     "quick_capture.save": "حفظ",
+    "quick_capture.save_empty": "مفيش كلام يتحفظ لسه.",
     "quick_capture.save_failed": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
     "quick_capture.save_keys": "{keys} للحفظ",
+    "quick_capture.save_no_workspace": "مساحات الشغل لسه ما وصلتش. الحفظ يتعاد بعد لحظة.",
     "quick_capture.saved": "اتسجّل ✓",
     "quick_capture.saved_note": "اتحفظت الملاحظة ✓",
     "quick_capture.saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
@@ -1332,8 +1336,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "quick_capture.placeholder": "What's on your mind… #tag @person !1",
     "quick_capture.priority": "Priority {priority, number}",
     "quick_capture.save": "Save",
+    "quick_capture.save_empty": "Nothing to save yet.",
     "quick_capture.save_failed": "Not saved. Your text is still here; try again.",
     "quick_capture.save_keys": "{keys} to save",
+    "quick_capture.save_no_workspace": "Your workspaces haven't arrived yet. Save again in a moment.",
     "quick_capture.saved": "Saved ✓",
     "quick_capture.saved_note": "Note saved ✓",
     "quick_capture.saved_offline": "Saved ✓ — it gets understood once you're back online",

@@ -68,6 +68,41 @@ export const isSaveKeys = (event: PressedKey, isMac: boolean): boolean =>
 const isMacLike = (): boolean =>
   Platform.OS === 'web' && /Mac|iPhone|iPad/.test(globalThis.navigator.platform);
 
+/** The part of the page that `listenForSaveKeys` listens on: `document`, or a stand-in in a test. */
+export type KeyTarget = Pick<Document, 'addEventListener' | 'removeEventListener'>;
+
+/**
+ * Listens for `SAVE_KEYS` on the page while the sheet is open, and returns the function that stops. It listens in the
+ * capture phase: the TextInput of react-native-web stops every keydown at the root of React, so a listener on
+ * `document` that waits for the key to bubble never hears `Mod+Enter` from the text area, the place it is pressed.
+ */
+export function listenForSaveKeys(
+  target: KeyTarget,
+  { isMac, onSave }: { isMac: boolean; onSave: () => void },
+): () => void {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!isSaveKeys(event, isMac)) return;
+    event.preventDefault();
+    onSave();
+  };
+  target.addEventListener('keydown', onKeyDown, { capture: true });
+  return () => {
+    target.removeEventListener('keydown', onKeyDown, { capture: true });
+  };
+}
+
+/** Why Save cannot run now, for the keys, which unlike the button are never off; `undefined` when it can. */
+export function whyNoSave({
+  text,
+  mode,
+  workspaceId,
+}: Pick<QuickCapture, 'text' | 'mode' | 'workspaceId'>):
+  'quick_capture.save_empty' | 'quick_capture.save_no_workspace' | undefined {
+  if (text.trim() === '') return 'quick_capture.save_empty';
+  if (mode === 'plain' && workspaceId === null) return 'quick_capture.save_no_workspace';
+  return undefined;
+}
+
 /**
  * The workspace the capture goes to. A plain note always has one: without a choice it goes to Personal, the workspace
  * that every account has (F4.1). In AI mode no choice is `null`, and the pipeline files it (F2.3).
@@ -99,7 +134,7 @@ export const canSaveCapture = ({
   mode,
   workspaceId,
 }: Pick<QuickCapture, 'text' | 'mode' | 'workspaceId'>): boolean =>
-  text.trim() !== '' && (mode === 'ai' || workspaceId !== null);
+  whyNoSave({ text, mode, workspaceId }) === undefined;
 
 /** Above this many workspaces the pill's list gets a search field. */
 const SEARCH_FROM = 6;
@@ -186,21 +221,16 @@ function QuickCaptureSheet({
     );
   };
 
+  // The button is off when Save cannot run; the keys say why, so the sheet never stays open without a word.
   const onSaveKeys = useEffectEvent(() => {
-    void submit();
+    if (isSaving) return;
+    const why = whyNoSave({ text, mode, workspaceId });
+    if (why) toast.show({ message: t(why) });
+    else void submit();
   });
   useEffect(() => {
     if (Platform.OS !== 'web' || !isOpen) return undefined;
-    const isMac = isMacLike();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSaveKeys(event, isMac)) return;
-      event.preventDefault();
-      onSaveKeys();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-    };
+    return listenForSaveKeys(document, { isMac: isMacLike(), onSave: onSaveKeys });
   }, [isOpen]);
 
   const hint =

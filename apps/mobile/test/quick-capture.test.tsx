@@ -14,8 +14,11 @@ import type * as QuickCaptureModule from '../src/capture/quick-capture';
 import {
   canSaveCapture,
   isSaveKeys,
+  type KeyTarget,
+  listenForSaveKeys,
   matchingWorkspaces,
   type QuickCapture,
+  whyNoSave,
   workspaceOf,
 } from '../src/capture/quick-capture';
 import { closeQuickCapture } from '../src/capture/quick-capture-store';
@@ -522,6 +525,49 @@ describe('pure parts', () => {
     );
     expect(canSaveCapture({ text: 'Order paper', mode: 'plain', workspaceId: null })).toBe(false);
     expect(canSaveCapture({ text: '  \n ', mode: 'ai', workspaceId: null })).toBe(false);
+  });
+
+  test('the keys tell why Save cannot run, instead of leaving the sheet open without a word', () => {
+    expect(whyNoSave({ text: ' ', mode: 'ai', workspaceId: null })).toBe(
+      'quick_capture.save_empty',
+    );
+    expect(whyNoSave({ text: 'Order paper', mode: 'plain', workspaceId: null })).toBe(
+      'quick_capture.save_no_workspace',
+    );
+    expect(whyNoSave({ text: 'Order paper', mode: 'plain', workspaceId: 'w-personal' })).toBe(
+      undefined,
+    );
+  });
+
+  test('[F1.3] the page hears Mod+Enter before the text area of react-native-web stops it', () => {
+    // react-native-web stops every keydown of a TextInput at the root of React: only the capture phase hears it.
+    type Listener = (event: KeyboardEvent) => void;
+    const added: { listener: Listener; options: unknown }[] = [];
+    const removed: { listener: Listener; options: unknown }[] = [];
+    const target = {
+      addEventListener: (_type: string, listener: Listener, options: unknown) => {
+        added.push({ listener, options });
+      },
+      removeEventListener: (_type: string, listener: Listener, options: unknown) => {
+        removed.push({ listener, options });
+      },
+    } as unknown as KeyTarget;
+    const onSave = jest.fn();
+    const stop = listenForSaveKeys(target, { isMac: false, onSave });
+    expect(added).toHaveLength(1);
+    expect(added[0]?.options).toEqual({ capture: true });
+    const press = (change: Partial<Parameters<typeof isSaveKeys>[0]>) => {
+      const preventDefault = jest.fn();
+      added[0]?.listener({ ...key(change), preventDefault } as unknown as KeyboardEvent);
+      return preventDefault;
+    };
+    expect(press({ ctrlKey: true })).toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    // Enter alone stays a new line.
+    expect(press({})).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    stop();
+    expect(removed).toEqual([{ listener: added[0]?.listener, options: { capture: true } }]);
   });
 
   test('a plain note always has a workspace; AI mode may leave it to Dawwen', () => {

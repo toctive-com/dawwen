@@ -7,12 +7,14 @@
   "placeholder": "اللي في دماغك… #وسم @شخص !1",
   "priority": "أولوية {priority, number}",
   "save": "حفظ",
+  "save_empty": "مفيش كلام يتحفظ لسه.",
   "save_failed": {
     "message": "{gender, select, m {ما اتحفظش. الكلام لسه موجود، جرّب تاني.} f {ما اتحفظش. الكلام لسه موجود، جرّبي تاني.} other {ما اتحفظش. الكلام لسه موجود، والحفظ ممكن يتعاد.}}",
     "second_person": true,
     "note": "Toast when saving the quick-capture sheet failed; the text stays in the sheet."
   },
   "save_keys": "{keys} للحفظ",
+  "save_no_workspace": "مساحات الشغل لسه ما وصلتش. الحفظ يتعاد بعد لحظة.",
   "saved": "اتسجّل ✓",
   "saved_note": "اتحفظت الملاحظة ✓",
   "saved_offline": "اتسجّل ✓ — هيتفهم أول ما النت يرجع",
