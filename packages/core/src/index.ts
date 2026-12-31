@@ -47,6 +47,19 @@ export {
   SPEECH_PROVIDERS,
   type SpeechProvider,
 } from './settings/groups.js';
+export {
+  DOGFOOD_TAG,
+  DOGFOOD_TEMPLATE,
+  type DogfoodNoteDraft,
+  dogfoodNoteDraft,
+  githubIssueDraftUrl,
+  REPORT_ID_KEYS,
+  REPORT_REPOSITORY_URL,
+  type ReportIdKey,
+  type ReportIds,
+  reportIdLines,
+  reportIdsOf,
+} from './settings/report-problem.js';
 export * from './media/spool.js';
 export * from './aliases.js';
 export * from './items.js';
