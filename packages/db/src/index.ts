@@ -45,11 +45,14 @@ export * as schema from './schema/index.js';
 export { Keyring, type Sealed, SecretError } from './secrets/keyring.js';
 export {
   addSecret,
+  deleteSecret,
+  listSecrets,
   type NewSecret,
   readSecret,
   replaceSecret,
   rotateMasterKey,
   type Rotation,
+  type SecretInfo,
 } from './secrets/store.js';
 export {
   type ItemText,

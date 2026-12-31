@@ -9,4 +9,5 @@ export * from './parts-of-day.js';
 export * from './resolve.js';
 export * from './spoken-time.js';
 export * from './when-spec.js';
+export * from './workday.js';
 export * from './zone.js';

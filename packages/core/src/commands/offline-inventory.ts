@@ -53,6 +53,11 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'tags.merge', v: 1, milestone: 'M1', task: 'T4.2-04' },
   { name: 'tags.delete', v: 1, milestone: 'M1', task: 'T4.2-04' },
   { name: 'tags.restore', v: 1, milestone: 'M1', task: 'T4.2-04' },
+  // F4.5 Behavior 2 and F5.3: postpone works offline (§3.4.1 "Items": postpone), and two offline postpones are two rows
+  // (F4.5-AC10). Its undo sets the days back and tombstones the row it inserted.
+  { name: 'items.postpone', v: 1, milestone: 'M1', task: 'T5.3-01' },
+  { name: 'items.setDates', v: 1, milestone: 'M1', task: 'T5.3-01' },
+  { name: 'items.removePostponement', v: 1, milestone: 'M1', task: 'T5.3-01' },
   // F4.2 Behaviors 1-2: projects and groups are made, changed, moved and deleted offline (02 §3.4.1, Organization).
   { name: 'project_group.create', v: 1, milestone: 'M1', task: 'T4.2-03' },
   { name: 'project_group.update', v: 1, milestone: 'M1', task: 'T4.2-03' },

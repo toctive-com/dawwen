@@ -72,7 +72,7 @@ export const VIEW_COLUMNS = {
   projects: ['id', 'tenant_id', 'group_id', 'sort_key', 'deleted_at'],
   item_tags: ['tenant_id', 'item_id', 'tag_id', 'deleted_at'],
   item_people: ['tenant_id', 'item_id', 'person_id', 'role', 'deleted_at'],
-  item_postponements: ['tenant_id', 'item_id', 'in_window'],
+  item_postponements: ['tenant_id', 'item_id', 'in_window', 'deleted_at'],
 } as const satisfies {
   [Table in DeviceTable]?: readonly (keyof z.output<(typeof DEVICE_ROWS)[Table]> & string)[];
 };
@@ -302,10 +302,11 @@ class Compiler {
     return this.p(this.context.tenantId, 'uuid');
   }
 
-  /** The item's postponements, as many as the device has: the rows inside the sync window (02 §2.13). */
+  /**
+   * The item's postponements, as many as the device has: the rows inside the sync window (02 §2.13). An undone one keeps
+   * its row with a tombstone and stops counting (F4.5 Behavior 2 "Undo").
+   */
   get postponedCount(): SqlFragment {
-    // TODO(T5.3-01): add `pp.deleted_at IS NULL` here once #195 puts tombstones on `item_postponements`, so an undone
-    // postponement stops counting (F4.5 Behavior 2 "Undo"), and add `deleted_at` to `VIEW_COLUMNS.item_postponements`.
     const pp = (column: (typeof VIEW_COLUMNS)['item_postponements'][number]) =>
       this.col('pp', 'item_postponements', column);
     this.addJoin(
@@ -313,7 +314,9 @@ class Compiler {
       () =>
         sql`LEFT JOIN (SELECT ${pp('item_id')} AS item_id, count(*) AS n FROM item_postponements pp WHERE ${pp(
           'tenant_id',
-        )} = ${this.tenant} AND ${pp('in_window')} = ${this.true} GROUP BY ${pp('item_id')}) pc ON pc.item_id = ${this.item('id')}`,
+        )} = ${this.tenant} AND ${pp('in_window')} = ${this.true} AND ${pp(
+          'deleted_at',
+        )} IS NULL GROUP BY ${pp('item_id')}) pc ON pc.item_id = ${this.item('id')}`,
     );
     return raw('coalesce(pc.n, 0)');
   }

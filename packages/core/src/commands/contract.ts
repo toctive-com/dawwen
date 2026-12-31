@@ -4,6 +4,7 @@
 import { CONTRACT_COMMAND_ID, captureRuns } from '../capture/contract.js';
 import { itemCases, itemRuns } from '../items/contract.js';
 import { itemCreateRuns } from '../items/create-contract.js';
+import { postponeCases, postponeRuns } from '../items/postpone-contract.js';
 import { completeSubtaskRuns, subtaskCases, subtaskRuns } from '../items/subtask-contract.js';
 import { notificationCases, notificationRuns } from '../notifications/contract.js';
 import { personCases, personRuns } from '../people/contract.js';
@@ -474,6 +475,7 @@ export const REPO_CONTRACT: readonly ContractCase[] = [
   },
   ...tagCases(),
   ...itemCases(),
+  ...postponeCases(),
   ...subtaskCases(),
   ...PROJECT_CASES(),
   ...personCases(),
@@ -1233,6 +1235,7 @@ export const COMMAND_RUNS: Readonly<Record<string, readonly Run[]>> = {
   ...tagRuns(moment),
   ...itemRuns(moment),
   ...itemCreateRuns(moment),
+  ...postponeRuns(moment),
   ...subtaskRuns(moment),
   ...PROJECT_RUNS,
   ...personRuns(moment),
