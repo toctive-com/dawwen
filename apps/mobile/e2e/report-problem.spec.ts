@@ -35,7 +35,8 @@ test('[T0.9-16] Settings → About drafts a dogfood-capture issue with ids only 
   });
   const toGitHub: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).hostname.endsWith('github.com')) toGitHub.push(request.url());
+    const { hostname } = new URL(request.url());
+    if (hostname === 'github.com' || hostname.endsWith('.github.com')) toGitHub.push(request.url());
   });
 
   await signInByCode(page, words, await newOwner(language));
