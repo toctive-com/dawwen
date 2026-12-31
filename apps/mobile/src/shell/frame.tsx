@@ -84,7 +84,7 @@ export function AboveTabsFrame({ children }: { children: ReactNode }) {
   const isWide = useWindowClass() === 'expanded';
   if (!isWide) return children;
   return (
-    <FrameLayout isWide sidebar={<ShellSidebar />}>
+    <FrameLayout isWide sidebar={<ShellSidebar />} hasNotice={false}>
       {children}
     </FrameLayout>
   );
@@ -95,11 +95,17 @@ function FrameLayout({
   isWide,
   sidebar,
   tabBar,
+  hasNotice = true,
   children,
 }: {
   isWide: boolean;
   sidebar: ReactNode;
   tabBar?: ReactNode;
+  /**
+   * The notice of Safari's storage belongs to the frame of the tabs alone: a screen above them keeps them below it, so a
+   * second notice there would be the same one twice in the page.
+   */
+  hasNotice?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -108,7 +114,7 @@ function FrameLayout({
         {isWide && sidebar}
         <View style={styles.main}>
           <ShellHeader hasSearch={!isWide} />
-          <StorageNotice />
+          {hasNotice && <StorageNotice />}
           {children}
         </View>
       </View>

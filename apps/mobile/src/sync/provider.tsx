@@ -27,7 +27,6 @@ import { useSession, useSessionManager } from '../auth/provider';
 import type { SessionManager } from '../auth/session';
 import { DEFAULT_READER, useLanguageSetting, useLanguageSync } from '../i18n';
 import { useThemeSync } from '../theme';
-import { deleteDatabase } from './database';
 import { DeviceLanguage } from './device-language';
 import type { StartSync, Sync } from './start';
 
@@ -37,6 +36,10 @@ import type { StartSync, Sync } from './start';
  */
 const startLater: StartSync = async (who, session) =>
   (await import('./start')).startSync(who, session);
+
+/** The remote wipe loads the database's module too, which brings the sync client: it is not for the first route. */
+const deleteLater = async (userId: string): Promise<void> =>
+  (await import('./database')).deleteDatabase(userId);
 
 /** The wait before the next try of a start that failed: 1 s, 2 s, 4 s … then once a minute. */
 export function retryDelay(failures: number): number {
@@ -65,7 +68,7 @@ export class SyncSlot {
 
   constructor(
     private readonly start: StartSync,
-    private readonly deleteFile: (userId: string) => Promise<void> = deleteDatabase,
+    private readonly deleteFile: (userId: string) => Promise<void> = deleteLater,
   ) {}
 
   readonly get = (): Sync | undefined => this.sync;

@@ -275,3 +275,34 @@ export async function notificationStatesOnServer(email: string): Promise<string>
       `FROM notifications WHERE ${rowOfOwner(email)}`,
   );
 }
+
+/** A made-up title of an item: letters, digits, spaces and a few marks, so it fits in SQL as text. */
+const TITLE = /^[\p{L}\p{N} .،-]+$/u;
+
+/**
+ * Adds an open task with priority 2 to the Personal workspace of the owner of `email`, straight in Postgres as another
+ * device would, from where PowerSync streams it to the app. Returns its id, for the link `dawwen://i/:itemId`.
+ */
+export async function addTask(email: string, title: string): Promise<string> {
+  if (!TITLE.test(title)) throw new Error(`Not a title of the tests: ${title}`);
+  const id = await psql(
+    'INSERT INTO items (id, tenant_id, workspace_id, type, title, status, priority, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), u.tenant_id, w.id, 'task', '${title}', 'todo', 2, 'a0', '{"kind":"system"}' ` +
+      "FROM users u JOIN workspaces w ON w.tenant_id = u.tenant_id AND w.kind = 'personal' " +
+      `WHERE u.email = ${addressOfTests(email)} RETURNING id`,
+  );
+  const [first = ''] = id.split('\n');
+  if (!/^[0-9a-f-]{36}$/.test(first)) throw new Error(`No task for ${email}: ${id}`);
+  return first;
+}
+
+/** What the server has of an item, which only an upload of a device changes: `status priority done|open`. */
+export async function itemOnServer(id: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Not an item of the tests');
+  return psql(
+    "SELECT status || ' ' || coalesce(priority::text, '-') || ' ' || " +
+      "CASE WHEN completed_at IS NULL THEN 'open' ELSE 'done' END FROM items WHERE id = '" +
+      id +
+      "'",
+  );
+}
