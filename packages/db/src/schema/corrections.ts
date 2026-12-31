@@ -74,6 +74,13 @@ export const corrections = pgTable(
       table.created_at,
     ),
     index('corrections_tenant_id_action_group_id_idx').on(table.tenant_id, table.action_group_id),
+    // For the keys that come with their tables, and the deletes that follow them (purge, erasure, re-embedding).
+    index('corrections_tenant_id_capture_id_idx').on(table.tenant_id, table.capture_id),
+    index('corrections_tenant_id_extraction_item_id_idx').on(
+      table.tenant_id,
+      table.extraction_item_id,
+    ),
+    index('corrections_tenant_id_embedding_id_idx').on(table.tenant_id, table.embedding_id),
     check(
       'corrections_field_check',
       sql`${table.field} ~ ${sql.raw(`'${CORRECTION_FIELD_PATTERN}'`)}`,

@@ -31,6 +31,9 @@ ALTER TABLE "corrections" ADD CONSTRAINT "corrections_action_group_fk" FOREIGN K
 CREATE INDEX "corrections_tenant_id_item_id_idx" ON "corrections" USING btree ("tenant_id","item_id");--> statement-breakpoint
 CREATE INDEX "corrections_tenant_id_workspace_id_created_at_idx" ON "corrections" USING btree ("tenant_id","workspace_id","created_at");--> statement-breakpoint
 CREATE INDEX "corrections_tenant_id_action_group_id_idx" ON "corrections" USING btree ("tenant_id","action_group_id");--> statement-breakpoint
+CREATE INDEX "corrections_tenant_id_capture_id_idx" ON "corrections" USING btree ("tenant_id","capture_id");--> statement-breakpoint
+CREATE INDEX "corrections_tenant_id_extraction_item_id_idx" ON "corrections" USING btree ("tenant_id","extraction_item_id");--> statement-breakpoint
+CREATE INDEX "corrections_tenant_id_embedding_id_idx" ON "corrections" USING btree ("tenant_id","embedding_id");--> statement-breakpoint
 CREATE POLICY "tenant" ON "corrections" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("corrections"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("corrections"."tenant_id" = current_setting('app.tenant_id')::uuid);--> statement-breakpoint
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON corrections FOR EACH ROW
   EXECUTE FUNCTION set_updated_at_unless_swept();--> statement-breakpoint

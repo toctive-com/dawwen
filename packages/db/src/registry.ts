@@ -436,6 +436,9 @@ export const TABLES = {
   // `embedding_id` and `applied_at`. On devices for 365 days ("what Dawwen learned"); kept with the account, deleted
   // with their workspace or by the owner (F2.8 Behavior 5). The importer writes them again with the new ids; the
   // embedding is made again (embeddings are not exported).
+  // For the item purge (T0.5-19 `item.purge`, the nightly tombstone purge of §9.4.1): `corrections_item_fk` is NO ACTION
+  // and corrections outlive a deleted item, so the purge of an item must delete its corrections first (they are its
+  // derived rows), or it fails on the key.
   corrections: {
     ...onServer,
     export: { import: 'commands', omit: ['embedding_id'] },
@@ -560,6 +563,8 @@ export interface PendingForeignKey {
   parent: string;
   /** The task whose migration creates the parent and adds the key. */
   task: string;
+  /** What the key must do when the parent row goes; registry.test.ts checks it once the key exists. */
+  onDelete?: 'cascade' | 'set null';
 }
 
 /**
@@ -576,13 +581,30 @@ export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
     task: 'T2.3-04',
   },
   { table: 'items', column: 'extraction_item_id', parent: 'extraction_items', task: 'T2.3-04' },
-  { table: 'corrections', column: 'capture_id', parent: 'captures', task: 'T1.2-03' },
+  // `corrections` is insert-only (`keep_appended`, migration 0033): `capture_id` and `extraction_item_id` cannot be set
+  // to NULL, so `SET NULL` would fail. A purged capture takes its derived rows with it (§2.5 soft delete, §9.4.1), and
+  // deleting a workspace deletes corrections with the capture rows (§9.6), so these keys cascade.
+  {
+    table: 'corrections',
+    column: 'capture_id',
+    parent: 'captures',
+    task: 'T1.2-03',
+    onDelete: 'cascade',
+  },
   {
     table: 'corrections',
     column: 'extraction_item_id',
     parent: 'extraction_items',
     task: 'T2.3-04',
+    onDelete: 'cascade',
   },
-  // A purged embedding (§9.4) must not take its correction with it: this key wants `ON DELETE SET NULL`.
-  { table: 'corrections', column: 'embedding_id', parent: 'embeddings', task: 'T3.5-02' },
+  // An embedding is derived and goes when its content is purged (§9.4); the correction stays and is embedded again.
+  // `embedding_id` is one of the columns `keep_appended` lets change.
+  {
+    table: 'corrections',
+    column: 'embedding_id',
+    parent: 'embeddings',
+    task: 'T3.5-02',
+    onDelete: 'set null',
+  },
 ];

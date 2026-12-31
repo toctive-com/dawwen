@@ -152,6 +152,19 @@ test('[T2.8-11] the columns of 02 §2.6, with capture_id, embedding_id and actio
   ]);
 });
 
+test('[§2.6] the ids whose keys come later are indexed already', async () => {
+  const { rows } = await client.query<{ name: string }>(
+    `SELECT indexname AS name FROM pg_indexes WHERE tablename = 'corrections' ORDER BY indexname`,
+  );
+  expect(rows.map(({ name }) => name)).toEqual(
+    expect.arrayContaining([
+      'corrections_tenant_id_capture_id_idx',
+      'corrections_tenant_id_extraction_item_id_idx',
+      'corrections_tenant_id_embedding_id_idx',
+    ]),
+  );
+});
+
 test('[F2.8-AC1] a correction names its item, workspace and action group; the server-owned columns start empty', async () => {
   const row = correction({ capture_id: fresh(), extraction_item_id: fresh() });
   await db.insert(corrections).values(row);

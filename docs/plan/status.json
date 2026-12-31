@@ -690,7 +690,8 @@
     },
     "T2.8-11": {
       "status": "done",
-      "updated": "2026-12-31"
+      "updated": "2026-12-31",
+      "note": "Migration 0033 creates corrections. For the item purge (T0.5-19 item.purge and the nightly tombstone purge): corrections_item_fk is NO ACTION and corrections outlive a deleted item, so purging an item must delete its corrections first. The pending capture_id and extraction_item_id keys must be ON DELETE CASCADE (keep_appended forbids SET NULL), embedding_id SET NULL (registry PENDING_FOREIGN_KEYS)."
     },
     "T2.9-13": {
       "status": "done",
