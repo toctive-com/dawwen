@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { type AnyCommand, createIdGenerator, type UploadRequest } from '@dawwen/core';
-import { createAuthDatabase, createDatabase, migrate } from '@dawwen/db';
+import { createAuthDatabase, createDatabase, createJobSender, migrate } from '@dawwen/db';
 import { createMemoryMailer } from '@dawwen/notify';
 import { APP_SCHEMA, SyncClient, type SyncApi } from '@dawwen/sync/client';
 import { type PowerSyncStack, startPowerSyncStack } from '@dawwen/testing/powersync';
@@ -145,6 +145,7 @@ export async function startDeviceStack({
         hashKey: crypto.getRandomValues(new Uint8Array(32)),
       },
       database: createDatabase(stack.appUrl, { max: 4, onError: () => undefined }),
+      jobs: createJobSender({ connectionString: stack.appUrl, onError: () => undefined }),
       oldestBuilds,
       commands,
     });

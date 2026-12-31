@@ -4,6 +4,7 @@ import {
   type Json,
   NORMALIZED_COLUMNS,
   normalizeArabic,
+  OWNED_TABLES,
   type Repo,
   type Row,
   type Where,
@@ -140,9 +141,21 @@ const fromRow = (table: Table, row: Row) =>
 
 /**
  * The Repo of the server. The transaction comes from `withTenant()`: its policies limit every query to the tenant, so a
- * row of another tenant does not exist here.
+ * row of another tenant does not exist here. `userId` owns the rows of `OWNED_TABLES` (the session's user); without it,
+ * the user of the actor.
  */
-export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Repo {
+export function createRepo(
+  tx: Transaction,
+  tenantId: string,
+  actor: Actor,
+  userId: string | undefined = actor.user_id,
+): Repo {
+  const ownerOf = (name: string) => {
+    if (!(OWNED_TABLES as readonly string[]).includes(name)) return {};
+    if (!userId) throw new TypeError(`No user owns the new row of ${name}`);
+    return { user_id: userId };
+  };
+
   const select = async (name: string, where: Where, lock: boolean): Promise<Row[]> => {
     const table = tableOf(name);
     const conditions = Object.entries(where).map(([key, value]): SQL => {
@@ -167,6 +180,7 @@ export function createRepo(tx: Transaction, tenantId: string, actor: Actor): Rep
         .values({
           ...fromRow(table, row),
           tenant_id: tenantId,
+          ...ownerOf(name),
           ...(table.columns['created_by'] && { created_by: actor }),
         })
         // An error would end the transaction, also for the other commands of an upload.

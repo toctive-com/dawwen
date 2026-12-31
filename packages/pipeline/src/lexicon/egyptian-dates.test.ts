@@ -466,3 +466,16 @@ describe('the date lexicon after the spelling fold (T2.4-07)', () => {
     }
   });
 });
+
+describe('scanner cost', () => {
+  test('a 14 000-word transcript is scanned in linear time', () => {
+    const sentence = 'هكلم حسن بكرة الساعة 5 ونص عشان الفاتورة ومش هروح المخزن يوم السبت الصبح. ';
+    const text = sentence.repeat(1000);
+    const started = performance.now();
+    const mentions = findDateMentions(text);
+    const elapsed = performance.now() - started;
+    expect(mentions).toHaveLength(2000);
+    // About 0.1 s on a dev machine; it took > 3 s when every clock time re-read the rest of the text.
+    expect(elapsed).toBeLessThan(1000);
+  });
+});

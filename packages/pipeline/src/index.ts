@@ -26,9 +26,13 @@ export { type DelimitOptions, type Provenance } from './context/delimit.js';
 export * from './stt/index.js';
 export { EGYPTIAN_LEXICON_VERSIONS, egyptianDates, egyptianSpelling } from './lexicon/egyptian.js';
 export {
-  foldFranco,
   type FrancoText,
   type FrancoTextOptions,
   prepassText,
   renderFranco,
 } from './text/franco.js';
+export {
+  MEANING_GUARD_WORDS,
+  meaningGuard,
+  type MeaningGuardRequest,
+} from './text/meaning-guard.js';

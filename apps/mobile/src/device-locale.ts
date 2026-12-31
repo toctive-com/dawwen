@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The chosen language in a browser and on the desktop. Phones use device-locale.native.ts.
-import { localeSchema } from '@dawwen/core';
+import { localeSchema } from '@dawwen/core/enums';
 import type { Locale } from '@dawwen/i18n';
 
 /** Also read by public/first-paint.js. */
