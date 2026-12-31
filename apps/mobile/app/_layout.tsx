@@ -7,6 +7,7 @@ import { type ComponentProps, type ReactNode, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../src/auth/provider';
+import { QuickCaptureHost } from '../src/capture/quick-capture';
 import { DirectionRoot } from '../src/direction';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { useCanonicalWebLink } from '../src/shell/canonical-link';
@@ -37,6 +38,7 @@ const SIGNED_IN_SCREENS: ReadonlySet<string> = new Set([
   'search',
   'passkeys',
   'i/[itemId]',
+  'capture/text',
 ]);
 
 /**
@@ -84,6 +86,8 @@ function Screens() {
           {/* Only a redirect to Today, which is guarded itself. */}
           <Stack.Screen name="index" />
         </Stack>
+        {/* Over every screen, once the database of the user is open. Save writes through T1.3-04 once it lands. */}
+        <QuickCaptureHost />
         {isLoading && <View style={[StyleSheet.absoluteFill, background]} />}
       </ToastProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

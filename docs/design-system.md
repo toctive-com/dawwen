@@ -108,7 +108,7 @@ development build shows them on a phone.
 | `Text` | `variant` and `color` are names of tokens. `isContent` for everything that a user wrote. `isHeading` for headings: screen readers jump between them |
 | `Button` | One `primary` per screen; `danger` deletes something. The label is a verb. `isBusy` ignores more presses |
 | `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
-| `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes |
+| `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes. Each paragraph of a `TextArea` takes the direction of its own text, in browsers too (`unicode-bidi: plaintext`). `onSelectionChange` gives the caret as offsets in the text |
 | `Chip`, `Badge` | A chip is a choice (`isSelected`), a tag that can be taken away (`onRemove`), a value that opens its choices in a `MenuPanel` (`opens`, such as the status of an item), or a value that only shows (`isStatic`). `readerLabel` says what the value is ("Status: To do"); `isSmall` makes the chips of a row 32 high, with a target of 48. A badge only shows a state or a number |
 | `Checkbox` | The round box before a task. Its `label` says what pressing does, with the name of the thing ("Complete “Call the supplier”") |
 | `StatusButton` | A small state that opens its details, such as the sync indicator. The label says the state; `tone` colours only the icon. `opens` (also on `WorkspacePill`) says that it opens a panel and whether it is open |
@@ -116,7 +116,7 @@ development build shows them on a phone.
 | `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded. `menu` gives the row a menu of its actions: a long press, a right click or the context-menu key opens it, and screen readers have it among their actions; `onOpen` gets the place for a `MenuPanel` |
 | `HorizontalList` | For a few things side by side. It starts again when the direction changes |
 | `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
-| `Sheet` | Everything else that opens over a page. `footer` stays visible below long content |
+| `Sheet` | Everything else that opens over a page. `footer` stays visible below long content. `isCentred` puts it in the middle, at most 560 wide, for writing on a tablet or a computer (D-100) |
 | `containFocus`, `rememberFocus` | For a screen that covers the page in a browser without being a `Window`, such as the item sheet: Tab stays inside it, and the focus goes back to what opened it when it closes. A `Window` does this by itself |
 | `useToast()` | `show()` a short message. See below |
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
