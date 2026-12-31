@@ -3,17 +3,13 @@
 // (T4.4-15) and the timeline (T3.6-05) register a section here when they ship, at an order between these, so the page
 // never shows a section that does not work yet.
 import type { MessageKey } from '@dawwen/i18n';
-import { ListItem, SPACING, StatusIcon, Text } from '@dawwen/ui';
+import { SPACING, Text } from '@dawwen/ui';
 import type { ComponentType, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
-import {
-  type ItemRow,
-  type ItemSectionId,
-  type PersonRow,
-  type sectionItems,
-  statusOf,
-} from './directory';
+import { factsOf } from '../items/item-model';
+import { ItemRow as ItemRowView } from '../items/item-row';
+import { type ItemRow, type ItemSectionId, type PersonRow, type sectionItems } from './directory';
 
 /** What every section gets: the person, their items by section, and the names of the businesses. */
 export interface PersonSectionProps {
@@ -75,16 +71,10 @@ export function SectionFrame({
   );
 }
 
-const STATUS_LABELS = {
-  inbox: 'items.status_inbox',
-  todo: 'items.status_todo',
-  in_progress: 'items.status_in_progress',
-  waiting: 'items.status_waiting',
-  done: 'items.status_done',
-  cancelled: 'items.status_cancelled',
-  someday: 'items.status_someday',
-} as const satisfies Record<string, MessageKey>;
-
+/**
+ * The items of a section as item rows (F4.2 Behavior 7): a press opens the item screen, a long press or a right click
+ * its menu. The workspace is the line under the title; the status is the row's chip.
+ */
 function ItemList({
   items,
   workspaceNames,
@@ -94,26 +84,17 @@ function ItemList({
   workspaceNames: ReadonlyMap<string, string>;
   testID: string;
 }) {
-  const { t } = useI18n();
   return (
     <View role="list" testID={testID}>
-      {items.map((item) => {
-        const status = statusOf(item);
-        const parts = [
-          workspaceNames.get(item.workspace_id),
-          status && t(STATUS_LABELS[status]),
-        ].filter((part): part is string => !!part);
-        return (
-          <View key={item.id} role="listitem">
-            <ListItem
-              title={item.title}
-              {...(parts.length > 0 && { subtitle: parts.join(' · ') })}
-              {...(status && { leading: <StatusIcon status={status} label={null} /> })}
-              testID={`item-${item.id}`}
-            />
-          </View>
-        );
-      })}
+      {items.map((item) => (
+        <View key={item.id} role="listitem">
+          <ItemRowView
+            values={{ item: factsOf(item) }}
+            subtitle={workspaceNames.get(item.workspace_id)}
+            testID={`item-${item.id}`}
+          />
+        </View>
+      ))}
     </View>
   );
 }
