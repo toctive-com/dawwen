@@ -204,6 +204,13 @@
       "when": 1798568729711,
       "tag": "0028_review-capture-requests",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798690322202,
+      "tag": "0029_ai-cost-rollups",
+      "breakpoints": true
     }
   ]
 }

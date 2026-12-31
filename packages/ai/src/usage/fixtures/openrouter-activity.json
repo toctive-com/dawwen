@@ -1,0 +1,103 @@
+{
+  "endpoint": "GET /api/v1/activity?date=YYYY-MM-DD&api_key_hash=<sha256 of the key>",
+  "synthetic": true,
+  "source": "hand-authored without a live call (T0.8-08; live calls are not allowed in development): answers in the response shape of OpenRouter's API reference for Get user activity (fields date, model, model_permaslug, endpoint_id, provider_name, usage, byok_usage_inference, requests, prompt_tokens, completion_tokens, reasoning_tokens, cached_tokens; completed UTC days only; a management key, else 403). Replace with an answer recorded with the prod management key once the owner allows one call.",
+  "cases": [
+    {
+      "id": "matches-two-models",
+      "covers": [
+        "two endpoints of one model add up",
+        "the dated permaslug matches the slug",
+        "within 1 %"
+      ],
+      "date": "2026-12-28",
+      "status": 200,
+      "body": {
+        "data": [
+          {
+            "date": "2026-12-28",
+            "model": "google/gemini-3.5-flash",
+            "model_permaslug": "google/gemini-3.5-flash-20261104",
+            "endpoint_id": "0f8c2a1e-6d3b-4c9a-9e1f-2b7d5a4c3e10",
+            "provider_name": "Google Vertex",
+            "usage": 0.412345,
+            "byok_usage_inference": 0,
+            "requests": 40,
+            "prompt_tokens": 210000,
+            "completion_tokens": 18000,
+            "reasoning_tokens": 0,
+            "cached_tokens": 120000
+          },
+          {
+            "date": "2026-12-28",
+            "model": "google/gemini-3.5-flash",
+            "model_permaslug": "google/gemini-3.5-flash-20261104",
+            "endpoint_id": "7a1d9b3c-2e4f-4a6b-8c0d-1e2f3a4b5c6d",
+            "provider_name": "Google AI Studio",
+            "usage": 0.100001,
+            "byok_usage_inference": 0,
+            "requests": 10,
+            "prompt_tokens": 52000,
+            "completion_tokens": 4100,
+            "reasoning_tokens": 0,
+            "cached_tokens": 30000
+          },
+          {
+            "date": "2026-12-28",
+            "model": "openai/gpt-5.5-mini",
+            "model_permaslug": "openai/gpt-5.5-mini-2026-09-15",
+            "endpoint_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
+            "provider_name": "OpenAI",
+            "usage": 0.25,
+            "byok_usage_inference": 0,
+            "requests": 8,
+            "prompt_tokens": 40000,
+            "completion_tokens": 9000,
+            "reasoning_tokens": 2000,
+            "cached_tokens": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "charged-more-than-recorded",
+      "covers": ["a cancelled stream that was never completed", "mismatch beyond 1 %"],
+      "date": "2026-12-29",
+      "status": 200,
+      "body": {
+        "data": [
+          {
+            "date": "2026-12-29",
+            "model": "google/gemini-3.5-flash",
+            "model_permaslug": "google/gemini-3.5-flash-20261104",
+            "endpoint_id": "0f8c2a1e-6d3b-4c9a-9e1f-2b7d5a4c3e10",
+            "provider_name": "Google Vertex",
+            "usage": 0.6,
+            "byok_usage_inference": 0,
+            "requests": 31,
+            "prompt_tokens": 160000,
+            "completion_tokens": 15000,
+            "reasoning_tokens": 0,
+            "cached_tokens": 90000
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-activity",
+      "covers": ["a day without calls"],
+      "date": "2026-12-27",
+      "status": 200,
+      "body": { "data": [] }
+    },
+    {
+      "id": "inference-key",
+      "covers": ["an inference key in place of a management key"],
+      "date": "2026-12-28",
+      "status": 403,
+      "body": {
+        "error": { "code": 403, "message": "Only management keys can perform this operation" }
+      }
+    }
+  ]
+}
