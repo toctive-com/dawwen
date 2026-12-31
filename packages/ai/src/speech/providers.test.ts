@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import {
   isSpeechProvider,
   SPEECH_PROVIDER_IDS,
+  SPEECH_TEST_MAX_BYTES,
   SPEECH_TEST_SENTENCE,
   type SpeechProviderId,
   speechKeyKind,
@@ -28,6 +29,7 @@ interface Sent {
   url: string;
   headers: Headers;
   body: RequestInit['body'];
+  redirect: RequestInit['redirect'];
 }
 
 type Answer = (sent: Sent, index: number) => Response | Promise<Response>;
@@ -39,6 +41,7 @@ function fakeFetch(...answers: Answer[]) {
       url: input instanceof Request ? input.url : input.toString(),
       headers: new Headers(init?.headers),
       body: init?.body,
+      redirect: init?.redirect,
     };
     sent.push(request);
     const answer = answers[sent.length - 1];
@@ -237,4 +240,90 @@ describe('a round trip that fails', () => {
       expect(sent).toHaveLength(0);
     },
   );
+});
+
+describe('what the probe takes from the network', () => {
+  test.each(SPEECH_PROVIDER_IDS)(
+    '%s: a redirect is refused, so the key goes to no other host',
+    async (id) => {
+      const { send, sent } = fakeFetch(...recorded(id));
+      await run(id, send);
+      expect(sent.map(({ redirect }) => redirect)).toEqual(['error', 'error']);
+    },
+  );
+
+  test('a redirect that fetch refuses is a failure, not a call to the other host', async () => {
+    const { send, sent } = fakeFetch(() => Promise.reject(new TypeError('fetch failed: redirect')));
+    expect(await run('google', send)).toMatchObject({
+      ok: false,
+      reason: 'unreachable',
+      step: 'speak',
+    });
+    expect(sent).toHaveLength(1);
+  });
+
+  /** A body that streams `size` bytes and records how much of it was read. */
+  const endless = (size: number, chunk = 64 * 1024) => {
+    const state = { pulled: 0, cancelled: false };
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (state.pulled >= size) return controller.close();
+        state.pulled += chunk;
+        controller.enqueue(new Uint8Array(chunk));
+      },
+      cancel() {
+        state.cancelled = true;
+      },
+    });
+    return { body, state };
+  };
+
+  test('audio past its cap stops the read and fails the step', async () => {
+    const { body, state } = endless(64 * 1024 * 1024);
+    const { send, sent } = fakeFetch(
+      () => new Response(body, { headers: { 'content-type': 'audio/mpeg' } }),
+    );
+    expect(await run('elevenlabs', send)).toMatchObject({
+      ok: false,
+      reason: 'provider_error',
+      step: 'speak',
+    });
+    expect(state.cancelled).toBe(true);
+    expect(state.pulled).toBeLessThanOrEqual(SPEECH_TEST_MAX_BYTES.speak + 2 * 64 * 1024);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('a transcript past its cap fails the second step', async () => {
+    const { body, state } = endless(1024 * 1024, 1024);
+    const [speak] = recorded('elevenlabs');
+    const { send } = fakeFetch(speak!, () => new Response(body));
+    expect(await run('elevenlabs', send)).toMatchObject({
+      ok: false,
+      reason: 'provider_error',
+      step: 'transcribe',
+    });
+    expect(state.cancelled).toBe(true);
+    expect(state.pulled).toBeLessThanOrEqual(SPEECH_TEST_MAX_BYTES.transcribe + 2 * 1024);
+  });
+
+  test('a declared length past the cap is refused before reading', async () => {
+    const { body, state } = endless(1024);
+    const { send } = fakeFetch(
+      () =>
+        new Response(body, {
+          headers: { 'content-length': String(SPEECH_TEST_MAX_BYTES.speak + 1) },
+        }),
+    );
+    expect(await run('azure', send)).toMatchObject({ ok: false, reason: 'provider_error' });
+    expect(state.pulled).toBeLessThanOrEqual(64 * 1024);
+  });
+
+  test('answers up to the cap are read whole', async () => {
+    const [, transcribe] = recorded('elevenlabs');
+    const audio = new Uint8Array(SPEECH_TEST_MAX_BYTES.speak).fill(1);
+    const { send, sent } = fakeFetch(() => new Response(audio), transcribe!);
+    expect(await run('elevenlabs', send)).toMatchObject({ ok: true });
+    const form = sent[1]?.body as FormData;
+    expect((form.get('file') as Blob).size).toBe(SPEECH_TEST_MAX_BYTES.speak);
+  });
 });

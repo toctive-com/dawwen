@@ -28,6 +28,12 @@ export const SPEECH_TEST_SENTENCE = 'ده اختبار صغير من دوّن ع
 /** For the whole round trip. */
 export const SPEECH_TEST_TIMEOUT_MS = 20_000;
 
+/**
+ * The most that the probe reads of an answer: the audio of a 3-second sentence (base64 in JSON for Google) is well under
+ * 2 MB, and a transcript well under 64 KB. Past it the read stops and the step fails with `provider_error`.
+ */
+export const SPEECH_TEST_MAX_BYTES = { speak: 2 * 1024 * 1024, transcribe: 64 * 1024 } as const;
+
 export type SpeechTestFailure =
   /** 401 or 403: the key is wrong, revoked, or lacks speech. */
   | 'key_rejected'
@@ -74,12 +80,15 @@ interface Step {
 /** Bytes that a request body and a `Blob` take. */
 type Audio = Uint8Array<ArrayBuffer>;
 
+/** The body of an answer, read up to its cap. */
+type Body = Uint8Array<ArrayBuffer>;
+
 interface Adapter {
   speak(key: string, region: string): Step;
   /** The audio from the answer of `speak`. */
-  audio(response: Response): Promise<Audio>;
+  audio(body: Body): Audio;
   transcribe(key: string, region: string, audio: Audio): Step;
-  heard(response: Response): Promise<string>;
+  heard(body: Body): string;
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -93,8 +102,8 @@ const withHeaders = (init: RequestInit, headers: Record<string, string>): Reques
   headers: { ...(init.headers as Record<string, string> | undefined), ...headers },
 });
 
-const bytesOf = async (response: Response): Promise<Audio> =>
-  new Uint8Array(await response.arrayBuffer());
+const bytesOf = (body: Body): Audio => body;
+const jsonOf = (body: Body): unknown => JSON.parse(new TextDecoder().decode(body));
 
 /** Every answer is read through this: a field of the wrong type is an answer the probe does not understand. */
 const field = (value: unknown, ...path: (string | number)[]): unknown =>
@@ -135,7 +144,7 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
         init: { method: 'POST', headers: { 'xi-api-key': key }, body: form },
       };
     },
-    heard: async (response) => textAt(await response.json(), 'text'),
+    heard: (body) => textAt(jsonOf(body), 'text'),
   },
   azure: {
     speak: (key, region) => ({
@@ -167,7 +176,7 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
         body: audio,
       },
     }),
-    heard: async (response) => textAt(await response.json(), 'DisplayText'),
+    heard: (body) => textAt(jsonOf(body), 'DisplayText'),
   },
   google: {
     // The key goes in a header, never in the address: addresses end up in logs and traces.
@@ -182,8 +191,7 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
         { 'x-goog-api-key': key },
       ),
     }),
-    audio: async (response) =>
-      new Uint8Array(Buffer.from(textAt(await response.json(), 'audioContent'), 'base64')),
+    audio: (body) => new Uint8Array(Buffer.from(textAt(jsonOf(body), 'audioContent'), 'base64')),
     transcribe: (key, _region, audio) => ({
       url: 'https://speech.googleapis.com/v1/speech:recognize',
       init: withHeaders(
@@ -194,8 +202,8 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
         { 'x-goog-api-key': key },
       ),
     }),
-    heard: async (response) => {
-      const results = field(await response.json(), 'results');
+    heard: (body) => {
+      const results = field(jsonOf(body), 'results');
       return Array.isArray(results)
         ? results
             .map((result) => textAt(result, 'alternatives', 0, 'transcript'))
@@ -205,6 +213,36 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
     },
   },
 };
+
+/** Reads a body up to `max` bytes; past it the stream is cancelled and the step fails. */
+async function readCapped(response: Response, max: number): Promise<Body> {
+  const declared = Number(response.headers.get('content-length'));
+  if (declared > max || !response.body) {
+    await response.body?.cancel().catch(() => undefined);
+    if (declared > max) throw new StepFailure('provider_error');
+    return new Uint8Array(0);
+  }
+  const reader: ReadableStreamDefaultReader<Uint8Array> = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      throw new StepFailure('provider_error');
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return body;
+}
 
 const failureOf = (status: number): SpeechTestFailure => {
   if (status === 401 || status === 403) return 'key_rejected';
@@ -228,10 +266,12 @@ export async function testSpeechProvider({
   const started = now();
   const deadline = AbortSignal.timeout(SPEECH_TEST_TIMEOUT_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const call = async ({ url, init }: Step) => {
+  /** One request, and its body read up to the cap of the step. */
+  const call = async ({ url, init }: Step, max: number): Promise<Body> => {
     let response: Response;
     try {
-      response = await send(url, { ...init, signal: stop });
+      // A redirect could carry the key header to another host: refused, not followed.
+      response = await send(url, { ...init, redirect: 'error', signal: stop });
     } catch {
       throw new StepFailure(stop.aborted ? 'timeout' : 'unreachable');
     }
@@ -240,13 +280,18 @@ export async function testSpeechProvider({
       await response.body?.cancel().catch(() => undefined);
       throw new StepFailure(failureOf(response.status));
     }
-    return response;
-  };
-  const read = async <T>(work: () => Promise<T>) => {
     try {
-      return await work();
-    } catch {
+      return await readCapped(response, max);
+    } catch (error) {
+      if (error instanceof StepFailure) throw error;
       throw new StepFailure(stop.aborted ? 'timeout' : 'provider_error');
+    }
+  };
+  const parse = <T>(work: () => T) => {
+    try {
+      return work();
+    } catch {
+      throw new StepFailure('provider_error');
     }
   };
 
@@ -256,12 +301,15 @@ export async function testSpeechProvider({
   const where = region ?? '';
   let step: 'speak' | 'transcribe' = 'speak';
   try {
-    const spoken = await call(adapter.speak(key, where));
-    const audio = await read(() => adapter.audio(spoken));
+    const spoken = await call(adapter.speak(key, where), SPEECH_TEST_MAX_BYTES.speak);
+    const audio = parse(() => adapter.audio(spoken));
     if (audio.length === 0) throw new StepFailure('provider_error');
     step = 'transcribe';
-    const answer = await call(adapter.transcribe(key, where, audio));
-    const heard = (await read(() => adapter.heard(answer))).trim();
+    const answer = await call(
+      adapter.transcribe(key, where, audio),
+      SPEECH_TEST_MAX_BYTES.transcribe,
+    );
+    const heard = parse(() => adapter.heard(answer)).trim();
     if (!heard) throw new StepFailure('empty_transcript');
     return { ok: true, heard, latencyMs: now() - started };
   } catch (error) {

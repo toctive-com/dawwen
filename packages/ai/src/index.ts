@@ -163,6 +163,7 @@ export {
   needsRegion,
   SPEECH_PROVIDER_IDS,
   SPEECH_TEST_SENTENCE,
+  SPEECH_TEST_MAX_BYTES,
   SPEECH_TEST_TIMEOUT_MS,
   type SpeechProviderId,
   speechKeyKind,
