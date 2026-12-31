@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Text that mixes Arabic and English (Unicode UAX #9). Also used on the server: a notification is ordered by the phone.
 
+import type { BodyLine } from '@dawwen/core';
+
 export type Direction = 'rtl' | 'ltr';
 
 const LETTER = /\p{L}/u;
@@ -35,6 +37,21 @@ export function directionOfText<F extends Direction | undefined>(
     else if (LETTER.test(char)) return RTL_LETTER.test(char) ? 'rtl' : 'ltr';
   }
   return fallback;
+}
+
+/**
+ * The direction of each line of an item body (`bodyLines` of `@dawwen/core`), as the inline editor lays it out (E4 F4.2
+ * Behavior 8, docs/spikes/bidi-editor.md): every line from its own first letter, a checklist line from its label,
+ * because the `x` of `- [x] جبنة` would make it a line of English. A line without letters (`123 456`, an empty line)
+ * takes `fallback`; pass `'ltr'` to match the browser and Android, which order such a line from left to right.
+ */
+export function lineDirections<F extends Direction | undefined>(
+  lines: readonly Pick<BodyLine, 'text' | 'checklist'>[],
+  fallback: F,
+): (Direction | F)[] {
+  return lines.map((line) =>
+    directionOfText(line.text.slice(line.checklist?.labelStart ?? 0), fallback),
+  );
 }
 
 /**

@@ -6,8 +6,8 @@ import { expect, test } from '@playwright/test';
 
 /** The account of packages/db/src/seed.ts. */
 const OWNER = 'owner@example.com';
-/** Its workspaces, in their order. */
-const SEEDED = ['مطعم زايد', 'Toctive', 'شخصي'];
+/** Its workspaces, in their order. A row also shows the name in the other language and a menu, after the name. */
+const SEEDED = [/^مطعم زايد/, /^Toctive/, /^شخصي/];
 
 /** The code of the last mail to `to` in the output of `pnpm dev`, where createConsoleMailer of the API prints it. */
 function lastCode(log: string, to: string): string | undefined {
