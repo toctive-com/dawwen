@@ -261,7 +261,8 @@ export const item_people = pgTable(
 
 /**
  * One row per postponement (F5.4), insert-only (§3.4 rule 7): two offline postponements are two rows, and
- * `items.postponed_count` is counted from them.
+ * `items.postponed_count` is counted from the rows without `deleted_at`. The undo of a postpone sets it, once
+ * (`items.removePostponement`); no value column ever changes.
  */
 export const item_postponements = pgTable(
   'item_postponements',
@@ -281,6 +282,8 @@ export const item_postponements = pgTable(
     source: postponementSource().notNull(),
     at: instant().notNull().defaultNow(),
     in_window: inWindow(),
+    /** Set once by the undo of the postpone; the row then no longer counts. */
+    deleted_at: instant(),
     ...timestamps(),
   },
   (table) => [

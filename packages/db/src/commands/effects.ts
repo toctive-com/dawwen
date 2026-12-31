@@ -3,11 +3,12 @@
 // §3.5): server-owned state of the rows they wrote, the jobs that follow, the notifications of the owner. A device runs
 // the same command without these, and gets their result through the sync. They are no change of the command, so its
 // undo does not see them.
-import { captureProvenanceOf, type Change, type Session } from '@dawwen/core';
+import { captureProvenanceOf, type Change, type Session, taintableFieldSchema } from '@dawwen/core';
 import { eq } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
 import { CAPTURE_PROCESS, type CaptureProcessJob, type JobQueue } from '../jobs.js';
 import { captures } from '../schema/captures.js';
+import { items } from '../schema/items.js';
 import { capture_requests } from '../schema/review.js';
 import { notifications } from '../schema/notify.js';
 import type { Actor } from '../schema/organization.js';
@@ -21,6 +22,8 @@ export interface EffectContext {
   newId: () => string;
   /** Where the jobs go. A command whose effects send one fails without it, so a missing wiring is never silent. */
   jobs?: JobQueue | undefined;
+  /** The command's arguments as given (the command accepted them): what a device asked that no column of its own holds. */
+  args?: unknown;
 }
 
 type Effect = (changes: readonly Change[], context: EffectContext) => Promise<void>;
@@ -113,9 +116,26 @@ const decideAudioMissing: Effect = async (changes, context) => {
   }
 };
 
+/**
+ * After `items.create` with `external: true` ("ده كلام حد تاني" on a plain note, F1.3): the note stays the owner's
+ * (`provenance='user'`), but its title and body are external text, so context builders, search and embeddings treat
+ * them as untrusted (§9.3 rule 2a). Only a new item: the command never changes one that exists.
+ */
+const markExternalNote: Effect = async (changes, { tx, args }) => {
+  if ((args as { external?: unknown } | undefined)?.external !== true) return;
+  for (const { entity_type, entity_id, before } of changes) {
+    if (entity_type !== 'items' || before !== null) continue;
+    await tx
+      .update(items)
+      .set({ tainted_fields: [...taintableFieldSchema.options] })
+      .where(eq(items.id, entity_id));
+  }
+};
+
 /** By command name. */
 const EFFECTS: Readonly<Record<string, Effect>> = {
   'capture.create': settleCreatedCapture,
+  'items.create': markExternalNote,
   'capture.reportAudioMissing': decideAudioMissing,
 };
 

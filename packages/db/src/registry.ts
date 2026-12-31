@@ -2,7 +2,7 @@
 // What is true for a table beyond its columns (02-architecture §2.1). A table arrives here with its migration.
 // registry.test.ts compares this file with the schema, and `pnpm check:tables` with the plan (§2.13).
 
-import type { SyncWindow } from '@dawwen/core';
+import { REMOVED_VARIANT_WEIGHT, SYNCED_ALIAS_MIN_WEIGHT, type SyncWindow } from '@dawwen/core';
 
 interface Sync {
   /** `both`: devices change it through commands. `down`: they only read it. */
@@ -17,6 +17,8 @@ interface Sync {
   onlyOnServer?: readonly string[];
   /** Only rows with one of these values in the column are on devices. */
   rows?: Readonly<Record<string, readonly string[]>>;
+  /** Only rows whose number in the column is at least this are on devices. */
+  atLeast?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -60,8 +62,14 @@ export interface TableEntry {
   workspace: 'direct' | 'self' | 'none';
   /** Whose personal data it can contain (§9.6). */
   subject: 'owner' | 'mixed' | 'none';
-  /** When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). */
-  retention: 'account' | 'tombstone' | { after: string; days: number };
+  /**
+   * When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). `keep`:
+   * rows with these values do not go at that moment but with what they belong to (its purge, or the account).
+   */
+  retention:
+    | 'account'
+    | 'tombstone'
+    | { after: string; days: number; keep?: Readonly<Record<string, string | number>> };
   /** Columns that can hold what a person wrote or is: gone with the `row`, or emptied after some days. */
   content: Readonly<Record<string, 'row' | { redactAfterDays: number }>>;
   /** The other text and JSON columns: ids, codes, enums and settings of the system. */
@@ -313,7 +321,7 @@ export const TABLES = {
     subject: 'mixed',
     retention: 'tombstone',
   },
-  // Insert-only: the rows go with their item.
+  // Insert-only, but for the set-once tombstone of an undo (§3.4 rule 7): the rows go with their item.
   item_postponements: {
     ...onServer,
     export: { import: 'commands' },
@@ -323,6 +331,7 @@ export const TABLES = {
       serverOwned: [],
       window: { column: 'at', days: 400 },
     },
+    retention: 'tombstone',
     content: { reason_text: 'row' },
     structural: ['reason_code'],
   },
@@ -461,10 +470,17 @@ export const TABLES = {
   entity_aliases: {
     ...onServer,
     export: { import: 'commands', omit: ['alias_norm'] },
-    sync: { direction: 'down', bucket: 'tenant', serverOwned: 'all' },
+    // A weak guess, such as a nickname that several names share, stays on the server (F2.6 Behavior 5).
+    sync: {
+      direction: 'down',
+      bucket: 'tenant',
+      serverOwned: 'all',
+      atLeast: { weight: SYNCED_ALIAS_MIN_WEIGHT },
+    },
     workspace: 'direct',
     subject: 'mixed',
-    retention: { after: 'expires_at', days: 0 },
+    // A generated variant that the owner removed stays, so that the next rename does not generate it again (F2.6).
+    retention: { after: 'expires_at', days: 0, keep: { weight: REMOVED_VARIANT_WEIGHT } },
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
   },

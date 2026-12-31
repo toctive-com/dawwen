@@ -10,7 +10,7 @@ import {
   type ResolveContextInput,
 } from './context.js';
 import { prayerTimes, prayerTimesAt } from './prayer.js';
-import { userDay, weekStartOf } from './relative.js';
+import { resolveRelative, userDay, weekStartOf } from './relative.js';
 import {
   type Resolution,
   type ResolvedValue,
@@ -1084,21 +1084,42 @@ describe('what T2.4-02 leaves to other tasks', () => {
   const notImplemented = (fields: Partial<WhenSpec>) =>
     resolveEgyptianExpression(spec(fields), ctx);
 
-  test('recurrences (R15, T2.4-06)', () => {
+  test('recurrences go to R15 (rrule.ts, T2.4-06), not to the relative rules', () => {
     expect(
-      notImplemented({
-        raw: 'كل يوم حد',
-        anchor: 'weekday',
-        weekday: 'sun',
-        recurrence: {
-          freq: 'weekly',
-          interval: 1,
-          byday: ['sun'],
-          bymonthday: null,
-          month_part: null,
-        },
-      }),
+      resolveRelative(
+        spec({
+          raw: 'كل يوم حد',
+          recurrence: {
+            freq: 'weekly',
+            interval: 1,
+            byday: ['sun'],
+            bymonthday: null,
+            month_part: null,
+          },
+        }),
+        context('2027-01-07T10:00:00+02:00'),
+      ),
     ).toMatchObject({ feature: 'recurrence' });
+    expect(
+      resolveEgyptianExpression(
+        spec({
+          raw: 'كل يوم حد',
+          anchor: 'weekday',
+          weekday: 'sun',
+          recurrence: {
+            freq: 'weekly',
+            interval: 1,
+            byday: ['sun'],
+            bymonthday: null,
+            month_part: null,
+          },
+        }),
+        context('2027-01-07T10:00:00+02:00'),
+      ),
+    ).toMatchObject({
+      ok: true,
+      resolution: { rule: 'R15', value: { rrule: 'FREQ=WEEKLY;BYDAY=SU' } },
+    });
   });
 
   test('a time on a whole week, hours on a date, and a range of a day and a time', () => {

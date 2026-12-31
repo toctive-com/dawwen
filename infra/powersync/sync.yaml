@@ -11,7 +11,7 @@ streams:
       - >-
         SELECT "id", "tenant_id", "workspace_id", "entity_type", "entity_id", "alias", "alias_norm", "script", "weight", "source", "provenance", "confirmed_at", "last_hit_at", "expires_at", "created_at", "updated_at"
         FROM "entity_aliases"
-        WHERE "tenant_id" = auth.parameter('tenant_id')
+        WHERE "tenant_id" = auth.parameter('tenant_id') AND "weight" >= 0.2
       - >-
         SELECT "id", "tenant_id", "item_id", "field", "locked_at", "unlocked_at", "locked_by", "created_at", "updated_at"
         FROM "item_field_locks"
@@ -21,7 +21,7 @@ streams:
         FROM "item_people"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
-        SELECT "id", "tenant_id", "item_id", "from_date", "to_date", "reason_code", "reason_text", "source", "at", "in_window", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "item_id", "from_date", "to_date", "reason_code", "reason_text", "source", "at", "in_window", "deleted_at", "created_at", "updated_at"
         FROM "item_postponements"
         WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-

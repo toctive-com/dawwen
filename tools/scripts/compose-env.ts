@@ -5,10 +5,15 @@
 import { localeSchema } from '@dawwen/core';
 import { LOG_LEVELS } from '@dawwen/observability';
 import { z } from 'zod';
+import { flagsOf } from './env-schema.ts';
 
 /** A value only Coolify and the owner's password manager hold (02-architecture §8.4). */
 const secret = (description: string, example: string) =>
   z.string().min(1).meta({ description, example, secret: true });
+
+/** A secret that a service can start without. The meta is on the optional schema itself. */
+const optionalSecret = (description: string, example: string) =>
+  z.string().min(1).optional().meta({ description, example, secret: true });
 
 /** Written by `pnpm compose:env` from files of the repository, never by hand. */
 const generated = (description: string) =>
@@ -142,6 +147,10 @@ export const composeEnvSchema = z.object({
     'Base64 key, 32 bytes or more, of the hashes of emails and addresses in the security trail. The admin CLI needs the same.',
     'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   ),
+  DAWWEN_MASTER_KEY: optionalSecret(
+    'Master keys of the stored secrets, <version>:<32 bytes in base64>,… (docs/secrets.md). The api only; optional until it is set: without it speech-provider keys can be neither stored nor tested.',
+    '1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+  ),
   RESEND_API_KEY: secret(
     'Resend key for the sign-in mails (api) and the alert mails (worker).',
     're_placeholder',
@@ -171,11 +180,9 @@ export const composeEnvSchema = z.object({
   GARAGE_METRICS_TOKEN: secret('Token of the object store metrics.', 'dev-garage-metrics'),
 });
 
-type Meta = { secret?: boolean; generated?: boolean } | undefined;
-
 const namesWhere = (flag: 'secret' | 'generated') =>
   Object.entries(composeEnvSchema.shape)
-    .filter(([, schema]) => (schema.meta() as Meta)?.[flag] === true)
+    .filter(([, schema]) => flagsOf(schema)[flag] === true)
     .map(([name]) => name);
 
 /** Variables that hold a secret: set in Coolify, never written to the repository or a log. */

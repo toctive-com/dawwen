@@ -83,6 +83,14 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     './plugins/keep-open.ts',
+    // The app lock (D-045): Face ID needs a reason on iOS, and the app switcher of Android must not show a note.
+    [
+      'expo-local-authentication',
+      {
+        faceIDPermission: 'دوّن يستخدم Face ID لفتح التطبيق. Dawwen uses Face ID to unlock the app.',
+      },
+    ],
+    './plugins/private-recents.ts',
     // The app-icon badge of the notification inbox (T4.3-09). Without remote notifications for now: a free Apple account
     // cannot sign `aps-environment` (SPIKE-10 rule 10). The pushes of T4.3-22 turn it on with the paid account.
     ['expo-notifications', { enableRemoteNotifications: false }],

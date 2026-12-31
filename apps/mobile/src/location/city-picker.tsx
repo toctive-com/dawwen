@@ -2,7 +2,7 @@
 // The city setting (E5 F5.6 Behavior 2, D-042): an offline picker of the bundled cities with Arabic and English search,
 // and an optional "use my location" that only proposes a city. Settings → Time & prayer (E0 T0.9-03) and onboarding
 // step 4 mount `CitySetting`; the list is its own module, so it loads with them and not with the first page.
-import { updateSettings } from '@dawwen/core';
+import { updateSettings } from '@dawwen/core/settings';
 import { type City, cityLabel, cityLocation, DEFAULT_CITY_ID } from '@dawwen/i18n/places';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import {
@@ -19,6 +19,7 @@ import {
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
+import { refusalText } from '../settings/refusal';
 import { type LocateResult, locateCity } from './device-location';
 import { searchCities } from './search';
 
@@ -220,13 +221,14 @@ export function CitySetting({ locate }: Pick<CityPickerProps, 'locate'>) {
   const client = useSyncClient();
   const { data } = useQuery<{ location_city: string | null }>(CITY_QUERY);
   const toast = useToast();
-  const { t } = useI18n();
+  const i18n = useI18n();
   const select = async (city: City) => {
     if (!client) return;
     try {
       await client.write(updateSettings, { group: 'general', patch: cityLocation(city) });
-    } catch {
-      toast.show({ message: t('location.failed'), tone: 'danger' });
+    } catch (failure) {
+      // The command's own reason, such as a settings row that has not synced yet (E_NOT_FOUND).
+      toast.show({ message: refusalText(i18n, failure), tone: 'danger' });
     }
   };
   return (

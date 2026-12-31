@@ -18,12 +18,12 @@ export const DESTINATION_ICONS: Readonly<Record<string, IconName>> = {
 
 /**
  * The route of app/(tabs) that holds each tab: its directory, or a group whose screens keep their own paths (أنا holds
- * /people and /settings, which are not under /me).
+ * /people and /settings, which are not under /me; Workspaces holds /w and the projects under /p).
  */
 export const TAB_SCREENS: Readonly<Record<string, string>> = {
   today: 'today',
   inbox: 'inbox',
-  workspaces: 'w',
+  workspaces: '(w)',
   me: '(me)',
 };
 

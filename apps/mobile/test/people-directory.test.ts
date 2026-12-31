@@ -39,14 +39,29 @@ const PEOPLE: PersonRow[] = [
 
 /** The aliases the server wrote: the names of each row, and the ones the user added. */
 const ALIASES = [
-  { entity_id: 'p-hassan', alias: 'الواد حسن', alias_norm: 'حسن', expires_at: null },
-  { entity_id: 'p-hassan', alias: '7assan', alias_norm: 'حasan', expires_at: null },
-  { entity_id: 'p-karim', alias: 'Kareem', alias_norm: 'karim', expires_at: null },
+  {
+    entity_id: 'p-hassan',
+    alias: 'الواد حسن',
+    alias_norm: 'حسن',
+    source: 'user',
+    expires_at: null,
+  },
+  { entity_id: 'p-hassan', alias: '7assan', alias_norm: 'حasan', source: 'user', expires_at: null },
+  { entity_id: 'p-karim', alias: 'Kareem', alias_norm: 'karim', source: 'user', expires_at: null },
+  // A variant the server generated (F2.6 Behavior 5): found by the search, not listed on the page.
+  {
+    entity_id: 'p-hassan',
+    alias: 'Hassouna',
+    alias_norm: 'hasona',
+    source: 'pipeline',
+    expires_at: null,
+  },
   // Renamed long ago: the old name stopped routing.
   {
     entity_id: 'p-mona',
     alias: 'Mona Old',
     alias_norm: 'mona old',
+    source: 'user',
     expires_at: '2026-01-01T00:00:00Z',
   },
 ];
@@ -185,9 +200,10 @@ describe('filters', () => {
   });
 });
 
-test('the page lists the other names, not the ones already shown', () => {
+test('the page lists the other names, not the ones already shown nor generated variants', () => {
   const hassan = directory().find((entry) => entry.id === 'p-hassan');
   expect(hassan?.aliases).toEqual(['الواد حسن', '7assan']);
+  expect(hassan?.keys).toEqual(expect.arrayContaining(['hasona']));
   expect(hassan?.workspaceIds).toEqual(['w-restaurant', 'w-studio']);
 });
 

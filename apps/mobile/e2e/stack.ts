@@ -228,6 +228,43 @@ export async function addPeople(email: string): Promise<void> {
   if (result !== '2,1,5,3,3') throw new Error(`No people for ${email}: ${result}`);
 }
 
+/**
+ * The made-up projects of e2e/projects.spec.ts in the Personal workspace, as another device would have written them: the
+ * group "الفروع" holds "افتتاح فرع التجمع" with two tasks (one done) and a subtask of the open one; "تجديد المنيو" has
+ * no group and nothing in it.
+ */
+export async function addProjects(email: string): Promise<void> {
+  const system = `'{"kind":"system"}'`;
+  const result = await psql(
+    'WITH owner AS (' +
+      'SELECT u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}), ` +
+      'g AS (INSERT INTO project_groups (id, tenant_id, workspace_id, name, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, owner.personal, 'الفروع', 'a', ${system} FROM owner ` +
+      'RETURNING id, tenant_id, workspace_id), ' +
+      'p AS (INSERT INTO projects (id, tenant_id, workspace_id, group_id, name, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, owner.personal, g.id, 'افتتاح فرع التجمع', 'a', ${system} ` +
+      'FROM owner, g RETURNING id, tenant_id, workspace_id), ' +
+      'p2 AS (INSERT INTO projects (id, tenant_id, workspace_id, name, sort_key, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, owner.personal, 'تجديد المنيو', 'b', ${system} ` +
+      'FROM owner RETURNING 1), ' +
+      'i AS (INSERT INTO items (id, tenant_id, workspace_id, project_id, type, title, status, completed_at, ' +
+      'sort_key, created_by) ' +
+      "SELECT gen_random_uuid(), p.tenant_id, p.workspace_id, p.id, 'task'::item_type, v.title, " +
+      "v.status::item_status, CASE WHEN v.status = 'done' THEN now() END, v.sort_key, " +
+      `${system} FROM p, (VALUES ('إمضاء عقد الإيجار', 'done', 'a'), ('تعيين طاقم الفرع', 'todo', 'b')) ` +
+      'AS v (title, status, sort_key) RETURNING id, tenant_id, workspace_id, project_id, title), ' +
+      's AS (INSERT INTO items (id, tenant_id, workspace_id, project_id, parent_item_id, type, title, status, ' +
+      'sort_key, created_by) ' +
+      "SELECT gen_random_uuid(), i.tenant_id, i.workspace_id, i.project_id, i.id, 'task'::item_type, " +
+      `'مقابلة الشيف', 'todo'::item_status, 'c', ${system} FROM i WHERE i.title = 'تعيين طاقم الفرع' ` +
+      'RETURNING 1) ' +
+      "SELECT concat_ws(',', (SELECT count(*) FROM g), (SELECT count(*) FROM p), (SELECT count(*) FROM p2), " +
+      '(SELECT count(*) FROM i), (SELECT count(*) FROM s))',
+  );
+  if (result !== '1,1,1,2,1') throw new Error(`No projects for ${email}: ${result}`);
+}
+
 export interface NewNotification {
   kind: 'reminder' | 'capture_result';
   title: string;

@@ -5,6 +5,7 @@ export * from './capture/inline-tokens.js';
 export * from './capture/commands.js';
 export * from './capture/limits.js';
 export * from './capture/processing.js';
+export * from './capture/save.js';
 export * from './commands/index.js';
 export { type DeepLink, parseDeepLink } from './deep-link.js';
 export { EnvError, parseEnv } from './env.js';
@@ -25,6 +26,7 @@ export { setAiTaskConfig } from './settings/ai-config.js';
 export { setDeviceLocale } from './settings/device-locale.js';
 export { readFlags, setFlag } from './settings/flags.js';
 export { enableDebugBodies, updateSecurity } from './settings/guarded.js';
+export { setSpeechProvider } from './settings/speech-providers.js';
 export {
   SETTINGS_SECTION_IDS,
   SETTINGS_SECTIONS,
@@ -36,18 +38,38 @@ export {
 } from './settings/sections.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
+  azureRegionSchema,
   type GroupPatch,
   type GroupSettings,
   mergeSettings,
   readSettings,
   SETTINGS_GROUPS,
   type SettingsGroup,
+  SPEECH_PROVIDERS,
+  type SpeechProvider,
 } from './settings/groups.js';
+export {
+  DOGFOOD_TAG,
+  DOGFOOD_TEMPLATE,
+  type DogfoodNoteDraft,
+  dogfoodNoteDraft,
+  githubIssueDraftUrl,
+  REPORT_ID_KEYS,
+  REPORT_REPOSITORY_URL,
+  type ReportIdKey,
+  type ReportIds,
+  reportIdLines,
+  reportIdsOf,
+} from './settings/report-problem.js';
 export * from './media/spool.js';
 export * from './aliases.js';
+export * from './alias-commands.js';
 export * from './items.js';
 export * from './items/commands.js';
+export * from './items/create.js';
+export * from './items/postpone.js';
 export * from './items/priority.js';
+export * from './planning/postponement.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './items/subtasks.js';
@@ -65,6 +87,8 @@ export * from './notifications/inbox.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
+export * from './routing/score.js';
+export * from './routing/vocabulary.js';
 export * from './sort-key.js';
 export * from './shell/index.js';
 export {
@@ -123,6 +147,41 @@ export {
   wordKeys,
 } from './text/search.js';
 export { kunyaOf, normalizePersonName } from './text/person-name.js';
+export {
+  type Canonical,
+  type CanonMap,
+  canonicalizeForChecks,
+  KNOWN_TLDS,
+  toOriginalRange,
+} from './text/canonical.js';
+export {
+  findUnsafeSpans,
+  removeSpans,
+  trustedDetails,
+  type UnsafeKind,
+  type UnsafeSpan,
+  untrustedSpans,
+} from './text/unsafe.js';
+export {
+  type BodyLine,
+  type BodySegment,
+  bodyLines,
+  bodySegments,
+  type ChecklistMark,
+  insertChecklistRowAfter,
+  replaceChecklistLabel,
+  replaceSegment,
+  toggleChecklistText,
+} from './text/body.js';
 export { normalizeMention, type PersonMention, withoutArticle } from './text/mention.js';
 export { type PersonTitle } from './text/titles.js';
+export {
+  ALIAS_VARIANT_WEIGHTS,
+  type AliasVariant,
+  type AliasVariantKind,
+  aliasVariants,
+  MAX_ALIAS_VARIANTS,
+  SYNCED_ALIAS_MIN_WEIGHT,
+} from './text/alias-variants.js';
+export { NAME_SPELLINGS, type NameSpelling, NICKNAMES } from './lexicon/names.js';
 export { DEFAULT_PHONE_REGION, normalizePhone, type PhoneResult } from './phone.js';

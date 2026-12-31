@@ -506,3 +506,61 @@ describe('a typed capture (T1.2-07)', () => {
     expect(await jobsOf(id)).toHaveLength(1);
   });
 });
+
+describe('a plain note of the quick-capture sheet (T1.3-04)', () => {
+  const note = (id: string, workspace: string, tag: string) =>
+    envelope('items.create', {
+      id,
+      workspace_id: workspace,
+      type: 'note',
+      title: 'اشتري ورق طباعة',
+      priority: 2,
+      tag_ids: [tag],
+      sort_key: 'a0',
+    });
+  const newTag = (id: string, workspace: string) =>
+    envelope('tags.create', { id, workspace_id: workspace, name: 'مكتب' });
+
+  test('[F1.3] the same new #tag typed offline on two devices ends as one tag on both notes', async () => {
+    const workspace = newId();
+    const made = envelope('workspace.create', { id: workspace, name: 'المكتب', sort_key: 'a0' });
+    expect(await upload(laptop, [made], COMMANDS)).toEqual([applied(made.id)]);
+    const [laptopTag, phoneTag, laptopNote, phoneNote] = [newId(), newId(), newId(), newId()];
+    const first = [newTag(laptopTag, workspace), note(laptopNote, workspace, laptopTag)];
+    expect(await upload(laptop, first, COMMANDS)).toEqual(first.map(({ id }) => applied(id)));
+    const second = [newTag(phoneTag, workspace), note(phoneNote, workspace, phoneTag)];
+    expect(await upload(phone, second, COMMANDS)).toEqual([
+      {
+        ...applied(second[0]?.id ?? ''),
+        status: 'reconciled',
+        id_remap: { [phoneTag]: laptopTag },
+      },
+      applied(second[1]?.id ?? ''),
+    ]);
+    const { rows } = await owner.query<{ item_id: string; tag_id: string }>(
+      'SELECT item_id, tag_id FROM item_tags WHERE item_id = ANY($1) ORDER BY item_id',
+      [[laptopNote, phoneNote]],
+    );
+    expect(rows).toEqual([
+      { item_id: laptopNote, tag_id: laptopTag },
+      { item_id: phoneNote, tag_id: laptopTag },
+    ]);
+    const locks = await owner.query<{ field: string }>(
+      'SELECT field FROM item_field_locks WHERE item_id = $1 ORDER BY field',
+      [phoneNote],
+    );
+    expect(locks.rows).toEqual([{ field: 'priority' }, { field: 'tags' }]);
+    const items = await owner.query(
+      'SELECT type, filing_state, provenance, created_by FROM items WHERE id = $1',
+      [phoneNote],
+    );
+    expect(items.rows).toEqual([
+      {
+        type: 'note',
+        filing_state: 'manual',
+        provenance: 'user',
+        created_by: { kind: 'user', user_id: phone.userId, device_id: phone.deviceId },
+      },
+    ]);
+  });
+});
