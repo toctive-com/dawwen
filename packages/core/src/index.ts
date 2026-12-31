@@ -93,6 +93,19 @@ export {
   type SpellingFamily,
   type SpellingFold,
 } from './text/spelling-fold.js';
+export {
+  checkMeaning,
+  type MeaningGlossaryTerm,
+  type MeaningGuardDeps,
+  type MeaningGuardInput,
+  type MeaningGuardWords,
+  type MeaningLoss,
+  type MeaningName,
+  type MeaningReplacement,
+  type MeaningVerdict,
+  PROTECTED_CLASSES,
+  type ProtectedClass,
+} from './text/meaning-guard.js';
 export { type AliasScript, detectScript } from './text/script.js';
 export {
   consonantSigns,
