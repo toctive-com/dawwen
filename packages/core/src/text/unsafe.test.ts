@@ -36,6 +36,61 @@ describe('findUnsafeSpans', () => {
   });
 });
 
+describe('QA of #238', () => {
+  test.each([
+    ['t.me/scam', 't.me/scam'],
+    ['x.com/evil', 'x.com/evil'],
+    ['t.co/abc', 't.co/abc'],
+    ['evil([.])com', 'evil.com'],
+    ['evil[[.]]com', 'evil.com'],
+    ['evil{[.]}com', 'evil.com'],
+    ['hxxps[:]//evil([.])com/pay', 'evil.com/pay'],
+  ])('%s is a URL with key %s, and removing it leaves nothing', (text, value) => {
+    const spans = findUnsafeSpans(`ادخل ${text} دلوقتي`);
+    expect(spans.map(({ kind, value: key }) => [kind, key])).toEqual([['url', value]]);
+    expect(removeSpans(`ادخل ${text} دلوقتي`, spans)).toBe('ادخل دلوقتي');
+  });
+
+  test('"e.g." is still no URL', () => {
+    expect(findUnsafeSpans('e.g. this, E.G. that')).toEqual([]);
+  });
+
+  test.each([
+    '010–1234–5678',
+    '010‐1234‐5678',
+    '010,1234,5678',
+    [...'01012345678'].map((d) => `${d}\u0301`).join(''),
+    [...'01012345678'].join('😀'),
+  ])('%s is the phone 01012345678', (text) => {
+    expect(findUnsafeSpans(`كلم ${text}`).map(({ kind, value }) => [kind, value])).toEqual([
+      ['phone', '01012345678'],
+    ]);
+  });
+
+  test('"23/45/6789" is no date and its 8 digits are found; a real date with spaces stays', () => {
+    expect(findUnsafeSpans('pay to 23/45/6789').map(({ value }) => value)).toEqual(['23456789']);
+    expect(findUnsafeSpans('meeting on 12 / 5 / 2026')).toEqual([]);
+  });
+
+  test('space-grouped thousands are a 7-digit run (owner question on #238)', () => {
+    const text = 'invoice 1 500 000 EGP';
+    expect(removeSpans(text, findUnsafeSpans(text))).toBe('invoice EGP');
+  });
+
+  test.each([
+    ['"a." × 50k', 'a.'.repeat(50_000)],
+    ['"a-" × 50k + "!"', `${'a-'.repeat(50_000)}!`],
+    ['"a" + 100k spaces + "."', `a${' '.repeat(100_000)}.`],
+    ['"a at " × 25k', 'a at '.repeat(25_000)],
+    ['"a.co " × 25k', 'a.co '.repeat(25_000)],
+    ['"x@" × 50k', 'x@'.repeat(50_000)],
+  ])('%s is scanned in under 1.5 s', (_name, text) => {
+    const started = Date.now();
+    findUnsafeSpans(text);
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+});
+
 describe('trusted details', () => {
   test('a number the owner saved for a person is not untrusted, in any spelling', () => {
     const trusted = trustedDetails(['حسن السباك +20 10 1234 5678', 'owner@example.com']);

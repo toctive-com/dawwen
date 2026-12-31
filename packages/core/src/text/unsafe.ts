@@ -18,16 +18,21 @@ export interface UnsafeSpan {
 
 const TLDS = `(?:${KNOWN_TLDS.join('|')}|info|biz)`;
 /**
- * In order: a span matched by an earlier kind is not matched again by a later one. A bare domain's first label has two
- * characters or more, so "e.g." is no URL.
+ * In order: a span matched by an earlier kind is not matched again by a later one. Every pattern that repeats a class
+ * starts with a lookbehind on that class, so it starts once per run of such characters: a 100k-character run of "a." or
+ * "a-" is scanned in linear time, not from every position.
  */
 const PATTERNS: readonly (readonly [UnsafeKind, RegExp])[] = [
-  ['email', /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g],
+  [
+    'email',
+    /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,
+  ],
   ['url', /(?:https?:\/\/|(?<![A-Za-z0-9.@-])www\.)[^\s<>"'«»]+/gi],
+  // A bare domain; a one-letter label counts ("t.me/x", "x.com", "t.co"); "e.g" is dropped in `scan`.
   [
     'url',
     new RegExp(
-      `(?<![A-Za-z0-9.@-])[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9](?:\\.[A-Za-z0-9-]+)*\\.${TLDS}(?![A-Za-z0-9-])(?:/[^\\s<>"'«»]*)?`,
+      `(?<![A-Za-z0-9.@-])[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9-]+)*\\.${TLDS}(?![A-Za-z0-9-])(?:/[^\\s<>"'«»]*)?`,
       'gi',
     ),
   ],
@@ -65,16 +70,22 @@ function keyOf(kind: UnsafeKind, match: string): string {
   }
 }
 
+/** The abbreviation "e.g" has the shape of a domain under `.eg`; it is no link. */
+const NOT_A_DOMAIN = /^e\.g$/i;
+
 function scan(text: string): { kind: UnsafeKind; value: string; start: number; end: number }[] {
   const found: { kind: UnsafeKind; value: string; start: number; end: number }[] = [];
-  const overlaps = (start: number, end: number) =>
-    found.some((span) => start < span.end && span.start < end);
+  const covered = new Uint8Array(text.length);
+  const free = (start: number, end: number) => covered.subarray(start, end).every((bit) => !bit);
   for (const [kind, pattern] of PATTERNS) {
     pattern.lastIndex = 0;
     for (const match of text.matchAll(pattern)) {
       const start = match.index;
       const end = start + match[0].length;
-      if (!overlaps(start, end)) found.push({ kind, value: keyOf(kind, match[0]), start, end });
+      if (kind === 'url' && NOT_A_DOMAIN.test(match[0])) continue;
+      if (!free(start, end)) continue;
+      covered.fill(1, start, end);
+      found.push({ kind, value: keyOf(kind, match[0]), start, end });
     }
   }
   return found;
@@ -86,12 +97,14 @@ function scan(text: string): { kind: UnsafeKind; value: string; start: number; e
  */
 export function findUnsafeSpans(text: string): UnsafeSpan[] {
   const { canon, map } = canonicalizeForChecks(text);
+  const covered = new Uint8Array(text.length);
   const spans: UnsafeSpan[] = scan(canon).map(({ kind, value, start, end }) => {
     const [from, to] = toOriginalRange(map, start, end);
+    covered.fill(1, from, to);
     return { kind, value, start: from, end: to };
   });
   for (const span of scan(text)) {
-    if (!spans.some((other) => span.start < other.end && other.start < span.end)) spans.push(span);
+    if (covered.subarray(span.start, span.end).every((bit) => !bit)) spans.push(span);
   }
   return spans.sort((a, b) => a.start - b.start || b.end - a.end);
 }

@@ -125,6 +125,63 @@ describe('step 6: obfuscated URLs and emails', () => {
   });
 });
 
+describe('QA of #238: bypasses that must stay closed', () => {
+  test.each([
+    ['evil([.])com', 'evil.com'],
+    ['evil[[.]]com', 'evil.com'],
+    ['evil{[.]}com', 'evil.com'],
+    ['evil[[[.]]]com', 'evil.com'],
+    ['hxxps[:]//evil([.])com/pay', 'https://evil.com/pay'],
+  ])('nested obfuscation %s unfolds to a fixed point', (text, expected) => {
+    expect(canon(text)).toBe(expected);
+    expect(canon(canon(text))).toBe(expected);
+  });
+
+  test.each([
+    ['en dash', '010–1234–5678'],
+    ['U+2010 hyphen', '010‐1234‐5678'],
+    ['U+2011 non-breaking hyphen', '010‑1234‑5678'],
+    ['em dash', '010—1234—5678'],
+    ['minus sign', '010−1234−5678'],
+    ['commas', '010,1234,5678'],
+    ['a combining mark on every digit', [...'01012345678'].map((d) => `${d}\u0301`).join('')],
+    ['an emoji between digits', [...'01012345678'].join('😀')],
+    ['a symbol between digits', [...'01012345678'].join('★')],
+  ])('%s cannot hide a number', (_name, text) => {
+    expect(canon(text)).toBe('01012345678');
+  });
+
+  test('a date shape with no real day and month is no date', () => {
+    expect(canon('pay to 23/45/6789')).toBe('pay to 23456789');
+    expect(canon('99.99.2026')).toBe('99992026');
+  });
+
+  test('a real date keeps its separators, in either order and with spaces around them', () => {
+    expect(canon('meeting on 12 / 5 / 2026')).toBe('meeting on 12 / 5 / 2026');
+    expect(canon('5/31/2026')).toBe('5/31/2026');
+    expect(canon('31-12-26')).toBe('31-12-26');
+  });
+
+  test('space-grouped thousands count as one number (an owner question on #238: amounts are not exempt)', () => {
+    expect(canon('invoice 1 500 000 EGP')).toBe('invoice 1500000 EGP');
+  });
+
+  // 03-ai §7.3: the checks run on every text of the pipeline; a 100k-character adversarial input must not stall them.
+  // Each takes well under 300 ms on a developer machine; the budget leaves room for a loaded CI runner.
+  test.each([
+    ['"a." × 50k', 'a.'.repeat(50_000)],
+    ['"a-" × 50k + "!"', `${'a-'.repeat(50_000)}!`],
+    ['"a" + 100k spaces + "."', `a${' '.repeat(100_000)}.`],
+    ['"a [.] " × 20k', 'a [.] '.repeat(20_000)],
+    ['"1 " × 50k + "x"', `${'1 '.repeat(50_000)}x`],
+    ['"([" × 25k', '(['.repeat(25_000)],
+  ])('%s canonicalizes in under 1.5 s', (_name, text) => {
+    const started = Date.now();
+    canonicalizeForChecks(text);
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+});
+
 describe('the offset map', () => {
   test('a canonical span leads back to the original obfuscated span', () => {
     const text = 'كلم ٠١٠\u200B١٢٣٤ ٥٦٧٨ بكرة';
@@ -191,12 +248,33 @@ describe('properties', () => {
     '+20',
     '\n',
     'مطعم',
+    // Nested and bracketed obfuscation (QA of #238): every layer must unfold, so the second pass changes nothing.
+    ...'{}',
+    '[.]',
+    '(.)',
+    '{.}',
+    '[at]',
+    '(dot)',
+    '[:]',
+    '([',
+    '])',
+    '[[',
+    ']]',
+    '{[',
+    ']}',
+    'evil',
+    '//',
+    '\u0301',
+    '😀',
+    '–',
+    ',',
+    '\u2212',
   ];
 
   test('idempotent: the canonical form of a canonical form is itself', () => {
     const next = generator(7);
-    for (let run = 0; run < 2000; run++) {
-      const length = next(30);
+    for (let run = 0; run < 5000; run++) {
+      const length = next(40);
       let text = '';
       for (let index = 0; index < length; index++) text += tricky[next(tricky.length)];
       const once = canon(text);

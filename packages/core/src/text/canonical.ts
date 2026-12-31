@@ -41,15 +41,28 @@ const ARABIC_MARKS = /\u0640|[\u064B-\u065F]|\u0670/g;
 const IDENTIFIER_LIKE = /[A-Za-z0-9@]/;
 /** Arabic-Indic and Persian digits; NFKC keeps them (step 3). */
 const EASTERN_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g;
+/** Combining marks on a digit ("0\u0301") hide nothing and go (step 3). */
+const MARKS = /\p{M}/gu;
 
-/** Inside a run of digits these go (step 4). Newlines stay, so two list lines do not become one number. */
-const DIGIT_RUN = /\d(?:[ \t\u00A0\u202F.\-/()_]*\d)*/g;
-const DIGIT_SEPARATORS = /[^\d]/g;
 /**
- * A calendar date keeps its separators: "12/5/2026" is no seven-digit number. A phone number split by one separator
- * kind does not take this shape (its middle group has more than two digits).
+ * What may stand between two digits of one run (step 4): spaces (not newlines, so two list lines stay two), dots,
+ * commas, slashes, brackets, underscores, every dash and minus, and emoji or other pictographs ("0😀1😀0…").
  */
-const DATE_SHAPE = /^\d{1,2}([/.-])\d{1,2}\1\d{2,4}$/;
+const DIGIT_RUN =
+  /\d(?:(?:[ \t\u00A0\u202F.,\-/()_\u2010-\u2015\u2212]|\p{Extended_Pictographic}|\p{So}|[\u{1F3FB}-\u{1F3FF}])*\d)*/gu;
+const NOT_DIGIT = /\D/g;
+/**
+ * A calendar date keeps its separators: "12/5/2026" and "12 / 5 / 2026" are no seven-digit number. Day and month must
+ * be a real day (≤ 31) and month (≤ 12), in either order, so "23/45/6789" is no date. A phone number split by one
+ * separator kind does not take this shape (its middle group has more than two digits).
+ */
+const DATE_SHAPE = /^(\d{1,2}) *([/.\-\u2010-\u2015\u2212]) *(\d{1,2}) *\2 *\d{2,4}$/u;
+const isDate = (run: string): boolean => {
+  const match = DATE_SHAPE.exec(run);
+  if (!match) return false;
+  const [a, b] = [Number(match[1]), Number(match[3])];
+  return a >= 1 && b >= 1 && ((a <= 31 && b <= 12) || (a <= 12 && b <= 31));
+};
 /** The Egyptian country code before a national number: "+20 10…", "0020 10…" → "010…". */
 const COUNTRY_CODE = /(?:\+|(?<![\d])00)20(?=\d{9,10}(?!\d))/g;
 
@@ -80,25 +93,50 @@ const WORD_GAP = /^(?:[\s,،.\-/_()]|و(?=[\s,،]|$))*$/u;
 export const KNOWN_TLDS = ['com', 'net', 'org', 'eg', 'co', 'io', 'me'] as const;
 const TLD = `(?:${KNOWN_TLDS.join('|')})(?![A-Za-z0-9])`;
 
-/** Step 6: the rewrites of obfuscated URLs and emails, in order. Each output is a fixed point of every rule. */
-const DEOBFUSCATIONS: readonly (readonly [RegExp, (match: RegExpExecArray) => string])[] = [
-  [/(?<![A-Za-z])h(?:xx|\*\*)p(s?)(?=\s*(?::|\[:\]))/gi, ([, s = '']) => `http${s.toLowerCase()}`],
-  [/\[:\]/g, () => ':'],
-  [/\s*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)|\{dot\})\s*/gi, () => '.'],
-  [/(?<=[A-Za-z0-9])\s+(?:dot|دوت|نقطة|نقطه)\s+(?=[A-Za-z0-9])/giu, () => '.'],
-  [/(?<=(?<![A-Za-z0-9])www)\s*\.\s*(?=[A-Za-z0-9])/gi, () => '.'],
+interface Rule {
+  pattern: RegExp;
+  replace: (match: RegExpExecArray) => string;
+  /**
+   * The match also takes the whitespace around it. Done in code, not with `\s*` in the pattern, which would rescan a
+   * long run of spaces from every position (quadratic on adversarial input).
+   */
+  trim?: boolean;
+}
+
+/**
+ * Step 6: the rewrites of obfuscated URLs and emails, in order. A nested form ("evil([.])com") is undone one layer per
+ * pass; `canonicalizeForChecks` repeats the passes until nothing changes. Every `\s+` is anchored by a lookbehind on a
+ * non-space character, so a long run of spaces is scanned once.
+ */
+const DEOBFUSCATIONS: readonly Rule[] = [
+  {
+    pattern: /(?<![A-Za-z])h(?:xx|\*\*)p(s?)(?=[ \t]{0,3}(?::|\[:\]))/gi,
+    replace: ([, s = '']) => `http${s.toLowerCase()}`,
+  },
+  { pattern: /\[:\]/g, replace: () => ':' },
+  { pattern: /\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)|\{dot\}/gi, replace: () => '.', trim: true },
+  {
+    pattern: /(?<=[A-Za-z0-9])\s+(?:dot|دوت|نقطة|نقطه)\s+(?=[A-Za-z0-9])/giu,
+    replace: () => '.',
+  },
+  { pattern: /(?<=(?<![A-Za-z0-9])www)(?:\s+\.\s*|\.\s+)(?=[A-Za-z0-9])/gi, replace: () => '.' },
   // "example . com": a space before the dot, so the end of a sentence ("…home. Me too") is no domain.
-  [new RegExp(`(?<=[A-Za-z0-9])\\s+\\.\\s*(?=${TLD})`, 'g'), () => '.'],
-  [/\s*(?:\[at\]|\(at\)|\{at\})\s*/gi, () => '@'],
-  [
-    new RegExp(
+  { pattern: new RegExp(`(?<=[A-Za-z0-9])\\s+\\.\\s*(?=${TLD})`, 'g'), replace: () => '.' },
+  { pattern: /\[at\]|\(at\)|\{at\}/gi, replace: () => '@', trim: true },
+  {
+    pattern: new RegExp(
       `(?<=[A-Za-z0-9._%+-])\\s+(?:at|آت|ات)\\s+(?=[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.${TLD})`,
       'giu',
     ),
-    () => '@',
-  ],
-  [/(?<=[A-Za-z0-9._%+-])(?:\s+@\s*|@\s+)(?=[A-Za-z0-9-]+\.)/g, () => '@'],
+    replace: () => '@',
+  },
+  {
+    pattern: /(?<=[A-Za-z0-9._%+-])(?:\s+@\s*|@\s+)(?=[A-Za-z0-9-]+\.)/g,
+    replace: () => '@',
+  },
 ];
+/** The passes of steps 4 and 6 repeat until the text stops changing; a nesting this deep is no realistic input. */
+const MAX_PASSES = 16;
 
 /** Folds a word for the digit-word table: lower case, no marks, أ إ آ → ا, ة → ه, ى → ي, «و» before a word dropped. */
 function foldWord(word: string): string | undefined {
@@ -113,70 +151,98 @@ function foldWord(word: string): string | undefined {
 
 const join = (units: readonly Unit[]) => units.map(({ text }) => text).join('');
 
-/** Applies sorted, non-overlapping edits. An edit that starts or ends inside a unit takes the whole unit. */
+/**
+ * Applies sorted, non-overlapping edits of the joined text. Each edit widens to whole units, and edits that then share
+ * a unit are applied together, so the map stays exact whatever the units hold.
+ */
 function applyEdits(units: readonly Unit[], edits: readonly Edit[]): Unit[] {
   if (edits.length === 0) return [...units];
+  const text = join(units);
+  const bounds: number[] = [0]; // bounds[i]: joined offset where units[i] starts; bounds[units.length] = text.length
+  for (const unit of units) bounds.push((bounds.at(-1) ?? 0) + unit.text.length);
+  /** The index of the unit that holds offset `at` (the last unit starting at or before it). */
+  const unitAt = (at: number) => {
+    let low = 0;
+    let high = units.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if ((bounds[mid] ?? 0) <= at) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  };
+
   const out: Unit[] = [];
-  let index = 0;
-  let offset = 0; // canonical offset where `units[index]` starts
+  let next = 0; // the first unit not yet emitted
+  let group: { first: number; last: number; edits: Edit[] } | null = null;
+  const flush = () => {
+    if (!group) return;
+    let replaced = '';
+    let at = bounds[group.first] ?? 0;
+    for (const edit of group.edits) {
+      replaced += text.slice(at, edit.from) + edit.text;
+      at = edit.to;
+    }
+    replaced += text.slice(at, bounds[group.last + 1] ?? text.length);
+    const head = units[group.first];
+    const tail = units[group.last];
+    if (replaced && head && tail) out.push({ text: replaced, start: head.start, end: tail.end });
+    next = group.last + 1;
+    group = null;
+  };
   for (const edit of edits) {
-    while (index < units.length && offset + (units[index]?.text.length ?? 0) <= edit.from) {
-      const unit = units[index++] as Unit;
-      out.push(unit);
-      offset += unit.text.length;
+    const first = unitAt(edit.from);
+    const last = edit.to > edit.from ? unitAt(edit.to - 1) : first;
+    if (group && first <= group.last) {
+      group.last = Math.max(group.last, last);
+      group.edits.push(edit);
+      continue;
     }
-    const first = index;
-    const firstOffset = offset;
-    while (index < units.length && (offset < edit.to || index === first)) {
-      offset += (units[index++] as Unit).text.length;
-    }
-    const covered = units.slice(first, index);
-    const head = covered[0];
-    const tail = covered.at(-1);
-    if (head === undefined || tail === undefined) continue;
-    const joined = join(covered);
-    const text =
-      joined.slice(0, edit.from - firstOffset) + edit.text + joined.slice(edit.to - firstOffset);
-    if (text) out.push({ text, start: head.start, end: tail.end });
+    flush();
+    out.push(...units.slice(next, first));
+    group = { first, last, edits: [edit] };
   }
-  out.push(...units.slice(index));
+  flush();
+  out.push(...units.slice(next));
   return out;
 }
 
-function editsOf(
-  text: string,
-  pattern: RegExp,
-  replace: (match: RegExpExecArray) => string | null,
-): Edit[] {
+function editsOf(text: string, rule: Rule): Edit[] {
+  const { pattern, replace, trim } = rule;
   const edits: Edit[] = [];
+  let floor = 0; // edits never overlap: a trimmed edit does not reach back over the previous one
   pattern.lastIndex = 0;
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
     if (match[0] === '') {
       pattern.lastIndex++;
       continue;
     }
-    const replacement = replace(match);
-    if (replacement !== null && replacement !== match[0]) {
-      edits.push({ from: match.index, to: match.index + match[0].length, text: replacement });
+    let from = match.index;
+    let to = from + match[0].length;
+    if (trim) {
+      while (from > floor && /\s/.test(text[from - 1] ?? '')) from--;
+      while (to < text.length && /\s/.test(text[to] ?? '')) to++;
+      pattern.lastIndex = to;
     }
+    const replacement = replace(match);
+    if (replacement !== text.slice(from, to)) edits.push({ from, to, text: replacement });
+    floor = to;
   }
   return edits;
 }
 
-const rewrite = (
-  units: readonly Unit[],
-  pattern: RegExp,
-  replace: (match: RegExpExecArray) => string | null,
-) => applyEdits(units, editsOf(join(units), pattern, replace));
+const rewrite = (units: readonly Unit[], rule: Rule) =>
+  applyEdits(units, editsOf(join(units), rule));
 
 /** Steps 1–3 work unit by unit: one base character and its combining marks. */
 function unitsOf(text: string): Unit[] {
   const units: Unit[] = [];
   for (const { 0: cluster, index } of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
-    const canon = cluster
+    let canon = cluster
       .normalize('NFKC')
       .replace(INVISIBLE, '')
       .replace(EASTERN_DIGITS, (digit) => String((digit.charCodeAt(0) - 0x0660) % 0x90));
+    if (/^\d/.test(canon)) canon = canon.replace(MARKS, '');
     if (canon) units.push({ text: canon, start: index, end: index + cluster.length });
   }
   return units;
@@ -184,9 +250,10 @@ function unitsOf(text: string): Unit[] {
 
 /** Step 2, second half: tatweel and tashkeel go inside tokens that hold Latin letters, digits or "@". */
 function stripMarksInIdentifiers(units: readonly Unit[]): Unit[] {
-  return rewrite(units, /\S+/g, ([token]) =>
-    IDENTIFIER_LIKE.test(token) ? token.replace(ARABIC_MARKS, '') : null,
-  );
+  return rewrite(units, {
+    pattern: /\S+/g,
+    replace: ([token]) => (IDENTIFIER_LIKE.test(token) ? token.replace(ARABIC_MARKS, '') : token),
+  });
 }
 
 /** Step 5: a run of six or more digit words becomes their digits. */
@@ -220,39 +287,39 @@ function spelledDigits(units: readonly Unit[]): Unit[] {
 
 /** Step 4: separators inside a digit run go, dates aside; then "+20"/"0020" before a national number becomes "0". */
 function collapseDigits(units: readonly Unit[]): Unit[] {
-  const collapsed = rewrite(units, DIGIT_RUN, ([run]) =>
-    DATE_SHAPE.test(run) ? null : run.replace(DIGIT_SEPARATORS, ''),
-  );
-  return rewrite(collapsed, COUNTRY_CODE, () => '0');
+  const collapsed = rewrite(units, {
+    pattern: DIGIT_RUN,
+    replace: ([run]) => (isDate(run) ? run : run.replace(NOT_DIGIT, '')),
+  });
+  return rewrite(collapsed, { pattern: COUNTRY_CODE, replace: () => '0' });
 }
 
-function deobfuscate(units: readonly Unit[]): Unit[] {
-  let out = [...units];
-  for (const [pattern, replace] of DEOBFUSCATIONS) out = rewrite(out, pattern, replace);
-  return out;
-}
+const deobfuscate = (units: readonly Unit[]) => DEOBFUSCATIONS.reduce(rewrite, [...units]);
 
 /**
  * `canonicalizeForChecks(text) → { canon, map }` (03-ai §7.3 rule 7), the only input of the text safety checks:
  * 1. NFKC (Arabic presentation forms and fullwidth digits fold);
  * 2. zero-width and bidi controls, soft hyphen, U+061C and variation selectors removed; tatweel and tashkeel removed
  *    inside tokens that look like URLs or identifiers;
- * 3. Arabic-Indic and Persian digits → 0–9;
- * 4. separators inside a digit run removed (a calendar date such as "12/5/2026" keeps them), then "+20"/"0020" before
- *    a national number → "0";
+ * 3. Arabic-Indic and Persian digits → 0–9, combining marks on digits removed;
+ * 4. separators inside a digit run removed (spaces, dots, commas, slashes, brackets, underscores, every dash, emoji; a
+ *    real calendar date such as "12/5/2026" keeps them), then "+20"/"0020" before a national number → "0";
  * 5. runs of six or more spelled-out digits (Egyptian, MSA, English, Franco) → digits;
  * 6. obfuscated URLs and emails rewritten: `hxxp`, `h**p`, `[.]`, `(dot)`, ` dot `, «دوت», «نقطة», `[at]`, ` at `,
  *    «آت» in email shape, spaces around the dots of `www` and known-TLD shapes.
- * Limits: it does not understand paraphrase, and NFKC runs per character cluster, not over the whole text.
+ * Steps 4 and 6 repeat until the text stops changing, so nested forms ("evil([.])com") unfold and the result is a fixed
+ * point. Limits: it does not understand paraphrase, and NFKC runs per character cluster, not over the whole text.
  */
 export function canonicalizeForChecks(text: string): Canonical {
   let units = unitsOf(text);
   units = stripMarksInIdentifiers(units);
   units = spelledDigits(units);
-  units = collapseDigits(units);
-  units = deobfuscate(units);
-  // A de-obfuscated URL can join digit runs ("010 [.] 1234"): collapse once more so the result is a fixed point.
-  units = collapseDigits(units);
+  for (let pass = 0, before = ''; pass < MAX_PASSES; pass++) {
+    units = deobfuscate(collapseDigits(units));
+    const after = join(units);
+    if (after === before) break;
+    before = after;
+  }
 
   const starts: number[] = [];
   const ends: number[] = [];
