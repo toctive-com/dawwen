@@ -12,6 +12,7 @@ import { keyOf } from '../shell/destinations';
 import { AboutSection } from './content/about';
 import { AccessibilitySection } from './content/accessibility';
 import { AccountSection } from './content/account';
+import { AgentSection } from './content/agent';
 import { AiModelsSection } from './content/ai-models';
 import { LanguageSection } from './content/language';
 import { TimeSection } from './content/time';
@@ -20,6 +21,7 @@ import { WorkdaySection } from './content/workday';
 /** The sections that hold settings in this build, by id. */
 export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   account: AccountSection,
+  agent: AgentSection,
   'ai-models': AiModelsSection,
   language: LanguageSection,
   accessibility: AccessibilitySection,

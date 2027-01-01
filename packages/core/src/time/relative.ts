@@ -309,10 +309,12 @@ const RELATIVE_ANCHORS = new Set<WhenPoint['anchor']>([
 
 /**
  * True when `resolveRelative` decides the spec (T2.4-02, T2.4-03), whatever the answer. Without a day word, a part of
- * the day is decided here unless a spoken time goes with it («8 الصبح» is R03's).
+ * the day is decided here unless a spoken time goes with it («8 الصبح» is R03's). A range with an end is always
+ * decided here: «من ٣ لـ٥» without a day word is R14's, on the next day its start can be, as with «النهارده».
  */
 export function isRelative(spec: WhenSpec): boolean {
   if (RELATIVE_ANCHORS.has(spec.anchor)) return true;
+  if (spec.anchor === 'none' && spec.relation === 'range' && spec.range_end !== null) return true;
   if (spec.anchor !== 'none' || spec.part_of_day === null) return false;
   return spec.part_of_day === 'work_end' || spokenTimeOf(spec) === null;
 }
@@ -454,6 +456,10 @@ function timedOn(
   return { chosen: chosen.at, others };
 }
 
+/** The ambiguity key of a bare hour's reading (R03): `am` or `pm`. */
+const halfOfDay = (zoned: ZonedInstant, ctx: ResolveContext) =>
+  toLocal(zoned.instant, ctx.zone).hour < 12 ? 'am' : 'pm';
+
 const passed = (zoned: ZonedInstant, ctx: ResolveContext) =>
   zoned.instant.getTime() < ctx.now.getTime();
 
@@ -594,10 +600,8 @@ function resolveTimed(
   }
   if (main.others.length > 0) {
     // Which half of the day (R03), in the order of the clock.
-    const half = (zoned: ZonedInstant) =>
-      toLocal(zoned.instant, ctx.zone).hour < 12 ? 'am' : 'pm';
     const values = [main.chosen, ...main.others.map((other) => other.at)].map((zoned) => ({
-      key: half(zoned),
+      key: halfOfDay(zoned, ctx),
       value: instantValue(zoned),
     }));
     return resolution(point, values, 'exact', { ...extra, confidence: BARE_HOUR_CONFIDENCE });
@@ -695,6 +699,51 @@ function endMinutes(time: SpokenTime): number[] {
 const onOrAfter = (from: LocalDate, weekday: WhenWeekday) =>
   addDays(from, (WEEKDAY_NUMBER[weekday] - weekdayOf(from) + 7) % 7);
 
+/**
+ * R14 «من 8 لـ10» without a day word: each reading of the start hour is its next time (its last, for a time log), as
+ * for a bare «الساعة 8» (R03). The nearer is the default; the other is asked when it is also within 18 h of now, or
+ * always under `bare_hour_policy = ask` (confidence 0.6). The end follows each start.
+ */
+function bareClockRange(
+  spec: WhenSpec,
+  point: DayPoint,
+  time: SpokenTime,
+  endTod: TimedOfDay,
+  ctx: ResolveContext,
+  timedFrom: (
+    from: ZonedInstant,
+    last: DayReading,
+    endAt: TimedOfDay,
+  ) => { value: ResolvedValue; shift: Resolution['dst_shift'] },
+): ResolveResult {
+  const today = localDateOf(ctx.now, ctx.zone);
+  const now = ctx.now.getTime();
+  const log = spec.role === 'log';
+  const options = clockReadings(time)
+    .map((reading) => {
+      let date = today;
+      const zoned = at(date, reading.minute_of_day, ctx.zone);
+      if (!log && zoned.instant.getTime() < now) date = addDays(today, 1);
+      if (log && zoned.instant.getTime() > now) date = addDays(today, -1);
+      const from = at(date, reading.minute_of_day, ctx.zone);
+      return { key: reading.half, from, ...timedFrom(from, day(date), endTod) };
+    })
+    .sort(
+      (a, b) => Math.abs(a.from.instant.getTime() - now) - Math.abs(b.from.instant.getTime() - now),
+    );
+  const [nearer, ...rest] = options as [(typeof options)[number], ...typeof options];
+  const ask = ctx.time_prefs.bare_hour_policy === 'ask';
+  const others = rest.filter(
+    (other) => ask || Math.abs(other.from.instant.getTime() - now) <= AMBIGUOUS_WITHIN_MS,
+  );
+  const extra: Partial<Resolution> = { rule: 'R14', dst_shift: nearer.shift };
+  if (others.length === 0) {
+    return resolution(point, [{ key: nearer.key, value: nearer.value }], 'exact', extra);
+  }
+  const values = [nearer, ...others].map(({ key, value }) => ({ key, value }));
+  return resolution(point, values, 'exact', { ...extra, confidence: BARE_HOUR_CONFIDENCE });
+}
+
 /** R14 «من الحد للخميس», «من ٣ لـ٥», «الأسبوع الجاي كله». */
 function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const startTod = timeOfDay(spec, true);
@@ -727,6 +776,40 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
       calendarRows.push(...hit.rows);
     }
   }
+  /** The range from `from` to the first end after it (R14). */
+  const timedFrom = (from: ZonedInstant, last: DayReading, endAt: TimedOfDay) => {
+    // The end is the first time after the start that its words may mean, that day or the next: «من ١١ لـ١» at 23:00
+    // ends at 01:00. The start already chose its half of the day, so the end keeps both of its readings.
+    // A part of the day ends on that day or, when it comes before the start, the next («من بعد العشا للسحور»).
+    const ends =
+      endAt.kind === 'work_end'
+        ? [at(last.first, workEnd(last.first, ctx), ctx.zone)]
+        : endAt.kind === 'part'
+          ? [last.first, addDays(last.first, 1)].map(
+              (date) => partOfDayOn(endAt.part, date, ctx, spec.role).at,
+            )
+          : [last.first, addDays(last.first, 1)].flatMap((date) =>
+              endMinutes(endAt.time).map((minute) => at(date, minute, ctx.zone)),
+            );
+    const to =
+      ends
+        .filter((zoned) => zoned.instant.getTime() > from.instant.getTime())
+        .sort((a, b) => a.instant.getTime() - b.instant.getTime())[0] ?? from;
+    return {
+      value: rangeValue(from.instant.toISOString(), to.instant.toISOString()),
+      shift: shiftOfZoned(from) ?? shiftOfZoned(to),
+      from,
+    };
+  };
+  if (
+    spec.anchor === 'none' &&
+    spec.offset === null &&
+    startTod.kind === 'clock' &&
+    endTod.kind !== 'none' &&
+    end.anchor === 'none'
+  ) {
+    return bareClockRange(spec, start, startTod.time, endTod, ctx, timedFrom);
+  }
   const timedRange = (reading: DayReading) => {
     const endDay = (): DayReading => {
       // «من ٣ لـ٥»: an end with only a time, or «النهارده», is on the start's day.
@@ -749,32 +832,15 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
         value: rangeValue(isoDate(reading.first), isoDate(last.last)),
         shift: null,
         from: null,
+        others: [],
       };
     }
-    const from = timedOn(reading.first, startTod, ctx, spec.role).chosen;
-    // The end is the first time after the start that its words may mean, that day or the next: «من ١١ لـ١» at 23:00
-    // ends at 01:00. The start already chose its half of the day, so the end keeps both of its readings.
-    // A part of the day ends on that day or, when it comes before the start, the next («من بعد العشا للسحور»).
-    const ends =
-      endTod.kind === 'work_end'
-        ? [at(last.first, workEnd(last.first, ctx), ctx.zone)]
-        : endTod.kind === 'part'
-          ? [last.first, addDays(last.first, 1)].map(
-              (date) => partOfDayOn(endTod.part, date, ctx, spec.role).at,
-            )
-          : [last.first, addDays(last.first, 1)].flatMap((date) =>
-              endMinutes(endTod.time).map((minute) => at(date, minute, ctx.zone)),
-            );
-    const to =
-      ends
-        .filter((zoned) => zoned.instant.getTime() > from.instant.getTime())
-        .sort((a, b) => a.instant.getTime() - b.instant.getTime())[0] ?? from;
-    return {
-      key: reading.key,
-      value: rangeValue(from.instant.toISOString(), to.instant.toISOString()),
-      shift: shiftOfZoned(from) ?? shiftOfZoned(to),
-      from,
-    };
+    const start = timedOn(reading.first, startTod, ctx, spec.role);
+    const others = start.others.map((other) => ({
+      key: other.key,
+      ...timedFrom(other.at, last, endTod),
+    }));
+    return { key: reading.key, ...timedFrom(start.chosen, last, endTod), others };
   };
   // «من بعد الضهر للمغرب» without a day word is the next one, as «النهارده» is (R02).
   const forward = spec.anchor === 'today' || spec.anchor === 'none';
@@ -798,11 +864,19 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const [main] = values as [(typeof values)[number]];
   const precision = startTod.kind === 'none' ? 'day' : 'exact';
   const unconfirmed = calendarUnconfirmed(calendarRows);
-  return resolution(start, values, precision, {
+  const extra: Partial<Resolution> = {
     rule: 'R14',
     dst_shift: main.shift,
     ...(unconfirmed ? { calendar_unconfirmed: unconfirmed } : {}),
-  });
+  };
+  if (values.length === 1 && main.from && main.others.length > 0) {
+    // «من 8 لـ10»: which half of the day (R03), as for a single bare hour; the end follows each start.
+    const halves = [{ key: halfOfDay(main.from, ctx), value: main.value }].concat(
+      main.others.map((other) => ({ key: halfOfDay(other.from, ctx), value: other.value })),
+    );
+    return resolution(start, halves, precision, { ...extra, confidence: BARE_HOUR_CONFIDENCE });
+  }
+  return resolution(start, values, precision, extra);
 }
 
 /** Resolves a spec whose anchor `isRelative`; the spec has passed `whenSpecIssues`. */

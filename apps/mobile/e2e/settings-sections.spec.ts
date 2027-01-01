@@ -27,7 +27,7 @@ const SECTIONS: readonly { id: string; holds: 'settings' | 'link' | 'soon' }[] =
   { id: 'capture', holds: 'soon' },
   { id: 'accessibility', holds: 'settings' },
   { id: 'privacy', holds: 'soon' },
-  { id: 'agent', holds: 'soon' },
+  { id: 'agent', holds: 'settings' },
   { id: 'ai-models', holds: 'settings' },
   { id: 'usage', holds: 'soon' },
   { id: 'about', holds: 'settings' },

@@ -21,6 +21,8 @@ export const ERROR_CODES = [
   'E_MODEL_UNAVAILABLE',
   /** A model without an eval result for the task, saved without the explicit confirmation (F0.9 AC 3). */
   'E_MODEL_UNEVALUATED',
+  /** The month's AI cap is reached: optional AI work such as "Try this model" waits (03-ai §8.2). */
+  'E_BUDGET_CAPPED',
   'E_TOO_LARGE',
   'E_CLIENT_TOO_OLD',
   'E_RATE_LIMITED',

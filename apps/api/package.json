@@ -22,6 +22,7 @@
     "@dawwen/db": "workspace:*",
     "@dawwen/notify": "workspace:*",
     "@dawwen/observability": "workspace:*",
+    "@dawwen/pipeline": "workspace:*",
     "@dawwen/sync": "workspace:*",
     "@fastify/cors": "catalog:",
     "@nestjs/common": "catalog:",

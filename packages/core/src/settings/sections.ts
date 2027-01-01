@@ -89,7 +89,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = Object.freeze([
     summary_key: 'settings.section_privacy_summary',
     keywords_key: 'settings.section_privacy_keywords',
   }),
-  section('agent', 'F0.9', ['T0.9-15'], {
+  section('agent', 'F0.9', ['T0.9-15', 'T3.3-06'], {
     title_key: 'settings.section_agent',
     summary_key: 'settings.section_agent_summary',
     keywords_key: 'settings.section_agent_keywords',
