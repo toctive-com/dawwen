@@ -312,7 +312,7 @@ Pending uploads are not offered for export on a wipe: the revoker may be the own
 ## AI models
 
 The settings screen "AI models" ([E0](plan/features/E0-foundations.md) F0.9, [03-ai](plan/03-ai.md) §1.7) reads and
-changes which models run each AI task. All three routes need an access token of the **owner**: a member gets `403
+changes which models run each AI task, and tries a model before choosing it. All five routes need an access token of the **owner**: a member gets `403
 E_FORBIDDEN`. The configuration is server-side and not synced, so the screen needs a connection. No agent tool reaches
 these routes (03-ai §7.1 tier T4).
 
@@ -339,6 +339,21 @@ these routes (03-ai §7.1 tier T4).
   `fields` names the parts, such as `primary` or `fallbacks.1`. The change runs the server-only command
   `ai.setTaskConfig` (`packages/core/src/settings/ai-config.ts`) and is written to the history with source `ui`; the
   history keeps the task and the confirmed unevaluated models in `source_ref`.
+- `GET /v1/ai/samples?task=text.cleanup` lists the stored synthetic samples of "Try this model" (`id`, `text`,
+  `source`): made-up notes of a made-up owner in `packages/pipeline/src/try/samples.ts`, never data of the tenant. A
+  task whose prompt does not exist yet has none (today only `text.cleanup` and `route.workspace` have samples).
+- `POST /v1/ai/try` with `{ task_key, model, sample_id }` runs the sample twice: with the tenant's current main model
+  (and its params) and with `model`, each pinned by a per-request override (03-ai §1.3 layer 4,
+  `override_source='settings_try'`), one model per request and no fallbacks. The same model on both sides runs once. The
+  answer has `current` and `tried`, each with `model`, `status` (`done`/`failed`), `text` (one line: the clean text, or
+  the workspace, project and reason), `output`, `error_code` (such as `E_AI_BAD_ANSWER`), `cost_usd`, `cost_source`,
+  `latency_ms` and the token counts. A model that fails is a run with its `error_code`, not a refusal. Each request is a
+  row of `ai_usage`, and its cost counts toward the month's budget. It refuses an unknown sample (`400
+  E_INVALID_REQUEST`), a model that the catalog does not have or that cannot do the task (`422 E_MODEL_UNAVAILABLE`,
+  `E_MODEL_CAPABILITY`; an unevaluated model is fine), a try at the month's cap (`409 E_BUDGET_CAPPED`), and answers
+  `503 E_UNAVAILABLE` while the API has neither `OPENROUTER_API_KEY` nor `AI_FAKE=1`. With `AI_FAKE=1` the provider
+  gives each sample's recorded answer, the cost is estimated from the catalog's prices, and nothing is written to
+  `ai_usage`.
 
 ## Search
 

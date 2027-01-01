@@ -285,6 +285,12 @@ The owner changes the tenant layer in Settings → AI models, through `GET /v1/a
 leaving it to `resolveTask` to skip at run time. `describeTask()` gives the screen the layer of every part and the
 problem of every model; `checkOverride()` is the check before a save.
 
+"Try this model" (`POST /v1/ai/try`, T0.9-08) is the only caller of layer 4 outside evaluations: `AiTryService` in
+`apps/api/src/ai-config/ai-try.service.ts` resolves the task with `request: { source: 'settings_try', override: {
+primary, fallbacks: [] } }` and runs a stored synthetic sample of `packages/pipeline/src/try/samples.ts` through the
+same client as the pipeline. To make a new task triable, add samples there with the request its context builder makes
+and a hand-written recorded answer; the tests replay that answer through the real client.
+
 Next to each model the screen shows its last eval score for the task, from `EVAL_SCORES` in
 `packages/ai/src/registry/eval-scores.ts`:
 
