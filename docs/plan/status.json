@@ -684,6 +684,11 @@
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §7): ar on all 8 candidates, ar-EG refused by Scribe, Cohere and Voxtral, speakers and key terms per model, real-time factor 0.03-0.07 on 5 min, chirp-3 takes at most 60 s."
     },
+    "T2.1-93": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the azure adapter (fast transcription, ar-EG, phrase list, speakers) and the soniox adapter (async batch, deleting its job and file, and live streaming over the WebSocket) behind SttProvider, each with zdr, an estimated cost per ai_usage row and errors as AiError codes; keys from tenant_secrets through createSpeechKeys; Soniox added to the speech providers of Settings with its connection test. Google not built: T2.1-90 has not shortlisted it. No Azure/ElevenLabs ZDR adapter is required: T3.4-90 found 2+ ZDR vendors for stt.transcribe. Missing: a first real call of each provider to confirm the request shapes (Soniox's docs site did not answer; shapes from its official SDK); the owner confirms Azure's no-training term before AZURE_ZDR may become true; Soniox's price per hour (about 0.12 USD, token-billed) and whether its TTS voice reads Arabic for the connection test; Azure real-time streaming (the Speech SDK protocol has no public raw reference, so Soniox is the streaming adapter)."
+    },
     "T2.1-96": {
       "status": "doing",
       "updated": "2026-12-29",

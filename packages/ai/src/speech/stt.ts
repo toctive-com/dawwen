@@ -106,16 +106,45 @@ export interface SttCapabilities {
   maxSecondsPerRequest: number;
 }
 
+/** How live audio is encoded (03-ai §3.2): raw 16-bit little-endian PCM, or a container the provider detects. */
+export type SttStreamFormat =
+  { encoding: 'pcm_s16le'; sampleRate: number; channels: 1 | 2 } | { encoding: 'auto' };
+
+/** Live audio for a streaming adapter: agent turns and car-mode commands (`stt.utterance`, 03-ai §3.2). */
+export interface SttStreamRequest extends Omit<SttRequest, 'audio'> {
+  /** The audio as it is recorded. The stream ends when this iterable ends; `signal` cancels it. */
+  audio: AsyncIterable<Uint8Array>;
+  format: SttStreamFormat;
+}
+
+/** What was heard so far. `final` no longer changes; `pending` may still be revised by the provider. */
+export interface SttPartial {
+  kind: 'partial';
+  final: string;
+  pending: string;
+}
+
+/** The last event of a stream: the whole transcript, as `transcribe` would give it. */
+export interface SttFinal {
+  kind: 'final';
+  result: SttResult;
+}
+
+export type SttStreamEvent = SttPartial | SttFinal;
+
 export interface SttProvider {
   /** `openrouter-llm`, `openrouter-stt`, `elevenlabs`, `azure`, … */
   id: string;
   capabilities: SttCapabilities;
   /**
    * May receive third-party audio (D-027, 03-ai §3.1 provider eligibility). OpenRouter adapters are: they send
-   * `provider.zdr: true` on such calls.
+   * `provider.zdr: true` on such calls. A direct adapter is only when the provider keeps nothing on the route it uses;
+   * it refuses third-party audio itself when it is not, whatever the chain walker does.
    */
   zdr: boolean;
   transcribe: (request: SttRequest) => Promise<SttResult>;
+  /** Only when `capabilities.streaming`: partial results while the audio arrives, then one `final`. */
+  stream?: (request: SttStreamRequest) => AsyncIterable<SttStreamEvent>;
 }
 
 const ARABIC = /\p{Script=Arabic}/u;

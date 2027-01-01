@@ -232,6 +232,37 @@ unsupported field is a 400; the table is `OPENROUTER_STT_MODELS`, from the real 
   price, whose unit differs per speech model; without it the row is completed from the generation later.
 - Third-party or strict-privacy audio is sent with `provider.zdr: true`; `provider.data_collection` is always `deny`.
 
+### Direct providers (T2.1-93)
+
+For what OpenRouter lacks (03-ai §1.8) there are two direct adapters. A chain names their models with the provider in
+front: `azure:ar-EG`, `soniox:stt-async-v6`, `soniox:stt-rt-v6`. The owner turns each provider on and stores its key in
+Settings (F0.9, kind `speech_key:<provider>` in `tenant_secrets`); `createSpeechKeys(db, keyring)` opens it in the
+tenant of the call, and a provider that is off or has no key fails with `E_AI_NO_PROVIDER`, so the stage moves on.
+
+```ts
+const keys = createSpeechKeys(db, keyring);
+const log = createUsageLog(db);
+const azure = createAzureStt({ keys, log, readAudio });
+const soniox = createSonioxStt({ keys, log, readAudio });
+```
+
+| Adapter | How | `zdr` | Cost (estimated) |
+|---|---|---|---|
+| `azure` | Fast transcription, `POST https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15`; the model is the locale; keyterms as `phraseList`, `diarize` as `diarization` | `false` until the owner confirms Azure's no-training term | USD 0.36 per audio hour |
+| `soniox` | Batch: the async API (upload, create, poll, read, then delete the job and the file). Live: `stream()` over the real-time WebSocket, partial results and one final `SttResult` | batch `false` (kept until deleted); live `true` | about USD 0.12 per audio hour |
+
+- Both send the same request as the other adapters and give the same `SttResult`; times are milliseconds and speakers
+  `S1…Sn`, through the one mapping of `openrouter-stt`. Soniox tokens are joined into words.
+- A request gets the time of its task (less when the stage deadline is nearer). A transient failure is tried once more
+  at once, then the next model of the run; `E_AI_AUTH`, `E_AI_NO_CREDIT` and a cancel stop the run. HTTP statuses and
+  the providers' error codes become `AiError` codes (`direct.ts`, `azureErrorCode`).
+- Each request, and each live session, is one `ai_usage` row: `served_provider` is the adapter, `cost_source` is
+  `estimated` (list price × audio, because neither provider reports a price), and the key is in no row or error.
+- Third-party or strict-privacy audio is refused before anything is sent when the route is not `zdr` (D-027), whatever
+  the chain says.
+- The request shapes come from the providers' documentation (Azure) and official SDK (Soniox, whose site did not
+  answer), not from a live call: the first real call of each provider confirms them.
+
 ## The catalog
 
 The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels of thinking, context, zero retention and announced end. It
