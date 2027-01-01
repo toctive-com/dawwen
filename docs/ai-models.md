@@ -232,6 +232,67 @@ unsupported field is a 400; the table is `OPENROUTER_STT_MODELS`, from the real 
   price, whose unit differs per speech model; without it the row is completed from the generation later.
 - Third-party or strict-privacy audio is sent with `provider.zdr: true`; `provider.data_collection` is always `deny`.
 
+## Text to speech
+
+Every voice adapter is a `TtsProvider` (`packages/ai/src/speech/tts.ts`, 03-ai §4.1): it declares its `capabilities`
+(streaming, formats, longest text, `pcm16` sample rate) and whether it may read other people's words (`zdr`).
+`synthesize()` gives the whole audio of one text (`TtsAudio`: bytes, format, model, characters, cost) and `stream()` gives
+it as it is made (`TtsStream`, an async iterable of byte pieces with the format, sample rate and model). The request has
+the text, already in spoken form (F3.3 Behavior 3), the `voice`, an optional `style` (`warm`, `neutral`, `energetic`) and
+`speed` (0.8 to 1.5), the `format` (`mp3` or `pcm16`, 16-bit little-endian mono), a `signal` and a `call`: the resolved
+`tts.speak` task, the models of the chain this adapter serves, the tenant, the conversation or brief as `subject`,
+`thirdParty` and the deadline of the first audio.
+
+`createOpenRouterTts({ client, catalog, voices })` is the `openrouter-tts` adapter, the seed of `tts.speak`. It sends the
+text to `POST /api/v1/audio/speech` through `client.speak` with `stream_format: "sse"`, one model per request, and
+passes on the base64 `speech.audio.delta` events as bytes
+([OpenRouter's guide](https://openrouter.ai/docs/guides/overview/multimodal/tts)). Its run must be speech models of the
+task (catalog `path: audio.speech`). Each model is asked only for what it takes; the table is `OPENROUTER_TTS_MODELS`,
+from the documentation (the first real call is T3.3-90's):
+
+| Model | Formats | Voices | Speed | Instructions |
+|---|---|---|---|---|
+| `google/gemini-3.8-flash-lite-tts`, `google/gemini-3.8-flash-tts` | `pcm16` (24 kHz) | Google's 30 prebuilt voices, default `Kore` | none | yes |
+| `elevenlabs/eleven-v4`, `-v4-turbo`, `-v3`, `eleven-flash-v2.5` | `mp3`, `pcm16` | as given; `language_code: ar` | 0.7 to 1.2 | no |
+| any other | `mp3`, `pcm16` | as given | none | no |
+
+```ts
+const tts = createOpenRouterTts({ client: ai, catalog: catalog.current, voices: { 'elevenlabs/eleven-v4-turbo': voiceId } });
+const stream = await tts.stream!({
+  text,
+  voice: 'Kore',
+  style: 'warm',
+  format: 'pcm16',
+  signal,
+  call: { task, tenantId, subject: { type: 'conversation', id }, thirdParty: turn.tainted },
+});
+for await (const piece of stream) player.write(piece, stream.sampleRate);
+```
+
+- A model that cannot give the format is left out: Gemini has no `mp3`, so an `mp3` request starts at ElevenLabs.
+- The voice goes to the model that lists it. A fallback asked for another model's voice reads with the voice that
+  `voices` sets for it, else its default; a model with neither is left out. With no model left the call fails with
+  `E_AI_NO_PROVIDER`.
+- `style` becomes `instructions` for models that take them: read exactly as written, word for word, in an Egyptian
+  (Cairene) voice, English words in English (03-ai §4.1 verbatim reading). Speed is clamped to the model's range; a model
+  without one gets none, and the player changes the speed.
+- Other people's words (`thirdParty`, or `strictPrivacy`) go only to models whose catalog entry has a ZDR endpoint, with
+  `provider.zdr: true`. With none in the run, nothing is sent and the call fails with `E_AI_NO_PROVIDER` (F3.3 Behavior 7a).
+  `provider.data_collection` is always `deny`.
+- An empty text, a speed outside 0.8 to 1.5 or a text over 5,000 characters is refused before any request.
+- Until the first audio, the client walks the run like a transcription: a transient failure is tried once more on the
+  same model, then the next model; `E_AI_AUTH` and `E_AI_NO_CREDIT` stop it; a stream that ends without audio is
+  `E_AI_BAD_ANSWER`. The task timeout (15 s for L0, less near the deadline) is the wait for the first audio and then the
+  longest silence between two pieces. After the first audio no other model is asked: an `error` event, a broken line or
+  a silence ends the stream with an `AiError` (`E_AI_UNAVAILABLE`, `E_AI_NETWORK`, `E_AI_TIMEOUT`).
+- Leaving the loop early, or the caller's `signal`, stops the request (`E_AI_CANCELLED`). A stream is read once.
+- Each request is exactly one `ai_usage` row, written when its stream ends, fails or is stopped, with `chars` (the
+  provider's `input_characters`, else the code points of the text) and `ttft_ms`. A request that failed before audio has
+  no characters and no cost. A model priced per character (`prompt` price, no `completion` price) gets an `estimated` cost
+  of price × characters; a `usage.cost` in the stream wins as `provider_reported`; any other model (Gemini is priced per
+  token) is completed from the generation later.
+- A `pcm16` stream's `sampleRate` is the `rate=` OpenRouter names in `X-Audio-Media-Type`, else the model's (24 kHz).
+
 ## The catalog
 
 The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels of thinking, context, zero retention and announced end. It

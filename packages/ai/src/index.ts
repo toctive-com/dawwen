@@ -69,6 +69,16 @@ export type {
   TranscriptionRequest,
 } from './client/transcription.js';
 export {
+  charsOf,
+  type SpeechAnswer,
+  speechBody,
+  speechCostOf,
+  type SpeechFields,
+  type SpeechFormat,
+  type SpeechRequest,
+  type SpeechUsage,
+} from './client/speech.js';
+export {
   createHedging,
   type HedgeHistory,
   type Hedging,
@@ -184,6 +194,19 @@ export {
   type SttModelAbilities,
 } from './speech/openrouter-stt.js';
 export {
+  createOpenRouterTts,
+  GEMINI_TTS_VOICES,
+  OPENROUTER_TTS,
+  OPENROUTER_TTS_MAX_CHARS,
+  OPENROUTER_TTS_MODELS,
+  OPENROUTER_TTS_PCM_RATE,
+  type OpenRouterTtsOptions,
+  pcmRateOf,
+  TTS_INSTRUCTIONS,
+  ttsAbilitiesOf,
+  type TtsModelAbilities,
+} from './speech/openrouter-tts.js';
+export {
   isSpeechProvider,
   MAX_SPEECH_KEY_LENGTH,
   needsRegion,
@@ -217,3 +240,17 @@ export {
   type SttWord,
 } from './speech/stt.js';
 export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';
+export {
+  TTS_FORMATS,
+  TTS_SPEED,
+  TTS_STYLES,
+  type TtsAudio,
+  type TtsCall,
+  type TtsCapabilities,
+  type TtsFormat,
+  type TtsProvider,
+  type TtsRequest,
+  type TtsStream,
+  type TtsStyle,
+  type TtsVoice,
+} from './speech/tts.js';
