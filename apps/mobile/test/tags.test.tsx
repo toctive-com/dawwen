@@ -235,6 +235,8 @@ describe.each(LANGUAGES)('in %s', (language) => {
 
   test('the Workspaces tab opens the tag manager, and Back returns', async () => {
     await open(language, '/w');
+    // Below the list of workspaces, not one of its rows: the list holds only workspaces.
+    expect(within(screen.getByTestId('workspaces')).queryByTestId('workspaces-tags')).toBeNull();
     await fireEvent.press(
       within(screen.getByTestId('workspaces-tags')).getByRole('button', { name: words.tagsRow }),
     );

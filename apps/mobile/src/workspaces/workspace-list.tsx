@@ -8,7 +8,6 @@ import {
   Button,
   Dialog,
   EmptyState,
-  Icon,
   ListItem,
   Menu,
   type MenuItem,
@@ -61,7 +60,6 @@ function Manager() {
   const { hasSynced } = useSyncStatus();
   const { t } = useI18n();
   const run = useRun();
-  const { colors } = useTheme();
   const [sheet, setSheet] = useState<Sheet>({ isOpen: false });
   const [deleting, setDeleting] = useState<WorkspaceRow>();
   const live = data.filter((row) => row.archived_at === null);
@@ -160,20 +158,6 @@ function Manager() {
           ))}
         </View>
       )}
-      {/* Tags are tenant-wide or of one workspace: their manager is one page for all (T4.2-09). */}
-      <View role="list">
-        <View role="listitem">
-          <ListItem
-            title={t('shell.tags')}
-            leading={<Icon name="tag" color={colors.muted} />}
-            trailing={<Icon name="chevron-right" color={colors.muted} />}
-            onPress={() => {
-              router.push('/w/tags');
-            }}
-            testID="workspaces-tags"
-          />
-        </View>
-      </View>
       {archived.length > 0 && (
         <View style={styles.section} testID="workspaces-archived">
           <Text variant="heading" isHeading>
