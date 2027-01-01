@@ -661,6 +661,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `memory_facts` sensitive rows via command `memory.addSensitive` (D-090) | §2.6 | E3 F3.6 migration task | M2 |
 | `devices.scope='probe'`, `security_events.kind` `device.probe_credential_issued`/`_rotated`/`_rejected`, §4.2 "Probe credential" | §2.2, §4.2 | T0.4-16 (06-quality §2.7.1) | M0 |
 | `GET /v1/ai/models` | §4.1 | T0.9-06 | M1 |
+| `GET /v1/ai/samples`, `POST /v1/ai/try` ("Try this model", `override_source='settings_try'`) | §4.1 | T0.9-08 | M1 |
 | `GET /v1/ai/speech-providers`, `PUT /v1/ai/speech-providers/:provider`, `PUT/DELETE /v1/ai/speech-providers/:provider/key`, `POST /v1/ai/speech-providers/:provider/test`; `tenant_secrets` kind `speech_key:<provider>`; `ai_prefs.speech_providers` | §4.1, §2.2, §2.14.2 | T0.9-09 | M1 |
 | `local_drafts` (local-only) | §2.13 | T1.3-06 | M1 |
 | `local_kv` (local-only key-value table of device settings) | §2.13 | T4.1-04 | M1 |
@@ -1219,7 +1220,7 @@ Main routes:
 | `GET /v1/search`, `POST /v1/ask` (SSE) | Hybrid search, second-brain Q&A |
 | `GET /v1/tts/:id` | Streamed TTS audio (brief, replies) |
 | `POST /v1/stt/utterance` | Short utterance (≤ 20 s audio) → `{text}` via task `stt.utterance`; audio held in memory only, never stored, no `captures` row; rate-limited per device (search-field mic, F3.5) |
-| `GET/PUT /v1/ai/config`, `GET /v1/ai/usage`, `GET /v1/ai/models` | Model registry overrides (F0.9), cost; `models` = the `ai_model_catalog` filtered by capability for the picker (T0.9-06) |
+| `GET/PUT /v1/ai/config`, `GET /v1/ai/usage`, `GET /v1/ai/models`, `GET /v1/ai/samples`, `POST /v1/ai/try` | Model registry overrides (F0.9), cost; `models` = the `ai_model_catalog` filtered by capability for the picker (T0.9-06); `samples`/`try` = "Try this model" on a stored synthetic sample, side by side with the current model (T0.9-08) |
 | `GET /v1/ai/speech-providers`, `PUT …/:provider` (on/off, Azure region), `PUT/DELETE …/:provider/key`, `POST …/:provider/test` | Direct speech providers (F0.9, T0.9-09), owner only. Keys are write-only: stored in `tenant_secrets` (kind `speech_key:<provider>`) and never returned; the answer says only that one is set and when. One row per provider: saves and deletes of a key take an advisory lock per tenant and provider. The test reads a 3-second Arabic sentence aloud with the provider and transcribes it back (no redirects; answers capped at 2 MB of audio and 64 KB of transcript); a stored key the master keys cannot open answers `key_unreadable`, so the owner enters it again. A member gets 403; for the owner, 503 `E_UNAVAILABLE` while the API has no `DAWWEN_MASTER_KEY` |
 | `POST /v1/exports`, `GET /v1/exports/:id`, `GET /v1/exports/:id/download`, `POST /v1/account/delete` | F0.10; download requires a session (+ recent re-auth for account scope) and returns a single-use presigned URL (§9.4) |
 | `/v1/webhooks/whatsapp/:channelId` (GET verify, POST events) | WhatsApp Cloud API |

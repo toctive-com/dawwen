@@ -140,6 +140,7 @@ test('every code has its HTTP status', async () => {
       'E_RECURRENCE',
       'E_DEPENDENCY_REJECTED',
       'E_MODEL_UNEVALUATED',
+      'E_BUDGET_CAPPED',
     ],
     413: ['E_TOO_LARGE'],
     422: ['E_MODEL_CAPABILITY', 'E_MODEL_UNAVAILABLE'],
