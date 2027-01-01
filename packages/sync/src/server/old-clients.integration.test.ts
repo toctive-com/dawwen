@@ -146,32 +146,48 @@ const refusedIn = (results: Awaited<ReturnType<typeof replay>>) =>
         `${name} (${source}): ${outcome?.status ?? 'no outcome'} ${outcome?.error_code ?? ''}`,
     );
 
+// A replay applies every recorded command through a database, and the list grows with each command; on a CI
+// runner shared with the other integration suites it went past the default 30 s.
+const REPLAY_MS = 120_000;
+
 test('there is a recorded set to replay', () => {
   expect(SETS.map(({ release }) => release)).toContain('baseline');
 });
 
 describe.each(SETS.map((set) => [set.release, set] as const))('the apps of %s', (_, set) => {
-  test('[F0.7-AC18] every command they upload is still applied, or upcast and applied', async () => {
-    expect(refusedIn(await replay(set))).toEqual([]);
-  });
-});
-
-test('[F0.7-AC18] the set that this commit would record is applied, given rows included', async () => {
-  const set = recordOldClients({ release: 'v0.0.0', commit: 'a'.repeat(40), buildId: 'web-0' });
-  expect(set.given?.length).toBeGreaterThan(0);
-  expect(refusedIn(await replay(set))).toEqual([]);
-});
-
-test('[F0.7-AC18] a server that no longer knows a recorded command fails the replay', async () => {
-  const [set] = SETS;
-  if (!set) throw new Error('No set');
-  const removed = set.commands[0]?.name;
-  const refused = refusedIn(
-    await replay(
-      set,
-      COMMANDS.filter(({ name }) => name !== removed),
-    ),
+  test(
+    '[F0.7-AC18] every command they upload is still applied, or upcast and applied',
+    async () => {
+      expect(refusedIn(await replay(set))).toEqual([]);
+    },
+    REPLAY_MS,
   );
-  expect(refused.length).toBe(set.commands.filter(({ name }) => name === removed).length);
-  expect(refused[0]).toMatch(/rejected E_UNKNOWN_COMMAND$/);
 });
+
+test(
+  '[F0.7-AC18] the set that this commit would record is applied, given rows included',
+  async () => {
+    const set = recordOldClients({ release: 'v0.0.0', commit: 'a'.repeat(40), buildId: 'web-0' });
+    expect(set.given?.length).toBeGreaterThan(0);
+    expect(refusedIn(await replay(set))).toEqual([]);
+  },
+  REPLAY_MS,
+);
+
+test(
+  '[F0.7-AC18] a server that no longer knows a recorded command fails the replay',
+  async () => {
+    const [set] = SETS;
+    if (!set) throw new Error('No set');
+    const removed = set.commands[0]?.name;
+    const refused = refusedIn(
+      await replay(
+        set,
+        COMMANDS.filter(({ name }) => name !== removed),
+      ),
+    );
+    expect(refused.length).toBe(set.commands.filter(({ name }) => name === removed).length);
+    expect(refused[0]).toMatch(/rejected E_UNKNOWN_COMMAND$/);
+  },
+  REPLAY_MS,
+);

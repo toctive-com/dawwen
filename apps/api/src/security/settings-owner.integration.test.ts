@@ -46,6 +46,13 @@ const ROUTES: readonly Route[] = [
     url: '/v1/ai/config',
     payload: { task_key: 'extract.items' },
   },
+  { method: 'GET', path: '/v1/ai/samples', url: '/v1/ai/samples?task=text.cleanup' },
+  {
+    method: 'POST',
+    path: '/v1/ai/try',
+    url: '/v1/ai/try',
+    payload: { task_key: 'text.cleanup', model: 'openai/gpt-5-mini', sample_id: 'cleanup-fillers' },
+  },
   { method: 'GET', path: '/v1/ai/speech-providers', url: '/v1/ai/speech-providers' },
   {
     method: 'PUT',
@@ -244,12 +251,17 @@ describe.each(ROUTES.map((route) => [`${route.method} ${route.path}`, route] as 
 
 describe('[F0.9-AC4] the speech key is write-only', () => {
   test('the owner stores it; afterwards no route answers with it or a piece of it', async () => {
-    const stored = await send(ROUTES[5] as Route, 'owner');
+    const stored = await send(
+      ROUTES.find(({ path, method }) => method === 'PUT' && path.endsWith('/key')) as Route,
+      'owner',
+    );
     expect(stored.statusCode).toBe(200);
     expect(stored.json()).toMatchObject({ provider: 'google', key: { set: true } });
     for (const route of ROUTES) {
       // Reading routes, and the ones that change something other than the key.
       if (route.path.endsWith('/key')) continue;
+      // Trying a model calls the AI, which this stack has no key for; ai-try covers the owner's run.
+      if (route.path === '/v1/ai/try') continue;
       const response = await send(route, 'owner');
       const where = `${route.method} ${route.url}`;
       expect(response.statusCode, where).toBeLessThan(500);

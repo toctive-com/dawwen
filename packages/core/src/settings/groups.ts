@@ -66,6 +66,10 @@ const reviewSlotSchema = z.discriminatedUnion('anchor', [
 /** The providers of speech that Dawwen calls directly (03-ai §3.1). Their keys are never here: `tenant_secrets`. */
 export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google', 'soniox'] as const;
 export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
+/** When the agent speaks its replies (F3.3 Behavior 1): to voice turns, in car mode and for the brief; always; never. */
+export const REPLY_VOICE_MODES = ['auto', 'always', 'never'] as const;
+export type ReplyVoiceMode = (typeof REPLY_VOICE_MODES)[number];
+
 /** An Azure region such as `westeurope`. It becomes part of a host name, so nothing else passes. */
 export const azureRegionSchema = z.string().regex(/^[a-z][a-z0-9]{2,30}$/);
 
@@ -191,7 +195,7 @@ const ai_prefs = {
     when: confidence,
     people: confidence,
   }),
-  agent_reply_voice: value(z.enum(['auto', 'always', 'never']), 'auto'),
+  agent_reply_voice: value(z.enum(REPLY_VOICE_MODES), 'auto'),
   /** Null: the voice that the product uses now. */
   tts_voice: value(text(100).nullable(), null),
   tts_speed: value(z.number().min(0.5).max(2), 1),
