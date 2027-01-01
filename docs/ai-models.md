@@ -167,6 +167,12 @@ The injection eval set is in `tools/evals/datasets/injection/`: `stored-injectio
 `obfuscation.jsonl` (13 cases). All are exact. `injection.fixtures.test.ts` and `unsafe.test.ts` replay them with no
 model call; the eval harness runs them on the default and the ZDR route.
 
+The token-constrained extraction set is `tools/evals/datasets/extraction/token-constrained.jsonl` (20 cases, exact, E1
+F1.3): typed captures with `#tag`, `@person` and `!1`–`!4`, each with the people its handles are, a recorded model
+answer that ignores some constraints, and the items expected once code overwrites the constrained fields, with the
+fields locked and the fields the model got wrong. `token-constraints.fixtures.test.ts` checks, with no model call, that
+the constraints are what `parseInlineTokens` reads from the owner's own words and that each expected item holds to them.
+
 ## Speech to text
 
 Every speech adapter is an `SttProvider` (`packages/ai/src/speech/stt.ts`, 03-ai §3.1): it declares its
