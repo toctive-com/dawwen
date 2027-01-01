@@ -21,18 +21,23 @@ test.use({ timezoneId: 'Asia/Dubai' });
 const MOVED_ZONE = 'dawwen.e2e.device-zone';
 
 /**
- * Moves the device to `zone` at the next load, in every engine. The zone of a context is fixed once it is open, and
+ * Moves the device to `zone` and brings the app to the front, as on a device that has just landed there: the app reads
+ * its zone again whenever it comes to the front (`useDeviceZone`). The zone of a context is fixed once it is open, and
  * Chromium refuses a second DevTools override over Playwright's own, so the page's formatters without a zone of their
- * own take this one instead: what `deviceZone()` reads, as on a device that landed there. Kept for the tab's session.
+ * own take this one instead. Kept for the tab's session, reloads included.
+ *
+ * No reload: in WebKit each new page load recompiles SQLite, and the third load of this walk once opened no
+ * database within 5 s (no sync token was asked for), which is not what this checks.
  */
 async function moveDevice(page: Page, zone: string): Promise<void> {
   await page.evaluate(
     ({ key, value }) => {
       sessionStorage.setItem(key, value);
+      // react-native-web's AppState reports `active` on this event while the page is visible.
+      document.dispatchEvent(new Event('visibilitychange'));
     },
     { key: MOVED_ZONE, value: zone },
   );
-  await page.reload();
 }
 
 test('[T0.9-02] Language & region: the travel question, numerals, week start, day boundary and zone', async ({
@@ -41,15 +46,18 @@ test('[T0.9-02] Language & region: the travel question, numerals, week start, da
   language,
 }) => {
   await page.addInitScript((key) => {
-    const zone = sessionStorage.getItem(key);
-    if (!zone) return;
-    // Every formatter without a zone of its own is made in `zone`; with `new` or without, like the original.
+    // Every formatter without a zone of its own is made in the zone the device was moved to, read at each call so that
+    // a move needs no reload; with `new` or without, like the original.
     const inZone = (args: unknown[]) => {
       const [locales, options] = args as [
         string | undefined,
         Intl.DateTimeFormatOptions | undefined,
       ];
-      return [locales, options?.timeZone ? options : { ...options, timeZone: zone }] as const;
+      const zone = sessionStorage.getItem(key);
+      return [
+        locales,
+        zone && !options?.timeZone ? { ...options, timeZone: zone } : options,
+      ] as const;
     };
     Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
       construct: (target, args) => new target(...inZone(args)),
@@ -85,6 +93,10 @@ test('[T0.9-02] Language & region: the travel question, numerals, week start, da
     // Closed once the answer is stored on the device, so the reload below cannot lose it.
     await question.getByRole('button', { name: words.travelKeep, exact: true }).click();
     await expect(question).toBeHidden();
+    // As in sync.spec.ts: the page goes away once nothing waits, not in the middle of its sync.
+    await expect(page.getByTestId('sync-status')).toHaveAccessibleName(words.synced, {
+      timeout: 30_000,
+    });
     await page.reload();
     await expect(page.getByTestId('time-zone-value')).toContainText('Cairo');
     await expect(question).toBeHidden();
