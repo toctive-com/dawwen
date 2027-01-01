@@ -419,6 +419,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-10": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the Tauri updater (tauri-plugin-updater) with the public key in tauri.conf.json and requireSignedVersion, stable/beta channels with fixed manifests as assets of the releases updater-stable/updater-beta, the channel kept in the app data directory, Settings → About → Updates (check, channel, install only with an empty upload queue, release page for .deb/.rpm), desktop.yml jobs that sign the updates in the environment desktop-release, write beta.json and promote beta to stable, and the AC 5 signature tests in Rust. Open, for the owner: the updater key pair (public key into tauri.conf.json, private key and password as secrets of desktop-release), then the first signed release and the update checks of docs/qa/checklists/desktop.md on the three systems."
+    },
     "T0.7-11": {
       "status": "done",
       "updated": "2026-12-30",
@@ -780,6 +785,11 @@
       "status": "doing",
       "updated": "2026-12-29",
       "note": "Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."
+    },
+    "T2.8-11": {
+      "status": "done",
+      "updated": "2026-12-31",
+      "note": "Migration 0033 creates corrections. For the item purge (T0.5-19 item.purge and the nightly tombstone purge): corrections_item_fk is NO ACTION and corrections outlive a deleted item, so purging an item must delete its corrections first. The pending capture_id and extraction_item_id keys must be ON DELETE CASCADE (keep_appended forbids SET NULL), embedding_id SET NULL (registry PENDING_FOREIGN_KEYS)."
     },
     "T2.9-13": {
       "status": "done",
