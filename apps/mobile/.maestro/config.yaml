@@ -1,7 +1,8 @@
 # Maestro on iOS and Android (06-quality §2.3). The mobile E2E job (T0.7-03) runs these flows on an emulator or a
 # simulator against the CI stack, with the app already signed in as a new owner in the language of the flow (the job
 # owns sign-in: the code comes from its mail catcher). Run one language with, for example:
-#   maestro test --env APP_ID=com.toctive.dawwen.preview apps/mobile/.maestro/settings/settings-ar.yaml
+#   maestro test --env APP_ID=com.toctive.dawwen.preview apps/mobile/.maestro/capture/capture-ar.yaml
 # Files whose names start with "_" are subflows, called by the flows of each language.
 flows:
+  - 'capture/capture-*.yaml'
   - 'settings/settings-*.yaml'
