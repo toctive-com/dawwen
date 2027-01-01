@@ -5,6 +5,7 @@
 // the generated client tables.
 import { z } from 'zod';
 import { CAPTURE_TEXT_MAX } from '../capture/limits.js';
+import { CORRECTION_FIELD_PATTERN, CORRECTION_SNIPPET_MAX } from '../corrections.js';
 import {
   addressGenderSchema,
   captureContentSchema,
@@ -397,6 +398,22 @@ export const DEVICE_ROWS = {
       message: 'Only reprocessing and retry name a stage, and reprocessing must',
       path: ['from_stage'],
     }),
+  // The edit command writes one on the device (F2.8 works offline); the server sets `embedding_id` and `applied_at`.
+  corrections: z.strictObject({
+    ...stamps,
+    workspace_id: z.uuid(),
+    item_id: z.uuid(),
+    capture_id: z.uuid().nullable().default(null),
+    extraction_item_id: z.uuid().nullable().default(null),
+    action_group_id: z.uuid(),
+    field: z.string().regex(new RegExp(CORRECTION_FIELD_PATTERN)),
+    ai_value: z.json(),
+    user_value: z.json(),
+    context_snippet: z.string().min(1).max(CORRECTION_SNIPPET_MAX).nullable().default(null),
+    embedding_id: z.uuid().nullable().default(null),
+    applied_at: instant.nullable().default(null),
+    in_window: z.boolean().default(true),
+  }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),

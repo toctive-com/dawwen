@@ -14,8 +14,9 @@ const value = await db.withTenant(scope, (tx) => readSecret(tx, keys, id));
 ```
 
 Never log, sync or return a value. The API shows only that a secret exists, and when it was set: not even its last
-characters. The speech providers of Settings (F0.9) keep one key each, kind `speech_key:<provider>`; the API reads it
-only for the connection test. Secrets are not changed by commands,
+characters. The speech providers of Settings (F0.9: ElevenLabs, Azure, Google, Soniox) keep one key each, kind
+`speech_key:<provider>`; the API reads it for the connection test, and the direct speech adapters read it for one call
+through `createSpeechKeys` (T2.1-93). Secrets are not changed by commands,
 because the history would keep them.
 
 ## The master key

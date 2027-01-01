@@ -3,6 +3,7 @@ use tauri::{Builder, Runtime, Url, WebviewWindowBuilder, webview::NewWindowRespo
 
 mod app_lock;
 mod keychain;
+mod updater;
 
 pub fn run() {
     // First, as the plugin asks: a second start ends before it opens anything.
@@ -35,12 +36,19 @@ fn show_the_window<R: Runtime>(app: &tauri::AppHandle<R>) {
 /// §9.7). Tauri can only refuse that for a window made here, not for one made from the config.
 fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::Pending::default())
         .invoke_handler(tauri::generate_handler![
             keychain::keychain_read,
             keychain::keychain_write,
             keychain::keychain_delete,
             app_lock::app_lock_available,
-            app_lock::app_lock_authenticate
+            app_lock::app_lock_authenticate,
+            updater::updater_channel,
+            updater::updater_set_channel,
+            updater::updater_check,
+            updater::updater_download,
+            updater::updater_install
         ])
         .setup(|app| {
             for window in &app.config().app.windows {

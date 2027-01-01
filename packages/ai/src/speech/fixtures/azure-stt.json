@@ -1,0 +1,95 @@
+{
+  "endpoint": "POST https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15",
+  "synthetic": true,
+  "source": "hand-authored without a live call (T2.1-93): answers in the TranscribeResult shape of the Azure fast transcription REST reference (https://learn.microsoft.com/en-us/rest/api/speechtotext/transcriptions/transcribe) and the examples of https://learn.microsoft.com/en-us/azure/ai-services/speech-service/fast-transcription-create. Speakers are integers; times are milliseconds. Replace with answers recorded on the synthetic golden-set audio at the first real call (owner).",
+  "cases": [
+    {
+      "id": "diarized-with-words",
+      "request": { "durationMs": 4200, "diarize": true },
+      "response": {
+        "durationMilliseconds": 4200,
+        "combinedPhrases": [{ "text": "إمتى الـ meeting؟ بكرة الساعة 11" }],
+        "phrases": [
+          {
+            "speaker": 1,
+            "offsetMilliseconds": 120,
+            "durationMilliseconds": 1380,
+            "text": "إمتى الـ meeting؟",
+            "words": [
+              { "text": "إمتى", "offsetMilliseconds": 120, "durationMilliseconds": 360 },
+              { "text": "الـ", "offsetMilliseconds": 500, "durationMilliseconds": 120 },
+              { "text": "meeting؟", "offsetMilliseconds": 640, "durationMilliseconds": 860 }
+            ],
+            "locale": "ar-EG",
+            "confidence": 0.91
+          },
+          {
+            "speaker": 2,
+            "offsetMilliseconds": 2000,
+            "durationMilliseconds": 1700,
+            "text": "بكرة الساعة 11",
+            "words": [
+              { "text": "بكرة", "offsetMilliseconds": 2000, "durationMilliseconds": 450 },
+              { "text": "الساعة", "offsetMilliseconds": 2500, "durationMilliseconds": 500 },
+              { "text": "11", "offsetMilliseconds": 3100, "durationMilliseconds": 600 }
+            ],
+            "locale": "ar-EG",
+            "confidence": 0.88
+          }
+        ]
+      },
+      "expect": {
+        "text": "إمتى الـ meeting؟ بكرة الساعة 11",
+        "timing": "adapter_words",
+        "audioSeconds": 4.2,
+        "segments": [
+          {
+            "start": 120,
+            "end": 1500,
+            "text": "إمتى الـ meeting؟",
+            "speaker": "S1",
+            "words": [
+              { "start": 120, "end": 480, "w": "إمتى" },
+              { "start": 500, "end": 620, "w": "الـ" },
+              { "start": 640, "end": 1500, "w": "meeting؟" }
+            ]
+          },
+          {
+            "start": 2000,
+            "end": 3700,
+            "text": "بكرة الساعة 11",
+            "speaker": "S2",
+            "words": [
+              { "start": 2000, "end": 2450, "w": "بكرة" },
+              { "start": 2500, "end": 3000, "w": "الساعة" },
+              { "start": 3100, "end": 3700, "w": "11" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "phrases-without-words",
+      "request": { "durationMs": 3000 },
+      "response": {
+        "durationMilliseconds": 3000,
+        "combinedPhrases": [{ "text": "ابعت الـ invoice لحسن" }],
+        "phrases": [
+          {
+            "offsetMilliseconds": 200,
+            "durationMilliseconds": 2400,
+            "text": "ابعت الـ invoice لحسن",
+            "locale": "ar-EG",
+            "confidence": 0.93
+          }
+        ]
+      },
+      "expect": {
+        "text": "ابعت الـ invoice لحسن",
+        "timing": "adapter_segments",
+        "audioSeconds": 3,
+        "segments": [{ "start": 200, "end": 2600, "text": "ابعت الـ invoice لحسن" }]
+      }
+    }
+  ]
+}

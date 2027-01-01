@@ -163,6 +163,14 @@ describe('the list', () => {
           key: { set: false, set_at: null },
           usable: false,
         },
+        {
+          provider: 'soniox',
+          enabled: false,
+          needs_region: false,
+          region: null,
+          key: { set: false, set_at: null },
+          usable: false,
+        },
       ],
     });
   });

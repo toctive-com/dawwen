@@ -17,13 +17,13 @@ import {
   type TaskConfigView,
   type TaskKey,
   TASKS,
+  usableSpeechProviders,
   whyNot,
 } from '@dawwen/ai';
 import { deterministicId, type DeviceSession, type ErrorCode, setAiTaskConfig } from '@dawwen/core';
 import { type Database, runCommand, type Transaction } from '@dawwen/db';
 import type { z } from 'zod';
 import { ApiError } from '../problem/api-error.js';
-import { usableSpeechProviders } from '../speech/setup.js';
 import { asOwner } from './owner.js';
 import type { aiTaskConfigChangeSchema, aiTaskConfigSchema } from './ai-config.dto.js';
 
