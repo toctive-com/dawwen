@@ -979,6 +979,10 @@
       "updated": "2026-12-29",
       "note": "core/items/postpone.ts: items.postpone moves scheduled_for, else the due date (exact keeps its clock, other precisions become the day), an event's start and end, or gives a dayless item a day, to the to_date the device resolved with postponeTarget (core/time/workday.ts: next workday after the user-day; dayOff is the hook that T7.2-02 plugs its holidays into). One item_postponements row only when isPostponement (core/planning/postponement.ts, M1 clauses: locked scheduled_for moved later, due pushed later) counts it; from_date makes two offline devices two rows. Undo: items.setDates + items.removePostponement (set-once deleted_at, migration 0030). runCommand recounts postponed_count/last_postponed_at; no command writes them."
     },
+    "T5.3-14": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T5.6-01": {
       "status": "done",
       "updated": "2026-12-29"
