@@ -61,6 +61,11 @@
       "types": "./dist/time/zone.d.ts",
       "default": "./dist/time/zone.js"
     },
+    "./time-table": {
+      "@dawwen/source": "./src/time/table/index.ts",
+      "types": "./dist/time/table/index.d.ts",
+      "default": "./dist/time/table/index.js"
+    },
     "./calendar": {
       "@dawwen/source": "./src/calendar/index.ts",
       "types": "./dist/calendar/index.d.ts",
@@ -80,7 +85,8 @@
   },
   "devDependencies": {
     "@dawwen/config": "workspace:*",
-    "@dawwen/testing": "workspace:*"
+    "@dawwen/testing": "workspace:*",
+    "fast-check": "catalog:"
   },
   "dependencies": {
     "adhan": "catalog:",
