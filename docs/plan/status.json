@@ -570,6 +570,11 @@
       "status": "done",
       "updated": "2026-12-31"
     },
+    "T0.9-11": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Playwright settings-sections.spec (every section in ar and en beside the list and alone on a phone-sized window, with axe, AC 6); Maestro flows in apps/mobile/.maestro/settings (ar/en: every section, Language & region theme, Time & prayer city/prayers/day off); API integration settings-owner suite (every /v1/ai route refuses a member, the owner's refresh, PowerSync and capture tokens and an owner's probe credential, changing nothing; the speech key never in an answer, an error, a synced table, the history or a log line); the T4 check of the agent tool catalog (agent-tools/schema forbidden.ts) with unit tests over every command. Missing: a device run of the Maestro flows (no mobile E2E runner until T0.7-03); running the T4 check over the real tool registry waits for T3.2-01 and its CI test T3.2-09."
+    },
     "T0.9-09": {
       "status": "doing",
       "updated": "2026-12-31",
