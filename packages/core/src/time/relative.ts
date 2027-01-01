@@ -309,10 +309,12 @@ const RELATIVE_ANCHORS = new Set<WhenPoint['anchor']>([
 
 /**
  * True when `resolveRelative` decides the spec (T2.4-02, T2.4-03), whatever the answer. Without a day word, a part of
- * the day is decided here unless a spoken time goes with it («8 الصبح» is R03's).
+ * the day is decided here unless a spoken time goes with it («8 الصبح» is R03's). A range with an end is always
+ * decided here: «من ٣ لـ٥» without a day word is R14's, on the next day its start can be, as with «النهارده».
  */
 export function isRelative(spec: WhenSpec): boolean {
   if (RELATIVE_ANCHORS.has(spec.anchor)) return true;
+  if (spec.anchor === 'none' && spec.relation === 'range' && spec.range_end !== null) return true;
   if (spec.anchor !== 'none' || spec.part_of_day === null) return false;
   return spec.part_of_day === 'work_end' || spokenTimeOf(spec) === null;
 }

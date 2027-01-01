@@ -1245,6 +1245,26 @@ describe('QA findings on #179', () => {
     expect(resolution.value).toEqual(range('2027-01-10T21:00:00.000Z', '2027-01-10T23:00:00.000Z'));
   });
 
+  test('R14 «من 3 لـ5» without a day word is today’s, or tomorrow’s once it has passed', () => {
+    expect(resolve(timedRange({}), context('2027-01-13T10:00:00+02:00'))).toMatchObject({
+      value: range('2027-01-13T13:00:00.000Z', '2027-01-13T15:00:00.000Z'),
+      precision: 'exact',
+      rule: 'R14',
+    });
+    expect(resolve(timedRange({}), context('2027-01-13T18:00:00+02:00')).value).toEqual(
+      range('2027-01-14T13:00:00.000Z', '2027-01-14T15:00:00.000Z'),
+    );
+  });
+
+  test('R14 a time log «قعدت من 3 لـ5» without a day word looks back', () => {
+    expect(
+      resolve(timedRange({ role: 'log' }), context('2027-01-13T18:00:00+02:00')).value,
+    ).toEqual(range('2027-01-13T13:00:00.000Z', '2027-01-13T15:00:00.000Z'));
+    expect(
+      resolve(timedRange({ role: 'log' }), context('2027-01-13T11:00:00+02:00')).value,
+    ).toEqual(range('2027-01-12T13:00:00.000Z', '2027-01-12T15:00:00.000Z'));
+  });
+
   const overnight = {
     time_prefs: { work_hours: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '18:00', end: '02:00' }] },
   };
