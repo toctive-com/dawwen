@@ -1111,7 +1111,7 @@ export interface components {
              * @description A speech provider that Dawwen calls directly (03-ai §3.1)
              * @enum {string}
              */
-            provider: "elevenlabs" | "azure" | "google";
+            provider: "elevenlabs" | "azure" | "google" | "soniox";
             region: string | null;
             /** @description On, with a key and, where needed, a region: a model chain may use it */
             usable: boolean;
@@ -1427,7 +1427,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1462,7 +1462,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1497,7 +1497,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1528,7 +1528,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };

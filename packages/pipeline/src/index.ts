@@ -72,6 +72,18 @@ export {
   type MeaningGuardRequest,
 } from './text/meaning-guard.js';
 export {
+  type ConstrainablePerson,
+  type ConstrainableItem,
+  type ConstraintHandles,
+  type ConstraintsSlot,
+  constraintsSlotOf,
+  type Enforced,
+  type EnforceOptions,
+  enforceConstraints,
+  enforceOnCapture,
+  renderConstraints,
+} from './context/extract-constraints.js';
+export {
   TRY_TASKS,
   type TryRequest,
   tryRequest,
