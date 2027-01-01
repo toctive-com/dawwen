@@ -378,3 +378,62 @@ export async function itemDatesOnServer(id: string): Promise<string> {
       `coalesce(to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"'), '-') FROM items WHERE id = '${id}'`,
   );
 }
+
+/** The tenant of the owner of `email`, as an SQL condition on the table of `alias`. */
+function tenantOfOwner(email: string, alias: string): string {
+  return `${alias}.tenant_id = (SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)})`;
+}
+
+/** Rows of `json_build_object`, one a line, as psql prints them. */
+const jsonRows = <T>(rows: string): T[] =>
+  rows === '' ? [] : rows.split('\n').map((row) => JSON.parse(row) as T);
+
+export interface CaptureOnServer {
+  source: string;
+  kind: string;
+  upload_state: string;
+  provenance: string;
+  raw_text: string | null;
+  /** The text of the parts of someone else's words, in order. */
+  external: string[];
+}
+
+/** The text captures the server has of the owner of `email`, oldest first, which only an upload of a device writes. */
+export async function textCapturesOnServer(email: string): Promise<CaptureOnServer[]> {
+  const rows = await psql(
+    'SELECT json_build_object(' +
+      "'source', c.source, 'kind', c.kind, 'upload_state', c.upload_state, 'provenance', c.provenance, " +
+      "'raw_text', c.raw_text, 'external', coalesce((SELECT json_agg(part->>'text' ORDER BY (part->>'ix')::int) " +
+      "FROM jsonb_array_elements(c.parts) AS part WHERE part->>'role' = 'external'), '[]'::json)) " +
+      `FROM captures c WHERE c.deleted_at IS NULL AND c.kind = 'text' AND ${tenantOfOwner(email, 'c')} ` +
+      'ORDER BY c.created_at, c.id',
+  );
+  return jsonRows<CaptureOnServer>(rows);
+}
+
+export interface NoteOnServer {
+  title: string;
+  priority: number | null;
+  filing_state: string;
+  provenance: string;
+  /** Its tags, by name, in alphabetical order. */
+  tags: string[];
+  /** The fields locked on it (`item_field_locks`), in alphabetical order. */
+  locked: string[];
+}
+
+/** The live notes the server has of the owner of `email`, oldest first, which only an upload of a device writes. */
+export async function notesOnServer(email: string): Promise<NoteOnServer[]> {
+  const rows = await psql(
+    'SELECT json_build_object(' +
+      "'title', i.title, 'priority', i.priority, 'filing_state', i.filing_state, 'provenance', i.provenance, " +
+      "'tags', coalesce((SELECT json_agg(t.name ORDER BY t.name) FROM item_tags it JOIN tags t " +
+      'ON t.tenant_id = it.tenant_id AND t.id = it.tag_id ' +
+      "WHERE it.tenant_id = i.tenant_id AND it.item_id = i.id AND it.deleted_at IS NULL), '[]'::json), " +
+      "'locked', coalesce((SELECT json_agg(l.field ORDER BY l.field) FROM item_field_locks l " +
+      "WHERE l.tenant_id = i.tenant_id AND l.item_id = i.id AND l.unlocked_at IS NULL), '[]'::json)) " +
+      `FROM items i WHERE i.deleted_at IS NULL AND i.type = 'note' AND ${tenantOfOwner(email, 'i')} ` +
+      'ORDER BY i.created_at, i.id',
+  );
+  return jsonRows<NoteOnServer>(rows);
+}
