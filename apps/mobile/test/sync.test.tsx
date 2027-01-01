@@ -131,6 +131,48 @@ test('[T0.5-07] a choice made before the first sync is written once the settings
   ]);
 });
 
+test('[T0.5-13] the row echoing an older choice of this device, while a newer one is stored, does not take it back', async () => {
+  startWith(settings('dark', 'en'));
+  await open('/dev/tokens');
+  // Each write is stored only when the test says so, as a slow database (Firefox's shared worker) does.
+  const stores: (() => void)[] = [];
+  jest.mocked(fake.client.write).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        stores.push(() => resolve('command'));
+      }),
+  );
+  await fireEvent.press(radio('use light'));
+  await fireEvent.press(radio('use dark'));
+
+  // The first write is stored and the row shows it, while the second is still being written.
+  await act(async () => {
+    stores[0]?.();
+    await Promise.resolve();
+    fake.set(settings('light', 'en'));
+  });
+  expect(radio('use dark')).toBeChecked();
+
+  // So light is still a choice, and the press writes it.
+  await fireEvent.press(radio('use light'));
+  expect(writes().map(([, args]) => args)).toEqual(
+    ['light', 'dark', 'light'].map((theme) => ({ group: 'general', patch: { theme } })),
+  );
+  // The echo of the second write comes while the third is still being written; then all are stored.
+  await act(() => fake.set(settings('dark', 'en')));
+  expect(radio('use light')).toBeChecked();
+  await act(async () => {
+    for (const store of stores) store();
+    await Promise.resolve();
+  });
+  await act(() => fake.set(settings('light', 'en')));
+  expect(radio('use light')).toBeChecked();
+
+  // Once all is stored, the row is the account's again: another device's change shows.
+  await act(() => fake.set(settings('dark', 'en')));
+  expect(radio('use dark')).toBeChecked();
+});
+
 test('a device whose database cannot be opened keeps its own choice', async () => {
   jest.mocked(startSync).mockRejectedValue(new Error('keystore unavailable'));
   await renderRouter('./app', { initialUrl: '/dev/tokens' });

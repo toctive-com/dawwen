@@ -59,13 +59,14 @@ test(`[T0.5-13] after a burst of writes and a reload, the page opens its databas
   await changeSettings(email, { theme: 'dark', locale: language });
   await expect(html).toHaveAttribute('data-theme', 'dark');
 
-  // A burst of commands that ends on light, which the server does not have yet. The reloads come once the server has
-  // it and the device says nothing waits: a command still being written when the page goes away is not on the device
-  // (Firefox writes through its shared worker, slower than the 70 ms between a last click and a reload), and a command
-  // that uploads after another device's change wins over it (§3.4), as it should.
+  // A burst of commands that ends on light, which neither the server nor an earlier command of the burst has: light on
+  // the server then means the last command arrived, not the first (T0.5-13). The reloads come once it has and the device
+  // says nothing waits: a command still being written when the page goes away is not on the device (Firefox writes
+  // through its shared worker, slower than the 70 ms between a last click and a reload), and a command that uploads
+  // after another device's change wins over it (§3.4), as it should.
   await openSettings(page, words, 'language');
   const themes = page.getByRole('radiogroup', { name: words.theme });
-  for (const choice of [words.lightTheme, words.darkTheme, words.lightTheme]) {
+  for (const choice of [words.systemTheme, words.darkTheme, words.lightTheme]) {
     await themes.getByRole('radio', { name: choice }).click();
   }
   await expect.poll(() => themeOnServer(email), { timeout: 15_000 }).toBe('light');
