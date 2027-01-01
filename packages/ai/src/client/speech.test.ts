@@ -7,7 +7,13 @@ import { resolveTask } from '../registry/resolve.js';
 import type { LateUsage, UsageRecord } from '../usage/usage.js';
 import { createAiClient } from './client.js';
 import { AiError } from './errors.js';
-import { charsOf, type SpeechFields, type SpeechRequest, speechCostOf } from './speech.js';
+import {
+  charsOf,
+  SPEECH_IDLE_MS,
+  type SpeechFields,
+  type SpeechRequest,
+  speechCostOf,
+} from './speech.js';
 
 const catalog = new Map(readSnapshot().models.map((model) => [model.id, model]));
 const GEMINI = 'google/gemini-3.8-flash-lite-tts';
@@ -490,6 +496,34 @@ describe('failures after the first audio', () => {
     ]);
   });
 
+  test('an event stream that closes without its end is cut short: E_AI_NETWORK, a failed row', async () => {
+    const live = feed();
+    const { speak, rows, bodies } = setUp(live.reply);
+    const opening = speak();
+    live.send(delta(Uint8Array.from([1])));
+    const answer = await opening;
+    const parts: number[][] = [];
+    const reading = (async () => {
+      for await (const part of answer) parts.push([...part]);
+    })();
+    live.send(delta(Uint8Array.from([2])));
+    live.end();
+    await expect(reading).rejects.toMatchObject({ code: 'E_AI_NETWORK' });
+    expect(parts).toEqual([[1], [2]]);
+    expect(bodies).toHaveLength(1);
+    expect(rows).toEqual([
+      expect.objectContaining({ status: 'failed', errorCode: 'E_AI_NETWORK', servedModel: GEMINI }),
+    ]);
+  });
+
+  test('raw audio, which has no end event, is whole when its body ends', async () => {
+    const { speak, rows } = setUp(
+      () => new Response(Uint8Array.from([1, 2]), { headers: { 'content-type': 'audio/pcm' } }),
+    );
+    expect((await readAll(await speak())).flat()).toEqual([1, 2]);
+    expect(rows).toEqual([expect.objectContaining({ status: 'done' })]);
+  });
+
   test('silence between two pieces longer than the timeout is E_AI_TIMEOUT, with one row', async () => {
     vi.useFakeTimers();
     try {
@@ -592,18 +626,50 @@ describe('cancellation', () => {
     expect(rows).toHaveLength(1);
   });
 
-  test('an answer nobody reads is stopped by the timeout, with its row', async () => {
+  test('an answer nobody reads is reclaimed after the idle limit, not the silence timeout, with its row', async () => {
     vi.useFakeTimers();
     try {
       const live = feed();
       const { speak, rows } = setUp(live.reply);
       const opening = speak();
       live.send(delta(Uint8Array.from([1])));
-      await opening;
+      const answer = await opening;
+      // Holding the first piece is the reader's time, not the provider's silence.
       await vi.advanceTimersByTimeAsync(TASK.timeoutMs);
+      expect(live.aborted()).toBe(false);
+      expect(rows).toEqual([]);
+      await vi.advanceTimersByTimeAsync(SPEECH_IDLE_MS - TASK.timeoutMs);
       expect(live.aborted()).toBe(true);
       expect(rows).toEqual([
-        expect.objectContaining({ status: 'failed', errorCode: 'E_AI_TIMEOUT' }),
+        expect.objectContaining({
+          status: 'cancelled',
+          errorCode: 'E_AI_CANCELLED',
+          chars: charsOf(TEXT),
+        }),
+      ]);
+      await expect(readAll(answer)).rejects.toMatchObject({ code: 'E_AI_CANCELLED' });
+      expect(rows).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a reader that pauses longer than the silence timeout between pieces still gets all the audio', async () => {
+    vi.useFakeTimers();
+    try {
+      const { speak, rows } = setUp(
+        sse([...PCM_CHUNKS.map(delta), delta(Uint8Array.from([3])), done(24)]),
+      );
+      const answer = await speak();
+      const parts: number[][] = [];
+      for await (const part of answer) {
+        parts.push([...part]);
+        // Sentence N plays while N + 1 waits (T3.3-03).
+        await vi.advanceTimersByTimeAsync(TASK.timeoutMs * 2);
+      }
+      expect(parts).toEqual([...PCM_CHUNKS.map((chunk) => [...chunk]), [3]]);
+      expect(rows).toEqual([
+        expect.objectContaining({ status: 'done', chars: 24, errorCode: null }),
       ]);
     } finally {
       vi.useRealTimers();

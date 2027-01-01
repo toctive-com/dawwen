@@ -186,9 +186,23 @@ async function* eventsOf(response: Response): AsyncGenerator<SpeechEvent, void> 
       return;
     }
   }
+  // Closed without `speech.audio.done`: the audio is cut short, and must not be kept as if it were whole.
+  yield {
+    type: 'error',
+    error: new AiError('E_AI_NETWORK', 'the speech stream ended before its end'),
+  };
 }
 
 type Opened = { answer: SpeechAnswer } | { error: AiError };
+
+/**
+ * How long a piece of audio may stay with the reader before the request is given up (status `cancelled`). Generous,
+ * because the synthesis pipeline reads the next sentence ahead while one of 20 to 40 s plays (T3.3-03); it only reclaims
+ * answers that nobody reads.
+ */
+export const SPEECH_IDLE_MS = 120_000;
+
+const abandoned = () => new AiError('E_AI_CANCELLED', 'nobody read the audio in time');
 
 export function createSpeaker(deps: SpeakerDeps) {
   const { fetch, headers, catalog, record, now, random } = deps;
@@ -216,9 +230,12 @@ export function createSpeaker(deps: SpeakerDeps) {
       const late = new AbortController();
       /** Aborted when the reader leaves early. */
       const stop = new AbortController();
+      /** Aborted when a piece stays with the reader longer than `SPEECH_IDLE_MS`. */
+      const idle = new AbortController();
       const signal = AbortSignal.any([
         late.signal,
         stop.signal,
+        idle.signal,
         ...(request.signal ? [request.signal] : []),
       ]);
       let generationId: string | null = null;
@@ -287,16 +304,31 @@ export function createSpeaker(deps: SpeakerDeps) {
           errorCode: failure?.code ?? null,
         });
       };
-      const failed = (error: unknown) => toAiError(error, request.signal, late.signal);
+      const failed = (error: unknown) =>
+        idle.signal.aborted && !request.signal?.aborted
+          ? abandoned()
+          : toAiError(error, request.signal, late.signal);
       const expire = () => {
         late.abort();
-        // Also when nobody reads on: the row is still written.
         void finish(new AiError('E_AI_TIMEOUT', 'no audio in time'));
       };
+      const abandon = () => {
+        idle.abort();
+        // Nobody reads on: the request is stopped and the row is still written.
+        void finish(abandoned());
+      };
+      /**
+       * One timer at a time: the provider's silence while we wait for audio (the task timeout), and the reader's
+       * idleness while a piece is with it (`SPEECH_IDLE_MS`), so a reader that pauses is never blamed on the provider.
+       */
       let timer = globalThis.setTimeout(expire, timeoutMs);
-      const rearm = () => {
+      const waitFor = (who: 'provider' | 'reader') => {
         clearTimeout(timer);
-        if (!written) timer = globalThis.setTimeout(expire, timeoutMs);
+        if (written) return;
+        timer =
+          who === 'provider'
+            ? globalThis.setTimeout(expire, timeoutMs)
+            : globalThis.setTimeout(abandon, SPEECH_IDLE_MS);
       };
       // A caller that stops without reading on still gets its row.
       const onCallerAbort = () => void finish(cancelled());
@@ -333,7 +365,8 @@ export function createSpeaker(deps: SpeakerDeps) {
         return { error: failure };
       }
       ttftMs = since();
-      rearm();
+      // The first piece is the reader's until it asks for the next.
+      waitFor('reader');
 
       const opened = first;
       const rest = events;
@@ -353,8 +386,8 @@ export function createSpeaker(deps: SpeakerDeps) {
             if (written) throw failed(new Error('stopped before it was read'));
             yield opened;
             for (;;) {
+              waitFor('provider');
               const next = await rest.next();
-              rearm();
               const event = next.done
                 ? ({ type: 'done', chars: null, cost: null } as const)
                 : next.value;
@@ -364,6 +397,7 @@ export function createSpeaker(deps: SpeakerDeps) {
                 await finish(event);
                 return;
               }
+              waitFor('reader');
               yield event.bytes;
             }
           } catch (error) {

@@ -70,6 +70,7 @@ export type {
 } from './client/transcription.js';
 export {
   charsOf,
+  SPEECH_IDLE_MS,
   type SpeechAnswer,
   speechBody,
   speechCostOf,

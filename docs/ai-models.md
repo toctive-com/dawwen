@@ -283,8 +283,13 @@ for await (const piece of stream) player.write(piece, stream.sampleRate);
 - Until the first audio, the client walks the run like a transcription: a transient failure is tried once more on the
   same model, then the next model; `E_AI_AUTH` and `E_AI_NO_CREDIT` stop it; a stream that ends without audio is
   `E_AI_BAD_ANSWER`. The task timeout (15 s for L0, less near the deadline) is the wait for the first audio and then the
-  longest silence between two pieces. After the first audio no other model is asked: an `error` event, a broken line or
-  a silence ends the stream with an `AiError` (`E_AI_UNAVAILABLE`, `E_AI_NETWORK`, `E_AI_TIMEOUT`).
+  longest silence of the provider while the client waits for the next piece; the time a piece spends with the reader
+  does not count, so the pipeline can read the next sentence ahead while one plays. After the first audio no other
+  model is asked: an `error` event, a broken line, an event stream that closes without `speech.audio.done` (cut-short
+  audio, never to be cached) or a silence ends the stream with an `AiError` (`E_AI_UNAVAILABLE`, `E_AI_NETWORK`,
+  `E_AI_TIMEOUT`) and a `failed` row. Raw audio, which has no end event, is whole when its body ends.
+- A piece that stays with the reader longer than `SPEECH_IDLE_MS` (120 s) means nobody reads on: the request is stopped
+  and its row written as `cancelled`; a later read gets `E_AI_CANCELLED`.
 - Leaving the loop early, or the caller's `signal`, stops the request (`E_AI_CANCELLED`). A stream is read once.
 - Each request is exactly one `ai_usage` row, written when its stream ends, fails or is stopped, with `chars` (the
   provider's `input_characters`, else the code points of the text) and `ttft_ms`. A request that failed before audio has
