@@ -130,15 +130,18 @@ const notify_prefs = {
 } as const satisfies Fields;
 
 /**
- * The Jumu'ah block starts 15 min before Dhuhr (F5.6 Behavior 4), so it is never shorter: `settings.update` takes
- * 15–240. A row written before that floor (0–14) reads as 15, not as the 60 of the default.
+ * The Jumu'ah block starts 15 min before Dhuhr (F5.6 Behavior 4), so it is never shorter. The wire schema stays 0–240,
+ * because apps that are not updated yet upload values under 15: such a change is stored as 15, and a row written
+ * before the floor reads as 15 (not as the 60 of the default). The settings page offers 15 and up.
  */
 export const JUMUAH_BLOCK_MIN_FLOOR = 15;
+const atLeastFloor = (minutes: number) => Math.max(JUMUAH_BLOCK_MIN_FLOOR, minutes);
 const jumuahMinutes: ValueField<number> = {
   kind: 'value',
-  schema: whole(0, 240).transform((stored) => Math.max(JUMUAH_BLOCK_MIN_FLOOR, stored)),
+  schema: whole(0, 240).transform(atLeastFloor),
   default: 60,
-  change: whole(JUMUAH_BLOCK_MIN_FLOOR, 240),
+  change: whole(0, 240),
+  store: atLeastFloor,
 };
 
 const religious_prefs = {
