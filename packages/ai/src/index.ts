@@ -162,6 +162,27 @@ export {
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
 export {
+  CLOSE_DAY_ACTIONS,
+  CLOSE_DAY_MAX_EXTRA_MOVES,
+  CLOSE_DAY_MAX_INSIGHT_CHARS,
+  CLOSE_DAY_MAX_INSIGHTS,
+  CLOSE_DAY_MAX_MOVES,
+  CLOSE_DAY_MAX_PERSON_CHARS,
+  CLOSE_DAY_MAX_SUMMARY_CHARS,
+  CLOSE_DAY_UNDERSTOOD,
+  type CloseDayAction,
+  type CloseDayExtraMove,
+  closeDayExtraMoveSchema,
+  type CloseDayMove,
+  closeDayMoveSchema,
+  type CloseDayResult,
+  closeDayResultSchema,
+  type CloseDayUnderstood,
+  ITEM_HANDLE,
+  NO_WHEN,
+  PLAN_ENTRY_HANDLE,
+} from './schemas/close-day.js';
+export {
   MAX_CONTEXT_CHARS,
   MAX_KEYTERM_CHARS,
   MAX_KEYTERMS,
