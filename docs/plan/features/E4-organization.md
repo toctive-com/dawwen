@@ -474,7 +474,8 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
      "متكرر / Recurring" section in item detail. For events it is the first instance (RFC 5545 DTSTART).
    - **Occurrence identity.** An occurrence is `(series_id, original_start)` (RFC 5545 RECURRENCE-ID: the instant, or
      the date for all-day/day-precision). Columns (02 §2.4) `items.series_id uuid NULL` and
-     `items.original_start timestamptz NULL` (+ `original_date date NULL` for day precision); unique
+     `items.original_start timestamptz NULL` (+ `original_date date NULL` for day precision; a day occurrence's
+     `original_start` is its day at 00:00 UTC, so the key does not move with the owner's zone); unique
      `(tenant_id, series_id, original_start)`.
    - **Overrides.** Synced table `item_occurrence_overrides` (02 §2.14.3; columns as specified here: `id, tenant_id, item_id` (series),
      `original_start`, `new_start_at NULL`, `new_end_at NULL`, `cancelled bool`, `fields jsonb` (patch: title,

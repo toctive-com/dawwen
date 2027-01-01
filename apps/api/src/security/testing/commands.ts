@@ -47,6 +47,22 @@ export const ATTACKER_POSTPONEMENT = '01900000-0000-7000-8000-00000000f1a0';
 export const VICTIM_POSTPONEMENT = '01900000-0000-7000-8000-00000000f1a1';
 /** A task of the attacker with a due date: postponing it from 2027-01-14 always inserts a postponement. */
 export const ATTACKER_DUE_ITEM = '01900000-0000-7000-8000-00000000f1a2';
+/**
+ * Events of the attacker that repeat daily from 2027-01-04 08:00 UTC (T4.3-04): one whose rule `items.setRecurrence`
+ * changes and clears, which has no occurrence row; one for the occurrence commands and the split, with an occurrence
+ * row on 2027-01-08 and an override on 2027-01-07; and a series split off from another, which `items.joinSeries` joins.
+ */
+export const ATTACKER_RULE_SERIES = '01900000-0000-7000-8000-00000000f1b0';
+export const ATTACKER_SERIES = '01900000-0000-7000-8000-00000000f1b1';
+export const ATTACKER_OCCURRENCE = '01900000-0000-7000-8000-00000000f1b2';
+export const ATTACKER_OVERRIDE = '01900000-0000-7000-8000-00000000f1b3';
+export const ATTACKER_SPLIT_FROM = '01900000-0000-7000-8000-00000000f1b4';
+export const ATTACKER_SPLIT = '01900000-0000-7000-8000-00000000f1b5';
+/** The same rows of the victim: a series with an occurrence row, an override and a series split off from it. */
+export const VICTIM_SERIES = '01900000-0000-7000-8000-00000000f1b6';
+export const VICTIM_OCCURRENCE = '01900000-0000-7000-8000-00000000f1b7';
+export const VICTIM_OVERRIDE = '01900000-0000-7000-8000-00000000f1b8';
+export const VICTIM_SPLIT = '01900000-0000-7000-8000-00000000f1b9';
 
 export interface CommandFixture {
   /** Arguments that the attacker's own device may send, which the server applies. */
@@ -62,6 +78,11 @@ export interface CommandFixture {
    * are global primary keys, so a create with an id that exists in another tenant cannot be applied (docs/auth.md).
    */
   oracle?: string;
+  /**
+   * A refusal of the command's own rules that its arguments meet in the state the fuzz leaves, allowed besides the
+   * refusals of any bad argument, and why the fixture cannot avoid it.
+   */
+  refusals?: { codes: readonly string[]; reason: string };
 }
 
 const victimWorkspace = (world: World) => world.victimIds[0] ?? '';
@@ -189,6 +210,77 @@ export const COMMAND_FIXTURES: Readonly<Record<string, CommandFixture>> = {
     }),
     oracle:
       'The id names the new row, as for workspace.create: an id that exists in another tenant is refused where an unknown one is applied.',
+  },
+  // In the order of the registry, on events, whose occurrences have no status, so no step waits for an open occurrence
+  // to be done (T4.3-04). Each valid step is applied from what the steps before it leave.
+  'items.setRecurrence': {
+    // A series without occurrence rows: the rule may change, and the null of the fuzz clears it (applied too).
+    valid: () => ({ id: ATTACKER_RULE_SERIES, rrule: 'FREQ=WEEKLY' }),
+    attack: () => ({ id: VICTIM_SERIES, rrule: 'FREQ=WEEKLY' }),
+    refusals: {
+      codes: ['E_RECURRENCE'],
+      reason:
+        "The nil UUID of the fuzz names the attacker's note that a mutation of items.create made before, and a note takes no rule (reason `type`): a refusal of the attacker's own row, not of the victim's.",
+    },
+  },
+  'occurrences.materialize': {
+    // The second time, the row exists already: applied, with no change.
+    valid: () => ({ series_id: ATTACKER_SERIES, original_start: '2027-01-05T08:00:00.000Z' }),
+    attack: () => ({ series_id: VICTIM_SERIES, original_start: '2027-01-05T08:00:00.000Z' }),
+  },
+  'occurrences.override': {
+    // An occurrence without a row of its own: the first time inserts the override, then it is updated.
+    valid: () => ({
+      series_id: ATTACKER_SERIES,
+      original_start: '2027-01-06T08:00:00.000Z',
+      patch: { cancelled: true },
+    }),
+    attack: () => ({
+      series_id: VICTIM_SERIES,
+      original_start: '2027-01-06T08:00:00.000Z',
+      patch: { cancelled: true },
+    }),
+  },
+  'occurrences.updateOverride': {
+    valid: () => ({ id: ATTACKER_OVERRIDE, patch: { cancelled: false, removed: false } }),
+    attack: () => ({ id: VICTIM_OVERRIDE, patch: { removed: true } }),
+  },
+  'occurrences.reassign': {
+    // Into the series it is in: applied, with only the patch changed.
+    valid: () => ({
+      id: ATTACKER_OCCURRENCE,
+      series_id: ATTACKER_SERIES,
+      patch: { title: 'fuzz occurrence' },
+    }),
+    // The attacker's own occurrence into the victim's series, and the victim's occurrence for the other variants.
+    attack: () => ({ id: ATTACKER_OCCURRENCE, series_id: VICTIM_SERIES }),
+  },
+  'items.splitSeries': {
+    // A new id each time, as for items.split. The first split ends the series before 2027-01-10.
+    valid: () => ({
+      series_id: ATTACKER_SERIES,
+      from: '2027-01-10T08:00:00.000Z',
+      new_series_id: newId(),
+      patch: { title: 'fuzz series' },
+    }),
+    attack: () => ({
+      series_id: VICTIM_SERIES,
+      from: '2027-01-10T08:00:00.000Z',
+      new_series_id: newId(),
+      patch: { title: 'fuzz attack' },
+    }),
+    oracle:
+      'new_series_id names the new row, as for items.split: an id that exists in another tenant is refused where an unknown one is applied.',
+    refusals: {
+      codes: ['E_RECURRENCE'],
+      reason:
+        'After the valid split, the series ends before `from`, so every later split from there is refused as not_occurrence: the mutations of the fuzz share one `from`, and no argument the fuzz changes can move it.',
+    },
+  },
+  'items.joinSeries': {
+    // The second time, the split-off series is deleted and empty: applied, with no change.
+    valid: () => ({ id: ATTACKER_SPLIT, fields: { title: 'fuzz event' } }),
+    attack: () => ({ id: VICTIM_SPLIT, fields: { title: 'fuzz attack' } }),
   },
   'items.split': {
     // A new id each time, as for workspace.create.

@@ -276,7 +276,8 @@ One table, `type` discriminator, type-specific columns nullable and constrained 
 | priority | smallint 1–4 NULL | 1 = highest. Canonical value set: 03-ai `ExtractResult.priority` must emit the integers 1–4 (no `p0…p3` mapping layer, §2.14.1). |
 | due_at / due_date / due_precision | timestamptz / date / enum `exact`/`day`/`week`/`month`/`fuzzy` | From F2.4; "آخر الأسبوع" → `due_date`=last workday of the week (**Friday** for the default every-day week, D-097/D-098), precision `week`. |
 | start_at, end_at, all_day, rrule | | Events and recurring tasks (RFC 5545 RRULE, evaluated in the user's zone). |
-| series_id, original_start, original_date | uuid NULL, timestamptz NULL, date NULL | F4.3 recurrence: a materialized occurrence points at its series item; id = UUIDv5 of (series_id, original_start) so device and server materialize the same row (merge policy `deterministic_id`). Unique `(tenant_id, series_id, original_start)`. Per-occurrence edits live in `item_occurrence_overrides` (§2.14.3). |
+| series_id, original_start, original_date | uuid NULL, timestamptz NULL, date NULL | F4.3 recurrence: a materialized occurrence points at its series item; id = UUIDv5 of (series_id, original_start) so device and server materialize the same row (merge policy `deterministic_id`). Unique `(tenant_id, series_id, original_start)`. For a day series `original_start` is the day at 00:00 UTC (a zone-free RFC 5545 `VALUE=DATE` key) and `original_date` that day. CHECKs (migration 0034, T4.3-04): an occurrence has its key and no `rrule`, never itself as series, and a day key matches `original_date`. Per-occurrence edits live in `item_occurrence_overrides` (§2.14.3; same key, CHECKs `new_start_at ≤ new_end_at` and `fields` an object). |
+| split_from_id | uuid NULL | F4.3 «دي والجاية» (`items.splitSeries`, T4.3-04): the series this one continues. When the earlier task series ends, completing its last occurrence makes the first occurrence of this one, so a split series keeps one open occurrence (F4.3-AC8). Undoing the split deletes the row. CHECK: only a series (no `series_id`) continues another, never itself. |
 | scheduled_for | date NULL | Day the task is planned for (daily plan). |
 | estimate_min, energy | int, enum `low`/`medium`/`high` | F5.5. |
 | postponed_count, last_postponed_at | int, timestamptz | F5.4. **Server-maintained cache**, never written by clients: recomputed in the same transaction from `item_postponements` (below). Clients compute the live value locally from synced `item_postponements` rows. |
@@ -723,6 +724,7 @@ above and merged the four that were still missing (the 2026-12-20 rows of §2.14
 |---|---|---|---|---|
 | Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 | Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `items.setRecurrence {id, rrule}`, `occurrences.materialize {series_id, original_start}`, `occurrences.override {series_id, original_start, patch}`, `items.splitSeries {series_id, from, new_series_id, patch}`, and their undo `occurrences.updateOverride {id, patch}`, `occurrences.reassign {id, series_id, patch?}` and `items.joinSeries {id, fields?} | {made}`; error code `E_RECURRENCE`; column `items.split_from_id` (§2.4); `CommandContext.issuedAt` (the device's clock, at most `received_at`), from which a rule «من آخر مرة» counts | T4.3-04 | §3.4.1 Items | F4.3 Behavior 3: repeating a task, «عدّي المرة دي», moving one occurrence and «دي والجاية» work offline like the other item fields, and each is undone by one undo (F4.3-AC9) | Built with T4.3-04; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
@@ -1558,6 +1560,7 @@ one in-process retry after ≤ 300 ms jitter, then the next model/adapter in the
 | `scheduler.tick` (cron, every minute) | 1 | singleton |
 | `retention.*`, `export.*`, `deletion.*`, `sync.window_sweep` | 1 | 3 tries, alert on DLQ |
 | `search.dirty_sweep` (cron, every minute, §2.1 *Text search*) | 1 | `stately` (one running, at most one waiting), 3 tries, alert on DLQ and on `SearchIndexBehind` |
+| `people.interaction` (sent in the command's transaction for each person put on an item or on an item completed; later by the meeting, WhatsApp and calendar writers; moves `people.last_interaction_at`, F3.6 Behavior 5) | default | `standard`, one job per command and **no** `singletonKey` (a waiting job keyed by the person could be claimed before a later command that links them commits, and would absorb its job); the job carries no time, the worker reads the latest interaction from the rows and only moves the column forward, capped at now, so duplicates are harmless; 5 tries, DLQ |
 
 **Two audio lanes (no head-of-line blocking).** pg-boss `priority` only orders jobs that have **not started**, and
 `pipeline.audio` has concurrency 1, so a single shared audio queue would let a running 3 h meeting transcode (or a long
@@ -1591,7 +1594,8 @@ expiration (verify option name and default for the pinned version, SPIKE-06), so
 `pipeline.audio` 120 s (short lane: cap 600 s of audio, finishes in seconds), `pipeline.audio.long` 600 s (one 10-minute chunk, at most 300 s of ffmpeg wall time, §8.1.2 item 3), `pipeline.embed` 300 s,
 `agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s,
 `retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes),
-`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself).
+`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself),
+`people.interaction` 60 s (one statement).
 Shutdown: on `SIGTERM` the worker stops fetching and calls `boss.stop({ graceful: true, timeout: 60_000 })`
 (verify signature), so in-flight stages finish; `api` stops accepting new agent turns and uploads (`503` +
 `Retry-After`, clients retry), lets open SSE turns finish within their 60 s bound (§5.1) and then exits. Compose sets
@@ -1749,8 +1753,14 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
   DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
   any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
-  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides
-  whether the `rrule` package is needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's
+  cycle) throws instead of ending quietly. No RRULE library (decided in T4.3-04): the `rrule` package's TZID support
+  returns floating dates that every caller must convert, and the DST fixtures of `core/time/recurrence.test.ts`
+  (Cairo's skipped 00:30 and repeated 23:30, wall clocks kept across both changes) hold on this engine by construction.
+  `X-DAWWEN-FROM=COMPLETION` marks a rule that counts from the last completion («كل 3 أيام من آخر مرة»; no BY part,
+  no COUNT). `core/time/recurrence.ts` builds F4.3 on it: `expand(series, overrides, range, zone)` (skipped, moved and
+  edited occurrences; overrides the rule no longer has come back as `orphans` for «مواعيد اتغيرت»), the picker presets
+  (`presetRule`/`presetOf`; «كل يوم شغل» writes out the owner's work days), `nextOccurrenceAfter` (by the rule from the
+  owner's day, or from the completion) and `splitRule` for «دي والجاية». A bare 7–11 inside a recurrence always asks (R03's
   «nearer reading» says nothing about later occurrences). `resolveEgyptianExpression` sends every spec with a
   `recurrence` here (after the `now` and Hijri-event rules, which refuse one; a time log with one is refused): the
   value is `{kind: 'recurrence', rrule, start, time, first}`, where `start` is DTSTART's day, `time` the clock time,

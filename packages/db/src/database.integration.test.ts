@@ -36,6 +36,7 @@ import {
   extraction_reviews,
   idempotency_keys,
   item_field_locks,
+  item_occurrence_overrides,
   item_people,
   item_postponements,
   item_tags,
@@ -179,6 +180,9 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     .insert(item_postponements)
     .values({ id, tenant_id, item_id: id, from_date: '2026-12-29', source: 'ui' });
   await db.insert(item_field_locks).values({ id, tenant_id, item_id: id, field: 'priority' });
+  await db
+    .insert(item_occurrence_overrides)
+    .values({ id, tenant_id, item_id: id, original_start: later, cancelled: true });
   await db
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
