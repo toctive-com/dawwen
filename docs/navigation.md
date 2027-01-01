@@ -196,6 +196,12 @@ start and the day boundary), applies on the device at once, also offline, and sy
 the settings row, `settings.update` has nothing to change on the device (`E_NOT_FOUND`), so those four choices wait
 («هتبقى متاحة أول ما الإعدادات تتزامن…»); language and theme work at once. A refused write shows its `errorText`.
 
+The section also holds the other F2.4 readings of `time_prefs` (`T2.4-10`): how a bare hour reads
+(`bare_hour_policy`: `waking_window` by default, or `ask`, which always asks which reading of 7–11 is meant, F2.4 R03),
+and what «آخر الأسبوع» and «آخر الشهر» mean. `week_end_convention` and `month_end_convention` have one value each for
+now, so they are shown, not chosen: the last workday of the week (from the effective work week, Friday by default,
+D-097/D-098) and the last day of the month.
+
 The owner's zone never follows the device by itself. When this device's own zone moves away from the zone it last
 settled in (`local_kv.seen_zone`), the frame asks «إنت مسافر؟ نغيّر التوقيت؟» (`apps/mobile/src/settings/travel-prompt.tsx`,
 checked again whenever the app comes to the front). Either answer settles the device in its new zone, so each move is
@@ -214,6 +220,18 @@ To fill a section: build its screen in `apps/mobile/src/settings/content/` and a
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
 (`apps/mobile/src/settings/sections.ts`), then `pnpm i18n` and `pnpm route-map`.
+
+### Workday & energy
+
+`apps/mobile/src/settings/content/workday.tsx`: the user's work week, `time_prefs.work_days` and `work_hours` (every day
+09:00–21:00 by default, D-097), and for each business whether it follows that week or keeps its own, such as a
+restaurant's opening hours (`workspaces.work_days`/`work_hours`; NULL follows the user, `workspace.update` writes it).
+Both use the shared control `WorkWeekEditor` (`apps/mobile/src/settings/work-week-editor.tsx`, `T2.4-10`): one line per
+day in the order of the week, a workday or not, each with its hours (an end before the start ends after midnight). Taps
+change a draft, and one save writes it as `work_days` plus one span per distinct pair of hours
+(`work-week-model.ts`). The last workday cannot be turned off. The onboarding step of F4.7 is meant to reuse the same
+control. The hourly energy profile (F5.5) is `T0.9-04`. Time & prayer still shows the days off, the same `work_days`
+seen from the other side.
 
 ### Report a problem
 
