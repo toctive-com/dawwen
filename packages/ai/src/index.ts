@@ -190,6 +190,17 @@ export {
   nudgeComposeResultSchema,
 } from './schemas/nudge.js';
 export {
+  PERSON_HANDLE,
+  SEARCH_DIRECTIONS,
+  SEARCH_MAX_PEOPLE,
+  SEARCH_MAX_QUERIES,
+  SEARCH_MAX_QUERY_CHARS,
+  SEARCH_MAX_WORKSPACES,
+  type SearchDirection,
+  type SearchRewrite,
+  searchRewriteSchema,
+} from './schemas/search.js';
+export {
   MAX_CONTEXT_CHARS,
   MAX_KEYTERM_CHARS,
   MAX_KEYTERMS,

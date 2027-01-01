@@ -120,6 +120,7 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
 | `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 31 cases, synthetic |
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
+| `search.rewrite` | v1 | `SearchRewrite` (`schemas/search.ts`) | `renderSearchRewriteRequest`, `resolveSearchRewrite`, `fallbackSearchPlan` | 18 cases, synthetic |
 | `close.day` | v1 | `CloseDayResult` (`schemas/close-day.ts`) | `renderCloseDayRequest`, `resolveCloseDayAnswer`, `closeDayFallback` | 12 cases, synthetic |
 | `nudge.compose` | v1 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 9 cases, synthetic |
 
@@ -141,6 +142,16 @@ source="voice|typed">` block, or `<external_content>` when someone else wrote it
 self-corrections. Some fixture cases are bad answers on purpose (a dropped «مش», a lost time word); their `guard` field
 says the meaning guard must reject them (`meaningGuard` replays every case, see [i18n.md](i18n.md#the-meaning-guard)); two
 more are refused by the schema itself.
+
+`search.rewrite` turns a question into one to three search queries and filters (F3.5 Behavior 4). People and
+workspaces come as `P<n>` / `W<n>` handles; an unknown handle is dropped and reported in `unknownHandles`. The time
+phrase comes back as one `WhenSpecWire` and the model never writes a date: `resolveSearchRewrite` resolves it with
+`resolveEgyptianExpression` (F2.4) into inclusive days in the asker's zone (`filters.dates = {from, to}`, an open end
+is `null`), applying `before` / `after` / `by` to the resolved span. The answer's `direction` (`past`, `upcoming`,
+`any`) only picks between the past and the coming occurrence of a phrase that has both («الخميس», «5/1», «رمضان»); an
+ambiguous weekday (R07) searches both readings. "Today" is the asker's user-day (D-037): before Fajr it is still yesterday. A phrase that `fromWire` refuses (not in the question, a written
+date, no word of the date lexicon) or that is a repeat or vague («كل خميس», «قريب») gives no date filter and a `time.issue`. The time phrase is
+removed from the queries only when it holds a date word. When the call fails, `fallbackSearchPlan(question)` searches the question as it is.
 
 `close.day` turns the owner's free-form close-the-day answer into a diff preview (F5.3 Behavior 2.3); it applies
 nothing. Plan entries come as `L<n>` handles and today's other open items as `I<n>`, both taken from the plan's
