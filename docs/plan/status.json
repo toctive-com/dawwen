@@ -628,6 +628,11 @@
       "updated": "2026-12-31",
       "note": "Built: items.create (note with typed priority, tags and people, each locked; undo items.delete; external: true makes the server set tainted_fields {title, body}, provenance stays user), quickCaptureSave in core, and Save of the sheet through the command queue. Follow-up for T2.6-02: @handle linking (core/capture/save.ts personOfHandle) and the device alias query (apps/mobile/src/capture/autocomplete.tsx) must apply the alias provenance gate (isTrustedAlias) once PR #229 merges; TODO(T2.6-02) marks both places."
     },
+    "T1.3-09": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Playwright quick-capture-sync.spec.ts (AI capture and plain note saved offline reach the server after reconnect, raw_text verbatim, the note's typed tag and priority locked; external toggle gives provenance external) and quick-capture-layout.spec.ts (phone bottom sheet, tablet centred <= 560 and kept across a narrowing window, bar mirrored ar/en, screenshots attached); Maestro flows apps/mobile/.maestro/capture (AI and plain, airplane mode then sync on Android); 20 token-constrained samples in tools/evals/datasets/extraction with a replay test in pipeline. Stays doing: drafts E2E (kill and reopen offers the draft, F1.3-AC4) waits on local_drafts (T1.3-06); the filed task's tag, priority and locks after sync (F1.3-AC1 pipeline half) wait on the F2.3 extract and file stages; the replay through enforceOnCapture waits on PR #253 (TODO(T1.3-05) in the test); Maestro flows not yet run on a device (mobile E2E job T0.7-03); no pixel baselines for the sheet, since app screens need the stack and differ per engine."
+    },
     "T2.1-04": {
       "status": "done",
       "updated": "2026-12-29"
