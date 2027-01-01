@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The inline tokens of a capture as hard constraints of the pipeline (E1 F1.3 "Inline tokens", T1.3-05; 03-ai §5.3
-// code-side rule 3; E2 F2.3 Behavior 2). The pipeline parses the capture again with `parseInlineTokens`, as the
-// authority, and never takes tokens from a device: what the sheet showed as chips is only a preview. The constraints go
-// into `extract.items` as `{clean_text, now, context, constraints}` and are stated in the prompt as fixed; after the
-// call, code overwrites the model's fields with them whatever it answered, and filing writes one `item_field_locks` row
-// per constrained field (02 §2.4, §3.4 rule 6), so neither the pipeline nor the agent changes them later.
+// code-side rule 3; E2 F2.3 Behavior 2): the contract. The pipeline parses the capture again with `parseInlineTokens`,
+// as the authority, and never takes tokens from a device: what the sheet showed as chips is only a preview. The
+// constraints go into `extract.items` as `{clean_text, now, context, constraints}` and are stated in the prompt as
+// fixed; after the call, code overwrites the model's fields with them whatever it answered, and filing writes one
+// `item_field_locks` row per constrained field (02 §2.4, §3.4 rule 6), so neither the pipeline nor the agent changes
+// them later. The prompt slot and the overwrite are stage code, in `@dawwen/pipeline` (`context/extract-constraints`).
 //
 // Only the owner's own words give constraints: `raw_text` and the `self` parts. A `#tag` or `@name` inside external
 // content (a forwarded chat, an e-mail) is someone else's text, not the owner's instruction (02 §9.3), so it is read as
 // text like any other word and fixes nothing.
 import { z } from 'zod';
-import { type ItemPriority, type itemPersonRoleSchema, itemPrioritySchema } from '../enums.js';
+import { itemPrioritySchema } from '../enums.js';
 import { idSchema } from '../ids.js';
 import { normalizeArabic } from '../text/normalize.js';
 import { tagNameSchema } from '../tags/commands.js';
@@ -105,131 +106,4 @@ export function captureConstraints(
     tags: firstN(parsed.tags.filter((tag) => tagNameSchema.safeParse(tag).success)),
     people: firstN(parsed.people),
   });
-}
-
-/** One person of an extracted item, after the handle map of 03-ai §5.3 rule 1 (`ref` → `person_id`). */
-export interface ConstrainablePerson {
-  person_id: string | null;
-  /** As said or written ("الواد حسن", "7assan"). */
-  mention: string;
-  role: z.infer<typeof itemPersonRoleSchema>;
-}
-
-/** The fields of an extracted item that constraints fix, after the handle map (03-ai §5.3 rule 1). */
-export interface ConstrainableItem {
-  workspace_id: string | null;
-  priority: ItemPriority | null;
-  tags: readonly string[];
-  people: readonly ConstrainablePerson[];
-}
-
-export interface EnforceOptions {
-  /**
-   * The person of a handle, by the F2.6 alias lookup, or `null` when no one has it: that person is then proposed, never
-   * made (F1.3 edge case "@name that matches no person", D-050).
-   */
-  personOf: (handle: string) => string | null;
-}
-
-export interface Enforced<T> {
-  item: T;
-  /** The fields to lock on the filed item: every constrained field, whatever the model answered. */
-  locked: ConstrainedField[];
-  /** The fields where the model's answer differed from the constraint and was overwritten, for the eval and the log. */
-  overridden: ConstrainedField[];
-}
-
-const norm = (value: string): string => normalizeArabic(value.replace(/^[@＠#＃]/u, ''));
-
-const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
-  const left = new Set(a);
-  return left.size === new Set(b).size && [...b].every((value) => left.has(value));
-};
-
-/**
- * The people of a constrained item: exactly the typed people, in typed order. A model entry for the same person (same
- * `person_id`, or the same handle once normalized) keeps its role and the words it was said with; a typed person the
- * model missed is `mentioned` (the role of a plain `@name`, as `items.create` links it).
- */
-function constrainedPeople(
-  model: readonly ConstrainablePerson[],
-  handles: readonly string[],
-  personOf: EnforceOptions['personOf'],
-): ConstrainablePerson[] {
-  const out: ConstrainablePerson[] = [];
-  const seen = new Set<string>();
-  for (const handle of handles) {
-    const personId = personOf(handle);
-    const matches = model.filter((one) =>
-      personId !== null
-        ? one.person_id === personId ||
-          (one.person_id === null && norm(one.mention) === norm(handle))
-        : one.person_id === null && norm(one.mention) === norm(handle),
-    );
-    const entries =
-      matches.length > 0
-        ? matches.map((one) => ({ ...one, person_id: personId }))
-        : [{ person_id: personId, mention: handle, role: 'mentioned' as const }];
-    for (const entry of entries) {
-      const key = `${entry.person_id ?? `?${norm(handle)}`}|${entry.role}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(entry);
-    }
-  }
-  return out;
-}
-
-const peopleKeys = (people: readonly ConstrainablePerson[]): string[] =>
-  people.map((one) => `${one.person_id ?? `?${norm(one.mention)}`}|${one.role}`);
-
-/**
- * Overwrites the constrained fields of one extracted item with the constraint values, whatever the model answered
- * (03-ai §5.3 rule 3): `workspace_id` and `priority` become the constraint, `tags` the typed tags, `people` the typed
- * people (see `constrainedPeople`). A field without a constraint is left as the model gave it. The item is not changed
- * in place.
- */
-export function enforceConstraints<T extends ConstrainableItem>(
-  item: T,
-  constraints: CaptureConstraints,
-  { personOf }: EnforceOptions,
-): Enforced<T> {
-  const locked = constrainedFields(constraints);
-  const overridden: ConstrainedField[] = [];
-  let next: T = item;
-  for (const field of locked) {
-    if (field === 'workspace') {
-      if (item.workspace_id !== constraints.workspace) overridden.push(field);
-      next = { ...next, workspace_id: constraints.workspace };
-    } else if (field === 'priority') {
-      if (item.priority !== constraints.priority) overridden.push(field);
-      next = { ...next, priority: constraints.priority };
-    } else if (field === 'tags') {
-      if (!sameSet(item.tags.map(norm), constraints.tags.map(norm))) overridden.push(field);
-      next = { ...next, tags: [...constraints.tags] };
-    } else {
-      const people = constrainedPeople(item.people, constraints.people, personOf);
-      if (!sameSet(peopleKeys(item.people), peopleKeys(people))) overridden.push(field);
-      next = { ...next, people };
-    }
-  }
-  return { item: next, locked, overridden };
-}
-
-/**
- * The constraints over every item of a capture: they are the capture's, so each item filed from it gets them. The
- * handle lookup runs once per handle.
- */
-export function enforceOnCapture<T extends ConstrainableItem>(
-  items: readonly T[],
-  constraints: CaptureConstraints,
-  { personOf }: EnforceOptions,
-): Enforced<T>[] {
-  const cache = new Map<string, string | null>();
-  const cached = (handle: string): string | null => {
-    const key = norm(handle);
-    if (!cache.has(key)) cache.set(key, personOf(handle));
-    return cache.get(key) ?? null;
-  };
-  return items.map((item) => enforceConstraints(item, constraints, { personOf: cached }));
 }
