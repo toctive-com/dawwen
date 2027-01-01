@@ -3961,6 +3961,12 @@
                     "boolean",
                     "null"
                   ]
+                },
+                "spoken_confirmations": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
                 }
               },
               "additionalProperties": false

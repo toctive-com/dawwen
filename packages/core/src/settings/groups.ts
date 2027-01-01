@@ -224,6 +224,11 @@ const capture_prefs = {
     alt_contact: value(text(200).nullable(), null),
   }),
   notify_unknown_senders: yes,
+  /**
+   * Says «تمام، اتسجّلت» when a capture is saved outside car mode, which always says it (F0.9 Accessibility & feedback,
+   * F1.9). Synced, unlike the other choices of that section, which stay on each device.
+   */
+  spoken_confirmations: no,
 } as const satisfies Fields;
 
 /** Who holds the phone could switch these off, so a change needs a fresh sign-in (§4.2, T0.4-17). */

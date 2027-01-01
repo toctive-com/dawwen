@@ -104,8 +104,10 @@ describe('[F0.7-AC3] migrations', () => {
     // personal, and 0020 the folded name key. 0029 adds the foreign keys of `items.source_capture_id` and
     // `capture_requests.capture_id` to the new `captures`: no row could name a capture before it existed. 0030 makes
     // the postponements of 0022 insert-only in the database (a trigger, T5.3-01): no released app updates them. 0031
-    // adds the recurrence columns of `items` with their key, foreign key and CHECKs (T4.3-04): every existing row has
-    // none of the new columns, so each CHECK holds, and no released app writes them.
+    // adds the restrictive `system_write` policy to `ai_model_catalog`, which the application only reads, so it
+    // refuses nothing that worked before. 0032 adds the recurrence columns of `items` with their key, foreign key and
+    // CHECKs (T4.3-04): every existing row has none of the new columns, so each CHECK holds, and no released app
+    // writes them.
     expect(found).toEqual([
       '0001_updated-at-and-system-tenant.sql',
       '0002_row-level-security.sql',
@@ -119,7 +121,8 @@ describe('[F0.7-AC3] migrations', () => {
       '0020_workspace-name-norm.sql',
       '0029_captures.sql',
       '0030_item-postponements-tombstone.sql',
-      '0031_recurrence-series.sql',
+      '0031_calendar-overrides.sql',
+      '0032_recurrence-series.sql',
     ]);
   });
 });
@@ -159,6 +162,16 @@ test('[F0.7-AC3] finds a filter that changed', () => {
   );
   expect(compareFilters(before, after)).toEqual([
     `workspaces: devices receive other rows: "tenant_id" = auth.parameter('tenant_id') AND "kind" = 'x'`,
+  ]);
+  // Reference data has a second query, for the rows of the system tenant, which is compared too.
+  const shared = readFilters(
+    source.replace(
+      /(FROM "calendar_overrides"\s+WHERE "tenant_id" = '0[^']*')/,
+      `$1 AND "kind" = 'x'`,
+    ),
+  );
+  expect(compareFilters(before, shared)).toEqual([
+    expect.stringMatching(/^calendar_overrides: devices receive other rows: .* \| .*"kind" = 'x'/),
   ]);
   expect(() => readFilters('streams: {}')).toThrow('another form');
 });

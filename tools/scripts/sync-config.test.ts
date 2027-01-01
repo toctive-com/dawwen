@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Runs the generated streams in the engine of PowerSync, without its server.
+import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { syncedTables, TABLES } from '@dawwen/db';
 import { LOCAL_TABLES, SYNCED_TABLES, UPLOAD_TABLES } from '@dawwen/sync/client';
 import {
@@ -84,6 +85,40 @@ describe.each(tables.map((table) => [table.name, table] as const))('%s', (name, 
   });
 });
 
+describe.each(
+  tables.filter(({ reference }) => reference).map((table) => [table.name, table] as const),
+)('%s, rows of the system tenant', (name, table) => {
+  const shared = (change: SqliteRow = {}) =>
+    received(name, { tenant_id: SYSTEM_TENANT_ID, user_id: null, ...change });
+
+  // The tenant query also puts them in the bucket of the system tenant, which no device has.
+  const reaching = (claims: { sub: string; tenant_id: string }) => {
+    const buckets = bucketsOf(claims);
+    return shared().filter(({ bucket }) => buckets.includes(bucket));
+  };
+
+  test('reach the devices of every tenant, in one bucket that they share', () => {
+    const [sent, ...more] = reaching({ sub: 'mona', tenant_id: 'tenant-a' });
+    expect(more).toEqual([]);
+    expect(sent?.table).toBe(name);
+    expect(sent?.data).not.toHaveProperty('secret');
+    expect(reaching({ sub: 'sara', tenant_id: 'tenant-b' }).map(({ bucket }) => bucket)).toEqual([
+      sent?.bucket,
+    ]);
+  });
+
+  test('leave the devices with their window', () => {
+    expect(shared({ in_window: 0n }).length === 0).toBe(table.windowed);
+  });
+});
+
+test('rows of the system tenant of a table that is not reference data reach no device', () => {
+  expect(received('workspaces', { tenant_id: SYSTEM_TENANT_ID })).toHaveLength(1);
+  expect(bucketsOf({ sub: 'mona', tenant_id: 'tenant-a' })).not.toContain(
+    received('workspaces', { tenant_id: SYSTEM_TENANT_ID })[0]?.bucket,
+  );
+});
+
 test('no table has the same name twice on a device', () => {
   const names = [SYNCED_TABLES, UPLOAD_TABLES, LOCAL_TABLES].flatMap(Object.keys);
   expect(new Set(names).size).toBe(names.length);
@@ -94,6 +129,7 @@ test('renders the tables of a device', () => {
     {
       name: 'tags',
       bucket: 'tenant',
+      reference: false,
       windowed: false,
       rows: {},
       atLeast: {},

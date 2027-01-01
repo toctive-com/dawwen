@@ -555,11 +555,16 @@
     "T0.9-03": {
       "status": "doing",
       "updated": "2026-12-31",
-      "note": "Built (after #202): Settings → Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
+      "note": "Built (after #202): Settings \u2192 Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
     },
     "T0.9-06": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T0.9-14": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: Settings → Accessibility & feedback with text size (1–1.5× on top of the device), reduced motion and high contrast (each like the device, on or off) through the ui theme, haptics and earcons on/off, all device-local (localStorage / an app file, never synced), and spoken confirmations as the synced capture_prefs.spoken_confirmations (default off); unit, component and web E2E tests. Open: earcons and the spoken «تمام، اتسجّلت» are only stored until their player lands (T1.9-03); phones get no haptic yet because the app has no haptics module (the capture screen T1.1-04 adds it and passes useCaptureHaptic() to RecordButton); Maestro on real phones. Owner question: the field name and its default (off) are not in 02 §2.14.2 before this PR."
     },
     "T0.9-07": {
       "status": "done",
@@ -706,6 +711,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T2.4-90": {
+      "status": "done",
+      "updated": "2026-12-31"
+    },
     "T2.4-11": {
       "status": "doing",
       "updated": "2026-12-31",
@@ -840,6 +849,11 @@
       "updated": "2026-12-31",
       "note": "Built: offline commands reminder.create/update/snooze/cancel (+ unsnooze/restore as their undo, undo_fired for a fired reminder), pure fire_at evaluation of absolute/relative_to_due/prayer_anchor in the owner's zone (DST, Cairo/Aswan anchors), recompute on due change (recomputeReminders) and on zone/place/brief_time change (settings.update), the F2.3 reminder-flag contract (reminderFromIntent), E_REMINDER_NO_DUE. Waits for the owner's approval of the §2.14.4 proposal for reminder.update/unsnooze/restore and of the absolute-reminder zone-change decision in F4.3 Behavior 10."
     },
+    "T4.3-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: migration 0032 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one. Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
+    },
     "T4.3-09": {
       "status": "doing",
       "updated": "2026-12-29",
@@ -913,6 +927,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T4.4-06": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
+    },
     "T0.9-16": {
       "status": "doing",
       "updated": "2026-12-31",
@@ -923,10 +942,10 @@
       "updated": "2026-12-31",
       "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Save writes through the commands of T1.3-04 (apps/mobile/src/capture/save-capture.ts). Stays doing: the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
     },
-    "T4.3-04": {
+    "T7.2-01": {
       "status": "doing",
-      "updated": "2027-01-01",
-      "note": "Built: migration (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one. Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
+      "updated": "2026-12-31",
+      "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
     }
   }
 }

@@ -2,7 +2,8 @@
 -- occurrence that needs its own state becomes an item that points at it (`series_id`, keyed by `original_start`, the
 -- RFC 5545 RECURRENCE-ID; for a day series its day at 00:00 UTC, also in `original_date`). What one occurrence changes
 -- without a row of its own lives in `item_occurrence_overrides`. The CHECKs on `items` hold on rows that exist: every
--- existing item has none of the new columns, and no released app writes them.
+-- existing item has none of the new columns, and no released app writes them. Numbered after main's 0031; it may move
+-- again after the migrations of open pull requests.
 CREATE TABLE "item_occurrence_overrides" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,

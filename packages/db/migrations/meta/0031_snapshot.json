@@ -1,5 +1,5 @@
 {
-  "id": "cf613813-baca-48ac-99a8-24bd2eb36a10",
+  "id": "e8194a55-d042-4f48-830d-49dcf0b48283",
   "prevId": "429808e6-4954-495d-a293-0772c541d7e2",
   "version": "7",
   "dialect": "postgresql",
@@ -338,6 +338,16 @@
             "dawwen_app"
           ],
           "using": "\"ai_model_catalog\".\"tenant_id\" = '00000000-0000-0000-0000-000000000000'::uuid"
+        },
+        "system_write": {
+          "name": "system_write",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app"
+          ],
+          "using": "true",
+          "withCheck": "NOT (\"ai_model_catalog\".\"tenant_id\" = '00000000-0000-0000-0000-000000000000'::uuid)"
         }
       },
       "checkConstraints": {},
@@ -1729,6 +1739,283 @@
         "entity_aliases_workspace_check": {
           "name": "entity_aliases_workspace_check",
           "value": "\"entity_aliases\".\"entity_type\" <> 'workspace' OR \"entity_aliases\".\"workspace_id\" = \"entity_aliases\".\"entity_id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.calendar_overrides": {
+      "name": "calendar_overrides",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "calendar_override_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "holiday_key": {
+          "name": "holiday_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_alt": {
+          "name": "name_alt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hijri_year": {
+          "name": "hijri_year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "calendar_override_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_window": {
+          "name": "in_window",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "calendar_overrides_tenant_id_computed_key": {
+          "name": "calendar_overrides_tenant_id_computed_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hijri_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"calendar_overrides\".\"source\" = 'computed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "calendar_overrides_tenant_id_start_date_idx": {
+          "name": "calendar_overrides_tenant_id_start_date_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "calendar_overrides_tenant_id_tenants_id_fk": {
+          "name": "calendar_overrides_tenant_id_tenants_id_fk",
+          "tableFrom": "calendar_overrides",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_overrides_user_fk": {
+          "name": "calendar_overrides_user_fk",
+          "tableFrom": "calendar_overrides",
+          "tableTo": "users",
+          "columnsFrom": [
+            "tenant_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "calendar_overrides_workspace_fk": {
+          "name": "calendar_overrides_workspace_fk",
+          "tableFrom": "calendar_overrides",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"calendar_overrides\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"calendar_overrides\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        },
+        "system": {
+          "name": "system",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "dawwen_app"
+          ],
+          "using": "\"calendar_overrides\".\"tenant_id\" = '00000000-0000-0000-0000-000000000000'::uuid"
+        },
+        "system_write": {
+          "name": "system_write",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app"
+          ],
+          "using": "true",
+          "withCheck": "NOT (\"calendar_overrides\".\"tenant_id\" = '00000000-0000-0000-0000-000000000000'::uuid)"
+        }
+      },
+      "checkConstraints": {
+        "calendar_overrides_dates_check": {
+          "name": "calendar_overrides_dates_check",
+          "value": "\"calendar_overrides\".\"end_date\" >= \"calendar_overrides\".\"start_date\""
+        },
+        "calendar_overrides_name_check": {
+          "name": "calendar_overrides_name_check",
+          "value": "char_length(btrim(\"calendar_overrides\".\"name\")) BETWEEN 1 AND 100 AND char_length(btrim(\"calendar_overrides\".\"name_alt\")) BETWEEN 1 AND 100"
+        },
+        "calendar_overrides_holiday_key_check": {
+          "name": "calendar_overrides_holiday_key_check",
+          "value": "\"calendar_overrides\".\"holiday_key\" IS NULL OR (\"calendar_overrides\".\"holiday_key\" ~ '^[a-z][a-z0-9]*(_[a-z0-9]+)*$' AND char_length(\"calendar_overrides\".\"holiday_key\") <= 40 AND \"calendar_overrides\".\"kind\" IN ('ramadan', 'eid_fitr', 'eid_adha', 'public_holiday'))"
+        },
+        "calendar_overrides_hijri_year_check": {
+          "name": "calendar_overrides_hijri_year_check",
+          "value": "\"calendar_overrides\".\"hijri_year\" BETWEEN 1400 AND 1600"
+        },
+        "calendar_overrides_curated_check": {
+          "name": "calendar_overrides_curated_check",
+          "value": "(\"calendar_overrides\".\"source\" = 'curated') = (\"calendar_overrides\".\"tenant_id\" = '00000000-0000-0000-0000-000000000000'::uuid)"
+        },
+        "calendar_overrides_computed_check": {
+          "name": "calendar_overrides_computed_check",
+          "value": "\"calendar_overrides\".\"source\" <> 'computed' OR (\"calendar_overrides\".\"hijri_year\" IS NOT NULL AND \"calendar_overrides\".\"kind\" IN ('ramadan', 'eid_fitr', 'eid_adha'))"
         }
       },
       "isRLSEnabled": false
@@ -4612,189 +4899,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.item_occurrence_overrides": {
-      "name": "item_occurrence_overrides",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "original_start": {
-          "name": "original_start",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "new_start_at": {
-          "name": "new_start_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "new_end_at": {
-          "name": "new_end_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cancelled": {
-          "name": "cancelled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "fields": {
-          "name": "fields",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "materialized_item_id": {
-          "name": "materialized_item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "item_occurrence_overrides_tenant_id_item_id_original_start_key": {
-          "name": "item_occurrence_overrides_tenant_id_item_id_original_start_key",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "original_start",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "item_occurrence_overrides_tenant_id_tenants_id_fk": {
-          "name": "item_occurrence_overrides_tenant_id_tenants_id_fk",
-          "tableFrom": "item_occurrence_overrides",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "item_occurrence_overrides_item_fk": {
-          "name": "item_occurrence_overrides_item_fk",
-          "tableFrom": "item_occurrence_overrides",
-          "tableTo": "items",
-          "columnsFrom": [
-            "tenant_id",
-            "item_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "item_occurrence_overrides_materialized_item_fk": {
-          "name": "item_occurrence_overrides_materialized_item_fk",
-          "tableFrom": "item_occurrence_overrides",
-          "tableTo": "items",
-          "columnsFrom": [
-            "tenant_id",
-            "materialized_item_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant": {
-          "name": "tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "dawwen_app",
-            "dawwen_auth",
-            "dawwen_ops"
-          ],
-          "using": "\"item_occurrence_overrides\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
-          "withCheck": "\"item_occurrence_overrides\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "item_occurrence_overrides_span_check": {
-          "name": "item_occurrence_overrides_span_check",
-          "value": "\"item_occurrence_overrides\".\"new_start_at\" <= \"item_occurrence_overrides\".\"new_end_at\""
-        },
-        "item_occurrence_overrides_fields_check": {
-          "name": "item_occurrence_overrides_fields_check",
-          "value": "jsonb_typeof(\"item_occurrence_overrides\".\"fields\") = 'object'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.item_people": {
       "name": "item_people",
       "schema": "",
@@ -5423,24 +5527,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "series_id": {
-          "name": "series_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "original_start": {
-          "name": "original_start",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "original_date": {
-          "name": "original_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "scheduled_for": {
           "name": "scheduled_for",
           "type": "date",
@@ -5566,33 +5652,6 @@
         }
       },
       "indexes": {
-        "items_tenant_id_series_id_original_start_key": {
-          "name": "items_tenant_id_series_id_original_start_key",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "series_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "original_start",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "items_tenant_id_workspace_id_status_due_date_idx": {
           "name": "items_tenant_id_workspace_id_status_due_date_idx",
           "columns": [
@@ -5836,21 +5895,6 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
-        },
-        "items_series_fk": {
-          "name": "items_series_fk",
-          "tableFrom": "items",
-          "tableTo": "items",
-          "columnsFrom": [
-            "tenant_id",
-            "series_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5918,22 +5962,6 @@
         "items_tainted_fields_check": {
           "name": "items_tainted_fields_check",
           "value": "\"items\".\"tainted_fields\" <@ ARRAY['title', 'body']::text[]"
-        },
-        "items_occurrence_check": {
-          "name": "items_occurrence_check",
-          "value": "(\"items\".\"series_id\" IS NULL) = (\"items\".\"original_start\" IS NULL) AND (\"items\".\"original_date\" IS NULL OR \"items\".\"series_id\" IS NOT NULL)"
-        },
-        "items_occurrence_rule_check": {
-          "name": "items_occurrence_rule_check",
-          "value": "\"items\".\"series_id\" IS NULL OR \"items\".\"rrule\" IS NULL"
-        },
-        "items_series_check": {
-          "name": "items_series_check",
-          "value": "\"items\".\"series_id\" <> \"items\".\"id\""
-        },
-        "items_original_date_check": {
-          "name": "items_original_date_check",
-          "value": "\"items\".\"original_date\" IS NULL OR \"items\".\"original_start\" = (\"items\".\"original_date\"::timestamp AT TIME ZONE 'UTC')"
         }
       },
       "isRLSEnabled": false
@@ -8625,6 +8653,27 @@
         "user",
         "correction",
         "pipeline"
+      ]
+    },
+    "public.calendar_override_kind": {
+      "name": "calendar_override_kind",
+      "schema": "public",
+      "values": [
+        "ramadan",
+        "eid_fitr",
+        "eid_adha",
+        "public_holiday",
+        "company_day_off",
+        "personal_day_off"
+      ]
+    },
+    "public.calendar_override_source": {
+      "name": "calendar_override_source",
+      "schema": "public",
+      "values": [
+        "computed",
+        "curated",
+        "user"
       ]
     },
     "public.action_source": {

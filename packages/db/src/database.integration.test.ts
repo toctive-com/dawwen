@@ -27,6 +27,7 @@ import {
   auth_passkeys,
   auth_sessions,
   auth_verifications,
+  calendar_overrides,
   capture_requests,
   captures,
   devices,
@@ -219,6 +220,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     source: 'user',
   });
   const actor = { kind: 'system' } as const;
+  await db.insert(calendar_overrides).values({
+    id,
+    tenant_id,
+    workspace_id: id,
+    kind: 'company_day_off',
+    name: 'جرد',
+    start_date: '2027-01-14',
+    end_date: '2027-01-14',
+    source: 'user',
+    created_by: actor,
+  });
   await db
     .insert(action_groups)
     .values({ id, tenant_id, user_id, actor, source: 'ui', created_at: later });
