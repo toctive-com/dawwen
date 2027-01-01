@@ -24,6 +24,7 @@ Rules that hold for every step below:
 | pgBackRest repository passphrase, `OBJECT_REPLICA_KEY`, read key of the erasure ledger | Coolify (from T0.6-06) | [Generate](#generate) | [Two off-server copies](#escrow) |
 | JWT signing key (`JWT_SIGNING_KEY_PEM`; its public half in `JWT_PUBLIC_KEYS`, its id in `JWT_SIGNING_KID`) | Coolify, `api` only | Its own runbook (02 §8.4) | **Never**: losing it costs one rotation |
 | `AUTH_HASH_KEY` | Coolify, `api`; the owner's computer for `pnpm dawwen admin:invite` | [Generate](#generate) | Password manager only: a new key makes older hashes of the security trail unmatched, nothing more |
+| `OPENROUTER_API_KEY` | Coolify, `api` (optional: without it "Try this model" in Settings answers 503, T0.9-08) | OpenRouter, one key per environment with a credit limit | Password manager only: a new one is made in OpenRouter |
 | `RESEND_API_KEY` | Coolify, `api` (sign-in mails) and `worker` (alerts) | Resend, one key per environment, sending only | Password manager only: a new one is made in Resend |
 | `ALERT_EMAIL` (not a secret, but personal data, so kept out of the repository) | Coolify, `worker` | The operator's address | Not needed |
 | `COOLIFY_API_TOKEN` | GitHub environment secret of `staging` and of `production` | [Coolify](#coolify-api-tokens) | Password manager only: a new one is made in Coolify |

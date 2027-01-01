@@ -70,6 +70,7 @@ const call = (tenantId: string, costUsd: number | null): UsageRecord => ({
   outputTokens: 1,
   reasoningTokens: null,
   audioSeconds: null,
+  chars: null,
   costUsd,
   costSource: costUsd === null ? null : 'provider_reported',
   servedModel: task.models[0] ?? null,

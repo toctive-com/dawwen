@@ -8,11 +8,11 @@
 // one takes the first, F2.4 Behavior 5), and a prayer-anchored one follows that day's adhan.
 //
 // Only the RRULE parts that Egyptian phrases produce are read: FREQ DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY
-// without ordinals, BYMONTHDAY (negative = from the month's end), BYMONTH, WKST, COUNT and UNTIL. The time lives
-// outside the rule (RFC 5545 DTSTART; `items.due_at`/`start_at`), never in BYHOUR. A rule with any other part is refused
-// with a `RangeError` rather than evaluated wrongly; F4.3's custom-rule editor (T4.3-04/T4.3-08) decides whether more
-// of RFC 5545 is needed and whether the `rrule` package takes over, keeping these functions' answers (the tests below
-// are the parity cases).
+// without ordinals, BYMONTHDAY (negative = from the month's end), BYMONTH, WKST, COUNT and UNTIL, plus Dawwen's
+// `X-DAWWEN-FROM=COMPLETION` for a rule that counts from the last completion («كل 3 أيام من آخر مرة», F4.3). The time
+// lives outside the rule (RFC 5545 DTSTART; `items.due_at`/`start_at`), never in BYHOUR. A rule with any other part is
+// refused with a `RangeError` rather than evaluated wrongly. T4.3-04 kept this engine instead of the `rrule` package
+// (`recurrence.ts` says why); `recurrence.ts` builds the expansion, the presets and the split of a series on it.
 //
 // Pure: `now` and the prayer times are passed in, never read.
 import {
@@ -71,6 +71,12 @@ export interface RecurrenceRule {
   wkst: WhenWeekday;
   count: number | null;
   until: RecurrenceUntil | null;
+  /**
+   * `start`: the occurrences follow the rule from DTSTART (RFC 5545). `completion` (`X-DAWWEN-FROM=COMPLETION`): the next
+   * occurrence comes INTERVAL periods after the last one was completed (F4.3 edge cases); the rule then has no BY part
+   * and no COUNT, and the days from DTSTART are only a projection until a completion moves them.
+   */
+  from: 'start' | 'completion';
 }
 
 /** Sunday first, as `weekdayOf` and `time_prefs.week_start` count. */
@@ -132,7 +138,7 @@ export function parseRRule(text: string): RecurrenceRule {
   const body = text.trim().replace(/^RRULE:/i, '');
   const parts = new Map<string, string>();
   for (const part of body.split(';')) {
-    const match = /^([A-Za-z]+)=(.+)$/.exec(part);
+    const match = /^([A-Za-z]+(?:-[A-Za-z]+)*)=(.+)$/.exec(part);
     if (!match) throw new RangeError(`Not an RRULE part: ${part}`);
     const key = (match[1] as string).toUpperCase();
     if (parts.has(key)) throw new RangeError(`${key} given twice`);
@@ -151,6 +157,7 @@ export function parseRRule(text: string): RecurrenceRule {
     wkst: parts.has('WKST') ? readDay(parts.get('WKST')!) : 'mon',
     count: parts.has('COUNT') ? readInt('COUNT', parts.get('COUNT')!, 1, 100_000) : null,
     until: parts.has('UNTIL') ? readUntil(parts.get('UNTIL')!) : null,
+    from: readFrom(parts.get(FROM_PART)),
   };
   for (const key of parts.keys()) {
     if (!KNOWN_PARTS.has(key)) throw new RangeError(`Unsupported RRULE part: ${key}`);
@@ -161,7 +168,25 @@ export function parseRRule(text: string): RecurrenceRule {
     throw new RangeError('BYMONTHDAY is not allowed with FREQ=WEEKLY');
   if (rule.count !== null && rule.until !== null)
     throw new RangeError('COUNT and UNTIL are not allowed together');
+  if (
+    rule.from === 'completion' &&
+    (rule.byday.length > 0 ||
+      rule.bymonthday.length > 0 ||
+      rule.bymonth.length > 0 ||
+      rule.count !== null)
+  ) {
+    throw new RangeError('A rule from the completion has no BY part and no COUNT');
+  }
   return rule;
+}
+
+/** Dawwen's part for a rule that counts from the last completion (an RFC 5545 x-name). */
+const FROM_PART = 'X-DAWWEN-FROM';
+
+function readFrom(text: string | undefined): RecurrenceRule['from'] {
+  if (text === undefined) return 'start';
+  if (text === 'COMPLETION') return 'completion';
+  throw new RangeError(`Unsupported ${FROM_PART}: ${text}`);
 }
 
 const KNOWN_PARTS = new Set([
@@ -173,6 +198,7 @@ const KNOWN_PARTS = new Set([
   'WKST',
   'COUNT',
   'UNTIL',
+  FROM_PART,
 ]);
 
 const pad = (value: number, width = 2) => String(value).padStart(width, '0');
@@ -208,6 +234,7 @@ export function formatRRule(rule: RecurrenceRule): string {
     parts.push(`WKST=${RFC_DAYS[dayIndex(rule.wkst)]}`);
   if (rule.count !== null) parts.push(`COUNT=${rule.count}`);
   if (rule.until !== null) parts.push(`UNTIL=${formatUntil(rule.until)}`);
+  if (rule.from === 'completion') parts.push(`${FROM_PART}=COMPLETION`);
   return parts.join(';');
 }
 
@@ -409,9 +436,34 @@ const afterUntil = (occurrence: Occurrence, until: RecurrenceUntil, zone: string
 };
 
 /**
- * The next `n` occurrences of `series` at or after `from`, evaluated in `zone`: those whose instant is not before
- * `from`, or for a day series those on or after `from`'s day in `zone`. Fewer when the rule ends (COUNT, UNTIL).
+ * The occurrences of `series` at or after `from`, evaluated in `zone`, in order and without end unless the rule ends
+ * (COUNT, UNTIL): those whose instant is not before `from`, or for a day series those on or after `from`'s day in
+ * `zone`. The caller stops reading; `recurrence.ts` `expand()` reads to the end of its range.
  */
+export function* occurrencesFrom(
+  series: RecurrenceSeries,
+  from: Date,
+  zone: string,
+  options: OccurrenceOptions = {},
+): Generator<Occurrence> {
+  if (Number.isNaN(from.getTime())) throw new RangeError('Invalid from');
+  if (!isZone(zone)) throw new RangeError(`Unknown time zone: ${zone}`);
+  if (series.time.kind === 'prayer') assertAnchorSpec(series.time.anchor);
+  const rule = parseRRule(series.rrule);
+  const fromDay = localDateOf(from, zone);
+  // An anchor of up to 12 hours can put a day's occurrence on the evening before it: start a day early.
+  for (const date of recurrenceDays(rule, series.start, addDays(fromDay, -1))) {
+    const occurrence = occurrenceOn(date, series.time, zone, options);
+    if (rule.until && afterUntil(occurrence, rule.until, zone)) return;
+    const due =
+      occurrence.at === null
+        ? compareDates(date, fromDay) >= 0
+        : occurrence.at.getTime() >= from.getTime();
+    if (due) yield occurrence;
+  }
+}
+
+/** The first `n` of `occurrencesFrom`: fewer when the rule ends (COUNT, UNTIL). */
 export function nextOccurrences(
   series: RecurrenceSeries,
   from: Date,
@@ -419,26 +471,12 @@ export function nextOccurrences(
   n: number,
   options: OccurrenceOptions = {},
 ): Occurrence[] {
-  if (Number.isNaN(from.getTime())) throw new RangeError('Invalid from');
-  if (!isZone(zone)) throw new RangeError(`Unknown time zone: ${zone}`);
   if (!Number.isInteger(n) || n < 0) throw new RangeError(`Invalid count: ${n}`);
-  if (series.time.kind === 'prayer') assertAnchorSpec(series.time.anchor);
-  const rule = parseRRule(series.rrule);
-  const fromDay = localDateOf(from, zone);
   const found: Occurrence[] = [];
   if (n === 0) return found;
-  // An anchor of up to 12 hours can put a day's occurrence on the evening before it: start a day early.
-  for (const date of recurrenceDays(rule, series.start, addDays(fromDay, -1))) {
-    const occurrence = occurrenceOn(date, series.time, zone, options);
-    if (rule.until && afterUntil(occurrence, rule.until, zone)) break;
-    const due =
-      occurrence.at === null
-        ? compareDates(date, fromDay) >= 0
-        : occurrence.at.getTime() >= from.getTime();
-    if (due) {
-      found.push(occurrence);
-      if (found.length >= n) break;
-    }
+  for (const occurrence of occurrencesFrom(series, from, zone, options)) {
+    found.push(occurrence);
+    if (found.length >= n) break;
   }
   return found;
 }
@@ -624,6 +662,7 @@ function ruleOf(spec: WhenSpec, ctx: ResolveContext, earliest: LocalDate): Recur
     wkst: WEEKDAYS[ctx.time_prefs.week_start] as WhenWeekday,
     count: null,
     until: null,
+    from: 'start',
   };
   if (rule.freq === 'weekly' && rule.bymonthday.length > 0) return 'weekly_by_month_day';
   // Left to DTSTART: write it out.

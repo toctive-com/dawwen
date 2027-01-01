@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // About Dawwen (F0.9 IA): the version of this build, the licence and the source (D-006: a public AGPL repository).
-// «بلّغ عن مشكلة» (T0.9-16) opens the ids-only issue draft.
+// «بلّغ عن مشكلة» (T0.9-16) opens the ids-only issue draft. The desktop app adds its updates (T0.7-10).
 import { Button, ListItem, SPACING } from '@dawwen/ui';
 import { StyleSheet, View } from 'react-native';
 import { versionOf } from '../../auth/app-version';
 import { useI18n } from '../../i18n';
+import { DesktopUpdates } from './desktop-updates';
 import { openExternal } from '../../open-external';
 import { ReportProblemButton } from '../../report/report-problem';
 
@@ -32,6 +33,7 @@ export function AboutSection() {
         testID="about-source"
       />
       <ReportProblemButton />
+      <DesktopUpdates />
     </View>
   );
 }

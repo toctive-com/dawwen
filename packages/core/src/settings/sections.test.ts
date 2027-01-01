@@ -8,11 +8,12 @@ import {
   settingsSectionOf,
 } from '../index.js';
 
-test('[T0.9-01] the sections follow the information architecture of F0.9, Account first and About last', () => {
+test('[T0.9-01] the sections follow the information architecture of F0.9, Account first and About last, with Prayer & seasons of F5.6 after Time & prayer', () => {
   expect(SETTINGS_SECTION_IDS).toEqual([
     'account',
     'language',
     'time',
+    'prayer',
     'workday',
     'notifications',
     'workspaces',

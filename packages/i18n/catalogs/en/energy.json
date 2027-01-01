@@ -1,0 +1,21 @@
+{
+  "heading": "Energy through the day",
+  "hint": "Dawwen puts demanding work in your high hours and light work, such as calls and replies, in the low ones. No work is planned in the off hours.",
+  "presets_label": "Presets",
+  "preset_usual": "Usual",
+  "preset_morning": "Morning person",
+  "preset_night": "Night owl",
+  "custom": "Custom",
+  "brush_label": "Level to set",
+  "brush_hint": "Choose a level, then tap the hours it fits.",
+  "hours_label": "Energy by hour",
+  "level_high": "High",
+  "level_medium": "Medium",
+  "level_low": "Low",
+  "level_off": "Off",
+  "span": "{start} – {end}: {level}",
+  "all_off": "Every hour is off: no work is planned.",
+  "save": "Save energy profile",
+  "discard": "Discard changes",
+  "saved": "Energy profile saved"
+}

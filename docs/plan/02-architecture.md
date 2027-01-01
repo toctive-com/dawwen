@@ -276,7 +276,8 @@ One table, `type` discriminator, type-specific columns nullable and constrained 
 | priority | smallint 1–4 NULL | 1 = highest. Canonical value set: 03-ai `ExtractResult.priority` must emit the integers 1–4 (no `p0…p3` mapping layer, §2.14.1). |
 | due_at / due_date / due_precision | timestamptz / date / enum `exact`/`day`/`week`/`month`/`fuzzy` | From F2.4; "آخر الأسبوع" → `due_date`=last workday of the week (**Friday** for the default every-day week, D-097/D-098), precision `week`. |
 | start_at, end_at, all_day, rrule | | Events and recurring tasks (RFC 5545 RRULE, evaluated in the user's zone). |
-| series_id, original_start, original_date | uuid NULL, timestamptz NULL, date NULL | F4.3 recurrence: a materialized occurrence points at its series item; id = UUIDv5 of (series_id, original_start) so device and server materialize the same row (merge policy `deterministic_id`). Unique `(tenant_id, series_id, original_start)`. Per-occurrence edits live in `item_occurrence_overrides` (§2.14.3). |
+| series_id, original_start, original_date | uuid NULL, timestamptz NULL, date NULL | F4.3 recurrence: a materialized occurrence points at its series item; id = UUIDv5 of (series_id, original_start) so device and server materialize the same row (merge policy `deterministic_id`). Unique `(tenant_id, series_id, original_start)`. For a day series `original_start` is the day at 00:00 UTC (a zone-free RFC 5545 `VALUE=DATE` key) and `original_date` that day. CHECKs (migration 0034, T4.3-04): an occurrence has its key and no `rrule`, never itself as series, and a day key matches `original_date`. Per-occurrence edits live in `item_occurrence_overrides` (§2.14.3; same key, CHECKs `new_start_at ≤ new_end_at` and `fields` an object). |
+| split_from_id | uuid NULL | F4.3 «دي والجاية» (`items.splitSeries`, T4.3-04): the series this one continues. When the earlier task series ends, completing its last occurrence makes the first occurrence of this one, so a split series keeps one open occurrence (F4.3-AC8). Undoing the split deletes the row. CHECK: only a series (no `series_id`) continues another, never itself. |
 | scheduled_for | date NULL | Day the task is planned for (daily plan). |
 | estimate_min, energy | int, enum `low`/`medium`/`high` | F5.5. |
 | postponed_count, last_postponed_at | int, timestamptz | F5.4. **Server-maintained cache**, never written by clients: recomputed in the same transaction from `item_postponements` (below). Clients compute the live value locally from synced `item_postponements` rows. |
@@ -660,6 +661,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `memory_facts` sensitive rows via command `memory.addSensitive` (D-090) | §2.6 | E3 F3.6 migration task | M2 |
 | `devices.scope='probe'`, `security_events.kind` `device.probe_credential_issued`/`_rotated`/`_rejected`, §4.2 "Probe credential" | §2.2, §4.2 | T0.4-16 (06-quality §2.7.1) | M0 |
 | `GET /v1/ai/models` | §4.1 | T0.9-06 | M1 |
+| `GET /v1/ai/samples`, `POST /v1/ai/try` ("Try this model", `override_source='settings_try'`) | §4.1 | T0.9-08 | M1 |
 | `GET /v1/ai/speech-providers`, `PUT /v1/ai/speech-providers/:provider`, `PUT/DELETE /v1/ai/speech-providers/:provider/key`, `POST /v1/ai/speech-providers/:provider/test`; `tenant_secrets` kind `speech_key:<provider>`; `ai_prefs.speech_providers` | §4.1, §2.2, §2.14.2 | T0.9-09 | M1 |
 | `local_drafts` (local-only) | §2.13 | T1.3-06 | M1 |
 | `local_kv` (local-only key-value table of device settings) | §2.13 | T4.1-04 | M1 |
@@ -722,6 +724,7 @@ above and merged the four that were still missing (the 2026-12-20 rows of §2.14
 |---|---|---|---|---|
 | Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 | Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `items.setRecurrence {id, rrule}`, `occurrences.materialize {series_id, original_start}`, `occurrences.override {series_id, original_start, patch}`, `items.splitSeries {series_id, from, new_series_id, patch}`, and their undo `occurrences.updateOverride {id, patch}`, `occurrences.reassign {id, series_id, patch?}` and `items.joinSeries {id, fields?} | {made}`; error code `E_RECURRENCE`; column `items.split_from_id` (§2.4); `CommandContext.issuedAt` (the device's clock, at most `received_at`), from which a rule «من آخر مرة» counts | T4.3-04 | §3.4.1 Items | F4.3 Behavior 3: repeating a task, «عدّي المرة دي», moving one occurrence and «دي والجاية» work offline like the other item fields, and each is undone by one undo (F4.3-AC9) | Built with T4.3-04; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
@@ -1217,7 +1220,7 @@ Main routes:
 | `GET /v1/search`, `POST /v1/ask` (SSE) | Hybrid search, second-brain Q&A |
 | `GET /v1/tts/:id` | Streamed TTS audio (brief, replies) |
 | `POST /v1/stt/utterance` | Short utterance (≤ 20 s audio) → `{text}` via task `stt.utterance`; audio held in memory only, never stored, no `captures` row; rate-limited per device (search-field mic, F3.5) |
-| `GET/PUT /v1/ai/config`, `GET /v1/ai/usage`, `GET /v1/ai/models` | Model registry overrides (F0.9), cost; `models` = the `ai_model_catalog` filtered by capability for the picker (T0.9-06) |
+| `GET/PUT /v1/ai/config`, `GET /v1/ai/usage`, `GET /v1/ai/models`, `GET /v1/ai/samples`, `POST /v1/ai/try` | Model registry overrides (F0.9), cost; `models` = the `ai_model_catalog` filtered by capability for the picker (T0.9-06); `samples`/`try` = "Try this model" on a stored synthetic sample, side by side with the current model (T0.9-08) |
 | `GET /v1/ai/speech-providers`, `PUT …/:provider` (on/off, Azure region), `PUT/DELETE …/:provider/key`, `POST …/:provider/test` | Direct speech providers (F0.9, T0.9-09), owner only. Keys are write-only: stored in `tenant_secrets` (kind `speech_key:<provider>`) and never returned; the answer says only that one is set and when. One row per provider: saves and deletes of a key take an advisory lock per tenant and provider. The test reads a 3-second Arabic sentence aloud with the provider and transcribes it back (no redirects; answers capped at 2 MB of audio and 64 KB of transcript); a stored key the master keys cannot open answers `key_unreadable`, so the owner enters it again. A member gets 403; for the owner, 503 `E_UNAVAILABLE` while the API has no `DAWWEN_MASTER_KEY` |
 | `POST /v1/exports`, `GET /v1/exports/:id`, `GET /v1/exports/:id/download`, `POST /v1/account/delete` | F0.10; download requires a session (+ recent re-auth for account scope) and returns a single-use presigned URL (§9.4) |
 | `/v1/webhooks/whatsapp/:channelId` (GET verify, POST events) | WhatsApp Cloud API |
@@ -1555,8 +1558,10 @@ one in-process retry after ≤ 300 ms jitter, then the next model/adapter in the
 | `whatsapp.inbound`, `whatsapp.outbound` | 4 / 2 | 8 tries; outbound idempotent |
 | `calendar.sync` | 2 | 10 tries |
 | `scheduler.tick` (cron, every minute) | 1 | singleton |
+| `nudge.evaluate` (started by `scheduler.tick` per due nudge run, F3.7) | default | `exclusive` per `singletonKey` (`<run_id>:<next_run_at>`), 3 tries, exp backoff 30 s, DLQ |
 | `retention.*`, `export.*`, `deletion.*`, `sync.window_sweep` | 1 | 3 tries, alert on DLQ |
 | `search.dirty_sweep` (cron, every minute, §2.1 *Text search*) | 1 | `stately` (one running, at most one waiting), 3 tries, alert on DLQ and on `SearchIndexBehind` |
+| `people.interaction` (sent in the command's transaction for each person put on an item or on an item completed; later by the meeting, WhatsApp and calendar writers; moves `people.last_interaction_at`, F3.6 Behavior 5) | default | `standard`, one job per command and **no** `singletonKey` (a waiting job keyed by the person could be claimed before a later command that links them commits, and would absorb its job); the job carries no time, the worker reads the latest interaction from the rows and only moves the column forward, capped at now, so duplicates are harmless; 5 tries, DLQ |
 
 **Two audio lanes (no head-of-line blocking).** pg-boss `priority` only orders jobs that have **not started**, and
 `pipeline.audio` has concurrency 1, so a single shared audio queue would let a running 3 h meeting transcode (or a long
@@ -1588,9 +1593,10 @@ worker concurrency and own sandbox container (§8.1.1, §8.1.2), so the lanes ne
 expiration (verify option name and default for the pinned version, SPIKE-06), so every queue sets an explicit
 `expireInSeconds` near its stage budget: `pipeline.capture`/`pipeline.stt`/`pipeline.llm` 120 s,
 `pipeline.audio` 120 s (short lane: cap 600 s of audio, finishes in seconds), `pipeline.audio.long` 600 s (one 10-minute chunk, at most 300 s of ffmpeg wall time, §8.1.2 item 3), `pipeline.embed` 300 s,
-`agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s,
+`agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s, `nudge.evaluate` 120 s,
 `retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes),
-`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself).
+`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself),
+`people.interaction` 60 s (one statement).
 Shutdown: on `SIGTERM` the worker stops fetching and calls `boss.stop({ graceful: true, timeout: 60_000 })`
 (verify signature), so in-flight stages finish; `api` stops accepting new agent turns and uploads (`503` +
 `Retry-After`, clients retry), lets open SSE turns finish within their 60 s bound (§5.1) and then exits. Compose sets
@@ -1704,7 +1710,11 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   `Africa/Cairo`), work days (`time_prefs.work_days`, D-097) and prayer times; recomputed when settings, location or DST rules change.
 - `scheduler.tick` (pg-boss cron, every minute, singleton) selects due rows `FOR UPDATE SKIP LOCKED`, enqueues the
   concrete job with `singletonKey = <run_id>:<next_run_at>` (no double sends after restarts), then advances
-  `next_run_at`. Missed runs (downtime) fire once if within a grace window (brief: 2 h), else skip.
+  `next_run_at`. Missed runs (downtime) fire once if within a grace window (brief: 2 h), else skip. The job is sent in
+  the transaction that advances the row (pg-boss `send` with the transaction as `db`), so a killed tick did both or
+  neither. `dawwen_ops` finds the tenants with rows due (RLS policy `jobs`, ids and times only); each tenant's rows are
+  then taken as `dawwen_app` in that tenant's scope, one savepoint per row, so a failing row or tenant never stops the
+  others. Nudge rows: `kind='nudge'`, `rule_id` = the `nudge_rules` id, `payload.kind` the nudge kind (T3.7-01).
 - Reminders use the same mechanism (`reminders.fire_at` → `notify.send`).
 
 ### 7.3 Prayer times & calendar specifics
@@ -1748,8 +1758,14 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
   DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
   any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
-  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides
-  whether the `rrule` package is needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's
+  cycle) throws instead of ending quietly. No RRULE library (decided in T4.3-04): the `rrule` package's TZID support
+  returns floating dates that every caller must convert, and the DST fixtures of `core/time/recurrence.test.ts`
+  (Cairo's skipped 00:30 and repeated 23:30, wall clocks kept across both changes) hold on this engine by construction.
+  `X-DAWWEN-FROM=COMPLETION` marks a rule that counts from the last completion («كل 3 أيام من آخر مرة»; no BY part,
+  no COUNT). `core/time/recurrence.ts` builds F4.3 on it: `expand(series, overrides, range, zone)` (skipped, moved and
+  edited occurrences; overrides the rule no longer has come back as `orphans` for «مواعيد اتغيرت»), the picker presets
+  (`presetRule`/`presetOf`; «كل يوم شغل» writes out the owner's work days), `nextOccurrenceAfter` (by the rule from the
+  owner's day, or from the completion) and `splitRule` for «دي والجاية». A bare 7–11 inside a recurrence always asks (R03's
   «nearer reading» says nothing about later occurrences). `resolveEgyptianExpression` sends every spec with a
   `recurrence` here (after the `now` and Hijri-event rules, which refuse one; a time log with one is refused): the
   value is `{kind: 'recurrence', rrule, start, time, first}`, where `start` is DTSTART's day, `time` the clock time,

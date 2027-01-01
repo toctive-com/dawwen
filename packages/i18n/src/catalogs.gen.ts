@@ -135,6 +135,33 @@ export interface Messages {
   "ai_models.temperature": undefined;
   "ai_models.temperature_hint": undefined;
   "ai_models.temperature_invalid": undefined;
+  "ai_models.try.choose": undefined;
+  "ai_models.try.choose_title": undefined;
+  "ai_models.try.compare.cheaper": undefined;
+  "ai_models.try.compare.dearer": undefined;
+  "ai_models.try.compare.same": undefined;
+  "ai_models.try.cost": { "cost": string; "runs": number };
+  "ai_models.try.cost_estimated": { "cost": string; "runs": number };
+  "ai_models.try.cost_unknown": undefined;
+  "ai_models.try.current": undefined;
+  "ai_models.try.failed": { "code": string };
+  "ai_models.try.heading": undefined;
+  "ai_models.try.hint": undefined;
+  "ai_models.try.latency": { "ms": number };
+  "ai_models.try.model": { "model": string };
+  "ai_models.try.model_none": undefined;
+  "ai_models.try.open": undefined;
+  "ai_models.try.requests": { "count": number };
+  "ai_models.try.results": undefined;
+  "ai_models.try.run": undefined;
+  "ai_models.try.same_model": undefined;
+  "ai_models.try.samples": undefined;
+  "ai_models.try.samples_loading": undefined;
+  "ai_models.try.samples_none": undefined;
+  "ai_models.try.source.typed": undefined;
+  "ai_models.try.source.voice": undefined;
+  "ai_models.try.tokens": { "input": number; "output": number };
+  "ai_models.try.tried": undefined;
   "ai_models.unevaluated_body": { "models": string };
   "ai_models.unevaluated_confirm": undefined;
   "ai_models.unevaluated_title": undefined;
@@ -183,6 +210,43 @@ export interface Messages {
   "auth.step_up_how": undefined;
   "auth.step_up_ignore": undefined;
   "auth.step_up_subject": undefined;
+  "calendar.action_earlier_day": undefined;
+  "calendar.action_earlier_time": undefined;
+  "calendar.action_later_day": undefined;
+  "calendar.action_later_time": undefined;
+  "calendar.action_longer": undefined;
+  "calendar.action_open": undefined;
+  "calendar.action_shorter": undefined;
+  "calendar.actions": { "title": string };
+  "calendar.all_day": undefined;
+  "calendar.continues": { "when": string };
+  "calendar.day_label": { "count": number; "date": string; "off": "other" | "yes" };
+  "calendar.day_off": undefined;
+  "calendar.empty": undefined;
+  "calendar.entry_label": { "done": "other" | "yes"; "kind": "deadline" | "event" | "other" | "task"; "title": string; "when": string };
+  "calendar.failed": undefined;
+  "calendar.fewer": undefined;
+  "calendar.head_label": { "label": string; "shown": string };
+  "calendar.more": { "count": number };
+  "calendar.more_label": { "count": number };
+  "calendar.more_show_label": { "count": number };
+  "calendar.move_to": undefined;
+  "calendar.moved": { "day": string };
+  "calendar.next": undefined;
+  "calendar.open": undefined;
+  "calendar.previous": undefined;
+  "calendar.projects": undefined;
+  "calendar.range": { "from": string; "to": string };
+  "calendar.read_only": undefined;
+  "calendar.time_range": { "from": string; "to": string };
+  "calendar.today": undefined;
+  "calendar.undo": undefined;
+  "calendar.undone": undefined;
+  "calendar.view_day": undefined;
+  "calendar.view_month": undefined;
+  "calendar.view_three_days": undefined;
+  "calendar.view_week": undefined;
+  "calendar.views": undefined;
   "capture.suggestion_also": { "name": string };
   "capture.suggestion_new_person": { "name": string };
   "capture.suggestion_new_tag": { "name": string };
@@ -282,7 +346,27 @@ export interface Messages {
   "due.overdue_days": { "count": number };
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
+  "energy.all_off": undefined;
+  "energy.brush_hint": undefined;
+  "energy.brush_label": undefined;
+  "energy.custom": undefined;
+  "energy.discard": undefined;
+  "energy.heading": undefined;
+  "energy.hint": undefined;
+  "energy.hours_label": undefined;
+  "energy.level_high": undefined;
+  "energy.level_low": undefined;
+  "energy.level_medium": undefined;
+  "energy.level_off": undefined;
+  "energy.preset_morning": undefined;
+  "energy.preset_night": undefined;
+  "energy.preset_usual": undefined;
+  "energy.presets_label": undefined;
+  "energy.save": undefined;
+  "energy.saved": undefined;
+  "energy.span": { "end": string; "level": string; "start": string };
   "errors.already_exists": undefined;
+  "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
   "errors.dependency_rejected": undefined;
@@ -298,6 +382,7 @@ export interface Messages {
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
+  "errors.recurrence": undefined;
   "errors.reminder_no_due": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
@@ -412,6 +497,13 @@ export interface Messages {
   "notifications.unread": undefined;
   "notifications.unread_count": { "count": number };
   "notifications.untitled": undefined;
+  "nudges.deadline_risk.body": { "due": string; "title": string };
+  "nudges.deadline_risk.cta": undefined;
+  "nudges.deadline_risk.title": undefined;
+  "nudges.deadline_risk.title_overdue": undefined;
+  "nudges.review_inbox.body": { "count": number };
+  "nudges.review_inbox.cta": undefined;
+  "nudges.review_inbox.title": { "count": number };
   "passkeys.add": undefined;
   "passkeys.added": undefined;
   "passkeys.added_on": { "date": string };
@@ -506,6 +598,26 @@ export interface Messages {
   "people.waiting_count": { "count": number };
   "people.whatsapp": undefined;
   "people.whatsapp_unavailable": undefined;
+  "prayer.anchors_off": undefined;
+  "prayer.announce": { "duration": string; "prayer": string };
+  "prayer.buffers_heading": undefined;
+  "prayer.buffers_hint": undefined;
+  "prayer.chip": { "duration": string; "prayer": string };
+  "prayer.chip_reader": { "duration": string; "prayer": string; "time": string };
+  "prayer.jumuah_heading": undefined;
+  "prayer.jumuah_hint": undefined;
+  "prayer.jumuah_minutes": undefined;
+  "prayer.jumuah_off": undefined;
+  "prayer.less": { "name": string };
+  "prayer.marker": { "prayer": string; "time": string };
+  "prayer.minutes_off": undefined;
+  "prayer.more": { "name": string };
+  "prayer.quiet_heading": undefined;
+  "prayer.quiet_hint": undefined;
+  "prayer.quiet_minutes": undefined;
+  "prayer.switches_heading": undefined;
+  "prayer.switches_hint": undefined;
+  "prayer.switches_off": undefined;
   "projects.action_archive": undefined;
   "projects.action_done": undefined;
   "projects.action_move": undefined;
@@ -524,6 +636,32 @@ export interface Messages {
   "projects.failed": undefined;
   "projects.goal_linked": undefined;
   "projects.group_count": { "count": number };
+  "projects.group_create": undefined;
+  "projects.group_created_toast": { "name": string };
+  "projects.group_delete": undefined;
+  "projects.group_delete_message": { "count": number };
+  "projects.group_delete_ok": undefined;
+  "projects.group_delete_title": { "name": string };
+  "projects.group_deleted_toast": { "name": string };
+  "projects.group_more": { "name": string };
+  "projects.group_move_down": undefined;
+  "projects.group_move_up": undefined;
+  "projects.group_moved_toast": { "name": string };
+  "projects.group_name": undefined;
+  "projects.group_name_required": undefined;
+  "projects.group_new": undefined;
+  "projects.group_of": { "project": string };
+  "projects.group_rename": undefined;
+  "projects.group_rename_title": { "name": string };
+  "projects.group_renamed_toast": { "name": string };
+  "projects.group_save": undefined;
+  "projects.group_undo_partial": { "count": number };
+  "projects.groups_empty": undefined;
+  "projects.groups_intro": undefined;
+  "projects.groups_loading": undefined;
+  "projects.groups_manage": undefined;
+  "projects.groups_no_projects": undefined;
+  "projects.groups_projects": undefined;
   "projects.hide_archived": undefined;
   "projects.items_closed": undefined;
   "projects.items_empty": undefined;
@@ -537,6 +675,7 @@ export interface Messages {
   "projects.no_progress": undefined;
   "projects.progress": { "done": number; "total": number };
   "projects.progress_label": undefined;
+  "projects.regrouped_toast": { "group": string; "project": string };
   "projects.show_archived": { "count": number };
   "projects.status_active": undefined;
   "projects.status_archived": undefined;
@@ -544,6 +683,9 @@ export interface Messages {
   "projects.status_paused": undefined;
   "projects.subtasks": { "done": number; "total": number };
   "projects.title": undefined;
+  "projects.undo": undefined;
+  "projects.undo_failed": undefined;
+  "projects.undone": undefined;
   "projects.why": undefined;
   "quick_capture.external": undefined;
   "quick_capture.mode": undefined;
@@ -602,7 +744,22 @@ export interface Messages {
   "settings.about_source": undefined;
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
+  "settings.address_form": undefined;
+  "settings.address_form_enta": undefined;
+  "settings.address_form_hadretak": undefined;
+  "settings.address_form_hint": undefined;
+  "settings.address_gender": undefined;
+  "settings.address_gender_female": undefined;
+  "settings.address_gender_hint": undefined;
+  "settings.address_gender_male": undefined;
+  "settings.address_gender_unset": undefined;
+  "settings.agent_waiting": undefined;
   "settings.app_lock": undefined;
+  "settings.bare_hour": undefined;
+  "settings.bare_hour_ask": undefined;
+  "settings.bare_hour_hint_ask": undefined;
+  "settings.bare_hour_hint_waking": undefined;
+  "settings.bare_hour_waking": undefined;
   "settings.day_rollover": undefined;
   "settings.day_rollover_fajr": undefined;
   "settings.day_rollover_hint": undefined;
@@ -610,12 +767,20 @@ export interface Messages {
   "settings.language": undefined;
   "settings.language_ar": undefined;
   "settings.language_en": undefined;
+  "settings.month_end": undefined;
+  "settings.month_end_value": undefined;
   "settings.nothing_chosen": undefined;
   "settings.numerals": undefined;
   "settings.numerals_arab": undefined;
   "settings.numerals_latn": undefined;
   "settings.open_linked": { "name": string };
   "settings.region_waiting": undefined;
+  "settings.reply_voice": undefined;
+  "settings.reply_voice_always": undefined;
+  "settings.reply_voice_auto": undefined;
+  "settings.reply_voice_hint": undefined;
+  "settings.reply_voice_never": undefined;
+  "settings.reply_voice_waiting": undefined;
   "settings.search": undefined;
   "settings.search_count": { "count": number };
   "settings.search_none": { "query": string };
@@ -643,6 +808,9 @@ export interface Messages {
   "settings.section_notifications": undefined;
   "settings.section_notifications_keywords": undefined;
   "settings.section_notifications_summary": undefined;
+  "settings.section_prayer": undefined;
+  "settings.section_prayer_keywords": undefined;
+  "settings.section_prayer_summary": undefined;
   "settings.section_privacy": undefined;
   "settings.section_privacy_keywords": undefined;
   "settings.section_privacy_summary": undefined;
@@ -674,6 +842,36 @@ export interface Messages {
   "settings.travel_message": { "current": string; "device": string };
   "settings.travel_switch": { "city": string };
   "settings.travel_title": undefined;
+  "settings.tts_speed": undefined;
+  "settings.tts_speed_hint": undefined;
+  "settings.tts_speed_other": { "speed": string };
+  "settings.tts_speed_value": { "speed": string };
+  "settings.tts_voice": undefined;
+  "settings.tts_voice_default": undefined;
+  "settings.tts_voice_hint": undefined;
+  "settings.update_available": { "version": string };
+  "settings.update_channel": undefined;
+  "settings.update_channel_beta": undefined;
+  "settings.update_channel_hint": undefined;
+  "settings.update_channel_stable": undefined;
+  "settings.update_check": undefined;
+  "settings.update_checking": undefined;
+  "settings.update_current": undefined;
+  "settings.update_download": undefined;
+  "settings.update_downloading": { "version": string };
+  "settings.update_heading": undefined;
+  "settings.update_install": undefined;
+  "settings.update_installing": { "version": string };
+  "settings.update_later": undefined;
+  "settings.update_offline": undefined;
+  "settings.update_problem_manual": undefined;
+  "settings.update_problem_off": undefined;
+  "settings.update_problem_refused": undefined;
+  "settings.update_problem_unavailable": undefined;
+  "settings.update_starting": undefined;
+  "settings.update_uploading": undefined;
+  "settings.week_end": undefined;
+  "settings.week_end_value": { "weekday": string };
   "settings.week_monday": undefined;
   "settings.week_saturday": undefined;
   "settings.week_start": undefined;
@@ -703,6 +901,7 @@ export interface Messages {
   "shell.person_names": undefined;
   "shell.portfolio": undefined;
   "shell.project": undefined;
+  "shell.project_groups": undefined;
   "shell.project_missing": undefined;
   "shell.record_first": undefined;
   "shell.search": undefined;
@@ -710,6 +909,8 @@ export interface Messages {
   "shell.settings": undefined;
   "shell.settings_empty": undefined;
   "shell.settings_section_soon": undefined;
+  "shell.tags": undefined;
+  "shell.tags_empty": undefined;
   "shell.today": undefined;
   "shell.today_empty": undefined;
   "shell.workspace": undefined;
@@ -810,6 +1011,41 @@ export interface Messages {
   "sync.update_required": undefined;
   "sync.waiting_for_update": { "count": number };
   "sync.waiting_for_update_hint": undefined;
+  "tags.all_workspaces": undefined;
+  "tags.cancel": undefined;
+  "tags.delete": undefined;
+  "tags.delete_message": { "count": number };
+  "tags.delete_ok": undefined;
+  "tags.delete_title": { "name": string };
+  "tags.deleted_toast": { "name": string };
+  "tags.empty": undefined;
+  "tags.failed": undefined;
+  "tags.intro": undefined;
+  "tags.items": { "count": number };
+  "tags.loading": undefined;
+  "tags.merge": undefined;
+  "tags.merge_already": { "count": number };
+  "tags.merge_choose": { "name": string };
+  "tags.merge_gone": { "from": string };
+  "tags.merge_instead": { "name": string };
+  "tags.merge_moving": { "count": number; "into": string };
+  "tags.merge_ok": undefined;
+  "tags.merge_ok_bulk": { "count": number };
+  "tags.merge_targets": undefined;
+  "tags.merge_title": { "from": string; "into": string };
+  "tags.merge_total": { "count": number; "into": string };
+  "tags.merged_toast": { "from": string; "into": string };
+  "tags.more": { "name": string };
+  "tags.name": undefined;
+  "tags.name_required": undefined;
+  "tags.name_taken": { "name": string };
+  "tags.rename": undefined;
+  "tags.rename_title": { "name": string };
+  "tags.renamed_toast": { "name": string };
+  "tags.save": undefined;
+  "tags.undo": undefined;
+  "tags.undo_failed": undefined;
+  "tags.undone": undefined;
   "time_settings.asr": undefined;
   "time_settings.asr_method": undefined;
   "time_settings.asr_shafi": undefined;
@@ -866,6 +1102,33 @@ export interface Messages {
   "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
   "when.option": { "date": string; "which": "later" | "nearer" | "other" };
   "when.question": { "first": string; "second": string };
+  "work_week.apply_all": undefined;
+  "work_week.change_hours": { "weekday": string };
+  "work_week.day_off": undefined;
+  "work_week.days_label": undefined;
+  "work_week.different": undefined;
+  "work_week.discard": undefined;
+  "work_week.done": undefined;
+  "work_week.end": undefined;
+  "work_week.follows_mine": undefined;
+  "work_week.follows_saved": { "name": string };
+  "work_week.hours_label": undefined;
+  "work_week.hours_of": { "weekday": string };
+  "work_week.hours_value": { "end": string; "start": string };
+  "work_week.hours_value_next_day": { "end": string; "start": string };
+  "work_week.mine_heading": undefined;
+  "work_week.mine_hint": undefined;
+  "work_week.own": undefined;
+  "work_week.problem_no_workday": undefined;
+  "work_week.problem_same_time": undefined;
+  "work_week.save": undefined;
+  "work_week.saved": undefined;
+  "work_week.start": undefined;
+  "work_week.waiting": undefined;
+  "work_week.workspace_hours": { "name": string };
+  "work_week.workspaces_heading": undefined;
+  "work_week.workspaces_hint": undefined;
+  "work_week.workspaces_none": undefined;
   "workspace_colors.amber": undefined;
   "workspace_colors.blue": undefined;
   "workspace_colors.green": undefined;
@@ -1090,6 +1353,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "درجة الحرارة",
     "ai_models.temperature_hint": "من 0 لـ 2. فاضي = الافتراضي بتاع النموذج.",
     "ai_models.temperature_invalid": "رقم من 0 لـ 2.",
+    "ai_models.try.choose": "اختيار نموذج للتجربة",
+    "ai_models.try.choose_title": "اختيار نموذج للتجربة",
+    "ai_models.try.compare.cheaper": "أرخص من النموذج الحالي",
+    "ai_models.try.compare.dearer": "أغلى من النموذج الحالي",
+    "ai_models.try.compare.same": "تقريبًا نفس تكلفة النموذج الحالي",
+    "ai_models.try.cost": "{cost} لكل {runs, number} تشغيل",
+    "ai_models.try.cost_estimated": "{cost} لكل {runs, number} تشغيل، تقديري",
+    "ai_models.try.cost_unknown": "التكلفة لسه مش معروفة",
+    "ai_models.try.current": "النموذج الحالي",
+    "ai_models.try.failed": "مفيش رد ينفع ({code})",
+    "ai_models.try.heading": "تجربة نموذج",
+    "ai_models.try.hint": "بتشغّل ملاحظة متألفة على النموذج الأساسي الحالي وعلى نموذج تاني، علشان تتقارن الردود والتكلفة والسرعة قبل الحفظ. التجربة بتتحسب من ميزانية الذكاء الاصطناعي للشهر ده.",
+    "ai_models.try.latency": "{ms, number} مللي ثانية",
+    "ai_models.try.model": "النموذج تحت التجربة: {model}",
+    "ai_models.try.model_none": "لسه مفيش نموذج متختار للتجربة.",
+    "ai_models.try.open": "تجربة نموذج",
+    "ai_models.try.requests": "عدد الطلبات: {count, number}",
+    "ai_models.try.results": "الردود جنب بعض",
+    "ai_models.try.run": "تشغيل الاتنين",
+    "ai_models.try.same_model": "ده النموذج الأساسي الحالي، فالجهتين بيعرضوا نفس التشغيل.",
+    "ai_models.try.samples": "ملاحظة للتجربة",
+    "ai_models.try.samples_loading": "جاري تحميل الملاحظات…",
+    "ai_models.try.samples_none": "المهمة دي لسه مالهاش ملاحظة محفوظة للتجربة، فمينفعش تتجرب هنا.",
+    "ai_models.try.source.typed": "مكتوبة",
+    "ai_models.try.source.voice": "متسجّلة بالصوت",
+    "ai_models.try.tokens": "{input, number} توكن داخل، {output, number} خارج",
+    "ai_models.try.tried": "النموذج تحت التجربة",
     "ai_models.unevaluated_body": "النماذج دي ملهاش نتيجة تقييم في المهمة دي، فمحدش عارف أداءها: {models}. التغيير بيتسجل.",
     "ai_models.unevaluated_confirm": "استخدام على أي حال",
     "ai_models.unevaluated_title": "استخدام نموذج ما اتقيّمش؟",
@@ -1138,6 +1428,43 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
     "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.step_up_subject": "تأكيد تغيير في دوّن",
+    "calendar.action_earlier_day": "رجّعه يوم",
+    "calendar.action_earlier_time": "قدّمه ربع ساعة",
+    "calendar.action_later_day": "انقله يوم لقدام",
+    "calendar.action_later_time": "أخّره ربع ساعة",
+    "calendar.action_longer": "طوّله ربع ساعة",
+    "calendar.action_open": "فتح",
+    "calendar.action_shorter": "قصّره ربع ساعة",
+    "calendar.actions": "إجراءات {title}",
+    "calendar.all_day": "طول اليوم",
+    "calendar.continues": "{when}، مكمّل",
+    "calendar.day_label": "{date}{off, select, yes {، أجازة} other {}}، {count, plural, =0 {مفيش حاجة} zero {مفيش حاجة} one {حاجة واحدة} two {حاجتين} few {# حاجات} many {# حاجة} other {# حاجة}}",
+    "calendar.day_off": "أجازة",
+    "calendar.empty": "مفيش حاجة في الأيام دي لسه.",
+    "calendar.entry_label": "{title}، {kind, select, event {موعد} task {مهمة} deadline {ميعاد تسليم} other {من تقويم تاني}}، {when}{done, select, yes {، خلصت} other {}}",
+    "calendar.failed": "النقل ما تمّش، ومفيش حاجة اتغيّرت.",
+    "calendar.fewer": "اعرض أقل",
+    "calendar.head_label": "{shown}، {label}",
+    "calendar.more": "+{count, number}",
+    "calendar.more_label": "{count, plural, zero {# حاجة كمان} one {# حاجة كمان} two {# حاجة كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، افتح اليوم",
+    "calendar.more_show_label": "{count, plural, zero {# حاجة كمان} one {# حاجة كمان} two {# حاجة كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، اعرضها كلها",
+    "calendar.move_to": "نقل إلى",
+    "calendar.moved": "اتنقلت لـ{day}",
+    "calendar.next": "التالي",
+    "calendar.open": "التقويم",
+    "calendar.previous": "السابق",
+    "calendar.projects": "المشاريع",
+    "calendar.range": "{from} – {to}",
+    "calendar.read_only": "دي ما تتنقلش من هنا.",
+    "calendar.time_range": "من {from} لـ{to}",
+    "calendar.today": "النهارده",
+    "calendar.undo": "تراجع",
+    "calendar.undone": "النقل اتلغى",
+    "calendar.view_day": "يوم",
+    "calendar.view_month": "شهر",
+    "calendar.view_three_days": "3 أيام",
+    "calendar.view_week": "أسبوع",
+    "calendar.views": "عرض التقويم",
     "capture.suggestion_also": "اسمه برضه {name}",
     "capture.suggestion_new_person": "شخص جديد؟ «{name}»",
     "capture.suggestion_new_tag": "تاج جديد «{name}»",
@@ -1237,7 +1564,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
+    "energy.all_off": "كل الساعات راحة: مفيش شغل هيتخطط.",
+    "energy.brush_hint": "{gender, select, m {اختار مستوى، وبعدين دوس على الساعات اللي تناسبه.} f {اختاري مستوى، وبعدين دوسي على الساعات اللي تناسبه.} other {الخطوة الأولى اختيار المستوى، وبعدها الضغط على الساعات اللي تناسبه.}}",
+    "energy.brush_label": "المستوى المطلوب",
+    "energy.custom": "مخصص",
+    "energy.discard": "إلغاء التغييرات",
+    "energy.heading": "الطاقة على مدار اليوم",
+    "energy.hint": "دوّن بيحط الشغل التقيل في ساعات طاقتك العالية، والخفيف زي المكالمات والردود في الساعات القليلة. مفيش شغل بيتخطط في ساعات الراحة.",
+    "energy.hours_label": "الطاقة بالساعة",
+    "energy.level_high": "عالية",
+    "energy.level_low": "قليلة",
+    "energy.level_medium": "متوسطة",
+    "energy.level_off": "راحة",
+    "energy.preset_morning": "صباحي",
+    "energy.preset_night": "بالليل",
+    "energy.preset_usual": "عادي",
+    "energy.presets_label": "قوالب جاهزة",
+    "energy.save": "حفظ مستوى الطاقة",
+    "energy.saved": "اتحفظ مستوى الطاقة",
+    "energy.span": "{start} – {end}: {level}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
+    "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
     "errors.dependency_rejected": "لم يُحفظ هذا التعديل لأنه يعتمد على تعديل آخر لم يُقبل.",
@@ -1253,6 +1600,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
+    "errors.recurrence": "لا يمكن تغيير هذا العنصر المتكرر بهذه الطريقة. يلزم تحديثه والمحاولة مرة أخرى.",
     "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
@@ -1367,6 +1715,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "notifications.unread": "مش مقروء",
     "notifications.unread_count": "{count, plural, zero {مفيش تنبيهات جديدة} one {تنبيه جديد} two {تنبيهين جداد} few {# تنبيهات جديدة} many {# تنبيه جديد} other {# تنبيه جديد}}",
     "notifications.untitled": "تنبيه",
+    "nudges.deadline_risk.body": "«{title}»: {due}. {gender, select, m {تحب تبدأ فيها دلوقتي ولا تغيّر الميعاد؟} f {تحبي تبدئي فيها دلوقتي ولا تغيّري الميعاد؟} other {نبدأ فيها دلوقتي ولا نغيّر الميعاد؟}}",
+    "nudges.deadline_risk.cta": "فتح المهمة",
+    "nudges.deadline_risk.title": "آخر موعد قرّب",
+    "nudges.deadline_risk.title_overdue": "آخر موعد فات",
+    "nudges.review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
+    "nudges.review_inbox.cta": "فتح المراجعة",
+    "nudges.review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
     "passkeys.add": "إضافة مفتاح مرور",
     "passkeys.added": "اتضاف مفتاح المرور ✓",
     "passkeys.added_on": "اتضاف {date}",
@@ -1461,6 +1816,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.waiting_count": "في الانتظار: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp مش بيفتح على الجهاز ده.",
+    "prayer.anchors_off": "ميزة مواعيد الصلاة مقفولة، فالقيمة دي مش مستخدمة دلوقتي.",
+    "prayer.announce": "{prayer} بعد {duration}",
+    "prayer.buffers_heading": "وقت كل صلاة في الخطة",
+    "prayer.buffers_hint": "الخطة بتسيب الوقت ده فاضي عند كل صلاة في ساعات الشغل.",
+    "prayer.chip": "{prayer} بعد {duration}",
+    "prayer.chip_reader": "الصلاة الجاية: {prayer} الساعة {time}، بعد {duration}",
+    "prayer.jumuah_heading": "صلاة الجمعة",
+    "prayer.jumuah_hint": "يوم الجمعة بيتحجز الوقت ده بدل وقت الضهر، ويبدأ قبل الأذان بربع ساعة.",
+    "prayer.jumuah_minutes": "مدة بلوك الجمعة",
+    "prayer.jumuah_off": "بلوك الجمعة مقفول، فالقيمة دي مش مستخدمة دلوقتي.",
+    "prayer.less": "تقليل {name}",
+    "prayer.marker": "{prayer} الساعة {time}",
+    "prayer.minutes_off": "مقفول",
+    "prayer.more": "زيادة {name}",
+    "prayer.quiet_heading": "الهدوء بعد الأذان",
+    "prayer.quiet_hint": "مفيش تنبيهات تشجيع في الوقت ده بعد كل أذان. التذكيرات بتوصل في معادها.",
+    "prayer.quiet_minutes": "مدة الهدوء",
+    "prayer.switches_heading": "المزايا الدينية",
+    "prayer.switches_hint": "تشغيل وإيقاف كل ميزة في «الوقت والصلاة».",
+    "prayer.switches_off": "المزايا الدينية مقفولة، فالقيم دي مخفية ومحفوظة زي ما هي. التشغيل من «الوقت والصلاة».",
     "projects.action_archive": "أرشفة",
     "projects.action_done": "إنهاء المشروع",
     "projects.action_move": "نقل لشغل تاني",
@@ -1479,6 +1854,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.failed": "التغيير ماتمّش، ومفيش حاجة اتغيّرت.",
     "projects.goal_linked": "مربوط بهدف.",
     "projects.group_count": "{count, number}",
+    "projects.group_create": "إنشاء",
+    "projects.group_created_toast": "المجموعة «{name}» اتعملت",
+    "projects.group_delete": "حذف",
+    "projects.group_delete_message": "{count, plural, zero {مفيش مشاريع فيها.} one {مشروع واحد هيفضل من غير مجموعة، ومش هيتحذف.} two {مشروعين هيفضلوا من غير مجموعة، ومش هيتحذفوا.} few {# مشاريع هيفضلوا من غير مجموعة، ومش هيتحذفوا.} many {# مشروع هيفضلوا من غير مجموعة، ومش هيتحذفوا.} other {# مشروع هيفضلوا من غير مجموعة، ومش هيتحذفوا.}}",
+    "projects.group_delete_ok": "حذف",
+    "projects.group_delete_title": "حذف «{name}»؟",
+    "projects.group_deleted_toast": "«{name}» اتحذفت",
+    "projects.group_more": "إجراءات «{name}»",
+    "projects.group_move_down": "نقل لأسفل",
+    "projects.group_move_up": "نقل لأعلى",
+    "projects.group_moved_toast": "«{name}» اتنقلت",
+    "projects.group_name": "اسم المجموعة",
+    "projects.group_name_required": "الاسم مطلوب.",
+    "projects.group_new": "مجموعة جديدة",
+    "projects.group_of": "مجموعة «{project}»",
+    "projects.group_rename": "تغيير الاسم",
+    "projects.group_rename_title": "تغيير اسم «{name}»",
+    "projects.group_renamed_toast": "الاسم اتغيّر لـ«{name}»",
+    "projects.group_save": "حفظ",
+    "projects.group_undo_partial": "{count, plural, zero {كل المشاريع رجعت للمجموعة.} one {مشروع واحد مرجعش للمجموعة: اتحذف أو اتنقل لشغل تاني.} two {مشروعين مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.} few {# مشاريع مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.} many {# مشروع مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.} other {# مشروع مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.}}",
+    "projects.groups_empty": "مفيش مجموعات لسه.",
+    "projects.groups_intro": "المجموعات بترتّب مشاريع الشغل. حذف مجموعة بيسيب مشاريعها من غير مجموعة، وعمره ما بيحذفها.",
+    "projects.groups_loading": "المجموعات بتتحمّل…",
+    "projects.groups_manage": "إدارة المجموعات",
+    "projects.groups_no_projects": "مفيش مشاريع في الشغل ده لسه.",
+    "projects.groups_projects": "مشاريع كل مجموعة",
     "projects.hide_archived": "إخفاء المؤرشف",
     "projects.items_closed": "اللي اتقفل",
     "projects.items_empty": "مفيش حاجات في المشروع ده لسه.",
@@ -1492,6 +1893,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.no_progress": "مفيش مهام لسه",
     "projects.progress": "{done, number} من {total, number}",
     "projects.progress_label": "التقدّم",
+    "projects.regrouped_toast": "«{project}» اتنقل لـ«{group}»",
     "projects.show_archived": "عرض المؤرشف ({count, number})",
     "projects.status_active": "نشط",
     "projects.status_archived": "مؤرشف",
@@ -1499,6 +1901,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.status_paused": "متوقف مؤقتاً",
     "projects.subtasks": "{done, number}/{total, number} مهام فرعية",
     "projects.title": "المشاريع",
+    "projects.undo": "تراجع",
+    "projects.undo_failed": "التراجع ماتمّش.",
+    "projects.undone": "التغيير اترجع",
     "projects.why": "ليه؟",
     "quick_capture.external": "ده كلام حد تاني",
     "quick_capture.mode": "طريقة الحفظ",
@@ -1557,7 +1962,22 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
+    "settings.address_form": "طريقة الخطاب",
+    "settings.address_form_enta": "{gender, select, m {«إنت» (غير رسمي)} f {«إنتي» (غير رسمي)} other {«إنت/إنتي» (غير رسمي)}}",
+    "settings.address_form_hadretak": "«حضرتك» (رسمي)",
+    "settings.address_form_hint": "بيستخدمها دوّن في ردوده وملخصاته وتنبيهاته.",
+    "settings.address_gender": "صيغة التذكير والتأنيث",
+    "settings.address_gender_female": "مؤنّث",
+    "settings.address_gender_hint": "بتحدّد صيغة الكلام في التطبيق وفي ردود دوّن. من غير اختيار، الصياغة بتفضل محايدة.",
+    "settings.address_gender_male": "مذكّر",
+    "settings.address_gender_unset": "من غير تحديد (صياغة محايدة)",
+    "settings.agent_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
     "settings.app_lock": "قفل التطبيق",
+    "settings.bare_hour": "الساعة من غير ص أو م",
+    "settings.bare_hour_ask": "اسأل دايمًا",
+    "settings.bare_hour_hint_ask": "«الساعة 5» تبقى 5 العصر. من 7 لـ 11 دوّن بيسأل دايمًا: الصبح ولا بالليل؟",
+    "settings.bare_hour_hint_waking": "«الساعة 5» تبقى 5 العصر. من 7 لـ 11 بيختار الأقرب بين 7 الصبح و11 بالليل، ولو الاتنين قريبين بيسأل.",
+    "settings.bare_hour_waking": "حسب ساعات الصحيان",
     "settings.day_rollover": "بداية «بكرة»",
     "settings.day_rollover_fajr": "مع الفجر",
     "settings.day_rollover_hint": "مع الفجر، الساعات اللي بعد نص الليل تابعة لليلة اللي فاتت: «بكرة» ساعتها يعني النهار اللي جاي.",
@@ -1565,17 +1985,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.language": "اللغة",
     "settings.language_ar": "العربية",
     "settings.language_en": "English",
+    "settings.month_end": "«آخر الشهر»",
+    "settings.month_end_value": "آخر يوم في الشهر",
     "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
     "settings.numerals": "الأرقام",
     "settings.numerals_arab": "هندية (١٢٣)",
     "settings.numerals_latn": "غربية (123)",
     "settings.open_linked": "فتح {name}",
     "settings.region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "settings.reply_voice": "الرد بالصوت",
+    "settings.reply_voice_always": "دايمًا",
+    "settings.reply_voice_auto": "تلقائي",
+    "settings.reply_voice_hint": "«تلقائي» بيرد بالصوت على الرسايل الصوتية، وفي وضع العربية، وفي ملخص الصبح. الرد بيظهر مكتوب دايمًا كمان.",
+    "settings.reply_voice_never": "أبدًا",
+    "settings.reply_voice_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
     "settings.search": "البحث في الإعدادات",
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
     "settings.section_about": "عن دوّن",
-    "settings.section_about_keywords": "إصدار، AGPL، GitHub، مشكلة",
+    "settings.section_about_keywords": "إصدار، تحديث، تجريبية، AGPL، GitHub، مشكلة",
     "settings.section_about_summary": "الإصدار والترخيص والكود المصدري",
     "settings.section_accessibility": "سهولة الوصول والاستجابة",
     "settings.section_accessibility_keywords": "خط، تباين، اهتزاز، صوت، حركة",
@@ -1598,6 +2026,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_notifications": "الإشعارات",
     "settings.section_notifications_keywords": "تذكير، هدوء، إزعاج، بريد، WhatsApp",
     "settings.section_notifications_summary": "التنبيهات وساعات الهدوء ومحتوى الإشعارات",
+    "settings.section_prayer": "الصلاة والمواسم",
+    "settings.section_prayer_keywords": "أذان، فجر، ضهر، عصر، مغرب، عشا، جمعة، مهلة، مواقيت",
+    "settings.section_prayer_summary": "مواقيت النهارده، وقت كل صلاة في الخطة، بلوك الجمعة والهدوء بعد الأذان",
     "settings.section_privacy": "الخصوصية والبيانات",
     "settings.section_privacy_keywords": "حذف الحساب، تصدير، احتفاظ، حقائق حساسة، سجل",
     "settings.section_privacy_summary": "سياسة بيانات الذكاء الاصطناعي والاحتفاظ والتصدير والحذف",
@@ -1608,7 +2039,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_usage_keywords": "تكلفة، دولار، حد، فلوس",
     "settings.section_usage_summary": "تكلفة الشهر وحد الإنفاق",
     "settings.section_workday": "يوم العمل والطاقة",
-    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز",
+    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز، طاقة، تعب، صباحي، بالليل",
     "settings.section_workday_summary": "أيام العمل وساعاته ومستوى الطاقة",
     "settings.section_workspaces": "مساحات الشغل",
     "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
@@ -1629,6 +2060,36 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "الجهاز ده على توقيت {device}، ودوّن شغّال بتوقيت {current}. التذكيرات والخطط بتمشي على توقيت دوّن.",
     "settings.travel_switch": "التحويل لـ{city}",
     "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
+    "settings.tts_speed": "سرعة الكلام",
+    "settings.tts_speed_hint": "على كل الأجهزة، وممكن تتغيّر كمان أثناء السماع.",
+    "settings.tts_speed_other": "السرعة دلوقتي {speed}، ومش من الاختيارات دي.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "الصوت",
+    "settings.tts_voice_default": "صوت دوّن",
+    "settings.tts_voice_hint": "أصوات تانية هتيجي بعد ما نختار أحسن صوت مصري.",
+    "settings.update_available": "النسخة {version} متاحة.",
+    "settings.update_channel": "قناة التحديثات",
+    "settings.update_channel_beta": "التجريبية",
+    "settings.update_channel_hint": "التجريبية بتوصلها كل نسخة جديدة قبل المستقرة بأسبوع تقريبًا.",
+    "settings.update_channel_stable": "المستقرة",
+    "settings.update_check": "البحث عن تحديثات",
+    "settings.update_checking": "بندوّر على تحديثات…",
+    "settings.update_current": "دي أحدث نسخة.",
+    "settings.update_download": "فتح صفحة الإصدار",
+    "settings.update_downloading": "جارٍ تنزيل النسخة {version}…",
+    "settings.update_heading": "التحديثات",
+    "settings.update_install": "تثبيت وإعادة التشغيل",
+    "settings.update_installing": "جارٍ تثبيت النسخة {version}…",
+    "settings.update_later": "بعدين",
+    "settings.update_offline": "الجهاز مش متصل ولسه فيه تعديلات ما اترفعتش. التحديث هيتثبت أول ما تترفع.",
+    "settings.update_problem_manual": "النسخة دي مش بتحدّث نفسها. النسخة الجديدة موجودة في صفحة الإصدار.",
+    "settings.update_problem_off": "النسخة دي مش بتحدّث نفسها: مفيهاش مفتاح التحديث.",
+    "settings.update_problem_refused": "اترفض التحديث: توقيعه مش صحيح.",
+    "settings.update_problem_unavailable": "تعذّر البحث عن تحديثات دلوقتي.",
+    "settings.update_starting": "مستنيين المزامنة تعدّ التعديلات اللي لسه ما اترفعتش…",
+    "settings.update_uploading": "بنرفع تعديلاتك الأول…",
+    "settings.week_end": "«آخر الأسبوع»",
+    "settings.week_end_value": "آخر يوم عمل في الأسبوع: {weekday}",
     "settings.week_monday": "الإثنين",
     "settings.week_saturday": "السبت",
     "settings.week_start": "أول يوم في الأسبوع",
@@ -1658,6 +2119,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.person_names": "الأسماء والألقاب",
     "shell.portfolio": "كل الشركات",
     "shell.project": "مشروع",
+    "shell.project_groups": "مجموعات المشاريع",
     "shell.project_missing": "المشروع ده مش موجود.",
     "shell.record_first": "تسجيل أول فكرة",
     "shell.search": "بحث",
@@ -1665,6 +2127,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.settings": "الإعدادات",
     "shell.settings_empty": "باقي الإعدادات جاية هنا قريب.",
     "shell.settings_section_soon": "القسم ده جاي قريب.",
+    "shell.tags": "الوسوم",
+    "shell.tags_empty": "مفيش وسوم لسه.",
     "shell.today": "النهارده",
     "shell.today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
     "shell.workspace": "شغل",
@@ -1765,6 +2229,41 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "المزامنة واقفة لحد تحديث التطبيق. التسجيلات والتعديلات محفوظة على الجهاز.",
     "sync.waiting_for_update": "{count, plural, zero {مفيش تعديلات مستنية تحديث} one {تعديل واحد مستني تحديث} two {تعديلين مستنيين تحديث} few {# تعديلات مستنية تحديث} many {# تعديل مستني تحديث} other {# تعديل مستني تحديث}}",
     "sync.waiting_for_update_hint": "محفوظة على الجهاز، وهتتبعت لوحدها بعد تحديث التطبيق.",
+    "tags.all_workspaces": "كل الشغل",
+    "tags.cancel": "إلغاء",
+    "tags.delete": "حذف",
+    "tags.delete_message": "{count, plural, zero {مش على أي حاجة.} one {هيتشال من حاجة واحدة.} two {هيتشال من حاجتين.} few {هيتشال من # حاجات.} many {هيتشال من # حاجة.} other {هيتشال من # حاجة.}}",
+    "tags.delete_ok": "حذف",
+    "tags.delete_title": "حذف «{name}»؟",
+    "tags.deleted_toast": "«{name}» اتحذف",
+    "tags.empty": "مفيش وسوم لسه. أي #وسم بيتكتب في حاجة بيظهر هنا.",
+    "tags.failed": "التغيير ماتمّش، ومفيش حاجة اتغيّرت.",
+    "tags.intro": "الوسوم بتلم الحاجات من أي شغل. من هنا الوسم يتغيّر اسمه أو يتدمج في وسم تاني أو يتحذف.",
+    "tags.items": "{count, plural, zero {مفيش حاجات} one {حاجة واحدة} two {حاجتين} few {# حاجات} many {# حاجة} other {# حاجة}}",
+    "tags.loading": "الوسوم بتتحمّل…",
+    "tags.merge": "دمج في وسم تاني",
+    "tags.merge_already": "{count, plural, zero {ولا حاجة منهم عليها الوسمين.} one {حاجة واحدة منهم عليها الوسمين، وهيفضل عليها وسم واحد.} two {حاجتين منهم عليهم الوسمين، وهيفضل على كل واحدة وسم واحد.} few {# حاجات منهم عليهم الوسمين، وهيفضل على كل واحدة وسم واحد.} many {# حاجة منهم عليهم الوسمين، وهيفضل على كل واحدة وسم واحد.} other {# حاجة منهم عليهم الوسمين، وهيفضل على كل واحدة وسم واحد.}}",
+    "tags.merge_choose": "دمج «{name}» في…",
+    "tags.merge_gone": "«{from}» هيتحذف، والتراجع بيرجّعه على حاجاته.",
+    "tags.merge_instead": "دمج في «{name}»",
+    "tags.merge_moving": "{count, plural, zero {مفيش حاجات هتاخد «{into}».} one {حاجة واحدة هتاخد «{into}».} two {حاجتين هياخدوا «{into}».} few {# حاجات هتاخد «{into}».} many {# حاجة هتاخد «{into}».} other {# حاجة هتاخد «{into}».}}",
+    "tags.merge_ok": "دمج",
+    "tags.merge_ok_bulk": "{count, plural, zero {دمج} one {دمج حاجة واحدة} two {دمج حاجتين} few {دمج # حاجات} many {دمج # حاجة} other {دمج # حاجة}}",
+    "tags.merge_targets": "الوسوم اللي ينفع الدمج فيها",
+    "tags.merge_title": "دمج «{from}» في «{into}»",
+    "tags.merge_total": "{count, plural, zero {بعد الدمج «{into}» مش هيبقى على أي حاجة.} one {بعد الدمج «{into}» هيبقى على حاجة واحدة.} two {بعد الدمج «{into}» هيبقى على حاجتين.} few {بعد الدمج «{into}» هيبقى على # حاجات.} many {بعد الدمج «{into}» هيبقى على # حاجة.} other {بعد الدمج «{into}» هيبقى على # حاجة.}}",
+    "tags.merged_toast": "«{from}» اتدمج في «{into}»",
+    "tags.more": "إجراءات «{name}»",
+    "tags.name": "الاسم",
+    "tags.name_required": "الاسم مطلوب.",
+    "tags.name_taken": "فيه وسم تاني بالاسم ده: «{name}».",
+    "tags.rename": "تغيير الاسم",
+    "tags.rename_title": "تغيير اسم «{name}»",
+    "tags.renamed_toast": "الاسم اتغيّر لـ«{name}»",
+    "tags.save": "حفظ",
+    "tags.undo": "تراجع",
+    "tags.undo_failed": "التراجع ماتمّش.",
+    "tags.undone": "التغيير اترجع",
     "time_settings.asr": "العصر",
     "time_settings.asr_method": "وقت العصر",
     "time_settings.asr_shafi": "الجمهور (الشافعي)",
@@ -1821,6 +2320,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
     "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
     "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
+    "work_week.apply_all": "نفس الساعات لكل أيام العمل",
+    "work_week.change_hours": "تغيير ساعات {weekday}",
+    "work_week.day_off": "إجازة",
+    "work_week.days_label": "أيام العمل",
+    "work_week.different": "ساعات مختلفة",
+    "work_week.discard": "إلغاء التغييرات",
+    "work_week.done": "تم",
+    "work_week.end": "النهاية",
+    "work_week.follows_mine": "مواعيدي",
+    "work_week.follows_saved": "«{name}» رجعت على مواعيدك العادية.",
+    "work_week.hours_label": "ساعات العمل",
+    "work_week.hours_of": "ساعات {weekday}",
+    "work_week.hours_value": "{start} – {end}",
+    "work_week.hours_value_next_day": "{start} – {end} (اليوم التالي)",
+    "work_week.mine_heading": "أسبوع العمل",
+    "work_week.mine_hint": "منه بيتحسب «آخر النهار» و«آخر الأسبوع» والتخطيط. لو النهاية قبل البداية، الشغل بيخلص بعد نص الليل.",
+    "work_week.own": "مواعيد خاصة",
+    "work_week.problem_no_workday": "لازم يفضل يوم شغل واحد على الأقل.",
+    "work_week.problem_same_time": "البداية والنهاية لازم يختلفوا.",
+    "work_week.save": "حفظ أيام العمل وساعاته",
+    "work_week.saved": "اتحفظت أيام وساعات الشغل",
+    "work_week.start": "البداية",
+    "work_week.waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "work_week.workspace_hours": "مواعيد {name}",
+    "work_week.workspaces_heading": "مواعيد مساحات العمل",
+    "work_week.workspaces_hint": "مساحة العمل ممكن يبقى ليها أيام وساعات خاصة، زي مواعيد فتح مطعم. المهام اللي فيها بتمشي على مواعيدها.",
+    "work_week.workspaces_none": "مفيش مساحات عمل لسه.",
     "workspace_colors.amber": "كهرماني",
     "workspace_colors.blue": "أزرق",
     "workspace_colors.green": "أخضر",
@@ -2043,6 +2569,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "Temperature",
     "ai_models.temperature_hint": "From 0 to 2. Empty uses the model's default.",
     "ai_models.temperature_invalid": "A number from 0 to 2.",
+    "ai_models.try.choose": "Choose a model to try",
+    "ai_models.try.choose_title": "Choose a model to try",
+    "ai_models.try.compare.cheaper": "Cheaper than the current model",
+    "ai_models.try.compare.dearer": "Costs more than the current model",
+    "ai_models.try.compare.same": "About the same cost as the current model",
+    "ai_models.try.cost": "{cost} per {runs, number} runs",
+    "ai_models.try.cost_estimated": "{cost} per {runs, number} runs, estimated",
+    "ai_models.try.cost_unknown": "Cost not known yet",
+    "ai_models.try.current": "Current model",
+    "ai_models.try.failed": "No usable answer ({code})",
+    "ai_models.try.heading": "Try a model",
+    "ai_models.try.hint": "Runs a made-up note with the current main model and with another, so their answers, cost and speed can be compared before saving. The runs count toward this month's AI budget.",
+    "ai_models.try.latency": "{ms, number} ms",
+    "ai_models.try.model": "Model to try: {model}",
+    "ai_models.try.model_none": "No model chosen to try yet.",
+    "ai_models.try.open": "Try a model",
+    "ai_models.try.requests": "Requests: {count, number}",
+    "ai_models.try.results": "Answers side by side",
+    "ai_models.try.run": "Run both",
+    "ai_models.try.same_model": "This is the current main model, so both sides show the same run.",
+    "ai_models.try.samples": "Sample note",
+    "ai_models.try.samples_loading": "Loading the samples…",
+    "ai_models.try.samples_none": "This task has no stored sample yet, so it cannot be tried here.",
+    "ai_models.try.source.typed": "Typed",
+    "ai_models.try.source.voice": "Spoken",
+    "ai_models.try.tokens": "{input, number} tokens in, {output, number} out",
+    "ai_models.try.tried": "Model on trial",
     "ai_models.unevaluated_body": "These models have no eval result for this task, so nobody knows how well they do it: {models}. The change is recorded.",
     "ai_models.unevaluated_confirm": "Use anyway",
     "ai_models.unevaluated_title": "Use a model that was not evaluated?",
@@ -2091,6 +2644,43 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
     "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
     "auth.step_up_subject": "Confirm a change in Dawwen",
+    "calendar.action_earlier_day": "One day earlier",
+    "calendar.action_earlier_time": "15 minutes earlier",
+    "calendar.action_later_day": "One day later",
+    "calendar.action_later_time": "15 minutes later",
+    "calendar.action_longer": "15 minutes longer",
+    "calendar.action_open": "Open",
+    "calendar.action_shorter": "15 minutes shorter",
+    "calendar.actions": "Actions for {title}",
+    "calendar.all_day": "All day",
+    "calendar.continues": "{when}, continues",
+    "calendar.day_label": "{date}{off, select, yes {, day off} other {}}, {count, plural, =0 {nothing planned} one {# entry} other {# entries}}",
+    "calendar.day_off": "Day off",
+    "calendar.empty": "Nothing in these days yet.",
+    "calendar.entry_label": "{title}, {kind, select, event {event} task {task} deadline {deadline} other {calendar event}}, {when}{done, select, yes {, done} other {}}",
+    "calendar.failed": "The move did not go through; nothing changed.",
+    "calendar.fewer": "Show fewer",
+    "calendar.head_label": "{shown}, {label}",
+    "calendar.more": "+{count, number}",
+    "calendar.more_label": "{count, plural, one {# more} other {# more}}, open the day",
+    "calendar.more_show_label": "{count, plural, one {# more} other {# more}}, show them all",
+    "calendar.move_to": "Move to",
+    "calendar.moved": "Moved to {day}",
+    "calendar.next": "Next",
+    "calendar.open": "Calendar",
+    "calendar.previous": "Previous",
+    "calendar.projects": "Projects",
+    "calendar.range": "{from} – {to}",
+    "calendar.read_only": "This one cannot be moved here.",
+    "calendar.time_range": "{from} to {to}",
+    "calendar.today": "Today",
+    "calendar.undo": "Undo",
+    "calendar.undone": "The move is undone",
+    "calendar.view_day": "Day",
+    "calendar.view_month": "Month",
+    "calendar.view_three_days": "3 days",
+    "calendar.view_week": "Week",
+    "calendar.views": "Calendar view",
     "capture.suggestion_also": "Also called {name}",
     "capture.suggestion_new_person": "New person? “{name}”",
     "capture.suggestion_new_tag": "New tag “{name}”",
@@ -2190,7 +2780,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
+    "energy.all_off": "Every hour is off: no work is planned.",
+    "energy.brush_hint": "Choose a level, then tap the hours it fits.",
+    "energy.brush_label": "Level to set",
+    "energy.custom": "Custom",
+    "energy.discard": "Discard changes",
+    "energy.heading": "Energy through the day",
+    "energy.hint": "Dawwen puts demanding work in your high hours and light work, such as calls and replies, in the low ones. No work is planned in the off hours.",
+    "energy.hours_label": "Energy by hour",
+    "energy.level_high": "High",
+    "energy.level_low": "Low",
+    "energy.level_medium": "Medium",
+    "energy.level_off": "Off",
+    "energy.preset_morning": "Morning person",
+    "energy.preset_night": "Night owl",
+    "energy.preset_usual": "Usual",
+    "energy.presets_label": "Presets",
+    "energy.save": "Save energy profile",
+    "energy.saved": "Energy profile saved",
+    "energy.span": "{start} – {end}: {level}",
     "errors.already_exists": "This item already exists.",
+    "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
     "errors.dependency_rejected": "This change was not saved because it depends on another change that was refused.",
@@ -2206,6 +2816,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+    "errors.recurrence": "This repeating item cannot be changed this way. Please reload it and try again.",
     "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
@@ -2320,6 +2931,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "notifications.unread": "Unread",
     "notifications.unread_count": "{count, plural, =0 {No new notifications} one {1 new notification} other {# new notifications}}",
     "notifications.untitled": "Notification",
+    "nudges.deadline_risk.body": "“{title}”: {due}. Start on it now, or move the deadline?",
+    "nudges.deadline_risk.cta": "Open task",
+    "nudges.deadline_risk.title": "Deadline coming up",
+    "nudges.deadline_risk.title_overdue": "Deadline passed",
+    "nudges.review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
+    "nudges.review_inbox.cta": "Open review",
+    "nudges.review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
     "passkeys.add": "Add a passkey",
     "passkeys.added": "Passkey added ✓",
     "passkeys.added_on": "Added {date}",
@@ -2414,6 +3032,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.waiting_count": "Waiting: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp does not open on this device.",
+    "prayer.anchors_off": "Prayer anchors are off, so this value is not used for now.",
+    "prayer.announce": "{prayer} in {duration}",
+    "prayer.buffers_heading": "Time kept for each prayer",
+    "prayer.buffers_hint": "The plan keeps this time free at each prayer within work hours.",
+    "prayer.chip": "{prayer} in {duration}",
+    "prayer.chip_reader": "Next prayer: {prayer} at {time}, in {duration}",
+    "prayer.jumuah_heading": "Jumu'ah",
+    "prayer.jumuah_hint": "On Fridays this time is kept instead of Dhuhr's, from 15 minutes before the adhan.",
+    "prayer.jumuah_minutes": "Jumu'ah block",
+    "prayer.jumuah_off": "The Jumu'ah block is off, so this value is not used for now.",
+    "prayer.less": "Less {name}",
+    "prayer.marker": "{prayer} at {time}",
+    "prayer.minutes_off": "Off",
+    "prayer.more": "More {name}",
+    "prayer.quiet_heading": "Quiet after the adhan",
+    "prayer.quiet_hint": "No nudges for this long after each adhan. Your own reminders still come on time.",
+    "prayer.quiet_minutes": "Quiet time",
+    "prayer.switches_heading": "Religious features",
+    "prayer.switches_hint": "Each feature is turned on or off in Time & prayer.",
+    "prayer.switches_off": "The religious features are off, so these values are hidden and kept as they are. Turn them on in Time & prayer.",
     "projects.action_archive": "Archive",
     "projects.action_done": "Mark as done",
     "projects.action_move": "Move to another workspace",
@@ -2432,6 +3070,32 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.failed": "The change did not go through; nothing changed.",
     "projects.goal_linked": "Linked to a goal.",
     "projects.group_count": "{count, number}",
+    "projects.group_create": "Create",
+    "projects.group_created_toast": "Group “{name}” created",
+    "projects.group_delete": "Delete",
+    "projects.group_delete_message": "{count, plural, one {# project stays without a group; it is not deleted.} other {# projects stay without a group; they are not deleted.}}",
+    "projects.group_delete_ok": "Delete",
+    "projects.group_delete_title": "Delete “{name}”?",
+    "projects.group_deleted_toast": "“{name}” deleted",
+    "projects.group_more": "Actions for “{name}”",
+    "projects.group_move_down": "Move down",
+    "projects.group_move_up": "Move up",
+    "projects.group_moved_toast": "“{name}” moved",
+    "projects.group_name": "Group name",
+    "projects.group_name_required": "A name is needed.",
+    "projects.group_new": "New group",
+    "projects.group_of": "Group of “{project}”",
+    "projects.group_rename": "Rename",
+    "projects.group_rename_title": "Rename “{name}”",
+    "projects.group_renamed_toast": "Renamed to “{name}”",
+    "projects.group_save": "Save",
+    "projects.group_undo_partial": "{count, plural, one {# project did not go back into the group: it was deleted or moved to another workspace.} other {# projects did not go back into the group: they were deleted or moved to another workspace.}}",
+    "projects.groups_empty": "No groups yet.",
+    "projects.groups_intro": "Groups arrange the projects of a workspace. Deleting a group leaves its projects without a group; it never deletes them.",
+    "projects.groups_loading": "Loading groups…",
+    "projects.groups_manage": "Manage groups",
+    "projects.groups_no_projects": "No projects in this workspace yet.",
+    "projects.groups_projects": "The group of each project",
     "projects.hide_archived": "Hide archived",
     "projects.items_closed": "Closed",
     "projects.items_empty": "Nothing in this project yet.",
@@ -2445,6 +3109,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.no_progress": "No tasks yet",
     "projects.progress": "{done, number} of {total, number}",
     "projects.progress_label": "Progress",
+    "projects.regrouped_toast": "“{project}” moved to “{group}”",
     "projects.show_archived": "Show archived ({count, number})",
     "projects.status_active": "Active",
     "projects.status_archived": "Archived",
@@ -2452,6 +3117,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.status_paused": "Paused",
     "projects.subtasks": "{done, number}/{total, number} subtasks",
     "projects.title": "Projects",
+    "projects.undo": "Undo",
+    "projects.undo_failed": "The undo did not go through.",
+    "projects.undone": "Change undone",
     "projects.why": "Why?",
     "quick_capture.external": "Someone else's words",
     "quick_capture.mode": "How to save it",
@@ -2510,7 +3178,22 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
+    "settings.address_form": "Form of address",
+    "settings.address_form_enta": "Informal (“enta”)",
+    "settings.address_form_hadretak": "Formal (“hadretak”)",
+    "settings.address_form_hint": "How Dawwen speaks to you in its replies, briefs and nudges.",
+    "settings.address_gender": "Grammatical gender",
+    "settings.address_gender_female": "Feminine",
+    "settings.address_gender_hint": "Sets the Arabic wording of the app and of Dawwen's replies. Without a choice, the wording stays neutral.",
+    "settings.address_gender_male": "Masculine",
+    "settings.address_gender_unset": "Not set (neutral wording)",
+    "settings.agent_waiting": "Available once your settings have synced to this device.",
     "settings.app_lock": "App lock",
+    "settings.bare_hour": "An hour without AM or PM",
+    "settings.bare_hour_ask": "Always ask",
+    "settings.bare_hour_hint_ask": "“At 5” is 5 PM. From 7 to 11, Dawwen always asks: morning or evening?",
+    "settings.bare_hour_hint_waking": "“At 5” is 5 PM. From 7 to 11 it takes the nearer of the two between 7 AM and 11 PM, and asks when both are close.",
+    "settings.bare_hour_waking": "By waking hours",
     "settings.day_rollover": "When “tomorrow” begins",
     "settings.day_rollover_fajr": "At Fajr",
     "settings.day_rollover_hint": "With Fajr, the hours after midnight still belong to the night before: said then, “tomorrow” is the day that is about to start.",
@@ -2518,17 +3201,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.language": "Language",
     "settings.language_ar": "العربية",
     "settings.language_en": "English",
+    "settings.month_end": "“End of the month”",
+    "settings.month_end_value": "The last day of the month",
     "settings.nothing_chosen": "Each section opens here.",
     "settings.numerals": "Numerals",
     "settings.numerals_arab": "Arabic-Indic (١٢٣)",
     "settings.numerals_latn": "Western (123)",
     "settings.open_linked": "Open {name}",
     "settings.region_waiting": "Available once your settings have synced to this device.",
+    "settings.reply_voice": "Spoken replies",
+    "settings.reply_voice_always": "Always",
+    "settings.reply_voice_auto": "Automatic",
+    "settings.reply_voice_hint": "Automatic speaks its replies to voice messages, in car mode and for the morning brief. Replies always show as text too.",
+    "settings.reply_voice_never": "Never",
+    "settings.reply_voice_waiting": "Available once your settings have synced to this device.",
     "settings.search": "Search settings",
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",
     "settings.section_about": "About Dawwen",
-    "settings.section_about_keywords": "version, AGPL, GitHub, report",
+    "settings.section_about_keywords": "version, update, beta, AGPL, GitHub, report",
     "settings.section_about_summary": "Version, licence and source code",
     "settings.section_accessibility": "Accessibility & feedback",
     "settings.section_accessibility_keywords": "font, contrast, vibration, sound, motion",
@@ -2551,6 +3242,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_notifications": "Notifications",
     "settings.section_notifications_keywords": "reminder, quiet, do not disturb, email, WhatsApp",
     "settings.section_notifications_summary": "Alerts, quiet hours and what pushes show",
+    "settings.section_prayer": "Prayer & seasons",
+    "settings.section_prayer_keywords": "adhan, fajr, dhuhr, asr, maghrib, isha, Friday, buffer, prayer times",
+    "settings.section_prayer_summary": "Today's times, the time kept for each prayer, the Jumu'ah block and the quiet after the adhan",
     "settings.section_privacy": "Privacy & data",
     "settings.section_privacy_keywords": "delete account, export, retention, sensitive facts, history",
     "settings.section_privacy_summary": "AI data policy, retention, export and deletion",
@@ -2561,7 +3255,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_usage_keywords": "cost, dollars, cap, spend",
     "settings.section_usage_summary": "This month’s cost and the spending cap",
     "settings.section_workday": "Workday & energy",
-    "settings.section_workday_keywords": "hours, schedule, week, focus",
+    "settings.section_workday_keywords": "hours, schedule, week, focus, energy, tired, morning, night",
     "settings.section_workday_summary": "Work days, work hours and energy",
     "settings.section_workspaces": "Workspaces",
     "settings.section_workspaces_keywords": "business, company, colour",
@@ -2582,6 +3276,36 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "This device is on {device} time, and Dawwen uses {current}. Reminders and plans follow Dawwen’s zone.",
     "settings.travel_switch": "Switch to {city}",
     "settings.travel_title": "Travelling? Change the time zone?",
+    "settings.tts_speed": "Speaking speed",
+    "settings.tts_speed_hint": "On all devices; it can also be changed while listening.",
+    "settings.tts_speed_other": "The speed now is {speed}, which is not one of these.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "Voice",
+    "settings.tts_voice_default": "Dawwen's voice",
+    "settings.tts_voice_hint": "More voices will come once we have picked the best Egyptian ones.",
+    "settings.update_available": "Version {version} is available.",
+    "settings.update_channel": "Update channel",
+    "settings.update_channel_beta": "Beta",
+    "settings.update_channel_hint": "Beta gets each new version about a week before stable.",
+    "settings.update_channel_stable": "Stable",
+    "settings.update_check": "Check for updates",
+    "settings.update_checking": "Checking for updates…",
+    "settings.update_current": "This is the newest version.",
+    "settings.update_download": "Open the release page",
+    "settings.update_downloading": "Downloading version {version}…",
+    "settings.update_heading": "Updates",
+    "settings.update_install": "Install and restart",
+    "settings.update_installing": "Installing version {version}…",
+    "settings.update_later": "Later",
+    "settings.update_offline": "This device is offline and some edits are not uploaded yet. The update installs once they are.",
+    "settings.update_problem_manual": "This copy cannot update itself. The new version is on the release page.",
+    "settings.update_problem_off": "This build cannot update itself: it has no update key.",
+    "settings.update_problem_refused": "The update was refused: its signature is not valid.",
+    "settings.update_problem_unavailable": "Could not check for updates. Try again later.",
+    "settings.update_starting": "Waiting for sync to count the edits that are not uploaded yet…",
+    "settings.update_uploading": "Uploading your edits first…",
+    "settings.week_end": "“End of the week”",
+    "settings.week_end_value": "The last workday of the week: {weekday}",
     "settings.week_monday": "Monday",
     "settings.week_saturday": "Saturday",
     "settings.week_start": "Week starts on",
@@ -2611,6 +3335,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.person_names": "Names and nicknames",
     "shell.portfolio": "All businesses",
     "shell.project": "Project",
+    "shell.project_groups": "Project groups",
     "shell.project_missing": "This project is not here.",
     "shell.record_first": "Record your first idea",
     "shell.search": "Search",
@@ -2618,6 +3343,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.settings": "Settings",
     "shell.settings_empty": "More settings are coming here soon.",
     "shell.settings_section_soon": "This section is coming soon.",
+    "shell.tags": "Tags",
+    "shell.tags_empty": "No tags yet.",
     "shell.today": "Today",
     "shell.today_empty": "Nothing for today yet. What you record shows up here.",
     "shell.workspace": "Workspace",
@@ -2718,6 +3445,41 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "sync.update_required": "Update the app to keep syncing. Your recordings and edits are kept on this device.",
     "sync.waiting_for_update": "{count, plural, one {# change waiting for an update} other {# changes waiting for an update}}",
     "sync.waiting_for_update_hint": "They are kept on this device and go out by themselves after the app updates.",
+    "tags.all_workspaces": "All workspaces",
+    "tags.cancel": "Cancel",
+    "tags.delete": "Delete",
+    "tags.delete_message": "{count, plural, one {It comes off # item.} other {It comes off # items.}}",
+    "tags.delete_ok": "Delete",
+    "tags.delete_title": "Delete “{name}”?",
+    "tags.deleted_toast": "“{name}” deleted",
+    "tags.empty": "No tags yet. Any #tag written in an item shows up here.",
+    "tags.failed": "The change did not go through; nothing changed.",
+    "tags.intro": "Tags gather items from any workspace. Here a tag can be renamed, merged into another or deleted.",
+    "tags.items": "{count, plural, one {# item} other {# items}}",
+    "tags.loading": "Loading tags…",
+    "tags.merge": "Merge into another tag",
+    "tags.merge_already": "{count, plural, one {# of them has both tags and keeps one.} other {# of them have both tags and keep one each.}}",
+    "tags.merge_choose": "Merge “{name}” into…",
+    "tags.merge_gone": "“{from}” is deleted; undo puts it back on its items.",
+    "tags.merge_instead": "Merge into “{name}”",
+    "tags.merge_moving": "{count, plural, one {# item will get “{into}”.} other {# items will get “{into}”.}}",
+    "tags.merge_ok": "Merge",
+    "tags.merge_ok_bulk": "{count, plural, one {Merge # item} other {Merge # items}}",
+    "tags.merge_targets": "Tags it can be merged into",
+    "tags.merge_title": "Merge “{from}” into “{into}”",
+    "tags.merge_total": "{count, plural, one {Afterwards “{into}” is on # item.} other {Afterwards “{into}” is on # items.}}",
+    "tags.merged_toast": "“{from}” merged into “{into}”",
+    "tags.more": "Actions for “{name}”",
+    "tags.name": "Name",
+    "tags.name_required": "A name is needed.",
+    "tags.name_taken": "Another tag has this name: “{name}”.",
+    "tags.rename": "Rename",
+    "tags.rename_title": "Rename “{name}”",
+    "tags.renamed_toast": "Renamed to “{name}”",
+    "tags.save": "Save",
+    "tags.undo": "Undo",
+    "tags.undo_failed": "The undo did not go through.",
+    "tags.undone": "Change undone",
     "time_settings.asr": "Asr",
     "time_settings.asr_method": "Asr time",
     "time_settings.asr_shafi": "Standard (Shafi'i)",
@@ -2774,6 +3536,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
     "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
     "when.question": "Do you mean {first} or {second}?",
+    "work_week.apply_all": "Same hours for every workday",
+    "work_week.change_hours": "Change {weekday} hours",
+    "work_week.day_off": "Day off",
+    "work_week.days_label": "Workdays",
+    "work_week.different": "Different hours",
+    "work_week.discard": "Discard changes",
+    "work_week.done": "Done",
+    "work_week.end": "End",
+    "work_week.follows_mine": "My hours",
+    "work_week.follows_saved": "“{name}” follows your usual hours again.",
+    "work_week.hours_label": "Working hours",
+    "work_week.hours_of": "{weekday} hours",
+    "work_week.hours_value": "{start} – {end}",
+    "work_week.hours_value_next_day": "{start} – {end} (next day)",
+    "work_week.mine_heading": "Work week",
+    "work_week.mine_hint": "“End of the day”, “end of the week” and planning follow it. An end before the start means work ends after midnight.",
+    "work_week.own": "Its own hours",
+    "work_week.problem_no_workday": "At least one day stays a workday.",
+    "work_week.problem_same_time": "The start and the end must differ.",
+    "work_week.save": "Save work week",
+    "work_week.saved": "Work week saved",
+    "work_week.start": "Start",
+    "work_week.waiting": "Available once your settings have synced to this device.",
+    "work_week.workspace_hours": "{name} hours",
+    "work_week.workspaces_heading": "Workspace hours",
+    "work_week.workspaces_hint": "A workspace can have its own days and hours, such as a restaurant's opening hours. Its items follow them.",
+    "work_week.workspaces_none": "No businesses yet.",
     "workspace_colors.amber": "Amber",
     "workspace_colors.blue": "Blue",
     "workspace_colors.green": "Green",

@@ -148,6 +148,19 @@ export const SYNCED_TABLES = {
     created_at: 'text',
     updated_at: 'text',
   },
+  item_occurrence_overrides: {
+    tenant_id: 'text',
+    item_id: 'text',
+    original_start: 'text',
+    new_start_at: 'text',
+    new_end_at: 'text',
+    cancelled: 'integer',
+    fields: 'text',
+    materialized_item_id: 'text',
+    deleted_at: 'text',
+    created_at: 'text',
+    updated_at: 'text',
+  },
   item_people: {
     tenant_id: 'text',
     item_id: 'text',
@@ -199,6 +212,10 @@ export const SYNCED_TABLES = {
     end_at: 'text',
     all_day: 'integer',
     rrule: 'text',
+    series_id: 'text',
+    original_start: 'text',
+    original_date: 'text',
+    split_from_id: 'text',
     scheduled_for: 'text',
     estimate_min: 'integer',
     energy: 'text',
@@ -426,6 +443,10 @@ export const SYNCED_DECODING = {
   extraction_reviews: {
     edited_payload: 'json',
     in_window: 'boolean',
+  },
+  item_occurrence_overrides: {
+    cancelled: 'boolean',
+    fields: 'json',
   },
   item_postponements: {
     in_window: 'boolean',

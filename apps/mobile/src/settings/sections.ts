@@ -11,6 +11,7 @@ export const SECTION_ICONS: Readonly<Record<string, IconName>> = {
   account: 'user-round',
   language: 'languages',
   time: 'clock',
+  prayer: 'moon',
   workday: 'briefcase',
   notifications: 'bell',
   workspaces: 'layout-grid',

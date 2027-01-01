@@ -18,10 +18,15 @@ export const tenantPolicy = (tenant: AnyPgColumn) =>
 
 /**
  * The only tables whose rows of every tenant `dawwen_ops` may read: a job that works on every tenant has to know them,
- * and the search sweep has to know which tenants have marks and which it served longest ago. None holds text that a
- * user wrote.
+ * the search sweep has to know which tenants have marks and which it served longest ago, and `scheduler.tick` which
+ * tenants have runs due (02-architecture §7.2). None holds text that a user wrote.
  */
-export const JOBS_READABLE: readonly string[] = ['tenants', 'search_dirty', 'search_sweeps'];
+export const JOBS_READABLE: readonly string[] = [
+  'tenants',
+  'search_dirty',
+  'search_sweeps',
+  'scheduled_runs',
+];
 
 /** For the tables of `JOBS_READABLE` only; `db:lint` refuses it elsewhere. */
 export const jobsPolicy = () => pgPolicy('jobs', { for: 'select', to: ops, using: sql`true` });

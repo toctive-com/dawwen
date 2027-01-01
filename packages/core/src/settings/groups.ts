@@ -3,9 +3,10 @@
 import { z } from 'zod';
 import type { Json } from '../commands/repo.js';
 import { featureFlagSchema } from '../flags.js';
+import { ENERGY_PRESETS, energyProfileSchema as energySchema } from '../planning/energy.js';
 import { instantSchema } from '../instant.js';
 import { guarded, map, mergeFields, object, type Patch, patchSchema } from './fields.js';
-import { type Fields, readFields, type Settings, value } from './fields.js';
+import { type Fields, readFields, type Settings, value, type ValueField } from './fields.js';
 
 const yes = value(z.boolean(), true);
 const no = value(z.boolean(), false);
@@ -36,21 +37,6 @@ export const weeklySpansSchema = z
   )
   .max(21);
 
-/** One level per hour of the day. */
-const energySchema = z.array(z.enum(['high', 'medium', 'low', 'off'])).length(24);
-type Energy = z.infer<typeof energySchema>[number];
-const hours = (count: number, level: Energy): Energy[] => Array<Energy>(count).fill(level);
-/** The preset «عادي» of F5.5, inside the default work hours. */
-const USUAL_ENERGY = [
-  ...hours(9, 'off'),
-  ...hours(1, 'medium'),
-  ...hours(3, 'high'),
-  ...hours(1, 'medium'),
-  ...hours(2, 'low'),
-  ...hours(5, 'medium'),
-  ...hours(3, 'off'),
-];
-
 const reviewSlotSchema = z.discriminatedUnion('anchor', [
   z.strictObject({ weekday: weekdaySchema, anchor: z.literal('time'), time: timeSchema }),
   z.strictObject({
@@ -66,6 +52,10 @@ const reviewSlotSchema = z.discriminatedUnion('anchor', [
 /** The providers of speech that Dawwen calls directly (03-ai §3.1). Their keys are never here: `tenant_secrets`. */
 export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google', 'soniox'] as const;
 export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
+/** When the agent speaks its replies (F3.3 Behavior 1): to voice turns, in car mode and for the brief; always; never. */
+export const REPLY_VOICE_MODES = ['auto', 'always', 'never'] as const;
+export type ReplyVoiceMode = (typeof REPLY_VOICE_MODES)[number];
+
 /** An Azure region such as `westeurope`. It becomes part of a host name, so nothing else passes. */
 export const azureRegionSchema = z.string().regex(/^[a-z][a-z0-9]{2,30}$/);
 
@@ -102,7 +92,8 @@ const planning_prefs = {
   postpone_police: yes,
   focus_default_min: value(whole(5, 240), 50),
   focus_pause_at_prayer: yes,
-  energy_profile: value(energySchema, USUAL_ENERGY),
+  /** The preset «عادي» of F5.5, inside the default work hours. */
+  energy_profile: value(energySchema, [...ENERGY_PRESETS.usual]),
   weekly_review_slot: value(reviewSlotSchema, {
     weekday: 5,
     anchor: 'dhuhr',
@@ -129,6 +120,21 @@ const notify_prefs = {
   monthly_letter_include_text: no,
 } as const satisfies Fields;
 
+/**
+ * The Jumu'ah block starts 15 min before Dhuhr (F5.6 Behavior 4), so it is never shorter. The wire schema stays 0–240,
+ * because apps that are not updated yet upload values under 15: such a change is stored as 15, and a row written
+ * before the floor reads as 15 (not as the 60 of the default). The settings page offers 15 and up.
+ */
+export const JUMUAH_BLOCK_MIN_FLOOR = 15;
+const atLeastFloor = (minutes: number) => Math.max(JUMUAH_BLOCK_MIN_FLOOR, minutes);
+const jumuahMinutes: ValueField<number> = {
+  kind: 'value',
+  schema: whole(0, 240).transform(atLeastFloor),
+  default: 60,
+  change: whole(0, 240),
+  store: atLeastFloor,
+};
+
 const religious_prefs = {
   /** Each needs also `religious_features_enabled` (D-038). */
   features: object({
@@ -147,7 +153,7 @@ const religious_prefs = {
     isha: minutes(15),
   }),
   prayer_quiet_min: minutes(15),
-  jumuah_block_min: minutes(60),
+  jumuah_block_min: jumuahMinutes,
   ramadan_mode: value(z.enum(['auto', 'on', 'off']), 'auto'),
   ramadan_profile: object({
     /** Null: not set up, so the usual hours and energy apply. */
@@ -176,7 +182,7 @@ const ai_prefs = {
     when: confidence,
     people: confidence,
   }),
-  agent_reply_voice: value(z.enum(['auto', 'always', 'never']), 'auto'),
+  agent_reply_voice: value(z.enum(REPLY_VOICE_MODES), 'auto'),
   /** Null: the voice that the product uses now. */
   tts_voice: value(text(100).nullable(), null),
   tts_speed: value(z.number().min(0.5).max(2), 1),

@@ -17,6 +17,8 @@ export {
   createJobSender,
   type Job,
   type JobQueue,
+  PERSON_INTERACTION,
+  type PersonInteractionJob,
   SENT_QUEUES,
   type SenderOptions,
 } from './jobs.js';
@@ -29,6 +31,14 @@ export {
   writeAliases,
 } from './commands/aliases.js';
 export { createRepo, withNameNorm } from './commands/repo.js';
+export {
+  INTERACTION_SOURCES,
+  latestInteraction,
+  runPersonInteraction,
+  sendPersonInteraction,
+  touchLastInteraction,
+  type TouchResult,
+} from './interactions.js';
 export { NATURAL_KEYS, NaturalKeyMatch } from './commands/natural-keys.js';
 export {
   checkExportCoverage,
@@ -84,6 +94,7 @@ export {
   type PersonErasureScope,
   type PersonMemoryCounts,
 } from './erasure.js';
+export { advanceRun, type DueRun, dueRunTenants, takeDueRuns } from './scheduled-runs.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';
 export { readView, viewQuerySql } from './views.js';

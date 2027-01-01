@@ -156,8 +156,10 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
 | `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
 | `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
-| `workspace` | `dawwen://w/:workspaceId` | From workspaces (tab workspaces) | — | F4.1 (M1) |
+| `tags` | `dawwen://w/tags` | From workspaces (tab workspaces) | — | F4.2 (M2) |
+| `workspace` | `dawwen://w/:workspaceId?view=calendar&calendar=day\|three_days\|week\|month&day=` | From workspaces (tab workspaces) | — | F4.1 (M1) |
 | `project` | `dawwen://p/:projectId` | From workspace (tab workspaces) | — | F4.2 (M1) |
+| `project-groups` | `dawwen://w/:workspaceId/groups` | From workspace (tab workspaces) | — | F4.2 (M2) |
 | `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
 | `person-new` | `dawwen://people/new` | From people (tab me) | — | F4.4 (M1) |
 | `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
@@ -173,8 +175,8 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 ## Settings
 
 Settings (F0.9, `T0.9-01`) is one destination with a section per row of the IA, in
-`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Workday & energy,
-Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
+`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Prayer & seasons
+(«الصلاة والمواسم», F5.6), Workday & energy, Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
 About. `dawwen://settings/<section>` (for example `dawwen://settings/usage`) opens one, with the list behind it.
 
 - From 600 px the list is at the start and the chosen section beside it (`ListDetail`); its row is marked
@@ -196,6 +198,12 @@ start and the day boundary), applies on the device at once, also offline, and sy
 the settings row, `settings.update` has nothing to change on the device (`E_NOT_FOUND`), so those four choices wait
 («هتبقى متاحة أول ما الإعدادات تتزامن…»); language and theme work at once. A refused write shows its `errorText`.
 
+The section also holds the other F2.4 readings of `time_prefs` (`T2.4-10`): how a bare hour reads
+(`bare_hour_policy`: `waking_window` by default, or `ask`, which always asks which reading of 7–11 is meant, F2.4 R03),
+and what «آخر الأسبوع» and «آخر الشهر» mean. `week_end_convention` and `month_end_convention` have one value each for
+now, so they are shown, not chosen: the last workday of the week (from the effective work week, Friday by default,
+D-097/D-098) and the last day of the month.
+
 The owner's zone never follows the device by itself. When this device's own zone moves away from the zone it last
 settled in (`local_kv.seen_zone`), the frame asks «إنت مسافر؟ نغيّر التوقيت؟» (`apps/mobile/src/settings/travel-prompt.tsx`,
 checked again whenever the app comes to the front). Either answer settles the device in its new zone, so each move is
@@ -210,10 +218,60 @@ The digits (`user_settings.numerals`) and the form of address (`address_gender`)
 the app: `SyncedSettings` passes them to `I18nProvider` (`LanguageSync.adoptReader`), and they return to Western digits
 and neutral wording at sign-out.
 
+### Prayer & seasons and the prayer display
+
+`apps/mobile/src/settings/content/prayer.tsx` (E5 F5.6, `T5.6-05`) holds the values of the prayer features, not their
+switches: the religious switches are F0.9's (`T0.9-13`, in Time & prayer) and the page links there. It has the city
+(`CitySetting`), the method, today's table (the same `PrayerTimes` as Time & prayer) and three minute steppers, each
+written with `settings.update` (`religious_prefs`): the time the planner keeps free at each prayer
+(`prayer_buffer_min`), the Jumu'ah block (`jumuah_block_min`, at least 15) and the quiet after the adhan
+(`prayer_quiet_min`, 0 is off). With `religious_features_enabled` off or unanswered the values are hidden, not deleted
+(D-038); a value whose feature is off says it is not used.
+
+The prayer display (`apps/mobile/src/prayer/`) never computes a prayer time: `prayer-model.ts` asks `core/time/prayer`
+for the chosen city's coordinates on the city's calendar. Its gate is `religiousSwitches` of
+`settings/content/time-model.ts` (the main switch and `features.prayer_display`), to be replaced by `readReligiousPrefs`
+of `packages/core/src/planning/prefs.ts` once that is on main.
+
+- **Today's header** has `NextPrayerChip`: the next prayer («العصر بعد تلت ساعة», Jumu'ah on a Friday) and its full
+  sentence for screen readers. It changes at the turn of each minute. The chip is not a live region: screen readers hear
+  the countdown only at 60, 30, 15, 5 and 1 minutes left (`ANNOUNCE_AT_MINUTES`), through `announce` on phones and a
+  polite `aria-live` region on the web.
+- **Calendar markers:** `DayPrayerMarkers` (`prayer-markers.tsx`) draws a line at each prayer of one day column with
+  `slotBox` of `time-grid.ts`; it ignores touches and names itself («المغرب الساعة …»). The calendar view (`T4.5-09`)
+  mounts one per day column.
+
+### Assistant
+
+`apps/mobile/src/settings/content/agent.tsx` with `agent-address.tsx` (`T0.9-15`): how «دوّن» addresses the owner.
+The form of address is `ai_prefs.address_form` (`enta`, informal «إنت», by default, or `hadretak`, formal «حضرتك»;
+D-034), written with `settings.update` on `ai_prefs`. The grammatical gender is the scalar column
+`user_settings.address_gender`, written on `general`: masculine (`m`), feminine (`f`) or not set (NULL, the default:
+never seeded, D-101). Not set gives neutral wording in the app's catalogs, in pushes and in the agent's prompts; a
+change reaches every text of the app at once, as above. Both choices wait for the synced settings row, like those of
+Language & region. The reply voice and its speed (F3.3, `T3.3-06`) are a part of this section of their own.
+
 To fill a section: build its screen in `apps/mobile/src/settings/content/` and add it to `SECTION_CONTENT`
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
 (`apps/mobile/src/settings/sections.ts`), then `pnpm i18n` and `pnpm route-map`.
+
+### Workday & energy
+
+`apps/mobile/src/settings/content/workday.tsx`: the user's work week, `time_prefs.work_days` and `work_hours` (every day
+09:00–21:00 by default, D-097), and for each business whether it follows that week or keeps its own, such as a
+restaurant's opening hours (`workspaces.work_days`/`work_hours`; NULL follows the user, `workspace.update` writes it).
+Both use the shared control `WorkWeekEditor` (`apps/mobile/src/settings/work-week-editor.tsx`, `T2.4-10`): one line per
+day in the order of the week, a workday or not, each with its hours (an end before the start ends after midnight). Taps
+change a draft, and one save writes it as `work_days` plus one span per distinct pair of hours
+(`work-week-model.ts`). The last workday cannot be turned off. The onboarding step of F4.7 is meant to reuse the same
+control. Time & prayer still shows the days off, the same `work_days` seen from the other side.
+
+Below the weeks, the hourly energy profile (F5.5, `T0.9-04`): `planning_prefs.energy_profile`, one level per hour
+(`high`/`medium`/`low`/`off`), «عادي» by default. `EnergyEditor` (`apps/mobile/src/settings/energy-editor.tsx`) offers
+the presets of `core/planning/energy.ts` (`ENERGY_PRESETS`: «عادي», «صباحي», «بالليل»; any other profile shows as
+custom) and paints hours: choose a level, then tap the hours in the `LevelGrid` of `packages/ui`, each of which shows and says
+its hour and level in words. Like the work week it keeps a draft and saves it as one `settings.update` of `planning_prefs`.
 
 ### Report a problem
 

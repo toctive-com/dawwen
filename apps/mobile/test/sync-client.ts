@@ -30,7 +30,8 @@ export interface FakeState {
 }
 
 export interface FakeClient {
-  db: object;
+  /** Reads the rows of `local_action_log` of one command, as the real database would (src/shell/undoable.ts). */
+  db: { getAll: (sql: string, params?: unknown[]) => Promise<Row[]> };
   state: FakeState;
   listeners: Set<() => void>;
   write: (command: { name: string }, args: unknown) => Promise<string>;
@@ -39,6 +40,8 @@ export interface FakeClient {
   newId: () => string;
   connect: () => Promise<void>;
   syncNow: () => Promise<void>;
+  /** The `pending` of `sync`, read now, as the real one reads the database. */
+  pendingCommands: () => Promise<number>;
   replayRejected: () => Promise<number>;
   close: () => Promise<void>;
 }
@@ -46,7 +49,18 @@ export interface FakeClient {
 /** A client whose rows and status a test changes with `set`. */
 export function createFakeClient(state: Partial<FakeState> = {}) {
   const client: FakeClient = {
-    db: {},
+    db: {
+      getAll: jest.fn((sql: string, params: unknown[] = []) => {
+        if (!/\bFROM\s+local_action_log\b/i.test(sql)) {
+          return Promise.reject(new Error(`The fake database has no answer to: ${sql}`));
+        }
+        const [commandId] = params;
+        const rows = (client.state.tables['local_action_log'] ?? [])
+          .filter((row) => row['command_id'] === commandId)
+          .sort((a, b) => Number(a['seq']) - Number(b['seq']));
+        return Promise.resolve(rows);
+      }),
+    },
     state: { connected: false, tables: {}, ...state },
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),
@@ -57,6 +71,7 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     newId: jest.fn(() => '019b6a00-0000-7000-8000-000000000001'),
     connect: jest.fn(() => Promise.resolve()),
     syncNow: jest.fn(() => Promise.resolve()),
+    pendingCommands: jest.fn(() => Promise.resolve(client.state.sync?.pending ?? 0)),
     replayRejected: jest.fn(() => Promise.resolve(0)),
     close: jest.fn(() => Promise.resolve()),
   };

@@ -37,6 +37,7 @@ import {
 } from './request.js';
 import { type Answer, emptyAnswer, readAnswer, tryJson } from './response.js';
 import { acceptsUnions, countUnions, strictSchema } from './schema.js';
+import { createSpeaker, type SpeechAnswer, type SpeechRequest } from './speech.js';
 import {
   API,
   createTranscriber,
@@ -114,6 +115,8 @@ export interface AiClient {
   chat: <T = undefined>(request: ChatRequest<T>) => Promise<ChatAnswer<T>>;
   /** A dedicated speech model through `/audio/transcriptions` (03-ai §3.1, `openrouter-stt`). */
   transcribe: (request: TranscriptionRequest) => Promise<TranscriptionAnswer>;
+  /** A text-to-speech model through `/audio/speech`, streamed (03-ai §4.1, `openrouter-tts`). */
+  speak: (request: SpeechRequest) => Promise<SpeechAnswer>;
 }
 
 export function createAiClient(options: ClientOptions): AiClient {
@@ -366,6 +369,7 @@ export function createAiClient(options: ClientOptions): AiClient {
         task,
         ...usage,
         audioSeconds: request.audioSeconds ?? null,
+        chars: null,
         servedModel: answer.model,
         servedProvider: answer.provider,
         generationId: answer.generationId,
@@ -447,7 +451,9 @@ export function createAiClient(options: ClientOptions): AiClient {
     random,
   });
 
-  return { chat, transcribe };
+  const speak = createSpeaker({ fetch, headers, catalog, record, now, random });
+
+  return { chat, transcribe, speak };
 }
 
 interface Sent<T> {

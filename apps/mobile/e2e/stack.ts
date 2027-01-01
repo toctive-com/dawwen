@@ -123,6 +123,34 @@ export async function changeSettings(
   if (result !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${result}`);
 }
 
+/**
+ * The religious features of the owner of `email` as the F0.9 switches (T0.9-13) or the F4.7 onboarding choice would set
+ * them, straight in Postgres: `admin:bootstrap` leaves them unanswered, which is off (D-038). `features` are the
+ * `religious_prefs.features` to store; the other values of the group are kept.
+ */
+export async function setReligiousFeatures(
+  email: string,
+  { enabled, features = {} }: { enabled: boolean; features?: Record<string, boolean> },
+): Promise<void> {
+  const patch = JSON.stringify({ v: 1, features });
+  if (!/^[\w{}":,]*$/.test(patch)) throw new Error('Not a patch of the tests');
+  const result = await psql(
+    `UPDATE user_settings SET religious_features_enabled = ${String(enabled)}, ` +
+      `religious_prefs = coalesce(religious_prefs, '{}'::jsonb) || '${patch}'::jsonb, updated_at = now() ` +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+  if (result !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${result}`);
+}
+
+/** `religious_prefs.prayer_buffer_min.<prayer>` of the owner of `email` on the server: only an upload changes it. */
+export async function prayerBufferOnServer(email: string, prayer: string): Promise<string> {
+  if (!/^[a-z]+$/.test(prayer)) throw new Error('Not a prayer');
+  return psql(
+    `SELECT coalesce(religious_prefs->'prayer_buffer_min'->>'${prayer}', '-') FROM user_settings ` +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+}
+
 /** The theme of the owner of `email` that the server has, which only an upload of a device changes. */
 export async function themeOnServer(email: string): Promise<string> {
   return psql(`SELECT theme FROM user_settings WHERE ${rowOfOwner(email)}`);
@@ -136,6 +164,41 @@ export async function regionOnServer(email: string): Promise<string> {
   return psql(
     "SELECT concat_ws('|', timezone, numerals, coalesce(time_prefs->>'week_start', '-'), " +
       `coalesce(time_prefs->>'day_rollover', '-')) FROM user_settings WHERE ${rowOfOwner(email)}`,
+  );
+}
+
+/**
+ * The stored energy profile of the owner of `email` (F0.9 Workday & energy, T0.9-04): the JSON array of
+ * `planning_prefs.energy_profile`, or `-` while the default applies. Only an upload of a device changes it.
+ */
+export async function energyOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT coalesce((planning_prefs->'energy_profile')::text, '-') FROM user_settings " +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+}
+
+/**
+ * The own week of each business of the owner of `email` (D-097 per-workspace override), as
+ * `name|work_days|work_hours` JSON, `-` for a business that follows the user's week.
+ */
+export async function workspaceWeeksOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT concat_ws('|', name, coalesce(work_days::text, '-'), coalesce(work_hours::text, '-')) " +
+      "FROM workspaces WHERE deleted_at IS NULL AND kind = 'business' AND tenant_id = " +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY sort_key, id`,
+  );
+  return rows === '' ? [] : rows.split('\n');
+}
+
+/**
+ * How «دوّن» addresses the owner of `email` on the server (F0.9 Assistant, T0.9-15), as `address_form|address_gender`:
+ * `-` for a form never written (the default «إنت») and for an unset gender.
+ */
+export async function addressOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT concat_ws('|', coalesce(ai_prefs->>'address_form', '-'), coalesce(address_gender::text, '-')) " +
+      `FROM user_settings WHERE ${rowOfOwner(email)}`,
   );
 }
 
@@ -276,6 +339,44 @@ export async function addProjects(email: string): Promise<void> {
   if (result !== '1,1,1,2,1') throw new Error(`No projects for ${email}: ${result}`);
 }
 
+/**
+ * The made-up tags of e2e/tags.spec.ts, as another device would have written them: two tenant-wide tags, «موردين» on two
+ * tasks of the Personal workspace and «الموردين» on a third, so a merge of the first into the second moves two items and
+ * leaves three. No task has both: the server's link of one would have another id than the device's (§2.3).
+ */
+export async function addTags(email: string): Promise<void> {
+  const system = `'{"kind":"system"}'`;
+  const result = await psql(
+    'WITH owner AS (' +
+      'SELECT u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}), ` +
+      't AS (INSERT INTO tags (id, tenant_id, name, name_norm, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.name, ${system} FROM owner, ` +
+      "(VALUES ('موردين'), ('الموردين')) AS v (name) RETURNING id, tenant_id, name), " +
+      'i AS (INSERT INTO items (id, tenant_id, workspace_id, type, title, status, sort_key, created_by) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.personal, 'task'::item_type, v.title, " +
+      `'todo'::item_status, v.sort_key, ${system} FROM owner, ` +
+      "(VALUES ('فاتورة الخضار', 'a'), ('عقد التوريد', 'b'), ('مراجعة الأسعار', 'c')) AS v (title, sort_key) " +
+      'RETURNING id, tenant_id, title), ' +
+      'l AS (INSERT INTO item_tags (id, tenant_id, item_id, tag_id) ' +
+      'SELECT gen_random_uuid(), i.tenant_id, i.id, t.id FROM i JOIN t ON ' +
+      "(t.name = 'موردين' AND i.title <> 'مراجعة الأسعار') OR (t.name = 'الموردين' AND i.title = 'مراجعة الأسعار') " +
+      'RETURNING 1) ' +
+      "SELECT concat_ws(',', (SELECT count(*) FROM t), (SELECT count(*) FROM i), (SELECT count(*) FROM l))",
+  );
+  if (result !== '2,3,3') throw new Error(`No tags for ${email}: ${result}`);
+}
+
+/** The live tags of the owner of `email` as the server has them, by name: "name items" with their live links. */
+export async function tagsOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT t.name || ' ' || (SELECT count(*) FROM item_tags l WHERE l.tag_id = t.id AND l.deleted_at IS NULL) " +
+      'FROM tags t WHERE t.deleted_at IS NULL AND t.tenant_id = ' +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY t.name`,
+  );
+  return rows === '' ? [] : rows.split('\n');
+}
+
 export interface NewNotification {
   kind: 'reminder' | 'capture_result';
   title: string;
@@ -342,4 +443,98 @@ export async function itemOnServer(id: string): Promise<string> {
       id +
       "'",
   );
+}
+
+/**
+ * Adds to the Personal workspace of the owner of `email` an event on Sunday 3 January 2027, 10:00–11:30 in Cairo, and a
+ * task scheduled for Thursday 7 January, straight in Postgres, from where PowerSync streams them to the calendar
+ * (T4.5-09). Returns their ids.
+ */
+export async function addCalendarItems(email: string): Promise<{ event: string; task: string }> {
+  const system = `'{"kind":"system"}'`;
+  const rows = await psql(
+    'WITH owner AS (SELECT u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}) ` +
+      'INSERT INTO items (id, tenant_id, workspace_id, type, title, status, start_at, end_at, scheduled_for, ' +
+      'sort_key, created_by) ' +
+      'SELECT gen_random_uuid(), owner.tenant_id, owner.personal, v.type::item_type, v.title, ' +
+      'v.status::item_status, v.start_at::timestamptz, v.end_at::timestamptz, v.scheduled_for::date, v.sort_key, ' +
+      `${system} FROM owner, (VALUES ` +
+      "('event', 'مقابلة المورد', NULL, '2027-01-03T08:00:00Z', '2027-01-03T09:30:00Z', NULL, 'a'), " +
+      "('task', 'جرد المخزن', 'todo', NULL, NULL, '2027-01-07', 'b')) " +
+      'AS v (type, title, status, start_at, end_at, scheduled_for, sort_key) RETURNING type, id',
+  );
+  const ids = new Map(rows.split('\n').map((line) => line.split('|') as [string, string]));
+  const event = ids.get('event');
+  const task = ids.get('task');
+  if (!event || !task) throw new Error(`No calendar items for ${email}: ${rows}`);
+  return { event, task };
+}
+
+/** The days of an item on the server, which only an upload of a device changes: `scheduled_for start_at`. */
+export async function itemDatesOnServer(id: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Not an item of the tests');
+  return psql(
+    "SELECT coalesce(scheduled_for::text, '-') || ' ' || " +
+      `coalesce(to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"'), '-') FROM items WHERE id = '${id}'`,
+  );
+}
+
+/** The tenant of the owner of `email`, as an SQL condition on the table of `alias`. */
+function tenantOfOwner(email: string, alias: string): string {
+  return `${alias}.tenant_id = (SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)})`;
+}
+
+/** Rows of `json_build_object`, one a line, as psql prints them. */
+const jsonRows = <T>(rows: string): T[] =>
+  rows === '' ? [] : rows.split('\n').map((row) => JSON.parse(row) as T);
+
+export interface CaptureOnServer {
+  source: string;
+  kind: string;
+  upload_state: string;
+  provenance: string;
+  raw_text: string | null;
+  /** The text of the parts of someone else's words, in order. */
+  external: string[];
+}
+
+/** The text captures the server has of the owner of `email`, oldest first, which only an upload of a device writes. */
+export async function textCapturesOnServer(email: string): Promise<CaptureOnServer[]> {
+  const rows = await psql(
+    'SELECT json_build_object(' +
+      "'source', c.source, 'kind', c.kind, 'upload_state', c.upload_state, 'provenance', c.provenance, " +
+      "'raw_text', c.raw_text, 'external', coalesce((SELECT json_agg(part->>'text' ORDER BY (part->>'ix')::int) " +
+      "FROM jsonb_array_elements(c.parts) AS part WHERE part->>'role' = 'external'), '[]'::json)) " +
+      `FROM captures c WHERE c.deleted_at IS NULL AND c.kind = 'text' AND ${tenantOfOwner(email, 'c')} ` +
+      'ORDER BY c.created_at, c.id',
+  );
+  return jsonRows<CaptureOnServer>(rows);
+}
+
+export interface NoteOnServer {
+  title: string;
+  priority: number | null;
+  filing_state: string;
+  provenance: string;
+  /** Its tags, by name, in alphabetical order. */
+  tags: string[];
+  /** The fields locked on it (`item_field_locks`), in alphabetical order. */
+  locked: string[];
+}
+
+/** The live notes the server has of the owner of `email`, oldest first, which only an upload of a device writes. */
+export async function notesOnServer(email: string): Promise<NoteOnServer[]> {
+  const rows = await psql(
+    'SELECT json_build_object(' +
+      "'title', i.title, 'priority', i.priority, 'filing_state', i.filing_state, 'provenance', i.provenance, " +
+      "'tags', coalesce((SELECT json_agg(t.name ORDER BY t.name) FROM item_tags it JOIN tags t " +
+      'ON t.tenant_id = it.tenant_id AND t.id = it.tag_id ' +
+      "WHERE it.tenant_id = i.tenant_id AND it.item_id = i.id AND it.deleted_at IS NULL), '[]'::json), " +
+      "'locked', coalesce((SELECT json_agg(l.field ORDER BY l.field) FROM item_field_locks l " +
+      "WHERE l.tenant_id = i.tenant_id AND l.item_id = i.id AND l.unlocked_at IS NULL), '[]'::json)) " +
+      `FROM items i WHERE i.deleted_at IS NULL AND i.type = 'note' AND ${tenantOfOwner(email, 'i')} ` +
+      'ORDER BY i.created_at, i.id',
+  );
+  return jsonRows<NoteOnServer>(rows);
 }

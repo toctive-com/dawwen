@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Capture pipeline stages: normalize, transcribe, clean up, extract, route, file.
+// Capture pipeline stages: normalize, transcribe, clean up, extract, route, file; and the nudge composer (F3.7).
 export {
   MAX_CORRECTIONS,
   MAX_PROJECTS,
@@ -22,6 +22,44 @@ export {
   MAX_GLOSSARY_TERMS,
   renderCleanupRequest,
 } from './context/text-cleanup.js';
+export {
+  CLOSE_DAY_PROMPT_VERSION,
+  type CloseDayDateIssue,
+  type CloseDayEntry,
+  closeDayFallback,
+  type CloseDayHandles,
+  type CloseDayInput,
+  type CloseDayNeed,
+  type CloseDayOpenItem,
+  type CloseDayPreview,
+  type CloseDayPreviewMove,
+  type CloseDayRequest,
+  type CloseDayResolveOptions,
+  type CloseDayTarget,
+  type DroppedMove,
+  type DroppedReason,
+  MAX_CLOSE_DAY_ENTRIES,
+  MAX_CLOSE_DAY_OPEN_ITEMS,
+  type PlanHandleMap,
+  renderCloseDayRequest,
+  resolveCloseDayAnswer,
+} from './context/close-day.js';
+export {
+  fallbackSearchPlan,
+  MAX_SEARCH_PEOPLE,
+  renderSearchRewriteRequest,
+  resolveSearchRewrite,
+  SEARCH_REWRITE_PROMPT_VERSION,
+  type SearchDateRange,
+  type SearchPerson,
+  type SearchPlan,
+  type SearchRewriteHandles,
+  type SearchRewriteInput,
+  type SearchRewriteRequest,
+  type SearchTime,
+  type SearchTimeIssue,
+  type SearchWorkspace,
+} from './context/search-rewrite.js';
 export {
   type Block,
   delimit,
@@ -59,6 +97,7 @@ export {
   type Violation,
 } from './context/extract-validate.js';
 export * from './stt/index.js';
+export { predictTurnTier } from './agent/tier.js';
 export { EGYPTIAN_LEXICON_VERSIONS, egyptianDates, egyptianSpelling } from './lexicon/egyptian.js';
 export {
   type FrancoText,
@@ -83,3 +122,34 @@ export {
   enforceOnCapture,
   renderConstraints,
 } from './context/extract-constraints.js';
+export { type AddressForm, type PersonaOptions, renderPersona } from './context/persona.js';
+export {
+  type ComposeDeps,
+  type ComposedNudge,
+  composeNudge,
+  finishModelNudge,
+  MAX_NUDGE_HISTORY,
+  MAX_TEMPLATE_DUE,
+  MAX_TEMPLATE_TITLE,
+  type NudgeComposeInput,
+  type NudgeComposeItem,
+  type NudgeComposeKind,
+  type NudgeComposeTrigger,
+  type NudgeFallback,
+  type NudgeHistoryEntry,
+  NUDGE_PROMPT_VERSION,
+  type NudgeReader,
+  type NudgeRequest,
+  type NudgeText,
+  numbersIn,
+  renderNudgeRequest,
+  renderNudgeTemplate,
+  visibleLength,
+} from './nudge/compose.js';
+export {
+  TRY_TASKS,
+  type TryRequest,
+  tryRequest,
+  type TrySample,
+  trySamples,
+} from './try/samples.js';
