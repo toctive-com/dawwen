@@ -7,6 +7,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { learnAlias } from './commands/aliases.js';
 import { createDatabase, type Database } from './database.js';
 import { countPersonMemory, erasePersonMemory, type PersonErasureScope } from './erasure.js';
 import { migrate } from './migrate.js';
@@ -393,6 +394,61 @@ test('a command that renames the person waits for the erasure, then finds no per
   expect(
     await db.select().from(entity_aliases).where(eq(entity_aliases.entity_id, HASSAN)),
   ).toEqual([]);
+});
+
+test('an alias that the pipeline learns meanwhile waits for the erasure, then writes nothing', async () => {
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const erasing = db.transaction(async (tx) => {
+    await erasePersonMemory(tx, FULL);
+    await tx.delete(person_workspaces).where(eq(person_workspaces.person_id, HASSAN));
+    await tx.delete(people).where(eq(people.id, HASSAN));
+    await held;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  // F2.6 Behavior 3: a mention merged into Hassan, learned by the pipeline as the application role.
+  const learning = app.withTenant({ tenantId: A }, (tx) =>
+    learnAlias(
+      tx,
+      {
+        entityType: 'person',
+        entityId: HASSAN,
+        workspaceId: null,
+        alias: 'حسن بتاع المخزن',
+        weight: 0.6,
+        provenance: 'owner',
+      },
+      { tenantId: A, now: new Date(), newId: fresh },
+    ),
+  );
+  expect(await settledSoon(learning)).toBe('waiting');
+  release();
+  await erasing;
+  expect(await learning).toBe(false);
+  expect(
+    await db.select().from(entity_aliases).where(eq(entity_aliases.entity_id, HASSAN)),
+  ).toEqual([]);
+});
+
+test('an alias learned for a person who exists is written, as before', async () => {
+  const learned = await app.withTenant({ tenantId: A }, (tx) =>
+    learnAlias(
+      tx,
+      {
+        entityType: 'person',
+        entityId: SALWA,
+        workspaceId: null,
+        alias: 'مدام سلوى',
+        weight: 0.6,
+        provenance: 'owner',
+      },
+      { tenantId: A, now: new Date(), newId: fresh },
+    ),
+  );
+  expect(learned).toBe(true);
+  expect(
+    await db.select().from(entity_aliases).where(eq(entity_aliases.entity_id, SALWA)),
+  ).toHaveLength(2);
 });
 
 test('the facts leave the devices with the rows (§2.13)', async () => {

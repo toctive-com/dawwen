@@ -6,8 +6,13 @@
 //
 // Writes that race the erasure: a fact names its person through a foreign key that cascades (`memory_facts.person_id`),
 // so one written meanwhile goes with the `people` row, and one written after fails. Aliases name their entity without
-// a key, so the erasure first locks the person's row until it commits; a writer of a person's aliases holds that row
-// too (today: the command that changes the person, in the same transaction), and waits for the erasure or finds no row.
+// a key, so the erasure first locks the person's row until it commits, and every writer of a person's aliases holds
+// that row too and waits for the erasure, then finds no row: the command that changes the person (in its own
+// transaction) and `learnAlias` (`FOR KEY SHARE`). A new writer of person aliases must do the same.
+//
+// This holds only when the job deletes the `people` row (and its `person_workspaces`, which the key needs gone first)
+// in the same transaction as this step, so T0.10-13 must run the whole erasure in one transaction and grant
+// `dawwen_ops` DELETE on `people` and `person_workspaces` (or run as a role that has it). It does not have it yet.
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { assertUuid, type Transaction } from './database.js';
 import { entity_aliases } from './schema/aliases.js';
