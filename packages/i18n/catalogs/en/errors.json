@@ -21,6 +21,7 @@
   "model_capability": "This model cannot do this task. Please choose one of the models offered for it.",
   "model_unavailable": "This model is no longer available. Please choose another one.",
   "model_unevaluated": "This model has not been evaluated for this task yet. Please confirm that you want to use it anyway.",
+  "budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
   "too_large": "This is larger than the limit. Please make it smaller and try again.",
   "client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
   "rate_limited": "Too many attempts in a short time. Please try again in a little while.",

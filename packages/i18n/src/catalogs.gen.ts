@@ -135,6 +135,33 @@ export interface Messages {
   "ai_models.temperature": undefined;
   "ai_models.temperature_hint": undefined;
   "ai_models.temperature_invalid": undefined;
+  "ai_models.try.choose": undefined;
+  "ai_models.try.choose_title": undefined;
+  "ai_models.try.compare.cheaper": undefined;
+  "ai_models.try.compare.dearer": undefined;
+  "ai_models.try.compare.same": undefined;
+  "ai_models.try.cost": { "cost": string; "runs": number };
+  "ai_models.try.cost_estimated": { "cost": string; "runs": number };
+  "ai_models.try.cost_unknown": undefined;
+  "ai_models.try.current": undefined;
+  "ai_models.try.failed": { "code": string };
+  "ai_models.try.heading": undefined;
+  "ai_models.try.hint": undefined;
+  "ai_models.try.latency": { "ms": number };
+  "ai_models.try.model": { "model": string };
+  "ai_models.try.model_none": undefined;
+  "ai_models.try.open": undefined;
+  "ai_models.try.requests": { "count": number };
+  "ai_models.try.results": undefined;
+  "ai_models.try.run": undefined;
+  "ai_models.try.same_model": undefined;
+  "ai_models.try.samples": undefined;
+  "ai_models.try.samples_loading": undefined;
+  "ai_models.try.samples_none": undefined;
+  "ai_models.try.source.typed": undefined;
+  "ai_models.try.source.voice": undefined;
+  "ai_models.try.tokens": { "input": number; "output": number };
+  "ai_models.try.tried": undefined;
   "ai_models.unevaluated_body": { "models": string };
   "ai_models.unevaluated_confirm": undefined;
   "ai_models.unevaluated_title": undefined;
@@ -283,6 +310,7 @@ export interface Messages {
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
+  "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
   "errors.dependency_rejected": undefined;
@@ -630,6 +658,12 @@ export interface Messages {
   "settings.numerals_latn": undefined;
   "settings.open_linked": { "name": string };
   "settings.region_waiting": undefined;
+  "settings.reply_voice": undefined;
+  "settings.reply_voice_always": undefined;
+  "settings.reply_voice_auto": undefined;
+  "settings.reply_voice_hint": undefined;
+  "settings.reply_voice_never": undefined;
+  "settings.reply_voice_waiting": undefined;
   "settings.search": undefined;
   "settings.search_count": { "count": number };
   "settings.search_none": { "query": string };
@@ -688,6 +722,13 @@ export interface Messages {
   "settings.travel_message": { "current": string; "device": string };
   "settings.travel_switch": { "city": string };
   "settings.travel_title": undefined;
+  "settings.tts_speed": undefined;
+  "settings.tts_speed_hint": undefined;
+  "settings.tts_speed_other": { "speed": string };
+  "settings.tts_speed_value": { "speed": string };
+  "settings.tts_voice": undefined;
+  "settings.tts_voice_default": undefined;
+  "settings.tts_voice_hint": undefined;
   "settings.update_available": { "version": string };
   "settings.update_channel": undefined;
   "settings.update_channel_beta": undefined;
@@ -1155,6 +1196,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "درجة الحرارة",
     "ai_models.temperature_hint": "من 0 لـ 2. فاضي = الافتراضي بتاع النموذج.",
     "ai_models.temperature_invalid": "رقم من 0 لـ 2.",
+    "ai_models.try.choose": "اختيار نموذج للتجربة",
+    "ai_models.try.choose_title": "اختيار نموذج للتجربة",
+    "ai_models.try.compare.cheaper": "أرخص من النموذج الحالي",
+    "ai_models.try.compare.dearer": "أغلى من النموذج الحالي",
+    "ai_models.try.compare.same": "تقريبًا نفس تكلفة النموذج الحالي",
+    "ai_models.try.cost": "{cost} لكل {runs, number} تشغيل",
+    "ai_models.try.cost_estimated": "{cost} لكل {runs, number} تشغيل، تقديري",
+    "ai_models.try.cost_unknown": "التكلفة لسه مش معروفة",
+    "ai_models.try.current": "النموذج الحالي",
+    "ai_models.try.failed": "مفيش رد ينفع ({code})",
+    "ai_models.try.heading": "تجربة نموذج",
+    "ai_models.try.hint": "بتشغّل ملاحظة متألفة على النموذج الأساسي الحالي وعلى نموذج تاني، علشان تتقارن الردود والتكلفة والسرعة قبل الحفظ. التجربة بتتحسب من ميزانية الذكاء الاصطناعي للشهر ده.",
+    "ai_models.try.latency": "{ms, number} مللي ثانية",
+    "ai_models.try.model": "النموذج تحت التجربة: {model}",
+    "ai_models.try.model_none": "لسه مفيش نموذج متختار للتجربة.",
+    "ai_models.try.open": "تجربة نموذج",
+    "ai_models.try.requests": "عدد الطلبات: {count, number}",
+    "ai_models.try.results": "الردود جنب بعض",
+    "ai_models.try.run": "تشغيل الاتنين",
+    "ai_models.try.same_model": "ده النموذج الأساسي الحالي، فالجهتين بيعرضوا نفس التشغيل.",
+    "ai_models.try.samples": "ملاحظة للتجربة",
+    "ai_models.try.samples_loading": "جاري تحميل الملاحظات…",
+    "ai_models.try.samples_none": "المهمة دي لسه مالهاش ملاحظة محفوظة للتجربة، فمينفعش تتجرب هنا.",
+    "ai_models.try.source.typed": "مكتوبة",
+    "ai_models.try.source.voice": "متسجّلة بالصوت",
+    "ai_models.try.tokens": "{input, number} توكن داخل، {output, number} خارج",
+    "ai_models.try.tried": "النموذج تحت التجربة",
     "ai_models.unevaluated_body": "النماذج دي ملهاش نتيجة تقييم في المهمة دي، فمحدش عارف أداءها: {models}. التغيير بيتسجل.",
     "ai_models.unevaluated_confirm": "استخدام على أي حال",
     "ai_models.unevaluated_title": "استخدام نموذج ما اتقيّمش؟",
@@ -1303,6 +1371,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
+    "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
     "errors.dependency_rejected": "لم يُحفظ هذا التعديل لأنه يعتمد على تعديل آخر لم يُقبل.",
@@ -1650,6 +1719,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.numerals_latn": "غربية (123)",
     "settings.open_linked": "فتح {name}",
     "settings.region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "settings.reply_voice": "الرد بالصوت",
+    "settings.reply_voice_always": "دايمًا",
+    "settings.reply_voice_auto": "تلقائي",
+    "settings.reply_voice_hint": "«تلقائي» بيرد بالصوت على الرسايل الصوتية، وفي وضع العربية، وفي ملخص الصبح. الرد بيظهر مكتوب دايمًا كمان.",
+    "settings.reply_voice_never": "أبدًا",
+    "settings.reply_voice_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
     "settings.search": "البحث في الإعدادات",
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
@@ -1708,6 +1783,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "الجهاز ده على توقيت {device}، ودوّن شغّال بتوقيت {current}. التذكيرات والخطط بتمشي على توقيت دوّن.",
     "settings.travel_switch": "التحويل لـ{city}",
     "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
+    "settings.tts_speed": "سرعة الكلام",
+    "settings.tts_speed_hint": "على كل الأجهزة، وممكن تتغيّر كمان أثناء السماع.",
+    "settings.tts_speed_other": "السرعة دلوقتي {speed}، ومش من الاختيارات دي.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "الصوت",
+    "settings.tts_voice_default": "صوت دوّن",
+    "settings.tts_voice_hint": "أصوات تانية هتيجي بعد ما نختار أحسن صوت مصري.",
     "settings.update_available": "النسخة {version} متاحة.",
     "settings.update_channel": "قناة التحديثات",
     "settings.update_channel_beta": "التجريبية",
@@ -2173,6 +2255,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "Temperature",
     "ai_models.temperature_hint": "From 0 to 2. Empty uses the model's default.",
     "ai_models.temperature_invalid": "A number from 0 to 2.",
+    "ai_models.try.choose": "Choose a model to try",
+    "ai_models.try.choose_title": "Choose a model to try",
+    "ai_models.try.compare.cheaper": "Cheaper than the current model",
+    "ai_models.try.compare.dearer": "Costs more than the current model",
+    "ai_models.try.compare.same": "About the same cost as the current model",
+    "ai_models.try.cost": "{cost} per {runs, number} runs",
+    "ai_models.try.cost_estimated": "{cost} per {runs, number} runs, estimated",
+    "ai_models.try.cost_unknown": "Cost not known yet",
+    "ai_models.try.current": "Current model",
+    "ai_models.try.failed": "No usable answer ({code})",
+    "ai_models.try.heading": "Try a model",
+    "ai_models.try.hint": "Runs a made-up note with the current main model and with another, so their answers, cost and speed can be compared before saving. The runs count toward this month's AI budget.",
+    "ai_models.try.latency": "{ms, number} ms",
+    "ai_models.try.model": "Model to try: {model}",
+    "ai_models.try.model_none": "No model chosen to try yet.",
+    "ai_models.try.open": "Try a model",
+    "ai_models.try.requests": "Requests: {count, number}",
+    "ai_models.try.results": "Answers side by side",
+    "ai_models.try.run": "Run both",
+    "ai_models.try.same_model": "This is the current main model, so both sides show the same run.",
+    "ai_models.try.samples": "Sample note",
+    "ai_models.try.samples_loading": "Loading the samples…",
+    "ai_models.try.samples_none": "This task has no stored sample yet, so it cannot be tried here.",
+    "ai_models.try.source.typed": "Typed",
+    "ai_models.try.source.voice": "Spoken",
+    "ai_models.try.tokens": "{input, number} tokens in, {output, number} out",
+    "ai_models.try.tried": "Model on trial",
     "ai_models.unevaluated_body": "These models have no eval result for this task, so nobody knows how well they do it: {models}. The change is recorded.",
     "ai_models.unevaluated_confirm": "Use anyway",
     "ai_models.unevaluated_title": "Use a model that was not evaluated?",
@@ -2321,6 +2430,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
+    "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
     "errors.dependency_rejected": "This change was not saved because it depends on another change that was refused.",
@@ -2668,6 +2778,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.numerals_latn": "Western (123)",
     "settings.open_linked": "Open {name}",
     "settings.region_waiting": "Available once your settings have synced to this device.",
+    "settings.reply_voice": "Spoken replies",
+    "settings.reply_voice_always": "Always",
+    "settings.reply_voice_auto": "Automatic",
+    "settings.reply_voice_hint": "Automatic speaks its replies to voice messages, in car mode and for the morning brief. Replies always show as text too.",
+    "settings.reply_voice_never": "Never",
+    "settings.reply_voice_waiting": "Available once your settings have synced to this device.",
     "settings.search": "Search settings",
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",
@@ -2726,6 +2842,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "This device is on {device} time, and Dawwen uses {current}. Reminders and plans follow Dawwen’s zone.",
     "settings.travel_switch": "Switch to {city}",
     "settings.travel_title": "Travelling? Change the time zone?",
+    "settings.tts_speed": "Speaking speed",
+    "settings.tts_speed_hint": "On all devices; it can also be changed while listening.",
+    "settings.tts_speed_other": "The speed now is {speed}, which is not one of these.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "Voice",
+    "settings.tts_voice_default": "Dawwen's voice",
+    "settings.tts_voice_hint": "More voices will come once we have picked the best Egyptian ones.",
     "settings.update_available": "Version {version} is available.",
     "settings.update_channel": "Update channel",
     "settings.update_channel_beta": "Beta",
