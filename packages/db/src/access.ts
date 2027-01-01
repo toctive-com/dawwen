@@ -54,7 +54,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   tags: { dawwen_app: WRITE },
   items: { dawwen_app: WRITE },
   item_tags: { dawwen_app: WRITE },
-  item_people: { dawwen_app: WRITE },
+  // `person.erase` deletes the links of an erased person under `dawwen_ops` (§9.6(c) step 1).
+  item_people: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Insert-only (§3.4 rule 7). The sweep moves `in_window`.
   // Insert-only for values: the app sets only the set-once `deleted_at` of an undo (§3.4 rule 7).
   item_postponements: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
