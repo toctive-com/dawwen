@@ -43,7 +43,7 @@ const DATES = createDateScanner(
 
 const WORDS: AgentCueWords = {
   bulkQuantifiers: ['كل', 'all'],
-  collectiveWords: ['كلهم'],
+  collectiveWords: ['كلهم', 'كله', 'الكل'],
   collectiveObjects: ['اللي', 'them'],
   itemNouns: ['تاسك', 'تاسكات', 'حاجة', 'tasks'],
   quantifierFillers: ['my', 'of', 'بتاعة'],
@@ -56,10 +56,14 @@ const WORDS: AgentCueWords = {
   goalWords: ['هدف', 'goal'],
   planningFillers: ['لي', 'my'],
   moveVerbs: ['انقل'],
-  externalVerbs: ['ابعت', 'send', 'متنساش تبعت'],
+  externalVerbs: ['ابعت', 'بلغ', 'send', 'email', 'متنساش تبعت'],
   channelVerbs: ['كلم'],
   channelWords: ['واتساب'],
   negation: ['مش', 'بلاش', "don't"],
+  prohibitives: ['لا'],
+  circumfixOpeners: ['ما'],
+  clauseWords: ['and', 'then'],
+  nounMarkers: ['from', 'of'],
   leadingFillers: ['please', 'can', 'you'],
 };
 
@@ -265,6 +269,61 @@ describe('[F3.2-AC3f] createTierPredictor', () => {
   test('the output depends on the message and the tenant’s names only', () => {
     const first = run('خلص كل التاسكات');
     expect(run('خلص كل التاسكات')).toEqual(first);
+  });
+});
+
+describe('[F3.2-AC3f] review round 1', () => {
+  test('a word written with «ة» is a noun, never a verb with an object ending', () => {
+    expect(classOf('اكتب لحسن الرد بلغة انجليزي')).toBe('read');
+    expect(classOf('بلغه لحسن')).toBe('external');
+  });
+
+  test('an English verb followed by "from", "of" or nothing is a noun', () => {
+    expect(classOf('email from Hassan')).toBe('read');
+    expect(classOf('email')).toBe('read');
+    expect(classOf('email Hassan the file')).toBe('external');
+  });
+
+  test('a bare or trailing quantifier after the verb, and collective words', () => {
+    expect(classOf('delete all')).toBe('bulk');
+    expect(classOf('delete them all')).toBe('bulk');
+    expect(classOf('امسح كل')).toBe('bulk');
+    expect(classOf('امسح ده كله')).toBe('bulk');
+    expect(classOf('امسح الكل')).toBe('bulk');
+    expect(classOf('خلص كل ما تقدر')).toBe('write');
+  });
+
+  test('letters written three or more times fold to one', () => {
+    expect(classOf('امسحهم كلللهم')).toBe('bulk');
+    expect(classOf('ابعتتتت لحسن')).toBe('external');
+  });
+
+  test('large counts and thousands separators', () => {
+    expect(classOf('delete 10000 tasks')).toBe('bulk');
+    expect(classOf('delete 1,000 tasks')).toBe('bulk');
+  });
+
+  test('a content span ends at its sentence or at a clause opening with «و» and a verb', () => {
+    expect(classOf('فكرني اشتري لبن. وابعت لحسن الفاتورة')).toBe('external');
+    expect(classOf('فكرني اشتري لبن، وامسح كل التاسكات')).toBe('bulk');
+    expect(classOf('فكرني اشتري لبن، حسن قال كده')).toBe('write');
+  });
+
+  test('"and" and "then" start a new English clause', () => {
+    expect(classOf('delete the tasks and email Hassan the list')).toBe('external');
+  });
+
+  test('«ما» apart negates only with «ش»; «لا» does not negate an imperative', () => {
+    const suggest = createTierPredictor({
+      words: { ...WORDS, externalVerbs: [...WORDS.externalVerbs, 'تبعت'] },
+      dates: DATES,
+    });
+    expect(tierClassOf(suggest({ text: 'ما تبعت لحسن الملف', people: PEOPLE }))).toBe('external');
+    expect(tierClassOf(suggest({ text: 'ما تبعتش لحسن الملف', people: PEOPLE }))).toBe('read');
+    expect(tierClassOf(suggest({ text: 'لا تبعت لحسن الملف', people: PEOPLE }))).toBe('read');
+    expect(classOf('ما ابعتش لحسن')).toBe('read');
+    expect(classOf('لا ابعت لحسن')).toBe('external');
+    expect(classOf('لا تبعتش لحسن')).toBe('read');
   });
 });
 

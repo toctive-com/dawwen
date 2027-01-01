@@ -34,7 +34,8 @@ export interface AgentCueWords {
   readonly itemVerbs: readonly string[];
   /**
    * A reminder or an item to create, whose words after it are the item's content, not a request: «فكرني أبعت لحسن» is
-   * a reminder (`write`), not a send. Everything after the marker is left out of the other cues.
+   * a reminder (`write`), not a send. The content runs to the end of the sentence, or to a later clause that opens
+   * with «و» and a verb («فكرني أشتري لبن، وامسح …»); its words are left out of the other cues.
    */
   readonly contentMarkers: readonly string[];
   /** Planning verbs on a period or a goal: رتّب، رتّبلي، خطّط، نظّم، plan, reschedule. */
@@ -57,6 +58,23 @@ export interface AgentCueWords {
   readonly channelWords: readonly string[];
   /** Words that negate the verb after them (up to two words before it): مش، بلاش، don't, never. */
   readonly negation: readonly string[];
+  /**
+   * Words that negate only a verb that is not an imperative: «لا تبعت» is "don't send", but «لا ابعت لحسن» is "no — send
+   * it to Hassan".
+   */
+  readonly prohibitives: readonly string[];
+  /**
+   * The «ما» of the circumfix written apart: it negates only a verb that ends in «ش» («ما تبعتش»). Without the «ش» it is
+   * a suggestion: «ما تبعت لحسن الملف» is "go ahead and send Hassan the file".
+   */
+  readonly circumfixOpeners: readonly string[];
+  /** English words that start a new clause inside a sentence: and, then. */
+  readonly clauseWords: readonly string[];
+  /**
+   * Words after an English verb that make it a noun: "email from Hassan", "text of the contract". An English verb also
+   * needs a word after it: "ping?" alone is no command.
+   */
+  readonly nounMarkers: readonly string[];
   /**
    * Words an English command may start with before its verb: please, can you, let's. An English verb counts only as
    * the first word of its clause after these, so "what did Hassan text me" or "my plan for today" is no command.
@@ -136,11 +154,20 @@ export interface TierPredictorDeps {
   readonly renderFranco?: (text: string, input: PredictTierInput) => string;
 }
 
+/** Sentences: a content span («فكرني …») ends with its sentence. */
+const SENTENCE_BREAK = /[!?؟\n]+|\.(?=\s|$)/u;
 /** Clauses: a command's verb is looked for from the start of its clause, and a negation never crosses one. */
-const CLAUSE_BREAK = /[،,;؛!?؟\n:()«»"]+|\.(?=\s|$)/u;
+const CLAUSE_BREAK = /[،,;؛:()«»"]+/u;
 const CURLY_APOSTROPHE = /[\u2018\u2019\u02BC]/gu;
+/** A thousands separator between digits ("1,000", «١٬٠٠٠»): not a clause break. */
+const DIGIT_GROUP = /(\d)[,\u066C](?=\d{3}(?!\d))/gu;
+/** A letter written three or more times: «كلللهم» → «كلهم», "alllll" → "all". */
+const ELONGATED_ARABIC = /((?=\p{L})\p{Script=Arabic})\1{2,}/gu;
+const ELONGATED_LATIN = /(\p{Script=Latin})\1{2,}/gu;
 const LATIN_VERB = /^[a-z][a-z'-]*$/u;
-const NUMBER = /^\d{1,4}$/u;
+/** An Arabic word written with a final «ة»: a noun, whatever it folds to («فكرة» → «فكره», «بلغة» → «بلغه»). */
+const TAA_MARBUTA_WORD = /\p{Script=Arabic}+ة(?!\p{L})/gu;
+const NUMBER = /^\d{1,9}$/u;
 /** The Egyptian negation circumfix: «متبعتش», «ماترتبش», «متأجلش». */
 const CIRCUMFIX = /^ما?(.{2,})ش$/u;
 /** The date facts that name a period to plan: a day, a weekday, a week or a month. */
@@ -295,7 +322,13 @@ export function createTierPredictor(
   const { words: cue, dates } = deps;
   /** The pre-pass of the message (with its Franco step), so a lexicon form and the message fold the same way. */
   const prepare = (text: string, input: PredictTierInput): string => {
-    const clean = prepassArabic(text.replace(CURLY_APOSTROPHE, "'"));
+    const clean = prepassArabic(
+      text
+        .replace(CURLY_APOSTROPHE, "'")
+        .replace(DIGIT_GROUP, '$1')
+        .replace(ELONGATED_ARABIC, '$1')
+        .replace(ELONGATED_LATIN, '$1$1'),
+    );
     return deps.renderFranco ? deps.renderFranco(clean, input) : clean;
   };
   // A Franco form of the lexicon is rendered like the message: "5alles" is «خلس» on both sides.
@@ -320,6 +353,10 @@ export function createTierPredictor(
   };
   const keySet = (forms: readonly string[]) => new Set(forms.flatMap(keysOf));
   const negation = keySet(cue.negation);
+  const prohibitives = keySet(cue.prohibitives);
+  const circumfixOpeners = keySet(cue.circumfixOpeners);
+  const clauseWords = keySet(cue.clauseWords);
+  const nounMarkers = keySet(cue.nounMarkers);
   const leading = keySet(cue.leadingFillers);
   const quantifierFillers = keySet(cue.quantifierFillers);
   const planningFillers = keySet(cue.planningFillers);
@@ -336,20 +373,72 @@ export function createTierPredictor(
     [lex.itemVerbs, 'item_verb', null],
   ];
 
-  const negatedBefore = (words: readonly string[], at: number): boolean =>
-    [words[at - 1], words[at - 2]].some((word) => word !== undefined && negation.has(word));
+  /** A negation up to two words before the verb; «لا» only before a verb that is not an imperative («لا تبعت»). */
+  const negatedBefore = (words: readonly string[], at: number): boolean => {
+    const imperative = (words[at] as string).startsWith('ا');
+    return [words[at - 1], words[at - 2]].some(
+      (word) =>
+        word !== undefined && (negation.has(word) || (prohibitives.has(word) && !imperative)),
+    );
+  };
+
+  /** An English verb is a command: first in its clause after the fillers, then an object, not "from"/"of". */
+  const isCommand = (words: readonly string[], at: number, length: number): boolean => {
+    const next = words[at + length];
+    return (
+      words.slice(0, at).every((before) => leading.has(before)) &&
+      next !== undefined &&
+      !nounMarkers.has(next)
+    );
+  };
 
   /** A verb of `lexicon` at `words[at]`, negated or not; an English one only as the clause's command. */
-  function verbAt(lexicon: Phrases, words: readonly string[], at: number): VerbHit | null {
+  function verbAt(
+    lexicon: Phrases,
+    words: readonly string[],
+    at: number,
+    nouns: ReadonlySet<string>,
+  ): VerbHit | null {
     const word = words[at] as string;
+    if (nouns.has(word)) return null;
     const length = lexicon.firstAt(words, at, verbForms(word));
     if (length > 0) {
-      if (LATIN_VERB.test(word) && !words.slice(0, at).every((before) => leading.has(before)))
-        return null;
+      if (LATIN_VERB.test(word) && !isCommand(words, at, length)) return null;
       return { length, negated: negatedBefore(words, at) };
     }
-    const negatedLength = lexicon.firstAt(words, at, negatedForms(word));
+    // «متبعتش», or «ما تبعتش» with the «ما» apart.
+    const opened = circumfixOpeners.has(words[at - 1] ?? '') ? negatedForms(`م${word}`) : [];
+    const negatedLength = lexicon.firstAt(words, at, [...negatedForms(word), ...opened]);
     return negatedLength > 0 ? { length: negatedLength, negated: true } : null;
+  }
+
+  /** A content marker in `words`: where it starts and how many words it has. */
+  function contentMarkerIn(words: readonly string[]): { at: number; length: number } | null {
+    for (let at = 0; at < words.length; at += 1) {
+      const length = lex.content.firstAt(words, at, verbForms(words[at] as string));
+      if (length > 0) return { at, length };
+    }
+    return null;
+  }
+
+  /** A clause that opens with «و» and a verb («وامسح», «وابعت»): a new request after a content span. */
+  const opensWithConjoinedVerb = (words: readonly string[]): boolean => {
+    const first = words[0];
+    return (
+      first !== undefined &&
+      /^[وف]/u.test(first) &&
+      verbs.some(([lexicon]) => lexicon.firstAt(words, 0, verbForms(first)) > 0)
+    );
+  };
+
+  /** Splits a clause at "and" and "then", so an English command after them starts its own clause. */
+  function splitAtClauseWords(words: readonly string[]): string[][] {
+    const parts: string[][] = [[]];
+    for (const word of words) {
+      if (clauseWords.has(word)) parts.push([]);
+      else (parts[parts.length - 1] as string[]).push(word);
+    }
+    return parts.filter((part) => part.length > 0);
   }
 
   /** The index of the first word after `from` that is not one of `fillers`, looking past at most two of them. */
@@ -406,6 +495,8 @@ export function createTierPredictor(
   return function predictTier(input: PredictTierInput): TierPrediction {
     const cues: TierCue[] = [];
     let text = prepare(input.text, input);
+    // Words the owner wrote with «ة» are nouns: they never read as a verb with an object ending.
+    const nouns = new Set((text.match(TAA_MARBUTA_WORD) ?? []).flatMap(dates.keysOf));
 
     // «كل يوم الصبح», «every Monday»: a repeat, not a bulk quantifier (Behavior 5a look-alike).
     for (const mention of dates.findDateMentions(text)) {
@@ -415,26 +506,29 @@ export function createTierPredictor(
       }
     }
 
-    // The clauses up to a content marker: after «فكرني» or «ضيف تاسك» the words are the item, not a request.
+    // The clauses, without content spans: after «فكرني» or «ضيف تاسك» the words are the item, not a request, up to the
+    // end of the sentence or a later clause that opens with «و» and a verb.
     const clauses: string[][] = [];
-    let contentAt = -1;
-    for (const clause of text.split(CLAUSE_BREAK)) {
-      const words = dates.keysOf(clause);
-      contentAt = words.findIndex(
-        (word, at) => lex.content.firstAt(words, at, verbForms(word)) > 0,
-      );
-      if (contentAt === -1) {
-        if (words.length > 0) clauses.push(words);
-        continue;
+    let content = false;
+    for (const sentence of text.split(SENTENCE_BREAK)) {
+      let inContent = false;
+      for (const clause of sentence.split(CLAUSE_BREAK)) {
+        const words = dates.keysOf(clause);
+        if (words.length === 0 || (inContent && !opensWithConjoinedVerb(words))) continue;
+        const marker = contentMarkerIn(words);
+        inContent = marker !== null;
+        if (marker) {
+          content = true;
+          const end = marker.at + marker.length;
+          cues.push({ kind: 'content', text: words.slice(marker.at, end).join(' ') });
+          clauses.push(...splitAtClauseWords(words.slice(0, end)));
+        } else {
+          clauses.push(...splitAtClauseWords(words));
+        }
       }
-      const length = lex.content.firstAt(words, contentAt, verbForms(words[contentAt] as string));
-      const marker = words.slice(contentAt, contentAt + length);
-      cues.push({ kind: 'content', text: marker.join(' ') });
-      clauses.push(words.slice(0, contentAt + length));
-      break;
     }
 
-    let action = contentAt !== -1;
+    let action = content;
     let external = false;
     let channelVerb = false;
     let move = false;
@@ -442,12 +536,13 @@ export function createTierPredictor(
     let bulk = false;
 
     for (const words of clauses) {
+      let verbEnd = -1;
       for (let at = 0; at < words.length; at += 1) {
         const word = words[at] as string;
 
         let verbLength = 0;
         for (const [lexicon, kind, planKind] of verbs) {
-          const hit = verbAt(lexicon, words, at);
+          const hit = verbAt(lexicon, words, at, nouns);
           if (!hit) continue;
           const matched = words.slice(at, at + hit.length).join(' ');
           verbLength = hit.length;
@@ -456,6 +551,7 @@ export function createTierPredictor(
             break;
           }
           action = true;
+          verbEnd = at + hit.length;
           if (planKind) {
             const object = planningObject(words, at + hit.length, planKind);
             // «رتّب الأوضة»: no period or goal, so a task to tidy the room, an item verb.
@@ -485,12 +581,18 @@ export function createTierPredictor(
         const quantifier = lex.quantifiers.firstAt(words, at, nounForms(word, false));
         if (quantifier > 0) {
           const object = bulkObject(words, at + quantifier);
+          const matched = words.slice(at, at + quantifier).join(' ');
           if (object !== null) {
             bulk = true;
-            cues.push({
-              kind: 'bulk_quantifier',
-              text: `${words.slice(at, at + quantifier).join(' ')} ${object}`,
-            });
+            cues.push({ kind: 'bulk_quantifier', text: `${matched} ${object}` });
+          } else if (
+            (verbEnd === at ||
+              lex.collectiveObjects.firstAt(words, at - 1, [words[at - 1] ?? '']) > 0) &&
+            (LATIN_VERB.test(word) || at + quantifier === words.length)
+          ) {
+            // A bare quantifier right after the verb or its pronoun: "delete all", "delete them all", «امسح كل».
+            bulk = true;
+            cues.push({ kind: 'bulk_collective', text: matched });
           }
           continue;
         }
