@@ -14,6 +14,10 @@ import { CatalogSync } from './catalog-sync.js';
 import { type CostKeys, CostRollups } from './cost-rollups.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
+import { noDelivery, NudgeEvaluation, type NudgeSink } from './nudges/evaluate.js';
+import { TriggerRegistry } from './nudges/registry.js';
+import type { NudgeTrigger } from './nudges/trigger.js';
+import { SchedulerTick } from './scheduler.js';
 import { SearchSweep } from './search-sweep.js';
 import { SpoolClient } from './sandbox/spool-client.js';
 import { SpoolSweeper } from './sandbox/spool-sweeper.js';
@@ -53,6 +57,10 @@ export interface WorkerOverrides {
   fetchModels?: () => Promise<CatalogModel[]>;
   /** OpenRouter's activity for the cost reconciliation, without the network. */
   activity?: ActivitySource;
+  /** Nudge triggers instead of `NUDGE_TRIGGERS`. */
+  triggers?: readonly NudgeTrigger[];
+  /** Where nudge candidates go instead of the delivery policy. */
+  nudgeSink?: NudgeSink;
 }
 
 /** The keys to reconcile, or none: no management key, or fake AI (development and tests never call OpenRouter). */
@@ -101,6 +109,7 @@ export class WorkerModule {
         : // Development: printed where the worker runs, never into the collected logs.
           createConsoleMailer((text) => process.stdout.write(text)));
     const webOrigin = env.WEB_ORIGIN ?? 'http://localhost:8081';
+    const clock = overrides.clock ?? (() => new Date());
     return {
       module: WorkerModule,
       imports: [BossModule.forRoot(env.DATABASE_URL, log, stopped)],
@@ -116,27 +125,38 @@ export class WorkerModule {
           useFactory: (boss: PgBoss) =>
             new CatalogSync(boss, ops, log, {
               fetchModels: overrides.fetchModels,
-              clock: overrides.clock ?? (() => new Date()),
+              clock,
             }),
         },
         {
           provide: BudgetReconcile,
           inject: [PgBoss],
-          useFactory: (boss: PgBoss) =>
-            new BudgetReconcile(boss, app, ops, log, overrides.clock ?? (() => new Date())),
+          useFactory: (boss: PgBoss) => new BudgetReconcile(boss, app, ops, log, clock),
         },
         {
           provide: CostRollups,
           inject: [PgBoss],
           useFactory: (boss: PgBoss) =>
-            new CostRollups(
+            new CostRollups(boss, app, ops, log, clock, costKeysOf(env, overrides.activity)),
+        },
+        {
+          provide: NudgeEvaluation,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) =>
+            new NudgeEvaluation(
               boss,
               app,
-              ops,
               log,
-              overrides.clock ?? (() => new Date()),
-              costKeysOf(env, overrides.activity),
+              clock,
+              new TriggerRegistry(overrides.triggers),
+              overrides.nudgeSink ?? noDelivery(log),
             ),
+        },
+        {
+          provide: SchedulerTick,
+          inject: [PgBoss, NudgeEvaluation],
+          useFactory: (boss: PgBoss, nudges: NudgeEvaluation) =>
+            new SchedulerTick(boss, app, ops, log, clock, [nudges.runs()]),
         },
         {
           provide: SearchSweep,
@@ -159,7 +179,7 @@ export class WorkerModule {
                 runbooks:
                   env.RUNBOOK_BASE_URL ?? 'https://github.com/toctive-com/dawwen/blob/main/',
               },
-              clock: overrides.clock ?? (() => new Date()),
+              clock,
               log,
             }),
         },
