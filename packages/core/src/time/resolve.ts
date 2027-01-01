@@ -175,6 +175,28 @@ function capLog(result: ResolveResult, now: Date): ResolveResult {
   };
 }
 
+/**
+ * R20 «في أقرب وقت / قريب / الفترة الجاية»: no due date, precision `fuzzy`; the planner (F5) may schedule it. A bare
+ * «قريب» has no relation to apply, so any but `on` is not a reading this rule knows.
+ */
+function fuzzy(spec: WhenSpec): ResolveResult {
+  if (spec.relation !== 'on' || spec.offset !== null || spec.recurrence !== null) {
+    return { ok: false, reason: 'not_implemented', feature: 'fuzzy_with_qualifiers' };
+  }
+  return {
+    ok: true,
+    resolution: {
+      value: { kind: 'fuzzy' },
+      precision: 'fuzzy',
+      rule: 'R20',
+      confidence: 1,
+      ambiguity: null,
+      rollover_applied: false,
+      dst_shift: null,
+    },
+  };
+}
+
 /** Resolves `spec` (parsed, or as it came from the model) against `ctx`. */
 export function resolveEgyptianExpression(
   input: unknown,
@@ -206,5 +228,6 @@ function resolveParsed(
     const time = spokenTimeOf(spec);
     if (time) return fromClock(time, spec, ctx);
   }
+  if (spec.fuzzy !== null) return fuzzy(spec);
   return { ok: false, reason: 'not_implemented', feature: `anchor:${spec.anchor}` };
 }

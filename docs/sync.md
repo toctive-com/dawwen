@@ -72,6 +72,9 @@ The conflict matrix (T0.5-09) runs every rule with two devices of one user and a
 
 - `bucket`: `user` sends the rows of the user (`user_id` = the token's `sub`), `tenant` the rows of the tenant. Both
   filter on the `tenant_id` of the token too, so another tenant's rows never reach a device.
+- Reference data (`rls: 'system_readable'`, 02 §2.1) also sends the rows of the system tenant, in a stream
+  `reference` without parameters that every device shares: the curated national holidays of `calendar_overrides`
+  (D-041). Devices read them and never write them; the policy `system_write` refuses them to the API in any scope.
 - `direction`: `both` when devices change it through commands, `down` when they only read it.
 - `serverOwned`: columns that no command from a device may set; `'all'` for tables that only the server writes.
 - `window`: only rows with `in_window` are on devices. The writing command sets it with `core/sync/window.ts`, and the

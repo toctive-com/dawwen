@@ -1,0 +1,1333 @@
+{
+  "about": "03-ai §5.4.2: one WhenSpec v1 per F2.4 rule row (E2 F2.4, R01…R21), resolved with a fixed now and settings. Specs are abridged: missing fields take v 1, role due, relation on, ambiguity_hint none, everything else null; a partial offset fills with zeros. context.fajr_at replaces the computed Fajr (Cairo, adhan Egyptian method) by a fixed local time. The T2.4-90 test (f2-4-fixtures.test.ts) checks every row.",
+  "unrepresentable": {
+    "R21": "WhenSpec v1 has no holiday anchor: «بعد شم النسيم» needs a WhenSpec v2 anchor 'holiday' (T2.4-05 note); resolveHoliday is tested in calendar-events.test.ts meanwhile."
+  },
+  "fixtures": [
+    {
+      "id": "R01-tomorrow",
+      "example": "بكرة",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بكرة",
+        "anchor": "tomorrow"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-11"
+        }
+      }
+    },
+    {
+      "id": "R01-today",
+      "example": "النهارده",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "النهارده",
+        "anchor": "today"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-10"
+        }
+      }
+    },
+    {
+      "id": "R01-day-after-tomorrow",
+      "example": "بعد بكرة",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد بكرة",
+        "anchor": "day_after_tomorrow"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-12"
+        }
+      }
+    },
+    {
+      "id": "R01-tomorrow-before-fajr",
+      "example": "بكرة (said Wed 01:30, Fajr 04:50)",
+      "decision": "D-037",
+      "now": "2027-01-13T01:30:00+02:00",
+      "context": {
+        "fajr_at": "04:50"
+      },
+      "spec": {
+        "raw": "بكرة",
+        "anchor": "tomorrow"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-13"
+        },
+        "rollover_applied": true
+      }
+    },
+    {
+      "id": "R01-tomorrow-before-fajr-midnight-rollover",
+      "example": "بكرة (said Wed 01:30, day_rollover midnight)",
+      "decision": "D-037",
+      "now": "2027-01-13T01:30:00+02:00",
+      "context": {
+        "fajr_at": "04:50",
+        "time_prefs": {
+          "day_rollover": "midnight"
+        }
+      },
+      "spec": {
+        "raw": "بكرة",
+        "anchor": "tomorrow"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R01-today-deadline-before-rollover",
+      "example": "لازم أخلص ده النهارده (said Wed 01:30, Fajr 04:50)",
+      "decision": "D-114",
+      "text": "لازم أخلص ده النهارده",
+      "now": "2027-01-13T01:30:00+02:00",
+      "context": {
+        "fajr_at": "04:50"
+      },
+      "spec": {
+        "raw": "النهارده",
+        "anchor": "today"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-13T04:50:00+02:00"
+        },
+        "rollover_applied": true
+      }
+    },
+    {
+      "id": "R01-today-deadline-before-rollover-midnight",
+      "example": "لازم أخلص ده النهارده (said Wed 01:30, day_rollover midnight)",
+      "decision": "D-114",
+      "now": "2027-01-13T01:30:00+02:00",
+      "context": {
+        "fajr_at": "04:50",
+        "time_prefs": {
+          "day_rollover": "midnight"
+        }
+      },
+      "spec": {
+        "raw": "النهارده",
+        "anchor": "today"
+      },
+      "expect": {
+        "rule": "R01",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-13"
+        }
+      }
+    },
+    {
+      "id": "R02-after-dhuhr",
+      "example": "بعد الضهر",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد الضهر",
+        "part_of_day": "after_dhuhr"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T12:32:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R02-early-morning",
+      "example": "الصبح بدري",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الصبح بدري",
+        "part_of_day": "early_morning"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-11T05:20:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R02-late-night",
+      "example": "آخر الليل",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "آخر الليل",
+        "part_of_day": "late_night"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T23:30:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R02-midnight",
+      "example": "نص الليل",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "نص الليل",
+        "part_of_day": "midnight"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-11T00:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R03-bare-hour",
+      "example": "الساعة ٥",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الساعة ٥",
+        "time": {
+          "hour": 5,
+          "minute": 0,
+          "clock": "12h_spoken"
+        },
+        "ambiguity_hint": "bare_hour"
+      },
+      "expect": {
+        "rule": "R03",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T17:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R03-bare-hour-ambiguous",
+      "example": "الساعة ٨ (said 07:00: 08:00 and 20:00 today are both within 18 h)",
+      "now": "2027-01-10T07:00:00+02:00",
+      "spec": {
+        "raw": "الساعة ٨",
+        "time": {
+          "hour": 8,
+          "minute": 0,
+          "clock": "12h_spoken"
+        },
+        "ambiguity_hint": "bare_hour"
+      },
+      "expect": {
+        "rule": "R03",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T08:00:00+02:00"
+        },
+        "confidence": 0.6,
+        "ambiguity_options": 2
+      }
+    },
+    {
+      "id": "R04-two-hours",
+      "example": "كمان ساعتين",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "كمان ساعتين",
+        "anchor": "now",
+        "offset": {
+          "hours": 2
+        }
+      },
+      "expect": {
+        "rule": "R04",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T12:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R04-half-hour",
+      "example": "بعد نص ساعة",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد نص ساعة",
+        "anchor": "now",
+        "offset": {
+          "minutes": 30
+        }
+      },
+      "expect": {
+        "rule": "R04",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T10:30:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R05-end-of-day",
+      "example": "آخر النهار",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "آخر النهار",
+        "anchor": "today",
+        "part_of_day": "work_end"
+      },
+      "expect": {
+        "rule": "R05",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T21:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R05-end-of-day-workspace-hours",
+      "example": "آخر النهار (workspace work_hours 10:00–18:00, F2.4 AC13)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": null,
+          "work_hours": [
+            {
+              "days": [0, 1, 2, 3, 4, 5, 6],
+              "start": "10:00",
+              "end": "18:00"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "raw": "آخر النهار",
+        "anchor": "today",
+        "part_of_day": "work_end"
+      },
+      "expect": {
+        "rule": "R05",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T18:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R06-weekday",
+      "example": "الخميس",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain"
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R06-weekday-this",
+      "example": "الخميس ده",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس ده",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "this"
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R07-next-weekday-far",
+      "example": "الخميس الجاي (said Sunday: four days ahead)",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس الجاي",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "next"
+      },
+      "expect": {
+        "rule": "R07",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R07-next-weekday-near",
+      "example": "الخميس الجاي (said Wednesday, F2.4 AC3)",
+      "now": "2027-01-13T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس الجاي",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "next",
+        "ambiguity_hint": "near_weekday"
+      },
+      "expect": {
+        "rule": "R07",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-21"
+        },
+        "confidence": 0.5,
+        "ambiguity_options": 2
+      }
+    },
+    {
+      "id": "R08-next-week",
+      "example": "الأسبوع الجاي (said Tuesday, F2.4 AC11)",
+      "decision": "D-098",
+      "now": "2027-01-12T10:00:00+02:00",
+      "spec": {
+        "raw": "الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next"
+      },
+      "expect": {
+        "rule": "R08",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-22"
+        }
+      }
+    },
+    {
+      "id": "R08-next-week-deadline",
+      "example": "لازم يخلص الأسبوع الجاي",
+      "decision": "D-036/D-098",
+      "text": "لازم يخلص الأسبوع الجاي",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الأسبوع الجاي",
+        "role": "due",
+        "relation": "by",
+        "anchor": "week",
+        "qualifier": "next"
+      },
+      "expect": {
+        "rule": "R08",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-22"
+        }
+      }
+    },
+    {
+      "id": "R09-end-of-week",
+      "example": "آخر الأسبوع (said Sunday 10:00, F2.4 AC2)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-15"
+        }
+      }
+    },
+    {
+      "id": "R09-end-of-week-five-day-work-week",
+      "example": "آخر الأسبوع (workspace work_days Sun–Thu, F2.4 AC2)",
+      "decision": "D-097",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "workspace": {
+          "work_days": [0, 1, 2, 3, 4],
+          "work_hours": null
+        }
+      },
+      "spec": {
+        "raw": "آخر الأسبوع",
+        "anchor": "week",
+        "qualifier": "this",
+        "week_part": "end"
+      },
+      "expect": {
+        "rule": "R09",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R10-start-of-next-week",
+      "example": "أول الأسبوع الجاي",
+      "decision": "D-036",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "أول الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next",
+        "week_part": "start"
+      },
+      "expect": {
+        "rule": "R10",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-16"
+        }
+      }
+    },
+    {
+      "id": "R10-start-of-next-week-sunday-start",
+      "example": "أول الأسبوع الجاي (week_start sun, work_days Sun–Thu)",
+      "decision": "D-036",
+      "now": "2027-01-10T10:00:00+02:00",
+      "context": {
+        "time_prefs": {
+          "week_start": 0
+        },
+        "workspace": {
+          "work_days": [0, 1, 2, 3, 4],
+          "work_hours": null
+        }
+      },
+      "spec": {
+        "raw": "أول الأسبوع الجاي",
+        "anchor": "week",
+        "qualifier": "next",
+        "week_part": "start"
+      },
+      "expect": {
+        "rule": "R10",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-17"
+        }
+      }
+    },
+    {
+      "id": "R11-end-of-month",
+      "example": "آخر الشهر",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "آخر الشهر",
+        "anchor": "month",
+        "qualifier": "this",
+        "month_part": "end"
+      },
+      "expect": {
+        "rule": "R11",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-31"
+        }
+      }
+    },
+    {
+      "id": "R11-start-of-next-month",
+      "example": "أول الشهر الجاي",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "أول الشهر الجاي",
+        "anchor": "month",
+        "qualifier": "next",
+        "month_part": "start"
+      },
+      "expect": {
+        "rule": "R11",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-02-01"
+        }
+      }
+    },
+    {
+      "id": "R11-mid-month",
+      "example": "نص الشهر",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "نص الشهر",
+        "anchor": "month",
+        "qualifier": "this",
+        "month_part": "mid"
+      },
+      "expect": {
+        "rule": "R11",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-15"
+        }
+      }
+    },
+    {
+      "id": "R12-before-weekday",
+      "example": "لازم أخلص قبل الخميس",
+      "text": "لازم أخلص قبل الخميس",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "قبل الخميس",
+        "role": "due",
+        "relation": "before",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain"
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-13"
+        }
+      },
+      "note": "The resolution's rule names the day reading (R06); the relation is in the spec, and the explanation (F2.7) reads it from there."
+    },
+    {
+      "id": "R13-by-weekday",
+      "example": "لحد الخميس",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "لحد الخميس",
+        "relation": "by",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain"
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      },
+      "note": "The resolution's rule names the day reading (R06); the relation is in the spec, and the explanation (F2.7) reads it from there."
+    },
+    {
+      "id": "R13-by-weekday-at-most",
+      "example": "الخميس بالكتير",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس بالكتير",
+        "relation": "by",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain"
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-14"
+        }
+      },
+      "note": "The resolution's rule names the day reading (R06); the relation is in the spec, and the explanation (F2.7) reads it from there."
+    },
+    {
+      "id": "R14-range",
+      "example": "من الحد للخميس (said Saturday)",
+      "now": "2027-01-09T10:00:00+02:00",
+      "spec": {
+        "raw": "من الحد للخميس",
+        "relation": "range",
+        "anchor": "weekday",
+        "weekday": "sun",
+        "range_end": {
+          "raw": "الخميس",
+          "anchor": "weekday",
+          "weekday": "thu"
+        }
+      },
+      "expect": {
+        "rule": "R14",
+        "precision": "day",
+        "value": {
+          "kind": "range",
+          "start": "2027-01-10",
+          "end": "2027-01-14"
+        }
+      }
+    },
+    {
+      "id": "R15-every-sunday",
+      "example": "كل يوم حد",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "كل يوم حد",
+        "recurrence": {
+          "freq": "weekly",
+          "interval": 1,
+          "byday": ["sun"],
+          "bymonthday": null,
+          "month_part": null
+        }
+      },
+      "expect": {
+        "rule": "R15",
+        "precision": "day",
+        "value": {
+          "kind": "recurrence",
+          "rrule": "FREQ=WEEKLY;BYDAY=SU"
+        }
+      }
+    },
+    {
+      "id": "R15-every-month-start",
+      "example": "كل أول شهر",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "كل أول شهر",
+        "recurrence": {
+          "freq": "monthly",
+          "interval": 1,
+          "byday": [],
+          "bymonthday": 1,
+          "month_part": null
+        }
+      },
+      "expect": {
+        "rule": "R15",
+        "precision": "day",
+        "value": {
+          "kind": "recurrence",
+          "rrule": "FREQ=MONTHLY;BYMONTHDAY=1"
+        }
+      }
+    },
+    {
+      "id": "R15-every-morning",
+      "example": "كل يوم الصبح",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "كل يوم الصبح",
+        "part_of_day": "morning",
+        "recurrence": {
+          "freq": "daily",
+          "interval": 1,
+          "byday": [],
+          "bymonthday": null,
+          "month_part": null
+        }
+      },
+      "expect": {
+        "rule": "R15",
+        "precision": "exact",
+        "value": {
+          "kind": "recurrence",
+          "rrule": "FREQ=DAILY"
+        }
+      }
+    },
+    {
+      "id": "R15-every-friday-after-prayer",
+      "example": "كل جمعة بعد الصلاة",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "كل جمعة بعد الصلاة",
+        "part_of_day": "after_jumuah",
+        "recurrence": {
+          "freq": "weekly",
+          "interval": 1,
+          "byday": ["fri"],
+          "bymonthday": null,
+          "month_part": null
+        }
+      },
+      "expect": {
+        "rule": "R15",
+        "precision": "exact",
+        "value": {
+          "kind": "recurrence",
+          "rrule": "FREQ=WEEKLY;BYDAY=FR"
+        }
+      }
+    },
+    {
+      "id": "R16-after-eid",
+      "example": "بعد العيد",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد العيد",
+        "relation": "after",
+        "anchor": "hijri_event",
+        "hijri_event": "eid",
+        "ambiguity_hint": "which_eid"
+      },
+      "expect": {
+        "rule": "R16",
+        "precision": "week",
+        "value": {
+          "kind": "date",
+          "date": "2027-03-12"
+        }
+      }
+    },
+    {
+      "id": "R16-week-before-ramadan",
+      "example": "قبل رمضان بأسبوع",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "قبل رمضان بأسبوع",
+        "anchor": "hijri_event",
+        "hijri_event": "ramadan_start",
+        "offset": {
+          "weeks": -1
+        }
+      },
+      "expect": {
+        "rule": "R16",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-02-01"
+        }
+      }
+    },
+    {
+      "id": "R16-first-day-of-ramadan",
+      "example": "أول يوم رمضان",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "أول يوم رمضان",
+        "anchor": "hijri_event",
+        "hijri_event": "ramadan_start"
+      },
+      "expect": {
+        "rule": "R16",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-02-08"
+        }
+      }
+    },
+    {
+      "id": "R16-last-ten-nights",
+      "example": "في العشر الأواخر",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "في العشر الأواخر",
+        "anchor": "hijri_event",
+        "hijri_event": "ramadan_last_ten"
+      },
+      "expect": {
+        "rule": "R16",
+        "precision": "day",
+        "value": {
+          "kind": "range",
+          "start": "2027-02-28",
+          "end": "2027-03-08"
+        }
+      }
+    },
+    {
+      "id": "R16-ramadan-season",
+      "example": "في رمضان (F7.2)",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "في رمضان",
+        "relation": "range",
+        "anchor": "hijri_event",
+        "hijri_event": "ramadan"
+      },
+      "expect": {
+        "rule": "R16",
+        "precision": "day",
+        "value": {
+          "kind": "range",
+          "start": "2027-02-08",
+          "end": "2027-03-08"
+        }
+      }
+    },
+    {
+      "id": "R17-after-iftar",
+      "example": "بعد الفطار",
+      "now": "2027-02-15T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد الفطار",
+        "part_of_day": "after_iftar"
+      },
+      "expect": {
+        "rule": "R17",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-02-15T18:28:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R17-before-iftar",
+      "example": "قبل الفطار",
+      "now": "2027-02-15T10:00:00+02:00",
+      "spec": {
+        "raw": "قبل الفطار",
+        "part_of_day": "before_iftar"
+      },
+      "expect": {
+        "rule": "R17",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-02-15T16:43:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R17-after-taraweeh",
+      "example": "بعد التراويح",
+      "now": "2027-02-15T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد التراويح",
+        "part_of_day": "after_taraweeh"
+      },
+      "expect": {
+        "rule": "R17",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-02-15T20:32:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R17-suhoor",
+      "example": "السحور",
+      "now": "2027-02-15T10:00:00+02:00",
+      "spec": {
+        "raw": "السحور",
+        "part_of_day": "suhoor"
+      },
+      "expect": {
+        "rule": "R17",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-02-16T04:07:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R18-code-switch",
+      "example": "Sunday الجاية (said Sunday)",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "Sunday الجاية",
+        "anchor": "weekday",
+        "weekday": "sun",
+        "qualifier": "next"
+      },
+      "expect": {
+        "rule": "R07",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-01-17"
+        }
+      }
+    },
+    {
+      "id": "R18-franco",
+      "example": "el sobh",
+      "now": "2027-01-10T06:00:00+02:00",
+      "spec": {
+        "raw": "el sobh",
+        "part_of_day": "morning"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-10T09:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R19-absolute-date",
+      "example": "15/3",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "15/3",
+        "anchor": "date",
+        "date": {
+          "day": 15,
+          "month": 3,
+          "year": null,
+          "calendar": "gregorian"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-03-15"
+        }
+      }
+    },
+    {
+      "id": "R19-absolute-date-month-name",
+      "example": "١٥ مارس",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "١٥ مارس",
+        "anchor": "date",
+        "date": {
+          "day": 15,
+          "month": 3,
+          "year": null,
+          "calendar": "gregorian"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-03-15"
+        }
+      }
+    },
+    {
+      "id": "R19-absolute-date-words",
+      "example": "خمستاشر تلاتة",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "خمستاشر تلاتة",
+        "anchor": "date",
+        "date": {
+          "day": 15,
+          "month": 3,
+          "year": null,
+          "calendar": "gregorian"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-03-15"
+        }
+      }
+    },
+    {
+      "id": "R19-past-date-next-year",
+      "example": "1/1 (said 10 January: next year's)",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "1/1",
+        "anchor": "date",
+        "date": {
+          "day": 1,
+          "month": 1,
+          "year": null,
+          "calendar": "gregorian"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2028-01-01"
+        }
+      }
+    },
+    {
+      "id": "R19-date-with-time",
+      "example": "15/3 الساعة ٥",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "15/3 الساعة ٥",
+        "anchor": "date",
+        "date": {
+          "day": 15,
+          "month": 3,
+          "year": null,
+          "calendar": "gregorian"
+        },
+        "time": {
+          "hour": 5,
+          "minute": 0,
+          "clock": "12h_spoken"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-03-15T17:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R19-hijri-date",
+      "example": "١٠ رمضان",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "١٠ رمضان",
+        "anchor": "date",
+        "date": {
+          "day": 10,
+          "month": 9,
+          "year": null,
+          "calendar": "hijri"
+        }
+      },
+      "expect": {
+        "rule": "R19",
+        "precision": "day",
+        "value": {
+          "kind": "date",
+          "date": "2027-02-17"
+        }
+      }
+    },
+    {
+      "id": "R19-month-only",
+      "example": "في مارس",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "في مارس",
+        "relation": "range",
+        "anchor": "date",
+        "date": {
+          "day": null,
+          "month": 3,
+          "year": null,
+          "calendar": "gregorian"
+        }
+      },
+      "expect": {
+        "rule": "R14",
+        "precision": "month",
+        "value": {
+          "kind": "range",
+          "start": "2027-03-01",
+          "end": "2027-03-31"
+        }
+      }
+    },
+    {
+      "id": "R20-asap",
+      "example": "في أقرب وقت",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "في أقرب وقت",
+        "fuzzy": "asap"
+      },
+      "expect": {
+        "rule": "R20",
+        "precision": "fuzzy",
+        "value": {
+          "kind": "fuzzy"
+        }
+      }
+    },
+    {
+      "id": "R20-soon",
+      "example": "قريب",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "قريب",
+        "fuzzy": "soon"
+      },
+      "expect": {
+        "rule": "R20",
+        "precision": "fuzzy",
+        "value": {
+          "kind": "fuzzy"
+        }
+      }
+    },
+    {
+      "id": "R20-coming-period",
+      "example": "الفترة الجاية",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الفترة الجاية",
+        "fuzzy": "coming_period"
+      },
+      "expect": {
+        "rule": "R20",
+        "precision": "fuzzy",
+        "value": {
+          "kind": "fuzzy"
+        }
+      }
+    },
+    {
+      "id": "R02-after-jumuah",
+      "example": "بعد صلاة الجمعة (said Sunday: next Friday, Dhuhr + 45)",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "بعد صلاة الجمعة",
+        "anchor": "weekday",
+        "weekday": "fri",
+        "qualifier": "plain",
+        "part_of_day": "after_jumuah"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-15T12:49:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R06-role-start",
+      "example": "عندي ميتنج الخميس الساعة ١١",
+      "text": "عندي ميتنج الخميس الساعة ١١",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس الساعة ١١",
+        "role": "start",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain",
+        "time": {
+          "hour": 11,
+          "minute": 0,
+          "clock": "12h_spoken"
+        }
+      },
+      "expect": {
+        "rule": "R06",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-14T11:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R06-role-remind",
+      "example": "فكرني الخميس الصبح",
+      "text": "فكرني الخميس الصبح",
+      "now": "2027-01-10T10:00:00+02:00",
+      "spec": {
+        "raw": "الخميس الصبح",
+        "role": "remind",
+        "anchor": "weekday",
+        "weekday": "thu",
+        "qualifier": "plain",
+        "part_of_day": "morning"
+      },
+      "expect": {
+        "rule": "R02",
+        "precision": "exact",
+        "value": {
+          "kind": "instant",
+          "at": "2027-01-14T09:00:00+02:00"
+        }
+      }
+    },
+    {
+      "id": "R14-role-log",
+      "example": "قعدت من ٣ لـ٥ على العرض (said 18:00, F6.5)",
+      "text": "قعدت من ٣ لـ٥ على العرض",
+      "now": "2027-01-10T18:00:00+02:00",
+      "spec": {
+        "raw": "من ٣ لـ٥",
+        "role": "log",
+        "relation": "range",
+        "anchor": "today",
+        "time": {
+          "hour": 3,
+          "minute": 0,
+          "clock": "12h_spoken"
+        },
+        "range_end": {
+          "raw": "",
+          "anchor": "today",
+          "time": {
+            "hour": 5,
+            "minute": 0,
+            "clock": "12h_spoken"
+          }
+        }
+      },
+      "expect": {
+        "rule": "R14",
+        "precision": "exact",
+        "value": {
+          "kind": "range",
+          "start": "2027-01-10T15:00:00+02:00",
+          "end": "2027-01-10T17:00:00+02:00"
+        }
+      }
+    }
+  ]
+}

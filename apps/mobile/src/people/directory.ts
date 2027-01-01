@@ -18,10 +18,13 @@ export const PEOPLE_QUERY =
   'SELECT id, display_name, name_alt, relationship, notes, last_interaction_at FROM people ' +
   'WHERE deleted_at IS NULL';
 
-/** The person of the page; the same columns. */
+/**
+ * The person of the page and of the editors, with the numbers to call and message. Only a live one: a deleted person's
+ * page, editor and names screen all say they are not here (F4.4 Behavior 8).
+ */
 export const PERSON_QUERY =
-  'SELECT id, display_name, name_alt, relationship, notes, last_interaction_at FROM people ' +
-  'WHERE id = ? AND deleted_at IS NULL';
+  'SELECT id, display_name, name_alt, relationship, notes, last_interaction_at, phone_e164, email, wa_id ' +
+  'FROM people WHERE id = ? AND deleted_at IS NULL';
 
 /** Which businesses each person works with. */
 export const PERSON_WORKSPACES_QUERY =
@@ -37,6 +40,11 @@ export const PERSON_ALIASES_QUERY =
 /** The workspaces a person can be linked to, archived ones too: an old link still names its business. */
 export const LINKABLE_WORKSPACES_QUERY =
   'SELECT id, name, kind, color, icon FROM workspaces WHERE deleted_at IS NULL ORDER BY sort_key, id';
+
+/** The workspaces the editor chooses from, with whether each is archived (`businessChoices` of person-form.ts). */
+export const EDITOR_WORKSPACES_QUERY =
+  'SELECT id, name, kind, color, icon, archived_at FROM workspaces WHERE deleted_at IS NULL ' +
+  'ORDER BY sort_key, id';
 
 /** The links of people to items, for the "waiting" count and filter of the list. */
 export const WAITING_LINKS_QUERY =
@@ -64,6 +72,13 @@ export interface PersonRow {
   relationship: string;
   notes: string | null;
   last_interaction_at: string | null;
+}
+
+/** A row of `PERSON_QUERY`. */
+export interface PersonDetailRow extends PersonRow {
+  phone_e164: string | null;
+  email: string | null;
+  wa_id: string | null;
 }
 
 export interface PersonWorkspaceRow {

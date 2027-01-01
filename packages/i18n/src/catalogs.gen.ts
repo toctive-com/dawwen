@@ -462,24 +462,66 @@ export interface Messages {
   "passkeys.removed": undefined;
   "passkeys.title": undefined;
   "passkeys.unsupported": undefined;
+  "people.alias_add": undefined;
+  "people.alias_added": { "alias": string };
+  "people.alias_exists": undefined;
+  "people.alias_failed": undefined;
+  "people.alias_hint": undefined;
+  "people.alias_new": undefined;
+  "people.alias_remove": { "alias": string };
+  "people.alias_removed": { "alias": string };
   "people.aliases": undefined;
+  "people.aliases_offline": undefined;
+  "people.aliases_soon": undefined;
   "people.businesses": undefined;
+  "people.call": undefined;
+  "people.call_unavailable": undefined;
+  "people.cancel": undefined;
   "people.clear_filters": undefined;
   "people.count": { "count": number };
+  "people.delete": undefined;
+  "people.delete_message": undefined;
+  "people.delete_title": { "name": string };
+  "people.deleted": { "name": string };
   "people.edit": undefined;
+  "people.error_email": undefined;
+  "people.error_required": undefined;
+  "people.error_too_long": { "max": number };
+  "people.field_email": undefined;
+  "people.field_name": undefined;
+  "people.field_name_alt": undefined;
+  "people.field_notes": undefined;
+  "people.field_phone": undefined;
+  "people.field_relationship": undefined;
+  "people.field_role": { "business": string };
   "people.filter_business": undefined;
   "people.filter_relationship": undefined;
   "people.filter_waiting": undefined;
   "people.filters": undefined;
+  "people.gone": undefined;
   "people.loading": undefined;
   "people.names": undefined;
+  "people.names_none": undefined;
+  "people.names_old": undefined;
+  "people.names_other": undefined;
+  "people.names_own": undefined;
+  "people.names_own_hint": undefined;
   "people.no_match": undefined;
+  "people.personal_hint": undefined;
+  "people.phone_hint": undefined;
+  "people.phone_invalid": undefined;
+  "people.phone_kept": undefined;
+  "people.phone_saved_as": { "e164": string };
   "people.relationship_client": undefined;
   "people.relationship_family": undefined;
   "people.relationship_other": undefined;
   "people.relationship_partner": undefined;
   "people.relationship_staff": undefined;
   "people.relationship_supplier": undefined;
+  "people.role_hint": undefined;
+  "people.save": undefined;
+  "people.save_failed": undefined;
+  "people.saved": undefined;
   "people.search": undefined;
   "people.search_hint": undefined;
   "people.section_assigned": undefined;
@@ -490,6 +532,8 @@ export interface Messages {
   "people.section_owed": undefined;
   "people.section_waiting": undefined;
   "people.waiting_count": { "count": number };
+  "people.whatsapp": undefined;
+  "people.whatsapp_unavailable": undefined;
   "projects.action_archive": undefined;
   "projects.action_done": undefined;
   "projects.action_move": undefined;
@@ -562,6 +606,26 @@ export interface Messages {
   "report.private_note_later": undefined;
   "report.public_notice": undefined;
   "report.title": undefined;
+  "settings.a11y_contrast": undefined;
+  "settings.a11y_contrast_hint": undefined;
+  "settings.a11y_device_note": undefined;
+  "settings.a11y_earcons": undefined;
+  "settings.a11y_earcons_hint": undefined;
+  "settings.a11y_haptics": undefined;
+  "settings.a11y_haptics_hint": undefined;
+  "settings.a11y_motion": undefined;
+  "settings.a11y_motion_hint": undefined;
+  "settings.a11y_off": undefined;
+  "settings.a11y_on": undefined;
+  "settings.a11y_spoken": undefined;
+  "settings.a11y_spoken_hint": undefined;
+  "settings.a11y_spoken_waiting": undefined;
+  "settings.a11y_text": undefined;
+  "settings.a11y_text_default": undefined;
+  "settings.a11y_text_hint": undefined;
+  "settings.a11y_text_large": undefined;
+  "settings.a11y_text_larger": undefined;
+  "settings.a11y_text_largest": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -637,10 +701,8 @@ export interface Messages {
   "shell.people_empty": undefined;
   "shell.person": undefined;
   "shell.person_edit": undefined;
-  "shell.person_editor_soon": undefined;
   "shell.person_missing": undefined;
   "shell.person_names": undefined;
-  "shell.person_names_soon": undefined;
   "shell.portfolio": undefined;
   "shell.project": undefined;
   "shell.project_missing": undefined;
@@ -1356,24 +1418,66 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "اتشال مفتاح المرور",
     "passkeys.title": "مفاتيح المرور",
     "passkeys.unsupported": "المتصفح أو التطبيق ده مش بيدعم مفاتيح المرور لسه.",
+    "people.alias_add": "إضافة",
+    "people.alias_added": "اتضاف «{alias}» ✓",
+    "people.alias_exists": "الاسم ده موجود بالفعل.",
+    "people.alias_failed": "الاسم ماتحفظش، ومفيش حاجة اتغيرت.",
+    "people.alias_hint": "زي «الواد حسن» أو «7assan». دوّن بيعرف الشخص بيه في التسجيلات.",
+    "people.alias_new": "اسم أو لقب جديد",
+    "people.alias_remove": "إزالة «{alias}»",
+    "people.alias_removed": "اتشال «{alias}».",
     "people.aliases": "أسماء تانية",
+    "people.aliases_offline": "إضافة الأسماء وإزالتها بتشتغل بالإنترنت بس.",
+    "people.aliases_soon": "إضافة الألقاب وإزالتها جاية قريب. لحد دلوقتي، الاسم التاني في «تعديل» بيتعرف عليه زي الاسم.",
     "people.businesses": "الشغل",
+    "people.call": "اتصال",
+    "people.call_unavailable": "مفيش تطبيق مكالمات على الجهاز ده.",
+    "people.cancel": "إلغاء",
     "people.clear_filters": "مسح البحث والفلاتر",
     "people.count": "{count, plural, zero {مفيش حد} one {شخص واحد} two {شخصين} few {# أشخاص} many {# شخص} other {# شخص}}",
+    "people.delete": "حذف",
+    "people.delete_message": "المهام اللي الشخص ده متذكر فيها هتفضل بالاسم المكتوب من غير ربط، ودوّن مش هيتعرف على أسماؤه تاني.",
+    "people.delete_title": "حذف «{name}»؟",
+    "people.deleted": "اتمسح «{name}».",
     "people.edit": "تعديل",
+    "people.error_email": "البريد ده مش مكتوب صح، زي name@example.com.",
+    "people.error_required": "الاسم مطلوب.",
+    "people.error_too_long": "أطول من اللازم: {max, number} حرف بالكتير.",
+    "people.field_email": "البريد الإلكتروني",
+    "people.field_name": "الاسم",
+    "people.field_name_alt": "اسم تاني (بالإنجليزي مثلًا)",
+    "people.field_notes": "ملاحظات",
+    "people.field_phone": "رقم التليفون",
+    "people.field_relationship": "العلاقة",
+    "people.field_role": "الوظيفة في «{business}»",
     "people.filter_business": "حسب الشغل",
     "people.filter_relationship": "حسب العلاقة",
     "people.filter_waiting": "في الانتظار",
     "people.filters": "الفلاتر",
+    "people.gone": "الشخص ده اتمسح من جهاز تاني.",
     "people.loading": "الناس بيتحمّلوا…",
     "people.names": "الأسماء",
+    "people.names_none": "مفيش أسماء تانية لسه.",
+    "people.names_old": "اسم قديم",
+    "people.names_other": "أسماء تانية وألقاب",
+    "people.names_own": "من الاسم",
+    "people.names_own_hint": "دي بتتغير من «تعديل».",
     "people.no_match": "مفيش حد بالاسم ده أو في الفلاتر دي.",
+    "people.personal_hint": "من غير شغل، الشخص بيبان تحت «شخصي».",
+    "people.phone_hint": "الرقم المصري بيتكتب زي ما هو، زي 010 1234 5678، وكود مصر بيتحط لوحده.",
+    "people.phone_invalid": "الرقم ده مش صحيح. لو اتحفظ كده، هيتحط في الملاحظات.",
+    "people.phone_kept": "الرقم ده مش صحيح، فاتحفظ في الملاحظات بدل خانة الرقم.",
+    "people.phone_saved_as": "هيتسجل {e164}",
     "people.relationship_client": "عميل",
     "people.relationship_family": "العيلة",
     "people.relationship_other": "غير ذلك",
     "people.relationship_partner": "شريك",
     "people.relationship_staff": "موظف",
     "people.relationship_supplier": "مورّد",
+    "people.role_hint": "زي «مدير الفرع» أو «محاسب».",
+    "people.save": "حفظ",
+    "people.save_failed": "الحفظ ما نجحش، ومفيش حاجة اتغيرت.",
+    "people.saved": "اتحفظ ✓",
     "people.search": "بحث في الناس",
     "people.search_hint": "بالعربي أو بالإنجليزي أو فرانكو، وبأي اسم أو لقب.",
     "people.section_assigned": "المهام اللي عنده",
@@ -1384,6 +1488,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "عليّا ليه",
     "people.section_waiting": "مستنيه منه",
     "people.waiting_count": "في الانتظار: {count, number}",
+    "people.whatsapp": "WhatsApp",
+    "people.whatsapp_unavailable": "WhatsApp مش بيفتح على الجهاز ده.",
     "projects.action_archive": "أرشفة",
     "projects.action_done": "إنهاء المشروع",
     "projects.action_move": "نقل لشغل تاني",
@@ -1456,6 +1562,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "report.private_note_later": "الملاحظة الخاصة جوه دوّن، ومعاها التفريغ عند الطلب، جاية مع شاشة التسجيل.",
     "report.public_notice": "المشكلة هتتفتح على GitHub، وده مكان عام. المسودة فيها أرقام تعريفية بس، ومفيهاش أي حاجة اتقالت أو اتكتبت في دوّن.",
     "report.title": "بلّغ عن مشكلة",
+    "settings.a11y_contrast": "تباين عالي",
+    "settings.a11y_contrast_hint": "ألوان أقوى للكلام والأزرار.",
+    "settings.a11y_device_note": "الاختيارات دي على الجهاز ده بس، ما عدا التأكيد بالصوت، فده على كل أجهزتك.",
+    "settings.a11y_earcons": "أصوات التسجيل",
+    "settings.a11y_earcons_hint": "صوت لما التسجيل يبدأ ويقف ويتحفظ.",
+    "settings.a11y_haptics": "الاهتزاز",
+    "settings.a11y_haptics_hint": "اهتزازة خفيفة لما التسجيل يبدأ أو يتقفل.",
+    "settings.a11y_motion": "تقليل الحركة",
+    "settings.a11y_motion_hint": "الحركات والانتقالات بتظهر على طول.",
+    "settings.a11y_off": "مقفول",
+    "settings.a11y_on": "شغّال",
+    "settings.a11y_spoken": "تأكيد بالصوت",
+    "settings.a11y_spoken_hint": "يقول «تمام، اتسجّلت» بعد كل تسجيل، حتى برّه وضع العربية.",
+    "settings.a11y_spoken_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
+    "settings.a11y_text": "حجم الخط",
+    "settings.a11y_text_default": "عادي",
+    "settings.a11y_text_hint": "فوق حجم الخط اللي على الجهاز.",
+    "settings.a11y_text_large": "كبير",
+    "settings.a11y_text_larger": "أكبر",
+    "settings.a11y_text_largest": "أكبر حاجة",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -1531,10 +1657,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.people_empty": "{gender, select, m {لسه مفيش ناس هنا — ضيف أول حد بتشتغل معاه} f {لسه مفيش ناس هنا — ضيفي أول حد بتشتغلي معاه} other {لسه مفيش ناس هنا. أول شخص يتضاف هيظهر هنا.}}",
     "shell.person": "شخص",
     "shell.person_edit": "تعديل شخص",
-    "shell.person_editor_soon": "تعديل بيانات الناس جاي قريب.",
     "shell.person_missing": "الشخص ده مش موجود.",
     "shell.person_names": "الأسماء والألقاب",
-    "shell.person_names_soon": "تعديل الأسماء والألقاب جاي قريب.",
     "shell.portfolio": "كل الشركات",
     "shell.project": "مشروع",
     "shell.project_missing": "المشروع ده مش موجود.",
@@ -2248,24 +2372,66 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "passkeys.removed": "Passkey removed",
     "passkeys.title": "Passkeys",
     "passkeys.unsupported": "This browser or app cannot use passkeys yet.",
+    "people.alias_add": "Add",
+    "people.alias_added": "Added “{alias}” ✓",
+    "people.alias_exists": "This name is there already.",
+    "people.alias_failed": "The name was not saved, and nothing changed.",
+    "people.alias_hint": "Such as “Hassan” or “7assan”. Dawwen then recognizes the person by it in recordings.",
+    "people.alias_new": "New name or nickname",
+    "people.alias_remove": "Remove “{alias}”",
+    "people.alias_removed": "Removed “{alias}”.",
     "people.aliases": "Other names",
+    "people.aliases_offline": "Adding and removing names needs the internet.",
+    "people.aliases_soon": "Adding and removing nicknames is coming soon. Until then, the other spelling in Edit is recognized like the name.",
     "people.businesses": "Businesses",
+    "people.call": "Call",
+    "people.call_unavailable": "No app on this device can make calls.",
+    "people.cancel": "Cancel",
     "people.clear_filters": "Clear search and filters",
     "people.count": "{count, plural, one {# person} other {# people}}",
+    "people.delete": "Delete",
+    "people.delete_message": "Items that mention this person keep the name as written, without the link, and Dawwen stops recognizing their names.",
+    "people.delete_title": "Delete “{name}”?",
+    "people.deleted": "Deleted “{name}”.",
     "people.edit": "Edit",
+    "people.error_email": "This email does not look right, such as name@example.com.",
+    "people.error_required": "A name is needed.",
+    "people.error_too_long": "Too long: at most {max, number} characters.",
+    "people.field_email": "Email",
+    "people.field_name": "Name",
+    "people.field_name_alt": "Other spelling (in English, for example)",
+    "people.field_notes": "Notes",
+    "people.field_phone": "Phone number",
+    "people.field_relationship": "Relationship",
+    "people.field_role": "Role at “{business}”",
     "people.filter_business": "By business",
     "people.filter_relationship": "By relationship",
     "people.filter_waiting": "Waiting on them",
     "people.filters": "Filters",
+    "people.gone": "This person was deleted on another device.",
     "people.loading": "Loading people…",
     "people.names": "Names",
+    "people.names_none": "No other names yet.",
+    "people.names_old": "Old name",
+    "people.names_other": "Other names and nicknames",
+    "people.names_own": "From the name",
+    "people.names_own_hint": "These change in Edit.",
     "people.no_match": "Nobody matches this name or these filters.",
+    "people.personal_hint": "With no business, the person is under Personal.",
+    "people.phone_hint": "Type an Egyptian number as it is, such as 010 1234 5678: the +20 is added for you.",
+    "people.phone_invalid": "This number is not valid. Saved like this, it goes into the notes.",
+    "people.phone_kept": "This number is not valid, so it was kept in the notes instead.",
+    "people.phone_saved_as": "Saved as {e164}",
     "people.relationship_client": "Client",
     "people.relationship_family": "Family",
     "people.relationship_other": "Other",
     "people.relationship_partner": "Partner",
     "people.relationship_staff": "Staff",
     "people.relationship_supplier": "Supplier",
+    "people.role_hint": "Such as “Branch manager” or “Accountant”.",
+    "people.save": "Save",
+    "people.save_failed": "Saving did not work, and nothing changed.",
+    "people.saved": "Saved ✓",
     "people.search": "Search people",
     "people.search_hint": "In Arabic, English or Franco, by any name or nickname.",
     "people.section_assigned": "Assigned to them",
@@ -2276,6 +2442,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.section_owed": "I owe them",
     "people.section_waiting": "Waiting on them",
     "people.waiting_count": "Waiting: {count, number}",
+    "people.whatsapp": "WhatsApp",
+    "people.whatsapp_unavailable": "WhatsApp does not open on this device.",
     "projects.action_archive": "Archive",
     "projects.action_done": "Mark as done",
     "projects.action_move": "Move to another workspace",
@@ -2348,6 +2516,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "report.private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen.",
     "report.public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
     "report.title": "Report a problem",
+    "settings.a11y_contrast": "High contrast",
+    "settings.a11y_contrast_hint": "Stronger colours for text and controls.",
+    "settings.a11y_device_note": "These choices apply to this device only, except spoken confirmation, which applies to all your devices.",
+    "settings.a11y_earcons": "Recording sounds",
+    "settings.a11y_earcons_hint": "A sound when recording starts, stops and is saved.",
+    "settings.a11y_haptics": "Haptics",
+    "settings.a11y_haptics_hint": "A light vibration when recording starts and locks.",
+    "settings.a11y_motion": "Reduce motion",
+    "settings.a11y_motion_hint": "Animations and transitions appear at once.",
+    "settings.a11y_off": "Off",
+    "settings.a11y_on": "On",
+    "settings.a11y_spoken": "Spoken confirmation",
+    "settings.a11y_spoken_hint": "Says “Done, saved” after each capture, also outside car mode.",
+    "settings.a11y_spoken_waiting": "Available once your settings have synced to this device.",
+    "settings.a11y_text": "Text size",
+    "settings.a11y_text_default": "Default",
+    "settings.a11y_text_hint": "On top of the text size of the device.",
+    "settings.a11y_text_large": "Large",
+    "settings.a11y_text_larger": "Larger",
+    "settings.a11y_text_largest": "Largest",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
@@ -2423,10 +2611,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "shell.people_empty": "No people here yet — add the first person you work with.",
     "shell.person": "Person",
     "shell.person_edit": "Edit person",
-    "shell.person_editor_soon": "Editing people is coming soon.",
     "shell.person_missing": "This person is not here.",
     "shell.person_names": "Names and nicknames",
-    "shell.person_names_soon": "Editing names and nicknames is coming soon.",
     "shell.portfolio": "All businesses",
     "shell.project": "Project",
     "shell.project_missing": "This project is not here.",

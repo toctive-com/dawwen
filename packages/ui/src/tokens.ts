@@ -142,7 +142,13 @@ export const TEXT = {
 
 export type TextVariant = keyof typeof TEXT;
 
-export function textStyle(variant: TextVariant, script: Script, web: boolean): FontStyle {
+/** `scale` is the text size the user chose in the app (`Theme.textScale`), on top of the device's. */
+export function textStyle(
+  variant: TextVariant,
+  script: Script,
+  web: boolean,
+  scale = 1,
+): FontStyle {
   const { size, weight } = TEXT[variant];
-  return fontStyle({ script, size: size[script], weight, web });
+  return fontStyle({ script, size: Math.round(size[script] * scale), weight, web });
 }

@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, test } from 'vitest';
 import { isoDate } from '../time/zone.js';
-import { builtInDays, copticEaster, HOLIDAY_KEYS, HOLIDAYS, holidayKeyOf } from './holidays.js';
+import {
+  builtInDays,
+  copticEaster,
+  HOLIDAY_KEY_MAX,
+  HOLIDAY_KEY_PATTERN,
+  HOLIDAY_KEYS,
+  HOLIDAYS,
+  holidayKeyOf,
+} from './holidays.js';
 
 const datesOf = (year: number, key: string) =>
   builtInDays(year)
@@ -121,4 +129,15 @@ describe('holidayKeyOf', () => {
       expect(HOLIDAYS[key].name_alt).toMatch(/^[A-Z0-9]/);
     }
   });
+});
+
+test('every built-in key fits the format that calendar_overrides.holiday_key checks', () => {
+  const format = new RegExp(HOLIDAY_KEY_PATTERN);
+  for (const key of HOLIDAY_KEYS) {
+    expect(key, key).toMatch(format);
+    expect(key.length).toBeLessThanOrEqual(HOLIDAY_KEY_MAX);
+  }
+  for (const bad of ['June_30', '30_june', 'june__30', 'june_', '_june', 'june-30', 'عيد', '']) {
+    expect(bad, bad).not.toMatch(format);
+  }
 });

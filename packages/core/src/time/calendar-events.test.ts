@@ -68,6 +68,7 @@ const userRow = (fields: Partial<CalendarOverrideRow>): CalendarOverrideRow => (
   start_date: '',
   end_date: '',
   hijri_year: null,
+  holiday_key: null,
   source: 'user',
   confirmed_at: null,
   updated_at: '2026-12-20T00:00:00Z',

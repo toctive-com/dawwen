@@ -3,6 +3,7 @@
 // (02-architecture §2.13, §3.4.2). With --check it fails on drift instead.
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { type SyncedTable, syncedTables } from '@dawwen/db';
 import { update } from './api-client.js';
 
@@ -10,11 +11,19 @@ const GENERATED = 'Generated from packages/db/src/registry.ts by `pnpm sync:conf
 
 const OF_USER = `"user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id')`;
 const OF_TENANT = `"tenant_id" = auth.parameter('tenant_id')`;
+/** Reference data: one bucket without parameters, which every device shares. */
+const OF_SYSTEM = `"tenant_id" = '${SYSTEM_TENANT_ID}'`;
 
-function renderQuery({ name, bucket, windowed, rows, atLeast, columns }: SyncedTable): string {
+/** The stream of the system tenant's rows of `system_readable` tables. */
+const REFERENCE = 'reference';
+
+function renderQuery(
+  { name, windowed, rows, atLeast, columns }: SyncedTable,
+  owner: string,
+): string {
   const selected = ['id', ...Object.keys(columns)].map((column) => `"${column}"`).join(', ');
   const filters = [
-    bucket === 'user' ? OF_USER : OF_TENANT,
+    owner,
     ...(windowed ? ['"in_window" = true'] : []),
     // Not IN: PowerSync reads its right side as JSON.
     ...Object.entries(rows).map(
@@ -32,7 +41,21 @@ function renderQuery({ name, bucket, windowed, rows, atLeast, columns }: SyncedT
 
 /** The streams of PowerSync. Queries with the same filter share a bucket, so there is one stream for each. */
 export function renderStreams(tables: SyncedTable[]): string {
-  const buckets = [...new Set(tables.map(({ bucket }) => bucket))].sort();
+  const ownerOf = { user: OF_USER, tenant: OF_TENANT };
+  const streams = [
+    ...[...new Set(tables.map(({ bucket }) => bucket))].sort().map((bucket) => ({
+      name: bucket,
+      queries: tables
+        .filter((table) => table.bucket === bucket)
+        .map((table) => renderQuery(table, ownerOf[bucket])),
+    })),
+    {
+      name: REFERENCE,
+      queries: tables
+        .filter(({ reference }) => reference)
+        .map((table) => renderQuery(table, OF_SYSTEM)),
+    },
+  ].filter(({ queries }) => queries.length > 0);
   return `# SPDX-License-Identifier: AGPL-3.0-only
 # ${GENERATED}
 # After a change of the queries, every device downloads its data again.
@@ -40,15 +63,12 @@ config:
   edition: 3
   timestamp_max_precision: milliseconds
 streams:
-${buckets
+${streams
   .map(
-    (bucket) => `  ${bucket}:
+    ({ name, queries }) => `  ${name}:
     auto_subscribe: true
     queries:
-${tables
-  .filter((table) => table.bucket === bucket)
-  .map(renderQuery)
-  .join('\n')}`,
+${queries.join('\n')}`,
   )
   .join('\n')}
 `;
