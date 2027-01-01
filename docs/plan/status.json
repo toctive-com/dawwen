@@ -419,6 +419,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-10": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the Tauri updater (tauri-plugin-updater) with the public key in tauri.conf.json and requireSignedVersion, stable/beta channels with fixed manifests as assets of the releases updater-stable/updater-beta, the channel kept in the app data directory, Settings → About → Updates (check, channel, install only with an empty upload queue, release page for .deb/.rpm), desktop.yml jobs that sign the updates in the environment desktop-release, write beta.json and promote beta to stable, and the AC 5 signature tests in Rust. Open, for the owner: the updater key pair (public key into tauri.conf.json, private key and password as secrets of desktop-release), then the first signed release and the update checks of docs/qa/checklists/desktop.md on the three systems."
+    },
     "T0.7-11": {
       "status": "done",
       "updated": "2026-12-30",

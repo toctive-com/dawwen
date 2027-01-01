@@ -35,3 +35,8 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+
+# The Mozilla list of root certificates, as data. reqwest brings it for HTTPS; tauri-plugin-updater needs HTTPS (T0.7-10).
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
