@@ -75,3 +75,18 @@ groups:
           summary: WhatsApp spend reached its monthly cap; outbound sends are held.
           producer: worker (E9)
           runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#budgets
+
+      - alert: AiCostDrift
+        # F0.8-AC3: the daily reconciliation (`ai.cost.reconcile`, 04:30 Cairo, T0.8-08) found a completed UTC day where
+        # the cost recorded in `ai_usage` and what OpenRouter charged the key differ by more than 1 % (and more than
+        # rounding). The gauge is the worst ratio of the days compared, 0 when all agree; it holds until the next run,
+        # also across worker restarts. Every worker reports the same run: the maximum, not the sum.
+        expr: |
+          max by (env, scope) (last_over_time(dawwen_ai_cost_drift_ratio[26h])) > 0.01
+        labels:
+          severity: warning
+          area: budgets
+        annotations:
+          summary: Recorded AI cost differs from what OpenRouter charged by more than 1 % on a day.
+          producer: worker (T0.8-08)
+          runbook_url: https://github.com/toctive-com/dawwen/blob/main/docs/ops/alerts.md#aicostdrift

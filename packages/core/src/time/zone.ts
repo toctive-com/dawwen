@@ -144,6 +144,16 @@ export function fromLocal(local: LocalDateTime, zone: string): ZonedInstant {
   return { instant: new Date(after), shift: 'skipped' };
 }
 
+/**
+ * The instants that a calendar day of `zone` covers: from its first minute up to, not including, the first minute of the
+ * next day. 23 hours on the day the clocks go forward and 25 on the day they go back; in Cairo the spring day starts at
+ * 01:00, since its 00:00 does not exist. Daily sums of a zone (Cairo days of F0.8) read `start <= t < end`.
+ */
+export function dayBounds(date: LocalDate, zone: string): { start: Date; end: Date } {
+  const midnight = (of: LocalDate) => fromLocal({ ...of, hour: 0, minute: 0 }, zone).instant;
+  return { start: midnight(date), end: midnight(addDays(date, 1)) };
+}
+
 const asDate = ({ year, month, day }: LocalDate) => new Date(Date.UTC(year, month - 1, day));
 const fromUtcDate = (date: Date): LocalDate => ({
   year: date.getUTCFullYear(),

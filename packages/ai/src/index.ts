@@ -77,6 +77,32 @@ export {
 export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
 export { createUsageLog, type HistoryOptions, readHedgeHistory } from './usage/store.js';
 export {
+  cairoDayBounds,
+  recentCairoDays,
+  ROLLUP_ZONE,
+  type RollupResult,
+  rollupDay,
+} from './usage/rollup.js';
+export {
+  ActivityError,
+  type ActivityRow,
+  activityRowSchema,
+  type ActivitySource,
+  compareDay,
+  completedUtcDays,
+  createOpenRouterActivity,
+  type DayComparison,
+  DRIFT_FLOOR_USD,
+  DRIFT_RATIO,
+  type OpenRouterActivityOptions,
+  type OurModelCost,
+  reconcileDay,
+  type ReconcileDayOptions,
+  storeComparisons,
+  sumOurDay,
+  utcDayBounds,
+} from './usage/activity.js';
+export {
   BUDGET_DEFAULTS,
   type BudgetRoute,
   budgetRoute,

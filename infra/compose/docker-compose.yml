@@ -186,6 +186,10 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:?}
       ALERT_EMAIL: ${ALERT_EMAIL:?the operator, who receives the security alerts}
       ALERT_LOCALE: ${ALERT_LOCALE:-ar}
+      # The daily cost reconciliation with OpenRouter (F0.8, T0.8-08); skipped while the management key is empty.
+      OPENROUTER_MANAGEMENT_KEY: ${OPENROUTER_MANAGEMENT_KEY:-}
+      OPENROUTER_KEY_HASH: ${OPENROUTER_KEY_HASH:-}
+      OPENROUTER_OPS_KEY_HASH: ${OPENROUTER_OPS_KEY_HASH:-}
       # MAIL_FROM, MEDIA_SPOOL_DIR, ALERT_RULES_DIR (set by the image) and RUNBOOK_BASE_URL keep the defaults of
       # apps/worker/src/env.ts (tools/scripts/service-env.ts).
       # The internet only through egress-proxy (02 §8.1.2 item 7). Node's fetch reads these only with NODE_USE_ENV_PROXY.
