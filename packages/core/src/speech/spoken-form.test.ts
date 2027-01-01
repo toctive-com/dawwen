@@ -100,3 +100,18 @@ describe('spokenForm', () => {
     expect(spokenForm('👍🎉')).toBe('');
   });
 });
+
+describe('linear time on adversarial input (CodeQL ReDoS, alert 17)', () => {
+  const spaces = ' '.repeat(50_000);
+  test.each([
+    ['Arabic, spaces then a word', `عندك${spaces}x`, 'عندك x'],
+    ['Arabic, spaces then a closing mark', `عندك${spaces}،`, 'عندك،'],
+    ['Arabic, spaces at the end of a line', `عندك${spaces}\nبكرة`, 'عندك\nبكرة'],
+    ['English, spaces then a word', `ok${spaces}x`, 'ok x'],
+  ])('%s: 50,000 spaces finish well under 100 ms', (_name, input, expected) => {
+    const started = Date.now();
+    const out = spokenForm(input);
+    expect(Date.now() - started).toBeLessThan(100);
+    expect(out).toBe(expected);
+  });
+});

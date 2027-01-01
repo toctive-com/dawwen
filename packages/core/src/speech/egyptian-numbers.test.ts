@@ -113,3 +113,17 @@ describe('clock and digits', () => {
     expect(decimalWords(whole, fraction)).toBe(words);
   });
 });
+
+describe('linear time on adversarial input (CodeQL ReDoS, alert 16)', () => {
+  test('50,000 zeros and a non-zero digit after the point finish well under 100 ms', () => {
+    const fraction = `${'0'.repeat(50_000)}1`;
+    const started = Date.now();
+    const words = decimalWords(1, fraction);
+    expect(Date.now() - started).toBeLessThan(100);
+    expect(words.startsWith('واحد فاصل زيرو')).toBe(true);
+  });
+
+  test('trailing zeros still go: «2.500» is «اتنين ونص»', () => {
+    expect(decimalWords(2, `5${'0'.repeat(50_000)}`)).toBe('اتنين ونص');
+  });
+});

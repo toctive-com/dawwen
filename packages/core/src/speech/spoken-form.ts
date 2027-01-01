@@ -680,11 +680,33 @@ function addressed(text: string, gender: AddressGender | undefined): string {
 
 // ── Entry point ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const tidy = (text: string) =>
-  text
-    .replace(/[^\S\n]+/gu, ' ')
-    .replace(/ +([،,.؟?!؛:])/gu, '$1')
-    .replace(/^ +| +$/gmu, '');
+/** Punctuation that takes no space before it. */
+const CLOSING_MARKS = new Set(['،', ',', '.', '؟', '?', '!', '؛', ':']);
+const SPACE = /\s/u;
+
+/**
+ * One space between words, none before a closing mark or at either end of a line; line breaks stay. A single pass
+ * over the text: the regex chain it replaces backtracked over long runs of spaces (CodeQL ReDoS).
+ */
+function tidy(text: string): string {
+  let out = '';
+  let lineStart = 0;
+  let pendingSpace = false;
+  for (const char of text) {
+    if (char === '\n') {
+      out += '\n';
+      lineStart = out.length;
+      pendingSpace = false;
+    } else if (SPACE.test(char)) {
+      pendingSpace = out.length > lineStart;
+    } else {
+      if (pendingSpace && !CLOSING_MARKS.has(char)) out += ' ';
+      pendingSpace = false;
+      out += char;
+    }
+  }
+  return out;
+}
 
 /** The text of a reply, or one sentence of it, as it should be spoken (F3.3 Behavior 3). */
 export function spokenForm(text: string, options: SpokenFormOptions = {}): string {

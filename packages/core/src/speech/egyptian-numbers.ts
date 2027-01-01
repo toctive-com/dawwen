@@ -220,12 +220,19 @@ export function clockWords(hour: number, minute: number): string {
   return tail ? `${word} ${tail}` : word;
 }
 
+/** «500» → «5», «000» → «». A loop, not `/0+$/`, which backtracks over a long run of zeros (CodeQL ReDoS). */
+function withoutTrailingZeros(digits: string): string {
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === '0') end -= 1;
+  return digits.slice(0, end);
+}
+
 /**
  * A number with a fraction, for amounts and percentages: 2.5 → «اتنين ونص», 0.5 → «نص», 1.25 → «واحد وربع», 3.7 →
  * «تلاتة فاصل سبعة», 0.05 → «صفر فاصل زيرو خمسة». `fraction` is the digits after the point, as written.
  */
 export function decimalWords(whole: number, fraction: string): string {
-  const digits = fraction.replace(/0+$/u, '');
+  const digits = withoutTrailingZeros(fraction);
   if (digits === '') return cardinal(whole);
   if (digits === '5') return whole === 0 ? 'نص' : `${cardinal(whole)} ونص`;
   if (digits === '25') return whole === 0 ? 'ربع' : `${cardinal(whole)} وربع`;
