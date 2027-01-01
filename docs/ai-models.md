@@ -141,15 +141,19 @@ answer has `moves[{entry, action, when, person_mention}]` (`done`, `move`, `drop
 `extra_moves[]` for open items outside the plan, a `summary`, at most two `insights` and `understood` (`all`, `part`,
 `none`). `when` is one `WhenSpecWire`, empty (`raw: ""`, `NO_WHEN`) when no day was said; the schema has no union.
 `resolveCloseDayAnswer` drops unknown or out-of-context handles (`unknownHandles`, the hallucinated-reference metric),
-keeps the last move of an entry named twice and discards moves on entries already done. A move without a day, or with a
-plain «بكرة», goes to the next workday (`postponeTarget`, skipping days off); any other day is resolved by
-`resolveEgyptianExpression` against the user-day (D-037): «النهارده» said before Fajr is still the plan's day (D-114), so
-it is no move and the owner picks the day. A day that cannot be read, a repeat, a vague time or a day not after the plan's
-day gives `target.date: null` and `needs: ['date']`; a near «الخميس الجاي» (R07) keeps both `readings`. A delegation keeps
-`person_mention` only when it is in the answer and holds no contact detail. The summary and the insight are blanked when
-they hold a number that is not in the owner's input or the preview's counts, or any link or contact detail. `understood`
-is `part` when something was not placed and `none` when nothing was (or the call failed: `closeDayFallback()`); both send
-the owner to the tap list with «مفهمتش كله — كمّل بإيدك».
+keeps the last move of an entry named twice and discards moves on entries already done (`settled`, which makes
+`understood` `part`). Only the exact empty wire means "no day"; an empty `raw` with a day in its fields is refused. A move
+with no day goes to the next workday after the plan's day, but never before the current user-day (a workday either
+way). A spoken «بكرة» goes to the next workday after the user-day (`postponeTarget`). Any other day is resolved by
+`resolveEgyptianExpression` against the user-day (D-037): a bare «النهارده» said before Fajr is still the plan's day
+(D-114), so it is no move and the owner picks the day, while «بعد يومين» counts from that user-day. A day that cannot
+be read, a repeat, a vague time or a day not after the plan's day gives `target.date: null` and `needs: ['date']`; a
+near «الخميس الجاي» (R07) keeps both `readings`. A delegation keeps `person_mention` only when it is whole words of the
+answer and holds no digit or contact detail. The summary and the insight are blanked when they hold a number that is not
+in the owner's input or the preview's counts, or any link or contact detail; numbers are read in every script
+(`numbersIn` / `toWesternDigits` of `core/text/digits.ts`). `understood` is `part` when something was not placed and
+`none` when nothing was (or the call failed: `closeDayFallback()`); both send the owner to the tap list with «مفهمتش
+كله — كمّل بإيدك».
 
 ### Someone else's text
 

@@ -10,10 +10,13 @@ import {
   compareDates,
   findUnsafeSpans,
   fromWire,
+  isWorkday,
   isoDate,
   type LocalDate,
   localDateOf,
+  nextWorkday as nextWorkdayAfter,
   normalizeArabic,
+  numbersIn,
   parseIsoDate,
   postponeTarget,
   type DayOff,
@@ -22,9 +25,11 @@ import {
   type ResolvedValue,
   resolveEgyptianExpression,
   type RuleId,
+  toWesternDigits,
   userDay,
   weekdayOf,
   type WhenSpec,
+  type WhenSpecWire,
 } from '@dawwen/core';
 import {
   type CloseDayAction,
@@ -32,6 +37,7 @@ import {
   type CloseDayUnderstood,
   ITEM_HANDLE,
   loadPrompt,
+  NO_WHEN,
   type Message,
   PLAN_ENTRY_HANDLE,
   type Prompt,
@@ -209,7 +215,10 @@ export type DroppedReason =
   | 'unknown_handle'
   /** A later move of the answer names the same entry; the last one wins («لا استنى، خليها الخميس»). */
   | 'duplicate'
-  /** The entry is done already and the move is not «not done after all»; F5.3: its pending move is discarded. */
+  /**
+   * The entry is done already (also when it was completed on another device during the ritual): its move is discarded
+   * (F5.3 edge case) and the owner settles it in the tap list if it was not done after all.
+   */
   | 'settled';
 
 export interface DroppedMove {
@@ -240,7 +249,10 @@ export type CloseDayNeed =
 export interface CloseDayTarget {
   /** `YYYY-MM-DD` in the user's zone, for `postponeItem.to_date`; null when the owner must pick it. */
   date: string | null;
-  /** `next_workday`: «بكرة» or no day said, `postponeTarget` (the F5.3 bulk button's day). */
+  /**
+   * `next_workday`: no day said (the next workday after the plan's day, never before the current user-day) or a spoken
+   * «بكرة» (`postponeTarget`: the next workday after the user-day).
+   */
   source: 'next_workday' | 'spoken';
   /** The F2.4 row that decided a spoken day, for the explanation. */
   rule: RuleId | null;
@@ -268,7 +280,7 @@ export interface CloseDayPreview {
   moves: CloseDayPreviewMove[];
   /** Matched to open items outside the plan: always `needs: ['confirm']`. */
   extraMoves: CloseDayPreviewMove[];
-  /** Empty when it held an ungrounded number or name, a link or a contact detail. */
+  /** Empty when it held a number that is not in the owner's input or the preview's counts, a link or a contact detail. */
   summary: string;
   /** At most one usable insight for the summary card (F5.3 Behavior 2.5), same checks. */
   insights: string[];
@@ -360,6 +372,7 @@ export function resolveCloseDayAnswer(
   const unusableDays = [...moves, ...extraMoves].some(
     ({ target }) => target?.issue !== null && target?.issue !== undefined,
   );
+  const settled = dropped.some(({ reason }) => reason === 'settled');
   const empty = moves.length === 0 && extraMoves.length === 0;
   return {
     moves,
@@ -370,7 +383,7 @@ export function resolveCloseDayAnswer(
     unknownHandles,
     understood: empty
       ? 'none'
-      : answer.understood === 'part' || unknownHandles.length > 0 || unusableDays
+      : answer.understood === 'part' || unknownHandles.length > 0 || unusableDays || settled
         ? 'part'
         : 'all',
   };
@@ -388,7 +401,7 @@ function previewMove(
   const needs: CloseDayNeed[] = [];
   let target: CloseDayTarget | null = null;
   if (move.action === 'move') {
-    target = targetOf(move.when.raw.trim() === '' ? undefined : move.when, input, ctx, options);
+    target = targetOf(isNoWhen(move.when) ? undefined : move.when, input, ctx, options);
     if (target.date === null) needs.push('date');
     else if (target.readings.length > 0) needs.push('reading');
   }
@@ -400,12 +413,46 @@ function previewMove(
   return { handle, id, kind, action: move.action, target, personMention, needs };
 }
 
-/** The name as the owner said it: it must be in the answer and hold no link, number or contact detail (§7.3 rule 6). */
+/**
+ * The empty `when` (`NO_WHEN`, whatever `role` the model wrote): no day was said. A wire with an empty `raw` but a
+ * day in its fields is not this: `fromWire` refuses it, and the owner picks the day.
+ */
+function isNoWhen(wire: WhenSpecWire): boolean {
+  return (Object.keys(NO_WHEN) as (keyof WhenSpecWire)[]).every(
+    (key) => key === 'role' || JSON.stringify(wire[key]) === JSON.stringify(NO_WHEN[key]),
+  );
+}
+
+/** The proclitics Egyptian Arabic writes onto a name: «لحسن», «وحسن», «بحسن», «للأستاذ». */
+const PROCLITICS = ['', 'و', 'ل', 'ب', 'ف', 'ك', 'ال', 'لل', 'ول', 'وب', 'وال', 'بال', 'ولل'];
+const MIN_NAME_LETTERS = 2;
+const words = (text: string) =>
+  normalizeArabic(text)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * The name as the owner said it: whole words of the answer (a word may carry a proclitic, «أديها لحسن»), at least two
+ * letters, and no digit in any script, link or contact detail (§7.3 rule 6).
+ */
 function mentionOf(mention: string, answer: string): string | null {
   const name = clean(mention);
-  if (!name || findUnsafeSpans(name).length > 0 || /\d/.test(normalizeArabic(name))) return null;
-  return normalizeArabic(answer).includes(normalizeArabic(name)) ? name : null;
+  if (!name || hasUnsafeDetail(name) || numbersIn(name).length > 0) return null;
+  const wanted = words(name);
+  if (wanted.join('').length < MIN_NAME_LETTERS) return null;
+  const said = words(answer);
+  const matches = (at: number) =>
+    wanted.every((word, index) => {
+      const token = said[at + index];
+      if (token === undefined) return false;
+      return index === 0 ? PROCLITICS.some((prefix) => token === prefix + word) : token === word;
+    });
+  return said.some((_, at) => matches(at)) ? name : null;
 }
+
+/** A link or contact detail in the text as written or with every script's digits made Western (§7.3 rule 6). */
+const hasUnsafeDetail = (text: string) =>
+  findUnsafeSpans(text).length > 0 || findUnsafeSpans(toWesternDigits(text)).length > 0;
 
 function targetOf(
   wire: unknown,
@@ -428,10 +475,11 @@ function targetOf(
     return compareDates(day, input.planDay) > 0 ? day : null;
   };
   if (wire === undefined) {
-    const day = nextWorkday();
-    return day === null
-      ? { ...base, source: 'next_workday', issue: 'not_later' }
-      : { ...base, source: 'next_workday', date: isoDate(day) };
+    return {
+      ...base,
+      source: 'next_workday',
+      date: isoDate(defaultTarget(input.planDay, ctx, options)),
+    };
   }
 
   const parsed = fromWire(wire, input.answer);
@@ -447,12 +495,15 @@ function targetOf(
   const values = resolution.ambiguity?.options.map(({ value }) => value) ?? [resolution.value];
   const days: LocalDate[] = [];
   for (const value of values) {
-    // D-114: «النهارده» said after midnight and before Fajr is the running user-day. The resolver gives its end (the
-    // next Fajr), whose calendar date is already the next day; the day the owner means is the user-day itself.
-    const day =
-      resolution.rollover_applied && spec.anchor === 'today'
-        ? userDay(ctx).date
-        : dayOf(value, ctx.zone);
+    // D-114: a bare «النهارده» said after midnight and before Fajr is the running user-day. The resolver gives its end
+    // (the next Fajr instant), whose calendar date is already the next day; the day the owner means is the user-day.
+    // With an offset («بعد يومين») the resolver already counts from the user-day and gives a day.
+    const bareToday =
+      resolution.rollover_applied &&
+      spec.anchor === 'today' &&
+      spec.offset === null &&
+      value.kind === 'instant';
+    const day = bareToday ? userDay(ctx).date : dayOf(value, ctx.zone);
     if (day === null) return { ...base, rule: resolution.rule, issue: 'unsupported' };
     days.push(day);
   }
@@ -481,6 +532,24 @@ function targetOf(
   };
 }
 
+/**
+ * The day of a move with no day said (F5.3 Behavior 2.2 «بكرة», the bulk button): the next workday after the plan's
+ * day, but never before the current user-day, and a workday either way. Closing Thursday's plan at 01:30 on Friday is
+ * Friday under both rollover settings (with Friday off: Sunday); closing it on Saturday morning is Saturday.
+ */
+function defaultTarget(
+  planDay: LocalDate,
+  ctx: ResolveContext,
+  options: CloseDayResolveOptions,
+): LocalDate {
+  const afterPlan = nextWorkdayAfter(planDay, ctx.work_week, options.dayOff);
+  const today = userDay(ctx).date;
+  if (compareDates(afterPlan, today) >= 0) return afterPlan;
+  return isWorkday(today, ctx.work_week, options.dayOff)
+    ? today
+    : nextWorkdayAfter(today, ctx.work_week, options.dayOff);
+}
+
 /** The first day of a resolved value in the user's zone: an instant counts as its day, a range as its first day. */
 function dayOf(value: ResolvedValue, zone: string): LocalDate | null {
   const day = (text: string) =>
@@ -503,8 +572,6 @@ interface Grounding {
   numbers: Set<string>;
 }
 
-const NUMBER = /\d+/g;
-
 function groundingOf(
   input: Pick<CloseDayInput, 'answer' | 'entries' | 'openItems'>,
   moves: readonly CloseDayPreviewMove[],
@@ -516,7 +583,7 @@ function groundingOf(
       .filter((thing) => isTrustedField(thing, 'title'))
       .map(({ title: text }) => text),
   ];
-  const numbers = new Set(normalizeArabic(trusted.join('\n')).match(NUMBER) ?? []);
+  const numbers = new Set(numbersIn(trusted.join('\n')));
   const all = [...moves, ...extraMoves];
   const counts = [
     all.length,
@@ -535,8 +602,6 @@ function groundingOf(
  */
 function isGrounded(text: string, grounding: Grounding): boolean {
   if (!clean(text)) return false;
-  if (findUnsafeSpans(text).length > 0) return false;
-  return (normalizeArabic(text).match(NUMBER) ?? []).every((number) =>
-    grounding.numbers.has(number),
-  );
+  if (hasUnsafeDetail(text)) return false;
+  return numbersIn(text).every((number) => grounding.numbers.has(number));
 }

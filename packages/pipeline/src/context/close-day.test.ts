@@ -333,18 +333,79 @@ describe('resolveCloseDayAnswer', () => {
     expect(result.understood).toBe('part');
   });
 
-  test('[D-037] after Fajr the new day has begun: «بكرة» said at 05:10 is Saturday', () => {
+  test('[D-037] after Fajr the new day has begun: a spoken «بكرة» at 05:10 is Saturday', () => {
     const clock: Clock = { now: '2027-01-15T05:10:00+02:00' };
-    // Closing Thursday's plan late: the next workday after Friday (the user-day) is Saturday.
-    expect(targetOf([move('L3', 'move')], clock)).toMatchObject({ date: '2027-01-16' });
+    // A spoken «بكرة» counts from the user-day (Friday): Saturday.
+    const tomorrow = when({ raw: 'بكرة', anchor: 'tomorrow' });
+    expect(targetOf([move('L3', 'move', { when: tomorrow })], clock)).toMatchObject({
+      date: '2027-01-16',
+      source: 'next_workday',
+    });
+    // No day said: the next workday after the plan's day, which is today (Friday) itself.
+    expect(targetOf([move('L3', 'move')], clock)).toMatchObject({ date: '2027-01-15' });
     // Under `midnight` the calendar day has changed at 00:01 already.
     const midnight: Clock = { now: '2027-01-15T01:00:00+02:00', rollover: 'midnight' };
-    expect(targetOf([move('L3', 'move')], midnight)).toMatchObject({ date: '2027-01-16' });
+    expect(targetOf([move('L3', 'move')], midnight)).toMatchObject({ date: '2027-01-15' });
     const today = when({ raw: 'النهارده', anchor: 'today' });
     expect(targetOf([move('L3', 'move', { when: today })], midnight)).toMatchObject({
       date: '2027-01-15',
       source: 'spoken',
     });
+  });
+
+  test('[F5.3] no day said: next workday after the plan day, never before the user-day, at 01:30 under both settings', () => {
+    const at = '2027-01-15T01:30:00+02:00';
+    const cases: [Clock, string][] = [
+      [{ now: at, rollover: 'fajr' }, '2027-01-15'],
+      [{ now: at, rollover: 'midnight' }, '2027-01-15'],
+      [{ now: at, rollover: 'fajr', workDays: [0, 1, 2, 3, 4] }, '2027-01-17'],
+      [{ now: at, rollover: 'midnight', workDays: [0, 1, 2, 3, 4] }, '2027-01-17'],
+    ];
+    for (const [clock, date] of cases) {
+      expect(targetOf([move('L3', 'move')], clock), JSON.stringify(clock)).toMatchObject({
+        date,
+        source: 'next_workday',
+        issue: null,
+      });
+    }
+    // A spoken «بكرة» still resolves against the user-day: Friday under `fajr`, Saturday under `midnight`.
+    const tomorrow = when({ raw: 'بكرة', anchor: 'tomorrow' });
+    expect(targetOf([move('L3', 'move', { when: tomorrow })], { now: at })?.date).toBe(
+      '2027-01-15',
+    );
+    expect(
+      targetOf([move('L3', 'move', { when: tomorrow })], { now: at, rollover: 'midnight' })?.date,
+    ).toBe('2027-01-16');
+  });
+
+  test('[F5.3] no day said on an older plan: the current user-day, or the next workday when it is off', () => {
+    // Wednesday's plan closed on Saturday morning: Thursday is past, so Saturday.
+    const given = { planDay: parseIsoDate('2027-01-13') as LocalDate };
+    const saturday: Clock = { now: '2027-01-16T10:00:00+02:00' };
+    expect(targetOf([move('L3', 'move')], saturday, given)?.date).toBe('2027-01-16');
+    // With Friday and Saturday off, Saturday is skipped: Sunday.
+    expect(
+      targetOf([move('L3', 'move')], { ...saturday, workDays: [0, 1, 2, 3, 4] }, given)?.date,
+    ).toBe('2027-01-17');
+  });
+
+  test('[D-114] an offset before Fajr counts from the running user-day', () => {
+    const offset = when({
+      raw: 'بعد يومين',
+      anchor: 'today',
+      offset: { minutes: 0, hours: 0, days: 2, weeks: 0, months: 0 },
+    });
+    const moves = [move('L3', 'move', { when: offset })];
+    // 01:30 Friday under `fajr`: the user-day is Thursday, so two days on is Saturday.
+    expect(targetOf(moves, { now: '2027-01-15T01:30:00+02:00' })).toMatchObject({
+      date: '2027-01-16',
+      issue: null,
+      rolloverApplied: true,
+    });
+    // Under `midnight` the user-day is Friday: Sunday.
+    expect(
+      targetOf(moves, { now: '2027-01-15T01:30:00+02:00', rollover: 'midnight' }),
+    ).toMatchObject({ date: '2027-01-17', issue: null });
   });
 
   test('[F2.4] a day across the spring DST change keeps its calendar date', () => {
@@ -452,6 +513,18 @@ describe('resolveCloseDayAnswer', () => {
     }
   });
 
+  test('only the empty wire means no day: an empty raw with a day in its fields is refused', () => {
+    const blankRaw = { ...sunday, raw: '' };
+    const result = preview({ moves: [move('L3', 'move', { when: blankRaw })] });
+    expect(result.moves[0]?.target).toMatchObject({ date: null, issue: 'invalid' });
+    expect(result.moves[0]?.needs).toEqual(['date']);
+    expect(result.understood).toBe('part');
+    // The empty wire with another role is still no day.
+    const due = preview({ moves: [move('L3', 'move', { when: { ...NO_WHEN, role: 'due' } })] });
+    expect(due.moves[0]?.target).toMatchObject({ date: '2027-01-15', source: 'next_workday' });
+    expect(due.understood).toBe('all');
+  });
+
   test('[03-ai §6.4] unknown and out-of-context handles are dropped and counted', () => {
     // L7 is in the persisted map but its entry is not in the plan any more; L40 was never issued.
     const given = { handleMap: { L7: 'pe-removed' } };
@@ -487,7 +560,9 @@ describe('resolveCloseDayAnswer', () => {
       { handle: 'L4', action: 'done', reason: 'settled' },
     ]);
     expect(result.unknownHandles).toEqual([]);
-    expect(result.understood).toBe('all');
+    // A discarded move on a done entry sends the owner to the tap list for it.
+    expect(result.understood).toBe('part');
+    expect(preview({ moves: [move('L3', 'move')] }).understood).toBe('all');
   });
 
   test('[F5.3] an open item outside the plan is an extra move that needs confirmation', () => {
@@ -520,6 +595,11 @@ describe('resolveCloseDayAnswer', () => {
     });
     for (const [mention, text] of [
       ['', 'البنك أديها لحد'],
+      ['ن', 'البنك أديها لحسن'],
+      ['سن', 'البنك أديها لحسن'],
+      ['حس', 'البنك أديها لحسن'],
+      ['حسن ০১০১২৩৪৫৬৭৮', 'البنك أديها لحسن ০১০১২৩৪৫৬৭৮'],
+      ['حسن ५', 'البنك أديها لحسن ५'],
       ['سامي', 'البنك أديها لحسن'],
       ['حسن 01012345678', 'البنك أديها لحسن 01012345678'],
     ]) {
@@ -538,6 +618,11 @@ describe('resolveCloseDayAnswer', () => {
     expect(one('3 حاجات اتقفلت').summary).toBe('3 حاجات اتقفلت');
     expect(one('١ اتأجل للحد').summary).toBe('١ اتأجل للحد');
     expect(one('7 حاجات اتقفلت').summary).toBe('');
+    // Digits of any script are read as numbers: Bengali and Devanagari do not slip past the grounding.
+    expect(one('৫০০ جنيه اتدفعوا').summary).toBe('');
+    expect(one('५०० جنيه اتدفعوا').summary).toBe('');
+    expect(one('٣ حاجات اتقفلت').summary).toBe('٣ حاجات اتقفلت');
+    expect(one('كلّم ০১০১২৩৪৫৬৭৮').summary).toBe('');
     expect(one('كلّم البنك على www.bank.example').summary).toBe('');
     expect(one('تمام', ['5 مكالمات اتأجلت']).insights).toEqual([]);
   });
