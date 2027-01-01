@@ -232,6 +232,13 @@
       "when": 1798762459449,
       "tag": "0032_ai-cost-rollups",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798772539250,
+      "tag": "0033_scheduled-runs-nudges",
+      "breakpoints": true
     }
   ]
 }

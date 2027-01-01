@@ -78,6 +78,7 @@ export {
   type SearchSweepResult,
   sweepSearchDirty,
 } from './search-sweep.js';
+export { advanceRun, type DueRun, dueRunTenants, takeDueRuns } from './scheduled-runs.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';
 export { readView, viewQuerySql } from './views.js';

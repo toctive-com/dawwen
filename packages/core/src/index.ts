@@ -84,6 +84,7 @@ export * from './people.js';
 export * from './people/commands.js';
 export * from './notifications/commands.js';
 export * from './notifications/inbox.js';
+export * from './notifications/nudges.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
