@@ -17,6 +17,8 @@ export {
   createJobSender,
   type Job,
   type JobQueue,
+  NUDGE_MATERIALIZE,
+  type NudgeMaterializeJob,
   PERSON_INTERACTION,
   type PersonInteractionJob,
   SENT_QUEUES,
