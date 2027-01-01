@@ -146,6 +146,19 @@ Rules for `run`:
   `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`
   and `people.unlinkWorkspace` take the pair or `{link_id}`, and an optional `role_title`, so that the undo of either
   gives back the link and its role together.
+- `people.merge {into, ids, patch?}` (`packages/core/src/people/merge.ts`, F4.4 Behavior 6) runs offline and is one
+  action group. It moves the live links of items of `ids` to `into` (an item that has both keeps one link per role: the
+  one of `into`, made live again), then their links of businesses (the role of `into`, or the role of the other one
+  when `into` has none), deletes `ids` softly and writes `patch`, the fields that the owner chose, on `into` last. It
+  locks the people in the order of their ids, then each item before its links, then the businesses before their links.
+  What only the server holds is its fix-up (`packages/db/src/commands/person-merge.ts`, called by `runCommand` before
+  and after `deriveAliases`): the aliases of `ids` that route go to `into` (one of the same spelling is strengthened
+  instead), the names of `into` keep routing even when `patch` renames it, and `into` gets the latest
+  `last_interaction_at`. The aliases before, whole rows, go to the server-only `person_merges`. The undo is
+  `people.unmerge {id}` for each person that went, whose fix-up gives every alias row back with its id (also one the
+  retention purged meanwhile) and removes the rows the merge made; the redo is `people.remerge {id}`, whose fix-up
+  merges the aliases again. A later server-only table that names a person (`whatsapp_messages`, `memory_facts`) is
+  re-pointed in that fix-up and kept in its record; a synced one (`delegations`, `meeting_people`) in the command.
 - The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
   `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
   `reminder.restore` as the undo of a snooze and of a cancel. The undo of a snooze or an edit of a fired reminder sends
