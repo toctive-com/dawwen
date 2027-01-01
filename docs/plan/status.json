@@ -979,6 +979,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
+    },
+    "T1.3-09": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Playwright quick-capture-sync.spec.ts (AI capture and plain note saved offline reach the server after reconnect, raw_text verbatim, the note's typed tag and priority locked; external toggle gives provenance external) and quick-capture-layout.spec.ts (phone bottom sheet, tablet centred <= 560 and kept across a narrowing window, bar mirrored ar/en, screenshots attached); Maestro flows apps/mobile/.maestro/capture (AI and plain, airplane mode then sync on Android); 20 token-constrained samples in tools/evals/datasets/extraction with a replay test in pipeline. Stays doing: the [F1.3-AC2] spec checks the note on the server after sync, not that it is visible in the workspace at once, because no screen lists loose notes yet; drafts E2E (kill and reopen offers the draft, F1.3-AC4) waits on local_drafts (T1.3-06); the filed task's tag, priority and locks after sync (F1.3-AC1 pipeline half) wait on the F2.3 extract and file stages; the replay through enforceOnCapture waits on PR #253 (TODO(T1.3-05) in the test); Maestro flows not yet run on a device (mobile E2E job T0.7-03); no pixel baselines for the sheet, since app screens need the stack and differ per engine."
     }
   }
 }
