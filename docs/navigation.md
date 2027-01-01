@@ -230,8 +230,13 @@ Both use the shared control `WorkWeekEditor` (`apps/mobile/src/settings/work-wee
 day in the order of the week, a workday or not, each with its hours (an end before the start ends after midnight). Taps
 change a draft, and one save writes it as `work_days` plus one span per distinct pair of hours
 (`work-week-model.ts`). The last workday cannot be turned off. The onboarding step of F4.7 is meant to reuse the same
-control. The hourly energy profile (F5.5) is `T0.9-04`. Time & prayer still shows the days off, the same `work_days`
-seen from the other side.
+control. Time & prayer still shows the days off, the same `work_days` seen from the other side.
+
+Below the weeks, the hourly energy profile (F5.5, `T0.9-04`): `planning_prefs.energy_profile`, one level per hour
+(`high`/`medium`/`low`/`off`), «عادي» by default. `EnergyEditor` (`apps/mobile/src/settings/energy-editor.tsx`) offers
+the presets of `core/planning/energy.ts` (`ENERGY_PRESETS`: «عادي», «صباحي», «بالليل»; any other profile shows as
+custom) and paints hours: choose a level, then tap the hours in the `LevelGrid` of `packages/ui`, each of which says its
+hour and level in words. Like the work week it keeps a draft and saves it as one `settings.update` of `planning_prefs`.
 
 ### Report a problem
 
