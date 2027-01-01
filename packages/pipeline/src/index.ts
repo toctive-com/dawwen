@@ -108,3 +108,10 @@ export {
   renderNudgeTemplate,
   visibleLength,
 } from './nudge/compose.js';
+export {
+  TRY_TASKS,
+  type TryRequest,
+  tryRequest,
+  type TrySample,
+  trySamples,
+} from './try/samples.js';
