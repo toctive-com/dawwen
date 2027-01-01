@@ -79,6 +79,12 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   // The first kind, `reprocess`, names a stage, which is a lowercase name.
   capture_requests: () => ({ from_stage: 'stt' }),
   ai_model_catalog: () => ({ model_id: 'test/model', capabilities: '{chat}' }),
+  // Only the system tenant (n = 3) has curated rows, and only curated ones.
+  calendar_overrides: (n) => ({
+    source: n === 3 ? 'curated' : 'user',
+    created_by: '{"kind":"system"}',
+    hijri_year: '1448',
+  }),
   security_alerts: () => ({ events: '1', repeats: '0' }),
 };
 

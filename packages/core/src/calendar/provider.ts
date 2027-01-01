@@ -38,11 +38,11 @@ export interface CalendarOverrideRow {
   updated_at: string;
   deleted_at: string | null;
   /**
-   * The built-in holiday the row is (`HolidayKey`), when the table has such a column. Without it the holiday is found
-   * from `name`/`name_alt`, so a decree row named only «إجازة رسمية» would stand beside the built-in day; T7.2-01
-   * should store the key when the owner confirms a move.
+   * The built-in holiday the row is (`HolidayKey`): the seeded rows and an owner-confirmed decree move store it. When
+   * it is null, or names no holiday that this build knows, the holiday is found from `name`/`name_alt`, so a row named
+   * only «إجازة رسمية» stands beside the built-in day.
    */
-  holiday_key?: string | null;
+  holiday_key: string | null;
 }
 
 interface Candidate {

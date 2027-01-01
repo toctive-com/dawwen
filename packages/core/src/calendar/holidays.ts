@@ -35,6 +35,14 @@ export const HOLIDAY_KEYS = [
 ] as const;
 export type HolidayKey = (typeof HOLIDAY_KEYS)[number];
 
+/**
+ * What `calendar_overrides.holiday_key` may hold: a snake_case key such as `june_30`. A format and not the list, so a
+ * holiday that a later build adds needs no migration, and an older build reads its key as unknown (`holidayKeyOf`).
+ */
+export const HOLIDAY_KEY_PATTERN = '^[a-z][a-z0-9]*(_[a-z0-9]+)*$';
+/** The longest `holiday_key`, in characters. */
+export const HOLIDAY_KEY_MAX = 40;
+
 export interface Holiday {
   kind: Extract<CalendarDay['kind'], 'ramadan' | 'eid_fitr' | 'eid_adha' | 'public_holiday'>;
   /** The stored `name` (Arabic) and `name_alt` (English) of its `calendar_overrides` rows. */

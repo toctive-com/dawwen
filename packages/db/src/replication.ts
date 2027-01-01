@@ -23,6 +23,8 @@ export type DeviceDecoding = 'boolean' | 'json';
 export interface SyncedTable {
   name: string;
   bucket: 'user' | 'tenant';
+  /** The rows of the system tenant also go to every device, in a bucket that all share (`system_readable`, §2.1). */
+  reference: boolean;
   windowed: boolean;
   /** Only rows with one of these values in the column. */
   rows: Readonly<Record<string, readonly string[]>>;
@@ -63,7 +65,7 @@ export function syncedTables(
 ): SyncedTable[] {
   const tables = Object.values(schema).filter((value) => is(value, PgTable));
   return Object.entries(registry)
-    .flatMap(([name, { sync }]): SyncedTable[] => {
+    .flatMap(([name, { sync, rls }]): SyncedTable[] => {
       if (!sync) return [];
       const table = tables.find((one) => getTableConfig(one).name === name);
       const columns: Record<string, PgColumn> = table ? getTableColumns(table) : {};
@@ -75,6 +77,7 @@ export function syncedTables(
         {
           name,
           bucket: sync.bucket,
+          reference: rls === 'system_readable',
           windowed: sync.window !== undefined,
           rows,
           atLeast,
