@@ -974,6 +974,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
+    },
+    "T5.1-01": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built and tested: core/planning/prefs.ts readers (readPlanningPrefs, readReligiousPrefs, readLocation, readPrefs) over planning_prefs, religious_prefs, religious_features_enabled and location_city/lat/lng, reusing the core/settings schemas and defaults; features in force need the master switch, planner blocks need features.prayer_anchors (Jumu'ah also features.jumuah_block). Open: the migration for plans.energy_checkin/committed_at/commit_mode, because no plans table exists yet (02 §2.7); it goes with the migration that creates plans."
     }
   }
 }
