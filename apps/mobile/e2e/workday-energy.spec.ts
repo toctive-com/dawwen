@@ -53,6 +53,15 @@ const NIGHT = [
   ...Array<string>(4).fill('high'),
 ];
 
+/** A value the server wrote as JSON, or null while it has none yet (`-`, empty): a poll retries instead of throwing. */
+function jsonOrNull(text: string | undefined): unknown {
+  try {
+    return JSON.parse(text ?? '') as unknown;
+  } catch {
+    return null;
+  }
+}
+
 // A fresh sync service for this spec: without it WebKit may never get the user_settings row after a reload.
 test.beforeAll(restartPowerSync);
 
@@ -120,7 +129,7 @@ test('[F0.9-AC11] a fresh owner works every day 09:00–21:00, and a business ke
       .poll(async () => {
         const [line] = await workspaceWeeksOnServer(email);
         const [, days, hours] = (line ?? '').split('|');
-        return { days, hours: hours && hours !== '-' ? (JSON.parse(hours) as unknown) : hours };
+        return { days, hours: jsonOrNull(hours) };
       })
       .toEqual({
         days: '{0,1,2,3,4}',
@@ -148,9 +157,7 @@ test('[T0.9-04] the energy profile from a preset and by hour reaches the server 
     await energy.getByTestId('energy-save').click();
     await expect(page.getByText(own.energySaved, { exact: true })).toBeVisible();
     await expect(energy.getByTestId('energy-save')).toHaveCount(0);
-    await expect
-      .poll(async () => JSON.parse(await energyOnServer(email)) as unknown)
-      .toEqual(NIGHT);
+    await expect.poll(async () => jsonOrNull(await energyOnServer(email))).toEqual(NIGHT);
   });
 
   await test.step('one hour painted low makes it custom', async () => {
@@ -161,9 +168,7 @@ test('[T0.9-04] the energy profile from a preset and by hour reaches the server 
     await energy.getByTestId('energy-save').click();
     const expected = [...NIGHT];
     expected[22] = 'low';
-    await expect
-      .poll(async () => JSON.parse(await energyOnServer(email)) as unknown)
-      .toEqual(expected);
+    await expect.poll(async () => jsonOrNull(await energyOnServer(email))).toEqual(expected);
   });
 
   await test.step('no accessibility error', async () => {
