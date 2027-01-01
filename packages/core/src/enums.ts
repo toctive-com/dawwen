@@ -201,10 +201,36 @@ export const deliveryStatusSchema = z.enum(['sent', 'delivered', 'failed']);
 export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
 /**
  * What a scheduled run starts (02 §7.2). One value per owner, added with its job: `reminder` (F4.3, rule_id = the
- * reminder); the briefs, plans, reviews and nudges add theirs (F5.1, F5.2, F6.1, F3.7).
+ * reminder); `nudge` (F3.7, rule_id = the `nudge_rules` row, `payload.kind` its kind); the briefs, plans and reviews
+ * add theirs (F5.1, F5.2, F6.1).
  */
-export const scheduledRunKindSchema = z.enum(['reminder']);
+export const scheduledRunKindSchema = z.enum(['reminder', 'nudge']);
 export type ScheduledRunKind = z.infer<typeof scheduledRunKindSchema>;
+/**
+ * The kinds of `nudge_rules` (02 §2.8), the complete list: new values only through §2.14. One rule per kind and user; the
+ * worker's trigger of a kind (F3.7 Behavior 1) comes with the feature that owns it.
+ */
+export const nudgeKindSchema = z.enum([
+  'morning_brief',
+  'day_close',
+  'postponement',
+  'starving_goal',
+  'waiting_for_overdue',
+  'orphan_tasks',
+  'weekly_review',
+  'conflict',
+  'capacity_drift',
+  'monthly_letter',
+  'timer_forgotten',
+  'habit_checkin',
+  'season_review',
+  'ramadan_confirm',
+  'future_letter_delivery',
+  'wrapped_ready',
+  'deadline_risk',
+  'review_inbox',
+]);
+export type NudgeKind = z.infer<typeof nudgeKindSchema>;
 
 // Review of what the pipeline understood, and intents against server-owned capture state (02 §2.5, §3.4 rule 12, F2.9).
 /**

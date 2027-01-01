@@ -868,6 +868,10 @@
       "updated": "2027-01-01",
       "note": "Built: commands that put a person on an item or complete one send people.interaction in their transaction (stately per person); the worker job moves last_interaction_at forward only, capped at now, idempotent under replay (unit and Testcontainers tests, AC4 end to end). Missing: the meeting, WhatsApp and calendar sources, whose tables do not exist yet (F8.4, F9.4, F4.6); each adds a subquery to INTERACTION_SOURCES and calls sendPersonInteraction()."
     },
+    "T3.7-01": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T3.7-04": {
       "status": "done",
       "updated": "2027-01-01"

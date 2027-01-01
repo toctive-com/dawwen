@@ -1558,6 +1558,7 @@ one in-process retry after ≤ 300 ms jitter, then the next model/adapter in the
 | `whatsapp.inbound`, `whatsapp.outbound` | 4 / 2 | 8 tries; outbound idempotent |
 | `calendar.sync` | 2 | 10 tries |
 | `scheduler.tick` (cron, every minute) | 1 | singleton |
+| `nudge.evaluate` (started by `scheduler.tick` per due nudge run, F3.7) | default | `exclusive` per `singletonKey` (`<run_id>:<next_run_at>`), 3 tries, exp backoff 30 s, DLQ |
 | `retention.*`, `export.*`, `deletion.*`, `sync.window_sweep` | 1 | 3 tries, alert on DLQ |
 | `search.dirty_sweep` (cron, every minute, §2.1 *Text search*) | 1 | `stately` (one running, at most one waiting), 3 tries, alert on DLQ and on `SearchIndexBehind` |
 | `people.interaction` (sent in the command's transaction for each person put on an item or on an item completed; later by the meeting, WhatsApp and calendar writers; moves `people.last_interaction_at`, F3.6 Behavior 5) | default | `standard`, one job per command and **no** `singletonKey` (a waiting job keyed by the person could be claimed before a later command that links them commits, and would absorb its job); the job carries no time, the worker reads the latest interaction from the rows and only moves the column forward, capped at now, so duplicates are harmless; 5 tries, DLQ |
@@ -1592,7 +1593,7 @@ worker concurrency and own sandbox container (§8.1.1, §8.1.2), so the lanes ne
 expiration (verify option name and default for the pinned version, SPIKE-06), so every queue sets an explicit
 `expireInSeconds` near its stage budget: `pipeline.capture`/`pipeline.stt`/`pipeline.llm` 120 s,
 `pipeline.audio` 120 s (short lane: cap 600 s of audio, finishes in seconds), `pipeline.audio.long` 600 s (one 10-minute chunk, at most 300 s of ffmpeg wall time, §8.1.2 item 3), `pipeline.embed` 300 s,
-`agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s,
+`agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s, `nudge.evaluate` 120 s,
 `retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes),
 `search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself),
 `people.interaction` 60 s (one statement).
@@ -1709,7 +1710,11 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   `Africa/Cairo`), work days (`time_prefs.work_days`, D-097) and prayer times; recomputed when settings, location or DST rules change.
 - `scheduler.tick` (pg-boss cron, every minute, singleton) selects due rows `FOR UPDATE SKIP LOCKED`, enqueues the
   concrete job with `singletonKey = <run_id>:<next_run_at>` (no double sends after restarts), then advances
-  `next_run_at`. Missed runs (downtime) fire once if within a grace window (brief: 2 h), else skip.
+  `next_run_at`. Missed runs (downtime) fire once if within a grace window (brief: 2 h), else skip. The job is sent in
+  the transaction that advances the row (pg-boss `send` with the transaction as `db`), so a killed tick did both or
+  neither. `dawwen_ops` finds the tenants with rows due (RLS policy `jobs`, ids and times only); each tenant's rows are
+  then taken as `dawwen_app` in that tenant's scope, one savepoint per row, so a failing row or tenant never stops the
+  others. Nudge rows: `kind='nudge'`, `rule_id` = the `nudge_rules` id, `payload.kind` the nudge kind (T3.7-01).
 - Reminders use the same mechanism (`reminders.fire_at` → `notify.send`).
 
 ### 7.3 Prayer times & calendar specifics
