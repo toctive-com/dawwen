@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { type AnyCommand, type Change, defineCommand, type Inverse } from '../commands/define.js';
 import { CommandError } from '../commands/errors.js';
 import type { Json, Row } from '../commands/repo.js';
-import { type ItemStatus, type ItemType, itemPrioritySchema } from '../enums.js';
+import { type ItemType, itemPrioritySchema } from '../enums.js';
 import { idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import { hasStatus, occurrenceFieldsSchema } from '../items.js';
@@ -26,7 +26,10 @@ import {
   assertNoOtherOpen,
   COPIED_COLUMNS,
   copyLinks,
+  isOpen,
+  keyOf,
   liveSeries,
+  materializeNextAfter,
   materializeOccurrence,
   OCCURRENCE_TOUCHES,
   occurrenceOverrideId,
@@ -36,7 +39,6 @@ import {
   timingOf,
   zoneOf,
 } from './occurrences.js';
-import { isClosedStatus } from './status-machine.js';
 
 /** Called only when a change is undone, so it may name a command defined further down. */
 const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, args });
@@ -131,7 +133,11 @@ export const materialize = defineCommand({
   run: async (context, { series_id, original_start }) => {
     const seriesRow = await liveSeries(context, series_id);
     if (hasStatus(seriesRow['type'] as ItemType)) {
-      await assertNoOtherOpen(context, series_id, original_start);
+      await assertNoOtherOpen(
+        context,
+        series_id,
+        (row) => row['series_id'] === series_id && keyOf(row) === original_start,
+      );
     }
     await materializeOccurrence(context, seriesRow, original_start, await zoneOf(context));
   },
@@ -273,9 +279,19 @@ export const reassignOccurrence = defineCommand({
   run: async (context, { id, series_id, patch = {} }) => {
     const row = await context.lock('items', id);
     if (!row || row['series_id'] === null) throw new CommandError('E_NOT_FOUND', ['id']);
-    const series = await context.lock('items', series_id);
-    if (!series || text(series['rrule']) === null)
-      throw new CommandError('E_NOT_FOUND', ['series_id']);
+    if (row['series_id'] !== series_id) {
+      const series = await liveSeries(context, series_id);
+      if (series['type'] !== row['type']) throw new CommandError('E_RECURRENCE', ['type']);
+      // One row per occurrence (the unique key of 02 §2.4), refused before the database would.
+      const key = keyOf(row);
+      const taken = (await occurrenceRowsOf(context, series_id)).some(
+        (one) => one['id'] !== id && keyOf(one) === key,
+      );
+      if (taken) throw new CommandError('E_RECURRENCE', ['materialized']);
+      if (hasStatus(row['type'] as ItemType) && isOpen(row)) {
+        await assertNoOtherOpen(context, series_id, (one) => one['id'] === id);
+      }
+    }
     await context.update('items', id, { series_id, ...patch });
   },
   invert: ({ entity_id, before }): Inverse | undefined => {
@@ -308,7 +324,7 @@ export const splitSeries = defineCommand({
   }),
   touches: {
     ...OCCURRENCE_TOUCHES,
-    items: [...OCCURRENCE_TOUCHES.items, 'rrule'],
+    items: [...OCCURRENCE_TOUCHES.items, 'rrule', 'split_from_id'],
     item_occurrence_overrides: [
       'item_id',
       'original_start',
@@ -340,6 +356,7 @@ export const splitSeries = defineCommand({
       id: new_series_id,
       status: hasStatus(type) ? 'todo' : null,
       rrule: newRule ?? after,
+      split_from_id: series_id,
       ...timingOf(seriesRow, series, occurrence, zone),
     });
     await copyLinks(context, series_id, new_series_id);
@@ -374,14 +391,19 @@ export const splitSeries = defineCommand({
     // The occurrences from the split on follow the new series; the open ones take the edit (F4.3 edge cases).
     const occurrences = await occurrenceRowsOf(context, series_id);
     for (const row of occurrences.filter((one) => later(one['original_start']))) {
-      const open =
-        row['deleted_at'] === null &&
-        typeof row['status'] === 'string' &&
-        !isClosedStatus(row['status'] as ItemStatus);
       await context.update('items', text(row['id'])!, {
         series_id: new_series_id,
-        ...(open ? patch : {}),
+        ...(isOpen(row) ? patch : {}),
       });
+    }
+    // A task keeps one open occurrence: while the earlier series has one, completing its last makes the first of the
+    // new series (`materializeNext`); with none open, the new series makes its first now.
+    if (hasStatus(type)) {
+      await materializeNextAfter(
+        context,
+        new_series_id,
+        new Date(new Date(from).getTime() - 1).toISOString(),
+      );
     }
   },
   invert: (change): Inverse | null | undefined => {

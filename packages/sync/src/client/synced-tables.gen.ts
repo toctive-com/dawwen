@@ -198,6 +198,7 @@ export const SYNCED_TABLES = {
     series_id: 'text',
     original_start: 'text',
     original_date: 'text',
+    split_from_id: 'text',
     scheduled_for: 'text',
     estimate_min: 'integer',
     energy: 'text',

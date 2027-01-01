@@ -852,7 +852,7 @@
     "T4.3-04": {
       "status": "doing",
       "updated": "2027-01-01",
-      "note": "Built: migration 0032 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one. Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
+      "note": "Built: migration 0032 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one, in the series a split continues (items.split_from_id) once the earlier one ends, and a rule «من آخر مرة» counts from the device's issued_at (at most received_at). Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
     },
     "T4.3-09": {
       "status": "doing",

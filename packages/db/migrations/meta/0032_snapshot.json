@@ -1,5 +1,5 @@
 {
-  "id": "06c412b1-1a65-4810-9179-dc483f3ab4ad",
+  "id": "11612ec9-fc66-4136-9b5a-079a4c576a4d",
   "prevId": "e8194a55-d042-4f48-830d-49dcf0b48283",
   "version": "7",
   "dialect": "postgresql",
@@ -5728,6 +5728,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "split_from_id": {
+          "name": "split_from_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "scheduled_for": {
           "name": "scheduled_for",
           "type": "date",
@@ -6018,6 +6024,27 @@
           "method": "btree",
           "with": {}
         },
+        "items_tenant_id_split_from_id_idx": {
+          "name": "items_tenant_id_split_from_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "split_from_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "items_search_norm_idx": {
           "name": "items_search_norm_idx",
           "columns": [
@@ -6138,6 +6165,21 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "items_split_from_fk": {
+          "name": "items_split_from_fk",
+          "tableFrom": "items",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "split_from_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6217,6 +6259,10 @@
         "items_series_check": {
           "name": "items_series_check",
           "value": "\"items\".\"series_id\" <> \"items\".\"id\""
+        },
+        "items_split_from_check": {
+          "name": "items_split_from_check",
+          "value": "\"items\".\"split_from_id\" IS NULL OR (\"items\".\"split_from_id\" <> \"items\".\"id\" AND \"items\".\"series_id\" IS NULL)"
         },
         "items_original_date_check": {
           "name": "items_original_date_check",

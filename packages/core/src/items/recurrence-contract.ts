@@ -244,6 +244,7 @@ export const recurrenceRuns = (moment: string): Readonly<Record<string, readonly
           title: 'راجع المخزن',
           status: 'todo',
           rrule: 'FREQ=WEEKLY;BYDAY=TU',
+          split_from_id: ID(0x51),
           due_at: '2026-12-29T08:00:00.000Z',
           due_precision: 'exact',
         }),

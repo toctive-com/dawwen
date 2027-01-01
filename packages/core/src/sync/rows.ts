@@ -205,6 +205,7 @@ export const DEVICE_ROWS = {
       series_id: z.uuid().nullable().default(null),
       original_start: instant.nullable().default(null),
       original_date: date.nullable().default(null),
+      split_from_id: z.uuid().nullable().default(null),
       scheduled_for: date.nullable().default(null),
       estimate_min: z.int().positive().nullable().default(null),
       energy: itemEnergySchema.nullable().default(null),
@@ -259,6 +260,11 @@ export const DEVICE_ROWS = {
       message: 'An item cannot be its own series',
       path: ['series_id'],
     })
+    .refine(
+      (row) =>
+        row.split_from_id === null || (row.split_from_id !== row.id && row.series_id === null),
+      { message: 'Only a series continues another one', path: ['split_from_id'] },
+    )
     .refine(
       (row) =>
         row.original_date === null || row.original_start === dayOccurrenceKey(row.original_date),

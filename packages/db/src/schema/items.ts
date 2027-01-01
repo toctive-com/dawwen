@@ -101,6 +101,11 @@ export const items = pgTable(
     original_start: instant(),
     /** The day of an occurrence of a day series: `original_start`'s UTC day. */
     original_date: date({ mode: 'string' }),
+    /**
+     * The series this one continues after «دي والجاية» (`items.splitSeries`): when the earlier series ends, its last
+     * completed task occurrence makes the first one of this series (F4.3-AC8). Undoing the split deletes this row.
+     */
+    split_from_id: uuid(),
     scheduled_for: date({ mode: 'string' }),
     estimate_min: integer(),
     energy: itemEnergy(),
@@ -154,6 +159,11 @@ export const items = pgTable(
       columns: [table.tenant_id, table.series_id],
       foreignColumns: [table.tenant_id, table.id],
     }),
+    foreignKey({
+      name: 'items_split_from_fk',
+      columns: [table.tenant_id, table.split_from_id],
+      foreignColumns: [table.tenant_id, table.id],
+    }),
     // One row per occurrence (02 §2.4); also the lookup of a series' occurrences.
     uniqueIndex('items_tenant_id_series_id_original_start_key').on(
       table.tenant_id,
@@ -171,6 +181,7 @@ export const items = pgTable(
     index('items_tenant_id_source_capture_id_idx').on(table.tenant_id, table.source_capture_id),
     index('items_tenant_id_project_id_idx').on(table.tenant_id, table.project_id),
     index('items_tenant_id_parent_item_id_idx').on(table.tenant_id, table.parent_item_id),
+    index('items_tenant_id_split_from_id_idx').on(table.tenant_id, table.split_from_id),
     index('items_search_norm_idx').using('gin', table.search_norm),
     index('items_title_norm_idx').using('gin', table.title_norm.op('gin_trgm_ops')),
     // F4.2 Behavior 3: a status for tasks and follow-ups, and none for the other types.
@@ -210,6 +221,11 @@ export const items = pgTable(
     ),
     check('items_occurrence_rule_check', sql`${table.series_id} IS NULL OR ${table.rrule} IS NULL`),
     check('items_series_check', sql`${table.series_id} <> ${table.id}`),
+    // A continuation is a series: it has a rule of its own, and never continues itself.
+    check(
+      'items_split_from_check',
+      sql`${table.split_from_id} IS NULL OR (${table.split_from_id} <> ${table.id} AND ${table.series_id} IS NULL)`,
+    ),
     check(
       'items_original_date_check',
       sql`${table.original_date} IS NULL OR ${table.original_start} = (${table.original_date}::timestamp AT TIME ZONE 'UTC')`,

@@ -15,6 +15,7 @@ import { occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
 import {
   materialize,
   overrideOccurrence,
+  reassignOccurrence,
   RECURRENCE_COMMANDS,
   setRecurrence,
   splitSeries,
@@ -122,6 +123,45 @@ describe('the recurrence commands (F4.3 Behavior 3, T4.3-04)', () => {
     const [first] = await open();
     await run(completeTask, { id: first!['id'] }, '2026-12-22T12:00:00.000Z');
     expect((await open()).map((row) => row['due_at'])).toEqual(['2026-12-25T07:00:00.000Z']);
+  });
+
+  test('[F4.3] «من آخر مرة» counts from the day the owner completed it offline, not the day it synced', async () => {
+    const { bench, id, run, open } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY;INTERVAL=3;X-DAWWEN-FROM=COMPLETION' });
+    const [first] = await open();
+    const monday = new Date('2026-12-21T12:00:00.000Z');
+    const wednesday = new Date('2026-12-23T12:00:00.000Z');
+    // The server applies Monday's command on Wednesday, with the envelope's `issued_at`.
+    await bench.transact((repo) =>
+      executeCommand(
+        completeTask,
+        { id: first!['id'] as string },
+        { repo, session: bench.session, now: wednesday, issuedAt: monday },
+      ),
+    );
+    // Thursday, as the device made it on Monday: the same key, so the same row.
+    expect((await open()).map((row) => row['id'])).toEqual([
+      occurrenceItemId(bench.session.tenantId, id, '2026-12-24T07:00:00.000Z'),
+    ]);
+  });
+
+  test('a device clock ahead of the server never dates a completion in the future', async () => {
+    const { bench, id, run, open } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY;INTERVAL=3;X-DAWWEN-FROM=COMPLETION' });
+    const [first] = await open();
+    await bench.transact((repo) =>
+      executeCommand(
+        completeTask,
+        { id: first!['id'] as string },
+        {
+          repo,
+          session: bench.session,
+          now: new Date('2026-12-21T12:00:00.000Z'),
+          issuedAt: new Date('2026-12-30T12:00:00.000Z'),
+        },
+      ),
+    );
+    expect((await open()).map((row) => row['due_at'])).toEqual(['2026-12-24T07:00:00.000Z']);
   });
 
   test('[F4.3] the undo of a completion deletes the next occurrence, and completing again brings it back', async () => {
@@ -347,5 +387,103 @@ describe('overrides and «دي والجاية»', () => {
         repo.get('items', occurrenceItemId(bench.session.tenantId, id, key)),
       ),
     ).toBeDefined();
+  });
+
+  test('[F4.3-AC8] a task split at a later occurrence keeps one open occurrence through the split', async () => {
+    const { bench, id, run, refusal } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const split = bench.newId();
+    await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-25T07:00:00.000Z',
+      new_series_id: split,
+      patch: { title: 'راجع الطلبات والمرتجعات' },
+    });
+    const open = async () =>
+      (await bench.transact((repo) => repo.find('items', { deleted_at: null })))
+        .filter((row) => row['series_id'] !== null && row['status'] === 'todo')
+        .map((row) => [row['series_id'], row['due_at'], row['title']]);
+    // The earlier series still has its open occurrence, so the new one waits.
+    expect(await open()).toEqual([[id, '2026-12-21T07:00:00.000Z', 'راجع الطلبات']]);
+    expect(
+      await refusal(
+        run(materialize, { series_id: split, original_start: '2026-12-25T07:00:00.000Z' }),
+      ),
+    ).toBe('E_RECURRENCE open_occurrence');
+    for (const day of ['21', '22', '23', '24']) {
+      const [[, due]] = (await open()) as [[string, string, string]];
+      expect(due).toBe(`2026-12-${day}T07:00:00.000Z`);
+      const occurrence = occurrenceItemId(bench.session.tenantId, id, due);
+      await run(completeTask, { id: occurrence }, `2026-12-${day}T09:00:00.000Z`);
+      expect(await open()).toHaveLength(1);
+    }
+    // The last occurrence of the earlier series made the first of the new one.
+    expect(await open()).toEqual([[split, '2026-12-25T07:00:00.000Z', 'راجع الطلبات والمرتجعات']]);
+  });
+
+  test('a task split with no open occurrence makes the first of the new series at once', async () => {
+    const { bench, id, run, open } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [first] = await open();
+    await bench.transact((repo) =>
+      repo.update('items', first!['id'] as string, { deleted_at: NOW }),
+    );
+    const split = bench.newId();
+    await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-25T07:00:00.000Z',
+      new_series_id: split,
+      patch: {},
+    });
+    expect(
+      (await bench.transact((repo) => repo.find('items', { series_id: split }))).map(
+        (row) => row['due_at'],
+      ),
+    ).toEqual(['2026-12-25T07:00:00.000Z']);
+  });
+
+  test('occurrences.reassign keeps one open occurrence and one row per key, within a type', async () => {
+    const { bench, id, workspace, run, open, refusal } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [occurrence] = await open();
+    const series = async (item: Row) => {
+      const other = bench.newId();
+      await bench.transact((repo) =>
+        repo.insert('items', {
+          id: other,
+          workspace_id: workspace,
+          type: 'task',
+          status: 'todo',
+          title: 'series',
+          sort_key: 'a1',
+          due_precision: 'exact',
+          rrule: 'FREQ=DAILY',
+          ...item,
+        }),
+      );
+      return other;
+    };
+    const reassign = (series_id: string) =>
+      refusal(run(reassignOccurrence, { id: occurrence!['id'], series_id }));
+    // A task series with its own open occurrence at 08:00.
+    const busy = await series({ rrule: null, due_at: '2026-12-21T08:00:00.000Z' });
+    await run(setRecurrence, { id: busy, rrule: 'FREQ=DAILY' });
+    expect(await reassign(busy)).toBe('E_RECURRENCE open_occurrence');
+    // A series whose occurrence at the same key has its row already.
+    const same = await series({ rrule: null, due_at: '2026-12-21T07:00:00.000Z' });
+    await run(setRecurrence, { id: same, rrule: 'FREQ=DAILY' });
+    expect(await reassign(same)).toBe('E_RECURRENCE materialized');
+    const event = await series({
+      type: 'event',
+      status: null,
+      due_precision: null,
+      start_at: '2026-12-21T07:00:00.000Z',
+    });
+    expect(await reassign(event)).toBe('E_RECURRENCE type');
+    const plain = await series({ rrule: null, due_at: '2026-12-21T07:00:00.000Z' });
+    expect(await reassign(plain)).toBe('E_NOT_FOUND series_id');
+    // A task series with no open occurrence takes it.
+    const free = await series({ due_at: '2026-12-21T09:00:00.000Z' });
+    expect(await reassign(free)).toBe('no refusal');
   });
 });

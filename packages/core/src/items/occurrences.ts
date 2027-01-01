@@ -23,7 +23,7 @@ import {
   occurrenceKey,
   seriesOfItem,
 } from '../time/recurrence.js';
-import type { Occurrence } from '../time/rrule.js';
+import { type Occurrence, parseRRule } from '../time/rrule.js';
 import { fromLocal, isoDate, localDateOf } from '../time/zone.js';
 import { isClosedStatus } from './status-machine.js';
 
@@ -131,10 +131,12 @@ export async function occurrenceRowsOf(context: Context, seriesId: string): Prom
   return rows.sort((a, b) => keyOf(a).localeCompare(keyOf(b)) || idOf(a).localeCompare(idOf(b)));
 }
 
-const keyOf = (row: Row) => new Date(text(row['original_start']) ?? 0).toISOString();
+/** The key of an occurrence row, as ISO 8601 in UTC. */
+export const keyOf = (row: Row) => new Date(text(row['original_start']) ?? 0).toISOString();
 const idOf = (row: Row) => text(row['id']) ?? '';
 
-const isOpen = (row: Row) =>
+/** A live occurrence row that is not completed or cancelled. */
+export const isOpen = (row: Row) =>
   row['deleted_at'] === null &&
   typeof row['status'] === 'string' &&
   !isClosedStatus(row['status'] as ItemStatus);
@@ -277,40 +279,102 @@ export async function materializeOccurrence(
   return id;
 }
 
-/** Refuses a second open occurrence of a task series (F4.3-AC8): one at `key` may be the one being made. */
-export async function assertNoOtherOpen(context: Context, seriesId: string, key: string) {
-  const open = (await occurrenceRowsOf(context, seriesId)).filter(
-    (row) => isOpen(row) && keyOf(row) !== new Date(key).toISOString(),
-  );
-  if (open.length > 0) throw new CommandError('E_RECURRENCE', ['open_occurrence']);
+const isLiveSeries = (row: Row) => row['deleted_at'] === null && text(row['rrule']) !== null;
+
+/**
+ * The series that «دي والجاية» split from one another (`split_from_id`), `seriesId`'s among them, live and deleted, from
+ * the first: to the owner they are one repeating task, with one open occurrence (F4.3-AC8). Children in id order, so a
+ * device and the server read them alike.
+ */
+export async function lineageOf(context: Context, seriesId: string): Promise<Row[]> {
+  let rootId = seriesId;
+  for (const seen = new Set([rootId]); ;) {
+    const up = text((await context.lock('items', rootId))?.['split_from_id']);
+    if (up === null || seen.has(up)) break;
+    seen.add(up);
+    rootId = up;
+  }
+  const rows: Row[] = [];
+  const visited = new Set<string>();
+  for (const queue = [rootId]; queue.length > 0;) {
+    const id = queue.shift()!;
+    if (visited.has(id)) continue;
+    visited.add(id);
+    const row = await context.lock('items', id);
+    if (row) rows.push(row);
+    const children = await context.find('items', { split_from_id: id });
+    queue.push(...children.map(idOf).sort());
+  }
+  return rows;
 }
 
 /**
- * After an occurrence of a task series was completed or cancelled: makes the next one, by the rule from the owner's
- * day, or from the completion for a rule «من آخر مرة» (F4.3 edge cases). Nothing when the series ended, was deleted, or
- * already has an open occurrence (another device made it).
+ * Refuses a second open occurrence of a task series and the series split from it (F4.3-AC8). `isSame` names the row
+ * the command makes or moves, which may be open already.
+ */
+export async function assertNoOtherOpen(
+  context: Context,
+  seriesId: string,
+  isSame: (row: Row) => boolean,
+): Promise<void> {
+  for (const series of await lineageOf(context, seriesId)) {
+    const rows = await occurrenceRowsOf(context, idOf(series));
+    if (rows.some((row) => isOpen(row) && !isSame(row))) {
+      throw new CommandError('E_RECURRENCE', ['open_occurrence']);
+    }
+  }
+}
+
+/**
+ * After an occurrence of a task series was completed or cancelled: makes the next one. Nothing when the series was
+ * deleted or already has an open occurrence (another device made it).
  */
 export async function materializeNext(context: Context, occurrenceRow: Row): Promise<void> {
   const seriesId = text(occurrenceRow['series_id']);
   const key = text(occurrenceRow['original_start']);
   if (seriesId === null || key === null || !hasStatus(occurrenceRow['type'] as ItemType)) return;
   const seriesRow = await context.lock('items', seriesId);
-  if (!seriesRow || seriesRow['deleted_at'] !== null || text(seriesRow['rrule']) === null) return;
-  if ((await occurrenceRowsOf(context, seriesId)).some(isOpen)) return;
+  if (!seriesRow || !isLiveSeries(seriesRow)) return;
+  await materializeNextAfter(context, seriesId, key);
+}
+
+/**
+ * Makes the first occurrence after `afterKey` of the task series `seriesId` or of a series split from it: when the
+ * series ended at a split, the series that continues it goes on (F4.3-AC8). By the rule from the owner's day, or from
+ * that day for a rule «من آخر مرة» (F4.3 edge cases). The day is the one the owner acted on (`issuedAt`) in their zone,
+ * so the device and the server make the same occurrence however late the command syncs. Nothing when one of them has
+ * an open occurrence or all ended.
+ */
+export async function materializeNextAfter(
+  context: Context,
+  seriesId: string,
+  afterKey: string,
+): Promise<void> {
+  const lineage = await lineageOf(context, seriesId);
+  for (const series of lineage) {
+    if ((await occurrenceRowsOf(context, idOf(series))).some(isOpen)) return;
+  }
   const zone = await zoneOf(context);
-  const series = seriesOfRow(seriesRow, zone);
-  const next = nextOccurrenceAfter(series, key, {
-    zone,
-    today: localDateOf(new Date(context.now), zone),
-    overrides: await overridesOf(context, seriesId),
-  });
-  if (!next) return;
-  const fromCompletion = /X-DAWWEN-FROM=COMPLETION/.test(text(seriesRow['rrule']) ?? '');
+  const today = localDateOf(new Date(context.issuedAt), zone);
+  let best: { row: Row; series: ItemSeries; next: Occurrence } | undefined;
+  for (const row of lineage.filter(isLiveSeries)) {
+    const series = seriesOfRow(row, zone);
+    const next = nextOccurrenceAfter(series, afterKey, {
+      zone,
+      today,
+      overrides: await overridesOf(context, idOf(row)),
+    });
+    if (next && (!best || occurrenceKey(next) < occurrenceKey(best.next))) {
+      best = { row, series, next };
+    }
+  }
+  if (!best) return;
+  const fromCompletion = parseRRule(best.series.rrule).from === 'completion';
   await materializeOccurrence(
     context,
-    seriesRow,
-    occurrenceKey(next),
+    best.row,
+    occurrenceKey(best.next),
     zone,
-    fromCompletion ? { ...series, start: next.date } : series,
+    fromCompletion ? { ...best.series, start: best.next.date } : best.series,
   );
 }

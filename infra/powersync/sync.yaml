@@ -37,7 +37,7 @@ streams:
         FROM "item_tags"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
-        SELECT "id", "tenant_id", "workspace_id", "project_id", "goal_id", "parent_item_id", "meeting_id", "type", "title", "body", "lang", "status", "priority", "due_at", "due_date", "due_precision", "start_at", "end_at", "all_day", "rrule", "series_id", "original_start", "original_date", "scheduled_for", "estimate_min", "energy", "postponed_count", "last_postponed_at", "completed_at", "sort_key", "source_capture_id", "extraction_item_id", "filing_state", "confidence", "provenance", "tainted_fields", "created_by", "deleted_at", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "workspace_id", "project_id", "goal_id", "parent_item_id", "meeting_id", "type", "title", "body", "lang", "status", "priority", "due_at", "due_date", "due_precision", "start_at", "end_at", "all_day", "rrule", "series_id", "original_start", "original_date", "split_from_id", "scheduled_for", "estimate_min", "energy", "postponed_count", "last_postponed_at", "completed_at", "sort_key", "source_capture_id", "extraction_item_id", "filing_state", "confidence", "provenance", "tainted_fields", "created_by", "deleted_at", "created_at", "updated_at"
         FROM "items"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-

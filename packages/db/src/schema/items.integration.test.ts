@@ -340,7 +340,7 @@ test('[§2.1] moving a postponement in or out of the window is no change of the 
   expect((await updatedAt())?.getTime()).toBeGreaterThan(past.getTime());
 });
 
-test('[F4.3] an occurrence points at a series of its tenant, has its key and no rule, and is one row per key', async () => {
+test('[F4.3] an occurrence points at a series of its tenant, has its key and no rule, and is one row per key; a split series continues one', async () => {
   const series = {
     ...task(),
     rrule: 'FREQ=DAILY',
@@ -406,6 +406,32 @@ test('[F4.3] an occurrence points at a series of its tenant, has its key and no 
       original_date: '2027-01-07',
     }),
     'items_original_date_check',
+  );
+  // «دي والجاية»: a series continues a series of its tenant, never itself, and an occurrence continues none.
+  await db.insert(items).values({ ...task(), rrule: 'FREQ=DAILY', split_from_id: series.id });
+  const itself = task();
+  await violates(
+    db.insert(items).values({ ...itself, rrule: 'FREQ=DAILY', split_from_id: itself.id }),
+    'items_split_from_check',
+  );
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      series_id: series.id,
+      original_start: new Date('2027-01-08T07:00:00Z'),
+      split_from_id: series.id,
+    }),
+    'items_split_from_check',
+  );
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      tenant_id: B,
+      workspace_id: OTHER,
+      rrule: 'FREQ=DAILY',
+      split_from_id: series.id,
+    }),
+    'items_split_from_fk',
   );
 });
 
