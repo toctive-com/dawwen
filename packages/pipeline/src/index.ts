@@ -23,6 +23,28 @@ export {
   renderCleanupRequest,
 } from './context/text-cleanup.js';
 export {
+  CLOSE_DAY_PROMPT_VERSION,
+  type CloseDayDateIssue,
+  type CloseDayEntry,
+  closeDayFallback,
+  type CloseDayHandles,
+  type CloseDayInput,
+  type CloseDayNeed,
+  type CloseDayOpenItem,
+  type CloseDayPreview,
+  type CloseDayPreviewMove,
+  type CloseDayRequest,
+  type CloseDayResolveOptions,
+  type CloseDayTarget,
+  type DroppedMove,
+  type DroppedReason,
+  MAX_CLOSE_DAY_ENTRIES,
+  MAX_CLOSE_DAY_OPEN_ITEMS,
+  type PlanHandleMap,
+  renderCloseDayRequest,
+  resolveCloseDayAnswer,
+} from './context/close-day.js';
+export {
   type Block,
   delimit,
   delimitBlock,
