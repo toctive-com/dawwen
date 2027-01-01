@@ -445,6 +445,41 @@ export async function itemOnServer(id: string): Promise<string> {
   );
 }
 
+/**
+ * Adds to the Personal workspace of the owner of `email` an event on Sunday 3 January 2027, 10:00–11:30 in Cairo, and a
+ * task scheduled for Thursday 7 January, straight in Postgres, from where PowerSync streams them to the calendar
+ * (T4.5-09). Returns their ids.
+ */
+export async function addCalendarItems(email: string): Promise<{ event: string; task: string }> {
+  const system = `'{"kind":"system"}'`;
+  const rows = await psql(
+    'WITH owner AS (SELECT u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}) ` +
+      'INSERT INTO items (id, tenant_id, workspace_id, type, title, status, start_at, end_at, scheduled_for, ' +
+      'sort_key, created_by) ' +
+      'SELECT gen_random_uuid(), owner.tenant_id, owner.personal, v.type::item_type, v.title, ' +
+      'v.status::item_status, v.start_at::timestamptz, v.end_at::timestamptz, v.scheduled_for::date, v.sort_key, ' +
+      `${system} FROM owner, (VALUES ` +
+      "('event', 'مقابلة المورد', NULL, '2027-01-03T08:00:00Z', '2027-01-03T09:30:00Z', NULL, 'a'), " +
+      "('task', 'جرد المخزن', 'todo', NULL, NULL, '2027-01-07', 'b')) " +
+      'AS v (type, title, status, start_at, end_at, scheduled_for, sort_key) RETURNING type, id',
+  );
+  const ids = new Map(rows.split('\n').map((line) => line.split('|') as [string, string]));
+  const event = ids.get('event');
+  const task = ids.get('task');
+  if (!event || !task) throw new Error(`No calendar items for ${email}: ${rows}`);
+  return { event, task };
+}
+
+/** The days of an item on the server, which only an upload of a device changes: `scheduled_for start_at`. */
+export async function itemDatesOnServer(id: string): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Not an item of the tests');
+  return psql(
+    "SELECT coalesce(scheduled_for::text, '-') || ' ' || " +
+      `coalesce(to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"'), '-') FROM items WHERE id = '${id}'`,
+  );
+}
+
 /** The tenant of the owner of `email`, as an SQL condition on the table of `alias`. */
 function tenantOfOwner(email: string, alias: string): string {
   return `${alias}.tenant_id = (SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)})`;

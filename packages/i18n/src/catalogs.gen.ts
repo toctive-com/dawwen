@@ -210,6 +210,43 @@ export interface Messages {
   "auth.step_up_how": undefined;
   "auth.step_up_ignore": undefined;
   "auth.step_up_subject": undefined;
+  "calendar.action_earlier_day": undefined;
+  "calendar.action_earlier_time": undefined;
+  "calendar.action_later_day": undefined;
+  "calendar.action_later_time": undefined;
+  "calendar.action_longer": undefined;
+  "calendar.action_open": undefined;
+  "calendar.action_shorter": undefined;
+  "calendar.actions": { "title": string };
+  "calendar.all_day": undefined;
+  "calendar.continues": { "when": string };
+  "calendar.day_label": { "count": number; "date": string; "off": "other" | "yes" };
+  "calendar.day_off": undefined;
+  "calendar.empty": undefined;
+  "calendar.entry_label": { "done": "other" | "yes"; "kind": "deadline" | "event" | "other" | "task"; "title": string; "when": string };
+  "calendar.failed": undefined;
+  "calendar.fewer": undefined;
+  "calendar.head_label": { "label": string; "shown": string };
+  "calendar.more": { "count": number };
+  "calendar.more_label": { "count": number };
+  "calendar.more_show_label": { "count": number };
+  "calendar.move_to": undefined;
+  "calendar.moved": { "day": string };
+  "calendar.next": undefined;
+  "calendar.open": undefined;
+  "calendar.previous": undefined;
+  "calendar.projects": undefined;
+  "calendar.range": { "from": string; "to": string };
+  "calendar.read_only": undefined;
+  "calendar.time_range": { "from": string; "to": string };
+  "calendar.today": undefined;
+  "calendar.undo": undefined;
+  "calendar.undone": undefined;
+  "calendar.view_day": undefined;
+  "calendar.view_month": undefined;
+  "calendar.view_three_days": undefined;
+  "calendar.view_week": undefined;
+  "calendar.views": undefined;
   "capture.suggestion_also": { "name": string };
   "capture.suggestion_new_person": { "name": string };
   "capture.suggestion_new_tag": { "name": string };
@@ -1391,6 +1428,43 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "يُكتب الكود في التطبيق الذي طلبه. صالح مرة واحدة لمدة 15 دقيقة.",
     "auth.step_up_ignore": "إذا لم يكن الطلب معروفًا، فقد يكون أحد الأجهزة المسجلة مستخدمًا من شخص آخر: يمكن مراجعة الأجهزة من الإعدادات.",
     "auth.step_up_subject": "تأكيد تغيير في دوّن",
+    "calendar.action_earlier_day": "رجّعه يوم",
+    "calendar.action_earlier_time": "قدّمه ربع ساعة",
+    "calendar.action_later_day": "انقله يوم لقدام",
+    "calendar.action_later_time": "أخّره ربع ساعة",
+    "calendar.action_longer": "طوّله ربع ساعة",
+    "calendar.action_open": "فتح",
+    "calendar.action_shorter": "قصّره ربع ساعة",
+    "calendar.actions": "إجراءات {title}",
+    "calendar.all_day": "طول اليوم",
+    "calendar.continues": "{when}، مكمّل",
+    "calendar.day_label": "{date}{off, select, yes {، أجازة} other {}}، {count, plural, =0 {مفيش حاجة} zero {مفيش حاجة} one {حاجة واحدة} two {حاجتين} few {# حاجات} many {# حاجة} other {# حاجة}}",
+    "calendar.day_off": "أجازة",
+    "calendar.empty": "مفيش حاجة في الأيام دي لسه.",
+    "calendar.entry_label": "{title}، {kind, select, event {موعد} task {مهمة} deadline {ميعاد تسليم} other {من تقويم تاني}}، {when}{done, select, yes {، خلصت} other {}}",
+    "calendar.failed": "النقل ما تمّش، ومفيش حاجة اتغيّرت.",
+    "calendar.fewer": "اعرض أقل",
+    "calendar.head_label": "{shown}، {label}",
+    "calendar.more": "+{count, number}",
+    "calendar.more_label": "{count, plural, zero {# حاجة كمان} one {# حاجة كمان} two {# حاجة كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، افتح اليوم",
+    "calendar.more_show_label": "{count, plural, zero {# حاجة كمان} one {# حاجة كمان} two {# حاجة كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، اعرضها كلها",
+    "calendar.move_to": "نقل إلى",
+    "calendar.moved": "اتنقلت لـ{day}",
+    "calendar.next": "التالي",
+    "calendar.open": "التقويم",
+    "calendar.previous": "السابق",
+    "calendar.projects": "المشاريع",
+    "calendar.range": "{from} – {to}",
+    "calendar.read_only": "دي ما تتنقلش من هنا.",
+    "calendar.time_range": "من {from} لـ{to}",
+    "calendar.today": "النهارده",
+    "calendar.undo": "تراجع",
+    "calendar.undone": "النقل اتلغى",
+    "calendar.view_day": "يوم",
+    "calendar.view_month": "شهر",
+    "calendar.view_three_days": "3 أيام",
+    "calendar.view_week": "أسبوع",
+    "calendar.views": "عرض التقويم",
     "capture.suggestion_also": "اسمه برضه {name}",
     "capture.suggestion_new_person": "شخص جديد؟ «{name}»",
     "capture.suggestion_new_tag": "تاج جديد «{name}»",
@@ -2570,6 +2644,43 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "auth.step_up_how": "Type it in the app that asked for it. It works once, for 15 minutes.",
     "auth.step_up_ignore": "If you did not ask for it, someone may be using a signed-in device: check your devices in Settings.",
     "auth.step_up_subject": "Confirm a change in Dawwen",
+    "calendar.action_earlier_day": "One day earlier",
+    "calendar.action_earlier_time": "15 minutes earlier",
+    "calendar.action_later_day": "One day later",
+    "calendar.action_later_time": "15 minutes later",
+    "calendar.action_longer": "15 minutes longer",
+    "calendar.action_open": "Open",
+    "calendar.action_shorter": "15 minutes shorter",
+    "calendar.actions": "Actions for {title}",
+    "calendar.all_day": "All day",
+    "calendar.continues": "{when}, continues",
+    "calendar.day_label": "{date}{off, select, yes {, day off} other {}}, {count, plural, =0 {nothing planned} one {# entry} other {# entries}}",
+    "calendar.day_off": "Day off",
+    "calendar.empty": "Nothing in these days yet.",
+    "calendar.entry_label": "{title}, {kind, select, event {event} task {task} deadline {deadline} other {calendar event}}, {when}{done, select, yes {, done} other {}}",
+    "calendar.failed": "The move did not go through; nothing changed.",
+    "calendar.fewer": "Show fewer",
+    "calendar.head_label": "{shown}, {label}",
+    "calendar.more": "+{count, number}",
+    "calendar.more_label": "{count, plural, one {# more} other {# more}}, open the day",
+    "calendar.more_show_label": "{count, plural, one {# more} other {# more}}, show them all",
+    "calendar.move_to": "Move to",
+    "calendar.moved": "Moved to {day}",
+    "calendar.next": "Next",
+    "calendar.open": "Calendar",
+    "calendar.previous": "Previous",
+    "calendar.projects": "Projects",
+    "calendar.range": "{from} – {to}",
+    "calendar.read_only": "This one cannot be moved here.",
+    "calendar.time_range": "{from} to {to}",
+    "calendar.today": "Today",
+    "calendar.undo": "Undo",
+    "calendar.undone": "The move is undone",
+    "calendar.view_day": "Day",
+    "calendar.view_month": "Month",
+    "calendar.view_three_days": "3 days",
+    "calendar.view_week": "Week",
+    "calendar.views": "Calendar view",
     "capture.suggestion_also": "Also called {name}",
     "capture.suggestion_new_person": "New person? “{name}”",
     "capture.suggestion_new_tag": "New tag “{name}”",

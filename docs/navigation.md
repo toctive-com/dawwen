@@ -157,7 +157,7 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
 | `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
 | `tags` | `dawwen://w/tags` | From workspaces (tab workspaces) | — | F4.2 (M2) |
-| `workspace` | `dawwen://w/:workspaceId` | From workspaces (tab workspaces) | — | F4.1 (M1) |
+| `workspace` | `dawwen://w/:workspaceId?view=calendar&calendar=day\|three_days\|week\|month&day=` | From workspaces (tab workspaces) | — | F4.1 (M1) |
 | `project` | `dawwen://p/:projectId` | From workspace (tab workspaces) | — | F4.2 (M1) |
 | `project-groups` | `dawwen://w/:workspaceId/groups` | From workspace (tab workspaces) | — | F4.2 (M2) |
 | `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |

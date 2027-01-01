@@ -124,7 +124,29 @@ function List({
   };
 
   return (
-    <DestinationScreen id="workspace" isBelowTab title={workspace.name} onBack={goToWorkspaces}>
+    <DestinationScreen
+      id="workspace"
+      isBelowTab
+      title={workspace.name}
+      onBack={goToWorkspaces}
+      actions={
+        workspaceId !== undefined && (
+          <Button
+            kind="quiet"
+            icon="calendar"
+            label={t('calendar.open')}
+            onPress={() => {
+              // A new entry of the history: Back in a browser comes back to the projects.
+              router.push({
+                pathname: '/w/[workspaceId]',
+                params: { workspaceId, view: 'calendar' },
+              });
+            }}
+            testID="open-calendar"
+          />
+        )
+      }
+    >
       <View style={styles.page} testID="project-list">
         <View style={styles.heading}>
           <Text variant="heading" isHeading>
