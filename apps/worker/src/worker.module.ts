@@ -17,6 +17,7 @@ import { NightlyJobs } from './nightly.js';
 import { noDelivery, NudgeEvaluation, type NudgeSink } from './nudges/evaluate.js';
 import { TriggerRegistry } from './nudges/registry.js';
 import type { NudgeTrigger } from './nudges/trigger.js';
+import { PeopleInteractions } from './people-interactions.js';
 import { SchedulerTick } from './scheduler.js';
 import { SearchSweep } from './search-sweep.js';
 import { SpoolClient } from './sandbox/spool-client.js';
@@ -157,6 +158,11 @@ export class WorkerModule {
           inject: [PgBoss, NudgeEvaluation],
           useFactory: (boss: PgBoss, nudges: NudgeEvaluation) =>
             new SchedulerTick(boss, app, ops, log, clock, [nudges.runs()]),
+        },
+        {
+          provide: PeopleInteractions,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) => new PeopleInteractions(boss, app, log, clock),
         },
         {
           provide: SearchSweep,

@@ -920,6 +920,11 @@
       "updated": "2026-12-31",
       "note": "Item screen dawwen://i/:itemId (destination item, apps/mobile/src/items): phone sheet, overlay 600-1023 and side panel from 1024 over the list it came from; header (workspace colour, type, checkbox complete/reopen, done time, deleted and offline banners) and the chips section (status, priority, project, tags, parent) with quick menus; ItemRow (row chips, long press, right click and the context-menu key) used by the person page; keys 1-4, s, t and Esc on web/desktop; ui Checkbox, Chip opens/isStatic, MenuPanel groups, ListItem menu. Open: the project chip's menu and the p key need a command that moves an item to a project (core has none; T4.2-06 holds its invariant) and the project picker (T4.2-19); the Recently deleted link waits on the deleted destination (T0.5-11); the subtask prompt, undo toast, haptic and Mod+Enter/d/r keys are T4.2-19; the split-pane embedding (ItemDetailContent) is F4.5's: until then the side panel from 1024 closes on a press beside it instead of staying open while j/k moves the list."
     },
+    "T4.2-09": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "Tag manager /w/tags (Workspaces -> Tags): tags by scope with live item counts; rename (a normalized name of another tag of the scope offers the merge instead), merge with its preview first (items that get the kept tag, those with both, total after; bulk above 5 names the count) and delete, each with an undo toast that runs the inverse commands. Group manager /w/:workspaceId/groups (from the project list): create, rename, move up/down, delete (ungroups, undo restores and regroups) and each project's group. Routes registered as M2 rows. The alias of a merged name is T4.2-10."
+    },
     "T4.2-15": {
       "status": "doing",
       "updated": "2026-12-30",

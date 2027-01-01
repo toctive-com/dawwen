@@ -25,6 +25,8 @@ const row = (patch: Partial<Destination> & Pick<Destination, 'id' | 'route'>): D
   ...patch,
 });
 
+const M2_ROWS = new Set(['tags', 'project-groups']);
+
 describe('the route map of this build', () => {
   const all = destinations();
 
@@ -42,7 +44,8 @@ describe('the route map of this build', () => {
     expect(new Set(all.map((d) => d.route)).size).toBe(all.length);
     for (const d of all) {
       expect(d.owner, d.id).toMatch(/^F\d+\.\d+$/);
-      expect(d.milestone, d.id).toBe('M1');
+      // The managers of tags and groups are the first M2 rows (T4.2-09); the rest shipped in M1.
+      expect(d.milestone, d.id).toBe(M2_ROWS.has(d.id) ? 'M2' : 'M1');
     }
   });
 
@@ -80,7 +83,9 @@ describe('the route map of this build', () => {
       inbox: 'inbox',
       search: undefined,
       workspaces: 'workspaces',
+      tags: 'workspaces',
       workspace: 'workspaces',
+      'project-groups': 'workspaces',
       project: 'workspaces',
       people: 'me',
       'person-new': 'me',
@@ -106,6 +111,8 @@ describe('the route map of this build', () => {
   test('a project lights the Workspaces row, through its workspace', () => {
     expect(sidebarRowOf(all, 'project')).toBe('workspaces');
     expect(sidebarRowOf(all, 'workspace')).toBe('workspaces');
+    expect(sidebarRowOf(all, 'project-groups')).toBe('workspaces');
+    expect(sidebarRowOf(all, 'tags')).toBe('workspaces');
   });
 
   test('[F4.2-AC7] an item has no row of its own: no tab, no أنا row, no sidebar row', () => {

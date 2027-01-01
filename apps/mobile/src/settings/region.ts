@@ -44,7 +44,8 @@ export interface Region {
   lastWorkDay: number;
 }
 
-const parseJson = (text: string | null | undefined): unknown => {
+/** A group as the local database keeps it, as JSON text; broken text reads as nothing, so as the defaults. */
+export const parseJson = (text: string | null | undefined): unknown => {
   if (typeof text !== 'string') return undefined;
   try {
     return JSON.parse(text) as unknown;
