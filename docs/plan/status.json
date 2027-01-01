@@ -979,6 +979,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
+    },
+    "T5.1-02": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "core/planning/candidates.ts: open tasks and follow-ups selected by overdue, due within 7 user-days, scheduled, priority 1-2, carried over, weekly goal or delegation due; waiting only with its follow-up due. Score out of 100 (deadline 35, priority 25, goal 12, postponed 10, theme 8, age 5, capacity 5), total order, top 60. The F5.3 carry-over, F6.2 share, F6.3 theme, F7.1 goals and F8.3 delegation flags are inputs the caller joins; habits due today come from F7.3 beside these."
     }
   }
 }
