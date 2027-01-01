@@ -13,6 +13,7 @@
   "all_day": "All day",
   "day_off": "Day off",
   "day_label": "{date}{off, select, yes {, day off} other {}}, {count, plural, =0 {nothing planned} one {# entry} other {# entries}}",
+  "head_label": "{shown}, {label}",
   "more": "+{count, number}",
   "more_label": "{count, plural, one {# more} other {# more}}, open the day",
   "more_show_label": "{count, plural, one {# more} other {# more}}, show them all",

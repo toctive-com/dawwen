@@ -589,6 +589,14 @@ function useDayLabels(
 
 const isText = (text: string | undefined): text is string => text !== undefined && text !== '';
 
+/**
+ * The name of a day's head: what it shows, in its order, then the whole day. A name that starts with the visible
+ * words is what a voice user says to press it (WCAG 2.5.3, axe `label-content-name-mismatch`).
+ */
+function headLabel(shown: readonly (string | undefined)[], label: string, t: T): string {
+  return t('calendar.head_label', { shown: shown.filter(isText).join(' '), label });
+}
+
 function DayHead({
   day,
   controls,
@@ -609,10 +617,19 @@ function DayHead({
     onChangeView,
     onChangeAnchor,
   } = controls;
-  const label = controls.dayLabel(day);
   const isOff = isDayOff(day, workDays);
   const isToday = day === today;
   const hijri = showsHijri ? format.hijriDayOfMonth(day) : undefined;
+  const label = headLabel(
+    [
+      format.weekday(day, { isShort: isCompact }),
+      format.dayOfMonth(day),
+      hijri,
+      isOff && !isCompact ? t('calendar.day_off') : undefined,
+    ],
+    controls.dayLabel(day),
+    t,
+  );
   return (
     <CalendarDayButton
       label={label}
@@ -953,7 +970,7 @@ function MonthGrid(controls: EntryControls) {
               >
                 {isDayOff(day, workDays) && <DayOffShade testID={`off-cell-${day}`} />}
                 <CalendarDayButton
-                  label={label(day)}
+                  label={headLabel([format.dayOfMonth(day), hijri], label(day), t)}
                   isToday={day === today}
                   onPress={() => {
                     openDay(day);

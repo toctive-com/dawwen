@@ -199,6 +199,7 @@ export interface Messages {
   "calendar.entry_label": { "done": "other" | "yes"; "kind": "deadline" | "event" | "other" | "task"; "title": string; "when": string };
   "calendar.failed": undefined;
   "calendar.fewer": undefined;
+  "calendar.head_label": { "label": string; "shown": string };
   "calendar.more": { "count": number };
   "calendar.more_label": { "count": number };
   "calendar.more_show_label": { "count": number };
@@ -1218,9 +1219,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "calendar.entry_label": "{title}، {kind, select, event {موعد} task {مهمة} deadline {ميعاد تسليم} other {من تقويم تاني}}، {when}{done, select, yes {، خلصت} other {}}",
     "calendar.failed": "النقل ما تمّش، ومفيش حاجة اتغيّرت.",
     "calendar.fewer": "اعرض أقل",
+    "calendar.head_label": "{shown}، {label}",
     "calendar.more": "+{count, number}",
-    "calendar.more_label": "{count, plural, zero {مفيش غيرهم} one {حاجة كمان} two {حاجتين كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، افتح اليوم",
-    "calendar.more_show_label": "{count, plural, zero {مفيش غيرهم} one {حاجة كمان} two {حاجتين كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، اعرضها كلها",
+    "calendar.more_label": "{count, plural, zero {# حاجة كمان} one {# حاجة كمان} two {# حاجة كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، افتح اليوم",
+    "calendar.more_show_label": "{count, plural, zero {# حاجة كمان} one {# حاجة كمان} two {# حاجة كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، اعرضها كلها",
     "calendar.move_to": "نقل إلى",
     "calendar.moved": "اتنقلت لـ{day}",
     "calendar.next": "التالي",
@@ -2235,6 +2237,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "calendar.entry_label": "{title}, {kind, select, event {event} task {task} deadline {deadline} other {calendar event}}, {when}{done, select, yes {, done} other {}}",
     "calendar.failed": "The move did not go through; nothing changed.",
     "calendar.fewer": "Show fewer",
+    "calendar.head_label": "{shown}, {label}",
     "calendar.more": "+{count, number}",
     "calendar.more_label": "{count, plural, one {# more} other {# more}}, open the day",
     "calendar.more_show_label": "{count, plural, one {# more} other {# more}}, show them all",

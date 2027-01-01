@@ -2,7 +2,7 @@
 // The calendar view of a workspace (E4 F4.5 Behavior 4, T4.5-09) on the routes of the app, in Arabic and English: the
 // week from the start side with the owner's week start and days off, the Hijri day, entries with their labels, moves
 // by the menu and by screen-reader actions with their undo, the views and the pages, and summer time in Cairo.
-import { createFormat, type Locale } from '@dawwen/i18n';
+import { createFormat, type Day, type Locale } from '@dawwen/i18n';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import { DirectionProvider, ToastProvider } from '@dawwen/ui';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -232,6 +232,15 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(screen.getByTestId('off-all-day-2027-01-08')).toBeOnTheScreen();
     expect(labelOf('head-2027-01-08')).toContain(words.off);
     expect(labelOf('head-2027-01-05')).not.toContain(words.off);
+    // A head's name starts with what it shows (WCAG 2.5.3), then says the whole day.
+    for (const day of columns() as Day[]) {
+      const shown = [
+        format.weekday(day, { isShort: true }),
+        format.dayOfMonth(day),
+        format.hijriDayOfMonth(day),
+      ].join(' ');
+      expect(labelOf(`head-${day}`).startsWith(shown)).toBe(true);
+    }
   });
 
   test.each([
@@ -344,6 +353,11 @@ describe.each(LANGUAGES)('in %s', (language) => {
     await fireEvent.press(screen.getByRole('radio', { name: words.month }));
     expect(await screen.findByTestId('calendar-month')).toBeOnTheScreen();
     expect(screen.getByTestId('off-cell-2027-01-08')).toBeOnTheScreen();
+    expect(
+      labelOf('cell-head-2027-01-08').startsWith(
+        `${format.dayOfMonth('2027-01-08')} ${format.hijriDayOfMonth('2027-01-08') ?? ''}`,
+      ),
+    ).toBe(true);
     expect(screen).toHaveSearchParams({
       workspaceId: KITCHEN,
       view: 'calendar',
