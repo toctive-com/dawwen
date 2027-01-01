@@ -23,7 +23,7 @@ import {
   occurrenceKey,
   seriesOfItem,
 } from '../time/recurrence.js';
-import { type Occurrence, parseRRule } from '../time/rrule.js';
+import { type Occurrence, occurrencesFrom, parseRRule } from '../time/rrule.js';
 import { fromLocal, isoDate, localDateOf } from '../time/zone.js';
 import { isClosedStatus } from './status-machine.js';
 
@@ -366,6 +366,38 @@ async function lineageIds(context: Context, seriesId: string): Promise<string[]>
     queue.push(...children.map(idOf).sort());
   }
   return ids;
+}
+
+/**
+ * Refuses to bring back a series split off another («دي والجاية») while the nearest live series it continues repeats on
+ * its first day or later, by that series' rule as it is now: the undo of the split gave the earlier series those days
+ * back, and both would repeat them (F4.3). A series whose earlier ones are all deleted, or end before it, comes back.
+ */
+export async function assertNoOverlap(context: Context, row: Row): Promise<void> {
+  if (text(row['rrule']) === null) return;
+  let earlier: Row | undefined;
+  const seen = new Set([idOf(row)]);
+  for (let up = text(row['split_from_id']); up !== null && !seen.has(up);) {
+    seen.add(up);
+    const one = await context.get('items', up);
+    if (!one) break;
+    if (isLiveSeries(one)) {
+      earlier = one;
+      break;
+    }
+    up = text(one['split_from_id']);
+  }
+  if (!earlier) return;
+  const zone = await zoneOf(context);
+  const [first] = occurrencesFrom(seriesOfRow(row, zone), new Date(0), zone);
+  if (!first) return;
+  const from = occurrenceKey(first);
+  // From two days before: a day key and a prayer anchor can put one day's occurrence on the evening before.
+  const since = new Date(new Date(from).getTime() - 2 * 86_400_000);
+  for (const occurrence of occurrencesFrom(seriesOfRow(earlier, zone), since, zone)) {
+    if (occurrenceKey(occurrence) >= from)
+      throw new CommandError('E_RECURRENCE', ['split_overlap']);
+  }
 }
 
 /**

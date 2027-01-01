@@ -11,7 +11,7 @@ import { COMMANDS, resolveUpload } from '../commands/registry.js';
 import type { Row, Where } from '../commands/repo.js';
 import { moveProject } from '../project-commands.js';
 import { expand, seriesOfItem } from '../time/recurrence.js';
-import { completeTask, deleteItem, restoreItem, setStatus } from './commands.js';
+import { completeTask, deleteItem, restoreItem, setStatus, updateItem } from './commands.js';
 import { lineageOf, lockSeriesOf, occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
 import {
   materialize,
@@ -800,7 +800,7 @@ describe('overrides and «دي والجاية»', () => {
     });
     await run(deleteItem, { id: c });
     await undo(first, splitSeries);
-    expect(await refusal(run(restoreItem, { id: c }))).toBe('E_RECURRENCE split_undone');
+    expect(await refusal(run(restoreItem, { id: c }))).toBe('E_RECURRENCE split_overlap');
   });
 
   test('[F4.3-AC9] a refused undo of a split changes nothing', async () => {
@@ -841,5 +841,111 @@ describe('overrides and «دي والجاية»', () => {
     const before = await state();
     expect(await refusal(undo(first, splitSeries))).toBe('E_RECURRENCE split_later');
     expect(await state()).toEqual(before);
+  });
+
+  describe('restoring a split-off series', () => {
+    const splitAt23 = async () => {
+      const setup = await setUp();
+      await setup.run(setRecurrence, { id: setup.id, rrule: 'FREQ=DAILY' });
+      const b = setup.bench.newId();
+      const changes = await setup.run(splitSeries, {
+        series_id: setup.id,
+        from: '2026-12-23T07:00:00.000Z',
+        new_series_id: b,
+        patch: {},
+      });
+      return { ...setup, b, changes };
+    };
+
+    test('comes back after a delete when no live series repeats on its days', async () => {
+      const { id, b, run, refusal } = await splitAt23();
+      await run(deleteItem, { id });
+      await run(deleteItem, { id: b });
+      // The undo of the delete, and the restore from the trash while A is still there.
+      expect(await refusal(run(restoreItem, { id: b }))).toBe('no refusal');
+      expect(await refusal(run(restoreItem, { id }))).toBe('no refusal');
+    });
+
+    test('is refused when the series it continues has its days again after an undone split', async () => {
+      const { bench, id, b, run, undo, changes, refusal } = await splitAt23();
+      // Another device deleted B; this one undoes the split, which gives A every day again.
+      await run(deleteItem, { id: b });
+      await undo(changes, splitSeries);
+      expect(await bench.transact((repo) => repo.get('items', id))).toMatchObject({
+        rrule: 'FREQ=DAILY',
+      });
+      expect(await refusal(run(restoreItem, { id: b }))).toBe('E_RECURRENCE split_overlap');
+    });
+  });
+
+  test('[F4.3-AC9] undoing a split deletes the occurrence the split made, or deletes again the one it brought back', async () => {
+    // Nothing open: the owner deleted the open occurrence of the 21st.
+    const made = await setUp();
+    await made.run(setRecurrence, { id: made.id, rrule: 'FREQ=DAILY' });
+    const tenant = made.bench.session.tenantId;
+    await made.run(deleteItem, {
+      id: occurrenceItemId(tenant, made.id, '2026-12-21T07:00:00.000Z'),
+    });
+    const b = made.bench.newId();
+    const changes = await made.run(splitSeries, {
+      series_id: made.id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: b,
+      patch: {},
+    });
+    const madeId = occurrenceItemId(tenant, b, '2026-12-23T07:00:00.000Z');
+    const get = (bench: typeof made.bench, rowId: string) =>
+      bench.transact((repo) => repo.get('items', rowId));
+    expect(await get(made.bench, madeId)).toMatchObject({ deleted_at: null, status: 'todo' });
+    await made.undo(changes, splitSeries, '2026-12-19T11:00:00.000Z');
+    expect(await get(made.bench, madeId)).toMatchObject({ deleted_at: '2026-12-19T11:00:00.000Z' });
+    expect(await made.open()).toEqual([]);
+
+    // The open occurrence of the 23rd was deleted: the split moves it and brings it back.
+    const back = await setUp();
+    await back.run(setRecurrence, { id: back.id, rrule: 'FREQ=DAILY' });
+    const key = (day: string) => `2026-12-${day}T07:00:00.000Z`;
+    const occurrence = (day: string) => occurrenceItemId(tenant, back.id, key(day));
+    await back.run(completeTask, { id: occurrence('21') }, '2026-12-21T09:00:00.000Z');
+    await back.run(completeTask, { id: occurrence('22') }, '2026-12-22T09:00:00.000Z');
+    await back.run(deleteItem, { id: occurrence('23') }, '2026-12-22T10:00:00.000Z');
+    const c = back.bench.newId();
+    const split = await back.run(splitSeries, {
+      series_id: back.id,
+      from: key('23'),
+      new_series_id: c,
+      patch: {},
+    });
+    expect(await get(back.bench, occurrence('23'))).toMatchObject({
+      series_id: c,
+      deleted_at: null,
+    });
+    await back.undo(split, splitSeries);
+    expect(await get(back.bench, occurrence('23'))).toMatchObject({
+      series_id: back.id,
+      deleted_at: '2026-12-22T10:00:00.000Z',
+    });
+  });
+
+  test('[F4.3-AC9] undoing a split restores the fields of the split, though the new series was renamed since', async () => {
+    const { bench, id, run, undo } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const key = (day: string) => `2026-12-${day}T07:00:00.000Z`;
+    const occurrence = occurrenceItemId(bench.session.tenantId, id, key('21'));
+    await run(completeTask, { id: occurrence }, '2026-12-21T09:00:00.000Z');
+    const open = occurrenceItemId(bench.session.tenantId, id, key('22'));
+    const b = bench.newId();
+    const changes = await run(splitSeries, {
+      series_id: id,
+      from: key('22'),
+      new_series_id: b,
+      patch: { title: 'B' },
+    });
+    const get = (rowId: string) => bench.transact((repo) => repo.get('items', rowId));
+    expect(await get(open)).toMatchObject({ series_id: b, title: 'B' });
+    // Another device renames the new series; the moved occurrence keeps the split's title.
+    await run(updateItem, { id: b, patch: { title: 'B2' } });
+    await undo(changes, splitSeries);
+    expect(await get(open)).toMatchObject({ series_id: id, title: 'راجع الطلبات' });
   });
 });

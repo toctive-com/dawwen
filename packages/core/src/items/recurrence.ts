@@ -425,10 +425,30 @@ export const splitSeries = defineCommand({
   invert: (change): Inverse | null | undefined => {
     const { entity_type, entity_id, before, after } = change;
     if (entity_type === 'items') {
-      // `items.joinSeries` takes everything in the new series back to the earlier one, what the split moved and what
-      // came later, and is the first inverse to run: when it refuses (`split_later`), nothing of the undo applied.
-      if (before === null && after['split_from_id'] !== undefined) {
-        return inverse(joinSeries, { id: entity_id });
+      // `items.joinSeries` undoes the split's changes in the new series and is the first inverse to run, so when it
+      // refuses (`split_later`), nothing of the undo applied. The occurrence the split made (or brought back from a
+      // delete) goes first: it is deleted again, not kept in the earlier series.
+      if (before === null && after['split_from_id'] === undefined) {
+        return inverse(joinSeries, { made: { id: entity_id } });
+      }
+      if (
+        before !== null &&
+        typeof before['deleted_at'] === 'string' &&
+        Object.hasOwn(after, 'deleted_at') &&
+        after['deleted_at'] === null
+      ) {
+        return inverse(joinSeries, { made: { id: entity_id, deleted_at: before['deleted_at'] } });
+      }
+      // Then everything in the new series goes back to the earlier one, what the split moved and what came later. The
+      // new series' fields at the split tell which values of an open occurrence were the split's.
+      if (before === null) {
+        const fields = Object.fromEntries(
+          PATCHED_COLUMNS.filter((column) => Object.hasOwn(after, column)).map((column) => [
+            column,
+            after[column] ?? null,
+          ]),
+        );
+        return inverse(joinSeries, { id: entity_id, fields });
       }
       // Then the earlier series gets its rule back.
       if (before !== null && Object.hasOwn(before, 'rrule')) {
@@ -454,10 +474,22 @@ export const joinSeries = defineCommand({
   name: 'items.joinSeries',
   v: 1,
   clientCallable: true,
-  args: z.strictObject({
-    /** A series that `items.splitSeries` made (`split_from_id`). */
-    id: idSchema,
-  }),
+  args: z
+    .strictObject({
+      /** A series that `items.splitSeries` made (`split_from_id`): everything in it goes back. */
+      id: idSchema.optional(),
+      /**
+       * The new series' fields when it was split off: an open occurrence with one of these values gets the earlier
+       * series' back. Missing: the new series' values now.
+       */
+      fields: seriesPatchSchema.optional(),
+      /**
+       * Instead of `id`: the occurrence that the split made in the new series, deleted again, or one it brought back
+       * from a delete, deleted as it was (`deleted_at`).
+       */
+      made: z.strictObject({ id: idSchema, deleted_at: instantSchema.optional() }).optional(),
+    })
+    .refine((args) => (args.id === undefined) !== (args.made === undefined), { path: ['id'] }),
   touches: {
     ...OCCURRENCE_TOUCHES,
     items: [...OCCURRENCE_TOUCHES.items, 'rrule', 'split_from_id'],
@@ -469,7 +501,9 @@ export const joinSeries = defineCommand({
       'deleted_at',
     ],
   },
-  run: async (context, { id }) => {
+  run: async (context, { id: seriesId, fields: atSplit, made }) => {
+    const id = seriesId ?? text((await context.get('items', made!.id))?.['series_id']);
+    if (id === null) throw new CommandError('E_NOT_FOUND', ['made']);
     await lockSeriesOf(context, [id]);
     const lineage = await lineageOf(context, id);
     const split = lineage.find((row) => row['id'] === id);
@@ -483,15 +517,24 @@ export const joinSeries = defineCommand({
     if (lineage.some((row) => row['split_from_id'] === id && row['deleted_at'] === null)) {
       throw new CommandError('E_RECURRENCE', ['split_later']);
     }
+    if (made) {
+      const row = await context.lock('items', made.id);
+      if (row && row['deleted_at'] === null) {
+        await context.update('items', made.id, { deleted_at: made.deleted_at ?? context.now });
+      }
+      return;
+    }
     const into_id = intoId!;
     const earlier = new Set((await occurrenceRowsOf(context, into_id)).map(keyOf));
-    // An open occurrence that has the new series' value of a field the split patched gets the earlier one's back; a
-    // value of its own stays.
+    // An open occurrence that has the new series' value at the split of a field gets the earlier one's back; a value of
+    // its own, or one given later, stays.
+    const splitValue = (column: (typeof PATCHED_COLUMNS)[number]) =>
+      atSplit && Object.hasOwn(atSplit, column) ? atSplit[column] : split[column];
     const fieldsOf = (row: Row) =>
       Object.fromEntries(
-        PATCHED_COLUMNS.filter((column) => (row[column] ?? null) === (split[column] ?? null)).map(
-          (column) => [column, into[column] ?? null],
-        ),
+        PATCHED_COLUMNS.filter(
+          (column) => (row[column] ?? null) === (splitValue(column) ?? null),
+        ).map((column) => [column, into[column] ?? null]),
       );
     let reopen: string | undefined;
     for (const row of await occurrenceRowsOf(context, id)) {

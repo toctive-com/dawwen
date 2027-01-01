@@ -17,7 +17,12 @@ import { type ItemStatus, type ItemType, itemPrioritySchema, itemStatusSchema } 
 import { deterministicId, idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import { hasStatus, ITEM_TITLE_MAX } from '../items.js';
-import { lockSeriesOf, materializeNext, OCCURRENCE_TOUCHES } from './occurrences.js';
+import {
+  assertNoOverlap,
+  lockSeriesOf,
+  materializeNext,
+  OCCURRENCE_TOUCHES,
+} from './occurrences.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
 import { liveDescendants, lockTree } from './tree.js';
 
@@ -347,14 +352,7 @@ export const restoreItem = defineCommand({
     if (!workspace || workspace['deleted_at'] !== null) {
       throw new CommandError('E_NOT_FOUND', ['workspace_id']);
     }
-    // A series split off a series whose split was undone would repeat the days the earlier series has again (F4.3).
-    const splitFrom = row['split_from_id'];
-    if (typeof splitFrom === 'string') {
-      const earlier = await context.lock('items', splitFrom);
-      if (!earlier || earlier['deleted_at'] !== null) {
-        throw new CommandError('E_RECURRENCE', ['split_undone']);
-      }
-    }
+    await assertNoOverlap(context, row);
     await context.update('items', id, { deleted_at: null });
   },
   invert: ({ entity_id }): Inverse => inverse(deleteItem, { id: entity_id }),
