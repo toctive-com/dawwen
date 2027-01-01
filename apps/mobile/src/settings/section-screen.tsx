@@ -15,6 +15,7 @@ import { AccountSection } from './content/account';
 import { AiModelsSection } from './content/ai-models';
 import { LanguageSection } from './content/language';
 import { TimeSection } from './content/time';
+import { WorkdaySection } from './content/workday';
 
 /** The sections that hold settings in this build, by id. */
 export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
@@ -23,6 +24,7 @@ export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   language: LanguageSection,
   accessibility: AccessibilitySection,
   time: TimeSection,
+  workday: WorkdaySection,
   about: AboutSection,
 };
 

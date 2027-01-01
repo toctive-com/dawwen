@@ -603,6 +603,11 @@ export interface Messages {
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
   "settings.app_lock": undefined;
+  "settings.bare_hour": undefined;
+  "settings.bare_hour_ask": undefined;
+  "settings.bare_hour_hint_ask": undefined;
+  "settings.bare_hour_hint_waking": undefined;
+  "settings.bare_hour_waking": undefined;
   "settings.day_rollover": undefined;
   "settings.day_rollover_fajr": undefined;
   "settings.day_rollover_hint": undefined;
@@ -610,6 +615,8 @@ export interface Messages {
   "settings.language": undefined;
   "settings.language_ar": undefined;
   "settings.language_en": undefined;
+  "settings.month_end": undefined;
+  "settings.month_end_value": undefined;
   "settings.nothing_chosen": undefined;
   "settings.numerals": undefined;
   "settings.numerals_arab": undefined;
@@ -674,6 +681,8 @@ export interface Messages {
   "settings.travel_message": { "current": string; "device": string };
   "settings.travel_switch": { "city": string };
   "settings.travel_title": undefined;
+  "settings.week_end": undefined;
+  "settings.week_end_value": { "weekday": string };
   "settings.week_monday": undefined;
   "settings.week_saturday": undefined;
   "settings.week_start": undefined;
@@ -865,6 +874,34 @@ export interface Messages {
   "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
   "when.option": { "date": string; "which": "later" | "nearer" | "other" };
   "when.question": { "first": string; "second": string };
+  "work_week.apply_all": undefined;
+  "work_week.change_hours": { "weekday": string };
+  "work_week.day_off": undefined;
+  "work_week.days_label": undefined;
+  "work_week.different": undefined;
+  "work_week.discard": undefined;
+  "work_week.done": undefined;
+  "work_week.end": undefined;
+  "work_week.energy_later": undefined;
+  "work_week.follows_mine": undefined;
+  "work_week.follows_saved": { "name": string };
+  "work_week.hours_label": undefined;
+  "work_week.hours_of": { "weekday": string };
+  "work_week.hours_value": { "end": string; "start": string };
+  "work_week.hours_value_next_day": { "end": string; "start": string };
+  "work_week.mine_heading": undefined;
+  "work_week.mine_hint": undefined;
+  "work_week.own": undefined;
+  "work_week.problem_no_workday": undefined;
+  "work_week.problem_same_time": undefined;
+  "work_week.save": undefined;
+  "work_week.saved": undefined;
+  "work_week.start": undefined;
+  "work_week.waiting": undefined;
+  "work_week.workspace_hours": { "name": string };
+  "work_week.workspaces_heading": undefined;
+  "work_week.workspaces_hint": undefined;
+  "work_week.workspaces_none": undefined;
   "workspace_colors.amber": undefined;
   "workspace_colors.blue": undefined;
   "workspace_colors.green": undefined;
@@ -1557,6 +1594,11 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
     "settings.app_lock": "قفل التطبيق",
+    "settings.bare_hour": "الساعة من غير ص أو م",
+    "settings.bare_hour_ask": "اسأل دايمًا",
+    "settings.bare_hour_hint_ask": "«الساعة 5» تبقى 5 العصر. من 7 لـ 11 دوّن بيسأل دايمًا: الصبح ولا بالليل؟",
+    "settings.bare_hour_hint_waking": "«الساعة 5» تبقى 5 العصر. من 7 لـ 11 بيختار الأقرب بين 7 الصبح و11 بالليل، ولو الاتنين قريبين بيسأل.",
+    "settings.bare_hour_waking": "حسب ساعات الصحيان",
     "settings.day_rollover": "بداية «بكرة»",
     "settings.day_rollover_fajr": "مع الفجر",
     "settings.day_rollover_hint": "مع الفجر، الساعات اللي بعد نص الليل تابعة لليلة اللي فاتت: «بكرة» ساعتها يعني النهار اللي جاي.",
@@ -1564,6 +1606,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.language": "اللغة",
     "settings.language_ar": "العربية",
     "settings.language_en": "English",
+    "settings.month_end": "«آخر الشهر»",
+    "settings.month_end_value": "آخر يوم في الشهر",
     "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
     "settings.numerals": "الأرقام",
     "settings.numerals_arab": "هندية (١٢٣)",
@@ -1628,6 +1672,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "الجهاز ده على توقيت {device}، ودوّن شغّال بتوقيت {current}. التذكيرات والخطط بتمشي على توقيت دوّن.",
     "settings.travel_switch": "التحويل لـ{city}",
     "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
+    "settings.week_end": "«آخر الأسبوع»",
+    "settings.week_end_value": "آخر يوم عمل في الأسبوع: {weekday}",
     "settings.week_monday": "الإثنين",
     "settings.week_saturday": "السبت",
     "settings.week_start": "أول يوم في الأسبوع",
@@ -1819,6 +1865,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
     "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
     "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
+    "work_week.apply_all": "نفس الساعات لكل أيام العمل",
+    "work_week.change_hours": "تغيير ساعات {weekday}",
+    "work_week.day_off": "إجازة",
+    "work_week.days_label": "أيام العمل",
+    "work_week.different": "ساعات مختلفة",
+    "work_week.discard": "إلغاء التغييرات",
+    "work_week.done": "تم",
+    "work_week.end": "النهاية",
+    "work_week.energy_later": "مستوى الطاقة على مدار اليوم جاي قريب.",
+    "work_week.follows_mine": "مواعيدي",
+    "work_week.follows_saved": "«{name}» رجعت على مواعيدك العادية.",
+    "work_week.hours_label": "ساعات العمل",
+    "work_week.hours_of": "ساعات {weekday}",
+    "work_week.hours_value": "{start} – {end}",
+    "work_week.hours_value_next_day": "{start} – {end} (اليوم التالي)",
+    "work_week.mine_heading": "أسبوع العمل",
+    "work_week.mine_hint": "منه بيتحسب «آخر النهار» و«آخر الأسبوع» والتخطيط. لو النهاية قبل البداية، الشغل بيخلص بعد نص الليل.",
+    "work_week.own": "مواعيد خاصة",
+    "work_week.problem_no_workday": "لازم يفضل يوم شغل واحد على الأقل.",
+    "work_week.problem_same_time": "البداية والنهاية لازم يختلفوا.",
+    "work_week.save": "حفظ أيام العمل وساعاته",
+    "work_week.saved": "اتحفظت أيام وساعات الشغل",
+    "work_week.start": "البداية",
+    "work_week.waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "work_week.workspace_hours": "مواعيد {name}",
+    "work_week.workspaces_heading": "مواعيد مساحات العمل",
+    "work_week.workspaces_hint": "مساحة العمل ممكن يبقى ليها أيام وساعات خاصة، زي مواعيد فتح مطعم. المهام اللي فيها بتمشي على مواعيدها.",
+    "work_week.workspaces_none": "مفيش مساحات عمل لسه.",
     "workspace_colors.amber": "كهرماني",
     "workspace_colors.blue": "أزرق",
     "workspace_colors.green": "أخضر",
@@ -2509,6 +2583,11 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
     "settings.app_lock": "App lock",
+    "settings.bare_hour": "An hour without AM or PM",
+    "settings.bare_hour_ask": "Always ask",
+    "settings.bare_hour_hint_ask": "“At 5” is 5 PM. From 7 to 11, Dawwen always asks: morning or evening?",
+    "settings.bare_hour_hint_waking": "“At 5” is 5 PM. From 7 to 11 it takes the nearer of the two between 7 AM and 11 PM, and asks when both are close.",
+    "settings.bare_hour_waking": "By waking hours",
     "settings.day_rollover": "When “tomorrow” begins",
     "settings.day_rollover_fajr": "At Fajr",
     "settings.day_rollover_hint": "With Fajr, the hours after midnight still belong to the night before: said then, “tomorrow” is the day that is about to start.",
@@ -2516,6 +2595,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.language": "Language",
     "settings.language_ar": "العربية",
     "settings.language_en": "English",
+    "settings.month_end": "“End of the month”",
+    "settings.month_end_value": "The last day of the month",
     "settings.nothing_chosen": "Each section opens here.",
     "settings.numerals": "Numerals",
     "settings.numerals_arab": "Arabic-Indic (١٢٣)",
@@ -2580,6 +2661,8 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "This device is on {device} time, and Dawwen uses {current}. Reminders and plans follow Dawwen’s zone.",
     "settings.travel_switch": "Switch to {city}",
     "settings.travel_title": "Travelling? Change the time zone?",
+    "settings.week_end": "“End of the week”",
+    "settings.week_end_value": "The last workday of the week: {weekday}",
     "settings.week_monday": "Monday",
     "settings.week_saturday": "Saturday",
     "settings.week_start": "Week starts on",
@@ -2771,6 +2854,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
     "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
     "when.question": "Do you mean {first} or {second}?",
+    "work_week.apply_all": "Same hours for every workday",
+    "work_week.change_hours": "Change {weekday} hours",
+    "work_week.day_off": "Day off",
+    "work_week.days_label": "Workdays",
+    "work_week.different": "Different hours",
+    "work_week.discard": "Discard changes",
+    "work_week.done": "Done",
+    "work_week.end": "End",
+    "work_week.energy_later": "The energy level through the day is coming soon.",
+    "work_week.follows_mine": "My hours",
+    "work_week.follows_saved": "“{name}” follows your usual hours again.",
+    "work_week.hours_label": "Working hours",
+    "work_week.hours_of": "{weekday} hours",
+    "work_week.hours_value": "{start} – {end}",
+    "work_week.hours_value_next_day": "{start} – {end} (next day)",
+    "work_week.mine_heading": "Work week",
+    "work_week.mine_hint": "“End of the day”, “end of the week” and planning follow it. An end before the start means work ends after midnight.",
+    "work_week.own": "Its own hours",
+    "work_week.problem_no_workday": "At least one day stays a workday.",
+    "work_week.problem_same_time": "The start and the end must differ.",
+    "work_week.save": "Save work week",
+    "work_week.saved": "Work week saved",
+    "work_week.start": "Start",
+    "work_week.waiting": "Available once your settings have synced to this device.",
+    "work_week.workspace_hours": "{name} hours",
+    "work_week.workspaces_heading": "Workspace hours",
+    "work_week.workspaces_hint": "A workspace can have its own days and hours, such as a restaurant's opening hours. Its items follow them.",
+    "work_week.workspaces_none": "No businesses yet.",
     "workspace_colors.amber": "Amber",
     "workspace_colors.blue": "Blue",
     "workspace_colors.green": "Green",

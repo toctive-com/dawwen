@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The settings of Language & region (F0.9, T0.9-02) as the synced `user_settings` row holds them, and the writes that
-// change them: numerals and time zone are columns, week start and day boundary are fields of `time_prefs`. Every write
+// change them: numerals and time zone are columns; week start, day boundary and the reading of a bare hour (F2.4,
+// T2.4-10) are fields of `time_prefs`. Every write
 // goes through `settings.update`, so it applies on this device at once, also offline, and reaches the others by sync.
 import {
   CommandError,
   DEFAULT_ZONE,
+  effectiveWorkWeek,
   type GroupPatch,
   numeralsSchema,
   isZone,
@@ -25,6 +27,8 @@ export interface RegionRow {
 export const REGION_QUERY = 'SELECT timezone, numerals, time_prefs FROM user_settings LIMIT 1';
 
 export type DayRollover = 'fajr' | 'midnight';
+/** How a bare «الساعة 5» reads (F2.4 R03): by waking hours, or always asking for 7–11. */
+export type BareHourPolicy = 'waking_window' | 'ask';
 
 export interface Region {
   /** Whether the row of the account is on this device yet. */
@@ -35,6 +39,9 @@ export interface Region {
   weekStart: number;
   /** Where «بكرة» begins: at Fajr by default (D-037). */
   dayRollover: DayRollover;
+  bareHourPolicy: BareHourPolicy;
+  /** «آخر الأسبوع» (`week_end_convention` `last_workday`): the last workday of the week, Friday by default (D-098). */
+  lastWorkDay: number;
 }
 
 const parseJson = (text: string | null | undefined): unknown => {
@@ -55,6 +62,8 @@ export function regionOf(row: RegionRow | undefined): Region {
     numerals: numeralsSchema.safeParse(row?.numerals).data ?? 'latn',
     weekStart: time.week_start,
     dayRollover: time.day_rollover,
+    bareHourPolicy: time.bare_hour_policy,
+    lastWorkDay: effectiveWorkWeek(time).last_work_day,
   };
 }
 
