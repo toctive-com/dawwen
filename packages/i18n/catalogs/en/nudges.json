@@ -1,0 +1,9 @@
+{
+  "deadline_risk.title": "Deadline coming up",
+  "deadline_risk.title_overdue": "Deadline passed",
+  "deadline_risk.body": "“{title}”: {due}. Start on it now, or move the deadline?",
+  "deadline_risk.cta": "Open task",
+  "review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
+  "review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
+  "review_inbox.cta": "Open review"
+}
