@@ -135,6 +135,33 @@ export interface Messages {
   "ai_models.temperature": undefined;
   "ai_models.temperature_hint": undefined;
   "ai_models.temperature_invalid": undefined;
+  "ai_models.try.choose": undefined;
+  "ai_models.try.choose_title": undefined;
+  "ai_models.try.compare.cheaper": undefined;
+  "ai_models.try.compare.dearer": undefined;
+  "ai_models.try.compare.same": undefined;
+  "ai_models.try.cost": { "cost": string; "runs": number };
+  "ai_models.try.cost_estimated": { "cost": string; "runs": number };
+  "ai_models.try.cost_unknown": undefined;
+  "ai_models.try.current": undefined;
+  "ai_models.try.failed": { "code": string };
+  "ai_models.try.heading": undefined;
+  "ai_models.try.hint": undefined;
+  "ai_models.try.latency": { "ms": number };
+  "ai_models.try.model": { "model": string };
+  "ai_models.try.model_none": undefined;
+  "ai_models.try.open": undefined;
+  "ai_models.try.requests": { "count": number };
+  "ai_models.try.results": undefined;
+  "ai_models.try.run": undefined;
+  "ai_models.try.same_model": undefined;
+  "ai_models.try.samples": undefined;
+  "ai_models.try.samples_loading": undefined;
+  "ai_models.try.samples_none": undefined;
+  "ai_models.try.source.typed": undefined;
+  "ai_models.try.source.voice": undefined;
+  "ai_models.try.tokens": { "input": number; "output": number };
+  "ai_models.try.tried": undefined;
   "ai_models.unevaluated_body": { "models": string };
   "ai_models.unevaluated_confirm": undefined;
   "ai_models.unevaluated_title": undefined;
@@ -283,6 +310,7 @@ export interface Messages {
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
+  "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
   "errors.dependency_rejected": undefined;
@@ -1131,6 +1159,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "درجة الحرارة",
     "ai_models.temperature_hint": "من 0 لـ 2. فاضي = الافتراضي بتاع النموذج.",
     "ai_models.temperature_invalid": "رقم من 0 لـ 2.",
+    "ai_models.try.choose": "اختيار نموذج للتجربة",
+    "ai_models.try.choose_title": "اختيار نموذج للتجربة",
+    "ai_models.try.compare.cheaper": "أرخص من النموذج الحالي",
+    "ai_models.try.compare.dearer": "أغلى من النموذج الحالي",
+    "ai_models.try.compare.same": "تقريبًا نفس تكلفة النموذج الحالي",
+    "ai_models.try.cost": "{cost} لكل {runs, number} تشغيل",
+    "ai_models.try.cost_estimated": "{cost} لكل {runs, number} تشغيل، تقديري",
+    "ai_models.try.cost_unknown": "التكلفة لسه مش معروفة",
+    "ai_models.try.current": "النموذج الحالي",
+    "ai_models.try.failed": "مفيش رد ينفع ({code})",
+    "ai_models.try.heading": "تجربة نموذج",
+    "ai_models.try.hint": "بتشغّل ملاحظة متألفة على النموذج الأساسي الحالي وعلى نموذج تاني، علشان تتقارن الردود والتكلفة والسرعة قبل الحفظ. التجربة بتتحسب من ميزانية الذكاء الاصطناعي للشهر ده.",
+    "ai_models.try.latency": "{ms, number} مللي ثانية",
+    "ai_models.try.model": "النموذج تحت التجربة: {model}",
+    "ai_models.try.model_none": "لسه مفيش نموذج متختار للتجربة.",
+    "ai_models.try.open": "تجربة نموذج",
+    "ai_models.try.requests": "عدد الطلبات: {count, number}",
+    "ai_models.try.results": "الردود جنب بعض",
+    "ai_models.try.run": "تشغيل الاتنين",
+    "ai_models.try.same_model": "ده النموذج الأساسي الحالي، فالجهتين بيعرضوا نفس التشغيل.",
+    "ai_models.try.samples": "ملاحظة للتجربة",
+    "ai_models.try.samples_loading": "جاري تحميل الملاحظات…",
+    "ai_models.try.samples_none": "المهمة دي لسه مالهاش ملاحظة محفوظة للتجربة، فمينفعش تتجرب هنا.",
+    "ai_models.try.source.typed": "مكتوبة",
+    "ai_models.try.source.voice": "متسجّلة بالصوت",
+    "ai_models.try.tokens": "{input, number} توكن داخل، {output, number} خارج",
+    "ai_models.try.tried": "النموذج تحت التجربة",
     "ai_models.unevaluated_body": "النماذج دي ملهاش نتيجة تقييم في المهمة دي، فمحدش عارف أداءها: {models}. التغيير بيتسجل.",
     "ai_models.unevaluated_confirm": "استخدام على أي حال",
     "ai_models.unevaluated_title": "استخدام نموذج ما اتقيّمش؟",
@@ -1279,6 +1334,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
+    "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
     "errors.dependency_rejected": "لم يُحفظ هذا التعديل لأنه يعتمد على تعديل آخر لم يُقبل.",
@@ -2125,6 +2181,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "Temperature",
     "ai_models.temperature_hint": "From 0 to 2. Empty uses the model's default.",
     "ai_models.temperature_invalid": "A number from 0 to 2.",
+    "ai_models.try.choose": "Choose a model to try",
+    "ai_models.try.choose_title": "Choose a model to try",
+    "ai_models.try.compare.cheaper": "Cheaper than the current model",
+    "ai_models.try.compare.dearer": "Costs more than the current model",
+    "ai_models.try.compare.same": "About the same cost as the current model",
+    "ai_models.try.cost": "{cost} per {runs, number} runs",
+    "ai_models.try.cost_estimated": "{cost} per {runs, number} runs, estimated",
+    "ai_models.try.cost_unknown": "Cost not known yet",
+    "ai_models.try.current": "Current model",
+    "ai_models.try.failed": "No usable answer ({code})",
+    "ai_models.try.heading": "Try a model",
+    "ai_models.try.hint": "Runs a made-up note with the current main model and with another, so their answers, cost and speed can be compared before saving. The runs count toward this month's AI budget.",
+    "ai_models.try.latency": "{ms, number} ms",
+    "ai_models.try.model": "Model to try: {model}",
+    "ai_models.try.model_none": "No model chosen to try yet.",
+    "ai_models.try.open": "Try a model",
+    "ai_models.try.requests": "Requests: {count, number}",
+    "ai_models.try.results": "Answers side by side",
+    "ai_models.try.run": "Run both",
+    "ai_models.try.same_model": "This is the current main model, so both sides show the same run.",
+    "ai_models.try.samples": "Sample note",
+    "ai_models.try.samples_loading": "Loading the samples…",
+    "ai_models.try.samples_none": "This task has no stored sample yet, so it cannot be tried here.",
+    "ai_models.try.source.typed": "Typed",
+    "ai_models.try.source.voice": "Spoken",
+    "ai_models.try.tokens": "{input, number} tokens in, {output, number} out",
+    "ai_models.try.tried": "Model on trial",
     "ai_models.unevaluated_body": "These models have no eval result for this task, so nobody knows how well they do it: {models}. The change is recorded.",
     "ai_models.unevaluated_confirm": "Use anyway",
     "ai_models.unevaluated_title": "Use a model that was not evaluated?",
@@ -2273,6 +2356,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
+    "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
     "errors.dependency_rejected": "This change was not saved because it depends on another change that was refused.",

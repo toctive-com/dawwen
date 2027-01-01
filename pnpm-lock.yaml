@@ -638,6 +638,9 @@ importers:
       '@dawwen/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@dawwen/pipeline':
+        specifier: workspace:*
+        version: link:../../packages/pipeline
       '@dawwen/sync':
         specifier: workspace:*
         version: link:../../packages/sync
