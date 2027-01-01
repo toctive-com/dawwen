@@ -408,7 +408,18 @@ function isMouseEvent({ nativeEvent }: GestureResponderEvent): boolean {
   return Platform.OS === 'web' && typeof type === 'string' && type.startsWith('mouse');
 }
 
-/** A drag of a block: the distance while it moves, and where it was let go. A short move is a tap. */
+/** Where a pointer is, on the page, from left to right whatever the language. */
+const pointOf = ({ nativeEvent }: GestureResponderEvent) => ({
+  x: nativeEvent.pageX,
+  y: nativeEvent.pageY,
+  at: nativeEvent.timestamp,
+});
+
+/**
+ * A drag of a block: the distance while it moves, and where it was let go. A short move is a tap. The distance is from
+ * where the pointer went down to where it is, not the sum of the moves the responder counted: that sum starts only when
+ * the drag is granted and skips moves with the same time stamp, which a quick mouse in WebKit makes.
+ */
 function useDrag(
   isEnabled: boolean,
   onDrop: (dx: number, dy: number) => void,
@@ -417,42 +428,56 @@ function useDrag(
   const [shift, setShift] = useState({ dx: 0, dy: 0 });
   // The responder must stay the same during a drag, which renders on every move: it calls the latest `onDrop`.
   const drop = useRef(onDrop);
-  // When the pointer went down on the block, in the time of its events: a finger drags only after it has rested.
-  const downAt = useRef(0);
+  // Where and when the pointer went down on the block: a finger drags only after it has rested.
+  const down = useRef({ x: 0, y: 0, at: 0 });
+  // A browser still sends a click when the mouse comes up on the block it dragged: that click does not open it.
+  const hasDragged = useRef(false);
   useLayoutEffect(() => {
     drop.current = onDrop;
   });
-  const responder = useMemo(
-    () =>
-      // eslint-disable-next-line react-hooks/refs -- the refs are read in the gesture, never while rendering.
-      PanResponder.create({
-        onStartShouldSetPanResponderCapture: (event) => {
-          downAt.current = event.nativeEvent.timestamp;
-          return isEnabled && isImmediate;
-        },
-        onMoveShouldSetPanResponderCapture: (event, { dx, dy }) =>
-          isEnabled &&
-          startsDrag({
-            dx,
-            dy,
-            heldMs: event.nativeEvent.timestamp - downAt.current,
-            isMouse: isMouseEvent(event),
-          }),
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_, { dx, dy }) => {
-          setShift({ dx, dy });
-        },
-        onPanResponderRelease: (_, { dx, dy }) => {
-          setShift({ dx: 0, dy: 0 });
-          drop.current(dx, dy);
-        },
-        onPanResponderTerminate: () => {
-          setShift({ dx: 0, dy: 0 });
-        },
-      }),
-    [isEnabled, isImmediate],
-  );
-  return { shift, handlers: isEnabled ? responder.panHandlers : {} };
+  const responder = useMemo(() => {
+    const distance = (event: GestureResponderEvent) => {
+      const { x, y } = pointOf(event);
+      return { dx: x - down.current.x, dy: y - down.current.y };
+    };
+    // eslint-disable-next-line react-hooks/refs -- the refs are read in the gesture, never while rendering.
+    return PanResponder.create({
+      onStartShouldSetPanResponderCapture: (event) => {
+        down.current = pointOf(event);
+        hasDragged.current = false;
+        return isEnabled && isImmediate;
+      },
+      onMoveShouldSetPanResponderCapture: (event) =>
+        isEnabled &&
+        startsDrag({
+          ...distance(event),
+          heldMs: pointOf(event).at - down.current.at,
+          isMouse: isMouseEvent(event),
+        }),
+      onPanResponderGrant: () => {
+        hasDragged.current = true;
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (event) => {
+        setShift(distance(event));
+      },
+      onPanResponderRelease: (event) => {
+        const { dx, dy } = distance(event);
+        setShift({ dx: 0, dy: 0 });
+        drop.current(dx, dy);
+      },
+      onPanResponderTerminate: () => {
+        setShift({ dx: 0, dy: 0 });
+      },
+    });
+  }, [isEnabled, isImmediate]);
+  /** Whether the press that comes now ends a drag; it asks once. */
+  const endsDrag = () => {
+    const was = hasDragged.current;
+    hasDragged.current = false;
+    return was;
+  };
+  return { shift, handlers: isEnabled ? responder.panHandlers : {}, endsDrag };
 }
 
 interface EntryProps {
@@ -526,7 +551,7 @@ function Entry({
         isDone={entry.isDone}
         isCompact={isCompact}
         onPress={() => {
-          onOpen(entry);
+          if (!drag.endsDrag()) onOpen(entry);
         }}
         onOpenMenu={(at) => {
           openMenu(entry, at);

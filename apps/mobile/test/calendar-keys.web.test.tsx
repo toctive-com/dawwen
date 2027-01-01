@@ -3,7 +3,7 @@
 // day later in English and a day earlier in Arabic), ↑/↓ a quarter hour, Shift resizes, and a right click or the
 // context-menu key opens its menu. Jest runs as a phone, so the platform is the web's here.
 import { DirectionProvider, ToastProvider } from '@dawwen/ui';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { type HostInstance, Platform, View } from 'react-native';
 import { CalendarView, DRAG_HOLD_MS, startsDrag } from '../src/calendar/calendar-view';
 import type { CalendarEntry, Move } from '../src/calendar/model';
@@ -47,6 +47,7 @@ const tree = (
   onMove: (entry: CalendarEntry, move: Move) => void,
   entries: readonly CalendarEntry[] = [EVENT],
   view: 'week' | 'day' | 'month' = 'week',
+  onOpen: (entry: CalendarEntry) => void = jest.fn(),
 ) => (
   <I18nProvider>
     <AppThemeProvider>
@@ -64,7 +65,7 @@ const tree = (
             format={createFormat({ locale: 'en', timeZone: 'Africa/Cairo' })}
             onChangeView={jest.fn()}
             onChangeAnchor={jest.fn()}
-            onOpen={jest.fn()}
+            onOpen={onOpen}
             onMove={onMove}
           />
         </ToastProvider>
@@ -216,3 +217,104 @@ test.each(['week', 'day', 'month'] as const)(
     }
   },
 );
+
+/** A pointer event as the responder gets it: where it is on the page, when, and from a mouse or a finger. */
+function pointer(type: string, x: number, y: number, timestamp: number) {
+  const touch = { pageX: x, pageY: y, timestamp };
+  return {
+    nativeEvent: {
+      type,
+      pageX: x,
+      pageY: y,
+      timestamp,
+      touches: type.endsWith('up') || type.endsWith('end') ? [] : [touch],
+      changedTouches: [touch],
+    },
+    touchHistory: {
+      numberActiveTouches: 1,
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: timestamp,
+      touchBank: [
+        {
+          touchActive: true,
+          startPageX: x,
+          startPageY: y,
+          startTimeStamp: timestamp,
+          currentPageX: x,
+          currentPageY: y,
+          currentTimeStamp: timestamp,
+          previousPageX: x,
+          previousPageY: y,
+          previousTimeStamp: timestamp,
+        },
+      ],
+    },
+  };
+}
+
+type Handlers = Record<
+  | 'onStartShouldSetResponderCapture'
+  | 'onMoveShouldSetResponderCapture'
+  | 'onResponderGrant'
+  | 'onResponderMove'
+  | 'onResponderRelease',
+  (event: ReturnType<typeof pointer>) => unknown
+>;
+
+describe('a drag with the mouse', () => {
+  async function showDraggable() {
+    const onMove = jest.fn<undefined, [CalendarEntry, Move]>();
+    const onOpen = jest.fn<undefined, [CalendarEntry]>();
+    await render(tree('ltr', onMove, [EVENT], 'week', onOpen));
+    // Jest has no layout: each day column is 100 points wide.
+    await fireEvent(screen.getByTestId('day-2027-01-02'), 'layout', {
+      nativeEvent: { layout: { width: 100, height: 1152 } },
+    });
+    const handlers = screen.getByTestId('entry-event:e').props as Handlers;
+    return { onMove, onOpen, handlers };
+  }
+
+  test('[F4.5-AC4] moves by where the mouse went, even when its moves share a time stamp as in WebKit', async () => {
+    const { onMove, handlers } = await showDraggable();
+    await act(() => {
+      expect(handlers.onStartShouldSetResponderCapture(pointer('mousedown', 350, 400, 10))).toBe(
+        false,
+      );
+      expect(handlers.onMoveShouldSetResponderCapture(pointer('mousemove', 360, 400, 11))).toBe(
+        true,
+      );
+      handlers.onResponderGrant(pointer('mousemove', 360, 400, 11));
+      // The same time stamp: the responder does not count this move.
+      handlers.onResponderMove(pointer('mousemove', 480, 400, 11));
+      handlers.onResponderRelease(pointer('mouseup', 550, 400, 11));
+    });
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(onMove).toHaveBeenLastCalledWith(EVENT, { days: 2, minutes: 0 });
+  });
+
+  test('[F4.5-AC4] the click that the mouse sends after a drag does not open the item; the next one does', async () => {
+    const { onOpen, handlers } = await showDraggable();
+    await act(() => {
+      handlers.onStartShouldSetResponderCapture(pointer('mousedown', 350, 400, 10));
+      handlers.onMoveShouldSetResponderCapture(pointer('mousemove', 360, 400, 11));
+      handlers.onResponderGrant(pointer('mousemove', 360, 400, 11));
+      handlers.onResponderRelease(pointer('mouseup', 450, 400, 12));
+    });
+    await fireEvent.press(screen.getByTestId('entry-press-event:e'));
+    expect(onOpen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('entry-press-event:e'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  test('a quick swipe of a finger does not take the block, and a finger that rested does', async () => {
+    const { handlers } = await showDraggable();
+    handlers.onStartShouldSetResponderCapture(pointer('touchstart', 350, 400, 1000));
+    expect(handlers.onMoveShouldSetResponderCapture(pointer('touchmove', 350, 460, 1100))).toBe(
+      false,
+    );
+    handlers.onStartShouldSetResponderCapture(pointer('touchstart', 350, 400, 2000));
+    expect(
+      handlers.onMoveShouldSetResponderCapture(pointer('touchmove', 350, 460, 2000 + DRAG_HOLD_MS)),
+    ).toBe(true);
+  });
+});
