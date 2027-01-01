@@ -5,7 +5,7 @@
 // `?view=calendar` shows the workspace's calendar instead (T4.5-09).
 import { EmptyState, ListDetail, useTheme } from '@dawwen/ui';
 import { Stack, useGlobalSearchParams, useLocalSearchParams, useSegments } from 'expo-router';
-import { WorkspaceCalendar } from '../calendar/workspace-calendar';
+import { WorkspaceCalendar } from '../calendar/workspace-calendar-loader';
 import { useI18n } from '../i18n';
 import { ProjectList } from './project-list-loader';
 
