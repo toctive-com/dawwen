@@ -15,6 +15,18 @@ export interface CaptureProcessJob {
   capture_id: string;
 }
 
+/**
+ * Moves `people.last_interaction_at` of one person to their latest interaction (F3.6 Behavior 5, interactions.ts).
+ * Payload: `PersonInteractionJob`. The job names the person and not a time: the worker reads the time from the rows,
+ * so a job that the key merged into a waiting one loses nothing, and a replay writes the same value.
+ */
+export const PERSON_INTERACTION = 'people.interaction';
+
+export interface PersonInteractionJob {
+  tenant_id: string;
+  person_id: string;
+}
+
 export interface Job {
   name: string;
   data: Record<string, unknown>;
@@ -34,6 +46,9 @@ export interface JobQueue {
  */
 export const SENT_QUEUES: Readonly<Record<string, Omit<Queue, 'name'>>> = {
   [CAPTURE_PROCESS]: { policy: 'stately' },
+  // Per person one waiting and one running: a waiting job reads the rows when it starts, so it covers every command
+  // that committed before, and a burst of items for one person is one update.
+  [PERSON_INTERACTION]: { policy: 'stately' },
 };
 
 export interface SenderOptions {

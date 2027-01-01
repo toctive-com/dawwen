@@ -14,6 +14,7 @@ import { CatalogSync } from './catalog-sync.js';
 import { type CostKeys, CostRollups } from './cost-rollups.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
+import { PeopleInteractions } from './people-interactions.js';
 import { SearchSweep } from './search-sweep.js';
 import { SpoolClient } from './sandbox/spool-client.js';
 import { SpoolSweeper } from './sandbox/spool-sweeper.js';
@@ -137,6 +138,12 @@ export class WorkerModule {
               overrides.clock ?? (() => new Date()),
               costKeysOf(env, overrides.activity),
             ),
+        },
+        {
+          provide: PeopleInteractions,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) =>
+            new PeopleInteractions(boss, app, log, overrides.clock ?? (() => new Date())),
         },
         {
           provide: SearchSweep,

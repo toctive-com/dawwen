@@ -50,6 +50,13 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
   expect(boss.schedule).toHaveBeenCalledWith('ai.usage.rollup', '5 * * * *', null, {
     tz: 'Africa/Cairo',
   });
+  // Moves `people.last_interaction_at` (T3.6-04), with the policy that the senders create the queue with.
+  expect(boss.createQueue).toHaveBeenCalledWith('people.interaction', { policy: 'stately' });
+  expect(boss.work).toHaveBeenCalledWith(
+    'people.interaction',
+    { pollingIntervalSeconds: 2 },
+    expect.any(Function),
+  );
   // No management key: no reconciliation with OpenRouter, and an old schedule of it is removed.
   expect(boss.unschedule).toHaveBeenCalledWith('ai.cost.reconcile');
   // Without an 'error' listener, a database hiccup would crash the process.
