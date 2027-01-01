@@ -369,35 +369,59 @@ async function lineageIds(context: Context, seriesId: string): Promise<string[]>
 }
 
 /**
- * Refuses to bring back a series split off another («دي والجاية») while the nearest live series it continues repeats on
- * its first day or later, by that series' rule as it is now: the undo of the split gave the earlier series those days
- * back, and both would repeat them (F4.3). A series whose earlier ones are all deleted, or end before it, comes back.
+ * Refuses to bring back a series of a «دي والجاية» lineage while it and a live series of the lineage would repeat the
+ * same days (F4.3): the nearest live series it continues repeats on its first day or later, or it repeats on the first
+ * day of the nearest live series that continues it, on each branch. By the rules as they are now: the undo of a split
+ * gave the earlier series those days back. A series with no live neighbour in its lineage, or whose neighbours' days
+ * do not meet its own, comes back.
  */
 export async function assertNoOverlap(context: Context, row: Row): Promise<void> {
   if (text(row['rrule']) === null) return;
-  let earlier: Row | undefined;
+  const zone = await zoneOf(context);
+  const overlap = () => new CommandError('E_RECURRENCE', ['split_overlap']);
   const seen = new Set([idOf(row)]);
   for (let up = text(row['split_from_id']); up !== null && !seen.has(up);) {
     seen.add(up);
     const one = await context.get('items', up);
     if (!one) break;
     if (isLiveSeries(one)) {
-      earlier = one;
+      const from = firstKeyOf(row, zone);
+      if (from !== null && repeatsFrom(one, from, zone)) throw overlap();
       break;
     }
     up = text(one['split_from_id']);
   }
-  if (!earlier) return;
-  const zone = await zoneOf(context);
+  for (const queue = [idOf(row)]; queue.length > 0;) {
+    const id = queue.shift()!;
+    const children = await context.find('items', { split_from_id: id });
+    for (const child of children.sort((a, b) => idOf(a).localeCompare(idOf(b)))) {
+      const childId = idOf(child);
+      if (seen.has(childId)) continue;
+      seen.add(childId);
+      if (!isLiveSeries(child)) {
+        queue.push(childId);
+        continue;
+      }
+      const from = firstKeyOf(child, zone);
+      if (from !== null && repeatsFrom(row, from, zone)) throw overlap();
+    }
+  }
+}
+
+/** The key of the first occurrence of a series row, or null when it has none. */
+function firstKeyOf(row: Row, zone: string): string | null {
   const [first] = occurrencesFrom(seriesOfRow(row, zone), new Date(0), zone);
-  if (!first) return;
-  const from = occurrenceKey(first);
+  return first ? occurrenceKey(first) : null;
+}
+
+/** Whether a series row has an occurrence at the key `from` or later. */
+function repeatsFrom(row: Row, from: string, zone: string): boolean {
   // From two days before: a day key and a prayer anchor can put one day's occurrence on the evening before.
   const since = new Date(new Date(from).getTime() - 2 * 86_400_000);
-  for (const occurrence of occurrencesFrom(seriesOfRow(earlier, zone), since, zone)) {
-    if (occurrenceKey(occurrence) >= from)
-      throw new CommandError('E_RECURRENCE', ['split_overlap']);
+  for (const occurrence of occurrencesFrom(seriesOfRow(row, zone), since, zone)) {
+    if (occurrenceKey(occurrence) >= from) return true;
   }
+  return false;
 }
 
 /**

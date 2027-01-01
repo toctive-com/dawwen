@@ -14,6 +14,7 @@ import { expand, seriesOfItem } from '../time/recurrence.js';
 import { completeTask, deleteItem, restoreItem, setStatus, updateItem } from './commands.js';
 import { lineageOf, lockSeriesOf, occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
 import {
+  joinSeries,
   materialize,
   overrideOccurrence,
   reassignOccurrence,
@@ -866,6 +867,33 @@ describe('overrides and «دي والجاية»', () => {
       expect(await refusal(run(restoreItem, { id }))).toBe('no refusal');
     });
 
+    test('the earlier series is refused once the series that continues it is back, in either order', async () => {
+      const { id, b, run, undo, changes, refusal } = await splitAt23();
+      await run(deleteItem, { id: b });
+      await undo(changes, splitSeries);
+      await run(deleteItem, { id });
+      // B first: nothing before it is live. Then A, daily again, would repeat B's days.
+      expect(await refusal(run(restoreItem, { id: b }))).toBe('no refusal');
+      expect(await refusal(run(restoreItem, { id }))).toBe('E_RECURRENCE split_overlap');
+    });
+
+    test('a middle series is refused once the series that continues it is back', async () => {
+      const { bench, b, run, undo, refusal } = await splitAt23();
+      const c = bench.newId();
+      const second = await run(splitSeries, {
+        series_id: b,
+        from: '2026-12-25T07:00:00.000Z',
+        new_series_id: c,
+        patch: {},
+      });
+      // C is deleted; B's split is undone (B daily again), and B deleted. C comes back: A ends before it.
+      await run(deleteItem, { id: c });
+      await undo(second, splitSeries);
+      await run(deleteItem, { id: b });
+      expect(await refusal(run(restoreItem, { id: c }))).toBe('no refusal');
+      expect(await refusal(run(restoreItem, { id: b }))).toBe('E_RECURRENCE split_overlap');
+    });
+
     test('is refused when the series it continues has its days again after an undone split', async () => {
       const { bench, id, b, run, undo, changes, refusal } = await splitAt23();
       // Another device deleted B; this one undoes the split, which gives A every day again.
@@ -920,7 +948,7 @@ describe('overrides and «دي والجاية»', () => {
       series_id: c,
       deleted_at: null,
     });
-    await back.undo(split, splitSeries);
+    await back.undo(split, splitSeries, '2026-12-22T12:00:00.000Z');
     expect(await get(back.bench, occurrence('23'))).toMatchObject({
       series_id: back.id,
       deleted_at: '2026-12-22T10:00:00.000Z',
@@ -947,5 +975,29 @@ describe('overrides and «دي والجاية»', () => {
     await run(updateItem, { id: b, patch: { title: 'B2' } });
     await undo(changes, splitSeries);
     expect(await get(open)).toMatchObject({ series_id: id, title: 'راجع الطلبات' });
+  });
+
+  test('a made occurrence is deleted again no earlier than it existed and no later than now', async () => {
+    const { bench, id, run } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const tenant = bench.session.tenantId;
+    await run(deleteItem, { id: occurrenceItemId(tenant, id, '2026-12-21T07:00:00.000Z') });
+    const b = bench.newId();
+    await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: b,
+      patch: {},
+    });
+    const made = occurrenceItemId(tenant, b, '2026-12-23T07:00:00.000Z');
+    const deletedAt = async () =>
+      (await bench.transact((repo) => repo.get('items', made)))?.['deleted_at'] as string;
+    await run(joinSeries, { made: { id: made, deleted_at: '0001-01-01T00:00:00.000Z' } });
+    const at = await deletedAt();
+    expect(at > '2026-01-01').toBe(true);
+    expect(at <= NOW).toBe(true);
+    await run(restoreItem, { id: made });
+    await run(joinSeries, { made: { id: made, deleted_at: '2030-01-01T00:00:00.000Z' } });
+    expect(await deletedAt()).toBe(NOW);
   });
 });

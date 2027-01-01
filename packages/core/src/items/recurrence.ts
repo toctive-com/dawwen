@@ -520,7 +520,13 @@ export const joinSeries = defineCommand({
     if (made) {
       const row = await context.lock('items', made.id);
       if (row && row['deleted_at'] === null) {
-        await context.update('items', made.id, { deleted_at: made.deleted_at ?? context.now });
+        // The moment it had, within what it can have been: not after now, and not before the row existed, so no
+        // device can date a delete back and have the purge take the row before its grace (§9.4).
+        const now = new Date(context.now).getTime();
+        const created = Date.parse(text(row['created_at']) ?? context.now);
+        const given = made.deleted_at === undefined ? now : Date.parse(made.deleted_at);
+        const at = Math.min(now, Math.max(given, Number.isNaN(created) ? now : created));
+        await context.update('items', made.id, { deleted_at: new Date(at).toISOString() });
       }
       return;
     }

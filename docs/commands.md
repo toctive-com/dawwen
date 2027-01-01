@@ -178,8 +178,8 @@ Rules for `run`:
   (`split_later`) while a later split of the new series is live, whose undo goes first, and it runs before the rest of
   the undo, so a refused undo changes nothing. The occurrence the split made (or brought back from a delete) is
   deleted again first, by `items.joinSeries {made}`, and an open occurrence gets the earlier series' value back only
-  for a field that still has the new series' value at the split (`fields`). `items.restore` refuses a split-off series
-  while the nearest live series it continues repeats on its days (`split_overlap`). The new series names the earlier
+  for a field that still has the new series' value at the split (`fields`). `items.restore` refuses a series of a split
+  lineage while it and the nearest live series before or after it would repeat the same days (`split_overlap`). The new series names the earlier
   one in `split_from_id`, and the series split from one another keep one open task occurrence between them:
   completing the last one of the earlier series makes the first of the new one. Closing an occurrence of a task series with `items.complete` or
   `items.setStatus` makes the next one in the same action group (by the rule from the owner's day, or from the
