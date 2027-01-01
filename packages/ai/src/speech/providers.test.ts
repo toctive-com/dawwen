@@ -16,6 +16,7 @@ import {
 
 interface Recorded {
   speak: { contentType: string; audioBase64?: string; json?: unknown };
+  /** One answer; a list for a provider that hears in several requests (Soniox), `null` for an empty 204. */
   transcribe: unknown;
 }
 const fixtures = JSON.parse(
@@ -53,6 +54,7 @@ function fakeFetch(...answers: Answer[]) {
 
 const recorded = (provider: SpeechProviderId): Answer[] => {
   const { speak, transcribe } = fixtures.providers[provider];
+  const hearing = provider === 'soniox' ? (transcribe as unknown[]) : [transcribe];
   return [
     () =>
       speak.json === undefined
@@ -60,7 +62,11 @@ const recorded = (provider: SpeechProviderId): Answer[] => {
             headers: { 'content-type': speak.contentType },
           })
         : Response.json(speak.json),
-    () => Response.json(transcribe),
+    ...hearing.map(
+      (answer): Answer =>
+        () =>
+          answer === null ? new Response(null, { status: 204 }) : Response.json(answer),
+    ),
   ];
 };
 
@@ -75,11 +81,13 @@ const run = (provider: SpeechProviderId, send: typeof fetch, region: string | nu
   });
 };
 
-/** The key may be in a request header, and nowhere else. */
+/** The key may be in a request header (alone, or after `Bearer`), and nowhere else. */
 function expectKeyOnlyInHeaders(sent: Sent[]) {
   for (const { url, headers, body } of sent) {
     expect(url).not.toContain(KEY);
-    expect([...headers.values()]).toContain(KEY);
+    expect([...headers.values()].some((value) => value === KEY || value === `Bearer ${KEY}`)).toBe(
+      true,
+    );
     if (typeof body === 'string') expect(body).not.toContain(KEY);
   }
 }
@@ -90,6 +98,7 @@ describe('the provider list', () => {
       'speech_key:elevenlabs',
       'speech_key:azure',
       'speech_key:google',
+      'speech_key:soniox',
     ]);
     expect(isSpeechProvider('azure')).toBe(true);
     expect(isSpeechProvider('openrouter')).toBe(false);
@@ -107,7 +116,7 @@ describe('a round trip that works', () => {
     const result = await run(id, send);
     expect(result).toMatchObject({ ok: true, latencyMs: 400 });
     expect(result.ok && result.heard).toContain('اختبار');
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(recorded(id).length);
     expectKeyOnlyInHeaders(sent);
     expect(JSON.stringify(result)).not.toContain(KEY);
   });
@@ -148,6 +157,56 @@ describe('a round trip that works', () => {
       config: { languageCode: 'ar-EG', encoding: 'LINEAR16' },
     });
     expect(JSON.parse(hear.body as string)).toHaveProperty('audio.content');
+  });
+});
+
+describe('Soniox (T2.1-93)', () => {
+  test('reads aloud with its voice, then hears through the async API and deletes what it left', async () => {
+    const { send, sent } = fakeFetch(...recorded('soniox'));
+    const result = await run('soniox', send);
+    expect(result).toMatchObject({ ok: true });
+    expect(sent.map(({ url }) => url)).toEqual([
+      'https://tts-rt.soniox.com/tts',
+      'https://api.soniox.com/v1/files',
+      'https://api.soniox.com/v1/transcriptions',
+      'https://api.soniox.com/v1/transcriptions/0d9c6f7e-5a1b-4c3d-9e8f-000000000002',
+      'https://api.soniox.com/v1/transcriptions/0d9c6f7e-5a1b-4c3d-9e8f-000000000002/transcript',
+      'https://api.soniox.com/v1/transcriptions/0d9c6f7e-5a1b-4c3d-9e8f-000000000002',
+      'https://api.soniox.com/v1/files/0d9c6f7e-5a1b-4c3d-9e8f-000000000001',
+    ]);
+    const [speak, , create] = sent as [Sent, Sent, Sent];
+    expect(JSON.parse(speak.body as string)).toMatchObject({
+      language: 'ar',
+      text: SPEECH_TEST_SENTENCE,
+    });
+    expect(JSON.parse(create.body as string)).toEqual({
+      model: 'stt-async-v6',
+      file_id: '0d9c6f7e-5a1b-4c3d-9e8f-000000000001',
+      language_hints: ['ar'],
+    });
+    for (const { headers } of sent) expect(headers.get('authorization')).toBe(`Bearer ${KEY}`);
+  });
+
+  test('a job that fails is a provider error, and its file and job are still deleted', async () => {
+    const [speak, file, created] = recorded('soniox');
+    const gone = () => new Response(null, { status: 204 });
+    const { send, sent } = fakeFetch(
+      speak!,
+      file!,
+      created!,
+      () => Response.json({ id: 'job', status: 'error', error_type: 'invalid_audio' }),
+      gone,
+      gone,
+    );
+    expect(await run('soniox', send)).toMatchObject({
+      ok: false,
+      reason: 'provider_error',
+      step: 'transcribe',
+    });
+    expect(sent.slice(-2).map(({ url }) => url)).toEqual([
+      'https://api.soniox.com/v1/transcriptions/0d9c6f7e-5a1b-4c3d-9e8f-000000000002',
+      'https://api.soniox.com/v1/files/0d9c6f7e-5a1b-4c3d-9e8f-000000000001',
+    ]);
   });
 });
 
@@ -248,7 +307,7 @@ describe('what the probe takes from the network', () => {
     async (id) => {
       const { send, sent } = fakeFetch(...recorded(id));
       await run(id, send);
-      expect(sent.map(({ redirect }) => redirect)).toEqual(['error', 'error']);
+      expect(sent.map(({ redirect }) => redirect)).toEqual(recorded(id).map(() => 'error'));
     },
   );
 

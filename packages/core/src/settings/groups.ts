@@ -64,7 +64,7 @@ const reviewSlotSchema = z.discriminatedUnion('anchor', [
 ]);
 
 /** The providers of speech that Dawwen calls directly (03-ai §3.1). Their keys are never here: `tenant_secrets`. */
-export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google'] as const;
+export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google', 'soniox'] as const;
 export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
 /** An Azure region such as `westeurope`. It becomes part of a host name, so nothing else passes. */
 export const azureRegionSchema = z.string().regex(/^[a-z][a-z0-9]{2,30}$/);
@@ -191,6 +191,7 @@ const ai_prefs = {
     elevenlabs: object({ enabled: off }),
     azure: object({ enabled: off, region: guarded(azureRegionSchema.nullable(), null) }),
     google: object({ enabled: off }),
+    soniox: object({ enabled: off }),
   }),
   /** Keeps what is sent to the models for a week (D-030). Off is always possible; on needs a fresh sign-in. */
   debug_bodies: guarded(z.boolean(), false, z.literal(false)),

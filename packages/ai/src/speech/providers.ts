@@ -3,7 +3,8 @@
 // Their keys are in `tenant_secrets` (kind `speech_key:<id>`), their switches in the owner's `ai_prefs`, and a chain names
 // them with a provider-qualified id such as `elevenlabs:scribe_v2`. The connection test (T0.9-09) reads a 3-second
 // Arabic sentence aloud with the provider's own voice and transcribes it back, so it proves both halves with one key and
-// needs no recording in the repository. Never a word of the key in a result, an error or a log.
+// needs no recording in the repository. Never a word of the key in a result, an error or a log. Soniox (T2.1-93) hears
+// through its async API: upload, create, wait, read, then delete what it left.
 import { azureRegionSchema, SPEECH_PROVIDERS, type SpeechProvider } from '@dawwen/core';
 
 /** Every provider offers both halves, so the round trip of the test works with its key alone. */
@@ -83,13 +84,25 @@ type Audio = Uint8Array<ArrayBuffer>;
 /** The body of an answer, read up to its cap. */
 type Body = Uint8Array<ArrayBuffer>;
 
+/** Sends one request of the probe and reads its answer up to `max` bytes. */
+type Call = (step: Step, max: number) => Promise<Body>;
+
 interface Adapter {
   speak(key: string, region: string): Step;
   /** The audio from the answer of `speak`. */
   audio(body: Body): Audio;
-  transcribe(key: string, region: string, audio: Audio): Step;
-  heard(body: Body): string;
+  /** What the provider heard in `audio`. */
+  hear(key: string, region: string, audio: Audio, call: Call, stop: AbortSignal): Promise<string>;
 }
+
+/** The usual second half: one request, one answer. */
+const oneRequest =
+  (
+    transcribe: (key: string, region: string, audio: Audio) => Step,
+    heard: (body: Body) => string,
+  ) =>
+  async (key: string, region: string, audio: Audio, call: Call) =>
+    heard(await call(transcribe(key, region, audio), SPEECH_TEST_MAX_BYTES.transcribe));
 
 const json = (body: unknown): RequestInit => ({
   headers: { 'content-type': 'application/json' },
@@ -120,6 +133,26 @@ const textAt = (value: unknown, ...path: (string | number)[]) => {
 /** A premade voice of the ElevenLabs library; the multilingual model reads Arabic with any voice (verify on first use). */
 const ELEVENLABS_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
 
+/** A premade voice of the Soniox SDK's examples; whether it reads Arabic is not documented (verify on first use). */
+const SONIOX_VOICE = 'Adrian';
+/** The async model of Soniox's examples (soniox-js examples/node/soniox_async.js). */
+const SONIOX_ASYNC_MODEL = 'stt-async-v6';
+const SONIOX_POLL_MS = 500;
+
+/** Waits, or less when the probe is stopped (its time is up, or the caller left). */
+const pause = (ms: number, stop: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    stop.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+
 const ADAPTERS: Record<SpeechProviderId, Adapter> = {
   elevenlabs: {
     speak: (key) => ({
@@ -134,17 +167,19 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
       ),
     }),
     audio: bytesOf,
-    transcribe: (key, _region, audio) => {
-      const form = new FormData();
-      form.append('model_id', 'scribe_v1');
-      form.append('language_code', 'ara');
-      form.append('file', new Blob([audio], { type: 'audio/mpeg' }), 'sample.mp3');
-      return {
-        url: 'https://api.elevenlabs.io/v1/speech-to-text',
-        init: { method: 'POST', headers: { 'xi-api-key': key }, body: form },
-      };
-    },
-    heard: (body) => textAt(jsonOf(body), 'text'),
+    hear: oneRequest(
+      (key, _region, audio) => {
+        const form = new FormData();
+        form.append('model_id', 'scribe_v1');
+        form.append('language_code', 'ara');
+        form.append('file', new Blob([audio], { type: 'audio/mpeg' }), 'sample.mp3');
+        return {
+          url: 'https://api.elevenlabs.io/v1/speech-to-text',
+          init: { method: 'POST', headers: { 'xi-api-key': key }, body: form },
+        };
+      },
+      (body) => textAt(jsonOf(body), 'text'),
+    ),
   },
   azure: {
     speak: (key, region) => ({
@@ -163,20 +198,22 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
       },
     }),
     audio: bytesOf,
-    transcribe: (key, region, audio) => ({
-      url:
-        `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1` +
-        '?language=ar-EG&format=simple',
-      init: {
-        method: 'POST',
-        headers: {
-          'ocp-apim-subscription-key': key,
-          'content-type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
+    hear: oneRequest(
+      (key, region, audio) => ({
+        url:
+          `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1` +
+          '?language=ar-EG&format=simple',
+        init: {
+          method: 'POST',
+          headers: {
+            'ocp-apim-subscription-key': key,
+            'content-type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
+          },
+          body: audio,
         },
-        body: audio,
-      },
-    }),
-    heard: (body) => textAt(jsonOf(body), 'DisplayText'),
+      }),
+      (body) => textAt(jsonOf(body), 'DisplayText'),
+    ),
   },
   google: {
     // The key goes in a header, never in the address: addresses end up in logs and traces.
@@ -192,24 +229,105 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
       ),
     }),
     audio: (body) => new Uint8Array(Buffer.from(textAt(jsonOf(body), 'audioContent'), 'base64')),
-    transcribe: (key, _region, audio) => ({
-      url: 'https://speech.googleapis.com/v1/speech:recognize',
+    hear: oneRequest(
+      (key, _region, audio) => ({
+        url: 'https://speech.googleapis.com/v1/speech:recognize',
+        init: withHeaders(
+          json({
+            config: { encoding: 'LINEAR16', sampleRateHertz: 16_000, languageCode: 'ar-EG' },
+            audio: { content: Buffer.from(audio).toString('base64') },
+          }),
+          { 'x-goog-api-key': key },
+        ),
+      }),
+      (body) => {
+        const results = field(jsonOf(body), 'results');
+        return Array.isArray(results)
+          ? results
+              .map((result) => textAt(result, 'alternatives', 0, 'transcript'))
+              .join(' ')
+              .trim()
+          : '';
+      },
+    ),
+  },
+  soniox: {
+    // POST https://tts-rt.soniox.com/tts (soniox-js packages/core/src/tts-rest.ts). Arabic and the voice: verify on first use.
+    speak: (key) => ({
+      url: 'https://tts-rt.soniox.com/tts',
       init: withHeaders(
         json({
-          config: { encoding: 'LINEAR16', sampleRateHertz: 16_000, languageCode: 'ar-EG' },
-          audio: { content: Buffer.from(audio).toString('base64') },
+          model: 'tts-rt-v2',
+          language: 'ar',
+          voice: SONIOX_VOICE,
+          audio_format: 'wav',
+          text: SPEECH_TEST_SENTENCE,
         }),
-        { 'x-goog-api-key': key },
+        { authorization: `Bearer ${key}` },
       ),
     }),
-    heard: (body) => {
-      const results = field(jsonOf(body), 'results');
-      return Array.isArray(results)
-        ? results
-            .map((result) => textAt(result, 'alternatives', 0, 'transcript'))
-            .join(' ')
-            .trim()
-        : '';
+    audio: bytesOf,
+    hear: async (key, _region, audio, call, stop) => {
+      const auth = { authorization: `Bearer ${key}` };
+      const max = SPEECH_TEST_MAX_BYTES.transcribe;
+      const api = 'https://api.soniox.com/v1';
+      const form = new FormData();
+      form.append('file', new Blob([audio], { type: 'audio/wav' }), 'sample.wav');
+      const fileId = textAt(
+        jsonOf(
+          await call(
+            { url: `${api}/files`, init: { method: 'POST', headers: auth, body: form } },
+            max,
+          ),
+        ),
+        'id',
+      );
+      if (!fileId) throw new StepFailure('provider_error');
+      let jobId = '';
+      try {
+        const created = jsonOf(
+          await call(
+            {
+              url: `${api}/transcriptions`,
+              init: withHeaders(
+                json({ model: SONIOX_ASYNC_MODEL, file_id: fileId, language_hints: ['ar'] }),
+                auth,
+              ),
+            },
+            max,
+          ),
+        );
+        jobId = textAt(created, 'id');
+        if (!jobId) throw new StepFailure('provider_error');
+        let status = textAt(created, 'status');
+        while (status === 'queued' || status === 'processing') {
+          await pause(SONIOX_POLL_MS, stop);
+          status = textAt(
+            jsonOf(
+              await call({ url: `${api}/transcriptions/${jobId}`, init: { headers: auth } }, max),
+            ),
+            'status',
+          );
+        }
+        if (status !== 'completed') throw new StepFailure('provider_error');
+        return textAt(
+          jsonOf(
+            await call(
+              { url: `${api}/transcriptions/${jobId}/transcript`, init: { headers: auth } },
+              max,
+            ),
+          ),
+          'text',
+        );
+      } finally {
+        // What the async API keeps until it is deleted (up to 30 days): deleted at once, whatever happened.
+        for (const url of [jobId && `${api}/transcriptions/${jobId}`, `${api}/files/${fileId}`]) {
+          if (url)
+            await call({ url, init: { method: 'DELETE', headers: auth } }, max).catch(
+              () => undefined,
+            );
+        }
+      }
     },
   },
 };
@@ -305,11 +423,7 @@ export async function testSpeechProvider({
     const audio = parse(() => adapter.audio(spoken));
     if (audio.length === 0) throw new StepFailure('provider_error');
     step = 'transcribe';
-    const answer = await call(
-      adapter.transcribe(key, where, audio),
-      SPEECH_TEST_MAX_BYTES.transcribe,
-    );
-    const heard = parse(() => adapter.heard(answer)).trim();
+    const heard = (await adapter.hear(key, where, audio, call, stop)).trim();
     if (!heard) throw new StepFailure('empty_transcript');
     return { ok: true, heard, latencyMs: now() - started };
   } catch (error) {

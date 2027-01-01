@@ -16,6 +16,7 @@
   "name_azure": "Azure Speech",
   "name_elevenlabs": "ElevenLabs",
   "name_google": "Google Cloud speech",
+  "name_soniox": "Soniox",
   "no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
   "off": "مقفول",
   "on": "شغّال",
