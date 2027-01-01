@@ -966,6 +966,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T5.6-05": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Settings → Prayer & seasons «الصلاة والمواسم» (link to the T0.9-13 switches in Time & prayer, city, method, today's table, minute steppers for prayer_buffer_min per prayer, jumuah_block_min and prayer_quiet_min), the next-prayer chip with countdown in Today's header (polite announcements at 60/30/15/5/1 min), and the calendar markers as DayPrayerMarkers/prayerMarkers, all gated by religious_features_enabled and features.prayer_display through a local religiousSwitches helper (swap for readReligiousPrefs of PR #270 once merged). Open: the calendar view (T4.5-09) does not exist yet, so the markers are built and tested but mounted nowhere; T4.5-09 mounts one DayPrayerMarkers per day column."
+    },
     "T5.6-08": {
       "status": "doing",
       "updated": "2026-12-31",
