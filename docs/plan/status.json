@@ -579,15 +579,15 @@
       "status": "done",
       "updated": "2026-12-31"
     },
-    "T0.9-11": {
-      "status": "doing",
-      "updated": "2027-01-01",
-      "note": "Built: Playwright settings-sections.spec (every section in ar and en beside the list and alone on a phone-sized window, with axe, AC 6); Maestro flows in apps/mobile/.maestro/settings (ar/en: every section, Language & region theme, Time & prayer city/prayers/day off); API integration settings-owner suite (every /v1/ai route refuses a member, the owner's refresh, PowerSync and capture tokens and an owner's probe credential, changing nothing; the speech key never in an answer, an error, a synced table, the history or a log line); the T4 check of the agent tool catalog (agent-tools/schema forbidden.ts) with unit tests over every command. Missing: a device run of the Maestro flows (no mobile E2E runner until T0.7-03); running the T4 check over the real tool registry waits for T3.2-01 and its CI test T3.2-09."
-    },
     "T0.9-09": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
+    },
+    "T0.9-11": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Playwright settings-sections.spec (every section in ar and en beside the list and alone on a phone-sized window, with axe, AC 6); Maestro flows in apps/mobile/.maestro/settings (ar/en: every section, Language & region theme, Time & prayer city/prayers/day off); API integration settings-owner suite (every /v1/ai route refuses a member, the owner's refresh, PowerSync and capture tokens and an owner's probe credential, changing nothing; the speech key never in an answer, an error, a synced table, the history or a log line); the T4 check of the agent tool catalog (agent-tools/schema forbidden.ts) with unit tests over every command. Missing: a device run of the Maestro flows (no mobile E2E runner until T0.7-03); running the T4 check over the real tool registry waits for T3.2-01 and its CI test T3.2-09."
     },
     "T0.9-12": {
       "status": "done",
@@ -877,6 +877,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Item screen dawwen://i/:itemId (destination item, apps/mobile/src/items): phone sheet, overlay 600-1023 and side panel from 1024 over the list it came from; header (workspace colour, type, checkbox complete/reopen, done time, deleted and offline banners) and the chips section (status, priority, project, tags, parent) with quick menus; ItemRow (row chips, long press, right click and the context-menu key) used by the person page; keys 1-4, s, t and Esc on web/desktop; ui Checkbox, Chip opens/isStatic, MenuPanel groups, ListItem menu. Open: the project chip's menu and the p key need a command that moves an item to a project (core has none; T4.2-06 holds its invariant) and the project picker (T4.2-19); the Recently deleted link waits on the deleted destination (T0.5-11); the subtask prompt, undo toast, haptic and Mod+Enter/d/r keys are T4.2-19; the split-pane embedding (ItemDetailContent) is F4.5's: until then the side panel from 1024 closes on a press beside it instead of staying open while j/k moves the list."
+    },
+    "T4.2-09": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "Tag manager /w/tags (Workspaces -> Tags): tags by scope with live item counts; rename (a normalized name of another tag of the scope offers the merge instead), merge with its preview first (items that get the kept tag, those with both, total after; bulk above 5 names the count) and delete, each with an undo toast that runs the inverse commands. Group manager /w/:workspaceId/groups (from the project list): create, rename, move up/down, delete (ungroups, undo restores and regroups) and each project's group. Routes registered as M2 rows. The alias of a merged name is T4.2-10."
     },
     "T4.2-15": {
       "status": "doing",
