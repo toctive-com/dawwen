@@ -77,7 +77,9 @@ jobs:
             app="$(find apps/desktop/src-tauri/target -path '*/release/bundle/macos/Dawwen.app' -type d)"
             test "$(wc -l <<< "$app")" -eq 1
             dmg="$(basename installers/*.dmg .dmg)"
-            tar -czf "installers/$dmg.app.tar.gz" -C "$(dirname "$app")" Dawwen.app
+            # Without AppleDouble files (`._*`), which the updater would unpack into the app and break its signature.
+            COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "installers/$dmg.app.tar.gz" -C "$(dirname "$app")" Dawwen.app
+            if tar -tzf "installers/$dmg.app.tar.gz" | grep -Eq '(^|/)\._'; then echo 'The archive has ._ files'; exit 1; fi
           fi
           ls -l installers
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

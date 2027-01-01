@@ -47,6 +47,7 @@ fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             updater::updater_channel,
             updater::updater_set_channel,
             updater::updater_check,
+            updater::updater_download,
             updater::updater_install
         ])
         .setup(|app| {

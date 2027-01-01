@@ -77,8 +77,9 @@ app). It installs an update only when:
 
 - its signature matches the public updater key inside the app, and was made for the version the manifest names
   (`requireSignedVersion`). The installers still have no certificate of Apple or Microsoft (D-016); this key is separate;
-- no command waits for its upload. Otherwise it asks sync to send them first («بنرفع تعديلاتك الأول»), and offline it waits
-  for the network, or for «بعدين» (02-architecture §9.1).
+- no command waits for its upload, read from the database before the download and again before the install (edits made
+  during the download count too). Otherwise it asks sync to send them first («بنرفع تعديلاتك الأول»), and offline it waits
+  for the network, or for «بعدين» (02-architecture §9.1). A queue that could not be read yet never counts as empty.
 
 The AppImage, the Windows installers and the macOS app replace themselves. A `.deb` or `.rpm` shows the new version with a
 link to its release page: the updater could run `dpkg` and `rpm` through polkit, but that is not tested yet (06-quality

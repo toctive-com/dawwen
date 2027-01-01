@@ -207,7 +207,11 @@ jobs:
           gh release download updater-beta --pattern beta.json --dir channels
           gh issue list --state open --label desktop --limit 500 --json number,labels > channels/issues.json
           stable=()
-          if gh release download updater-stable --pattern stable.json --dir channels 2> /dev/null; then stable=(channels/stable.json); fi
+          # No stable release yet is fine; a failed download of an existing one is not.
+          if gh release view updater-stable > /dev/null 2>&1; then
+            gh release download updater-stable --pattern stable.json --dir channels
+            stable=(channels/stable.json)
+          fi
           node apps/desktop/scripts/updater-manifest.ts promote channels/beta.json channels/issues.json "${stable[@]}" > stable.json
           gh release view updater-stable > /dev/null 2>&1 ||
             gh release create updater-stable --target "$GITHUB_SHA" --prerelease --latest=false --title 'Desktop updates: stable' \

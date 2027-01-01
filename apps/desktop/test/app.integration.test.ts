@@ -236,8 +236,9 @@ test('[T0.7-10] the updater keeps its channel and installs nothing without the u
     const kept = 'value' in first ? first.value : 'stable';
     await attempt('updater_set_channel', { channel: kept });
     const check = await attempt('updater_check');
+    const download = await attempt('updater_download');
     const install = await attempt('updater_install');
-    return { first, chosen, unknown, check, install };
+    return { first, chosen, unknown, check, download, install };
   });
   expect(['stable', 'beta']).toContain('value' in found.first ? found.first.value : found.first);
   expect(found.chosen).toEqual({ value: 'beta' });
@@ -245,9 +246,9 @@ test('[T0.7-10] the updater keeps its channel and installs nothing without the u
   // Until the owner adds the public key (docs/desktop.md, "Updates"), no build looks for an update at all.
   if (config.plugins.updater.pubkey === '') expect(found.check).toEqual({ error: 'off' });
   // A test build is no installer; Tauri counts every build on macOS as an app bundle, which then has nothing to install.
-  expect(found.install).toEqual({
-    error: process.platform === 'darwin' ? 'nothing to install' : 'manual',
-  });
+  const nothing = { error: process.platform === 'darwin' ? 'nothing to install' : 'manual' };
+  expect(found.download).toEqual(nothing);
+  expect(found.install).toEqual(nothing);
 });
 
 // Last: everything the tests above made the app do. They run before sign-in, so PowerSync's worker, its WebAssembly and

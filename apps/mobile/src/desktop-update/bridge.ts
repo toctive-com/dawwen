@@ -28,7 +28,9 @@ export interface DesktopUpdater {
   setChannel: (channel: UpdateChannel) => Promise<void>;
   /** `null`: this is the newest version of the channel. */
   check: () => Promise<UpdateOffer | null>;
-  /** Installs the update of the last check and starts the new version; it resolves only when that fails. */
+  /** Downloads the update of the last check and checks its signature; installs nothing. */
+  download: () => Promise<void>;
+  /** Installs what `download` fetched and starts the new version; it settles only when that fails. */
   install: () => Promise<void>;
 }
 
@@ -53,6 +55,7 @@ export function createDesktopUpdater(
     },
     setChannel: (channel) => bridge.invoke('updater_set_channel', { channel }),
     check: () => bridge.invoke<UpdateOffer | null>('updater_check'),
+    download: () => bridge.invoke('updater_download'),
     install: () => bridge.invoke('updater_install'),
   };
 }

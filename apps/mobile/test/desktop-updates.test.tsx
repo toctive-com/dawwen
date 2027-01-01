@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The updates of the desktop app in Settings → About (F0.7, T0.7-10): the channel, the check, and an install that waits
-// while commands wait for their upload (02-architecture §9.1). The signature itself is checked in Rust
+// The updates of the desktop app in Settings → About (F0.7, T0.7-10): the channel, the check, and an install that waits,
+// before the download and again before the install, while commands wait for their upload (02-architecture §9.1). The signature itself is checked in Rust
 // (apps/desktop/src-tauri/src/updater.rs, F0.7 AC 5).
 import { DirectionProvider } from '@dawwen/ui';
 import { IDLE_SYNC_STATE } from '@dawwen/sync/status';
@@ -13,7 +13,7 @@ import {
   type UpdateChannel,
   type UpdateOffer,
 } from '../src/desktop-update/bridge';
-import { installGate } from '../src/desktop-update/install-gate';
+import { countQueue, queueWait } from '../src/desktop-update/install-gate';
 import { I18nProvider } from '../src/i18n';
 import { openExternal } from '../src/open-external';
 import { DesktopUpdates } from '../src/settings/content/desktop-updates';
@@ -22,6 +22,7 @@ import { createFakeClient, SyncProvider } from './sync-client';
 
 jest.mock('@tauri-apps/api/core', () => ({ isTauri: jest.fn(() => false), invoke: jest.fn() }));
 jest.mock('../src/open-external', () => ({ openExternal: jest.fn() }));
+jest.mock('../src/auth/provider', () => ({ useSession: () => ({ status: 'signed_in' }) }));
 
 const OFFER: UpdateOffer = {
   version: '1.2.0',
@@ -40,6 +41,7 @@ function fakeUpdater(check: () => Promise<UpdateOffer | null> = () => Promise.re
     channel: jest.fn((): Promise<UpdateChannel> => Promise.resolve('stable')),
     setChannel: jest.fn((_channel: UpdateChannel): Promise<void> => Promise.resolve()),
     check: jest.fn(check),
+    download: jest.fn((): Promise<void> => Promise.resolve()),
     // The real one ends the app; a test sees only that it was called.
     install: jest.fn((): Promise<void> => new Promise(() => undefined)),
   } satisfies DesktopUpdater;
@@ -81,8 +83,9 @@ describe('the bridge', () => {
     await updater?.setChannel('beta');
     expect(invoke).toHaveBeenCalledWith('updater_set_channel', { channel: 'beta' });
     await expect(updater?.check()).resolves.toBeNull();
+    await updater?.download();
     await updater?.install();
-    expect(invoke).toHaveBeenCalledWith('updater_install');
+    expect(invoke.mock.calls.slice(-2)).toEqual([['updater_download'], ['updater_install']]);
   });
 
   test.each([
@@ -98,16 +101,30 @@ describe('the bridge', () => {
 });
 
 test.each([
-  [0, false, 'ready'],
-  [0, true, 'ready'],
+  [0, false, undefined],
+  [0, true, undefined],
   [3, true, 'uploading'],
   [3, false, 'offline'],
+  [undefined, true, 'starting'],
 ] as const)(
-  '[T0.7-10] with %i commands waiting, connected %s, the install is %s',
-  (pending, connected, gate) => {
-    expect(installGate({ pending, connected })).toBe(gate);
+  '[T0.7-10] with %p commands waiting, connected %s, the install waits for %p',
+  (pending, connected, wait) => {
+    expect(queueWait(pending, connected)).toBe(wait);
   },
 );
+
+test('[T0.7-10] the queue is read from the database; without one it counts only when signed out', async () => {
+  const database = {
+    pendingCommands: jest.fn(() => Promise.resolve(4)),
+    syncNow: jest.fn(() => Promise.resolve()),
+  };
+  await expect(countQueue({ signedIn: true, client: database })).resolves.toBe(4);
+  database.pendingCommands.mockImplementation(() => Promise.reject(new Error('closed')));
+  await expect(countQueue({ signedIn: true, client: database })).resolves.toBeUndefined();
+  // Signed in while the database is not open yet: nobody knows the queue.
+  await expect(countQueue({ signedIn: true, client: undefined })).resolves.toBeUndefined();
+  await expect(countQueue({ signedIn: false, client: undefined })).resolves.toBe(0);
+});
 
 describe('Settings → About → Updates', () => {
   test('[T0.7-10] shows nothing outside the desktop app', async () => {
@@ -127,7 +144,41 @@ describe('Settings → About → Updates', () => {
     expect(updater.check).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Install and restart' }));
     await waitFor(() => expect(updater.install).toHaveBeenCalledTimes(1));
+    expect(updater.download).toHaveBeenCalledTimes(1);
+    expect(updater.download.mock.invocationCallOrder[0]).toBeLessThan(
+      updater.install.mock.invocationCallOrder[0] ?? 0,
+    );
     expect(screen.getByText('Installing version 1.2.0…')).toBeOnTheScreen();
+  });
+
+  test('[T0.7-10] edits made during the download are uploaded before the install (02 §9.1)', async () => {
+    const updater = fakeUpdater();
+    let finishDownload = () => undefined as void;
+    updater.download.mockImplementation(
+      () => new Promise<void>((resolve) => (finishDownload = resolve)),
+    );
+    const sync = await show(updater);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Install and restart' }));
+    expect(await screen.findByText('Downloading version 1.2.0…')).toBeOnTheScreen();
+    await act(() => sync.set(pendingState(1, true)));
+    await act(() => finishDownload());
+    expect(await screen.findByText('Uploading your edits first…')).toBeOnTheScreen();
+    expect(updater.install).not.toHaveBeenCalled();
+    await act(() => sync.set(pendingState(0, true)));
+    await waitFor(() => expect(updater.install).toHaveBeenCalledTimes(1));
+  });
+
+  test('[T0.7-10] a queue that nobody could count is never taken for an empty one', async () => {
+    const updater = fakeUpdater();
+    const sync = createFakeClient(pendingState(0, true));
+    sync.client.pendingCommands = jest.fn(() => Promise.reject(new Error('not open yet')));
+    await show(updater, sync);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Install and restart' }));
+    expect(await screen.findByTestId('update-waiting')).toHaveTextContent(/Waiting for sync/);
+    expect(updater.download).not.toHaveBeenCalled();
+    sync.client.pendingCommands = jest.fn(() => Promise.resolve(0));
+    await act(() => sync.set(pendingState(0, true)));
+    await waitFor(() => expect(updater.install).toHaveBeenCalledTimes(1));
   });
 
   test('[T0.7-10] waits for the upload of the queue before it installs (02 §9.1)', async () => {
@@ -135,8 +186,8 @@ describe('Settings → About → Updates', () => {
     const sync = await show(updater, createFakeClient(pendingState(2, true)));
     await fireEvent.press(await screen.findByRole('button', { name: 'Install and restart' }));
     expect(screen.getByText('Uploading your edits first…')).toBeOnTheScreen();
-    expect(sync.client.syncNow).toHaveBeenCalled();
-    expect(updater.install).not.toHaveBeenCalled();
+    expect(sync.client.syncNow).toHaveBeenCalledTimes(1);
+    expect(updater.download).not.toHaveBeenCalled();
     await act(() => sync.set(pendingState(0, true)));
     await waitFor(() => expect(updater.install).toHaveBeenCalledTimes(1));
   });
@@ -149,19 +200,20 @@ describe('Settings → About → Updates', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Later' }));
     expect(screen.queryByTestId('update-waiting')).toBeNull();
     await act(() => sync.set(pendingState(0, true)));
-    expect(updater.install).not.toHaveBeenCalled();
+    expect(updater.download).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Install and restart' })).toBeOnTheScreen();
   });
 
   test('[T0.7-10] a refused update says so and installs nothing', async () => {
     const updater = fakeUpdater();
-    updater.install.mockImplementation(() => rejectWith('refused'));
+    updater.download.mockImplementation(() => rejectWith('refused'));
     await show(updater);
     await fireEvent.press(await screen.findByRole('button', { name: 'Install and restart' }));
     expect(
       await screen.findByText('The update was refused: its signature is not valid.'),
     ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Install and restart' })).toBeNull();
+    expect(updater.install).not.toHaveBeenCalled();
   });
 
   test('[T0.7-10] a build without the updater key says it cannot update itself', async () => {

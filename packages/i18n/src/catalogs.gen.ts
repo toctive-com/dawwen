@@ -661,6 +661,7 @@ export interface Messages {
   "settings.update_checking": undefined;
   "settings.update_current": undefined;
   "settings.update_download": undefined;
+  "settings.update_downloading": { "version": string };
   "settings.update_heading": undefined;
   "settings.update_install": undefined;
   "settings.update_installing": { "version": string };
@@ -670,6 +671,7 @@ export interface Messages {
   "settings.update_problem_off": undefined;
   "settings.update_problem_refused": undefined;
   "settings.update_problem_unavailable": undefined;
+  "settings.update_starting": undefined;
   "settings.update_uploading": undefined;
   "shell.add_person": undefined;
   "shell.add_workspace": undefined;
@@ -1608,6 +1610,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.update_checking": "بندوّر على تحديثات…",
     "settings.update_current": "دي أحدث نسخة.",
     "settings.update_download": "فتح صفحة الإصدار",
+    "settings.update_downloading": "جارٍ تنزيل النسخة {version}…",
     "settings.update_heading": "التحديثات",
     "settings.update_install": "تثبيت وإعادة التشغيل",
     "settings.update_installing": "جارٍ تثبيت النسخة {version}…",
@@ -1617,6 +1620,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.update_problem_off": "النسخة دي مش بتحدّث نفسها: مفيهاش مفتاح التحديث.",
     "settings.update_problem_refused": "اترفض التحديث: توقيعه مش صحيح.",
     "settings.update_problem_unavailable": "تعذّر البحث عن تحديثات دلوقتي.",
+    "settings.update_starting": "مستنيين المزامنة تعدّ التعديلات اللي لسه ما اترفعتش…",
     "settings.update_uploading": "بنرفع تعديلاتك الأول…",
     "shell.add_person": "إضافة شخص",
     "shell.add_workspace": "إضافة شغل",
@@ -2553,6 +2557,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.update_checking": "Checking for updates…",
     "settings.update_current": "This is the newest version.",
     "settings.update_download": "Open the release page",
+    "settings.update_downloading": "Downloading version {version}…",
     "settings.update_heading": "Updates",
     "settings.update_install": "Install and restart",
     "settings.update_installing": "Installing version {version}…",
@@ -2562,6 +2567,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.update_problem_off": "This build cannot update itself: it has no update key.",
     "settings.update_problem_refused": "The update was refused: its signature is not valid.",
     "settings.update_problem_unavailable": "Could not check for updates. Try again later.",
+    "settings.update_starting": "Waiting for sync to count the edits that are not uploaded yet…",
     "settings.update_uploading": "Uploading your edits first…",
     "shell.add_person": "Add a person",
     "shell.add_workspace": "Add a workspace",

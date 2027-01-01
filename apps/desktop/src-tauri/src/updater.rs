@@ -9,9 +9,14 @@
 //! cannot change a desktop update. The channel of this computer is a small file in the data directory of the app.
 //!
 //! The web view decides *when* to install: never while commands wait for their upload (02-architecture §9.1, "Key survival
-//! across updates"; apps/mobile/src/desktop-update/).
+//! across updates"; apps/mobile/src/desktop-update/). So a download and the install are two commands, and the web view
+//! looks at the queue before each.
 use serde::Serialize;
-use std::{fs, path::Path, sync::Mutex};
+use std::{
+    fs,
+    path::Path,
+    sync::{Mutex, MutexGuard, PoisonError},
+};
 use tauri::{
     AppHandle, Manager as _, Runtime, State, Url,
     utils::{config::BundleType, platform::bundle_type},
@@ -30,7 +35,7 @@ const REFUSED: &str = "refused";
 const UNAVAILABLE: &str = "unavailable";
 /// This copy of the app cannot replace itself (a `.deb`, an `.rpm`, or a build without an installer).
 const MANUAL: &str = "manual";
-/// Install without a check before it, or after the channel changed.
+/// Download or install without a check (and a download) before it, or after the channel changed.
 const NOTHING: &str = "nothing to install";
 const UNKNOWN_CHANNEL: &str = "unknown channel";
 
@@ -77,23 +82,21 @@ pub struct Offer {
     pub release_page: String,
 }
 
-/// The update that the last check found, until it is installed.
+/// The update that the last check found, the channel it came from and, once downloaded, its checked bytes.
+struct Found {
+    channel: Channel,
+    update: Update,
+    bytes: Option<Vec<u8>>,
+}
+
+/// One lock for the update and the channel file, so a check that ends after a switch cannot keep an update of the old
+/// channel.
 #[derive(Default)]
-pub struct Pending(Mutex<Option<Update>>);
+pub struct Pending(Mutex<Option<Found>>);
 
 impl Pending {
-    fn replace(&self, update: Option<Update>) {
-        *self
-            .0
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = update;
-    }
-
-    fn take(&self) -> Option<Update> {
-        self.0
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take()
+    fn lock(&self) -> MutexGuard<'_, Option<Found>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -185,9 +188,11 @@ pub fn updater_set_channel<R: Runtime>(
     channel: &str,
 ) -> Result<(), String> {
     let channel = Channel::parse(channel).ok_or(UNKNOWN_CHANNEL)?;
-    write_channel(&data_directory(&app)?, channel).map_err(|_| UNAVAILABLE)?;
+    let directory = data_directory(&app)?;
+    let mut found = pending.lock();
+    write_channel(&directory, channel).map_err(|_| UNAVAILABLE)?;
     // An update of the other channel is not installed after a switch.
-    pending.replace(None);
+    *found = None;
     Ok(())
 }
 
@@ -199,21 +204,70 @@ pub async fn updater_check<R: Runtime>(
     if !has_public_key(&app) {
         return Err(OFF.into());
     }
-    let channel = read_channel(&data_directory(&app)?);
+    let directory = data_directory(&app)?;
+    let channel = read_channel(&directory);
     let update = updater_for(&app, channel)
         .map_err(|error| reason(&error))?
         .check()
         .await
         .map_err(|error| reason(&error))?;
+    let mut found = pending.lock();
+    // The channel changed while the check ran: this answer belongs to the old one.
+    if read_channel(&directory) != channel {
+        return Err(UNAVAILABLE.into());
+    }
     let offer = update
         .as_ref()
         .map(|update| offer_of(update, bundle_type().as_ref()));
-    pending.replace(update);
+    *found = update.map(|update| Found {
+        channel,
+        update,
+        bytes: None,
+    });
     Ok(offer)
 }
 
-/// Downloads the update of the last check, checks its signature, installs it and starts the new version. The windows
-/// installers end the app themselves.
+/// Downloads the update of the last check and checks its signature. Nothing is installed yet: the web view first looks
+/// again at the upload queue, which may have grown during the download (02-architecture §9.1).
+#[tauri::command]
+pub async fn updater_download<R: Runtime>(
+    app: AppHandle<R>,
+    pending: State<'_, Pending>,
+) -> Result<(), String> {
+    if !installs_in_place(bundle_type().as_ref()) {
+        return Err(MANUAL.into());
+    }
+    let directory = data_directory(&app)?;
+    let (channel, update) = {
+        let found = pending.lock();
+        let found = found
+            .as_ref()
+            .filter(|found| found.channel == read_channel(&directory))
+            .ok_or(NOTHING)?;
+        (found.channel, found.update.clone())
+    };
+    let result = update.download(|_, _| {}, || {}).await;
+    let mut found = pending.lock();
+    let same = |found: &Found| found.channel == channel && found.update.version == update.version;
+    match result {
+        Ok(bytes) => {
+            let found = found.as_mut().filter(|found| same(found)).ok_or(NOTHING)?;
+            found.bytes = Some(bytes);
+            Ok(())
+        }
+        Err(error) => {
+            let reason = reason(&error);
+            // A network error may pass; a refused update is never tried again without a new check.
+            if reason == REFUSED && found.as_ref().is_some_and(same) {
+                *found = None;
+            }
+            Err(reason.into())
+        }
+    }
+}
+
+/// Installs the downloaded update, checking its signature once more, and starts the new version. The Windows installers
+/// end the app themselves.
 #[tauri::command]
 pub async fn updater_install<R: Runtime>(
     app: AppHandle<R>,
@@ -222,15 +276,18 @@ pub async fn updater_install<R: Runtime>(
     if !installs_in_place(bundle_type().as_ref()) {
         return Err(MANUAL.into());
     }
-    let update = pending.take().ok_or(NOTHING)?;
-    if let Err(error) = update.download_and_install(|_, _| {}, || {}).await {
-        let reason = reason(&error);
-        // A network error may pass; a refused update is never tried again without a new check.
-        if reason != REFUSED {
-            pending.replace(Some(update));
-        }
-        return Err(reason.into());
-    }
+    let channel = read_channel(&data_directory(&app)?);
+    let Some(Found {
+        update,
+        bytes: Some(bytes),
+        ..
+    }) = pending
+        .lock()
+        .take_if(|found| found.bytes.is_some() && found.channel == channel)
+    else {
+        return Err(NOTHING.into());
+    };
+    update.install(bytes).map_err(|error| reason(&error))?;
     app.restart()
 }
 
@@ -240,7 +297,11 @@ mod tests {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use minisign::KeyPair;
     use serde_json::json;
-    use tauri::test::{MockRuntime, mock_builder};
+    use std::{
+        io::{BufRead as _, BufReader, Write as _},
+        net::TcpListener,
+    };
+    use tauri::test::mock_builder;
 
     /// A key pair made for this test only and never written anywhere: the real private key exists only in the GitHub
     /// environment `desktop-release`.
@@ -271,76 +332,120 @@ mod tests {
 
     const INSTALLER: &[u8] = b"\x7fELF the new version of Dawwen";
 
-    /// The app as `lib.rs` builds it, with the test key in place of the one of the config.
-    fn updater_with(key: &TestKey) -> Updater {
+    /// Answers each path with its bytes over plain HTTP on this computer, like the release server of GitHub would.
+    fn serve(routes: Vec<(&'static str, Vec<u8>)>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+        let address = format!("http://{}", listener.local_addr().expect("an address"));
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut reader = BufReader::new(stream.try_clone().expect("a stream"));
+                let mut request = String::new();
+                let _ = reader.read_line(&mut request);
+                let mut header = String::new();
+                while reader.read_line(&mut header).is_ok_and(|read| read > 2) {
+                    header.clear();
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let (status, body) = routes
+                    .iter()
+                    .find(|(route, _)| *route == path)
+                    .map_or(("404 Not Found", &[][..]), |(_, body)| {
+                        ("200 OK", &body[..])
+                    });
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(body);
+            }
+        });
+        address
+    }
+
+    /// Serves a release the way desktop.yml publishes it, then checks and downloads it with the app as `lib.rs` builds
+    /// it: the real `plugins.updater` config, with only the test key and plain HTTP on this computer added.
+    fn download(
+        key: &TestKey,
+        version: &str,
+        signature: String,
+        served: &[u8],
+    ) -> Result<Vec<u8>, &'static str> {
+        let target = tauri_plugin_updater::target().expect("a supported system");
+        let address = serve(vec![("/Dawwen.AppImage", served.to_vec())]);
+        let manifest = json!({
+            "version": version,
+            "pub_date": "2027-01-01T00:00:00Z",
+            "platforms": { target: { "url": format!("{address}/Dawwen.AppImage"), "signature": signature } },
+        });
+        let address = serve(vec![("/beta.json", manifest.to_string().into_bytes())]);
+        let mut context = tauri::generate_context!();
+        context
+            .config_mut()
+            .plugins
+            .0
+            .get_mut("updater")
+            .expect("the updater config")["dangerousInsecureTransportProtocol"] = json!(true);
         let app = crate::configure(mock_builder())
             .plugin(
                 tauri_plugin_updater::Builder::new()
                     .pubkey(key.public())
                     .build(),
             )
-            .build(tauri::generate_context!())
+            .build(context)
             .expect("the app should build");
-        updater_for::<MockRuntime>(app.handle(), Channel::Beta).expect("an updater")
-    }
-
-    /// The manifest as `apps/desktop/scripts/updater-manifest.ts` writes it, for the system that runs the test.
-    fn update_from(updater: &Updater, version: &str, signature: String) -> Update {
-        let target = tauri_plugin_updater::target().expect("a supported system");
-        let manifest = json!({
-            "version": version,
-            "notes": "ملاحظات",
-            "pub_date": "2027-01-01T00:00:00Z",
-            "platforms": { target: {
-                "url": "https://github.com/toctive-com/dawwen/releases/download/desktop-v1.0.0/Dawwen.AppImage",
-                "signature": signature,
-            }},
-        });
-        updater
-            .restore_update(manifest)
-            .expect("a valid manifest")
-            .expect("a newer version")
-    }
-
-    fn verdict(update: &Update, bytes: &[u8]) -> Result<(), &'static str> {
-        update.verify(bytes).map_err(|error| reason(&error))
+        tauri::async_runtime::block_on(async {
+            let update = app
+                .updater_builder()
+                .endpoints(vec![format!("{address}/beta.json").parse().expect("a URL")])
+                .expect("an endpoint")
+                .build()
+                .expect("an updater")
+                .check()
+                .await
+                .expect("a manifest")
+                .expect("a newer version");
+            update
+                .download(|_, _| {}, || {})
+                .await
+                .map_err(|error| reason(&error))
+        })
     }
 
     /// [F0.7-AC5] An update signed with the updater key for its version is accepted.
     #[test]
     fn an_update_with_a_valid_signature_is_accepted() {
         let key = TestKey::new();
-        let updater = updater_with(&key);
-        let update = update_from(&updater, "1.0.0", key.sign(INSTALLER, Some("1.0.0")));
-        assert_eq!(verdict(&update, INSTALLER), Ok(()));
+        let signature = key.sign(INSTALLER, Some("1.0.0"));
+        assert_eq!(
+            download(&key, "1.0.0", signature, INSTALLER),
+            Ok(INSTALLER.to_vec())
+        );
     }
 
-    /// [F0.7-AC5] A changed file, another key, no version or another version in the signature: each is refused.
+    /// [F0.7-AC5] A changed file, another key, another version or no version in the signature: each is refused.
     #[test]
     fn an_update_with_an_invalid_signature_is_refused() {
         let key = TestKey::new();
-        let updater = updater_with(&key);
         let signed = key.sign(INSTALLER, Some("1.0.0"));
-
-        let changed = update_from(&updater, "1.0.0", signed.clone());
-        assert_eq!(verdict(&changed, b"\x7fELF something else"), Err(REFUSED));
-
-        let other_key = update_from(
-            &updater,
-            "1.0.0",
-            TestKey::new().sign(INSTALLER, Some("1.0.0")),
+        let changed = b"\x7fELF something else";
+        assert_eq!(
+            download(&key, "1.0.0", signed.clone(), changed),
+            Err(REFUSED)
         );
-        assert_eq!(verdict(&other_key, INSTALLER), Err(REFUSED));
-
+        let other_key = TestKey::new().sign(INSTALLER, Some("1.0.0"));
+        assert_eq!(download(&key, "1.0.0", other_key, INSTALLER), Err(REFUSED));
         // An old installer, validly signed, offered under a newer number.
-        let old = update_from(&updater, "2.0.0", signed);
-        assert_eq!(verdict(&old, INSTALLER), Err(REFUSED));
-
-        let without_version = update_from(&updater, "1.0.0", key.sign(INSTALLER, None));
-        assert_eq!(verdict(&without_version, INSTALLER), Err(REFUSED));
-
-        let garbage = update_from(&updater, "1.0.0", "not a signature".into());
-        assert_eq!(verdict(&garbage, INSTALLER), Err(REFUSED));
+        assert_eq!(download(&key, "2.0.0", signed, INSTALLER), Err(REFUSED));
+        // Refused only because the config sets `requireSignedVersion`.
+        let without_version = key.sign(INSTALLER, None);
+        assert_eq!(
+            download(&key, "1.0.0", without_version, INSTALLER),
+            Err(REFUSED)
+        );
+        let garbage = "not a signature".to_string();
+        assert_eq!(download(&key, "1.0.0", garbage, INSTALLER), Err(REFUSED));
     }
 
     #[test]

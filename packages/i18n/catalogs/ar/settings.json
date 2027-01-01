@@ -82,6 +82,7 @@
   "update_checking": "بندوّر على تحديثات…",
   "update_current": "دي أحدث نسخة.",
   "update_download": "فتح صفحة الإصدار",
+  "update_downloading": "جارٍ تنزيل النسخة {version}…",
   "update_heading": "التحديثات",
   "update_install": "تثبيت وإعادة التشغيل",
   "update_installing": "جارٍ تثبيت النسخة {version}…",
@@ -91,5 +92,6 @@
   "update_problem_off": "النسخة دي مش بتحدّث نفسها: مفيهاش مفتاح التحديث.",
   "update_problem_refused": "اترفض التحديث: توقيعه مش صحيح.",
   "update_problem_unavailable": "تعذّر البحث عن تحديثات دلوقتي.",
+  "update_starting": "مستنيين المزامنة تعدّ التعديلات اللي لسه ما اترفعتش…",
   "update_uploading": "بنرفع تعديلاتك الأول…"
 }

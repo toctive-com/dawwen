@@ -36,6 +36,8 @@ export interface FakeClient {
   newId: () => string;
   connect: () => Promise<void>;
   syncNow: () => Promise<void>;
+  /** The `pending` of `sync`, read now, as the real one reads the database. */
+  pendingCommands: () => Promise<number>;
   replayRejected: () => Promise<number>;
   close: () => Promise<void>;
 }
@@ -50,6 +52,7 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     newId: jest.fn(() => '019b6a00-0000-7000-8000-000000000001'),
     connect: jest.fn(() => Promise.resolve()),
     syncNow: jest.fn(() => Promise.resolve()),
+    pendingCommands: jest.fn(() => Promise.resolve(client.state.sync?.pending ?? 0)),
     replayRejected: jest.fn(() => Promise.resolve(0)),
     close: jest.fn(() => Promise.resolve()),
   };
