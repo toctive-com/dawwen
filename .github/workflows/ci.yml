@@ -246,6 +246,47 @@ jobs:
         run: pnpm --filter @dawwen/mobile exec playwright install --with-deps --only-shell chromium firefox webkit
       - run: pnpm --filter @dawwen/mobile parity
 
+  # F2.4 AC1 (T2.4-08): the date-resolver table tests in Hermes, the app's engine, compiled by React Native's Babel
+  # preset as Metro would (apps/mobile/parity/hermes-table.ts). Hermes V1 publishes no CLI, so the job builds one from
+  # the tag React Native pins (sdks/.hermesv1version) and keeps it in the cache until React Native moves.
+  hermes:
+    name: Date table in Hermes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Hermes version
+        id: hermes
+        run: echo "tag=$(cat apps/mobile/node_modules/react-native/sdks/.hermesv1version)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Hermes CLI
+        id: hermes-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/hermes-cli
+          key: hermes-cli-${{ runner.os }}-${{ steps.hermes.outputs.tag }}
+      - name: Build the Hermes CLI
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        env:
+          TAG: ${{ steps.hermes.outputs.tag }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libicu-dev
+          git clone --depth 1 --branch "$TAG" https://github.com/facebook/hermes.git "$RUNNER_TEMP/hermes"
+          cmake -S "$RUNNER_TEMP/hermes" -B "$RUNNER_TEMP/hermes-build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/hermes-build" --target hermes
+          mkdir -p ~/hermes-cli
+          cp "$RUNNER_TEMP/hermes-build/bin/hermes" ~/hermes-cli/
+      - name: Keep the Hermes CLI
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/hermes-cli
+          key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
+      - run: HERMES_BIN="$HOME/hermes-cli/hermes" pnpm --filter @dawwen/mobile parity:hermes
+
   # The ephemeral stack of infra/compose/compose.e2e.yml, three engines, Arabic and English (web-e2e.yml).
   e2e:
     name: Browser tests
@@ -254,7 +295,7 @@ jobs:
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, parity, e2e]
+    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, parity, hermes, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

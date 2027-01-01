@@ -162,8 +162,21 @@ is stale. `@dawwen/testing/prayer` holds the checks themselves, in plain ECMAScr
 `pnpm --filter @dawwen/mobile parity` bundles `packages/core` with those checks and runs the bundle in Node and in
 Chromium, Firefox and WebKit, in four time zones, and fails when an engine misses the golden timetable or gives a single
 instant that Node does not (F5.6 AC 2). It needs no stack and no app build; install the browsers as for the end-to-end
-tests. The job "Prayer times in three browser engines" of `ci.yml` runs it for every change. Hermes is not there: it
-runs only on a phone, through the on-device core-parity screen of the device harness (T0.7-22).
+tests. The job "Prayer times in three browser engines" of `ci.yml` runs it for every change. The prayer checks do not
+run in Hermes in CI: they run only on a phone, through the on-device core-parity screen of the device harness (T0.7-22).
+
+## The date table in Hermes
+
+`@dawwen/core/time-table` holds the table of F2.4 (T2.4-08): over 300 expressions, each tagged with its rule `R01`…`R21`,
+with the answer the resolver must give. Vitest runs it in Node (`packages/core/src/time/table.test.ts`), next to the
+property tests of Egypt's clock changes and the Hijri calendar (`properties.test.ts`, fast-check).
+
+`HERMES_BIN=/path/to/hermes pnpm --filter @dawwen/mobile parity:hermes` bundles the table the way Metro would (esbuild,
+then the app's Babel preset for Hermes) and runs it in Node and in that Hermes binary. It fails when either engine misses
+a case. The Hermes must be the one React Native pins (`react-native/sdks/.hermesv1version`); no release ships its
+command-line tool, so the job "Date table in Hermes" of `ci.yml` builds it from source at that tag (about half an hour
+the first time, then from the Actions cache). The command-line Hermes has no `Intl`, so the bundle loads the app's
+FormatJS fallback (`src/intl-polyfills.native.ts`), as a phone without `Intl` would.
 
 ## Database roles
 
