@@ -1,0 +1,27 @@
+# Quick capture in Arabic (F1.3 Tests: Maestro for AI and plain modes and offline then sync;
+# T1.3-09). The texts are those of packages/i18n/catalogs/ar.
+appId: ${APP_ID}
+name: Quick capture (ar)
+tags:
+  - capture
+  - ar
+---
+- runFlow:
+    file: _modes.yaml
+    env:
+      UNDERSTAND: افهمها
+      NOTE: ملاحظة بس
+      SAVED: اتسجّل ✓
+      SAVED_NOTE: اتحفظت الملاحظة ✓
+      UNDO: تراجع
+- runFlow:
+    when:
+      platform: Android
+    file: _offline.yaml
+    env:
+      UNDERSTAND: افهمها
+      NOTE: ملاحظة بس
+      SAVED_OFFLINE: 'اتسجّل ✓ — هيتفهم أول ما النت يرجع'
+      SAVED_NOTE: اتحفظت الملاحظة ✓
+      OFFLINE: غير متصل
+      SYNCED: متزامن
