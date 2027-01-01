@@ -1,0 +1,37 @@
+# The quick-capture sheet in both modes (F1.3 "AI mode", "Plain-note mode"): the "+" of Today opens it in AI mode, and
+# Save sends the text to be understood; in plain mode Save makes a note at once, with Undo. Typed text is Franco:
+# Maestro's inputText types only ASCII on Android, and Franco is how the owner types on a phone (F1.3 user stories).
+appId: ${APP_ID}
+---
+- launchApp
+- tapOn:
+    id: quick-capture-open
+- assertVisible:
+    id: quick-capture-text
+- assertVisible: ${UNDERSTAND}
+- tapOn:
+    id: quick-capture-text
+- inputText: 'ana lazem a3mel follow up m3 7assan #office !1'
+# The live chips of the inline tokens.
+- assertVisible: '#office'
+- hideKeyboard
+- tapOn:
+    id: quick-capture-save
+- assertNotVisible:
+    id: quick-capture-text
+# Online it is understood soon; a slow first sync may still count the device offline.
+- assertVisible: '${SAVED}.*'
+
+# Plain mode, from the link: a note at once, with Undo.
+- openLink: dawwen://capture/text
+- assertVisible:
+    id: quick-capture-text
+- tapOn: ${NOTE}
+- tapOn:
+    id: quick-capture-text
+- inputText: 'eshtery wara2 teba3a #maktab !2'
+- hideKeyboard
+- tapOn:
+    id: quick-capture-save
+- assertVisible: ${SAVED_NOTE}
+- assertVisible: ${UNDO}

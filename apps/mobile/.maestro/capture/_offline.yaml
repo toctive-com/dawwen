@@ -1,0 +1,35 @@
+# Offline, then sync (F1.3-AC1 and AC2, device half): with airplane mode on, Save in AI mode says the text is understood
+# once the connection is back and a plain note is saved at once; with it off again the indicator reaches "synced".
+# Maestro turns airplane mode on and off on Android only; on iOS this subflow is skipped by its caller.
+appId: ${APP_ID}
+---
+- launchApp
+- setAirplaneMode: enabled
+- openLink: dawwen://capture/text
+- assertVisible:
+    id: quick-capture-text
+- tapOn: ${UNDERSTAND}
+- tapOn:
+    id: quick-capture-text
+- inputText: 'eshtery wara2 teba3a #maktab !2'
+- hideKeyboard
+- tapOn:
+    id: quick-capture-save
+- assertVisible: ${SAVED_OFFLINE}
+- openLink: dawwen://capture/text
+- tapOn: ${NOTE}
+- tapOn:
+    id: quick-capture-text
+- inputText: 'kalem el mawared bokra #maktab'
+- hideKeyboard
+- tapOn:
+    id: quick-capture-save
+- assertVisible: ${SAVED_NOTE}
+- setAirplaneMode: disabled
+- tapOn:
+    id: sync-status
+- extendedWaitUntil:
+    visible:
+      id: sync-detail-status
+      text: '.*${SYNCED}.*'
+    timeout: 60000
