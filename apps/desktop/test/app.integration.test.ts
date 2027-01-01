@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Opens the real app and looks at its window. Run `pnpm app:build:e2e` first (docs/desktop.md).
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -211,6 +211,44 @@ test('the web view reaches only the entries of the app in the keychain of the sy
   } else {
     expect(found.after).toEqual({ value: 'e2e' });
   }
+});
+
+test('[T0.7-10] the updater keeps its channel and installs nothing without the updater key', async () => {
+  const config = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../src-tauri/tauri.conf.json'), 'utf8'),
+  ) as { plugins: { updater: { pubkey: string } } };
+  const found = await open().browser.execute(async () => {
+    const { invoke } = (
+      window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (command: string, args?: object) => Promise<unknown> };
+      }
+    ).__TAURI_INTERNALS__;
+    const attempt = (command: string, args?: object) =>
+      invoke(command, args).then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error: String(error) }),
+      );
+    const first = await attempt('updater_channel');
+    await attempt('updater_set_channel', { channel: 'beta' });
+    const chosen = await attempt('updater_channel');
+    const unknown = await attempt('updater_set_channel', { channel: 'nightly' });
+    // A computer with the app installed may have chosen a channel: it is put back.
+    const kept = 'value' in first ? first.value : 'stable';
+    await attempt('updater_set_channel', { channel: kept });
+    const check = await attempt('updater_check');
+    const download = await attempt('updater_download');
+    const install = await attempt('updater_install');
+    return { first, chosen, unknown, check, download, install };
+  });
+  expect(['stable', 'beta']).toContain('value' in found.first ? found.first.value : found.first);
+  expect(found.chosen).toEqual({ value: 'beta' });
+  expect(found.unknown).toEqual({ error: 'unknown channel' });
+  // Until the owner adds the public key (docs/desktop.md, "Updates"), no build looks for an update at all.
+  if (config.plugins.updater.pubkey === '') expect(found.check).toEqual({ error: 'off' });
+  // A test build is no installer; Tauri counts every build on macOS as an app bundle, which then has nothing to install.
+  const nothing = { error: process.platform === 'darwin' ? 'nothing to install' : 'manual' };
+  expect(found.download).toEqual(nothing);
+  expect(found.install).toEqual(nothing);
 });
 
 // Last: everything the tests above made the app do. They run before sign-in, so PowerSync's worker, its WebAssembly and

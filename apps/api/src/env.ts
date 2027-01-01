@@ -47,6 +47,14 @@ export const envSchema = z
       description: 'Use deterministic fake AI providers: no network, no cost.',
       example: '1',
     }),
+    OPENROUTER_API_KEY: z
+      .string()
+      .regex(/^sk-or-[\w-]+$/)
+      .optional()
+      .meta({
+        description:
+          'Secret. OpenRouter key of "Try this model" in Settings. Empty: trying a model answers 503, unless AI_FAKE.',
+      }),
     LOG_LEVEL: z
       .enum(LOG_LEVELS)
       .default('info')

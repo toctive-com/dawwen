@@ -276,7 +276,8 @@ One table, `type` discriminator, type-specific columns nullable and constrained 
 | priority | smallint 1–4 NULL | 1 = highest. Canonical value set: 03-ai `ExtractResult.priority` must emit the integers 1–4 (no `p0…p3` mapping layer, §2.14.1). |
 | due_at / due_date / due_precision | timestamptz / date / enum `exact`/`day`/`week`/`month`/`fuzzy` | From F2.4; "آخر الأسبوع" → `due_date`=last workday of the week (**Friday** for the default every-day week, D-097/D-098), precision `week`. |
 | start_at, end_at, all_day, rrule | | Events and recurring tasks (RFC 5545 RRULE, evaluated in the user's zone). |
-| series_id, original_start, original_date | uuid NULL, timestamptz NULL, date NULL | F4.3 recurrence: a materialized occurrence points at its series item; id = UUIDv5 of (series_id, original_start) so device and server materialize the same row (merge policy `deterministic_id`). Unique `(tenant_id, series_id, original_start)`. Per-occurrence edits live in `item_occurrence_overrides` (§2.14.3). |
+| series_id, original_start, original_date | uuid NULL, timestamptz NULL, date NULL | F4.3 recurrence: a materialized occurrence points at its series item; id = UUIDv5 of (series_id, original_start) so device and server materialize the same row (merge policy `deterministic_id`). Unique `(tenant_id, series_id, original_start)`. For a day series `original_start` is the day at 00:00 UTC (a zone-free RFC 5545 `VALUE=DATE` key) and `original_date` that day. CHECKs (migration 0034, T4.3-04): an occurrence has its key and no `rrule`, never itself as series, and a day key matches `original_date`. Per-occurrence edits live in `item_occurrence_overrides` (§2.14.3; same key, CHECKs `new_start_at ≤ new_end_at` and `fields` an object). |
+| split_from_id | uuid NULL | F4.3 «دي والجاية» (`items.splitSeries`, T4.3-04): the series this one continues. When the earlier task series ends, completing its last occurrence makes the first occurrence of this one, so a split series keeps one open occurrence (F4.3-AC8). Undoing the split deletes the row. CHECK: only a series (no `series_id`) continues another, never itself. |
 | scheduled_for | date NULL | Day the task is planned for (daily plan). |
 | estimate_min, energy | int, enum `low`/`medium`/`high` | F5.5. |
 | postponed_count, last_postponed_at | int, timestamptz | F5.4. **Server-maintained cache**, never written by clients: recomputed in the same transaction from `item_postponements` (below). Clients compute the live value locally from synced `item_postponements` rows. |
@@ -460,7 +461,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
 | `extraction_reviews` | both (insert-only) | `status` | `created_at` within 30 days | user |
-| `corrections` | both (insert-only) | `embedding_id`, `applied_at` | 365 days (F2.8 "what I learned") | tenant |
+| `corrections` | both (insert-only) | `embedding_id`, `applied_at` | `created_at` within 365 days (F2.8 "what I learned") | tenant |
 | `entity_aliases` | down | all | `weight ≥ 0.2` (F1.3 Franco/alias autocomplete, F4.4, F2.8): the names and their likely variants; weak guesses such as a nickname that several names share (F2.6 Behavior 5, T2.6-02) stay on the server, where routing reads every row | tenant |
 | `memory_facts` (projection) | down (+ `memory.accept`/`memory.reject`/`memory.forget` commands) | all | `sensitivity='normal'`, `status IN ('suggested','accepted')`, not deleted; columns `id, user_id, subject_type, subject_id, fact, status, source_item_id, created_at` | user (facts derive from one user's private items) |
 | `goals`, `seasons` | both | — | all non-purged | tenant |
@@ -582,7 +583,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `reminders` (+ generated `finished_at`, enum `prayer`), `notifications` (without `class`/`body_purged_at`/`feedback`), `notification_deliveries`, `scheduled_runs` (enum `scheduled_run_kind`, value `reminder`), enum `notify_channel` | §2.8, §2.13 | T4.3-01 (migration 0023; `scheduled_runs` had no owning task and is created here for reminders; later kinds come with their jobs) | M1 |
 | `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`). `captures` came with T1.2-07 (migration 0029), which added the composite foreign keys of `capture_requests.capture_id` and `items.source_capture_id`; the migration that creates `extraction_items` (T2.3-04) adds the one of `extraction_reviews.extraction_item_id` and uses that type | M1 |
-| `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
+| `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8-11 (migration 0033 creates the table with its full column list and the composite foreign key of `capture_id`, since `captures` (migration 0029) came first; the migrations that create `extraction_items` (T2.3-04) and `embeddings` (T3.5-02) add the ones of `extraction_item_id` and `embedding_id`) | M1 |
 | `memory_facts.sensitivity`/`created_by`/`deleted_at` + projection | §2.6 | E3 F3.6 migration task | M2 |
 | `notifications.feedback`, `workspaces.weekend_active` | §2.8, §2.3 | E3 F3.7 migration task | M2 |
 | `agent_messages.parts` types, `tainted` | §2.9 | T3.1 migration | M2 |
@@ -660,6 +661,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `memory_facts` sensitive rows via command `memory.addSensitive` (D-090) | §2.6 | E3 F3.6 migration task | M2 |
 | `devices.scope='probe'`, `security_events.kind` `device.probe_credential_issued`/`_rotated`/`_rejected`, §4.2 "Probe credential" | §2.2, §4.2 | T0.4-16 (06-quality §2.7.1) | M0 |
 | `GET /v1/ai/models` | §4.1 | T0.9-06 | M1 |
+| `GET /v1/ai/samples`, `POST /v1/ai/try` ("Try this model", `override_source='settings_try'`) | §4.1 | T0.9-08 | M1 |
 | `GET /v1/ai/speech-providers`, `PUT /v1/ai/speech-providers/:provider`, `PUT/DELETE /v1/ai/speech-providers/:provider/key`, `POST /v1/ai/speech-providers/:provider/test`; `tenant_secrets` kind `speech_key:<provider>`; `ai_prefs.speech_providers` | §4.1, §2.2, §2.14.2 | T0.9-09 | M1 |
 | `local_drafts` (local-only) | §2.13 | T1.3-06 | M1 |
 | `local_kv` (local-only key-value table of device settings) | §2.13 | T4.1-04 | M1 |
@@ -722,6 +724,7 @@ above and merged the four that were still missing (the 2026-12-20 rows of §2.14
 |---|---|---|---|---|
 | Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 | Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `items.setRecurrence {id, rrule}`, `occurrences.materialize {series_id, original_start}`, `occurrences.override {series_id, original_start, patch}`, `items.splitSeries {series_id, from, new_series_id, patch}`, and their undo `occurrences.updateOverride {id, patch}`, `occurrences.reassign {id, series_id, patch?}` and `items.joinSeries {id, fields?} | {made}`; error code `E_RECURRENCE`; column `items.split_from_id` (§2.4); `CommandContext.issuedAt` (the device's clock, at most `received_at`), from which a rule «من آخر مرة» counts | T4.3-04 | §3.4.1 Items | F4.3 Behavior 3: repeating a task, «عدّي المرة دي», moving one occurrence and «دي والجاية» work offline like the other item fields, and each is undone by one undo (F4.3-AC9) | Built with T4.3-04; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
@@ -1217,7 +1220,7 @@ Main routes:
 | `GET /v1/search`, `POST /v1/ask` (SSE) | Hybrid search, second-brain Q&A |
 | `GET /v1/tts/:id` | Streamed TTS audio (brief, replies) |
 | `POST /v1/stt/utterance` | Short utterance (≤ 20 s audio) → `{text}` via task `stt.utterance`; audio held in memory only, never stored, no `captures` row; rate-limited per device (search-field mic, F3.5) |
-| `GET/PUT /v1/ai/config`, `GET /v1/ai/usage`, `GET /v1/ai/models` | Model registry overrides (F0.9), cost; `models` = the `ai_model_catalog` filtered by capability for the picker (T0.9-06) |
+| `GET/PUT /v1/ai/config`, `GET /v1/ai/usage`, `GET /v1/ai/models`, `GET /v1/ai/samples`, `POST /v1/ai/try` | Model registry overrides (F0.9), cost; `models` = the `ai_model_catalog` filtered by capability for the picker (T0.9-06); `samples`/`try` = "Try this model" on a stored synthetic sample, side by side with the current model (T0.9-08) |
 | `GET /v1/ai/speech-providers`, `PUT …/:provider` (on/off, Azure region), `PUT/DELETE …/:provider/key`, `POST …/:provider/test` | Direct speech providers (F0.9, T0.9-09), owner only. Keys are write-only: stored in `tenant_secrets` (kind `speech_key:<provider>`) and never returned; the answer says only that one is set and when. One row per provider: saves and deletes of a key take an advisory lock per tenant and provider. The test reads a 3-second Arabic sentence aloud with the provider and transcribes it back (no redirects; answers capped at 2 MB of audio and 64 KB of transcript); a stored key the master keys cannot open answers `key_unreadable`, so the owner enters it again. A member gets 403; for the owner, 503 `E_UNAVAILABLE` while the API has no `DAWWEN_MASTER_KEY` |
 | `POST /v1/exports`, `GET /v1/exports/:id`, `GET /v1/exports/:id/download`, `POST /v1/account/delete` | F0.10; download requires a session (+ recent re-auth for account scope) and returns a single-use presigned URL (§9.4) |
 | `/v1/webhooks/whatsapp/:channelId` (GET verify, POST events) | WhatsApp Cloud API |
@@ -1753,8 +1756,14 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   itself; R17 Ramadan parts whose first fasting day is outside Ramadan (`core/calendar`) get confidence 0.6. Only FREQ
   DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY without ordinals, BYMONTHDAY, BYMONTH, WKST, COUNT and UNTIL are read;
   any other part is refused, not evaluated wrongly, and a rule with no occurrence within 400 years (one Gregorian
-  cycle) throws instead of ending quietly. No RRULE library: T4.3-04 (`expand`, overrides, custom rules) decides
-  whether the `rrule` package is needed, keeping these answers. A bare 7–11 inside a recurrence always asks (R03's
+  cycle) throws instead of ending quietly. No RRULE library (decided in T4.3-04): the `rrule` package's TZID support
+  returns floating dates that every caller must convert, and the DST fixtures of `core/time/recurrence.test.ts`
+  (Cairo's skipped 00:30 and repeated 23:30, wall clocks kept across both changes) hold on this engine by construction.
+  `X-DAWWEN-FROM=COMPLETION` marks a rule that counts from the last completion («كل 3 أيام من آخر مرة»; no BY part,
+  no COUNT). `core/time/recurrence.ts` builds F4.3 on it: `expand(series, overrides, range, zone)` (skipped, moved and
+  edited occurrences; overrides the rule no longer has come back as `orphans` for «مواعيد اتغيرت»), the picker presets
+  (`presetRule`/`presetOf`; «كل يوم شغل» writes out the owner's work days), `nextOccurrenceAfter` (by the rule from the
+  owner's day, or from the completion) and `splitRule` for «دي والجاية». A bare 7–11 inside a recurrence always asks (R03's
   «nearer reading» says nothing about later occurrences). `resolveEgyptianExpression` sends every spec with a
   `recurrence` here (after the `now` and Hijri-event rules, which refuse one; a time log with one is refused): the
   value is `{kind: 'recurrence', rrule, start, time, first}`, where `start` is DTSTART's day, `time` the clock time,

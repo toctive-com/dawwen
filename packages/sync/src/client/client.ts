@@ -150,6 +150,15 @@ export class SyncClient {
   }
 
   /**
+   * Commands that wait for their upload, read from the database now. `status$` counts them only after its first refresh,
+   * so a check that must not miss one (the desktop updater, 02-architecture §9.1) asks here. Rejects once it is closed.
+   */
+  async pendingCommands(): Promise<number> {
+    const [waiting] = await this.db.getAll<{ n: number }>(PENDING_COMMANDS);
+    return waiting?.n ?? 0;
+  }
+
+  /**
    * Queues again the commands that an older build could not send (§3.4 rule 15). Call it after the start of the app; it does
    * nothing while commands wait in the queue, which can need kept ones: then the uploader sends them after the kept ones
    * (`createUploader`). Returns how many it queued.

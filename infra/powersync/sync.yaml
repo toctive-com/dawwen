@@ -13,12 +13,20 @@ streams:
         FROM "calendar_overrides"
         WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
+        SELECT "id", "tenant_id", "workspace_id", "item_id", "capture_id", "extraction_item_id", "action_group_id", "field", "ai_value", "user_value", "context_snippet", "embedding_id", "applied_at", "in_window", "created_at", "updated_at"
+        FROM "corrections"
+        WHERE "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
+      - >-
         SELECT "id", "tenant_id", "workspace_id", "entity_type", "entity_id", "alias", "alias_norm", "script", "weight", "source", "provenance", "confirmed_at", "last_hit_at", "expires_at", "created_at", "updated_at"
         FROM "entity_aliases"
         WHERE "tenant_id" = auth.parameter('tenant_id') AND "weight" >= 0.2
       - >-
         SELECT "id", "tenant_id", "item_id", "field", "locked_at", "unlocked_at", "locked_by", "created_at", "updated_at"
         FROM "item_field_locks"
+        WHERE "tenant_id" = auth.parameter('tenant_id')
+      - >-
+        SELECT "id", "tenant_id", "item_id", "original_start", "new_start_at", "new_end_at", "cancelled", "fields", "materialized_item_id", "deleted_at", "created_at", "updated_at"
+        FROM "item_occurrence_overrides"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
         SELECT "id", "tenant_id", "item_id", "person_id", "role", "deleted_at", "created_at", "updated_at"
@@ -33,7 +41,7 @@ streams:
         FROM "item_tags"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-
-        SELECT "id", "tenant_id", "workspace_id", "project_id", "goal_id", "parent_item_id", "meeting_id", "type", "title", "body", "lang", "status", "priority", "due_at", "due_date", "due_precision", "start_at", "end_at", "all_day", "rrule", "scheduled_for", "estimate_min", "energy", "postponed_count", "last_postponed_at", "completed_at", "sort_key", "source_capture_id", "extraction_item_id", "filing_state", "confidence", "provenance", "tainted_fields", "created_by", "deleted_at", "created_at", "updated_at"
+        SELECT "id", "tenant_id", "workspace_id", "project_id", "goal_id", "parent_item_id", "meeting_id", "type", "title", "body", "lang", "status", "priority", "due_at", "due_date", "due_precision", "start_at", "end_at", "all_day", "rrule", "series_id", "original_start", "original_date", "split_from_id", "scheduled_for", "estimate_min", "energy", "postponed_count", "last_postponed_at", "completed_at", "sort_key", "source_capture_id", "extraction_item_id", "filing_state", "confidence", "provenance", "tainted_fields", "created_by", "deleted_at", "created_at", "updated_at"
         FROM "items"
         WHERE "tenant_id" = auth.parameter('tenant_id')
       - >-

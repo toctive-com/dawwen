@@ -1,5 +1,5 @@
 {
-  "id": "b8b11fdb-30d1-435b-a047-8154407eb70b",
+  "id": "f84d184d-5ec6-4377-9a80-54c10b6d4351",
   "prevId": "76b53ed8-1472-440a-b0e1-7dc28cf3b89a",
   "version": "7",
   "dialect": "postgresql",
@@ -2369,6 +2369,347 @@
         "calendar_overrides_computed_check": {
           "name": "calendar_overrides_computed_check",
           "value": "\"calendar_overrides\".\"source\" <> 'computed' OR (\"calendar_overrides\".\"hijri_year\" IS NOT NULL AND \"calendar_overrides\".\"kind\" IN ('ramadan', 'eid_fitr', 'eid_adha'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.corrections": {
+      "name": "corrections",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capture_id": {
+          "name": "capture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extraction_item_id": {
+          "name": "extraction_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action_group_id": {
+          "name": "action_group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ai_value": {
+          "name": "ai_value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_value": {
+          "name": "user_value",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "context_snippet": {
+          "name": "context_snippet",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "embedding_id": {
+          "name": "embedding_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_window": {
+          "name": "in_window",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "corrections_tenant_id_item_id_idx": {
+          "name": "corrections_tenant_id_item_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "corrections_tenant_id_workspace_id_created_at_idx": {
+          "name": "corrections_tenant_id_workspace_id_created_at_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "corrections_tenant_id_action_group_id_idx": {
+          "name": "corrections_tenant_id_action_group_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "action_group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "corrections_tenant_id_capture_id_idx": {
+          "name": "corrections_tenant_id_capture_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "capture_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "corrections_tenant_id_extraction_item_id_idx": {
+          "name": "corrections_tenant_id_extraction_item_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "extraction_item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "corrections_tenant_id_embedding_id_idx": {
+          "name": "corrections_tenant_id_embedding_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "embedding_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "corrections_tenant_id_tenants_id_fk": {
+          "name": "corrections_tenant_id_tenants_id_fk",
+          "tableFrom": "corrections",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "corrections_workspace_fk": {
+          "name": "corrections_workspace_fk",
+          "tableFrom": "corrections",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id",
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "corrections_item_fk": {
+          "name": "corrections_item_fk",
+          "tableFrom": "corrections",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "corrections_capture_fk": {
+          "name": "corrections_capture_fk",
+          "tableFrom": "corrections",
+          "tableTo": "captures",
+          "columnsFrom": [
+            "tenant_id",
+            "capture_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "corrections_action_group_fk": {
+          "name": "corrections_action_group_fk",
+          "tableFrom": "corrections",
+          "tableTo": "action_groups",
+          "columnsFrom": [
+            "tenant_id",
+            "action_group_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"corrections\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"corrections\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "corrections_field_check": {
+          "name": "corrections_field_check",
+          "value": "\"corrections\".\"field\" ~ '^[a-z][a-z0-9_]*$'"
+        },
+        "corrections_context_snippet_check": {
+          "name": "corrections_context_snippet_check",
+          "value": "char_length(\"corrections\".\"context_snippet\") BETWEEN 1 AND 200"
         }
       },
       "isRLSEnabled": false
@@ -7049,15 +7390,6 @@
           ],
           "using": "\"scheduled_runs\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
           "withCheck": "\"scheduled_runs\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
-        },
-        "jobs": {
-          "name": "jobs",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "dawwen_ops"
-          ],
-          "using": "true"
         }
       },
       "checkConstraints": {
@@ -9431,8 +9763,7 @@
       "name": "scheduled_run_kind",
       "schema": "public",
       "values": [
-        "reminder",
-        "nudge"
+        "reminder"
       ]
     },
     "public.project_status": {

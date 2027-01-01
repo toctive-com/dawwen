@@ -3,6 +3,7 @@
 export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
 export * from './capture/commands.js';
+export * from './capture/constraints.js';
 export * from './capture/limits.js';
 export * from './capture/processing.js';
 export * from './capture/save.js';
@@ -15,6 +16,7 @@ export { type Problem, problemSchema } from './problem.js';
 export { createIdGenerator, deterministicId, type IdSource } from './ids.js';
 export { instantSchema } from './instant.js';
 export * from './time/prayer.js';
+export * from './time/recurrence.js';
 export * from './time/rrule.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
@@ -36,6 +38,13 @@ export {
   searchSettings,
   settingsSectionOf,
 } from './settings/sections.js';
+export {
+  REPLY_SPEEDS,
+  REPLY_VOICES,
+  type ReplySpeed,
+  type ReplyVoice,
+  replyVoicesOf,
+} from './settings/reply-voice.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   azureRegionSchema,
@@ -43,6 +52,8 @@ export {
   type GroupSettings,
   mergeSettings,
   readSettings,
+  REPLY_VOICE_MODES,
+  type ReplyVoiceMode,
   SETTINGS_GROUPS,
   type SettingsGroup,
   SPEECH_PROVIDERS,
@@ -70,6 +81,7 @@ export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
 export * from './planning/postponement.js';
+export * from './planning/prefs.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './items/subtasks.js';
@@ -77,6 +89,7 @@ export * from './reminders.js';
 export * from './reminders/commands.js';
 export * from './reminders/intent.js';
 export * from './reminders/rules.js';
+export * from './corrections.js';
 export * from './review.js';
 export * from './tags/commands.js';
 export * from './tags/hashtags.js';

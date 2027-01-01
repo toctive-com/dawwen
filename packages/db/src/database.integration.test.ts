@@ -30,11 +30,13 @@ import {
   calendar_overrides,
   capture_requests,
   captures,
+  corrections,
   devices,
   entity_aliases,
   extraction_reviews,
   idempotency_keys,
   item_field_locks,
+  item_occurrence_overrides,
   item_people,
   item_postponements,
   item_tags,
@@ -179,6 +181,9 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     .values({ id, tenant_id, item_id: id, from_date: '2026-12-29', source: 'ui' });
   await db.insert(item_field_locks).values({ id, tenant_id, item_id: id, field: 'priority' });
   await db
+    .insert(item_occurrence_overrides)
+    .values({ id, tenant_id, item_id: id, original_start: later, cancelled: true });
+  await db
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
@@ -234,6 +239,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
   await db
     .insert(action_groups)
     .values({ id, tenant_id, user_id, actor, source: 'ui', created_at: later });
+  await db.insert(corrections).values({
+    id,
+    tenant_id,
+    workspace_id: id,
+    item_id: id,
+    action_group_id: id,
+    field: 'workspace',
+    ai_value: id,
+    user_value: id,
+    context_snippet: 'طلبية الكراتين',
+  });
   await db.insert(action_log).values({
     id,
     tenant_id,

@@ -246,6 +246,66 @@ jobs:
         run: pnpm --filter @dawwen/mobile exec playwright install --with-deps --only-shell chromium firefox webkit
       - run: pnpm --filter @dawwen/mobile parity
 
+  # F2.4 AC1 (T2.4-08): the date-resolver table tests in Hermes, the app's engine, compiled by React Native's Babel
+  # preset as Metro would (apps/mobile/parity/hermes-table.ts). Hermes V1 publishes no CLI, so the job builds one from
+  # the tag React Native pins (sdks/.hermesv1version), checked against the commit below, and keeps it in the cache.
+  # The CLI links the runner's libicu, so the image and the libicu version are part of the key. Never skipped: the
+  # `ci` job counts a skipped job as a failure.
+  hermes:
+    name: Date table in Hermes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # When React Native moves to another Hermes, this step fails until both lines name its tag and commit.
+      HERMES_TAG: hermes-v260318099.0.5
+      HERMES_SHA: 9a115f15785851f4ff2747ebb090ddd066fc8ad2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Hermes version
+        id: hermes
+        run: |
+          pinned="$(cat apps/mobile/node_modules/react-native/sdks/.hermesv1version)"
+          if [ "$pinned" != "$HERMES_TAG" ]; then
+            echo "::error::React Native pins $pinned; set HERMES_TAG and HERMES_SHA of ci.yml to it"
+            exit 1
+          fi
+          # The installed libicu packages only (dpkg also lists the ones it knows but has not installed), hashed
+          # so the key stays short.
+          icu="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}=${Version}\n' 'libicu*' | awk '$1 == "ii" { print $2 }' | sort)"
+          echo "::notice::libicu on this runner: ${icu//$'\n'/ }"
+          echo "runtime=$ImageOS-$(printf '%s' "$icu" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Hermes CLI
+        id: hermes-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/hermes-cli
+          key: hermes-cli-${{ steps.hermes.outputs.runtime }}-${{ env.HERMES_SHA }}
+      - name: Build the Hermes CLI
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build libicu-dev
+          git clone --depth 1 --branch "$HERMES_TAG" https://github.com/facebook/hermes.git "$RUNNER_TEMP/hermes"
+          actual="$(git -C "$RUNNER_TEMP/hermes" rev-parse HEAD)"
+          if [ "$actual" != "$HERMES_SHA" ]; then
+            echo "::error::Tag $HERMES_TAG is $actual, not the pinned $HERMES_SHA"
+            exit 1
+          fi
+          cmake -S "$RUNNER_TEMP/hermes" -B "$RUNNER_TEMP/hermes-build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/hermes-build" --target hermes
+          mkdir -p ~/hermes-cli
+          cp "$RUNNER_TEMP/hermes-build/bin/hermes" ~/hermes-cli/
+      - name: Keep the Hermes CLI
+        if: steps.hermes-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/hermes-cli
+          key: ${{ steps.hermes-cache.outputs.cache-primary-key }}
+      - run: HERMES_BIN="$HOME/hermes-cli/hermes" pnpm --filter @dawwen/mobile parity:hermes
+
   # The ephemeral stack of infra/compose/compose.e2e.yml, three engines, Arabic and English (web-e2e.yml).
   e2e:
     name: Browser tests
@@ -254,7 +314,7 @@ jobs:
   # The only check to require on main, so jobs can be added without changing the repository settings.
   ci:
     name: CI passed
-    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, parity, e2e]
+    needs: [static, unit, integration, dev-smoke, alerts, gallery, web-budgets, parity, hermes, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

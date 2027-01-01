@@ -8,18 +8,26 @@ import { CLOCK } from '../auth/auth.options.js';
 import { DATABASE } from '../database/database.module.js';
 import { AiConfigController } from './ai-config.controller.js';
 import { AiConfigService } from './ai-config.service.js';
+import { AiTryService, type TryOptions } from './ai-try.service.js';
 
-export interface AiOptions {
+export interface AiOptions extends TryOptions {
   /** `parseAiEnv(process.env)`. Default: none. */
   env?: Overrides | undefined;
   /** Default: `EVAL_SCORES` of `@dawwen/ai`. */
   scores?: EvalScores | undefined;
+  /** A cost of "Try this model" that could not be recorded. Default: ignored. */
+  onError?: ((error: unknown) => void) | undefined;
 }
 
-/** `GET /v1/ai/models`, `GET/PUT /v1/ai/config` (02-architecture §4.1, T0.9-06). */
+/** `GET /v1/ai/models`, `GET/PUT /v1/ai/config` (T0.9-06), `GET /v1/ai/samples`, `POST /v1/ai/try` (T0.9-08). */
 @Module({})
 export class AiConfigModule {
-  static forRoot({ env = {}, scores }: AiOptions = {}): DynamicModule {
+  static forRoot({
+    env = {},
+    scores,
+    onError = () => undefined,
+    ...trying
+  }: AiOptions = {}): DynamicModule {
     return {
       module: AiConfigModule,
       controllers: [AiConfigController],
@@ -37,6 +45,12 @@ export class AiConfigModule {
                 randomBytes: (length) => getRandomValues(new Uint8Array(length)),
               }),
             }),
+        },
+        {
+          provide: AiTryService,
+          inject: [DATABASE, CLOCK],
+          useFactory: (db: Database, clock: () => Date) =>
+            new AiTryService(db, { ...trying, env, clock, onError }),
         },
       ],
     };

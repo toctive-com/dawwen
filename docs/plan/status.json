@@ -419,6 +419,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-10": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the Tauri updater (tauri-plugin-updater) with the public key in tauri.conf.json and requireSignedVersion, stable/beta channels with fixed manifests as assets of the releases updater-stable/updater-beta, the channel kept in the app data directory, Settings → About → Updates (check, channel, install only with an empty upload queue, release page for .deb/.rpm), desktop.yml jobs that sign the updates in the environment desktop-release, write beta.json and promote beta to stable, and the AC 5 signature tests in Rust. Open, for the owner: the updater key pair (public key into tauri.conf.json, private key and password as secrets of desktop-release), then the first signed release and the update checks of docs/qa/checklists/desktop.md on the three systems."
+    },
     "T0.7-11": {
       "status": "done",
       "updated": "2026-12-30",
@@ -564,25 +569,47 @@
     "T0.9-03": {
       "status": "doing",
       "updated": "2026-12-31",
-      "note": "Built (after #202): Settings \u2192 Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
+      "note": "Built (after #202): Settings → Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
     },
     "T0.9-06": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T0.9-07": {
+      "status": "done",
+      "updated": "2026-12-31"
+    },
+    "T0.9-08": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
+    "T0.9-09": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
+    },
+    "T0.9-11": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Playwright settings-sections.spec (every section in ar and en beside the list and alone on a phone-sized window, with axe, AC 6); Maestro flows in apps/mobile/.maestro/settings (ar/en: every section, Language & region theme, Time & prayer city/prayers/day off); API integration settings-owner suite (every /v1/ai route refuses a member, the owner's refresh, PowerSync and capture tokens and an owner's probe credential, changing nothing; the speech key never in an answer, an error, a synced table, the history or a log line); the T4 check of the agent tool catalog (agent-tools/schema forbidden.ts) with unit tests over every command. Missing: a device run of the Maestro flows (no mobile E2E runner until T0.7-03); running the T4 check over the real tool registry waits for T3.2-01 and its CI test T3.2-09."
+    },
+    "T0.9-12": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T0.9-14": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: Settings → Accessibility & feedback with text size (1–1.5× on top of the device), reduced motion and high contrast (each like the device, on or off) through the ui theme, haptics and earcons on/off, all device-local (localStorage / an app file, never synced), and spoken confirmations as the synced capture_prefs.spoken_confirmations (default off); unit, component and web E2E tests. Open: earcons and the spoken «تمام، اتسجّلت» are only stored until their player lands (T1.9-03); phones get no haptic yet because the app has no haptics module (the capture screen T1.1-04 adds it and passes useCaptureHaptic() to RecordButton); Maestro on real phones. Owner question: the field name and its default (off) are not in 02 §2.14.2 before this PR."
     },
-    "T0.9-07": {
+    "T0.9-15": {
       "status": "done",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
     },
-    "T0.9-09": {
+    "T0.9-16": {
       "status": "doing",
       "updated": "2026-12-31",
-      "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
+      "note": "Built: the dogfood-capture issue form, the ids-only GitHub draft (core reportIdsOf/githubIssueDraftUrl, closed formats per id, unit tests that a transcript never reaches it), the «بلّغ عن مشكلة» sheet in Settings → About (ar/en, component and web E2E tests) and ReportProblemButton for capture detail. Open: the capture detail entry (T1.1-13, no capture detail screen yet) and saving the private dogfood-capture note (dogfoodNoteDraft builds it, but no device command creates an item yet)."
     },
     "T0.9-90": {
       "status": "done",
@@ -623,6 +650,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T1.3-01": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Save writes through the commands of T1.3-04 (apps/mobile/src/capture/save-capture.ts). Stays doing: the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
+    },
     "T1.3-02": {
       "status": "done",
       "updated": "2026-12-29"
@@ -636,6 +668,16 @@
       "status": "done",
       "updated": "2026-12-31",
       "note": "Built: items.create (note with typed priority, tags and people, each locked; undo items.delete; external: true makes the server set tainted_fields {title, body}, provenance stays user), quickCaptureSave in core, and Save of the sheet through the command queue. Follow-up for T2.6-02: @handle linking (core/capture/save.ts personOfHandle) and the device alias query (apps/mobile/src/capture/autocomplete.tsx) must apply the alias provenance gate (isTrustedAlias) once PR #229 merges; TODO(T2.6-02) marks both places."
+    },
+    "T1.3-05": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the contract in core/capture/constraints.ts (captureConstraints parses the owner's own words again, raw_text and self parts only, never external parts or a device payload; captureConstraintsSchema; constrainedFields) and the stage helpers in packages/pipeline/src/context/extract-constraints.ts (renderConstraints fills the {{constraints}} slot with W<n>/P<n> handles, no UUIDs; enforceOnCapture overwrites workspace, priority, tags and people of every extracted item whatever the model answered and returns the fields to lock). Left for the F2.3 owner: call them from the extract stage (T2.3-01/T2.3-92: the slot in prompt extract.items v4, enforce after validateExtractedItems and the handle map) and write item_field_locks rows for `locked` at filing (T2.3-06); decide whether an explicit pill pick fixes the workspace (captureConstraints {workspace}); the 20 token-constrained eval samples are T1.3-09."
+    },
+    "T1.3-09": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Playwright quick-capture-sync.spec.ts (AI capture and plain note saved offline reach the server after reconnect, raw_text verbatim, the note's typed tag and priority locked; external toggle gives provenance external) and quick-capture-layout.spec.ts (phone bottom sheet, tablet centred <= 560 and kept across a narrowing window, bar mirrored ar/en, screenshots attached); Maestro flows apps/mobile/.maestro/capture (AI and plain, airplane mode then sync on Android); 20 token-constrained samples in tools/evals/datasets/extraction with a replay test in pipeline. Stays doing: the [F1.3-AC2] spec checks the note on the server after sync, not that it is visible in the workspace at once, because no screen lists loose notes yet; drafts E2E (kill and reopen offers the draft, F1.3-AC4) waits on local_drafts (T1.3-06); the filed task's tag, priority and locks after sync (F1.3-AC1 pipeline half) wait on the F2.3 extract and file stages; the replay through enforceOnCapture waits on PR #253 (TODO(T1.3-05) in the test); Maestro flows not yet run on a device (mobile E2E job T0.7-03); no pixel baselines for the sheet, since app screens need the stack and differ per engine."
     },
     "T2.1-04": {
       "status": "done",
@@ -659,6 +701,11 @@
       "status": "done",
       "updated": "2026-12-25",
       "note": "Checked with real calls (docs/plan/research/openrouter-verification-2026-12-25.md §7): ar on all 8 candidates, ar-EG refused by Scribe, Cohere and Voxtral, speakers and key terms per model, real-time factor 0.03-0.07 on 5 min, chirp-3 takes at most 60 s."
+    },
+    "T2.1-93": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the azure adapter (fast transcription, ar-EG, phrase list, speakers) and the soniox adapter (async batch, deleting its job and file, and live streaming over the WebSocket) behind SttProvider, each with zdr, an estimated cost per ai_usage row and errors as AiError codes; keys from tenant_secrets through createSpeechKeys; Soniox added to the speech providers of Settings with its connection test. Google not built: T2.1-90 has not shortlisted it. No Azure/ElevenLabs ZDR adapter is required: T3.4-90 found 2+ ZDR vendors for stt.transcribe. Missing: a first real call of each provider to confirm the request shapes (Soniox's docs site did not answer; shapes from its official SDK); the owner confirms Azure's no-training term before AZURE_ZDR may become true; Soniox's price per hour (about 0.12 USD, token-billed) and whether its TTS voice reads Arabic for the connection test; Azure real-time streaming (the Speech SDK protocol has no public raw reference, so Soniox is the streaming adapter)."
     },
     "T2.1-96": {
       "status": "doing",
@@ -720,14 +767,22 @@
       "status": "done",
       "updated": "2026-12-29"
     },
-    "T2.4-90": {
+    "T2.4-08": {
       "status": "done",
-      "updated": "2026-12-31"
+      "updated": "2027-01-01"
+    },
+    "T2.4-10": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T2.4-11": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: core/time quickDates (the editor's quick chips through resolveEgyptianExpression), @dawwen/i18n dateChipText/dateFieldTexts with ar/en strings, @dawwen/ui DateField/DateChip/DateEditor (Sheet on phones, Popover at the chip on wider windows) with gallery pictures, unit tests and a browser spec. Open: wiring the chip into the item screen waits for #223 (item detail, not merged); the app passes week_start, numerals and zone from the Language & region settings of #228 (T0.9-02, not merged) and the Hijri line needs a display setting that no settings group has yet (owner question)."
+    },
+    "T2.4-90": {
+      "status": "done",
+      "updated": "2026-12-31"
     },
     "T2.5-06": {
       "status": "done",
@@ -752,9 +807,22 @@
       "updated": "2026-12-29",
       "note": "Built and tested: prompt route.workspace v1 (packages/ai/prompts), RouteResult schema, the W<n>/J<n> handle renderer and answer mapping (packages/pipeline/src/context/route-workspace.ts), and 18 fixture cases replayed through the client with no network. Open: the fixture answers are hand-authored (\"synthetic\": true), not recorded from a model, because no live calls were allowed; record them from the primary chain and run the smoke eval when the eval budget and harness allow (T2.3-91, T2.3-97)."
     },
+    "T2.8-11": {
+      "status": "done",
+      "updated": "2026-12-31",
+      "note": "Migration 0033 creates corrections. For the item purge (T0.5-19 item.purge and the nightly tombstone purge): corrections_item_fk is NO ACTION and corrections outlive a deleted item, so purging an item must delete its corrections first. The pending capture_id and extraction_item_id keys must be ON DELETE CASCADE (keep_appended forbids SET NULL), embedding_id SET NULL (registry PENDING_FOREIGN_KEYS)."
+    },
     "T2.9-13": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T3.2-01": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
+    "T3.3-06": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T3.4-90": {
       "status": "doing",
@@ -773,6 +841,19 @@
     "T3.5-30": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T3.6-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: commands that put a person on an item or complete one send people.interaction in their transaction (stately per person); the worker job moves last_interaction_at forward only, capped at now, idempotent under replay (unit and Testcontainers tests, AC4 end to end). Missing: the meeting, WhatsApp and calendar sources, whose tables do not exist yet (F8.4, F9.4, F4.6); each adds a subquery to INTERACTION_SOURCES and calls sendPersonInteraction()."
+    },
+    "T3.7-01": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
+    "T3.7-04": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T4.1-01": {
       "status": "done",
@@ -834,15 +915,15 @@
       "updated": "2026-12-31",
       "note": "Routes workspace /w/:workspaceId and project /p/:projectId in the Workspaces tab (route group app/(tabs)/(w)), on ListDetail: list beside the project from 600 px, one at a time on a phone. The list folds groups, hides archived projects until asked, and shows status and progress per project; the page has status, progress, the ليه؟ line (says whether a goal is linked until F7.1 syncs goals), items by priority with subtasks, status menu with the done prompt (close or take out the open items) and the move with its count (F4.2-AC3). Progress is projectProgress/subtaskProgress of core (T4.2-05); a subtask of a deleted parent is top-level in the list, the progress and the done prompt. A project of an archived workspace is not here, like the workspace. The queries are tested on SQLite (projects-queries.test.ts)."
     },
-    "T4.2-15": {
-      "status": "doing",
-      "updated": "2026-12-30",
-      "note": "docs/spikes/bidi-editor.md: go for inputs per segment (core/text/body: bodyLines, bodySegments, replaceSegment, replaceChecklistLabel, toggleChecklistText; i18n lineDirections, a checklist line takes the direction of its label), no-go for a rich-text component and for contenteditable dir=auto; nine rules for T4.2-17/T4.2-18 and three owner decisions (arrow keys logical vs visual, no writingDirection on multi-line inputs, no isolation inside editable text). Tried in Chrome with /dev/editor (ar and en). Open, needs devices: per-paragraph direction, caret and selection handles in a multi-line TextInput on iOS and Android, Backspace onKeyPress and Enter with Gboard and Samsung keyboards, IME composition when the focus moves, the desktop WebViews, Safari and Firefox, and read-only multi-paragraph Text on phones."
-    },
     "T4.2-08": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Item screen dawwen://i/:itemId (destination item, apps/mobile/src/items): phone sheet, overlay 600-1023 and side panel from 1024 over the list it came from; header (workspace colour, type, checkbox complete/reopen, done time, deleted and offline banners) and the chips section (status, priority, project, tags, parent) with quick menus; ItemRow (row chips, long press, right click and the context-menu key) used by the person page; keys 1-4, s, t and Esc on web/desktop; ui Checkbox, Chip opens/isStatic, MenuPanel groups, ListItem menu. Open: the project chip's menu and the p key need a command that moves an item to a project (core has none; T4.2-06 holds its invariant) and the project picker (T4.2-19); the Recently deleted link waits on the deleted destination (T0.5-11); the subtask prompt, undo toast, haptic and Mod+Enter/d/r keys are T4.2-19; the split-pane embedding (ItemDetailContent) is F4.5's: until then the side panel from 1024 closes on a press beside it instead of staying open while j/k moves the list."
+    },
+    "T4.2-15": {
+      "status": "doing",
+      "updated": "2026-12-30",
+      "note": "docs/spikes/bidi-editor.md: go for inputs per segment (core/text/body: bodyLines, bodySegments, replaceSegment, replaceChecklistLabel, toggleChecklistText; i18n lineDirections, a checklist line takes the direction of its label), no-go for a rich-text component and for contenteditable dir=auto; nine rules for T4.2-17/T4.2-18 and three owner decisions (arrow keys logical vs visual, no writingDirection on multi-line inputs, no isolation inside editable text). Tried in Chrome with /dev/editor (ar and en). Open, needs devices: per-paragraph direction, caret and selection handles in a multi-line TextInput on iOS and Android, Backspace onKeyPress and Enter with Gboard and Samsung keyboards, IME composition when the focus moves, the desktop WebViews, Safari and Firefox, and read-only multi-paragraph Text on phones."
     },
     "T4.3-01": {
       "status": "done",
@@ -858,10 +939,19 @@
       "updated": "2026-12-31",
       "note": "Built: offline commands reminder.create/update/snooze/cancel (+ unsnooze/restore as their undo, undo_fired for a fired reminder), pure fire_at evaluation of absolute/relative_to_due/prayer_anchor in the owner's zone (DST, Cairo/Aswan anchors), recompute on due change (recomputeReminders) and on zone/place/brief_time change (settings.update), the F2.3 reminder-flag contract (reminderFromIntent), E_REMINDER_NO_DUE. Waits for the owner's approval of the §2.14.4 proposal for reminder.update/unsnooze/restore and of the absolute-reminder zone-change decision in F4.3 Behavior 10."
     },
+    "T4.3-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: migration 0034 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign, items.splitSeries and items.joinSeries (its undo); closing a task occurrence makes the next one, in the series a split continues (items.split_from_id) once the earlier one ends, and a rule «من آخر مرة» counts from the device's issued_at (at most received_at). Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
+    },
     "T4.3-09": {
       "status": "doing",
       "updated": "2026-12-29",
       "note": "Built: offline commands notification.read {ids} (one, or all for mark all read) and notification.dismiss {id} on the user's own notifications (contract on memory, SQLite and Postgres; fuzz, conflict matrix, old-client replay with SESSION_USER given rows); core inbox helpers (unread rule without capture_result, 30 days grouped by the owner's day, 99+ badge text in the user's numerals); the Inbox screen lists the notifications newest first by day with unread marks, tap to read and open the deep link, dismiss (button and swipe), mark all read, ar/en strings and an ungendered empty state; the unread count on the app icon (expo-notifications setBadgeCountAsync; plugin without remote notifications, SPIKE-10 rule 10) and before the web tab title. Jest, vitest and a Playwright spec. Left: on iOS the icon badge shows only once notifications are allowed, which T4.3-07 asks for; the badge has not been seen on the reference phones yet; the segment switcher that makes this the Notifications segment is T4.7-03/T4.7-09; the desktop tray badge is T4.3-12."
+    },
+    "T4.3-16": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T4.3-20": {
       "status": "done",
@@ -885,6 +975,11 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T4.4-06": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
+    },
     "T4.5-01": {
       "status": "doing",
       "updated": "2026-12-29",
@@ -904,10 +999,28 @@
       "updated": "2026-12-29",
       "note": "Built: route registry registerDestination in packages/core/src/shell (validation, emptyState required, D-063 tab positions, resolveRoute for dawwen://, https://dawwen.toctive.com and paths, deep-link table, app-link paths); M1 rows today, inbox, search, workspaces, people, person, me, settings; route map moved from 04 into F4.7; the frame in apps/mobile: four tabs (Expo Router headless tabs, Back to Today), sidebar from 1024 px with Settings at the bottom, أنا hub (الناس first, then النظام), header (scope chip, search, sync indicator and banner), Back with a mirrored chevron, unregistered links open Today with a toast; placeholder screens show the registered empty state; theme, passkeys and sign-out moved to /settings; app links: iOS associatedDomains and Android intent filter (production only), AASA paths and docs/navigation.md generated by pnpm route-map (checked in pnpm check). Jest, vitest and Playwright navigation specs in ar/en. Left: app links on the real domain need the Team ID and signing fingerprints (D-015 store accounts) and a check on devices; the iOS RTL edge-swipe and Android back were measured only on simulators (docs/spikes/RTL.md), not on the reference phones; Maestro tab flows are T4.7-07; the rail of medium windows is T4.7-18."
     },
+    "T5.1-01": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built and tested: core/planning/prefs.ts readers (readPlanningPrefs, readReligiousPrefs, readLocation, readPrefs) over planning_prefs, religious_prefs, religious_features_enabled and location_city/lat/lng, reusing the core/settings schemas and defaults; features in force need the master switch, planner blocks need features.prayer_anchors (Jumu'ah also features.jumuah_block). Open: the migration for plans.energy_checkin/committed_at/commit_mode, because no plans table exists yet (02 §2.7); it goes with the migration that creates plans."
+    },
+    "T5.1-02": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "core/planning/candidates.ts: open tasks and follow-ups selected by overdue, due within 7 user-days, scheduled, priority 1-2, carried over, weekly goal or delegation due; waiting only with its follow-up due. Score out of 100 (deadline 35, priority 25, goal 12, postponed 10, theme 8, age 5, capacity 5), total order, top 60. The F5.3 carry-over, F6.2 share, F6.3 theme, F7.1 goals and F8.3 delegation flags are inputs the caller joins; habits due today come from F7.3 beside these."
+    },
     "T5.3-01": {
       "status": "done",
       "updated": "2026-12-29",
       "note": "core/items/postpone.ts: items.postpone moves scheduled_for, else the due date (exact keeps its clock, other precisions become the day), an event's start and end, or gives a dayless item a day, to the to_date the device resolved with postponeTarget (core/time/workday.ts: next workday after the user-day; dayOff is the hook that T7.2-02 plugs its holidays into). One item_postponements row only when isPostponement (core/planning/postponement.ts, M1 clauses: locked scheduled_for moved later, due pushed later) counts it; from_date makes two offline devices two rows. Undo: items.setDates + items.removePostponement (set-once deleted_at, migration 0030). runCommand recounts postponed_count/last_postponed_at; no command writes them."
+    },
+    "T5.3-04": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
+    "T5.3-14": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T5.6-01": {
       "status": "done",
@@ -931,29 +1044,10 @@
       "status": "done",
       "updated": "2026-12-20"
     },
-    "T4.4-06": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
-    },
-    "T0.9-16": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: the dogfood-capture issue form, the ids-only GitHub draft (core reportIdsOf/githubIssueDraftUrl, closed formats per id, unit tests that a transcript never reaches it), the «بلّغ عن مشكلة» sheet in Settings → About (ar/en, component and web E2E tests) and ReportProblemButton for capture detail. Open: the capture detail entry (T1.1-13, no capture detail screen yet) and saving the private dogfood-capture note (dogfoodNoteDraft builds it, but no device command creates an item yet)."
-    },
-    "T1.3-01": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Save writes through the commands of T1.3-04 (apps/mobile/src/capture/save-capture.ts). Stays doing: the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
-    },
     "T7.2-01": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
-    },
-    "T3.7-01": {
-      "status": "done",
-      "updated": "2027-01-01"
     }
   }
 }

@@ -84,9 +84,20 @@ const broken = defineCommand({
   touches: {},
   run: () => Promise.reject(new Error('a bug')),
 });
+// Names a workspace after when the owner acted, as a rule «من آخر مرة» counts from it (F4.3).
+const stampWorkspace = defineCommand({
+  name: 'test.stampWorkspace',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({ id: z.uuid() }),
+  touches: { workspaces: ['name', 'kind', 'sort_key'] },
+  run: ({ insert, issuedAt }, { id }) =>
+    insert('workspaces', { id, name: issuedAt, kind: 'business', sort_key: 'a0' }),
+});
 const commands: AnyCommand[] = [
   ...COMMANDS,
   addWorkspace,
+  stampWorkspace,
   renameWorkspace,
   serverOnly,
   refuse,
@@ -296,6 +307,18 @@ describe('a batch of five commands', () => {
     });
     expect(row?.args_hash).toMatch(/^[0-9a-f]{64}$/);
   });
+});
+
+test('a command runs with the time the device issued it, never after the server received it', async () => {
+  const [offline, ahead] = [testId(511), testId(512)];
+  await upload(phone, [
+    envelope(stampWorkspace.name, { id: offline }, { issued_at: '2026-12-21T12:00:00.000Z' }),
+    envelope(stampWorkspace.name, { id: ahead }, { issued_at: '2026-12-30T12:00:00.000Z' }),
+  ]);
+  expect(await workspaceNames()).toEqual([
+    { id: offline, name: '2026-12-21T12:00:00.000Z' },
+    { id: ahead, name: now().toISOString() },
+  ]);
 });
 
 test('[F0.5-AC2] a command of the server, or arguments that set a column of the server, are refused and change nothing', async () => {

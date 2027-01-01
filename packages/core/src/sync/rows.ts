@@ -5,6 +5,7 @@
 // the generated client tables.
 import { z } from 'zod';
 import { CAPTURE_TEXT_MAX } from '../capture/limits.js';
+import { CORRECTION_FIELD_PATTERN, CORRECTION_SNIPPET_MAX } from '../corrections.js';
 import {
   addressGenderSchema,
   captureContentSchema,
@@ -45,8 +46,10 @@ import {
 } from '../enums.js';
 import {
   hasStatus,
+  dayOccurrenceKey,
   ITEM_TITLE_MAX,
   itemLangSchema,
+  occurrenceFieldsSchema,
   PLACE_NAME_MAX,
   taintableFieldSchema,
 } from '../items.js';
@@ -200,6 +203,10 @@ export const DEVICE_ROWS = {
       end_at: instant.nullable().default(null),
       all_day: z.boolean().default(false),
       rrule: z.string().nullable().default(null),
+      series_id: z.uuid().nullable().default(null),
+      original_start: instant.nullable().default(null),
+      original_date: date.nullable().default(null),
+      split_from_id: z.uuid().nullable().default(null),
       scheduled_for: date.nullable().default(null),
       estimate_min: z.int().positive().nullable().default(null),
       energy: itemEnergySchema.nullable().default(null),
@@ -239,7 +246,31 @@ export const DEVICE_ROWS = {
     .refine((row) => row.parent_item_id !== row.id, {
       message: 'An item cannot be its own parent',
       path: ['parent_item_id'],
-    }),
+    })
+    .refine(
+      (row) =>
+        (row.series_id === null) === (row.original_start === null) &&
+        (row.original_date === null || row.series_id !== null),
+      { message: 'An occurrence has its key, and only an occurrence has one', path: ['series_id'] },
+    )
+    .refine((row) => row.series_id === null || row.rrule === null, {
+      message: 'An occurrence has no rule of its own',
+      path: ['rrule'],
+    })
+    .refine((row) => row.series_id !== row.id, {
+      message: 'An item cannot be its own series',
+      path: ['series_id'],
+    })
+    .refine(
+      (row) =>
+        row.split_from_id === null || (row.split_from_id !== row.id && row.series_id === null),
+      { message: 'Only a series continues another one', path: ['split_from_id'] },
+    )
+    .refine(
+      (row) =>
+        row.original_date === null || row.original_start === dayOccurrenceKey(row.original_date),
+      { message: 'A day occurrence is keyed by its day at 00:00 UTC', path: ['original_start'] },
+    ),
   // Link tables (§2.3): the id is `deterministicId(tenant, table, ...natural key)`; removal sets `deleted_at`.
   item_tags: z.strictObject({
     ...stamps,
@@ -278,6 +309,26 @@ export const DEVICE_ROWS = {
     unlocked_at: instant.nullable().default(null),
     locked_by: fieldLockActorSchema.default('user'),
   }),
+  // F4.3 Behavior 3: one row per occurrence of a series, id
+  // `deterministicId(tenant, 'item_occurrence_overrides', item_id, original_start)`.
+  item_occurrence_overrides: z
+    .strictObject({
+      ...stamps,
+      item_id: z.uuid(),
+      original_start: instant,
+      new_start_at: instant.nullable().default(null),
+      new_end_at: instant.nullable().default(null),
+      cancelled: z.boolean().default(false),
+      fields: occurrenceFieldsSchema.default({}),
+      materialized_item_id: z.uuid().nullable().default(null),
+      deleted_at: instant.nullable().default(null),
+    })
+    // The CHECKs of `item_occurrence_overrides` (packages/db items.ts).
+    .refine(
+      (row) =>
+        row.new_start_at === null || row.new_end_at === null || row.new_start_at <= row.new_end_at,
+      { message: 'An occurrence cannot end before it starts', path: ['new_end_at'] },
+    ),
   // The server fires a reminder (`status` `fired`); commands snooze and cancel it. The server keeps `in_window`.
   reminders: z
     .strictObject({
@@ -397,6 +448,22 @@ export const DEVICE_ROWS = {
       message: 'Only reprocessing and retry name a stage, and reprocessing must',
       path: ['from_stage'],
     }),
+  // The edit command writes one on the device (F2.8 works offline); the server sets `embedding_id` and `applied_at`.
+  corrections: z.strictObject({
+    ...stamps,
+    workspace_id: z.uuid(),
+    item_id: z.uuid(),
+    capture_id: z.uuid().nullable().default(null),
+    extraction_item_id: z.uuid().nullable().default(null),
+    action_group_id: z.uuid(),
+    field: z.string().regex(new RegExp(CORRECTION_FIELD_PATTERN)),
+    ai_value: z.json(),
+    user_value: z.json(),
+    context_snippet: z.string().min(1).max(CORRECTION_SNIPPET_MAX).nullable().default(null),
+    embedding_id: z.uuid().nullable().default(null),
+    applied_at: instant.nullable().default(null),
+    in_window: z.boolean().default(true),
+  }),
   user_settings: z.strictObject({
     ...stamps,
     user_id: z.uuid(),

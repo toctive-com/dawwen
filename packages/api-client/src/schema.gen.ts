@@ -76,6 +76,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stored synthetic samples that "Try this model" runs a task on
+         * @description Made-up notes, never data of the tenant. Empty for a task that cannot be tried yet.
+         */
+        get: operations["listAiSamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/speech-providers": {
         parameters: {
             query?: never;
@@ -148,6 +168,26 @@ export interface paths {
          * @description A refusal of the provider is an answer with `ok: false` and a reason, not an error. Without a key (or the region of Azure): 422 E_INVALID_REQUEST. 503 E_UNAVAILABLE while the server has no master key.
          */
         post: operations["testSpeechProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a task on a stored sample with the current main model and with another, side by side
+         * @description Each run pins one model by a per-request override (`override_source='settings_try'`) and keeps the tenant's parameters; the answers come with cost and latency, and a model that fails is a run with `error_code`. The model must be in the catalog and able to do the task (422 E_MODEL_UNAVAILABLE, E_MODEL_CAPABILITY); it need not be evaluated. 409 E_BUDGET_CAPPED once the month's AI cap is reached; 503 E_UNAVAILABLE while the server has no AI key.
+         */
+        post: operations["tryAiModel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -636,6 +676,17 @@ export interface components {
             reasoning: "off" | "minimal" | "low" | "medium" | "high";
             temperature?: number;
         };
+        AiSample_Output: {
+            id: string;
+            /** @enum {string} */
+            source: "voice" | "typed";
+            /** @description The made-up note, as the owner sees it */
+            text: string;
+        };
+        AiSampleList_Output: {
+            /** @description Empty for a task that cannot be tried yet (its prompt does not exist) */
+            samples: components["schemas"]["AiSample_Output"][];
+        };
         AiTaskConfig_Output: {
             budget_fallback: {
                 /**
@@ -730,6 +781,50 @@ export interface components {
              * @enum {string}
              */
             task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+        };
+        AiTryRequest: {
+            /** @description The model to try; it need not be evaluated */
+            model: string;
+            sample_id: string;
+            /**
+             * @description Such as `extract.items` (03-ai §1.2)
+             * @enum {string}
+             */
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+        };
+        AiTryResult_Output: {
+            /** @description The tenant's current main model, with the tenant's parameters */
+            current: components["schemas"]["AiTryRun_Output"];
+            sample_id: string;
+            /**
+             * @description Such as `extract.items` (03-ai §1.2)
+             * @enum {string}
+             */
+            task_key: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            /** @description The model to try, with the same parameters */
+            tried: components["schemas"]["AiTryRun_Output"];
+        };
+        AiTryRun_Output: {
+            cost_source: ("provider_reported" | "estimated") | null;
+            /** @description What every request of the run cost, repairs and retries included, whether it answered or not */
+            cost_usd: number | null;
+            /** @description Such as `E_AI_TIMEOUT` or `E_AI_BAD_ANSWER` when it failed */
+            error_code: string | null;
+            input_tokens: number | null;
+            latency_ms: number;
+            /** @description The same requests at the catalog's list price without the cached-input discount, to compare two models fairly */
+            list_cost_usd: number | null;
+            model: string;
+            /** @description The task's structured answer; null when it failed */
+            output: unknown;
+            output_tokens: number | null;
+            /** @description More than one after a repair or a retry */
+            requests: number;
+            served_model: string | null;
+            /** @enum {string} */
+            status: "done" | "failed";
+            /** @description One line for the owner: the clean text, or the workspace and the reason */
+            text: string | null;
         };
         Device_Output: {
             app_version: string | null;
@@ -932,7 +1027,7 @@ export interface components {
         };
         Problem: {
             /** @enum {string} */
-            code: "E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE";
+            code: "E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_RECURRENCE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_BUDGET_CAPPED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE";
             /** @description The parts of the request that are not valid, such as `patch.locale` */
             fields?: string[];
             /** @description Finds the request in our logs */
@@ -1016,7 +1111,7 @@ export interface components {
              * @description A speech provider that Dawwen calls directly (03-ai §3.1)
              * @enum {string}
              */
-            provider: "elevenlabs" | "azure" | "google";
+            provider: "elevenlabs" | "azure" | "google" | "soniox";
             region: string | null;
             /** @description On, with a key and, where needed, a region: a model chain may use it */
             usable: boolean;
@@ -1089,14 +1184,14 @@ export interface components {
         };
         UploadOutcomes_Output: {
             outcomes: {
-                error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
+                error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_RECURRENCE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_BUDGET_CAPPED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
                 /** Format: uuid */
                 id: string;
                 id_remap: {
                     [key: string]: string;
                 } | null;
                 root_command_id: string | null;
-                root_error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
+                root_error_code: ("E_UNKNOWN_COMMAND" | "E_INVALID_ARGS" | "E_NOT_CLIENT_CALLABLE" | "E_SERVER_OWNED" | "E_NOT_FOUND" | "E_ALREADY_EXISTS" | "E_CONFLICT_NATURAL_KEY" | "E_WORKSPACE_PERSONAL_LOCKED" | "E_STATUS_TRANSITION" | "E_ITEM_PARENT" | "E_REMINDER_NO_DUE" | "E_RECURRENCE" | "E_DEPENDENCY_REJECTED" | "E_INVALID_REQUEST" | "E_UNAUTHENTICATED" | "E_SESSION_REVOKED" | "E_STEP_UP_REQUIRED" | "E_DEVICE_RESTRICTED" | "E_FORBIDDEN" | "E_TENANT_MISMATCH" | "E_MODEL_CAPABILITY" | "E_MODEL_UNAVAILABLE" | "E_MODEL_UNEVALUATED" | "E_BUDGET_CAPPED" | "E_TOO_LARGE" | "E_CLIENT_TOO_OLD" | "E_RATE_LIMITED" | "E_INTERNAL" | "E_UNAVAILABLE") | null;
                 /** @enum {string} */
                 status: "applied" | "reconciled" | "rejected";
             }[];
@@ -1267,6 +1362,37 @@ export interface operations {
             };
         };
     };
+    listAiSamples: {
+        parameters: {
+            query: {
+                /** @description Such as `extract.items` (03-ai §1.2) */
+                task: "stt.transcribe" | "stt.utterance" | "stt.diarize" | "text.cleanup" | "extract.items" | "extract.datetime" | "route.workspace" | "intent.whatsapp" | "parse.email" | "extract.image" | "agent.chat" | "agent.chat.deep" | "agent.tool_use" | "search.rewrite" | "nudge.compose" | "agent.summarize" | "plan.daily" | "brief.morning.script" | "tts.speak" | "close.day" | "review.weekly" | "review.season" | "goal.match" | "letter.monthly" | "summarize.meeting" | "goal.breakdown" | "detect.conflicts" | "pulse.business" | "wrapped.yearly";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSampleList_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listSpeechProviders: {
         parameters: {
             query?: never;
@@ -1301,7 +1427,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1336,7 +1462,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1371,7 +1497,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1402,7 +1528,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description A speech provider that Dawwen calls directly (03-ai §3.1) */
-                provider: "elevenlabs" | "azure" | "google";
+                provider: "elevenlabs" | "azure" | "google" | "soniox";
             };
             cookie?: never;
         };
@@ -1414,6 +1540,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeechTest_Output"];
+                };
+            };
+            /** @description Refused or failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    tryAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTryResult_Output"];
                 };
             };
             /** @description Refused or failed */

@@ -135,6 +135,33 @@ export interface Messages {
   "ai_models.temperature": undefined;
   "ai_models.temperature_hint": undefined;
   "ai_models.temperature_invalid": undefined;
+  "ai_models.try.choose": undefined;
+  "ai_models.try.choose_title": undefined;
+  "ai_models.try.compare.cheaper": undefined;
+  "ai_models.try.compare.dearer": undefined;
+  "ai_models.try.compare.same": undefined;
+  "ai_models.try.cost": { "cost": string; "runs": number };
+  "ai_models.try.cost_estimated": { "cost": string; "runs": number };
+  "ai_models.try.cost_unknown": undefined;
+  "ai_models.try.current": undefined;
+  "ai_models.try.failed": { "code": string };
+  "ai_models.try.heading": undefined;
+  "ai_models.try.hint": undefined;
+  "ai_models.try.latency": { "ms": number };
+  "ai_models.try.model": { "model": string };
+  "ai_models.try.model_none": undefined;
+  "ai_models.try.open": undefined;
+  "ai_models.try.requests": { "count": number };
+  "ai_models.try.results": undefined;
+  "ai_models.try.run": undefined;
+  "ai_models.try.same_model": undefined;
+  "ai_models.try.samples": undefined;
+  "ai_models.try.samples_loading": undefined;
+  "ai_models.try.samples_none": undefined;
+  "ai_models.try.source.typed": undefined;
+  "ai_models.try.source.voice": undefined;
+  "ai_models.try.tokens": { "input": number; "output": number };
+  "ai_models.try.tried": undefined;
   "ai_models.unevaluated_body": { "models": string };
   "ai_models.unevaluated_confirm": undefined;
   "ai_models.unevaluated_title": undefined;
@@ -283,6 +310,7 @@ export interface Messages {
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
   "errors.already_exists": undefined;
+  "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
   "errors.conflict_natural_key": undefined;
   "errors.dependency_rejected": undefined;
@@ -298,6 +326,7 @@ export interface Messages {
   "errors.not_client_callable": undefined;
   "errors.not_found": undefined;
   "errors.rate_limited": undefined;
+  "errors.recurrence": undefined;
   "errors.reminder_no_due": undefined;
   "errors.server_owned": undefined;
   "errors.session_revoked": undefined;
@@ -412,6 +441,13 @@ export interface Messages {
   "notifications.unread": undefined;
   "notifications.unread_count": { "count": number };
   "notifications.untitled": undefined;
+  "nudges.deadline_risk.body": { "due": string; "title": string };
+  "nudges.deadline_risk.cta": undefined;
+  "nudges.deadline_risk.title": undefined;
+  "nudges.deadline_risk.title_overdue": undefined;
+  "nudges.review_inbox.body": { "count": number };
+  "nudges.review_inbox.cta": undefined;
+  "nudges.review_inbox.title": { "count": number };
   "passkeys.add": undefined;
   "passkeys.added": undefined;
   "passkeys.added_on": { "date": string };
@@ -603,6 +639,11 @@ export interface Messages {
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
   "settings.app_lock": undefined;
+  "settings.bare_hour": undefined;
+  "settings.bare_hour_ask": undefined;
+  "settings.bare_hour_hint_ask": undefined;
+  "settings.bare_hour_hint_waking": undefined;
+  "settings.bare_hour_waking": undefined;
   "settings.day_rollover": undefined;
   "settings.day_rollover_fajr": undefined;
   "settings.day_rollover_hint": undefined;
@@ -610,12 +651,20 @@ export interface Messages {
   "settings.language": undefined;
   "settings.language_ar": undefined;
   "settings.language_en": undefined;
+  "settings.month_end": undefined;
+  "settings.month_end_value": undefined;
   "settings.nothing_chosen": undefined;
   "settings.numerals": undefined;
   "settings.numerals_arab": undefined;
   "settings.numerals_latn": undefined;
   "settings.open_linked": { "name": string };
   "settings.region_waiting": undefined;
+  "settings.reply_voice": undefined;
+  "settings.reply_voice_always": undefined;
+  "settings.reply_voice_auto": undefined;
+  "settings.reply_voice_hint": undefined;
+  "settings.reply_voice_never": undefined;
+  "settings.reply_voice_waiting": undefined;
   "settings.search": undefined;
   "settings.search_count": { "count": number };
   "settings.search_none": { "query": string };
@@ -674,6 +723,36 @@ export interface Messages {
   "settings.travel_message": { "current": string; "device": string };
   "settings.travel_switch": { "city": string };
   "settings.travel_title": undefined;
+  "settings.tts_speed": undefined;
+  "settings.tts_speed_hint": undefined;
+  "settings.tts_speed_other": { "speed": string };
+  "settings.tts_speed_value": { "speed": string };
+  "settings.tts_voice": undefined;
+  "settings.tts_voice_default": undefined;
+  "settings.tts_voice_hint": undefined;
+  "settings.update_available": { "version": string };
+  "settings.update_channel": undefined;
+  "settings.update_channel_beta": undefined;
+  "settings.update_channel_hint": undefined;
+  "settings.update_channel_stable": undefined;
+  "settings.update_check": undefined;
+  "settings.update_checking": undefined;
+  "settings.update_current": undefined;
+  "settings.update_download": undefined;
+  "settings.update_downloading": { "version": string };
+  "settings.update_heading": undefined;
+  "settings.update_install": undefined;
+  "settings.update_installing": { "version": string };
+  "settings.update_later": undefined;
+  "settings.update_offline": undefined;
+  "settings.update_problem_manual": undefined;
+  "settings.update_problem_off": undefined;
+  "settings.update_problem_refused": undefined;
+  "settings.update_problem_unavailable": undefined;
+  "settings.update_starting": undefined;
+  "settings.update_uploading": undefined;
+  "settings.week_end": undefined;
+  "settings.week_end_value": { "weekday": string };
   "settings.week_monday": undefined;
   "settings.week_saturday": undefined;
   "settings.week_start": undefined;
@@ -761,6 +840,7 @@ export interface Messages {
   "speech.name_azure": undefined;
   "speech.name_elevenlabs": undefined;
   "speech.name_google": undefined;
+  "speech.name_soniox": undefined;
   "speech.no_master_key": undefined;
   "speech.off": undefined;
   "speech.on": undefined;
@@ -865,6 +945,34 @@ export interface Messages {
   "when.explain_window": { "from": string; "phrase": string; "time": string; "to": string };
   "when.option": { "date": string; "which": "later" | "nearer" | "other" };
   "when.question": { "first": string; "second": string };
+  "work_week.apply_all": undefined;
+  "work_week.change_hours": { "weekday": string };
+  "work_week.day_off": undefined;
+  "work_week.days_label": undefined;
+  "work_week.different": undefined;
+  "work_week.discard": undefined;
+  "work_week.done": undefined;
+  "work_week.end": undefined;
+  "work_week.energy_later": undefined;
+  "work_week.follows_mine": undefined;
+  "work_week.follows_saved": { "name": string };
+  "work_week.hours_label": undefined;
+  "work_week.hours_of": { "weekday": string };
+  "work_week.hours_value": { "end": string; "start": string };
+  "work_week.hours_value_next_day": { "end": string; "start": string };
+  "work_week.mine_heading": undefined;
+  "work_week.mine_hint": undefined;
+  "work_week.own": undefined;
+  "work_week.problem_no_workday": undefined;
+  "work_week.problem_same_time": undefined;
+  "work_week.save": undefined;
+  "work_week.saved": undefined;
+  "work_week.start": undefined;
+  "work_week.waiting": undefined;
+  "work_week.workspace_hours": { "name": string };
+  "work_week.workspaces_heading": undefined;
+  "work_week.workspaces_hint": undefined;
+  "work_week.workspaces_none": undefined;
   "workspace_colors.amber": undefined;
   "workspace_colors.blue": undefined;
   "workspace_colors.green": undefined;
@@ -1089,6 +1197,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "درجة الحرارة",
     "ai_models.temperature_hint": "من 0 لـ 2. فاضي = الافتراضي بتاع النموذج.",
     "ai_models.temperature_invalid": "رقم من 0 لـ 2.",
+    "ai_models.try.choose": "اختيار نموذج للتجربة",
+    "ai_models.try.choose_title": "اختيار نموذج للتجربة",
+    "ai_models.try.compare.cheaper": "أرخص من النموذج الحالي",
+    "ai_models.try.compare.dearer": "أغلى من النموذج الحالي",
+    "ai_models.try.compare.same": "تقريبًا نفس تكلفة النموذج الحالي",
+    "ai_models.try.cost": "{cost} لكل {runs, number} تشغيل",
+    "ai_models.try.cost_estimated": "{cost} لكل {runs, number} تشغيل، تقديري",
+    "ai_models.try.cost_unknown": "التكلفة لسه مش معروفة",
+    "ai_models.try.current": "النموذج الحالي",
+    "ai_models.try.failed": "مفيش رد ينفع ({code})",
+    "ai_models.try.heading": "تجربة نموذج",
+    "ai_models.try.hint": "بتشغّل ملاحظة متألفة على النموذج الأساسي الحالي وعلى نموذج تاني، علشان تتقارن الردود والتكلفة والسرعة قبل الحفظ. التجربة بتتحسب من ميزانية الذكاء الاصطناعي للشهر ده.",
+    "ai_models.try.latency": "{ms, number} مللي ثانية",
+    "ai_models.try.model": "النموذج تحت التجربة: {model}",
+    "ai_models.try.model_none": "لسه مفيش نموذج متختار للتجربة.",
+    "ai_models.try.open": "تجربة نموذج",
+    "ai_models.try.requests": "عدد الطلبات: {count, number}",
+    "ai_models.try.results": "الردود جنب بعض",
+    "ai_models.try.run": "تشغيل الاتنين",
+    "ai_models.try.same_model": "ده النموذج الأساسي الحالي، فالجهتين بيعرضوا نفس التشغيل.",
+    "ai_models.try.samples": "ملاحظة للتجربة",
+    "ai_models.try.samples_loading": "جاري تحميل الملاحظات…",
+    "ai_models.try.samples_none": "المهمة دي لسه مالهاش ملاحظة محفوظة للتجربة، فمينفعش تتجرب هنا.",
+    "ai_models.try.source.typed": "مكتوبة",
+    "ai_models.try.source.voice": "متسجّلة بالصوت",
+    "ai_models.try.tokens": "{input, number} توكن داخل، {output, number} خارج",
+    "ai_models.try.tried": "النموذج تحت التجربة",
     "ai_models.unevaluated_body": "النماذج دي ملهاش نتيجة تقييم في المهمة دي، فمحدش عارف أداءها: {models}. التغيير بيتسجل.",
     "ai_models.unevaluated_confirm": "استخدام على أي حال",
     "ai_models.unevaluated_title": "استخدام نموذج ما اتقيّمش؟",
@@ -1237,6 +1372,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
+    "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
     "errors.conflict_natural_key": "يوجد عنصر مطابق بالفعل. يلزم تغيير البيانات ثم المحاولة مرة أخرى.",
     "errors.dependency_rejected": "لم يُحفظ هذا التعديل لأنه يعتمد على تعديل آخر لم يُقبل.",
@@ -1252,6 +1388,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "هذا الإجراء غير متاح من التطبيق.",
     "errors.not_found": "هذا العنصر لم يعد موجودًا.",
     "errors.rate_limited": "محاولات كثيرة في وقت قصير. يمكن المحاولة مرة أخرى بعد قليل.",
+    "errors.recurrence": "لا يمكن تغيير هذا العنصر المتكرر بهذه الطريقة. يلزم تحديثه والمحاولة مرة أخرى.",
     "errors.reminder_no_due": "لا يمكن التذكير قبل الموعد لأن هذا العنصر ليس له موعد. يلزم تحديد وقت للتذكير.",
     "errors.server_owned": "هذه البيانات لا تتغير من التطبيق.",
     "errors.session_revoked": "انتهى تسجيل الدخول على هذا الجهاز. يلزم تسجيل الدخول مرة أخرى.",
@@ -1366,6 +1503,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "notifications.unread": "مش مقروء",
     "notifications.unread_count": "{count, plural, zero {مفيش تنبيهات جديدة} one {تنبيه جديد} two {تنبيهين جداد} few {# تنبيهات جديدة} many {# تنبيه جديد} other {# تنبيه جديد}}",
     "notifications.untitled": "تنبيه",
+    "nudges.deadline_risk.body": "«{title}»: {due}. {gender, select, m {تحب تبدأ فيها دلوقتي ولا تغيّر الميعاد؟} f {تحبي تبدئي فيها دلوقتي ولا تغيّري الميعاد؟} other {نبدأ فيها دلوقتي ولا نغيّر الميعاد؟}}",
+    "nudges.deadline_risk.cta": "فتح المهمة",
+    "nudges.deadline_risk.title": "آخر موعد قرّب",
+    "nudges.deadline_risk.title_overdue": "آخر موعد فات",
+    "nudges.review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
+    "nudges.review_inbox.cta": "فتح المراجعة",
+    "nudges.review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
     "passkeys.add": "إضافة مفتاح مرور",
     "passkeys.added": "اتضاف مفتاح المرور ✓",
     "passkeys.added_on": "اتضاف {date}",
@@ -1557,6 +1701,11 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
     "settings.app_lock": "قفل التطبيق",
+    "settings.bare_hour": "الساعة من غير ص أو م",
+    "settings.bare_hour_ask": "اسأل دايمًا",
+    "settings.bare_hour_hint_ask": "«الساعة 5» تبقى 5 العصر. من 7 لـ 11 دوّن بيسأل دايمًا: الصبح ولا بالليل؟",
+    "settings.bare_hour_hint_waking": "«الساعة 5» تبقى 5 العصر. من 7 لـ 11 بيختار الأقرب بين 7 الصبح و11 بالليل، ولو الاتنين قريبين بيسأل.",
+    "settings.bare_hour_waking": "حسب ساعات الصحيان",
     "settings.day_rollover": "بداية «بكرة»",
     "settings.day_rollover_fajr": "مع الفجر",
     "settings.day_rollover_hint": "مع الفجر، الساعات اللي بعد نص الليل تابعة لليلة اللي فاتت: «بكرة» ساعتها يعني النهار اللي جاي.",
@@ -1564,17 +1713,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.language": "اللغة",
     "settings.language_ar": "العربية",
     "settings.language_en": "English",
+    "settings.month_end": "«آخر الشهر»",
+    "settings.month_end_value": "آخر يوم في الشهر",
     "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
     "settings.numerals": "الأرقام",
     "settings.numerals_arab": "هندية (١٢٣)",
     "settings.numerals_latn": "غربية (123)",
     "settings.open_linked": "فتح {name}",
     "settings.region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "settings.reply_voice": "الرد بالصوت",
+    "settings.reply_voice_always": "دايمًا",
+    "settings.reply_voice_auto": "تلقائي",
+    "settings.reply_voice_hint": "«تلقائي» بيرد بالصوت على الرسايل الصوتية، وفي وضع العربية، وفي ملخص الصبح. الرد بيظهر مكتوب دايمًا كمان.",
+    "settings.reply_voice_never": "أبدًا",
+    "settings.reply_voice_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
     "settings.search": "البحث في الإعدادات",
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
     "settings.section_about": "عن دوّن",
-    "settings.section_about_keywords": "إصدار، AGPL، GitHub، مشكلة",
+    "settings.section_about_keywords": "إصدار، تحديث، تجريبية، AGPL، GitHub، مشكلة",
     "settings.section_about_summary": "الإصدار والترخيص والكود المصدري",
     "settings.section_accessibility": "سهولة الوصول والاستجابة",
     "settings.section_accessibility_keywords": "خط، تباين، اهتزاز، صوت، حركة",
@@ -1628,6 +1785,36 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "الجهاز ده على توقيت {device}، ودوّن شغّال بتوقيت {current}. التذكيرات والخطط بتمشي على توقيت دوّن.",
     "settings.travel_switch": "التحويل لـ{city}",
     "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
+    "settings.tts_speed": "سرعة الكلام",
+    "settings.tts_speed_hint": "على كل الأجهزة، وممكن تتغيّر كمان أثناء السماع.",
+    "settings.tts_speed_other": "السرعة دلوقتي {speed}، ومش من الاختيارات دي.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "الصوت",
+    "settings.tts_voice_default": "صوت دوّن",
+    "settings.tts_voice_hint": "أصوات تانية هتيجي بعد ما نختار أحسن صوت مصري.",
+    "settings.update_available": "النسخة {version} متاحة.",
+    "settings.update_channel": "قناة التحديثات",
+    "settings.update_channel_beta": "التجريبية",
+    "settings.update_channel_hint": "التجريبية بتوصلها كل نسخة جديدة قبل المستقرة بأسبوع تقريبًا.",
+    "settings.update_channel_stable": "المستقرة",
+    "settings.update_check": "البحث عن تحديثات",
+    "settings.update_checking": "بندوّر على تحديثات…",
+    "settings.update_current": "دي أحدث نسخة.",
+    "settings.update_download": "فتح صفحة الإصدار",
+    "settings.update_downloading": "جارٍ تنزيل النسخة {version}…",
+    "settings.update_heading": "التحديثات",
+    "settings.update_install": "تثبيت وإعادة التشغيل",
+    "settings.update_installing": "جارٍ تثبيت النسخة {version}…",
+    "settings.update_later": "بعدين",
+    "settings.update_offline": "الجهاز مش متصل ولسه فيه تعديلات ما اترفعتش. التحديث هيتثبت أول ما تترفع.",
+    "settings.update_problem_manual": "النسخة دي مش بتحدّث نفسها. النسخة الجديدة موجودة في صفحة الإصدار.",
+    "settings.update_problem_off": "النسخة دي مش بتحدّث نفسها: مفيهاش مفتاح التحديث.",
+    "settings.update_problem_refused": "اترفض التحديث: توقيعه مش صحيح.",
+    "settings.update_problem_unavailable": "تعذّر البحث عن تحديثات دلوقتي.",
+    "settings.update_starting": "مستنيين المزامنة تعدّ التعديلات اللي لسه ما اترفعتش…",
+    "settings.update_uploading": "بنرفع تعديلاتك الأول…",
+    "settings.week_end": "«آخر الأسبوع»",
+    "settings.week_end_value": "آخر يوم عمل في الأسبوع: {weekday}",
     "settings.week_monday": "الإثنين",
     "settings.week_saturday": "السبت",
     "settings.week_start": "أول يوم في الأسبوع",
@@ -1715,6 +1902,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.name_azure": "Azure Speech",
     "speech.name_elevenlabs": "ElevenLabs",
     "speech.name_google": "Google Cloud speech",
+    "speech.name_soniox": "Soniox",
     "speech.no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
     "speech.off": "مقفول",
     "speech.on": "شغّال",
@@ -1819,6 +2007,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "الميعاد: «{phrase}» = {time}، ما بين {from} و{to}",
     "when.option": "{which, select, nearer {{date}، الأقرب} later {{date}، اللي بعده} other {{date}}}",
     "when.question": "{gender, select, m {تقصد {first} ولا {second}؟} f {تقصدي {first} ولا {second}؟} other {المقصود {first} ولا {second}؟}}",
+    "work_week.apply_all": "نفس الساعات لكل أيام العمل",
+    "work_week.change_hours": "تغيير ساعات {weekday}",
+    "work_week.day_off": "إجازة",
+    "work_week.days_label": "أيام العمل",
+    "work_week.different": "ساعات مختلفة",
+    "work_week.discard": "إلغاء التغييرات",
+    "work_week.done": "تم",
+    "work_week.end": "النهاية",
+    "work_week.energy_later": "مستوى الطاقة على مدار اليوم جاي قريب.",
+    "work_week.follows_mine": "مواعيدي",
+    "work_week.follows_saved": "«{name}» رجعت على مواعيدك العادية.",
+    "work_week.hours_label": "ساعات العمل",
+    "work_week.hours_of": "ساعات {weekday}",
+    "work_week.hours_value": "{start} – {end}",
+    "work_week.hours_value_next_day": "{start} – {end} (اليوم التالي)",
+    "work_week.mine_heading": "أسبوع العمل",
+    "work_week.mine_hint": "منه بيتحسب «آخر النهار» و«آخر الأسبوع» والتخطيط. لو النهاية قبل البداية، الشغل بيخلص بعد نص الليل.",
+    "work_week.own": "مواعيد خاصة",
+    "work_week.problem_no_workday": "لازم يفضل يوم شغل واحد على الأقل.",
+    "work_week.problem_same_time": "البداية والنهاية لازم يختلفوا.",
+    "work_week.save": "حفظ أيام العمل وساعاته",
+    "work_week.saved": "اتحفظت أيام وساعات الشغل",
+    "work_week.start": "البداية",
+    "work_week.waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "work_week.workspace_hours": "مواعيد {name}",
+    "work_week.workspaces_heading": "مواعيد مساحات العمل",
+    "work_week.workspaces_hint": "مساحة العمل ممكن يبقى ليها أيام وساعات خاصة، زي مواعيد فتح مطعم. المهام اللي فيها بتمشي على مواعيدها.",
+    "work_week.workspaces_none": "مفيش مساحات عمل لسه.",
     "workspace_colors.amber": "كهرماني",
     "workspace_colors.blue": "أزرق",
     "workspace_colors.green": "أخضر",
@@ -2041,6 +2257,33 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.temperature": "Temperature",
     "ai_models.temperature_hint": "From 0 to 2. Empty uses the model's default.",
     "ai_models.temperature_invalid": "A number from 0 to 2.",
+    "ai_models.try.choose": "Choose a model to try",
+    "ai_models.try.choose_title": "Choose a model to try",
+    "ai_models.try.compare.cheaper": "Cheaper than the current model",
+    "ai_models.try.compare.dearer": "Costs more than the current model",
+    "ai_models.try.compare.same": "About the same cost as the current model",
+    "ai_models.try.cost": "{cost} per {runs, number} runs",
+    "ai_models.try.cost_estimated": "{cost} per {runs, number} runs, estimated",
+    "ai_models.try.cost_unknown": "Cost not known yet",
+    "ai_models.try.current": "Current model",
+    "ai_models.try.failed": "No usable answer ({code})",
+    "ai_models.try.heading": "Try a model",
+    "ai_models.try.hint": "Runs a made-up note with the current main model and with another, so their answers, cost and speed can be compared before saving. The runs count toward this month's AI budget.",
+    "ai_models.try.latency": "{ms, number} ms",
+    "ai_models.try.model": "Model to try: {model}",
+    "ai_models.try.model_none": "No model chosen to try yet.",
+    "ai_models.try.open": "Try a model",
+    "ai_models.try.requests": "Requests: {count, number}",
+    "ai_models.try.results": "Answers side by side",
+    "ai_models.try.run": "Run both",
+    "ai_models.try.same_model": "This is the current main model, so both sides show the same run.",
+    "ai_models.try.samples": "Sample note",
+    "ai_models.try.samples_loading": "Loading the samples…",
+    "ai_models.try.samples_none": "This task has no stored sample yet, so it cannot be tried here.",
+    "ai_models.try.source.typed": "Typed",
+    "ai_models.try.source.voice": "Spoken",
+    "ai_models.try.tokens": "{input, number} tokens in, {output, number} out",
+    "ai_models.try.tried": "Model on trial",
     "ai_models.unevaluated_body": "These models have no eval result for this task, so nobody knows how well they do it: {models}. The change is recorded.",
     "ai_models.unevaluated_confirm": "Use anyway",
     "ai_models.unevaluated_title": "Use a model that was not evaluated?",
@@ -2189,6 +2432,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
     "errors.already_exists": "This item already exists.",
+    "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
     "errors.conflict_natural_key": "A matching item already exists. Please change the details and try again.",
     "errors.dependency_rejected": "This change was not saved because it depends on another change that was refused.",
@@ -2204,6 +2448,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "errors.not_client_callable": "This action is not available in the app.",
     "errors.not_found": "This item no longer exists.",
     "errors.rate_limited": "Too many attempts in a short time. Please try again in a little while.",
+    "errors.recurrence": "This repeating item cannot be changed this way. Please reload it and try again.",
     "errors.reminder_no_due": "This item has no due date or time, so a reminder cannot be set before it. Please pick a time for the reminder.",
     "errors.server_owned": "The app cannot change this information.",
     "errors.session_revoked": "This device has been signed out. Please sign in again.",
@@ -2318,6 +2563,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "notifications.unread": "Unread",
     "notifications.unread_count": "{count, plural, =0 {No new notifications} one {1 new notification} other {# new notifications}}",
     "notifications.untitled": "Notification",
+    "nudges.deadline_risk.body": "“{title}”: {due}. Start on it now, or move the deadline?",
+    "nudges.deadline_risk.cta": "Open task",
+    "nudges.deadline_risk.title": "Deadline coming up",
+    "nudges.deadline_risk.title_overdue": "Deadline passed",
+    "nudges.review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
+    "nudges.review_inbox.cta": "Open review",
+    "nudges.review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
     "passkeys.add": "Add a passkey",
     "passkeys.added": "Passkey added ✓",
     "passkeys.added_on": "Added {date}",
@@ -2509,6 +2761,11 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
     "settings.app_lock": "App lock",
+    "settings.bare_hour": "An hour without AM or PM",
+    "settings.bare_hour_ask": "Always ask",
+    "settings.bare_hour_hint_ask": "“At 5” is 5 PM. From 7 to 11, Dawwen always asks: morning or evening?",
+    "settings.bare_hour_hint_waking": "“At 5” is 5 PM. From 7 to 11 it takes the nearer of the two between 7 AM and 11 PM, and asks when both are close.",
+    "settings.bare_hour_waking": "By waking hours",
     "settings.day_rollover": "When “tomorrow” begins",
     "settings.day_rollover_fajr": "At Fajr",
     "settings.day_rollover_hint": "With Fajr, the hours after midnight still belong to the night before: said then, “tomorrow” is the day that is about to start.",
@@ -2516,17 +2773,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.language": "Language",
     "settings.language_ar": "العربية",
     "settings.language_en": "English",
+    "settings.month_end": "“End of the month”",
+    "settings.month_end_value": "The last day of the month",
     "settings.nothing_chosen": "Each section opens here.",
     "settings.numerals": "Numerals",
     "settings.numerals_arab": "Arabic-Indic (١٢٣)",
     "settings.numerals_latn": "Western (123)",
     "settings.open_linked": "Open {name}",
     "settings.region_waiting": "Available once your settings have synced to this device.",
+    "settings.reply_voice": "Spoken replies",
+    "settings.reply_voice_always": "Always",
+    "settings.reply_voice_auto": "Automatic",
+    "settings.reply_voice_hint": "Automatic speaks its replies to voice messages, in car mode and for the morning brief. Replies always show as text too.",
+    "settings.reply_voice_never": "Never",
+    "settings.reply_voice_waiting": "Available once your settings have synced to this device.",
     "settings.search": "Search settings",
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",
     "settings.section_about": "About Dawwen",
-    "settings.section_about_keywords": "version, AGPL, GitHub, report",
+    "settings.section_about_keywords": "version, update, beta, AGPL, GitHub, report",
     "settings.section_about_summary": "Version, licence and source code",
     "settings.section_accessibility": "Accessibility & feedback",
     "settings.section_accessibility_keywords": "font, contrast, vibration, sound, motion",
@@ -2580,6 +2845,36 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "This device is on {device} time, and Dawwen uses {current}. Reminders and plans follow Dawwen’s zone.",
     "settings.travel_switch": "Switch to {city}",
     "settings.travel_title": "Travelling? Change the time zone?",
+    "settings.tts_speed": "Speaking speed",
+    "settings.tts_speed_hint": "On all devices; it can also be changed while listening.",
+    "settings.tts_speed_other": "The speed now is {speed}, which is not one of these.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "Voice",
+    "settings.tts_voice_default": "Dawwen's voice",
+    "settings.tts_voice_hint": "More voices will come once we have picked the best Egyptian ones.",
+    "settings.update_available": "Version {version} is available.",
+    "settings.update_channel": "Update channel",
+    "settings.update_channel_beta": "Beta",
+    "settings.update_channel_hint": "Beta gets each new version about a week before stable.",
+    "settings.update_channel_stable": "Stable",
+    "settings.update_check": "Check for updates",
+    "settings.update_checking": "Checking for updates…",
+    "settings.update_current": "This is the newest version.",
+    "settings.update_download": "Open the release page",
+    "settings.update_downloading": "Downloading version {version}…",
+    "settings.update_heading": "Updates",
+    "settings.update_install": "Install and restart",
+    "settings.update_installing": "Installing version {version}…",
+    "settings.update_later": "Later",
+    "settings.update_offline": "This device is offline and some edits are not uploaded yet. The update installs once they are.",
+    "settings.update_problem_manual": "This copy cannot update itself. The new version is on the release page.",
+    "settings.update_problem_off": "This build cannot update itself: it has no update key.",
+    "settings.update_problem_refused": "The update was refused: its signature is not valid.",
+    "settings.update_problem_unavailable": "Could not check for updates. Try again later.",
+    "settings.update_starting": "Waiting for sync to count the edits that are not uploaded yet…",
+    "settings.update_uploading": "Uploading your edits first…",
+    "settings.week_end": "“End of the week”",
+    "settings.week_end_value": "The last workday of the week: {weekday}",
     "settings.week_monday": "Monday",
     "settings.week_saturday": "Saturday",
     "settings.week_start": "Week starts on",
@@ -2667,6 +2962,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.name_azure": "Azure Speech",
     "speech.name_elevenlabs": "ElevenLabs",
     "speech.name_google": "Google Cloud speech",
+    "speech.name_soniox": "Soniox",
     "speech.no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
     "speech.off": "Off",
     "speech.on": "On",
@@ -2771,6 +3067,34 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "when.explain_window": "Date: “{phrase}” = {time}, between {from} and {to}",
     "when.option": "{which, select, nearer {{date}, the nearer one} later {{date}, the one after} other {{date}}}",
     "when.question": "Do you mean {first} or {second}?",
+    "work_week.apply_all": "Same hours for every workday",
+    "work_week.change_hours": "Change {weekday} hours",
+    "work_week.day_off": "Day off",
+    "work_week.days_label": "Workdays",
+    "work_week.different": "Different hours",
+    "work_week.discard": "Discard changes",
+    "work_week.done": "Done",
+    "work_week.end": "End",
+    "work_week.energy_later": "The energy level through the day is coming soon.",
+    "work_week.follows_mine": "My hours",
+    "work_week.follows_saved": "“{name}” follows your usual hours again.",
+    "work_week.hours_label": "Working hours",
+    "work_week.hours_of": "{weekday} hours",
+    "work_week.hours_value": "{start} – {end}",
+    "work_week.hours_value_next_day": "{start} – {end} (next day)",
+    "work_week.mine_heading": "Work week",
+    "work_week.mine_hint": "“End of the day”, “end of the week” and planning follow it. An end before the start means work ends after midnight.",
+    "work_week.own": "Its own hours",
+    "work_week.problem_no_workday": "At least one day stays a workday.",
+    "work_week.problem_same_time": "The start and the end must differ.",
+    "work_week.save": "Save work week",
+    "work_week.saved": "Work week saved",
+    "work_week.start": "Start",
+    "work_week.waiting": "Available once your settings have synced to this device.",
+    "work_week.workspace_hours": "{name} hours",
+    "work_week.workspaces_heading": "Workspace hours",
+    "work_week.workspaces_hint": "A workspace can have its own days and hours, such as a restaurant's opening hours. Its items follow them.",
+    "work_week.workspaces_none": "No businesses yet.",
     "workspace_colors.amber": "Amber",
     "workspace_colors.blue": "Blue",
     "workspace_colors.green": "Green",

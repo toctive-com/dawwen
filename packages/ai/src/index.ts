@@ -162,6 +162,13 @@ export {
   WORKSPACE_HANDLE,
 } from './schemas/route.js';
 export {
+  NUDGE_MAX_CHARS,
+  NUDGE_MAX_CTA,
+  NUDGE_MAX_TITLE,
+  type NudgeComposeResult,
+  nudgeComposeResultSchema,
+} from './schemas/nudge.js';
+export {
   MAX_CONTEXT_CHARS,
   MAX_KEYTERM_CHARS,
   MAX_KEYTERMS,
@@ -199,6 +206,39 @@ export {
   testSpeechProvider,
 } from './speech/providers.js';
 export {
+  createSpeechKeys,
+  type ProviderSetup,
+  readSpeechSetup,
+  type SpeechKey,
+  type SpeechKeys,
+  usableSpeechProviders,
+} from './speech/setup.js';
+export {
+  assertPrivacy,
+  type DirectSttOptions,
+  estimatedCost,
+  httpFailure,
+} from './speech/direct.js';
+export {
+  AZURE,
+  AZURE_API_VERSION,
+  AZURE_MAX_SECONDS,
+  AZURE_USD_PER_HOUR,
+  AZURE_ZDR,
+  createAzureStt,
+} from './speech/azure.js';
+export {
+  type Connect,
+  createSonioxStt,
+  SONIOX,
+  SONIOX_LIVE_ZDR,
+  SONIOX_MAX_SECONDS,
+  SONIOX_USD_PER_HOUR,
+  SONIOX_ZDR,
+  type SocketLike,
+  type SonioxOptions,
+} from './speech/soniox.js';
+export {
   AUDIO_FORMATS,
   type AudioFormat,
   type AudioRef,
@@ -212,8 +252,20 @@ export {
   type SttProvider,
   type SttRequest,
   type SttResult,
+  type SttFinal,
+  type SttPartial,
   type SttSegment,
+  type SttStreamEvent,
+  type SttStreamFormat,
+  type SttStreamRequest,
   type SttTiming,
   type SttWord,
 } from './speech/stt.js';
-export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';
+export {
+  type CallUsage,
+  type LateUsage,
+  priceOf,
+  type UsageLog,
+  type UsageRecord,
+  type UsageSubject,
+} from './usage/usage.js';
