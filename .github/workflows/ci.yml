@@ -275,7 +275,7 @@ jobs:
           # The installed libicu packages only (dpkg also lists the ones it knows but has not installed), hashed
           # so the key stays short.
           icu="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}=${Version}\n' 'libicu*' | awk '$1 == "ii" { print $2 }' | sort)"
-          echo "::notice::libicu on this runner: $(echo $icu)"
+          echo "::notice::libicu on this runner: ${icu//$'\n'/ }"
           echo "runtime=$ImageOS-$(printf '%s' "$icu" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore the Hermes CLI
         id: hermes-cache
