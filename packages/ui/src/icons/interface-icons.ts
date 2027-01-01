@@ -34,10 +34,12 @@ import Info from 'lucide-react-native/icons/info';
 import Languages from 'lucide-react-native/icons/languages';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import Lock from 'lucide-react-native/icons/lock';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
 import Moon from 'lucide-react-native/icons/moon';
 import Pencil from 'lucide-react-native/icons/pencil';
+import Phone from 'lucide-react-native/icons/phone';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
@@ -89,10 +91,12 @@ export const INTERFACE_ICONS = {
   languages: Languages,
   'layout-grid': LayoutGrid,
   lock: Lock,
+  'message-circle': MessageCircle,
   mic: Mic,
   minus: Minus,
   moon: Moon,
   pencil: Pencil,
+  phone: Phone,
   plus: Plus,
   search: Search,
   settings: Settings,

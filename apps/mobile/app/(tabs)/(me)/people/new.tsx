@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { DestinationScreen } from '../../../../src/shell/screen';
+import { PersonEditor } from '../../../../src/people/person-editor';
 
-/** The person editor of T4.4-06 replaces the empty state. */
+/** A new person (F4.4 Behavior 4a): made on the owner's tap, offline too. */
 export default function NewPerson() {
-  return <DestinationScreen id="person-new" isBelowTab />;
+  return <PersonEditor />;
 }
