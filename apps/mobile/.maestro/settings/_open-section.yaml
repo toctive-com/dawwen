@@ -1,0 +1,18 @@
+# One section from the list of Settings: it opens alone under a bar with its name, and Back returns to the list.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: settings-row-${SECTION}
+    direction: DOWN
+- tapOn:
+    id: settings-row-${SECTION}
+- assertVisible:
+    id: settings-section-${SECTION}
+- assertVisible:
+    id: screen-title
+# The bar's own Back (iOS has no system Back for Maestro's `back`).
+- tapOn:
+    id: back
+- assertVisible:
+    id: settings-list

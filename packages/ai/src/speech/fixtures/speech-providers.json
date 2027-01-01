@@ -1,6 +1,6 @@
 {
   "synthetic": true,
-  "source": "hand-authored without a live call (T0.9-09): the answer shapes of each provider's public REST reference (ElevenLabs text-to-speech and speech-to-text, Azure Speech REST for short audio and text to speech, Google Cloud text:synthesize and speech:recognize). Replace with answers recorded from the first real connection test of each provider.",
+  "source": "hand-authored without a live call (T0.9-09): the answer shapes of each provider's public REST reference (ElevenLabs text-to-speech and speech-to-text, Azure Speech REST for short audio and text to speech, Google Cloud text:synthesize and speech:recognize; T2.1-93: Soniox text-to-speech and the async files/transcriptions API in the shapes of its official SDK, soniox-js, whose docs site did not answer). Replace with answers recorded from the first real connection test of each provider.",
   "providers": {
     "elevenlabs": {
       "speak": {
@@ -29,21 +29,75 @@
     "google": {
       "speak": {
         "contentType": "application/json",
-        "json": { "audioContent": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=" }
+        "json": {
+          "audioContent": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+        }
       },
       "transcribe": {
         "results": [
           {
-            "alternatives": [{ "transcript": "ده اختبار صغير من دون", "confidence": 0.91 }],
+            "alternatives": [
+              {
+                "transcript": "ده اختبار صغير من دون",
+                "confidence": 0.91
+              }
+            ],
             "languageCode": "ar-eg"
           },
           {
-            "alternatives": [{ "transcript": "علشان نتأكد إن المفتاح شغال", "confidence": 0.88 }],
+            "alternatives": [
+              {
+                "transcript": "علشان نتأكد إن المفتاح شغال",
+                "confidence": 0.88
+              }
+            ],
             "languageCode": "ar-eg"
           }
         ],
         "totalBilledTime": "4s"
       }
+    },
+    "soniox": {
+      "speak": {
+        "contentType": "audio/wav",
+        "audioBase64": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+      },
+      "transcribe": [
+        {
+          "id": "0d9c6f7e-5a1b-4c3d-9e8f-000000000001",
+          "filename": "sample.wav",
+          "size": 44,
+          "created_at": "2027-01-01T10:00:00Z"
+        },
+        {
+          "id": "0d9c6f7e-5a1b-4c3d-9e8f-000000000002",
+          "status": "queued",
+          "model": "stt-async-v6",
+          "file_id": "0d9c6f7e-5a1b-4c3d-9e8f-000000000001",
+          "created_at": "2027-01-01T10:00:00Z"
+        },
+        {
+          "id": "0d9c6f7e-5a1b-4c3d-9e8f-000000000002",
+          "status": "completed",
+          "model": "stt-async-v6",
+          "audio_duration_ms": 3100
+        },
+        {
+          "id": "0d9c6f7e-5a1b-4c3d-9e8f-000000000002",
+          "text": "ده اختبار صغير من دون علشان نتأكد إن المفتاح شغال",
+          "tokens": [
+            {
+              "text": "ده",
+              "start_ms": 180,
+              "end_ms": 360,
+              "confidence": 0.95,
+              "language": "ar"
+            }
+          ]
+        },
+        null,
+        null
+      ]
     }
   }
 }

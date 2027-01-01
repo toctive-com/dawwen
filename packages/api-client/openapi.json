@@ -1069,7 +1069,8 @@
               "enum": [
                 "elevenlabs",
                 "azure",
-                "google"
+                "google",
+                "soniox"
               ]
             }
           }
@@ -1127,7 +1128,8 @@
               "enum": [
                 "elevenlabs",
                 "azure",
-                "google"
+                "google",
+                "soniox"
               ]
             }
           }
@@ -1182,7 +1184,8 @@
               "enum": [
                 "elevenlabs",
                 "azure",
-                "google"
+                "google",
+                "soniox"
               ]
             }
           }
@@ -1230,7 +1233,8 @@
               "enum": [
                 "elevenlabs",
                 "azure",
-                "google"
+                "google",
+                "soniox"
               ]
             }
           }
@@ -3246,7 +3250,8 @@
             "enum": [
               "elevenlabs",
               "azure",
-              "google"
+              "google",
+              "soniox"
             ],
             "description": "A speech provider that Dawwen calls directly (03-ai §3.1)"
           },

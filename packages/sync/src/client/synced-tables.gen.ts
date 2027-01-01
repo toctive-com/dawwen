@@ -91,6 +91,23 @@ export const SYNCED_TABLES = {
     created_at: 'text',
     updated_at: 'text',
   },
+  corrections: {
+    tenant_id: 'text',
+    workspace_id: 'text',
+    item_id: 'text',
+    capture_id: 'text',
+    extraction_item_id: 'text',
+    action_group_id: 'text',
+    field: 'text',
+    ai_value: 'text',
+    user_value: 'text',
+    context_snippet: 'text',
+    embedding_id: 'text',
+    applied_at: 'text',
+    in_window: 'integer',
+    created_at: 'text',
+    updated_at: 'text',
+  },
   entity_aliases: {
     tenant_id: 'text',
     workspace_id: 'text',
@@ -406,6 +423,11 @@ export const SYNCED_DECODING = {
   captures: {
     parts: 'json',
     external_ref: 'json',
+    in_window: 'boolean',
+  },
+  corrections: {
+    ai_value: 'json',
+    user_value: 'json',
     in_window: 'boolean',
   },
   extraction_reviews: {

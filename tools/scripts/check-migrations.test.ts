@@ -105,7 +105,7 @@ describe('[F0.7-AC3] migrations', () => {
     // `capture_requests.capture_id` to the new `captures`: no row could name a capture before it existed. 0030 makes
     // the postponements of 0022 insert-only in the database (a trigger, T5.3-01): no released app updates them. 0031
     // adds the restrictive `system_write` policy to `ai_model_catalog`, which the application only reads, so it
-    // refuses nothing that worked before. 0033 adds the recurrence columns of `items` with their key, foreign key and
+    // refuses nothing that worked before. 0034 adds the recurrence columns of `items` with their key, foreign key and
     // CHECKs (T4.3-04): every existing row has none of the new columns, so each CHECK holds, and no released app
     // writes them.
     expect(found).toEqual([
@@ -122,7 +122,7 @@ describe('[F0.7-AC3] migrations', () => {
       '0029_captures.sql',
       '0030_item-postponements-tombstone.sql',
       '0031_calendar-overrides.sql',
-      '0033_recurrence-series.sql',
+      '0034_recurrence-series.sql',
     ]);
   });
 });

@@ -762,6 +762,7 @@ export interface Messages {
   "speech.name_azure": undefined;
   "speech.name_elevenlabs": undefined;
   "speech.name_google": undefined;
+  "speech.name_soniox": undefined;
   "speech.no_master_key": undefined;
   "speech.off": undefined;
   "speech.on": undefined;
@@ -1717,6 +1718,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.name_azure": "Azure Speech",
     "speech.name_elevenlabs": "ElevenLabs",
     "speech.name_google": "Google Cloud speech",
+    "speech.name_soniox": "Soniox",
     "speech.no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
     "speech.off": "مقفول",
     "speech.on": "شغّال",
@@ -2670,6 +2672,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.name_azure": "Azure Speech",
     "speech.name_elevenlabs": "ElevenLabs",
     "speech.name_google": "Google Cloud speech",
+    "speech.name_soniox": "Soniox",
     "speech.no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
     "speech.off": "Off",
     "speech.on": "On",

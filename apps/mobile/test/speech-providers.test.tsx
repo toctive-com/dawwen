@@ -18,7 +18,7 @@ const SESSION = {
 /** Made up. */
 const KEY = ['fake', 'speech', 'key', 'for', 'the', 'app'].join('-');
 
-const provider = (id: 'elevenlabs' | 'azure' | 'google', overrides: object = {}) => ({
+const provider = (id: 'elevenlabs' | 'azure' | 'google' | 'soniox', overrides: object = {}) => ({
   provider: id,
   enabled: false,
   needs_region: id === 'azure',
@@ -29,7 +29,7 @@ const provider = (id: 'elevenlabs' | 'azure' | 'google', overrides: object = {})
 });
 const LIST = {
   can_store_keys: true,
-  providers: [provider('elevenlabs'), provider('azure'), provider('google')],
+  providers: [provider('elevenlabs'), provider('azure'), provider('google'), provider('soniox')],
 };
 const SET = { set: true, set_at: '2026-12-20T08:00:00.000Z' };
 
@@ -81,6 +81,7 @@ test('[T0.9-09] every provider with its state, and the TTS cost rule (D-105)', a
           provider('elevenlabs', { enabled: true, key: SET, usable: true }),
           provider('azure', { enabled: true, key: SET }),
           provider('google', { enabled: true }),
+          provider('soniox'),
         ],
       }),
     ],
@@ -89,6 +90,7 @@ test('[T0.9-09] every provider with its state, and the TTS cost rule (D-105)', a
   expect(await screen.findByTestId('speech-elevenlabs')).toHaveTextContent(/ElevenLabs.*Ready/);
   expect(screen.getByTestId('speech-azure')).toHaveTextContent(/Azure Speech.*Needs a region/);
   expect(screen.getByTestId('speech-google')).toHaveTextContent(/Google Cloud speech.*Needs a key/);
+  expect(screen.getByTestId('speech-soniox')).toHaveTextContent(/Soniox.*Off/);
   expect(screen.getByTestId('speech-cost-rule')).toHaveTextContent(/morning brief.*\$50 cap/);
   // A stored key: when, never what.
   expect(screen.getByTestId('speech-elevenlabs-key-state')).toHaveTextContent(/Key saved/);
