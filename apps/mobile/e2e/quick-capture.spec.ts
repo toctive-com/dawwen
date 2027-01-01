@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The quick-capture sheet (E1 F1.3, T1.3-01) in the browser, in both directions: the "+" of Today and Inbox, the link
 // /capture/text, a paragraph per direction, the two modes and the external toggle, that closing keeps the text, and Save
-// in both modes (T1.3-04). The offline-then-sync flows are T1.3-09. The sheet's own cases are in
+// in both modes (T1.3-04). Offline then sync is quick-capture-sync.spec.ts, the layout by width and direction
+// quick-capture-layout.spec.ts (T1.3-09). The sheet's own cases are in
 // test/quick-capture.test.tsx.
 import { expect, test } from './fixtures';
 import { restartPowerSync } from './stack';
