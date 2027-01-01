@@ -135,8 +135,9 @@ export function checkUrl(
   let url: URL;
   try {
     url = new URL(input, base);
-  } catch (error) {
-    throw new SafeFetchError('invalid_url', 'The URL is not valid', { cause: error });
+  } catch {
+    // No `cause`: Node's URL error keeps the whole input (credentials, path, query) in `cause.input`.
+    throw new SafeFetchError('invalid_url', 'The URL is not valid');
   }
   if (url.protocol !== 'https:') {
     throw new SafeFetchError(

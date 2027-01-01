@@ -118,6 +118,9 @@ interface Config {
   readonly ca: SecureContextOptions['ca'];
 }
 
+/** `setTimeout` fires after 1 ms for any delay above 2^31 − 1, so no limit may be larger. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
 /** Headers the caller may not set: `safeFetch` owns the connection, the framing and the `Host`. */
@@ -146,8 +149,9 @@ const REFUSED_METHODS = new Set(['CONNECT', 'TRACE', 'TRACK']);
 
 function positive(name: string, value: number | undefined, fallback: number): number {
   const result = value ?? fallback;
-  if (!Number.isFinite(result) || result <= 0)
-    throw new RangeError(`safeFetch: ${name} must be a positive number`);
+  if (!Number.isFinite(result) || result <= 0 || result > MAX_TIMER_MS) {
+    throw new RangeError(`safeFetch: ${name} must be a positive number up to ${MAX_TIMER_MS}`);
+  }
   return result;
 }
 
@@ -199,8 +203,9 @@ function toHeaders(init: SafeFetchInit['headers']): Headers {
   try {
     // `Headers` rejects invalid names and values (no CR/LF header injection).
     headers = new Headers(init as ConstructorParameters<typeof Headers>[0]);
-  } catch (error) {
-    throw new SafeFetchError('invalid_request', 'A request header is not valid', { cause: error });
+  } catch {
+    // No `cause`: the `Headers` error can quote the value, which may be a credential.
+    throw new SafeFetchError('invalid_request', 'A request header is not valid');
   }
   for (const name of OWNED_HEADERS) headers.delete(name);
   return headers;
@@ -400,8 +405,10 @@ async function runHop(config: Config, hop: Hop, signal: AbortSignal): Promise<Ho
             },
           ),
         );
+      // HEAD, 204 and 304 declare the length of a body they do not send.
+      const bodyless = hop.method === 'HEAD' || status === 204 || status === 304;
       const declared = Number(res.headers['content-length']);
-      if (Number.isFinite(declared) && declared > config.maxResponseBytes) {
+      if (!bodyless && Number.isFinite(declared) && declared > config.maxResponseBytes) {
         tooLarge();
         return;
       }
@@ -446,10 +453,10 @@ function toResponse(
     for (let i = 0; i + 1 < result.rawHeaders.length; i += 2) {
       headers.append(result.rawHeaders[i]!, result.rawHeaders[i + 1]!);
     }
-  } catch (error) {
+  } catch {
+    // No `cause`: it would quote the header value.
     throw new SafeFetchError('bad_response', `${url.hostname} sent an invalid header`, {
       host: url.hostname,
-      cause: error,
     });
   }
   const body = new Uint8Array(result.body.buffer, result.body.byteOffset, result.body.byteLength);

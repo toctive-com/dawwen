@@ -6,6 +6,7 @@
  * assert that a listening local server saw no connection at all.
  */
 import { once } from 'node:events';
+import { inspect } from 'node:util';
 import { createServer as createHttpsServer, type Server as HttpsServer } from 'node:https';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
@@ -110,6 +111,11 @@ function route(req: IncomingMessage, res: ServerResponse, body: string): void {
       res
         .writeHead(Number(url.searchParams.get('status') ?? 302), { location: to ?? '/ok' })
         .end('moved');
+      return;
+    case '/declared':
+      // Declares a large body it does not send (HEAD, 204, 304).
+      res.writeHead(Number(url.searchParams.get('status') ?? 200), { 'content-length': '999999' });
+      res.end();
       return;
     case '/no-location':
       res.writeHead(300).end('choices');
@@ -364,6 +370,30 @@ describe('blocked targets: zero outbound connections', () => {
       expect(`${error.message} ${error.host ?? ''}`).not.toMatch(/secret-path|token|abc|p4ss/);
     }
   });
+
+  test('no refusal carries the URL anywhere in the error, cause chain included', async () => {
+    const secret = /secret-path|token|abc|s3cret|p4ss/;
+    for (const url of [
+      'https://user:s3cret@exa mple.com/secret-path?token=abc', // invalid: Node's error keeps `input`
+      'https://user:s3cret@[::1/secret-path?token=abc',
+      'http://user:s3cret@caldav.example.com/secret-path?token=abc',
+      'https://u:p4ss@caldav.example.com/secret-path?token=abc',
+      'https://private.example.com/secret-path?token=abc',
+      'https://nowhere.example.com/secret-path?token=abc',
+      'https://10.0.0.1/secret-path?token=abc',
+    ]) {
+      const error = await refusal(fetcher()(url));
+      expect(inspect(error, { depth: 5 })).not.toMatch(secret);
+      expect(JSON.stringify(error)).not.toMatch(secret);
+    }
+    const header = await refusal(
+      fetcher()('https://caldav.example.com/ok', {
+        headers: { authorization: 'Bearer s3cret\r\nx: 1' },
+      }),
+    );
+    expect(header.code).toBe('invalid_request');
+    expect(inspect(header, { depth: 5 })).not.toMatch(secret);
+  });
 });
 
 describe('blocked targets with the real resolver and dialler', () => {
@@ -429,6 +459,14 @@ describe('redirects', () => {
     expect(() => createSafeFetch({ maxRedirects: 4 })).toThrow(RangeError);
     expect(() => createSafeFetch({ maxRedirects: -1 })).toThrow(RangeError);
     expect(() => createSafeFetch({ totalTimeoutMs: 0 })).toThrow(RangeError);
+  });
+
+  test('timeouts above the timer maximum are refused (setTimeout would fire after 1 ms)', () => {
+    expect(() => createSafeFetch({ totalTimeoutMs: 2 ** 31 })).toThrow(RangeError);
+    expect(() => createSafeFetch({ connectTimeoutMs: Number.MAX_SAFE_INTEGER })).toThrow(
+      RangeError,
+    );
+    expect(() => createSafeFetch({ readTimeoutMs: 2 ** 31 - 1 })).not.toThrow();
   });
 
   test('a cross-origin redirect drops Authorization, Cookie and marked credential headers', async () => {
@@ -542,6 +580,22 @@ describe('limits', () => {
   afterEach(() => {
     for (const release of hanging) release();
     server.closeAllConnections();
+  });
+
+  test('HEAD, 204 and 304 may declare a length over the cap: they carry no body', async () => {
+    const small = fetcher({ maxResponseBytes: 1024 });
+    const head = await small('https://caldav.example.com/declared', { method: 'HEAD' });
+    expect(head.status).toBe(200);
+    expect(head.body).toHaveLength(0);
+    for (const status of [204, 304]) {
+      const response = await small(`https://caldav.example.com/declared?status=${status}`);
+      expect(response.status).toBe(status);
+      expect(response.body).toHaveLength(0);
+    }
+    // A GET of the same declared length is still refused.
+    expect((await refusal(small('https://caldav.example.com/declared'))).code).toBe(
+      'response_too_large',
+    );
   });
 
   test('a body over the cap is refused, by Content-Length or while streaming', async () => {
