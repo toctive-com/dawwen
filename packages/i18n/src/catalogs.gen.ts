@@ -412,6 +412,13 @@ export interface Messages {
   "notifications.unread": undefined;
   "notifications.unread_count": { "count": number };
   "notifications.untitled": undefined;
+  "nudges.deadline_risk.body": { "due": string; "title": string };
+  "nudges.deadline_risk.cta": undefined;
+  "nudges.deadline_risk.title": undefined;
+  "nudges.deadline_risk.title_overdue": undefined;
+  "nudges.review_inbox.body": { "count": number };
+  "nudges.review_inbox.cta": undefined;
+  "nudges.review_inbox.title": { "count": number };
   "passkeys.add": undefined;
   "passkeys.added": undefined;
   "passkeys.added_on": { "date": string };
@@ -1388,6 +1395,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "notifications.unread": "مش مقروء",
     "notifications.unread_count": "{count, plural, zero {مفيش تنبيهات جديدة} one {تنبيه جديد} two {تنبيهين جداد} few {# تنبيهات جديدة} many {# تنبيه جديد} other {# تنبيه جديد}}",
     "notifications.untitled": "تنبيه",
+    "nudges.deadline_risk.body": "«{title}»: {due}. {gender, select, m {تحب تبدأ فيها دلوقتي ولا تغيّر الميعاد؟} f {تحبي تبدئي فيها دلوقتي ولا تغيّري الميعاد؟} other {نبدأ فيها دلوقتي ولا نغيّر الميعاد؟}}",
+    "nudges.deadline_risk.cta": "فتح المهمة",
+    "nudges.deadline_risk.title": "آخر موعد قرّب",
+    "nudges.deadline_risk.title_overdue": "آخر موعد فات",
+    "nudges.review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
+    "nudges.review_inbox.cta": "فتح المراجعة",
+    "nudges.review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
     "passkeys.add": "إضافة مفتاح مرور",
     "passkeys.added": "اتضاف مفتاح المرور ✓",
     "passkeys.added_on": "اتضاف {date}",
@@ -2362,6 +2376,13 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "notifications.unread": "Unread",
     "notifications.unread_count": "{count, plural, =0 {No new notifications} one {1 new notification} other {# new notifications}}",
     "notifications.untitled": "Notification",
+    "nudges.deadline_risk.body": "“{title}”: {due}. Start on it now, or move the deadline?",
+    "nudges.deadline_risk.cta": "Open task",
+    "nudges.deadline_risk.title": "Deadline coming up",
+    "nudges.deadline_risk.title_overdue": "Deadline passed",
+    "nudges.review_inbox.body": "{count, plural, one {Dawwen isn’t sure about one note. A quick look puts it in place.} other {Dawwen isn’t sure about # notes. A quick look puts them in place.}}",
+    "nudges.review_inbox.cta": "Open review",
+    "nudges.review_inbox.title": "{count, plural, one {# item to review} other {# items to review}}",
     "passkeys.add": "Add a passkey",
     "passkeys.added": "Passkey added ✓",
     "passkeys.added_on": "Added {date}",
