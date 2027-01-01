@@ -75,10 +75,16 @@ registerDestination({
 });
 
 // A workspace's page: its projects in their groups (F4.2, T4.2-07). The Items, People and Goals sub-tabs of the route map
-// come with F4.5, F4.4 and F7.1, and `?view=` with the views of F4.5.
+// come with F4.5, F4.4 and F7.1, and `?view=` with the views of F4.5: `calendar` (T4.5-09) with its own `calendar`
+// (day, 3 days, week, month) and `day` (the `YYYY-MM-DD` it shows); list, board and timeline join when they land.
 registerDestination({
   id: 'workspace',
   route: '/w/:workspaceId',
+  query: {
+    view: ['calendar'],
+    calendar: ['day', 'three_days', 'week', 'month'],
+    day: 'text',
+  },
   title_key: 'shell.workspace',
   owner: 'F4.1',
   milestone: 'M1',

@@ -2,8 +2,10 @@
 // A workspace's projects and the chosen one (E4 F4.2, T4.2-07; D-100): side by side from 600 px, with the list at the
 // start, and one at a time on a phone. The list is the workspace's page `/w/:workspaceId`; the chosen project is its own
 // route `/p/:projectId`, so Back, a link and turning the device work. On a project's page the list shows its workspace.
+// `?view=calendar` shows the workspace's calendar instead (T4.5-09).
 import { EmptyState, ListDetail, useTheme } from '@dawwen/ui';
 import { Stack, useGlobalSearchParams, useSegments } from 'expo-router';
+import { WorkspaceCalendar } from '../calendar/workspace-calendar';
 import { useI18n } from '../i18n';
 import { ProjectList } from './project-list-loader';
 
@@ -11,10 +13,15 @@ export function ProjectsLayout() {
   const { colors } = useTheme();
   // From the route, not from the parameters alone: a project's page has no workspace in its path.
   const isChosen = useSegments().at(-1) === '[projectId]';
-  const { workspaceId, projectId } = useGlobalSearchParams<{
+  const { workspaceId, projectId, view } = useGlobalSearchParams<{
     workspaceId?: string;
     projectId?: string;
+    view?: string;
   }>();
+  // The calendar view of the workspace (F4.5 Behavior 4, T4.5-09) takes the whole width: its days need the room.
+  if (!isChosen && workspaceId !== undefined && view === 'calendar') {
+    return <WorkspaceCalendar workspaceId={workspaceId} />;
+  }
   return (
     <ListDetail
       isChosen={isChosen}

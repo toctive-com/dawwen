@@ -5,6 +5,7 @@ export * from './calendar.js';
 export * from './components/avatar.js';
 export * from './components/badge.js';
 export * from './components/button.js';
+export * from './components/calendar-parts.js';
 export * from './components/checkbox.js';
 export * from './components/chip.js';
 export * from './components/date-field.js';

@@ -124,7 +124,25 @@ function List({
   };
 
   return (
-    <DestinationScreen id="workspace" isBelowTab title={workspace.name} onBack={goToWorkspaces}>
+    <DestinationScreen
+      id="workspace"
+      isBelowTab
+      title={workspace.name}
+      onBack={goToWorkspaces}
+      actions={
+        workspaceId !== undefined && (
+          <Button
+            kind="quiet"
+            icon="calendar"
+            label={t('calendar.open')}
+            onPress={() => {
+              router.setParams({ view: 'calendar' });
+            }}
+            testID="open-calendar"
+          />
+        )
+      }
+    >
       <View style={styles.page} testID="project-list">
         <View style={styles.heading}>
           <Text variant="heading" isHeading>
