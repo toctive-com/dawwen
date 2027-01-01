@@ -235,8 +235,8 @@ control. Time & prayer still shows the days off, the same `work_days` seen from 
 Below the weeks, the hourly energy profile (F5.5, `T0.9-04`): `planning_prefs.energy_profile`, one level per hour
 (`high`/`medium`/`low`/`off`), «عادي» by default. `EnergyEditor` (`apps/mobile/src/settings/energy-editor.tsx`) offers
 the presets of `core/planning/energy.ts` (`ENERGY_PRESETS`: «عادي», «صباحي», «بالليل»; any other profile shows as
-custom) and paints hours: choose a level, then tap the hours in the `LevelGrid` of `packages/ui`, each of which says its
-hour and level in words. Like the work week it keeps a draft and saves it as one `settings.update` of `planning_prefs`.
+custom) and paints hours: choose a level, then tap the hours in the `LevelGrid` of `packages/ui`, each of which shows and says
+its hour and level in words. Like the work week it keeps a draft and saves it as one `settings.update` of `planning_prefs`.
 
 ### Report a problem
 

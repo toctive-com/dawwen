@@ -129,7 +129,6 @@ export function EnergyEditor({ value, onSave, testID }: EnergyEditorProps) {
           title: hourText(hour),
           level: level(of),
           strength: STRENGTHS[of],
-          readerLabel: t('energy.hour_cell', { hour: hourText(hour), level: level(of) }),
           testID: `${testID}-hour-${String(hour)}`,
         }))}
         onPress={paint}

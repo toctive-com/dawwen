@@ -289,7 +289,6 @@ export interface Messages {
   "energy.discard": undefined;
   "energy.heading": undefined;
   "energy.hint": undefined;
-  "energy.hour_cell": { "hour": string; "level": string };
   "energy.hours_label": undefined;
   "energy.level_high": undefined;
   "energy.level_low": undefined;
@@ -1328,7 +1327,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "energy.discard": "إلغاء التغييرات",
     "energy.heading": "الطاقة على مدار اليوم",
     "energy.hint": "دوّن بيحط الشغل التقيل في ساعات طاقتك العالية، والخفيف زي المكالمات والردود في الساعات القليلة. مفيش شغل بيتخطط في ساعات الراحة.",
-    "energy.hour_cell": "{hour}: {level}",
     "energy.hours_label": "الطاقة بالساعة",
     "energy.level_high": "عالية",
     "energy.level_low": "قليلة",
@@ -2365,7 +2363,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "energy.discard": "Discard changes",
     "energy.heading": "Energy through the day",
     "energy.hint": "Dawwen puts demanding work in your high hours and light work, such as calls and replies, in the low ones. No work is planned in the off hours.",
-    "energy.hour_cell": "{hour}: {level}",
     "energy.hours_label": "Energy by hour",
     "energy.level_high": "High",
     "energy.level_low": "Low",

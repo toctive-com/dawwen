@@ -9,7 +9,6 @@
   "brush_label": "Level to set",
   "brush_hint": "Choose a level, then tap the hours it fits.",
   "hours_label": "Energy by hour",
-  "hour_cell": "{hour}: {level}",
   "level_high": "High",
   "level_medium": "Medium",
   "level_low": "Low",

@@ -70,10 +70,10 @@ test('[F0.9-AC11] a fresh owner sees all 7 days at 09:00–21:00 and the usual e
   expect(preset('عادي')).toBeChecked();
   expect(preset('صباحي')).not.toBeChecked();
   expect(within(energy).queryByText('مخصص')).toBeNull();
-  // Each hour says its level in words (F5.5 AC5), not only in colour.
-  expect(hour(10)).toHaveAccessibleName('10:00 ص: عالية');
-  expect(hour(14)).toHaveAccessibleName('2:00 م: قليلة');
-  expect(hour(3)).toHaveAccessibleName('3:00 ص: راحة');
+  // Each hour says its level in words (F5.5 AC5), not only in colour: its name is what it shows (WCAG 2.5.3).
+  expect(hour(10)).toHaveAccessibleName('10:00 ص عالية');
+  expect(hour(14)).toHaveAccessibleName('2:00 م قليلة');
+  expect(hour(3)).toHaveAccessibleName('3:00 ص راحة');
   expect(
     within(screen.getByTestId('energy-summary')).getByText('10:00 ص – 1:00 م: عالية'),
   ).toBeOnTheScreen();
@@ -86,8 +86,8 @@ test('[T0.9-04] the hours run in the order of the day, from midnight to 23:00', 
   expect(cells.map((cell) => cell.props.testID as string)).toEqual(
     Array.from({ length: 24 }, (_, index) => `energy-hour-${String(index)}`),
   );
-  expect(cells[0]).toHaveAccessibleName('12:00 AM: Off');
-  expect(cells[23]).toHaveAccessibleName('11:00 PM: Off');
+  expect(cells[0]).toHaveAccessibleName('12:00 AM Off');
+  expect(cells[23]).toHaveAccessibleName('11:00 PM Off');
 });
 
 test('[T0.9-04] a preset is a draft until saved as one settings.update of planning_prefs', async () => {
@@ -95,7 +95,7 @@ test('[T0.9-04] a preset is a draft until saved as one settings.update of planni
   await fireEvent.press(preset('Morning person'));
   expect(preset('Morning person')).toBeChecked();
   expect(preset('Usual')).not.toBeChecked();
-  expect(hour(8)).toHaveAccessibleName('8:00 AM: High');
+  expect(hour(8)).toHaveAccessibleName('8:00 AM High');
   expect(writes(fake.client)).toEqual([]);
 
   await fireEvent.press(screen.getByTestId('energy-save'));
@@ -114,7 +114,7 @@ test('[T0.9-04] painting hours with a level makes a custom profile', async () =>
   await fireEvent.press(screen.getByRole('radio', { name: 'Low' }));
   await fireEvent.press(hour(21));
   await fireEvent.press(hour(22));
-  expect(hour(22)).toHaveAccessibleName('10:00 PM: Low');
+  expect(hour(22)).toHaveAccessibleName('10:00 PM Low');
   expect(screen.getByText('Custom')).toBeOnTheScreen();
   expect(preset('Usual')).not.toBeChecked();
   expect(

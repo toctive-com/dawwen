@@ -14,8 +14,6 @@ export interface LevelGridCell {
   /** Its level in words, such as "High": never only a colour. */
   level: string;
   strength: LevelStrength;
-  /** What screen readers say: the title and the level together. */
-  readerLabel: string;
   testID?: string;
 }
 
@@ -29,7 +27,8 @@ export interface LevelGridProps {
 
 /**
  * A level for each of a row of things, such as the energy of each hour of the day, where a press changes one. The cells
- * run in the reading direction and wrap, so the order is the same in both languages.
+ * run in the reading direction and wrap, so the order is the same in both languages. A cell has no label of its own:
+ * screen readers say its visible title and level, so the name always matches what is seen (WCAG 2.5.3).
  */
 export function LevelGrid({ label, cells, onPress, testID }: LevelGridProps) {
   const { colors } = useTheme();
@@ -61,7 +60,6 @@ export function LevelGrid({ label, cells, onPress, testID }: LevelGridProps) {
         <View role="listitem" key={cell.key} style={styles.slot}>
           <Pressable
             role="button"
-            aria-label={cell.readerLabel}
             onPress={() => onPress(index)}
             testID={cell.testID}
             style={({ pressed }) => [

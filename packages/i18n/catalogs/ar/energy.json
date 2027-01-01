@@ -12,7 +12,6 @@
     "second_person": true
   },
   "hours_label": "الطاقة بالساعة",
-  "hour_cell": "{hour}: {level}",
   "level_high": "عالية",
   "level_medium": "متوسطة",
   "level_low": "قليلة",
