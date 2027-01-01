@@ -8,7 +8,10 @@ import type { AgentCueWords } from '@dawwen/core';
 import { NEGATION_FRANCO_TOKENS, NEGATION_FREE_TOKENS } from './egyptian/negation-exceptions.js';
 
 /** Bumped when a list changes, so the escalation report (F3.1 AC12a) says which words a rate was measured with. */
-export const AGENT_CUES_VERSION = 1;
+export const AGENT_CUES_VERSION = 2;
+
+/** «لا تبعت» is "don't send"; «لا ابعت» ("no — send it") is not a negation (`prohibitives` of the predictor). */
+const PROHIBITIVES: readonly string[] = ['لا', 'لأ', 'ولا'];
 
 export const AGENT_CUES: AgentCueWords = {
   bulkQuantifiers: [
@@ -29,6 +32,11 @@ export const AGENT_CUES: AgentCueWords = {
     'كلها',
     'كلهن',
     'كلوهم',
+    'كله',
+    'الكل',
+    'جميعها',
+    'جميعهم',
+    'جميعهن',
     'everything',
     'kolohom',
     'kollohom',
@@ -385,7 +393,7 @@ export const AGENT_CUES: AgentCueWords = {
     'قوله',
     'قولها',
     'قولهم',
-    'فكره',
+    // Not «فكره»: after the fold it is also «فكرة» (an idea).
     'فكرها',
     'فكرهم',
     'تابع مع',
@@ -427,9 +435,8 @@ export const AGENT_CUES: AgentCueWords = {
     'whats',
   ],
   negation: [
-    ...NEGATION_FREE_TOKENS,
+    ...NEGATION_FREE_TOKENS.filter((token) => !PROHIBITIVES.includes(token)),
     ...NEGATION_FRANCO_TOKENS,
-    'ما',
     'بلاش',
     'مبلاش',
     "don't",
@@ -439,6 +446,31 @@ export const AGENT_CUES: AgentCueWords = {
     "shouldn't",
     "can't",
     'balash',
+  ],
+  prohibitives: PROHIBITIVES,
+  circumfixOpeners: ['ما'],
+  clauseWords: ['and', 'then'],
+  nounMarkers: [
+    'from',
+    'of',
+    'is',
+    'was',
+    'were',
+    'are',
+    'says',
+    'said',
+    'thread',
+    'threads',
+    'subject',
+    'i',
+    'you',
+    'he',
+    'she',
+    'they',
+    'we',
+    'came',
+    'arrived',
+    'got',
   ],
   leadingFillers: [
     'please',
@@ -452,8 +484,6 @@ export const AGENT_CUES: AgentCueWords = {
     'you',
     'u',
     'just',
-    'and',
-    'then',
     'also',
     'now',
     'i',
