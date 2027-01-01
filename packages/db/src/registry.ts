@@ -626,6 +626,22 @@ export const TABLES = {
   },
   // Caps, sums and counters per month. Nothing that a person wrote.
   ai_budgets: { ...onServer, export: { import: 'none' } },
+  // Sums of `ai_usage` per Cairo day: derived, so the export leaves them out and the new instance computes them again.
+  ai_usage_rollups: {
+    ...onServer,
+    export: 'excluded',
+    workspace: 'direct',
+    retention: { after: 'day', days: 730 },
+    structural: ['task_key', 'model'],
+  },
+  // OpenRouter's charge per key and UTC day next to ours, in the system tenant: about the installation, not an account.
+  ai_cost_reconciliations: {
+    ...onServer,
+    export: 'excluded',
+    subject: 'none',
+    retention: { after: 'day', days: 400 },
+    structural: ['model'],
+  },
 } as const satisfies Record<string, TableEntry>;
 
 /** A composite foreign key `(tenant_id, column)` that waits for its parent table. */

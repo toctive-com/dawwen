@@ -3,7 +3,7 @@ import { createDatabase, type DatabaseOptions } from '@dawwen/db';
 import { createConsoleMailer, createResendMailer, type Mailer } from '@dawwen/notify';
 import type { Logger } from '@dawwen/observability';
 import { type DynamicModule, Module } from '@nestjs/common';
-import type { CatalogModel } from '@dawwen/ai';
+import { type ActivitySource, type CatalogModel, createOpenRouterActivity } from '@dawwen/ai';
 import { PgBoss } from 'pg-boss';
 import { type AlertPushes, noAlertPushes } from './alerts/delivery.js';
 import { loadSecurityRules } from './alerts/rules.js';
@@ -11,6 +11,7 @@ import { SecurityAlerts } from './alerts/security-alerts.js';
 import { BossModule } from './boss.module.js';
 import { BudgetReconcile } from './budget-reconcile.js';
 import { CatalogSync } from './catalog-sync.js';
+import { type CostKeys, CostRollups } from './cost-rollups.js';
 import type { Env } from './env.js';
 import { NightlyJobs } from './nightly.js';
 import { SearchSweep } from './search-sweep.js';
@@ -36,6 +37,10 @@ type WorkerEnv = Pick<Env, 'DATABASE_URL' | 'OPS_DATABASE_URL'> &
       | 'ALERT_RULES_DIR'
       | 'WEB_ORIGIN'
       | 'RUNBOOK_BASE_URL'
+      | 'AI_FAKE'
+      | 'OPENROUTER_MANAGEMENT_KEY'
+      | 'OPENROUTER_KEY_HASH'
+      | 'OPENROUTER_OPS_KEY_HASH'
     >
   >;
 
@@ -46,6 +51,25 @@ export interface WorkerOverrides {
   clock?: () => Date;
   /** OpenRouter's lists of models, without the network. */
   fetchModels?: () => Promise<CatalogModel[]>;
+  /** OpenRouter's activity for the cost reconciliation, without the network. */
+  activity?: ActivitySource;
+}
+
+/** The keys to reconcile, or none: no management key, or fake AI (development and tests never call OpenRouter). */
+function costKeysOf(env: WorkerEnv, activity: ActivitySource | undefined): CostKeys | undefined {
+  const source =
+    activity ??
+    (env.OPENROUTER_MANAGEMENT_KEY && !env.AI_FAKE
+      ? createOpenRouterActivity({ managementKey: env.OPENROUTER_MANAGEMENT_KEY })
+      : undefined);
+  if (!source) return undefined;
+  return {
+    activity: source,
+    hashes: {
+      ...(env.OPENROUTER_KEY_HASH && { ai: env.OPENROUTER_KEY_HASH }),
+      ...(env.OPENROUTER_OPS_KEY_HASH && { ops: env.OPENROUTER_OPS_KEY_HASH }),
+    },
+  };
 }
 
 @Module({})
@@ -100,6 +124,19 @@ export class WorkerModule {
           inject: [PgBoss],
           useFactory: (boss: PgBoss) =>
             new BudgetReconcile(boss, app, ops, log, overrides.clock ?? (() => new Date())),
+        },
+        {
+          provide: CostRollups,
+          inject: [PgBoss],
+          useFactory: (boss: PgBoss) =>
+            new CostRollups(
+              boss,
+              app,
+              ops,
+              log,
+              overrides.clock ?? (() => new Date()),
+              costKeysOf(env, overrides.activity),
+            ),
         },
         {
           provide: SearchSweep,
