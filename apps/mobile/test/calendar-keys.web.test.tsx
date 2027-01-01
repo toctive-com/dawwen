@@ -46,13 +46,14 @@ const tree = (
   direction: 'ltr' | 'rtl',
   onMove: (entry: CalendarEntry, move: Move) => void,
   entries: readonly CalendarEntry[] = [EVENT],
+  view: 'week' | 'day' | 'month' = 'week',
 ) => (
   <I18nProvider>
     <AppThemeProvider>
       <DirectionProvider direction={direction}>
         <ToastProvider closeLabel="x" route="/w">
           <CalendarView
-            view="week"
+            view={view}
             anchor="2027-01-06"
             today="2027-01-06"
             now={new Date('2027-01-06T10:00:00+02:00')}
@@ -187,3 +188,31 @@ describe('a drag starts', () => {
     expect(startsDrag(gesture)).toBe(starts);
   });
 });
+
+type Part = ReturnType<typeof screen.getByTestId>;
+
+/** The text of a part as a browser has it: its text nodes one after the other, with nothing put between them. */
+function pageText(node: Part | string): string {
+  if (typeof node === 'string') return node;
+  return node.children.map(pageText).join('');
+}
+
+const nameOf = (node: Part) =>
+  (node.props as { accessibilityLabel?: string; 'aria-label'?: string }).accessibilityLabel ??
+  (node.props as { 'aria-label'?: string })['aria-label'] ??
+  '';
+
+test.each(['week', 'day', 'month'] as const)(
+  'in the %s view, the name of each day head starts with its text as the page joins it (WCAG 2.5.3)',
+  async (view) => {
+    await render(tree('ltr', jest.fn(), [EVENT], view));
+    const heads = screen.getAllByTestId(/^(cell-)?head-\d{4}-\d{2}-\d{2}$/);
+    expect(heads.length).toBeGreaterThan(0);
+    for (const head of heads) {
+      const text = pageText(head);
+      // "Sat 2 24", not "Sat224": the parts bring their own spaces.
+      expect(text).toMatch(/\S \S/);
+      expect(nameOf(head).startsWith(text)).toBe(true);
+    }
+  },
+);

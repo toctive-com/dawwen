@@ -597,6 +597,17 @@ function headLabel(shown: readonly (string | undefined)[], label: string, t: T):
   return t('calendar.head_label', { shown: shown.filter(isText).join(' '), label });
 }
 
+/**
+ * The parts a head shows, each in an element of its own: in a browser every part but the last ends with a space, so
+ * the text of the page reads "Sat 2 24" as the name does, not "Sat224" (axe joins the text nodes as they are). A phone
+ * reads the name only, and keeps its centred parts without the space.
+ */
+function spaced<Parts extends readonly (string | undefined)[]>(parts: Parts): Parts {
+  if (Platform.OS !== 'web') return parts;
+  const last = parts.findLastIndex(isText);
+  return parts.map((part, index) => (isText(part) && index < last ? `${part} ` : part)) as never;
+}
+
 function DayHead({
   day,
   controls,
@@ -620,16 +631,14 @@ function DayHead({
   const isOff = isDayOff(day, workDays);
   const isToday = day === today;
   const hijri = showsHijri ? format.hijriDayOfMonth(day) : undefined;
-  const label = headLabel(
-    [
-      format.weekday(day, { isShort: isCompact }),
-      format.dayOfMonth(day),
-      hijri,
-      isOff && !isCompact ? t('calendar.day_off') : undefined,
-    ],
-    controls.dayLabel(day),
-    t,
-  );
+  const parts = [
+    format.weekday(day, { isShort: isCompact }),
+    format.dayOfMonth(day),
+    hijri,
+    isOff && !isCompact ? t('calendar.day_off') : undefined,
+  ] as const;
+  const label = headLabel(parts, controls.dayLabel(day), t);
+  const [weekday, dayNumber, hijriShown, offShown] = spaced(parts);
   return (
     <CalendarDayButton
       label={label}
@@ -644,21 +653,21 @@ function DayHead({
     >
       {isOff && <DayOffShade testID={`off-head-${day}`} />}
       <Text variant="caption" color="muted">
-        {format.weekday(day, { isShort: isCompact })}
+        {weekday}
       </Text>
       <View style={[styles.dayNumber, isToday && { backgroundColor: colors.accent }]}>
         <Text variant="label" style={isToday ? { color: colors.onAccent } : undefined}>
-          {format.dayOfMonth(day)}
+          {dayNumber}
         </Text>
       </View>
-      {hijri !== undefined && (
+      {hijriShown !== undefined && (
         <Text variant="caption" color="muted" testID={`hijri-${day}`}>
-          {hijri}
+          {hijriShown}
         </Text>
       )}
-      {isOff && !isCompact && (
+      {offShown !== undefined && (
         <Text variant="caption" color="muted">
-          {t('calendar.day_off')}
+          {offShown}
         </Text>
       )}
     </CalendarDayButton>
@@ -950,7 +959,11 @@ function MonthGrid(controls: EntryControls) {
           {week.map((day, column) => {
             const { shown, more } = cells.get(day) ?? { shown: [], more: 0 };
             const isOther = day.slice(0, 7) !== month;
-            const hijri = showsHijri ? format.hijriDayOfMonth(day) : undefined;
+            const parts = [
+              format.dayOfMonth(day),
+              showsHijri ? format.hijriDayOfMonth(day) : undefined,
+            ] as const;
+            const [dayNumber, hijri] = spaced(parts);
             return (
               <View
                 key={day}
@@ -970,7 +983,7 @@ function MonthGrid(controls: EntryControls) {
               >
                 {isDayOff(day, workDays) && <DayOffShade testID={`off-cell-${day}`} />}
                 <CalendarDayButton
-                  label={headLabel([format.dayOfMonth(day), hijri], label(day), t)}
+                  label={headLabel(parts, label(day), t)}
                   isToday={day === today}
                   onPress={() => {
                     openDay(day);
@@ -986,7 +999,7 @@ function MonthGrid(controls: EntryControls) {
                       color={isOther ? 'muted' : 'text'}
                       style={day === today ? { color: colors.onAccent } : undefined}
                     >
-                      {format.dayOfMonth(day)}
+                      {dayNumber}
                     </Text>
                   </View>
                   {hijri !== undefined && (
