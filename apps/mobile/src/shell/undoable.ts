@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Runs a change of a management screen (tags, project groups: T4.2-09) through core commands on this device, offline
-// too, and says what happened in a toast with an undo. The undo is the inverse commands of the change, which the screen
-// plans from the rows it had before (02 §5.4): one press runs them all. A refusal says so, and nothing else happens.
+// too, and says what happened in a toast with an undo. The undo is the inverse commands of the change (02 §5.4), which
+// the screen builds from what the command recorded on this device (`recordedChanges`) or from the values it changed:
+// one press runs them all. A refusal says so, and nothing else happens.
 import type { Change, Row } from '@dawwen/core';
 import type { MessageKey } from '@dawwen/i18n';
 import { useSyncClient } from '@dawwen/sync/client';
