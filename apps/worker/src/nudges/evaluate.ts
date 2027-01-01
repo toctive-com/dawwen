@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { DEAD_LETTERS } from '../nightly.js';
 import type { RunHandler, RunPlan } from '../scheduler.js';
 import type { TriggerRegistry } from './registry.js';
-import { nextRunAt, userZone } from './schedule.js';
+import { lastRunAt, nextRunAt, userZone } from './schedule.js';
 import { candidateSchema, DEFAULT_GRACE_MINUTES, type ValidCandidate } from './trigger.js';
 
 export const NUDGE_EVALUATE = 'nudge.evaluate';
@@ -178,9 +178,10 @@ async function storedKeys(tx: Transaction, keys: string[]): Promise<Set<string>>
 }
 
 /**
- * A due nudge run starts `nudge.evaluate` and moves to the trigger's next time in the user's zone. A run more than the
- * trigger's grace late is skipped, so a worker that was down sends no burst of missed nudges. A run whose kind has no
- * trigger, or whose rule id is not the kind's, stops (`next_run_at` NULL) until T3.7-02 materializes it again.
+ * A due nudge run starts `nudge.evaluate` and moves to the trigger's next time in the user's zone. After downtime the
+ * run fires once, for the latest time of its schedule that has come, if that is within the trigger's grace; otherwise
+ * it is skipped, so a worker that was down sends no burst of missed nudges (§7.2). A run whose kind has no trigger, or
+ * whose rule id is not the kind's, stops (`next_run_at` NULL) until T3.7-02 materializes it again.
  */
 export function nudgeRunHandler(registry: TriggerRegistry): RunHandler {
   return {
@@ -198,15 +199,36 @@ export function nudgeRunHandler(registry: TriggerRegistry): RunHandler {
       const zone = await userZone(tx, run.userId);
       const next = nextRunAt(trigger.schedule, now, zone);
       const graceMs = (trigger.graceMinutes ?? DEFAULT_GRACE_MINUTES) * 60_000;
-      if (now.getTime() - run.nextRunAt.getTime() > graceMs) return { next, skipped: 'late' };
+      const dueAt = occurrenceToRun(
+        run.nextRunAt,
+        lastRunAt(trigger.schedule, now, zone),
+        now,
+        graceMs,
+      );
+      if (!dueAt) return { next, skipped: 'late' };
       const data: EvaluationJob = {
         tenant_id: run.tenantId,
         user_id: run.userId,
         run_id: run.id,
         kind: trigger.kind,
-        due_at: run.nextRunAt.toISOString(),
+        due_at: dueAt.toISOString(),
       };
-      return { job: { name: NUDGE_EVALUATE, data }, next };
+      return { job: { name: NUDGE_EVALUATE, data }, dueAt, next };
     },
   };
+}
+
+/**
+ * The time a due run fires for: the later of the row's time and the schedule's latest time at or before `now` (after
+ * downtime the row may have missed several; it fires once, for the latest), when that is within the grace; none when it
+ * is older.
+ */
+export function occurrenceToRun(
+  stored: Date,
+  latest: Date,
+  now: Date,
+  graceMs: number,
+): Date | undefined {
+  const due = latest > stored ? latest : stored;
+  return now.getTime() - due.getTime() <= graceMs ? due : undefined;
 }

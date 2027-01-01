@@ -227,6 +227,7 @@ export const scheduled_runs = pgTable(
     kind: scheduledRunKind().notNull(),
     next_run_at: instant(),
     last_run_at: instant(),
+    /** Ids, kinds and numbers only, never text a user wrote: `dawwen_ops` reads it in every tenant (`jobs`). */
     payload: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     /** Raised by every change, so a tick that read an older row does not move it. */
     lock_version: integer().notNull().default(0),

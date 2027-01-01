@@ -16,6 +16,7 @@ import {
   NUDGE_EVALUATE,
   type NudgeBatch,
   NudgeEvaluation,
+  nudgeRunHandler,
   type NudgeSink,
 } from './evaluate.js';
 import { TriggerRegistry } from './registry.js';
@@ -204,7 +205,7 @@ beforeEach(async () => {
 
 describe('scheduler.tick', () => {
   test('starts the evaluation of a due run, keyed by run and due time, and moves the run on', async () => {
-    const due = minutes(-1);
+    const due = NOW;
     const run = await nudgeRun(A, USER_A, due);
     expect(await tick().run()).toEqual({ started: 1, skipped: 0, failed: 0 });
     expect(await jobs()).toEqual([
@@ -230,14 +231,63 @@ describe('scheduler.tick', () => {
     expect(await jobs()).toHaveLength(1);
   });
 
-  test('skips a run more than two hours late and moves it to its next time', async () => {
-    const run = await nudgeRun(A, USER_A, minutes(-121));
-    const onTime = await nudgeRun(B, USER_B, minutes(-119));
-    expect(await tick().run()).toEqual({ started: 1, skipped: 1, failed: 0 });
-    expect(await runOf(run)).toEqual({ next_run_at: minutes(60), last_run_at: null });
-    expect((await jobs()).map(({ data }) => data.run_id)).toEqual([onTime]);
-    expect(output).toContain('A scheduled run was skipped');
-    expect(output).toContain('"code":"late"');
+  test('after an outage, an hourly run fires once, for the latest hour, and moves on', async () => {
+    const run = await nudgeRun(A, USER_A, minutes(-300));
+    expect(await tick().run()).toEqual({ started: 1, skipped: 0, failed: 0 });
+    expect(await jobs()).toEqual([
+      { singleton_key: `${run}:${NOW.toISOString()}`, data: job(A, USER_A, run, NOW) },
+    ]);
+    expect(await runOf(run)).toEqual({ next_run_at: minutes(60), last_run_at: NOW });
+  });
+
+  describe('a daily run at 08:00 in Cairo (user B has no settings)', () => {
+    const daily = nudgeRunHandler(
+      new TriggerRegistry([{ ...workspacesTrigger, schedule: { kind: 'daily', at: '08:00' } }]),
+    );
+    const dailyTick = (now: string) => tick([daily], () => new Date(now));
+
+    test('down from 1 January until an hour after 08:00 on the 2nd: runs for the 2nd', async () => {
+      const run = await nudgeRun(B, USER_B, new Date('2027-01-01T06:00:00Z'));
+      expect(await dailyTick('2027-01-02T07:00:00Z').run()).toMatchObject({ started: 1 });
+      const second = new Date('2027-01-02T06:00:00Z');
+      expect(await jobs()).toEqual([
+        { singleton_key: `${run}:${second.toISOString()}`, data: job(B, USER_B, run, second) },
+      ]);
+      expect(await runOf(run)).toEqual({
+        next_run_at: new Date('2027-01-03T06:00:00Z'),
+        last_run_at: second,
+      });
+    });
+
+    test('back more than two hours after the latest 08:00: skipped to the next day', async () => {
+      const run = await nudgeRun(B, USER_B, new Date('2027-01-01T06:00:00Z'));
+      expect(await dailyTick('2027-01-02T08:01:00Z').run()).toEqual({
+        started: 0,
+        skipped: 1,
+        failed: 0,
+      });
+      expect(await runOf(run)).toEqual({
+        next_run_at: new Date('2027-01-03T06:00:00Z'),
+        last_run_at: null,
+      });
+      expect(await jobs()).toEqual([]);
+      expect(output).toContain('A scheduled run was skipped');
+      expect(output).toContain('"code":"late"');
+    });
+
+    test('across the clock change, the latest 08:00 is an hour earlier in UTC', async () => {
+      // Due on 28 April (UTC+2); back at 09:00 on 30 April, the first day of summer time (UTC+3).
+      const run = await nudgeRun(B, USER_B, new Date('2027-04-28T06:00:00Z'));
+      expect(await dailyTick('2027-04-30T06:00:00Z').run()).toMatchObject({ started: 1 });
+      const latest = new Date('2027-04-30T05:00:00Z');
+      expect((await jobs()).map(({ singleton_key }) => singleton_key)).toEqual([
+        `${run}:${latest.toISOString()}`,
+      ]);
+      expect(await runOf(run)).toEqual({
+        next_run_at: new Date('2027-05-01T05:00:00Z'),
+        last_run_at: latest,
+      });
+    });
   });
 
   test('stops a run whose kind has no trigger or whose rule is not its kind', async () => {
@@ -414,7 +464,7 @@ describe('nudge.evaluate', () => {
 });
 
 test('from a due run to the candidates: the tick’s job is the evaluation', async () => {
-  const due = minutes(-1);
+  const due = NOW;
   await nudgeRun(A, USER_A, due);
   await tick().run();
   const [fetched] = await boss.fetch<EvaluationJob>(NUDGE_EVALUATE);

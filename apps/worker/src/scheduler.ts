@@ -28,6 +28,11 @@ export const TICK_EXPIRE_SECONDS = 50;
 export interface RunPlan {
   /** The job it starts; none when it is skipped. */
   job?: { name: string; data: object };
+  /**
+   * The due time the job runs for, in its key `<run id>:<due time>`: the latest one missed within grace after downtime.
+   * Default: the row's `next_run_at`.
+   */
+  dueAt?: Date;
   /** Its next due time; NULL: nothing more to run. */
   next: Date | null;
   /** Why it starts nothing: too late (past its grace), or nothing runs it any more. */
@@ -145,16 +150,14 @@ export class SchedulerTick implements OnApplicationBootstrap {
     try {
       await tx.transaction(async (savepoint) => {
         const plan = await handler.plan(run, savepoint, now);
+        const dueAt = plan.dueAt ?? run.nextRunAt;
         if (plan.job) {
           await this.boss.send(plan.job.name, plan.job.data, {
-            singletonKey: `${run.id}:${run.nextRunAt.toISOString()}`,
+            singletonKey: `${run.id}:${dueAt.toISOString()}`,
             db: fromDrizzle(savepoint, sql),
           });
         }
-        await advanceRun(savepoint, run, {
-          next: plan.next,
-          ranAt: plan.job ? run.nextRunAt : null,
-        });
+        await advanceRun(savepoint, run, { next: plan.next, ranAt: plan.job ? dueAt : null });
         if (plan.job) result.started++;
         else {
           result.skipped++;
