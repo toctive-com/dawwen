@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The server half of a tool (E3 F3.2 Behavior 1, 02-architecture §5.2): what a call runs and what the model sees of
+// the result. A tool is a thin wrapper: a write runs a `core` command, the same one the screens run; a read runs a
+// query. The executor (T3.2-03) validates, authorizes, decides the risk and records the action group around it.
+import type { AnyCommand, Change, CommandContext, Json, Session } from '@dawwen/core';
+import type { z } from 'zod';
+import type { RiskContext, ToolInput, ToolSchema } from './schema/index.js';
+
+/** What the executor knows when it turns a call into command arguments. */
+export interface CallContext extends RiskContext {
+  session: Session;
+  /** ISO 8601 text in UTC. */
+  now: string;
+  /** A new row id. Every id of a new row is in the command's arguments (docs/commands.md). */
+  newId: () => string;
+}
+
+/** What a read query may do: read any row of the tenant, write nothing. */
+export interface QueryContext
+  extends RiskContext, Pick<CommandContext, 'session' | 'now' | 'get' | 'find'> {}
+
+/** What a write tool's `project` sees: the command calls it made, in one action group, and their changes. */
+export interface CommandToolResult<Args> {
+  calls: readonly Args[];
+  changes: readonly Change[];
+}
+
+/** The server half of a write tool. */
+export interface CommandImplementation<Input extends ToolInput, Command extends AnyCommand> {
+  command: Command;
+  /**
+   * The arguments of each command call, all run in the one action group of the call (02 §5.4): `items.complete` with
+   * six items is six calls of the command. Handles in the input are already resolved to ids (F3.2 Behavior 3a).
+   */
+  args: (input: z.output<Input>, context: CallContext) => readonly z.input<Command['args']>[];
+  /** The compact result the model reads (F3.2 Behavior 6). Entity ids become handles after it (T3.2-20). */
+  project: (result: CommandToolResult<z.input<Command['args']>>, input: z.output<Input>) => Json;
+}
+
+/** The server half of a read tool. */
+export interface QueryImplementation<Input extends ToolInput, Result> {
+  query: (context: QueryContext, input: z.output<Input>) => Promise<Result>;
+  project: (result: Result, input: z.output<Input>) => Json;
+}
+
+export type CommandTool<
+  Name extends string = string,
+  Input extends ToolInput = ToolInput,
+  Command extends AnyCommand = AnyCommand,
+> = Readonly<ToolSchema<Name, Input> & { kind: 'command' } & CommandImplementation<Input, Command>>;
+
+export type QueryTool<
+  Name extends string = string,
+  Input extends ToolInput = ToolInput,
+  Result = unknown,
+> = Readonly<ToolSchema<Name, Input> & { kind: 'query' } & QueryImplementation<Input, Result>>;
+
+/** A tool of any input, for lists. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- inputs, commands and results differ per tool
+export type AnyTool = CommandTool<string, any, AnyCommand> | QueryTool<string, any, any>;
+
+/**
+ * Binds a schema of `defineToolSchema` to what it runs. Throws for a tool the executor could not trust: a read that
+ * writes, a write that runs no command, a read that escalates.
+ */
+export function defineTool<
+  const Name extends string,
+  Input extends ToolInput,
+  Command extends AnyCommand,
+>(
+  schema: Readonly<ToolSchema<Name, Input>>,
+  implementation: CommandImplementation<Input, Command>,
+): CommandTool<Name, Input, Command>;
+export function defineTool<const Name extends string, Input extends ToolInput, Result>(
+  schema: Readonly<ToolSchema<Name, Input>>,
+  implementation: QueryImplementation<Input, Result>,
+): QueryTool<Name, Input, Result>;
+export function defineTool(
+  schema: Readonly<ToolSchema>,
+  implementation:
+    CommandImplementation<ToolInput, AnyCommand> | QueryImplementation<ToolInput, unknown>,
+): AnyTool {
+  const fail = (problem: string): never => {
+    throw new TypeError(`Tool ${schema.name}: ${problem}`);
+  };
+  // The checks of the schema ran there; a hand-made copy would skip them.
+  if (!Object.isFrozen(schema)) fail('define the schema with defineToolSchema');
+  const runs = 'command' in implementation;
+  if (runs === 'query' in implementation) fail('give either a command or a query');
+  if (typeof implementation.project !== 'function') fail('project is missing');
+  if ('command' in implementation) {
+    const { command, args } = implementation;
+    if (typeof command?.name !== 'string' || typeof command.run !== 'function')
+      fail('the command is not a core command');
+    if (typeof args !== 'function') fail('args is missing');
+    // A change of data is at least a write (02 §5.3), whatever its arguments.
+    if (schema.tier === 'read') fail(`it runs ${command.name}, so its tier is not read`);
+    return Object.freeze({ ...schema, kind: 'command' as const, ...implementation });
+  }
+  if (typeof implementation.query !== 'function') fail('the query is not a function');
+  // A query changes nothing, so there is nothing to confirm and nothing to escalate.
+  if (schema.tier !== 'read') fail('a query is a read');
+  if (schema.risk) fail('a read does not escalate');
+  return Object.freeze({ ...schema, kind: 'query' as const, ...implementation });
+}
