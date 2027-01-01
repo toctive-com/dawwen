@@ -2,6 +2,7 @@
 // What the device says about the needs of the user.
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
+import { useMotionChoice } from './theme.js';
 
 type Setting = 'reduceMotion' | 'screenReader';
 
@@ -40,8 +41,11 @@ function useSetting(setting: Setting): boolean {
   return isOn;
 }
 
-/** Pass it to `motionDuration()`. */
-export const useReducedMotion = () => useSetting('reduceMotion');
+/** Pass it to `motionDuration()`. The choice in the app's settings comes first, then the device's (T0.9-14). */
+export function useReducedMotion(): boolean {
+  const device = useSetting('reduceMotion');
+  return useMotionChoice() ?? device;
+}
 
 /** Always `false` in browsers and in the desktop app, which cannot know it. */
 export const useScreenReader = () => useSetting('screenReader');

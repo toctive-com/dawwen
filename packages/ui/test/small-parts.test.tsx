@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import {
   Avatar,
   Badge,
+  Checkbox,
   Chip,
   COLORS,
   EmptyState,
@@ -81,6 +82,43 @@ test('a tag can be taken away, and its name follows its own language', () => {
   expect(getComputedStyle(screen.getByText('invoices')).direction).toBe('ltr');
   fireEvent.click(screen.getByRole('button', { name: 'شيل invoices' }));
   expect(onRemove).toHaveBeenCalledTimes(1);
+});
+
+test('a chip that opens its choices says so, and whether they are open', () => {
+  const onPress = vi.fn();
+  const { update } = show(
+    <Chip label="To do" readerLabel="Status: To do" opens={false} onPress={onPress} />,
+  );
+  const chip = screen.getByRole('button', { name: 'Status: To do' });
+  expect(chip.getAttribute('aria-haspopup')).toBe('menu');
+  expect(chip.getAttribute('aria-expanded')).toBe('false');
+  expect(chip.querySelector('svg')).not.toBeNull(); // the chevron
+  fireEvent.click(chip);
+  expect(onPress).toHaveBeenCalledTimes(1);
+  update(<Chip label="To do" readerLabel="Status: To do" opens onPress={onPress} isSmall />);
+  const small = screen.getByRole('button', { name: 'Status: To do' });
+  expect(small.getAttribute('aria-expanded')).toBe('true');
+  expect(small.querySelector('svg')).toBeNull(); // a small chip of a row has no room for it
+});
+
+test('a chip that only shows a value is no button, and says what the value is', () => {
+  show(<Chip label="بدون مشروع" readerLabel="المشروع: بدون مشروع" icon="briefcase" isStatic />);
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByLabelText('المشروع: بدون مشروع').textContent).toBe('بدون مشروع');
+});
+
+test('a checkbox says what pressing does and whether it is ticked, with a mark and not only a colour', () => {
+  const onPress = vi.fn();
+  const { update } = show(<Checkbox label="إكمال «اتصل»" isChecked={false} onPress={onPress} />);
+  const box = screen.getByRole('checkbox', { name: 'إكمال «اتصل»' });
+  expect(box.getAttribute('aria-checked')).toBe('false');
+  const empty = box.innerHTML;
+  fireEvent.click(box);
+  expect(onPress).toHaveBeenCalledTimes(1);
+  update(<Checkbox label="فتح «اتصل» تاني" isChecked onPress={onPress} />);
+  const ticked = screen.getByRole('checkbox', { name: 'فتح «اتصل» تاني' });
+  expect(ticked.getAttribute('aria-checked')).toBe('true');
+  expect(ticked.innerHTML).not.toBe(empty);
 });
 
 test('an empty list says what to do next', () => {

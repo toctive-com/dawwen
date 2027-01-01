@@ -54,11 +54,11 @@ The 14 rules of 02-architecture §3.4, and rule 15 on old apps. "Waits" names th
 | 5 | **Deletes are soft** (`deleted_at`). Delete wins over a concurrent edit; the edit stays in `action_log`. | `deleted_at` columns, retention `tombstone` in `registry.ts` | Done for `workspaces`; each table with its migration |
 | 6 | **A person beats a machine.** A user's edit locks its fields (`item_field_locks`); the pipeline and the agent then only suggest. | — | The table is in (T4.2-01); waits for its writers (M1, T4.2-17, T2.3-06) |
 | 7 | **Append-only where history matters.** Only set-once columns (`deleted_at`, `confirmed_at`) change. | The rights of `access.ts` (no `UPDATE` or `DELETE` for `dawwen_app`) | Done for the history tables; each new table with its migration |
-| 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column | Done for `workspaces` |
+| 8 | **Order by fractional `sort_key`**, so two reorders meet without renumbering. | `sortKey()` column; `moveSortKeys()`/`appendSortKey()` of core | Done for `workspaces` |
 | 9 | **Long text is last writer wins** in v1; old versions stay in `action_log.before` for 90 days. | `action_log`, retention | Done; items arrive in M1 |
 | 10 | **Uploads are idempotent.** The stored outcome answers a repeated command, so a crash between commit and answer is harmless. | `sync_commands`, `applyUpload()` | Done |
 | 11 | **Natural keys have a merge policy:** `deterministic_id` (the key gives the id), `upsert_remap` (the server keeps its row and answers `id_remap`), or `reject`. | `merge` in `registry.ts`, `NATURAL_KEYS` of `@dawwen/db`, `remapIds()`; `applyRemap()` of `@dawwen/sync/client` | Done. The server rewrites the later commands of the device; the device moves its row to the server's id and rewrites its local tables |
-| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | — | Each intent with its feature (M1 and later) |
+| 12 | **Intents, not state.** A device asks (`review.decide`, `capture.reprocess`, …) and the server changes the state it owns. | The effects of `runCommand()` (`packages/db/src/commands/effects.ts`): server-owned state, jobs and notifications in the command's transaction | `capture.create` (a typed capture is stored and sent to `capture.process`) and `capture.reportAudioMissing` (T1.2-07); the others with their features (M1 and later) |
 | 13 | **Only the server writes the history.** `source` and the actor come from the session, never from the request. Undo is a command whose inverse the server computes. | `runCommand()`; `local_action_log` on the device | Done; `actions.undo` waits for T3.4-01 |
 | 14 | **A refusal undoes only its command** (savepoint). A command that needs a row of a refused command is refused with `E_DEPENDENCY_REJECTED` and the root's id and code. | `applyUpload()` | Done |
 | 15 | **Old apps keep working.** Arguments only grow; anything else needs a new `v` and an `upcast`. An app below `MIN_CLIENT_BUILD_*` gets `426`. A command refused because app and server do not fit is kept on the device and sent again after an update. | `upcast` in the registry, `client-commands.json` and its CI check, `ClientBuildGuard`, `keepRejected()`, `replayRejected()` | Server done, on the upload and on `GET /v1/sync/token`. Done on the device too: `settleOutcomes()` keeps such a command in `local_rejected_commands`, a `426` on the upload moves its whole batch there and holds every later command behind it (never expired before it is sent, replayed under its own id for rule 10), and `SyncClient.replayRejected()` (or the uploader, when the queue was not empty at the start) queues them again after an update. The banner and the "N تعديلات مستنية تحديث" row: `src/sync/status.tsx` of the app (T0.5-10) |
@@ -72,6 +72,9 @@ The conflict matrix (T0.5-09) runs every rule with two devices of one user and a
 
 - `bucket`: `user` sends the rows of the user (`user_id` = the token's `sub`), `tenant` the rows of the tenant. Both
   filter on the `tenant_id` of the token too, so another tenant's rows never reach a device.
+- Reference data (`rls: 'system_readable'`, 02 §2.1) also sends the rows of the system tenant, in a stream
+  `reference` without parameters that every device shares: the curated national holidays of `calendar_overrides`
+  (D-041). Devices read them and never write them; the policy `system_write` refuses them to the API in any scope.
 - `direction`: `both` when devices change it through commands, `down` when they only read it.
 - `serverOwned`: columns that no command from a device may set; `'all'` for tables that only the server writes.
 - `window`: only rows with `in_window` are on devices. The writing command sets it with `core/sync/window.ts`, and the
@@ -100,6 +103,8 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   last attempt failed; PowerSync tries again). `syncNow()` opens the stream again at once, which also uploads the queue.
 - **`@dawwen/sync/status`** reads a `SyncState` without PowerSync, so the app's tests use it as it is:
   `syncIndicator()` (below), `waitingForUpdate()` (`kept`) and `isRejectedNoticeDue()`.
+- **`@dawwen/sync/tables`** is the columns of the synced tables (`SYNCED_TABLES`) without PowerSync, so the app's
+  tests build them on Node's SQLite to run the SQL of its screens.
 - **`@dawwen/sync/react`** is what screens use (`SyncProvider`, `useQuery`, `useSyncStatus`, `useSyncClient`,
   `useActiveScope`) without `SyncClient` and the commands behind it, so the web app's sign-in page does not load
   them. The app's sync provider takes it, and loads `src/sync/start.ts`, with `SyncClient`, by `import()` at the
@@ -126,7 +131,13 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   the server has never seen it, and AC 12's "nothing is dropped" wins over its "kept 30 days". Only an update releases
   it. Its protection against running twice is the server's row of it in `sync_commands`, so that row must outlive
   it: a retention rule for `sync_commands` has to keep the rows of commands that may still be replayed.
-- **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. Local-only tables:
+- **Screens** read with `useQuery` and write with `useSyncClient().write()`, below `SyncProvider`. A command that creates
+  a row takes its id from `client.newId()` (UUIDv7). A row that has a place in a list takes its key from core:
+  `appendSortKey(rows)` at the end, `moveSortKeys(rows, from, to)` for a move. Each key ends in random digits, so two
+  devices that fill one gap offline make different keys. Two rows can still arrive with one key (rows written before,
+  or by another writer): ties sort by id, and a move that finds no gap, or a key past 24 characters, gives the whole
+  list new evenly spread keys, one `reorder` command per row. The workspace screen (`apps/mobile/src/workspaces/`)
+  does all of this. Local-only tables:
   `local_action_log`, `local_rejected_commands`, `local_id_remap`, `local_counters` (the next `client_seq`) and
   `local_kv`, settings of this device alone as JSON by key (`DEVICE_VALUES`), written with
   `client.setDeviceValue(key, value)`: no command, nothing uploaded.
@@ -194,7 +205,10 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
     desktop app on Linux. A database never moves, because a new one would start empty and lose the commands that wait
     for upload: at each start the app looks for the file in OPFS first (where an empty one in IndexedDB may sit beside
     it, after a start on which OPFS failed), then in IndexedDB (opening the name without creating it where
-    `indexedDB.databases()` is missing, Firefox before 126). Neither store is encrypted (F0.5).
+    `indexedDB.databases()` is missing, Firefox before 126). Neither store is encrypted (F0.5). This store needs
+    wa-sqlite's asyncify build (2.2 MB, twice the synchronous one of OPFS); in WebKit its optimizing compilation keeps
+    two cores busy for about 15 s after each page load, which the browser tests switch off
+    ([dev-setup.md](dev-setup.md#end-to-end-tests)). The desktop app on Linux pays it once per start.
   - **Several tabs** share one database. PowerSync's default runs it and the one stream of all tabs in a shared worker;
     where PowerSync does not use one (Safari, browsers on phones), each tab opens the file in turn under navigator
     locks, and one tab at a time streams. A choice in one tab shows in the other without the server
@@ -297,7 +311,7 @@ Columns are typed for SQLite by 02 §3.4.2: text, integer or real; JSON and arra
 - Run `pnpm command-schemas`. Its arguments are now a public interface ([rule 15](#the-rules)).
 - Test it on both sides: the contract suite of `@dawwen/core/contract` runs it on the device `Repo` and on Postgres,
   and `apply.integration.test.ts` shows how an upload is tested. Its runs in `COMMAND_RUNS` start from what earlier runs
-  left. When no offline command makes a row that it needs yet (an item before `items.create`), a `given` run writes the
+  left. When no offline command makes a row that it needs (an alias, which only the server writes), a `given` run writes the
   row through the `Repo`, as if the server had synced it down; the recorded set of a release writes these rows first,
   so they may only name each other. A row of a user (`notifications.user_id`) names them with `SESSION_USER`, which
   the contract and the replay put in place of the session's user (`givenRow`).

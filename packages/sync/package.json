@@ -9,7 +9,8 @@
     "clientEntries": [
       "client",
       "status",
-      "react"
+      "react",
+      "tables"
     ]
   },
   "exports": {
@@ -17,6 +18,11 @@
       "@dawwen/source": "./src/client/index.ts",
       "types": "./dist/client/index.d.ts",
       "default": "./dist/client/index.js"
+    },
+    "./tables": {
+      "@dawwen/source": "./src/client/tables.ts",
+      "types": "./dist/client/tables.d.ts",
+      "default": "./dist/client/tables.js"
     },
     "./status": {
       "@dawwen/source": "./src/client/status.ts",

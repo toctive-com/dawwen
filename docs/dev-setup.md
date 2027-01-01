@@ -106,6 +106,14 @@ E2E_BUILD=0 E2E_KEEP=1 pnpm e2e           # the images that are there; leave the
 pnpm e2e:compose logs api                 # any `docker compose` command on that stack; `down --volumes` removes it
 ```
 
+**WebKit runs without JavaScriptCore's optimizing wasm tier** (`JSC_useOMGJIT=false` in `e2e/playwright.config.ts`).
+Playwright's WebKit has no OPFS, so the app keeps its database in IndexedDB, which needs wa-sqlite's asyncify build. The
+optimizing tier compiles that build on two threads for about 15 s after every page load and goes on after the next
+load, so each `goto` or `reload` added two busy cores; on CI's four, shared with the stack, the next page's database
+worker waited more than 5 s before SQLite opened, asked for no sync token, and synced rows never arrived. The
+baseline tier runs the same code. Where a browser has OPFS (Chromium, Firefox, Safari outside private windows), the app
+uses wa-sqlite's smaller synchronous build instead.
+
 Without `E2E_KEEP=1` the run removes the stack and its data at the end. A failed test leaves a trace in
 `apps/mobile/build/e2e`: `pnpm --filter @dawwen/mobile exec playwright show-trace <file>`.
 

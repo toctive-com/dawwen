@@ -2,7 +2,14 @@
 // For integration tests of the API: a migrated database with two tenants, and the API on top of it. Needs Docker.
 import { randomBytes } from 'node:crypto';
 import { type AnyCommand, deterministicId, type OldestBuilds } from '@dawwen/core';
-import { type AuthDatabase, createAuthDatabase, createDatabase, migrate, schema } from '@dawwen/db';
+import {
+  type AuthDatabase,
+  createAuthDatabase,
+  createDatabase,
+  createJobSender,
+  migrate,
+  schema,
+} from '@dawwen/db';
 import { createMemoryMailer, type MemoryMailer } from '@dawwen/notify';
 import { FakeClock, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
@@ -12,6 +19,8 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { AiOptions } from '../../ai-config/ai-config.module.js';
 import { createApp } from '../../app.js';
 import type { SearchOptions } from '../../search/search.service.js';
+import type { SpeechOptions } from '../../speech/speech.service.js';
+import type { Logger } from '@dawwen/observability';
 import type { AuthOptions } from '../auth.options.js';
 import { createTokenKeys, generateSigningKeys, type TokenKeys } from '../keys.js';
 
@@ -49,11 +58,15 @@ export interface StackApp {
   ai?: AiOptions;
   /** The time limit of keyword search. */
   search?: SearchOptions;
+  /** The master key and the fetch of the speech providers. */
+  speech?: SpeechOptions;
+  /** Where the app writes its log lines, such as to check that a secret is never among them. */
+  log?: Logger;
 }
 
 export async function startAuthStack(
   options: Partial<AuthOptions> = {},
-  { testControllers = [], oldestBuilds = {}, commands, ai, search }: StackApp = {},
+  { testControllers = [], oldestBuilds = {}, commands, ai, search, speech, log }: StackApp = {},
 ): Promise<AuthStack> {
   const postgres: TestPostgres = await startPostgres();
   const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
@@ -88,10 +101,13 @@ export async function startAuthStack(
       auth: { ...base, ...extra },
       // Its own pool for each app: an app closes its pools.
       database: createDatabase(appUrl, { max: 2, onError: () => undefined }),
+      jobs: createJobSender({ connectionString: appUrl, onError: () => undefined }),
       oldestBuilds,
       commands,
       ai,
       search,
+      speech,
+      log,
       testControllers,
     });
     await app.init();

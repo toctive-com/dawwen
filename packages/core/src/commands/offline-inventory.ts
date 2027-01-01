@@ -29,6 +29,9 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   // The undo of the priority lock, and its redo (§5.4).
   { name: 'items.unlockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
   { name: 'items.lockField', v: 1, milestone: 'M1', task: 'T4.2-02' },
+  // F1.3 "Plain-note mode": the quick-capture sheet saves a note at once, offline, with its typed tags, people and
+  // priority locked; its undo deletes the note (§3.4.1 "Items": create).
+  { name: 'items.create', v: 1, milestone: 'M1', task: 'T1.3-04' },
   // F2.5 Behavior 6: the result card splits and merges items offline, each as one action group (F2.5-AC5), and its
   // undo sets the text back, deletes the new item or brings the merged ones back (§3.4.1 "Items": update, delete,
   // restore). The item screen (T4.2-17) adds the other fields to the patch of items.update as optional ones.
@@ -50,6 +53,11 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'tags.merge', v: 1, milestone: 'M1', task: 'T4.2-04' },
   { name: 'tags.delete', v: 1, milestone: 'M1', task: 'T4.2-04' },
   { name: 'tags.restore', v: 1, milestone: 'M1', task: 'T4.2-04' },
+  // F4.5 Behavior 2 and F5.3: postpone works offline (§3.4.1 "Items": postpone), and two offline postpones are two rows
+  // (F4.5-AC10). Its undo sets the days back and tombstones the row it inserted.
+  { name: 'items.postpone', v: 1, milestone: 'M1', task: 'T5.3-01' },
+  { name: 'items.setDates', v: 1, milestone: 'M1', task: 'T5.3-01' },
+  { name: 'items.removePostponement', v: 1, milestone: 'M1', task: 'T5.3-01' },
   // F4.2 Behaviors 1-2: projects and groups are made, changed, moved and deleted offline (02 §3.4.1, Organization).
   { name: 'project_group.create', v: 1, milestone: 'M1', task: 'T4.2-03' },
   { name: 'project_group.update', v: 1, milestone: 'M1', task: 'T4.2-03' },
@@ -74,6 +82,10 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'people.relinkItem', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.linkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
   { name: 'people.unlinkWorkspace', v: 1, milestone: 'M1', task: 'T4.4-03' },
+  // F1.3: a typed capture is saved offline and goes to the pipeline once the server has it; F1.1 records the same way.
+  // F1.2: the startup reconciler reports a lost recording offline (§3.4.1 "Capture", rule 12).
+  { name: 'capture.create', v: 1, milestone: 'M1', task: 'T1.2-07' },
+  { name: 'capture.reportAudioMissing', v: 1, milestone: 'M1', task: 'T1.2-07' },
   // F4.3 Behavior 8: the notification inbox of M1 reads and dismisses offline, and the badges follow at once (02 §3.4.1;
   // `notification.feedback` follows with T3.7-14 in M2).
   { name: 'notification.read', v: 1, milestone: 'M1', task: 'T4.3-09' },

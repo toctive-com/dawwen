@@ -33,6 +33,7 @@ export interface FakeClient {
   state: FakeState;
   listeners: Set<() => void>;
   write: (command: { name: string }, args: unknown) => Promise<string>;
+  newId: () => string;
   connect: () => Promise<void>;
   syncNow: () => Promise<void>;
   replayRejected: () => Promise<number>;
@@ -46,6 +47,7 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     state: { connected: false, tables: {}, ...state },
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),
+    newId: jest.fn(() => '019b6a00-0000-7000-8000-000000000001'),
     connect: jest.fn(() => Promise.resolve()),
     syncNow: jest.fn(() => Promise.resolve()),
     replayRejected: jest.fn(() => Promise.resolve(0)),

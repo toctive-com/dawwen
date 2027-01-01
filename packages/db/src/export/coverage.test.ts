@@ -27,25 +27,25 @@ describe('a table that a later migration adds', () => {
   // As a pull request that adds a migration and a registry entry, but no export mapping, would have it.
   const added = new Map<string, ColumnTypes>([
     ...tables,
-    ['captures', { id: 'uuid', tenant_id: 'uuid' }],
+    ['transcripts', { id: 'uuid', tenant_id: 'uuid' }],
   ]);
   const { export: _, ...withoutMapping }: Partial<TableEntry> = TABLES.items;
 
   test('fails without a registry entry', () => {
     expect(checkExportCoverage(added, TABLES)).toEqual([
-      'captures: has no entry in packages/db/src/registry.ts',
+      'transcripts: has no entry in packages/db/src/registry.ts',
     ]);
   });
 
   test('fails with an entry that has no export mapping', () => {
-    const entries: ExportEntries = { ...TABLES, captures: withoutMapping };
+    const entries: ExportEntries = { ...TABLES, transcripts: withoutMapping };
     expect(checkExportCoverage(added, entries)).toEqual([
-      'captures: has no export mapping, add "export" to its entry in packages/db/src/registry.ts',
+      'transcripts: has no export mapping, add "export" to its entry in packages/db/src/registry.ts',
     ]);
   });
 
   test('passes once the entry has one', () => {
-    const entries: ExportEntries = { ...TABLES, captures: { export: { import: 'commands' } } };
+    const entries: ExportEntries = { ...TABLES, transcripts: { export: { import: 'commands' } } };
     expect(checkExportCoverage(added, entries)).toEqual([]);
   });
 });

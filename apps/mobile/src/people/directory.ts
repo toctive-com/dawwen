@@ -2,7 +2,6 @@
 // The people directory as a device holds it (E4 F4.4, T4.4-05): who is there, by which names, in which businesses, and
 // what is open with each. Every query reads one table, so the screens join here, where it is tested without SQLite.
 import {
-  type ItemStatus,
   isClosedStatus,
   itemStatusSchema,
   normalizeArabic,
@@ -19,10 +18,13 @@ export const PEOPLE_QUERY =
   'SELECT id, display_name, name_alt, relationship, notes, last_interaction_at FROM people ' +
   'WHERE deleted_at IS NULL';
 
-/** The person of the page; the same columns. */
+/**
+ * The person of the page and of the editors, with the numbers to call and message. Only a live one: a deleted person's
+ * page, editor and names screen all say they are not here (F4.4 Behavior 8).
+ */
 export const PERSON_QUERY =
-  'SELECT id, display_name, name_alt, relationship, notes, last_interaction_at FROM people ' +
-  'WHERE id = ? AND deleted_at IS NULL';
+  'SELECT id, display_name, name_alt, relationship, notes, last_interaction_at, phone_e164, email, wa_id ' +
+  'FROM people WHERE id = ? AND deleted_at IS NULL';
 
 /** Which businesses each person works with. */
 export const PERSON_WORKSPACES_QUERY =
@@ -33,11 +35,16 @@ export const PERSON_WORKSPACES_QUERY =
  * has none until it syncs: the search also reads the names of the row itself.
  */
 export const PERSON_ALIASES_QUERY =
-  "SELECT entity_id, alias, alias_norm, expires_at FROM entity_aliases WHERE entity_type = 'person'";
+  "SELECT entity_id, alias, alias_norm, source, expires_at FROM entity_aliases WHERE entity_type = 'person'";
 
 /** The workspaces a person can be linked to, archived ones too: an old link still names its business. */
 export const LINKABLE_WORKSPACES_QUERY =
   'SELECT id, name, kind, color, icon FROM workspaces WHERE deleted_at IS NULL ORDER BY sort_key, id';
+
+/** The workspaces the editor chooses from, with whether each is archived (`businessChoices` of person-form.ts). */
+export const EDITOR_WORKSPACES_QUERY =
+  'SELECT id, name, kind, color, icon, archived_at FROM workspaces WHERE deleted_at IS NULL ' +
+  'ORDER BY sort_key, id';
 
 /** The links of people to items, for the "waiting" count and filter of the list. */
 export const WAITING_LINKS_QUERY =
@@ -67,6 +74,13 @@ export interface PersonRow {
   last_interaction_at: string | null;
 }
 
+/** A row of `PERSON_QUERY`. */
+export interface PersonDetailRow extends PersonRow {
+  phone_e164: string | null;
+  email: string | null;
+  wa_id: string | null;
+}
+
 export interface PersonWorkspaceRow {
   person_id: string;
   workspace_id: string;
@@ -77,6 +91,8 @@ export interface AliasRow {
   entity_id: string;
   alias: string;
   alias_norm: string;
+  /** `pipeline`: a variant the server generated or learned ("Hassan" of «حسن», F2.6 Behavior 5). */
+  source: string;
   expires_at: string | null;
 }
 
@@ -103,7 +119,7 @@ export interface DirectoryEntry {
   nameAlt: string | null;
   relationship: Relationship;
   workspaceIds: string[];
-  /** The other names, as the user wrote them, for the page. */
+  /** The other names, as the user wrote them, for the page: not the variants the server generated. */
   aliases: string[];
   /** What a query is compared with: every name, folded two ways. */
   keys: string[];
@@ -165,11 +181,17 @@ export function buildDirectory({
     const own = [person.display_name, person.name_alt].filter((name): name is string => !!name);
     const named = aliasesOf.get(person.id) ?? [];
     const otherNames = [
-      ...new Set(named.map((alias) => alias.alias).filter((alias) => !own.includes(alias))),
+      ...new Set(
+        named
+          .filter((alias) => alias.source !== 'pipeline')
+          .map((alias) => alias.alias)
+          .filter((alias) => !own.includes(alias)),
+      ),
     ];
+    // The search still finds a person by every variant.
     const keys = new Set([
       ...own.flatMap(keysOf),
-      ...otherNames.flatMap(keysOf),
+      ...named.flatMap((alias) => keysOf(alias.alias)),
       ...named.map((alias) => alias.alias_norm).filter(Boolean),
     ]);
     return {
@@ -273,10 +295,6 @@ export function sectionItems(
     mentioned: of(SECTION_ROLES.mentioned).sort(byLatest).slice(0, RECENT_MENTIONS),
   };
 }
-
-/** The status of an item that has one, for its icon and label. */
-export const statusOf = (item: Pick<ItemRow, 'status'>): ItemStatus | undefined =>
-  itemStatusSchema.safeParse(item.status).data;
 
 function byDueDate(a: ItemRow, b: ItemRow): number {
   if (a.due_date !== b.due_date) {

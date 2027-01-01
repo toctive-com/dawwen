@@ -406,7 +406,7 @@ describe('R03 in the resolver', () => {
     );
   });
 
-  test('a time with a relation, an offset, a recurrence or a day is left to the later rules', () => {
+  test('a time with a relation or an offset is left to the later rules; a date goes to R19, a recurrence to R15', () => {
     const ctx = context('2027-01-10T10:00:00+02:00');
     const refused = (fields: Partial<WhenSpec>) =>
       resolveEgyptianExpression(spec('الساعة 5', fields), ctx);
@@ -415,15 +415,6 @@ describe('R03 in the resolver', () => {
       {
         offset: { minutes: -30, hours: 0, days: 0, weeks: 0, months: 0 },
         time: { hour: 5, minute: 0, clock: '12h_spoken' },
-      },
-      {
-        recurrence: {
-          freq: 'daily',
-          interval: 1,
-          byday: [],
-          bymonthday: null,
-          month_part: null,
-        },
       },
     ] satisfies Partial<WhenSpec>[]) {
       expect(refused(fields)).toEqual({
@@ -436,10 +427,28 @@ describe('R03 in the resolver', () => {
       anchor: 'date',
       date: { day: 15, month: 3, year: null, calendar: 'gregorian' },
     });
-    expect(resolveEgyptianExpression(absolute, ctx)).toEqual({
-      ok: false,
-      reason: 'not_implemented',
-      feature: 'anchor:date',
+    // R19 decides the day, then R03 the hour on it (f2_4_rows.json R19-date-with-time).
+    expect(resolveEgyptianExpression(absolute, ctx)).toMatchObject({
+      ok: true,
+      resolution: { rule: 'R19', value: { kind: 'instant', at: '2027-03-15T15:00:00.000Z' } },
+    });
+    // «كل يوم الساعة 5»: the bare hour of R03 inside R15, 17:00 every day.
+    const daily = resolveEgyptianExpression(
+      spec('الساعة 5', {
+        recurrence: { freq: 'daily', interval: 1, byday: [], bymonthday: null, month_part: null },
+      }),
+      ctx,
+    );
+    expect(daily).toMatchObject({
+      ok: true,
+      resolution: {
+        rule: 'R15',
+        value: {
+          kind: 'recurrence',
+          rrule: 'FREQ=DAILY',
+          time: { kind: 'clock', hour: 17, minute: 0 },
+        },
+      },
     });
   });
 });

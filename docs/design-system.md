@@ -56,6 +56,8 @@ recording, disable the rule for that line and say why. `flexDirection: 'row'` tu
 | The side of a text | `<Text>` chooses it, with `isContent` for a text of the user. Never write `left` or `right` yourself: phones turn them around in a text, but not in an input |
 | A movement or a swipe | `x * towardsEnd(direction)`: more than 0 is towards the end |
 | The text or placeholder of an input of your own | `contentStyle(text, fallback)`: it starts where its own language starts. For an empty input, pass the placeholder |
+| An input of several paragraphs with text | No `writingDirection` and no `textAlign`: the system gives each paragraph its own direction ([spikes/bidi-editor.md](spikes/bidi-editor.md)) |
+| The lines of an item body, with checklist rows | `bodySegments(body)` of `@dawwen/core`, and `lineDirections(bodyLines(body), 'ltr')` of `@dawwen/i18n`: a checklist line takes the direction of its label |
 | A name, time, amount or number inside a sentence | `<Bidi>{name}</Bidi>`, or `isolate(name)` for `t()` and on the server |
 | An icon | `<Icon name="arrow-left" />`: it turns around by itself |
 | A horizontal list | `<HorizontalList>`. A list of your own needs `key={direction}`, or it stays at the wrong end after a change |
@@ -109,24 +111,30 @@ development build shows them on a phone.
 | `Button` | One `primary` per screen; `danger` deletes something. The label is a verb. `isBusy` ignores more presses |
 | `IconButton` | Needs a `label`: nobody sees it, but screen readers say it |
 | `TextField`, `TextArea` | The label is always visible. `error` replaces `hint` and says how to fix it; screen readers say it at once. `direction="ltr"` for addresses, links and codes. Each paragraph of a `TextArea` takes the direction of its own text, in browsers too (`unicode-bidi: plaintext`). `onSelectionChange` gives the caret as offsets in the text |
-| `Chip`, `Badge` | A chip is a choice (`isSelected`) or a tag that can be taken away (`onRemove`). A badge only shows a state or a number |
+| `Chip`, `Badge` | A chip is a choice (`isSelected`), a tag that can be taken away (`onRemove`), a value that opens its choices in a `MenuPanel` (`opens`, such as the status of an item), or a value that only shows (`isStatic`). `readerLabel` says what the value is ("Status: To do"); `isSmall` makes the chips of a row 32 high, with a target of 48. A badge only shows a state or a number |
+| `Checkbox` | The round box before a task. Its `label` says what pressing does, with the name of the thing ("Complete “Call the supplier”") |
 | `StatusButton` | A small state that opens its details, such as the sync indicator. The label says the state; `tone` colours only the icon. `opens` (also on `WorkspacePill`) says that it opens a panel and whether it is open |
 | `Avatar` | Two initials. Screen readers skip it, unless it `isAlone` without the name next to it |
-| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded |
+| `ListItem` | `startAction` and `endAction` belong to a swipe from the start or the end, so they mean the same in both languages. Screen readers on phones offer them by name. A keyboard cannot swipe, and nobody expects it with a mouse: give the same actions in a menu or on the next page. Its `leading` and `trailing` keep no state, because the row mounts again when the swipe has loaded. `menu` gives the row a menu of its actions: a long press, a right click or the context-menu key opens it, and screen readers have it among their actions; `onOpen` gets the place for a `MenuPanel`. A row that folds the rows below it, such as a group, passes `isExpanded`, which screen readers announce |
 | `HorizontalList` | For a few things side by side. It starts again when the direction changes |
 | `Dialog` | Only for a question that needs an answer now. Back, Esc and a press next to it call `onClose`, so that must be the harmless answer |
 | `Sheet` | Everything else that opens over a page. `footer` stays visible below long content. `isCentred` puts it in the middle, at most 560 wide, for writing on a tablet or a computer (D-100) |
+| `containFocus`, `rememberFocus` | For a screen that covers the page in a browser without being a `Window`, such as the item sheet: Tab stays inside it, and the focus goes back to what opened it when it closes. A `Window` does this by itself |
 | `useToast()` | `show()` a short message. See below |
 | `Skeleton`, `EmptyState` | While something loads: put `aria-busy` on the list. When there is nothing: say what to do next |
 | `Tabs` | Parts of one page. The children are the part that shows. The bar at the bottom of the app is navigation and not this |
 | `SegmentedControl` | One of two to four short choices, such as "Day" and "Week". It changes something at once |
 | `Menu` | A button with a few actions. It opens towards the side with more space. The one that deletes is last, with `isDanger` |
+| `MenuPanel` | The list of a menu without its button, for a chip with `opens` and for the menu of a row. `groups` stand one under the other with a `title`; a group with a `choice` (`one` or `many`) holds values, and `isChecked` marks the chosen ones with a check that screen readers say |
 | `Popover` | A small panel at the button that opened it, on web and desktop, such as the workspace switcher; a phone opens a `Sheet` instead. Give it the `anchor` from `measureInWindow()`. It opens towards the side with more space and closes like a `Menu`, which is built on it |
 | `WorkspacePill` | Which business something belongs to. It always has the icon and the name. `WorkspaceBadge` is the icon on the colour at the start of a row; screen readers skip it, so the name must stand next to it |
+| `WorkspaceColorPicker`, `WorkspaceIconPicker` | The colour and the icon of a business, as named radio choices: the colour is never the only signal |
 | `RadioList` | One of a list of rows, with a check mark, such as the workspace switcher. Import it from `@dawwen/ui/radio-list`: it is not in the index, so the first web route does not carry it. Up and down move, Enter or the space bar chooses |
 | `PriorityIcon`, `StatusIcon` | They need a `label`, or `null` when the same words stand next to them |
 | `ProgressRing` | From 0 to 1. It fills like a clock, so in the same way in both languages |
 | `DateTimePicker` | A month of days: the Gregorian day, and the Hijri day under it. Pass `format` from `createFormat()` of the reader (language, digits, 12 or 24 hours) and `today`. The week starts on `time_prefs.week_start`, Saturday by default in every language (D-036). `weekendDays` from `effectiveWorkWeek()` are only shaded and said, and can be chosen like any day; none by default (D-097). `min` and `max` limit the days. With `time` and `onChangeTime` it also asks for a `WallTime` such as `15:30`, with ص and م on a 12 hour clock. Turning the wall time into a moment is the job of `core/time` |
+| `TimePicker` | The time part of `DateTimePicker` alone, for a time without a day such as `planning_prefs.brief_time`: the same spinners, the same `format` and `timeLabels`, and `minuteStep` (5 by default). It gives a `WallTime` such as `08:05` |
+| `DateField`, `DateChip`, `DateEditor` | The date of an item (F2.4 Behavior 6). The chip shows `dateChipText()` of `@dawwen/i18n`: the date first, then how it was said («الجمعة، 15 يناير · آخر الأسبوع») or «بكرة» for a near day, and the Hijri date under it as `secondary` when the reader turned it on. It opens a `Sheet` on a phone and a `Popover` at the chip in a wider window (D-100), with the quick chips of `core/time` `quickDates()` (labels from `quickDateLabel()`), a `DateTimePicker` that follows `week_start` and the reader's digits, and "Add time". Nothing is saved before "Done"; Back, Esc and ✕ keep the old date, and "Clear" takes it away. `onChange` also gives the quick chip that was pressed (several can land on the same day, so it is the pressed one, and a day or time changed by hand drops it). Store its key and pass it back as `quickKey`; show its label as the chip's `relative` only while `currentQuick()` finds it in the chips resolved at render time, so a «بكرة» saved yesterday becomes today's word. Words: `dateFieldTexts()` |
 | `Icon` | Screen readers skip it, so say its meaning in words next to it |
 | `RecordButton` | From `@dawwen/ui/capture`, like the other capture parts: screens that do not record do not load them. It shows `state` (`idle`, `holding`, `recording`, `locked`) and reports presses; the screen records. The press shows and `onHaptic('press')` runs as the finger lands, before `onPressIn`, with no delay or animation between (the 150 ms of the NFR). `onRelease` says whether it was a `tap` or a `hold` (from 250 ms). A screen reader's activation has no finger and calls `onToggle`: toggle semantics, "on" while it records. Phones pass their haptics to `onHaptic`; browsers vibrate where they can |
 | `Waveform` | The live level, from 0 to 1 (`levelOfDecibels()` turns a meter in dBFS into one). Time goes from left to right in both languages, so it does not turn around. Screen readers hear only its `label` |
@@ -141,7 +149,7 @@ Home and End go to the ends of the week, Page Up and Page Down to the month befo
 the space bar chooses. Up and down change the hour and the minutes.
 
 **Shortcuts.** Screens register them in the shortcut registry (T4.7-15), which compares keys with `matchesKeys()`. Until it exists, the
-workspace switch `Mod+0…9` (F4.1) listens in `apps/mobile/src/workspaces/switch-keys.ts`, whose `SWITCH_KEYS` the registry adopts. A shortcut names a place on the
+workspace switch `Mod+0…9` (F4.1) listens in `apps/mobile/src/workspaces/switch-keys.ts`, whose `SWITCH_KEYS` the registry adopts, and the keys of the open item (`1`–`4`, `s`, `t`, Esc; F4.2) listen in `apps/mobile/src/items/item-keys.ts`, whose `ITEM_KEYS` it adopts too. A shortcut names a place on the
 keyboard, such as `KeyK`, so it works in the Arabic layout too. While somebody writes, only Escape and shortcuts with Ctrl or Cmd
 work; `whileWriting` changes that, for example for undo. `isKeptByBrowsers()` tells which keys a web page cannot have. That list comes from the
 source of Chromium ([`accelerator_table.cc`](https://github.com/chromium/chromium/blob/main/chrome/browser/ui/accelerator_table.cc): the keys of
@@ -161,7 +169,11 @@ what is outside, such as in a row or a tab, add `FOCUS_INSIDE` to the style.
 **Large letters.** People make the letters of the phone twice as large. So give a box with text a `minHeight` and no `height`, let
 rows wrap, and let text go on in the next line. Cut it with `numberOfLines` only when it is complete somewhere else. Icons keep their size.
 
-**Motion.** `useReducedMotion()` tells that the user does not want movement. Pass it to `motionDuration()`.
+**Motion.** `useReducedMotion()` tells that the user does not want movement. Pass it to `motionDuration()`. The choice in
+Settings → Accessibility & feedback (`isMotionReduced` of `ThemeProvider`) wins over the device's; unset, the device decides.
+
+**Text size.** Settings → Accessibility & feedback multiplies every text by `Theme.textScale` (1, 1.15, 1.3 or 1.5), on top of
+the font scale of the device. `Text` and `TextField` apply it; a component that sizes text itself passes it to `textStyle()`.
 
 **A new icon** is one import in `packages/ui/src/icons/interface-icons.ts`. Import the file of the icon, never the index of
 Lucide: it would bring all of them into the app. Lucide is under the ISC licence.
@@ -224,8 +236,12 @@ const { accent, onAccent } = useAccent();
 - `useTheme()` gives the colours of the moment. Never read `COLORS.light` in a screen.
 - `useAccent()` gives the colour of the business inside `<WorkspaceColorProvider color={workspace.color}>`, and the colour of
   the app elsewhere.
-- The setting is `light`, `dark` or `system` (the default): `useThemeSetting()` in `apps/mobile/src/theme.tsx`. High contrast has no
-  setting here: it follows the device.
+- The setting is `light`, `dark` or `system` (the default): `useThemeSetting()` in `apps/mobile/src/theme.tsx`. High contrast
+  follows the device unless Settings → Accessibility & feedback turns it on or off on this device (T0.9-14).
+- Text size, motion, high contrast, haptics and earcons are choices of each device, never synced: `useAccessibilitySetting()`
+  in `apps/mobile/src/accessibility/provider.tsx`, kept in `localStorage` (`dawwen.accessibility`) or, on a phone, in a file
+  of the app read before the first paint. The capture screens take `onHaptic` of `RecordButton` from `useCaptureHaptic()`.
+  Spoken confirmations are the account's: `capture_prefs.spoken_confirmations`.
 - The browser and the desktop app remember the setting on the device. `public/first-paint.js` reads it before the first paint, so
   nothing flashes. A phone forgets it when the app closes. `user_settings.theme` takes over on every device once settings are
   synced (T0.5-07).

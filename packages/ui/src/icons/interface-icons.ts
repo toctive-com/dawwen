@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One file per icon: the index of Lucide would bring all of them into the app.
 import Accessibility from 'lucide-react-native/icons/accessibility';
+import Archive from 'lucide-react-native/icons/archive';
+import ArchiveRestore from 'lucide-react-native/icons/archive-restore';
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import Bell from 'lucide-react-native/icons/bell';
 import Bot from 'lucide-react-native/icons/bot';
 import Briefcase from 'lucide-react-native/icons/briefcase';
+import Calendar from 'lucide-react-native/icons/calendar';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
@@ -31,9 +34,12 @@ import Info from 'lucide-react-native/icons/info';
 import Languages from 'lucide-react-native/icons/languages';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import Lock from 'lucide-react-native/icons/lock';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
 import Moon from 'lucide-react-native/icons/moon';
+import Pencil from 'lucide-react-native/icons/pencil';
+import Phone from 'lucide-react-native/icons/phone';
 import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import Settings from 'lucide-react-native/icons/settings';
@@ -52,11 +58,14 @@ import X from 'lucide-react-native/icons/x';
 /** The icons of buttons and messages. Add one here when a screen needs it. */
 export const INTERFACE_ICONS = {
   accessibility: Accessibility,
+  archive: Archive,
+  'archive-restore': ArchiveRestore,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
   bell: Bell,
   bot: Bot,
   briefcase: Briefcase,
+  calendar: Calendar,
   check: Check,
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,
@@ -82,9 +91,12 @@ export const INTERFACE_ICONS = {
   languages: Languages,
   'layout-grid': LayoutGrid,
   lock: Lock,
+  'message-circle': MessageCircle,
   mic: Mic,
   minus: Minus,
   moon: Moon,
+  pencil: Pencil,
+  phone: Phone,
   plus: Plus,
   search: Search,
   settings: Settings,

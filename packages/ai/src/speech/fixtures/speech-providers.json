@@ -1,0 +1,49 @@
+{
+  "synthetic": true,
+  "source": "hand-authored without a live call (T0.9-09): the answer shapes of each provider's public REST reference (ElevenLabs text-to-speech and speech-to-text, Azure Speech REST for short audio and text to speech, Google Cloud text:synthesize and speech:recognize). Replace with answers recorded from the first real connection test of each provider.",
+  "providers": {
+    "elevenlabs": {
+      "speak": {
+        "contentType": "audio/mpeg",
+        "audioBase64": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjMuMTAwAAAAAAAAAAAAAAD/"
+      },
+      "transcribe": {
+        "language_code": "ara",
+        "language_probability": 0.98,
+        "text": "ده اختبار صغير من دوّن علشان نتأكد إن المفتاح شغّال",
+        "words": []
+      }
+    },
+    "azure": {
+      "speak": {
+        "contentType": "audio/wav",
+        "audioBase64": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="
+      },
+      "transcribe": {
+        "RecognitionStatus": "Success",
+        "Offset": 1800000,
+        "Duration": 29400000,
+        "DisplayText": "ده اختبار صغير من دون علشان نتأكد إن المفتاح شغال."
+      }
+    },
+    "google": {
+      "speak": {
+        "contentType": "application/json",
+        "json": { "audioContent": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=" }
+      },
+      "transcribe": {
+        "results": [
+          {
+            "alternatives": [{ "transcript": "ده اختبار صغير من دون", "confidence": 0.91 }],
+            "languageCode": "ar-eg"
+          },
+          {
+            "alternatives": [{ "transcript": "علشان نتأكد إن المفتاح شغال", "confidence": 0.88 }],
+            "languageCode": "ar-eg"
+          }
+        ],
+        "totalBilledTime": "4s"
+      }
+    }
+  }
+}

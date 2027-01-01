@@ -63,6 +63,15 @@ const reviewSlotSchema = z.discriminatedUnion('anchor', [
   }),
 ]);
 
+/** The providers of speech that Dawwen calls directly (03-ai §3.1). Their keys are never here: `tenant_secrets`. */
+export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google'] as const;
+export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
+/** An Azure region such as `westeurope`. It becomes part of a host name, so nothing else passes. */
+export const azureRegionSchema = z.string().regex(/^[a-z][a-z0-9]{2,30}$/);
+
+/** Only the API changes these, for the owner (`settings.setSpeechProvider`): the server routes by them. */
+const off = guarded(z.boolean(), false);
+
 /** The limit for filing without a question. Null: the limit of `filing_autonomy` (F2.9). */
 const confidence = value(z.number().min(0).max(1).nullable(), null);
 
@@ -174,6 +183,15 @@ const ai_prefs = {
   agent_tone: value(z.enum(['masri']), 'masri'),
   address_form: value(z.enum(['enta', 'hadretak']), 'enta'),
   qa_include_conversations: no,
+  /**
+   * Direct speech providers (F0.9, T0.9-09). Only the owner's row counts: the server reads it to decide which
+   * provider-qualified ids a chain may use. A provider is used only while it is on and has a key.
+   */
+  speech_providers: object({
+    elevenlabs: object({ enabled: off }),
+    azure: object({ enabled: off, region: guarded(azureRegionSchema.nullable(), null) }),
+    google: object({ enabled: off }),
+  }),
   /** Keeps what is sent to the models for a week (D-030). Off is always possible; on needs a fresh sign-in. */
   debug_bodies: guarded(z.boolean(), false, z.literal(false)),
 } as const satisfies Fields;
@@ -206,6 +224,11 @@ const capture_prefs = {
     alt_contact: value(text(200).nullable(), null),
   }),
   notify_unknown_senders: yes,
+  /**
+   * Says «تمام، اتسجّلت» when a capture is saved outside car mode, which always says it (F0.9 Accessibility & feedback,
+   * F1.9). Synced, unlike the other choices of that section, which stay on each device.
+   */
+  spoken_confirmations: no,
 } as const satisfies Fields;
 
 /** Who holds the phone could switch these off, so a change needs a fresh sign-in (§4.2, T0.4-17). */

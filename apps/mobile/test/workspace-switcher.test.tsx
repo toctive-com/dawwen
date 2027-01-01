@@ -289,13 +289,18 @@ describe('the keys of web and desktop', () => {
     }
   });
 
-  test('the page listener switches, takes the key, leaves keys without a workspace and stops', () => {
+  test('the page listener hears the keys first, switches, takes the key, leaves keys without a workspace and stops', () => {
     const listeners = new Set<(event: KeyboardEvent) => void>();
+    const options: unknown[] = [];
     const document = {
-      addEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
-        listeners.add(listener),
-      removeEventListener: (_: string, listener: (event: KeyboardEvent) => void) =>
-        listeners.delete(listener),
+      addEventListener: (_: string, listener: (event: KeyboardEvent) => void, how: unknown) => {
+        options.push(how);
+        listeners.add(listener);
+      },
+      removeEventListener: (_: string, listener: (event: KeyboardEvent) => void, how: unknown) => {
+        options.push(how);
+        listeners.delete(listener);
+      },
     };
     Object.defineProperty(globalThis, 'document', { value: document, configurable: true });
     const onSwitch = jest.fn();
@@ -319,6 +324,8 @@ describe('the keys of web and desktop', () => {
       expect(onSwitch).toHaveBeenCalledTimes(2);
       stop();
       expect(listeners.size).toBe(0);
+      // The capture phase, both ways: react-native-web stops the keys of a text field before they bubble to the page.
+      expect(options).toEqual([{ capture: true }, { capture: true }]);
     } finally {
       Reflect.deleteProperty(globalThis, 'document');
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What `resolveEgyptianExpression` returns (F2.4 Behavior 2), shared by the rule files of `core/time`.
+import type { AnchorSpec } from './anchor.js';
 import type { WhenSpecIssue } from './when-spec.js';
 import type { ZonedInstant } from './zone.js';
 
@@ -29,12 +30,26 @@ export type RuleId =
 
 export type Precision = 'exact' | 'day' | 'week' | 'month' | 'fuzzy';
 
+/** The time of day of every occurrence of a recurrence (`rrule.ts`). */
+export type RecurrenceTime =
+  /** All-day / day precision: `items.due_date`, `original_date`. */
+  | { kind: 'day' }
+  /** A wall-clock time in the user's zone. */
+  | { kind: 'clock'; hour: number; minute: number }
+  /** «كل يوم بعد الفجر»: that day's adhan, moved by the anchor's offset (`reminders.rule = 'prayer_anchor'`). */
+  | { kind: 'prayer'; anchor: AnchorSpec };
+
 /** Instants are ISO 8601 in UTC; days are `YYYY-MM-DD` in the user's zone, as `items` stores them. */
 export type ResolvedValue =
   | { kind: 'instant'; at: string }
   | { kind: 'date'; date: string }
   | { kind: 'range'; start: string; end: string }
-  | { kind: 'recurrence'; rrule: string }
+  /**
+   * R15 (`rrule.ts`): `rrule` is what `items.rrule` stores; `start` is DTSTART's day, `time` the time of every occurrence
+   * (a clock time, a prayer anchor for `reminders.anchor`, or the whole day) and `first` the first occurrence, an
+   * instant or, for a day series, a day.
+   */
+  | { kind: 'recurrence'; rrule: string; start: string; time: RecurrenceTime; first: string }
   | { kind: 'fuzzy' };
 
 export interface AmbiguityOption {

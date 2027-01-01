@@ -5,6 +5,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { Dimensions } from 'react-native';
+import type { TestInstance } from 'test-renderer';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import { startSync } from '../src/sync/start';
 import { personSections, registerPersonSection, SectionFrame } from '../src/people/sections';
@@ -61,8 +62,15 @@ const PERSON_WORKSPACES = [
 ];
 
 const ALIASES = [
-  { entity_id: HASSAN, alias: 'الواد حسن', alias_norm: 'حسن', expires_at: null },
-  { entity_id: HASSAN, alias: '7assan', alias_norm: 'حasan', expires_at: null },
+  { entity_id: HASSAN, alias: 'الواد حسن', alias_norm: 'حسن', source: 'user', expires_at: null },
+  { entity_id: HASSAN, alias: '7assan', alias_norm: 'حasan', source: 'user', expires_at: null },
+  {
+    entity_id: HASSAN,
+    alias: 'Hassouna',
+    alias_norm: 'hasona',
+    source: 'pipeline',
+    expires_at: null,
+  },
 ];
 
 const task = (id: string, title: string, workspace_id: string, status: string) => ({
@@ -113,8 +121,8 @@ const WORDS = {
     clear: 'مسح البحث والفلاتر',
     empty: 'لسه مفيش ناس هنا. أول شخص يتضاف هيظهر هنا.',
     add: 'إضافة شخص',
-    editorSoon: 'تعديل بيانات الناس جاي قريب.',
-    namesSoon: 'تعديل الأسماء والألقاب جاي قريب.',
+    editPerson: 'تعديل شخص',
+    personNames: 'الأسماء والألقاب',
     waiting: 'مستنيه منه',
     owed: 'عليّا ليه',
     nothing: 'مفيش حاجة هنا.',
@@ -124,6 +132,7 @@ const WORDS = {
     aliases: 'أسماء تانية',
     waitingBadge: 'في الانتظار: 2',
     todo: 'للتنفيذ',
+    details: 'التفاصيل',
     back: 'رجوع',
   },
   'en-US': {
@@ -137,8 +146,8 @@ const WORDS = {
     clear: 'Clear search and filters',
     empty: 'No people here yet — add the first person you work with.',
     add: 'Add a person',
-    editorSoon: 'Editing people is coming soon.',
-    namesSoon: 'Editing names and nicknames is coming soon.',
+    editPerson: 'Edit person',
+    personNames: 'Names and nicknames',
     waiting: 'Waiting on them',
     owed: 'I owe them',
     nothing: 'Nothing here.',
@@ -148,6 +157,7 @@ const WORDS = {
     aliases: 'Other names',
     waitingBadge: 'Waiting: 2',
     todo: 'To do',
+    details: 'Details',
     back: 'Back',
   },
 } as const;
@@ -176,6 +186,11 @@ const search = (text: string) => fireEvent.changeText(screen.getByTestId('people
 beforeEach(() => {
   items.set('dawwen.session', JSON.stringify(SIGNED_IN));
 });
+
+/** The host views under an element that have a role, as a browser exposes them to a screen reader. */
+function withRole(element: TestInstance, role: string): TestInstance[] {
+  return element.queryAll((node) => node.props.role === role);
+}
 
 describe.each(LANGUAGES)('in %s', (language) => {
   const words = WORDS[language];
@@ -250,7 +265,8 @@ describe.each(LANGUAGES)('in %s', (language) => {
     expect(within(empty).getByText(words.empty)).toBeOnTheScreen();
     await fireEvent.press(within(empty).getByRole('button', { name: words.add }));
     expect(screen).toHavePathname('/people/new');
-    expect(screen.getByText(words.editorSoon)).toBeOnTheScreen();
+    expect(screen.getByTestId('person-editor')).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.add })).toBeOnTheScreen();
   });
 
   test('[F4.4-AC9] offline, the empty state is the same: People reads the device only', async () => {
@@ -280,6 +296,8 @@ describe.each(LANGUAGES)('in %s', (language) => {
     const aliases = within(header).getByTestId('person-aliases');
     expect(within(aliases).getByText(words.aliases)).toBeOnTheScreen();
     expect(within(aliases).getByText('7assan')).toBeOnTheScreen();
+    // A generated variant (F2.6 Behavior 5) is no name the owner gave.
+    expect(within(aliases).queryByText('Hassouna')).toBeNull();
 
     const waiting = screen.getByTestId('section-waiting');
     expect(within(waiting).getByRole('heading', { name: words.waiting })).toBeOnTheScreen();
@@ -287,8 +305,19 @@ describe.each(LANGUAGES)('in %s', (language) => {
       .getAllByTestId(/^item-/)
       .map((row) => (row.props as { testID: string }).testID);
     expect(shown.sort()).toEqual(['item-i-invoice', 'item-i-stock']);
+    // One item of the list per row: the chips of a row are a group in it, not a list of their own. (The views of a list
+    // are not accessible elements in Jest, so they are found by their role here, as a browser exposes them.)
+    expect(withRole(waiting, 'listitem')).toHaveLength(2);
+    expect(withRole(waiting, 'list')).toHaveLength(1);
+    expect(withRole(waiting, 'group').map((group) => group.props['aria-label'] as string)).toEqual([
+      words.details,
+      words.details,
+    ]);
     expect(within(waiting).getByText('Hassan sends the invoice')).toBeOnTheScreen();
-    expect(within(waiting).getByText('مطبخ تجريبي · ' + words.todo)).toBeOnTheScreen();
+    // An item row (F4.2 Behavior 7): the workspace under the title, the status as its chip.
+    const stock = within(waiting).getByTestId('item-i-stock');
+    expect(within(stock).getByText('مطبخ تجريبي')).toBeOnTheScreen();
+    expect(within(stock).getByTestId('chip-status')).toHaveTextContent(words.todo);
     expect(within(waiting).queryByText('جرد الشهر اللي فات')).toBeNull();
     expect(within(waiting).queryByText('كريم يركّب الشباك')).toBeNull();
 
@@ -317,15 +346,17 @@ describe.each(LANGUAGES)('in %s', (language) => {
     ]);
   });
 
-  test('Edit and Names open the editors of T4.4-06, which are placeholders until then', async () => {
+  test('Edit and Names open the editor and the names screen of the person', async () => {
     await open(language, `/people/${HASSAN}`);
     await fireEvent.press(screen.getByRole('button', { name: words.edit }));
     expect(screen).toHavePathname(`/people/${HASSAN}/edit`);
-    expect(screen.getByText(words.editorSoon)).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.editPerson })).toBeOnTheScreen();
+    expect(screen.getByTestId('person-field-name')).toHaveProp('value', 'حسن المخزن');
     await fireEvent.press(screen.getByRole('button', { name: words.back }));
     await fireEvent.press(screen.getByRole('button', { name: words.names }));
     expect(screen).toHavePathname(`/people/${HASSAN}/names`);
-    expect(screen.getByText(words.namesSoon)).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.personNames })).toBeOnTheScreen();
+    expect(screen.getByTestId('person-names-screen')).toBeOnTheScreen();
   });
 
   test('a link to somebody this device does not have says so', async () => {

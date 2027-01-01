@@ -22,11 +22,11 @@
   },
   "person": "شخص",
   "person_edit": "تعديل شخص",
-  "person_editor_soon": "تعديل بيانات الناس جاي قريب.",
   "person_missing": "الشخص ده مش موجود.",
   "person_names": "الأسماء والألقاب",
-  "person_names_soon": "تعديل الأسماء والألقاب جاي قريب.",
   "portfolio": "كل الشركات",
+  "project": "مشروع",
+  "project_missing": "المشروع ده مش موجود.",
   "record_first": "تسجيل أول فكرة",
   "search": "بحث",
   "search_empty": "البحث في الملاحظات والمهام والناس جاي قريب.",
@@ -35,7 +35,11 @@
   "settings_section_soon": "القسم ده جاي قريب.",
   "today": "النهارده",
   "today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
+  "workspace": "شغل",
+  "workspace_missing": "الشغل ده مش موجود.",
   "workspaces": "الشغل",
   "workspaces_empty": "مفيش غير «شخصي» لسه. كل شغل بيتضاف بيظهر هنا.",
-  "write_it": "كتابة ملاحظة"
+  "write_it": "كتابة ملاحظة",
+  "item": "التفاصيل",
+  "item_missing": "الحاجة دي مش موجودة."
 }

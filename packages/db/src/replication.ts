@@ -23,9 +23,13 @@ export type DeviceDecoding = 'boolean' | 'json';
 export interface SyncedTable {
   name: string;
   bucket: 'user' | 'tenant';
+  /** The rows of the system tenant also go to every device, in a bucket that all share (`system_readable`, §2.1). */
+  reference: boolean;
   windowed: boolean;
   /** Only rows with one of these values in the column. */
   rows: Readonly<Record<string, readonly string[]>>;
+  /** Only rows whose number in the column is at least this. */
+  atLeast: Readonly<Record<string, number>>;
   /** Without `id`, which every table has, and without what stays on the server. */
   columns: Record<string, SqliteType>;
   /** The columns whose stored value is not the value: booleans as 0 or 1, JSON and lists as text. */
@@ -61,20 +65,22 @@ export function syncedTables(
 ): SyncedTable[] {
   const tables = Object.values(schema).filter((value) => is(value, PgTable));
   return Object.entries(registry)
-    .flatMap(([name, { sync }]): SyncedTable[] => {
+    .flatMap(([name, { sync, rls }]): SyncedTable[] => {
       if (!sync) return [];
       const table = tables.find((one) => getTableConfig(one).name === name);
       const columns: Record<string, PgColumn> = table ? getTableColumns(table) : {};
-      const { onlyOnServer = [], rows = {} } = sync;
-      for (const column of ['id', ...onlyOnServer, ...Object.keys(rows)]) {
+      const { onlyOnServer = [], rows = {}, atLeast = {} } = sync;
+      for (const column of ['id', ...onlyOnServer, ...Object.keys(rows), ...Object.keys(atLeast)]) {
         if (!(column in columns)) throw new TypeError(`${name}: no column ${column}`);
       }
       return [
         {
           name,
           bucket: sync.bucket,
+          reference: rls === 'system_readable',
           windowed: sync.window !== undefined,
           rows,
+          atLeast,
           columns: Object.fromEntries(
             Object.entries(columns).flatMap(([column, definition]) => {
               if (column === 'id' || onlyOnServer.includes(column)) return [];

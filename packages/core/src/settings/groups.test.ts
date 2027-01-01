@@ -79,6 +79,16 @@ describe('defaults', () => {
       new_device_strong_factor: false, // D-109
     });
   });
+
+  test('[T0.9-14] spoken confirmations outside car mode are off until the owner turns them on', () => {
+    expect(readSettings('capture_prefs', { v: 1 }).spoken_confirmations).toBe(false);
+    expect(accepts('capture_prefs', { spoken_confirmations: true })).toBe(true);
+    expect(accepts('capture_prefs', { spoken_confirmations: 'yes' })).toBe(false);
+    expect(mergeSettings('capture_prefs', { v: 1 }, { spoken_confirmations: true })).toEqual({
+      v: 1,
+      spoken_confirmations: true,
+    });
+  });
 });
 
 describe('reading', () => {
@@ -212,6 +222,26 @@ describe('settings.update', () => {
     ['toString', {}],
   ])('%s refuses %j', (group, patch) => {
     expect(accepts(group, patch)).toBe(false);
+  });
+
+  // The server runs this same command, so the check holds there too. Whether the two decimals are a city of the
+  // bundled list is checked on the device (packages/i18n may not be read by core).
+  test('[F5.6-AC8] a device fix is refused; a city with its zone is accepted (D-042)', () => {
+    expect(
+      accepts('general', {
+        location_city: 'eg-aswan',
+        location_lat: 24.0889123,
+        location_lng: 32.8998456,
+      }),
+    ).toBe(false);
+    expect(
+      accepts('general', {
+        location_city: 'ae-dubai',
+        location_lat: 25.08,
+        location_lng: 55.31,
+        timezone: 'Asia/Dubai',
+      }),
+    ).toBe(true);
   });
 
   test.each(Object.entries(SETTINGS_GROUPS.security_prefs))('never changes %s', (name, field) => {

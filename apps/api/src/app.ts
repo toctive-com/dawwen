@@ -8,6 +8,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule, type AppOptions } from './app.module.js';
 import type { AuthOptions } from './auth/auth.options.js';
+import type { AppJobs } from './database/jobs.module.js';
 import { generateSigningKeys, createTokenKeys } from './auth/keys.js';
 import { corsOf } from './cors.js';
 import { ProblemFilter, refuseBadAddress } from './problem/problem.filter.js';
@@ -15,6 +16,15 @@ import { ProblemFilter, refuseBadAddress } from './problem/problem.filter.js';
 /** Pools that connect only when a request needs them, which the OpenAPI export never does. */
 const OFFLINE_URL = 'postgres://offline@localhost:1/offline';
 const OFFLINE_POOL = { max: 1, onError: () => undefined };
+
+/**
+ * For the OpenAPI export and tests that send no job: a command whose effects send one fails, so a missing wiring is
+ * never silent.
+ */
+const NO_JOBS: AppJobs = {
+  send: () => Promise.reject(new Error('This app has no job queue: pass jobs to createApp')),
+  stop: () => Promise.resolve(),
+};
 
 /** For the OpenAPI export and tests: a key of its own, and mails that go nowhere. */
 async function offlineAuth(): Promise<AuthOptions> {
@@ -38,7 +48,8 @@ export interface CreateAppOptions extends Partial<AppOptions> {
 
 /**
  * Creates the configured app without listening, for the server, the OpenAPI export and tests. What is not given works
- * offline: its own signing key, mails that go nowhere, databases that are never reached, and every build may sync.
+ * offline: its own signing key, mails that go nowhere, databases that are never reached, no job queue, and every build may
+ * sync.
  */
 export async function createApp({
   log,
@@ -55,10 +66,12 @@ export async function createApp({
   const options: AppOptions = {
     auth: given.auth ?? (await offlineAuth()),
     database: given.database ?? createDatabase(OFFLINE_URL, OFFLINE_POOL),
+    jobs: given.jobs ?? NO_JOBS,
     oldestBuilds: given.oldestBuilds ?? {},
     commands: given.commands,
     ai: given.ai,
     search: given.search,
+    speech: given.speech,
   };
   const module = AppModule.forRoot(options, testControllers);
   const app = await NestFactory.create<NestFastifyApplication>(module, adapter, {

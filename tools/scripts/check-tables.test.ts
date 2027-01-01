@@ -56,3 +56,17 @@ test('finds columns and rows that the plan keeps on the server', () => {
   };
   expect(checkTables(limited, { workspaces: { ...workspaces, sync } })).toEqual([]);
 });
+
+test('a least value of the registry answers a condition of the plan', () => {
+  const plan = `### 2.13 Sync scope
+| \`entity_aliases\` | down | all | \`weight ≥ 0.2\` | tenant |
+### 2.14 Next
+`;
+  const { entity_aliases } = TABLES;
+  if (!entity_aliases?.sync) throw new Error('entity_aliases is not synced');
+  expect(checkTables(plan, { entity_aliases })).toEqual([]);
+  const sync = { ...entity_aliases.sync, atLeast: {} };
+  expect(checkTables(plan, { entity_aliases: { ...entity_aliases, sync } })).toEqual([
+    'entity_aliases: the plan sends only some rows, by weight',
+  ]);
+});

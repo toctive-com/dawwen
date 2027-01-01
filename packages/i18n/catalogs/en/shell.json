@@ -18,11 +18,11 @@
   "people_empty": "No people here yet — add the first person you work with.",
   "person": "Person",
   "person_edit": "Edit person",
-  "person_editor_soon": "Editing people is coming soon.",
   "person_missing": "This person is not here.",
   "person_names": "Names and nicknames",
-  "person_names_soon": "Editing names and nicknames is coming soon.",
   "portfolio": "All businesses",
+  "project": "Project",
+  "project_missing": "This project is not here.",
   "record_first": "Record your first idea",
   "search": "Search",
   "search_empty": "Search across notes, tasks and people is coming soon.",
@@ -31,7 +31,11 @@
   "settings_section_soon": "This section is coming soon.",
   "today": "Today",
   "today_empty": "Nothing for today yet. What you record shows up here.",
+  "workspace": "Workspace",
+  "workspace_missing": "This workspace is not here.",
   "workspaces": "Workspaces",
   "workspaces_empty": "Only “Personal” so far. Every workspace you add shows up here.",
-  "write_it": "Write a note"
+  "write_it": "Write a note",
+  "item": "Details",
+  "item_missing": "This item is not here."
 }

@@ -127,6 +127,22 @@ test(`[F4.1] Ctrl/Cmd+1…9 switch to the workspace at that place and Ctrl/Cmd+0
   await page.keyboard.press('ControlOrMeta+0');
   await expect(chip(page, words.portfolio)).toBeFocused();
 
+  // The keys work while a text field has the focus too: here the search field of the open list.
+  const searching = await openSwitcher(page, words.portfolio);
+  const search = searching.getByLabel(words.searchBusinesses, { exact: true });
+  await search.focus();
+  await search.press('ControlOrMeta+1');
+  await expect(searching.getByRole('radio', { name: IN_ORDER[0]!, exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await search.press('ControlOrMeta+0');
+  await expect(
+    searching.getByRole('radio', { name: words.portfolio, exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(switcher(page)).toHaveCount(0);
+
   // Manage businesses opens the workspaces tab.
   const list = await openSwitcher(page, words.portfolio);
   await list.getByRole('button', { name: words.manageBusinesses, exact: true }).click();

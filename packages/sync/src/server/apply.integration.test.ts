@@ -9,7 +9,15 @@ import {
   type UploadedCommand,
   uploadRequestSchema,
 } from '@dawwen/core';
-import { createDatabase, type Database, migrate, schema } from '@dawwen/db';
+import {
+  CAPTURE_PROCESS,
+  createDatabase,
+  createJobSender,
+  type Database,
+  type JobQueue,
+  migrate,
+  schema,
+} from '@dawwen/db';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
 import { asc, eq, inArray } from 'drizzle-orm';
@@ -88,6 +96,7 @@ const commands: AnyCommand[] = [
 let postgres: TestPostgres;
 let owner: pg.Client;
 let db: Database;
+let jobs: JobQueue & { stop: () => Promise<void> };
 let ids = 10_000;
 let seq = 0;
 const newId = () => testId(ids++);
@@ -126,9 +135,11 @@ beforeAll(async () => {
     });
   }
   db = createDatabase(appUrl, { max: 4, onError: () => undefined });
+  jobs = createJobSender({ connectionString: appUrl, onError: () => undefined });
 }, 120_000);
 
 afterAll(async () => {
+  await jobs.stop();
   await db.close();
   await owner.end();
   await postgres.stop();
@@ -155,9 +166,9 @@ function envelope(name: string, args: unknown, overrides: Partial<UploadedComman
   };
 }
 
-const upload = (session: DeviceSession, list: unknown[]) =>
+const upload = (session: DeviceSession, list: unknown[], known: readonly AnyCommand[] = commands) =>
   applyUpload(
-    { db, session, now, newId, commands },
+    { db, session, now, newId, jobs, commands: known },
     uploadRequestSchema.parse({ sent_at: '2026-12-23T09:30:00.000Z', commands: list }),
   );
 
@@ -448,5 +459,108 @@ describe('tenants', () => {
         .where(inArray(workspaces.id, [testId(593)])),
     );
     expect(theirs).toEqual([]);
+  });
+});
+
+describe('a typed capture (T1.2-07)', () => {
+  const capture = (id: string) =>
+    envelope('capture.create', {
+      id,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: '2026-12-23T08:59:00.000Z',
+      raw_text: 'كلم حسن على الفاتورة',
+    });
+  const jobsOf = async (captureId: string) =>
+    (
+      await owner.query<{ singleton_key: string }>(
+        `SELECT singleton_key FROM pgboss.job WHERE name = $1 AND data->>'capture_id' = $2`,
+        [CAPTURE_PROCESS, captureId],
+      )
+    ).rows;
+
+  test('is stored and sent to the pipeline once, however often the device sends it', async () => {
+    const id = newId();
+    const first = capture(id);
+    expect(await upload(phone, [first], COMMANDS)).toEqual([applied(first.id)]);
+    // The same command again (rule 10), and the same capture under a new command id after a reinstall.
+    await upload(phone, [first], COMMANDS);
+    const again = capture(id);
+    expect(await upload(phone, [again], COMMANDS)).toEqual([applied(again.id)]);
+    expect(await jobsOf(id)).toEqual([{ singleton_key: id }]);
+    const { rows } = await owner.query(
+      'SELECT upload_state, device_id, user_id FROM captures WHERE id = $1',
+      [id],
+    );
+    expect(rows).toEqual([
+      { upload_state: 'stored', device_id: phone.deviceId, user_id: phone.userId },
+    ]);
+  });
+
+  test('a refused report rolls back its savepoint, and the capture before it stays', async () => {
+    const id = newId();
+    const created = capture(id);
+    const lost = envelope('capture.reportAudioMissing', { capture_id: newId() });
+    const outcomes = await upload(phone, [created, lost], COMMANDS);
+    expect(outcomes.map(({ status }) => status)).toEqual(['applied', 'rejected']);
+    expect(await jobsOf(id)).toHaveLength(1);
+  });
+});
+
+describe('a plain note of the quick-capture sheet (T1.3-04)', () => {
+  const note = (id: string, workspace: string, tag: string) =>
+    envelope('items.create', {
+      id,
+      workspace_id: workspace,
+      type: 'note',
+      title: 'اشتري ورق طباعة',
+      priority: 2,
+      tag_ids: [tag],
+      sort_key: 'a0',
+    });
+  const newTag = (id: string, workspace: string) =>
+    envelope('tags.create', { id, workspace_id: workspace, name: 'مكتب' });
+
+  test('[F1.3] the same new #tag typed offline on two devices ends as one tag on both notes', async () => {
+    const workspace = newId();
+    const made = envelope('workspace.create', { id: workspace, name: 'المكتب', sort_key: 'a0' });
+    expect(await upload(laptop, [made], COMMANDS)).toEqual([applied(made.id)]);
+    const [laptopTag, phoneTag, laptopNote, phoneNote] = [newId(), newId(), newId(), newId()];
+    const first = [newTag(laptopTag, workspace), note(laptopNote, workspace, laptopTag)];
+    expect(await upload(laptop, first, COMMANDS)).toEqual(first.map(({ id }) => applied(id)));
+    const second = [newTag(phoneTag, workspace), note(phoneNote, workspace, phoneTag)];
+    expect(await upload(phone, second, COMMANDS)).toEqual([
+      {
+        ...applied(second[0]?.id ?? ''),
+        status: 'reconciled',
+        id_remap: { [phoneTag]: laptopTag },
+      },
+      applied(second[1]?.id ?? ''),
+    ]);
+    const { rows } = await owner.query<{ item_id: string; tag_id: string }>(
+      'SELECT item_id, tag_id FROM item_tags WHERE item_id = ANY($1) ORDER BY item_id',
+      [[laptopNote, phoneNote]],
+    );
+    expect(rows).toEqual([
+      { item_id: laptopNote, tag_id: laptopTag },
+      { item_id: phoneNote, tag_id: laptopTag },
+    ]);
+    const locks = await owner.query<{ field: string }>(
+      'SELECT field FROM item_field_locks WHERE item_id = $1 ORDER BY field',
+      [phoneNote],
+    );
+    expect(locks.rows).toEqual([{ field: 'priority' }, { field: 'tags' }]);
+    const items = await owner.query(
+      'SELECT type, filing_state, provenance, created_by FROM items WHERE id = $1',
+      [phoneNote],
+    );
+    expect(items.rows).toEqual([
+      {
+        type: 'note',
+        filing_state: 'manual',
+        provenance: 'user',
+        created_by: { kind: 'user', user_id: phone.userId, device_id: phone.deviceId },
+      },
+    ]);
   });
 });
