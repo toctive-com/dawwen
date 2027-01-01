@@ -17,6 +17,7 @@ import { type ItemStatus, type ItemType, itemPrioritySchema, itemStatusSchema } 
 import { deterministicId, idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import { hasStatus, ITEM_TITLE_MAX } from '../items.js';
+import { materializeNext, OCCURRENCE_TOUCHES } from './occurrences.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
 import { lockTree } from './tree.js';
 
@@ -30,23 +31,24 @@ const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, ar
 async function liveItem(
   context: CommandContext,
   id: string,
-): Promise<{ type: ItemType; status: ItemStatus | null }> {
+): Promise<{ type: ItemType; status: ItemStatus | null; row: Row }> {
   const row = await context.lock('items', id);
   if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['items']);
-  return { type: row['type'] as ItemType, status: row['status'] as ItemStatus | null };
+  return { type: row['type'] as ItemType, status: row['status'] as ItemStatus | null, row };
 }
 
 /**
  * Moves an item to `to` when the status machine allows it. Entering `done` sets `completed_at`: the moment of the run,
  * so the server's own on apply (§3.4), unless the undo of a reopen brings back the first one. Leaving it clears it.
+ * Closing an occurrence of a task series makes the next one (F4.3 Behavior 3, `occurrences.ts`).
  */
 async function moveStatus(
-  context: CommandContext<{ items: readonly ['status', 'completed_at'] }>,
+  context: CommandContext,
   id: string,
   to: ItemStatus,
   completedAt?: string,
 ): Promise<void> {
-  const { type, status } = await liveItem(context, id);
+  const { type, status, row } = await liveItem(context, id);
   // Staying is no change, also for a second device that did the same offline: the first moment stays.
   if (status === to) return;
   assertTransition(type, status, to);
@@ -54,10 +56,36 @@ async function moveStatus(
     status: to,
     completed_at: to === 'done' ? (completedAt ?? context.now) : null,
   });
+  if (status !== null && !isClosedStatus(status) && isClosedStatus(to)) {
+    await materializeNext(context, row);
+  }
 }
 
-/** The command that puts back the status (and the completion moment) of `before`. */
-function restoreStatus({ entity_type, entity_id, before }: Change): Inverse | undefined {
+/**
+ * The undo of a made occurrence: a new row, or one that came back from a delete, is deleted again, with its links and
+ * its override's pointer (which then points at a deleted row, as a deleted item's links do). Undefined: not one.
+ */
+export function invertMaterialized({
+  entity_type,
+  entity_id,
+  before,
+  after,
+}: Change): Inverse | null | undefined {
+  if (entity_type === 'items') {
+    const made =
+      before === null || (before['deleted_at'] !== undefined && after['deleted_at'] === null);
+    return made ? inverse(deleteItem, { id: entity_id }) : undefined;
+  }
+  return ['item_tags', 'item_people', 'item_occurrence_overrides'].includes(entity_type)
+    ? null
+    : undefined;
+}
+
+/** The command that puts back the status (and the completion moment) of `before`, or deletes a made occurrence. */
+function restoreStatus(change: Change): Inverse | null | undefined {
+  const made = invertMaterialized(change);
+  if (made !== undefined) return made;
+  const { entity_type, entity_id, before } = change;
   if (entity_type !== 'items' || !before || typeof before['status'] !== 'string') return undefined;
   const completedAt = before['completed_at'];
   return inverse(setStatus, {
@@ -69,7 +97,10 @@ function restoreStatus({ entity_type, entity_id, before }: Change): Inverse | un
   });
 }
 
-const STATUS_TOUCHES = { items: ['status', 'completed_at'] } as const;
+const STATUS_TOUCHES = {
+  ...OCCURRENCE_TOUCHES,
+  items: [...OCCURRENCE_TOUCHES.items, 'completed_at'],
+} as const;
 
 export const setStatus = defineCommand({
   name: 'items.setStatus',

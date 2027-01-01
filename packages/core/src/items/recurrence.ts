@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The recurrence commands (E4 F4.3 Behavior 3, T4.3-04). All run offline, like the other item fields (02 §3.4.1
+// "Items"): the owner repeats a task, skips «عدّي المرة دي» or moves one occurrence, and edits «دي والجاية» on a
+// phone without a network, and each is one action group that one undo takes back (F4.3-AC9).
+//
+// - `items.setRecurrence` gives an item its rule (or changes it for the whole series); a task series gets its first
+//   open occurrence at once (`occurrences.ts`).
+// - `occurrences.override` skips, moves or edits one occurrence that has no row of its own; `occurrences.updateOverride`
+//   changes or removes an override by its id (also the undo of the first).
+// - `occurrences.materialize` gives an occurrence its own row: the next task occurrence, or an event occurrence that
+//   the owner attaches Dawwen data to (notes, people, a meeting, tasks).
+// - `items.splitSeries` is «دي والجاية»: the series ends before the occurrence, and a new series starts there with the
+//   edit, taking the later overrides and occurrences with it. `occurrences.reassign` is its undo for an occurrence.
+import { z } from 'zod';
+import { type AnyCommand, type Change, defineCommand, type Inverse } from '../commands/define.js';
+import { CommandError } from '../commands/errors.js';
+import type { Json, Row } from '../commands/repo.js';
+import { type ItemStatus, type ItemType, itemPrioritySchema } from '../enums.js';
+import { idSchema } from '../ids.js';
+import { instantSchema } from '../instant.js';
+import { hasStatus, occurrenceFieldsSchema } from '../items.js';
+import { occurrenceAt, occurrenceKey, splitRule } from '../time/recurrence.js';
+import { formatRRule, occurrencesFrom, parseRRule } from '../time/rrule.js';
+import { deleteItem, invertMaterialized, itemBodySchema, itemTitleSchema } from './commands.js';
+import {
+  assertNoOtherOpen,
+  COPIED_COLUMNS,
+  copyLinks,
+  liveSeries,
+  materializeOccurrence,
+  OCCURRENCE_TOUCHES,
+  occurrenceOverrideId,
+  occurrenceRowsOf,
+  RECURRING_TYPES,
+  seriesOfRow,
+  timingOf,
+  zoneOf,
+} from './occurrences.js';
+import { isClosedStatus } from './status-machine.js';
+
+/** Called only when a change is undone, so it may name a command defined further down. */
+const inverse = ({ name, v }: AnyCommand, args: Json): Inverse => ({ name, v, args });
+
+const text = (value: Json | undefined): string | null => (typeof value === 'string' ? value : null);
+
+/** A parsed patch as columns: JSON drops the keys that are absent. */
+const columnsOf = (patch: object): Row => JSON.parse(JSON.stringify(patch)) as Row;
+
+/** An RRULE that `core/time/rrule.ts` evaluates (RFC 5545 subset plus `X-DAWWEN-FROM=COMPLETION`), stored canonical. */
+const rruleSchema = z
+  .string()
+  .max(500)
+  .transform((value, context) => {
+    try {
+      return formatRRule(parseRRule(value));
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Not a supported RRULE' });
+      return z.NEVER;
+    }
+  });
+
+/** An occurrence key (`original_start`): ISO 8601 in UTC, as rows store it. */
+const keySchema = instantSchema.transform((value) => new Date(value).toISOString());
+
+// ── items.setRecurrence ─────────────────────────────────────────────────────────────────────────────────────────────
+
+export const setRecurrence = defineCommand({
+  name: 'items.setRecurrence',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    id: idSchema,
+    /**
+     * The rule, in the owner's zone, from the item's due or start (RFC 5545 DTSTART); a preset of the picker is written
+     * by `presetRule`. Null: the item no longer repeats, allowed only while no occurrence has a row (end a series with
+     * UNTIL instead, so its history stays).
+     */
+    rrule: rruleSchema.nullable(),
+  }),
+  touches: { ...OCCURRENCE_TOUCHES, items: [...OCCURRENCE_TOUCHES.items, 'rrule'] },
+  run: async (context, { id, rrule }) => {
+    const row = await context.lock('items', id);
+    if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['id']);
+    const type = row['type'] as ItemType;
+    if (!(RECURRING_TYPES as readonly ItemType[]).includes(type)) {
+      throw new CommandError('E_RECURRENCE', ['type']);
+    }
+    if (row['series_id'] !== null) throw new CommandError('E_RECURRENCE', ['occurrence']);
+    const before = text(row['rrule']);
+    if (before === rrule) return;
+    if (rrule === null) {
+      const live = (await occurrenceRowsOf(context, id)).filter(
+        (one) => one['deleted_at'] === null,
+      );
+      if (live.length > 0) throw new CommandError('E_RECURRENCE', ['has_occurrences']);
+      await context.update('items', id, { rrule: null });
+      return;
+    }
+    const zone = await zoneOf(context);
+    const series = seriesOfRow({ ...row, rrule }, zone);
+    await context.update('items', id, { rrule });
+    // A new task series shows its first occurrence at once: the template itself is hidden from lists (F4.3 Behavior 3).
+    if (before === null && hasStatus(type)) {
+      // From DTSTART: the due the owner gave is the first occurrence when the rule has it.
+      for (const first of occurrencesFrom(series, new Date(0), zone)) {
+        await materializeOccurrence(context, { ...row, rrule }, occurrenceKey(first), zone);
+        break;
+      }
+    }
+  },
+  invert: (change): Inverse | null | undefined => {
+    const { entity_type, entity_id, before } = change;
+    if (entity_type === 'items' && before && Object.hasOwn(before, 'rrule')) {
+      return inverse(setRecurrence, { id: entity_id, rrule: text(before['rrule']) });
+    }
+    return invertMaterialized(change);
+  },
+});
+
+// ── occurrences.materialize ─────────────────────────────────────────────────────────────────────────────────────────
+
+const occurrenceArgs = { series_id: idSchema, original_start: keySchema };
+
+export const materialize = defineCommand({
+  name: 'occurrences.materialize',
+  v: 1,
+  clientCallable: true,
+  /** The row's id is `deterministicId(tenant, 'items', series_id, original_start)`: the arguments give it. */
+  args: z.strictObject(occurrenceArgs),
+  touches: OCCURRENCE_TOUCHES,
+  run: async (context, { series_id, original_start }) => {
+    const seriesRow = await liveSeries(context, series_id);
+    if (hasStatus(seriesRow['type'] as ItemType)) {
+      await assertNoOtherOpen(context, series_id, original_start);
+    }
+    await materializeOccurrence(context, seriesRow, original_start, await zoneOf(context));
+  },
+  invert: invertMaterialized,
+});
+
+// ── occurrences.override / occurrences.updateOverride ───────────────────────────────────────────────────────────────
+
+const overrideFields = {
+  /** «عدّي المرة دي». */
+  cancelled: z.boolean().optional(),
+  /** Where the occurrence moved; null: back to the rule's time. */
+  new_start_at: instantSchema.nullable().optional(),
+  new_end_at: instantSchema.nullable().optional(),
+  /** The whole patch of the series' fields for this occurrence. */
+  fields: occurrenceFieldsSchema.optional(),
+};
+
+const spanHolds = (patch: {
+  new_start_at?: string | null | undefined;
+  new_end_at?: string | null | undefined;
+}) => !patch.new_start_at || !patch.new_end_at || patch.new_start_at <= patch.new_end_at;
+
+const OVERRIDE_COLUMNS = ['cancelled', 'new_start_at', 'new_end_at', 'fields'] as const;
+
+const OVERRIDE_TOUCHES = {
+  item_occurrence_overrides: ['item_id', 'original_start', ...OVERRIDE_COLUMNS, 'deleted_at'],
+} as const;
+
+/** The undo of an override change: the values of `before`, or the removal of a new override. */
+function invertOverride({ entity_type, entity_id, before }: Change): Inverse | undefined {
+  if (entity_type !== 'item_occurrence_overrides') return undefined;
+  if (before === null) return inverse(updateOverride, { id: entity_id, patch: { removed: true } });
+  const patch: Record<string, Json> = {};
+  for (const column of OVERRIDE_COLUMNS) {
+    if (Object.hasOwn(before, column)) patch[column] = before[column] ?? null;
+  }
+  if (Object.hasOwn(before, 'deleted_at')) patch['removed'] = before['deleted_at'] !== null;
+  return Object.keys(patch).length > 0
+    ? inverse(updateOverride, { id: entity_id, patch })
+    : undefined;
+}
+
+export const overrideOccurrence = defineCommand({
+  name: 'occurrences.override',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    ...occurrenceArgs,
+    patch: z
+      .strictObject(overrideFields)
+      .refine((patch) => Object.keys(patch).length > 0)
+      .refine(spanHolds, { path: ['new_end_at'] }),
+  }),
+  touches: OVERRIDE_TOUCHES,
+  run: async (context, { series_id, original_start, patch }) => {
+    const seriesRow = await liveSeries(context, series_id);
+    const zone = await zoneOf(context);
+    if (!occurrenceAt(seriesOfRow(seriesRow, zone), original_start, zone)) {
+      throw new CommandError('E_RECURRENCE', ['not_occurrence']);
+    }
+    const own = (await occurrenceRowsOf(context, series_id)).find(
+      (row) =>
+        row['deleted_at'] === null &&
+        text(row['original_start']) !== null &&
+        new Date(text(row['original_start'])!).toISOString() === original_start,
+    );
+    // An occurrence with its own row is changed as that item (its status, due, title).
+    if (own) throw new CommandError('E_RECURRENCE', ['materialized']);
+    const id = occurrenceOverrideId(context.session.tenantId, series_id, original_start);
+    const row = await context.lock('item_occurrence_overrides', id);
+    if (!row) {
+      await context.insert('item_occurrence_overrides', {
+        id,
+        item_id: series_id,
+        original_start,
+        ...columnsOf(patch),
+      });
+    } else {
+      await context.update('item_occurrence_overrides', id, {
+        ...columnsOf(patch),
+        deleted_at: null,
+      });
+    }
+  },
+  invert: invertOverride,
+});
+
+export const updateOverride = defineCommand({
+  name: 'occurrences.updateOverride',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    /** `deterministicId(tenant, 'item_occurrence_overrides', series_id, original_start)`. */
+    id: idSchema,
+    patch: z
+      .strictObject({
+        ...overrideFields,
+        /** True: the override no longer applies (a soft delete); false: it applies again. */
+        removed: z.boolean().optional(),
+      })
+      .refine((patch) => Object.keys(patch).length > 0)
+      .refine(spanHolds, { path: ['new_end_at'] }),
+  }),
+  touches: OVERRIDE_TOUCHES,
+  run: async (context, { id, patch: { removed, ...patch } }) => {
+    const row = await context.lock('item_occurrence_overrides', id);
+    if (!row) throw new CommandError('E_NOT_FOUND', ['id']);
+    const deleted =
+      removed === undefined
+        ? {}
+        : { deleted_at: removed ? (row['deleted_at'] ?? context.now) : null };
+    await context.update('item_occurrence_overrides', id, { ...columnsOf(patch), ...deleted });
+  },
+  invert: invertOverride,
+});
+
+// ── items.splitSeries / occurrences.reassign ────────────────────────────────────────────────────────────────────────
+
+/** What «دي والجاية» changes of the series from the split on, and of its open occurrences. */
+const seriesPatchSchema = z.strictObject({
+  title: itemTitleSchema.optional(),
+  body: itemBodySchema.optional(),
+  priority: itemPrioritySchema.nullable().optional(),
+});
+const PATCHED_COLUMNS = ['title', 'body', 'priority'] as const;
+
+export const reassignOccurrence = defineCommand({
+  name: 'occurrences.reassign',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    /** An occurrence row. */
+    id: idSchema,
+    series_id: idSchema,
+    patch: seriesPatchSchema.optional(),
+  }),
+  touches: { items: ['series_id', ...PATCHED_COLUMNS] },
+  run: async (context, { id, series_id, patch = {} }) => {
+    const row = await context.lock('items', id);
+    if (!row || row['series_id'] === null) throw new CommandError('E_NOT_FOUND', ['id']);
+    const series = await context.lock('items', series_id);
+    if (!series || text(series['rrule']) === null)
+      throw new CommandError('E_NOT_FOUND', ['series_id']);
+    await context.update('items', id, { series_id, ...patch });
+  },
+  invert: ({ entity_id, before }): Inverse | undefined => {
+    if (!before || typeof before['series_id'] !== 'string') return undefined;
+    const patch = Object.fromEntries(
+      PATCHED_COLUMNS.filter((column) => Object.hasOwn(before, column)).map((column) => [
+        column,
+        before[column] ?? null,
+      ]),
+    );
+    return inverse(reassignOccurrence, {
+      id: entity_id,
+      series_id: before['series_id'],
+      ...(Object.keys(patch).length > 0 ? { patch } : {}),
+    });
+  },
+});
+
+export const splitSeries = defineCommand({
+  name: 'items.splitSeries',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    series_id: idSchema,
+    /** The occurrence from which the edit applies: its key. */
+    from: keySchema,
+    /** Made by the device, so the device and the server make the same series. */
+    new_series_id: idSchema,
+    patch: seriesPatchSchema.extend({ rrule: rruleSchema.optional() }),
+  }),
+  touches: {
+    ...OCCURRENCE_TOUCHES,
+    items: [...OCCURRENCE_TOUCHES.items, 'rrule'],
+    item_occurrence_overrides: [
+      'item_id',
+      'original_start',
+      ...OVERRIDE_COLUMNS,
+      'materialized_item_id',
+      'deleted_at',
+    ],
+  },
+  run: async (context, { series_id, from, new_series_id, patch: { rrule: newRule, ...patch } }) => {
+    const seriesRow = await liveSeries(context, series_id);
+    const zone = await zoneOf(context);
+    const series = seriesOfRow(seriesRow, zone);
+    const occurrence = occurrenceAt(series, from, zone);
+    if (!occurrence) throw new CommandError('E_RECURRENCE', ['not_occurrence']);
+    const { before, after } = splitRule(series, occurrence.date);
+    if (before === null) throw new CommandError('E_RECURRENCE', ['first_occurrence']);
+    if (await context.get('items', new_series_id)) {
+      throw new CommandError('E_ALREADY_EXISTS', ['new_series_id']);
+    }
+    const type = seriesRow['type'] as ItemType;
+    const copied = Object.fromEntries(
+      COPIED_COLUMNS.map((column) => [column, seriesRow[column] ?? null]),
+    );
+    // The old series first: the new one starts on the split occurrence, at the rule's time.
+    await context.update('items', series_id, { rrule: before });
+    await context.insert('items', {
+      ...copied,
+      ...patch,
+      id: new_series_id,
+      status: hasStatus(type) ? 'todo' : null,
+      rrule: newRule ?? after,
+      ...timingOf(seriesRow, series, occurrence, zone),
+    });
+    await copyLinks(context, series_id, new_series_id);
+
+    const { tenantId } = context.session;
+    const later = (key: Json | undefined) =>
+      typeof key === 'string' && new Date(key).getTime() >= new Date(from).getTime();
+    const overrides = await context.find('item_occurrence_overrides', {
+      item_id: series_id,
+      deleted_at: null,
+    });
+    const byKey = (a: Row, b: Row) =>
+      new Date(text(a['original_start'])!).getTime() -
+      new Date(text(b['original_start'])!).getTime();
+    for (const row of overrides.filter((one) => later(one['original_start'])).sort(byKey)) {
+      const key = new Date(text(row['original_start'])!).toISOString();
+      const id = occurrenceOverrideId(tenantId, new_series_id, key);
+      await context.insert('item_occurrence_overrides', {
+        id,
+        item_id: new_series_id,
+        original_start: key,
+        cancelled: row['cancelled'] ?? false,
+        new_start_at: row['new_start_at'] ?? null,
+        new_end_at: row['new_end_at'] ?? null,
+        fields: row['fields'] ?? {},
+        materialized_item_id: row['materialized_item_id'] ?? null,
+      });
+      await context.update('item_occurrence_overrides', text(row['id'])!, {
+        deleted_at: context.now,
+      });
+    }
+    // The occurrences from the split on follow the new series; the open ones take the edit (F4.3 edge cases).
+    const occurrences = await occurrenceRowsOf(context, series_id);
+    for (const row of occurrences.filter((one) => later(one['original_start']))) {
+      const open =
+        row['deleted_at'] === null &&
+        typeof row['status'] === 'string' &&
+        !isClosedStatus(row['status'] as ItemStatus);
+      await context.update('items', text(row['id'])!, {
+        series_id: new_series_id,
+        ...(open ? patch : {}),
+      });
+    }
+  },
+  invert: (change): Inverse | null | undefined => {
+    const { entity_type, entity_id, before } = change;
+    if (entity_type === 'items') {
+      if (before === null) return inverse(deleteItem, { id: entity_id });
+      if (Object.hasOwn(before, 'rrule')) {
+        return inverse(setRecurrence, { id: entity_id, rrule: text(before['rrule']) });
+      }
+      return reassignOccurrence.invert?.(change);
+    }
+    if (entity_type === 'item_occurrence_overrides') return invertOverride(change);
+    // The links of the new series go with its delete.
+    return null;
+  },
+});
+
+export const RECURRENCE_COMMANDS = [
+  setRecurrence,
+  materialize,
+  overrideOccurrence,
+  updateOverride,
+  reassignOccurrence,
+  splitSeries,
+] as const;

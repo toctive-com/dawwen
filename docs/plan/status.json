@@ -555,7 +555,7 @@
     "T0.9-03": {
       "status": "doing",
       "updated": "2026-12-31",
-      "note": "Built (after #202): Settings \u2192 Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
+      "note": "Built (after #202): Settings → Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
     },
     "T0.9-06": {
       "status": "done",
@@ -922,6 +922,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Save writes through the commands of T1.3-04 (apps/mobile/src/capture/save-capture.ts). Stays doing: the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
+    },
+    "T4.3-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: migration (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one. Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
     }
   }
 }

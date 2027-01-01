@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The recurrence commands (E4 F4.3 Behavior 3, T4.3-04) on the memory Repo; `recurrence-contract.ts` replays their
+// runs on every Repo. The owner is in Africa/Cairo (the bench's settings).
+import { describe, expect, test } from 'vitest';
+import { createMemoryBench } from '../../test/memory-repo.js';
+import type { AnyCommand, Change } from '../commands/define.js';
+import { CommandError } from '../commands/errors.js';
+import { executeCommand } from '../commands/execute.js';
+import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
+import { COMMANDS, resolveUpload } from '../commands/registry.js';
+import type { Row } from '../commands/repo.js';
+import { expand, seriesOfItem } from '../time/recurrence.js';
+import { completeTask, setStatus } from './commands.js';
+import { occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
+import {
+  materialize,
+  overrideOccurrence,
+  RECURRENCE_COMMANDS,
+  setRecurrence,
+  splitSeries,
+} from './recurrence.js';
+import { recurrenceRuns } from './recurrence-contract.js';
+
+const NOW = '2026-12-19T10:00:00.000Z';
+const CAIRO = 'Africa/Cairo';
+
+async function setUp(item: Row = {}) {
+  const bench = createMemoryBench();
+  const [workspace, id] = [bench.newId(), bench.newId()];
+  await bench.transact(async (repo) => {
+    await repo.insert('workspaces', {
+      id: workspace,
+      name: 'Shop',
+      kind: 'business',
+      sort_key: 'a0',
+    });
+    await repo.insert('items', {
+      id,
+      workspace_id: workspace,
+      type: 'task',
+      status: 'todo',
+      title: 'راجع الطلبات',
+      sort_key: 'a0',
+      due_at: '2026-12-21T07:00:00.000Z',
+      due_precision: 'exact',
+      ...item,
+    });
+  });
+  const run = (command: AnyCommand, args: unknown, now = NOW) =>
+    bench.transact((repo) =>
+      executeCommand(command, args as never, { repo, session: bench.session, now: new Date(now) }),
+    );
+  /** The undo engine's work (§5.4): the inverses of a group, backwards, each checked as an upload. */
+  const undo = async (changes: Change[], command: AnyCommand, now = NOW) => {
+    const all: Change[] = [];
+    for (const change of [...changes].reverse()) {
+      const inverse = command.invert?.(change);
+      if (!inverse) continue;
+      const { command: step, args } = resolveUpload(inverse, {});
+      all.push(...(await run(step, args, now)));
+    }
+    return all;
+  };
+  const rows = (where: Row = {}) =>
+    bench.transact((repo) => repo.find('items', { series_id: id, ...where }));
+  const open = async () =>
+    (await rows({ deleted_at: null })).filter(
+      (row) => row['status'] !== 'done' && row['status'] !== 'cancelled',
+    );
+  const refusal = (work: Promise<unknown>) =>
+    work.then(
+      () => 'no refusal',
+      (error: unknown) =>
+        error instanceof CommandError ? [error.code, ...error.fields].join(' ') : String(error),
+    );
+  return { bench, id, workspace, run, undo, rows, open, refusal };
+}
+
+describe('the recurrence commands (F4.3 Behavior 3, T4.3-04)', () => {
+  test('all run offline, are in the inventory with their task, and have contract runs', () => {
+    expect(
+      OFFLINE_INVENTORY.filter(({ task }) => task === 'T4.3-04').map(({ name }) => name),
+    ).toEqual(RECURRENCE_COMMANDS.map(({ name }) => name));
+    for (const command of RECURRENCE_COMMANDS) {
+      expect(command.clientCallable).toBe(true);
+      expect(COMMANDS).toContain(command);
+      expect(recurrenceRuns(NOW)[command.name]?.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('[F4.3-AC8] a daily task series has exactly one open occurrence at any time', async () => {
+    const { bench, id, run, open, rows } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [first] = await open();
+    expect(await open()).toHaveLength(1);
+    expect(first).toMatchObject({
+      id: occurrenceItemId(bench.session.tenantId, id, '2026-12-21T07:00:00.000Z'),
+      due_at: '2026-12-21T07:00:00.000Z',
+      original_start: '2026-12-21T07:00:00.000Z',
+      postponed_count: 0,
+    });
+    // Completed on its day, then the next day: each time the next one, and never two.
+    await run(completeTask, { id: first!['id'] }, '2026-12-21T09:00:00.000Z');
+    expect((await open()).map((row) => row['due_at'])).toEqual(['2026-12-22T07:00:00.000Z']);
+    const [second] = await open();
+    await run(setStatus, { id: second!['id'], status: 'cancelled' }, '2026-12-22T09:00:00.000Z');
+    expect((await open()).map((row) => row['due_at'])).toEqual(['2026-12-23T07:00:00.000Z']);
+    expect(await rows()).toHaveLength(3);
+  });
+
+  test('[F4.3] completed late, the next occurrence is today by the rule, not the days missed', async () => {
+    const { id, run, open } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [first] = await open();
+    await run(completeTask, { id: first!['id'] }, '2026-12-25T12:00:00.000Z');
+    expect((await open()).map((row) => row['due_at'])).toEqual(['2026-12-25T07:00:00.000Z']);
+  });
+
+  test('[F4.3] «كل 3 أيام من آخر مرة» counts from the completion day', async () => {
+    const { id, run, open } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY;INTERVAL=3;X-DAWWEN-FROM=COMPLETION' });
+    const [first] = await open();
+    await run(completeTask, { id: first!['id'] }, '2026-12-22T12:00:00.000Z');
+    expect((await open()).map((row) => row['due_at'])).toEqual(['2026-12-25T07:00:00.000Z']);
+  });
+
+  test('[F4.3] the undo of a completion deletes the next occurrence, and completing again brings it back', async () => {
+    const { id, run, undo, open, rows } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [first] = await open();
+    const changes = await run(completeTask, { id: first!['id'] });
+    expect(changes.map(({ entity_type }) => entity_type)).toEqual(['items', 'items']);
+    await undo(changes, completeTask);
+    expect((await open()).map((row) => row['id'])).toEqual([first!['id']]);
+    await run(completeTask, { id: first!['id'] });
+    expect(await open()).toHaveLength(1);
+    // The same row came back: the occurrence's id is its key's.
+    expect(
+      (await rows()).filter((row) => row['due_at'] === '2026-12-22T07:00:00.000Z'),
+    ).toHaveLength(1);
+  });
+
+  test('[F4.3] the undo of a new series removes its rule and its first occurrence', async () => {
+    const { id, bench, run, undo, open } = await setUp();
+    const changes = await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    await undo(changes, setRecurrence);
+    expect(await open()).toEqual([]);
+    expect(await bench.transact((repo) => repo.get('items', id))).toMatchObject({ rrule: null });
+  });
+
+  test('[F4.3] only tasks, follow-ups and events repeat, from a due or a start, and an occurrence has no rule', async () => {
+    const note = await setUp({ type: 'note', status: null });
+    expect(await note.refusal(note.run(setRecurrence, { id: note.id, rrule: 'FREQ=DAILY' }))).toBe(
+      'E_RECURRENCE type',
+    );
+    const undated = await setUp({ due_at: null, due_precision: null });
+    expect(
+      await undated.refusal(undated.run(setRecurrence, { id: undated.id, rrule: 'FREQ=DAILY' })),
+    ).toBe('E_RECURRENCE start');
+    const { id, run, open, refusal } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [first] = await open();
+    expect(await refusal(run(setRecurrence, { id: first!['id'], rrule: 'FREQ=DAILY' }))).toBe(
+      'E_RECURRENCE occurrence',
+    );
+    expect(await refusal(run(setRecurrence, { id, rrule: null }))).toBe(
+      'E_RECURRENCE has_occurrences',
+    );
+    expect(
+      await refusal(
+        run(materialize, { series_id: id, original_start: '2026-12-24T07:00:00.000Z' }),
+      ),
+    ).toBe('E_RECURRENCE open_occurrence');
+  });
+
+  test('a day series is keyed by its day at 00:00 UTC', async () => {
+    const { id, run, open } = await setUp({
+      due_at: null,
+      due_date: '2026-12-21',
+      due_precision: 'day',
+    });
+    await run(setRecurrence, { id, rrule: 'FREQ=WEEKLY;BYDAY=MO' });
+    expect(await open()).toEqual([
+      expect.objectContaining({
+        due_date: '2026-12-21',
+        due_precision: 'day',
+        original_start: '2026-12-21T00:00:00.000Z',
+        original_date: '2026-12-21',
+      }),
+    ]);
+  });
+});
+
+describe('overrides and «دي والجاية»', () => {
+  const EVENT: Row = {
+    type: 'event',
+    status: null,
+    due_at: null,
+    due_precision: null,
+    start_at: '2026-12-22T14:00:00.000Z',
+    end_at: '2026-12-22T15:30:00.000Z',
+    rrule: 'FREQ=WEEKLY;BYDAY=TU',
+  };
+  const range = { from: new Date('2026-12-20T00:00:00Z'), to: new Date('2027-01-20T00:00:00Z') };
+
+  const shown = async (bench: ReturnType<typeof createMemoryBench>, id: string) => {
+    const series = await bench.transact((repo) => repo.get('items', id));
+    const overrides = await bench.transact((repo) =>
+      repo.find('item_occurrence_overrides', { item_id: id }),
+    );
+    return expand(
+      seriesOfItem(series as never, CAIRO)!,
+      overrides as never,
+      range,
+      CAIRO,
+    ).occurrences.map(({ key }) => key);
+  };
+
+  test('[F4.3-AC9] skipping Tuesday hides it, leaves the others, and one undo brings it back', async () => {
+    const { bench, id, run, undo, refusal } = await setUp(EVENT);
+    const before = await shown(bench, id);
+    expect(before).toHaveLength(5);
+    const tuesday = '2026-12-29T14:00:00.000Z';
+    const changes = await run(overrideOccurrence, {
+      series_id: id,
+      original_start: tuesday,
+      patch: { cancelled: true },
+    });
+    expect(await shown(bench, id)).toEqual(before.filter((key) => key !== tuesday));
+    await undo(changes, overrideOccurrence);
+    expect(await shown(bench, id)).toEqual(before);
+    // Skipped again: the same row, by its key.
+    await run(overrideOccurrence, {
+      series_id: id,
+      original_start: tuesday,
+      patch: { cancelled: true },
+    });
+    const overrideId = occurrenceOverrideId(bench.session.tenantId, id, tuesday);
+    expect(
+      await bench.transact((repo) => repo.get('item_occurrence_overrides', overrideId)),
+    ).toMatchObject({
+      cancelled: true,
+      deleted_at: null,
+    });
+    expect(await refusal(run(materialize, { series_id: id, original_start: tuesday }))).toBe(
+      'E_RECURRENCE cancelled',
+    );
+    expect(
+      await refusal(
+        run(overrideOccurrence, {
+          series_id: id,
+          original_start: '2026-12-30T14:00:00.000Z',
+          patch: { cancelled: true },
+        }),
+      ),
+    ).toBe('E_RECURRENCE not_occurrence');
+  });
+
+  test('[F4.3] an event occurrence made for Dawwen data takes its move and its edit; then it is edited as an item', async () => {
+    const { bench, id, run, refusal } = await setUp(EVENT);
+    const key = '2027-01-05T14:00:00.000Z';
+    await run(overrideOccurrence, {
+      series_id: id,
+      original_start: key,
+      patch: {
+        new_start_at: '2027-01-06T14:00:00.000Z',
+        new_end_at: '2027-01-06T15:00:00.000Z',
+        fields: { title: 'اجتماع في المخزن', notes: 'هات الفواتير' },
+      },
+    });
+    await run(materialize, { series_id: id, original_start: key });
+    const occurrenceId = occurrenceItemId(bench.session.tenantId, id, key);
+    expect(await bench.transact((repo) => repo.get('items', occurrenceId))).toMatchObject({
+      type: 'event',
+      title: 'اجتماع في المخزن',
+      body: 'هات الفواتير',
+      start_at: '2027-01-06T14:00:00.000Z',
+      end_at: '2027-01-06T15:00:00.000Z',
+      series_id: id,
+      original_start: key,
+    });
+    const overrideId = occurrenceOverrideId(bench.session.tenantId, id, key);
+    expect(
+      await bench.transact((repo) => repo.get('item_occurrence_overrides', overrideId)),
+    ).toMatchObject({ materialized_item_id: occurrenceId });
+    expect(
+      await refusal(
+        run(overrideOccurrence, { series_id: id, original_start: key, patch: { cancelled: true } }),
+      ),
+    ).toBe('E_RECURRENCE materialized');
+  });
+
+  test('[F4.3] «دي والجاية» splits the series, and one undo joins it again', async () => {
+    const { bench, id, run, undo, rows, refusal } = await setUp(EVENT);
+    const before = await shown(bench, id);
+    const later = '2027-01-12T14:00:00.000Z';
+    await run(overrideOccurrence, {
+      series_id: id,
+      original_start: later,
+      patch: { cancelled: true },
+    });
+    await run(materialize, { series_id: id, original_start: '2027-01-05T14:00:00.000Z' });
+    const split = bench.newId();
+    const changes = await run(splitSeries, {
+      series_id: id,
+      from: '2027-01-05T14:00:00.000Z',
+      new_series_id: split,
+      patch: { title: 'اجتماع الموردين الجديد' },
+    });
+    expect(await shown(bench, id)).toEqual(before.slice(0, 2));
+    expect(await shown(bench, split)).toEqual([
+      '2027-01-05T14:00:00.000Z',
+      '2027-01-19T14:00:00.000Z',
+    ]);
+    expect(await bench.transact((repo) => repo.get('items', split))).toMatchObject({
+      title: 'اجتماع الموردين الجديد',
+      start_at: '2027-01-05T14:00:00.000Z',
+      end_at: '2027-01-05T15:30:00.000Z',
+    });
+    // The occurrence with its own row follows the new series.
+    expect(await rows()).toEqual([]);
+    await undo(changes, splitSeries);
+    expect(await shown(bench, id)).toEqual(before.filter((key) => key !== later));
+    expect(await rows({ deleted_at: null })).toHaveLength(1);
+    expect(await bench.transact((repo) => repo.get('items', split))).toMatchObject({
+      deleted_at: NOW,
+    });
+    expect(
+      await refusal(
+        run(splitSeries, {
+          series_id: id,
+          from: '2026-12-22T14:00:00.000Z',
+          new_series_id: bench.newId(),
+          patch: {},
+        }),
+      ),
+    ).toBe('E_RECURRENCE first_occurrence');
+  });
+
+  test('two devices that make the same occurrence make one row', async () => {
+    const { bench, id, run } = await setUp(EVENT);
+    const key = '2026-12-29T14:00:00.000Z';
+    await run(materialize, { series_id: id, original_start: key });
+    expect(await run(materialize, { series_id: id, original_start: key })).toEqual([]);
+    expect(
+      await bench.transact((repo) =>
+        repo.get('items', occurrenceItemId(bench.session.tenantId, id, key)),
+      ),
+    ).toBeDefined();
+  });
+});

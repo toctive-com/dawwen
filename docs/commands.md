@@ -161,6 +161,21 @@ Rules for `run`:
   `rulesMovedBy` names: all of them for a new zone, `prayer_anchor` for a new place or prayer method, `relative_to_due`
   for a new `brief_time`. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
   `reminderFromIntent` (`reminders/intent.ts`).
+- The recurrence commands (`packages/core/src/items/recurrence.ts`, F4.3 Behavior 3, T4.3-04) all run offline.
+  `items.setRecurrence {id, rrule}` gives a task, follow-up or event its RRULE (stored canonical; the picker writes
+  presets with `presetRule` of `core/time/recurrence.ts`), evaluated in the owner's zone from its due or start; a new
+  task series makes its first occurrence at once. `occurrences.override {series_id, original_start, patch}` skips
+  (`cancelled`), moves (`new_start_at`/`new_end_at`) or edits (`fields`) one occurrence that has no row of its own;
+  `occurrences.updateOverride {id, patch}` changes or removes (`removed`) an override and is its undo.
+  `occurrences.materialize {series_id, original_start}` makes an occurrence's own `items` row, id
+  `deterministicId(tenant, 'items', series_id, original_start)`, so two offline devices make one row; a task series
+  keeps at most one open occurrence. `items.splitSeries {series_id, from, new_series_id, patch}` is «دي والجاية»: the
+  series ends the day before (`UNTIL`), a new series starts at `from` with the patch and takes the later overrides and
+  occurrences (open ones take the patch too); `occurrences.reassign {id, series_id, patch?}` is the undo for an
+  occurrence. Closing an occurrence of a task series with `items.complete` or `items.setStatus` makes the next one in
+  the same action group (by the rule from the owner's day, or from the completion for `X-DAWWEN-FROM=COMPLETION`),
+  and their undo deletes it again. What a series or an occurrence does not allow is `E_RECURRENCE` with the reason
+  as its field (`commands/errors.ts`).
 - `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as

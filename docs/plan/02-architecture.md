@@ -719,6 +719,7 @@ above and merged the four that were still missing (the 2026-12-20 rows of §2.14
 |---|---|---|---|---|
 | Offline command `reminder.update {id, patch, undo_fired?}` | T4.3-03 | §3.4.1 Reminders | The reminder picker edits a reminder's time offline (T4.3-03 task row: "create/update/snooze/cancel"); its inverse is the undo of the edit | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
 | Offline commands `reminder.unsnooze {id, undo_fired?}` and `reminder.restore {id}` | T4.3-03 | §3.4.1 Reminders | The inverses of `reminder.snooze` and `reminder.cancel`: the undo engine (T3.4-01) checks an inverse like an upload, so it must be an offline command (as `items.unlockField` is for the priority lock) | Built in PR #221; needs the 02 owner's (CODEOWNERS) approval |
+| Offline commands `items.setRecurrence {id, rrule}`, `occurrences.materialize {series_id, original_start}`, `occurrences.override {series_id, original_start, patch}`, `items.splitSeries {series_id, from, new_series_id, patch}`, and their undo `occurrences.updateOverride {id, patch}` and `occurrences.reassign {id, series_id, patch?}`; error code `E_RECURRENCE` | T4.3-04 | §3.4.1 Items | F4.3 Behavior 3: repeating a task, «عدّي المرة دي», moving one occurrence and «دي والجاية» work offline like the other item fields, and each is undone by one undo (F4.3-AC9) | Built with T4.3-04; needs the 02 owner's (CODEOWNERS) approval |
 
 Rejected proposals, with the replacement to cite:
 
