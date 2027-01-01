@@ -343,6 +343,17 @@ export const TABLES = {
     merge: 'deterministic_id',
     structural: ['field'],
   },
+  // F4.3 Behavior 3: what one occurrence of a series changes. One row per occurrence (its key gives the id); undoing a
+  // change sets `deleted_at`, and the rows go with their series. The notes and the location are the owner's text.
+  item_occurrence_overrides: {
+    ...onServer,
+    export: { import: 'commands' },
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
+    merge: 'deterministic_id',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { fields: 'row' },
+  },
   // Reminders go with their item. A device snoozes and cancels them through commands; only the server fires them.
   // On devices while waiting, and 30 days after they fired or were cancelled (`finished_at`, generated).
   reminders: {

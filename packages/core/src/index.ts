@@ -16,6 +16,7 @@ export { type Problem, problemSchema } from './problem.js';
 export { createIdGenerator, deterministicId, type IdSource } from './ids.js';
 export { instantSchema } from './instant.js';
 export * from './time/prayer.js';
+export * from './time/recurrence.js';
 export * from './time/rrule.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
@@ -79,6 +80,7 @@ export * from './items/commands.js';
 export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
+export * from './planning/candidates.js';
 export * from './planning/postponement.js';
 export * from './planning/prefs.js';
 export * from './items/split-merge.js';
@@ -114,6 +116,7 @@ export {
 } from './sync/rows.js';
 export * from './calendar/index.js';
 export * from './time/index.js';
+export * from './speech/index.js';
 export * from './views/index.js';
 export {
   type AgentCueWords,
@@ -130,6 +133,7 @@ export {
 } from './agent/predict-tier.js';
 export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
 export { normalizeArabic } from './text/normalize.js';
+export { numbersIn, toWesternDigits } from './text/digits.js';
 export { prepassArabic } from './text/prepass.js';
 export {
   type FrancoAlias,

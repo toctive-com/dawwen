@@ -15,11 +15,26 @@ export interface CaptureProcessJob {
   capture_id: string;
 }
 
+/**
+ * Moves `people.last_interaction_at` of one person to their latest interaction (F3.6 Behavior 5, interactions.ts).
+ * Payload: `PersonInteractionJob`. The job names the person and not a time: the worker reads the time from the rows
+ * and only moves the column forward, so a replay, a retry or a job that runs late writes the same value.
+ */
+export const PERSON_INTERACTION = 'people.interaction';
+
+export interface PersonInteractionJob {
+  tenant_id: string;
+  person_id: string;
+}
+
 export interface Job {
   name: string;
   data: Record<string, unknown>;
-  /** One waiting job per key: sending it again while one waits is a no-op (§3.5 "singleton per capture"). */
-  singletonKey: string;
+  /**
+   * One waiting job per key: sending it again while one waits is a no-op (§3.5 "singleton per capture"). Without it,
+   * every send is a job of its own.
+   */
+  singletonKey?: string;
 }
 
 /** Sends jobs inside a transaction of the caller. */
@@ -34,6 +49,9 @@ export interface JobQueue {
  */
 export const SENT_QUEUES: Readonly<Record<string, Omit<Queue, 'name'>>> = {
   [CAPTURE_PROCESS]: { policy: 'stately' },
+  // No key, one job per command: a job that waits for a person may be claimed while another command that links them
+  // has not committed yet, so merging the second into it would lose that link. The job is one idempotent statement.
+  [PERSON_INTERACTION]: { policy: 'standard' },
 };
 
 export interface SenderOptions {
@@ -82,7 +100,10 @@ export function createJobSender({
   return {
     send: async (tx, { name, data, singletonKey }) => {
       await ready();
-      await boss.send(name, data, { singletonKey, db: fromDrizzle(tx, sql) });
+      await boss.send(name, data, {
+        ...(singletonKey !== undefined && { singletonKey }),
+        db: fromDrizzle(tx, sql),
+      });
     },
     // Never started: no pool to close.
     stop: async () => {

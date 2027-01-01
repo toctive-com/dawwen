@@ -34,6 +34,7 @@ import Info from 'lucide-react-native/icons/info';
 import Languages from 'lucide-react-native/icons/languages';
 import LayoutGrid from 'lucide-react-native/icons/layout-grid';
 import Lock from 'lucide-react-native/icons/lock';
+import Merge from 'lucide-react-native/icons/merge';
 import MessageCircle from 'lucide-react-native/icons/message-circle';
 import Mic from 'lucide-react-native/icons/mic';
 import Minus from 'lucide-react-native/icons/minus';
@@ -47,6 +48,7 @@ import Shield from 'lucide-react-native/icons/shield';
 import Smartphone from 'lucide-react-native/icons/smartphone';
 import Square from 'lucide-react-native/icons/square';
 import Sun from 'lucide-react-native/icons/sun';
+import Tag from 'lucide-react-native/icons/tag';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import Undo2 from 'lucide-react-native/icons/undo-2';
@@ -91,6 +93,7 @@ export const INTERFACE_ICONS = {
   languages: Languages,
   'layout-grid': LayoutGrid,
   lock: Lock,
+  merge: Merge,
   'message-circle': MessageCircle,
   mic: Mic,
   minus: Minus,
@@ -104,6 +107,7 @@ export const INTERFACE_ICONS = {
   smartphone: Smartphone,
   square: Square,
   sun: Sun,
+  tag: Tag,
   'trash-2': Trash2,
   'triangle-alert': TriangleAlert,
   'undo-2': Undo2,
