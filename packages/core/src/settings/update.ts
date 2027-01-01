@@ -6,6 +6,7 @@ import { addressGenderSchema, localeSchema, numeralsSchema, themeSchema } from '
 import { groupPatchSchema, mergeSettings, type SettingsGroup } from './groups.js';
 import { RECOMPUTE_TOUCHES, recomputeReminders, rulesMovedBy } from '../reminders/commands.js';
 import { DEFAULT_ZONE } from '../time/zone.js';
+import { latitudeSchema, locationCitySchema, longitudeSchema } from './location.js';
 import { lockSettings } from './row.js';
 
 export const timeZoneSchema = z.string().refine((zone) => {
@@ -19,14 +20,6 @@ export const timeZoneSchema = z.string().refine((zone) => {
   }
 });
 
-/** Two decimals: enough for the prayer times, too little to find somebody (D-042). */
-const coordinateSchema = (limit: number) =>
-  z
-    .number()
-    .min(-limit)
-    .max(limit)
-    .refine((degrees) => Number(degrees.toFixed(2)) === degrees);
-
 const general = z
   .strictObject({
     locale: localeSchema.optional(),
@@ -35,9 +28,9 @@ const general = z
     theme: themeSchema.optional(),
     /** Null: no answer, so the wording is neutral (D-101). */
     address_gender: addressGenderSchema.nullable().optional(),
-    location_city: z.string().trim().min(1).max(200).nullable().optional(),
-    location_lat: coordinateSchema(90).nullable().optional(),
-    location_lng: coordinateSchema(180).nullable().optional(),
+    location_city: locationCitySchema.nullable().optional(),
+    location_lat: latitudeSchema.nullable().optional(),
+    location_lng: longitudeSchema.nullable().optional(),
     /** The main switch. Each feature has its own one in `religious_prefs.features` (D-038). */
     religious_features_enabled: z.boolean().optional(),
   })

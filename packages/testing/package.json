@@ -25,6 +25,11 @@
       "@dawwen/source": "./src/prayer/index.ts",
       "types": "./dist/prayer/index.d.ts",
       "default": "./dist/prayer/index.js"
+    },
+    "./fixtures/time/user-day": {
+      "@dawwen/source": "./src/fixtures/time/user-day.ts",
+      "types": "./dist/fixtures/time/user-day.d.ts",
+      "default": "./dist/fixtures/time/user-day.js"
     }
   },
   "scripts": {
