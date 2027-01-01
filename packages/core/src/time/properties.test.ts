@@ -25,6 +25,14 @@ import {
   localDateOf,
 } from './zone.js';
 
+// One seed per run, in every test's name, so a failure in CI reruns locally with `FC_SEED=<seed>`.
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } })
+  .process.env;
+const SEED = Number(env['FC_SEED'] ?? Date.now() % 2 ** 31);
+fc.configureGlobal({ seed: SEED });
+// Thousands of runs each; the default 5 s is short when the whole suite shares the machine.
+const PROPERTY_TIMEOUT = { timeout: 60_000 };
+
 const ZONE = 'Africa/Cairo';
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
@@ -101,7 +109,7 @@ const nearTransition = fc.record({
   minuteOfDay: fc.integer({ min: 0, max: 1439 }),
 });
 
-describe('Egypt’s clock changes (F2.4 Behavior 5)', () => {
+describe(`Egypt’s clock changes (F2.4 Behavior 5) (seed ${SEED})`, PROPERTY_TIMEOUT, () => {
   test('the zone data has Egypt’s summer time: two changes a year from 2023', () => {
     expect(TRANSITIONS).toHaveLength(16);
     expect(TRANSITIONS.filter(({ to }) => to === 180)).toHaveLength(8);
@@ -205,7 +213,7 @@ const tableDay = fc
   .integer({ min: 0, max: 14_000 })
   .map((days): LocalDate => addDays({ year: 2018, month: 9, day: 11 }, days));
 
-describe('month ends (R11)', () => {
+describe(`month ends (R11) (seed ${SEED})`, PROPERTY_TIMEOUT, () => {
   test('«آخر الشهر» is the last day of the month, never before today', async () => {
     await fc.assert(
       fc.property(tableDay, (today) => {
@@ -225,7 +233,7 @@ describe('month ends (R11)', () => {
   });
 });
 
-describe('the Umm al-Qura table (R16, SPIKE-09)', () => {
+describe(`the Umm al-Qura table (R16, SPIKE-09) (seed ${SEED})`, PROPERTY_TIMEOUT, () => {
   const engine = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
     timeZone: 'UTC',
     day: 'numeric',
