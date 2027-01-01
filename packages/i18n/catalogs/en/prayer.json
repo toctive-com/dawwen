@@ -1,0 +1,22 @@
+{
+  "chip": "{prayer} in {duration}",
+  "chip_reader": "Next prayer: {prayer} at {time}, in {duration}",
+  "announce": "{prayer} in {duration}",
+  "marker": "{prayer} at {time}",
+  "switches_heading": "Religious features",
+  "switches_hint": "Each feature is turned on or off in Time & prayer.",
+  "switches_off": "The religious features are off, so these values are hidden and kept as they are. Turn them on in Time & prayer.",
+  "buffers_heading": "Time kept for each prayer",
+  "buffers_hint": "The plan keeps this time free at each prayer within work hours.",
+  "anchors_off": "Prayer anchors are off, so this value is not used for now.",
+  "jumuah_heading": "Jumu'ah",
+  "jumuah_hint": "On Fridays this time is kept instead of Dhuhr's, from 15 minutes before the adhan.",
+  "jumuah_off": "The Jumu'ah block is off, so this value is not used for now.",
+  "jumuah_minutes": "Jumu'ah block",
+  "quiet_heading": "Quiet after the adhan",
+  "quiet_hint": "No nudges for this long after each adhan. Your own reminders still come on time.",
+  "quiet_minutes": "Quiet time",
+  "minutes_off": "Off",
+  "less": "Less {name}",
+  "more": "More {name}"
+}

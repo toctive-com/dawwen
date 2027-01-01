@@ -175,8 +175,8 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 ## Settings
 
 Settings (F0.9, `T0.9-01`) is one destination with a section per row of the IA, in
-`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Workday & energy,
-Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
+`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Prayer & seasons
+(«الصلاة والمواسم», F5.6), Workday & energy, Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
 About. `dawwen://settings/<section>` (for example `dawwen://settings/usage`) opens one, with the list behind it.
 
 - From 600 px the list is at the start and the chosen section beside it (`ListDetail`); its row is marked
@@ -217,6 +217,29 @@ and any other zone from a searchable sheet. The browser tests run in `Africa/Cai
 The digits (`user_settings.numerals`) and the form of address (`address_gender`) of the account reach every text of
 the app: `SyncedSettings` passes them to `I18nProvider` (`LanguageSync.adoptReader`), and they return to Western digits
 and neutral wording at sign-out.
+
+### Prayer & seasons and the prayer display
+
+`apps/mobile/src/settings/content/prayer.tsx` (E5 F5.6, `T5.6-05`) holds the values of the prayer features, not their
+switches: the religious switches are F0.9's (`T0.9-13`, in Time & prayer) and the page links there. It has the city
+(`CitySetting`), the method, today's table (the same `PrayerTimes` as Time & prayer) and three minute steppers, each
+written with `settings.update` (`religious_prefs`): the time the planner keeps free at each prayer
+(`prayer_buffer_min`), the Jumu'ah block (`jumuah_block_min`, at least 15) and the quiet after the adhan
+(`prayer_quiet_min`, 0 is off). With `religious_features_enabled` off or unanswered the values are hidden, not deleted
+(D-038); a value whose feature is off says it is not used.
+
+The prayer display (`apps/mobile/src/prayer/`) never computes a prayer time: `prayer-model.ts` asks `core/time/prayer`
+for the chosen city's coordinates on the city's calendar. Its gate is `religiousSwitches` of
+`settings/content/time-model.ts` (the main switch and `features.prayer_display`), to be replaced by `readReligiousPrefs`
+of `packages/core/src/planning/prefs.ts` once that is on main.
+
+- **Today's header** has `NextPrayerChip`: the next prayer («العصر بعد تلت ساعة», Jumu'ah on a Friday) and its full
+  sentence for screen readers. It changes at the turn of each minute. The chip is not a live region: screen readers hear
+  the countdown only at 60, 30, 15, 5 and 1 minutes left (`ANNOUNCE_AT_MINUTES`), through `announce` on phones and a
+  polite `aria-live` region on the web.
+- **Calendar markers:** `DayPrayerMarkers` (`prayer-markers.tsx`) draws a line at each prayer of one day column with
+  `slotBox` of `time-grid.ts`; it ignores touches and names itself («المغرب الساعة …»). The calendar view (`T4.5-09`)
+  mounts one per day column.
 
 ### Assistant
 

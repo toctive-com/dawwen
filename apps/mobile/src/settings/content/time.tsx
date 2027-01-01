@@ -15,6 +15,7 @@ import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n';
 import { CitySetting } from '../../location/city-picker';
 import { useReaderFormat } from '../../notifications/unread';
+import { PRAYER_KEYS } from '../../prayer/prayer-keys';
 import { Part, useSettingsWrite } from '../part';
 import {
   cityZone,
@@ -31,19 +32,10 @@ import {
   weekOrder,
 } from './time-model';
 
-const PRAYER_KEYS = {
-  fajr: 'time_settings.fajr',
-  dhuhr: 'time_settings.dhuhr',
-  asr: 'time_settings.asr',
-  maghrib: 'time_settings.maghrib',
-  isha: 'time_settings.isha',
-  jumuah: 'time_settings.jumuah',
-} as const;
-
 /** The table marks the next prayer and the day changes at midnight: the section looks at the clock every minute. */
 export const TIME_SECTION_CLOCK_MS = 60_000;
 
-function useClock(): Date {
+export function useClock(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), TIME_SECTION_CLOCK_MS);
@@ -78,10 +70,9 @@ export function TimeSection() {
   );
 }
 
-function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
+export function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
   const { t, locale } = useI18n();
   const format = useCityFormat(row);
-  const religious = groupOf('religious_prefs', row?.religious_prefs);
   const place = prayerPlace(row);
   const today = localDateOf(now, format.timeZone);
   const todayKey = `${today.year}-${today.month}-${today.day}`;
@@ -97,7 +88,7 @@ function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date
     <Part title={t('time_settings.prayer_heading')} testID="time-prayer">
       <Fact label={t('time_settings.method')} value={t('time_settings.method_egyptian')} />
       <Fact label={t('time_settings.asr_method')} value={t('time_settings.asr_shafi')} />
-      {showsPrayerTimes(row?.religious_features_enabled, religious) ? (
+      {showsPrayerTimes(row) ? (
         <View style={styles.texts}>
           <Text color="muted" testID="time-prayer-city">
             {t('time_settings.today_in', { city: city ? cityLabel(city, locale) : '' })}
