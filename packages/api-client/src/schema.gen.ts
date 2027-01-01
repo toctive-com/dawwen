@@ -806,15 +806,20 @@ export interface components {
         };
         AiTryRun_Output: {
             cost_source: ("provider_reported" | "estimated") | null;
+            /** @description What every request of the run cost, repairs and retries included, whether it answered or not */
             cost_usd: number | null;
             /** @description Such as `E_AI_TIMEOUT` or `E_AI_BAD_ANSWER` when it failed */
             error_code: string | null;
             input_tokens: number | null;
             latency_ms: number;
+            /** @description The same requests at the catalog's list price without the cached-input discount, to compare two models fairly */
+            list_cost_usd: number | null;
             model: string;
             /** @description The task's structured answer; null when it failed */
             output: unknown;
             output_tokens: number | null;
+            /** @description More than one after a repair or a retry */
+            requests: number;
             served_model: string | null;
             /** @enum {string} */
             status: "done" | "failed";

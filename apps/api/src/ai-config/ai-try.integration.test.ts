@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // "Try this model" (F0.9, T0.9-08) against Postgres. No model is ever called: the provider is a fake fetch that answers
 // with each sample's recorded answer, or the fake provider of `AI_FAKE=1`.
-import { readSnapshot, TASKS } from '@dawwen/ai';
+import { priceOf, readSnapshot, TASKS } from '@dawwen/ai';
 import { deterministicId, SYSTEM_TENANT_ID } from '@dawwen/core';
 import { schema } from '@dawwen/db';
 import { tryRequest, trySamples } from '@dawwen/pipeline';
@@ -29,7 +29,19 @@ interface Sent {
   models: string[];
   messages: { role: string; content: string }[];
   provider: { data_collection?: string; zdr?: boolean };
+  session_id: string;
 }
+
+const CATALOG = new Map(readSnapshot().models.map((model) => [model.id, model]));
+/** The list price of requests of a model, without any discount for cached input. */
+const listPrice = (model: string, input: number, output: number) =>
+  priceOf(CATALOG.get(model), input, output) ?? Number.NaN;
+
+const answered = (model: string, content: string, usage: object) =>
+  Response.json({ model, choices: [{ finish_reason: 'stop', message: { content } }], usage });
+const RECORDED = () => tryRequest(TASK, SAMPLE)?.recorded ?? '';
+/** Fails the schema of `text.cleanup`: `clean` is never empty. */
+const BAD = '{"clean": ""}';
 
 /** A provider that keeps what it was sent; `answer` decides per model. */
 function fakeProvider() {
@@ -165,6 +177,7 @@ describe('with a provider', () => {
         error_code: null,
         cost_usd: 0.0003,
         cost_source: 'provider_reported',
+        requests: 1,
         input_tokens: 1000,
         output_tokens: 100,
       },
@@ -179,6 +192,8 @@ describe('with a provider', () => {
       expect(JSON.stringify(body.messages)).toContain('آآ يعني لازم اكلم المورد');
     }
     expect(tried).toMatchObject({ served_model: TRIED });
+    const { current: side } = response.json<{ current: { list_cost_usd: number } }>();
+    expect(side.list_cost_usd).toBeCloseTo(listPrice(CURRENT, 1000, 100), 12);
   });
 
   test("each run is recorded with override_source='settings_try', and its cost counts", async () => {
@@ -211,34 +226,86 @@ describe('with a provider', () => {
     expect(provider.sent[0]).toMatchObject({ max_tokens: 321 });
   });
 
-  test('a model that fails is a run with its error code, beside the one that answered', async () => {
+  test('a model that fails after its repair is a run with its error code, and its cost still counts', async () => {
     provider.answerWith((model) =>
       model === TRIED
-        ? Response.json({
-            model,
-            choices: [{ finish_reason: 'stop', message: { content: '{"clean": ""}' } }],
-            usage: { prompt_tokens: 1000, completion_tokens: 5, cost: 0.0001 },
-          })
-        : Response.json({
-            model,
-            choices: [
-              { finish_reason: 'stop', message: { content: tryRequest(TASK, SAMPLE)?.recorded } },
-            ],
-            usage: { prompt_tokens: 1000, completion_tokens: 100, cost: 0.0003 },
+        ? answered(model, BAD, { prompt_tokens: 1000, completion_tokens: 5, cost: 0.0001 })
+        : answered(model, RECORDED(), {
+            prompt_tokens: 1000,
+            completion_tokens: 100,
+            cost: 0.0003,
           }),
     );
     const response = await run({ task_key: TASK, model: TRIED, sample_id: SAMPLE });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({
-      current: { status: 'done', error_code: null },
+      current: { status: 'done', error_code: null, requests: 1 },
       tried: {
         status: 'failed',
         error_code: 'E_AI_BAD_ANSWER',
         text: null,
         output: null,
-        cost_usd: null,
+        // The first answer and its repair were both paid for.
+        requests: 2,
+        cost_source: 'provider_reported',
+        input_tokens: 2000,
+        output_tokens: 10,
       },
     });
+    const { tried } = response.json<{ tried: { cost_usd: number; list_cost_usd: number } }>();
+    expect(tried.cost_usd).toBeCloseTo(0.0002, 12);
+    expect(tried.list_cost_usd).toBeCloseTo(listPrice(TRIED, 2000, 10), 12);
+  });
+
+  test('a model that needed a repair shows the cost of both requests, not only the last', async () => {
+    const asked = new Map<string, number>();
+    provider.answerWith((model) => {
+      const times = (asked.get(model) ?? 0) + 1;
+      asked.set(model, times);
+      return model === TRIED && times === 1
+        ? answered(model, BAD, { prompt_tokens: 1000, completion_tokens: 5, cost: 0.0001 })
+        : answered(model, RECORDED(), {
+            prompt_tokens: 1100,
+            completion_tokens: 100,
+            cost: 0.0009,
+          });
+    });
+    const response = await run({ task_key: TASK, model: TRIED, sample_id: SAMPLE });
+    expect(response.json()).toMatchObject({
+      tried: { status: 'done', requests: 2, input_tokens: 2100, output_tokens: 105 },
+    });
+    const { tried } = response.json<{ tried: { cost_usd: number } }>();
+    expect(tried.cost_usd).toBeCloseTo(0.001, 12);
+  });
+
+  test("each side has its own prompt cache, and the list cost ignores the cache's discount", async () => {
+    provider.sent.length = 0;
+    provider.answerWith((model) =>
+      model === CURRENT
+        ? // The current model found its prompt cached: it paid less than its list price.
+          answered(model, RECORDED(), {
+            prompt_tokens: 1000,
+            completion_tokens: 100,
+            prompt_tokens_details: { cached_tokens: 900 },
+            cost: 0.00001,
+          })
+        : answered(model, RECORDED(), {
+            prompt_tokens: 1000,
+            completion_tokens: 100,
+            cost: 0.0009,
+          }),
+    );
+    const response = await run({ task_key: TASK, model: TRIED, sample_id: SAMPLE });
+    const sessions = new Map(provider.sent.map((body) => [body.models[0], body.session_id]));
+    expect(sessions.get(CURRENT)).not.toBe(sessions.get(TRIED));
+    const { current, tried } = response.json<{
+      current: { cost_usd: number; list_cost_usd: number };
+      tried: { list_cost_usd: number };
+    }>();
+    // What was paid is shown as paid; the comparison uses the list price of both.
+    expect(current.cost_usd).toBe(0.00001);
+    expect(current.list_cost_usd).toBeCloseTo(listPrice(CURRENT, 1000, 100), 12);
+    expect(tried.list_cost_usd).toBeCloseTo(listPrice(TRIED, 1000, 100), 12);
   });
 
   test('a route sample names the workspace and project in its line', async () => {

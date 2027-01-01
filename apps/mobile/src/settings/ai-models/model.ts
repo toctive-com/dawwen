@@ -320,17 +320,18 @@ export function tryCostOf(run: Pick<TryRun, 'cost_usd'>): number | undefined {
 }
 
 /**
- * How the tried model compares with the current one, when both answered with a known cost: `cheaper`, `same` or
- * `dearer`, within 5 %.
+ * How the tried model compares with the current one, when both answered: `cheaper`, `same` or `dearer`, within 5 %. It
+ * compares the list cost of all the requests of each run (repairs included, no discount for a cached prompt), so a model
+ * is not made to look cheap by a cache the other side did not have.
  */
 export function costCompared(
-  current: Pick<TryRun, 'cost_usd' | 'status'>,
-  tried: Pick<TryRun, 'cost_usd' | 'status'>,
+  current: Pick<TryRun, 'list_cost_usd' | 'status'>,
+  tried: Pick<TryRun, 'list_cost_usd' | 'status'>,
 ): 'cheaper' | 'same' | 'dearer' | undefined {
   if (current.status !== 'done' || tried.status !== 'done') return undefined;
-  if (current.cost_usd === null || tried.cost_usd === null || current.cost_usd <= 0)
+  if (current.list_cost_usd === null || tried.list_cost_usd === null || current.list_cost_usd <= 0)
     return undefined;
-  const ratio = tried.cost_usd / current.cost_usd;
+  const ratio = tried.list_cost_usd / current.list_cost_usd;
   if (ratio < 0.95) return 'cheaper';
   return ratio > 1.05 ? 'dearer' : 'same';
 }

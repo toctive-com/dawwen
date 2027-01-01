@@ -151,6 +151,7 @@ export interface Messages {
   "ai_models.try.model": { "model": string };
   "ai_models.try.model_none": undefined;
   "ai_models.try.open": undefined;
+  "ai_models.try.requests": { "count": number };
   "ai_models.try.results": undefined;
   "ai_models.try.run": undefined;
   "ai_models.try.same_model": undefined;
@@ -1044,6 +1045,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.try.model": "النموذج تحت التجربة: {model}",
     "ai_models.try.model_none": "لسه مفيش نموذج متختار للتجربة.",
     "ai_models.try.open": "تجربة نموذج",
+    "ai_models.try.requests": "عدد الطلبات: {count, number}",
     "ai_models.try.results": "الردود جنب بعض",
     "ai_models.try.run": "تشغيل الاتنين",
     "ai_models.try.same_model": "ده النموذج الأساسي الحالي، فالجهتين بيعرضوا نفس التشغيل.",
@@ -1935,6 +1937,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "ai_models.try.model": "Model to try: {model}",
     "ai_models.try.model_none": "No model chosen to try yet.",
     "ai_models.try.open": "Try a model",
+    "ai_models.try.requests": "Requests: {count, number}",
     "ai_models.try.results": "Answers side by side",
     "ai_models.try.run": "Run both",
     "ai_models.try.same_model": "This is the current main model, so both sides show the same run.",

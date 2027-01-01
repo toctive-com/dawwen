@@ -10,6 +10,7 @@ import {
   createUsageLog,
   type Override,
   type Overrides,
+  priceOf,
   readBudget,
   readCatalog,
   readTenantOverride,
@@ -17,6 +18,7 @@ import {
   type TaskKey,
   TASKS,
   type UsageLog,
+  type UsageRecord,
   whyNot,
 } from '@dawwen/ai';
 import type { DeviceSession } from '@dawwen/core';
@@ -51,8 +53,20 @@ export interface TryRun {
   text: string | null;
   output: unknown;
   error_code: string | null;
+  /**
+   * What every request of the run cost, repairs and retries included, whether it answered or not; null when no request
+   * has a known cost.
+   */
   cost_usd: number | null;
+  /** `estimated` when any request's cost was estimated from the catalog. */
   cost_source: 'provider_reported' | 'estimated' | null;
+  /**
+   * The same requests at the catalog's list price, without a discount for cached input: the fair basis to compare two
+   * models, since one may have found its prompt cached. Null when a price or a count is missing.
+   */
+  list_cost_usd: number | null;
+  /** How many requests the run made: more than one after a repair or a retry. */
+  requests: number;
   latency_ms: number;
   input_tokens: number | null;
   output_tokens: number | null;
@@ -111,15 +125,19 @@ export class AiTryService {
 
     const layers = { env: this.options.env[key], tenant: tenant?.override };
     const current = resolveTask(key, layers, { catalog, now }).task.models[0] ?? model;
-    const client = createAiClient({
-      apiKey: apiKey ?? 'fake',
-      catalog: () => catalog,
-      log: fake ? NO_LOG : createUsageLog(this.db, { clock: this.options.clock }),
-      onError: this.options.onError,
-      fetch: fake ? recordedFetch(request.recorded) : (this.options.fetch ?? globalThis.fetch),
-    });
-    const runOne = (pinned: string) =>
-      this.runOne(client, session, key, pinned, layers, catalog, request);
+    const log = fake ? NO_LOG : createUsageLog(this.db, { clock: this.options.clock });
+    // One client per run, so that each run adds up the requests it made itself.
+    const runOne = (pinned: string) => {
+      const tally = tallied(log);
+      const client = createAiClient({
+        apiKey: apiKey ?? 'fake',
+        catalog: () => catalog,
+        log: tally.log,
+        onError: this.options.onError,
+        fetch: fake ? recordedFetch(request.recorded) : (this.options.fetch ?? globalThis.fetch),
+      });
+      return this.runOne(client, tally, session, key, pinned, layers, catalog, request);
+    };
     const currentRun = runOne(current);
     // The same model once only: the owner sees the same answer twice, and pays for one.
     const triedRun = model === current ? currentRun : runOne(model);
@@ -129,6 +147,7 @@ export class AiTryService {
 
   private async runOne(
     client: ReturnType<typeof createAiClient>,
+    tally: Tally,
     session: DeviceSession,
     key: TaskKey,
     model: string,
@@ -153,7 +172,8 @@ export class AiTryService {
         messages: request.messages,
         thirdParty: request.thirdParty,
         output: request.output,
-        session: `settings_try:${key}`,
+        // Its own session per model: a prompt cached for one side must not make the other look dearer.
+        session: `settings_try:${key}:${model}`,
       });
       return {
         model,
@@ -162,11 +182,8 @@ export class AiTryService {
         text: request.summarize(answer.output),
         output: answer.output,
         error_code: null,
-        cost_usd: answer.usage.costUsd,
-        cost_source: answer.usage.costSource,
         latency_ms: latency(),
-        input_tokens: answer.usage.inputTokens,
-        output_tokens: answer.usage.outputTokens,
+        ...totalOf(tally.records, catalog),
       };
     } catch (error) {
       // A failed model is an answer of the try, not a failure of the route: the owner compares it.
@@ -178,14 +195,78 @@ export class AiTryService {
         text: null,
         output: null,
         error_code: error.code,
-        cost_usd: null,
-        cost_source: null,
         latency_ms: latency(),
-        input_tokens: null,
-        output_tokens: null,
+        // The requests before the failure were paid for too.
+        ...totalOf(tally.records, catalog),
       };
     }
   }
+}
+
+interface Tally {
+  log: UsageLog;
+  records: UsageRecord[];
+}
+
+/** Passes every row on to `log`, and keeps it for the total of the run. */
+function tallied(log: UsageLog): Tally {
+  const records: UsageRecord[] = [];
+  return {
+    records,
+    log: {
+      record: (call) => {
+        records.push(call);
+        return log.record(call);
+      },
+      complete: (tenantId, id, usage) => log.complete(tenantId, id, usage),
+    },
+  };
+}
+
+type Total = Pick<
+  TryRun,
+  'cost_usd' | 'cost_source' | 'list_cost_usd' | 'requests' | 'input_tokens' | 'output_tokens'
+>;
+
+/** Cancelled requests (the loser of a hedge) are left out: their cost comes later, if at all. */
+function totalOf(records: readonly UsageRecord[], catalog: Catalog): Total {
+  const rows = records.filter(({ status }) => status !== 'cancelled');
+  const sum = (values: (number | null)[]) =>
+    values.some((value) => value === null)
+      ? null
+      : values.reduce<number>((total, value) => total + (value ?? 0), 0);
+  const costs = rows.flatMap(({ costUsd }) => (costUsd === null ? [] : [costUsd]));
+  const list = rows.map(({ inputTokens, outputTokens, servedModel, task }) =>
+    inputTokens === null || outputTokens === null
+      ? null
+      : priceOf(catalog.get(modelOf(servedModel, task.models)), inputTokens, outputTokens),
+  );
+  return {
+    cost_usd: costs.length === 0 ? null : costs.reduce((total, cost) => total + cost, 0),
+    cost_source:
+      costs.length === 0
+        ? null
+        : rows.every(({ costSource }) => costSource === 'provider_reported')
+          ? 'provider_reported'
+          : 'estimated',
+    list_cost_usd: rows.length === 0 ? null : sum(list),
+    requests: rows.length,
+    input_tokens: rows.length === 0 ? null : sum(rows.map(({ inputTokens }) => inputTokens)),
+    output_tokens: rows.length === 0 ? null : sum(rows.map(({ outputTokens }) => outputTokens)),
+  };
+}
+
+/** The catalog id of the model that served: the provider may name a dated version of it. */
+function modelOf(served: string | null, models: readonly string[]): string {
+  return (
+    models.find(
+      (model) =>
+        served !== null &&
+        (served === model || served.startsWith(`${model}-`) || served.startsWith(`${model}:`)),
+    ) ??
+    models[0] ??
+    ''
+  );
 }
 
 /** The fake provider: the model asked answers with the sample's recorded answer, and no cost (the client estimates it). */

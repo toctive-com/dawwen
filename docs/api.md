@@ -347,7 +347,10 @@ these routes (03-ai §7.1 tier T4).
   `override_source='settings_try'`), one model per request and no fallbacks. The same model on both sides runs once. The
   answer has `current` and `tried`, each with `model`, `status` (`done`/`failed`), `text` (one line: the clean text, or
   the workspace, project and reason), `output`, `error_code` (such as `E_AI_BAD_ANSWER`), `cost_usd`, `cost_source`,
-  `latency_ms` and the token counts. A model that fails is a run with its `error_code`, not a refusal. Each request is a
+  `latency_ms` and the token counts. `cost_usd`, the tokens and `requests` cover every request of the run, a repair or a
+  retry included, also when it failed; `list_cost_usd` prices the same tokens at the catalog's list price without the
+  cached-input discount, and the screen compares the two models on it. Each model has its own prompt-cache session. A
+  model that fails is a run with its `error_code`, not a refusal. Each request is a
   row of `ai_usage`, and its cost counts toward the month's budget. It refuses an unknown sample (`400
   E_INVALID_REQUEST`), a model that the catalog does not have or that cannot do the task (`422 E_MODEL_UNAVAILABLE`,
   `E_MODEL_CAPABILITY`; an unevaluated model is fine), a try at the month's cap (`409 E_BUDGET_CAPPED`), and answers

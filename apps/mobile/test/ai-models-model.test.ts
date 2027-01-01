@@ -252,7 +252,7 @@ test('numbers typed in either digits', () => {
 });
 
 describe('"Try this model" (T0.9-08)', () => {
-  const done = (cost_usd: number | null) => ({ status: 'done' as const, cost_usd });
+  const done = (list_cost_usd: number | null) => ({ status: 'done' as const, list_cost_usd });
 
   test('a run costs fractions of a cent, so it reads per thousand runs', () => {
     expect(TRY_COST_RUNS).toBe(1000);
@@ -260,7 +260,7 @@ describe('"Try this model" (T0.9-08)', () => {
     expect(tryCostOf({ cost_usd: null })).toBeUndefined();
   });
 
-  test('compares the cost of the tried model with the current one, within 5 %', () => {
+  test('compares the list cost of the tried model with the current one, within 5 %', () => {
     expect(costCompared(done(0.001), done(0.0005))).toBe('cheaper');
     expect(costCompared(done(0.001), done(0.00104))).toBe('same');
     expect(costCompared(done(0.001), done(0.003))).toBe('dearer');
@@ -268,7 +268,7 @@ describe('"Try this model" (T0.9-08)', () => {
 
   test('says nothing without two known costs of runs that answered', () => {
     expect(costCompared(done(null), done(0.001))).toBeUndefined();
-    expect(costCompared(done(0.001), { status: 'failed', cost_usd: null })).toBeUndefined();
+    expect(costCompared(done(0.001), { status: 'failed', list_cost_usd: 0.0002 })).toBeUndefined();
     expect(costCompared(done(0), done(0.001))).toBeUndefined();
   });
 });

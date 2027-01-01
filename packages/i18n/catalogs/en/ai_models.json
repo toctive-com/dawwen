@@ -147,6 +147,7 @@
   "try.model": "Model to try: {model}",
   "try.model_none": "No model chosen to try yet.",
   "try.open": "Try a model",
+  "try.requests": "Requests: {count, number}",
   "try.results": "Answers side by side",
   "try.run": "Run both",
   "try.same_model": "This is the current main model, so both sides show the same run.",

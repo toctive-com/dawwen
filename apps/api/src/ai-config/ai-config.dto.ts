@@ -230,8 +230,16 @@ const aiTryRunSchema = z
       .string()
       .nullable()
       .meta({ description: 'Such as `E_AI_TIMEOUT` or `E_AI_BAD_ANSWER` when it failed' }),
-    cost_usd: z.number().nullable(),
+    cost_usd: z.number().nullable().meta({
+      description:
+        'What every request of the run cost, repairs and retries included, whether it answered or not',
+    }),
     cost_source: z.enum(['provider_reported', 'estimated']).nullable(),
+    list_cost_usd: z.number().nullable().meta({
+      description:
+        "The same requests at the catalog's list price without the cached-input discount, to compare two models fairly",
+    }),
+    requests: z.int().min(0).meta({ description: 'More than one after a repair or a retry' }),
     latency_ms: z.int().min(0),
     input_tokens: z.int().nullable(),
     output_tokens: z.int().nullable(),

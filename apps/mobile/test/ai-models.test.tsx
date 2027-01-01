@@ -517,6 +517,8 @@ const run = (model: string, more: object = {}) => ({
   error_code: null,
   cost_usd: 0.0003,
   cost_source: 'provider_reported',
+  list_cost_usd: 0.0003,
+  requests: 1,
   latency_ms: 840,
   input_tokens: 1000,
   output_tokens: 100,
@@ -526,7 +528,12 @@ const TRY = {
   task_key: 'extract.items',
   sample_id: 'cleanup-glossary',
   current: run('google/gemini-3.8-flash'),
-  tried: run('openai/gpt-6-luna', { cost_usd: 0.0009, cost_source: 'estimated', latency_ms: 1210 }),
+  tried: run('openai/gpt-6-luna', {
+    cost_usd: 0.0009,
+    cost_source: 'estimated',
+    list_cost_usd: 0.0009,
+    latency_ms: 1210,
+  }),
 };
 
 test('[T0.9-08] "Try this model" runs a stored sample with the current and the chosen model, side by side', async () => {
@@ -594,10 +601,12 @@ test('[T0.9-08] a main model picked but not saved is the one to try; a failed si
           text: null,
           output: null,
           error_code: 'E_AI_BAD_ANSWER',
-          cost_usd: null,
-          cost_source: null,
-          input_tokens: null,
-          output_tokens: null,
+          // The first answer and its repair, both paid for.
+          cost_usd: 0.0002,
+          list_cost_usd: 0.0002,
+          requests: 2,
+          input_tokens: 2000,
+          output_tokens: 10,
         }),
       }),
     ],
@@ -611,7 +620,9 @@ test('[T0.9-08] a main model picked but not saved is the one to try; a failed si
   expect(screen.getByTestId('ai-try-model')).toHaveTextContent('Model to try: openai/gpt-6-luna');
   await fireEvent.press(screen.getByTestId('ai-try-run'));
   const tried = await screen.findByTestId('ai-try-tried');
-  expect(tried).toHaveTextContent(/No usable answer \(E_AI_BAD_ANSWER\).*Cost not known yet/);
+  expect(tried).toHaveTextContent(
+    /No usable answer \(E_AI_BAD_ANSWER\).*\$0\.20 per 1,000 runs.*Requests: 2/,
+  );
   // No comparison without two costs.
   expect(screen.queryByTestId('ai-try-compared')).toBeNull();
 });
@@ -644,4 +655,35 @@ test('[T0.9-08] a task without a stored sample says so; a try refused at the cap
     'ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.',
   );
   expect(screen.queryByTestId('ai-try-results')).toBeNull();
+});
+
+test('[T0.9-08] the comparison uses the list cost: a side that was cheap only by a cached prompt is not cheaper', async () => {
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'GET /v1/ai/samples': [json(SAMPLES)],
+    'POST /v1/ai/try': [
+      json({
+        ...TRY,
+        // The current model paid a tenth thanks to its cache; at list price the two cost the same.
+        current: run('google/gemini-3.8-flash', { cost_usd: 0.00003, list_cost_usd: 0.0003 }),
+        tried: run('openai/gpt-6-luna', { cost_usd: 0.0003, list_cost_usd: 0.0003 }),
+      }),
+    ],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-openai/gpt-6-luna'));
+  await fireEvent.press(screen.getByTestId('ai-try-open'));
+  await screen.findByTestId('ai-try-sample-cleanup-fillers');
+  await fireEvent.press(screen.getByTestId('ai-try-run'));
+  // What was paid stays as paid.
+  expect(await screen.findByTestId('ai-try-current-facts')).toHaveTextContent(
+    /\$0\.03 per 1,000 runs/,
+  );
+  expect(screen.getByTestId('ai-try-compared')).toHaveTextContent(
+    'About the same cost as the current model',
+  );
 });

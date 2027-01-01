@@ -212,6 +212,8 @@ function RunColumn({
           runs: TRY_COST_RUNS,
         });
   const facts = [costLine, t('ai_models.try.latency', { ms: run.latency_ms })];
+  // A repair or a retry was paid for too: the cost above covers every request.
+  if (run.requests > 1) facts.push(t('ai_models.try.requests', { count: run.requests }));
   if (run.input_tokens !== null && run.output_tokens !== null) {
     facts.push(t('ai_models.try.tokens', { input: run.input_tokens, output: run.output_tokens }));
   }
