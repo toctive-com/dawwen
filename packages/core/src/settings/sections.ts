@@ -53,6 +53,12 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = Object.freeze([
     summary_key: 'settings.section_time_summary',
     keywords_key: 'settings.section_time_keywords',
   }),
+  // «الصلاة والمواسم»: the values of the prayer features; their switches stay in Time & prayer (T0.9-13).
+  section('prayer', 'F5.6', ['T5.6-05'], {
+    title_key: 'settings.section_prayer',
+    summary_key: 'settings.section_prayer_summary',
+    keywords_key: 'settings.section_prayer_keywords',
+  }),
   section('workday', 'F0.9', ['T0.9-04'], {
     title_key: 'settings.section_workday',
     summary_key: 'settings.section_workday_summary',

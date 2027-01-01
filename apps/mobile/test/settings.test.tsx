@@ -38,6 +38,7 @@ const WORDS = {
       'الحساب والأجهزة',
       'اللغة والمنطقة',
       'الوقت والصلاة',
+      'الصلاة والمواسم',
       'يوم العمل والطاقة',
       'الإشعارات',
       'مساحات الشغل',
@@ -50,7 +51,7 @@ const WORDS = {
       'عن دوّن',
     ],
     prayer: 'صلاه',
-    oneResult: 'نتيجة واحدة',
+    twoResults: 'نتيجتين',
     none: 'مفيش إعداد بيطابق «zzz».',
     soon: 'القسم ده جاي قريب.',
     openWorkspaces: 'فتح مساحات الشغل',
@@ -64,6 +65,7 @@ const WORDS = {
       'Account & devices',
       'Language & region',
       'Time & prayer',
+      'Prayer & seasons',
       'Workday & energy',
       'Notifications',
       'Workspaces',
@@ -76,7 +78,7 @@ const WORDS = {
       'About Dawwen',
     ],
     prayer: 'prayer',
-    oneResult: '1 result',
+    twoResults: '2 results',
     none: 'No setting matches “zzz”.',
     soon: 'This section is coming soon.',
     openWorkspaces: 'Open Workspaces',
@@ -164,7 +166,7 @@ describe.each(LANGUAGES)('in %s', (language) => {
     await resize(PHONE);
     await open(language, '/settings/usage');
     expect(screen).toHavePathname('/settings/usage');
-    expect(screen.getByRole('heading', { name: words.sections[11] })).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: words.sections[12] })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: words.back }));
     expect(screen).toHavePathname('/settings');
     await fireEvent.press(screen.getByRole('button', { name: words.back }));
@@ -201,12 +203,13 @@ describe.each(LANGUAGES)('in %s', (language) => {
     await open(language, '/settings');
     const field = screen.getByLabelText(words.search);
     await fireEvent.changeText(field, words.prayer);
-    expect(rowIds()).toEqual(['time']);
-    expect(screen.getByTestId('settings-search-result')).toHaveTextContent(words.oneResult);
+    // Time & prayer (F0.9) and Prayer & seasons (F5.6), in the order of the sections.
+    expect(rowIds()).toEqual(['time', 'prayer']);
+    expect(screen.getByTestId('settings-search-result')).toHaveTextContent(words.twoResults);
 
     // A keyword of the other language: «فجر» in English, "fajr" in Arabic.
     await fireEvent.changeText(field, language === 'en-US' ? 'فجر' : 'fajr');
-    expect(rowIds()).toEqual(['time']);
+    expect(rowIds()).toEqual(['time', 'prayer']);
 
     // A name hit comes before a keyword hit: «WhatsApp» is a keyword of Notifications only.
     await fireEvent.changeText(field, 'whats');
@@ -299,6 +302,7 @@ test('every section has an icon and its words in Arabic and English, and only sh
     'account',
     'ai-models',
     'language',
+    'prayer',
     'time',
   ]);
 });

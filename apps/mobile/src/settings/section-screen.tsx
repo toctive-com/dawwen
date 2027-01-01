@@ -14,6 +14,7 @@ import { AccessibilitySection } from './content/accessibility';
 import { AccountSection } from './content/account';
 import { AiModelsSection } from './content/ai-models';
 import { LanguageSection } from './content/language';
+import { PrayerSection } from './content/prayer';
 import { TimeSection } from './content/time';
 
 /** The sections that hold settings in this build, by id. */
@@ -23,6 +24,7 @@ export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   language: LanguageSection,
   accessibility: AccessibilitySection,
   time: TimeSection,
+  prayer: PrayerSection,
   about: AboutSection,
 };
 

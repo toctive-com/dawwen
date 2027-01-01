@@ -518,11 +518,11 @@ describe('the texts read the account', () => {
     const fake = await open('/settings', { tables: { local_kv: seenIn('Africa/Cairo') } });
     const search = screen.getByLabelText('Search settings');
     await fireEvent.changeText(search, 'prayer');
-    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('1 result');
+    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('2 results');
     await act(() => {
       fake.set({ tables: { user_settings: [{ ...CAIRO_ROW, numerals: 'arab' }] } });
     });
-    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('١ result');
+    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('٢ results');
   });
 
   test('[T0.9-02] the form of address of the account words the question (D-101)', async () => {
