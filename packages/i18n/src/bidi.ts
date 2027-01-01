@@ -79,3 +79,53 @@ function isolateParagraph(text: string): string {
   }
   return FSI + balanced + PDI.repeat(open + 1);
 }
+
+/** Every mark that changes the order of text: LRM, RLM, ALM, the embeddings and overrides, and the isolates. */
+const BIDI_CONTROLS = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g;
+
+/**
+ * Text without any mark that changes its order. For text that a model or someone else wrote: an override there could
+ * turn a sentence around, and an isolate could close one of ours.
+ */
+export const stripBidiControls = (text: string): string => text.replace(BIDI_CONTROLS, '');
+
+/** Words in Latin script joined by spaces or short punctuation ("Ahmed Ali", "e.g", "Q&A"), without a trailing one. */
+const LATIN_WORD = String.raw`\p{Script=Latin}[\p{Script=Latin}\p{M}\p{Nd}]*`;
+const LATIN_RUN = String.raw`${LATIN_WORD}(?:[ '’.&-]+${LATIN_WORD})*`;
+/** Digits with the separators of a time, a date, an amount or a range: 3:30, 1,500, 6/1, 2-3, 15%. */
+const DIGIT_RUN = String.raw`\p{Nd}+(?:[:.,/-]\p{Nd}+)*%?`;
+const RTL_WORD = String.raw`[\p{scx=Arabic}\p{scx=Hebrew}][\p{scx=Arabic}\p{scx=Hebrew}\p{M}]*`;
+const RUNS: Record<Direction, RegExp> = {
+  rtl: new RegExp(`${LATIN_RUN}|${DIGIT_RUN}`, 'gu'),
+  ltr: new RegExp(`${RTL_WORD}(?:[ \u00A0]+${RTL_WORD})*`, 'gu'),
+};
+
+/**
+ * Isolates the runs that go the other way inside a text of direction `base` (E3 F3.7 Behavior 4): Latin words and
+ * digits inside Arabic, Arabic words inside English. For text whose values the code did not place itself, such as the
+ * wording of a model: `isolate` is for the values the code puts in. Parts that are isolated already are kept as they
+ * are, so the two can be combined.
+ */
+export function isolateRuns(text: string, base: Direction): string {
+  const pattern = RUNS[base];
+  let out = '';
+  let free = '';
+  let depth = 0;
+  const flush = () => {
+    out += free.replace(pattern, (run) => FSI + run + PDI);
+    free = '';
+  };
+  for (const char of text) {
+    if (depth === 0 && !STARTS.has(char)) {
+      free += char;
+      continue;
+    }
+    if (depth === 0) flush();
+    out += char;
+    if (NEW_PARAGRAPH.test(char)) depth = 0;
+    else if (STARTS.has(char)) depth += 1;
+    else if (char === PDI) depth -= 1;
+  }
+  flush();
+  return out;
+}
