@@ -15,7 +15,8 @@
     "e2e": "playwright test --config e2e",
     "e2e:pseudo": "node pseudo/run.ts",
     "lighthouse": "lhci autorun",
-    "parity": "playwright test --config parity"
+    "parity": "playwright test --config parity",
+    "parity:hermes": "node parity/hermes-table.ts"
   },
   "dependencies": {
     "@dawwen/api-client": "workspace:*",
