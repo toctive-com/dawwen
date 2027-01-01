@@ -36,6 +36,14 @@ export {
   searchSettings,
   settingsSectionOf,
 } from './settings/sections.js';
+export {
+  nearestReplySpeed,
+  REPLY_SPEEDS,
+  REPLY_VOICES,
+  type ReplySpeed,
+  type ReplyVoice,
+  replyVoicesOf,
+} from './settings/reply-voice.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   azureRegionSchema,
@@ -43,6 +51,8 @@ export {
   type GroupSettings,
   mergeSettings,
   readSettings,
+  REPLY_VOICE_MODES,
+  type ReplyVoiceMode,
   SETTINGS_GROUPS,
   type SettingsGroup,
   SPEECH_PROVIDERS,

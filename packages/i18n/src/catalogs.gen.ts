@@ -616,6 +616,12 @@ export interface Messages {
   "settings.numerals_latn": undefined;
   "settings.open_linked": { "name": string };
   "settings.region_waiting": undefined;
+  "settings.reply_voice": undefined;
+  "settings.reply_voice_always": undefined;
+  "settings.reply_voice_auto": undefined;
+  "settings.reply_voice_hint": undefined;
+  "settings.reply_voice_never": undefined;
+  "settings.reply_voice_waiting": undefined;
   "settings.search": undefined;
   "settings.search_count": { "count": number };
   "settings.search_none": { "query": string };
@@ -674,6 +680,12 @@ export interface Messages {
   "settings.travel_message": { "current": string; "device": string };
   "settings.travel_switch": { "city": string };
   "settings.travel_title": undefined;
+  "settings.tts_speed": undefined;
+  "settings.tts_speed_hint": undefined;
+  "settings.tts_speed_value": { "speed": string };
+  "settings.tts_voice": undefined;
+  "settings.tts_voice_default": undefined;
+  "settings.tts_voice_hint": undefined;
   "settings.week_monday": undefined;
   "settings.week_saturday": undefined;
   "settings.week_start": undefined;
@@ -1570,6 +1582,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.numerals_latn": "غربية (123)",
     "settings.open_linked": "فتح {name}",
     "settings.region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
+    "settings.reply_voice": "الرد بالصوت",
+    "settings.reply_voice_always": "دايمًا",
+    "settings.reply_voice_auto": "تلقائي",
+    "settings.reply_voice_hint": "«تلقائي» بيرد بالصوت على الرسايل الصوتية، وفي وضع العربية، وفي ملخص الصبح. الرد بيظهر مكتوب دايمًا كمان.",
+    "settings.reply_voice_never": "أبدًا",
+    "settings.reply_voice_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
     "settings.search": "البحث في الإعدادات",
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
@@ -1628,6 +1646,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "الجهاز ده على توقيت {device}، ودوّن شغّال بتوقيت {current}. التذكيرات والخطط بتمشي على توقيت دوّن.",
     "settings.travel_switch": "التحويل لـ{city}",
     "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
+    "settings.tts_speed": "سرعة الكلام",
+    "settings.tts_speed_hint": "على كل الأجهزة، وممكن تتغيّر كمان أثناء السماع.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "الصوت",
+    "settings.tts_voice_default": "صوت دوّن",
+    "settings.tts_voice_hint": "أصوات تانية هتيجي بعد ما نختار أحسن صوت مصري.",
     "settings.week_monday": "الإثنين",
     "settings.week_saturday": "السبت",
     "settings.week_start": "أول يوم في الأسبوع",
@@ -2522,6 +2546,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.numerals_latn": "Western (123)",
     "settings.open_linked": "Open {name}",
     "settings.region_waiting": "Available once your settings have synced to this device.",
+    "settings.reply_voice": "Spoken replies",
+    "settings.reply_voice_always": "Always",
+    "settings.reply_voice_auto": "Automatic",
+    "settings.reply_voice_hint": "Automatic speaks its replies to voice messages, in car mode and for the morning brief. Replies always show as text too.",
+    "settings.reply_voice_never": "Never",
+    "settings.reply_voice_waiting": "Available once your settings have synced to this device.",
     "settings.search": "Search settings",
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",
@@ -2580,6 +2610,12 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_message": "This device is on {device} time, and Dawwen uses {current}. Reminders and plans follow Dawwen’s zone.",
     "settings.travel_switch": "Switch to {city}",
     "settings.travel_title": "Travelling? Change the time zone?",
+    "settings.tts_speed": "Speaking speed",
+    "settings.tts_speed_hint": "On all devices; it can also be changed while listening.",
+    "settings.tts_speed_value": "{speed}×",
+    "settings.tts_voice": "Voice",
+    "settings.tts_voice_default": "Dawwen's voice",
+    "settings.tts_voice_hint": "More voices will come once we have picked the best Egyptian ones.",
     "settings.week_monday": "Monday",
     "settings.week_saturday": "Saturday",
     "settings.week_start": "Week starts on",
