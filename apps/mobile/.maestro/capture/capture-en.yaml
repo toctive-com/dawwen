@@ -1,0 +1,27 @@
+# Quick capture in English (F1.3 Tests: Maestro for AI and plain modes and offline then sync;
+# T1.3-09). The texts are those of packages/i18n/catalogs/en.
+appId: ${APP_ID}
+name: Quick capture (en)
+tags:
+  - capture
+  - en
+---
+- runFlow:
+    file: _modes.yaml
+    env:
+      UNDERSTAND: Understand it
+      NOTE: Just a note
+      SAVED: Saved ✓
+      SAVED_NOTE: Note saved ✓
+      UNDO: Undo
+- runFlow:
+    when:
+      platform: Android
+    file: _offline.yaml
+    env:
+      UNDERSTAND: Understand it
+      NOTE: Just a note
+      SAVED_OFFLINE: "Saved ✓ — it gets understood once you're back online"
+      SAVED_NOTE: Note saved ✓
+      OFFLINE: Offline
+      SYNCED: Synced
