@@ -1000,6 +1000,11 @@
       "updated": "2027-01-01",
       "note": "Built and tested: core/planning/prefs.ts readers (readPlanningPrefs, readReligiousPrefs, readLocation, readPrefs) over planning_prefs, religious_prefs, religious_features_enabled and location_city/lat/lng, reusing the core/settings schemas and defaults; features in force need the master switch, planner blocks need features.prayer_anchors (Jumu'ah also features.jumuah_block). Open: the migration for plans.energy_checkin/committed_at/commit_mode, because no plans table exists yet (02 §2.7); it goes with the migration that creates plans."
     },
+    "T5.1-02": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "core/planning/candidates.ts: open tasks and follow-ups selected by overdue, due within 7 user-days, scheduled, priority 1-2, carried over, weekly goal or delegation due; waiting only with its follow-up due. Score out of 100 (deadline 35, priority 25, goal 12, postponed 10, theme 8, age 5, capacity 5), total order, top 60. The F5.3 carry-over, F6.2 share, F6.3 theme, F7.1 goals and F8.3 delegation flags are inputs the caller joins; habits due today come from F7.3 beside these."
+    },
     "T5.3-01": {
       "status": "done",
       "updated": "2026-12-29",
