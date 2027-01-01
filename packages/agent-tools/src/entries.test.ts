@@ -26,10 +26,15 @@ describe('[F3.2] client and server entries', () => {
     expect(outside).toEqual([]);
   });
 
-  test('the schema entry exports names, inputs, risks and previews, and nothing that runs', () => {
+  test('the schema entry exports names, inputs, risks, previews and the T4 list, and nothing that runs', () => {
     expect(Object.keys(schemaEntry).sort()).toEqual([
       'BULK_THRESHOLD',
+      'MIXED_GROUP_WRITERS',
       'RISKS',
+      'T4_COMMANDS',
+      'T4_SETTINGS_COLUMNS',
+      'T4_SETTINGS_FIELDS',
+      'T4_TABLES',
       'TIER_OF_RISK',
       'TOOL_SCHEMAS',
       'TOOL_SCOPES',
@@ -39,6 +44,8 @@ describe('[F3.2] client and server entries', () => {
       'isRisk',
       'maxRisk',
       'riskOf',
+      't4ReasonOf',
+      't4ToolsIn',
     ]);
   });
 
