@@ -140,8 +140,10 @@ test('[T0.9-08] the owner tries a model on a stored sample and sees both answers
     await expect(tried).toContainText(CHOSEN);
     await expect(tried.getByTestId('ai-try-tried-text')).toHaveText(CLEANED);
     // The fake provider reports no cost, so it is estimated from the catalog's prices: a dollar amount on each side.
-    await expect(current.getByTestId('ai-try-current-facts')).toContainText(/\$\d/);
-    await expect(tried.getByTestId('ai-try-tried-facts')).toContainText(/\$\d/);
+    // en formats it «$0.48», ar «0.48 US$».
+    const dollars = /\$\d|\d\s?US\$/;
+    await expect(current.getByTestId('ai-try-current-facts')).toContainText(dollars);
+    await expect(tried.getByTestId('ai-try-tried-facts')).toContainText(dollars);
   });
 
   await test.step('the part passes axe in both directions', async () => {
