@@ -102,6 +102,7 @@ export {
 } from './sync/rows.js';
 export * from './calendar/index.js';
 export * from './time/index.js';
+export * from './speech/index.js';
 export * from './views/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
