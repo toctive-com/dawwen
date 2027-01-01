@@ -1,0 +1,479 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// A merge of people on Postgres (F4.4 Behavior 6, T4.4-07): the command moves the links, the server part moves the
+// aliases and the last interaction, one undo gives every row back as it was (F4.4-AC3), a concurrent edit or merge
+// waits for it without a deadlock, and another tenant's person is not found.
+import {
+  addPersonAlias,
+  type AnyCommand,
+  COMMANDS,
+  createPerson,
+  itemPersonId,
+  linkPersonWorkspace,
+  mergePeople,
+  resolveUpload,
+  restorePerson,
+  updatePerson,
+} from '@dawwen/core';
+import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
+import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createDatabase, type Database, type Transaction } from '../database.js';
+import { migrate } from '../migrate.js';
+import {
+  action_log,
+  entity_aliases,
+  item_people,
+  people,
+  person_merges,
+  person_workspaces,
+  tenants,
+  users,
+} from '../schema/index.js';
+import { createRepo } from './repo.js';
+import { type CommandOrigin, runCommand } from './run.js';
+import { serverOwnedColumns } from './server-owned.js';
+
+const [A, B] = [testId(1), testId(2)];
+const session = { tenantId: A, userId: testId(11) };
+const other = { tenantId: B, userId: testId(12) };
+const originOf = (user: string): CommandOrigin => ({
+  source: 'ui',
+  actor: { kind: 'user', user_id: user },
+});
+
+let postgres: TestPostgres;
+let owner: pg.Client;
+let db: Database;
+let count = 1000;
+const newId = () => testId(count++);
+let clock = Date.UTC(2027, 0, 1, 10);
+/** A later moment for each command, as on a real clock. */
+const tick = () => new Date((clock += 1000));
+
+beforeAll(async () => {
+  postgres = await startPostgres();
+  const { ownerUrl, appUrl } = await postgres.createDatabase();
+  await migrate(ownerUrl);
+  owner = new pg.Client({ connectionString: ownerUrl });
+  await owner.connect();
+  for (const [tenant, user, email] of [
+    [A, session.userId, 'a@example.com'],
+    [B, other.userId, 'b@example.com'],
+  ] as const) {
+    await owner.query(`SELECT set_config('app.tenant_id', $1, false)`, [tenant]);
+    const all = drizzle(owner);
+    await all.insert(tenants).values({ id: tenant, name: 'x' });
+    await all.insert(users).values({
+      id: user,
+      tenant_id: tenant,
+      email,
+      display_name: 'x',
+      role: 'owner',
+      locale: 'ar',
+      timezone: 'Africa/Cairo',
+    });
+  }
+  db = createDatabase(appUrl, { max: 4, onError: () => undefined });
+}, 120_000);
+afterAll(async () => {
+  await db.close();
+  await owner.end();
+  await postgres.stop();
+}, CONTAINER_STOP_MS);
+
+const runIn = (tx: Transaction, command: AnyCommand, args: unknown, as = session) =>
+  runCommand(tx, command, args, { session: as, origin: originOf(as.userId), now: tick(), newId });
+const run = (command: AnyCommand, args: unknown, as = session) =>
+  db.withTenant(as, (tx) => runIn(tx, command, args, as));
+
+/**
+ * Undoes groups as the undo engine does (02 §5.4): the last group first, the inverse of each change computed again from
+ * its `before` and `after` and checked like an upload, the last change first, all in one transaction. Returns the
+ * groups of the undo, in order, which a redo undoes in turn.
+ */
+async function undo(groups: readonly (string | undefined)[]): Promise<string[]> {
+  return db.withTenant(session, async (tx) => {
+    const done: string[] = [];
+    for (const group of [...groups].reverse()) {
+      if (!group) throw new Error('No group');
+      const changes = await tx
+        .select()
+        .from(action_log)
+        .where(eq(action_log.group_id, group))
+        .orderBy(desc(action_log.seq));
+      for (const { command: name, entity_type, entity_id, before, after } of changes) {
+        const inverse = COMMANDS.find((one) => one.name === name)?.invert?.({
+          entity_type,
+          entity_id,
+          before,
+          after,
+        });
+        if (inverse === null) continue;
+        if (!inverse) throw new Error(`${name} has no inverse for ${entity_type}`);
+        const resolved = resolveUpload(inverse, serverOwnedColumns());
+        const next = await runIn(tx, resolved.command, resolved.args);
+        if (next) done.push(next);
+      }
+    }
+    return done;
+  });
+}
+
+/** Every alias row of the people, without the moment of its last write. */
+const aliasRows = (ids: readonly string[], as = session) =>
+  db.withTenant(as, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(entity_aliases)
+        .where(inArray(entity_aliases.entity_id, [...ids]))
+        .orderBy(entity_aliases.id)
+    ).map(({ updated_at: _updated, ...row }) => row),
+  );
+
+/** The spellings that route to a person now (no end, or one to come), sorted. */
+const routing = (id: string) =>
+  db.withTenant(session, async (tx) =>
+    (
+      await tx
+        .select({ norm: entity_aliases.alias_norm })
+        .from(entity_aliases)
+        .where(
+          and(
+            eq(entity_aliases.entity_id, id),
+            sql`(${entity_aliases.expires_at} IS NULL OR ${entity_aliases.expires_at} > now() + interval '1 day')`,
+          ),
+        )
+    )
+      .map(({ norm }) => norm)
+      .sort(),
+  );
+
+const rowsOf = async (ids: readonly string[]) =>
+  db.withTenant(session, async (tx) => ({
+    people: (
+      await tx
+        .select()
+        .from(people)
+        .where(inArray(people.id, [...ids]))
+    ).map(({ updated_at: _updated, ...row }) => row),
+    items: (
+      await tx
+        .select()
+        .from(item_people)
+        .where(inArray(item_people.person_id, [...ids]))
+    ).map(({ updated_at: _updated, created_at: _created, ...row }) => row),
+    workspaces: (
+      await tx
+        .select()
+        .from(person_workspaces)
+        .where(inArray(person_workspaces.person_id, [...ids]))
+    ).map(({ updated_at: _updated, created_at: _created, ...row }) => row),
+  }));
+
+const sortById = <Row extends { id: string }>(rows: Row[]) =>
+  [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
+
+/** The state of the people that a merge and its undo touch, in a form that compares. */
+async function snapshot(ids: readonly string[]) {
+  const rows = await rowsOf(ids);
+  return {
+    aliases: await aliasRows(ids),
+    people: sortById(rows.people),
+    // A link the undo soft-deletes again keeps its row: compare what is live.
+    items: sortById(rows.items.filter((row) => row.deleted_at === null)),
+    workspaces: sortById(rows.workspaces.filter((row) => row.deleted_at === null)),
+  };
+}
+
+/**
+ * A shop and a kitchen; «حسن» (Hassan) in the shop without a role, with a task and a note; «حسن المخزن» with the same
+ * alt name, an alias of his own scoped to the shop, a later interaction, the shop with a role and the kitchen, and the
+ * same task in the same role and another one; and «الواد حسن» on the note.
+ */
+async function given() {
+  const [shop, kitchen, into, merged, third, task, note] = [
+    newId(),
+    newId(),
+    newId(),
+    newId(),
+    newId(),
+    newId(),
+    newId(),
+  ];
+  await db.withTenant(session, async (tx) => {
+    const repo = createRepo(tx, A, { kind: 'user', user_id: session.userId });
+    for (const [id, name] of [
+      [shop, `المحل ${shop}`],
+      [kitchen, `المطبخ ${kitchen}`],
+    ] as const) {
+      await repo.insert('workspaces', { id, name, kind: 'business', sort_key: 'a0' });
+    }
+    for (const id of [task, note]) {
+      await repo.insert('items', {
+        id,
+        workspace_id: shop,
+        type: 'task',
+        status: 'todo',
+        title: 'استنى الجرد',
+        sort_key: 'a0',
+      });
+    }
+  });
+  await run(createPerson, {
+    id: into,
+    display_name: 'حسن',
+    name_alt: 'Hassan',
+    relationship: 'staff',
+    workspaces: [{ workspace_id: shop }],
+  });
+  await run(createPerson, {
+    id: merged,
+    display_name: 'حسن المخزن',
+    name_alt: 'Hassan',
+    phone_e164: '+201012345678',
+    workspaces: [{ workspace_id: shop, role_title: 'أمين المخزن' }, { workspace_id: kitchen }],
+  });
+  await run(createPerson, { id: third, display_name: 'الواد حسن' });
+  await run(addPersonAlias, { id: merged, alias: 'حسن بتاع المخزن', workspace_id: shop });
+  await db.withTenant(session, async (tx) => {
+    await tx
+      .update(people)
+      .set({ last_interaction_at: new Date('2026-12-30T09:00:00.000Z') })
+      .where(eq(people.id, merged));
+    await tx
+      .update(people)
+      .set({ last_interaction_at: new Date('2026-12-20T09:00:00.000Z') })
+      .where(eq(people.id, into));
+    const repo = createRepo(tx, A, { kind: 'user', user_id: session.userId });
+    for (const [item, person, role] of [
+      [task, into, 'waiting_on'],
+      [task, merged, 'waiting_on'],
+      [task, merged, 'requester'],
+      [note, third, 'mentioned'],
+    ] as const) {
+      await repo.insert('item_people', {
+        id: itemPersonId(A, item, person, role),
+        item_id: item,
+        person_id: person,
+        role,
+      });
+    }
+  });
+  return { shop, kitchen, into, merged, third, task, note };
+}
+
+describe('people.merge on the server (T4.4-07)', () => {
+  test('[F4.4-AC3] every reference points to the person that stays, and their names all route to them', async () => {
+    const { shop, kitchen, into, merged, task } = await given();
+    const namesOfMerged = await routing(merged);
+    const namesOfInto = await routing(into);
+    await run(mergePeople, { into, ids: [merged], patch: { display_name: 'حسن المخزن' } });
+
+    // The aliases: every spelling of both routes to the one that stays, none to the one that went.
+    expect(await routing(merged)).toEqual([]);
+    expect(await routing(into)).toEqual([...new Set([...namesOfInto, ...namesOfMerged])].sort());
+    // The old name of the one that stays keeps routing for good: a union, not a rename with 90 days.
+    const [old] = await db.withTenant(session, (tx) =>
+      tx
+        .select()
+        .from(entity_aliases)
+        .where(and(eq(entity_aliases.entity_id, into), eq(entity_aliases.alias, 'حسن'))),
+    );
+    expect(old?.expires_at).toBeNull();
+    // The scoped alias keeps its workspace.
+    const [scoped] = await db.withTenant(session, (tx) =>
+      tx.select().from(entity_aliases).where(eq(entity_aliases.alias, 'حسن بتاع المخزن')),
+    );
+    expect(scoped).toMatchObject({ entity_id: into, workspace_id: shop, source: 'user' });
+
+    const rows = await rowsOf([into, merged]);
+    const live = <Row extends { deleted_at: Date | null }>(list: Row[]) =>
+      list.filter((row) => row.deleted_at === null);
+    expect(
+      live(rows.items)
+        .map((row) => [row.item_id, row.person_id, row.role])
+        .sort(),
+    ).toEqual(
+      [
+        [task, into, 'requester'],
+        [task, into, 'waiting_on'],
+      ].sort(),
+    );
+    expect(
+      live(rows.workspaces)
+        .map((row) => [row.person_id, row.workspace_id, row.role_title])
+        .sort(),
+    ).toEqual(
+      [
+        [into, shop, 'أمين المخزن'],
+        [into, kitchen, null],
+      ].sort(),
+    );
+    const person = (id: string) => rows.people.find((row) => row.id === id);
+    expect(person(merged)?.deleted_at).not.toBeNull();
+    expect(person(into)).toMatchObject({
+      display_name: 'حسن المخزن',
+      last_interaction_at: new Date('2026-12-30T09:00:00.000Z'),
+    });
+    const [record] = await db.withTenant(session, (tx) =>
+      tx.select().from(person_merges).where(eq(person_merges.into_id, into)),
+    );
+    expect(record).toMatchObject({ person_ids: [merged], undone_at: null });
+  });
+
+  test('[F4.4-AC3] one undo gives back every alias row with its id, every link and both people; the redo merges again', async () => {
+    const { into, merged, third } = await given();
+    const everyone = [into, merged, third];
+    const before = await snapshot(everyone);
+    const group = await run(mergePeople, {
+      into,
+      ids: [third, merged],
+      patch: { display_name: 'الواد حسن', relationship: 'supplier' },
+    });
+    expect(await routing(third)).toEqual([]);
+
+    const undone = await undo([group]);
+    expect(await snapshot(everyone)).toEqual(before);
+
+    // The redo, the undo of the undo, merges again; and its undo gives everything back once more.
+    const redone = await undo(undone);
+    expect(await routing(merged)).toEqual([]);
+    expect(await routing(third)).toEqual([]);
+    expect(await routing(into)).toEqual(
+      expect.arrayContaining([...before.aliases.map((row) => row.alias_norm)].filter(Boolean)),
+    );
+    await undo(redone);
+    expect(await snapshot(everyone)).toEqual(before);
+  });
+
+  test('an alias purged by the retention before the undo comes back with its id', async () => {
+    const { into, merged } = await given();
+    // An old name of the one that goes, still in its 90 days: it moves, and the undo gives back its end.
+    await run(updatePerson, { id: merged, patch: { name_alt: 'Hassan el Makhzan' } });
+    const before = await snapshot([into, merged]);
+    const group = await run(mergePeople, { into, ids: [merged] });
+    const moved = before.aliases.find((row) => row.alias === 'Hassan el Makhzan');
+    expect(moved).toBeDefined();
+    // The retention purges an alias after its end (02 §9.4); here, one of those that moved.
+    await db.withTenant(session, (tx) =>
+      tx.delete(entity_aliases).where(eq(entity_aliases.id, moved?.id ?? '')),
+    );
+    await undo([group]);
+    expect(await snapshot([into, merged])).toEqual(before);
+  });
+
+  test('an alias the owner adds to the person that stays after the merge outlives its undo', async () => {
+    const { into, merged } = await given();
+    const group = await run(mergePeople, { into, ids: [merged] });
+    await run(addPersonAlias, { id: into, alias: 'أبو حسين' });
+    await undo([group]);
+    expect(await routing(into)).toContain('ابو حسين');
+  });
+
+  test('a merge and an edit of the person that goes, at once: the edit waits and then finds no person', async () => {
+    const { into, merged } = await given();
+    let release!: () => void;
+    const open = new Promise<void>((resolve) => (release = resolve));
+    let held!: () => void;
+    const holding = new Promise<void>((resolve) => (held = resolve));
+    const merge = db.withTenant(session, async (tx) => {
+      await runIn(tx, mergePeople, { into, ids: [merged] });
+      held();
+      await open;
+    });
+    await holding;
+    let finished = false;
+    const edit = run(updatePerson, { id: merged, patch: { notes: 'بيشتغل بالليل' } }).finally(
+      () => (finished = true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(finished).toBe(false);
+    release();
+    await merge;
+    await expect(edit).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+  });
+
+  test('an edit and a merge of the same person, at once: the merge waits, and the new name routes to the one that stays', async () => {
+    const { into, merged } = await given();
+    let release!: () => void;
+    const open = new Promise<void>((resolve) => (release = resolve));
+    let held!: () => void;
+    const holding = new Promise<void>((resolve) => (held = resolve));
+    const edit = db.withTenant(session, async (tx) => {
+      await runIn(tx, updatePerson, { id: merged, patch: { display_name: 'حسونة' } });
+      held();
+      await open;
+    });
+    await holding;
+    let finished = false;
+    const merge = run(mergePeople, { into, ids: [merged] }).finally(() => (finished = true));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(finished).toBe(false);
+    release();
+    await Promise.all([edit, merge]);
+    expect(await routing(into)).toContain('حسونه');
+  });
+
+  test('two merges of the same people in opposite directions, at once, do not deadlock: the second finds none', async () => {
+    const { into, merged, shop } = await given();
+    await run(linkPersonWorkspace, { person_id: into, workspace_id: shop, role_title: 'محاسب' });
+    const results = await Promise.allSettled([
+      run(mergePeople, { into, ids: [merged] }),
+      run(mergePeople, { into: merged, ids: [into] }),
+    ]);
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    const [failed] = results.filter((result) => result.status === 'rejected');
+    expect(failed).toMatchObject({ reason: { code: 'E_NOT_FOUND' } });
+  });
+
+  test('a person of another tenant is not found, and nothing of either tenant changes', async () => {
+    const { into, merged } = await given();
+    const theirs = newId();
+    await run(createPerson, { id: theirs, display_name: 'حسن' }, other);
+    const mine = await snapshot([into, merged]);
+    const theirAliases = await aliasRows([theirs], other);
+    await expect(run(mergePeople, { into, ids: [theirs] })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+      fields: ['ids'],
+    });
+    await expect(run(mergePeople, { into: theirs, ids: [merged] })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+      fields: ['into'],
+    });
+    await expect(run(mergePeople, { into: merged, ids: [into] }, other)).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+    });
+    expect(await snapshot([into, merged])).toEqual(mine);
+    expect(await aliasRows([theirs], other)).toEqual(theirAliases);
+    // The record of a merge is the tenant's only: another tenant sees none of it.
+    await run(mergePeople, { into, ids: [merged] });
+    const seen = await db.withTenant(other, (tx) =>
+      tx.select().from(person_merges).where(isNull(person_merges.undone_at)),
+    );
+    expect(seen).toEqual([]);
+  });
+
+  test('a person brought back from "Recently deleted" and merged again: only the last merge is undone', async () => {
+    const { into, merged, third } = await given();
+    await run(mergePeople, { into, ids: [merged] });
+    await run(restorePerson, { id: merged });
+    const before = await snapshot([into, merged, third]);
+    // Merged again, into another person: the first merge can no longer be undone as it was, the second can.
+    const again = await run(mergePeople, { into: third, ids: [merged] });
+    const records = await db.withTenant(session, (tx) =>
+      tx
+        .select({ into: person_merges.into_id, undone: person_merges.undone_at })
+        .from(person_merges)
+        .where(sql`${merged}::uuid = ANY(${person_merges.person_ids})`),
+    );
+    expect(records.filter(({ undone }) => undone === null)).toEqual([
+      { into: third, undone: null },
+    ]);
+    await undo([again]);
+    expect(await snapshot([into, merged, third])).toEqual(before);
+  });
+});

@@ -564,3 +564,40 @@ describe('a plain note of the quick-capture sheet (T1.3-04)', () => {
     ]);
   });
 });
+
+describe('a merge of people uploaded from a device (F4.4 Behavior 6, T4.4-07)', () => {
+  const { entity_aliases, person_merges } = schema;
+
+  test('the server moves the aliases of the person that goes in the same upload, and another tenant cannot name them', async () => {
+    const [into, merged] = [newId(), newId()];
+    const list = [
+      envelope('people.create', { id: into, display_name: 'حسن' }),
+      envelope('people.create', { id: merged, display_name: 'حسن المخزن' }),
+      envelope('people.merge', { into, ids: [merged] }),
+    ];
+    expect(await upload(phone, list)).toEqual(list.map(({ id }) => applied(id)));
+    const names = await asOwner((all) =>
+      all
+        .select({ entity_id: entity_aliases.entity_id, expires_at: entity_aliases.expires_at })
+        .from(entity_aliases)
+        .where(eq(entity_aliases.alias, 'حسن المخزن')),
+    );
+    expect(names).toEqual([{ entity_id: into, expires_at: null }]);
+    const records = await asOwner((all) =>
+      all.select().from(person_merges).where(eq(person_merges.into_id, into)),
+    );
+    expect(records).toMatchObject([{ tenant_id: A, person_ids: [merged], undone_at: null }]);
+
+    const [theirs] = [newId()];
+    const foreign = [
+      envelope(
+        'people.create',
+        { id: theirs, display_name: 'حسن' },
+        { device_id: stranger.deviceId },
+      ),
+      envelope('people.merge', { into: theirs, ids: [into] }, { device_id: stranger.deviceId }),
+    ];
+    const outcomes = await upload(stranger, foreign);
+    expect(outcomes[1]).toMatchObject({ status: 'rejected', error_code: 'E_NOT_FOUND' });
+  });
+});

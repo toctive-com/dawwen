@@ -241,6 +241,15 @@ export const TABLES = {
     content: { role_title: 'row' },
     structural: ['created_by'],
   },
+  // The server part of a merge of people (T4.4-07), kept for its undo: the aliases before, by whole rows. It names the
+  // people of the merge, so it goes with an erase of any of them (D-053).
+  person_merges: {
+    ...onServer,
+    export: 'excluded',
+    subject: 'mixed',
+    retention: { after: 'created_at', days: 30 },
+    content: { aliases: 'row' },
+  },
   project_groups: {
     ...onServer,
     export: { import: 'commands', idPaths: CREATED_BY },

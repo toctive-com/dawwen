@@ -46,6 +46,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
   people: { dawwen_app: WRITE },
   person_workspaces: { dawwen_app: WRITE },
+  // The server part of a merge of people and its undo (T4.4-07); the retention purges it after the undo window.
+  person_merges: { dawwen_app: WRITE, dawwen_ops: PURGE },
   project_groups: { dawwen_app: WRITE },
   projects: { dawwen_app: WRITE },
   tags: { dawwen_app: WRITE },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The people directory (02-architecture §2.3, E4 F4.4). `item_people` follows with `items` (T4.2-01).
-import { PERSON_NAME_MAX, personRelationshipSchema, ROLE_TITLE_MAX } from '@dawwen/core';
+import { PERSON_NAME_MAX, personRelationshipSchema, ROLE_TITLE_MAX, type Row } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -111,5 +111,49 @@ export const person_workspaces = pgTable(
       'person_workspaces_role_title_check',
       sql`char_length(${table.role_title}) BETWEEN 1 AND ${sql.raw(String(ROLE_TITLE_MAX))}`,
     ),
+  ],
+);
+
+/**
+ * What the server did besides the command when it merged people (`people.merge`, F4.4 Behavior 6, T4.4-07), so that the
+ * undo gives it back exactly: the aliases of the people as they were before (`aliases`, whole rows), the aliases that
+ * the merge made (`created_alias_ids`), and `last_interaction_at` of the person that stayed before and after. Only the
+ * server reads and writes it (`packages/db/src/commands/person-merge.ts`); `undone_at` is set by the undo
+ * (`people.unmerge`) and cleared by the redo (`people.remerge`). The undo window is 7 days, so the rows go after 30.
+ */
+export const person_merges = pgTable(
+  'person_merges',
+  {
+    id: id(),
+    tenant_id: uuid()
+      .notNull()
+      .references(() => tenants.id),
+    /** The person that stayed. */
+    into_id: uuid().notNull(),
+    /** The people that went. */
+    person_ids: uuid().array().notNull(),
+    /** The command whose server part this is (`CommandContext.commandId`). */
+    command_id: uuid(),
+    /** The rows of `entity_aliases` of all of them before the merge. */
+    aliases: jsonb().$type<Row[]>().notNull(),
+    created_alias_ids: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    last_interaction_before: instant(),
+    last_interaction_after: instant(),
+    undone_at: instant(),
+    ...timestamps(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    foreignKey({
+      name: 'person_merges_into_fk',
+      columns: [table.tenant_id, table.into_id],
+      foreignColumns: [people.tenant_id, people.id],
+    }),
+    // The undo and the redo look up the latest merge of a person that went.
+    index('person_merges_tenant_id_person_ids_idx').using('gin', table.person_ids),
+    check('person_merges_person_ids_check', sql`cardinality(${table.person_ids}) >= 1`),
   ],
 );
