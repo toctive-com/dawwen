@@ -80,6 +80,10 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   // Commands write the tenant's rows; the worker seeds the computed dates (T7.2-04) and refreshes the curated list of
   // the system tenant (T7.2-21). The sweep moves `in_window`.
   calendar_overrides: { dawwen_app: WRITE, dawwen_ops: WRITE },
+  // Insert-only (§3.4 rule 7): the commands add them, the server sets `embedding_id` and `applied_at`, and the owner
+  // deletes what was learned (F2.8). The sweep moves `in_window`; the purge of a transcript empties `context_snippet`.
+  // A trigger keeps every other column (migration 0033).
+  corrections: { dawwen_app: ALL, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   ai_model_catalog: { dawwen_app: READ, dawwen_ops: WRITE },
   // Going back to the default deletes the row.
   ai_task_config: { dawwen_app: ALL },

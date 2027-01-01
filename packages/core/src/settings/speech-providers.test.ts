@@ -20,6 +20,7 @@ test('every direct speech provider is off until the owner turns it on (F0.9)', (
     elevenlabs: { enabled: false },
     azure: { enabled: false, region: null },
     google: { enabled: false },
+    soniox: { enabled: false },
   });
 });
 
@@ -31,6 +32,7 @@ test('settings.setSpeechProvider changes one provider and keeps the others', asy
     elevenlabs: { enabled: false },
     azure: { enabled: true, region: 'westeurope' },
     google: { enabled: true },
+    soniox: { enabled: false },
   });
 
   // Without a region, Azure keeps the one it has.

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { expect, test } from 'vitest';
-import { directionOfText, isolate, lineDirections } from './bidi.js';
+import { describe, expect, test } from 'vitest';
+import {
+  directionOfText,
+  isolate,
+  isolateRuns,
+  lineDirections,
+  stripBidiControls,
+} from './bidi.js';
 
 const [LRI, RLI, FSI, PDI] = ['\u2066', '\u2067', '\u2068', '\u2069'];
 
@@ -90,4 +96,51 @@ test('a line without letters takes the fallback; the mark of a checklist line is
   ]);
   expect(lineDirections([{ text: '- [x] جبنة' }], undefined)).toEqual(['ltr']);
   expect(lineDirections(lines(`${FSI}never closed`), undefined)).toEqual([undefined]);
+});
+
+describe('isolateRuns', () => {
+  const wrap = (text: string) => `${FSI}${text}${PDI}`;
+
+  test.each([
+    ['عندك اجتماع مع Ahmed 3:30', `عندك اجتماع مع ${wrap('Ahmed')} ${wrap('3:30')}`],
+    ['كلّم Ahmed Ali بكرة', `كلّم ${wrap('Ahmed Ali')} بكرة`],
+    ['الفاتورة 1,500 ج.م.', `الفاتورة ${wrap('1,500')} ج.م.`],
+    ['خصم 15% على الـ iPhone 15.', `خصم ${wrap('15%')} على الـ ${wrap('iPhone')} ${wrap('15')}.`],
+    ['مراجعة Q&A يوم 6/1', `مراجعة ${wrap('Q&A')} يوم ${wrap('6/1')}`],
+    ['متأخرة ٣ أيام', `متأخرة ${wrap('٣')} أيام`],
+    ['مفيش حاجة', 'مفيش حاجة'],
+    ['١٬٠٠٠ حاجة', `${wrap('١٬٠٠٠')} حاجة`],
+    ['اتنين ونص: ٣٫٥ كيلو', `اتنين ونص: ${wrap('٣٫٥')} كيلو`],
+    ['خصم ١٥٪', `خصم ${wrap('١٥٪')}`],
+    ['رقمه 010 1234 5678 يا ريت', `رقمه ${wrap('010 1234 5678')} يا ريت`],
+    ['كود البلد +20 10 1234', `كود البلد ${wrap('+20 10 1234')}`],
+    ['الحرارة -5 والرطوبة −3', `الحرارة ${wrap('-5')} والرطوبة ${wrap('−3')}`],
+    ['بين 3 و 4', `بين ${wrap('3')} و ${wrap('4')}`],
+    ['صفحة 3 4', `صفحة ${wrap('3')} ${wrap('4')}`],
+    ['من 2-3 أيام', `من ${wrap('2-3')} أيام`],
+  ])('in Arabic, %j', (text, expected) => {
+    expect(isolateRuns(text, 'rtl')).toBe(expected);
+  });
+
+  test('in English, isolates Arabic words and leaves digits alone', () => {
+    expect(isolateRuns('Call حسن علي at 3:30.', 'ltr')).toBe(`Call ${wrap('حسن علي')} at 3:30.`);
+  });
+
+  test('keeps parts that are isolated already, nested ones too', () => {
+    const text = `مع ${wrap(`Ahmed ${wrap('3')}`)} و Sara`;
+    expect(isolateRuns(text, 'rtl')).toBe(`مع ${wrap(`Ahmed ${wrap('3')}`)} و ${wrap('Sara')}`);
+    expect(isolateRuns(isolateRuns(text, 'rtl'), 'rtl')).toBe(isolateRuns(text, 'rtl'));
+  });
+
+  test('a new paragraph closes an isolate that was never closed', () => {
+    expect(isolateRuns(`${FSI}abc\nمع Sara`, 'rtl')).toBe(`${FSI}abc\nمع ${wrap('Sara')}`);
+  });
+});
+
+test('stripBidiControls removes every ordering mark and keeps the rest', () => {
+  expect(
+    stripBidiControls(
+      `\u202Eabc\u202C ${FSI}حسن${PDI} \u200Fx\u200E\u061C ${LRI}${RLI}\u202A\u202B\u202D`,
+    ),
+  ).toBe('abc حسن x ');
 });

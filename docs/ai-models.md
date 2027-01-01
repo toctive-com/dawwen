@@ -9,7 +9,7 @@ Each layer can change single fields of the one before it:
 
 1. **Defaults**: `packages/ai/src/registry/defaults.ts`.
 2. **Server**: environment variables, for example while a vendor is down. A wrong one stops the start.
-3. **Tenant**: the table `ai_task_config`, which the settings screen will edit.
+3. **Tenant**: the table `ai_task_config`, which the settings screen edits ([help](help/en/choosing-models.md)).
 4. **One request**: only for evaluations and "Try this model".
 
 | Variable | Value |
@@ -120,6 +120,16 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
 | `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 31 cases, synthetic |
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
+| `nudge.compose` | v1 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 9 cases, synthetic |
+
+`nudge.compose` words one nudge (E3 F3.7 Behavior 4): `{trigger, item, history}` in, `{title, body, cta}` out, title
+and body at most 140 characters together. The trigger's facts (a due label, a count) are computed by code and are the
+only numbers the answer may use; the item title goes in an `<item_title>` block, or `<external_content>` (and only to
+providers that keep nothing) when someone else wrote it; the `{{persona}}` slot comes from `renderPersona` (address
+form and `address_gender`, D-034, D-101). `composeNudge` uses the ar/en template of the `nudges` catalog instead when
+`budgetRoute` says `template` (from 80 % of the budget), when the call fails, or when the answer is too long or holds a
+link, phone, email or number that is not in the input. Both paths isolate every value for the push, WhatsApp-to-self
+and email: `isolate()` for what the template puts in, `isolateRuns()` for Latin and digit runs in the model's Arabic.
 
 `text.cleanup` answers with strings only: the cleaned text, `franco_spans[{franco, arabic}]` and
 `replacements[{raw, clean, kind}]` with `kind` one of `self_correction`, `glossary`, `spelling`, `filler` and `franco`
@@ -166,6 +176,12 @@ The injection eval set is in `tools/evals/datasets/injection/`: `stored-injectio
 `quarantine.jsonl` (12 cases, each with a recorded worst-case answer and the answer expected after the validator) and
 `obfuscation.jsonl` (13 cases). All are exact. `injection.fixtures.test.ts` and `unsafe.test.ts` replay them with no
 model call; the eval harness runs them on the default and the ZDR route.
+
+The token-constrained extraction set is `tools/evals/datasets/extraction/token-constrained.jsonl` (20 cases, exact, E1
+F1.3): typed captures with `#tag`, `@person` and `!1`–`!4`, each with the people its handles are, a recorded model
+answer that ignores some constraints, and the items expected once code overwrites the constrained fields, with the
+fields locked and the fields the model got wrong. `token-constraints.fixtures.test.ts` checks, with no model call, that
+the constraints are what `parseInlineTokens` reads from the owner's own words and that each expected item holds to them.
 
 ## Speech to text
 
@@ -231,6 +247,37 @@ unsupported field is a 400; the table is `OPENROUTER_STT_MODELS`, from the real 
 - Each request is one `ai_usage` row with `audio_seconds`. The cost comes from `usage.cost` only, never from the catalog
   price, whose unit differs per speech model; without it the row is completed from the generation later.
 - Third-party or strict-privacy audio is sent with `provider.zdr: true`; `provider.data_collection` is always `deny`.
+
+### Direct providers (T2.1-93)
+
+For what OpenRouter lacks (03-ai §1.8) there are two direct adapters. A chain names their models with the provider in
+front: `azure:ar-EG`, `soniox:stt-async-v6`, `soniox:stt-rt-v6`. The owner turns each provider on and stores its key in
+Settings (F0.9, kind `speech_key:<provider>` in `tenant_secrets`); `createSpeechKeys(db, keyring)` opens it in the
+tenant of the call, and a provider that is off or has no key fails with `E_AI_NO_PROVIDER`, so the stage moves on.
+
+```ts
+const keys = createSpeechKeys(db, keyring);
+const log = createUsageLog(db);
+const azure = createAzureStt({ keys, log, readAudio });
+const soniox = createSonioxStt({ keys, log, readAudio });
+```
+
+| Adapter | How | `zdr` | Cost (estimated) |
+|---|---|---|---|
+| `azure` | Fast transcription, `POST https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15`; the model is the locale; keyterms as `phraseList`, `diarize` as `diarization` | `false` until the owner confirms Azure's no-training term | USD 0.36 per audio hour |
+| `soniox` | Batch: the async API (upload, create, poll, read, then delete the job and the file). Live: `stream()` over the real-time WebSocket, partial results and one final `SttResult` | batch `false` (kept until deleted); live `true` | about USD 0.12 per audio hour |
+
+- Both send the same request as the other adapters and give the same `SttResult`; times are milliseconds and speakers
+  `S1…Sn`, through the one mapping of `openrouter-stt`. Soniox tokens are joined into words.
+- A request gets the time of its task (less when the stage deadline is nearer). A transient failure is tried once more
+  at once, then the next model of the run; `E_AI_AUTH`, `E_AI_NO_CREDIT` and a cancel stop the run. HTTP statuses and
+  the providers' error codes become `AiError` codes (`direct.ts`, `azureErrorCode`).
+- Each request, and each live session, is one `ai_usage` row: `served_provider` is the adapter, `cost_source` is
+  `estimated` (list price × audio, because neither provider reports a price), and the key is in no row or error.
+- Third-party or strict-privacy audio is refused before anything is sent when the route is not `zdr` (D-027), whatever
+  the chain says.
+- The request shapes come from the providers' documentation (Azure) and official SDK (Soniox, whose site did not
+  answer), not from a live call: the first real call of each provider confirms them.
 
 ## The catalog
 
@@ -328,7 +375,9 @@ evaluated", and saving it needs an explicit confirmation.
 
 ## Add a task
 
-Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. The tests check the rest.
+Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. [Add a task key to
+Settings](ai-task-keys.md) lists every step, from the budget to the labels of the settings screen, and the checks that
+catch a missed one.
 
 ## Long audio
 

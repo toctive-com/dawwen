@@ -1,0 +1,19 @@
+# Language & region: the section opens from its link, and the theme is chosen and kept (F0.9 Language & region). The
+# language, numerals, time zone, week start and day boundary join this flow with T0.9-02.
+appId: ${APP_ID}
+---
+- openLink: dawwen://settings/language
+- assertVisible:
+    id: settings-section-language
+- assertVisible: ${LANGUAGE}
+- assertVisible: ${THEME}
+- tapOn: ${DARK}
+- assertVisible:
+    text: ${DARK}
+    selected: true
+# Kept after the app starts again: the choice is in the synced settings row.
+- stopApp
+- openLink: dawwen://settings/language
+- assertVisible:
+    text: ${DARK}
+    selected: true
