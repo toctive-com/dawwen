@@ -69,15 +69,52 @@ export interface ReligiousSwitches {
   jumuahBlock: boolean;
 }
 
+/** The columns of the religious features as the device's SQLite gives them: 1/0/null and JSON text. */
+export type ReligiousColumns = Pick<
+  TimeSettingsRow,
+  'religious_features_enabled' | 'religious_prefs'
+>;
+
+/** The same columns as Postgres and core readers take them: a boolean and a parsed object (or null). */
+export interface NormalizedReligiousColumns {
+  /** Null (not answered yet, D-038) and 0 are false. */
+  religious_features_enabled: boolean;
+  /** Null when the column is empty, not JSON, or not an object: the readers then use the defaults. */
+  religious_prefs: Record<string, unknown> | null;
+}
+
 /**
- * The switches as the app applies them. Local until `readReligiousPrefs` of packages/core/planning/prefs.ts (PR #270)
- * is on main; this is the one place to swap for it.
+ * The device row in the shape of the server's row. Core readers (`readReligiousPrefs` of
+ * packages/core/planning/prefs.ts, PR #270) accept only `=== true` and parsed objects, so the app must always go
+ * through this first: passing the SQLite `1` or the JSON text straight would read as "off" and "defaults".
  */
-export function religiousSwitches(
-  enabled: TimeSettingsRow['religious_features_enabled'] | undefined,
-  religious: GroupSettings<'religious_prefs'>,
-): ReligiousSwitches {
-  const isOn = enabled === 1 || enabled === true;
+export function normalizeReligiousColumns(
+  row: ReligiousColumns | undefined,
+): NormalizedReligiousColumns {
+  const enabled = row?.religious_features_enabled;
+  let prefs: unknown = row?.religious_prefs ?? null;
+  if (typeof prefs === 'string') {
+    try {
+      prefs = JSON.parse(prefs);
+    } catch {
+      prefs = null;
+    }
+  }
+  const isObject = typeof prefs === 'object' && prefs !== null && !Array.isArray(prefs);
+  return {
+    religious_features_enabled: enabled === 1 || enabled === true,
+    religious_prefs: isObject ? (prefs as Record<string, unknown>) : null,
+  };
+}
+
+/**
+ * The switches as the app applies them, from the device row. Until PR #270 is on main the gate is computed here; the
+ * swap to `readReligiousPrefs` must pass it `normalizeReligiousColumns(row)`, never the raw row.
+ */
+export function religiousSwitches(row: ReligiousColumns | undefined): ReligiousSwitches {
+  const columns = normalizeReligiousColumns(row);
+  const religious = readSettings('religious_prefs', columns.religious_prefs);
+  const isOn = columns.religious_features_enabled;
   return {
     isOn,
     prayerDisplay: isOn && religious.features.prayer_display,
@@ -90,11 +127,8 @@ export function religiousSwitches(
  * Whether the table of today's prayers shows: the main switch and `features.prayer_display` (D-038, F5.6 Behavior 7).
  * The times themselves are always computed, because «بعد الضهر» needs them either way.
  */
-export function showsPrayerTimes(
-  enabled: TimeSettingsRow['religious_features_enabled'] | undefined,
-  religious: GroupSettings<'religious_prefs'>,
-): boolean {
-  return religiousSwitches(enabled, religious).prayerDisplay;
+export function showsPrayerTimes(row: ReligiousColumns | undefined): boolean {
+  return religiousSwitches(row).prayerDisplay;
 }
 
 /** The five prayers of the table; sunrise is not a prayer. */

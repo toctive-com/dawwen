@@ -19,9 +19,6 @@ import {
   weekOrder,
 } from '../src/settings/content/time-model';
 
-const religious = (prayer_display: boolean) =>
-  readSettings('religious_prefs', { features: { prayer_display } });
-
 describe('the row', () => {
   it('reads no column that could hold more than the city', () => {
     expect(TIME_SETTINGS_QUERY).toBe(
@@ -86,13 +83,17 @@ describe('the prayer times', () => {
   });
 
   it('show only with the main switch and prayer_display on (D-038)', () => {
-    expect(showsPrayerTimes(1, religious(true))).toBe(true);
-    expect(showsPrayerTimes(true, religious(true))).toBe(true);
-    expect(showsPrayerTimes(1, religious(false))).toBe(false);
-    expect(showsPrayerTimes(0, religious(true))).toBe(false);
+    const row = (enabled: number | boolean | null, prayer_display: boolean) => ({
+      religious_features_enabled: enabled,
+      religious_prefs: JSON.stringify({ v: 1, features: { prayer_display } }),
+    });
+    expect(showsPrayerTimes(row(1, true))).toBe(true);
+    expect(showsPrayerTimes(row(true, true))).toBe(true);
+    expect(showsPrayerTimes(row(1, false))).toBe(false);
+    expect(showsPrayerTimes(row(0, true))).toBe(false);
     // Not answered yet counts as off.
-    expect(showsPrayerTimes(null, religious(true))).toBe(false);
-    expect(showsPrayerTimes(undefined, religious(true))).toBe(false);
+    expect(showsPrayerTimes(row(null, true))).toBe(false);
+    expect(showsPrayerTimes(undefined)).toBe(false);
   });
 });
 

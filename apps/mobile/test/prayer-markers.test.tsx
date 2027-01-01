@@ -59,6 +59,24 @@ function wrap(children: React.ReactNode, language: 'ar-EG' | 'en-US', row?: obje
 afterEach(() => jest.clearAllMocks());
 
 describe('PrayerMarkers', () => {
+  it('draws Dhuhr at 12:00 exactly where the grid puts 12:00', async () => {
+    const noon = [
+      {
+        day: DAY,
+        prayer: 'dhuhr' as const,
+        at: new Date('2027-01-01T10:00:00Z'),
+        minutes: 12 * 60,
+      },
+    ];
+    const plain = createFormat({ locale: 'en', timeZone: ZONE });
+    await render(
+      wrap(<PrayerMarkers markers={noon} hours={HOURS} formatTime={plain.time} />, 'en-US'),
+    );
+    // (12 − 6) h × 60 points: the box starts there and the line is at its top.
+    expect(screen.getByTestId(`prayer-marker-${DAY}-dhuhr`)).toHaveStyle({ top: 360 });
+    expect(screen.getByTestId(`prayer-marker-${DAY}-dhuhr-line`)).toHaveStyle({ top: 0 });
+  });
+
   const markers = prayerMarkers([DAY], CAIRO, ZONE);
   const format = createFormat({ locale: 'en', timeZone: ZONE });
 
@@ -69,9 +87,14 @@ describe('PrayerMarkers', () => {
     // Fajr is before 06:00 in January: outside the grid's hours.
     expect(screen.queryByTestId(`prayer-marker-${DAY}-fajr`)).toBeNull();
     for (const marker of markers.filter(({ prayer }) => prayer !== 'fajr')) {
-      const line = screen.getByTestId(`prayer-marker-${DAY}-${marker.prayer}`);
-      expect(line).toHaveStyle({ top: slotBox(marker.minutes, marker.minutes, HOURS).top });
-      expect(line.props.pointerEvents).toBe('none');
+      const box = screen.getByTestId(`prayer-marker-${DAY}-${marker.prayer}`);
+      expect(box).toHaveStyle({ top: slotBox(marker.minutes, marker.minutes, HOURS).top });
+      expect(box.props.pointerEvents).toBe('none');
+      // The line itself is at the minute: at the top of a box of no height, not centred on the name beside it.
+      expect(box).toHaveStyle({ position: 'absolute', height: 0 });
+      const line = screen.getByTestId(`prayer-marker-${DAY}-${marker.prayer}-line`);
+      expect(line).toHaveStyle({ position: 'absolute', top: 0 });
+      expect(line).not.toHaveStyle({ alignSelf: 'center' });
     }
   });
 

@@ -22,6 +22,8 @@ const WORDS = {
     openSwitches: 'فتح الوقت والصلاة',
     chip: /^(الفجر|الضهر|العصر|المغرب|العشا|الجمعة) بعد /,
     reader: /^الصلاة الجاية: /,
+    /** Between the prayer's time and the countdown in the chip's name. */
+    beforeCountdown: '، بعد ',
     moreAsr: 'زيادة العصر',
     twentyMinutes: 'تلت ساعة',
     aswan: 'أسوان',
@@ -34,6 +36,8 @@ const WORDS = {
     openSwitches: 'Open Time & prayer',
     chip: /^(Fajr|Dhuhr|Asr|Maghrib|Isha|Jumu'ah) in /,
     reader: /^Next prayer: /,
+    /** Between the prayer's time and the countdown in the chip's name. */
+    beforeCountdown: ', in ',
     moreAsr: 'More Asr',
     twentyMinutes: '20 minutes',
     aswan: 'Aswan',
@@ -104,16 +108,23 @@ test('[T5.6-05] the next-prayer chip and Settings → Prayer & seasons', async (
   });
 
   await test.step("a city change moves Today's chip", async () => {
+    // The prayer and its time, without the countdown, which changes every minute whatever the city.
+    const prayerAndTime = async () => {
+      const label = (await chip.getAttribute('aria-label')) ?? '';
+      expect(label).toContain(own.beforeCountdown);
+      return label.split(own.beforeCountdown)[0];
+    };
     await page.goto('/today');
     await expect(chip).toBeVisible();
-    const inCairo = await chip.getAttribute('aria-label');
+    const inCairo = await prayerAndTime();
     await page.goto('/settings/prayer');
     await section.getByTestId('city-search').fill(own.aswan);
     await section.getByTestId('city-eg-aswan').click();
     await expect(section.getByTestId('city-eg-aswan')).toContainText(own.selected);
     await openSynced(page, words, '/today');
-    // Aswan's prayers are well before Cairo's: the time in the chip's name is another one.
-    await expect(chip).not.toHaveAttribute('aria-label', inCairo ?? '');
+    // Aswan's prayers are well before Cairo's (same zone): the time in the chip's name is another one.
+    await expect(chip).toBeVisible();
+    await expect.poll(prayerAndTime).not.toBe(inCairo);
   });
 
   await test.step('[F5.6-AC5] only features.prayer_display off hides the chip', async () => {

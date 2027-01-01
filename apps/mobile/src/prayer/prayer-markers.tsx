@@ -55,10 +55,15 @@ export function PrayerMarkers({
             style={[styles.marker, { top }]}
             testID={`prayer-marker-${marker.day}-${marker.prayer}`}
           >
-            <View style={[styles.line, { backgroundColor: colors.muted }]} />
-            <Text variant="caption" color="muted">
-              {name}
-            </Text>
+            <View
+              style={[styles.line, { backgroundColor: colors.muted }]}
+              testID={`prayer-marker-${marker.day}-${marker.prayer}-line`}
+            />
+            <View style={styles.label}>
+              <Text variant="caption" color="muted">
+                {name}
+              </Text>
+            </View>
           </View>
         );
       })}
@@ -67,14 +72,16 @@ export function PrayerMarkers({
 }
 
 const styles = StyleSheet.create({
-  // From the start edge to the end edge: the same in Arabic and English.
-  marker: {
+  // A box of no height at the prayer's minute, from the start edge to the end edge (the same in Arabic and English):
+  // the line is drawn at its very top, and the name hangs below it, so the minute is where the line is.
+  marker: { position: 'absolute', start: 0, end: 0, height: 0, overflow: 'visible' },
+  line: {
     position: 'absolute',
+    top: 0,
     start: 0,
     end: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
+    height: StyleSheet.hairlineWidth * 2,
+    opacity: 0.6,
   },
-  line: { flex: 1, height: StyleSheet.hairlineWidth * 2, opacity: 0.6 },
+  label: { position: 'absolute', top: SPACING.xs / 2, end: 0 },
 });

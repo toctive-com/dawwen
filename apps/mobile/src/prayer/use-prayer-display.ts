@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import {
   cityZone,
-  groupOf,
   prayerPlace,
   religiousSwitches,
   TIME_SETTINGS_QUERY,
@@ -28,11 +27,7 @@ export function usePrayerDisplay(): PrayerDisplay {
   const { data } = useQuery<TimeSettingsRow>(TIME_SETTINGS_QUERY);
   const { locale } = useI18n();
   const row = data[0];
-  const religious = row?.religious_prefs ?? null;
-  const switches = religiousSwitches(
-    row?.religious_features_enabled,
-    groupOf('religious_prefs', religious),
-  );
+  const switches = religiousSwitches(row);
   const timeZone = cityZone(row?.location_city);
   const numerals = row?.numerals === 'arab' ? 'arab' : 'latn';
   const latitude = row?.location_lat ?? null;

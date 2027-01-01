@@ -4,7 +4,6 @@
 // clocks move (last Friday of April, last Thursday of October) are here because the countdown is a difference of
 // instants, not of wall clocks.
 import { CAIRO, prayerTimes } from '@dawwen/core/prayer';
-import { readSettings } from '@dawwen/core/settings/groups';
 import { toLocal } from '@dawwen/core/zone';
 import { cityById } from '@dawwen/i18n/places';
 import {
@@ -14,7 +13,12 @@ import {
   nextPrayer,
   prayerMarkers,
 } from '../src/prayer/prayer-model';
-import { religiousSwitches, showsPrayerTimes } from '../src/settings/content/time-model';
+import {
+  normalizeReligiousColumns,
+  religiousSwitches,
+  showsPrayerTimes,
+  type TimeSettingsRow,
+} from '../src/settings/content/time-model';
 
 const ZONE = 'Africa/Cairo';
 const times = (year: number, month: number, day: number) =>
@@ -160,23 +164,29 @@ describe('prayerMarkers', () => {
 });
 
 describe('the gates of D-038', () => {
-  const religious = (features: Record<string, boolean>) =>
-    readSettings('religious_prefs', { features });
+  const row = (
+    enabled: TimeSettingsRow['religious_features_enabled'],
+    features: Record<string, boolean> = {},
+  ) => ({
+    religious_features_enabled: enabled,
+    religious_prefs: JSON.stringify({ v: 1, features }),
+  });
 
   it('[F5.6-AC5] the main switch off hides the display and the anchors, whatever the features say', () => {
-    for (const enabled of [0, false, null, undefined]) {
-      expect(religiousSwitches(enabled, religious({}))).toEqual({
+    for (const enabled of [0, false, null]) {
+      expect(religiousSwitches(row(enabled))).toEqual({
         isOn: false,
         prayerDisplay: false,
         prayerAnchors: false,
         jumuahBlock: false,
       });
-      expect(showsPrayerTimes(enabled, religious({}))).toBe(false);
+      expect(showsPrayerTimes(row(enabled))).toBe(false);
     }
+    expect(religiousSwitches(undefined).isOn).toBe(false);
   });
 
   it('[F5.6-AC5] only prayer_display off: no chip, markers or table, but blocks and the quiet window stay', () => {
-    expect(religiousSwitches(1, religious({ prayer_display: false }))).toEqual({
+    expect(religiousSwitches(row(1, { prayer_display: false }))).toEqual({
       isOn: true,
       prayerDisplay: false,
       prayerAnchors: true,
@@ -185,9 +195,59 @@ describe('the gates of D-038', () => {
   });
 
   it('[F5.6-AC5] only prayer_anchors off: the chip, markers and table stay', () => {
-    expect(religiousSwitches(true, religious({ prayer_anchors: false }))).toMatchObject({
+    expect(religiousSwitches(row(true, { prayer_anchors: false }))).toMatchObject({
       prayerDisplay: true,
       prayerAnchors: false,
+    });
+  });
+});
+
+describe('normalizeReligiousColumns: the SQLite row in the shape core readers take', () => {
+  it.each([
+    [1, true],
+    [true, true],
+    [0, false],
+    [false, false],
+    [null, false],
+  ] as const)('religious_features_enabled %p is %p', (enabled, expected) => {
+    expect(
+      normalizeReligiousColumns({ religious_features_enabled: enabled, religious_prefs: null })
+        .religious_features_enabled,
+    ).toBe(expected);
+  });
+
+  it('parses the JSON text of religious_prefs', () => {
+    const text = JSON.stringify({ v: 1, features: { prayer_display: false } });
+    expect(
+      normalizeReligiousColumns({ religious_features_enabled: 1, religious_prefs: text }),
+    ).toEqual({
+      religious_features_enabled: true,
+      religious_prefs: { v: 1, features: { prayer_display: false } },
+    });
+  });
+
+  it('keeps an object that is already parsed', () => {
+    const prefs = { v: 1 } as unknown as string;
+    expect(
+      normalizeReligiousColumns({ religious_features_enabled: 1, religious_prefs: prefs })
+        .religious_prefs,
+    ).toEqual({ v: 1 });
+  });
+
+  it.each([null, '', 'not json', '[1]', '7'])(
+    'reads religious_prefs %p as null, so the defaults apply',
+    (text) => {
+      expect(
+        normalizeReligiousColumns({ religious_features_enabled: 1, religious_prefs: text })
+          .religious_prefs,
+      ).toBeNull();
+    },
+  );
+
+  it('is all off and defaults with no row', () => {
+    expect(normalizeReligiousColumns(undefined)).toEqual({
+      religious_features_enabled: false,
+      religious_prefs: null,
     });
   });
 });

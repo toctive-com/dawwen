@@ -113,7 +113,6 @@ export function Part({
 export function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
   const { t, locale } = useI18n();
   const format = useCityFormat(row);
-  const religious = groupOf('religious_prefs', row?.religious_prefs);
   const place = prayerPlace(row);
   const today = localDateOf(now, format.timeZone);
   const todayKey = `${today.year}-${today.month}-${today.day}`;
@@ -129,7 +128,7 @@ export function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; no
     <Part title={t('time_settings.prayer_heading')} testID="time-prayer">
       <Fact label={t('time_settings.method')} value={t('time_settings.method_egyptian')} />
       <Fact label={t('time_settings.asr_method')} value={t('time_settings.asr_shafi')} />
-      {showsPrayerTimes(row?.religious_features_enabled, religious) ? (
+      {showsPrayerTimes(row) ? (
         <View style={styles.texts}>
           <Text color="muted" testID="time-prayer-city">
             {t('time_settings.today_in', { city: city ? cityLabel(city, locale) : '' })}

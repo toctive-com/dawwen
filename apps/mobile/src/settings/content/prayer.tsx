@@ -5,6 +5,7 @@
 // prayer that the planner keeps free (`prayer_buffer_min`), the Jumu'ah block (`jumuah_block_min`) and the quiet minutes
 // after the adhan (`prayer_quiet_min`, F3.7; 0 is off). With the religious features off, the values are hidden, not
 // deleted (D-038).
+import { JUMUAH_BLOCK_MIN_FLOOR } from '@dawwen/core/settings/groups';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import { Button, IconButton, SPACING, Text } from '@dawwen/ui';
 import { router } from 'expo-router';
@@ -34,10 +35,7 @@ export function PrayerSection() {
   const now = useClock();
   const { t } = useI18n();
   const isReady = Boolean(useSyncClient()) && row !== undefined;
-  const switches = religiousSwitches(
-    row?.religious_features_enabled,
-    groupOf('religious_prefs', row?.religious_prefs),
-  );
+  const switches = religiousSwitches(row);
   return (
     <View style={styles.section}>
       <Switches isOn={switches.isOn} />
@@ -115,8 +113,8 @@ function PrayerMinutes({
         <MinutesSetting
           name={t('prayer.jumuah_minutes')}
           value={religious.jumuah_block_min}
-          // The block starts 15 min before Dhuhr (F5.6 Behavior 4): shorter would not cover the prayer.
-          min={15}
+          // The block starts 15 min before Dhuhr (F5.6 Behavior 4); settings.update refuses less.
+          min={JUMUAH_BLOCK_MIN_FLOOR}
           onSave={(jumuah_block_min) =>
             write({ group: 'religious_prefs', patch: { jumuah_block_min } })
           }
