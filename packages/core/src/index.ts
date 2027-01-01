@@ -81,6 +81,7 @@ export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
 export * from './planning/candidates.js';
+export * from './planning/energy.js';
 export * from './planning/postponement.js';
 export * from './planning/prefs.js';
 export * from './items/split-merge.js';
@@ -117,6 +118,7 @@ export {
 } from './sync/rows.js';
 export * from './calendar/index.js';
 export * from './time/index.js';
+export * from './speech/index.js';
 export * from './views/index.js';
 export { normalizeArabic } from './text/normalize.js';
 export { numbersIn, toWesternDigits } from './text/digits.js';

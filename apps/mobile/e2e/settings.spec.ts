@@ -8,7 +8,7 @@ import { newOwner, signInByCode } from './steps';
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 /** The sections of the IA, in order (packages/core/src/settings/sections.ts). */
-const SECTIONS = 13;
+const SECTIONS = 14;
 
 // One sign-in for the whole walk: the API limits sign-ins per address, and the other specs need theirs.
 test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
@@ -55,8 +55,9 @@ test('[T0.9-01] Settings: panes, search, links and the keyboard', async ({
   await test.step('settings search finds a section, and Enter opens it', async () => {
     const search = page.getByLabel(words.settingsSearch);
     await search.fill(words.settingsPrayer);
-    await expect(list.getByRole('button')).toHaveCount(1);
-    await expect(page.getByTestId('settings-search-result')).toHaveText(words.settingsOneResult);
+    // Time & prayer and Prayer & seasons; Enter opens the first.
+    await expect(list.getByRole('button')).toHaveCount(2);
+    await expect(page.getByTestId('settings-search-result')).toHaveText(words.settingsTwoResults);
     await search.fill('');
     await expect(list.getByRole('button')).toHaveCount(SECTIONS);
 

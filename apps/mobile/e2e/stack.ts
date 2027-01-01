@@ -123,6 +123,34 @@ export async function changeSettings(
   if (result !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${result}`);
 }
 
+/**
+ * The religious features of the owner of `email` as the F0.9 switches (T0.9-13) or the F4.7 onboarding choice would set
+ * them, straight in Postgres: `admin:bootstrap` leaves them unanswered, which is off (D-038). `features` are the
+ * `religious_prefs.features` to store; the other values of the group are kept.
+ */
+export async function setReligiousFeatures(
+  email: string,
+  { enabled, features = {} }: { enabled: boolean; features?: Record<string, boolean> },
+): Promise<void> {
+  const patch = JSON.stringify({ v: 1, features });
+  if (!/^[\w{}":,]*$/.test(patch)) throw new Error('Not a patch of the tests');
+  const result = await psql(
+    `UPDATE user_settings SET religious_features_enabled = ${String(enabled)}, ` +
+      `religious_prefs = coalesce(religious_prefs, '{}'::jsonb) || '${patch}'::jsonb, updated_at = now() ` +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+  if (result !== 'UPDATE 1') throw new Error(`No settings of ${email}: ${result}`);
+}
+
+/** `religious_prefs.prayer_buffer_min.<prayer>` of the owner of `email` on the server: only an upload changes it. */
+export async function prayerBufferOnServer(email: string, prayer: string): Promise<string> {
+  if (!/^[a-z]+$/.test(prayer)) throw new Error('Not a prayer');
+  return psql(
+    `SELECT coalesce(religious_prefs->'prayer_buffer_min'->>'${prayer}', '-') FROM user_settings ` +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+}
+
 /** The theme of the owner of `email` that the server has, which only an upload of a device changes. */
 export async function themeOnServer(email: string): Promise<string> {
   return psql(`SELECT theme FROM user_settings WHERE ${rowOfOwner(email)}`);
@@ -137,6 +165,30 @@ export async function regionOnServer(email: string): Promise<string> {
     "SELECT concat_ws('|', timezone, numerals, coalesce(time_prefs->>'week_start', '-'), " +
       `coalesce(time_prefs->>'day_rollover', '-')) FROM user_settings WHERE ${rowOfOwner(email)}`,
   );
+}
+
+/**
+ * The stored energy profile of the owner of `email` (F0.9 Workday & energy, T0.9-04): the JSON array of
+ * `planning_prefs.energy_profile`, or `-` while the default applies. Only an upload of a device changes it.
+ */
+export async function energyOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT coalesce((planning_prefs->'energy_profile')::text, '-') FROM user_settings " +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+}
+
+/**
+ * The own week of each business of the owner of `email` (D-097 per-workspace override), as
+ * `name|work_days|work_hours` JSON, `-` for a business that follows the user's week.
+ */
+export async function workspaceWeeksOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT concat_ws('|', name, coalesce(work_days::text, '-'), coalesce(work_hours::text, '-')) " +
+      "FROM workspaces WHERE deleted_at IS NULL AND kind = 'business' AND tenant_id = " +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY sort_key, id`,
+  );
+  return rows === '' ? [] : rows.split('\n');
 }
 
 /**

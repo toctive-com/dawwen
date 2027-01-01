@@ -571,6 +571,11 @@
       "updated": "2026-12-31",
       "note": "Built (after #202): Settings → Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
     },
+    "T0.9-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the Workday & energy section shows the work week (every day 09:00-21:00 by default, D-097) and per-business overrides (T2.4-10), plus the hourly energy profile editor (planning_prefs.energy_profile) with the presets of core/planning/energy.ts (usual, morning, night) and painting by hour, ar/en, RTL, component tests and a Playwright spec; effectiveWorkWeek is tested for a Sun-Thu 10:00-18:00 workspace next to one on the default. Open in AC 11: planning and nudges following the workspace week need their consumers (the planner F5.1, nudges F3.7), and the explicit week choice of a future tenant is the onboarding step of F4.7."
+    },
     "T0.9-06": {
       "status": "done",
       "updated": "2026-12-29"
@@ -820,6 +825,10 @@
       "status": "done",
       "updated": "2027-01-01"
     },
+    "T3.3-02": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T3.3-06": {
       "status": "done",
       "updated": "2027-01-01"
@@ -837,6 +846,10 @@
     "T3.5-01": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T3.5-05": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T3.5-30": {
       "status": "done",
@@ -1039,6 +1052,11 @@
     "T5.6-03": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T5.6-05": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: Settings → Prayer & seasons «الصلاة والمواسم» (link to the T0.9-13 switches in Time & prayer, city, method, today's table, minute steppers for prayer_buffer_min per prayer, jumuah_block_min and prayer_quiet_min), the next-prayer chip with countdown in Today's header (polite announcements at 60/30/15/5/1 min), and the calendar markers as DayPrayerMarkers/prayerMarkers, all gated by religious_features_enabled and features.prayer_display through a local religiousSwitches helper (swap for readReligiousPrefs of PR #270 once merged). Open: the calendar view (T4.5-09) does not exist yet, so the markers are built and tested but mounted nowhere; T4.5-09 mounts one DayPrayerMarkers per day column."
     },
     "T5.6-08": {
       "status": "doing",

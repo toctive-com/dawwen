@@ -68,3 +68,24 @@ test('the order follows the first day of the week', () => {
     last_work_day: 0,
   });
 });
+
+test('[F0.9-AC11] a workspace with Sun–Thu 10:00–18:00 gets its own week, and the others keep the default', () => {
+  const restaurant = {
+    work_days: [0, 1, 2, 3, 4],
+    work_hours: [{ days: [0, 1, 2, 3, 4], start: '10:00', end: '18:00' }],
+  };
+  const other = { work_days: null, work_hours: null };
+  expect(effectiveWorkWeek(usual, restaurant)).toEqual({
+    work_days: [0, 1, 2, 3, 4],
+    work_hours: restaurant.work_hours,
+    weekend_days: [6, FRIDAY],
+    last_work_day: 4,
+  });
+  // A fresh owner: every day a work day at 09:00–21:00 (D-097), for every workspace that does not have its own.
+  expect(effectiveWorkWeek(usual, other)).toEqual({
+    work_days: [6, 0, 1, 2, 3, 4, 5],
+    work_hours: [{ days: [0, 1, 2, 3, 4, 5, 6], start: '09:00', end: '21:00' }],
+    weekend_days: [],
+    last_work_day: FRIDAY,
+  });
+});

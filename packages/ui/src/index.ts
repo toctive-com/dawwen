@@ -13,6 +13,7 @@ export * from './components/dialog.js';
 export * from './components/empty-state.js';
 export * from './components/horizontal-list.js';
 export * from './components/item-icons.js';
+export * from './components/level-grid.js';
 export * from './components/list-item.js';
 export * from './components/menu.js';
 export * from './components/navigation.js';

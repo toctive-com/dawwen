@@ -309,6 +309,25 @@ export interface Messages {
   "due.overdue_days": { "count": number };
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
+  "energy.all_off": undefined;
+  "energy.brush_hint": undefined;
+  "energy.brush_label": undefined;
+  "energy.custom": undefined;
+  "energy.discard": undefined;
+  "energy.heading": undefined;
+  "energy.hint": undefined;
+  "energy.hours_label": undefined;
+  "energy.level_high": undefined;
+  "energy.level_low": undefined;
+  "energy.level_medium": undefined;
+  "energy.level_off": undefined;
+  "energy.preset_morning": undefined;
+  "energy.preset_night": undefined;
+  "energy.preset_usual": undefined;
+  "energy.presets_label": undefined;
+  "energy.save": undefined;
+  "energy.saved": undefined;
+  "energy.span": { "end": string; "level": string; "start": string };
   "errors.already_exists": undefined;
   "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
@@ -542,6 +561,26 @@ export interface Messages {
   "people.waiting_count": { "count": number };
   "people.whatsapp": undefined;
   "people.whatsapp_unavailable": undefined;
+  "prayer.anchors_off": undefined;
+  "prayer.announce": { "duration": string; "prayer": string };
+  "prayer.buffers_heading": undefined;
+  "prayer.buffers_hint": undefined;
+  "prayer.chip": { "duration": string; "prayer": string };
+  "prayer.chip_reader": { "duration": string; "prayer": string; "time": string };
+  "prayer.jumuah_heading": undefined;
+  "prayer.jumuah_hint": undefined;
+  "prayer.jumuah_minutes": undefined;
+  "prayer.jumuah_off": undefined;
+  "prayer.less": { "name": string };
+  "prayer.marker": { "prayer": string; "time": string };
+  "prayer.minutes_off": undefined;
+  "prayer.more": { "name": string };
+  "prayer.quiet_heading": undefined;
+  "prayer.quiet_hint": undefined;
+  "prayer.quiet_minutes": undefined;
+  "prayer.switches_heading": undefined;
+  "prayer.switches_hint": undefined;
+  "prayer.switches_off": undefined;
   "projects.action_archive": undefined;
   "projects.action_done": undefined;
   "projects.action_move": undefined;
@@ -732,6 +771,9 @@ export interface Messages {
   "settings.section_notifications": undefined;
   "settings.section_notifications_keywords": undefined;
   "settings.section_notifications_summary": undefined;
+  "settings.section_prayer": undefined;
+  "settings.section_prayer_keywords": undefined;
+  "settings.section_prayer_summary": undefined;
   "settings.section_privacy": undefined;
   "settings.section_privacy_keywords": undefined;
   "settings.section_privacy_summary": undefined;
@@ -1031,7 +1073,6 @@ export interface Messages {
   "work_week.discard": undefined;
   "work_week.done": undefined;
   "work_week.end": undefined;
-  "work_week.energy_later": undefined;
   "work_week.follows_mine": undefined;
   "work_week.follows_saved": { "name": string };
   "work_week.hours_label": undefined;
@@ -1449,6 +1490,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
+    "energy.all_off": "كل الساعات راحة: مفيش شغل هيتخطط.",
+    "energy.brush_hint": "{gender, select, m {اختار مستوى، وبعدين دوس على الساعات اللي تناسبه.} f {اختاري مستوى، وبعدين دوسي على الساعات اللي تناسبه.} other {الخطوة الأولى اختيار المستوى، وبعدها الضغط على الساعات اللي تناسبه.}}",
+    "energy.brush_label": "المستوى المطلوب",
+    "energy.custom": "مخصص",
+    "energy.discard": "إلغاء التغييرات",
+    "energy.heading": "الطاقة على مدار اليوم",
+    "energy.hint": "دوّن بيحط الشغل التقيل في ساعات طاقتك العالية، والخفيف زي المكالمات والردود في الساعات القليلة. مفيش شغل بيتخطط في ساعات الراحة.",
+    "energy.hours_label": "الطاقة بالساعة",
+    "energy.level_high": "عالية",
+    "energy.level_low": "قليلة",
+    "energy.level_medium": "متوسطة",
+    "energy.level_off": "راحة",
+    "energy.preset_morning": "صباحي",
+    "energy.preset_night": "بالليل",
+    "energy.preset_usual": "عادي",
+    "energy.presets_label": "قوالب جاهزة",
+    "energy.save": "حفظ مستوى الطاقة",
+    "energy.saved": "اتحفظ مستوى الطاقة",
+    "energy.span": "{start} – {end}: {level}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
@@ -1682,6 +1742,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.waiting_count": "في الانتظار: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp مش بيفتح على الجهاز ده.",
+    "prayer.anchors_off": "ميزة مواعيد الصلاة مقفولة، فالقيمة دي مش مستخدمة دلوقتي.",
+    "prayer.announce": "{prayer} بعد {duration}",
+    "prayer.buffers_heading": "وقت كل صلاة في الخطة",
+    "prayer.buffers_hint": "الخطة بتسيب الوقت ده فاضي عند كل صلاة في ساعات الشغل.",
+    "prayer.chip": "{prayer} بعد {duration}",
+    "prayer.chip_reader": "الصلاة الجاية: {prayer} الساعة {time}، بعد {duration}",
+    "prayer.jumuah_heading": "صلاة الجمعة",
+    "prayer.jumuah_hint": "يوم الجمعة بيتحجز الوقت ده بدل وقت الضهر، ويبدأ قبل الأذان بربع ساعة.",
+    "prayer.jumuah_minutes": "مدة بلوك الجمعة",
+    "prayer.jumuah_off": "بلوك الجمعة مقفول، فالقيمة دي مش مستخدمة دلوقتي.",
+    "prayer.less": "تقليل {name}",
+    "prayer.marker": "{prayer} الساعة {time}",
+    "prayer.minutes_off": "مقفول",
+    "prayer.more": "زيادة {name}",
+    "prayer.quiet_heading": "الهدوء بعد الأذان",
+    "prayer.quiet_hint": "مفيش تنبيهات تشجيع في الوقت ده بعد كل أذان. التذكيرات بتوصل في معادها.",
+    "prayer.quiet_minutes": "مدة الهدوء",
+    "prayer.switches_heading": "المزايا الدينية",
+    "prayer.switches_hint": "تشغيل وإيقاف كل ميزة في «الوقت والصلاة».",
+    "prayer.switches_off": "المزايا الدينية مقفولة، فالقيم دي مخفية ومحفوظة زي ما هي. التشغيل من «الوقت والصلاة».",
     "projects.action_archive": "أرشفة",
     "projects.action_done": "إنهاء المشروع",
     "projects.action_move": "نقل لشغل تاني",
@@ -1872,6 +1952,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_notifications": "الإشعارات",
     "settings.section_notifications_keywords": "تذكير، هدوء، إزعاج، بريد، WhatsApp",
     "settings.section_notifications_summary": "التنبيهات وساعات الهدوء ومحتوى الإشعارات",
+    "settings.section_prayer": "الصلاة والمواسم",
+    "settings.section_prayer_keywords": "أذان، فجر، ضهر، عصر، مغرب، عشا، جمعة، مهلة، مواقيت",
+    "settings.section_prayer_summary": "مواقيت النهارده، وقت كل صلاة في الخطة، بلوك الجمعة والهدوء بعد الأذان",
     "settings.section_privacy": "الخصوصية والبيانات",
     "settings.section_privacy_keywords": "حذف الحساب، تصدير، احتفاظ، حقائق حساسة، سجل",
     "settings.section_privacy_summary": "سياسة بيانات الذكاء الاصطناعي والاحتفاظ والتصدير والحذف",
@@ -1882,7 +1965,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_usage_keywords": "تكلفة، دولار، حد، فلوس",
     "settings.section_usage_summary": "تكلفة الشهر وحد الإنفاق",
     "settings.section_workday": "يوم العمل والطاقة",
-    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز",
+    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز، طاقة، تعب، صباحي، بالليل",
     "settings.section_workday_summary": "أيام العمل وساعاته ومستوى الطاقة",
     "settings.section_workspaces": "مساحات الشغل",
     "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
@@ -2171,7 +2254,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "work_week.discard": "إلغاء التغييرات",
     "work_week.done": "تم",
     "work_week.end": "النهاية",
-    "work_week.energy_later": "مستوى الطاقة على مدار اليوم جاي قريب.",
     "work_week.follows_mine": "مواعيدي",
     "work_week.follows_saved": "«{name}» رجعت على مواعيدك العادية.",
     "work_week.hours_label": "ساعات العمل",
@@ -2587,6 +2669,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
+    "energy.all_off": "Every hour is off: no work is planned.",
+    "energy.brush_hint": "Choose a level, then tap the hours it fits.",
+    "energy.brush_label": "Level to set",
+    "energy.custom": "Custom",
+    "energy.discard": "Discard changes",
+    "energy.heading": "Energy through the day",
+    "energy.hint": "Dawwen puts demanding work in your high hours and light work, such as calls and replies, in the low ones. No work is planned in the off hours.",
+    "energy.hours_label": "Energy by hour",
+    "energy.level_high": "High",
+    "energy.level_low": "Low",
+    "energy.level_medium": "Medium",
+    "energy.level_off": "Off",
+    "energy.preset_morning": "Morning person",
+    "energy.preset_night": "Night owl",
+    "energy.preset_usual": "Usual",
+    "energy.presets_label": "Presets",
+    "energy.save": "Save energy profile",
+    "energy.saved": "Energy profile saved",
+    "energy.span": "{start} – {end}: {level}",
     "errors.already_exists": "This item already exists.",
     "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
@@ -2820,6 +2921,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "people.waiting_count": "Waiting: {count, number}",
     "people.whatsapp": "WhatsApp",
     "people.whatsapp_unavailable": "WhatsApp does not open on this device.",
+    "prayer.anchors_off": "Prayer anchors are off, so this value is not used for now.",
+    "prayer.announce": "{prayer} in {duration}",
+    "prayer.buffers_heading": "Time kept for each prayer",
+    "prayer.buffers_hint": "The plan keeps this time free at each prayer within work hours.",
+    "prayer.chip": "{prayer} in {duration}",
+    "prayer.chip_reader": "Next prayer: {prayer} at {time}, in {duration}",
+    "prayer.jumuah_heading": "Jumu'ah",
+    "prayer.jumuah_hint": "On Fridays this time is kept instead of Dhuhr's, from 15 minutes before the adhan.",
+    "prayer.jumuah_minutes": "Jumu'ah block",
+    "prayer.jumuah_off": "The Jumu'ah block is off, so this value is not used for now.",
+    "prayer.less": "Less {name}",
+    "prayer.marker": "{prayer} at {time}",
+    "prayer.minutes_off": "Off",
+    "prayer.more": "More {name}",
+    "prayer.quiet_heading": "Quiet after the adhan",
+    "prayer.quiet_hint": "No nudges for this long after each adhan. Your own reminders still come on time.",
+    "prayer.quiet_minutes": "Quiet time",
+    "prayer.switches_heading": "Religious features",
+    "prayer.switches_hint": "Each feature is turned on or off in Time & prayer.",
+    "prayer.switches_off": "The religious features are off, so these values are hidden and kept as they are. Turn them on in Time & prayer.",
     "projects.action_archive": "Archive",
     "projects.action_done": "Mark as done",
     "projects.action_move": "Move to another workspace",
@@ -3010,6 +3131,9 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_notifications": "Notifications",
     "settings.section_notifications_keywords": "reminder, quiet, do not disturb, email, WhatsApp",
     "settings.section_notifications_summary": "Alerts, quiet hours and what pushes show",
+    "settings.section_prayer": "Prayer & seasons",
+    "settings.section_prayer_keywords": "adhan, fajr, dhuhr, asr, maghrib, isha, Friday, buffer, prayer times",
+    "settings.section_prayer_summary": "Today's times, the time kept for each prayer, the Jumu'ah block and the quiet after the adhan",
     "settings.section_privacy": "Privacy & data",
     "settings.section_privacy_keywords": "delete account, export, retention, sensitive facts, history",
     "settings.section_privacy_summary": "AI data policy, retention, export and deletion",
@@ -3020,7 +3144,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_usage_keywords": "cost, dollars, cap, spend",
     "settings.section_usage_summary": "This month’s cost and the spending cap",
     "settings.section_workday": "Workday & energy",
-    "settings.section_workday_keywords": "hours, schedule, week, focus",
+    "settings.section_workday_keywords": "hours, schedule, week, focus, energy, tired, morning, night",
     "settings.section_workday_summary": "Work days, work hours and energy",
     "settings.section_workspaces": "Workspaces",
     "settings.section_workspaces_keywords": "business, company, colour",
@@ -3309,7 +3433,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "work_week.discard": "Discard changes",
     "work_week.done": "Done",
     "work_week.end": "End",
-    "work_week.energy_later": "The energy level through the day is coming soon.",
     "work_week.follows_mine": "My hours",
     "work_week.follows_saved": "“{name}” follows your usual hours again.",
     "work_week.hours_label": "Working hours",
