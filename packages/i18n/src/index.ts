@@ -28,6 +28,7 @@ export * from './egyptian/spelling-variants.js';
 export * from './egyptian/date-lexicon.js';
 export * from './egyptian/when-explanation.js';
 export * from './egyptian/negation-exceptions.js';
+export { AGENT_CUES, AGENT_CUES_VERSION } from './agent-cues.js';
 export * from './egyptian/cleanup-words.js';
 export * from './franco/detect.js';
 export {
