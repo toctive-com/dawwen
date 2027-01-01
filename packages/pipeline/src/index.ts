@@ -59,6 +59,7 @@ export {
   type Violation,
 } from './context/extract-validate.js';
 export * from './stt/index.js';
+export { predictTurnTier } from './agent/tier.js';
 export { EGYPTIAN_LEXICON_VERSIONS, egyptianDates, egyptianSpelling } from './lexicon/egyptian.js';
 export {
   type FrancoText,
