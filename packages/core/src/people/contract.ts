@@ -13,6 +13,8 @@ import {
   personWorkspaceId,
   unlinkPersonWorkspace,
 } from './commands.js';
+import { itemPersonId } from '../items/create.js';
+import { mergePeople } from './merge.js';
 
 // The shapes of `commands/contract.ts` that this file needs, written out: that file imports this one.
 interface ContractBench {
@@ -270,6 +272,75 @@ export const personRuns = (moment: string): Readonly<Record<string, readonly Run
       after: [{ deleted_at: null }],
     },
   ],
+  'people.merge': [
+    ...givenLinked(11),
+    created(12),
+    {
+      name: 'links the person that goes to the business',
+      command: 'people.linkWorkspace',
+      args: {
+        person_id: PEOPLE.person(11),
+        workspace_id: PEOPLE.workspace(11),
+        role_title: 'أمين المخزن',
+      },
+      after: [
+        {
+          person_id: PEOPLE.person(11),
+          workspace_id: PEOPLE.workspace(11),
+          role_title: 'أمين المخزن',
+        },
+      ],
+    },
+    {
+      name: 'moves the links to the person that stays, deletes the other softly and takes the chosen fields',
+      args: {
+        into: PEOPLE.person(12),
+        ids: [PEOPLE.person(11).toUpperCase()],
+        patch: { display_name: 'حسن المخزن', relationship: 'staff' },
+      },
+      after: [
+        { deleted_at: moment },
+        { item_id: PEOPLE.item(11), person_id: PEOPLE.person(12), role: 'waiting_on' },
+        { deleted_at: moment },
+        {
+          person_id: PEOPLE.person(12),
+          workspace_id: PEOPLE.workspace(11),
+          role_title: 'أمين المخزن',
+        },
+        { deleted_at: moment },
+        { display_name: 'حسن المخزن', relationship: 'staff' },
+      ],
+    },
+    {
+      name: 'refuses to merge a person into themselves',
+      args: { into: PEOPLE.person(12), ids: [PEOPLE.person(12)] },
+    },
+    {
+      name: 'refuses one person twice',
+      args: { into: PEOPLE.person(12), ids: [PEOPLE.person(11), PEOPLE.person(11)] },
+    },
+    { name: 'refuses no person to merge', args: { into: PEOPLE.person(12), ids: [] } },
+  ],
+  'people.unmerge': [
+    created(13),
+    {
+      name: 'takes the person away as a redo does',
+      command: 'people.remerge',
+      args: { id: PEOPLE.person(13) },
+      after: [{ deleted_at: moment }],
+    },
+    { name: 'brings them back', args: { id: PEOPLE.person(13) }, after: [{ deleted_at: null }] },
+    { name: 'changes nothing the second time', args: { id: PEOPLE.person(13) }, after: [] },
+  ],
+  'people.remerge': [
+    created(14),
+    {
+      name: 'takes the person away',
+      args: { id: PEOPLE.person(14) },
+      after: [{ deleted_at: moment }],
+    },
+    { name: 'changes nothing the second time', args: { id: PEOPLE.person(14) }, after: [] },
+  ],
 });
 
 // The cases of the Repo contract, with their own small checks: `commands/contract.ts` imports this file.
@@ -457,6 +528,126 @@ export const personCases = (): ContractCase[] => [
       const id = personWorkspaceId(bench.session.tenantId, person, workspace);
       check((await row(bench, 'person_workspaces', id))['deleted_at'] !== null, true, 'still off');
       check(link.length, 1, 'one link made');
+    },
+  },
+  {
+    name: '[F4.4-AC3] a merge moves every link of two people to a third, and one undo gives back each link and person',
+    run: async (bench) => {
+      const { newId, transact, session } = bench;
+      const [shop, kitchen, into, first, second] = [newId(), newId(), newId(), newId(), newId()];
+      const [shared = '', own = ''] = [newId(), newId()].sort();
+      const link = (item: string, person: string, role: string) =>
+        itemPersonId(session.tenantId, item, person, role);
+      await transact(async (repo) => {
+        for (const id of [shop, kitchen]) {
+          await repo.insert('workspaces', {
+            id,
+            name: `People ${id}`,
+            kind: 'business',
+            sort_key: 'd0',
+          });
+        }
+        for (const [id, display_name] of [
+          [into, 'حسن'],
+          [first, 'حسن المخزن'],
+          [second, 'الواد حسن'],
+        ] as const) {
+          await repo.insert('people', { id, display_name });
+        }
+        for (const id of [shared, own]) {
+          await repo.insert('items', {
+            id,
+            workspace_id: shop,
+            type: 'task',
+            status: 'todo',
+            title: `حاجة ${id}`,
+            sort_key: 'a0',
+          });
+        }
+        // The same item and role for the person that stays and both that go; a role of their own on another.
+        for (const [item, person, role] of [
+          [shared, into, 'waiting_on'],
+          [shared, first, 'waiting_on'],
+          [shared, second, 'waiting_on'],
+          [shared, second, 'requester'],
+          [own, first, 'assignee'],
+        ] as const) {
+          await repo.insert('item_people', {
+            id: link(item, person, role),
+            item_id: item,
+            person_id: person,
+            role,
+          });
+        }
+        // The person that stays is in the shop without a role; both that go are in it with one.
+        for (const [person, workspace, role_title] of [
+          [into, shop, null],
+          [first, shop, 'أمين المخزن'],
+          [second, shop, 'سواق'],
+          [second, kitchen, 'مورد'],
+        ] as const) {
+          await repo.insert('person_workspaces', {
+            id: personWorkspaceId(session.tenantId, person, workspace),
+            person_id: person,
+            workspace_id: workspace,
+            role_title,
+          });
+        }
+      });
+      const changes = await runAs(bench, mergePeople, {
+        into,
+        ids: [second, first],
+        patch: { name_alt: 'Hassan' },
+      });
+      check(
+        await itemsOf(bench, into),
+        [own, shared, shared].sort(),
+        'items of the one that stays',
+      );
+      check(await itemsOf(bench, first), [], 'items of the first');
+      check(await itemsOf(bench, second), [], 'items of the second');
+      const roles = async () =>
+        Promise.all(
+          [
+            link(shared, into, 'waiting_on'),
+            link(shared, into, 'requester'),
+            link(own, into, 'assignee'),
+          ].map(async (id) => (await row(bench, 'item_people', id))['deleted_at'] ?? null),
+        );
+      check(await roles(), [null, null, null], 'one link per item and role');
+      const business = async (person: string, workspace: string) => {
+        const found = await row(
+          bench,
+          'person_workspaces',
+          personWorkspaceId(session.tenantId, person, workspace),
+        );
+        return [found['deleted_at'] ?? null, found['role_title'] ?? null];
+      };
+      // The first that goes in the order of the ids gives its role to the link that had none.
+      const firstRole = first < second ? 'أمين المخزن' : 'سواق';
+      check(await business(into, shop), [null, firstRole], 'the shop');
+      check(await business(into, kitchen), [null, 'مورد'], 'the kitchen');
+      check((await row(bench, 'people', first))['deleted_at'] !== null, true, 'first deleted');
+      check((await row(bench, 'people', into))['name_alt'] ?? null, 'Hassan', 'chosen field');
+
+      const undone = await undo(bench, mergePeople, changes);
+      check((await row(bench, 'people', into))['name_alt'] ?? null, null, 'field back');
+      for (const person of [first, second]) {
+        check((await row(bench, 'people', person))['deleted_at'] ?? null, null, 'person back');
+      }
+      check(await itemsOf(bench, into), [shared], 'items of the one that stays again');
+      check(await itemsOf(bench, first), [own, shared].sort(), 'items of the first again');
+      check(await itemsOf(bench, second), [shared, shared], 'items of the second again');
+      check(await business(into, shop), [null, null], 'the shop again');
+      check((await business(into, kitchen))[0] !== null, true, 'no kitchen again');
+      check(await business(first, shop), [null, 'أمين المخزن'], 'the first in the shop again');
+      check(await business(second, kitchen), [null, 'مورد'], 'the second in the kitchen again');
+
+      // The redo, the undo of the undo, merges again.
+      await undoGroup(bench, undone);
+      check((await row(bench, 'people', second))['deleted_at'] !== null, true, 'merged again');
+      check(await itemsOf(bench, into), [own, shared, shared].sort(), 'items after the redo');
+      check(await itemsOf(bench, second), [], 'items of the second after the redo');
     },
   },
 ];

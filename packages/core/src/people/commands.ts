@@ -3,7 +3,7 @@
 // the businesses they work with, offline (02 §3.4.1 "Organization": `people.create`/`people.update`, person-workspace
 // link). Their names become aliases on the server (`ALIASED_TABLES`), and a deleted person's aliases stop routing until
 // the person comes back. The other names that the owner adds or takes away are `entity_aliases` rows, which only the
-// server writes: `people.addAlias` and `people.removeAlias` are online-only. Merging people is `T4.4-07` (M2).
+// server writes: `people.addAlias` and `people.removeAlias` are online-only. Merging people is in merge.ts (T4.4-07).
 import { z } from 'zod';
 import { ALIAS_MAX, ALIASED_TABLES, aliasNormOf, aliasTextsOf } from '../aliases.js';
 import {
@@ -46,8 +46,9 @@ const editable = {
   relationship: personRelationshipSchema,
   notes: z.string().max(NOTES_MAX).nullable(),
 };
-const EDITABLE = Object.keys(editable) as (keyof typeof editable)[];
-const optional = Object.fromEntries(
+export const PERSON_EDITABLE = Object.keys(editable) as (keyof typeof editable)[];
+/** Each field that the owner edits, optional: the patch of `people.update`, and the chosen fields of a merge. */
+export const personPatchFields = Object.fromEntries(
   Object.entries(editable).map(([field, schema]) => [field, schema.optional()]),
 ) as { [Field in keyof typeof editable]: z.ZodOptional<(typeof editable)[Field]> };
 
@@ -159,7 +160,7 @@ export const createPerson = defineCommand({
   args: z.strictObject({
     /** Made by the device, so the server makes the same row (§3.4). */
     id: idSchema,
-    ...optional,
+    ...personPatchFields,
     display_name: nameSchema,
     /** The businesses the person works with, such as the one of the D-050 card. None: a personal contact. */
     workspaces: z
@@ -168,7 +169,7 @@ export const createPerson = defineCommand({
       .optional(),
   }),
   touches: {
-    people: EDITABLE,
+    people: PERSON_EDITABLE,
     person_workspaces: ['person_id', 'workspace_id', 'role_title', 'deleted_at'],
   },
   // No natural key: two people may have one name ("محمد" of two businesses, F4.4 "Edge cases").
@@ -193,9 +194,9 @@ export const updatePerson = defineCommand({
   args: z.strictObject({
     id: idSchema,
     /** Only the changed fields, so edits of other fields on other devices survive (§3.4 rule 2). */
-    patch: z.strictObject(optional).refine((patch) => Object.keys(patch).length > 0),
+    patch: z.strictObject(personPatchFields).refine((patch) => Object.keys(patch).length > 0),
   }),
-  touches: { people: EDITABLE },
+  touches: { people: PERSON_EDITABLE },
   // A new name keeps the old one as an alias for 90 days, on the server (`deriveAliases`).
   run: async (context, { id, patch }) => {
     await live(context, 'people', id);
@@ -311,7 +312,7 @@ const roleBefore = (before: Row | null): { role_title?: Json } =>
   before && Object.hasOwn(before, 'role_title') ? { role_title: before['role_title'] ?? null } : {};
 
 /** The inverse of a change of a workspace link: removed links come back, live ones go, a role goes back. */
-function invertWorkspaceLink({
+export function invertWorkspaceLink({
   entity_id,
   before,
   after,
