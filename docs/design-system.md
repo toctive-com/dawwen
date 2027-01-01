@@ -169,7 +169,11 @@ what is outside, such as in a row or a tab, add `FOCUS_INSIDE` to the style.
 **Large letters.** People make the letters of the phone twice as large. So give a box with text a `minHeight` and no `height`, let
 rows wrap, and let text go on in the next line. Cut it with `numberOfLines` only when it is complete somewhere else. Icons keep their size.
 
-**Motion.** `useReducedMotion()` tells that the user does not want movement. Pass it to `motionDuration()`.
+**Motion.** `useReducedMotion()` tells that the user does not want movement. Pass it to `motionDuration()`. The choice in
+Settings → Accessibility & feedback (`isMotionReduced` of `ThemeProvider`) wins over the device's; unset, the device decides.
+
+**Text size.** Settings → Accessibility & feedback multiplies every text by `Theme.textScale` (1, 1.15, 1.3 or 1.5), on top of
+the font scale of the device. `Text` and `TextField` apply it; a component that sizes text itself passes it to `textStyle()`.
 
 **A new icon** is one import in `packages/ui/src/icons/interface-icons.ts`. Import the file of the icon, never the index of
 Lucide: it would bring all of them into the app. Lucide is under the ISC licence.
@@ -232,8 +236,12 @@ const { accent, onAccent } = useAccent();
 - `useTheme()` gives the colours of the moment. Never read `COLORS.light` in a screen.
 - `useAccent()` gives the colour of the business inside `<WorkspaceColorProvider color={workspace.color}>`, and the colour of
   the app elsewhere.
-- The setting is `light`, `dark` or `system` (the default): `useThemeSetting()` in `apps/mobile/src/theme.tsx`. High contrast has no
-  setting here: it follows the device.
+- The setting is `light`, `dark` or `system` (the default): `useThemeSetting()` in `apps/mobile/src/theme.tsx`. High contrast
+  follows the device unless Settings → Accessibility & feedback turns it on or off on this device (T0.9-14).
+- Text size, motion, high contrast, haptics and earcons are choices of each device, never synced: `useAccessibilitySetting()`
+  in `apps/mobile/src/accessibility/provider.tsx`, kept in `localStorage` (`dawwen.accessibility`) or, on a phone, in a file
+  of the app read before the first paint. The capture screens take `onHaptic` of `RecordButton` from `useCaptureHaptic()`.
+  Spoken confirmations are the account's: `capture_prefs.spoken_confirmations`.
 - The browser and the desktop app remember the setting on the device. `public/first-paint.js` reads it before the first paint, so
   nothing flashes. A phone forgets it when the app closes. `user_settings.theme` takes over on every device once settings are
   synced (T0.5-07).

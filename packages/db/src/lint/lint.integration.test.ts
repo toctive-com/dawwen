@@ -87,6 +87,30 @@ test.each([
     ['public.ai_model_catalog: policy "system" is not one of'],
   ],
   [
+    'reference data that the application may write in the system scope',
+    'DROP POLICY system_write ON calendar_overrides',
+    ['public.calendar_overrides: reference data without the policy "system_write"'],
+  ],
+  [
+    'a guard that lets system rows through',
+    'ALTER POLICY system_write ON calendar_overrides WITH CHECK (true)',
+    ['public.calendar_overrides: policy "system_write" is not one of'],
+  ],
+  [
+    'reference data that the application may delete',
+    'GRANT DELETE ON calendar_overrides TO dawwen_app',
+    [
+      'public.calendar_overrides: right that is not in TABLE_ACCESS: dawwen_app: DELETE',
+      'public.calendar_overrides: reference data that the application may delete',
+    ],
+  ],
+  [
+    'a guard on a table of tenants',
+    `CREATE POLICY system_write ON workspaces AS RESTRICTIVE FOR ALL TO dawwen_app USING (true)
+      WITH CHECK (NOT (tenant_id = '00000000-0000-0000-0000-000000000000'::uuid))`,
+    ['public.workspaces: policy "system_write" is not one of'],
+  ],
+  [
     'all rows for the jobs',
     'CREATE POLICY jobs ON users FOR SELECT TO dawwen_ops USING (true)',
     ['public.users: policy "jobs" is not one of'],

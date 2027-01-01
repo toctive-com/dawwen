@@ -68,11 +68,16 @@ test('[F4.2-AC7] [F4.2-AC10] Item: open by link, complete and reopen, a priority
     await expect(panel).toHaveCount(0);
     await expect(page).toHaveURL(/\/today$/);
   });
+
+  // A new page load right after the writes above: in WebKit it once waited behind the compilation of the earlier pages'
+  // SQLite (`launchOptions` of webkit in playwright.config.ts), and the screen had no database to look in within 5 s.
+  await test.step('after the writes, a link to an item that is not here says so', async () => {
+    await page.goto('/i/01900000-0000-7000-8000-00000000dead');
+    await expect(page.getByText(words.itemMissing)).toBeVisible();
+  });
 });
 
-// Its own start: a link is the first page after sign-in, as in the test above. Loaded again after the writes of the
-// test above, WebKit did not open the device's database within 5 s (no sync token was asked for), so the screen had
-// nothing to look in yet; that load of the database is not what this checks. The item screen answers within
+// A link as the first page after sign-in, before the device has synced anything. The item screen answers within
 // MISSING_GRACE_MS once the database is open (test/item-model.test.ts).
 test('[F4.2-AC7] Item: a link to an item that is not here says so', async ({
   page,

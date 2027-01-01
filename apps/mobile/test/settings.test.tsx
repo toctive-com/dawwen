@@ -295,6 +295,7 @@ test('every section has an icon and its words in Arabic and English, and only sh
   for (const id of Object.keys(SECTION_CONTENT)) expect(SETTINGS_SECTION_IDS).toContain(id);
   expect(Object.keys(SECTION_CONTENT).toSorted()).toEqual([
     'about',
+    'accessibility',
     'account',
     'ai-models',
     'language',

@@ -79,6 +79,16 @@ describe('defaults', () => {
       new_device_strong_factor: false, // D-109
     });
   });
+
+  test('[T0.9-14] spoken confirmations outside car mode are off until the owner turns them on', () => {
+    expect(readSettings('capture_prefs', { v: 1 }).spoken_confirmations).toBe(false);
+    expect(accepts('capture_prefs', { spoken_confirmations: true })).toBe(true);
+    expect(accepts('capture_prefs', { spoken_confirmations: 'yes' })).toBe(false);
+    expect(mergeSettings('capture_prefs', { v: 1 }, { spoken_confirmations: true })).toEqual({
+      v: 1,
+      spoken_confirmations: true,
+    });
+  });
 });
 
 describe('reading', () => {

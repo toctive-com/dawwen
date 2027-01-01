@@ -14,7 +14,15 @@ const ENGINES = {
     launchOptions: { args: ['--ignore-certificate-errors'] },
   },
   firefox: devices['Desktop Firefox'],
-  webkit: devices['Desktop Safari'],
+  webkit: {
+    ...devices['Desktop Safari'],
+    // Playwright's WebKit has no OPFS, so the app keeps its database in IndexedDB, which needs wa-sqlite's asyncify build
+    // (2.2 MB). JavaScriptCore's optimizing wasm tier (OMG) compiles it on two threads for about 15 s after every page
+    // load, and goes on after the next load: each `goto` and `reload` adds two busy cores, and on CI's four the next
+    // page's database worker waited more than 5 s before SQLite opened, so no sync token was asked for and synced rows
+    // never arrived. The baseline tier runs the same code (docs/dev-setup.md, "End-to-end tests").
+    launchOptions: { env: { ...process.env, JSC_useOMGJIT: 'false' } },
+  },
 };
 
 export default defineConfig<Options>({

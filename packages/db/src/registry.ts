@@ -2,7 +2,7 @@
 // What is true for a table beyond its columns (02-architecture §2.1). A table arrives here with its migration.
 // registry.test.ts compares this file with the schema, and `pnpm check:tables` with the plan (§2.13).
 
-import type { SyncWindow } from '@dawwen/core';
+import { REMOVED_VARIANT_WEIGHT, SYNCED_ALIAS_MIN_WEIGHT, type SyncWindow } from '@dawwen/core';
 
 interface Sync {
   /** `both`: devices change it through commands. `down`: they only read it. */
@@ -17,6 +17,8 @@ interface Sync {
   onlyOnServer?: readonly string[];
   /** Only rows with one of these values in the column are on devices. */
   rows?: Readonly<Record<string, readonly string[]>>;
+  /** Only rows whose number in the column is at least this are on devices. */
+  atLeast?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -60,8 +62,14 @@ export interface TableEntry {
   workspace: 'direct' | 'self' | 'none';
   /** Whose personal data it can contain (§9.6). */
   subject: 'owner' | 'mixed' | 'none';
-  /** When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). */
-  retention: 'account' | 'tombstone' | { after: string; days: number };
+  /**
+   * When a row goes: with the account, some days after a moment, or 30 days after its `deleted_at` (§9.4.1). `keep`:
+   * rows with these values do not go at that moment but with what they belong to (its purge, or the account).
+   */
+  retention:
+    | 'account'
+    | 'tombstone'
+    | { after: string; days: number; keep?: Readonly<Record<string, string | number>> };
   /** Columns that can hold what a person wrote or is: gone with the `row`, or emptied after some days. */
   content: Readonly<Record<string, 'row' | { redactAfterDays: number }>>;
   /** The other text and JSON columns: ids, codes, enums and settings of the system. */
@@ -462,10 +470,17 @@ export const TABLES = {
   entity_aliases: {
     ...onServer,
     export: { import: 'commands', omit: ['alias_norm'] },
-    sync: { direction: 'down', bucket: 'tenant', serverOwned: 'all' },
+    // A weak guess, such as a nickname that several names share, stays on the server (F2.6 Behavior 5).
+    sync: {
+      direction: 'down',
+      bucket: 'tenant',
+      serverOwned: 'all',
+      atLeast: { weight: SYNCED_ALIAS_MIN_WEIGHT },
+    },
     workspace: 'direct',
     subject: 'mixed',
-    retention: { after: 'expires_at', days: 0 },
+    // A generated variant that the owner removed stays, so that the next rename does not generate it again (F2.6).
+    retention: { after: 'expires_at', days: 0, keep: { weight: REMOVED_VARIANT_WEIGHT } },
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
   },
@@ -506,6 +521,26 @@ export const TABLES = {
     },
     subject: 'owner',
     structural: ['name', 'build_id', 'args_hash', 'error_code', 'root_error_code', 'id_remap'],
+  },
+  // Ramadan, the Eids and days off (§2.7). The curated national holidays are rows of the system tenant, which devices
+  // read as reference data; a tenant's own rows are written through commands. Only the server says where a row comes
+  // from. Devices hold the rows that start in the previous, current or next year (Gregorian, so also Hijri).
+  calendar_overrides: {
+    ...onServer,
+    // The tenant's own rows only; the system tenant's are reference data (docs/export-format.md).
+    export: { import: 'commands', idPaths: CREATED_BY },
+    sync: {
+      direction: 'both',
+      bucket: 'tenant',
+      serverOwned: ['source', 'created_by'],
+      window: { column: 'start_date', days: 731, ahead: 731 },
+    },
+    merge: 'deterministic_id',
+    rls: 'system_readable',
+    workspace: 'direct',
+    retention: 'tombstone',
+    content: { name: 'row', name_alt: 'row' },
+    structural: ['holiday_key', 'created_by'],
   },
   // Public facts about models, without an account behind them.
   ai_model_catalog: {

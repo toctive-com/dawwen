@@ -28,16 +28,25 @@ export const jobsPolicy = () => pgPolicy('jobs', { for: 'select', to: ops, using
 
 /**
  * For reference data that all tenants share: its rows belong to the system tenant, and the application may read them
- * besides its own. Only `dawwen_ops` writes them, in the scope of the system tenant.
+ * besides its own. Only `dawwen_ops` writes them, in the scope of the system tenant. `system_write` holds that also
+ * where the application may write the table, for the rows of its own tenant: whatever its scope, no row it adds or
+ * changes belongs to the system tenant. Deleting is never needed, because the application has no right to delete
+ * reference data.
  */
-export const systemReadablePolicies = (tenant: AnyPgColumn) => [
-  tenantPolicy(tenant),
-  pgPolicy('system', {
-    for: 'select',
-    to: app,
-    using: sql`${tenant} = '${sql.raw(SYSTEM_TENANT_ID)}'::uuid`,
-  }),
-];
+export const systemReadablePolicies = (tenant: AnyPgColumn) => {
+  const system = sql`${tenant} = '${sql.raw(SYSTEM_TENANT_ID)}'::uuid`;
+  return [
+    tenantPolicy(tenant),
+    pgPolicy('system', { for: 'select', to: app, using: system }),
+    pgPolicy('system_write', {
+      as: 'restrictive',
+      for: 'all',
+      to: app,
+      using: sql`true`,
+      withCheck: sql`NOT (${system})`,
+    }),
+  ];
+};
 
 /**
  * For tables that sign-in reads before the tenant is known. `dawwen_auth` may also see the row whose key equals the
