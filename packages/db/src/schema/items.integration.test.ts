@@ -11,6 +11,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { migrate } from '../migrate.js';
 import {
   item_field_locks,
+  item_occurrence_overrides,
   item_people,
   item_postponements,
   item_tags,
@@ -337,4 +338,144 @@ test('[§2.1] moving a postponement in or out of the window is no change of the 
   // The tombstone of an undo is a change (its values never change, migration 0030).
   await db.execute(sql`UPDATE item_postponements SET deleted_at = now() WHERE id = ${id}`);
   expect((await updatedAt())?.getTime()).toBeGreaterThan(past.getTime());
+});
+
+test('[F4.3] an occurrence points at a series of its tenant, has its key and no rule, and is one row per key; a split series continues one', async () => {
+  const series = {
+    ...task(),
+    rrule: 'FREQ=DAILY',
+    due_at: new Date('2027-01-03T07:00:00Z'),
+    due_precision: 'exact' as const,
+  };
+  await db.insert(items).values(series);
+  const at = new Date('2027-01-04T07:00:00Z');
+  await db.insert(items).values({ ...task(), series_id: series.id, original_start: at });
+  // Two rows for one occurrence: a device and the server made it with different ids.
+  await violates(
+    db.insert(items).values({ ...task(), series_id: series.id, original_start: at }),
+    'items_tenant_id_series_id_original_start_key',
+  );
+  await violates(
+    db.insert(items).values({ ...task(), series_id: series.id }),
+    'items_occurrence_check',
+  );
+  await violates(
+    db.insert(items).values({ ...task(), original_start: at }),
+    'items_occurrence_check',
+  );
+  await violates(
+    db.insert(items).values({ ...task(), original_start: at, original_date: '2027-01-04' }),
+    'items_occurrence_check',
+  );
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      series_id: series.id,
+      original_start: new Date('2027-01-05T07:00:00Z'),
+      rrule: 'FREQ=DAILY',
+    }),
+    'items_occurrence_rule_check',
+  );
+  const own = task();
+  await violates(
+    db.insert(items).values({ ...own, series_id: own.id, original_start: at }),
+    'items_series_check',
+  );
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      tenant_id: B,
+      workspace_id: OTHER,
+      series_id: series.id,
+      original_start: at,
+    }),
+    'items_series_fk',
+  );
+  // A day occurrence is keyed by its day at 00:00 UTC, whatever the zone.
+  await db.insert(items).values({
+    ...task(),
+    series_id: series.id,
+    original_start: new Date('2027-01-06T00:00:00Z'),
+    original_date: '2027-01-06',
+  });
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      series_id: series.id,
+      original_start: new Date('2027-01-06T22:00:00Z'),
+      original_date: '2027-01-07',
+    }),
+    'items_original_date_check',
+  );
+  // «دي والجاية»: a series continues a series of its tenant, never itself, and an occurrence continues none.
+  await db.insert(items).values({ ...task(), rrule: 'FREQ=DAILY', split_from_id: series.id });
+  const itself = task();
+  await violates(
+    db.insert(items).values({ ...itself, rrule: 'FREQ=DAILY', split_from_id: itself.id }),
+    'items_split_from_check',
+  );
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      series_id: series.id,
+      original_start: new Date('2027-01-08T07:00:00Z'),
+      split_from_id: series.id,
+    }),
+    'items_split_from_check',
+  );
+  await violates(
+    db.insert(items).values({
+      ...task(),
+      tenant_id: B,
+      workspace_id: OTHER,
+      rrule: 'FREQ=DAILY',
+      split_from_id: series.id,
+    }),
+    'items_split_from_fk',
+  );
+});
+
+test('[F4.3] an override is one row per occurrence of a series of its tenant, and moves forward only', async () => {
+  const series = { ...task(), rrule: 'FREQ=WEEKLY;BYDAY=TU' };
+  await db.insert(items).values(series);
+  const original_start = new Date('2027-01-05T08:00:00Z');
+  const override = { tenant_id: A, item_id: series.id, original_start };
+  await db.insert(item_occurrence_overrides).values({ ...override, id: fresh(), cancelled: true });
+  const [row] = await db
+    .select()
+    .from(item_occurrence_overrides)
+    .where(eq(item_occurrence_overrides.item_id, series.id));
+  expect(row).toMatchObject({ cancelled: true, fields: {}, deleted_at: null });
+  await violates(
+    db.insert(item_occurrence_overrides).values({ ...override, id: fresh() }),
+    'item_occurrence_overrides_tenant_id_item_id_original_start_key',
+  );
+  const later = { ...override, original_start: new Date('2027-01-12T08:00:00Z') };
+  await violates(
+    db.insert(item_occurrence_overrides).values({
+      ...later,
+      id: fresh(),
+      new_start_at: new Date('2027-01-12T10:00:00Z'),
+      new_end_at: new Date('2027-01-12T09:00:00Z'),
+    }),
+    'item_occurrence_overrides_span_check',
+  );
+  await violates(
+    db.execute(
+      sql`INSERT INTO item_occurrence_overrides (id, tenant_id, item_id, original_start, fields) VALUES (${fresh()}, ${A}, ${series.id}, now(), '[]')`,
+    ),
+    'item_occurrence_overrides_fields_check',
+  );
+  await violates(
+    db.insert(item_occurrence_overrides).values({ ...later, id: fresh(), tenant_id: B }),
+    'item_occurrence_overrides_item_fk',
+  );
+  const other = { ...task(), tenant_id: B, workspace_id: OTHER };
+  await db.insert(items).values(other);
+  await violates(
+    db
+      .insert(item_occurrence_overrides)
+      .values({ ...later, id: fresh(), materialized_item_id: other.id }),
+    'item_occurrence_overrides_materialized_item_fk',
+  );
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Items and what hangs on them (02-architecture §2.3, §2.4, E4 F4.2). The recurrence columns and
-// `item_occurrence_overrides` come with T4.3-04, `item_links` and `attachments` with their features.
+// Items and what hangs on them (02-architecture §2.3, §2.4, E4 F4.2), with the recurrence columns and
+// `item_occurrence_overrides` of F4.3 (T4.3-04). `item_links` and `attachments` come with their features.
 import {
   duePrecisionSchema,
   fieldLockActorSchema,
@@ -8,6 +8,7 @@ import {
   ITEM_TITLE_MAX,
   ITEM_TYPES_WITH_STATUS,
   itemEnergySchema,
+  type OccurrenceFields,
   itemLangSchema,
   itemPersonRoleSchema,
   itemProvenanceSchema,
@@ -89,8 +90,22 @@ export const items = pgTable(
     start_at: instant(),
     end_at: instant(),
     all_day: boolean().notNull().default(false),
-    /** RFC 5545, in the user's time zone (F4.3). */
+    /** RFC 5545, in the user's time zone (F4.3). Set on a series, never on one of its occurrences. */
     rrule: text(),
+    /**
+     * F4.3 Behavior 3: a materialized occurrence points at its series, whose id with `original_start` gives its own
+     * (`deterministicId(tenant, 'items', series_id, original_start)`), so a device and the server make one row.
+     */
+    series_id: uuid(),
+    /** RFC 5545 RECURRENCE-ID: the occurrence's instant by the rule; for a day series its day at 00:00 UTC. */
+    original_start: instant(),
+    /** The day of an occurrence of a day series: `original_start`'s UTC day. */
+    original_date: date({ mode: 'string' }),
+    /**
+     * The series this one continues after «دي والجاية» (`items.splitSeries`): when the earlier series ends, its last
+     * completed task occurrence makes the first one of this series (F4.3-AC8). Undoing the split deletes this row.
+     */
+    split_from_id: uuid(),
     scheduled_for: date({ mode: 'string' }),
     estimate_min: integer(),
     energy: itemEnergy(),
@@ -139,6 +154,22 @@ export const items = pgTable(
       columns: [table.tenant_id, table.source_capture_id],
       foreignColumns: [captures.tenant_id, captures.id],
     }),
+    foreignKey({
+      name: 'items_series_fk',
+      columns: [table.tenant_id, table.series_id],
+      foreignColumns: [table.tenant_id, table.id],
+    }),
+    foreignKey({
+      name: 'items_split_from_fk',
+      columns: [table.tenant_id, table.split_from_id],
+      foreignColumns: [table.tenant_id, table.id],
+    }),
+    // One row per occurrence (02 §2.4); also the lookup of a series' occurrences.
+    uniqueIndex('items_tenant_id_series_id_original_start_key').on(
+      table.tenant_id,
+      table.series_id,
+      table.original_start,
+    ),
     index('items_tenant_id_workspace_id_status_due_date_idx').on(
       table.tenant_id,
       table.workspace_id,
@@ -150,6 +181,7 @@ export const items = pgTable(
     index('items_tenant_id_source_capture_id_idx').on(table.tenant_id, table.source_capture_id),
     index('items_tenant_id_project_id_idx').on(table.tenant_id, table.project_id),
     index('items_tenant_id_parent_item_id_idx').on(table.tenant_id, table.parent_item_id),
+    index('items_tenant_id_split_from_id_idx').on(table.tenant_id, table.split_from_id),
     index('items_search_norm_idx').using('gin', table.search_norm),
     index('items_title_norm_idx').using('gin', table.title_norm.op('gin_trgm_ops')),
     // F4.2 Behavior 3: a status for tasks and follow-ups, and none for the other types.
@@ -182,6 +214,74 @@ export const items = pgTable(
       'items_tainted_fields_check',
       sql`${table.tainted_fields} <@ ARRAY[${listOf(taintableFieldSchema.options)}]::text[]`,
     ),
+    // F4.3 Behavior 3: an occurrence has its key and no rule of its own, and a day key is its day at 00:00 UTC.
+    check(
+      'items_occurrence_check',
+      sql`(${table.series_id} IS NULL) = (${table.original_start} IS NULL) AND (${table.original_date} IS NULL OR ${table.series_id} IS NOT NULL)`,
+    ),
+    check('items_occurrence_rule_check', sql`${table.series_id} IS NULL OR ${table.rrule} IS NULL`),
+    check('items_series_check', sql`${table.series_id} <> ${table.id}`),
+    // A continuation is a series: it has a rule of its own, and never continues itself.
+    check(
+      'items_split_from_check',
+      sql`${table.split_from_id} IS NULL OR (${table.split_from_id} <> ${table.id} AND ${table.series_id} IS NULL)`,
+    ),
+    check(
+      'items_original_date_check',
+      sql`${table.original_date} IS NULL OR ${table.original_start} = (${table.original_date}::timestamp AT TIME ZONE 'UTC')`,
+    ),
+  ],
+);
+
+/**
+ * What one occurrence of a series changes (F4.3 Behavior 3, 02 §2.14.3): skipped («عدّي المرة دي», `cancelled`), moved
+ * (`new_start_at`/`new_end_at`) or edited (`fields`). One row per occurrence, id
+ * `deterministicId(tenant, 'item_occurrence_overrides', item_id, original_start)`; `core/time/recurrence.ts` `expand()`
+ * applies them, so no row is written per future occurrence.
+ */
+export const item_occurrence_overrides = pgTable(
+  'item_occurrence_overrides',
+  {
+    id: id(),
+    tenant_id: uuid()
+      .notNull()
+      .references(() => tenants.id),
+    /** The series. */
+    item_id: uuid().notNull(),
+    /** The occurrence's key, as `items.original_start`. */
+    original_start: instant().notNull(),
+    new_start_at: instant(),
+    new_end_at: instant(),
+    cancelled: boolean().notNull().default(false),
+    /** A patch of the series' title, location, notes and priority (`occurrenceFieldsSchema`). */
+    fields: jsonb().$type<OccurrenceFields>().notNull().default({}),
+    /** The occurrence's own row, once it has one. */
+    materialized_item_id: uuid(),
+    deleted_at: instant(),
+    ...timestamps(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    foreignKey({
+      name: 'item_occurrence_overrides_item_fk',
+      columns: [table.tenant_id, table.item_id],
+      foreignColumns: [items.tenant_id, items.id],
+    }),
+    foreignKey({
+      name: 'item_occurrence_overrides_materialized_item_fk',
+      columns: [table.tenant_id, table.materialized_item_id],
+      foreignColumns: [items.tenant_id, items.id],
+    }),
+    uniqueIndex('item_occurrence_overrides_tenant_id_item_id_original_start_key').on(
+      table.tenant_id,
+      table.item_id,
+      table.original_start,
+    ),
+    check(
+      'item_occurrence_overrides_span_check',
+      sql`${table.new_start_at} <= ${table.new_end_at}`,
+    ),
+    check('item_occurrence_overrides_fields_check', sql`jsonb_typeof(${table.fields}) = 'object'`),
   ],
 );
 
