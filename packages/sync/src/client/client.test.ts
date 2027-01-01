@@ -159,6 +159,16 @@ describe('write(command)', () => {
     expect(counts).toEqual([...counts].sort((a, b) => a - b));
   });
 
+  test('pendingCommands() reads the queue from the database, before status$ has counted it', async () => {
+    await client.write(updateSettings, { group: 'general', patch: { theme: 'dark' } });
+    // Another client on the same database: its status$ has not refreshed yet.
+    const fresh = new SyncClient(clientOptions());
+    expect(fresh.status$.get().pending).toBe(0);
+    expect(await fresh.pendingCommands()).toBe(1);
+    await upload();
+    expect(await fresh.pendingCommands()).toBe(0);
+  });
+
   test('a refused command changes nothing and queues nothing', async () => {
     await expect(
       client.write(updateSettings, { group: 'general', patch: { locale: 'xx' as 'en' } }),

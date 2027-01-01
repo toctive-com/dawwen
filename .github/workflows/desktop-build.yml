@@ -72,6 +72,15 @@ jobs:
           find apps/desktop/src-tauri/target -path '*/release/bundle/*' -type f -name 'Dawwen*' \
             \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) \
             -exec cp {} installers/ \;
+          # The updater of macOS installs an archive of the app (T0.7-10): Dawwen.app at its top, like `tauri build` makes it.
+          if [ "$RUNNER_OS" = macOS ]; then
+            app="$(find apps/desktop/src-tauri/target -path '*/release/bundle/macos/Dawwen.app' -type d)"
+            test "$(wc -l <<< "$app")" -eq 1
+            dmg="$(basename installers/*.dmg .dmg)"
+            # Without AppleDouble files (`._*`), which the updater would unpack into the app and break its signature.
+            COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "installers/$dmg.app.tar.gz" -C "$(dirname "$app")" Dawwen.app
+            if tar -tzf "installers/$dmg.app.tar.gz" | grep -Eq '(^|/)\._'; then echo 'The archive has ._ files'; exit 1; fi
+          fi
           ls -l installers
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -128,7 +137,7 @@ jobs:
       - name: Check that no installer is missing
         working-directory: installers
         run: |
-          for pattern in '*.dmg' '*.msi' '*-setup.exe' '*.AppImage' '*.deb' '*.rpm'; do
+          for pattern in '*.dmg' '*.app.tar.gz' '*.msi' '*-setup.exe' '*.AppImage' '*.deb' '*.rpm'; do
             test "$(find . -name "$pattern" | wc -l)" -eq 1 || { echo "Not exactly one $pattern"; exit 1; }
           done
           sha256sum -- * > ../SHA256SUMS
