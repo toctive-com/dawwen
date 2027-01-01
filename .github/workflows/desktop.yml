@@ -1,4 +1,6 @@
-# Builds the desktop installers, unsigned (docs/desktop.md). A tag desktop-vX.Y.Z also publishes them as a release.
+# Builds the desktop installers, unsigned (docs/desktop.md). A tag desktop-vX.Y.Z also publishes them as a release and,
+# once the owner stored the updater key, signs the updates and points the beta channel at them (T0.7-10). Run by hand, it
+# promotes that beta to stable (06-quality §7).
 name: Desktop
 
 on:
@@ -17,6 +19,7 @@ on:
       - .github/workflows/desktop.yml
       - .github/workflows/desktop-build.yml
       - .github/actions/setup/**
+  workflow_dispatch: # promotes beta to stable
 
 permissions:
   contents: read
@@ -30,13 +33,91 @@ jobs:
   # Runs the code of all dependencies, so it has no rights.
   build:
     name: Build
+    if: github.event_name != 'workflow_dispatch'
     uses: ./.github/workflows/desktop-build.yml
 
-  # Publishes the files that were built. When it fails, "Re-run failed jobs" repeats only this job.
+  # The only job with the private updater key (06-quality §6.3). It runs no code of the dependencies: it installs only the
+  # Tauri CLI, checked against the lockfile, without install scripts. Without the key it signs nothing, and the release
+  # has installers but no update.
+  sign:
+    name: Sign the updates
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: desktop-release
+    steps:
+      - name: Look for the updater key
+        id: key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          present=false
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then present=true; fi
+          echo "present=$present" >> "$GITHUB_OUTPUT"
+          if [ "$present" = true ]; then exit 0; fi
+          echo '::notice::No TAURI_SIGNING_PRIVATE_KEY in the environment desktop-release: no update is signed (docs/desktop.md, "Updates").'
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the public key
+        if: steps.key.outputs.present == 'true'
+        run: |
+          key="$(jq --raw-output .plugins.updater.pubkey apps/desktop/src-tauri/tauri.conf.json)"
+          test -n "$key" || { echo 'The app has no public key: it would refuse every update. Add it to tauri.conf.json first.'; exit 1; }
+      - if: steps.key.outputs.present == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # a job with the key or with write rights reads no cache
+      - name: Install the Tauri CLI
+        if: steps.key.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @dawwen/desktop
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installers-*
+          path: files
+          merge-multiple: true
+      - name: Sign
+        if: steps.key.outputs.present == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#desktop-v}"
+          # Each signature names its version, which the app checks (requireSignedVersion).
+          for file in "$PWD"/files/*.app.tar.gz "$PWD"/files/*.AppImage "$PWD"/files/*-setup.exe "$PWD"/files/*.msi; do
+            pnpm --filter @dawwen/desktop exec tauri signer sign --app-version "$version" "$file" > /dev/null
+          done
+          mkdir updater
+          mv files/*.sig updater/
+      - name: Write the manifest of the beta channel
+        if: steps.key.outputs.present == 'true'
+        run: |
+          cp files/*.app.tar.gz files/*.AppImage files/*-setup.exe files/*.msi updater/
+          node apps/desktop/scripts/updater-manifest.ts write updater "${GITHUB_REF_NAME#desktop-v}" "$GITHUB_REPOSITORY" > beta.json
+          cat beta.json
+          mkdir manifest
+          mv beta.json manifest/
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: updater
+          path: |
+            updater/*.sig
+            manifest/beta.json
+          if-no-files-found: error
+          retention-days: 14
+
+  # Publishes the files that were built, then the beta manifest. When it fails, "Re-run failed jobs" repeats only this job.
   release:
     name: Release
-    needs: build
-    if: github.ref_type == 'tag'
+    needs: [build, sign]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -53,13 +134,29 @@ jobs:
           version="$(jq --raw-output .version apps/desktop/package.json)"
           test "$GITHUB_REF_NAME" = "desktop-v$version" || { echo "The version in apps/desktop/package.json is $version"; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo 'The tag is not on main'; exit 1; }
+      # Only the installers and their checksums, not the screenshots of the tests.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: installers-*
           path: files
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: checksums
+          path: files
       - name: Check the files
         working-directory: files
         run: sha256sum --check --strict SHA256SUMS
+      # Missing when the updater key is not there yet: then the release has no update.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: updater
+          path: updater
+      - name: Add the signatures of the updates
+        run: |
+          if [ -d updater/updater ]; then mv updater/updater/*.sig files/; fi
+          ls -l files
       - name: Attest where they were built
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -73,3 +170,51 @@ jobs:
               --notes "How to install: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/desktop.md"
           gh release upload "$GITHUB_REF_NAME" files/* --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false
+      # After the release, so the manifest never names a file that is not there yet.
+      - name: Point the beta channel at it
+        if: hashFiles('updater/manifest/beta.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view updater-beta > /dev/null 2>&1 ||
+            gh release create updater-beta --target "$GITHUB_SHA" --prerelease --latest=false --title 'Desktop updates: beta' \
+              --notes 'The manifest of the beta channel of the desktop updater. desktop.yml replaces it; see docs/desktop.md.'
+          gh release upload updater-beta updater/manifest/beta.json --clobber
+
+  # `beta` ≥ 7 days without an open P0/P1 desktop issue → `stable` (06-quality §7). The same signed files: nothing is built.
+  promote:
+    name: Promote beta to stable
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: desktop-release
+    permissions:
+      contents: write
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # a job with the key or with write rights reads no cache
+      - name: Check and promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir channels
+          gh release download updater-beta --pattern beta.json --dir channels
+          gh issue list --state open --label desktop --limit 500 --json number,labels > channels/issues.json
+          stable=()
+          if gh release download updater-stable --pattern stable.json --dir channels 2> /dev/null; then stable=(channels/stable.json); fi
+          node apps/desktop/scripts/updater-manifest.ts promote channels/beta.json channels/issues.json "${stable[@]}" > stable.json
+          gh release view updater-stable > /dev/null 2>&1 ||
+            gh release create updater-stable --target "$GITHUB_SHA" --prerelease --latest=false --title 'Desktop updates: stable' \
+              --notes 'The manifest of the stable channel of the desktop updater. desktop.yml replaces it; see docs/desktop.md.'
+          # The one before stays next to it, for a rollback by hand (docs/desktop.md).
+          if [ -f channels/stable.json ]; then
+            cp channels/stable.json stable.previous.json
+            gh release upload updater-stable stable.previous.json --clobber
+          fi
+          gh release upload updater-stable stable.json --clobber
