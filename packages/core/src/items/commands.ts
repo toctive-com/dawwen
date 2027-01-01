@@ -337,6 +337,8 @@ export const restoreItem = defineCommand({
   args: idOnly,
   touches: { items: ['deleted_at'] },
   run: async (context, { id }) => {
+    // A series comes back under the lineage's locks (`lockSeriesOf`), taken root first.
+    await lockSeriesOf(context, [id]);
     const row = await context.lock('items', id);
     if (!row) throw new CommandError('E_NOT_FOUND', ['items']);
     const workspaceId = row['workspace_id'];
@@ -344,6 +346,14 @@ export const restoreItem = defineCommand({
       typeof workspaceId === 'string' ? await context.lock('workspaces', workspaceId) : undefined;
     if (!workspace || workspace['deleted_at'] !== null) {
       throw new CommandError('E_NOT_FOUND', ['workspace_id']);
+    }
+    // A series split off a series whose split was undone would repeat the days the earlier series has again (F4.3).
+    const splitFrom = row['split_from_id'];
+    if (typeof splitFrom === 'string') {
+      const earlier = await context.lock('items', splitFrom);
+      if (!earlier || earlier['deleted_at'] !== null) {
+        throw new CommandError('E_RECURRENCE', ['split_undone']);
+      }
     }
     await context.update('items', id, { deleted_at: null });
   },

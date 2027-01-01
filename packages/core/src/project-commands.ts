@@ -316,9 +316,11 @@ export const moveProject = defineCommand({
     // item's lock (`tags.apply`, `tags.merge`, after the tag's: tag, item, link), so a link added before is read here,
     // and one added after sees the new workspace: a tag of the old workspace never stays on a moved item.
     // The series among them first, with their lineages: every command locks series before occurrences (F4.3).
+    // Its project is held already; another project of a lineage is not locked, so a move never waits on a second one.
     await lockSeriesOf(
       context,
       items.map((item) => idIn(item)),
+      { projects: false },
     );
     for (const item of items) await context.lock('items', idIn(item));
     if (from !== workspace_id) {

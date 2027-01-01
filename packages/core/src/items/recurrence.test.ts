@@ -11,8 +11,8 @@ import { COMMANDS, resolveUpload } from '../commands/registry.js';
 import type { Row, Where } from '../commands/repo.js';
 import { moveProject } from '../project-commands.js';
 import { expand, seriesOfItem } from '../time/recurrence.js';
-import { completeTask, setStatus } from './commands.js';
-import { lineageOf, occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
+import { completeTask, deleteItem, restoreItem, setStatus } from './commands.js';
+import { lineageOf, lockSeriesOf, occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
 import {
   materialize,
   overrideOccurrence,
@@ -587,7 +587,7 @@ describe('overrides and «دي والجاية»', () => {
   });
 
   describe('series are locked before occurrences', () => {
-    /** Runs a command and returns the ids it locked, in order. */
+    /** Runs a command and returns the ids it locked, in order: items by id, projects as `project:<id>`. */
     const locksOf = (
       bench: ReturnType<typeof createMemoryBench>,
       command: AnyCommand,
@@ -599,6 +599,7 @@ describe('overrides and «دي والجاية»', () => {
           ...repo,
           get: (table: string, rowId: string, options?: { lock?: boolean }) => {
             if (options?.lock && table === 'items') locked.push(rowId);
+            if (options?.lock && table === 'projects') locked.push(`project:${rowId}`);
             return repo.get(table, rowId, options);
           },
         };
@@ -678,5 +679,167 @@ describe('overrides and «دي والجاية»', () => {
       expect(locked.indexOf(occurrence)).toBeGreaterThanOrEqual(0);
       expect(locked.indexOf(series)).toBeLessThan(locked.indexOf(occurrence));
     });
+
+    test('lineages in the order of their roots, whichever series the command found first', async () => {
+      const bench = createMemoryBench();
+      const workspace = bench.newId();
+      // L1's root sorts last and its split-off series first; L2's root sorts between them.
+      const [root1, child1, root2] = [
+        'ffffffff-0000-7000-8000-000000000001',
+        '00000000-0000-7000-8000-00000000aaaa',
+        '88888888-0000-7000-8000-000000000001',
+      ];
+      await bench.transact(async (repo) => {
+        await repo.insert('workspaces', {
+          id: workspace,
+          name: 'w',
+          kind: 'business',
+          sort_key: 'a0',
+        });
+        const series = (id: string, more: Row = {}) =>
+          repo.insert('items', {
+            id,
+            workspace_id: workspace,
+            type: 'task',
+            status: 'todo',
+            title: 'x',
+            sort_key: 'a0',
+            due_at: '2026-12-21T07:00:00.000Z',
+            due_precision: 'exact',
+            rrule: 'FREQ=DAILY',
+            ...more,
+          });
+        await series(root1);
+        await series(child1, { split_from_id: root1 });
+        await series(root2);
+      });
+      const locked: string[] = [];
+      await bench.transact((repo) =>
+        lockSeriesOf(
+          {
+            get: (table: string, rowId: string) => repo.get(table, rowId),
+            lock: (table: string, rowId: string) => {
+              locked.push(rowId);
+              return repo.get(table, rowId, { lock: true });
+            },
+            find: (table: string, where: Where) => repo.find(table, where),
+          } as never,
+          [child1, root2],
+        ),
+      );
+      expect(locked).toEqual([root2, root1, child1]);
+    });
+
+    test('a split and a made occurrence lock their project before the series', async () => {
+      const bench = createMemoryBench();
+      const [workspace, project, series] = [bench.newId(), bench.newId(), bench.newId()];
+      await bench.transact(async (repo) => {
+        await repo.insert('workspaces', {
+          id: workspace,
+          name: 'w',
+          kind: 'business',
+          sort_key: 'a0',
+        });
+        await repo.insert('projects', {
+          id: project,
+          workspace_id: workspace,
+          name: 'المحل',
+          sort_key: 'a0',
+          created_by: { kind: 'system' },
+        });
+        await repo.insert('items', {
+          id: series,
+          workspace_id: workspace,
+          project_id: project,
+          type: 'event',
+          title: 'اجتماع الموردين',
+          sort_key: 'a0',
+          start_at: '2026-12-22T14:00:00.000Z',
+          end_at: '2026-12-22T15:30:00.000Z',
+          rrule: 'FREQ=WEEKLY;BYDAY=TU',
+        });
+      });
+      const first = (locked: string[]) => [
+        locked.indexOf(`project:${project}`),
+        locked.indexOf(series),
+      ];
+      const made = await locksOf(bench, materialize, {
+        series_id: series,
+        original_start: '2026-12-29T14:00:00.000Z',
+      });
+      const [projectAt, seriesAt] = first(made);
+      expect(projectAt).toBeGreaterThanOrEqual(0);
+      expect(projectAt).toBeLessThan(seriesAt!);
+      const split = await locksOf(bench, splitSeries, {
+        series_id: series,
+        from: '2027-01-05T14:00:00.000Z',
+        new_series_id: bench.newId(),
+        patch: {},
+      });
+      const [splitProjectAt, splitSeriesAt] = first(split);
+      expect(splitProjectAt).toBeGreaterThanOrEqual(0);
+      expect(splitProjectAt).toBeLessThan(splitSeriesAt!);
+    });
+  });
+
+  test('[F4.3] a series split off one whose split was undone stays deleted', async () => {
+    const { bench, id, run, undo, refusal } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [b, c] = [bench.newId(), bench.newId()];
+    const first = await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: b,
+      patch: {},
+    });
+    await run(splitSeries, {
+      series_id: b,
+      from: '2026-12-25T07:00:00.000Z',
+      new_series_id: c,
+      patch: {},
+    });
+    await run(deleteItem, { id: c });
+    await undo(first, splitSeries);
+    expect(await refusal(run(restoreItem, { id: c }))).toBe('E_RECURRENCE split_undone');
+  });
+
+  test('[F4.3-AC9] a refused undo of a split changes nothing', async () => {
+    const { bench, id, run, undo, refusal } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const occurrence = (day: string) =>
+      occurrenceItemId(bench.session.tenantId, id, `2026-12-${day}T07:00:00.000Z`);
+    await run(completeTask, { id: occurrence('21') }, '2026-12-21T09:00:00.000Z');
+    await run(completeTask, { id: occurrence('22') }, '2026-12-22T09:00:00.000Z');
+    await run(overrideOccurrence, {
+      series_id: id,
+      original_start: '2026-12-24T07:00:00.000Z',
+      patch: { cancelled: true },
+    });
+    const b = bench.newId();
+    // The split moves the open occurrence of the 23rd and the skip of the 24th into B.
+    const first = await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: b,
+      patch: { title: 'B' },
+    });
+    expect(await bench.transact((repo) => repo.get('items', occurrence('23')))).toMatchObject({
+      series_id: b,
+      title: 'B',
+    });
+    await run(splitSeries, {
+      series_id: b,
+      from: '2026-12-26T07:00:00.000Z',
+      new_series_id: bench.newId(),
+      patch: { title: 'C' },
+    });
+    const state = () =>
+      bench.transact(async (repo) => ({
+        items: await repo.find('items', {}),
+        overrides: await repo.find('item_occurrence_overrides', {}),
+      }));
+    const before = await state();
+    expect(await refusal(undo(first, splitSeries))).toBe('E_RECURRENCE split_later');
+    expect(await state()).toEqual(before);
   });
 });

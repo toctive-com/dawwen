@@ -98,6 +98,7 @@ export function seriesOfRow(row: Row, zone: string): ItemSeries {
 
 /** A live series, locked with the series split from it and from which it was (`lineageOf`): an item with a rule. */
 export async function liveSeries(context: Context, id: string, field = 'series_id'): Promise<Row> {
+  await lockSeriesOf(context, [id]);
   const row = (await lineageOf(context, id)).find((one) => idOf(one) === id);
   if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', [field]);
   if (text(row['rrule']) === null) throw new CommandError('E_NOT_FOUND', [field]);
@@ -106,24 +107,44 @@ export async function liveSeries(context: Context, id: string, field = 'series_i
 
 /**
  * Locks the series of the items `ids` with their lineages (an occurrence's series, or the item when it is a series),
- * before the caller locks the items: series before the other items, like every command that changes both (the lock
- * order of `lineageOf`). The lineages go in the order of the series' ids; only a command that moves many items locks
- * more than one, and those commands lock their container first.
+ * before the caller locks the items. The server's lock order, so two commands wait instead of deadlocking: the projects
+ * of the lineages first (a made occurrence or a split-off series goes into its series' project, and `project.move`
+ * holds its project while it moves the items), then the lineages in the order of their roots' ids, each from the root
+ * down (`lineageOf`), then the other items. `projects: false` for a command that holds the project already. A series
+ * that changed project between the read and the lock is refused like a row that changed under the command.
  */
-export async function lockSeriesOf(context: Context, ids: readonly string[]): Promise<void> {
-  const series = new Set<string>();
+export async function lockSeriesOf(
+  context: Context,
+  ids: readonly string[],
+  { projects = true }: { projects?: boolean } = {},
+): Promise<void> {
+  const roots = new Set<string>();
   for (const id of ids) {
     const row = await context.get('items', id);
     if (!row) continue;
     const seriesId =
       text(row['series_id']) ??
       (text(row['rrule']) !== null || text(row['split_from_id']) !== null ? id : null);
-    if (seriesId !== null) series.add(seriesId);
+    if (seriesId !== null) roots.add(await rootOf(context, seriesId));
   }
-  const locked = new Set<string>();
-  for (const seriesId of [...series].sort()) {
-    if (locked.has(seriesId)) continue;
-    for (const row of await lineageOf(context, seriesId)) locked.add(idOf(row));
+  const ordered = [...roots].sort();
+  const held = new Set<string>();
+  if (projects) {
+    for (const root of ordered) {
+      for (const id of await lineageIds(context, root)) {
+        const project = text((await context.get('items', id))?.['project_id']);
+        if (project !== null) held.add(project);
+      }
+    }
+    for (const project of [...held].sort()) await context.lock('projects', project);
+  }
+  for (const root of ordered) {
+    for (const row of await lineageOf(context, root)) {
+      const project = text(row['project_id']);
+      if (projects && project !== null && !held.has(project)) {
+        throw new CommandError('E_NOT_FOUND', ['items']);
+      }
+    }
   }
 }
 
@@ -310,27 +331,41 @@ const isLiveSeries = (row: Row) => row['deleted_at'] === null && text(row['rrule
  * device and the server read them alike.
  */
 export async function lineageOf(context: Context, seriesId: string): Promise<Row[]> {
-  // One lock order on the server, so two commands on one lineage wait instead of deadlocking: the root is found
-  // without locks, then the series are locked from the root down, each level in id order, and occurrences after them.
+  const rows: Row[] = [];
+  for (const id of await lineageIds(context, seriesId)) {
+    const row = await context.lock('items', id);
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+/** The first series of the lineage of `seriesId`, read without locks. */
+async function rootOf(context: Context, seriesId: string): Promise<string> {
   let rootId = seriesId;
   for (const seen = new Set([rootId]); ;) {
     const up = text((await context.get('items', rootId))?.['split_from_id']);
-    if (up === null || seen.has(up)) break;
+    if (up === null || seen.has(up)) return rootId;
     seen.add(up);
     rootId = up;
   }
-  const rows: Row[] = [];
+}
+
+/**
+ * The ids of the lineage of `seriesId`, read without locks: the root, then each level in id order. The order in which
+ * the server locks them, so two commands on one lineage wait instead of deadlocking.
+ */
+async function lineageIds(context: Context, seriesId: string): Promise<string[]> {
+  const ids: string[] = [];
   const visited = new Set<string>();
-  for (const queue = [rootId]; queue.length > 0;) {
+  for (const queue = [await rootOf(context, seriesId)]; queue.length > 0;) {
     const id = queue.shift()!;
     if (visited.has(id)) continue;
     visited.add(id);
-    const row = await context.lock('items', id);
-    if (row) rows.push(row);
+    ids.push(id);
     const children = await context.find('items', { split_from_id: id });
     queue.push(...children.map(idOf).sort());
   }
-  return rows;
+  return ids;
 }
 
 /**

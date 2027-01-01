@@ -10,7 +10,8 @@
 // - `occurrences.materialize` gives an occurrence its own row: the next task occurrence, or an event occurrence that
 //   the owner attaches Dawwen data to (notes, people, a meeting, tasks).
 // - `items.splitSeries` is «دي والجاية»: the series ends before the occurrence, and a new series starts there with the
-//   edit, taking the later overrides and occurrences with it. `occurrences.reassign` is its undo for an occurrence.
+//   edit, taking the later overrides and occurrences with it. `items.joinSeries` is its undo, and `occurrences.reassign`
+//   moves one occurrence (the redo of a join).
 import { z } from 'zod';
 import { type AnyCommand, type Change, defineCommand, type Inverse } from '../commands/define.js';
 import { CommandError } from '../commands/errors.js';
@@ -36,6 +37,7 @@ import {
   keyOf,
   lineageOf,
   liveSeries,
+  lockSeriesOf,
   materializeNextAfter,
   materializeOccurrence,
   OCCURRENCE_TOUCHES,
@@ -88,8 +90,12 @@ export const setRecurrence = defineCommand({
   }),
   touches: { ...OCCURRENCE_TOUCHES, items: [...OCCURRENCE_TOUCHES.items, 'rrule'] },
   run: async (context, { id, rrule }) => {
+    // The first occurrence goes into the item's project: the project before the item, as `project.move` locks them.
+    const project = text((await context.get('items', id))?.['project_id']);
+    if (project !== null) await context.lock('projects', project);
     const row = await context.lock('items', id);
     if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['id']);
+    if (text(row['project_id']) !== project) throw new CommandError('E_NOT_FOUND', ['id']);
     const type = row['type'] as ItemType;
     if (!(RECURRING_TYPES as readonly ItemType[]).includes(type)) {
       throw new CommandError('E_RECURRENCE', ['type']);
@@ -419,26 +425,26 @@ export const splitSeries = defineCommand({
   invert: (change): Inverse | null | undefined => {
     const { entity_type, entity_id, before, after } = change;
     if (entity_type === 'items') {
-      // The new series takes back to the earlier one what came into it after the split as well (`items.joinSeries`).
+      // `items.joinSeries` takes everything in the new series back to the earlier one, what the split moved and what
+      // came later, and is the first inverse to run: when it refuses (`split_later`), nothing of the undo applied.
       if (before === null && after['split_from_id'] !== undefined) {
         return inverse(joinSeries, { id: entity_id });
       }
-      if (before === null) return inverse(deleteItem, { id: entity_id });
-      if (Object.hasOwn(before, 'rrule')) {
+      // Then the earlier series gets its rule back.
+      if (before !== null && Object.hasOwn(before, 'rrule')) {
         return inverse(setRecurrence, { id: entity_id, rrule: text(before['rrule']) });
       }
-      return reassignOccurrence.invert?.(change);
     }
-    if (entity_type === 'item_occurrence_overrides') return invertOverride(change);
-    // The links of the new series go with its delete.
+    // The moved occurrences and overrides, the links of the new series and an occurrence made in it: the join's.
     return null;
   },
 });
 
 /**
  * The undo of «دي والجاية» for the new series: what is in it goes back to the series it continues, and it is deleted.
- * The other inverses of the split take back what the split moved; this takes what came into the new series after it,
- * such as the occurrence that a completion made there, so the joined series keeps its one open occurrence (F4.3-AC8).
+ * It takes back both what the split moved and what came into the new series after it, such as the occurrence that a
+ * completion made there, so the joined series keeps its one open occurrence (F4.3-AC8); the split's other changes have
+ * no inverse of their own but the earlier series' rule, so a refusal here leaves the whole undo unapplied.
  * An occurrence whose key the earlier series has a row for is deleted instead, and an open occurrence takes the
  * earlier series' fields, as the split gave it the new ones. The overrides made on the new series move the same way.
  * Refused while a series split from this one is live (`split_later`): the undo of a split goes after the undo of the
@@ -464,6 +470,7 @@ export const joinSeries = defineCommand({
     ],
   },
   run: async (context, { id }) => {
+    await lockSeriesOf(context, [id]);
     const lineage = await lineageOf(context, id);
     const split = lineage.find((row) => row['id'] === id);
     const intoId = text(split?.['split_from_id']);
@@ -478,18 +485,26 @@ export const joinSeries = defineCommand({
     }
     const into_id = intoId!;
     const earlier = new Set((await occurrenceRowsOf(context, into_id)).map(keyOf));
-    const fields = Object.fromEntries(PATCHED_COLUMNS.map((column) => [column, into[column]]));
+    // An open occurrence that has the new series' value of a field the split patched gets the earlier one's back; a
+    // value of its own stays.
+    const fieldsOf = (row: Row) =>
+      Object.fromEntries(
+        PATCHED_COLUMNS.filter((column) => (row[column] ?? null) === (split[column] ?? null)).map(
+          (column) => [column, into[column] ?? null],
+        ),
+      );
     let reopen: string | undefined;
     for (const row of await occurrenceRowsOf(context, id)) {
-      if (row['deleted_at'] !== null) continue;
       const rowId = text(row['id'])!;
       if (earlier.has(keyOf(row))) {
+        // One row per key: the earlier series' row stays, and this one is deleted (a deleted one stays where it is).
+        if (row['deleted_at'] !== null) continue;
         if (isOpen(row)) reopen ??= keyOf(row);
         await context.update('items', rowId, { deleted_at: context.now });
       } else {
         await context.update('items', rowId, {
           series_id: into_id,
-          ...(isOpen(row) ? fields : {}),
+          ...(isOpen(row) ? fieldsOf(row) : {}),
         });
       }
     }
