@@ -1,0 +1,69 @@
+# Every section of Settings opens from the list and Back returns to it (T0.9-01 IA: the 13 sections in the order of
+# packages/core/src/settings/sections.ts). On a phone each section is alone under a bar with its name.
+appId: ${APP_ID}
+---
+- openLink: dawwen://settings
+- assertVisible:
+    id: settings-list
+- assertVisible: ${SETTINGS}
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: account
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: language
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: time
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: workday
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: notifications
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: workspaces
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: capture
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: accessibility
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: privacy
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: agent
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: ai-models
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: usage
+- runFlow:
+    file: _open-section.yaml
+    env:
+      SECTION: about
+# A section that is not built yet says so; the built ones show their settings; Workspaces links to its destination.
+- openLink: dawwen://settings/workday
+- assertVisible: ${SOON}
+- openLink: dawwen://settings/about
+- assertVisible: ${ABOUT}
+- assertNotVisible: ${SOON}
+- openLink: dawwen://settings/workspaces
+- assertVisible:
+    id: settings-open-linked
