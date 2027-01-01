@@ -122,12 +122,12 @@ test('[F4.5-AC4] [F4.5-AC5] calendar: the week from the start side, drag with un
   });
 
   await test.step('the views switch and the pages turn', async () => {
-    await page.getByRole('radio', { name: words.calendarMonth }).click();
+    await page.getByRole('radio', { name: words.calendarMonth, exact: true }).click();
     await expect(page.getByTestId('calendar-month')).toBeVisible();
     await expect(page).toHaveURL(/calendar=month/);
     await expect(page.getByTestId('cell-2027-01-31')).toBeVisible();
     await expectNoAxeViolation(page);
-    await page.getByRole('radio', { name: words.calendarDay }).click();
+    await page.getByRole('radio', { name: words.calendarDay, exact: true }).click();
     await expect(page.getByTestId(/^day-\d{4}-\d{2}-\d{2}$/)).toHaveCount(1);
     await expect(page.getByTestId('day-2027-01-06')).toBeVisible();
     await page.getByRole('button', { name: words.calendarNext }).click();
