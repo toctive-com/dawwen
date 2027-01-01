@@ -33,7 +33,9 @@ test('migrates twice, and the application role cannot change the schema', async 
   } finally {
     await app.end();
   }
-}, 30_000);
+  // Two full runs back to back (the second waits on the first's lock), on a CI runner shared by
+  // the other integration suites. It went past 30 s again and again as the migration list grew.
+}, 120_000);
 
 test('fails for a role without rights, instead of reporting success', async () => {
   const database = await postgres.createDatabase();

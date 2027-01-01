@@ -87,7 +87,7 @@ describe.each(entries)('%s', (name, entry) => {
 
 describe.each(PENDING_FOREIGN_KEYS)(
   '[§2.1] $table.$column → $parent, waiting for $task',
-  ({ table, column, parent }) => {
+  ({ table, column, parent, onDelete }) => {
     const child = tables.get(table);
 
     test('names a column of a table of the schema', () => {
@@ -101,9 +101,16 @@ describe.each(PENDING_FOREIGN_KEYS)(
         return {
           columns: columns.map(({ name }) => name),
           parent: getTableConfig(foreignTable).name,
+          onDelete: key.onDelete,
         };
       });
-      expect(keys).toContainEqual({ columns: ['tenant_id', column], parent });
+      expect(keys).toContainEqual(
+        expect.objectContaining({
+          columns: ['tenant_id', column],
+          parent,
+          ...(onDelete && { onDelete }),
+        }),
+      );
     });
   },
 );
