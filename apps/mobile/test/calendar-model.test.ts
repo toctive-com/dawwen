@@ -401,9 +401,8 @@ describe('moves', () => {
     expect(
       movePatch({ ...event, movable: 'none' }, { days: 1, minutes: 0 }, CAIRO),
     ).toBeUndefined();
-    expect(
-      movePatch({ ...event, itemId: undefined } as CalendarEntry, { days: 1, minutes: 0 }, CAIRO),
-    ).toBeUndefined();
+    const { itemId: _item, ...imported } = event;
+    expect(movePatch(imported, { days: 1, minutes: 0 }, CAIRO)).toBeUndefined();
     expect(movePatch(event, { days: 0, minutes: 0 }, CAIRO)).toBeUndefined();
     // An all-day event moves by days only.
     expect(

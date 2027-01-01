@@ -4,7 +4,7 @@
 // route `/p/:projectId`, so Back, a link and turning the device work. On a project's page the list shows its workspace.
 // `?view=calendar` shows the workspace's calendar instead (T4.5-09).
 import { EmptyState, ListDetail, useTheme } from '@dawwen/ui';
-import { Stack, useGlobalSearchParams, useSegments } from 'expo-router';
+import { Stack, useGlobalSearchParams, useLocalSearchParams, useSegments } from 'expo-router';
 import { WorkspaceCalendar } from '../calendar/workspace-calendar';
 import { useI18n } from '../i18n';
 import { ProjectList } from './project-list-loader';
@@ -18,10 +18,17 @@ export function ProjectsLayout() {
     projectId?: string;
     view?: string;
   }>();
-  // The calendar view of the workspace (F4.5 Behavior 4, T4.5-09) takes the whole width: its days need the room.
-  if (!isChosen && workspaceId !== undefined && view === 'calendar') {
-    return <WorkspaceCalendar workspaceId={workspaceId} />;
-  }
+  const stack = (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    />
+  );
+  // The calendar view of the workspace (F4.5 Behavior 4, T4.5-09) takes the whole width: its days need the room. The
+  // workspace's screen in the stack shows it, so that the stack, and with it `setParams`, stays.
+  if (!isChosen && view === 'calendar') return stack;
   return (
     <ListDetail
       isChosen={isChosen}
@@ -31,16 +38,18 @@ export function ProjectsLayout() {
           chosenProjectId={isChosen ? projectId : undefined}
         />
       }
-      detail={
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.background },
-          }}
-        />
-      }
+      detail={stack}
     />
   );
+}
+
+/** The workspace's screen: the calendar with `?view=calendar`, else the place beside the list of projects. */
+export function WorkspacePage() {
+  const { workspaceId, view } = useLocalSearchParams<{ workspaceId?: string; view?: string }>();
+  if (view === 'calendar' && workspaceId !== undefined) {
+    return <WorkspaceCalendar workspaceId={workspaceId} />;
+  }
+  return <NothingChosen />;
 }
 
 /** Beside the list while no project is chosen. A phone shows only the list. */

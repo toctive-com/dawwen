@@ -105,12 +105,13 @@ export function CalendarView(props: CalendarViewProps) {
   const { view, anchor, weekStart, entries } = props;
   const { t } = useI18n();
   const days = useMemo(() => daysOfView(view, anchor, weekStart), [view, anchor, weekStart]);
-  const [menu, setMenu] = useState<{ entry: CalendarEntry; anchor: Anchor }>();
+  // The menu stays mounted after it closes: it runs the chosen entry once it has gone (`MenuPanel`).
+  const [menu, setMenu] = useState<{ entry: CalendarEntry; anchor: Anchor; isOpen: boolean }>();
   const controls: EntryControls = {
     ...props,
     days,
     openMenu: (entry, at) => {
-      setMenu({ entry, anchor: at });
+      setMenu({ entry, anchor: at, isOpen: true });
     },
   };
   return (
@@ -119,9 +120,10 @@ export function CalendarView(props: CalendarViewProps) {
       {view === 'month' ? <MonthGrid {...controls} /> : <TimeGrid {...controls} />}
       {menu && (
         <MenuPanel
-          isOpen
+          isOpen={menu.isOpen}
           onClose={() => {
-            setMenu(undefined);
+            // The same state when it is closed already, so a second close renders nothing.
+            setMenu((shown) => (shown?.isOpen ? { ...shown, isOpen: false } : shown));
           }}
           anchor={menu.anchor}
           label={t('calendar.actions', { title: menu.entry.title })}
