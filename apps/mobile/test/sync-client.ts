@@ -30,7 +30,8 @@ export interface FakeState {
 }
 
 export interface FakeClient {
-  db: object;
+  /** Reads the rows of `local_action_log` of one command, as the real database would (src/shell/undoable.ts). */
+  db: { getAll: (sql: string, params?: unknown[]) => Promise<Row[]> };
   state: FakeState;
   listeners: Set<() => void>;
   write: (command: { name: string }, args: unknown) => Promise<string>;
@@ -48,7 +49,18 @@ export interface FakeClient {
 /** A client whose rows and status a test changes with `set`. */
 export function createFakeClient(state: Partial<FakeState> = {}) {
   const client: FakeClient = {
-    db: {},
+    db: {
+      getAll: jest.fn((sql: string, params: unknown[] = []) => {
+        if (!/\bFROM\s+local_action_log\b/i.test(sql)) {
+          return Promise.reject(new Error(`The fake database has no answer to: ${sql}`));
+        }
+        const [commandId] = params;
+        const rows = (client.state.tables['local_action_log'] ?? [])
+          .filter((row) => row['command_id'] === commandId)
+          .sort((a, b) => Number(a['seq']) - Number(b['seq']));
+        return Promise.resolve(rows);
+      }),
+    },
     state: { connected: false, tables: {}, ...state },
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),

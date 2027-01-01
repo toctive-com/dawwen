@@ -15,6 +15,7 @@ import type { Json, Row } from './commands/repo.js';
 import { type ProjectStatus, projectStatusSchema, workspaceColorSchema } from './enums.js';
 import { idSchema } from './ids.js';
 import { PLACE_NAME_MAX } from './items.js';
+import { lockSeriesOf } from './items/occurrences.js';
 import { applyTag } from './tags/commands.js';
 import { sortKeySchema } from './workspace-commands.js';
 
@@ -314,6 +315,13 @@ export const moveProject = defineCommand({
     // Each item is locked, in the order of the ids, before its links are read. A tag goes on an item only under the
     // item's lock (`tags.apply`, `tags.merge`, after the tag's: tag, item, link), so a link added before is read here,
     // and one added after sees the new workspace: a tag of the old workspace never stays on a moved item.
+    // The series among them first, with their lineages: every command locks series before occurrences (F4.3).
+    // Its project is held already; another project of a lineage is not locked, so a move never waits on a second one.
+    await lockSeriesOf(
+      context,
+      items.map((item) => idIn(item)),
+      { projects: false },
+    );
     for (const item of items) await context.lock('items', idIn(item));
     if (from !== workspace_id) {
       for (const item of items) {

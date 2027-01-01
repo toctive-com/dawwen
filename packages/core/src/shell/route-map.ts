@@ -74,6 +74,22 @@ registerDestination({
   },
 });
 
+// The tag manager (F4.2 Behavior 5, T4.2-09): rename, merge with its preview, delete. Tags are tenant-wide or of one
+// workspace, so it sits under the Workspaces tab, registered before `/w/:workspaceId`, which would read "tags" as an id.
+registerDestination({
+  id: 'tags',
+  route: '/w/tags',
+  title_key: 'shell.tags',
+  owner: 'F4.2',
+  milestone: 'M2',
+  phoneEntry: { kind: 'inside', parent: 'workspaces' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.tags_empty',
+    primary_action: { label_key: 'shell.workspaces', route: '/w' },
+  },
+});
+
 // A workspace's page: its projects in their groups (F4.2, T4.2-07). The Items, People and Goals sub-tabs of the route map
 // come with F4.5, F4.4 and F7.1, and `?view=` with the views of F4.5: `calendar` (T4.5-09) with its own `calendar`
 // (day, 3 days, week, month) and `day` (the `YYYY-MM-DD` it shows); list, board and timeline join when they land.
@@ -106,6 +122,22 @@ registerDestination({
   sidebar: null,
   emptyState: {
     copy_key: 'shell.project_missing',
+    primary_action: { label_key: 'shell.workspaces', route: '/w' },
+  },
+});
+
+// The group manager of a workspace (F4.2 Behavior 2, T4.2-09): create, rename, order and delete its project groups, and
+// put each project in one.
+registerDestination({
+  id: 'project-groups',
+  route: '/w/:workspaceId/groups',
+  title_key: 'shell.project_groups',
+  owner: 'F4.2',
+  milestone: 'M2',
+  phoneEntry: { kind: 'inside', parent: 'workspace' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.workspace_missing',
     primary_action: { label_key: 'shell.workspaces', route: '/w' },
   },
 });

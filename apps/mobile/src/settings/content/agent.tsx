@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Assistant (E0 F0.9 «المساعد»): how the agent speaks its replies (E3 F3.3, T3.3-06): when (`auto` by default: voice
-// turns, car mode and the morning brief), with which voice, and how fast. The three are `ai_prefs` fields of the account,
-// written with `settings.update`, so they reach every device. The form of address of this section is T0.9-15.
+// Assistant (E0 F0.9 «المساعد»): how «دوّن» addresses the owner (T0.9-15, in `agent-address`), and how the agent speaks
+// its replies (E3 F3.3, T3.3-06): when (`auto` by default: voice turns, car mode and the morning brief), with which
+// voice, and how fast. The three are `ai_prefs` fields of the account, written with `settings.update`, so they reach
+// every device.
 import {
   CommandError,
   type GroupPatch,
@@ -20,6 +21,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n';
 import { useReaderFormat } from '../../notifications/unread';
+import { AgentAddress } from './agent-address';
 
 export const AI_PREFS_QUERY = 'SELECT ai_prefs FROM user_settings LIMIT 1';
 
@@ -154,6 +156,7 @@ function ReplyVoice() {
 export function AgentSection() {
   return (
     <View style={styles.section}>
+      <AgentAddress />
       <ReplyVoice />
     </View>
   );

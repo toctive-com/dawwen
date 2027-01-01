@@ -36,7 +36,7 @@ export async function lockTree(context: CommandContext, id: string): Promise<Row
 }
 
 /** The ids of the live items under `id`, level by level. */
-async function liveDescendants(context: CommandContext, id: string): Promise<string[]> {
+export async function liveDescendants(context: CommandContext, id: string): Promise<string[]> {
   const found: string[] = [];
   let level = [id];
   const seen = new Set(level);

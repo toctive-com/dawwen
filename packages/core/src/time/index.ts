@@ -7,6 +7,8 @@ export * from './date-lexicon.js';
 export * from './due.js';
 export * from './parts-of-day.js';
 export * from './resolve.js';
+/** The user-day (D-037, D-114): consumers outside `core/time` need it to tell «today» as the owner counts it. */
+export { userDay, userDayAt, type UserDayContext } from './relative.js';
 export * from './spoken-time.js';
 export * from './when-spec.js';
 export * from './when-triggers.js';
