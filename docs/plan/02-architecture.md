@@ -460,7 +460,7 @@ transaction as the parent. "All" / "all non-purged" tables have no `in_window` c
 | `transcripts` | down | all | current version only; columns `id, user_id, capture_id, text_clean, language_tags, version`; 365 days | user |
 | `extraction_items` | down | all (`decision` included) | 30 days; lean columns (`proposed` minus raw spans, `resolved.quote`, `decision`, `confidence`, `explanation`, `item_id`) | user |
 | `extraction_reviews` | both (insert-only) | `status` | `created_at` within 30 days | user |
-| `corrections` | both (insert-only) | `embedding_id`, `applied_at` | 365 days (F2.8 "what I learned") | tenant |
+| `corrections` | both (insert-only) | `embedding_id`, `applied_at` | `created_at` within 365 days (F2.8 "what I learned") | tenant |
 | `entity_aliases` | down | all | `weight ≥ 0.2` (F1.3 Franco/alias autocomplete, F4.4, F2.8): the names and their likely variants; weak guesses such as a nickname that several names share (F2.6 Behavior 5, T2.6-02) stay on the server, where routing reads every row | tenant |
 | `memory_facts` (projection) | down (+ `memory.accept`/`memory.reject`/`memory.forget` commands) | all | `sensitivity='normal'`, `status IN ('suggested','accepted')`, not deleted; columns `id, user_id, subject_type, subject_id, fact, status, source_item_id, created_at` | user (facts derive from one user's private items) |
 | `goals`, `seasons` | both | — | all non-purged | tenant |
@@ -582,7 +582,7 @@ Every epic proposal, where it was merged, and the migration task that creates it
 | `items.series_id`/`original_start`/`original_date`, `item_occurrence_overrides` (E4 F4.3 spec) | §2.4 | T4.3-04 | M1 |
 | `reminders` (+ generated `finished_at`, enum `prayer`), `notifications` (without `class`/`body_purged_at`/`feedback`), `notification_deliveries`, `scheduled_runs` (enum `scheduled_run_kind`, value `reminder`), enum `notify_channel` | §2.8, §2.13 | T4.3-01 (migration 0023; `scheduled_runs` had no owning task and is created here for reminders; later kinds come with their jobs) | M1 |
 | `extraction_reviews`, `capture_requests`, `extraction_items.decision` value `accepted` | §2.5 | T2.9-13 (migration 0028: both tables and the type `extraction_decision` with its full value list, created before `extraction_items`). `captures` came with T1.2-07 (migration 0029), which added the composite foreign keys of `capture_requests.capture_id` and `items.source_capture_id`; the migration that creates `extraction_items` (T2.3-04) adds the one of `extraction_reviews.extraction_item_id` and uses that type | M1 |
-| `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8 migration (E2 owner) | M1 |
+| `corrections` columns (`capture_id`, `embedding_id`, `action_group_id`) | §2.6 | T2.8-11 (migration 0033 creates the table with its full column list and the composite foreign key of `capture_id`, since `captures` (migration 0029) came first; the migrations that create `extraction_items` (T2.3-04) and `embeddings` (T3.5-02) add the ones of `extraction_item_id` and `embedding_id`) | M1 |
 | `memory_facts.sensitivity`/`created_by`/`deleted_at` + projection | §2.6 | E3 F3.6 migration task | M2 |
 | `notifications.feedback`, `workspaces.weekend_active` | §2.8, §2.3 | E3 F3.7 migration task | M2 |
 | `agent_messages.parts` types, `tainted` | §2.9 | T3.1 migration | M2 |
