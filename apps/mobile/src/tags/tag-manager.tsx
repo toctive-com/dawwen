@@ -29,7 +29,7 @@ import { useQuery, useSyncClient, useSyncStatus } from '@dawwen/sync/client';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
-import { type Client, useUndoable } from '../shell/undoable';
+import { type Client, recordedChanges, useUndoable } from '../shell/undoable';
 import { isLiveWorkspace } from '../projects/model';
 import { lookOf, WORKSPACES_QUERY, type WorkspaceRow } from '../workspaces/workspace-form';
 import {
@@ -42,9 +42,8 @@ import {
   type TagLinkRow,
   type TagRow,
   TAGS_QUERY,
-  undoDeleteOf,
-  undoMergeOf,
   type UndoStep,
+  undoStepsOf,
 } from './model';
 
 const WORDS = {
@@ -54,12 +53,32 @@ const WORDS = {
   undoFailed: 'tags.undo_failed',
 } as const;
 
-/** Runs the steps of an undo one after the other, each its own command. */
+/**
+ * Runs the steps of an undo one after the other, each its own command. The first refusal stops the rest and is thrown:
+ * the steps come in the order of `undoStepsOf`, so what ran before it left no item without a tag it had.
+ */
 async function runSteps(client: Client, steps: readonly UndoStep[]): Promise<void> {
   for (const step of steps) {
     if (step.command === 'tags.restore') await client.write(restoreTag, step.args);
     else if (step.command === 'tags.apply') await client.write(applyTag, step.args);
     else await client.write(removeTag, step.args);
+  }
+}
+
+/**
+ * The undo of a command that went through, from what it recorded; none when nothing can be undone or the record cannot be
+ * read. The change itself stands either way, so a failed read must not say it failed.
+ */
+async function stepsOf(
+  client: Client,
+  commandId: string,
+  command: Parameters<typeof undoStepsOf>[1],
+): Promise<UndoStep[] | undefined> {
+  try {
+    const steps = undoStepsOf(await recordedChanges(client, commandId), command);
+    return steps.length > 0 ? steps : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -115,28 +134,26 @@ function Manager() {
       };
     });
 
-  const merge = (tag: TagRow, into: TagRow) => {
-    // Planned from the links before the merge: they are what the undo puts back.
-    const steps = undoMergeOf(links.data, tag.id, into.id);
-    return run(async (client) => {
-      await client.write(mergeTag, { id: tag.id, into: into.id });
+  const merge = (tag: TagRow, into: TagRow) =>
+    run(async (client) => {
+      const command = await client.write(mergeTag, { id: tag.id, into: into.id });
+      // What the merge did on this device, as it recorded it: exactly what the undo takes back.
+      const steps = await stepsOf(client, command, mergeTag);
       return {
         message: t('tags.merged_toast', { from: tag.name, into: into.name }),
-        undo: (again) => runSteps(again, steps),
+        ...(steps && { undo: (again: Client) => runSteps(again, steps) }),
       };
     });
-  };
 
-  const remove = (tag: TagRow) => {
-    const steps = undoDeleteOf(links.data, tag.id);
-    return run(async (client) => {
-      await client.write(deleteTag, { id: tag.id });
+  const remove = (tag: TagRow) =>
+    run(async (client) => {
+      const command = await client.write(deleteTag, { id: tag.id });
+      const steps = await stepsOf(client, command, deleteTag);
       return {
         message: t('tags.deleted_toast', { name: tag.name }),
-        undo: (again) => runSteps(again, steps),
+        ...(steps && { undo: (again: Client) => runSteps(again, steps) }),
       };
     });
-  };
 
   return (
     <View style={styles.page} testID="tag-manager">

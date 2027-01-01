@@ -36,6 +36,7 @@
   "group_rename_title": "Rename “{name}”",
   "group_renamed_toast": "Renamed to “{name}”",
   "group_save": "Save",
+  "group_undo_partial": "{count, plural, one {# project did not go back into the group: it was deleted or moved to another workspace.} other {# projects did not go back into the group: they were deleted or moved to another workspace.}}",
   "groups_empty": "No groups yet.",
   "groups_intro": "Groups arrange the projects of a workspace. Deleting a group leaves its projects without a group; it never deletes them.",
   "groups_loading": "Loading groups…",

@@ -543,6 +543,7 @@ export interface Messages {
   "projects.group_rename_title": { "name": string };
   "projects.group_renamed_toast": { "name": string };
   "projects.group_save": undefined;
+  "projects.group_undo_partial": { "count": number };
   "projects.groups_empty": undefined;
   "projects.groups_intro": undefined;
   "projects.groups_loading": undefined;
@@ -1586,6 +1587,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.group_rename_title": "تغيير اسم «{name}»",
     "projects.group_renamed_toast": "الاسم اتغيّر لـ«{name}»",
     "projects.group_save": "حفظ",
+    "projects.group_undo_partial": "{count, plural, zero {كل المشاريع رجعت للمجموعة.} one {مشروع واحد مرجعش للمجموعة: اتحذف أو اتنقل لشغل تاني.} two {مشروعين مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.} few {# مشاريع مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.} many {# مشروع مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.} other {# مشروع مرجعوش للمجموعة: اتحذفوا أو اتنقلوا لشغل تاني.}}",
     "projects.groups_empty": "مفيش مجموعات لسه.",
     "projects.groups_intro": "المجموعات بترتّب مشاريع الشغل. حذف مجموعة بيسيب مشاريعها من غير مجموعة، وعمره ما بيحذفها.",
     "projects.groups_loading": "المجموعات بتتحمّل…",
@@ -2627,6 +2629,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "projects.group_rename_title": "Rename “{name}”",
     "projects.group_renamed_toast": "Renamed to “{name}”",
     "projects.group_save": "Save",
+    "projects.group_undo_partial": "{count, plural, one {# project did not go back into the group: it was deleted or moved to another workspace.} other {# projects did not go back into the group: they were deleted or moved to another workspace.}}",
     "projects.groups_empty": "No groups yet.",
     "projects.groups_intro": "Groups arrange the projects of a workspace. Deleting a group leaves its projects without a group; it never deletes them.",
     "projects.groups_loading": "Loading groups…",

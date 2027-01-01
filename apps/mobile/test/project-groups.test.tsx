@@ -68,6 +68,22 @@ const TABLES = {
   items: [],
 };
 
+/** What `project_group.delete` of «الفروع» records on the device (the fake client names every command `command`). */
+const NOW = '2027-01-01T10:00:00.000Z';
+const DELETE_LOG = [
+  [OPENING, 'projects', { group_id: BRANCHES }, { group_id: null }],
+  [OLD, 'projects', { group_id: BRANCHES }, { group_id: null }],
+  [BRANCHES, 'project_groups', { deleted_at: null }, { deleted_at: NOW }],
+].map(([entity_id, entity_type, before, after], n) => ({
+  id: `command:${String(n + 1)}`,
+  command_id: 'command',
+  seq: n + 1,
+  entity_type,
+  entity_id,
+  before: JSON.stringify(before),
+  after: JSON.stringify(after),
+}));
+
 const WORDS = {
   'ar-EG': {
     direction: 'rtl',
@@ -88,6 +104,7 @@ const WORDS = {
     deleteTitle: 'حذف «الفروع»؟',
     deleteMessage: 'مشروعين هيفضلوا من غير مجموعة، ومش هيتحذفوا.',
     deleted: '«الفروع» اتحذفت',
+    partial: 'مشروع واحد مرجعش للمجموعة: اتحذف أو اتنقل لشغل تاني.',
     undo: 'تراجع',
     groupOf: (name: string) => `مجموعة «${name}»`,
     noGroup: 'من غير مجموعة',
@@ -114,6 +131,8 @@ const WORDS = {
     deleteTitle: 'Delete “الفروع”?',
     deleteMessage: '2 projects stay without a group; they are not deleted.',
     deleted: '“الفروع” deleted',
+    partial:
+      '1 project did not go back into the group: it was deleted or moved to another workspace.',
     undo: 'Undo',
     groupOf: (name: string) => `Group of “${name}”`,
     noGroup: 'No group',
@@ -250,7 +269,7 @@ describe.each(LANGUAGES)('in %s', (language) => {
   });
 
   test('a delete says its projects stay, and its undo puts the group and its projects back', async () => {
-    await open(language, GROUPS_URL);
+    await open(language, GROUPS_URL, { tables: { ...TABLES, local_action_log: DELETE_LOG } });
     await chooseAction(words.delete, words.more('الفروع'));
     expect(await screen.findByText(words.deleteTitle)).toBeOnTheScreen();
     expect(screen.getByText(words.deleteMessage)).toBeOnTheScreen();
@@ -265,6 +284,28 @@ describe.each(LANGUAGES)('in %s', (language) => {
         ['project.regroup', { id: OLD, group_id: BRANCHES }],
       ]),
     );
+  });
+
+  test('an undo of a delete puts back the projects it can, and says which it could not', async () => {
+    await open(language, GROUPS_URL, { tables: { ...TABLES, local_action_log: DELETE_LOG } });
+    await chooseAction(words.delete, words.more('الفروع'));
+    await fireEvent.press(await screen.findByTestId('group-delete-ok'));
+    expect(await screen.findByText(words.deleted)).toBeOnTheScreen();
+    // The first project was deleted on another device meanwhile: its regroup is refused, the next one still runs.
+    jest
+      .mocked(fake.client.write)
+      .mockImplementation((command, args) =>
+        command.name === 'project.regroup' && (args as { id: string }).id === OPENING
+          ? Promise.reject(new Error('E_NOT_FOUND'))
+          : Promise.resolve('command'),
+      );
+    await pressUndo(words);
+    expect(await screen.findByText(words.partial)).toBeOnTheScreen();
+    expect(writes().slice(1)).toEqual([
+      ['project_group.restore', { id: BRANCHES }],
+      ['project.regroup', { id: OPENING, group_id: BRANCHES }],
+      ['project.regroup', { id: OLD, group_id: BRANCHES }],
+    ]);
   });
 
   test("a project's group is chosen from its menu, and the undo takes it back out", async () => {

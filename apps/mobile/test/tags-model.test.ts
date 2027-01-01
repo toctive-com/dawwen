@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What the tag manager shows and plans (E4 F4.2 Behavior 5, T4.2-09): the tags in their scopes with their counts, the
 // tags a tag may go into, the preview of a merge (F4.2-AC5), a taken name, and the commands that undo a merge or a delete.
+import { type Change, deleteTag, mergeTag } from '@dawwen/core';
 import {
   buildTagList,
   itemsOf,
@@ -9,8 +10,7 @@ import {
   sameNameTag,
   type TagLinkRow,
   type TagRow,
-  undoDeleteOf,
-  undoMergeOf,
+  undoStepsOf,
 } from '../src/tags/model';
 
 const KITCHEN = 'w-kitchen';
@@ -110,24 +110,73 @@ test('a name is taken by another live tag of the same scope after normalizeArabi
   expect(sameNameTag(TAGS, 'SITE', STUDIO)?.id).toBe(SITE.id);
 });
 
-test('[F4.2-AC5] the undo of a merge takes off the links it added, then restores the tag and its own links', () => {
-  expect(undoMergeOf(LINKS, SUPPLIERS.id, THE_SUPPLIERS.id)).toEqual([
-    // i3 had the kept tag already: its link stays.
-    { command: 'tags.remove', args: { item_id: 'i1', tag_id: THE_SUPPLIERS.id } },
-    { command: 'tags.remove', args: { item_id: 'i2', tag_id: THE_SUPPLIERS.id } },
-    { command: 'tags.remove', args: { item_id: 'i-gone', tag_id: THE_SUPPLIERS.id } },
+const NOW = '2027-01-01T10:00:00.000Z';
+const removed = (id: string): Change => ({
+  entity_type: 'item_tags',
+  entity_id: id,
+  before: { deleted_at: null },
+  after: { deleted_at: NOW },
+});
+
+/**
+ * What `tags.merge` of «موردين» into «الموردين» records on the device: per item, its old link off and the kept tag's
+ * link added (new, or a removed one back); i3 had the kept tag already, so only its old link changed. The tag goes last.
+ */
+const MERGE_CHANGES: Change[] = [
+  removed('l1'),
+  {
+    entity_type: 'item_tags',
+    entity_id: 'new-i1',
+    before: null,
+    after: { item_id: 'i1', tag_id: THE_SUPPLIERS.id },
+  },
+  removed('l2'),
+  {
+    entity_type: 'item_tags',
+    entity_id: 'old-i2',
+    before: { deleted_at: '2026-12-01T10:00:00.000Z' },
+    after: { deleted_at: null },
+  },
+  removed('l3'),
+  {
+    entity_type: 'tags',
+    entity_id: SUPPLIERS.id,
+    before: { deleted_at: null },
+    after: { deleted_at: NOW },
+  },
+];
+
+test('[F4.2-AC5] the undo of a merge is what it recorded: the tag and its links back first, the added links off last', () => {
+  expect(undoStepsOf(MERGE_CHANGES, mergeTag)).toEqual([
     { command: 'tags.restore', args: { id: SUPPLIERS.id } },
     { command: 'tags.apply', args: { link_id: 'l1' } },
     { command: 'tags.apply', args: { link_id: 'l2' } },
     { command: 'tags.apply', args: { link_id: 'l3' } },
-    { command: 'tags.apply', args: { link_id: 'l4' } },
+    // Only the links the merge added or brought back: i3 keeps the kept tag it had before.
+    { command: 'tags.remove', args: { link_id: 'new-i1' } },
+    { command: 'tags.remove', args: { link_id: 'old-i2' } },
   ]);
 });
 
 test('the undo of a delete restores the tag, then each of its links', () => {
-  expect(undoDeleteOf(LINKS, THE_SUPPLIERS.id)).toEqual([
+  const changes: Change[] = [
+    removed('l5'),
+    removed('l6'),
+    {
+      entity_type: 'tags',
+      entity_id: THE_SUPPLIERS.id,
+      before: { deleted_at: null },
+      after: { deleted_at: NOW },
+    },
+  ];
+  expect(undoStepsOf(changes, deleteTag)).toEqual([
     { command: 'tags.restore', args: { id: THE_SUPPLIERS.id } },
     { command: 'tags.apply', args: { link_id: 'l5' } },
     { command: 'tags.apply', args: { link_id: 'l6' } },
   ]);
+});
+
+test('nothing recorded, or a command without inverses, is nothing to undo', () => {
+  expect(undoStepsOf([], mergeTag)).toEqual([]);
+  expect(undoStepsOf(MERGE_CHANGES, {})).toEqual([]);
 });

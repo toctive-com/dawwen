@@ -64,7 +64,8 @@ test('[F4.2-AC5] tags: rename and merge with a preview, each undone, on the devi
     await expect(row('موردين الخضار')).toHaveCount(0);
   });
 
-  await test.step('[F4.2-AC5] a merge shows what it will do first, then all items carry the kept tag', async () => {
+  /** Opens the merge of «موردين» into «الموردين» and checks its preview. */
+  async function openMerge() {
     await row(SUPPLIERS)
       .getByRole('button', { name: words.tagActions(SUPPLIERS) })
       .click();
@@ -75,15 +76,14 @@ test('[F4.2-AC5] tags: rename and merge with a preview, each undone, on the devi
       .click();
     await expect(page.getByTestId('merge-moving')).toHaveText(words.mergeMovesTwo);
     await expect(page.getByTestId('merge-total')).toHaveText(words.mergeTotalThree);
+  }
+
+  await test.step('[F4.2-AC5] a merge shows what it will do first, and one undo puts everything back', async () => {
+    await openMerge();
     await page.getByTestId('merge-ok').click();
     await expect(row(SUPPLIERS)).toHaveCount(0);
     await expect(row(THE_SUPPLIERS)).toContainText(words.tagItems[3]);
-    await expect
-      .poll(() => tagsOnServer(email), { timeout: 15_000 })
-      .toEqual([`${THE_SUPPLIERS} 3`]);
-  });
-
-  await test.step('one undo brings the merged tag back on its items, also on the server', async () => {
+    // At once: the toast and its undo close after a few seconds, so the server is read afterwards.
     await undo(page, words);
     await expect(row(SUPPLIERS)).toContainText(words.tagItems[2]);
     await expect(row(THE_SUPPLIERS)).toContainText(words.tagItems[1]);
@@ -92,14 +92,24 @@ test('[F4.2-AC5] tags: rename and merge with a preview, each undone, on the devi
       .toEqual([`${THE_SUPPLIERS} 1`, `${SUPPLIERS} 2`]);
   });
 
+  await test.step('[F4.2-AC5] merged again, all items carry the kept tag on the server too', async () => {
+    await openMerge();
+    await page.getByTestId('merge-ok').click();
+    await expect(row(SUPPLIERS)).toHaveCount(0);
+    await expect(row(THE_SUPPLIERS)).toContainText(words.tagItems[3]);
+    await expect
+      .poll(() => tagsOnServer(email), { timeout: 15_000 })
+      .toEqual([`${THE_SUPPLIERS} 3`]);
+  });
+
   await test.step('after a reload the synced tags are the same', async () => {
     // The page goes away once nothing waits, not in the middle of its sync (as in sync.spec.ts).
     await expect(page.getByTestId('sync-status')).toHaveAccessibleName(words.synced, {
       timeout: 30_000,
     });
     await page.reload();
-    await expect(row(SUPPLIERS)).toContainText(words.tagItems[2], { timeout: 30_000 });
-    await expect(row(THE_SUPPLIERS)).toContainText(words.tagItems[1]);
+    await expect(row(THE_SUPPLIERS)).toContainText(words.tagItems[3], { timeout: 30_000 });
+    await expect(row(SUPPLIERS)).toHaveCount(0);
   });
 });
 

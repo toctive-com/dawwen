@@ -31,7 +31,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { DestinationScreen } from '../shell/screen';
-import { type Client, useUndoable } from '../shell/undoable';
+import { type Client, recordedChanges, useUndoable } from '../shell/undoable';
 import { WORKSPACES_QUERY, type WorkspaceRow } from '../workspaces/workspace-form';
 import {
   groupableProjectsOf,
@@ -153,13 +153,31 @@ function Manager({ workspaceId, onBack }: { workspaceId: string; onBack: () => v
 
   const remove = (group: GroupRow, inGroup: readonly string[]) =>
     void run(async (client) => {
-      await client.write(deleteProjectGroup, { id: group.id });
+      const command = await client.write(deleteProjectGroup, { id: group.id });
+      // The projects the delete took out of the group on this device, as it recorded them; the list it showed if the
+      // record cannot be read.
+      const ungrouped = await recordedChanges(client, command).then(
+        (changes) =>
+          changes
+            .filter((change) => change.entity_type === 'projects')
+            .map((change) => change.entity_id),
+        () => inGroup,
+      );
       return {
         message: t('projects.group_deleted_toast', { name: group.name }),
-        // The group first, then its projects into it again (02 §5.4: the inverses, last first).
+        // The group first, then its projects into it again (02 §5.4: the inverses, last first). A project deleted or
+        // moved to another workspace since is refused on its own, and the others still go back.
         undo: async (again) => {
           await again.write(restoreProjectGroup, { id: group.id });
-          for (const id of inGroup) await again.write(regroupProject, { id, group_id: group.id });
+          let missed = 0;
+          for (const id of ungrouped) {
+            try {
+              await again.write(regroupProject, { id, group_id: group.id });
+            } catch {
+              missed += 1;
+            }
+          }
+          return missed > 0 ? t('projects.group_undo_partial', { count: missed }) : undefined;
         },
       };
     });
