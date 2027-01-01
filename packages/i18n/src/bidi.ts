@@ -92,8 +92,18 @@ export const stripBidiControls = (text: string): string => text.replace(BIDI_CON
 /** Words in Latin script joined by spaces or short punctuation ("Ahmed Ali", "e.g", "Q&A"), without a trailing one. */
 const LATIN_WORD = String.raw`\p{Script=Latin}[\p{Script=Latin}\p{M}\p{Nd}]*`;
 const LATIN_RUN = String.raw`${LATIN_WORD}(?:[ '’.&-]+${LATIN_WORD})*`;
-/** Digits with the separators of a time, a date, an amount or a range: 3:30, 1,500, 6/1, 2-3, 15%. */
-const DIGIT_RUN = String.raw`\p{Nd}+(?:[:.,/-]\p{Nd}+)*%?`;
+/**
+ * Digits with the separators of a time, a date, an amount or a range: 3:30, 1,500, 6/1, 2-3, and the Arabic decimal and
+ * thousands marks (٣٫٥, ١٬٠٠٠).
+ */
+const DIGIT_GROUP = String.raw`\p{Nd}+(?:[:.,/\-\u066B\u066C]\p{Nd}+)*`;
+/**
+ * A number written in groups, as a phone or an account number is: it starts with a sign or a zero (+20 10 1234,
+ * −5, 010 1234 5678), and then single spaces join its groups. Other numbers never join across a space, so «بين 3 و 4»
+ * and «3 4» stay two numbers in the order of the sentence. A sign counts only where no letter or digit stands before it.
+ */
+const GROUPED_NUMBER = String.raw`(?<![\p{L}\p{N}])(?:[+\-\u2212](?=\p{Nd})|(?=[0\u0660\u06F0]))${DIGIT_GROUP}(?: ${DIGIT_GROUP})*`;
+const DIGIT_RUN = String.raw`(?:${GROUPED_NUMBER}|${DIGIT_GROUP})[%\u066A]?`;
 const RTL_WORD = String.raw`[\p{scx=Arabic}\p{scx=Hebrew}][\p{scx=Arabic}\p{scx=Hebrew}\p{M}]*`;
 const RUNS: Record<Direction, RegExp> = {
   rtl: new RegExp(`${LATIN_RUN}|${DIGIT_RUN}`, 'gu'),

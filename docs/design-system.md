@@ -87,7 +87,9 @@ Digits and signs do not count. A text with several lines has one direction. A te
 **Values in a sentence.** Without `isolate()`, "مع Ahmed 3:30" is one English part after "مع", so a reader from the right meets the time before the name. Wrap every value that
 goes into a message. It also keeps `+20 10 1234` in its order.
 For text the code did not assemble itself, such as a model's answer, `isolateRuns(text, 'rtl')` isolates the Latin and
-digit runs inside Arabic (`'ltr'`: the Arabic runs inside English) and leaves isolated parts alone;
+digit runs inside Arabic (`'ltr'`: the Arabic runs inside English) and leaves isolated parts alone. A number that
+starts with a sign or a zero keeps its space-separated groups together (`+20 10 1234`, `010 1234 5678`); other numbers
+never join across a space;
 `stripBidiControls()` first removes any ordering mark that text brought with it.
 
 **Icons.** `<Icon>` turns the ones that point along the line. The list is `MIRRORED_ICONS` in `packages/ui/src/icons/mirror.ts`.

@@ -7,9 +7,11 @@ import {
   composeNudge,
   finishModelNudge,
   MAX_NUDGE_HISTORY,
+  MAX_TEMPLATE_DUE,
   type NudgeComposeInput,
   type NudgeReader,
   type NudgeText,
+  numbersIn,
   renderNudgeRequest,
   renderNudgeTemplate,
   visibleLength,
@@ -343,4 +345,55 @@ describe('composeNudge: the budget switch and the fallback', () => {
       'aborted',
     );
   });
+});
+
+describe('template edge cases', () => {
+  test('a count in the thousands with Arabic digits stays one isolated number', () => {
+    const nudge = renderNudgeTemplate(inbox(1000, ar({ numerals: 'arab' })));
+    expect(show(nudge.title)).toMatchInlineSnapshot(`"⁅١٬٠٠٠⁆ حاجة للمراجعة"`);
+    expect(show(nudge.body)).toContain('⁅١٬٠٠٠⁆ ملاحظة');
+  });
+
+  test('a long due label is cut too, so the template never passes 140 characters', () => {
+    const due = 'بعد بكرة الساعة 3 العصر '.repeat(10);
+    for (const reader of [ar({ gender: 'f' }), en]) {
+      const nudge = renderNudgeTemplate(deadline('مراجعة '.repeat(40), due, reader));
+      expect(visibleLength(nudge.title) + visibleLength(nudge.body)).toBeLessThanOrEqual(140);
+      const label = /\u2068([^\u2068\u2069]*…)\u2069\./u.exec(nudge.body)?.[1] ?? '';
+      expect([...label].length).toBeLessThanOrEqual(MAX_TEMPLATE_DUE);
+    }
+  });
+
+  test('cutting never splits a letter from its marks or an emoji', () => {
+    const title = `${'ب'.repeat(58)}👨‍👩‍👧 تاني`;
+    const body = renderNudgeTemplate(deadline(title, 'بكرة', ar())).body;
+    expect(body).toContain('👨‍👩‍👧…');
+    const marked = renderNudgeTemplate(deadline('بَ'.repeat(70), 'بكرة', ar())).body;
+    expect(marked).toContain('بَ…');
+  });
+});
+
+describe('numbersIn: grounding reads every script of digits', () => {
+  test.each([
+    ['3:30', ['3', '30']],
+    ['٣:٣٠', ['3', '30']],
+    ['۱۲', ['12']],
+    ['９９', ['99']],
+    ['৯৯', ['99']],
+    ['९८', ['98']],
+    ['𝟗𝟗', ['99']],
+    ['no digits', []],
+  ])('%j', (text, numbers) => {
+    expect(numbersIn(text)).toEqual(numbers);
+  });
+
+  test.each(['９９ ملاحظة', '৯৯ ملاحظة'])(
+    'a number in %j that the input lacks is rejected',
+    (body) => {
+      const input = inbox(3, ar());
+      expect(
+        finishModelNudge({ title: 'مراجعة', body, cta: 'فتح' }, input, renderNudgeRequest(input)),
+      ).toBeNull();
+    },
+  );
 });

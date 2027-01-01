@@ -43,6 +43,8 @@ export const MAX_NUDGE_HISTORY = 10;
 /** An item title longer than this is cut with «…» in the template; the model gets it whole. */
 export const MAX_TEMPLATE_TITLE = 60;
 const MIN_TEMPLATE_TITLE = 12;
+/** A due label is a few words (`formatDue`); a longer one is cut, so the template always fits 140 characters. */
+export const MAX_TEMPLATE_DUE = 40;
 
 /** What the trigger found, as code computed it. Only these values may reach the text as facts (03-ai §6.3 grounding). */
 export type NudgeComposeTrigger =
@@ -50,6 +52,7 @@ export type NudgeComposeTrigger =
   | { kind: 'deadline_risk'; due: string; overdue: boolean }
   /** Captures waiting in the review inbox (F2.9). */
   | { kind: 'review_inbox'; count: number };
+// TODO(T3.7-01, #261): once core exports `NudgeKind`, assert `NudgeComposeKind extends NudgeKind` at compile time.
 export type NudgeComposeKind = NudgeComposeTrigger['kind'];
 
 export interface NudgeComposeItem {
@@ -175,12 +178,28 @@ export function renderNudgeRequest(
   };
 }
 
-/** Digit runs with Arabic-Indic digits read as Western ones. */
-function numbersIn(text: string): string[] {
+const DIGIT = /\p{Nd}/u;
+
+/**
+ * The value of a decimal digit of any script. Unicode encodes every such digit in a run of ten from 0 to 9, and runs
+ * that touch each other are whole runs too, so the distance to the start of the contiguous block, modulo ten, is it.
+ */
+function digitValue(char: string): number {
+  const code = char.codePointAt(0) ?? 0;
+  let back = 0;
+  while (DIGIT.test(String.fromCodePoint(code - back - 1))) back += 1;
+  return back % 10;
+}
+
+/**
+ * The numbers of a text, in Western digits: NFKC first (full-width «９», mathematical digits), then every other decimal
+ * digit (Arabic-Indic, Persian, Bengali, Devanagari…) by its value, so no script slips past the grounding check.
+ */
+export function numbersIn(text: string): string[] {
   const western = text
-    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
-  return western.match(/\d+/g) ?? [];
+    .normalize('NFKC')
+    .replace(/\p{Nd}/gu, (digit) => (/[0-9]/.test(digit) ? digit : String(digitValue(digit))));
+  return western.match(/[0-9]+/g) ?? [];
 }
 
 /**
@@ -215,12 +234,14 @@ export function finishModelNudge(
   };
 }
 
-/** `text` cut to `max` characters with «…». */
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** `text` cut to `max` user-perceived characters with «…», never inside a letter and its marks or an emoji. */
 function cut(text: string, max: number): string {
-  const chars = [...text];
-  return chars.length <= max
+  const parts = [...graphemes.segment(text)].map(({ segment }) => segment);
+  return parts.length <= max
     ? text
-    : `${chars
+    : `${parts
         .slice(0, max - 1)
         .join('')
         .trimEnd()}…`;
@@ -243,7 +264,7 @@ export function renderNudgeTemplate(input: NudgeComposeInput): NudgeText {
           ),
           body: t('nudges.deadline_risk.body', {
             title: isolate(cut(oneLine(item?.title ?? ''), titleMax)),
-            due: isolate(oneLine(trigger.due)),
+            due: isolate(cut(oneLine(trigger.due), MAX_TEMPLATE_DUE)),
           }),
           cta: t('nudges.deadline_risk.cta'),
         };
