@@ -520,6 +520,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.8-08": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built and tested: tables ai_usage_rollups and ai_cost_reconciliations (migration 0029, may need renumbering at merge), the hourly worker job ai.usage.rollup (last 3 Cairo days per real tenant, DST-correct day bounds, idempotent delete-and-write, late costs counted, `{day}` recompute), and the daily ai.cost.reconcile (04:30 Cairo, last 3 completed UTC days per key, OpenRouter activity by key hash with a management key, per-model and total diff, mismatch > 1 % and > $0.001 stored and reported as dawwen.ai.cost_drift_ratio with the AiCostDrift alert and runbook), tested with hand-authored fixtures in the documented response shape. Left: rollups per workspace write workspace_id NULL until calls record a workspace (the captures table, T1.2-03, and a spec rule for which workspace a capture's cost counts in); the real activity call is unverified until the owner sets OPENROUTER_MANAGEMENT_KEY and the key hashes (no live calls allowed), after which the fixture should be replaced with a recorded answer."
+    },
     "T0.8-11": {
       "status": "done",
       "updated": "2026-12-19"
@@ -551,6 +556,10 @@
     "T0.9-01": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T0.9-02": {
+      "status": "done",
+      "updated": "2026-12-31"
     },
     "T0.9-03": {
       "status": "doing",
@@ -852,7 +861,7 @@
     "T4.3-04": {
       "status": "doing",
       "updated": "2027-01-01",
-      "note": "Built: migration 0032 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one, in the series a split continues (items.split_from_id) once the earlier one ends, and a rule «من آخر مرة» counts from the device's issued_at (at most received_at). Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
+      "note": "Built: migration 0033 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign and items.splitSeries; closing a task occurrence makes the next one, in the series a split continues (items.split_from_id) once the earlier one ends, and a rule «من آخر مرة» counts from the device's issued_at (at most received_at). Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
     },
     "T4.3-09": {
       "status": "doing",

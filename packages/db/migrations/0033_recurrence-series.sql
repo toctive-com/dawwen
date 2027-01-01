@@ -3,7 +3,7 @@
 -- RFC 5545 RECURRENCE-ID; for a day series its day at 00:00 UTC, also in `original_date`). What one occurrence changes
 -- without a row of its own lives in `item_occurrence_overrides`, and a series split by «دي والجاية» names the one it
 -- continues (`split_from_id`). The CHECKs on `items` hold on rows that exist: every
--- existing item has none of the new columns, and no released app writes them. Numbered after main's 0031; it may move
+-- existing item has none of the new columns, and no released app writes them. Numbered after main's 0032; it may move
 -- again after the migrations of open pull requests.
 CREATE TABLE "item_occurrence_overrides" (
 	"id" uuid PRIMARY KEY NOT NULL,

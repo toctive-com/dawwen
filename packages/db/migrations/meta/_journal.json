@@ -229,8 +229,15 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1798764699010,
-      "tag": "0032_recurrence-series",
+      "when": 1798762459449,
+      "tag": "0032_ai-cost-rollups",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798767411012,
+      "tag": "0033_recurrence-series",
       "breakpoints": true
     }
   ]
