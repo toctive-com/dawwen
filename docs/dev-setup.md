@@ -165,6 +165,17 @@ instant that Node does not (F5.6 AC 2). It needs no stack and no app build; inst
 tests. The job "Prayer times in three browser engines" of `ci.yml` runs it for every change. Hermes is not there: it
 runs only on a phone, through the on-device core-parity screen of the device harness (T0.7-22).
 
+## Which user-day is it
+
+`@dawwen/testing/fixtures/time/user-day` (`packages/testing/src/fixtures/time/user-day.ts`, T5.3-14) is the shared
+table for tests that ask which user-day an instant falls on (D-037, D-114). Each row gives an instant with its UTC
+offset, the zone, the Fajr of that calendar date and the expected user-day under both `day_rollover` values: 03:30 and
+05:10 around a Fajr of 04:52 (F5.3 AC 7), the minute before Fajr and Fajr itself, 23:59/00:00/00:01, noon, both of
+Cairo's clock-change nights, summer time, a Ramadan suhoor and the night before Eid. `USER_DAY_CASES` expands every row
+under `fajr` and `midnight`, with the rollover instant `userDayAt` returns. Use the rows in E2, E5, E6 and E8 tests
+rather than writing new ones; add a row here when a case is missing. `core/time/user-day-fixture.test.ts` runs the
+table against `userDayAt` and checks each row's Fajr against `core/time/prayer.ts`.
+
 ## Database roles
 
 The API and the worker connect as `dawwen_app`, which cannot change the schema and sees only the rows of the current tenant. Only migrations use `dawwen_owner`.
