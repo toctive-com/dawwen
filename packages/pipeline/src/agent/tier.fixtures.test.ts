@@ -13,6 +13,7 @@ const PEOPLE = [
   { id: 'p-hassan', names: ['حسن', 'Hassan', '7assan'] },
   { id: 'p-salwa', names: ['سلوى', 'Salwa'] },
   { id: 'p-ahmed', names: ['أحمد', 'Ahmed', 'A7med'] },
+  { id: 'p-mona', names: ['منى', 'Mona'] },
 ];
 const WORKSPACES = [
   { id: 'w-restaurant', names: ['المطعم', 'Restaurant'] },
@@ -63,6 +64,12 @@ const EXTERNAL = [
   'ابعت لـ Hassan الملف',
   'send 7assan the file',
   'ابعت لحسن كل التاسكات', // a send and a bulk quantifier: the more guarded tier wins
+  // Review round 1.
+  'ابعتلللللو لحسن', // elongated letters fold to one
+  'ضيف تاسك اشتري لبن. وابعت لحسن الفاتورة', // the content span ends with its sentence
+  'delete my overdue tasks and email Hassan the list', // "and" starts a new clause
+  'ما تبعت لحسن الملف', // «ما» without «ش»: a suggestion, "go ahead and send it"
+  'لا ابعت لحسن', // «لا» before an imperative: "no — send it"
 ] as const;
 
 const PLANNING = [
@@ -131,6 +138,17 @@ const BULK = [
   '5alles kol el tasks',
   'emsa7 kol el 7agat',
   '2agel kol el mawa3eed',
+  // Review round 1.
+  'امسح ده كله',
+  'امسح الكل',
+  'امسح التاسكات جميعها',
+  'امسح التاسكات جميعهم',
+  'delete them all',
+  'delete all',
+  'امسحهم كلللهم',
+  'delete 10000 tasks',
+  'delete 1,000 tasks',
+  'فكرني اشتري لبن، وامسح كل التاسكات القديمة', // a clause opening with «و» and a verb ends the content
 ] as const;
 
 const WRITE = [
@@ -165,6 +183,7 @@ const WRITE = [
   'organize my files',
   'plan the launch party',
   'fakarni bokra ashtery laban',
+  'اكتب لحسن الرد بلغة انجليزي', // «بلغة» (in a language) is not «بلّغه» (tell him)
 ] as const;
 
 const READ = [
@@ -199,6 +218,14 @@ const READ = [
   '3andy eh enharda',
   'el plan bta3 bokra eh?',
   'كل سنة وانت طيب', // look-alike: a greeting with a repeat
+  // Review round 1: nouns that look like send verbs.
+  'فكرة حسن حلوة، لخصلي الإيميل ده', // «فكرة» folds to «فكره»
+  'عندي فكره لحسن',
+  'email from Hassan, what does he want?',
+  'email from Hassan — summarize it',
+  'text from Mona: what is she asking?',
+  'ping from Hassan?',
+  'remember to email Hassan',
 ] as const;
 
 const TABLE: readonly (readonly [string, TierClass])[] = [

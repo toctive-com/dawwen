@@ -605,6 +605,9 @@ WhatsApp/background runs) can call safely, with ar/en previews and full audit.
    - **`bulk`:** a bulk quantifier + a plural or collective object — كل/كلّ/جميع/all/every + plural noun or pronoun
      suffix (كل التاسكات، كل تاسكات حسن، كلهم، all my tasks), or a number > `BULK_THRESHOLD` with an item noun
      ("أجّل 12 تاسك"), or a cross-workspace move ("انقل … لشركة …" naming a workspace other than the conversation's).
+     A bare or trailing quantifier right after the verb or its pronoun counts too (امسح الكل، امسح ده كله، امسحهم كلهم،
+     "delete them all"). Each of these needs an imperative action verb in the same message: a quantifier in a question
+     or a read request («وريني كل التاسكات», "show me all my tasks") is `read`, since no bulk tool follows from it.
    - **`planning`:** planning verbs on a period or goal — رتّب/رتّبلي/خطّط/نظّم/plan/reschedule + اليوم/بكرة/الأسبوع/
      الشهر, «أجّل الأسبوع», «قسّم الهدف», "plan my week".
    - **`external`:** the external-action lexicon of 03-ai §7.3 (used for 02 §9.3.1's T3 row): ابعت/ابعتله/ابعتلها/
