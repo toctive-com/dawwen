@@ -70,6 +70,7 @@ export * from './items/commands.js';
 export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
+export * from './planning/energy.js';
 export * from './planning/postponement.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
