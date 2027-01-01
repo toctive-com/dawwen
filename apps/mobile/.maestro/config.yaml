@@ -5,3 +5,4 @@
 # Files whose names start with "_" are subflows, called by the flows of each language.
 flows:
   - 'capture/capture-*.yaml'
+  - 'settings/settings-*.yaml'

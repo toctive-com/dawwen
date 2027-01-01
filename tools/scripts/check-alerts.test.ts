@@ -78,6 +78,8 @@ const SPEC: Record<string, { expr: string[]; for?: string; severity: Rule['label
     OpsBudget100: { expr: ['scope="ops"', '>= 1'], severity: 'critical' },
     WhatsAppBudget80: { expr: ['scope="whatsapp"', '>= 0.80 < 1'], severity: 'warning' },
     WhatsAppBudget100: { expr: ['scope="whatsapp"', '>= 1'], severity: 'critical' },
+    // F0.8-AC3: the daily reconciliation with OpenRouter's activity (T0.8-08).
+    AiCostDrift: { expr: ['dawwen_ai_cost_drift_ratio', '> 0.01'], severity: 'warning' },
   };
 
 describe('[F0.8-AC10] infra/alerts/*.rules.yaml', () => {
