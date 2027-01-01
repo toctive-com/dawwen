@@ -103,6 +103,20 @@ export {
 export * from './calendar/index.js';
 export * from './time/index.js';
 export * from './views/index.js';
+export {
+  type AgentCueWords,
+  createTierPredictor,
+  type PredictTierInput,
+  type TierClass,
+  tierClassOf,
+  type TierCue,
+  type TierCueKind,
+  type TierPerson,
+  type TierPrediction,
+  type TierPredictorDeps,
+  type TierWorkspace,
+} from './agent/predict-tier.js';
+export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
 export { normalizeArabic } from './text/normalize.js';
 export { prepassArabic } from './text/prepass.js';
 export {
