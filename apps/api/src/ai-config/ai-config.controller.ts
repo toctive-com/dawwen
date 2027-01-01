@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { CAPABILITIES, type Capability } from '@dawwen/ai';
 import type { DeviceSession } from '@dawwen/core';
-import { Body, Controller, Get, HttpCode, Inject, Put, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 import { CurrentDevice, SessionGuard } from '../auth/session.guard.js';
@@ -10,10 +20,15 @@ import {
   AiConfigDto,
   AiModelListDto,
   AiModelsQueryDto,
+  AiSampleListDto,
+  AiSamplesQueryDto,
   AiTaskConfigChangeDto,
   AiTaskConfigDto,
+  AiTryRequestDto,
+  AiTryResultDto,
 } from './ai-config.dto.js';
 import { AiConfigService } from './ai-config.service.js';
+import { AiTryService } from './ai-try.service.js';
 
 const isCapability = (value: string): value is Capability =>
   CAPABILITIES.some((capability) => capability === value);
@@ -26,7 +41,10 @@ const isCapability = (value: string): value is Capability =>
 @Controller('ai')
 @UseGuards(SessionGuard)
 export class AiConfigController {
-  constructor(@Inject(AiConfigService) private readonly service: AiConfigService) {}
+  constructor(
+    @Inject(AiConfigService) private readonly service: AiConfigService,
+    @Inject(AiTryService) private readonly trying: AiTryService,
+  ) {}
 
   @Get('models')
   @ApiOperation({
@@ -67,5 +85,35 @@ export class AiConfigController {
   @ZodResponse({ status: 200, type: AiTaskConfigDto })
   change(@CurrentDevice() session: DeviceSession, @Body() change: AiTaskConfigChangeDto) {
     return this.service.change(session, change);
+  }
+
+  @Get('samples')
+  @ApiOperation({
+    operationId: 'listAiSamples',
+    summary: 'The stored synthetic samples that "Try this model" runs a task on',
+    description:
+      'Made-up notes, never data of the tenant. Empty for a task that cannot be tried yet.',
+  })
+  @ZodResponse({ status: 200, type: AiSampleListDto })
+  samples(@CurrentDevice() session: DeviceSession, @Query() { task }: AiSamplesQueryDto) {
+    return this.trying.samples(session, task);
+  }
+
+  @Post('try')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'tryAiModel',
+    summary:
+      'Run a task on a stored sample with the current main model and with another, side by side',
+    description:
+      "Each run pins one model by a per-request override (`override_source='settings_try'`) and keeps the tenant's " +
+      'parameters; the answers come with cost and latency, and a model that fails is a run with `error_code`. The ' +
+      'model must be in the catalog and able to do the task (422 E_MODEL_UNAVAILABLE, E_MODEL_CAPABILITY); it need ' +
+      "not be evaluated. 409 E_BUDGET_CAPPED once the month's AI cap is reached; 503 E_UNAVAILABLE while the " +
+      'server has no AI key.',
+  })
+  @ZodResponse({ status: 200, type: AiTryResultDto })
+  try(@CurrentDevice() session: DeviceSession, @Body() request: AiTryRequestDto) {
+    return this.trying.run(session, request);
   }
 }
