@@ -210,6 +210,16 @@ The digits (`user_settings.numerals`) and the form of address (`address_gender`)
 the app: `SyncedSettings` passes them to `I18nProvider` (`LanguageSync.adoptReader`), and they return to Western digits
 and neutral wording at sign-out.
 
+### Assistant
+
+`apps/mobile/src/settings/content/agent.tsx` with `agent-address.tsx` (`T0.9-15`): how «دوّن» addresses the owner.
+The form of address is `ai_prefs.address_form` (`enta`, informal «إنت», by default, or `hadretak`, formal «حضرتك»;
+D-034), written with `settings.update` on `ai_prefs`. The grammatical gender is the scalar column
+`user_settings.address_gender`, written on `general`: masculine (`m`), feminine (`f`) or not set (NULL, the default:
+never seeded, D-101). Not set gives neutral wording in the app's catalogs, in pushes and in the agent's prompts; a
+change reaches every text of the app at once, as above. Both choices wait for the synced settings row, like those of
+Language & region. The reply voice and its speed (F3.3, `T3.3-06`) are a part of this section of their own.
+
 To fill a section: build its screen in `apps/mobile/src/settings/content/` and add it to `SECTION_CONTENT`
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`

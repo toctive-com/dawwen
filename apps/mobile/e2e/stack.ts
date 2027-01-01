@@ -139,6 +139,17 @@ export async function regionOnServer(email: string): Promise<string> {
   );
 }
 
+/**
+ * How «دوّن» addresses the owner of `email` on the server (F0.9 Assistant, T0.9-15), as `address_form|address_gender`:
+ * `-` for a form never written (the default «إنت») and for an unset gender.
+ */
+export async function addressOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT concat_ws('|', coalesce(ai_prefs->>'address_form', '-'), coalesce(address_gender, '-')) " +
+      `FROM user_settings WHERE ${rowOfOwner(email)}`,
+  );
+}
+
 export interface NewWorkspace {
   name: string;
   /**
