@@ -58,6 +58,34 @@ export function cityZone(locationCity: string | null | undefined): string {
   return cityById(locationCity)?.timeZone ?? DEFAULT_ZONE;
 }
 
+/** The effective religious switches (D-038, F5.6 Behavior 7): each feature needs the main switch too. */
+export interface ReligiousSwitches {
+  /** `religious_features_enabled`; null (not answered yet) counts as off. */
+  isOn: boolean;
+  /** The next-prayer chip, the calendar markers and the prayer table. */
+  prayerDisplay: boolean;
+  /** Planner prayer blocks and the quiet window after the adhan. */
+  prayerAnchors: boolean;
+  jumuahBlock: boolean;
+}
+
+/**
+ * The switches as the app applies them. Local until `readReligiousPrefs` of packages/core/planning/prefs.ts (PR #270)
+ * is on main; this is the one place to swap for it.
+ */
+export function religiousSwitches(
+  enabled: TimeSettingsRow['religious_features_enabled'] | undefined,
+  religious: GroupSettings<'religious_prefs'>,
+): ReligiousSwitches {
+  const isOn = enabled === 1 || enabled === true;
+  return {
+    isOn,
+    prayerDisplay: isOn && religious.features.prayer_display,
+    prayerAnchors: isOn && religious.features.prayer_anchors,
+    jumuahBlock: isOn && religious.features.jumuah_block,
+  };
+}
+
 /**
  * Whether the table of today's prayers shows: the main switch and `features.prayer_display` (D-038, F5.6 Behavior 7).
  * The times themselves are always computed, because «بعد الضهر» needs them either way.
@@ -66,7 +94,7 @@ export function showsPrayerTimes(
   enabled: TimeSettingsRow['religious_features_enabled'] | undefined,
   religious: GroupSettings<'religious_prefs'>,
 ): boolean {
-  return (enabled === 1 || enabled === true) && religious.features.prayer_display;
+  return religiousSwitches(enabled, religious).prayerDisplay;
 }
 
 /** The five prayers of the table; sunrise is not a prayer. */

@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 import type { z } from 'zod';
 import { useI18n } from '../../i18n';
 import { CitySetting } from '../../location/city-picker';
+import { PRAYER_KEYS } from '../../prayer/prayer-keys';
 import { useReaderFormat } from '../../notifications/unread';
 import { refusalText } from '../refusal';
 import {
@@ -33,19 +34,10 @@ import {
   weekOrder,
 } from './time-model';
 
-const PRAYER_KEYS = {
-  fajr: 'time_settings.fajr',
-  dhuhr: 'time_settings.dhuhr',
-  asr: 'time_settings.asr',
-  maghrib: 'time_settings.maghrib',
-  isha: 'time_settings.isha',
-  jumuah: 'time_settings.jumuah',
-} as const;
-
 /** The table marks the next prayer and the day changes at midnight: the section looks at the clock every minute. */
 export const TIME_SECTION_CLOCK_MS = 60_000;
 
-function useClock(): Date {
+export function useClock(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), TIME_SECTION_CLOCK_MS);
@@ -57,7 +49,7 @@ function useClock(): Date {
 type SettingsPatch = z.input<(typeof updateSettings)['args']>;
 
 /** Writes one patch of `settings.update`, offline like every setting; a failure says so. */
-function useSettingsWrite() {
+export function useSettingsWrite() {
   const client = useSyncClient();
   const toast = useToast();
   const i18n = useI18n();
@@ -99,7 +91,15 @@ export function TimeSection() {
   );
 }
 
-function Part({ title, children, testID }: { title: string; children: ReactNode; testID: string }) {
+export function Part({
+  title,
+  children,
+  testID,
+}: {
+  title: string;
+  children: ReactNode;
+  testID: string;
+}) {
   return (
     <View style={styles.part} testID={testID}>
       <Text variant="heading" isHeading>
@@ -110,7 +110,7 @@ function Part({ title, children, testID }: { title: string; children: ReactNode;
   );
 }
 
-function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
+export function PrayerTimes({ row, now }: { row: TimeSettingsRow | undefined; now: Date }) {
   const { t, locale } = useI18n();
   const format = useCityFormat(row);
   const religious = groupOf('religious_prefs', row?.religious_prefs);
