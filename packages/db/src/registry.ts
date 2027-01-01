@@ -487,7 +487,7 @@ export const TABLES = {
     structural: [],
   },
   // Facts about people (F3.6). Devices get a projection: the user's normal facts that are suggested or accepted and not
-  // deleted, without who wrote them, the AI flag or the sources beyond the item (§2.13). Sensitive facts stay here.
+  // deleted, with the columns of §2.13 and the `tenant_id` that every stream filters by. Sensitive facts stay here.
   memory_facts: {
     ...onServer,
     // Every fact, whatever its status or sensitivity, with its `ai_use_allowed` (D-052, D-090, D-102).
@@ -499,7 +499,6 @@ export const TABLES = {
       rows: { sensitivity: ['normal'], status: ['suggested', 'accepted'] },
       live: true,
       onlyOnServer: [
-        'tenant_id',
         'workspace_id',
         'source_capture_id',
         'confidence',

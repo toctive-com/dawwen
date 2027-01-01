@@ -88,7 +88,7 @@ streams:
         FROM "extraction_reviews"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND "in_window" = true
       - >-
-        SELECT "id", "user_id", "subject_type", "subject_id", "fact", "source_item_id", "status", "created_at"
+        SELECT "id", "tenant_id", "user_id", "subject_type", "subject_id", "fact", "source_item_id", "status", "created_at"
         FROM "memory_facts"
         WHERE "user_id" = auth.user_id() AND "tenant_id" = auth.parameter('tenant_id') AND ("sensitivity" = 'normal') AND ("status" = 'suggested' OR "status" = 'accepted') AND "deleted_at" IS NULL
       - >-

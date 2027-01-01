@@ -114,6 +114,7 @@ describe('[F3.6] memory_facts reach devices as a projection (02-architecture §2
     expect(Object.keys(one?.data ?? {}).sort()).toEqual(
       [
         'id',
+        'tenant_id',
         'user_id',
         'subject_type',
         'subject_id',

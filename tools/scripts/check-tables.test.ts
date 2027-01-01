@@ -42,6 +42,14 @@ test('a table named inside the parentheses of another row is not that row', () =
   expect(checkTables(mentioned, { action_log })).toEqual([]);
 });
 
+test('a projection of the plan keeps the tenant_id that every stream filters by', () => {
+  const projection = `### 2.13 Sync scope
+| \`action_log\` (projection) | down | all | within 7 days; columns \`id, at, in_window, user_id, seq, command, entity_type, entity_id, group_id, before, after, inverse, redacted_at, explanation\` | user |
+### 2.14 Next
+`;
+  expect(checkTables(projection, { action_log })).toEqual([]);
+});
+
 test('does not pass when the plan has another form', () => {
   expect(checkTables('# 02', TABLES)).toEqual(['The table of §2.13 was not found']);
 });

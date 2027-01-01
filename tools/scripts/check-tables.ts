@@ -27,7 +27,8 @@ function checkContent(table: string, entry: TableEntry, owned: string, window: s
   const [synced] = syncedTables({ [table]: entry });
   const sent = ['id', ...Object.keys(synced?.columns ?? {})];
   const hidden = names(NOT_SYNCED.exec(owned)?.[1] ?? '');
-  const only = /columns `([^`]+)`/.exec(window)?.[1]?.split(', ');
+  // Every stream filters by `tenant_id`, so every row on a device has it, also where the plan lists the other columns.
+  const only = /columns `([^`]+)`/.exec(window)?.[1]?.split(', ').concat('tenant_id');
   // With a window, its sweep also decides about the other conditions.
   const conditions = entry.sync?.window
     ? []
