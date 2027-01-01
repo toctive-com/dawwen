@@ -9,7 +9,7 @@ Each layer can change single fields of the one before it:
 
 1. **Defaults**: `packages/ai/src/registry/defaults.ts`.
 2. **Server**: environment variables, for example while a vendor is down. A wrong one stops the start.
-3. **Tenant**: the table `ai_task_config`, which the settings screen will edit.
+3. **Tenant**: the table `ai_task_config`, which the settings screen edits ([help](help/en/choosing-models.md)).
 4. **One request**: only for evaluations and "Try this model".
 
 | Variable | Value |
@@ -232,6 +232,37 @@ unsupported field is a 400; the table is `OPENROUTER_STT_MODELS`, from the real 
   price, whose unit differs per speech model; without it the row is completed from the generation later.
 - Third-party or strict-privacy audio is sent with `provider.zdr: true`; `provider.data_collection` is always `deny`.
 
+### Direct providers (T2.1-93)
+
+For what OpenRouter lacks (03-ai §1.8) there are two direct adapters. A chain names their models with the provider in
+front: `azure:ar-EG`, `soniox:stt-async-v6`, `soniox:stt-rt-v6`. The owner turns each provider on and stores its key in
+Settings (F0.9, kind `speech_key:<provider>` in `tenant_secrets`); `createSpeechKeys(db, keyring)` opens it in the
+tenant of the call, and a provider that is off or has no key fails with `E_AI_NO_PROVIDER`, so the stage moves on.
+
+```ts
+const keys = createSpeechKeys(db, keyring);
+const log = createUsageLog(db);
+const azure = createAzureStt({ keys, log, readAudio });
+const soniox = createSonioxStt({ keys, log, readAudio });
+```
+
+| Adapter | How | `zdr` | Cost (estimated) |
+|---|---|---|---|
+| `azure` | Fast transcription, `POST https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2025-10-15`; the model is the locale; keyterms as `phraseList`, `diarize` as `diarization` | `false` until the owner confirms Azure's no-training term | USD 0.36 per audio hour |
+| `soniox` | Batch: the async API (upload, create, poll, read, then delete the job and the file). Live: `stream()` over the real-time WebSocket, partial results and one final `SttResult` | batch `false` (kept until deleted); live `true` | about USD 0.12 per audio hour |
+
+- Both send the same request as the other adapters and give the same `SttResult`; times are milliseconds and speakers
+  `S1…Sn`, through the one mapping of `openrouter-stt`. Soniox tokens are joined into words.
+- A request gets the time of its task (less when the stage deadline is nearer). A transient failure is tried once more
+  at once, then the next model of the run; `E_AI_AUTH`, `E_AI_NO_CREDIT` and a cancel stop the run. HTTP statuses and
+  the providers' error codes become `AiError` codes (`direct.ts`, `azureErrorCode`).
+- Each request, and each live session, is one `ai_usage` row: `served_provider` is the adapter, `cost_source` is
+  `estimated` (list price × audio, because neither provider reports a price), and the key is in no row or error.
+- Third-party or strict-privacy audio is refused before anything is sent when the route is not `zdr` (D-027), whatever
+  the chain says.
+- The request shapes come from the providers' documentation (Azure) and official SDK (Soniox, whose site did not
+  answer), not from a live call: the first real call of each provider confirms them.
+
 ## The catalog
 
 The table `ai_model_catalog` lists OpenRouter's models: abilities, price, levels of thinking, context, zero retention and announced end. It
@@ -278,6 +309,29 @@ words it. Both kinds are written for the push channel, which delivers from F4.3.
 costs, logs a drift over 1 % and reports `dawwen.budget.spent_ratio{scope}`, which the `AiBudget*` and `OpsBudget*`
 alerts read ([runbook](ops/alerts.md#budgets)). Dashboards read `reporting.ai_budgets_current`.
 
+## Daily rollups and the reconciliation with OpenRouter
+
+Days are calendar days of Africa/Cairo (F0.8), 23 or 25 hours long when the clocks change. Every hour at :05 Cairo the
+worker job `ai.usage.rollup` writes `ai_usage_rollups` again for the last three Cairo days of every real tenant: one row
+per day, task, served model and workspace with calls, failures, fallbacks, tokens, cost, the calls whose cost is
+estimated or unknown, and p50/p95 latency. A day is deleted and written whole, so a rerun changes nothing and a cost that
+arrives late (a cancelled stream completed by the late usage fetch) is counted at the next run. Send the job
+`{ "day": "YYYY-MM-DD" }` to recompute an older day. Synthetic tenants have no rollups; their spend is the `ops` budget.
+`workspace_id` is NULL until calls record a workspace (captures, T1.2-03). The Usage screen (T0.8-09) reads these rows.
+
+Every day at 04:30 Cairo, `ai.cost.reconcile` compares the last three completed **UTC** days (OpenRouter's days) of each
+configured key with OpenRouter's activity (`GET /api/v1/activity?date=…&api_key_hash=…`), per model and in total, and
+writes `ai_cost_reconciliations` in the system tenant. Our side is the sum of `ai_usage.cost_usd` over the calls with an
+OpenRouter generation id: the main key against the real tenants, the ops key against the synthetic tenants. A day is a
+mismatch when the two differ by more than 1 % (F0.8-AC3) and more than $0.001 (per-call costs are stored to six
+decimals). The worst mismatch per scope is `dawwen.ai.cost_drift_ratio{scope}`, which the alert `AiCostDrift` reads
+([runbook](ops/alerts.md#aicostdrift)).
+
+The worker needs `OPENROUTER_MANAGEMENT_KEY` (a management key: it reads activity and cannot call models) and the
+SHA-256 of each key to compare, `OPENROUTER_KEY_HASH` and `OPENROUTER_OPS_KEY_HASH`, as OpenRouter's keys API lists
+them. Without the management key, or with `AI_FAKE=1`, the reconciliation is off. Tests answer with the recorded shapes
+of `packages/ai/src/usage/fixtures/openrouter-activity.json`, never the network.
+
 ## Settings
 
 The owner changes the tenant layer in Settings → AI models, through `GET /v1/ai/models` and `GET/PUT /v1/ai/config`
@@ -305,7 +359,9 @@ evaluated", and saving it needs an explicit confirmation.
 
 ## Add a task
 
-Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. The tests check the rest.
+Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. [Add a task key to
+Settings](ai-task-keys.md) lists every step, from the budget to the labels of the settings screen, and the checks that
+catch a missed one.
 
 ## Long audio
 

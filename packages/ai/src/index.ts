@@ -77,6 +77,32 @@ export {
 export type { AssistantMessage, Message, Part, Tool } from './client/request.js';
 export { createUsageLog, type HistoryOptions, readHedgeHistory } from './usage/store.js';
 export {
+  cairoDayBounds,
+  recentCairoDays,
+  ROLLUP_ZONE,
+  type RollupResult,
+  rollupDay,
+} from './usage/rollup.js';
+export {
+  ActivityError,
+  type ActivityRow,
+  activityRowSchema,
+  type ActivitySource,
+  compareDay,
+  completedUtcDays,
+  createOpenRouterActivity,
+  type DayComparison,
+  DRIFT_FLOOR_USD,
+  DRIFT_RATIO,
+  type OpenRouterActivityOptions,
+  type OurModelCost,
+  reconcileDay,
+  type ReconcileDayOptions,
+  storeComparisons,
+  sumOurDay,
+  utcDayBounds,
+} from './usage/activity.js';
+export {
   BUDGET_DEFAULTS,
   type BudgetRoute,
   budgetRoute,
@@ -173,6 +199,39 @@ export {
   testSpeechProvider,
 } from './speech/providers.js';
 export {
+  createSpeechKeys,
+  type ProviderSetup,
+  readSpeechSetup,
+  type SpeechKey,
+  type SpeechKeys,
+  usableSpeechProviders,
+} from './speech/setup.js';
+export {
+  assertPrivacy,
+  type DirectSttOptions,
+  estimatedCost,
+  httpFailure,
+} from './speech/direct.js';
+export {
+  AZURE,
+  AZURE_API_VERSION,
+  AZURE_MAX_SECONDS,
+  AZURE_USD_PER_HOUR,
+  AZURE_ZDR,
+  createAzureStt,
+} from './speech/azure.js';
+export {
+  type Connect,
+  createSonioxStt,
+  SONIOX,
+  SONIOX_LIVE_ZDR,
+  SONIOX_MAX_SECONDS,
+  SONIOX_USD_PER_HOUR,
+  SONIOX_ZDR,
+  type SocketLike,
+  type SonioxOptions,
+} from './speech/soniox.js';
+export {
   AUDIO_FORMATS,
   type AudioFormat,
   type AudioRef,
@@ -186,7 +245,12 @@ export {
   type SttProvider,
   type SttRequest,
   type SttResult,
+  type SttFinal,
+  type SttPartial,
   type SttSegment,
+  type SttStreamEvent,
+  type SttStreamFormat,
+  type SttStreamRequest,
   type SttTiming,
   type SttWord,
 } from './speech/stt.js';

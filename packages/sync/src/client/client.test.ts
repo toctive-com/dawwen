@@ -186,6 +186,15 @@ describe('setDeviceValue', () => {
     expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
     expect(client.status$.get().pending).toBe(0);
   });
+
+  test('[T0.9-02] keeps the zone this device was last settled in on this device only', async () => {
+    expect(await readDeviceValue(device.db, 'seen_zone')).toBeNull();
+    await client.setDeviceValue('seen_zone', 'Asia/Dubai');
+    expect(await readDeviceValue(device.db, 'seen_zone')).toBe('Asia/Dubai');
+    await client.setDeviceValue('seen_zone', 'Africa/Cairo');
+    expect(await readDeviceValue(device.db, 'seen_zone')).toBe('Africa/Cairo');
+    expect(await count('SELECT count(*) AS n FROM ps_crud')).toBe(0);
+  });
 });
 
 describe('the upload', () => {

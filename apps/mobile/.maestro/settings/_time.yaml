@@ -1,0 +1,43 @@
+# Time & prayer (F0.9 Time & prayer, AC 1 on the device): the city is chosen from the offline list, today's prayers are
+# shown for it, a day off is toggled and back, and the morning brief time is shown. Only the city leaves the device
+# (D-042); the web spec time-settings.spec.ts checks the same steps in the browser.
+appId: ${APP_ID}
+---
+- openLink: dawwen://settings/time
+- assertVisible:
+    id: settings-section-time
+- assertVisible: ${TIME}
+# The choices wait for the synced settings row.
+- extendedWaitUntil:
+    visible:
+      id: city-picker
+    timeout: 15000
+- assertNotVisible:
+    id: time-waiting
+- assertVisible: ${PRAYER}
+- tapOn:
+    id: city-search
+- inputText: ${ALEXANDRIA}
+- hideKeyboard
+- tapOn:
+    id: city-eg-alexandria
+- assertVisible:
+    id: city-eg-alexandria
+    text: .*${SELECTED}.*
+- scrollUntilVisible:
+    element:
+      id: time-days-off
+    direction: DOWN
+- assertVisible: ${DAYS_OFF}
+- tapOn:
+    id: day-off-5
+- tapOn:
+    id: day-off-5
+- assertVisible:
+    id: time-days-off-none
+- scrollUntilVisible:
+    element:
+      id: brief-time
+    direction: DOWN
+- assertVisible:
+    id: brief-time
