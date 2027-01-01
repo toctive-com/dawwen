@@ -75,13 +75,63 @@ The screens of F4.4 (`T4.4-05`) read only what the device has synced, so they wo
   `normalizePersonName` and `normalizeArabic`, so «حسن», «Hassan», «7assan» and «الواد حسن» find the same person, also one
   made offline before the server wrote its aliases. Filters keep one relationship, one business (Personal also holds
   people linked to none) or, with `?filter=waiting`, people that an open item waits on.
-- `/people/:personId` has the header (other names, relationship, businesses with role titles) and the sections of F4.4
-  Behavior 5. A section is a slot in `apps/mobile/src/people/sections.tsx`: `registerPersonSection({ id, order,
+- `/people/:personId` has the header (other names, relationship, businesses with role titles, and Call and WhatsApp when
+  the person has a number) and the sections of F4.4 Behavior 5. Call and WhatsApp open the phone's own apps with
+  `tel:+20…` and `https://wa.me/<digits>` (`wa_id` first, then the phone) through `Linking`; Dawwen sends nothing. When no
+  app takes the link, such as `tel:` on a tablet, a message says so. A section is a slot in `apps/mobile/src/people/sections.tsx`: `registerPersonSection({ id, order,
   Component })`. The built-in ones are waiting on them (10), I owe them (20), assigned (30), mentioned recently (40) and
   notes (60); meetings (F8.4) take 50 and facts (`T4.4-15`) 70. Items are listed across all businesses, whatever the
   active scope.
-- `/people/new`, `/people/:personId/edit` and `/people/:personId/names` are the person and alias editors of `T4.4-06`.
-  Their rows are registered, and their screens show the registered empty state until the editors land.
+- `/people/new` and `/people/:personId/edit` are the person editor (`T4.4-06`): name, other spelling, phone, email,
+  relationship, businesses with a role in each, and notes. It writes the local commands of `T4.4-03` (`people.create`,
+  `people.update` with only the changed fields, `people.linkWorkspace`/`unlinkWorkspace`), so it works offline. A phone
+  is parsed as Egyptian unless it has a country code («010 1234 5678» → `+201012345678`, `normalizePhone`); one that
+  does not parse is no error of the form: the person is saved, the typed text is kept at the end of the notes, and the
+  field says so (F4.4-AC2). Delete is the soft `people.delete`, after a confirmation, and returns to the list.
+- `/people/:personId/names` lists the names a person is known by: those from the person's own names (changed by a rename
+  in the editor) and the other names and nicknames. Adding and removing those are the online-only `people.addAlias` and
+  `people.removeAlias`; until the online command route `POST /v1/commands` exists, `useAliasWriter()` of
+  `apps/mobile/src/people/alias-writer.ts` returns nothing and the screen says the controls are coming.
+- A deleted person, or one this device does not have, has no page, editor or names screen: each shows the registered
+  "not here" state. Their aliases stop routing on the server when they are deleted (`docs/commands.md`).
+
+## Workspaces and projects
+
+The Workspaces tab holds `/w`, a workspace's page `/w/:workspaceId` and a project `/p/:projectId` (F4.1, F4.2,
+`T4.2-07`). They live in the route group `app/(tabs)/(w)/`, so a project keeps its own path and still has the
+Workspaces tab behind it. Like People, the screens read only what the device has synced, so they work offline.
+
+- `/w/:workspaceId` lists the workspace's projects in their groups (F4.2 Behavior 2): the groups in their `sort_key`
+  order, each one folds away (`aria-expanded`), then the projects of no group. Every row shows the project's status and
+  its progress, done / (total − cancelled) of its items that are not subtasks (Behavior 6). Archived projects show on
+  request. The Items, People and Goals sub-tabs of the route map come with F4.5, F4.4 and F7.1.
+- `/p/:projectId` has the status, the progress, the «ليه؟» line of the project's goal (F7.1; until goals sync it says
+  whether one is linked), and the items: open ones by priority, closed ones folded, each with its subtasks under it.
+  Its menu changes the status with the commands of `T4.2-03` (the screens offer only "reopen" → `active` from `done`
+  and `archived`). Done with open items asks «فيه 3 حاجات لسه مفتوحة — أقفلهم ولا أنقلهم؟» first: closing them
+  completes them (subtasks first), moving them takes them out of the project (`project.removeItems`). A move to
+  another workspace shows the count first («12 حاجة هتتنقل», F4.2-AC3), then `project.move` takes the items along.
+- The two pages share `ListDetail` (`apps/mobile/src/projects/layout.tsx`): from 600 px the list of the project's
+  workspace stays beside the project, which is marked in it; on a phone one shows at a time, and Back from a project
+  returns to its workspace's list.
+
+## Quick capture
+
+The sheet of F1.3 (`T1.3-01`) lives above every screen, in `apps/mobile/src/capture/quick-capture.tsx`, and keeps what
+is written while it is closed, the device turns or the window is resized. Anything opens it with `openQuickCapture()`
+(`src/capture/quick-capture-store.ts`):
+
+- the "+" at the inline end of the bar of Today and Inbox (`QuickCaptureButton`, the `actions` of `DestinationScreen`);
+- an empty state whose action is the command `capture.text`, such as search;
+- the link `dawwen://capture/text`: `canonicalPathOf` opens `/capture/text` (`app/capture/text.tsx`), which opens the
+  sheet and goes back to the screen that was open, or to Today at a cold start. The link only opens the sheet;
+- later the keyboard icon of the recording overlay (F1.1) and the capture-menu chevron (D-075), with the same call.
+
+From the bottom on a phone, in the middle and at most 560 wide from 600 px (D-100). On the web and the desktop
+`Mod+Enter` saves (`SAVE_KEYS`; Enter is a new line); the keyboard shortcuts that open it are `T1.3-08`. Save hands
+`{ text, mode, isExternal, workspaceId }` to the writer given to `QuickCaptureHost` (`save`), which runs the commands of
+`T1.3-04`; until it is given, Save is off and says so, and in plain mode it also waits for a workspace. The
+`TokenSuggestions` of `T1.3-03` complete the `#tag` or `@person` at the caret under the field.
 
 ## Links
 
@@ -106,6 +156,8 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
 | `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
 | `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
+| `workspace` | `dawwen://w/:workspaceId` | From workspaces (tab workspaces) | — | F4.1 (M1) |
+| `project` | `dawwen://p/:projectId` | From workspace (tab workspaces) | — | F4.2 (M1) |
 | `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
 | `person-new` | `dawwen://people/new` | From people (tab me) | — | F4.4 (M1) |
 | `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
@@ -114,6 +166,7 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `me` | `dawwen://me` | Tab 5 | — | F4.7 (M1) |
 | `settings` | `dawwen://settings` | أنا → system | footer 1 | F0.9 (M1) |
 | `settings-section` | `dawwen://settings/:section` | From settings (tab me) | — | F0.9 (M1) |
+| `item` | `dawwen://i/:itemId` | From today (tab today) | — | F4.2 (M1) |
 
 <!-- route-map:end -->
 
@@ -138,3 +191,15 @@ To fill a section: build its screen in `apps/mobile/src/settings/content/` and a
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,
 summary and keywords keys in `packages/i18n/catalogs/*/settings.json`, an icon in `SECTION_ICONS`
 (`apps/mobile/src/settings/sections.ts`), then `pnpm i18n` and `pnpm route-map`.
+
+### Report a problem
+
+«بلّغ عن مشكلة» (`T0.9-16`) is a button in About, and later in capture detail (`T1.1-13` passes the capture's ids to
+`ReportProblemButton`, `apps/mobile/src/report/report-problem.tsx`). Its sheet lists the ids it will use and opens a
+new GitHub issue with the `dogfood-capture` form (`.github/ISSUE_TEMPLATE/dogfood-capture.yml`) in the browser; the
+app sends nothing itself. The repository is public (D-006), so the draft holds ids only: capture id, app version,
+platform, OS version, form factor, locale, sync state and pipeline state. `reportIdsOf` in
+`packages/core/src/settings/report-problem.ts` gives every id a closed format and drops anything else. The only text is
+what the owner types in the sheet. The second destination is a private note in Dawwen, tagged `dogfood-capture`, which
+may include the transcript (`dogfoodNoteDraft`). It needs a command that creates an item on the device, so it is not
+built yet.

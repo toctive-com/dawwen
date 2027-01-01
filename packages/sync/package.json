@@ -8,7 +8,9 @@
   "dawwen": {
     "clientEntries": [
       "client",
-      "status"
+      "status",
+      "react",
+      "tables"
     ]
   },
   "exports": {
@@ -16,6 +18,11 @@
       "@dawwen/source": "./src/client/index.ts",
       "types": "./dist/client/index.d.ts",
       "default": "./dist/client/index.js"
+    },
+    "./tables": {
+      "@dawwen/source": "./src/client/tables.ts",
+      "types": "./dist/client/tables.d.ts",
+      "default": "./dist/client/tables.js"
     },
     "./status": {
       "@dawwen/source": "./src/client/status.ts",
@@ -26,6 +33,11 @@
       "@dawwen/source": "./src/server/index.ts",
       "types": "./dist/server/index.d.ts",
       "default": "./dist/server/index.js"
+    },
+    "./react": {
+      "@dawwen/source": "./src/client/react.ts",
+      "types": "./dist/client/react.d.ts",
+      "default": "./dist/client/react.js"
     }
   },
   "scripts": {

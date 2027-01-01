@@ -29,6 +29,8 @@ const root = import.meta.dirname;
 const places: Places = {
   src: join(root, 'src'),
   phoneLibrary: dirname(require.resolve('libphonenumber-js/package.json')),
+  // The package exports no package.json; its entry is lib/index.js.
+  powerSyncWeb: dirname(dirname(require.resolve('@powersync/web'))),
 };
 
 const defaults = getDefaultConfig(root);

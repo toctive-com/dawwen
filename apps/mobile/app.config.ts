@@ -53,6 +53,8 @@ const config: ExpoConfig = {
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // A city is all "use my location" needs (D-042): coarse location only, never the precise one.
+      'android.permission.ACCESS_FINE_LOCATION',
     ],
     ...(appLinks && {
       intentFilters: [
@@ -72,14 +74,40 @@ const config: ExpoConfig = {
   },
   // Routes are dynamic and behind sign-in, so the web build is one page with a fallback to it.
   web: { bundler: 'metro', output: 'single' },
+  // The web export puts a module that several routes share into a chunk for just those routes, not into one chunk
+  // that every page loads (06-quality §5, docs/dev-setup.md "Performance budgets"). Expo falls back to that one chunk
+  // when a worker in the bundle loads code with `import()`: see POWERSYNC_FOR_METRO in metro/first-route.ts.
+  experiments: { chunking: { mode: 'granular' } },
   // Read by src/variant.ts: checks for development and preview builds stay out of production.
   extra: { variant: variantName },
   plugins: [
     'expo-router',
     './plugins/keep-open.ts',
+    // The app lock (D-045): Face ID needs a reason on iOS, and the app switcher of Android must not show a note.
+    [
+      'expo-local-authentication',
+      {
+        faceIDPermission: 'دوّن يستخدم Face ID لفتح التطبيق. Dawwen uses Face ID to unlock the app.',
+      },
+    ],
+    './plugins/private-recents.ts',
     // The app-icon badge of the notification inbox (T4.3-09). Without remote notifications for now: a free Apple account
     // cannot sign `aps-environment` (SPIKE-10 rule 10). The pushes of T4.3-22 turn it on with the paid account.
     ['expo-notifications', { enableRemoteNotifications: false }],
+    // "Use my location" for the city (E5 F5.6, D-042): while the app is open, approximate, turned into a city on the
+    // device. No background location, no motion, never a request for full accuracy.
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'Dawwen turns your location into the nearest city on this device, for prayer times. Only the city is saved.',
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosReducedAccuracyByDefault: true,
+      },
+    ],
     // The address that opens the app with the code of a computer.
     ['expo-dev-client', { addGeneratedScheme: variant === VARIANTS.development }],
     [

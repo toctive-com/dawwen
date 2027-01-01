@@ -23,16 +23,20 @@ import { A, type AuthStack, B, startAuthStack } from '../auth/testing/stack.js';
 import { Device, type Envelope, type UploadAnswer } from '../sync/testing/devices.js';
 import {
   ATTACKER_DELETED_ITEM,
+  ATTACKER_DUE_ITEM,
   ATTACKER_GROUP,
   ATTACKER_ITEM,
   ATTACKER_LOCK,
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
+  ATTACKER_CAPTURE,
   ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
   ATTACKER_PERSON_LINK,
+  ATTACKER_POSTPONEMENT,
   ATTACKER_PROJECT,
+  ATTACKER_REMINDER,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
@@ -40,10 +44,13 @@ import {
   VICTIM_GROUP,
   VICTIM_ITEM,
   VICTIM_LOCK,
+  VICTIM_CAPTURE,
   VICTIM_NOTIFICATION,
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
+  VICTIM_POSTPONEMENT,
   VICTIM_PROJECT,
+  VICTIM_REMINDER,
   VICTIM_TAG,
 } from './testing/commands.js';
 import {
@@ -57,14 +64,17 @@ import {
 
 const {
   action_groups,
+  captures,
   entity_aliases,
   item_field_locks,
   item_people,
+  item_postponements,
   items,
   notifications,
   people,
   project_groups,
   projects,
+  reminders,
   sync_commands,
   tags,
   workspaces,
@@ -150,6 +160,17 @@ async function insertPerson(
     .values({ id: link, tenant_id: tenant, item_id: item, person_id: person, role: 'waiting_on' });
 }
 
+/** A reminder on a task, as the reminder commands need it. */
+async function insertReminder(tenant: string, item: string, id: string): Promise<void> {
+  await stack.owner.insert(reminders).values({
+    id,
+    tenant_id: tenant,
+    item_id: item,
+    rule: 'absolute',
+    fire_at: new Date('2027-01-02T08:00:00.000Z'),
+  });
+}
+
 /** A sent notification of the user, as the notification commands need it. */
 async function insertNotification(tenant: string, user: string, id: string): Promise<void> {
   await stack.owner.insert(notifications).values({
@@ -223,8 +244,32 @@ beforeAll(async () => {
   await insertProject(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_GROUP, ATTACKER_PROJECT]);
   await insertPerson(A.tenant, VICTIM_ITEM, [VICTIM_PERSON, VICTIM_PERSON_LINK]);
   await insertPerson(B.tenant, ATTACKER_ITEM, [ATTACKER_PERSON, ATTACKER_PERSON_LINK]);
+  // A capture of each: the attacker's recording for capture.reportAudioMissing, the victim's for the attacks.
+  await stack.owner.insert(captures).values([
+    {
+      id: VICTIM_CAPTURE,
+      tenant_id: A.tenant,
+      user_id: A.user,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: new Date('2026-12-23T08:00:00Z'),
+      raw_text: 'victim-capture',
+      upload_state: 'stored',
+    },
+    {
+      id: ATTACKER_CAPTURE,
+      tenant_id: B.tenant,
+      user_id: B.user,
+      source: 'app_voice',
+      kind: 'audio',
+      recorded_at: new Date('2026-12-23T08:00:00Z'),
+      audio_mime: 'audio/mp4',
+    },
+  ]);
   await insertNotification(A.tenant, A.user, VICTIM_NOTIFICATION);
   await insertNotification(B.tenant, B.user, ATTACKER_NOTIFICATION);
+  await insertReminder(A.tenant, VICTIM_ITEM, VICTIM_REMINDER);
+  await insertReminder(B.tenant, ATTACKER_ITEM, ATTACKER_REMINDER);
   // In another role than on the task it merges into, so that items.merge inserts a link of its own.
   await stack.owner.insert(item_people).values({
     id: ATTACKER_MERGED_PERSON_LINK,
@@ -233,6 +278,26 @@ beforeAll(async () => {
     person_id: ATTACKER_PERSON,
     role: 'mentioned',
   });
+  // A task with a due date, whose postpone inserts a row, for the id oracle of items.postpone (T5.3-01).
+  await insertItem(B.tenant, ATTACKER_WORKSPACE, [ATTACKER_DUE_ITEM]);
+  await stack.owner
+    .update(items)
+    .set({ due_date: '2027-01-14', due_precision: 'day' })
+    .where(eq(items.id, ATTACKER_DUE_ITEM));
+  // A postponement of each task, for items.removePostponement (T5.3-01).
+  await stack.owner.insert(item_postponements).values(
+    [
+      [VICTIM_POSTPONEMENT, A.tenant, VICTIM_ITEM],
+      [ATTACKER_POSTPONEMENT, B.tenant, ATTACKER_ITEM],
+    ].map(([id = '', tenant_id = '', item_id = '']) => ({
+      id,
+      tenant_id,
+      item_id,
+      from_date: '2027-01-14',
+      to_date: '2027-01-17',
+      source: 'ui' as const,
+    })),
+  );
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [
@@ -258,7 +323,7 @@ beforeAll(async () => {
     victim,
     attacker: attackerParty,
     victimIds: [testId(150), ...ids.filter((id) => id !== testId(150))],
-    canaries: ['victim-workspace', 'victim-city', 'victim-tag'],
+    canaries: ['victim-workspace', 'victim-city', 'victim-tag', 'victim-capture'],
     signInCode: () => Promise.reject(new Error('not used')),
   };
   attacker = new Device(
@@ -368,6 +433,39 @@ const HOSTILE: Json[] = [
   '00000000-0000-0000-0000-000000000000',
 ];
 
+test("[§3.4-3] tenant B postponing its own task with the id of tenant A's postponement is refused, and A's row stays", async () => {
+  const postpone = (postponement_id: string) => ({
+    name: 'items.postpone',
+    args: {
+      id: ATTACKER_DUE_ITEM,
+      to_date: '2027-01-17',
+      source: 'ui',
+      postponement_id,
+      zone: 'Africa/Cairo',
+      from_date: '2027-01-14',
+    },
+  });
+  const control = randomUUID();
+  const outcomes = await attack([postpone(VICTIM_POSTPONEMENT), postpone(control)]);
+  // The oracle that the fixture declares: a global primary key of another tenant, refused where a new id is applied.
+  expect(outcomes.map(({ status, error_code }) => [status, error_code ?? null])).toEqual([
+    ['rejected', 'E_CONFLICT_NATURAL_KEY'],
+    ['applied', null],
+  ]);
+  const rows = await stack.owner
+    .select({ id: item_postponements.id, tenant_id: item_postponements.tenant_id })
+    .from(item_postponements)
+    .where(eq(item_postponements.item_id, ATTACKER_DUE_ITEM));
+  // The fuzz of the command adds rows of its own to this task: only the control's matters here.
+  expect(rows).toContainEqual({ id: control, tenant_id: B.tenant });
+  expect(rows.map(({ id }) => id)).not.toContain(VICTIM_POSTPONEMENT);
+  const [victims] = await stack.owner
+    .select({ tenant_id: item_postponements.tenant_id, item_id: item_postponements.item_id })
+    .from(item_postponements)
+    .where(eq(item_postponements.id, VICTIM_POSTPONEMENT));
+  expect(victims).toEqual({ tenant_id: A.tenant, item_id: VICTIM_ITEM });
+});
+
 test("[§3.4-3] tenant B cannot move its own project into tenant A's workspace, nor take A's items into it", async () => {
   const outcomes = await attack([
     { name: 'project.move', args: { id: ATTACKER_PROJECT, workspace_id: testId(150) } },
@@ -461,6 +559,16 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
     await stack.owner
       .delete(workspaces)
       .where(and(eq(workspaces.tenant_id, B.tenant), ne(workspaces.id, ATTACKER_WORKSPACE)));
+    // Likewise items.postpone may insert a postponement with the id of another table's row of the victim: the attacks
+    // of items.removePostponement after it must not find such a postponement of the attacker.
+    await stack.owner
+      .delete(item_postponements)
+      .where(
+        and(
+          eq(item_postponements.tenant_id, B.tenant),
+          ne(item_postponements.id, ATTACKER_POSTPONEMENT),
+        ),
+      );
   });
 
   test('[§3.4-3] the valid arguments of the fixture are applied, so the attacks below start from a working command', async () => {

@@ -45,7 +45,7 @@ export function Text({
   style,
   ...rest
 }: TextProps) {
-  const { colors } = useTheme();
+  const { colors, textScale } = useTheme();
   const direction = useDirection();
   const letters = lettersOf(children);
   const script = scriptOf(letters, direction === 'rtl' ? 'arabic' : 'latin');
@@ -55,7 +55,7 @@ export function Text({
       {...rest}
       {...(isHeading && { role: 'heading' as const })}
       style={[
-        textStyle(variant, script, Platform.OS === 'web'),
+        textStyle(variant, script, Platform.OS === 'web', textScale),
         { writingDirection: own, textAlign: textAlignOf(own, direction) },
         { color: colors[color] },
         style,

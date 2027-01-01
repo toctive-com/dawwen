@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The value sets of the database enums (02-architecture §2.2, §2.3). The schema in packages/db reads them from here.
 import { z } from 'zod';
+import {
+  CAPTURE_FAILURE_CODES,
+  CAPTURE_PROCESSING_STATES,
+  type CaptureFailureCode,
+} from './capture/processing.js';
 
 export const tenantPlanSchema = z.enum(['self']);
 export const tenantStatusSchema = z.enum(['active', 'deleting']);
@@ -61,6 +66,22 @@ export const aliasScriptSchema = z.enum(['arab', 'latn', 'franco']);
 export const aliasSourceSchema = z.enum(['user', 'correction', 'pipeline']);
 /** `external`: first learned from content that the owner did not write (03-ai §3.4). */
 export const aliasProvenanceSchema = z.enum(['owner', 'external']);
+/** What a row of `calendar_overrides` marks (02-architecture §2.7): Ramadan, an Eid, or a day off. */
+export const calendarOverrideKindSchema = z.enum([
+  'ramadan',
+  'eid_fitr',
+  'eid_adha',
+  'public_holiday',
+  'company_day_off',
+  'personal_day_off',
+]);
+/**
+ * Where a `calendar_overrides` row comes from: the Umm al-Qura calendar (`computed`), the built-in list of the system
+ * tenant (`curated`, D-041), or the owner. A `user` row wins over the others for the same days.
+ */
+export const calendarOverrideSourceSchema = z.enum(['computed', 'curated', 'user']);
+/** The longest name of a `calendar_overrides` row, in characters. */
+export const CALENDAR_OVERRIDE_NAME_MAX = 100;
 /** Names, because the value depends on the theme: `WORKSPACE_COLORS` in packages/ui (F0.2). */
 export const workspaceColorSchema = z.enum([
   'red',
@@ -128,6 +149,7 @@ export const itemTypeSchema = z.enum(['note', 'task', 'idea', 'event', 'decision
 export type ItemType = z.infer<typeof itemTypeSchema>;
 /** How exact a due date is: "آخر الأسبوع" is the last workday of the week with precision `week` (F2.4). */
 export const duePrecisionSchema = z.enum(['exact', 'day', 'week', 'month', 'fuzzy']);
+export type DuePrecision = z.infer<typeof duePrecisionSchema>;
 export const itemEnergySchema = z.enum(['low', 'medium', 'high']);
 /** How an item was filed (F2.9). */
 export const filingStateSchema = z.enum(['manual', 'auto_filed', 'needs_review', 'confirmed']);
@@ -327,3 +349,42 @@ export type BudgetPeriod = z.infer<typeof budgetPeriodSchema>;
 /** How far the spend of a period is: below 50 %, from 50 %, from 80 % and from 100 % of the cap (03-ai §8.2). */
 export const budgetStateSchema = z.enum(['ok', 'warn', 'degraded', 'capped']);
 export type BudgetState = z.infer<typeof budgetStateSchema>;
+
+// Captures (02-architecture §2.5, E1). `captureKindSchema` above is the kind of a capture credential, not of a capture.
+/** Where a capture came from. Devices send the first ones; the server makes the others (email, WhatsApp, the agent). */
+export const captureSourceSchema = z.enum([
+  'app_voice',
+  'app_text',
+  'shortcut',
+  'widget',
+  'watch',
+  'share',
+  'desktop_hotkey',
+  'car',
+  'email',
+  'whatsapp',
+  'meeting',
+  'agent_voice',
+  'future_letter',
+  'onboarding_test',
+]);
+export type CaptureSource = z.infer<typeof captureSourceSchema>;
+/** What a capture holds: the column `captures.kind`. */
+export const captureContentSchema = z.enum(['audio', 'text', 'media', 'link']);
+export type CaptureContent = z.infer<typeof captureContentSchema>;
+/** Server-owned and monotonic: `pending` → `stored`, or → `failed` → `stored` on a retry; never backwards (§3.5). */
+export const uploadStateSchema = z.enum(['pending', 'stored', 'failed']);
+export type UploadState = z.infer<typeof uploadStateSchema>;
+/** The stage a capture's pipeline is at (§6.2), as `capture/processing.ts` lists them. Server-owned. */
+export const processingStateSchema = z.enum(CAPTURE_PROCESSING_STATES);
+/** Whose words a capture holds, from the roles of its parts (§9.3). Server-derived. */
+export const captureProvenanceSchema = z.enum(['self', 'external', 'mixed']);
+export type CaptureProvenance = z.infer<typeof captureProvenanceSchema>;
+/** `query`: the cleanup stage found a question for search (F3.5). Server-owned. */
+export const captureIntentSchema = z.enum(['capture', 'query']);
+/** The role of one part of a capture: the owner's own words, or someone else's content (D-027). */
+export const capturePartRoleSchema = z.enum(['self', 'external']);
+/** Why a capture failed (02-architecture §2.5): every code of `CAPTURE_FAILURES` (`capture/processing.ts`). */
+export const captureFailureCodeSchema = z.enum(
+  CAPTURE_FAILURE_CODES as [CaptureFailureCode, ...CaptureFailureCode[]],
+);

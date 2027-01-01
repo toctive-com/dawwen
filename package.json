@@ -28,6 +28,7 @@
     "db:lint": "tsx --conditions=@dawwen/source tools/scripts/db-lint.ts",
     "db:seed": "tsx --conditions=@dawwen/source tools/scripts/db-seed.ts",
     "hijri:table": "tsx tools/scripts/hijri-table.ts",
+    "prayer:golden": "tsx tools/scripts/prayer-golden.ts",
     "ai:catalog": "tsx --conditions=@dawwen/source tools/scripts/ai-catalog.ts",
     "secrets:rotate": "tsx --conditions=@dawwen/source tools/scripts/rotate-master-key.ts",
     "build": "turbo run build",

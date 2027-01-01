@@ -46,6 +46,13 @@ test('[F4.7-AC2] [F4.7-AC7] [F4.7-AC11] the frame: routes, sidebar, tabs and unk
     }
   });
 
+  await test.step('the web has no app lock (F0.4): Settings says so, and nothing locks', async () => {
+    await page.goto('/settings/account');
+    await expect(page.getByRole('heading', { name: words.appLock, exact: true })).toBeVisible();
+    await expect(page.getByTestId('app-lock-unavailable')).toHaveText(words.noAppLock);
+    await expect(page.getByTestId('app-lock')).toHaveCount(0);
+  });
+
   await test.step('a wide window has the sidebar in route-map order, with Settings at the bottom', async () => {
     await page.goto('/today');
     const sidebar = page.getByRole('navigation', { name: words.navigation });
@@ -94,6 +101,9 @@ test('[F4.7-AC2] [F4.7-AC7] [F4.7-AC11] the frame: routes, sidebar, tabs and unk
     await page.goto('/letters');
     await expect(page).toHaveURL(/\/today$/);
     await expect(page.getByText(words.notYet)).toBeVisible();
+    // Read, so closed: in the narrow window of the next step it would lie on the tab bar until it times out.
+    await page.getByRole('button', { name: words.close, exact: true }).click();
+    await expect(page.getByText(words.notYet)).toHaveCount(0);
   });
 
   await test.step('a narrow window has four tabs in reading order, and أنا opens People', async () => {

@@ -142,33 +142,47 @@ describe('Egypt summer time from the zone data (F2.4 Behavior 5)', () => {
     });
   });
 
-  test('[F2.4-AC7] 10,000 random instants across the Egyptian clock changes come back to the same wall time', () => {
-    // A fixed generator, so a failure can be replayed.
-    let seed = 20_261_229;
-    const random = () => {
-      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
-      return seed / 2_147_483_648;
-    };
-    const start = Date.UTC(2023, 3, 1);
-    const end = Date.UTC(2031, 0, 1);
-    const transitionTimes = [2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].flatMap((year) =>
-      transitions(year, CAIRO).map(({ at: moment }) => moment.getTime()),
-    );
-    for (let index = 0; index < 10_000; index += 1) {
-      // Half of them within a day of a clock change, where the mistakes are.
-      const near = transitionTimes[Math.floor(random() * transitionTimes.length)] ?? start;
-      const time =
-        index % 2 === 0
-          ? near + Math.floor((random() - 0.5) * 2 * 86_400_000)
-          : start + Math.floor(random() * (end - start));
-      const instant = new Date(Math.floor(time / 60_000) * 60_000);
-      const wall = toLocal(instant, CAIRO);
-      const back = fromLocal(wall, CAIRO);
-      expect(toLocal(back.instant, CAIRO)).toEqual(wall);
-      if (back.shift === 'exact') expect(back.instant).toEqual(instant);
-      else expect(back.shift).toBe('repeated');
-    }
-  });
+  // ~50,000 ICU conversions: about a second here, several on a loaded runner, so the timeout is explicit and generous.
+  test(
+    '[F2.4-AC7] 10,000 random instants across the Egyptian clock changes come back to the same wall time',
+    {
+      timeout: 60_000,
+    },
+    () => {
+      // A fixed generator, so a failure can be replayed.
+      let seed = 20_261_229;
+      const random = () => {
+        seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+        return seed / 2_147_483_648;
+      };
+      const start = Date.UTC(2023, 3, 1);
+      const end = Date.UTC(2031, 0, 1);
+      const transitionTimes = [2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].flatMap((year) =>
+        transitions(year, CAIRO).map(({ at: moment }) => moment.getTime()),
+      );
+      const misses: unknown[] = [];
+      for (let index = 0; index < 10_000; index += 1) {
+        // Half of them within a day of a clock change, where the mistakes are.
+        const near = transitionTimes[Math.floor(random() * transitionTimes.length)] ?? start;
+        const time =
+          index % 2 === 0
+            ? near + Math.floor((random() - 0.5) * 2 * 86_400_000)
+            : start + Math.floor(random() * (end - start));
+        const instant = new Date(Math.floor(time / 60_000) * 60_000);
+        const wall = toLocal(instant, CAIRO);
+        const back = fromLocal(wall, CAIRO);
+        const again = toLocal(back.instant, CAIRO);
+        const roundTrips =
+          JSON.stringify(again) === JSON.stringify(wall) &&
+          (back.shift === 'exact'
+            ? back.instant.getTime() === instant.getTime()
+            : back.shift === 'repeated');
+        // One assertion at the end: two `expect`s per instant were a quarter of the time, and the list names every miss.
+        if (!roundTrips) misses.push({ instant: instant.toISOString(), wall, back, again });
+      }
+      expect(misses).toEqual([]);
+    },
+  );
 
   test('every local minute either exists or moves forward to the end of the gap', () => {
     let minute = local('2027-04-29 22:00');

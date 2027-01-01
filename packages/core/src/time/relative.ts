@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The relative day, week and month rules of F2.4 (T2.4-02): R01 «النهارده / بكرة / بعد بكرة» with the user-day
 // rollover (D-037, D-114), R05 «آخر النهار», R06/R07 weekdays, R08–R10 weeks by `week_start` and the effective
-// `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد» and R14 ranges.
+// `work_days` (D-036, D-097, D-098), R11 month parts, R12 «قبل», R13 «لحد», R14 ranges and R19 dates
+// (`absolute-date.ts`); on any of those days, the parts of the day of `parts-of-day.ts` (R02, R17; T2.4-03).
 // A spec is first read into a `DayPoint`, the day or days it names (two or more readings when R07 cannot tell which
 // Thursday is meant), and the relation then turns that into the stored value.
 // Open owner question: weeks, weekdays and months count from the calendar date of `now`, and only the R01 day words
 // count from the user-day, so «الأسبوع الجاي» said Saturday 01:00 (before Fajr) is the week after the one that just
 // began on the calendar, although the user may still be living the previous week. Kept until the owner decides.
+import { dateSpan, type DateSpan } from './absolute-date.js';
 import { calendarUnconfirmed, hijriRangeEnd } from './calendar-events.js';
 import type { CalendarDay, ResolveContext } from './context.js';
+import {
+  isPrayerAnchoredPart,
+  partOfDayOn,
+  type PartOfDayInstant,
+  type PrayerAnchoredPart,
+} from './parts-of-day.js';
 import type {
   AmbiguityOption,
   Precision,
@@ -107,25 +115,36 @@ const at = (date: LocalDate, minuteOfDay: number, zone: string): ZonedInstant =>
     zone,
   );
 
+/** What the user-day needs to know: the zone, the rollover setting and the prayer times for Fajr. */
+export type UserDayContext = Pick<ResolveContext, 'zone' | 'time_prefs' | 'prayer_times'>;
+
 /**
- * The user-day (D-037, D-114): with `day_rollover = fajr`, the hours after midnight and before today's Fajr still
- * belong to yesterday's day. `rollover` is the instant the running user-day ends when it has not rolled over yet.
+ * The user-day of `instant` (D-037, D-114): with `day_rollover = fajr`, the hours after midnight and before that day's
+ * Fajr still belong to the day before. `rollover` is the instant that user-day ends when it has not rolled over yet.
  */
-export function userDay(ctx: ResolveContext): {
-  date: LocalDate;
-  calendar: LocalDate;
-  rollover: Date | null;
-} {
-  const wall = toLocal(ctx.now, ctx.zone);
+export function userDayAt(
+  instant: Date,
+  ctx: UserDayContext,
+): { date: LocalDate; calendar: LocalDate; rollover: Date | null } {
+  const wall = toLocal(instant, ctx.zone);
   const calendar: LocalDate = { year: wall.year, month: wall.month, day: wall.day };
   // Fajr is never after noon, so the prayer times are not needed for the rest of the day.
   if (ctx.time_prefs.day_rollover === 'fajr' && wall.hour < 12) {
     const { fajr } = ctx.prayer_times(calendar);
-    if (ctx.now.getTime() < fajr.getTime()) {
+    if (instant.getTime() < fajr.getTime()) {
       return { date: addDays(calendar, -1), calendar, rollover: fajr };
     }
   }
   return { date: calendar, calendar, rollover: null };
+}
+
+/** The user-day running at `ctx.now`. */
+export function userDay(ctx: UserDayContext & Pick<ResolveContext, 'now'>): {
+  date: LocalDate;
+  calendar: LocalDate;
+  rollover: Date | null;
+} {
+  return userDayAt(ctx.now, ctx);
 }
 
 /** The first day of the week holding `date`, by `week_start` (D-036). */
@@ -285,13 +304,17 @@ const RELATIVE_ANCHORS = new Set<WhenPoint['anchor']>([
   'weekday',
   'week',
   'month',
+  'date',
 ]);
 
-/** True when `resolveRelative` decides the spec (T2.4-02), whatever the answer. */
+/**
+ * True when `resolveRelative` decides the spec (T2.4-02, T2.4-03), whatever the answer. Without a day word, a part of
+ * the day is decided here unless a spoken time goes with it («8 الصبح» is R03's).
+ */
 export function isRelative(spec: WhenSpec): boolean {
-  return (
-    RELATIVE_ANCHORS.has(spec.anchor) || (spec.anchor === 'none' && spec.part_of_day === 'work_end')
-  );
+  if (RELATIVE_ANCHORS.has(spec.anchor)) return true;
+  if (spec.anchor !== 'none' || spec.part_of_day === null) return false;
+  return spec.part_of_day === 'work_end' || spokenTimeOf(spec) === null;
 }
 
 /** What a point says about the time of its day. */
@@ -299,7 +322,7 @@ type TimeOfDay =
   | { kind: 'none' }
   | { kind: 'clock'; time: SpokenTime }
   | { kind: 'work_end' }
-  | { kind: 'unsupported'; feature: string };
+  | { kind: 'part'; part: PrayerAnchoredPart };
 
 /**
  * `rawNamesRange`: the `raw` of a range's start names the whole range («من بكرة للخميس الساعة 5»), so its words
@@ -309,14 +332,35 @@ function timeOfDay(point: WhenPoint, rawNamesRange = false): TimeOfDay {
   const time = rawNamesRange && point.time === null ? null : spokenTimeOf(point);
   if (time) return { kind: 'clock', time };
   if (point.part_of_day === 'work_end') return { kind: 'work_end' };
-  // The other parts of the day are R02 and R17: prayer times (T2.4-03).
-  if (point.part_of_day !== null)
-    return { kind: 'unsupported', feature: `part_of_day:${point.part_of_day}` };
+  // R02 and R17: the prayer times and the fixed hours of `parts-of-day.ts`.
+  if (isPrayerAnchoredPart(point.part_of_day)) return { kind: 'part', part: point.part_of_day };
   return { kind: 'none' };
 }
 
-function dayPoint(point: WhenPoint, ctx: ResolveContext, dated: boolean): DayPoint {
+/** R19 «15/3»: the span `dateSpan` found; `resolveRelative` has refused a date without one. */
+function datePoint(span: DateSpan | null, today: LocalDate): DayPoint {
+  const { first, last, precision } = span ?? { first: today, last: today, precision: 'day' };
+  return {
+    rule: 'R19',
+    precision,
+    confidence: 1,
+    rollover_applied: false,
+    ends_at: null,
+    readings: [{ key: 'only', first, last, due: last }],
+  };
+}
+
+/** A time log leans back: «15/3» logged in April is last March's (R19). */
+const leanOf = (spec: WhenSpec) => (spec.role === 'log' ? 'back' : 'forward');
+
+function dayPoint(
+  point: WhenPoint,
+  ctx: ResolveContext,
+  dated: boolean,
+  lean: 'forward' | 'back' = 'forward',
+): DayPoint {
   const today = localDateOf(ctx.now, ctx.zone);
+  if (point.anchor === 'date') return datePoint(dateSpan(point, ctx, today, lean), today);
   if (point.anchor === 'weekday') return weekdayPoint(point, today);
   if (point.anchor === 'week') return weekPoint(point, ctx, today);
   if (point.anchor === 'month') return monthPoint(point, today);
@@ -386,17 +430,25 @@ interface TimedResult {
   chosen: ZonedInstant;
   /** The other instants of the same day (R03), keyed by their half of the day. */
   others: Candidate[];
+  /** A part of the day (R02, R17): its rule, confidence and window. */
+  part?: PartOfDayInstant;
 }
+
+type TimedOfDay = Exclude<TimeOfDay, { kind: 'none' }>;
 
 /** The time of day on `date`. A plain weekday whose time today has passed is next week's (R06). */
 function timedOn(
   date: LocalDate,
-  tod: Extract<TimeOfDay, { kind: 'clock' | 'work_end' }>,
+  tod: TimedOfDay,
   ctx: ResolveContext,
   role: WhenSpec['role'],
 ): TimedResult {
   if (tod.kind === 'work_end') {
     return { chosen: at(date, workEnd(date, ctx), ctx.zone), others: [] };
+  }
+  if (tod.kind === 'part') {
+    const part = partOfDayOn(tod.part, date, ctx, role);
+    return { chosen: part.at, others: [], part };
   }
   const { chosen, others } = choose(clockCandidates(tod.time, date, ctx), ctx, role);
   return { chosen: chosen.at, others };
@@ -458,7 +510,7 @@ function resolution(
 function resolveTimed(
   spec: WhenSpec,
   point: DayPoint,
-  tod: Extract<TimeOfDay, { kind: 'clock' | 'work_end' }>,
+  tod: TimedOfDay,
   ctx: ResolveContext,
 ): ResolveResult {
   if (!point.readings.every(isOneDay)) {
@@ -466,7 +518,17 @@ function resolveTimed(
   }
   const offset = spec.offset;
   const minutes = offset ? offset.hours * 60 + offset.minutes : 0;
+  // Only an offset of days, weeks or months fixes the day; «بعد المغرب بساعة» still rolls to tomorrow once past.
+  const dayOffset =
+    offset !== null && (offset.days !== 0 || offset.weeks !== 0 || offset.months !== 0);
   const forward = spec.anchor === 'none' || spec.anchor === 'today';
+  const later = (date: Date) => new Date(date.getTime() + minutes * MINUTE);
+  /** Over once its time, with the offset, has passed; a part «قبل <صلاة>» only once the adhan has. */
+  const over = (result: TimedResult) =>
+    later(result.part ? result.part.over : result.chosen.instant).getTime() < ctx.now.getTime();
+  /** Begun, for a time log: a part once its window has started («قعدت بعد الضهر» at 12:15 is today's). */
+  const begun = (result: TimedResult) =>
+    later(result.part ? result.part.begun : result.chosen.instant).getTime() <= ctx.now.getTime();
   const plainWeekday =
     spec.anchor === 'weekday' &&
     (spec.qualifier === null || spec.qualifier === 'plain' || spec.qualifier === 'this');
@@ -482,20 +544,47 @@ function resolveTimed(
     }
     // «آخر النهار» once the work hours are over, or a time of today that has passed, is the next day's;
     // «الخميس الساعة 11» said on Thursday at noon is next Thursday's. A time log keeps the past.
-    if (spec.role !== 'log' && passed(result.chosen, ctx) && !offset) {
+    if (spec.role !== 'log' && over(result) && !dayOffset) {
       if (forward) result = timedOn(addDays(date, 1), tod, ctx, spec.role);
       else if (plainWeekday) result = timedOn(addDays(date, 7), tod, ctx, spec.role);
     }
-    const moved = new Date(result.chosen.instant.getTime() + minutes * MINUTE);
+    // A time log of a part of the day without a day word is the last one that has begun: «قعدت بعد الضهر» said at
+    // 11:00 is yesterday's afternoon (a week back at most, for «بعد صلاة الجمعة»).
+    if (tod.kind === 'part' && spec.role === 'log' && spec.anchor === 'none' && !dayOffset) {
+      for (let back = 1; back <= 7 && !begun(result); back += 1) {
+        result = timedOn(addDays(date, -back), tod, ctx, spec.role);
+      }
+    }
+    let moved = later(result.chosen.instant);
+    // «فكرني قبل المغرب» at 16:50, Maghrib 17:12: the half hour before it has begun, so now, not tomorrow.
+    if (
+      spec.role !== 'log' &&
+      result.part &&
+      moved.getTime() < ctx.now.getTime() &&
+      !over(result)
+    ) {
+      moved = ctx.now;
+    }
     return {
       key: reading.key,
       chosen: { instant: moved, shift: result.chosen.shift },
       others: result.others,
+      part: result.part,
     };
   });
   const [main] = timed as [(typeof timed)[number]];
-  const rule: RuleId = tod.kind === 'work_end' ? 'R05' : point.rule;
+  const rule: RuleId = tod.kind === 'work_end' ? 'R05' : (main.part?.rule ?? point.rule);
   const extra: Partial<Resolution> = { rule, dst_shift: shiftOfZoned(main.chosen) };
+  if (main.part) {
+    // R17 outside Ramadan (0.6) lowers what the day already had, such as R07's 0.5 for a near «الخميس الجاي».
+    extra.confidence = Math.min(point.confidence, main.part.confidence);
+    if (main.part.window) {
+      extra.window = {
+        start: main.part.window.start.toISOString(),
+        end: main.part.window.end.toISOString(),
+      };
+    }
+  }
   // A time that rolled to the next day was not decided by the user-day.
   if (point.rule === 'R01' && spec.anchor === 'today') extra.rollover_applied = false;
   if (timed.length > 1) {
@@ -531,7 +620,12 @@ function before(
   if (compareDates(addDays(first, -1), today) < 0) {
     if (spec.anchor === 'weekday' || spec.anchor === 'week') first = addDays(first, 7);
     else if (spec.anchor === 'month') first = addMonths(first, 1);
-    else {
+    else if (spec.anchor === 'date') {
+      // R19 «قبل 15/3» said on 15/3 (or «قبل مارس» in March): the next such date. A year that was said stays.
+      const next =
+        spec.date?.year === null ? dateSpan(spec, ctx, addDays(reading.last, 1), 'forward') : null;
+      if (next) first = next.first;
+    } else {
       const { rollover } = userDay(ctx);
       if (rollover) return { value: instantValue(rollover), precision: 'day' };
       first = addDays(today, 1);
@@ -604,9 +698,7 @@ const onOrAfter = (from: LocalDate, weekday: WhenWeekday) =>
 /** R14 «من الحد للخميس», «من ٣ لـ٥», «الأسبوع الجاي كله». */
 function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   const startTod = timeOfDay(spec, true);
-  if (startTod.kind === 'unsupported')
-    return { ok: false, reason: 'not_implemented', feature: startTod.feature };
-  const start = dayPoint(spec, ctx, startTod.kind !== 'none');
+  const start = dayPoint(spec, ctx, startTod.kind !== 'none', leanOf(spec));
   const end = spec.range_end;
   if (!end) {
     // A whole week or month: `whenSpecIssues` lets only a span through without an end.
@@ -617,8 +709,6 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     return resolution(start, values, start.precision, { rule: 'R14' });
   }
   const endTod = timeOfDay(end);
-  if (endTod.kind === 'unsupported')
-    return { ok: false, reason: 'not_implemented', feature: endTod.feature };
   if ((startTod.kind === 'none') !== (endTod.kind === 'none')) {
     return { ok: false, reason: 'not_implemented', feature: 'range_mixed' };
   }
@@ -645,6 +735,11 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
       if (end.anchor === 'none' || end.anchor === 'today') return reading;
       if (end.anchor === 'weekday' && end.weekday)
         return day(onOrAfter(reading.first, end.weekday));
+      // «من 28/12 لـ 3/1»: an end date counts from the start, so it is never before it.
+      if (end.anchor === 'date') {
+        const span = dateSpan(end, ctx, reading.first, 'forward');
+        if (span) return { key: reading.key, first: span.first, last: span.last, due: span.last };
+      }
       return dayPoint(end, ctx, endTod.kind !== 'none').readings[0];
     };
     const last = endDay();
@@ -659,12 +754,17 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     const from = timedOn(reading.first, startTod, ctx, spec.role).chosen;
     // The end is the first time after the start that its words may mean, that day or the next: «من ١١ لـ١» at 23:00
     // ends at 01:00. The start already chose its half of the day, so the end keeps both of its readings.
+    // A part of the day ends on that day or, when it comes before the start, the next («من بعد العشا للسحور»).
     const ends =
       endTod.kind === 'work_end'
         ? [at(last.first, workEnd(last.first, ctx), ctx.zone)]
-        : [last.first, addDays(last.first, 1)].flatMap((date) =>
-            endMinutes(endTod.time).map((minute) => at(date, minute, ctx.zone)),
-          );
+        : endTod.kind === 'part'
+          ? [last.first, addDays(last.first, 1)].map(
+              (date) => partOfDayOn(endTod.part, date, ctx, spec.role).at,
+            )
+          : [last.first, addDays(last.first, 1)].flatMap((date) =>
+              endMinutes(endTod.time).map((minute) => at(date, minute, ctx.zone)),
+            );
     const to =
       ends
         .filter((zoned) => zoned.instant.getTime() > from.instant.getTime())
@@ -676,7 +776,8 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
       from,
     };
   };
-  const forward = spec.anchor === 'today';
+  // «من بعد الضهر للمغرب» without a day word is the next one, as «النهارده» is (R02).
+  const forward = spec.anchor === 'today' || spec.anchor === 'none';
   const plainWeekday =
     spec.anchor === 'weekday' &&
     (spec.qualifier === null || spec.qualifier === 'plain' || spec.qualifier === 'this');
@@ -687,6 +788,10 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
     if (range.from && spec.role !== 'log' && spec.offset === null && passed(range.from, ctx)) {
       if (forward) return timedRange(shifted(reading, { ...NO_OFFSET, days: 1 }));
       if (plainWeekday) return timedRange(shifted(reading, { ...NO_OFFSET, weeks: 1 }));
+    }
+    // A time log without a day word looks back: «قعدت من بعد الضهر للمغرب» said at 11:00 is yesterday's.
+    if (range.from && spec.role === 'log' && spec.anchor === 'none' && spec.offset === null) {
+      if (!passed(range.from, ctx)) return timedRange(shifted(reading, { ...NO_OFFSET, days: -1 }));
     }
     return range;
   });
@@ -704,11 +809,25 @@ function resolveRange(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
 export function resolveRelative(spec: WhenSpec, ctx: ResolveContext): ResolveResult {
   if (spec.recurrence !== null)
     return { ok: false, reason: 'not_implemented', feature: 'recurrence' };
+  // R19: a date that no calendar day matches, such as a Hijri date outside the table.
+  const today = localDateOf(ctx.now, ctx.zone);
+  for (const point of [spec, spec.range_end]) {
+    if (point?.anchor === 'date' && !dateSpan(point, ctx, today, leanOf(spec))) {
+      return { ok: false, reason: 'not_implemented', feature: 'date_beyond_calendar' };
+    }
+  }
+  // An end date counts from the start, so only a year that was said can put it before the start («من 1/1 لـ 5/1/2027»
+  // said 10 January 2027): an inconsistent spec, which `extract.datetime` re-reads (03-ai §5.4.3 trigger 1).
+  if (spec.relation === 'range' && spec.range_end?.anchor === 'date') {
+    const start = dayPoint(spec, ctx, false, leanOf(spec)).readings[0].first;
+    const end = dateSpan(spec.range_end, ctx, start, 'forward');
+    if (end && compareDates(end.last, start) < 0) {
+      return { ok: false, reason: 'invalid', issues: ['range_end_before_start'] };
+    }
+  }
   if (spec.relation === 'range') return resolveRange(spec, ctx);
   const tod = timeOfDay(spec);
-  if (tod.kind === 'unsupported')
-    return { ok: false, reason: 'not_implemented', feature: tod.feature };
-  const point = dayPoint(spec, ctx, tod.kind !== 'none');
+  const point = dayPoint(spec, ctx, tod.kind !== 'none', leanOf(spec));
   if (tod.kind === 'none') return resolveDated(spec, point, ctx);
   return resolveTimed(spec, point, tod, ctx);
 }

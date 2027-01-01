@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Runs the generated streams in the engine of PowerSync, without its server.
+import { SYSTEM_TENANT_ID } from '@dawwen/core';
 import { syncedTables, TABLES } from '@dawwen/db';
 import { LOCAL_TABLES, SYNCED_TABLES, UPLOAD_TABLES } from '@dawwen/sync/client';
 import {
@@ -24,7 +25,14 @@ const streams = config.hydrate({
   sqlite: nodeSqlite(sqlite),
 });
 
-const row: SqliteRow = { tenant_id: 'tenant-a', user_id: 'mona', in_window: 1n, secret: 'x' };
+/** A row of every table that passes its filters: the tenant, the user, the window and the least values. */
+const row: SqliteRow = {
+  tenant_id: 'tenant-a',
+  user_id: 'mona',
+  in_window: 1n,
+  secret: 'x',
+  ...Object.fromEntries(tables.flatMap(({ atLeast }) => Object.entries(atLeast))),
+};
 const received = (name: string, change: SqliteRow = {}) =>
   streams.evaluateRow({
     sourceTable: { connectionTag: 'default', schema: 'public', name },
@@ -77,6 +85,40 @@ describe.each(tables.map((table) => [table.name, table] as const))('%s', (name, 
   });
 });
 
+describe.each(
+  tables.filter(({ reference }) => reference).map((table) => [table.name, table] as const),
+)('%s, rows of the system tenant', (name, table) => {
+  const shared = (change: SqliteRow = {}) =>
+    received(name, { tenant_id: SYSTEM_TENANT_ID, user_id: null, ...change });
+
+  // The tenant query also puts them in the bucket of the system tenant, which no device has.
+  const reaching = (claims: { sub: string; tenant_id: string }) => {
+    const buckets = bucketsOf(claims);
+    return shared().filter(({ bucket }) => buckets.includes(bucket));
+  };
+
+  test('reach the devices of every tenant, in one bucket that they share', () => {
+    const [sent, ...more] = reaching({ sub: 'mona', tenant_id: 'tenant-a' });
+    expect(more).toEqual([]);
+    expect(sent?.table).toBe(name);
+    expect(sent?.data).not.toHaveProperty('secret');
+    expect(reaching({ sub: 'sara', tenant_id: 'tenant-b' }).map(({ bucket }) => bucket)).toEqual([
+      sent?.bucket,
+    ]);
+  });
+
+  test('leave the devices with their window', () => {
+    expect(shared({ in_window: 0n }).length === 0).toBe(table.windowed);
+  });
+});
+
+test('rows of the system tenant of a table that is not reference data reach no device', () => {
+  expect(received('workspaces', { tenant_id: SYSTEM_TENANT_ID })).toHaveLength(1);
+  expect(bucketsOf({ sub: 'mona', tenant_id: 'tenant-a' })).not.toContain(
+    received('workspaces', { tenant_id: SYSTEM_TENANT_ID })[0]?.bucket,
+  );
+});
+
 test('no table has the same name twice on a device', () => {
   const names = [SYNCED_TABLES, UPLOAD_TABLES, LOCAL_TABLES].flatMap(Object.keys);
   expect(new Set(names).size).toBe(names.length);
@@ -87,8 +129,10 @@ test('renders the tables of a device', () => {
     {
       name: 'tags',
       bucket: 'tenant',
+      reference: false,
       windowed: false,
       rows: {},
+      atLeast: {},
       columns: { name: 'text', uses: 'integer', pinned: 'integer' },
       decoding: { pinned: 'boolean' },
     },
@@ -138,4 +182,13 @@ test('sends only the columns and the rows that the registry allows', () => {
   ]);
   expect(send('side')).toHaveLength(1);
   expect(send('personal')).toEqual([]);
+});
+
+test('[T2.6-02] devices get the aliases of weight 0.2 and more, not the weak guesses (02 §2.13)', () => {
+  const alias = (weight: number) =>
+    received('entity_aliases', { id: '1', alias: 'ميدو', weight }).map(({ data }) => data['alias']);
+  expect(alias(1)).toEqual(['ميدو']);
+  expect(alias(0.2)).toEqual(['ميدو']);
+  expect(alias(0.3)).toEqual(['ميدو']);
+  expect(alias(0.1)).toEqual([]);
 });

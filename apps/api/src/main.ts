@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { parseAiEnv } from '@dawwen/ai';
 import { parseEnv } from '@dawwen/core';
-import { createDatabase } from '@dawwen/db';
+import { createDatabase, createJobSender } from '@dawwen/db';
 import { createLogger, logCrashes, startTelemetry } from '@dawwen/observability';
 import { createApp } from './app.js';
 import { authOptionsOf } from './auth/auth.options.js';
@@ -26,13 +26,20 @@ const database = createDatabase(env.DATABASE_URL, {
       ? log.warn('Search index refresh after commit failed', { error })
       : log.warn('Idle database connection failed', { error }),
 });
+// The pg-boss pool of the API in the budget of 02 §8.1.1: the jobs themselves go through the command's transaction.
+const jobs = createJobSender({
+  connectionString: env.DATABASE_URL,
+  onError: (error) => log.warn('Job queue error', { error }),
+});
 const app = await createApp({
   log,
   auth: await authOptionsOf(env, log),
   database,
+  jobs,
   oldestBuilds: oldestBuildsOf(env),
   // A wrong DAWWEN_AI__… variable stops the start (03-ai §1.3).
   ai: { env: parseAiEnv(process.env) },
+  speech: { keyring: env.DAWWEN_MASTER_KEY },
 });
 app.getHttpAdapter().getInstance().addHook('onClose', stopTelemetry);
 await app.listen(env.PORT, env.HOST);

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Account & devices (F0.4). Passkeys and signing out work now; the devices list (T0.4-09) and app lock (T0.4-12) are
-// named here so the section reads complete, and their tasks replace the rows.
-import { Button, ListItem, SPACING } from '@dawwen/ui';
+// Account & devices (F0.4): passkeys, signing out, the signed-in devices (T0.4-09) and the app lock of this device
+// (T0.4-12).
+import { Button, SPACING } from '@dawwen/ui';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSessionManager } from '../../auth/provider';
 import { useI18n } from '../../i18n';
+import { AppLockSetting } from '../../lock/setting';
+import { DevicesList } from './devices';
 
 export function AccountSection() {
   const { t } = useI18n();
@@ -29,18 +31,8 @@ export function AccountSection() {
           testID="sign-out"
         />
       </View>
-      <View role="list">
-        <View role="listitem">
-          <ListItem title={t('settings.devices')} subtitle={t('settings.soon')} testID="devices" />
-        </View>
-        <View role="listitem">
-          <ListItem
-            title={t('settings.app_lock')}
-            subtitle={t('settings.soon')}
-            testID="app-lock"
-          />
-        </View>
-      </View>
+      <DevicesList />
+      <AppLockSetting />
     </View>
   );
 }

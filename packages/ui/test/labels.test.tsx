@@ -14,6 +14,7 @@ import {
   Tabs,
   TextField,
 } from '../src/index.js';
+import { CaptureStatusBadge, RecordButton, RecordingTimer, Waveform } from '../src/capture.js';
 
 const nothing = () => undefined;
 const items = [{ label: 'Edit', onPress: nothing }] as const;
@@ -42,6 +43,20 @@ test('a component without its label does not compile', () => {
     <Sheet key="10" isOpen title="Details" onClose={nothing} children={null} />,
     // @ts-expect-error -- name
     <Avatar key="11" />,
+    // @ts-expect-error -- label
+    <RecordButton
+      key="12"
+      state="idle"
+      onPressIn={nothing}
+      onRelease={nothing}
+      onToggle={nothing}
+    />,
+    // @ts-expect-error -- label
+    <Waveform key="13" levels={[]} />,
+    // @ts-expect-error -- label
+    <RecordingTimer key="14" elapsedMs={0} />,
+    // @ts-expect-error -- label
+    <CaptureStatusBadge key="15" status="local" />,
   ];
-  expect(withoutLabel).toHaveLength(11);
+  expect(withoutLabel).toHaveLength(15);
 });

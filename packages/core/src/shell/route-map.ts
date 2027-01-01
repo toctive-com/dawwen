@@ -74,6 +74,36 @@ registerDestination({
   },
 });
 
+// A workspace's page: its projects in their groups (F4.2, T4.2-07). The Items, People and Goals sub-tabs of the route map
+// come with F4.5, F4.4 and F7.1, and `?view=` with the views of F4.5.
+registerDestination({
+  id: 'workspace',
+  route: '/w/:workspaceId',
+  title_key: 'shell.workspace',
+  owner: 'F4.1',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'workspaces' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.workspace_missing',
+    primary_action: { label_key: 'shell.workspaces', route: '/w' },
+  },
+});
+
+registerDestination({
+  id: 'project',
+  route: '/p/:projectId',
+  title_key: 'shell.project',
+  owner: 'F4.2',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'workspace' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.project_missing',
+    primary_action: { label_key: 'shell.workspaces', route: '/w' },
+  },
+});
+
 registerDestination({
   id: 'people',
   route: '/people',
@@ -90,8 +120,9 @@ registerDestination({
   },
 });
 
-// The person editor and the alias editor are T4.4-06: until then their screens show these empty states. `/people/new`
-// is registered before `/people/:personId`, which would read "new" as an id.
+// The person editor and the alias editor (T4.4-06). `/people/new` is registered before `/people/:personId`, which would
+// read "new" as an id. The editor of a person that is not here, deleted or never synced, shows the person's "not here"
+// state; the new-person editor always has its form, and its state is only the registry's required fallback.
 registerDestination({
   id: 'person-new',
   route: '/people/new',
@@ -101,7 +132,7 @@ registerDestination({
   phoneEntry: { kind: 'inside', parent: 'people' },
   sidebar: null,
   emptyState: {
-    copy_key: 'shell.person_editor_soon',
+    copy_key: 'shell.person_missing',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });
@@ -129,7 +160,7 @@ registerDestination({
   phoneEntry: { kind: 'inside', parent: 'person' },
   sidebar: null,
   emptyState: {
-    copy_key: 'shell.person_editor_soon',
+    copy_key: 'shell.person_missing',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });
@@ -143,7 +174,7 @@ registerDestination({
   phoneEntry: { kind: 'inside', parent: 'person' },
   sidebar: null,
   emptyState: {
-    copy_key: 'shell.person_names_soon',
+    copy_key: 'shell.person_missing',
     primary_action: { label_key: 'shell.all_people', route: '/people' },
   },
 });
@@ -189,5 +220,22 @@ registerDestination({
   emptyState: {
     copy_key: 'shell.settings_section_soon',
     primary_action: { label_key: 'shell.settings', route: '/settings' },
+  },
+});
+
+// The item screen (E4 F4.2 Behavior 8, T4.2-08): one screen for every type of item, opened from any list. A sheet over
+// the list on a phone, a panel at the end of a wide window; a cold link opens it over Today, its parent here. The "ليه؟"
+// panel (`?panel=why`) is declared by F2.7 when it lands.
+registerDestination({
+  id: 'item',
+  route: '/i/:itemId',
+  title_key: 'shell.item',
+  owner: 'F4.2',
+  milestone: 'M1',
+  phoneEntry: { kind: 'inside', parent: 'today' },
+  sidebar: null,
+  emptyState: {
+    copy_key: 'shell.item_missing',
+    primary_action: { label_key: 'shell.today', route: '/today' },
   },
 });

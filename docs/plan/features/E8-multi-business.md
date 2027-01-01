@@ -113,7 +113,7 @@ below are a reading aid and 02 is authoritative. No pending schema proposals rem
   default, D-097) shaded;
   Ramadan days marked where the 02 §2.7 `core/calendar` predicate says Ramadan mode is active on that date
   (`religious_features_enabled` ∧ `religious_prefs.ramadan_mode ≠ off` ∧ (`on` ∨ a `ramadan` `calendar_overrides`
-  row covers the date)); `seasons` are never read for Ramadan. Before T7.2-01 (M3) the predicate uses the
+  row covers the date)); `seasons` are never read for Ramadan. Before T7.2-01 (M1) the predicate uses the
   computed-only stub provider (T2.4-05).
 - **Filters:** include/exclude workspaces (persisted in `user_settings.portfolio_prefs`, 02 §2.14.2), "hide
   Personal during work hours" (uses `time_prefs.work_hours`, default 09:00-21:00 every day, and the workdays from the
@@ -241,7 +241,7 @@ in one sentence, and offer one-tap resolutions.
     (the owner's days-off set + overrides; empty by default, D-097) or on a Ramadan-mode day after Maghrib (iftar window) — flagged as "warning".
     "Ramadan-mode day" = the 02 §2.7 `core/calendar` predicate for that date (master switch ∧ `ramadan_mode ≠ off` ∧
     (`on` ∨ a `ramadan` `calendar_overrides` row covers it); never `seasons`), with Maghrib from F5.6; in M3 the
-    predicate is backed by `calendar_overrides` (T7.2-01) or, before that, the computed-only stub provider (T2.4-05);
+    predicate is backed by `calendar_overrides` (T7.2-01, M1) or, before that, the computed-only stub provider (T2.4-05);
     the Ramadan *profile* (work hours, iftar/suhoor windows) is used once T7.2-06 ships (T8.2-15). Per D-040,
     T7.2-06 belongs to the Ramadan-lite subset that ships in whichever milestone is live before Ramadan 1449
     (28 Jan 2028, SPIKE-09); T8.2-15 follows it there (its milestone below reads M6 until the roadmap places the
@@ -690,7 +690,7 @@ clean transcript; the model never emits character offsets or UUIDs. `when` uses 
 never the nested `WhenSpec` domain type: root → `action_items` → item → `when` → `rec_byday` is depth 5, within
 the strict-mode depth limit of 5 that T2.3-90 lints (the nested form would reach depth 7 via `range_end` → `date` →
 `day`). Code
-maps it with `core/time/whenWire.ts` `fromWire()`; a `fromWire` rejection leaves the item undated and flagged for
+maps it with `core/time/when-wire.ts` `fromWire()`; a `fromWire` rejection leaves the item undated and flagged for
 review (F2.4).
 **Code-side rules.** (1) Handles map to UUIDs through the per-request handle map; an unknown handle or one of the
 wrong prefix becomes `null` (that row goes to review with "مين؟") and is counted as a hallucinated reference.

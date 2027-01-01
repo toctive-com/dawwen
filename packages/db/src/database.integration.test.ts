@@ -27,7 +27,9 @@ import {
   auth_passkeys,
   auth_sessions,
   auth_verifications,
+  calendar_overrides,
   capture_requests,
+  captures,
   devices,
   entity_aliases,
   extraction_reviews,
@@ -180,6 +182,15 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
+  await db.insert(captures).values({
+    id,
+    tenant_id,
+    user_id,
+    source: 'app_text',
+    kind: 'text',
+    recorded_at: later,
+    raw_text: 'كلم حسن',
+  });
   await db
     .insert(notifications)
     .values({ id, tenant_id, user_id, kind: 'reminder', dedupe_key: `reminder:${id}` });
@@ -209,6 +220,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     source: 'user',
   });
   const actor = { kind: 'system' } as const;
+  await db.insert(calendar_overrides).values({
+    id,
+    tenant_id,
+    workspace_id: id,
+    kind: 'company_day_off',
+    name: 'جرد',
+    start_date: '2027-01-14',
+    end_date: '2027-01-14',
+    source: 'user',
+    created_by: actor,
+  });
   await db
     .insert(action_groups)
     .values({ id, tenant_id, user_id, actor, source: 'ui', created_at: later });

@@ -88,7 +88,19 @@ Rules for `run`:
   The screens ask with `promptBeforeComplete` and `promptAfterComplete`, and show `subtaskProgress` and
   `projectProgress` (done / (total − cancelled); a subtask counts under its parent, not its project), all pure
   functions of the rows they read; `@dawwen/i18n` words them (`completionPromptText`, `progressText`).
-- Lock rows in one order: tags and people, then projects, then items, then links, and several rows of one table in the
+- `items.create` (`packages/core/src/items/create.ts`, F1.3 "Plain-note mode") makes a note offline, with the id from
+  the device, the workspace of the pill and what was typed as inline tokens: `priority`, `tag_ids` and `person_ids`
+  (each person `mentioned`). It writes an `item_field_locks` row for each of `priority`, `tags` and `people` that it
+  sets (§3.4 rule 6). A tag or a person that is gone, or a tag of another workspace, is dropped and the note kept. New
+  `#tags` are made first with `tags.create`, so the server can remap one that another device made with the same name
+  (rule 11) before the note names it. Its undo is `items.delete` of the note; its links and locks go with it (`null`).
+  With `external: true` ("ده كلام حد تاني" in plain mode) the note stays the owner's (`provenance='user'`), and the
+  server's effect sets `tainted_fields` to `{title, body}` (§9.3 rule 2a), so search, embeddings and the context pack
+  treat its text as untrusted. Effects get the command's arguments for such flags (`EffectContext.args`).
+  Only `type: 'note'` for now; the other types come with the screens that make them. The quick-capture sheet plans
+  its commands with `quickCaptureSave` (`packages/core/src/capture/save.ts`): one `capture.create` in AI mode (an
+  `external` part with "ده كلام حد تاني"), or the `tags.create`s and the `items.create` of a plain note.
+- Lock rows in one order: the user's settings, then tags and people, then projects, then items, then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
   `tags.merge` locks its two tags by id, then each item before its link; `tags.apply` locks its tag before its item;
@@ -117,11 +129,38 @@ Rules for `run`:
   it reads them, so a concurrent delete, merge or move is waited for, not read past. Likewise the undo of
   `project.removeItems` is `project.restore {only_items: true}`, which puts the items back and leaves a project that
   was deleted since deleted.
+- `items.postpone` (`packages/core/src/items/postpone.ts`, T5.3-01) is the one postpone of the F4.5 swipe, picker and
+  `z`, of close-the-day and of the agent. The device resolves the day: `postponeTarget(ctx, dayOff?)` of core (the next
+  workday after the user-day, D-037, D-097; `dayOff` is the days-off resolver of T7.2-02) or a day of the picker, and
+  sends it as `to_date` with the `zone` of the item and the `from_date` it saw. The command moves `scheduled_for`, else
+  the due date (`exact` keeps its clock time, other precisions become the day), an event's start and end, or gives a
+  dayless item a day. It inserts one `item_postponements` row (id `postponement_id`) only when `isPostponement()` of
+  `core/planning/postponement.ts` says a commitment moved later: a locked `scheduled_for`, or a due date pushed later.
+  Two devices that postpone from the same day make two rows. It never writes `postponed_count`: `runCommand` of
+  `@dawwen/db` recounts it, and a device counts its live rows. The undo is `items.setDates` (the old days, without a
+  lock) and `items.removePostponement` (the set-once `deleted_at`, which has no undo of its own). When the due moves,
+  both `items.postpone` and `items.setDates` run `recomputeReminders`, so the item's relative reminders move with it and
+  move back on undo (their own changes undo to `null`); a reminder that had fired and was re-armed comes back scheduled.
 - `people.delete` takes the person off their items (`item_people`) before it deletes them; the undo brings the person
   back with `people.restore` and then each link with `people.relinkItem {link_id}`, whose own undo is
   `people.removeItemLinks`. The links of businesses (`person_workspaces`) stay with a deleted person. `people.linkWorkspace`
   and `people.unlinkWorkspace` take the pair or `{link_id}`, and an optional `role_title`, so that the undo of either
   gives back the link and its role together.
+- The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
+  `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
+  `reminder.restore` as the undo of a snooze and of a cancel. The undo of a snooze or an edit of a fired reminder sends
+  `undo_fired: true`, so the reminder is fired again instead of waiting with a time that has passed. Their arguments name the columns of the rule (`rule`,
+  `offset_min`, `anchor`, `fire_at`) and never `status`: only the server fires, and the commands set the status from
+  their own logic. They evaluate `fire_at` with the pure `evaluateReminder` of `reminders/rules.ts` in the owner's zone
+  (`reminderClockOf` reads `user_settings`): `absolute` at `fire_at`, `relative_to_due` `offset_min` before `due_at` (or
+  before `brief_time` on the due day of a day-precision item), `prayer_anchor` at the adhan of that day ± the offset.
+  `relative_to_due` on an item without a due is `E_REMINDER_NO_DUE`. A snooze keeps `fire_at` (the rule's time) and
+  fires at `snoozed_until` (`effectiveFireAt`); the device computes `until` with `snoozeUntil` when the button is
+  pressed. A command that changes an item's due declares `RECOMPUTE_TOUCHES` and calls `recomputeReminders(context,
+  {item_id})` after it changed the item; `settings.update` does it for the waiting reminders of the rules that
+  `rulesMovedBy` names: all of them for a new zone, `prayer_anchor` for a new place or prayer method, `relative_to_due`
+  for a new `brief_time`. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
+  `reminderFromIntent` (`reminders/intent.ts`).
 - `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as
@@ -201,8 +240,39 @@ milestone after the feature is done.
   aliases without an end end at the moment of the delete, so routing stops finding it, and its restore makes those same
   aliases route again; an old name keeps its own 90 days through both. The other names of a person go through `people.addAlias {id, alias, workspace_id?}` and
   `people.removeAlias {id, alias}`: online-only, because only the server writes `entity_aliases`. Adding a spelling
+  that has an end, such as an old name, makes it stay, and adding a generated variant makes it the owner's
+  (`source='user'`, weight 1). A removed alias ends now; a name of the person cannot be removed (rename the person
+  instead).
+  Each name also gets its **variants** (E2 F2.6 Behavior 5, `aliasVariants()` of core, table and nicknames in
+  `core/src/lexicon/names.ts`): the name in the other scripts («حسن» → "Hassan", "7assan"; "Hassan" → «حسن»; weight
+  0.8), without its article («السيد» → «سيد»; a one-word place or business also with it, «مطعم» → «المطعم»; 0.9), a
+  Franco word outside the table spelled by the digit-letter map (0.5), and a person's nicknames by the first name
+  ("محمد" → "حمادة"; 0.3, or 0.1 when several names share the nickname). They are rows with `source='pipeline'`,
+  `provenance='owner'`; they never replace a name or a row of the owner, and the variants of a replaced name get its
+  90 days. A variant the owner removes (`people.removeAlias`) also gets weight 0 (`REMOVED_VARIANT_WEIGHT`): the
+  retention keeps such rows while the entity exists (`retention.keep` in the registry), so a rename does not generate
+  them again. The undo of making a variant the owner's, or of removing one, gives back its source, weight and
+  provenance (`people.addAlias {alias_id, expires_at, restore}`). Existing entities get variants at their next
+  rename: there is no backfill. Projects are in `ALIASED_TABLES` too: their aliases carry the project's
+  workspace and follow a `project.move`. Devices receive the aliases of weight ≥ 0.2 (`SYNCED_ALIAS_MIN_WEIGHT`).
+  Aliases that the pipeline learns from a capture go through `learnAlias(tx, {…, provenance}, …)`, with
+  `aliasProvenanceOf(capture.provenance)`: one learned from someone else's text is `external` and is no keyterm,
+  context-pack entry or routing signal (`isTrustedAlias()` in code, `trustedAlias()` in SQL) until the owner confirms
+  it with `alias.confirm {alias_id}` (online-only; its undo is `{alias_id, confirmed: false}`, whose undo confirms
+  again).
   that has an end, such as an old name, makes it stay. A removed alias ends now; a name of the person cannot be removed
   (rename the person instead).
+- **Effects of the server.** Some commands change state that no device writes (02-architecture §3.4 rule 12): an intent
+  such as `capture.reportAudioMissing`, or `capture.create`, after which a typed capture is `upload_state='stored'`
+  and goes to the pipeline. The command itself writes only what a device knows; `runCommand` then runs the command's
+  effect (`packages/db/src/commands/effects.ts`, by name) in the same transaction, after the changes and before the
+  history. An effect writes server-owned columns, notifications and jobs; it is no change of the command, so its undo
+  does not see it, and a device gets the result through the sync. A job goes through `jobs` of `RunOptions`
+  (`createJobSender()` of `@dawwen/db`): pg-boss inserts its row in the command's transaction, so a rollback leaves no
+  job and a job never names a row that did not commit. Each job has a `singletonKey` (the capture's id for
+  `capture.process`) on a `stately` queue, so a retry with a new command id sends nothing new. A command whose effect
+  sends a job fails without `jobs`; `applyUpload()` requires it, and the API passes its sender (`AppOptions.jobs`).
+  A device never writes `upload_state` (F1.2-AC7): `capture.create` declares only the device's columns.
 - **Uploads** go through `applyUpload()` of `@dawwen/sync/server` (`POST /v1/sync/upload`, see [API](api.md#sync-upload),
   and [Sync](sync.md) for the whole way and its rules). It
   runs the batch in one transaction and each command in a savepoint, after `resolveUpload()`, which returns the command and

@@ -1023,7 +1023,7 @@ tone, length, no-leak rules. E2E: web + mobile delegate → preview → confirm 
 
 **Dependencies.** F9.1, F9.2 / F9.3, F8.3, F8.4, F8.2, F3.4, F3.7, F4.4, F5.6 (prayer times), F0.8, F1.9 (voice-only
 confirmation), F6.4 / F7.5 / F7.6 (for T9.5-16); F7.2 only via
-T7.2-01, T7.2-02 (M3) and T7.2-06 (M6, for T9.5-15); F2.4 via T2.4-05 (`core/calendar` Ramadan predicate, M1 stub
+T7.2-01, T7.2-02 (M1, Ramadan lite) and T7.2-06 (M6, for T9.5-15); F2.4 via T2.4-05 (`core/calendar` Ramadan predicate, M1 stub
 provider).
 
 **Milestone.** M4 (template catalog T9.5-01: late M3; Ramadan-profile windows T9.5-15: with the Ramadan-lite

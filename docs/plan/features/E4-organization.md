@@ -435,7 +435,7 @@ manipulated by `agent.chat`/`agent.tool_use` through tools defined here.
 | T4.2-12 | i18n: status/priority labels (MSA labels; `inbox` status = "مش متصنّف / Unfiled", catalog lint against "الوارد"/"Inbox" as a status label and "الإنبوكس" anywhere; glossary terms to `T0.3-10`; Egyptian conversational variants, D-061; owner copy review), ICU plurals for counts, Western/Arabic-Indic digits (D-062), RTL review of chips and menus | S | T4.2-08 | M1 |
 | T4.2-13 | Tests: unit + Repo contract suite + server re-execution integration + E2E (iOS/Android/web/desktop) | M | T4.2-08, T4.2-06 | M1 |
 | T4.2-14 | Docs: help pages "Projects & tags", "Statuses & priorities", "The item screen / شاشة المهمة" (ar/en); developer note on the status machine and the item-detail section registry | S | T4.2-13 | M1 |
-| T4.2-15 | Spike: bidi inline editor for title and body on RN + web (per-paragraph auto direction, logical caret and selection, mixed Arabic/English/digits, checklist rows inside the editor; block-per-paragraph inputs vs a rich-text component vs web `contenteditable dir=auto`); go/no-go note in `research/` (verify) | S | T0.2-07 | M1 |
+| T4.2-15 | Spike: bidi inline editor for title and body on RN + web (per-paragraph auto direction, logical caret and selection, mixed Arabic/English/digits, checklist rows inside the editor; block-per-paragraph inputs vs a rich-text component vs web `contenteditable dir=auto`); go/no-go note in `docs/spikes/bidi-editor.md` (verify; `research/` holds only snapshots) | S | T0.2-07 | M1 |
 | T4.2-16 | Item detail section registry `registerItemDetailSection` (fixed order table, hide-empty rule, CI order/duplicate test); adopt existing sections: when, people, why, time, source, activity placeholders for later owners | S | T4.2-08 | M1 |
 | T4.2-17 | Inline title/body editing per Behavior 8: spike result, autosave (800 ms + blur), edit-session undo coalescing, `item_field_locks` + `tainted_fields` clearing banner, merge-policy check for `body` | M | T4.2-15, T4.2-08 | M1 |
 | T4.2-18 | Body checklist: tappable checkbox rows, `toggleChecklistLine` command, reorder, Enter/Backspace behavior, "أقفل المهمة؟" prompt, **"حوّلها لمهام فرعية"** command (one action group, depth rule, count preview) | M | T4.2-17, T4.2-05 | M1 |
@@ -611,6 +611,12 @@ and give the owner one notification inbox with Done/Snooze actions, respecting q
    every redirect, ≤ 3 redirects, timeouts, response size cap). Rejected endpoints are logged without the URL path.
 10. **Travel.** When the device zone differs from `user_settings.timezone` for > 6 h, the app asks "إنت مسافر؟ أخلّي
     المواعيد على توقيت القاهرة ولا المكان الجديد؟"; answer updates the setting and recomputes reminders.
+    **Decision (T4.3-03, owner to confirm):** `reminders` stores no zone and does not tell a wall-clock time from an
+    instant, so on a zone change every `absolute` reminder keeps its wall clock ("الساعة 6" stays 18:00 in the new
+    zone), `relative_to_due` follows the due and `prayer_anchor` keeps its day with the new place's prayer times. A
+    reminder made from a relative phrase moves too: «بعد ساعة» said at 10:00 Cairo (fires 09:00 UTC) fires at 11:00
+    UTC after a switch to Europe/London, two hours late. Keeping the instant for such reminders needs a column (for
+    example `wall_clock bool`) through §2.14.4.
 
 **Data.** `items` (`due_at`, `due_date`, `due_precision`, `rrule`, `start_at`, `end_at`, `all_day`,
 `series_id`, `original_start`, `original_date` — 02 §2.4), `item_occurrence_overrides` (02 §2.14.3), `reminders`,
@@ -620,7 +626,11 @@ tokens, Web Push subscriptions, `last_seen_at`, `paired_from_device_id`), `captu
 
 **AI.** None owned. Expressions ("بعد المغرب", "آخر الأسبوع", "كل يوم شغل") are parsed by F2.4 (`extract.datetime` /
 `extract.items` `WhenSpec`) and computed deterministically in `core`. Reminder intent ("فكرني …") must be emitted by
-F2.3 as a reminder flag on the item's `when` (contract to agree with the F2.3 owner; tracked in T4.3-03).
+F2.3 as a reminder flag on the item: `remind_at` / `remind_before_due_min` of `ExtractResult` v2 (03-ai §5.3 rule 4). The
+contract is `reminderFromIntent` in `core/reminders/intent.ts` (T4.3-03): a prayer part without a clock time → `prayer_anchor`
+with the F5.6 default offset; an instant → `absolute` (the earliest reading when ambiguous); a day without a time →
+`absolute` at `brief_time`; `remind_before_due_min` → `relative_to_due` (bare "فكرني" = 0: at the due time, or at
+`brief_time` for a day-precision due); a recurrence, a fuzzy time or a relative reminder without a due → F2.9 asks.
 
 **Edge cases.**
 - Egypt DST transitions (spring forward / fall back; dates per current Egyptian law (verify)): a reminder at a
@@ -1171,13 +1181,15 @@ created events go to the "Dawwen" calendar unless the owner picks an opted-in ca
 2. **Connect.** OAuth (Google, Microsoft) via system browser + deep link `dawwen://oauth/calendar` with PKCE on
    iOS/Android/desktop, redirect `https://dawwen.toctive.com/oauth/calendar` on web (D-014; app links on the same
    domain); least scopes matching D-068: read access to the owner's calendars plus write access only where needed
-   for the "Dawwen" calendar (Google candidates: `calendar.readonly` or `calendar.events.readonly` for reading and
-   `calendar.app.created` for a secondary calendar the app creates (verify scope names and whether `app.created`
-   covers creating the calendar and its events); Graph `Calendars.Read` plus the narrowest scope that can create one
-   calendar (verify — Graph may need `Calendars.ReadWrite`), `offline_access`). The scope set **widens per account only when the owner opts a calendar in** (D-081: incremental consent
-   at that moment — Google `calendar.events` (verify), Graph `Calendars.ReadWrite` (verify)); accounts with no opted-in
+   for the "Dawwen" calendar (Google: `calendar.calendarlist.readonly` + `calendar.events.readonly` for reading and
+   `calendar.app.created`, which covers creating the secondary calendar and its events, asked when the "Dawwen"
+   calendar is first needed; Graph `Calendars.Read`, then `Calendars.ReadWrite`, the only documented scope that can
+   create a calendar, asked at that same moment; `offline_access`; T4.6-01,
+   [`docs/spikes/calendar-providers.md`](../../spikes/calendar-providers.md)). The scope set **widens per account only when the owner opts a calendar in** (D-081: incremental consent
+   at that moment — Google `calendar.events.owned`, or `calendar.events` for a calendar he does not own; Graph
+   `Calendars.ReadWrite`); accounts with no opted-in
    calendar keep the narrow D-068 set. **Google OAuth mode (D-068):** the Google Cloud app stays in "testing" with the
-   owner as the only test user; refresh tokens of testing-mode apps expire after about 7 days (verify, T4.6-01), so
+   owner as the only test user; refresh tokens of testing-mode apps expire 7 days after they are issued (T4.6-01), so
    Settings › Calendars and Today show a re-consent banner before expiry ("محتاجين تأكيد دخول جوجل تاني") and sync
    pauses cleanly (busy model falls back to the last synced window, flagged stale). Verification is started before
    SaaS (`T4.6-18`, M7). Tokens in `tenant_secrets`
@@ -1216,9 +1228,8 @@ created events go to the "Dawwen" calendar unless the owner picks an opted-in ca
      "no organizer" alone (an outsider can forge `ORGANIZER`, or omit it, in an iMIP/ICS invite that lands on the
      owner's calendar). It is `true` only when **all** of these hold: (a) *self assertion* — Google
      `organizer.self = true` or `creator.self = true`, Graph `isOrganizer = true`, CalDAV: the event carries Dawwen's
-     own marker (UID prefix `dawwen-` or the `X-DAWWEN` property, both written only by the app on its own writes) or
-     the server asserts the account's own principal as organizer (verify per server in `T4.6-01`; absent that
-     assertion CalDAV events are not self); (b) the event has **no attendees** other than the owner's own connected
+     own marker (UID prefix `dawwen-` or the `X-DAWWEN` property, both written only by the app on its own writes);
+     a server's organizer check is not used, since an invite imported from mail can carry any `ORGANIZER` (T4.6-01); (b) the event has **no attendees** other than the owner's own connected
      accounts, did not arrive by invitation (Google `creator.self = false`, Graph `isOrganizer = false` or an iMIP
      `METHOD` source, CalDAV scheduling-inbox item) and does not let guests modify it (Google `guestsCanModify`;
      verify); (c) for an event in the `is_dawwen_target` calendar, the marker of (a) is present too. Anything else,
@@ -1229,9 +1240,11 @@ created events go to the "Dawwen" calendar unless the owner picks an opted-in ca
      by `ref` (see Taint below). The `outboundRisk` check does not use this flag (Behavior 5).
    - **Recurring external series are stored as expanded instances** within the server window (one row per instance,
      identity `(recurring_event_id, original_start)`), so a single moved or cancelled occurrence is just that
-     instance's row. Expansion is done by the provider where available — Google `singleEvents=true`, Graph
-     `calendarView/delta`, CalDAV `calendar-query` with `<C:expand>` (verify each, incl. compatibility with sync
-     tokens/delta and iCloud support, in T4.6-01) — otherwise by `core/time/recurrence.ts` from master + exceptions.
+     instance's row. Graph expands on the provider (`calendarView/delta` is its only delta; the range is fixed in
+     the token, so a new baseline starts once it is 7 days behind the window). Google and CalDAV are synced as masters +
+     exceptions (`singleEvents=false`; `sync-collection` + `calendar-multiget`) and expanded within the window by
+     `core/time/recurrence.ts`: a Google sync token cannot carry a time range, and `<C:expand>` is not part of
+     `sync-collection` (T4.6-01, [`docs/spikes/calendar-providers.md`](../../spikes/calendar-providers.md)).
    - **Windows.** Server keeps −60 … +180 days (weekly/monthly capacity in F6.2 needs the horizon). The device sync
      stream carries only −60 … +60 days, so a shared company calendar with thousands of events does not bloat device
      SQLite; views outside that window fetch from the API on demand (online only).
@@ -1246,7 +1259,8 @@ created events go to the "Dawwen" calendar unless the owner picks an opted-in ca
      field is locked (`lockedFields(item)`, `item_field_locks`).
    - Deletions soft-delete the `calendar_events` row (and, if promoted, mark the item "اتلغى في الكالندر" instead of
      deleting user data). Declined events are skipped; tentative are shown hatched. Triggers: push webhooks (Google
-     channels, Graph subscriptions; both expire and are renewed by a job (verify lifetimes)), plus polling every
+     channels, default 7 days; Graph subscriptions, at most 10 080 minutes; both expire and are renewed by a job a day
+     ahead (T4.6-01)), plus polling every
      15 min as fallback and on app foreground ("pull to refresh").
 5. **Outbound.** Events created in Dawwen (by UI, voice or agent) are written via `upsertEvent` to the "Dawwen"
    calendar (D-068; or an opted-in `read_write` calendar the owner picks, D-081); `calendar_links.origin='dawwen'`. `calendar_links` extension (merged, 02 §2.14.3):
@@ -1282,8 +1296,9 @@ created events go to the "Dawwen" calendar unless the owner picks an opted-in ca
      of the change and recipients + an explicit verb ("ابعت") + a 5 s cancel window, never on a tainted run (D-033). In a tainted run (02 §9.3.1) the write is unavailable unless the owner's own un-tainted message in this turn
      asks for it; then it is confirmed with exact change, recipients and source block.
    - **Notification flag.** Provider calls default to *not notifying*: Google `sendUpdates=none`, Graph and CalDAV
-     the closest equivalent (verify per provider in T4.6-01; where a provider cannot suppress notifications, the
-     write is always treated as notifying). Notifying is used only when the confirmation the owner accepted was
+     the closest equivalent (T4.6-01: Google's default is `externalOnly`, so the value is always sent; Graph documents
+     no way to suppress updates, and CalDAV servers that schedule count as notifying until `SCHEDULE-AGENT=CLIENT` is shown
+     to work; where a provider cannot suppress notifications, the write is always treated as notifying). Notifying is used only when the confirmation the owner accepted was
      explicitly for notifying ("ابعتلهم تحديث" checked, default on in the preview because a silent move of a shared
      meeting misleads the attendees; unchecking it sends with `sendUpdates=none`).
    - **Not external:** events with no attendees, events where the only attendees are the owner's own accounts, and
@@ -1433,7 +1448,7 @@ events, off by default; attendee-notifying changes confirmed).
 ### Tasks
 | ID | Task | Size | Depends on | Milestone |
 |---|---|---|---|---|
-| T4.6-01 | Spike: Google Calendar (sync tokens, push channel lifetime, minimal scopes incl. `calendar.app.created` / `calendar.events.readonly` for D-068 and the Graph equivalent, testing-mode token expiry, verification requirements), Graph (delta, subscription lifetime, clientState), CalDAV (iCloud app passwords, sync-collection, `<C:expand>` support); recurrence-exception models and provider-side instance expansion compatibility with sync tokens/delta (`singleEvents`, `calendarView/delta`); provider self-assertion fields for `organizer_is_self` (Google `organizer.self`/`creator.self`/`guestsCanModify`, Graph `isOrganizer`, CalDAV principal/organizer assertion and the Dawwen UID-prefix/`X-DAWWEN` marker round trip, iMIP/scheduling-inbox detection; Behavior 4); attendee-notification control per provider (Google `sendUpdates`, Graph update/cancel behaviour for organizer and attendee, CalDAV/iCloud iTIP scheduling and whether it can be suppressed) for F4.6 Behavior 5; note in `research/` | M | — | M1 |
+| T4.6-01 | Spike: Google Calendar (sync tokens, push channel lifetime, minimal scopes incl. `calendar.app.created` / `calendar.events.readonly` for D-068 and the Graph equivalent, testing-mode token expiry, verification requirements), Graph (delta, subscription lifetime, clientState), CalDAV (iCloud app passwords, sync-collection, `<C:expand>` support); recurrence-exception models and provider-side instance expansion compatibility with sync tokens/delta (`singleEvents`, `calendarView/delta`); provider self-assertion fields for `organizer_is_self` (Google `organizer.self`/`creator.self`/`guestsCanModify`, Graph `isOrganizer`, CalDAV principal/organizer assertion and the Dawwen UID-prefix/`X-DAWWEN` marker round trip, iMIP/scheduling-inbox detection; Behavior 4); attendee-notification control per provider (Google `sendUpdates`, Graph update/cancel behaviour for organizer and attendee, CalDAV/iCloud iTIP scheduling and whether it can be suppressed) for F4.6 Behavior 5; note in `docs/spikes/calendar-providers.md` (02 §10.1; `research/` holds only snapshots) | M | — | M1 |
 | T4.6-02 | Schema/migrations (merged, 02 §2.10 / §2.13 / §2.14.3) `calendar_accounts`, `calendars` (`is_dawwen_target` + D-068 CHECK, `push_*`), `calendar_events` (incl. `user_id`, `in_window`, and `organizer_is_self`, merged in 02 §2.10 / §2.14.3), `calendar_links` (+ `recurring_event_id`/`instance_key`), RLS, sync streams (`calendars` metadata; `calendar_events` filtered on `in_window`, −60 … +60 days) | M | F0.4 | M2 |
 | T4.6-03 | Calendar adapter interface + fake adapter + contract test suite in `packages/integrations/calendar` | M | T4.6-01 | M2 |
 | T4.6-04 | Google adapter (OAuth PKCE via system browser/deep link, web redirect on `dawwen.toctive.com` (D-014), D-068 scope set, token storage in `tenant_secrets`, delta sync, push channels); testing-mode handling: expiry tracking, re-consent banner, stale busy window (AC 17) | L | T4.6-03 | M2 |

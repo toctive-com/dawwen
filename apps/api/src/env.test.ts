@@ -156,3 +156,19 @@ test('the passkey RP id is the host of the web app or a parent domain of it (D-0
     expect(() => parseEnv(envSchema, { ...production, WEBAUTHN_RP_ID })).toThrow(/WEBAUTHN_RP_ID/);
   }
 });
+
+test('DAWWEN_MASTER_KEY becomes a keyring, and a wrong one is refused without its value', () => {
+  const key = Buffer.alloc(32, 7).toString('base64');
+  expect(
+    parseEnv(envSchema, { ...base, DAWWEN_MASTER_KEY: `1:${key}` }).DAWWEN_MASTER_KEY?.current,
+  ).toBe(1);
+  const wrong = 'not-a-master-key-value';
+  expect(() => parseEnv(envSchema, { ...base, DAWWEN_MASTER_KEY: wrong })).toThrow(
+    /DAWWEN_MASTER_KEY: /,
+  );
+  try {
+    parseEnv(envSchema, { ...base, DAWWEN_MASTER_KEY: wrong });
+  } catch (error) {
+    expect(String(error)).not.toContain(wrong);
+  }
+});

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What the app adds to the route registry of packages/core (E4 F4.7): an icon per destination, the screen of each tab and
 // the words. The rows themselves, their order and their links come from `destinations()`.
-import { type Destination, destinationOf, destinations } from '@dawwen/core';
+import { type Destination, destinationOf, destinations } from '@dawwen/core/shell';
 import type { MessageKey } from '@dawwen/i18n';
 import type { IconName } from '@dawwen/ui';
 
@@ -18,12 +18,12 @@ export const DESTINATION_ICONS: Readonly<Record<string, IconName>> = {
 
 /**
  * The route of app/(tabs) that holds each tab: its directory, or a group whose screens keep their own paths (أنا holds
- * /people and /settings, which are not under /me).
+ * /people and /settings, which are not under /me; Workspaces holds /w and the projects under /p).
  */
 export const TAB_SCREENS: Readonly<Record<string, string>> = {
   today: 'today',
   inbox: 'inbox',
-  workspaces: 'w',
+  workspaces: '(w)',
   me: '(me)',
 };
 

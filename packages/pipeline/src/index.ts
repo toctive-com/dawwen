@@ -22,13 +22,52 @@ export {
   MAX_GLOSSARY_TERMS,
   renderCleanupRequest,
 } from './context/text-cleanup.js';
-export { type DelimitOptions, type Provenance } from './context/delimit.js';
+export {
+  type Block,
+  delimit,
+  delimitBlock,
+  delimitExternal,
+  type DelimitOptions,
+  EXTERNAL_TAG,
+  isThirdParty,
+  outsideExternalBlocks,
+  type Provenance,
+} from './context/delimit.js';
+export {
+  type AliasTrust,
+  type CorrectionSource,
+  findExternalLeaks,
+  isFewShotEligible,
+  isTrustedAliasForContext,
+  isTrustedField,
+  type ItemProvenance,
+  type Leak,
+  type LeakOptions,
+  LEAK_RUN,
+  RECENT_CAPTURE_CHARS,
+  type RecentCapture,
+  recentCaptureLine,
+  type StoredItem,
+  type TaintableField,
+} from './context/untrusted.js';
+export {
+  type ExtractedFields,
+  type TrustedSources,
+  trustedKeysOf,
+  type ValidatedItems,
+  validateExtractedItems,
+  type Violation,
+} from './context/extract-validate.js';
 export * from './stt/index.js';
 export { EGYPTIAN_LEXICON_VERSIONS, egyptianDates, egyptianSpelling } from './lexicon/egyptian.js';
 export {
-  foldFranco,
   type FrancoText,
   type FrancoTextOptions,
   prepassText,
   renderFranco,
 } from './text/franco.js';
+export {
+  MEANING_GUARD_WORDS,
+  meaningGuard,
+  type MeaningGuardRequest,
+} from './text/meaning-guard.js';

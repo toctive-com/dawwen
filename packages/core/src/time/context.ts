@@ -2,6 +2,8 @@
 // What the resolver may know (F2.4 Behavior 1): `now` is passed in, never read, so the same spec gives the same answer
 // on the server, a phone and in a test. Prayer times and the calendar are functions given by the caller, which keeps
 // `adhan` (T2.4-03, `core/time/prayer.ts`) and `calendar_overrides` (T2.4-05, `core/calendar`) out of this file.
+import type { z } from 'zod';
+import type { calendarOverrideKindSchema, calendarOverrideSourceSchema } from '../enums.js';
 import { type GroupSettings, readSettings } from '../settings/groups.js';
 import { effectiveWorkWeek, type WorkHours, type WorkWeek } from '../settings/work-week.js';
 import { DEFAULT_ZONE, isZone, type LocalDate } from './zone.js';
@@ -34,15 +36,14 @@ export interface HijriCalendar {
 
 /** A row of `calendar_overrides` as the resolver needs it (02 §2.7). */
 export interface CalendarDay {
-  kind:
-    'ramadan' | 'eid_fitr' | 'eid_adha' | 'public_holiday' | 'company_day_off' | 'personal_day_off';
+  kind: z.infer<typeof calendarOverrideKindSchema>;
   /** The built-in holiday it is (`HolidayKey` of `core/calendar`), whatever its `name`; null for a day off. */
   key: string | null;
   name: string;
   start: LocalDate;
   /** Inclusive. */
   end: LocalDate;
-  source: 'computed' | 'curated' | 'user';
+  source: z.infer<typeof calendarOverrideSourceSchema>;
   /** False until the owner confirms it (F7.2); the explanation then says the date may move. */
   confirmed: boolean;
 }

@@ -10,7 +10,7 @@ import {
   type ResolveContextInput,
 } from './context.js';
 import { prayerTimes, prayerTimesAt } from './prayer.js';
-import { userDay, weekStartOf } from './relative.js';
+import { resolveRelative, userDay, weekStartOf } from './relative.js';
 import {
   type Resolution,
   type ResolvedValue,
@@ -1084,54 +1084,42 @@ describe('what T2.4-02 leaves to other tasks', () => {
   const notImplemented = (fields: Partial<WhenSpec>) =>
     resolveEgyptianExpression(spec(fields), ctx);
 
-  test('prayer and fixed parts of the day (R02, T2.4-03)', () => {
+  test('recurrences go to R15 (rrule.ts, T2.4-06), not to the relative rules', () => {
     expect(
-      notImplemented({ raw: 'بكرة الصبح', anchor: 'tomorrow', part_of_day: 'morning' }),
-    ).toEqual({
-      ok: false,
-      reason: 'not_implemented',
-      feature: 'part_of_day:morning',
-    });
-    expect(
-      notImplemented({
-        raw: 'من الحد للخميس بعد الضهر',
-        relation: 'range',
-        anchor: 'weekday',
-        weekday: 'sun',
-        range_end: point({
-          raw: 'الخميس بعد الضهر',
-          anchor: 'weekday',
-          weekday: 'thu',
-          part_of_day: 'after_dhuhr',
+      resolveRelative(
+        spec({
+          raw: 'كل يوم حد',
+          recurrence: {
+            freq: 'weekly',
+            interval: 1,
+            byday: ['sun'],
+            bymonthday: null,
+            month_part: null,
+          },
         }),
-      }),
-    ).toMatchObject({ feature: 'part_of_day:after_dhuhr' });
-    expect(
-      notImplemented({
-        raw: 'من الصبح للخميس',
-        relation: 'range',
-        anchor: 'today',
-        part_of_day: 'morning',
-        range_end: point({ raw: 'الخميس', anchor: 'weekday', weekday: 'thu' }),
-      }),
-    ).toMatchObject({ feature: 'part_of_day:morning' });
-  });
-
-  test('recurrences (R15, T2.4-06)', () => {
-    expect(
-      notImplemented({
-        raw: 'كل يوم حد',
-        anchor: 'weekday',
-        weekday: 'sun',
-        recurrence: {
-          freq: 'weekly',
-          interval: 1,
-          byday: ['sun'],
-          bymonthday: null,
-          month_part: null,
-        },
-      }),
+        context('2027-01-07T10:00:00+02:00'),
+      ),
     ).toMatchObject({ feature: 'recurrence' });
+    expect(
+      resolveEgyptianExpression(
+        spec({
+          raw: 'كل يوم حد',
+          anchor: 'weekday',
+          weekday: 'sun',
+          recurrence: {
+            freq: 'weekly',
+            interval: 1,
+            byday: ['sun'],
+            bymonthday: null,
+            month_part: null,
+          },
+        }),
+        context('2027-01-07T10:00:00+02:00'),
+      ),
+    ).toMatchObject({
+      ok: true,
+      resolution: { rule: 'R15', value: { rrule: 'FREQ=WEEKLY;BYDAY=SU' } },
+    });
   });
 
   test('a time on a whole week, hours on a date, and a range of a day and a time', () => {

@@ -11,7 +11,10 @@ import type { z } from 'zod';
 import { DatabaseError, type Transaction } from '../database.js';
 import { action_groups, action_log } from '../schema/index.js';
 import type { Actor } from '../schema/organization.js';
+import type { JobQueue } from '../jobs.js';
 import { deriveAliases } from './aliases.js';
+import { applyEffects } from './effects.js';
+import { refreshPostponedCounts } from './postponements.js';
 import { createRepo } from './repo.js';
 
 /** Where a change comes from. The caller on the server knows it; never take it from a request (§3.4 rule 13). */
@@ -30,6 +33,8 @@ export interface RunOptions {
   origin: CommandOrigin;
   now: Date;
   newId: () => string;
+  /** For commands whose effects send jobs in the transaction, such as `capture.create` (effects.ts). */
+  jobs?: JobQueue | undefined;
 }
 
 /**
@@ -54,17 +59,23 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   tx: Transaction,
   command: Command<string, Args, T>,
   args: z.input<Args>,
-  { session, origin, now, newId }: RunOptions,
+  { session, origin, now, newId, jobs }: RunOptions,
 ): Promise<string | undefined> {
-  const repo = createRepo(tx, session.tenantId, origin.actor);
-  const changes = await executeCommand(command, args, { repo, session, now });
+  const repo = createRepo(tx, session.tenantId, origin.actor, session.userId);
+  // An uploaded command has its envelope's id; a command the server runs for itself gets one.
+  const commandId =
+    typeof origin.ref?.['command_id'] === 'string' ? origin.ref['command_id'] : newId();
+  const changes = await executeCommand(command, args, { repo, session, now, commandId });
   if (changes.length === 0) return undefined;
+  // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.
+  await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs, args });
   // Derived rows that no device writes: they are no change of the command, and its undo derives them again.
   await deriveAliases(tx, changes, (table, id) => repo.get(table, id), {
     tenantId: session.tenantId,
     now,
     newId,
   });
+  await refreshPostponedCounts(tx, changes, (table, id) => repo.get(table, id), session.tenantId);
 
   const group = newId();
   const owner = { tenant_id: session.tenantId, user_id: session.userId };

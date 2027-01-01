@@ -789,7 +789,7 @@ recurrence in the user's zone — deterministically, offline, and with honest pr
    `core/calendar` provider over `calendar_overrides` (02 §2.7: Ramadan/Eid dates; computed-only stub until T7.2-01).
    Pure, clock injected, no network — also used on the client (quick capture preview, F1.3) and by agent tools.
    Rows of the table below carry stable ids `R01…`; each id has a `WhenSpec` fixture in
-   `packages/core/time/fixtures/f2_4_rows.json` and the T2.4-90 doc-lint keys on the id (a row without a fixture
+   `packages/core/src/time/fixtures/f2_4_rows.json` and the T2.4-90 doc-lint keys on the id (a row without a fixture
    fails CI).
 2. **Output.** `{kind, due_at|due_date|start_at,end_at|rrule, precision ∈ exact/day/week/month/fuzzy, ambiguity?:
    {options[{label_ar,label_en,value}]}, explanation_ar, explanation_en}`.

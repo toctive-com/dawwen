@@ -1,0 +1,19 @@
+{
+  "title": "City",
+  "hint": "Prayer times and the weather use this city.",
+  "search": "Search for a city",
+  "use_location": "Use my location",
+  "locating": "Finding the nearest city…",
+  "privacy": "Your location becomes a city on this device. Only the city is saved.",
+  "suggest": "The nearest city is {city}. Change to it?",
+  "change": "Change city",
+  "keep": "Not now",
+  "same": "Your city is still the right one.",
+  "denied": "Without location access, pick the city from the list.",
+  "unavailable": "Could not find a location right now. Pick the city from the list.",
+  "egypt": "Egypt",
+  "abroad": "Outside Egypt",
+  "no_results": "No city by that name.",
+  "selected": "Selected",
+  "far": "No city on the list is near this location. Pick one from the list."
+}

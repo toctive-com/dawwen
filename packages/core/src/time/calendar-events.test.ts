@@ -68,6 +68,7 @@ const userRow = (fields: Partial<CalendarOverrideRow>): CalendarOverrideRow => (
   start_date: '',
   end_date: '',
   hijri_year: null,
+  holiday_key: null,
   source: 'user',
   confirmed_at: null,
   updated_at: '2026-12-20T00:00:00Z',
@@ -310,7 +311,6 @@ describe('R16: Hijri events', () => {
 
   test.each([
     [{ time: { hour: 5, minute: 0, clock: '12h_spoken' as const } }, 'hijri_event_with_time'],
-    [{ part_of_day: 'iftar' as const }, 'hijri_event_with_time'],
     [
       {
         recurrence: {
