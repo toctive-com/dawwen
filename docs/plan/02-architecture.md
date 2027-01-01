@@ -1715,6 +1715,22 @@ and an upgrade is reverted automatically if the budget state reaches `degraded`;
   neither. `dawwen_ops` finds the tenants with rows due (RLS policy `jobs`, ids and times only); each tenant's rows are
   then taken as `dawwen_app` in that tenant's scope, one savepoint per row, so a failing row or tenant never stops the
   others. Nudge rows: `kind='nudge'`, `rule_id` = the `nudge_rules` id, `payload.kind` the nudge kind (T3.7-01).
+- **Nudge run materialization (T3.7-02).** The times come from `core/notifications/nudge-schedule.ts`
+  (`nextNudgeRunAt`, `dueNudgeRun`), pure and shared by the worker and the API: a trigger's schedule (`interval` on a UTC
+  grid, or `daily` at a wall time; optional `days`: `work_days` or fixed weekdays) in the user's zone, skipping days
+  outside it, with a time the clocks skip moved to the end of the gap and a repeated one taken once; an occurrence
+  inside a prayer hold moves to the hold's end. Holds exist only with `religious_features_enabled`: adhan →
+  +`prayer_quiet_min` for the five prayers (`features.prayer_anchors`), Friday Dhuhr − 30 → +`jumuah_block_min`
+  (`features.jumuah_block`), at the user's city (Cairo without one). Ramadan holds stay with the policy (T3.7-03).
+  The worker writes one row per registered trigger and user (id and `rule_id` deterministic; until the `nudge_rules`
+  table exists every kind runs on its trigger's default) in three ways: `nudge.materialize {tenant_id, user_id}`
+  (queue `stately`, key = user), sent by a command in its own transaction when a `user_settings` change moves the clock
+  (zone, city, religious switch, work days, prayer settings: `nudgeClockMoved`); `nudge.materialize_sweep` every hour
+  and on boot, for every user (new accounts, new triggers, changed time-zone data); and the tick, which moves each run
+  with the clock as it is when the run fires. The materializer writes only changed times (each write raises
+  `lock_version`), leaves a row that is already due to the tick (a recompute never drops or repeats a run), locks the
+  user's rows in id order, and inserts with `ON CONFLICT DO NOTHING`; the tick takes rows `SKIP LOCKED`, so the two
+  cannot deadlock.
 - Reminders use the same mechanism (`reminders.fire_at` → `notify.send`).
 
 ### 7.3 Prayer times & calendar specifics
