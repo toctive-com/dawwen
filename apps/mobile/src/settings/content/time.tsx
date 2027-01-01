@@ -4,20 +4,18 @@
 // at the city's own coordinates, the days off (the complement of `time_prefs.work_days`, D-097), the built-in Egyptian
 // holidays (D-041), the times of the morning brief and of closing the day, the weekly review slot (Friday, D-039, owned
 // by F6.1) and a link to quiet hours in Notifications. The religious switches are T0.9-13.
-import { updateSettings } from '@dawwen/core/settings';
 import { localDateOf } from '@dawwen/core/zone';
 import { createFormat, type WallTime } from '@dawwen/i18n';
 import { cityById, cityLabel, DEFAULT_CITY_ID } from '@dawwen/i18n/places';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import { Badge, Button, Chip, SPACING, Text, TimePicker, useToast } from '@dawwen/ui';
 import { router } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { z } from 'zod';
 import { useI18n } from '../../i18n';
 import { CitySetting } from '../../location/city-picker';
 import { useReaderFormat } from '../../notifications/unread';
-import { refusalText } from '../refusal';
+import { Part, useSettingsWrite } from '../part';
 import {
   cityZone,
   dayOfWeekday,
@@ -54,25 +52,6 @@ function useClock(): Date {
   return now;
 }
 
-type SettingsPatch = z.input<(typeof updateSettings)['args']>;
-
-/** Writes one patch of `settings.update`, offline like every setting; a failure says so. */
-function useSettingsWrite() {
-  const client = useSyncClient();
-  const toast = useToast();
-  const i18n = useI18n();
-  return async (args: SettingsPatch): Promise<boolean> => {
-    if (!client) return false;
-    try {
-      await client.write(updateSettings, args);
-      return true;
-    } catch (failure) {
-      toast.show({ message: refusalText(i18n, failure), tone: 'danger' });
-      return false;
-    }
-  };
-}
-
 export function TimeSection() {
   const { data } = useQuery<TimeSettingsRow>(TIME_SETTINGS_QUERY);
   const row = data[0];
@@ -95,17 +74,6 @@ export function TimeSection() {
       {isReady && <Rituals row={row} />}
       <WeeklyReview row={row} />
       <QuietHours />
-    </View>
-  );
-}
-
-function Part({ title, children, testID }: { title: string; children: ReactNode; testID: string }) {
-  return (
-    <View style={styles.part} testID={testID}>
-      <Text variant="heading" isHeading>
-        {title}
-      </Text>
-      {children}
     </View>
   );
 }
@@ -383,7 +351,6 @@ function QuietHours() {
 
 const styles = StyleSheet.create({
   section: { alignSelf: 'stretch', gap: SPACING.xl },
-  part: { alignSelf: 'stretch', gap: SPACING.md },
   texts: { gap: SPACING.xs },
   line: {
     flexDirection: 'row',

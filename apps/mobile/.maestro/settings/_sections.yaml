@@ -59,7 +59,7 @@ appId: ${APP_ID}
     env:
       SECTION: about
 # A section that is not built yet says so; the built ones show their settings; Workspaces links to its destination.
-- openLink: dawwen://settings/workday
+- openLink: dawwen://settings/notifications
 - assertVisible: ${SOON}
 - openLink: dawwen://settings/about
 - assertVisible: ${ABOUT}
