@@ -7,7 +7,8 @@ import { API } from './ports';
 import { askForMail, newOwner, nthMail, openSettings } from './steps';
 
 const inBrowser = async (browser: Browser, locale: string) => {
-  const context = await browser.newContext({ locale });
+  // The zone of a fresh owner, as in playwright.config.ts: no travel question over Today.
+  const context = await browser.newContext({ locale, timezoneId: 'Africa/Cairo' });
   return { context, page: await context.newPage() };
 };
 

@@ -140,7 +140,8 @@ runs, its pools, keys and nightly `compact` are in [infra](infra.md#powersync).
   does all of this. Local-only tables:
   `local_action_log`, `local_rejected_commands`, `local_id_remap`, `local_counters` (the next `client_seq`) and
   `local_kv`, settings of this device alone as JSON by key (`DEVICE_VALUES`), written with
-  `client.setDeviceValue(key, value)`: no command, nothing uploaded.
+  `client.setDeviceValue(key, value)`: no command, nothing uploaded. Keys: `active_scope` (below) and `seen_zone`,
+  the time zone this device last settled in (F0.9 Language & region, docs/navigation.md).
 - **The active scope** (F4.1): `useActiveScope()` gives `{ scope, setScope }`. The scope is one workspace or the
   portfolio (the default), stored in `local_kv`, so each device has its own. A workspace that is archived, deleted or
   not on the device reads as the portfolio, and one the server merged into another row is followed through
