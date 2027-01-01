@@ -68,6 +68,7 @@ interface Instruments {
   windowFlips: Counter;
   defaultModelsMissing: ObservableGauge;
   budgetSpent: ObservableGauge;
+  costDrift: ObservableGauge;
   searchBacklog: ObservableGauge;
   searchOldest: ObservableGauge;
   uploads: Histogram;
@@ -176,6 +177,11 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
       '1',
       'Spend of this month ÷ its cap, the highest over the tenants of a scope (03-ai §8.2; 1 = the cap)',
     ),
+    costDrift: gauge(
+      'dawwen.ai.cost_drift_ratio',
+      '1',
+      'The largest daily drift of recorded AI cost from what OpenRouter charged the key, over the days compared (F0.8-AC3)',
+    ),
     searchBacklog: gauge(
       'dawwen.search.dirty_backlog',
       '{mark}',
@@ -210,6 +216,9 @@ export function startMetrics({ resource, endpoint, reader }: MetricsOptions): ()
   own.budgetSpent.addCallback((result) => {
     for (const [scope, ratio] of budgetRatios) result.observe(ratio, labels({ scope }));
   });
+  own.costDrift.addCallback((result) => {
+    for (const [scope, ratio] of driftRatios) result.observe(ratio, labels({ scope }));
+  });
   own.searchBacklog.addCallback((result) => {
     const state = freshSearchState();
     if (state) result.observe(state.marks);
@@ -241,6 +250,9 @@ const missingDefaults = new Map<string, { model_id: string; code: string; value:
 
 /** The spend ratio of each scope at the last reconciliation, kept until the next one. */
 const budgetRatios = new Map<string, number>();
+
+/** The worst drift of each scope at the last comparison with OpenRouter, kept until the next one. */
+const driftRatios = new Map<string, number>();
 
 /**
  * The backlog of the search index at the last report of this process. No tenant: a label has few values. Any worker
@@ -308,6 +320,15 @@ export const measure = {
   budgetSpent: (ratios: readonly { scope: string; ratio: number }[]) => {
     for (const { scope, ratio } of ratios) {
       if (Number.isFinite(ratio) && ratio >= 0) budgetRatios.set(scope, ratio);
+    }
+  },
+  /**
+   * After each comparison with OpenRouter's activity: the largest drift ratio per scope over the days compared, 0 when
+   * every day is within rounding (`AiCostDrift` reads it).
+   */
+  costDrift: (ratios: readonly { scope: string; ratio: number }[]) => {
+    for (const { scope, ratio } of ratios) {
+      if (Number.isFinite(ratio) && ratio >= 0) driftRatios.set(scope, ratio);
     }
   },
   /**
