@@ -153,6 +153,11 @@ export const LANGUAGES = {
     undo: 'تراجع',
     undoneNote: 'الملاحظة اتشالت',
     saveSoon: 'الحفظ من هنا جاي قريب. اللي اتكتب هيفضل موجود لحد ما التطبيق يتقفل.',
+    calendar: 'التقويم',
+    calendarDay: 'يوم',
+    calendarMonth: 'شهر',
+    calendarNext: 'التالي',
+    sundayJan3: 'الأحد، 3 يناير',
   },
   en: {
     locale: 'en-US',
@@ -306,6 +311,11 @@ export const LANGUAGES = {
     undo: 'Undo',
     undoneNote: 'Note removed',
     saveSoon: 'Saving from here is coming soon. What you write stays here until the app closes.',
+    calendar: 'Calendar',
+    calendarDay: 'Day',
+    calendarMonth: 'Month',
+    calendarNext: 'Next',
+    sundayJan3: 'Sunday, January 3',
   },
 } as const;
 
