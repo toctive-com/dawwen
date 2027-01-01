@@ -145,7 +145,7 @@ export async function regionOnServer(email: string): Promise<string> {
  */
 export async function addressOnServer(email: string): Promise<string> {
   return psql(
-    "SELECT concat_ws('|', coalesce(ai_prefs->>'address_form', '-'), coalesce(address_gender, '-')) " +
+    "SELECT concat_ws('|', coalesce(ai_prefs->>'address_form', '-'), coalesce(address_gender::text, '-')) " +
       `FROM user_settings WHERE ${rowOfOwner(email)}`,
   );
 }
