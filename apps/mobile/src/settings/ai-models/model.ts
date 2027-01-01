@@ -14,6 +14,9 @@ export type Reasoning = Params['reasoning'];
 export type Change = components['schemas']['AiTaskConfigChange'];
 export type Capability = TaskConfig['requires'][number];
 export type ModelProblem = NonNullable<ModelState['problem']>;
+export type TrySample = components['schemas']['AiSample_Output'];
+export type TryResult = components['schemas']['AiTryResult_Output'];
+export type TryRun = TryResult['current'];
 
 /** As `REASONING` of packages/ai, which the app does not import (it reads the database on the server). */
 export const REASONING_LEVELS = [
@@ -306,4 +309,28 @@ function dropUndefined(params: {
     ...(temperature !== undefined && { temperature }),
     ...(max_tokens !== undefined && { max_tokens }),
   };
+}
+
+/** Runs of one try cost fractions of a cent, so the view says what a thousand of them would cost. */
+export const TRY_COST_RUNS = 1000;
+
+/** USD for `TRY_COST_RUNS` runs like this one; undefined when the cost is not known. */
+export function tryCostOf(run: Pick<TryRun, 'cost_usd'>): number | undefined {
+  return run.cost_usd === null ? undefined : run.cost_usd * TRY_COST_RUNS;
+}
+
+/**
+ * How the tried model compares with the current one, when both answered with a known cost: `cheaper`, `same` or
+ * `dearer`, within 5 %.
+ */
+export function costCompared(
+  current: Pick<TryRun, 'cost_usd' | 'status'>,
+  tried: Pick<TryRun, 'cost_usd' | 'status'>,
+): 'cheaper' | 'same' | 'dearer' | undefined {
+  if (current.status !== 'done' || tried.status !== 'done') return undefined;
+  if (current.cost_usd === null || tried.cost_usd === null || current.cost_usd <= 0)
+    return undefined;
+  const ratio = tried.cost_usd / current.cost_usd;
+  if (ratio < 0.95) return 'cheaper';
+  return ratio > 1.05 ? 'dearer' : 'same';
 }

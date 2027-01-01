@@ -104,3 +104,51 @@ test('[F0.9-AC3] the owner picks an unevaluated model after confirming, keeps it
     );
   });
 });
+
+/** The recorded answer of the sample `cleanup-fillers` (packages/pipeline/src/try/samples.ts). */
+const CLEANED = 'لازم أكلم المورد بكرة عشان الطلبية بتاعة المنيو.';
+
+test('[T0.9-08] the owner tries a model on a stored sample and sees both answers side by side', async ({
+  page,
+  words,
+  language,
+}) => {
+  const say = wordsOf(language);
+  await signInByCode(page, words, await newOwner(language));
+  await page.goto('/settings/ai-models');
+  await page.getByTestId('ai-task-text.cleanup').click();
+  const editor = page.getByTestId('ai-task-editor-text.cleanup');
+  await editor.getByTestId('ai-try-open').click();
+  const trying = page.getByTestId('ai-try');
+  await expect(trying.getByRole('radio').first()).toBeChecked();
+
+  await test.step('the model to try comes from the same filtered picker, and the chain stays as it was', async () => {
+    await trying.getByTestId('ai-try-choose').click();
+    const picker = page.getByTestId('ai-model-picker');
+    await picker.getByLabel(say('models_search')).fill(CHOSEN);
+    await picker.getByTestId(`ai-model-option-${CHOSEN}`).click();
+    await expect(trying.getByTestId('ai-try-model')).toContainText(CHOSEN);
+    await expect(editor.getByTestId('ai-task-save')).toBeDisabled();
+  });
+
+  await test.step('both models answer with their cost and latency', async () => {
+    await trying.getByTestId('ai-try-run').click();
+    const current = page.getByTestId('ai-try-current');
+    const tried = page.getByTestId('ai-try-tried');
+    await expect(current).toContainText(say('try.current'));
+    await expect(current.getByTestId('ai-try-current-text')).toHaveText(CLEANED);
+    await expect(tried).toContainText(CHOSEN);
+    await expect(tried.getByTestId('ai-try-tried-text')).toHaveText(CLEANED);
+    // The fake provider reports no cost, so it is estimated from the catalog's prices: a dollar amount on each side.
+    await expect(current.getByTestId('ai-try-current-facts')).toContainText(/\$\d/);
+    await expect(tried.getByTestId('ai-try-tried-facts')).toContainText(/\$\d/);
+  });
+
+  await test.step('the part passes axe in both directions', async () => {
+    const { violations } = await new AxeBuilder({ page })
+      .include('[data-testid="ai-try"]')
+      .withTags(WCAG)
+      .analyze();
+    expect(violations.map(({ id, nodes }) => `${id}: ${String(nodes.length)}`)).toEqual([]);
+  });
+});
