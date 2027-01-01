@@ -45,6 +45,8 @@ export default defineConfig<Options>({
     baseURL: WEB,
     // The certificate of `edge` in compose.e2e.yml, which no browser knows.
     ignoreHTTPSErrors: true,
+    // The zone of a fresh owner, so the travel question (F0.9 Language & region) only comes where a spec asks for it.
+    timezoneId: 'Africa/Cairo',
     trace: 'retain-on-failure',
   },
   projects: Object.entries(ENGINES).flatMap(([engine, device]) =>

@@ -225,6 +225,13 @@
       "when": 1798727436114,
       "tag": "0031_calendar-overrides",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798762459449,
+      "tag": "0032_ai-cost-rollups",
+      "breakpoints": true
     }
   ]
 }
