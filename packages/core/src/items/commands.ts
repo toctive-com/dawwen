@@ -17,7 +17,7 @@ import { type ItemStatus, type ItemType, itemPrioritySchema, itemStatusSchema } 
 import { deterministicId, idSchema } from '../ids.js';
 import { instantSchema } from '../instant.js';
 import { hasStatus, ITEM_TITLE_MAX } from '../items.js';
-import { materializeNext, OCCURRENCE_TOUCHES } from './occurrences.js';
+import { lockSeriesOf, materializeNext, OCCURRENCE_TOUCHES } from './occurrences.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
 import { lockTree } from './tree.js';
 
@@ -48,6 +48,8 @@ async function moveStatus(
   to: ItemStatus,
   completedAt?: string,
 ): Promise<void> {
+  // An occurrence's series first: `materializeNext` locks them, and every command locks series before occurrences.
+  await lockSeriesOf(context, id);
   const { type, status, row } = await liveItem(context, id);
   // Staying is no change, also for a second device that did the same offline: the first moment stays.
   if (status === to) return;

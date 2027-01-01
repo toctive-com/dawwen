@@ -172,9 +172,13 @@ Rules for `run`:
   keeps at most one open occurrence. `items.splitSeries {series_id, from, new_series_id, patch}` is «دي والجاية»: the
   series ends the day before (`UNTIL`), a new series starts at `from` with the patch and takes the later overrides and
   occurrences (open ones take the patch too); `occurrences.reassign {id, series_id, patch?}` is the undo for an
-  occurrence. Closing an occurrence of a task series with `items.complete` or `items.setStatus` makes the next one in
-  the same action group (by the rule from the owner's day, or from the completion for `X-DAWWEN-FROM=COMPLETION`),
-  and their undo deletes it again. What a series or an occurrence does not allow is `E_RECURRENCE` with the reason
+  occurrence, and `items.joinSeries {id}` for the new series: what came into it after the split (the occurrence a
+  completion made there, overrides) goes back to the earlier series, and the new series is deleted. The new series
+  names the earlier one in `split_from_id`, and the series split from one another keep one open task occurrence
+  between them: completing the last one of the earlier series makes the first of the new one. Closing an occurrence
+  of a task series with `items.complete` or `items.setStatus` makes the next one in the same action group (by the
+  rule from the owner's day, or from the completion for `X-DAWWEN-FROM=COMPLETION`, the day the device issued the
+  command), and their undo deletes it again. What a series or an occurrence does not allow is `E_RECURRENCE` with the reason
   as its field (`commands/errors.ts`).
 - `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is

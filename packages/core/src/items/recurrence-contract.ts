@@ -271,4 +271,55 @@ export const recurrenceRuns = (moment: string): Readonly<Record<string, readonly
       },
     },
   ],
+  'items.joinSeries': [
+    givenWorkspace(0x60),
+    // Split on 23 December: the earlier series ends on the 22nd, and the new one has made its first occurrence.
+    task(0x60, 0x61, { rrule: 'FREQ=DAILY;UNTIL=20261222' }),
+    task(0x60, 0x62, {
+      title: 'راجع المخزن',
+      rrule: 'FREQ=DAILY',
+      due_at: '2026-12-23T07:00:00.000Z',
+      split_from_id: ID(0x61),
+    }),
+    task(0x60, 0x63, {
+      title: 'راجع المخزن',
+      series_id: ID(0x62),
+      original_start: '2026-12-23T07:00:00.000Z',
+      due_at: '2026-12-23T07:00:00.000Z',
+    }),
+    {
+      name: 'holds a skipped occurrence of the new series',
+      given: 'item_occurrence_overrides',
+      row: {
+        id: ID(0x64),
+        item_id: ID(0x62),
+        original_start: '2026-12-25T07:00:00.000Z',
+        cancelled: true,
+      },
+    },
+    {
+      name: 'the new series gives its occurrence and its override back to the earlier one, and is deleted',
+      args: { id: ID(0x62) },
+      after: [
+        { series_id: ID(0x61), title: 'راجع الطلبات' },
+        {
+          item_id: ID(0x61),
+          original_start: '2026-12-25T07:00:00.000Z',
+          cancelled: true,
+          new_start_at: null,
+          new_end_at: null,
+          fields: {},
+          materialized_item_id: null,
+        },
+        { deleted_at: moment },
+        { deleted_at: moment },
+      ],
+    },
+    {
+      name: 'changes nothing the second time',
+      args: { id: ID(0x62) },
+      after: [],
+    },
+    { name: 'refuses a series without its id', args: {} },
+  ],
 });

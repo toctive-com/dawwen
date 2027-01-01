@@ -96,12 +96,21 @@ export function seriesOfRow(row: Row, zone: string): ItemSeries {
   return series;
 }
 
-/** A live series, locked: an item with a rule. */
+/** A live series, locked with the series split from it and from which it was (`lineageOf`): an item with a rule. */
 export async function liveSeries(context: Context, id: string, field = 'series_id'): Promise<Row> {
-  const row = await context.lock('items', id);
+  const row = (await lineageOf(context, id)).find((one) => idOf(one) === id);
   if (!row || row['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', [field]);
   if (text(row['rrule']) === null) throw new CommandError('E_NOT_FOUND', [field]);
   return row;
+}
+
+/**
+ * Locks the series of item `id` with its lineage when it is an occurrence, before the caller locks the item: series
+ * before occurrences, like every command that changes both (the lock order of `lineageOf`).
+ */
+export async function lockSeriesOf(context: Context, id: string): Promise<void> {
+  const seriesId = text((await context.get('items', id))?.['series_id']);
+  if (seriesId !== null) await lineageOf(context, seriesId);
 }
 
 /** The owner's zone, from `user_settings` (Africa/Cairo without one). */
@@ -287,9 +296,11 @@ const isLiveSeries = (row: Row) => row['deleted_at'] === null && text(row['rrule
  * device and the server read them alike.
  */
 export async function lineageOf(context: Context, seriesId: string): Promise<Row[]> {
+  // One lock order on the server, so two commands on one lineage wait instead of deadlocking: the root is found
+  // without locks, then the series are locked from the root down, each level in id order, and occurrences after them.
   let rootId = seriesId;
   for (const seen = new Set([rootId]); ;) {
-    const up = text((await context.lock('items', rootId))?.['split_from_id']);
+    const up = text((await context.get('items', rootId))?.['split_from_id']);
     if (up === null || seen.has(up)) break;
     seen.add(up);
     rootId = up;
@@ -333,9 +344,10 @@ export async function materializeNext(context: Context, occurrenceRow: Row): Pro
   const seriesId = text(occurrenceRow['series_id']);
   const key = text(occurrenceRow['original_start']);
   if (seriesId === null || key === null || !hasStatus(occurrenceRow['type'] as ItemType)) return;
-  const seriesRow = await context.lock('items', seriesId);
+  const lineage = await lineageOf(context, seriesId);
+  const seriesRow = lineage.find((row) => idOf(row) === seriesId);
   if (!seriesRow || !isLiveSeries(seriesRow)) return;
-  await materializeNextAfter(context, seriesId, key);
+  await nextInLineage(context, lineage, key);
 }
 
 /**
@@ -350,7 +362,10 @@ export async function materializeNextAfter(
   seriesId: string,
   afterKey: string,
 ): Promise<void> {
-  const lineage = await lineageOf(context, seriesId);
+  await nextInLineage(context, await lineageOf(context, seriesId), afterKey);
+}
+
+async function nextInLineage(context: Context, lineage: Row[], afterKey: string): Promise<void> {
   for (const series of lineage) {
     if ((await occurrenceRowsOf(context, idOf(series))).some(isOpen)) return;
   }

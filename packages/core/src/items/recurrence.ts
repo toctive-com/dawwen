@@ -21,13 +21,20 @@ import { instantSchema } from '../instant.js';
 import { hasStatus, occurrenceFieldsSchema } from '../items.js';
 import { occurrenceAt, occurrenceKey, splitRule } from '../time/recurrence.js';
 import { formatRRule, occurrencesFrom, parseRRule } from '../time/rrule.js';
-import { deleteItem, invertMaterialized, itemBodySchema, itemTitleSchema } from './commands.js';
+import {
+  deleteItem,
+  invertMaterialized,
+  itemBodySchema,
+  itemTitleSchema,
+  restoreItem,
+} from './commands.js';
 import {
   assertNoOtherOpen,
   COPIED_COLUMNS,
   copyLinks,
   isOpen,
   keyOf,
+  lineageOf,
   liveSeries,
   materializeNextAfter,
   materializeOccurrence,
@@ -277,10 +284,13 @@ export const reassignOccurrence = defineCommand({
   }),
   touches: { items: ['series_id', ...PATCHED_COLUMNS] },
   run: async (context, { id, series_id, patch = {} }) => {
-    const row = await context.lock('items', id);
-    if (!row || row['series_id'] === null) throw new CommandError('E_NOT_FOUND', ['id']);
-    if (row['series_id'] !== series_id) {
-      const series = await liveSeries(context, series_id);
+    const current = await context.get('items', id);
+    if (!current || current['series_id'] === null) throw new CommandError('E_NOT_FOUND', ['id']);
+    // The series before the occurrence: the lock order of `lineageOf`.
+    const series =
+      current['series_id'] === series_id ? undefined : await liveSeries(context, series_id);
+    const row = (await context.lock('items', id))!;
+    if (series) {
       if (series['type'] !== row['type']) throw new CommandError('E_RECURRENCE', ['type']);
       // One row per occurrence (the unique key of 02 §2.4), refused before the database would.
       const key = keyOf(row);
@@ -407,8 +417,12 @@ export const splitSeries = defineCommand({
     }
   },
   invert: (change): Inverse | null | undefined => {
-    const { entity_type, entity_id, before } = change;
+    const { entity_type, entity_id, before, after } = change;
     if (entity_type === 'items') {
+      // The new series takes back to the earlier one what came into it after the split as well (`items.joinSeries`).
+      if (before === null && after['split_from_id'] !== undefined) {
+        return inverse(joinSeries, { id: entity_id });
+      }
       if (before === null) return inverse(deleteItem, { id: entity_id });
       if (Object.hasOwn(before, 'rrule')) {
         return inverse(setRecurrence, { id: entity_id, rrule: text(before['rrule']) });
@@ -421,6 +435,113 @@ export const splitSeries = defineCommand({
   },
 });
 
+/**
+ * The undo of «دي والجاية» for the new series: what is in it goes back to the series it continues, and it is deleted.
+ * The other inverses of the split take back what the split moved; this takes what came into the new series after it,
+ * such as the occurrence that a completion made there, so the joined series keeps its one open occurrence (F4.3-AC8).
+ * An occurrence whose key the earlier series has a row for is deleted instead, and an open occurrence takes the
+ * earlier series' fields, as the split gave it the new ones. The overrides made on the new series move the same way.
+ */
+export const joinSeries = defineCommand({
+  name: 'items.joinSeries',
+  v: 1,
+  clientCallable: true,
+  args: z.strictObject({
+    /** A series that `items.splitSeries` made (`split_from_id`). */
+    id: idSchema,
+  }),
+  touches: {
+    ...OCCURRENCE_TOUCHES,
+    items: [...OCCURRENCE_TOUCHES.items, 'rrule', 'split_from_id'],
+    item_occurrence_overrides: [
+      'item_id',
+      'original_start',
+      ...OVERRIDE_COLUMNS,
+      'materialized_item_id',
+      'deleted_at',
+    ],
+  },
+  run: async (context, { id }) => {
+    const lineage = await lineageOf(context, id);
+    const split = lineage.find((row) => row['id'] === id);
+    const intoId = text(split?.['split_from_id']);
+    const into = lineage.find((row) => row['id'] === intoId);
+    if (!split || !into || into['deleted_at'] !== null) {
+      throw new CommandError('E_NOT_FOUND', ['id']);
+    }
+    const into_id = intoId!;
+    const earlier = new Set((await occurrenceRowsOf(context, into_id)).map(keyOf));
+    const fields = Object.fromEntries(PATCHED_COLUMNS.map((column) => [column, into[column]]));
+    let reopen: string | undefined;
+    for (const row of await occurrenceRowsOf(context, id)) {
+      if (row['deleted_at'] !== null) continue;
+      const rowId = text(row['id'])!;
+      if (earlier.has(keyOf(row))) {
+        if (isOpen(row)) reopen ??= keyOf(row);
+        await context.update('items', rowId, { deleted_at: context.now });
+      } else {
+        await context.update('items', rowId, {
+          series_id: into_id,
+          ...(isOpen(row) ? fields : {}),
+        });
+      }
+    }
+    const { tenantId } = context.session;
+    const overrides = await context.find('item_occurrence_overrides', {
+      item_id: id,
+      deleted_at: null,
+    });
+    for (const row of overrides.sort((a, b) => keyOf(a).localeCompare(keyOf(b)))) {
+      const key = keyOf(row);
+      const target = occurrenceOverrideId(tenantId, into_id, key);
+      const existing = await context.lock('item_occurrence_overrides', target);
+      const values = {
+        cancelled: row['cancelled'] ?? false,
+        new_start_at: row['new_start_at'] ?? null,
+        new_end_at: row['new_end_at'] ?? null,
+        fields: row['fields'] ?? {},
+        materialized_item_id: row['materialized_item_id'] ?? null,
+      };
+      if (!existing) {
+        await context.insert('item_occurrence_overrides', {
+          id: target,
+          item_id: into_id,
+          original_start: key,
+          ...values,
+        });
+      } else if (existing['deleted_at'] !== null) {
+        await context.update('item_occurrence_overrides', target, { ...values, deleted_at: null });
+      }
+      await context.update('item_occurrence_overrides', text(row['id'])!, {
+        deleted_at: context.now,
+      });
+    }
+    if (split['deleted_at'] === null) {
+      await context.update('items', id, { deleted_at: context.now });
+    }
+    // An open occurrence deleted for a key the earlier series has: the earlier series makes its own again.
+    if (reopen !== undefined && hasStatus(into['type'] as ItemType)) {
+      await materializeNextAfter(
+        context,
+        into_id,
+        new Date(new Date(reopen).getTime() - 1).toISOString(),
+      );
+    }
+  },
+  invert: (change): Inverse | null | undefined => {
+    const { entity_type, entity_id, before } = change;
+    if (entity_type === 'item_occurrence_overrides') return invertOverride(change) ?? null;
+    if (entity_type !== 'items') return null;
+    if (before === null) return inverse(deleteItem, { id: entity_id });
+    if (Object.hasOwn(before, 'deleted_at')) {
+      return before['deleted_at'] === null
+        ? inverse(restoreItem, { id: entity_id })
+        : inverse(deleteItem, { id: entity_id });
+    }
+    return reassignOccurrence.invert?.(change);
+  },
+});
+
 export const RECURRENCE_COMMANDS = [
   setRecurrence,
   materialize,
@@ -428,4 +549,5 @@ export const RECURRENCE_COMMANDS = [
   updateOverride,
   reassignOccurrence,
   splitSeries,
+  joinSeries,
 ] as const;

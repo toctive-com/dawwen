@@ -8,10 +8,10 @@ import { CommandError } from '../commands/errors.js';
 import { executeCommand } from '../commands/execute.js';
 import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { COMMANDS, resolveUpload } from '../commands/registry.js';
-import type { Row } from '../commands/repo.js';
+import type { Row, Where } from '../commands/repo.js';
 import { expand, seriesOfItem } from '../time/recurrence.js';
 import { completeTask, setStatus } from './commands.js';
-import { occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
+import { lineageOf, occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
 import {
   materialize,
   overrideOccurrence,
@@ -485,5 +485,74 @@ describe('overrides and «دي والجاية»', () => {
     // A task series with no open occurrence takes it.
     const free = await series({ due_at: '2026-12-21T09:00:00.000Z' });
     expect(await reassign(free)).toBe('no refusal');
+  });
+
+  test('[F4.3-AC9] undoing a split after the new series made an occurrence gives it back to the earlier series', async () => {
+    const { bench, id, run, undo } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const split = bench.newId();
+    const changes = await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: split,
+      patch: { title: 'راجع الطلبات والمرتجعات' },
+    });
+    const key = (day: string) => `2026-12-${day}T07:00:00.000Z`;
+    const occurrence = (series: string, day: string) =>
+      occurrenceItemId(bench.session.tenantId, series, key(day));
+    await run(completeTask, { id: occurrence(id, '21') }, '2026-12-21T09:00:00.000Z');
+    await run(completeTask, { id: occurrence(id, '22') }, '2026-12-22T09:00:00.000Z');
+    const made = occurrence(split, '23');
+    const get = (rowId: string) => bench.transact((repo) => repo.get('items', rowId));
+    expect(await get(made)).toMatchObject({ series_id: split, status: 'todo' });
+
+    await undo(changes, splitSeries, '2026-12-23T08:00:00.000Z');
+    expect(await get(id)).toMatchObject({ rrule: 'FREQ=DAILY', deleted_at: null });
+    expect(await get(split)).toMatchObject({ deleted_at: '2026-12-23T08:00:00.000Z' });
+    expect(await get(made)).toMatchObject({
+      series_id: id,
+      title: 'راجع الطلبات',
+      status: 'todo',
+      deleted_at: null,
+    });
+    // The joined series goes on.
+    await run(completeTask, { id: made }, '2026-12-23T09:00:00.000Z');
+    expect(await get(occurrence(id, '24'))).toMatchObject({ series_id: id, status: 'todo' });
+  });
+
+  test('a lineage is locked from its root down, whichever series a command starts from', async () => {
+    const { bench, id, run } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [b, c] = [bench.newId(), bench.newId()];
+    await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: b,
+      patch: {},
+    });
+    await run(splitSeries, {
+      series_id: b,
+      from: '2026-12-25T07:00:00.000Z',
+      new_series_id: c,
+      patch: {},
+    });
+    const locked: string[] = [];
+    const lineage = (from: string) =>
+      bench.transact((repo) => {
+        const context = {
+          get: (table: string, rowId: string) => repo.get(table, rowId),
+          lock: (table: string, rowId: string) => {
+            locked.push(rowId);
+            return repo.get(table, rowId, { lock: true });
+          },
+          find: (table: string, where: Where) => repo.find(table, where),
+        };
+        return lineageOf(context as never, from);
+      });
+    for (const from of [c, b, id]) {
+      locked.length = 0;
+      expect((await lineage(from)).map((row) => row['id'])).toEqual([id, b, c]);
+      expect(locked).toEqual([id, b, c]);
+    }
   });
 });
