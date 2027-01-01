@@ -22,6 +22,13 @@ function startWith(state: Partial<FakeState> = {}) {
     setLocale: jest.fn((_locale: 'ar' | 'en') => Promise.resolve()),
   };
   jest.mocked(startSync).mockResolvedValue({ client: fake.client, api } as never);
+  // As the real database: a stored `settings.update` changes the row, which screens then read.
+  jest.mocked(fake.client.write).mockImplementation((_command, args) => {
+    const { patch } = args as { patch: Record<string, unknown> };
+    const [row] = fake.client.state.tables['user_settings'] ?? [];
+    if (row) fake.set({ tables: { user_settings: [{ ...row, ...patch }] } });
+    return Promise.resolve('command');
+  });
 }
 
 const settings = (theme: string, locale: string) => ({
@@ -171,6 +178,78 @@ test('[T0.5-13] the row echoing an older choice of this device, while a newer on
   // Once all is stored, the row is the account's again: another device's change shows.
   await act(() => fake.set(settings('dark', 'en')));
   expect(radio('use dark')).toBeChecked();
+});
+
+/** Each write of the fake is stored only when the test says so, as a slow database does. */
+function holdWrites() {
+  const stores: { resolve: () => void; reject: () => void }[] = [];
+  jest.mocked(fake.client.write).mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        stores.push({
+          resolve: () => resolve('command'),
+          reject: () => reject(new Error('E_VALIDATION')),
+        });
+      }),
+  );
+  return stores;
+}
+
+test('[T0.5-13] a change from elsewhere while a choice here is being stored shows once it is stored', async () => {
+  startWith(settings('dark', 'en'));
+  await open('/dev/tokens');
+  const stores = holdWrites();
+  await fireEvent.press(radio('use light'));
+
+  // Another tab on the same database: the echo of light, then its own dark, both while light is being written.
+  await act(() => fake.set(settings('light', 'en')));
+  await act(() => fake.set(settings('dark', 'en')));
+  expect(radio('use light')).toBeChecked();
+
+  await act(async () => {
+    stores[0]?.resolve();
+    await Promise.resolve();
+  });
+  expect(radio('use dark')).toBeChecked();
+});
+
+test('[T0.5-13] a theme that the command refuses gives way to the row once the write settles', async () => {
+  startWith(settings('dark', 'en'));
+  await open('/dev/tokens');
+  const stores = holdWrites();
+  await fireEvent.press(radio('use light'));
+  expect(radio('use light')).toBeChecked();
+
+  await act(async () => {
+    stores[0]?.reject();
+    await Promise.resolve();
+  });
+  expect(radio('use dark')).toBeChecked();
+  // Refused with the row there: nothing waits to be written again.
+  await act(() => fake.set(settings('dark', 'ar')));
+  expect(writes()).toHaveLength(1);
+});
+
+test('[T0.5-13] the language follows the same rules: no echo while stored, the row once settled', async () => {
+  startWith(settings('system', 'en'));
+  await open('/dev/language');
+  const stores = holdWrites();
+  await fireEvent.press(radio('العربية'));
+  await fireEvent.press(radio('English'));
+
+  // The echo of Arabic while English is being written does not take English back.
+  await act(() => fake.set(settings('system', 'ar')));
+  expect(radio('English')).toBeChecked();
+  expect(direction()).toBe('ltr');
+
+  // Arabic is stored, English refused: the row's Arabic shows once both have settled.
+  await act(async () => {
+    stores[0]?.resolve();
+    stores[1]?.reject();
+    await Promise.resolve();
+  });
+  expect(radio('العربية')).toBeChecked();
+  expect(direction()).toBe('rtl');
 });
 
 test('a device whose database cannot be opened keeps its own choice', async () => {
