@@ -603,8 +603,19 @@ export interface Messages {
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
   "settings.app_lock": undefined;
+  "settings.day_rollover": undefined;
+  "settings.day_rollover_fajr": undefined;
+  "settings.day_rollover_hint": undefined;
+  "settings.day_rollover_midnight": undefined;
+  "settings.language": undefined;
+  "settings.language_ar": undefined;
+  "settings.language_en": undefined;
   "settings.nothing_chosen": undefined;
+  "settings.numerals": undefined;
+  "settings.numerals_arab": undefined;
+  "settings.numerals_latn": undefined;
   "settings.open_linked": { "name": string };
+  "settings.region_waiting": undefined;
   "settings.search": undefined;
   "settings.search_count": { "count": number };
   "settings.search_none": { "query": string };
@@ -652,6 +663,17 @@ export interface Messages {
   "settings.theme_dark": undefined;
   "settings.theme_light": undefined;
   "settings.theme_system": undefined;
+  "settings.time_zone": undefined;
+  "settings.time_zone_change": undefined;
+  "settings.time_zone_hint": undefined;
+  "settings.time_zone_none": { "query": string };
+  "settings.time_zone_search": undefined;
+  "settings.time_zone_use_device": { "city": string };
+  "settings.time_zone_value": { "city": string; "offset": string };
+  "settings.travel_keep": { "city": string };
+  "settings.travel_message": { "current": string; "device": string };
+  "settings.travel_switch": { "city": string };
+  "settings.travel_title": undefined;
   "settings.update_available": { "version": string };
   "settings.update_channel": undefined;
   "settings.update_channel_beta": undefined;
@@ -673,6 +695,10 @@ export interface Messages {
   "settings.update_problem_unavailable": undefined;
   "settings.update_starting": undefined;
   "settings.update_uploading": undefined;
+  "settings.week_monday": undefined;
+  "settings.week_saturday": undefined;
+  "settings.week_start": undefined;
+  "settings.week_sunday": undefined;
   "shell.add_person": undefined;
   "shell.add_workspace": undefined;
   "shell.all_people": undefined;
@@ -1552,8 +1578,19 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
     "settings.app_lock": "قفل التطبيق",
+    "settings.day_rollover": "بداية «بكرة»",
+    "settings.day_rollover_fajr": "مع الفجر",
+    "settings.day_rollover_hint": "مع الفجر، الساعات اللي بعد نص الليل تابعة لليلة اللي فاتت: «بكرة» ساعتها يعني النهار اللي جاي.",
+    "settings.day_rollover_midnight": "من نص الليل",
+    "settings.language": "اللغة",
+    "settings.language_ar": "العربية",
+    "settings.language_en": "English",
     "settings.nothing_chosen": "كل قسم بيتفتح هنا.",
+    "settings.numerals": "الأرقام",
+    "settings.numerals_arab": "هندية (١٢٣)",
+    "settings.numerals_latn": "غربية (123)",
     "settings.open_linked": "فتح {name}",
+    "settings.region_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
     "settings.search": "البحث في الإعدادات",
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
@@ -1601,6 +1638,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.theme_dark": "داكن",
     "settings.theme_light": "فاتح",
     "settings.theme_system": "حسب الجهاز",
+    "settings.time_zone": "المنطقة الزمنية",
+    "settings.time_zone_change": "تغيير المنطقة الزمنية",
+    "settings.time_zone_hint": "التذكيرات والخطط ومواعيد الصلاة بتمشي على التوقيت ده. لو الجهاز على توقيت تاني، دوّن بيسأل الأول.",
+    "settings.time_zone_none": "مفيش منطقة زمنية بتطابق «{query}».",
+    "settings.time_zone_search": "البحث في المناطق الزمنية",
+    "settings.time_zone_use_device": "استخدام توقيت الجهاز ({city})",
+    "settings.time_zone_value": "{city} · {offset}",
+    "settings.travel_keep": "الإبقاء على {city}",
+    "settings.travel_message": "الجهاز ده على توقيت {device}، ودوّن شغّال بتوقيت {current}. التذكيرات والخطط بتمشي على توقيت دوّن.",
+    "settings.travel_switch": "التحويل لـ{city}",
+    "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
     "settings.update_available": "النسخة {version} متاحة.",
     "settings.update_channel": "قناة التحديثات",
     "settings.update_channel_beta": "التجريبية",
@@ -1622,6 +1670,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.update_problem_unavailable": "تعذّر البحث عن تحديثات دلوقتي.",
     "settings.update_starting": "مستنيين المزامنة تعدّ التعديلات اللي لسه ما اترفعتش…",
     "settings.update_uploading": "بنرفع تعديلاتك الأول…",
+    "settings.week_monday": "الإثنين",
+    "settings.week_saturday": "السبت",
+    "settings.week_start": "أول يوم في الأسبوع",
+    "settings.week_sunday": "الأحد",
     "shell.add_person": "إضافة شخص",
     "shell.add_workspace": "إضافة شغل",
     "shell.all_people": "كل الناس",
@@ -2499,8 +2551,19 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
     "settings.app_lock": "App lock",
+    "settings.day_rollover": "When “tomorrow” begins",
+    "settings.day_rollover_fajr": "At Fajr",
+    "settings.day_rollover_hint": "With Fajr, the hours after midnight still belong to the night before: said then, “tomorrow” is the day that is about to start.",
+    "settings.day_rollover_midnight": "At midnight",
+    "settings.language": "Language",
+    "settings.language_ar": "العربية",
+    "settings.language_en": "English",
     "settings.nothing_chosen": "Each section opens here.",
+    "settings.numerals": "Numerals",
+    "settings.numerals_arab": "Arabic-Indic (١٢٣)",
+    "settings.numerals_latn": "Western (123)",
     "settings.open_linked": "Open {name}",
+    "settings.region_waiting": "Available once your settings have synced to this device.",
     "settings.search": "Search settings",
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",
@@ -2548,6 +2611,17 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.theme_dark": "Dark",
     "settings.theme_light": "Light",
     "settings.theme_system": "Like the device",
+    "settings.time_zone": "Time zone",
+    "settings.time_zone_change": "Change time zone",
+    "settings.time_zone_hint": "Reminders, plans and prayer times follow this zone. When the device is in another one, Dawwen asks first.",
+    "settings.time_zone_none": "No time zone matches “{query}”.",
+    "settings.time_zone_search": "Search time zones",
+    "settings.time_zone_use_device": "Use this device’s zone ({city})",
+    "settings.time_zone_value": "{city} · {offset}",
+    "settings.travel_keep": "Keep {city}",
+    "settings.travel_message": "This device is on {device} time, and Dawwen uses {current}. Reminders and plans follow Dawwen’s zone.",
+    "settings.travel_switch": "Switch to {city}",
+    "settings.travel_title": "Travelling? Change the time zone?",
     "settings.update_available": "Version {version} is available.",
     "settings.update_channel": "Update channel",
     "settings.update_channel_beta": "Beta",
@@ -2569,6 +2643,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.update_problem_unavailable": "Could not check for updates. Try again later.",
     "settings.update_starting": "Waiting for sync to count the edits that are not uploaded yet…",
     "settings.update_uploading": "Uploading your edits first…",
+    "settings.week_monday": "Monday",
+    "settings.week_saturday": "Saturday",
+    "settings.week_start": "Week starts on",
+    "settings.week_sunday": "Sunday",
     "shell.add_person": "Add a person",
     "shell.add_workspace": "Add a workspace",
     "shell.all_people": "All people",

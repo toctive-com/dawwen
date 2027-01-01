@@ -13,6 +13,7 @@ import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/status';
 
 // What has no PowerSync in it is the real code.
 export * from '@dawwen/sync/status';
+export * from '@dawwen/sync/device-values';
 
 type Row = Record<string, unknown>;
 
@@ -20,8 +21,8 @@ export interface FakeState {
   connected: boolean;
   /** The rows of each table, which `useQuery` hands out by the table after its `FROM`. */
   tables: Record<string, Row[]>;
-  /** Whether `useQuery` still waits for its first answer. */
-  loading?: boolean;
+  /** Whether `useQuery` still waits for its first answer: every query, or only those of the named tables. */
+  loading?: boolean | readonly string[];
   /** Whether storing the scope fails, as a write to a broken database would. */
   scopeFails?: boolean;
   /** The whole status, for the screens of sync. Without it, the idle state with `connected`. */
@@ -33,6 +34,8 @@ export interface FakeClient {
   state: FakeState;
   listeners: Set<() => void>;
   write: (command: { name: string }, args: unknown) => Promise<string>;
+  /** Stores the value in the `local_kv` rows, as JSON, like the real client. */
+  setDeviceValue: (key: string, value: unknown) => Promise<void>;
   newId: () => string;
   connect: () => Promise<void>;
   syncNow: () => Promise<void>;
@@ -49,6 +52,10 @@ export function createFakeClient(state: Partial<FakeState> = {}) {
     state: { connected: false, tables: {}, ...state },
     listeners: new Set(),
     write: jest.fn(() => Promise.resolve('command')),
+    setDeviceValue: jest.fn((key: string, value: unknown) => {
+      storeDeviceValue(client, key, value);
+      return Promise.resolve();
+    }),
     newId: jest.fn(() => '019b6a00-0000-7000-8000-000000000001'),
     connect: jest.fn(() => Promise.resolve()),
     syncNow: jest.fn(() => Promise.resolve()),
@@ -98,13 +105,19 @@ const EMPTY: Row[] = [];
 export function useQuery(sql: string) {
   const state = useFakeState();
   const table = /\bFROM\s+(\w+)/i.exec(sql)?.[1] ?? '';
-  return { data: state?.tables[table] ?? EMPTY, isLoading: state?.loading ?? false };
+  const loading = state?.loading ?? false;
+  const isLoading = typeof loading === 'boolean' ? loading : loading.includes(table);
+  return { data: isLoading ? EMPTY : (state?.tables[table] ?? EMPTY), isLoading };
 }
 
 /** Stores a scope in the `local_kv` rows of the fake, as `SyncClient.setDeviceValue` does in the real one. */
 function storeScope(client: FakeClient, scope: ActiveScope) {
-  const others = (client.state.tables['local_kv'] ?? []).filter((r) => r['id'] !== 'active_scope');
-  const row = { id: 'active_scope', value: JSON.stringify(scope) };
+  storeDeviceValue(client, 'active_scope', scope);
+}
+
+function storeDeviceValue(client: FakeClient, key: string, value: unknown) {
+  const others = (client.state.tables['local_kv'] ?? []).filter((r) => r['id'] !== key);
+  const row = { id: key, value: JSON.stringify(value) };
   client.state = {
     ...client.state,
     tables: { ...client.state.tables, local_kv: [...others, row] },
