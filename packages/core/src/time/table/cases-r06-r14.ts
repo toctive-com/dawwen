@@ -779,6 +779,140 @@ const r14: TableCase[] = [
   },
   {
     rule: 'R14',
+    title: '«من 8 لـ 10» said 06:00 asks: 08:00 or 20:00, both within 18 h (R03)',
+    now: cairo(SUN, '06:00'),
+    spec: rangeSpec(
+      { raw: 'من 8 لـ 10', time: { hour: 8, minute: 0, clock: '12h_spoken' } },
+      { raw: '', time: { hour: 10, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(SUN, '08:00'), cairo(SUN, '10:00')),
+      precision: 'exact',
+      confidence: 0.6,
+      ambiguity: [
+        { key: 'am', value: range(cairo(SUN, '08:00'), cairo(SUN, '10:00')) },
+        { key: 'pm', value: range(cairo(SUN, '20:00'), cairo(SUN, '22:00')) },
+      ],
+    },
+  },
+  {
+    rule: 'R14',
+    title: '«من 8 لـ 10» said 10:00 is 20:00–22:00; tomorrow 08:00 is beyond 18 h',
+    now: SUN_10,
+    spec: rangeSpec(
+      { raw: 'من 8 لـ 10', time: { hour: 8, minute: 0, clock: '12h_spoken' } },
+      { raw: '', time: { hour: 10, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(SUN, '20:00'), cairo(SUN, '22:00')),
+      confidence: 1,
+      ambiguity: null,
+    },
+  },
+  {
+    rule: 'R14',
+    title:
+      'under `bare_hour_policy = ask`, «من 8 لـ 10» said 10:00 asks: tonight or tomorrow morning',
+    now: SUN_10,
+    spec: rangeSpec(
+      { raw: 'من 8 لـ 10', time: { hour: 8, minute: 0, clock: '12h_spoken' } },
+      { raw: '', time: { hour: 10, minute: 0, clock: '12h_spoken' } },
+    ),
+    settings: { time_prefs: { bare_hour_policy: 'ask' } },
+    expected: {
+      value: range(cairo(SUN, '20:00'), cairo(SUN, '22:00')),
+      confidence: 0.6,
+      ambiguity: [
+        { key: 'pm', value: range(cairo(SUN, '20:00'), cairo(SUN, '22:00')) },
+        { key: 'am', value: range(cairo(MON, '08:00'), cairo(MON, '10:00')) },
+      ],
+    },
+  },
+  {
+    rule: 'R14',
+    title: '«من 8 لـ 10» said 21:00 is tomorrow 08:00–10:00',
+    now: cairo(SUN, '21:00'),
+    spec: rangeSpec(
+      { raw: 'من 8 لـ 10', time: { hour: 8, minute: 0, clock: '12h_spoken' } },
+      { raw: '', time: { hour: 10, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(MON, '08:00'), cairo(MON, '10:00')),
+      confidence: 1,
+      ambiguity: null,
+    },
+  },
+  {
+    rule: 'R14',
+    title: '«من 7 لـ 9» said 05:00 asks: 07:00 or 19:00',
+    now: cairo(SUN, '05:00'),
+    spec: rangeSpec(
+      { raw: 'من 7 لـ 9', time: { hour: 7, minute: 0, clock: '12h_spoken' } },
+      { raw: '', time: { hour: 9, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(SUN, '07:00'), cairo(SUN, '09:00')),
+      confidence: 0.6,
+      ambiguity: [
+        { key: 'am', value: range(cairo(SUN, '07:00'), cairo(SUN, '09:00')) },
+        { key: 'pm', value: range(cairo(SUN, '19:00'), cairo(SUN, '21:00')) },
+      ],
+    },
+  },
+  {
+    rule: 'R14',
+    title: '«من 11 لـ 1» said 10:00 asks: 11:00–13:00 or 23:00–01:00',
+    now: SUN_10,
+    spec: rangeSpec(
+      { raw: 'من 11 لـ 1', time: { hour: 11, minute: 0, clock: '12h_spoken' } },
+      { raw: '', time: { hour: 1, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(SUN, '11:00'), cairo(SUN, '13:00')),
+      confidence: 0.6,
+      ambiguity: [
+        { key: 'am', value: range(cairo(SUN, '11:00'), cairo(SUN, '13:00')) },
+        { key: 'pm', value: range(cairo(SUN, '23:00'), cairo(MON, '01:00')) },
+      ],
+    },
+  },
+  {
+    rule: 'R14',
+    title: '«النهارده من 8 لـ 10» said 06:00 asks as well',
+    now: cairo(SUN, '06:00'),
+    spec: rangeSpec(
+      {
+        raw: 'النهارده من 8 لـ 10',
+        time: { hour: 8, minute: 0, clock: '12h_spoken' },
+        anchor: 'today',
+      },
+      { raw: '', time: { hour: 10, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(SUN, '08:00'), cairo(SUN, '10:00')),
+      confidence: 0.6,
+      ambiguity: [
+        { key: 'am', value: range(cairo(SUN, '08:00'), cairo(SUN, '10:00')) },
+        { key: 'pm', value: range(cairo(SUN, '20:00'), cairo(SUN, '22:00')) },
+      ],
+    },
+  },
+  {
+    rule: 'R14',
+    title: 'a time log «قعدت من 9 لـ 11» said 16:00 is 09:00–11:00 that day',
+    now: cairo(SUN, '16:00'),
+    spec: rangeSpec(
+      { raw: 'قعدت من 9 لـ 11', time: { hour: 9, minute: 0, clock: '12h_spoken' }, role: 'log' },
+      { raw: '', time: { hour: 11, minute: 0, clock: '12h_spoken' } },
+    ),
+    expected: {
+      value: range(cairo(SUN, '09:00'), cairo(SUN, '11:00')),
+      confidence: 1,
+      ambiguity: null,
+    },
+  },
+  {
+    rule: 'R14',
     title: '«من بعد الضهر للمغرب» is 12:28 to Maghrib',
     now: SUN_10,
     spec: rangeSpec(
