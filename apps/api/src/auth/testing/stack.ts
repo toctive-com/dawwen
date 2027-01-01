@@ -72,6 +72,9 @@ export async function startAuthStack(
   const { ownerUrl, appUrl, authUrl } = await postgres.createDatabase();
   await migrate(ownerUrl);
   const owner = drizzle(ownerUrl);
+  // Stopping the container can end a connection the pool is still closing (57P01); without a listener the pool
+  // throws that as an unhandled error and fails a run whose tests all passed.
+  owner.$client.on('error', () => undefined);
   for (const { tenant, user, email } of [A, B]) {
     await owner.insert(schema.tenants).values({ id: tenant, name: 'x' });
     await addUser(owner, tenant, user, email);
