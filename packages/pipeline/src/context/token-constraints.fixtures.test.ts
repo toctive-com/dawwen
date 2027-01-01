@@ -48,8 +48,9 @@ interface Sample {
   exact: boolean;
   covers: string[];
   task: 'extract.items';
-  mode: 'default';
-  provenance: 'self';
+  /** A capture with someone else's words in it is `mixed` and runs in quarantine mode, on the ZDR route (D-027). */
+  mode: 'default' | 'quarantine';
+  provenance: 'self' | 'mixed';
   capture: {
     raw_text: string | null;
     parts: { ix: number; role: 'self' | 'external'; text: string }[] | null;
@@ -98,7 +99,11 @@ describe('the token-constrained extraction samples', () => {
     expect(samples).toHaveLength(20);
     expect(new Set(samples.map(({ id }) => id)).size).toBe(20);
     for (const sample of samples) {
-      expect(sample).toMatchObject({ exact: true, task: 'extract.items', provenance: 'self' });
+      expect(sample).toMatchObject({ exact: true, task: 'extract.items' });
+      // The provenance the server derives from the parts (`captureProvenanceOf`), and the mode it sends the call in.
+      const external = sample.capture.parts?.some(({ role }) => role === 'external') ?? false;
+      expect(sample.provenance).toBe(external ? 'mixed' : 'self');
+      expect(sample.mode).toBe(external ? 'quarantine' : 'default');
       expect(sample.response.source).toMatch(/^hand-authored: .*without a live call$/);
       expect(sample.expect.items).toHaveLength(sample.response.items.length);
     }

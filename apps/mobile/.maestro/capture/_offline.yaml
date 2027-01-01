@@ -1,10 +1,17 @@
-# Offline, then sync (F1.3-AC1 and AC2, device half): with airplane mode on, Save in AI mode says the text is understood
-# once the connection is back and a plain note is saved at once; with it off again the indicator reaches "synced".
-# Maestro turns airplane mode on and off on Android only; on iOS this subflow is skipped by its caller.
+# Offline, then sync (F1.3-AC1 and AC2, device half): with airplane mode on, the indicator says offline first (06-quality
+# §2.3); then Save in AI mode says the text is understood once the connection is back, and a plain note is saved at
+# once; with airplane mode off again the indicator reaches "synced". Maestro turns airplane mode on and off on Android
+# only; on iOS this subflow is skipped by its caller.
 appId: ${APP_ID}
 ---
 - launchApp
 - setAirplaneMode: enabled
+# Offline is visible before anything is saved (06-quality §2.3).
+- extendedWaitUntil:
+    visible:
+      id: sync-status
+      text: '.*${OFFLINE}.*'
+    timeout: 30000
 - openLink: dawwen://capture/text
 - assertVisible:
     id: quick-capture-text

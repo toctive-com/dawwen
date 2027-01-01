@@ -26,13 +26,18 @@ async function signedInAndSynced(page: Page, words: Words, email: string): Promi
 async function goOffline(page: Page, words: Words): Promise<{ reconnect: () => Promise<void> }> {
   await page.route('**/v1/sync/upload', (route) => route.abort('internetdisconnected'));
   const connection = await losePowerSync();
-  await expect(indicator(page)).toHaveAccessibleName(words.offline, { timeout: 30_000 });
-  return {
-    reconnect: async () => {
-      await page.unroute('**/v1/sync/upload');
-      await connection.reconnect();
-    },
+  const reconnect = async () => {
+    await page.unroute('**/v1/sync/upload');
+    await connection.reconnect();
   };
+  // PowerSync must come back even when the page never says it is offline, or every later test fails.
+  try {
+    await expect(indicator(page)).toHaveAccessibleName(words.offline, { timeout: 30_000 });
+  } catch (error) {
+    await reconnect();
+    throw error;
+  }
+  return { reconnect };
 }
 
 async function openSheet(page: Page, words: Words) {
