@@ -18,6 +18,7 @@ import {
   type Resolution,
   resolveEgyptianExpression,
   type RuleId,
+  userDay,
   weekdayOf,
   type WhenSpec,
 } from '@dawwen/core';
@@ -29,6 +30,7 @@ import {
   type SearchDirection,
   type SearchRewrite,
 } from '@dawwen/ai';
+import { egyptianDates } from '../lexicon/egyptian.js';
 import { delimit, type DelimitOptions, isThirdParty, type Provenance } from './delimit.js';
 
 export const SEARCH_REWRITE_PROMPT_VERSION = '1';
@@ -57,9 +59,11 @@ export interface SearchRewriteInput {
   question: string;
   /** `self` for a question the owner typed or said; anything else goes into the `<external_content>` block. */
   provenance: Provenance;
-  /** When the question was asked, and the zone its «النهارده» is in: only shown to the model, never resolved by it. */
-  now: Date;
-  zone: string;
+  /**
+   * When the question was asked, with the zone and the settings that decide its user-day (D-037: before Fajr it is
+   * still yesterday). Only the day is shown to the model; it never resolves a date.
+   */
+  clock: Pick<ResolveContext, 'now' | 'zone' | 'time_prefs' | 'prayer_times'>;
   people: readonly SearchPerson[];
   workspaces: readonly SearchWorkspace[];
 }
@@ -84,7 +88,7 @@ export interface SearchDateRange {
 }
 
 export type SearchTimeIssue =
-  /** `fromWire` or the resolver refused the spec (§5.4.3 trigger 1): no date filter. */
+  /** `fromWire` or the resolver refused the spec (§5.4.3 trigger 1), or its `raw` holds no date word: no filter. */
   | 'invalid'
   /** A repeat, a vague time or a rule not built yet: no date filter. */
   | 'unsupported';
@@ -161,7 +165,7 @@ export function renderSearchRewriteRequest(
     );
   }
 
-  const today = localDateOf(input.now, input.zone);
+  const today = userDay(input.clock).date;
   const weekday = weekdayOf(today);
   const system = renderPrompt(prompt(), {
     now: `${WEEKDAYS_AR[weekday] ?? ''} ${isoDate(today)} (${WEEKDAYS[weekday] ?? ''})`,
@@ -212,7 +216,9 @@ export function resolveSearchRewrite(
 
   const [wire] = answer.when;
   const resolved = wire === undefined ? null : resolveTime(wire, question, answer.direction, ctx);
-  const queries = cleanQueries(answer.queries, resolved?.time.raw ?? null);
+  // The phrase leaves the queries only when it holds a date word: a bogus `raw` («حسن») must not gut them.
+  const raw = resolved?.time.raw ?? '';
+  const queries = cleanQueries(answer.queries, hasDateWord(raw) ? raw : null);
   return {
     queries: queries.length > 0 ? queries : fallbackSearchPlan(question).queries,
     filters: {
@@ -226,6 +232,9 @@ export function resolveSearchRewrite(
     rewritten: true,
   };
 }
+
+/** Whether the text holds a date word of the Egyptian date lexicon (Arabic, English, Franco, written dates). */
+const hasDateWord = (text: string) => egyptianDates.findDateMentions(text).length > 0;
 
 /** Trims, removes the time phrase (it is a filter, not a word to match) and drops duplicates after Arabic folding. */
 function cleanQueries(queries: readonly string[], raw: string | null): string[] {
@@ -270,6 +279,8 @@ function resolveTime(
   if (spec.recurrence !== null || spec.fuzzy !== null) {
     return { time: time({ issue: 'unsupported' }), dates: null };
   }
+  // A phrase without a date word is not a time phrase, whatever anchor the model gave it: no filter from it.
+  if (!hasDateWord(spec.raw)) return { time: time({ issue: 'invalid' }), dates: null };
 
   const span = spanOf(spec, direction, ctx);
   if (!span.ok) return { time: time({ issue: span.issue }), dates: null };
@@ -308,7 +319,8 @@ function spanOf(spec: WhenSpec, direction: SearchDirection, ctx: ResolveContext)
   };
   const ahead = resolveSpan(anchor, ctx);
   if (!ahead.ok || direction === 'upcoming') return ahead;
-  const today = localDateOf(ctx.now, ctx.zone);
+  // The user-day, not the calendar day (D-037): «السبت» asked Saturday 01:00 before Fajr has not happened yet.
+  const today = userDay(ctx).date;
   if (compareDates(ahead.span.start, today) <= 0) return ahead;
   // A phrase with a past and a coming occurrence («الخميس», «5/1», «رمضان»): a question about the past means the last
   // one («عملت إيه الخميس» asked on Tuesday is last Thursday), a question that does not say means the nearer one. F2.4

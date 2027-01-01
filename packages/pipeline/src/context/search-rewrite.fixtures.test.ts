@@ -160,8 +160,7 @@ describe('search.rewrite v1 recorded fixtures', () => {
       {
         question: fixture.question,
         provenance: fixture.provenance,
-        now: ctx.now,
-        zone: ctx.zone,
+        clock: ctx,
         people: recording.people,
         workspaces: recording.workspaces,
       },

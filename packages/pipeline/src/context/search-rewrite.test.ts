@@ -29,10 +29,11 @@ const fajr = (date: LocalDate) => {
   const at = fromLocal({ ...date, hour: 4, minute: 50 }, ZONE).instant;
   return { fajr: at, sunrise: at, dhuhr: at, asr: at, maghrib: at, isha: at };
 };
-const context = (now = NOW) =>
+const context = (now = NOW, dayRollover: 'fajr' | 'midnight' = 'fajr') =>
   resolveContext({
     now: new Date(now),
     zone: ZONE,
+    time_prefs: { day_rollover: dayRollover },
     prayer_times: fajr,
     hijri: umAlQura,
     calendar: calendarProvider(),
@@ -62,8 +63,7 @@ const personal: SearchWorkspace = {
 const input = (more: Partial<SearchRewriteInput> = {}): SearchRewriteInput => ({
   question: 'وعدت حسن بإيه الشهر اللي فات؟',
   provenance: 'self',
-  now: new Date(NOW),
-  zone: ZONE,
+  clock: context(),
   people: [hassan, mona],
   workspaces: [restaurant, personal],
   ...more,
@@ -108,8 +108,12 @@ const answer = (more: Partial<SearchRewrite> = {}): SearchRewrite => ({
   ...more,
 });
 const handles = render().handles;
-const plan = (more: Partial<SearchRewrite>, question: string, now = NOW) =>
-  resolveSearchRewrite(answer(more), handles, question, context(now));
+const plan = (
+  more: Partial<SearchRewrite>,
+  question: string,
+  now = NOW,
+  dayRollover: 'fajr' | 'midnight' = 'fajr',
+) => resolveSearchRewrite(answer(more), handles, question, context(now, dayRollover));
 
 describe('renderSearchRewriteRequest', () => {
   test('gives people and workspaces handles in order, and keeps the map in code', () => {
@@ -148,10 +152,12 @@ describe('renderSearchRewriteRequest', () => {
     expect(render({ people: many }).handles.people.size).toBe(MAX_SEARCH_PEOPLE);
   });
 
-  test('shows today in the asker’s zone with its weekday, in Arabic and English', () => {
+  test('shows the asker’s user-day with its weekday, in Arabic and English (D-037)', () => {
     expect(section(system(), 'Today')).toBe('التلات 2027-01-12 (Tuesday)');
-    // 23:30 UTC on Monday is already Tuesday in Cairo.
-    expect(section(system({ now: new Date('2027-01-11T23:30:00Z') }), 'Today')).toBe(
+    // 22:30 UTC on Monday is Tuesday 00:30 in Cairo: still Monday before Fajr, already Tuesday with a midnight rollover.
+    const late = '2027-01-11T22:30:00Z';
+    expect(section(system({ clock: context(late) }), 'Today')).toBe('الاتنين 2027-01-11 (Monday)');
+    expect(section(system({ clock: context(late, 'midnight') }), 'Today')).toBe(
       'التلات 2027-01-12 (Tuesday)',
     );
   });
@@ -283,6 +289,38 @@ describe('resolveSearchRewrite', () => {
       from: '2027-01-16',
       to: '2027-01-22',
     });
+  });
+
+  test('counts today as the user-day: a weekday asked before Fajr has not come yet (D-037)', () => {
+    const saturday = [
+      when({ raw: 'السبت', anchor: 'weekday', weekday: 'sat', qualifier: 'plain' }),
+    ];
+    // Saturday 16 January, 01:00 in Cairo.
+    const night = '2027-01-16T01:00:00+02:00';
+    const question = 'عملت إيه السبت؟';
+    expect(plan({ when: saturday, direction: 'past' }, question, night).filters.dates).toEqual({
+      from: '2027-01-09',
+      to: '2027-01-09',
+    });
+    expect(
+      plan({ when: saturday, direction: 'past' }, question, night, 'midnight').filters.dates,
+    ).toEqual({ from: '2027-01-16', to: '2027-01-16' });
+    // After Fajr the same question is about today.
+    expect(
+      plan({ when: saturday, direction: 'past' }, question, '2027-01-16T08:00:00+02:00').filters
+        .dates,
+    ).toEqual({ from: '2027-01-16', to: '2027-01-16' });
+  });
+
+  test('refuses a time phrase without a date word and keeps it in the queries', () => {
+    const bogus = [when({ raw: 'حسن', anchor: 'yesterday' })];
+    const result = plan(
+      { queries: ['وعدت حسن'], when: bogus, direction: 'past' },
+      'وعدت حسن بإيه؟',
+    );
+    expect(result.queries).toEqual(['وعدت حسن']);
+    expect(result.time).toMatchObject({ raw: 'حسن', issue: 'invalid', rule: null });
+    expect(result.filters.dates).toBeNull();
   });
 
   test('searches both readings of an ambiguous weekday', () => {

@@ -138,9 +138,9 @@ phrase comes back as one `WhenSpecWire` and the model never writes a date: `reso
 `resolveEgyptianExpression` (F2.4) into inclusive days in the asker's zone (`filters.dates = {from, to}`, an open end
 is `null`), applying `before` / `after` / `by` to the resolved span. The answer's `direction` (`past`, `upcoming`,
 `any`) only picks between the past and the coming occurrence of a phrase that has both («الخميس», «5/1», «رمضان»); an
-ambiguous weekday (R07) searches both readings. A phrase that `fromWire` refuses (not in the question, a written
-date) or that is a repeat or vague («كل خميس», «قريب») gives no date filter and a `time.issue`. The time phrase is
-removed from the queries. When the call fails, `fallbackSearchPlan(question)` searches the question as it is.
+ambiguous weekday (R07) searches both readings. "Today" is the asker's user-day (D-037): before Fajr it is still yesterday. A phrase that `fromWire` refuses (not in the question, a written
+date, no word of the date lexicon) or that is a repeat or vague («كل خميس», «قريب») gives no date filter and a `time.issue`. The time phrase is
+removed from the queries only when it holds a date word. When the call fails, `fallbackSearchPlan(question)` searches the question as it is.
 
 ### Someone else's text
 
