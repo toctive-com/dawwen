@@ -49,12 +49,19 @@ import {
   unevaluatedOf,
 } from './model';
 import { EvalBadge, modelDetails, ModelPicker } from './picker';
+import { TryModel } from './try-model';
+
+const PICKER_TITLES = {
+  primary: 'ai_models.choose_primary',
+  fallback: 'ai_models.choose_fallback',
+  try: 'ai_models.try.choose_title',
+} as const;
 
 const codeOf = (failure: unknown) =>
   failure instanceof RequestError ? failure.code : 'E_INTERNAL';
 
-/** What the picker chooses for. */
-type Choosing = 'primary' | 'fallback';
+/** What the picker chooses for: a part of the chain, or the model of "Try this model" (T0.9-08). */
+type Choosing = 'primary' | 'fallback' | 'try';
 
 export function TaskEditor({
   task,
@@ -81,6 +88,7 @@ export function TaskEditor({
   const [models, setModels] = useState<CatalogModel[]>();
   const [modelsError, setModelsError] = useState<string>();
   const [choosing, setChoosing] = useState<Choosing>();
+  const [tried, setTried] = useState<string>();
   const [asking, setAsking] = useState<string[]>();
   const [busy, setBusy] = useState<'save' | 'reset'>();
   const [error, setError] = useState<string>();
@@ -382,11 +390,20 @@ export function TaskEditor({
         )}
       </View>
 
+      <TryModel
+        task={task}
+        // A main model picked but not saved yet is the one to try, until the owner picks another to try.
+        model={
+          tried ?? (draft.primary.id === task.primary.model.model_id ? undefined : draft.primary.id)
+        }
+        onChooseModel={() => {
+          openPicker('try');
+        }}
+      />
+
       <ModelPicker
         task={task}
-        title={
-          choosing === 'fallback' ? t('ai_models.choose_fallback') : t('ai_models.choose_primary')
-        }
+        title={t(PICKER_TITLES[choosing ?? 'primary'])}
         models={models}
         error={modelsError}
         hidden={choosing === 'fallback' ? [draft.primary.id, ...draft.fallbacks.ids] : []}
@@ -395,11 +412,13 @@ export function TaskEditor({
           setChoosing(undefined);
         }}
         onChoose={(model) => {
-          setDraft((now) =>
-            choosing === 'fallback'
-              ? addFallback(now, model.model_id)
-              : choosePrimary(now, model.model_id),
-          );
+          if (choosing === 'try') setTried(model.model_id);
+          else
+            setDraft((now) =>
+              choosing === 'fallback'
+                ? addFallback(now, model.model_id)
+                : choosePrimary(now, model.model_id),
+            );
           setChoosing(undefined);
         }}
       />

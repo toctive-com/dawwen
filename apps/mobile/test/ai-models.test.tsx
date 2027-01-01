@@ -501,3 +501,189 @@ test('[T0.9-07] the section holds the model tasks first, then the speech provide
     /never silently above the \$50 cap/,
   );
 });
+
+const SAMPLES = {
+  samples: [
+    { id: 'cleanup-fillers', text: 'آآ يعني لازم اكلم المورد بكره', source: 'voice' },
+    { id: 'cleanup-glossary', text: 'محتاج ابعت الانفويس', source: 'typed' },
+  ],
+};
+const run = (model: string, more: object = {}) => ({
+  model,
+  served_model: model,
+  status: 'done',
+  text: 'لازم أكلم المورد بكرة.',
+  output: { clean: 'لازم أكلم المورد بكرة.' },
+  error_code: null,
+  cost_usd: 0.0003,
+  cost_source: 'provider_reported',
+  list_cost_usd: 0.0003,
+  requests: 1,
+  latency_ms: 840,
+  input_tokens: 1000,
+  output_tokens: 100,
+  ...more,
+});
+const TRY = {
+  task_key: 'extract.items',
+  sample_id: 'cleanup-glossary',
+  current: run('google/gemini-3.8-flash'),
+  tried: run('openai/gpt-6-luna', {
+    cost_usd: 0.0009,
+    cost_source: 'estimated',
+    list_cost_usd: 0.0009,
+    latency_ms: 1210,
+  }),
+};
+
+test('[T0.9-08] "Try this model" runs a stored sample with the current and the chosen model, side by side', async () => {
+  const calls = serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/samples': [json(SAMPLES)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'POST /v1/ai/try': [json(TRY)],
+  });
+  await open();
+  await openTask('extract.items');
+  // Nothing is asked until the owner opens the part.
+  expect(calls.some(({ route }) => route === 'GET /v1/ai/samples')).toBe(false);
+  await fireEvent.press(screen.getByTestId('ai-try-open'));
+  const sample = await screen.findByTestId('ai-try-sample-cleanup-glossary');
+  expect(calls.find(({ route }) => route === 'GET /v1/ai/samples')?.query).toBe(
+    '?task=extract.items',
+  );
+  // The first sample is chosen; nothing runs without a model to try.
+  expect(screen.getByRole('radio', { name: 'آآ يعني لازم اكلم المورد بكره' })).toBeChecked();
+  expect(screen.getByTestId('ai-try-model')).toHaveTextContent('No model chosen to try yet.');
+  expect(screen.getByTestId('ai-try-run')).toBeDisabled();
+
+  await fireEvent.press(sample);
+  await fireEvent.press(screen.getByTestId('ai-try-choose'));
+  // The picker opens with its own title: the button and the sheet's heading.
+  await screen.findByTestId('ai-model-option-openai/gpt-6-luna');
+  expect(screen.getAllByText('Choose a model to try')).toHaveLength(2);
+  await fireEvent.press(await screen.findByTestId('ai-model-option-openai/gpt-6-luna'));
+  expect(screen.getByTestId('ai-try-model')).toHaveTextContent('Model to try: openai/gpt-6-luna');
+  // Trying changes nothing of the chain, so there is nothing to save.
+  expect(screen.getByTestId('ai-chain-primary')).toHaveTextContent(
+    /^google\/gemini-3\.8-flash.*Default/,
+  );
+  expect(screen.getByTestId('ai-task-save')).toBeDisabled();
+
+  await fireEvent.press(screen.getByTestId('ai-try-run'));
+  const current = await screen.findByTestId('ai-try-current');
+  expect(bodies(calls, 'POST /v1/ai/try')).toEqual([
+    { task_key: 'extract.items', model: 'openai/gpt-6-luna', sample_id: 'cleanup-glossary' },
+  ]);
+  expect(current).toHaveTextContent(
+    /Current model.*google\/gemini-3\.8-flash.*لازم أكلم المورد بكرة\..*\$0\.30 per 1,000 runs.*840 ms.*1,000 tokens in, 100 out/,
+  );
+  expect(screen.getByTestId('ai-try-tried')).toHaveTextContent(
+    /Model on trial.*openai\/gpt-6-luna.*\$0\.90 per 1,000 runs, estimated.*1,210 ms/,
+  );
+  expect(screen.getByTestId('ai-try-compared')).toHaveTextContent(
+    'Costs more than the current model',
+  );
+});
+
+test('[T0.9-08] a main model picked but not saved is the one to try; a failed side says why', async () => {
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'GET /v1/ai/samples': [json(SAMPLES)],
+    'POST /v1/ai/try': [
+      json({
+        ...TRY,
+        tried: run('openai/gpt-6-luna', {
+          status: 'failed',
+          text: null,
+          output: null,
+          error_code: 'E_AI_BAD_ANSWER',
+          // The first answer and its repair, both paid for.
+          cost_usd: 0.0002,
+          list_cost_usd: 0.0002,
+          requests: 2,
+          input_tokens: 2000,
+          output_tokens: 10,
+        }),
+      }),
+    ],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-openai/gpt-6-luna'));
+  await fireEvent.press(screen.getByTestId('ai-try-open'));
+  await screen.findByTestId('ai-try-sample-cleanup-fillers');
+  expect(screen.getByTestId('ai-try-model')).toHaveTextContent('Model to try: openai/gpt-6-luna');
+  await fireEvent.press(screen.getByTestId('ai-try-run'));
+  const tried = await screen.findByTestId('ai-try-tried');
+  expect(tried).toHaveTextContent(
+    /No usable answer \(E_AI_BAD_ANSWER\).*\$0\.20 per 1,000 runs.*Requests: 2/,
+  );
+  // No comparison without two costs.
+  expect(screen.queryByTestId('ai-try-compared')).toBeNull();
+});
+
+test('[T0.9-08] a task without a stored sample says so; a try refused at the cap says why, in Arabic too', async () => {
+  speak('ar-EG');
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'GET /v1/ai/samples': [json({ samples: [] }), json(SAMPLES)],
+    'POST /v1/ai/try': [problem(409, 'E_BUDGET_CAPPED')],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-try-open'));
+  expect(await screen.findByTestId('ai-try-no-samples')).toHaveTextContent(
+    'المهمة دي لسه مالهاش ملاحظة محفوظة للتجربة، فمينفعش تتجرب هنا.',
+  );
+  expect(screen.queryByTestId('ai-try-run')).toBeNull();
+
+  await fireEvent.press(screen.getByText('كل المهام'));
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-try-open'));
+  await screen.findByTestId('ai-try-sample-cleanup-fillers');
+  await fireEvent.press(screen.getByTestId('ai-try-choose'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-openai/gpt-6-luna'));
+  await fireEvent.press(screen.getByTestId('ai-try-run'));
+  expect(await screen.findByTestId('ai-try-error')).toHaveTextContent(
+    'ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.',
+  );
+  expect(screen.queryByTestId('ai-try-results')).toBeNull();
+});
+
+test('[T0.9-08] the comparison uses the list cost: a side that was cheap only by a cached prompt is not cheaper', async () => {
+  serve({
+    'POST /v1/auth/refresh': [json(SESSION)],
+    'GET /v1/ai/config': [json(CONFIG)],
+    'GET /v1/ai/models': [json(MODELS)],
+    'GET /v1/ai/samples': [json(SAMPLES)],
+    'POST /v1/ai/try': [
+      json({
+        ...TRY,
+        // The current model paid a tenth thanks to its cache; at list price the two cost the same.
+        current: run('google/gemini-3.8-flash', { cost_usd: 0.00003, list_cost_usd: 0.0003 }),
+        tried: run('openai/gpt-6-luna', { cost_usd: 0.0003, list_cost_usd: 0.0003 }),
+      }),
+    ],
+  });
+  await open();
+  await openTask('extract.items');
+  await fireEvent.press(screen.getByTestId('ai-change-primary'));
+  await fireEvent.press(await screen.findByTestId('ai-model-option-openai/gpt-6-luna'));
+  await fireEvent.press(screen.getByTestId('ai-try-open'));
+  await screen.findByTestId('ai-try-sample-cleanup-fillers');
+  await fireEvent.press(screen.getByTestId('ai-try-run'));
+  // What was paid stays as paid.
+  expect(await screen.findByTestId('ai-try-current-facts')).toHaveTextContent(
+    /\$0\.03 per 1,000 runs/,
+  );
+  expect(screen.getByTestId('ai-try-compared')).toHaveTextContent(
+    'About the same cost as the current model',
+  );
+});

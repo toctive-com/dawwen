@@ -38,7 +38,12 @@ const app = await createApp({
   jobs,
   oldestBuilds: oldestBuildsOf(env),
   // A wrong DAWWEN_AI__… variable stops the start (03-ai §1.3).
-  ai: { env: parseAiEnv(process.env) },
+  ai: {
+    env: parseAiEnv(process.env),
+    apiKey: env.OPENROUTER_API_KEY,
+    fake: env.AI_FAKE,
+    onError: (error) => log.warn('AI usage row not written', { error }),
+  },
   speech: { keyring: env.DAWWEN_MASTER_KEY },
 });
 app.getHttpAdapter().getInstance().addHook('onClose', stopTelemetry);
