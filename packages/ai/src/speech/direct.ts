@@ -251,6 +251,7 @@ export function inSpan<T>(
         costUsd,
         costSource: costUsd === null ? null : 'estimated',
         audioSeconds,
+        chars: null,
         servedModel: failure ? null : model,
         servedProvider: failure ? null : provider,
         generationId: null,

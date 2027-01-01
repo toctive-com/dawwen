@@ -36,6 +36,8 @@ export interface UsageRecord extends CallUsage {
   task: ResolvedTask;
   /** The audio that the request carried; null without audio. */
   audioSeconds: number | null;
+  /** The characters read aloud (`tts.speak`); null for every other task. */
+  chars: number | null;
   servedModel: string | null;
   servedProvider: string | null;
   generationId: string | null;
