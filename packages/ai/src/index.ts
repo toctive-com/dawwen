@@ -109,6 +109,12 @@ export {
   type SpendChange,
 } from './budget/store.js';
 export {
+  type ConstraintHandles,
+  type ConstraintsSlot,
+  constraintsSlotOf,
+  renderConstraints,
+} from './prompt/constraints.js';
+export {
   loadPrompt,
   parsePrompt,
   type Prompt,
