@@ -16,6 +16,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createDatabase, type Database, type Transaction } from '../database.js';
+import { type Job, type JobQueue, PERSON_INTERACTION } from '../jobs.js';
 import { migrate } from '../migrate.js';
 import {
   action_log,
@@ -74,8 +75,17 @@ const originOf = (scope = session): CommandOrigin => ({
   ref: { command_id: newId() },
 });
 
+/** The jobs that the commands sent, such as `people.interaction` of a note with a person (F3.6). */
+const sent: Job[] = [];
+const jobs: JobQueue = {
+  send: (_tx, job) => {
+    sent.push(job);
+    return Promise.resolve();
+  },
+};
+
 const run = (tx: Transaction, command: AnyCommand, args: unknown, scope = session) =>
-  runCommand(tx, command, args, { session: scope, origin: originOf(scope), now, newId });
+  runCommand(tx, command, args, { session: scope, origin: originOf(scope), now, newId, jobs });
 
 const inTenant = <T>(work: (tx: Transaction) => Promise<T>, scope = session) =>
   db.withTenant(scope, work);
@@ -142,6 +152,11 @@ describe('items.create', () => {
           .from(item_people)
           .where(eq(item_people.item_id, id)),
       ).toEqual([{ person_id: person, role: 'mentioned' }]);
+      // The worker then moves the person's `last_interaction_at` (F3.6 Behavior 5).
+      expect(sent.filter(({ name }) => name === PERSON_INTERACTION)).toContainEqual({
+        name: PERSON_INTERACTION,
+        data: { tenant_id: A, person_id: person },
+      });
       const locks = await tx
         .select({ id: item_field_locks.id, field: item_field_locks.field })
         .from(item_field_locks)

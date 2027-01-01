@@ -121,6 +121,7 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 31 cases, synthetic |
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
 | `search.rewrite` | v1 | `SearchRewrite` (`schemas/search.ts`) | `renderSearchRewriteRequest`, `resolveSearchRewrite`, `fallbackSearchPlan` | 18 cases, synthetic |
+| `close.day` | v1 | `CloseDayResult` (`schemas/close-day.ts`) | `renderCloseDayRequest`, `resolveCloseDayAnswer`, `closeDayFallback` | 12 cases, synthetic |
 | `nudge.compose` | v1 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 9 cases, synthetic |
 
 `nudge.compose` words one nudge (E3 F3.7 Behavior 4): `{trigger, item, history}` in, `{title, body, cta}` out, title
@@ -151,6 +152,29 @@ is `null`), applying `before` / `after` / `by` to the resolved span. The answer'
 ambiguous weekday (R07) searches both readings. "Today" is the asker's user-day (D-037): before Fajr it is still yesterday. A phrase that `fromWire` refuses (not in the question, a written
 date, no word of the date lexicon) or that is a repeat or vague («كل خميس», «قريب») gives no date filter and a `time.issue`. The time phrase is
 removed from the queries only when it holds a date word. When the call fails, `fallbackSearchPlan(question)` searches the question as it is.
+
+`close.day` turns the owner's free-form close-the-day answer into a diff preview (F5.3 Behavior 2.3); it applies
+nothing. Plan entries come as `L<n>` handles and today's other open items as `I<n>`, both taken from the plan's
+persisted `plans.summary.handle_map` (F5.1 Behavior 6), so the brief, the plan and this turn share one set of handles;
+`renderCloseDayRequest` returns the map with any handle it added (`handleMapGrew`) for the caller to write back. A title
+in `tainted_fields` goes only into the `<external_content>` block and the call only to providers that keep nothing. The
+answer has `moves[{entry, action, when, person_mention}]` (`done`, `move`, `drop`, `someday`, `delegate`),
+`extra_moves[]` for open items outside the plan, a `summary`, at most two `insights` and `understood` (`all`, `part`,
+`none`). `when` is one `WhenSpecWire`, empty (`raw: ""`, `NO_WHEN`) when no day was said; the schema has no union.
+`resolveCloseDayAnswer` drops unknown or out-of-context handles (`unknownHandles`, the hallucinated-reference metric),
+keeps the last move of an entry named twice and discards moves on entries already done (`settled`, which makes
+`understood` `part`). Only the exact empty wire means "no day"; an empty `raw` with a day in its fields is refused. A move
+with no day goes to the next workday after the plan's day, but never before the current user-day (a workday either
+way). A spoken «بكرة» goes to the next workday after the user-day (`postponeTarget`). Any other day is resolved by
+`resolveEgyptianExpression` against the user-day (D-037): a bare «النهارده» said before Fajr is still the plan's day
+(D-114), so it is no move and the owner picks the day, while «بعد يومين» counts from that user-day. A day that cannot
+be read, a repeat, a vague time or a day not after the plan's day gives `target.date: null` and `needs: ['date']`; a
+near «الخميس الجاي» (R07) keeps both `readings`. A delegation keeps `person_mention` only when it is whole words of the
+answer and holds no digit or contact detail. The summary and the insight are blanked when they hold a number that is not
+in the owner's input or the preview's counts, or any link or contact detail; numbers are read in every script
+(`numbersIn` / `toWesternDigits` of `core/text/digits.ts`). `understood` is `part` when something was not placed and
+`none` when nothing was (or the call failed: `closeDayFallback()`); both send the owner to the tap list with «مفهمتش
+كله — كمّل بإيدك».
 
 ### Someone else's text
 

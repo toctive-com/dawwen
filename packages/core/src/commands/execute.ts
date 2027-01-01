@@ -9,6 +9,8 @@ export interface Environment {
   repo: Repo;
   session: Session;
   now: Date;
+  /** When the device issued the command (`CommandContext.issuedAt`); clamped to `now`, which it defaults to. */
+  issuedAt?: Date | undefined;
   /** The id of the command envelope (`CommandContext.commandId`). */
   commandId?: string | undefined;
 }
@@ -33,7 +35,7 @@ export function parseArgs<Args extends z.ZodType>(
 export async function executeCommand<Args extends z.ZodType, T extends Touches>(
   command: Command<string, Args, T>,
   args: z.input<Args>,
-  { repo, session, now, commandId }: Environment,
+  { repo, session, now, issuedAt, commandId }: Environment,
 ): Promise<Change[]> {
   const parsed = parseArgs(command, args);
   const changes: Change[] = [];
@@ -56,6 +58,8 @@ export async function executeCommand<Args extends z.ZodType, T extends Touches>(
   const context: CommandContext = {
     session,
     now: now.toISOString(),
+    // A device clock ahead of the server's never dates an action in the future.
+    issuedAt: (issuedAt && issuedAt.getTime() < now.getTime() ? issuedAt : now).toISOString(),
     commandId,
     get: (table, id) => repo.get(table, id),
     lock: (table, id) => repo.get(table, id, { lock: true }),
