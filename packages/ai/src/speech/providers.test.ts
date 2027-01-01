@@ -31,6 +31,8 @@ interface Sent {
   headers: Headers;
   body: RequestInit['body'];
   redirect: RequestInit['redirect'];
+  /** The request was sent already stopped. */
+  aborted: boolean;
 }
 
 type Answer = (sent: Sent, index: number) => Response | Promise<Response>;
@@ -43,6 +45,7 @@ function fakeFetch(...answers: Answer[]) {
       headers: new Headers(init?.headers),
       body: init?.body,
       redirect: init?.redirect,
+      aborted: init?.signal?.aborted ?? false,
     };
     sent.push(request);
     const answer = answers[sent.length - 1];
@@ -207,6 +210,38 @@ describe('Soniox (T2.1-93)', () => {
       'https://api.soniox.com/v1/transcriptions/0d9c6f7e-5a1b-4c3d-9e8f-000000000002',
       'https://api.soniox.com/v1/files/0d9c6f7e-5a1b-4c3d-9e8f-000000000001',
     ]);
+  });
+});
+
+describe('Soniox after a stopped probe (T2.1-93 review)', () => {
+  test('the job and the file are still deleted, on a signal that is not the stopped one', async () => {
+    const stop = new AbortController();
+    const [speak, file, created] = recorded('soniox');
+    const gone = () => new Response(null, { status: 204 });
+    const { send, sent } = fakeFetch(
+      speak!,
+      file!,
+      created!,
+      () => {
+        stop.abort();
+        return Promise.reject(new DOMException('aborted', 'AbortError'));
+      },
+      gone,
+      gone,
+    );
+    const result = await testSpeechProvider({
+      provider: 'soniox',
+      key: KEY,
+      fetch: send,
+      signal: stop.signal,
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'timeout', step: 'transcribe' });
+    const deletes = sent.slice(-2);
+    expect(deletes.map(({ url }) => url)).toEqual([
+      'https://api.soniox.com/v1/transcriptions/0d9c6f7e-5a1b-4c3d-9e8f-000000000002',
+      'https://api.soniox.com/v1/files/0d9c6f7e-5a1b-4c3d-9e8f-000000000001',
+    ]);
+    expect(deletes.map(({ aborted }) => aborted)).toEqual([false, false]);
   });
 });
 

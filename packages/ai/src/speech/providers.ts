@@ -28,6 +28,8 @@ export const SPEECH_TEST_SENTENCE = 'ده اختبار صغير من دوّن ع
 
 /** For the whole round trip. */
 export const SPEECH_TEST_TIMEOUT_MS = 20_000;
+/** For the deletes after a probe (Soniox), which must run even when the probe was stopped. */
+const SPEECH_TEST_TIDY_MS = 5000;
 
 /**
  * The most that the probe reads of an answer: the audio of a 3-second sentence (base64 in JSON for Google) is well under
@@ -92,7 +94,15 @@ interface Adapter {
   /** The audio from the answer of `speak`. */
   audio(body: Body): Audio;
   /** What the provider heard in `audio`. */
-  hear(key: string, region: string, audio: Audio, call: Call, stop: AbortSignal): Promise<string>;
+  hear(
+    key: string,
+    region: string,
+    audio: Audio,
+    call: Call,
+    stop: AbortSignal,
+    /** Like `call`, with its own short time: for the deletes after a probe that was stopped or ran out of time. */
+    tidy: Call,
+  ): Promise<string>;
 }
 
 /** The usual second half: one request, one answer. */
@@ -267,7 +277,7 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
       ),
     }),
     audio: bytesOf,
-    hear: async (key, _region, audio, call, stop) => {
+    hear: async (key, _region, audio, call, stop, tidy) => {
       const auth = { authorization: `Bearer ${key}` };
       const max = SPEECH_TEST_MAX_BYTES.transcribe;
       const api = 'https://api.soniox.com/v1';
@@ -320,10 +330,11 @@ const ADAPTERS: Record<SpeechProviderId, Adapter> = {
           'text',
         );
       } finally {
-        // What the async API keeps until it is deleted (up to 30 days): deleted at once, whatever happened.
+        // What the async API keeps until it is deleted (up to 30 days): deleted at once, also after a timeout or a
+        // cancel, on a signal of its own (the probe's is aborted by then).
         for (const url of [jobId && `${api}/transcriptions/${jobId}`, `${api}/files/${fileId}`]) {
           if (url)
-            await call({ url, init: { method: 'DELETE', headers: auth } }, max).catch(
+            await tidy({ url, init: { method: 'DELETE', headers: auth } }, max).catch(
               () => undefined,
             );
         }
@@ -384,27 +395,33 @@ export async function testSpeechProvider({
   const started = now();
   const deadline = AbortSignal.timeout(SPEECH_TEST_TIMEOUT_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  /** One request, and its body read up to the cap of the step. */
-  const call = async ({ url, init }: Step, max: number): Promise<Body> => {
-    let response: Response;
-    try {
-      // A redirect could carry the key header to another host: refused, not followed.
-      response = await send(url, { ...init, redirect: 'error', signal: stop });
-    } catch {
-      throw new StepFailure(stop.aborted ? 'timeout' : 'unreachable');
-    }
-    if (!response.ok) {
-      // Unread, so a body that repeats the request goes nowhere.
-      await response.body?.cancel().catch(() => undefined);
-      throw new StepFailure(failureOf(response.status));
-    }
-    try {
-      return await readCapped(response, max);
-    } catch (error) {
-      if (error instanceof StepFailure) throw error;
-      throw new StepFailure(stop.aborted ? 'timeout' : 'provider_error');
-    }
-  };
+  /** One request on `on`, and its body read up to the cap of the step. */
+  const callOn =
+    (on: () => AbortSignal) =>
+    async ({ url, init }: Step, max: number): Promise<Body> => {
+      const stop = on();
+      let response: Response;
+      try {
+        // A redirect could carry the key header to another host: refused, not followed.
+        response = await send(url, { ...init, redirect: 'error', signal: stop });
+      } catch {
+        throw new StepFailure(stop.aborted ? 'timeout' : 'unreachable');
+      }
+      if (!response.ok) {
+        // Unread, so a body that repeats the request goes nowhere.
+        await response.body?.cancel().catch(() => undefined);
+        throw new StepFailure(failureOf(response.status));
+      }
+      try {
+        return await readCapped(response, max);
+      } catch (error) {
+        if (error instanceof StepFailure) throw error;
+        throw new StepFailure(stop.aborted ? 'timeout' : 'provider_error');
+      }
+    };
+  const call = callOn(() => stop);
+  /** Deletes after the probe get a few seconds of their own, even when the probe was stopped. */
+  const tidy = callOn(() => AbortSignal.timeout(SPEECH_TEST_TIDY_MS));
   const parse = <T>(work: () => T) => {
     try {
       return work();
@@ -423,7 +440,7 @@ export async function testSpeechProvider({
     const audio = parse(() => adapter.audio(spoken));
     if (audio.length === 0) throw new StepFailure('provider_error');
     step = 'transcribe';
-    const heard = (await adapter.hear(key, where, audio, call, stop)).trim();
+    const heard = (await adapter.hear(key, where, audio, call, stop, tidy)).trim();
     if (!heard) throw new StepFailure('empty_transcript');
     return { ok: true, heard, latencyMs: now() - started };
   } catch (error) {

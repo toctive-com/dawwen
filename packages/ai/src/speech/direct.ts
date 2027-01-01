@@ -178,16 +178,23 @@ function attempt<T>(
   return inSpan(walk, model, async (done) => {
     const timeoutMs = timeoutOf(call.task, call.deadline satisfies Deadline | undefined, now());
     const late = AbortSignal.timeout(timeoutMs);
+    let result: Attempt<T> | undefined;
+    let failure: AiError | undefined;
     try {
-      const result = await send(model, AbortSignal.any([signal, late]), timeoutMs);
-      const audioSeconds = result.audioSeconds ?? walk.audioSeconds;
-      const costUsd = await done({ timeoutMs, audioSeconds });
-      return { value: result.value, costUsd, audioSeconds };
+      result = await send(model, AbortSignal.any([signal, late]), timeoutMs);
     } catch (error) {
-      const failure = toAiError(error, signal, late);
-      await done({ timeoutMs, audioSeconds: walk.audioSeconds, failure });
-      return { error: failure };
+      failure = toAiError(error, signal, late);
     }
+    // The row is written after the request, outside its try: a failed write must neither look like a failed request
+    // (a second row, and the audio paid for again) nor be retried (as in `client/transcription.ts`).
+    if (!result || failure) {
+      const error = failure ?? new AiError('E_AI_BAD_ANSWER', `${walk.provider} gave no answer`);
+      await done({ timeoutMs, audioSeconds: walk.audioSeconds, failure: error });
+      return { error };
+    }
+    const audioSeconds = result.audioSeconds ?? walk.audioSeconds;
+    const costUsd = await done({ timeoutMs, audioSeconds });
+    return { value: result.value, costUsd, audioSeconds };
   });
 }
 

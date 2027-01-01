@@ -104,10 +104,13 @@ class FakeSocket implements SocketLike {
     readonly url: string,
     readonly protocols: string[],
     private readonly script: (socket: FakeSocket) => void,
+    opens = true,
   ) {
-    setTimeout(() => {
-      this.emit('open', {});
-    }, 0);
+    if (opens) {
+      setTimeout(() => {
+        this.emit('open', {});
+      }, 0);
+    }
   }
 
   addEventListener(type: string, listener: (event: { data?: unknown; code?: number }) => void) {
@@ -137,7 +140,11 @@ class FakeSocket implements SocketLike {
   }
 }
 
-function setUp(replies: Reply[] = [], script: (socket: FakeSocket) => void = () => undefined) {
+function setUp(
+  replies: Reply[] = [],
+  script: (socket: FakeSocket) => void = () => undefined,
+  { opens = true, failFirstRecord = false } = {},
+) {
   const sent: Sent[] = [];
   const rows: UsageRecord[] = [];
   const sockets: FakeSocket[] = [];
@@ -149,6 +156,10 @@ function setUp(replies: Reply[] = [], script: (socket: FakeSocket) => void = () 
     },
     log: {
       record: (row) => {
+        if (failFirstRecord) {
+          failFirstRecord = false;
+          return Promise.reject(new Error('the database blinked'));
+        }
         rows.push(row);
         return Promise.resolve();
       },
@@ -170,7 +181,7 @@ function setUp(replies: Reply[] = [], script: (socket: FakeSocket) => void = () 
       return Promise.resolve(reply());
     },
     connect: (url, protocols) => {
-      const socket = new FakeSocket(url, protocols, script);
+      const socket = new FakeSocket(url, protocols, script, opens);
       sockets.push(socket);
       return socket;
     },
@@ -440,5 +451,32 @@ describe('live: the real-time WebSocket', () => {
       'E_AI_NO_PROVIDER',
     );
     expect(sockets).toHaveLength(0);
+  });
+
+  test('a socket that never opens fails in the time of the task', async () => {
+    const { stream, sockets, rows } = setUp([], () => undefined, { opens: false });
+    const deadline = { at: Date.now() + 1100 };
+    await rejected(collect(stream({ call: { deadline } })), 'E_AI_TIMEOUT');
+    expect(sockets[0]?.closed).toBe(1000);
+    expect(rows).toEqual([
+      expect.objectContaining({ status: 'failed', errorCode: 'E_AI_TIMEOUT' }),
+    ]);
+  });
+
+  test('a usage row that cannot be written ends the stream once, with no second row', async () => {
+    const { stream, rows } = setUp([], finishes, { failFirstRecord: true });
+    await expect(collect(stream())).rejects.toThrow('the database blinked');
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe('the usage row of a batch request (T2.1-93 review)', () => {
+  test('a write that fails is not a failed request: no second row, no second paid call', async () => {
+    const { transcribe, sent, rows } = setUp([...JOB], () => undefined, { failFirstRecord: true });
+    await expect(transcribe()).rejects.toThrow('the database blinked');
+    expect(
+      sent.filter(({ method, url }) => method === 'POST' && url.endsWith('/v1/files')),
+    ).toHaveLength(1);
+    expect(rows).toHaveLength(0);
   });
 });

@@ -232,7 +232,11 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
     return result.data;
   };
 
-  /** Deletes what the job left, whatever happened, without the caller's signal (it may have stopped). */
+  /**
+   * Deletes what the job left, without the caller's signal (it may have stopped). Only what the adapter knows of: an
+   * upload or a job whose answer was cut off by a cancel or a timeout has no id here, and Soniox keeps it until its
+   * own expiry. That is one reason the batch route is not `zdr`.
+   */
   async function cleanUp(key: string, fileId: string | undefined, jobId: string | undefined) {
     const stop = AbortSignal.timeout(CLEANUP_MS);
     for (const path of [jobId && `/v1/transcriptions/${jobId}`, fileId && `/v1/files/${fileId}`]) {
@@ -333,6 +337,11 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
           reject(error);
         };
         signal.addEventListener('abort', () => fail(cancelled()), { once: true });
+        // A socket that never opens (a silent network) fails in the time of the task too, so the turn can fall back
+        // to the utterance batch (03-ai §3.2) instead of hanging until the system gives up on the connection.
+        timer = globalThis.setTimeout(() => {
+          fail(new AiError('E_AI_TIMEOUT', 'soniox did not open the stream in time'));
+        }, timeoutMs);
         socket.addEventListener('error', () =>
           fail(new AiError('E_AI_NETWORK', 'the soniox stream broke')),
         );
@@ -340,6 +349,7 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
           fail(new AiError('E_AI_NETWORK', 'soniox closed the stream early')),
         );
         socket.addEventListener('open', () => {
+          clearTimeout(timer);
           const { format } = request;
           const context = sonioxContext(request);
           socket.send(
@@ -513,7 +523,7 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
     const queue: SttStreamEvent[] = [];
     let wake: (() => void) | undefined;
     let ended = false;
-    let failure: AiError | undefined;
+    let failure: Error | undefined;
     const push = (event: SttStreamEvent) => {
       queue.push(event);
       wake?.();
@@ -528,15 +538,20 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
     } as const;
     const session = inSpan(walk, model, async (done) => {
       const timeoutMs = timeoutOf(call.task, call.deadline, now());
+      let heard: Awaited<ReturnType<typeof live>>;
       try {
-        const { transcription, audioSeconds } = await live(
-          key,
-          model,
-          request,
-          signal,
-          timeoutMs,
-          push,
-        );
+        heard = await live(key, model, request, signal, timeoutMs, push);
+      } catch (error) {
+        const reason =
+          error instanceof AiError
+            ? error
+            : new AiError('E_AI_NETWORK', 'the soniox stream broke', { cause: error });
+        await done({ timeoutMs, audioSeconds: 0, failure: reason });
+        throw reason;
+      }
+      // Outside the try: a failed usage write is not a failed stream, and writes no second row.
+      {
+        const { transcription, audioSeconds } = heard;
         const costUsd = await done({ timeoutMs, audioSeconds });
         const result: SttResult = {
           ...resultOf(transcription),
@@ -546,13 +561,6 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
           audioSeconds,
         };
         push({ kind: 'final', result });
-      } catch (error) {
-        const reason =
-          error instanceof AiError
-            ? error
-            : new AiError('E_AI_NETWORK', 'the soniox stream broke', { cause: error });
-        await done({ timeoutMs, audioSeconds: 0, failure: reason });
-        throw reason;
       }
     }).then(
       () => {
@@ -561,7 +569,7 @@ export function createSonioxStt(options: SonioxOptions): SttProvider {
       },
       (error: unknown) => {
         failure =
-          error instanceof AiError
+          error instanceof Error
             ? error
             : new AiError('E_AI_NETWORK', 'the soniox stream broke', { cause: error });
         ended = true;
