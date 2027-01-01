@@ -1,0 +1,13 @@
+{
+  "deadline_risk.title": "آخر موعد قرّب",
+  "deadline_risk.title_overdue": "آخر موعد فات",
+  "deadline_risk.body": {
+    "message": "«{title}»: {due}. {gender, select, m {تحب تبدأ فيها دلوقتي ولا تغيّر الميعاد؟} f {تحبي تبدئي فيها دلوقتي ولا تغيّري الميعاد؟} other {نبدأ فيها دلوقتي ولا نغيّر الميعاد؟}}",
+    "second_person": true,
+    "note": "Nudge push (F3.7). title: the task title; due: the due label as the app shows it (بكرة 3 العصر, متأخرة يومين)."
+  },
+  "deadline_risk.cta": "فتح المهمة",
+  "review_inbox.title": "{count, plural, zero {مفيش حاجات للمراجعة} one {حاجة واحدة للمراجعة} two {حاجتين للمراجعة} few {# حاجات للمراجعة} many {# حاجة للمراجعة} other {# حاجة للمراجعة}}",
+  "review_inbox.body": "{count, plural, zero {كل حاجة في مكانها.} one {دوّن مش متأكد من ملاحظة واحدة. نظرة سريعة وتتحط في مكانها.} two {دوّن مش متأكد من ملاحظتين. نظرة سريعة ويتحطوا في مكانهم.} few {دوّن مش متأكد من # ملاحظات. نظرة سريعة ويتحطوا في مكانهم.} many {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.} other {دوّن مش متأكد من # ملاحظة. نظرة سريعة ويتحطوا في مكانهم.}}",
+  "review_inbox.cta": "فتح المراجعة"
+}
