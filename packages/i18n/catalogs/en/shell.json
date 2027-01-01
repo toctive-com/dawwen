@@ -10,6 +10,8 @@
   "group_system": "System",
   "inbox": "Inbox",
   "inbox_empty": "Your Inbox is empty. Anything that needs you shows up here.",
+  "item": "Details",
+  "item_missing": "This item is not here.",
   "me": "Me",
   "me_empty": "Nothing here yet.",
   "navigation": "Navigation",
@@ -22,6 +24,7 @@
   "person_names": "Names and nicknames",
   "portfolio": "All businesses",
   "project": "Project",
+  "project_groups": "Project groups",
   "project_missing": "This project is not here.",
   "record_first": "Record your first idea",
   "search": "Search",
@@ -29,13 +32,13 @@
   "settings": "Settings",
   "settings_empty": "More settings are coming here soon.",
   "settings_section_soon": "This section is coming soon.",
+  "tags": "Tags",
+  "tags_empty": "No tags yet.",
   "today": "Today",
   "today_empty": "Nothing for today yet. What you record shows up here.",
   "workspace": "Workspace",
   "workspace_missing": "This workspace is not here.",
   "workspaces": "Workspaces",
   "workspaces_empty": "Only “Personal” so far. Every workspace you add shows up here.",
-  "write_it": "Write a note",
-  "item": "Details",
-  "item_missing": "This item is not here."
+  "write_it": "Write a note"
 }
