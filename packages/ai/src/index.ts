@@ -339,3 +339,15 @@ export {
   type TtsStyle,
   type TtsVoice,
 } from './speech/tts.js';
+export {
+  checkIdArguments,
+  type ExportableTool,
+  type ExportedTool,
+  exportTool,
+  exportTools,
+  fromWireName,
+  lintDescription,
+  toolOfWireName,
+  toWireName,
+  WIRE_NAME,
+} from './tools/export.js';

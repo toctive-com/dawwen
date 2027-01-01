@@ -1006,6 +1006,9 @@ importers:
 
   packages/ai:
     dependencies:
+      '@dawwen/agent-tools':
+        specifier: workspace:*
+        version: link:../agent-tools
       '@dawwen/core':
         specifier: workspace:*
         version: link:../core
@@ -1369,6 +1372,9 @@ importers:
 
   tools/scripts:
     dependencies:
+      '@dawwen/agent-tools':
+        specifier: workspace:*
+        version: link:../../packages/agent-tools
       '@dawwen/ai':
         specifier: workspace:*
         version: link:../../packages/ai

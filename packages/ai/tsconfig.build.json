@@ -2,6 +2,9 @@
   "extends": ["@dawwen/config/tsconfig/node.json", "@dawwen/config/tsconfig/build.json"],
   "references": [
     {
+      "path": "../agent-tools/tsconfig.build.json"
+    },
+    {
       "path": "../core/tsconfig.build.json"
     },
     {
