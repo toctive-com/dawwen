@@ -37,6 +37,13 @@ export {
   searchSettings,
   settingsSectionOf,
 } from './settings/sections.js';
+export {
+  REPLY_SPEEDS,
+  REPLY_VOICES,
+  type ReplySpeed,
+  type ReplyVoice,
+  replyVoicesOf,
+} from './settings/reply-voice.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   azureRegionSchema,
@@ -44,6 +51,8 @@ export {
   type GroupSettings,
   mergeSettings,
   readSettings,
+  REPLY_VOICE_MODES,
+  type ReplyVoiceMode,
   SETTINGS_GROUPS,
   type SettingsGroup,
   SPEECH_PROVIDERS,
@@ -71,6 +80,7 @@ export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
 export * from './planning/postponement.js';
+export * from './planning/prefs.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './items/subtasks.js';
