@@ -9,7 +9,7 @@ Each layer can change single fields of the one before it:
 
 1. **Defaults**: `packages/ai/src/registry/defaults.ts`.
 2. **Server**: environment variables, for example while a vendor is down. A wrong one stops the start.
-3. **Tenant**: the table `ai_task_config`, which the settings screen will edit.
+3. **Tenant**: the table `ai_task_config`, which the settings screen edits ([help](help/en/choosing-models.md)).
 4. **One request**: only for evaluations and "Try this model".
 
 | Variable | Value |
@@ -305,7 +305,9 @@ evaluated", and saving it needs an explicit confirmation.
 
 ## Add a task
 
-Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. The tests check the rest.
+Add it to `TASKS` in `defaults.ts` and to the tables in 03-ai §1.2, §5.5 and §8.6. [Add a task key to
+Settings](ai-task-keys.md) lists every step, from the budget to the labels of the settings screen, and the checks that
+catch a missed one.
 
 ## Long audio
 
