@@ -22,7 +22,7 @@ const SECTIONS: readonly { id: string; holds: 'settings' | 'link' | 'soon' }[] =
   { id: 'language', holds: 'settings' },
   { id: 'time', holds: 'settings' },
   { id: 'prayer', holds: 'settings' },
-  { id: 'workday', holds: 'soon' },
+  { id: 'workday', holds: 'settings' },
   { id: 'notifications', holds: 'soon' },
   { id: 'workspaces', holds: 'link' },
   { id: 'capture', holds: 'soon' },

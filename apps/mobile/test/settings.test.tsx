@@ -233,7 +233,7 @@ describe.each(LANGUAGES)('in %s', (language) => {
   });
 
   test('a section that is still coming says so; Workspaces links to its own place', async () => {
-    await open(language, '/settings/workday');
+    await open(language, '/settings/capture');
     expect(screen.getByTestId('settings-soon')).toHaveTextContent(words.soon);
 
     await open(language, '/settings/workspaces');
@@ -305,6 +305,7 @@ test('every section has an icon and its words in Arabic and English, and only sh
     'language',
     'prayer',
     'time',
+    'workday',
   ]);
 });
 

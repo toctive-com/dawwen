@@ -15,7 +15,8 @@ import { useI18n } from '../../i18n';
 import { CitySetting } from '../../location/city-picker';
 import { useReaderFormat } from '../../notifications/unread';
 import { PRAYER_KEYS } from '../../prayer/prayer-keys';
-import { Part, PrayerTimes, useClock, useSettingsWrite } from './time';
+import { Part, useSettingsWrite } from '../part';
+import { PrayerTimes, useClock } from './time';
 import {
   groupOf,
   type ReligiousSwitches,
