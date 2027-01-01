@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The direct speech providers of a tenant (F0.9 "Speech providers", T0.9-09). Keys are write-only: stored encrypted in
 // `tenant_secrets`, opened only for the connection test, and never returned, logged or synced.
-import { needsRegion, type SpeechProviderId, speechKeyKind, testSpeechProvider } from '@dawwen/ai';
+import {
+  needsRegion,
+  type ProviderSetup,
+  readSpeechSetup,
+  type SpeechProviderId,
+  speechKeyKind,
+  testSpeechProvider,
+} from '@dawwen/ai';
 import { type DeviceSession, setSpeechProvider } from '@dawwen/core';
 import {
   addSecret,
@@ -20,7 +27,6 @@ import type { z } from 'zod';
 import { asOwner } from '../ai-config/owner.js';
 import { recordEvent } from '../auth/audit.js';
 import { ApiError } from '../problem/api-error.js';
-import { type ProviderSetup, readSpeechSetup } from './setup.js';
 import type { SpeechProviderDto, SpeechTestDto } from './speech.dto.js';
 
 export interface SpeechOptions {
