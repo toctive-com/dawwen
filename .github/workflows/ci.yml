@@ -272,7 +272,11 @@ jobs:
             echo "::error::React Native pins $pinned; set HERMES_TAG and HERMES_SHA of ci.yml to it"
             exit 1
           fi
-          echo "runtime=$ImageOS-$(dpkg-query -W -f='${Package}-${Version}_' 'libicu[0-9]*')" >> "$GITHUB_OUTPUT"
+          # The installed libicu packages only (dpkg also lists the ones it knows but has not installed), hashed
+          # so the key stays short.
+          icu="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}=${Version}\n' 'libicu*' | awk '$1 == "ii" { print $2 }' | sort)"
+          echo "::notice::libicu on this runner: $(echo $icu)"
+          echo "runtime=$ImageOS-$(printf '%s' "$icu" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore the Hermes CLI
         id: hermes-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
