@@ -32,6 +32,30 @@ export const envSchema = z.object({
     .string()
     .default('Dawwen <alerts@dawwen.toctive.com>')
     .meta({ description: 'Sender of the alert mails.' }),
+  OPENROUTER_MANAGEMENT_KEY: z
+    .string()
+    .regex(/^sk-or-[\w-]+$/)
+    .optional()
+    .meta({
+      description:
+        "Secret. An OpenRouter management key, only to read the account's activity for the daily cost reconciliation (F0.8). Empty: the reconciliation is skipped.",
+    }),
+  OPENROUTER_KEY_HASH: z
+    .string()
+    .regex(/^[\da-f]{64}$/)
+    .optional()
+    .meta({
+      description:
+        "SHA-256 of the main OpenRouter key as OpenRouter's keys API gives it: the reconciliation compares the real tenants' spend with this key's activity. Empty: not compared.",
+    }),
+  OPENROUTER_OPS_KEY_HASH: z
+    .string()
+    .regex(/^[\da-f]{64}$/)
+    .optional()
+    .meta({
+      description:
+        'SHA-256 of the ops key (D-084): compared with the spend of the synthetic tenants. Empty: not compared.',
+    }),
   ALERT_EMAIL: z.email().optional().meta({
     description:
       'The operator: receives the security alerts of the system tenant and of synthetic tenants. Empty: they are only logged.',

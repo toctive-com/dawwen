@@ -12,9 +12,11 @@ import {
 } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -29,6 +31,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { enumFrom, id, instant, timestamps } from './columns.js';
 import { tenants, users } from './identity.js';
+import { workspaces } from './organization.js';
 import { systemReadablePolicies, tenantPolicy } from './policies.js';
 
 export const aiModelKind = enumFrom('ai_model_kind', aiModelKindSchema);
@@ -226,6 +229,107 @@ export const ai_budgets = pgTable(
     check(
       'ai_budgets_non_owner_capture_pct_check',
       sql`${table.non_owner_capture_pct} BETWEEN 0 AND 100`,
+    ),
+  ],
+);
+
+/**
+ * The sums of `ai_usage` per Cairo day, task, model and workspace (F0.8, T0.8-08): what the Usage screen and the cost
+ * dashboard read instead of every call. Derived only: the worker job `ai.usage.rollup` deletes the rows of a tenant's day
+ * and writes them again from `ai_usage`, so a day can be recomputed at any time and a cost that arrives late is counted
+ * at the next run. Synthetic tenants have no rows (their spend is the `ops` budget).
+ */
+export const ai_usage_rollups = pgTable(
+  'ai_usage_rollups',
+  {
+    id: id(),
+    tenant_id: tenantId(),
+    /** The calendar day of Africa/Cairo in which the calls were made. */
+    day: date().notNull(),
+    task_key: text().notNull(),
+    /** The model that answered. NULL: none did, so the calls failed before an answer. */
+    model: text(),
+    /** NULL: calls that no workspace is known for (jobs, the agent, and captures until they record one). */
+    workspace_id: uuid(),
+    calls: integer().notNull(),
+    failed: integer().notNull(),
+    cancelled: integer().notNull(),
+    /** Answered by a later model of the chain; second requests are counted in `hedged`, not here. */
+    fallbacks: integer().notNull(),
+    hedged: integer().notNull(),
+    input_tokens: bigint({ mode: 'number' }).notNull(),
+    cached_tokens: bigint({ mode: 'number' }).notNull(),
+    output_tokens: bigint({ mode: 'number' }).notNull(),
+    reasoning_tokens: bigint({ mode: 'number' }).notNull(),
+    audio_seconds: doublePrecision().notNull(),
+    /** The calls with a known cost. */
+    cost_usd: numeric({ precision: 14, scale: 6, mode: 'number' }).notNull(),
+    /** Calls whose cost is estimated from catalog prices: the Usage screen shows "≈" (F0.8 edge cases). */
+    estimated: integer().notNull(),
+    /** Calls whose cost is not known (yet). */
+    cost_unknown: integer().notNull(),
+    latency_p50_ms: integer(),
+    latency_p95_ms: integer(),
+    computed_at: instant().notNull(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    foreignKey({
+      name: 'ai_usage_rollups_workspace_fk',
+      columns: [table.tenant_id, table.workspace_id],
+      foreignColumns: [workspaces.tenant_id, workspaces.id],
+    }),
+    unique('ai_usage_rollups_key')
+      .on(table.tenant_id, table.day, table.task_key, table.model, table.workspace_id)
+      .nullsNotDistinct(),
+    check(
+      'ai_usage_rollups_counts_check',
+      sql`${table.calls} > 0 AND ${table.failed} >= 0 AND ${table.cancelled} >= 0 AND ${table.fallbacks} >= 0 AND ${table.hedged} >= 0 AND ${table.estimated} >= 0 AND ${table.cost_unknown} >= 0 AND ${table.failed} + ${table.cancelled} <= ${table.calls} AND ${table.estimated} + ${table.cost_unknown} <= ${table.calls}`,
+    ),
+    check('ai_usage_rollups_cost_usd_check', sql`${table.cost_usd} >= 0`),
+  ],
+);
+
+/**
+ * The daily comparison of what Dawwen recorded with what OpenRouter charged a key (F0.8-AC3, 03-ai §8.2, T0.8-08): one
+ * row per UTC day, scope and model, and one with `model` NULL for the day's total. OpenRouter counts in UTC days, so
+ * these are UTC days, unlike the rollups. Rows of the system tenant: a key serves the whole installation. Written again
+ * by every run that compares the day, so a late cost changes the verdict.
+ */
+export const ai_cost_reconciliations = pgTable(
+  'ai_cost_reconciliations',
+  {
+    id: id(),
+    tenant_id: tenantId(),
+    /** The UTC day of OpenRouter's activity. */
+    day: date().notNull(),
+    /** `ai`: the main key, used by the real tenants. `ops`: the ops key of the synthetic tenants (D-084). */
+    scope: spendScope().notNull(),
+    /** As OpenRouter's activity names it. NULL: the total of the day. */
+    model: text(),
+    our_calls: integer().notNull(),
+    our_cost_usd: numeric({ precision: 14, scale: 6, mode: 'number' }).notNull(),
+    /** Our calls of the day without a cost: a stream that broke off and was never completed. */
+    our_cost_unknown: integer().notNull(),
+    their_requests: integer().notNull(),
+    their_cost_usd: numeric({ precision: 14, scale: 6, mode: 'number' }).notNull(),
+    /** Ours minus theirs. */
+    drift_usd: numeric({ precision: 14, scale: 6, mode: 'number' }).notNull(),
+    /** |drift| ÷ the larger of the two costs; 0 when both are 0. */
+    drift_ratio: doublePrecision().notNull(),
+    /** Beyond the 1 % of F0.8-AC3 (and more than rounding). */
+    mismatch: boolean().notNull(),
+    checked_at: instant().notNull(),
+  },
+  (table) => [
+    tenantPolicy(table.tenant_id),
+    unique('ai_cost_reconciliations_key')
+      .on(table.tenant_id, table.day, table.scope, table.model)
+      .nullsNotDistinct(),
+    check('ai_cost_reconciliations_scope_check', sql`${table.scope} IN ('ai', 'ops')`),
+    check(
+      'ai_cost_reconciliations_counts_check',
+      sql`${table.our_calls} >= 0 AND ${table.our_cost_unknown} >= 0 AND ${table.their_requests} >= 0 AND ${table.drift_ratio} >= 0`,
     ),
   ],
 );

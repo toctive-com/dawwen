@@ -206,6 +206,24 @@ test('reports the spend ratio of each budget scope on every read, until the next
   ]);
 });
 
+test('reports the cost drift per scope until the next comparison, and ignores broken numbers', async () => {
+  measure.costDrift([
+    { scope: 'ai', ratio: 0.002 },
+    { scope: 'ops', ratio: 0.2 },
+    { scope: 'whatsapp', ratio: Number.NaN },
+    { scope: 'ai', ratio: -1 },
+  ]);
+  expect(await pointsOf('dawwen.ai.cost_drift_ratio')).toEqual([
+    [{ scope: 'ai' }, 0.002],
+    [{ scope: 'ops' }, 0.2],
+  ]);
+  measure.costDrift([{ scope: 'ops', ratio: 0 }]);
+  expect(await pointsOf('dawwen.ai.cost_drift_ratio')).toEqual([
+    [{ scope: 'ai' }, 0.002],
+    [{ scope: 'ops' }, 0],
+  ]);
+});
+
 test('reports the missing default models on every read, and 0 for one that is back', async () => {
   const gone = { model_id: 'google/gemini-3.8-flash', code: 'model_gone' };
   measure.defaultModelsMissing([gone]);

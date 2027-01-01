@@ -4,6 +4,7 @@ import {
   addDays,
   addMonths,
   compareDates,
+  dayBounds,
   daysBetween,
   daysInMonth,
   fromLocal,
@@ -282,5 +283,57 @@ describe('civil dates', () => {
   test('unknown zones are refused', () => {
     expect(isZone(CAIRO)).toBe(true);
     expect(isZone('Mars/Olympus_Mons')).toBe(false);
+  });
+});
+
+describe('the instants of a Cairo day (F0.8 cost rollups)', () => {
+  const day = (text: string) => parseIsoDate(text)!;
+  const hours = ({ start, end }: { start: Date; end: Date }) =>
+    (end.getTime() - start.getTime()) / 3_600_000;
+
+  test('a winter day runs from 22:00 UTC the evening before, 24 hours', () => {
+    const bounds = dayBounds(day('2026-12-31'), CAIRO);
+    expect(bounds).toEqual({ start: at('2026-12-30T22:00:00Z'), end: at('2026-12-31T22:00:00Z') });
+    expect(hours(bounds)).toBe(24);
+  });
+
+  test('a summer day runs from 21:00 UTC the evening before, 24 hours', () => {
+    expect(dayBounds(day('2026-07-29'), CAIRO)).toEqual({
+      start: at('2026-07-28T21:00:00Z'),
+      end: at('2026-07-29T21:00:00Z'),
+    });
+  });
+
+  test('the spring day has 23 hours and starts at 01:00, as 00:00 does not exist', () => {
+    const bounds = dayBounds(day('2026-04-24'), CAIRO);
+    expect(bounds).toEqual({ start: at('2026-04-23T22:00:00Z'), end: at('2026-04-24T21:00:00Z') });
+    expect(hours(bounds)).toBe(23);
+    expect(toLocal(bounds.start, CAIRO)).toEqual(local('2026-04-24 01:00'));
+    // The day before ends where it starts: no instant falls between two days.
+    expect(dayBounds(day('2026-04-23'), CAIRO).end).toEqual(bounds.start);
+  });
+
+  test('the autumn day has 25 hours, its 23:00 twice', () => {
+    const bounds = dayBounds(day('2026-10-29'), CAIRO);
+    expect(bounds).toEqual({ start: at('2026-10-28T21:00:00Z'), end: at('2026-10-29T22:00:00Z') });
+    expect(hours(bounds)).toBe(25);
+    expect(dayBounds(day('2026-10-30'), CAIRO).start).toEqual(bounds.end);
+  });
+
+  test('every instant of a day maps back to that day, and the end to the next', () => {
+    for (const text of ['2026-04-24', '2026-10-29', '2026-12-31', '2027-01-01']) {
+      const { start, end } = dayBounds(day(text), CAIRO);
+      expect(isoDate(localDateOf(start, CAIRO))).toBe(text);
+      expect(isoDate(localDateOf(new Date(end.getTime() - 1), CAIRO))).toBe(text);
+      expect(isoDate(localDateOf(end, CAIRO))).toBe(isoDate(addDays(day(text), 1)));
+    }
+  });
+
+  test('midnight in Cairo belongs to the new day, one millisecond before to the old one', () => {
+    expect(isoDate(localDateOf(at('2026-12-31T22:00:00Z'), CAIRO))).toBe('2027-01-01');
+    expect(isoDate(localDateOf(at('2026-12-31T21:59:59.999Z'), CAIRO))).toBe('2026-12-31');
+    // UTC still says the old day for two hours.
+    expect(at('2026-12-31T23:30:00Z').toISOString().slice(0, 10)).toBe('2026-12-31');
+    expect(isoDate(localDateOf(at('2026-12-31T23:30:00Z'), CAIRO))).toBe('2027-01-01');
   });
 });
