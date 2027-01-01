@@ -84,6 +84,7 @@ catalog:
   expo-system-ui: 58.0.7
   expo: 58.1.2
   fake-indexeddb: 6.2.9
+  fast-check: 5.0.1
   globals: 17.15.0
   jest-expo: 58.0.16
   jose: 6.3.1

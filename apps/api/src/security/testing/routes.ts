@@ -150,6 +150,21 @@ export const ROUTE_FIXTURES: Readonly<Record<string, RouteFixture>> = {
     attack: () => ({ payload: { task_key: 'extract.items' } }),
     answers: [200],
   },
+  'GET /v1/ai/samples': {
+    access: 'session',
+    // Made-up samples, the same for every tenant; the caller's role is read from its own session.
+    attack: () => ({ query: { task: 'text.cleanup' } }),
+    answers: [200],
+  },
+  'POST /v1/ai/try': {
+    access: 'session',
+    // Reads the caller's own tenant layer from the session; the body names a sample and a model, never an id of a
+    // tenant. The suite's app has no AI key, so the run never starts.
+    attack: () => ({
+      payload: { task_key: 'text.cleanup', model: 'test/none', sample_id: 'cleanup-fillers' },
+    }),
+    answers: [503],
+  },
   'GET /v1/ai/speech-providers': {
     access: 'session',
     // Reads the caller's own tenant from the session; a provider is a fixed name, never an id of the victim.

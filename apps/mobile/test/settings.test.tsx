@@ -297,6 +297,7 @@ test('every section has an icon and its words in Arabic and English, and only sh
     'about',
     'accessibility',
     'account',
+    'agent',
     'ai-models',
     'language',
     'time',

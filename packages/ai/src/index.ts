@@ -285,7 +285,14 @@ export {
   type SttTiming,
   type SttWord,
 } from './speech/stt.js';
-export type { CallUsage, LateUsage, UsageLog, UsageRecord, UsageSubject } from './usage/usage.js';
+export {
+  type CallUsage,
+  type LateUsage,
+  priceOf,
+  type UsageLog,
+  type UsageRecord,
+  type UsageSubject,
+} from './usage/usage.js';
 export {
   TTS_FORMATS,
   TTS_SPEED,
