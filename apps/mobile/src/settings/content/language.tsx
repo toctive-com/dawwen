@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Language & region (F0.9, T0.9-02): the language of the interface, the digits (Western by default, D-062), the theme,
 // the time zone (Cairo by default; the device's zone is only offered, and asked about by the travel prompt), the first
-// day of the week (Saturday, D-036) and where «بكرة» begins (Fajr, D-037). Every choice is the account's and syncs.
+// day of the week (Saturday, D-036) and where «بكرة» begins (Fajr, D-037). With them, the other F2.4 readings of
+// `time_prefs` (T2.4-10): a bare hour, and what «آخر الأسبوع» and «آخر الشهر» mean. Every choice is the account's and
+// syncs.
 import type { ThemeChoice } from '@dawwen/core';
 import { createFormat, errorText, type Locale, type Numerals } from '@dawwen/i18n';
 import {
@@ -18,7 +20,14 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n, useLanguageSetting } from '../../i18n';
 import { useThemeSetting } from '../../theme';
-import { type DayRollover, refusalOf, type RegionPatch, useRegion } from '../region';
+import {
+  type BareHourPolicy,
+  type DayRollover,
+  refusalOf,
+  type RegionPatch,
+  useRegion,
+} from '../region';
+import { dayOfWeekday } from './time-model';
 import { cityOf, filterZones, offsetText, sameZone, zoneChoices } from '../time-zones';
 import { useDeviceZone } from '../travel-prompt';
 
@@ -64,6 +73,16 @@ export function LanguageSection() {
     { value: 'fajr', label: t('settings.day_rollover_fajr') },
     { value: 'midnight', label: t('settings.day_rollover_midnight') },
   ];
+  const bareHours: { value: BareHourPolicy; label: string }[] = [
+    { value: 'waking_window', label: t('settings.bare_hour_waking') },
+    { value: 'ask', label: t('settings.bare_hour_ask') },
+  ];
+  // Weekdays in the reader's language and digits, like the rest of the section.
+  const format = useMemo(
+    () =>
+      createFormat({ locale: i18n.locale, numerals: region.numerals, timeZone: region.timeZone }),
+    [i18n.locale, region.numerals, region.timeZone],
+  );
 
   return (
     <View style={styles.section}>
@@ -131,6 +150,35 @@ export function LanguageSection() {
               }}
               testID="day-rollover"
             />
+          </Setting>
+          <Setting
+            label={t('settings.bare_hour')}
+            hint={t(
+              region.bareHourPolicy === 'ask'
+                ? 'settings.bare_hour_hint_ask'
+                : 'settings.bare_hour_hint_waking',
+            )}
+          >
+            <SegmentedControl
+              label={t('settings.bare_hour')}
+              options={bareHours}
+              value={region.bareHourPolicy}
+              onChange={(value) => {
+                save({ group: 'time_prefs', patch: { bare_hour_policy: value } });
+              }}
+              testID="bare-hour"
+            />
+          </Setting>
+          {/* One convention each for now (02 §2.14.2): shown, so the reader knows what the phrase will mean. */}
+          <Setting label={t('settings.week_end')} isNamedByControl={false} testID="week-end">
+            <Text>
+              {t('settings.week_end_value', {
+                weekday: format.weekday(dayOfWeekday(region.lastWorkDay)),
+              })}
+            </Text>
+          </Setting>
+          <Setting label={t('settings.month_end')} isNamedByControl={false} testID="month-end">
+            <Text>{t('settings.month_end_value')}</Text>
           </Setting>
         </>
       ) : (

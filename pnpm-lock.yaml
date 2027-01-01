@@ -996,13 +996,13 @@ importers:
       '@dawwen/core':
         specifier: workspace:*
         version: link:../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@dawwen/config':
         specifier: workspace:*
         version: link:../config
-      zod:
-        specifier: 'catalog:'
-        version: 4.6.7
 
   packages/ai:
     dependencies:
