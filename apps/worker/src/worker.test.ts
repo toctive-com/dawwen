@@ -25,6 +25,7 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
     updateQueue: vi.fn(),
     work: vi.fn(),
     schedule: vi.fn(),
+    unschedule: vi.fn(),
   };
   const module = await Test.createTestingModule({
     imports: [WorkerModule.forRoot({ DATABASE_URL, OPS_DATABASE_URL }, log, onStopped)],
@@ -46,6 +47,11 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
   expect(boss.schedule).toHaveBeenCalledWith('search.dirty_sweep', '* * * * *', null, {
     tz: 'Africa/Cairo',
   });
+  expect(boss.schedule).toHaveBeenCalledWith('ai.usage.rollup', '5 * * * *', null, {
+    tz: 'Africa/Cairo',
+  });
+  // No management key: no reconciliation with OpenRouter, and an old schedule of it is removed.
+  expect(boss.unschedule).toHaveBeenCalledWith('ai.cost.reconcile');
   // Without an 'error' listener, a database hiccup would crash the process.
   expect(boss.on).toHaveBeenCalledWith('error', expect.any(Function));
   // Database errors can quote the data of a job.
