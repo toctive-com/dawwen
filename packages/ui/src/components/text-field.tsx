@@ -73,7 +73,7 @@ function Field({
   onSelectionChange,
   ...input
 }: TextFieldProps & { isMultiline: boolean }) {
-  const { colors } = useTheme();
+  const { colors, textScale } = useTheme();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const messageId = useId();
   const message = error ?? hint;
@@ -128,7 +128,7 @@ function Field({
           'aria-describedby': message === undefined ? undefined : messageId,
         })}
         style={[
-          textStyle('body', script, Platform.OS === 'web'),
+          textStyle('body', script, Platform.OS === 'web', textScale),
           styles.input,
           isMultiline && styles.area,
           side,

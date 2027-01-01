@@ -578,6 +578,26 @@ export interface Messages {
   "report.private_note_later": undefined;
   "report.public_notice": undefined;
   "report.title": undefined;
+  "settings.a11y_contrast": undefined;
+  "settings.a11y_contrast_hint": undefined;
+  "settings.a11y_device_note": undefined;
+  "settings.a11y_earcons": undefined;
+  "settings.a11y_earcons_hint": undefined;
+  "settings.a11y_haptics": undefined;
+  "settings.a11y_haptics_hint": undefined;
+  "settings.a11y_motion": undefined;
+  "settings.a11y_motion_hint": undefined;
+  "settings.a11y_off": undefined;
+  "settings.a11y_on": undefined;
+  "settings.a11y_spoken": undefined;
+  "settings.a11y_spoken_hint": undefined;
+  "settings.a11y_spoken_waiting": undefined;
+  "settings.a11y_text": undefined;
+  "settings.a11y_text_default": undefined;
+  "settings.a11y_text_hint": undefined;
+  "settings.a11y_text_large": undefined;
+  "settings.a11y_text_larger": undefined;
+  "settings.a11y_text_largest": undefined;
   "settings.about_licence": undefined;
   "settings.about_source": undefined;
   "settings.about_version": undefined;
@@ -1486,6 +1506,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "report.private_note_later": "الملاحظة الخاصة جوه دوّن، ومعاها التفريغ عند الطلب، جاية مع شاشة التسجيل.",
     "report.public_notice": "المشكلة هتتفتح على GitHub، وده مكان عام. المسودة فيها أرقام تعريفية بس، ومفيهاش أي حاجة اتقالت أو اتكتبت في دوّن.",
     "report.title": "بلّغ عن مشكلة",
+    "settings.a11y_contrast": "تباين عالي",
+    "settings.a11y_contrast_hint": "ألوان أقوى للكلام والأزرار.",
+    "settings.a11y_device_note": "الاختيارات دي على الجهاز ده بس، ما عدا التأكيد بالصوت، فده على كل أجهزتك.",
+    "settings.a11y_earcons": "أصوات التسجيل",
+    "settings.a11y_earcons_hint": "صوت لما التسجيل يبدأ ويقف ويتحفظ.",
+    "settings.a11y_haptics": "الاهتزاز",
+    "settings.a11y_haptics_hint": "اهتزازة خفيفة لما التسجيل يبدأ أو يتقفل.",
+    "settings.a11y_motion": "تقليل الحركة",
+    "settings.a11y_motion_hint": "الحركات والانتقالات بتظهر على طول.",
+    "settings.a11y_off": "مقفول",
+    "settings.a11y_on": "شغّال",
+    "settings.a11y_spoken": "تأكيد بالصوت",
+    "settings.a11y_spoken_hint": "يقول «تمام، اتسجّلت» بعد كل تسجيل، حتى برّه وضع العربية.",
+    "settings.a11y_spoken_waiting": "هيبقى متاح أول ما إعداداتك تتزامن على الجهاز ده.",
+    "settings.a11y_text": "حجم الخط",
+    "settings.a11y_text_default": "عادي",
+    "settings.a11y_text_hint": "فوق حجم الخط اللي على الجهاز.",
+    "settings.a11y_text_large": "كبير",
+    "settings.a11y_text_larger": "أكبر",
+    "settings.a11y_text_largest": "أكبر حاجة",
     "settings.about_licence": "الترخيص",
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
@@ -2392,6 +2432,26 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "report.private_note_later": "A private note in Dawwen, with the transcript if you want it, comes with the capture screen.",
     "report.public_notice": "The problem opens as an issue on GitHub, which is public. The draft has ids only, nothing that was said or written in Dawwen.",
     "report.title": "Report a problem",
+    "settings.a11y_contrast": "High contrast",
+    "settings.a11y_contrast_hint": "Stronger colours for text and controls.",
+    "settings.a11y_device_note": "These choices apply to this device only, except spoken confirmation, which applies to all your devices.",
+    "settings.a11y_earcons": "Recording sounds",
+    "settings.a11y_earcons_hint": "A sound when recording starts, stops and is saved.",
+    "settings.a11y_haptics": "Haptics",
+    "settings.a11y_haptics_hint": "A light vibration when recording starts and locks.",
+    "settings.a11y_motion": "Reduce motion",
+    "settings.a11y_motion_hint": "Animations and transitions appear at once.",
+    "settings.a11y_off": "Off",
+    "settings.a11y_on": "On",
+    "settings.a11y_spoken": "Spoken confirmation",
+    "settings.a11y_spoken_hint": "Says “Done, saved” after each capture, also outside car mode.",
+    "settings.a11y_spoken_waiting": "Available once your settings have synced to this device.",
+    "settings.a11y_text": "Text size",
+    "settings.a11y_text_default": "Default",
+    "settings.a11y_text_hint": "On top of the text size of the device.",
+    "settings.a11y_text_large": "Large",
+    "settings.a11y_text_larger": "Larger",
+    "settings.a11y_text_largest": "Largest",
     "settings.about_licence": "Licence",
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
