@@ -37,7 +37,6 @@ export {
   settingsSectionOf,
 } from './settings/sections.js';
 export {
-  nearestReplySpeed,
   REPLY_SPEEDS,
   REPLY_VOICES,
   type ReplySpeed,

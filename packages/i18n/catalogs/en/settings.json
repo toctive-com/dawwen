@@ -103,6 +103,7 @@
   "travel_title": "Travelling? Change the time zone?",
   "tts_speed": "Speaking speed",
   "tts_speed_hint": "On all devices; it can also be changed while listening.",
+  "tts_speed_other": "The speed now is {speed}, which is not one of these.",
   "tts_speed_value": "{speed}×",
   "tts_voice": "Voice",
   "tts_voice_default": "Dawwen's voice",

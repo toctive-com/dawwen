@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, test } from 'vitest';
 import { groupPatchSchema, readSettings, REPLY_VOICE_MODES } from './groups.js';
-import { nearestReplySpeed, REPLY_SPEEDS, REPLY_VOICES, replyVoicesOf } from './reply-voice.js';
+import { REPLY_SPEEDS, REPLY_VOICES, replyVoicesOf } from './reply-voice.js';
 
 describe('reply voice choices (T3.3-06)', () => {
   test('the defaults of a fresh account: auto, the product voice, normal speed', () => {
@@ -19,18 +19,6 @@ describe('reply voice choices (T3.3-06)', () => {
     }
     expect(REPLY_SPEEDS).toContain(1);
     expect([...REPLY_SPEEDS]).toEqual([...REPLY_SPEEDS].toSorted((a, b) => a - b));
-  });
-
-  test.each([
-    [1, 1],
-    [0.5, 0.8],
-    [2, 1.5],
-    [1.2, 1.25],
-    [1.05, 1],
-    [0.85, 0.8],
-    [1.4, 1.5],
-  ])('a stored speed of %s shows as %s', (stored, shown) => {
-    expect(nearestReplySpeed(stored)).toBe(shown);
   });
 
   test('every mode and voice id the picker writes is accepted by the group', () => {

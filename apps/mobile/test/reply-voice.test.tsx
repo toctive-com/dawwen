@@ -107,9 +107,22 @@ test('[T3.3-06] the speeds are those of playback, 0.8× to 1.5×, in the digits 
   expect(option('reply-voice-speed', '١٫٢٥×')).toBeChecked();
 });
 
-test('a speed written elsewhere between the steps shows as the nearest step', async () => {
-  await open('en-US', JSON.stringify({ v: 1, tts_speed: 1.95 }));
-  expect(option('reply-voice-speed', '1.5×')).toBeChecked();
+test('a speed written elsewhere between the steps marks no step, says so, and any step writes', async () => {
+  const fake = await open('en-US', JSON.stringify({ v: 1, tts_speed: 1.2 }));
+  const radios = within(screen.getByTestId('reply-voice-speed')).getAllByRole('radio');
+  for (const radio of radios) expect(radio).not.toBeChecked();
+  expect(screen.getByTestId('reply-voice-speed-other')).toHaveTextContent(
+    'The speed now is 1.2×, which is not one of these.',
+  );
+  await choose('reply-voice-speed', '1.25×');
+  expect(fake.client.write).toHaveBeenCalledWith(...wrote({ tts_speed: 1.25 }));
+});
+
+test('choosing the speed that is already stored writes nothing', async () => {
+  const fake = await open('en-US', JSON.stringify({ v: 1, tts_speed: 1.1 }));
+  expect(screen.queryByTestId('reply-voice-speed-other')).toBeNull();
+  await choose('reply-voice-speed', '1.1×');
+  expect(fake.client.write).not.toHaveBeenCalled();
 });
 
 test('a voice chosen on another device shows, and the default can be chosen again', async () => {

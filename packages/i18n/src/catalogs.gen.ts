@@ -682,6 +682,7 @@ export interface Messages {
   "settings.travel_title": undefined;
   "settings.tts_speed": undefined;
   "settings.tts_speed_hint": undefined;
+  "settings.tts_speed_other": { "speed": string };
   "settings.tts_speed_value": { "speed": string };
   "settings.tts_voice": undefined;
   "settings.tts_voice_default": undefined;
@@ -1648,6 +1649,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_title": "{gender, select, m {إنت مسافر؟ نغيّر التوقيت؟} f {إنتي مسافرة؟ نغيّر التوقيت؟} other {في سفر؟ نغيّر التوقيت؟}}",
     "settings.tts_speed": "سرعة الكلام",
     "settings.tts_speed_hint": "على كل الأجهزة، وممكن تتغيّر كمان أثناء السماع.",
+    "settings.tts_speed_other": "السرعة دلوقتي {speed}، ومش من الاختيارات دي.",
     "settings.tts_speed_value": "{speed}×",
     "settings.tts_voice": "الصوت",
     "settings.tts_voice_default": "صوت دوّن",
@@ -2612,6 +2614,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.travel_title": "Travelling? Change the time zone?",
     "settings.tts_speed": "Speaking speed",
     "settings.tts_speed_hint": "On all devices; it can also be changed while listening.",
+    "settings.tts_speed_other": "The speed now is {speed}, which is not one of these.",
     "settings.tts_speed_value": "{speed}×",
     "settings.tts_voice": "Voice",
     "settings.tts_voice_default": "Dawwen's voice",

@@ -107,6 +107,7 @@
   },
   "tts_speed": "سرعة الكلام",
   "tts_speed_hint": "على كل الأجهزة، وممكن تتغيّر كمان أثناء السماع.",
+  "tts_speed_other": "السرعة دلوقتي {speed}، ومش من الاختيارات دي.",
   "tts_speed_value": "{speed}×",
   "tts_voice": "الصوت",
   "tts_voice_default": "صوت دوّن",

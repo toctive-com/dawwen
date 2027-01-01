@@ -62,6 +62,10 @@ test('[T3.3-06] Assistant: reply voice mode, voice and speed are saved to the ac
     await radio(say.speed, say.fast).click();
     await expect(radio(say.mode, say.never)).toBeChecked();
     await expect(radio(say.speed, say.fast)).toBeChecked();
+    // As in sync.spec.ts: the page goes away once nothing waits, not in the middle of its sync.
+    await expect(page.getByTestId('sync-status')).toHaveAccessibleName(words.synced, {
+      timeout: 30_000,
+    });
     await page.reload();
     await expect(radio(say.mode, say.never)).toBeChecked();
     await expect(radio(say.speed, say.fast)).toBeChecked();

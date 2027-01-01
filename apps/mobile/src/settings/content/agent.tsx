@@ -5,7 +5,6 @@
 import {
   CommandError,
   type GroupPatch,
-  nearestReplySpeed,
   readSettings,
   REPLY_SPEEDS,
   REPLY_VOICE_MODES,
@@ -16,6 +15,7 @@ import {
 import { errorText } from '@dawwen/i18n';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import { SegmentedControl, SPACING, Text, useToast } from '@dawwen/ui';
+import { RadioList } from '@dawwen/ui/radio-list';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n';
@@ -95,10 +95,15 @@ function ReplyVoice() {
       label: name,
     })),
   ];
+  const speedText = (speed: number) =>
+    t('settings.tts_speed_value', { speed: format.number(speed) });
   const speeds = REPLY_SPEEDS.map((speed) => ({
-    value: String(speed),
-    label: t('settings.tts_speed_value', { speed: format.number(speed) }),
+    key: String(speed),
+    title: speedText(speed),
+    testID: `reply-voice-speed-${String(speed)}`,
   }));
+  // A speed written elsewhere between the steps (the group takes 0.5–2) marks no step, so any step is a change.
+  const chosenSpeed = REPLY_SPEEDS.find((step) => step === prefs.tts_speed);
 
   return (
     <>
@@ -125,16 +130,22 @@ function ReplyVoice() {
         />
       </Choice>
       <Choice label={t('settings.tts_speed')} hint={t('settings.tts_speed_hint')}>
-        <SegmentedControl
-          label={t('settings.tts_speed')}
-          options={speeds}
-          value={String(nearestReplySpeed(prefs.tts_speed))}
-          onChange={(value) => {
-            const speed = REPLY_SPEEDS.find((step) => String(step) === value);
-            if (speed !== undefined) save({ tts_speed: speed });
-          }}
-          testID="reply-voice-speed"
-        />
+        {chosenSpeed === undefined && (
+          <Text color="muted" testID="reply-voice-speed-other">
+            {t('settings.tts_speed_other', { speed: speedText(prefs.tts_speed) })}
+          </Text>
+        )}
+        <View style={styles.list} testID="reply-voice-speed">
+          <RadioList
+            label={t('settings.tts_speed')}
+            rows={speeds}
+            chosen={chosenSpeed === undefined ? undefined : String(chosenSpeed)}
+            onChoose={(key) => {
+              const speed = REPLY_SPEEDS.find((step) => String(step) === key);
+              if (speed !== undefined && speed !== prefs.tts_speed) save({ tts_speed: speed });
+            }}
+          />
+        </View>
       </Choice>
     </>
   );
@@ -151,4 +162,5 @@ export function AgentSection() {
 const styles = StyleSheet.create({
   section: { alignSelf: 'stretch', alignItems: 'flex-start', gap: SPACING.xl },
   choice: { alignSelf: 'stretch', alignItems: 'flex-start', gap: SPACING.xs },
+  list: { alignSelf: 'stretch' },
 });
