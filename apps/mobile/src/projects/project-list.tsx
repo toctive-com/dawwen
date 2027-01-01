@@ -136,7 +136,11 @@ function List({
             icon="calendar"
             label={t('calendar.open')}
             onPress={() => {
-              router.setParams({ view: 'calendar' });
+              // A new entry of the history: Back in a browser comes back to the projects.
+              router.push({
+                pathname: '/w/[workspaceId]',
+                params: { workspaceId, view: 'calendar' },
+              });
             }}
             testID="open-calendar"
           />

@@ -4,12 +4,13 @@
 // anything turned around. Blocks stand by `start`/`end`; a drag is measured left to right and turned into days with
 // `daysMoved`. Every drag has a menu entry, a screen-reader action and keys (WCAG 2.5.7). The view only shows and
 // reports: the screen reads the rows and writes the moves.
-import { toLocal } from '@dawwen/core/zone';
+import { isoDate, localDateOf, toLocal } from '@dawwen/core/zone';
 import type { Day, Format, WallTime } from '@dawwen/i18n';
 import {
   type Anchor,
   Button,
   CalendarBlock,
+  type CalendarBlockHandle,
   calendarBlockLook,
   CalendarDayButton,
   type CalendarKey,
@@ -35,7 +36,9 @@ import {
   useState,
 } from 'react';
 import {
+  type GestureResponderEvent,
   PanResponder,
+  Platform,
   ScrollView,
   type StyleProp,
   StyleSheet,
@@ -66,8 +69,10 @@ import {
 export const CALENDAR_HOURS: Hours = { first: 0, last: 24, height: 48 };
 /** Where the time grid opens: 7:00. */
 const FIRST_SHOWN_HOUR = 7;
-/** How many entries the all-day lane of a day lists before "+N". */
+/** How many entries the all-day lane of a day lists before "+N", in 3 days and a week; the day view lists them all. */
 const ALL_DAY_LIMIT = 3;
+/** How long a block moved with a key waits for its new place to take the focus back. */
+const FOCUS_AFTER_MOVE_MS = 3000;
 
 const VIEW_LABELS = {
   day: 'calendar.view_day',
@@ -107,12 +112,19 @@ export function CalendarView(props: CalendarViewProps) {
   const days = useMemo(() => daysOfView(view, anchor, weekStart), [view, anchor, weekStart]);
   // The menu stays mounted after it closes: it runs the chosen entry once it has gone (`MenuPanel`).
   const [menu, setMenu] = useState<{ entry: CalendarEntry; anchor: Anchor; isOpen: boolean }>();
+  const [focusAfterMove] = useState(() => new FocusAfterMove());
+  const dayLabels = useDayLabels(props, days);
   const controls: EntryControls = {
     ...props,
     days,
+    dayLabel: (day) => dayLabels.get(day) ?? '',
     openMenu: (entry, at) => {
       setMenu({ entry, anchor: at, isOpen: true });
     },
+    keepFocus: (key) => {
+      focusAfterMove.keep(key);
+    },
+    takesFocus: (key) => focusAfterMove.take(key),
   };
   return (
     <View style={styles.calendar} testID="calendar">
@@ -138,6 +150,25 @@ export function CalendarView(props: CalendarViewProps) {
       )}
     </View>
   );
+}
+
+/**
+ * A block moved a day with a key shows again under another column, as a new block: that one takes the focus back, once,
+ * if it shows soon after the key.
+ */
+class FocusAfterMove {
+  private wanted: { key: string; until: number } | undefined;
+
+  keep(key: string) {
+    this.wanted = { key, until: Date.now() + FOCUS_AFTER_MOVE_MS };
+  }
+
+  take(key: string): boolean {
+    const { wanted } = this;
+    if (wanted?.key !== key || Date.now() > wanted.until) return false;
+    this.wanted = undefined;
+    return true;
+  }
 }
 
 // ── Toolbar ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -218,7 +249,13 @@ function Toolbar({
 
 interface EntryControls extends CalendarViewProps {
   days: Day[];
+  /** What a screen reader says for a day: its dates, whether it is off, how much it holds. */
+  dayLabel: (day: Day) => string;
   openMenu: (entry: CalendarEntry, at: Anchor) => void;
+  /** The block of this entry that shows next takes the focus: it was moved with a key. */
+  keepFocus: (key: string) => void;
+  /** Whether a block that has just shown takes the focus; only the first one does. */
+  takesFocus: (key: string) => boolean;
 }
 
 type T = ReturnType<typeof useI18n>['t'];
@@ -341,6 +378,36 @@ export function moveOfKey(
   }
 }
 
+/** How far a pointer goes before it drags, in points: a shorter move is a tap. */
+const DRAG_SLOP = 6;
+/** How long a finger rests on a block before it drags it: a quicker move scrolls the grid, and never moves an item. */
+export const DRAG_HOLD_MS = 300;
+
+/**
+ * Whether a move of the pointer starts a drag. A mouse drags at once; a finger has to rest on the block first, so a
+ * swipe inside the scrolling grid stays a scroll.
+ */
+export function startsDrag({
+  dx,
+  dy,
+  heldMs,
+  isMouse,
+}: {
+  dx: number;
+  dy: number;
+  heldMs: number;
+  isMouse: boolean;
+}): boolean {
+  if (Math.abs(dx) <= DRAG_SLOP && Math.abs(dy) <= DRAG_SLOP) return false;
+  return isMouse || heldMs >= DRAG_HOLD_MS;
+}
+
+/** A mouse in a browser; `react-native-web` passes the type of the DOM event on. A phone has touches only. */
+function isMouseEvent({ nativeEvent }: GestureResponderEvent): boolean {
+  const { type } = nativeEvent as { type?: unknown };
+  return Platform.OS === 'web' && typeof type === 'string' && type.startsWith('mouse');
+}
+
 /** A drag of a block: the distance while it moves, and where it was let go. A short move is a tap. */
 function useDrag(
   isEnabled: boolean,
@@ -350,16 +417,27 @@ function useDrag(
   const [shift, setShift] = useState({ dx: 0, dy: 0 });
   // The responder must stay the same during a drag, which renders on every move: it calls the latest `onDrop`.
   const drop = useRef(onDrop);
+  // When the pointer went down on the block, in the time of its events: a finger drags only after it has rested.
+  const downAt = useRef(0);
   useLayoutEffect(() => {
     drop.current = onDrop;
   });
   const responder = useMemo(
     () =>
-      // eslint-disable-next-line react-hooks/refs -- `drop` is read only when the finger lifts, never while rendering.
+      // eslint-disable-next-line react-hooks/refs -- the refs are read in the gesture, never while rendering.
       PanResponder.create({
-        onStartShouldSetPanResponderCapture: () => isEnabled && isImmediate,
-        onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-          isEnabled && (Math.abs(dx) > 6 || Math.abs(dy) > 6),
+        onStartShouldSetPanResponderCapture: (event) => {
+          downAt.current = event.nativeEvent.timestamp;
+          return isEnabled && isImmediate;
+        },
+        onMoveShouldSetPanResponderCapture: (event, { dx, dy }) =>
+          isEnabled &&
+          startsDrag({
+            dx,
+            dy,
+            heldMs: event.nativeEvent.timestamp - downAt.current,
+            isMouse: isMouseEvent(event),
+          }),
         onPanResponderTerminationRequest: () => false,
         onPanResponderMove: (_, { dx, dy }) => {
           setShift({ dx, dy });
@@ -402,7 +480,13 @@ function Entry({
   const { t } = useI18n();
   const { colors } = useTheme();
   const direction = useDirection();
-  const { format, onOpen, onMove, openMenu } = controls;
+  const { format, onOpen, onMove, openMenu, keepFocus, takesFocus } = controls;
+  const block = useRef<CalendarBlockHandle>(null);
+  useEffect(() => {
+    if (takesFocus(entry.key)) block.current?.focus();
+    // Only when the block shows: the one that a key moved here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const canDrag = entry.movable !== 'none' && moveOfDrag !== undefined;
   const drag = useDrag(canDrag, (dx, dy) => {
     if (moveOfDrag) {
@@ -434,6 +518,7 @@ function Entry({
       testID={`entry-${entry.key}`}
     >
       <CalendarBlock
+        ref={block}
         kind={entry.kind}
         title={entry.title}
         detail={entry.dueLabel && t(`due.${entry.dueLabel}`, { which: 'other' })}
@@ -454,7 +539,10 @@ function Entry({
         }}
         onKey={(key) => {
           const move = moveOfKey(key, entry.movable, direction);
-          if (move) onMove(entry, move);
+          if (move) {
+            keepFocus(entry.key);
+            onMove(entry, move);
+          }
           return move !== undefined;
         }}
         testID={`entry-press-${entry.key}`}
@@ -477,14 +565,26 @@ function Entry({
 
 // ── Day heads ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function useDayLabel({ format, workDays, entries, zone }: CalendarViewProps) {
+/** The labels of the days shown, worked out when the days or the entries change, not at each tick of the clock. */
+function useDayLabels(
+  { format, workDays, entries, zone }: CalendarViewProps,
+  days: readonly Day[],
+) {
   const { t } = useI18n();
-  return (day: Day) =>
-    t('calendar.day_label', {
-      date: format.phrases([format.date(day), format.hijriDayMonth(day)].filter(isText)),
-      off: isDayOff(day, workDays) ? 'yes' : 'other',
-      count: entriesOfDay(entries, day, zone).length,
-    });
+  return useMemo(
+    () =>
+      new Map(
+        days.map((day) => [
+          day,
+          t('calendar.day_label', {
+            date: format.phrases([format.date(day), format.hijriDayMonth(day)].filter(isText)),
+            off: isDayOff(day, workDays) ? 'yes' : 'other',
+            count: entriesOfDay(entries, day, zone).length,
+          }),
+        ]),
+      ),
+    [days, entries, format, t, workDays, zone],
+  );
 }
 
 const isText = (text: string | undefined): text is string => text !== undefined && text !== '';
@@ -509,7 +609,7 @@ function DayHead({
     onChangeView,
     onChangeAnchor,
   } = controls;
-  const label = useDayLabel(controls)(day);
+  const label = controls.dayLabel(day);
   const isOff = isDayOff(day, workDays);
   const isToday = day === today;
   const hijri = showsHijri ? format.hijriDayOfMonth(day) : undefined;
@@ -522,9 +622,10 @@ function DayHead({
         onChangeAnchor(day);
         onChangeView('day');
       }}
-      style={isOff ? { ...styles.head, backgroundColor: colors.border } : styles.head}
+      style={styles.head}
       testID={`head-${day}`}
     >
+      {isOff && <DayOffShade testID={`off-head-${day}`} />}
       <Text variant="caption" color="muted">
         {format.weekday(day, { isShort: isCompact })}
       </Text>
@@ -547,23 +648,28 @@ function DayHead({
   );
 }
 
+/**
+ * The shade of a day off, under what the day shows. `border` at half strength: the muted text over it stays at 4.5:1
+ * or more in the four themes, where `border` itself is too dark under the high-contrast ones. The day is also said.
+ */
+function DayOffShade({ testID }: { testID: string }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessible={false}
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, styles.shade, { backgroundColor: colors.border }]}
+      testID={testID}
+    />
+  );
+}
+
 // ── Day, 3 days, week ───────────────────────────────────────────────────────────────────────────────────────────────
 
 const GUTTER = 56;
 
 function TimeGrid(controls: EntryControls) {
-  const {
-    days,
-    entries,
-    zone,
-    format,
-    today,
-    now,
-    workDays,
-    renderDayOverlay,
-    onChangeAnchor,
-    onChangeView,
-  } = controls;
+  const { view, days, entries, zone, format, now, workDays, renderDayOverlay } = controls;
   const { colors } = useTheme();
   const { t } = useI18n();
   const direction = useDirection();
@@ -583,10 +689,18 @@ function TimeGrid(controls: EntryControls) {
       })),
     [days, entries, zone],
   );
-  const nowMinutes = useMemo(() => {
+  // The line of now stands on the calendar day of the clock, not the user-day: at 02:30 it is on the new day's column
+  // even while "today" is still yesterday until Fajr (D-037).
+  const { nowDay, nowMinutes } = useMemo(() => {
     const { hour, minute } = toLocal(now, zone);
-    return hour * 60 + minute;
+    return { nowDay: isoDate(localDateOf(now, zone)) as Day, nowMinutes: hour * 60 + minute };
   }, [now, zone]);
+  // The all-day lane lists every entry of the day view. In 3 days and a week it lists `ALL_DAY_LIMIT` a day, and "+N"
+  // opens the whole lane where it is, until other days show.
+  const daysShown = days.join();
+  const [lane, setLane] = useState({ days: daysShown, isOpen: false });
+  if (lane.days !== daysShown) setLane({ days: daysShown, isOpen: false });
+  const isLaneOpen = view === 'day' || (lane.days === daysShown && lane.isOpen);
   const dayMove = (dx: number): Move => ({
     days: daysMoved(dx, columnWidth, direction),
     minutes: 0,
@@ -601,6 +715,8 @@ function TimeGrid(controls: EntryControls) {
     isResize: true,
   });
   const hasAllDay = perDay.some(({ allDay }) => allDay.length > 0);
+  const canClose =
+    view !== 'day' && isLaneOpen && perDay.some(({ allDay }) => allDay.length > ALL_DAY_LIMIT);
   return (
     <View style={styles.grid}>
       <View style={styles.row}>
@@ -620,19 +736,28 @@ function TimeGrid(controls: EntryControls) {
             <Text variant="caption" color="muted">
               {t('calendar.all_day')}
             </Text>
+            {canClose && (
+              <CalendarDayButton
+                label={t('calendar.fewer')}
+                onPress={() => {
+                  setLane({ days: daysShown, isOpen: false });
+                }}
+                style={styles.more}
+                testID="all-day-fewer"
+              >
+                <Text variant="caption" color="muted">
+                  {t('calendar.fewer')}
+                </Text>
+              </CalendarDayButton>
+            )}
           </View>
           {perDay.map(({ day, allDay }) => {
-            const { shown, more } = monthCell(allDay, ALL_DAY_LIMIT);
+            const { shown, more } = isLaneOpen
+              ? { shown: allDay, more: 0 }
+              : monthCell(allDay, ALL_DAY_LIMIT);
             return (
-              <View
-                key={day}
-                style={[
-                  styles.column,
-                  styles.lane,
-                  isDayOff(day, workDays) && { backgroundColor: colors.border },
-                ]}
-                testID={`all-day-${day}`}
-              >
+              <View key={day} style={[styles.column, styles.lane]} testID={`all-day-${day}`}>
+                {isDayOff(day, workDays) && <DayOffShade testID={`off-all-day-${day}`} />}
                 {shown.map((entry) => (
                   <Entry
                     key={entry.key}
@@ -645,9 +770,9 @@ function TimeGrid(controls: EntryControls) {
                 {more > 0 && (
                   <More
                     count={more}
+                    label={t('calendar.more_show_label', { count: more })}
                     onPress={() => {
-                      onChangeAnchor(day);
-                      onChangeView('day');
+                      setLane({ days: daysShown, isOpen: true });
                     }}
                     testID={`more-${day}`}
                   />
@@ -681,9 +806,9 @@ function TimeGrid(controls: EntryControls) {
                 styles.column,
                 styles.lines,
                 { height: (hours.last - hours.first) * hours.height, borderColor: colors.border },
-                isDayOff(day, workDays) && { backgroundColor: colors.border },
               ]}
             >
+              {isDayOff(day, workDays) && <DayOffShade testID={`off-day-${day}`} />}
               {Array.from({ length: hours.last - hours.first }, (_, hour) => (
                 <View
                   key={hour}
@@ -721,7 +846,7 @@ function TimeGrid(controls: EntryControls) {
                   />
                 );
               })}
-              {day === today && (
+              {day === nowDay && (
                 <View
                   accessible={false}
                   pointerEvents="none"
@@ -743,15 +868,20 @@ function TimeGrid(controls: EntryControls) {
   );
 }
 
-function More({ count, onPress, testID }: { count: number; onPress: () => void; testID: string }) {
+function More({
+  count,
+  label,
+  onPress,
+  testID,
+}: {
+  count: number;
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
   const { t } = useI18n();
   return (
-    <CalendarDayButton
-      label={t('calendar.more_label', { count })}
-      onPress={onPress}
-      style={styles.more}
-      testID={testID}
-    >
+    <CalendarDayButton label={label} onPress={onPress} style={styles.more} testID={testID}>
       <Text variant="caption" color="muted">
         {t('calendar.more', { count })}
       </Text>
@@ -764,6 +894,7 @@ function More({ count, onPress, testID }: { count: number; onPress: () => void; 
 function MonthGrid(controls: EntryControls) {
   const { days, anchor, entries, zone, format, today, workDays, showsHijri = true } = controls;
   const { onChangeAnchor, onChangeView } = controls;
+  const { t } = useI18n();
   const { colors } = useTheme();
   const direction = useDirection();
   const [cell, setCell] = useState({ width: 0, height: 0 });
@@ -776,7 +907,7 @@ function MonthGrid(controls: EntryControls) {
     () => new Map(days.map((day) => [day, monthCell(entriesOfDay(entries, day, zone))])),
     [days, entries, zone],
   );
-  const label = useDayLabel(controls);
+  const label = controls.dayLabel;
   const month = anchor.slice(0, 7);
   const dragMove = (dx: number, dy: number): Move => ({
     days:
@@ -818,13 +949,9 @@ function MonthGrid(controls: EntryControls) {
                       setCell({ width, height });
                     },
                   })}
-                style={[
-                  styles.column,
-                  styles.cell,
-                  { borderColor: colors.border },
-                  isDayOff(day, workDays) && { backgroundColor: colors.border },
-                ]}
+                style={[styles.column, styles.cell, { borderColor: colors.border }]}
               >
+                {isDayOff(day, workDays) && <DayOffShade testID={`off-cell-${day}`} />}
                 <CalendarDayButton
                   label={label(day)}
                   isToday={day === today}
@@ -863,6 +990,7 @@ function MonthGrid(controls: EntryControls) {
                 {more > 0 && (
                   <More
                     count={more}
+                    label={t('calendar.more_label', { count: more })}
                     onPress={() => {
                       openDay(day);
                     }}
@@ -917,6 +1045,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  shade: { opacity: 0.5 },
   grip: { width: 16, height: 2, borderRadius: 1, opacity: 0.6 },
   nowLine: { position: 'absolute', start: 0, end: 0, height: 2 },
   more: { paddingHorizontal: SPACING.xs, minHeight: 24, justifyContent: 'center' },

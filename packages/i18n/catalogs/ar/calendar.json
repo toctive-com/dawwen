@@ -15,6 +15,8 @@
   "day_label": "{date}{off, select, yes {، أجازة} other {}}، {count, plural, =0 {مفيش حاجة} zero {مفيش حاجة} one {حاجة واحدة} two {حاجتين} few {# حاجات} many {# حاجة} other {# حاجة}}",
   "more": "+{count, number}",
   "more_label": "{count, plural, zero {مفيش غيرهم} one {حاجة كمان} two {حاجتين كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، افتح اليوم",
+  "more_show_label": "{count, plural, zero {مفيش غيرهم} one {حاجة كمان} two {حاجتين كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، اعرضها كلها",
+  "fewer": "اعرض أقل",
   "entry_label": "{title}، {kind, select, event {موعد} task {مهمة} deadline {ميعاد تسليم} other {من تقويم تاني}}، {when}{done, select, yes {، خلصت} other {}}",
   "time_range": "من {from} لـ{to}",
   "continues": "{when}، مكمّل",

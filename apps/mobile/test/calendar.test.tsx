@@ -5,12 +5,13 @@
 import { createFormat, type Locale } from '@dawwen/i18n';
 import { IDLE_SYNC_STATE, type SyncState } from '@dawwen/sync/client';
 import { DirectionProvider, ToastProvider } from '@dawwen/ui';
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { getLocales } from 'expo-localization';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { type HostInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { CalendarScreen } from '../src/calendar/calendar-screen';
-import { CALENDAR_HOURS } from '../src/calendar/calendar-view';
+import { CALENDAR_HOURS, CalendarView } from '../src/calendar/calendar-view';
+import * as model from '../src/calendar/model';
 import type { CalendarEntry } from '../src/calendar/model';
 import { I18nProvider } from '../src/i18n';
 import { startSync } from '../src/sync/start';
@@ -176,6 +177,8 @@ const WORDS = {
     calendar: 'التقويم',
     projects: 'المشاريع',
     more: (count: number) => (count === 3 ? '3 حاجات كمان، افتح اليوم' : `${count}`),
+    moreHere: (count: number) => (count === 3 ? '3 حاجات كمان، اعرضها كلها' : `${count}`),
+    fewer: 'اعرض أقل',
   },
   'en-US': {
     off: 'day off',
@@ -196,6 +199,8 @@ const WORDS = {
     calendar: 'Calendar',
     projects: 'Projects',
     more: (count: number) => `${count} more, open the day`,
+    moreHere: (count: number) => `${count} more, show them all`,
+    fewer: 'Show fewer',
   },
 } as const;
 
@@ -220,10 +225,11 @@ describe.each(LANGUAGES)('in %s', (language) => {
     ]);
     // The row starts at the start side: Saturday is the rightmost column in Arabic.
     expect(direction()).toBe(language === 'ar-EG' ? 'rtl' : 'ltr');
-    expect(styleOf('day-2027-01-02').backgroundColor).toBeDefined();
-    expect(styleOf('day-2027-01-08').backgroundColor).toBeDefined();
-    expect(styleOf('day-2027-01-03').backgroundColor).toBeUndefined();
-    expect(styleOf('head-2027-01-08').backgroundColor).toBeDefined();
+    expect(screen.getByTestId('off-day-2027-01-02')).toBeOnTheScreen();
+    expect(screen.getByTestId('off-day-2027-01-08')).toBeOnTheScreen();
+    expect(screen.queryByTestId('off-day-2027-01-03')).toBeNull();
+    expect(screen.getByTestId('off-head-2027-01-08')).toBeOnTheScreen();
+    expect(screen.getByTestId('off-all-day-2027-01-08')).toBeOnTheScreen();
     expect(labelOf('head-2027-01-08')).toContain(words.off);
     expect(labelOf('head-2027-01-05')).not.toContain(words.off);
   });
@@ -337,6 +343,7 @@ describe.each(LANGUAGES)('in %s', (language) => {
     await open(language);
     await fireEvent.press(screen.getByRole('radio', { name: words.month }));
     expect(await screen.findByTestId('calendar-month')).toBeOnTheScreen();
+    expect(screen.getByTestId('off-cell-2027-01-08')).toBeOnTheScreen();
     expect(screen).toHaveSearchParams({
       workspaceId: KITCHEN,
       view: 'calendar',
@@ -353,6 +360,11 @@ describe.each(LANGUAGES)('in %s', (language) => {
       day: '2027-01-12',
     });
     expect(columns()).toEqual(['2027-01-12']);
+    // The day view lists every entry of its all-day lane.
+    expect(
+      within(screen.getByTestId('all-day-2027-01-12')).getAllByTestId(/^entry-task:/),
+    ).toHaveLength(5);
+    expect(screen.queryByTestId('more-2027-01-12')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: words.next }));
     expect(columns()).toEqual(['2027-01-13']);
     await fireEvent.press(
@@ -364,6 +376,32 @@ describe.each(LANGUAGES)('in %s', (language) => {
     // Today brings back the days around now, with the line of now in today's column.
     await fireEvent.press(screen.getByRole('button', { name: words.today }));
     expect(screen.getByTestId('now-line')).toBeOnTheScreen();
+  });
+
+  test('in a week, "+N" opens the all-day lane where it is, so every entry of a full day can be reached', async () => {
+    await open(language, 'calendar=week&day=2027-01-12');
+    const lane = () =>
+      within(screen.getByTestId('all-day-2027-01-12')).getAllByTestId(/^entry-task:/);
+    expect(lane()).toHaveLength(2);
+    expect(labelOf('more-2027-01-12')).toBe(words.moreHere(3));
+    await fireEvent.press(screen.getByTestId('more-2027-01-12'));
+    // Still the week, and all five tasks of the day with their moves.
+    expect(columns()).toHaveLength(7);
+    expect(screen).toHaveSearchParams({
+      workspaceId: KITCHEN,
+      view: 'calendar',
+      calendar: 'week',
+      day: '2027-01-12',
+    });
+    expect(lane()).toHaveLength(5);
+    expect(screen.getByTestId('entry-press-task:i-busy-e')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: words.fewer }));
+    expect(lane()).toHaveLength(2);
+    // A new page of days starts with the lane closed.
+    await fireEvent.press(screen.getByTestId('more-2027-01-12'));
+    await fireEvent.press(screen.getByRole('button', { name: words.next }));
+    await fireEvent.press(screen.getByRole('button', { name: words.previous }));
+    expect(lane()).toHaveLength(2);
   });
 
   test('on the night the clocks go forward in Cairo, an event at 1:30 stands at 1:30', async () => {
@@ -389,7 +427,7 @@ test('a day that is not a day falls back to today, and an unknown view to the we
 
 test('[F4.5-AC3] every day of the week is a workday under the D-097 default: nothing is shaded', async () => {
   await open('ar-EG', 'calendar=week&day=2027-01-06', { week_start: 6 });
-  for (const day of columns()) expect(styleOf(`day-${day}`).backgroundColor).toBeUndefined();
+  expect(screen.queryAllByTestId(/^off-/)).toEqual([]);
 });
 
 test('a tap on an entry opens its item', async () => {
@@ -450,4 +488,84 @@ test('other sources join as lists of entries, and each day column has a place fo
     nativeEvent: { actionName: 'later_day' },
   });
   expect(fake.client.write).not.toHaveBeenCalled();
+});
+
+test('after midnight and before Fajr, "today" is still yesterday but the line of now is on the new day', async () => {
+  jest
+    .mocked(getLocales)
+    .mockReturnValue([{ languageTag: 'en-US' }] as unknown as ReturnType<typeof getLocales>);
+  await render(
+    <I18nProvider>
+      <AppThemeProvider>
+        <DirectionProvider direction="ltr">
+          <ToastProvider closeLabel="x" route="/w">
+            <CalendarView
+              view="three_days"
+              anchor="2027-01-01"
+              today="2027-01-01"
+              now={new Date(winter('2027-01-02T02:30'))}
+              zone={CAIRO}
+              weekStart={6}
+              workDays={[0, 1, 2, 3, 4]}
+              entries={[]}
+              format={createFormat({ locale: 'en', timeZone: CAIRO })}
+              onChangeView={jest.fn()}
+              onChangeAnchor={jest.fn()}
+              onOpen={jest.fn()}
+              onMove={jest.fn()}
+            />
+          </ToastProvider>
+        </DirectionProvider>
+      </AppThemeProvider>
+    </I18nProvider>,
+  );
+  const line = within(screen.getByTestId('day-2027-01-02')).getByTestId('now-line');
+  expect((StyleSheet.flatten(line.props.style as StyleProp<ViewStyle>) as ViewStyle).top).toBe(
+    2.5 * CALENDAR_HOURS.height,
+  );
+  expect(within(screen.getByTestId('day-2027-01-01')).queryByTestId('now-line')).toBeNull();
+});
+
+test('a tick of the clock moves the line of now without working the entries out again', async () => {
+  jest.useFakeTimers({ now: new Date(winter('2027-01-06T10:00')) });
+  const worked = jest.spyOn(model, 'entriesOfItems');
+  try {
+    jest
+      .mocked(getLocales)
+      .mockReturnValue([{ languageTag: 'en-US' }] as unknown as ReturnType<typeof getLocales>);
+    fake = createFakeClient({
+      sync: SYNCED,
+      tables: { user_settings: [settings(FRI_SAT_OFF)], items: [MEETING] },
+    });
+    await render(
+      <SyncProvider client={fake.client}>
+        <I18nProvider>
+          <AppThemeProvider>
+            <DirectionProvider direction="ltr">
+              <ToastProvider closeLabel="x" route="/w">
+                <CalendarScreen
+                  workspaceId={KITCHEN}
+                  view="week"
+                  onChangeView={jest.fn()}
+                  onChangeAnchor={jest.fn()}
+                />
+              </ToastProvider>
+            </DirectionProvider>
+          </AppThemeProvider>
+        </I18nProvider>
+      </SyncProvider>,
+    );
+    const top = () => styleOf('now-line').top;
+    expect(top()).toBe(10 * CALENDAR_HOURS.height);
+    const before = worked.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+    await act(() => {
+      jest.advanceTimersByTime(60 * 60_000);
+    });
+    expect(top()).toBe(11 * CALENDAR_HOURS.height);
+    expect(worked.mock.calls.length).toBe(before);
+  } finally {
+    worked.mockRestore();
+    jest.useRealTimers();
+  }
 });

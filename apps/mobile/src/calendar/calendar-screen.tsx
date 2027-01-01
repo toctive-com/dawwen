@@ -59,6 +59,8 @@ function useNow(): Date {
 }
 
 const expand = expandWith(nextOccurrences);
+/** No other sources: one list for every render, so the entries are not worked out again each minute. */
+const NO_SOURCES: readonly (readonly CalendarEntry[])[] = [];
 
 export interface CalendarScreenProps {
   /** The workspace whose items show; none for every workspace. */
@@ -79,7 +81,7 @@ export function CalendarScreen({
   anchor: chosen,
   onChangeView,
   onChangeAnchor,
-  extraSources = [],
+  extraSources = NO_SOURCES,
   renderDayOverlay,
 }: CalendarScreenProps) {
   const { t, locale } = useI18n();
@@ -88,8 +90,14 @@ export function CalendarScreen({
   const now = useNow();
   const settings = useQuery<SettingsRow>(CALENDAR_SETTINGS_QUERY).data[0];
   const zone = settings?.timezone ?? DEFAULT_ZONE;
-  const time = groupOf('time_prefs', settings?.time_prefs);
-  const place = prayerPlace(settings);
+  // The settings are text in the row: parsed once per change, so the lists below keep their identity.
+  const time = useMemo(() => groupOf('time_prefs', settings?.time_prefs), [settings?.time_prefs]);
+  const latitude = settings?.location_lat;
+  const longitude = settings?.location_lng;
+  const place = useMemo(
+    () => prayerPlace({ location_lat: latitude ?? null, location_lng: longitude ?? null }),
+    [latitude, longitude],
+  );
   const format = useMemo(
     () =>
       createFormat({
@@ -100,13 +108,18 @@ export function CalendarScreen({
     [locale, settings?.numerals, zone],
   );
   // Today is the user-day (D-037): with the rollover at Fajr, the hours after midnight still belong to yesterday.
-  const today = isoDate(
-    userDayAt(now, {
-      zone,
-      time_prefs: time,
-      prayer_times: (date) => prayerTimes(date, place),
-    }).date,
-  ) as Day;
+  // It is worked out again when the clock ticks, not at every other render.
+  const today = useMemo(
+    () =>
+      isoDate(
+        userDayAt(now, {
+          zone,
+          time_prefs: time,
+          prayer_times: (date) => prayerTimes(date, place),
+        }).date,
+      ) as Day,
+    [now, zone, time, place],
+  );
   const anchor = chosen ?? today;
   const weekStart = time.week_start as Weekday;
   const days = useMemo(() => daysOfView(view, anchor, weekStart), [view, anchor, weekStart]);

@@ -3,9 +3,9 @@
 // day later in English and a day earlier in Arabic), ↑/↓ a quarter hour, Shift resizes, and a right click or the
 // context-menu key opens its menu. Jest runs as a phone, so the platform is the web's here.
 import { DirectionProvider, ToastProvider } from '@dawwen/ui';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { type HostInstance, Platform, View } from 'react-native';
-import { CalendarView } from '../src/calendar/calendar-view';
+import { CalendarView, DRAG_HOLD_MS, startsDrag } from '../src/calendar/calendar-view';
 import type { CalendarEntry, Move } from '../src/calendar/model';
 import { createFormat } from '@dawwen/i18n';
 import { I18nProvider } from '../src/i18n';
@@ -42,35 +42,48 @@ afterEach(() => {
   measure.mockRestore();
 });
 
+const tree = (
+  direction: 'ltr' | 'rtl',
+  onMove: (entry: CalendarEntry, move: Move) => void,
+  entries: readonly CalendarEntry[] = [EVENT],
+) => (
+  <I18nProvider>
+    <AppThemeProvider>
+      <DirectionProvider direction={direction}>
+        <ToastProvider closeLabel="x" route="/w">
+          <CalendarView
+            view="week"
+            anchor="2027-01-06"
+            today="2027-01-06"
+            now={new Date('2027-01-06T10:00:00+02:00')}
+            zone="Africa/Cairo"
+            weekStart={6}
+            workDays={[0, 1, 2, 3, 4]}
+            entries={entries}
+            format={createFormat({ locale: 'en', timeZone: 'Africa/Cairo' })}
+            onChangeView={jest.fn()}
+            onChangeAnchor={jest.fn()}
+            onOpen={jest.fn()}
+            onMove={onMove}
+          />
+        </ToastProvider>
+      </DirectionProvider>
+    </AppThemeProvider>
+  </I18nProvider>
+);
+
 async function show(direction: 'ltr' | 'rtl') {
   const onMove = jest.fn<undefined, [CalendarEntry, Move]>();
-  await render(
-    <I18nProvider>
-      <AppThemeProvider>
-        <DirectionProvider direction={direction}>
-          <ToastProvider closeLabel="x" route="/w">
-            <CalendarView
-              view="week"
-              anchor="2027-01-06"
-              today="2027-01-06"
-              now={new Date('2027-01-06T10:00:00+02:00')}
-              zone="Africa/Cairo"
-              weekStart={6}
-              workDays={[0, 1, 2, 3, 4]}
-              entries={[EVENT]}
-              format={createFormat({ locale: 'en', timeZone: 'Africa/Cairo' })}
-              onChangeView={jest.fn()}
-              onChangeAnchor={jest.fn()}
-              onOpen={jest.fn()}
-              onMove={onMove}
-            />
-          </ToastProvider>
-        </DirectionProvider>
-      </AppThemeProvider>
-    </I18nProvider>,
-  );
-  return onMove;
+  const shown = await render(tree(direction, onMove));
+  return Object.assign(onMove, { shown });
 }
+
+/** The event a day later, as the rows give it back after the move. */
+const MOVED: CalendarEntry = {
+  ...EVENT,
+  start: new Date('2027-01-05T10:00:00+02:00'),
+  end: new Date('2027-01-05T11:00:00+02:00'),
+};
 
 /** A key on the focused block; returns whether the block took it. */
 async function key(name: string, { shiftKey = false } = {}): Promise<boolean> {
@@ -123,4 +136,54 @@ test('a right click and the context-menu key open the menu of the block, with "M
   expect(screen.queryByTestId('menu-move-2027-01-04')).toBeNull();
   expect(screen.getByTestId('menu-longer')).toBeOnTheScreen();
   expect(await key('ContextMenu')).toBe(true);
+});
+
+describe('the focus after a move', () => {
+  let focus: jest.SpyInstance;
+  beforeEach(() => {
+    const native = View.prototype as Pick<HostInstance, 'focus'>;
+    focus = jest.spyOn(native, 'focus').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    focus.mockRestore();
+    jest.useRealTimers();
+  });
+
+  test('[F4.5-AC5] a block moved a day with a key shows under its new day with the focus on it', async () => {
+    const onMove = await show('ltr');
+    await key('ArrowRight');
+    expect(onMove).toHaveBeenLastCalledWith(EVENT, { days: 1, minutes: 0 });
+    await onMove.shown.rerender(tree('ltr', onMove, [MOVED]));
+    const moved = within(screen.getByTestId('day-2027-01-05')).getByTestId('entry-press-event:e');
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect((focus.mock.contexts[0] as { props: { testID?: string } }).props.testID).toBe(
+      (moved.props as { testID: string }).testID,
+    );
+    // Once: a later render of the same block leaves the focus where the owner put it.
+    await onMove.shown.rerender(tree('ltr', onMove, [EVENT]));
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  test('a block that shows again without a key, or long after it, does not take the focus', async () => {
+    const onMove = await show('ltr');
+    await onMove.shown.rerender(tree('ltr', onMove, [MOVED]));
+    expect(focus).not.toHaveBeenCalled();
+    jest.useFakeTimers({ now: Date.now() });
+    await key('ArrowRight');
+    jest.advanceTimersByTime(5000);
+    await onMove.shown.rerender(tree('ltr', onMove, [EVENT]));
+    expect(focus).not.toHaveBeenCalled();
+  });
+});
+
+describe('a drag starts', () => {
+  test.each([
+    ['a mouse, at once', { dx: 7, dy: 0, heldMs: 0, isMouse: true }, true],
+    ['nothing under the slop', { dx: 6, dy: -6, heldMs: 1000, isMouse: true }, false],
+    ['a swipe of a finger: it scrolls', { dx: 0, dy: 40, heldMs: 120, isMouse: false }, false],
+    ['a finger that rested first', { dx: 0, dy: 40, heldMs: DRAG_HOLD_MS, isMouse: false }, true],
+    ['a finger that rested but did not move', { dx: 2, dy: 3, heldMs: 900, isMouse: false }, false],
+  ])('%s', (_, gesture, starts) => {
+    expect(startsDrag(gesture)).toBe(starts);
+  });
 });

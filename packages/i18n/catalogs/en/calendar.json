@@ -15,6 +15,8 @@
   "day_label": "{date}{off, select, yes {, day off} other {}}, {count, plural, =0 {nothing planned} one {# entry} other {# entries}}",
   "more": "+{count, number}",
   "more_label": "{count, plural, one {# more} other {# more}}, open the day",
+  "more_show_label": "{count, plural, one {# more} other {# more}}, show them all",
+  "fewer": "Show fewer",
   "entry_label": "{title}, {kind, select, event {event} task {task} deadline {deadline} other {calendar event}}, {when}{done, select, yes {, done} other {}}",
   "time_range": "{from} to {to}",
   "continues": "{when}, continues",

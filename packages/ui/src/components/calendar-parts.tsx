@@ -3,7 +3,7 @@
 // the button of a day. The calendar of the app lays them out in its columns and moves them; here they get their look,
 // their label for screen readers, their actions (WCAG 2.5.7) and, in a browser, their keys and right click.
 import { directionOfText } from '@dawwen/i18n';
-import { type ComponentRef, type ReactNode, useRef } from 'react';
+import { type ComponentRef, type ReactNode, type Ref, useImperativeHandle, useRef } from 'react';
 import { Platform, Pressable, StyleSheet, type View, type ViewStyle } from 'react-native';
 import { textAlignOf, useDirection } from '../direction.js';
 import { type Colors, RADII, SPACING } from '../tokens.js';
@@ -36,7 +36,13 @@ export interface CalendarKey {
   metaKey: boolean;
 }
 
+/** What the calendar may do with a block: give it the keyboard focus, after a key moved it under another day. */
+export interface CalendarBlockHandle {
+  focus: () => void;
+}
+
 export interface CalendarBlockProps {
+  ref?: Ref<CalendarBlockHandle>;
   kind: CalendarBlockKind;
   /** The title, as the owner wrote it: it takes the side of its own language. */
   title: string;
@@ -63,6 +69,7 @@ export interface CalendarBlockProps {
 
 /** A block of the time grid, or a chip of the all-day lane and the month: a tap opens it, a long press its menu. */
 export function CalendarBlock({
+  ref,
   kind,
   title,
   detail,
@@ -81,6 +88,7 @@ export function CalendarBlock({
   const { colors } = useTheme();
   const direction = useDirection();
   const own = useRef<ComponentRef<typeof View>>(null);
+  useImperativeHandle(ref, () => ({ focus: () => own.current?.focus() }), []);
   const look = calendarBlockLook(kind, colors);
   const openHere = () => {
     own.current?.measureInWindow((x, y, width, height) => {

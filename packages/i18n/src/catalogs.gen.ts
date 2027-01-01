@@ -198,8 +198,10 @@ export interface Messages {
   "calendar.empty": undefined;
   "calendar.entry_label": { "done": "other" | "yes"; "kind": "deadline" | "event" | "other" | "task"; "title": string; "when": string };
   "calendar.failed": undefined;
+  "calendar.fewer": undefined;
   "calendar.more": { "count": number };
   "calendar.more_label": { "count": number };
+  "calendar.more_show_label": { "count": number };
   "calendar.move_to": undefined;
   "calendar.moved": { "day": string };
   "calendar.next": undefined;
@@ -1208,8 +1210,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "calendar.empty": "مفيش حاجة في الأيام دي لسه.",
     "calendar.entry_label": "{title}، {kind, select, event {موعد} task {مهمة} deadline {ميعاد تسليم} other {من تقويم تاني}}، {when}{done, select, yes {، خلصت} other {}}",
     "calendar.failed": "النقل ما تمّش، ومفيش حاجة اتغيّرت.",
+    "calendar.fewer": "اعرض أقل",
     "calendar.more": "+{count, number}",
     "calendar.more_label": "{count, plural, zero {مفيش غيرهم} one {حاجة كمان} two {حاجتين كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، افتح اليوم",
+    "calendar.more_show_label": "{count, plural, zero {مفيش غيرهم} one {حاجة كمان} two {حاجتين كمان} few {# حاجات كمان} many {# حاجة كمان} other {# حاجة كمان}}، اعرضها كلها",
     "calendar.move_to": "نقل إلى",
     "calendar.moved": "اتنقلت لـ{day}",
     "calendar.next": "التالي",
@@ -2216,8 +2220,10 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "calendar.empty": "Nothing in these days yet.",
     "calendar.entry_label": "{title}, {kind, select, event {event} task {task} deadline {deadline} other {calendar event}}, {when}{done, select, yes {, done} other {}}",
     "calendar.failed": "The move did not go through; nothing changed.",
+    "calendar.fewer": "Show fewer",
     "calendar.more": "+{count, number}",
     "calendar.more_label": "{count, plural, one {# more} other {# more}}, open the day",
+    "calendar.more_show_label": "{count, plural, one {# more} other {# more}}, show them all",
     "calendar.move_to": "Move to",
     "calendar.moved": "Moved to {day}",
     "calendar.next": "Next",
