@@ -10,6 +10,8 @@
   "group_system": "النظام",
   "inbox": "الوارد",
   "inbox_empty": "الوارد فاضي. أي حاجة لازم تتراجع هتظهر هنا.",
+  "item": "التفاصيل",
+  "item_missing": "الحاجة دي مش موجودة.",
   "me": "أنا",
   "me_empty": "مفيش حاجة هنا لسه.",
   "navigation": "التنقل",
@@ -26,6 +28,7 @@
   "person_names": "الأسماء والألقاب",
   "portfolio": "كل الشركات",
   "project": "مشروع",
+  "project_groups": "مجموعات المشاريع",
   "project_missing": "المشروع ده مش موجود.",
   "record_first": "تسجيل أول فكرة",
   "search": "بحث",
@@ -33,13 +36,13 @@
   "settings": "الإعدادات",
   "settings_empty": "باقي الإعدادات جاية هنا قريب.",
   "settings_section_soon": "القسم ده جاي قريب.",
+  "tags": "الوسوم",
+  "tags_empty": "مفيش وسوم لسه.",
   "today": "النهارده",
   "today_empty": "مفيش حاجة النهارده لسه. اللي بيتسجّل بيظهر هنا.",
   "workspace": "شغل",
   "workspace_missing": "الشغل ده مش موجود.",
   "workspaces": "الشغل",
   "workspaces_empty": "مفيش غير «شخصي» لسه. كل شغل بيتضاف بيظهر هنا.",
-  "write_it": "كتابة ملاحظة",
-  "item": "التفاصيل",
-  "item_missing": "الحاجة دي مش موجودة."
+  "write_it": "كتابة ملاحظة"
 }
