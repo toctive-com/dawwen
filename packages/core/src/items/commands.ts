@@ -19,7 +19,7 @@ import { instantSchema } from '../instant.js';
 import { hasStatus, ITEM_TITLE_MAX } from '../items.js';
 import { lockSeriesOf, materializeNext, OCCURRENCE_TOUCHES } from './occurrences.js';
 import { assertTransition, isClosedStatus } from './status-machine.js';
-import { lockTree } from './tree.js';
+import { liveDescendants, lockTree } from './tree.js';
 
 /** Ids in lower case (`idSchema`): the subtask tree compares them with the stored ones on every Repo. */
 const idOnly = z.strictObject({ id: idSchema });
@@ -49,7 +49,7 @@ async function moveStatus(
   completedAt?: string,
 ): Promise<void> {
   // An occurrence's series first: `materializeNext` locks them, and every command locks series before occurrences.
-  await lockSeriesOf(context, id);
+  await lockSeriesOf(context, [id]);
   const { type, status, row } = await liveItem(context, id);
   // Staying is no change, also for a second device that did the same offline: the first moment stays.
   if (status === to) return;
@@ -140,6 +140,8 @@ export const completeTask = defineCommand({
   touches: STATUS_TOUCHES,
   run: async (context, { id, subtasks = false }) => {
     if (subtasks) {
+      // The series of the tree first (an occurrence and its subtasks), as `moveStatus` would: series before items.
+      await lockSeriesOf(context, [id, ...(await liveDescendants(context, id))]);
       // The tree is locked as a whole (tree.ts), so a subtask moved under it meanwhile is waited for, not left open.
       const [item, ...rest] = await lockTree(context, id);
       if (!item || item['deleted_at'] !== null) throw new CommandError('E_NOT_FOUND', ['items']);

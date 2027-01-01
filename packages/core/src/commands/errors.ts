@@ -33,7 +33,8 @@ export const COMMAND_ERRORS = [
    * `occurrence` (an occurrence has no rule of its own), `has_occurrences` (a series with occurrences keeps a rule; end
    * it with UNTIL), `not_occurrence` (the rule has no occurrence at that key), `cancelled` (the occurrence was skipped),
    * `materialized` (the occurrence has its own item: change that item), `open_occurrence` (a task series has another
-   * open occurrence) or `first_occurrence` («دي والجاية» from the first one is an edit of the whole series).
+   * open occurrence), `first_occurrence` («دي والجاية» from the first one is an edit of the whole series) or
+   * `split_later` (a later «دي والجاية» of the series is undone first).
    */
   'E_RECURRENCE',
 ] as const;

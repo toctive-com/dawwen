@@ -441,6 +441,8 @@ export const splitSeries = defineCommand({
  * such as the occurrence that a completion made there, so the joined series keeps its one open occurrence (F4.3-AC8).
  * An occurrence whose key the earlier series has a row for is deleted instead, and an open occurrence takes the
  * earlier series' fields, as the split gave it the new ones. The overrides made on the new series move the same way.
+ * Refused while a series split from this one is live (`split_later`): the undo of a split goes after the undo of the
+ * splits made later, as the undo stack has them.
  */
 export const joinSeries = defineCommand({
   name: 'items.joinSeries',
@@ -468,6 +470,11 @@ export const joinSeries = defineCommand({
     const into = lineage.find((row) => row['id'] === intoId);
     if (!split || !into || into['deleted_at'] !== null) {
       throw new CommandError('E_NOT_FOUND', ['id']);
+    }
+    // A later «دي والجاية» of this series is undone first: joining now would give the earlier series back the days
+    // that the later series has, so both would repeat them.
+    if (lineage.some((row) => row['split_from_id'] === id && row['deleted_at'] === null)) {
+      throw new CommandError('E_RECURRENCE', ['split_later']);
     }
     const into_id = intoId!;
     const earlier = new Set((await occurrenceRowsOf(context, into_id)).map(keyOf));

@@ -9,6 +9,7 @@ import { executeCommand } from '../commands/execute.js';
 import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { COMMANDS, resolveUpload } from '../commands/registry.js';
 import type { Row, Where } from '../commands/repo.js';
+import { moveProject } from '../project-commands.js';
 import { expand, seriesOfItem } from '../time/recurrence.js';
 import { completeTask, setStatus } from './commands.js';
 import { lineageOf, occurrenceItemId, occurrenceOverrideId } from './occurrences.js';
@@ -554,5 +555,128 @@ describe('overrides and «دي والجاية»', () => {
       expect((await lineage(from)).map((row) => row['id'])).toEqual([id, b, c]);
       expect(locked).toEqual([id, b, c]);
     }
+  });
+
+  test('[F4.3-AC9] a split is undone only after the splits made later of its new series', async () => {
+    const { bench, id, run, undo, refusal } = await setUp();
+    await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+    const [b, c] = [bench.newId(), bench.newId()];
+    const first = await run(splitSeries, {
+      series_id: id,
+      from: '2026-12-23T07:00:00.000Z',
+      new_series_id: b,
+      patch: { title: 'B' },
+    });
+    const second = await run(splitSeries, {
+      series_id: b,
+      from: '2026-12-25T07:00:00.000Z',
+      new_series_id: c,
+      patch: { title: 'C' },
+    });
+    const get = (rowId: string) => bench.transact((repo) => repo.get('items', rowId));
+    // Joined now, A would take back the days from the 25th that C has, and both would repeat them.
+    expect(await refusal(undo(first, splitSeries))).toBe('E_RECURRENCE split_later');
+    expect(await get(b)).toMatchObject({ deleted_at: null, rrule: 'FREQ=DAILY;UNTIL=20261224' });
+    expect(await get(id)).toMatchObject({ rrule: 'FREQ=DAILY;UNTIL=20261222' });
+    // In the order of the undo stack: C's split, then B's.
+    await undo(second, splitSeries);
+    await undo(first, splitSeries);
+    expect(await get(id)).toMatchObject({ rrule: 'FREQ=DAILY', deleted_at: null });
+    expect(await get(b)).toMatchObject({ deleted_at: NOW });
+    expect(await get(c)).toMatchObject({ deleted_at: NOW });
+  });
+
+  describe('series are locked before occurrences', () => {
+    /** Runs a command and returns the ids it locked, in order. */
+    const locksOf = (
+      bench: ReturnType<typeof createMemoryBench>,
+      command: AnyCommand,
+      args: unknown,
+    ) =>
+      bench.transact(async (repo) => {
+        const locked: string[] = [];
+        const recording = {
+          ...repo,
+          get: (table: string, rowId: string, options?: { lock?: boolean }) => {
+            if (options?.lock && table === 'items') locked.push(rowId);
+            return repo.get(table, rowId, options);
+          },
+        };
+        await executeCommand(command, args as never, {
+          repo: recording,
+          session: bench.session,
+          now: new Date(NOW),
+        });
+        return locked;
+      });
+
+    test('completing an occurrence with its subtasks', async () => {
+      const { bench, id, workspace, run, open } = await setUp();
+      await run(setRecurrence, { id, rrule: 'FREQ=DAILY' });
+      const [occurrence] = await open();
+      const occurrenceId = occurrence!['id'] as string;
+      await bench.transact((repo) =>
+        repo.insert('items', {
+          id: bench.newId(),
+          workspace_id: workspace,
+          parent_item_id: occurrenceId,
+          type: 'task',
+          status: 'todo',
+          title: 'هات الفواتير',
+          sort_key: 'a0',
+        }),
+      );
+      const locked = await locksOf(bench, completeTask, { id: occurrenceId, subtasks: true });
+      expect(locked.indexOf(id)).toBeGreaterThanOrEqual(0);
+      expect(locked.indexOf(id)).toBeLessThan(locked.indexOf(occurrenceId));
+    });
+
+    test('moving a project with a series and its occurrence, whose id sorts first', async () => {
+      const bench = createMemoryBench();
+      const [from, to, project] = [bench.newId(), bench.newId(), bench.newId()];
+      const key = '2026-12-21T07:00:00.000Z';
+      // A series id after its occurrence's, so the order of the ids alone would lock the occurrence first.
+      const series = 'ffffffff-0000-7000-8000-000000000001';
+      expect(occurrenceItemId(bench.session.tenantId, series, key) < series).toBe(true);
+      await bench.transact(async (repo) => {
+        for (const workspace of [from, to]) {
+          await repo.insert('workspaces', {
+            id: workspace,
+            name: workspace,
+            kind: 'business',
+            sort_key: 'a0',
+          });
+        }
+        await repo.insert('projects', {
+          id: project,
+          workspace_id: from,
+          name: 'المحل',
+          sort_key: 'a0',
+          created_by: { kind: 'system' },
+        });
+        await repo.insert('items', {
+          id: series,
+          workspace_id: from,
+          project_id: project,
+          type: 'task',
+          status: 'todo',
+          title: 'راجع الطلبات',
+          sort_key: 'a0',
+          due_at: key,
+          due_precision: 'exact',
+        });
+      });
+      await bench.transact((repo) =>
+        executeCommand(
+          setRecurrence,
+          { id: series, rrule: 'FREQ=DAILY' },
+          { repo, session: bench.session, now: new Date(NOW) },
+        ),
+      );
+      const occurrence = occurrenceItemId(bench.session.tenantId, series, key);
+      const locked = await locksOf(bench, moveProject, { id: project, workspace_id: to });
+      expect(locked.indexOf(occurrence)).toBeGreaterThanOrEqual(0);
+      expect(locked.indexOf(series)).toBeLessThan(locked.indexOf(occurrence));
+    });
   });
 });

@@ -105,12 +105,26 @@ export async function liveSeries(context: Context, id: string, field = 'series_i
 }
 
 /**
- * Locks the series of item `id` with its lineage when it is an occurrence, before the caller locks the item: series
- * before occurrences, like every command that changes both (the lock order of `lineageOf`).
+ * Locks the series of the items `ids` with their lineages (an occurrence's series, or the item when it is a series),
+ * before the caller locks the items: series before the other items, like every command that changes both (the lock
+ * order of `lineageOf`). The lineages go in the order of the series' ids; only a command that moves many items locks
+ * more than one, and those commands lock their container first.
  */
-export async function lockSeriesOf(context: Context, id: string): Promise<void> {
-  const seriesId = text((await context.get('items', id))?.['series_id']);
-  if (seriesId !== null) await lineageOf(context, seriesId);
+export async function lockSeriesOf(context: Context, ids: readonly string[]): Promise<void> {
+  const series = new Set<string>();
+  for (const id of ids) {
+    const row = await context.get('items', id);
+    if (!row) continue;
+    const seriesId =
+      text(row['series_id']) ??
+      (text(row['rrule']) !== null || text(row['split_from_id']) !== null ? id : null);
+    if (seriesId !== null) series.add(seriesId);
+  }
+  const locked = new Set<string>();
+  for (const seriesId of [...series].sort()) {
+    if (locked.has(seriesId)) continue;
+    for (const row of await lineageOf(context, seriesId)) locked.add(idOf(row));
+  }
 }
 
 /** The owner's zone, from `user_settings` (Africa/Cairo without one). */

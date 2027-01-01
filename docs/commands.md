@@ -173,7 +173,8 @@ Rules for `run`:
   series ends the day before (`UNTIL`), a new series starts at `from` with the patch and takes the later overrides and
   occurrences (open ones take the patch too); `occurrences.reassign {id, series_id, patch?}` is the undo for an
   occurrence, and `items.joinSeries {id}` for the new series: what came into it after the split (the occurrence a
-  completion made there, overrides) goes back to the earlier series, and the new series is deleted. The new series
+  completion made there, overrides) goes back to the earlier series, and the new series is deleted; it is refused (`split_later`) while a later split of
+  the new series is live, whose undo goes first. The new series
   names the earlier one in `split_from_id`, and the series split from one another keep one open task occurrence
   between them: completing the last one of the earlier series makes the first of the new one. Closing an occurrence
   of a task series with `items.complete` or `items.setStatus` makes the next one in the same action group (by the
