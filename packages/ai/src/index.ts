@@ -69,6 +69,17 @@ export type {
   TranscriptionRequest,
 } from './client/transcription.js';
 export {
+  charsOf,
+  SPEECH_IDLE_MS,
+  type SpeechAnswer,
+  speechBody,
+  speechCostOf,
+  type SpeechFields,
+  type SpeechFormat,
+  type SpeechRequest,
+  type SpeechUsage,
+} from './client/speech.js';
+export {
   createHedging,
   type HedgeHistory,
   type Hedging,
@@ -190,6 +201,17 @@ export {
   nudgeComposeResultSchema,
 } from './schemas/nudge.js';
 export {
+  PERSON_HANDLE,
+  SEARCH_DIRECTIONS,
+  SEARCH_MAX_PEOPLE,
+  SEARCH_MAX_QUERIES,
+  SEARCH_MAX_QUERY_CHARS,
+  SEARCH_MAX_WORKSPACES,
+  type SearchDirection,
+  type SearchRewrite,
+  searchRewriteSchema,
+} from './schemas/search.js';
+export {
   MAX_CONTEXT_CHARS,
   MAX_KEYTERM_CHARS,
   MAX_KEYTERMS,
@@ -211,6 +233,19 @@ export {
   type OpenRouterSttOptions,
   type SttModelAbilities,
 } from './speech/openrouter-stt.js';
+export {
+  createOpenRouterTts,
+  GEMINI_TTS_VOICES,
+  OPENROUTER_TTS,
+  OPENROUTER_TTS_MAX_CHARS,
+  OPENROUTER_TTS_MODELS,
+  OPENROUTER_TTS_PCM_RATE,
+  type OpenRouterTtsOptions,
+  pcmRateOf,
+  TTS_INSTRUCTIONS,
+  ttsAbilitiesOf,
+  type TtsModelAbilities,
+} from './speech/openrouter-tts.js';
 export {
   isSpeechProvider,
   MAX_SPEECH_KEY_LENGTH,
@@ -290,3 +325,17 @@ export {
   type UsageRecord,
   type UsageSubject,
 } from './usage/usage.js';
+export {
+  TTS_FORMATS,
+  TTS_SPEED,
+  TTS_STYLES,
+  type TtsAudio,
+  type TtsCall,
+  type TtsCapabilities,
+  type TtsFormat,
+  type TtsProvider,
+  type TtsRequest,
+  type TtsStream,
+  type TtsStyle,
+  type TtsVoice,
+} from './speech/tts.js';

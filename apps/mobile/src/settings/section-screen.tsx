@@ -15,6 +15,7 @@ import { AccountSection } from './content/account';
 import { AgentSection } from './content/agent';
 import { AiModelsSection } from './content/ai-models';
 import { LanguageSection } from './content/language';
+import { PrayerSection } from './content/prayer';
 import { TimeSection } from './content/time';
 import { WorkdaySection } from './content/workday';
 
@@ -26,6 +27,7 @@ export const SECTION_CONTENT: Readonly<Record<string, ComponentType>> = {
   language: LanguageSection,
   accessibility: AccessibilitySection,
   time: TimeSection,
+  prayer: PrayerSection,
   workday: WorkdaySection,
   about: AboutSection,
 };

@@ -81,6 +81,7 @@ export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
 export * from './planning/candidates.js';
+export * from './planning/energy.js';
 export * from './planning/postponement.js';
 export * from './planning/prefs.js';
 export * from './items/split-merge.js';

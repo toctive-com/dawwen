@@ -129,6 +129,13 @@ describe('running a command', () => {
     const error = await executeCommand(updateSettings as AnyCommand, args, device).catch(String);
     expect(error).toBe('CommandError: E_INVALID_ARGS patch.locale patch.(unknown field)');
   });
+
+  test("[F5.6-AC4] an app that is not updated yet may upload a Jumu'ah block of 5: it is stored as 15", async () => {
+    const args = { group: 'religious_prefs', patch: { jumuah_block_min: 5 } } as const;
+    await executeCommand(updateSettings as AnyCommand, args, device);
+    const row = tables['user_settings']?.find((r) => r['user_id'] === 'u1');
+    expect(row?.['religious_prefs']).toEqual({ v: 1, jumuah_block_min: 15 });
+  });
 });
 
 test.each(['2026-12-19T10:00:00Z', '2026-12-19T12:00:00+02:00', '2026-12-19T10:00:00.000Z'])(

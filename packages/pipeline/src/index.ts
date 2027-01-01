@@ -45,6 +45,22 @@ export {
   resolveCloseDayAnswer,
 } from './context/close-day.js';
 export {
+  fallbackSearchPlan,
+  MAX_SEARCH_PEOPLE,
+  renderSearchRewriteRequest,
+  resolveSearchRewrite,
+  SEARCH_REWRITE_PROMPT_VERSION,
+  type SearchDateRange,
+  type SearchPerson,
+  type SearchPlan,
+  type SearchRewriteHandles,
+  type SearchRewriteInput,
+  type SearchRewriteRequest,
+  type SearchTime,
+  type SearchTimeIssue,
+  type SearchWorkspace,
+} from './context/search-rewrite.js';
+export {
   type Block,
   delimit,
   delimitBlock,

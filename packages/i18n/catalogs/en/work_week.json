@@ -25,6 +25,5 @@
   "own": "Its own hours",
   "workspace_hours": "{name} hours",
   "follows_saved": "“{name}” follows your usual hours again.",
-  "energy_later": "The energy level through the day is coming soon.",
   "waiting": "Available once your settings have synced to this device."
 }

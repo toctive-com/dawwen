@@ -120,6 +120,7 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | `route.workspace` | v1 | `RouteResult` (`schemas/route.ts`) | `renderRouteRequest`, `resolveRouteAnswer` | 18 cases, synthetic |
 | `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 31 cases, synthetic |
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
+| `search.rewrite` | v1 | `SearchRewrite` (`schemas/search.ts`) | `renderSearchRewriteRequest`, `resolveSearchRewrite`, `fallbackSearchPlan` | 18 cases, synthetic |
 | `close.day` | v1 | `CloseDayResult` (`schemas/close-day.ts`) | `renderCloseDayRequest`, `resolveCloseDayAnswer`, `closeDayFallback` | 12 cases, synthetic |
 | `nudge.compose` | v1 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 9 cases, synthetic |
 
@@ -141,6 +142,16 @@ source="voice|typed">` block, or `<external_content>` when someone else wrote it
 self-corrections. Some fixture cases are bad answers on purpose (a dropped «مش», a lost time word); their `guard` field
 says the meaning guard must reject them (`meaningGuard` replays every case, see [i18n.md](i18n.md#the-meaning-guard)); two
 more are refused by the schema itself.
+
+`search.rewrite` turns a question into one to three search queries and filters (F3.5 Behavior 4). People and
+workspaces come as `P<n>` / `W<n>` handles; an unknown handle is dropped and reported in `unknownHandles`. The time
+phrase comes back as one `WhenSpecWire` and the model never writes a date: `resolveSearchRewrite` resolves it with
+`resolveEgyptianExpression` (F2.4) into inclusive days in the asker's zone (`filters.dates = {from, to}`, an open end
+is `null`), applying `before` / `after` / `by` to the resolved span. The answer's `direction` (`past`, `upcoming`,
+`any`) only picks between the past and the coming occurrence of a phrase that has both («الخميس», «5/1», «رمضان»); an
+ambiguous weekday (R07) searches both readings. "Today" is the asker's user-day (D-037): before Fajr it is still yesterday. A phrase that `fromWire` refuses (not in the question, a written
+date, no word of the date lexicon) or that is a repeat or vague («كل خميس», «قريب») gives no date filter and a `time.issue`. The time phrase is
+removed from the queries only when it holds a date word. When the call fails, `fallbackSearchPlan(question)` searches the question as it is.
 
 `close.day` turns the owner's free-form close-the-day answer into a diff preview (F5.3 Behavior 2.3); it applies
 nothing. Plan entries come as `L<n>` handles and today's other open items as `I<n>`, both taken from the plan's
@@ -302,6 +313,72 @@ const soniox = createSonioxStt({ keys, log, readAudio });
   the chain says.
 - The request shapes come from the providers' documentation (Azure) and official SDK (Soniox, whose site did not
   answer), not from a live call: the first real call of each provider confirms them.
+
+## Text to speech
+
+Every voice adapter is a `TtsProvider` (`packages/ai/src/speech/tts.ts`, 03-ai §4.1): it declares its `capabilities`
+(streaming, formats, longest text, `pcm16` sample rate) and whether it may read other people's words (`zdr`).
+`synthesize()` gives the whole audio of one text (`TtsAudio`: bytes, format, model, characters, cost) and `stream()` gives
+it as it is made (`TtsStream`, an async iterable of byte pieces with the format, sample rate and model). The request has
+the text, already in spoken form (F3.3 Behavior 3), the `voice`, an optional `style` (`warm`, `neutral`, `energetic`) and
+`speed` (0.8 to 1.5), the `format` (`mp3` or `pcm16`, 16-bit little-endian mono), a `signal` and a `call`: the resolved
+`tts.speak` task, the models of the chain this adapter serves, the tenant, the conversation or brief as `subject`,
+`thirdParty` and the deadline of the first audio.
+
+`createOpenRouterTts({ client, catalog, voices })` is the `openrouter-tts` adapter, the seed of `tts.speak`. It sends the
+text to `POST /api/v1/audio/speech` through `client.speak` with `stream_format: "sse"`, one model per request, and
+passes on the base64 `speech.audio.delta` events as bytes
+([OpenRouter's guide](https://openrouter.ai/docs/guides/overview/multimodal/tts)). Its run must be speech models of the
+task (catalog `path: audio.speech`). Each model is asked only for what it takes; the table is `OPENROUTER_TTS_MODELS`,
+from the documentation (the first real call is T3.3-90's):
+
+| Model | Formats | Voices | Speed | Instructions |
+|---|---|---|---|---|
+| `google/gemini-3.8-flash-lite-tts`, `google/gemini-3.8-flash-tts` | `pcm16` (24 kHz) | Google's 30 prebuilt voices, default `Kore` | none | yes |
+| `elevenlabs/eleven-v4`, `-v4-turbo`, `-v3`, `eleven-flash-v2.5` | `mp3`, `pcm16` | as given; `language_code: ar` | 0.7 to 1.2 | no |
+| any other | `mp3`, `pcm16` | as given | none | no |
+
+```ts
+const tts = createOpenRouterTts({ client: ai, catalog: catalog.current, voices: { 'elevenlabs/eleven-v4-turbo': voiceId } });
+const stream = await tts.stream!({
+  text,
+  voice: 'Kore',
+  style: 'warm',
+  format: 'pcm16',
+  signal,
+  call: { task, tenantId, subject: { type: 'conversation', id }, thirdParty: turn.tainted },
+});
+for await (const piece of stream) player.write(piece, stream.sampleRate);
+```
+
+- A model that cannot give the format is left out: Gemini has no `mp3`, so an `mp3` request starts at ElevenLabs.
+- The voice goes to the model that lists it. A fallback asked for another model's voice reads with the voice that
+  `voices` sets for it, else its default; a model with neither is left out. With no model left the call fails with
+  `E_AI_NO_PROVIDER`.
+- `style` becomes `instructions` for models that take them: read exactly as written, word for word, in an Egyptian
+  (Cairene) voice, English words in English (03-ai §4.1 verbatim reading). Speed is clamped to the model's range; a model
+  without one gets none, and the player changes the speed.
+- Other people's words (`thirdParty`, or `strictPrivacy`) go only to models whose catalog entry has a ZDR endpoint, with
+  `provider.zdr: true`. With none in the run, nothing is sent and the call fails with `E_AI_NO_PROVIDER` (F3.3 Behavior 7a).
+  `provider.data_collection` is always `deny`.
+- An empty text, a speed outside 0.8 to 1.5 or a text over 5,000 characters is refused before any request.
+- Until the first audio, the client walks the run like a transcription: a transient failure is tried once more on the
+  same model, then the next model; `E_AI_AUTH` and `E_AI_NO_CREDIT` stop it; a stream that ends without audio is
+  `E_AI_BAD_ANSWER`. The task timeout (15 s for L0, less near the deadline) is the wait for the first audio and then the
+  longest silence of the provider while the client waits for the next piece; the time a piece spends with the reader
+  does not count, so the pipeline can read the next sentence ahead while one plays. After the first audio no other
+  model is asked: an `error` event, a broken line, an event stream that closes without `speech.audio.done` (cut-short
+  audio, never to be cached) or a silence ends the stream with an `AiError` (`E_AI_UNAVAILABLE`, `E_AI_NETWORK`,
+  `E_AI_TIMEOUT`) and a `failed` row. Raw audio, which has no end event, is whole when its body ends.
+- A piece that stays with the reader longer than `SPEECH_IDLE_MS` (120 s) means nobody reads on: the request is stopped
+  and its row written as `cancelled`; a later read gets `E_AI_CANCELLED`.
+- Leaving the loop early, or the caller's `signal`, stops the request (`E_AI_CANCELLED`). A stream is read once.
+- Each request is exactly one `ai_usage` row, written when its stream ends, fails or is stopped, with `chars` (the
+  provider's `input_characters`, else the code points of the text) and `ttft_ms`. A request that failed before audio has
+  no characters and no cost. A model priced per character (`prompt` price, no `completion` price) gets an `estimated` cost
+  of price × characters; a `usage.cost` in the stream wins as `provider_reported`; any other model (Gemini is priced per
+  token) is completed from the generation later.
+- A `pcm16` stream's `sampleRate` is the `rate=` OpenRouter names in `X-Audio-Media-Type`, else the model's (24 kHz).
 
 ## The catalog
 

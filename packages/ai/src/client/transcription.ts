@@ -268,6 +268,7 @@ export function createTranscriber(deps: TranscriberDeps) {
         task,
         ...usage,
         audioSeconds: request.audio.seconds,
+        chars: null,
         // One model per request, so the one asked is the one that answered.
         servedModel: body ? model : null,
         servedProvider: null,

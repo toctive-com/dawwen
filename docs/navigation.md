@@ -175,8 +175,8 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 ## Settings
 
 Settings (F0.9, `T0.9-01`) is one destination with a section per row of the IA, in
-`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Workday & energy,
-Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
+`packages/core/src/settings/sections.ts`: Account & devices, Language & region, Time & prayer, Prayer & seasons
+(«الصلاة والمواسم», F5.6), Workday & energy, Notifications, Workspaces, Capture, Accessibility & feedback, Privacy & data, Assistant, AI models, AI usage & budget,
 About. `dawwen://settings/<section>` (for example `dawwen://settings/usage`) opens one, with the list behind it.
 
 - From 600 px the list is at the start and the chosen section beside it (`ListDetail`); its row is marked
@@ -218,6 +218,29 @@ The digits (`user_settings.numerals`) and the form of address (`address_gender`)
 the app: `SyncedSettings` passes them to `I18nProvider` (`LanguageSync.adoptReader`), and they return to Western digits
 and neutral wording at sign-out.
 
+### Prayer & seasons and the prayer display
+
+`apps/mobile/src/settings/content/prayer.tsx` (E5 F5.6, `T5.6-05`) holds the values of the prayer features, not their
+switches: the religious switches are F0.9's (`T0.9-13`, in Time & prayer) and the page links there. It has the city
+(`CitySetting`), the method, today's table (the same `PrayerTimes` as Time & prayer) and three minute steppers, each
+written with `settings.update` (`religious_prefs`): the time the planner keeps free at each prayer
+(`prayer_buffer_min`), the Jumu'ah block (`jumuah_block_min`, at least 15) and the quiet after the adhan
+(`prayer_quiet_min`, 0 is off). With `religious_features_enabled` off or unanswered the values are hidden, not deleted
+(D-038); a value whose feature is off says it is not used.
+
+The prayer display (`apps/mobile/src/prayer/`) never computes a prayer time: `prayer-model.ts` asks `core/time/prayer`
+for the chosen city's coordinates on the city's calendar. Its gate is `religiousSwitches` of
+`settings/content/time-model.ts` (the main switch and `features.prayer_display`), to be replaced by `readReligiousPrefs`
+of `packages/core/src/planning/prefs.ts` once that is on main.
+
+- **Today's header** has `NextPrayerChip`: the next prayer («العصر بعد تلت ساعة», Jumu'ah on a Friday) and its full
+  sentence for screen readers. It changes at the turn of each minute. The chip is not a live region: screen readers hear
+  the countdown only at 60, 30, 15, 5 and 1 minutes left (`ANNOUNCE_AT_MINUTES`), through `announce` on phones and a
+  polite `aria-live` region on the web.
+- **Calendar markers:** `DayPrayerMarkers` (`prayer-markers.tsx`) draws a line at each prayer of one day column with
+  `slotBox` of `time-grid.ts`; it ignores touches and names itself («المغرب الساعة …»). The calendar view (`T4.5-09`)
+  mounts one per day column.
+
 ### Assistant
 
 `apps/mobile/src/settings/content/agent.tsx` with `agent-address.tsx` (`T0.9-15`): how «دوّن» addresses the owner.
@@ -242,8 +265,13 @@ Both use the shared control `WorkWeekEditor` (`apps/mobile/src/settings/work-wee
 day in the order of the week, a workday or not, each with its hours (an end before the start ends after midnight). Taps
 change a draft, and one save writes it as `work_days` plus one span per distinct pair of hours
 (`work-week-model.ts`). The last workday cannot be turned off. The onboarding step of F4.7 is meant to reuse the same
-control. The hourly energy profile (F5.5) is `T0.9-04`. Time & prayer still shows the days off, the same `work_days`
-seen from the other side.
+control. Time & prayer still shows the days off, the same `work_days` seen from the other side.
+
+Below the weeks, the hourly energy profile (F5.5, `T0.9-04`): `planning_prefs.energy_profile`, one level per hour
+(`high`/`medium`/`low`/`off`), «عادي» by default. `EnergyEditor` (`apps/mobile/src/settings/energy-editor.tsx`) offers
+the presets of `core/planning/energy.ts` (`ENERGY_PRESETS`: «عادي», «صباحي», «بالليل»; any other profile shows as
+custom) and paints hours: choose a level, then tap the hours in the `LevelGrid` of `packages/ui`, each of which shows and says
+its hour and level in words. Like the work week it keeps a draft and saves it as one `settings.update` of `planning_prefs`.
 
 ### Report a problem
 
