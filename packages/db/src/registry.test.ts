@@ -5,7 +5,7 @@ import { getTableConfig, type PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, test } from 'vitest';
 import { TABLE_ACCESS } from './access.js';
 import { NATURAL_KEYS } from './commands/natural-keys.js';
-import { PENDING_FOREIGN_KEYS, type TableEntry, TABLES } from './registry.js';
+import { type ExportMapping, PENDING_FOREIGN_KEYS, type TableEntry, TABLES } from './registry.js';
 import * as schema from './schema/index.js';
 import { JOBS_READABLE } from './schema/policies.js';
 
@@ -124,4 +124,20 @@ test('[F2.6 Behavior 5] the retention keeps a variant that the owner removed, so
   });
   // No generated variant is that weak by itself: only a removal makes it.
   expect(Math.min(...Object.values(ALIAS_VARIANT_WEIGHTS))).toBeGreaterThan(REMOVED_VARIANT_WEIGHT);
+});
+
+test('[D-052] every fact is exported with its status, sensitivity and AI flag, and devices get only the projection', () => {
+  const { sync } = TABLES.memory_facts;
+  const mapping: ExportMapping = TABLES.memory_facts.export;
+  const omitted = typeof mapping === 'object' ? (mapping.omit ?? []) : ['everything'];
+  for (const column of ['status', 'sensitivity', 'ai_use_allowed', 'fact', 'deleted_at']) {
+    expect(omitted).not.toContain(column);
+  }
+  // Sensitive facts and decided-against suggestions stay on the server (§2.13, D-090).
+  expect(sync).toMatchObject({
+    direction: 'down',
+    bucket: 'user',
+    rows: { sensitivity: ['normal'], status: ['suggested', 'accepted'] },
+    live: true,
+  });
 });

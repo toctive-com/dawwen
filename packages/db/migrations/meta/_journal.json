@@ -232,6 +232,13 @@
       "when": 1798762459449,
       "tag": "0032_ai-cost-rollups",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798775053747,
+      "tag": "0036_memory-facts",
+      "breakpoints": true
     }
   ]
 }

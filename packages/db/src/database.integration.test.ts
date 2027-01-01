@@ -38,6 +38,7 @@ import {
   item_people,
   item_postponements,
   item_tags,
+  memory_facts,
   items,
   notification_deliveries,
   notifications,
@@ -218,6 +219,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     alias_norm: 'مطعم',
     script: 'arab',
     source: 'user',
+  });
+  await db.insert(memory_facts).values({
+    id,
+    tenant_id,
+    user_id,
+    subject_type: 'workspace',
+    subject_id: id,
+    workspace_id: id,
+    fact: 'بيقفل بدري يوم الجمعة',
+    source_item_id: id,
+    created_by: { kind: 'pipeline' },
   });
   const actor = { kind: 'system' } as const;
   await db.insert(calendar_overrides).values({

@@ -200,6 +200,15 @@ export const SYNCED_TABLES = {
     created_at: 'text',
     updated_at: 'text',
   },
+  memory_facts: {
+    user_id: 'text',
+    subject_type: 'text',
+    subject_id: 'text',
+    fact: 'text',
+    source_item_id: 'text',
+    status: 'text',
+    created_at: 'text',
+  },
   notifications: {
     tenant_id: 'text',
     user_id: 'text',

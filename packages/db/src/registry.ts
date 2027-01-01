@@ -19,6 +19,8 @@ interface Sync {
   rows?: Readonly<Record<string, readonly string[]>>;
   /** Only rows whose number in the column is at least this are on devices. */
   atLeast?: Readonly<Record<string, number>>;
+  /** Only rows without `deleted_at` are on devices: a projection that a removal takes off them (§2.13). */
+  live?: true;
 }
 
 /**
@@ -483,6 +485,39 @@ export const TABLES = {
     retention: { after: 'expires_at', days: 0, keep: { weight: REMOVED_VARIANT_WEIGHT } },
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
+  },
+  // Facts about people (F3.6). Devices get a projection: the user's normal facts that are suggested or accepted and not
+  // deleted, without who wrote them, the AI flag or the sources beyond the item (§2.13). Sensitive facts stay here.
+  memory_facts: {
+    ...onServer,
+    // Every fact, whatever its status or sensitivity, with its `ai_use_allowed` (D-052, D-090, D-102).
+    export: { import: 'commands', idPaths: CREATED_BY },
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      rows: { sensitivity: ['normal'], status: ['suggested', 'accepted'] },
+      live: true,
+      onlyOnServer: [
+        'tenant_id',
+        'workspace_id',
+        'source_capture_id',
+        'confidence',
+        'sensitivity',
+        'ai_use_allowed',
+        'decided_at',
+        'created_by',
+        'expires_at',
+        'deleted_at',
+        'updated_at',
+      ],
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { fact: 'row' },
+    structural: ['created_by'],
   },
   action_groups: {
     ...history,

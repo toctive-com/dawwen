@@ -25,13 +25,17 @@ const streams = config.hydrate({
   sqlite: nodeSqlite(sqlite),
 });
 
-/** A row of every table that passes its filters: the tenant, the user, the window and the least values. */
+/** A row of every table that passes its filters: the tenant, the user, the window, the rows and the least values. */
 const row: SqliteRow = {
   tenant_id: 'tenant-a',
   user_id: 'mona',
   in_window: 1n,
+  deleted_at: null,
   secret: 'x',
   ...Object.fromEntries(tables.flatMap(({ atLeast }) => Object.entries(atLeast))),
+  ...Object.fromEntries(
+    tables.flatMap(({ rows }) => Object.entries(rows).map(([column, [value]]) => [column, value])),
+  ),
 };
 const received = (name: string, change: SqliteRow = {}) =>
   streams.evaluateRow({
@@ -83,6 +87,43 @@ describe.each(tables.map((table) => [table.name, table] as const))('%s', (name, 
   test('leaves the device with its window', () => {
     expect(received(name, { in_window: 0n })).toHaveLength(table.windowed ? 0 : 1);
   });
+
+  test('leaves the device when deleted only if it is a projection of live rows', () => {
+    expect(received(name, { deleted_at: '2027-01-01T00:00:00Z' })).toHaveLength(table.live ? 0 : 1);
+  });
+});
+
+describe('[F3.6] memory_facts reach devices as a projection (02-architecture §2.13)', () => {
+  const sent = (change: SqliteRow) =>
+    received('memory_facts', { id: 'f', subject_type: 'person', fact: 'x', ...change });
+
+  test.each(['suggested', 'accepted'])('a normal %s fact reaches its user', (status) => {
+    expect(sent({ sensitivity: 'normal', status })).toHaveLength(1);
+  });
+
+  test.each([
+    ['a sensitive fact (D-090)', { sensitivity: 'sensitive', status: 'accepted' }],
+    ['a rejected suggestion (D-052)', { sensitivity: 'normal', status: 'rejected' }],
+    ['a forgotten fact', { status: 'accepted', deleted_at: '2027-01-01T00:00:00Z' }],
+  ])('%s stays on the server', (_, change: SqliteRow) => {
+    expect(sent(change)).toEqual([]);
+  });
+
+  test('only the columns of the plan reach the device', () => {
+    const [one] = sent({ sensitivity: 'normal', status: 'accepted' });
+    expect(Object.keys(one?.data ?? {}).sort()).toEqual(
+      [
+        'id',
+        'user_id',
+        'subject_type',
+        'subject_id',
+        'fact',
+        'status',
+        'source_item_id',
+        'created_at',
+      ].sort(),
+    );
+  });
 });
 
 describe.each(
@@ -133,6 +174,7 @@ test('renders the tables of a device', () => {
       windowed: false,
       rows: {},
       atLeast: {},
+      live: false,
       columns: { name: 'text', uses: 'integer', pinned: 'integer' },
       decoding: { pinned: 'boolean' },
     },

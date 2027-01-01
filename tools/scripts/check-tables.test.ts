@@ -33,6 +33,15 @@ test('finds every difference', () => {
   ]);
 });
 
+test('a table named inside the parentheses of another row is not that row', () => {
+  const mentioned = `### 2.13 Sync scope
+| \`action_log\` | down | all | \`at\` within 7 days | user |
+| \`local_kv\` (settings; \`action_log\` rows are never copied here) | local | — | — | — |
+### 2.14 Next
+`;
+  expect(checkTables(mentioned, { action_log })).toEqual([]);
+});
+
 test('does not pass when the plan has another form', () => {
   expect(checkTables('# 02', TABLES)).toEqual(['The table of §2.13 was not found']);
 });

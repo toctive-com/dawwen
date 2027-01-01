@@ -37,6 +37,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   idempotency_keys: { dawwen_app: WRITE, dawwen_auth: WRITE, dawwen_ops: PURGE },
   tenant_secrets: { dawwen_app: ALL },
   security_events: { dawwen_app: ADD, dawwen_auth: ['INSERT'], dawwen_ops: PURGE },
+  // Commands write facts and their decisions, and forgetting is a soft delete. `retention.purge` and `person.erase`
+  // (under `dawwen_ops`) delete them (§9.4.1, §9.6(c)).
+  memory_facts: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Nobody changes the history. Undo adds the rights that it needs (T3.4-01).
   action_groups: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   action_log: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },

@@ -131,6 +131,7 @@ disagree about a table, its Export or its Import. **Export** is `jsonl` (with th
 | `extraction_reviews` | jsonl | none | The owner's review decisions, as they are. The import does not decide again; the new tenant's items carry the outcome. |
 | `capture_requests` | jsonl | none | What the owner asked of a capture (reprocess, back to review, audio missing), as it is. The import runs nothing again. |
 | `entity_aliases` | jsonl without `alias_norm` | commands | Aliases that come from a name (`source='user'`) are written again by the commands that create the entity; corrections and learned variants are written with the new `entity_id`. |
+| `memory_facts` | jsonl | commands | Every fact about a person or workspace, whatever its `status` (`suggested`, `accepted`, `rejected`, D-052) or `sensitivity`, with `ai_use_allowed` (D-090, D-102), `expires_at` and the `deleted_at` of a forgotten fact. `source_item_id` and `source_capture_id` follow the maps of `items` and `captures`; `subject_id` follows the map of `people` or `workspaces` by `subject_type`. The importer writes a sensitive fact only with the owner's `created_by.kind='user'` as the archive has it, never from a suggestion. |
 | `calendar_overrides` | jsonl | commands | The tenant's own rows only: confirmed or shifted Ramadan/Eid dates and the owner's days off. The curated holidays of the system tenant are reference data and are not in the archive; the new instance has its own. A computed row keeps its id, which `(kind, hijri_year)` gives. |
 | `action_groups` | jsonl | history | As they are: rows older than 90 days carry the content-free summary (§9.4.1). |
 | `action_log` | jsonl | history | As they are: redacted rows keep only field names (`redacted_at` set). |
@@ -164,8 +165,7 @@ Every table that a later migration adds gets its line above in the same pull req
 about them, so their authors do not have to decide again:
 
 - **Content tables are exported and imported through commands:** `item_links`, `item_occurrence_overrides`,
-  `attachments`, `transcripts`, `memory_facts` (every
-  status and sensitivity), goals, seasons, habits, plans, reviews, meetings, calendar rows that Dawwen owns,
+  `attachments`, `transcripts`, goals, seasons, habits, plans, reviews, meetings, calendar rows that Dawwen owns,
   `retention_policies`, `import_jobs`. When one of them arrives, the `null` links of `items` above to it follow the map
   instead.
 - **Pipeline rows are exported and not imported** (`none`): `extractions`, `extraction_items`, `extraction_reviews`,

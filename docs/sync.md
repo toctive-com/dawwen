@@ -83,7 +83,9 @@ The conflict matrix (T0.5-09) runs every rule with two devices of one user and a
   `reminders.finished_at` is `updated_at` once a reminder fired or was cancelled, so waiting reminders stay and finished
   ones leave after 30 days. Such a table's `updated_at` trigger (`set_updated_at_unless_swept`) ignores a change of
   `in_window` alone, so the sweep does not restart the window.
-- `onlyOnServer`: columns that never leave the server. `rows`: only rows with these values.
+- `onlyOnServer`: columns that never leave the server. `rows`: only rows with these values. `atLeast`: only rows whose
+  number is at least this. `live`: only rows without `deleted_at`, for a projection that a removal takes off devices
+  (`memory_facts`: a forgotten fact leaves at once; its row stays on the server until its purge).
 
 Stream filters use only the row's own columns and the claims of the token: no joins and no `now()`. The token comes
 from `GET /v1/sync/token` with `aud=powersync` (02 §3.3, §4.2, [the API guide](api.md#sync-token)); PowerSync refuses
