@@ -309,6 +309,29 @@ words it. Both kinds are written for the push channel, which delivers from F4.3.
 costs, logs a drift over 1 % and reports `dawwen.budget.spent_ratio{scope}`, which the `AiBudget*` and `OpsBudget*`
 alerts read ([runbook](ops/alerts.md#budgets)). Dashboards read `reporting.ai_budgets_current`.
 
+## Daily rollups and the reconciliation with OpenRouter
+
+Days are calendar days of Africa/Cairo (F0.8), 23 or 25 hours long when the clocks change. Every hour at :05 Cairo the
+worker job `ai.usage.rollup` writes `ai_usage_rollups` again for the last three Cairo days of every real tenant: one row
+per day, task, served model and workspace with calls, failures, fallbacks, tokens, cost, the calls whose cost is
+estimated or unknown, and p50/p95 latency. A day is deleted and written whole, so a rerun changes nothing and a cost that
+arrives late (a cancelled stream completed by the late usage fetch) is counted at the next run. Send the job
+`{ "day": "YYYY-MM-DD" }` to recompute an older day. Synthetic tenants have no rollups; their spend is the `ops` budget.
+`workspace_id` is NULL until calls record a workspace (captures, T1.2-03). The Usage screen (T0.8-09) reads these rows.
+
+Every day at 04:30 Cairo, `ai.cost.reconcile` compares the last three completed **UTC** days (OpenRouter's days) of each
+configured key with OpenRouter's activity (`GET /api/v1/activity?date=…&api_key_hash=…`), per model and in total, and
+writes `ai_cost_reconciliations` in the system tenant. Our side is the sum of `ai_usage.cost_usd` over the calls with an
+OpenRouter generation id: the main key against the real tenants, the ops key against the synthetic tenants. A day is a
+mismatch when the two differ by more than 1 % (F0.8-AC3) and more than $0.001 (per-call costs are stored to six
+decimals). The worst mismatch per scope is `dawwen.ai.cost_drift_ratio{scope}`, which the alert `AiCostDrift` reads
+([runbook](ops/alerts.md#aicostdrift)).
+
+The worker needs `OPENROUTER_MANAGEMENT_KEY` (a management key: it reads activity and cannot call models) and the
+SHA-256 of each key to compare, `OPENROUTER_KEY_HASH` and `OPENROUTER_OPS_KEY_HASH`, as OpenRouter's keys API lists
+them. Without the management key, or with `AI_FAKE=1`, the reconciliation is off. Tests answer with the recorded shapes
+of `packages/ai/src/usage/fixtures/openrouter-activity.json`, never the network.
+
 ## Settings
 
 The owner changes the tenant layer in Settings → AI models, through `GET /v1/ai/models` and `GET/PUT /v1/ai/config`

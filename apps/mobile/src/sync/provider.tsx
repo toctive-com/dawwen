@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The local database of the signed-in user and its sync (02-architecture §3, T0.5-07), and the settings that every device
-// of the user shares: `user_settings.theme` and `user_settings.locale`.
-import { localeSchema, themeSchema, type ThemeChoice } from '@dawwen/core/enums';
+// of the user shares: `user_settings.theme`, `user_settings.locale`, and the digits and gender the texts use.
+import {
+  addressGenderSchema,
+  localeSchema,
+  numeralsSchema,
+  themeSchema,
+  type ThemeChoice,
+} from '@dawwen/core/enums';
 import { updateSettings } from '@dawwen/core/settings';
 import type { Locale } from '@dawwen/i18n';
 import { SyncProvider, useQuery, useSyncStatus } from '@dawwen/sync/react';
@@ -19,7 +25,7 @@ import { AppState } from 'react-native';
 import { registerEraser } from '../auth/erase-local';
 import { useSession, useSessionManager } from '../auth/provider';
 import type { SessionManager } from '../auth/session';
-import { useLanguageSetting, useLanguageSync } from '../i18n';
+import { DEFAULT_READER, useLanguageSetting, useLanguageSync } from '../i18n';
 import { SyncedLockDefaults } from '../lock/provider';
 import { useThemeSync } from '../theme';
 import { DeviceLanguage } from './device-language';
@@ -242,6 +248,8 @@ export function AppSyncProvider({
 interface SettingsRow {
   theme: string | null;
   locale: string | null;
+  numerals: string | null;
+  address_gender: string | null;
 }
 
 type GeneralPatch = { theme?: ThemeChoice; locale?: Locale };
@@ -249,6 +257,7 @@ type GeneralPatch = { theme?: ThemeChoice; locale?: Locale };
 /**
  * The account's theme and language replace what this device chose (T0.5-07), and a choice here becomes the account's.
  * A change of the language also tells the server the language of this device, for its mails and pushes (T0.3-04).
+ * Every text then uses the account's digits (D-062) and form of address (D-101) (F0.9 Language & region, T0.9-02).
  */
 function SyncedSettings({
   sync: { client, api },
@@ -269,7 +278,7 @@ function SyncedSettings({
   }, [chosen]);
   const { connected } = useSyncStatus();
   const { data } = useQuery<SettingsRow>(
-    'SELECT theme, locale FROM user_settings WHERE user_id = ?',
+    'SELECT theme, locale, numerals, address_gender FROM user_settings WHERE user_id = ?',
     [userId],
   );
   const row = data[0];
@@ -309,6 +318,13 @@ function SyncedSettings({
     theme: themeSchema.safeParse(row?.theme).data,
     locale: localeSchema.safeParse(row?.locale).data,
   };
+  const numerals = numeralsSchema.safeParse(row?.numerals).data ?? DEFAULT_READER.numerals;
+  const gender = addressGenderSchema.safeParse(row?.address_gender).data;
+  useEffect(() => {
+    language.adoptReader({ numerals, gender });
+  }, [language, numerals, gender]);
+  // Signed out, or another user: the next texts are nobody's.
+  useEffect(() => () => language.adoptReader(DEFAULT_READER), [language]);
   const hasRow = row !== undefined;
   useEffect(() => {
     if (!hasRow) return;

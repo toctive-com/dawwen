@@ -240,3 +240,24 @@ Spend reached a threshold of its monthly cap: AI 50/80/100 % of $50 (D-026), ops
    decision (`settings.budget_changed`).
 3. Ops at 100 %: probes and smoke skip AI calls until the month ends (06-quality §2.7.1). WhatsApp at 100 %: outbound
    sends are held; inbound capture continues.
+
+### AiCostDrift
+
+On a completed UTC day, the AI cost that Dawwen recorded (`ai_usage`) and what OpenRouter charged the key differ by more
+than 1 % and more than $0.001 (F0.8-AC3). The worker job `ai.cost.reconcile` compares the last three days every day at
+04:30 Cairo, per key: `scope="ai"` is the main key against the real tenants, `scope="ops"` the ops key against the
+synthetic tenants (D-084). A run that could not read every day of a scope from OpenRouter (logged as `A day could not
+be compared with OpenRouter`, and the job fails) leaves that scope's gauge at its last value, so the alert never clears
+without a full check.
+
+1. Read the day's rows: `SELECT * FROM ai_cost_reconciliations WHERE mismatch ORDER BY day DESC, model NULLS FIRST`
+   (system tenant). `model` NULL is the day's total; the other rows say which model drifted.
+2. `our_cost_unknown > 0` with OpenRouter higher: streams that broke off and whose late usage fetch never completed
+   (T0.8-07). Find them with `cost_usd IS NULL AND generation_id IS NOT NULL` on that UTC day; their cost is on
+   OpenRouter's generation page. The next run clears the mismatch once they are completed.
+3. OpenRouter higher and no unknown costs: calls that wrote no `ai_usage` row, or another client using the same key
+   (CI evals have their own key, D-029). Check that `OPENROUTER_KEY_HASH` is the hash of the key the api uses.
+4. Ours higher: estimated costs (`cost_source='estimated'`) above OpenRouter's price, or a key hash that names another
+   key. A model OpenRouter does not list for the key at all points to the hash.
+5. The budget (`ai_budgets.spent_usd`) follows `ai_usage`, not OpenRouter: correct the rows, and the 15-minute budget
+   reconciliation and the hourly rollups (`ai.usage.rollup`) follow.

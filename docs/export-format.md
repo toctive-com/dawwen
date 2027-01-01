@@ -155,6 +155,8 @@ disagree about a table, its Export or its Import. **Export** is `jsonl` (with th
 | `notification_deliveries` | excluded | — | Per-device delivery bookkeeping with raw provider message ids; devices are excluded too. |
 | `scheduled_runs` | excluded | — | Job bookkeeping. The import schedules the next runs again from the reminders. |
 | `ai_model_catalog` | excluded | — | Public facts about models in the system tenant, not the owner's data. |
+| `ai_usage_rollups` | excluded | — | Daily sums of `ai_usage`; the new instance computes them again from the imported calls. |
+| `ai_cost_reconciliations` | excluded | — | The installation's daily comparison with OpenRouter, in the system tenant. |
 
 ### Tables that come later
 

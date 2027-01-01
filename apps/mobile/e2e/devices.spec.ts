@@ -25,6 +25,7 @@ test('[F0.4-AC6] the owner removes another device, which is signed out and erase
   // A second device: another browser profile, signed in with the code of the second mail.
   const laptop = await browser.newContext({
     locale: words.locale,
+    timezoneId: 'Africa/Cairo',
     ignoreHTTPSErrors: true,
     baseURL: WEB,
   });
