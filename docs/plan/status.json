@@ -564,16 +564,11 @@
     "T0.9-03": {
       "status": "doing",
       "updated": "2026-12-31",
-      "note": "Built (after #202): Settings \u2192 Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
+      "note": "Built (after #202): Settings → Time & prayer with the city (T5.6-02), method and Asr method (one value each in time_prefs, shown), today's five prayers live from core/time/prayer at the city's coordinates (gated by the religious switch and features.prayer_display), days off as the complement of time_prefs.work_days (D-097), the built-in holidays of the coming year (D-041), brief and close-day times, the weekly review slot (D-039) and a link to quiet hours. D-042 test at section level. Open: decree moves to confirm wait on calendar_overrides (T7.2-01); the weekly review slot is shown, not linked, until F6.1 (M3) has a screen; the recompute of AC 1 is T0.9-05."
     },
     "T0.9-06": {
       "status": "done",
       "updated": "2026-12-29"
-    },
-    "T0.9-14": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: Settings → Accessibility & feedback with text size (1–1.5× on top of the device), reduced motion and high contrast (each like the device, on or off) through the ui theme, haptics and earcons on/off, all device-local (localStorage / an app file, never synced), and spoken confirmations as the synced capture_prefs.spoken_confirmations (default off); unit, component and web E2E tests. Open: earcons and the spoken «تمام، اتسجّلت» are only stored until their player lands (T1.9-03); phones get no haptic yet because the app has no haptics module (the capture screen T1.1-04 adds it and passes useCaptureHaptic() to RecordButton); Maestro on real phones. Owner question: the field name and its default (off) are not in 02 §2.14.2 before this PR."
     },
     "T0.9-07": {
       "status": "done",
@@ -588,6 +583,20 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
+    },
+    "T0.9-12": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
+    "T0.9-14": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: Settings → Accessibility & feedback with text size (1–1.5× on top of the device), reduced motion and high contrast (each like the device, on or off) through the ui theme, haptics and earcons on/off, all device-local (localStorage / an app file, never synced), and spoken confirmations as the synced capture_prefs.spoken_confirmations (default off); unit, component and web E2E tests. Open: earcons and the spoken «تمام، اتسجّلت» are only stored until their player lands (T1.9-03); phones get no haptic yet because the app has no haptics module (the capture screen T1.1-04 adds it and passes useCaptureHaptic() to RecordButton); Maestro on real phones. Owner question: the field name and its default (off) are not in 02 §2.14.2 before this PR."
+    },
+    "T0.9-16": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: the dogfood-capture issue form, the ids-only GitHub draft (core reportIdsOf/githubIssueDraftUrl, closed formats per id, unit tests that a transcript never reaches it), the «بلّغ عن مشكلة» sheet in Settings → About (ar/en, component and web E2E tests) and ReportProblemButton for capture detail. Open: the capture detail entry (T1.1-13, no capture detail screen yet) and saving the private dogfood-capture note (dogfoodNoteDraft builds it, but no device command creates an item yet)."
     },
     "T0.9-90": {
       "status": "done",
@@ -627,6 +636,11 @@
     "T1.2-07": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T1.3-01": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Save writes through the commands of T1.3-04 (apps/mobile/src/capture/save-capture.ts). Stays doing: the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
     },
     "T1.3-02": {
       "status": "done",
@@ -730,14 +744,14 @@
       "status": "done",
       "updated": "2026-12-29"
     },
-    "T2.4-90": {
-      "status": "done",
-      "updated": "2026-12-31"
-    },
     "T2.4-11": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: core/time quickDates (the editor's quick chips through resolveEgyptianExpression), @dawwen/i18n dateChipText/dateFieldTexts with ar/en strings, @dawwen/ui DateField/DateChip/DateEditor (Sheet on phones, Popover at the chip on wider windows) with gallery pictures, unit tests and a browser spec. Open: wiring the chip into the item screen waits for #223 (item detail, not merged); the app passes week_start, numerals and zone from the Language & region settings of #228 (T0.9-02, not merged) and the Hijri line needs a display setting that no settings group has yet (owner question)."
+    },
+    "T2.4-90": {
+      "status": "done",
+      "updated": "2026-12-31"
     },
     "T2.5-06": {
       "status": "done",
@@ -844,15 +858,15 @@
       "updated": "2026-12-31",
       "note": "Routes workspace /w/:workspaceId and project /p/:projectId in the Workspaces tab (route group app/(tabs)/(w)), on ListDetail: list beside the project from 600 px, one at a time on a phone. The list folds groups, hides archived projects until asked, and shows status and progress per project; the page has status, progress, the ليه؟ line (says whether a goal is linked until F7.1 syncs goals), items by priority with subtasks, status menu with the done prompt (close or take out the open items) and the move with its count (F4.2-AC3). Progress is projectProgress/subtaskProgress of core (T4.2-05); a subtask of a deleted parent is top-level in the list, the progress and the done prompt. A project of an archived workspace is not here, like the workspace. The queries are tested on SQLite (projects-queries.test.ts)."
     },
-    "T4.2-15": {
-      "status": "doing",
-      "updated": "2026-12-30",
-      "note": "docs/spikes/bidi-editor.md: go for inputs per segment (core/text/body: bodyLines, bodySegments, replaceSegment, replaceChecklistLabel, toggleChecklistText; i18n lineDirections, a checklist line takes the direction of its label), no-go for a rich-text component and for contenteditable dir=auto; nine rules for T4.2-17/T4.2-18 and three owner decisions (arrow keys logical vs visual, no writingDirection on multi-line inputs, no isolation inside editable text). Tried in Chrome with /dev/editor (ar and en). Open, needs devices: per-paragraph direction, caret and selection handles in a multi-line TextInput on iOS and Android, Backspace onKeyPress and Enter with Gboard and Samsung keyboards, IME composition when the focus moves, the desktop WebViews, Safari and Firefox, and read-only multi-paragraph Text on phones."
-    },
     "T4.2-08": {
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Item screen dawwen://i/:itemId (destination item, apps/mobile/src/items): phone sheet, overlay 600-1023 and side panel from 1024 over the list it came from; header (workspace colour, type, checkbox complete/reopen, done time, deleted and offline banners) and the chips section (status, priority, project, tags, parent) with quick menus; ItemRow (row chips, long press, right click and the context-menu key) used by the person page; keys 1-4, s, t and Esc on web/desktop; ui Checkbox, Chip opens/isStatic, MenuPanel groups, ListItem menu. Open: the project chip's menu and the p key need a command that moves an item to a project (core has none; T4.2-06 holds its invariant) and the project picker (T4.2-19); the Recently deleted link waits on the deleted destination (T0.5-11); the subtask prompt, undo toast, haptic and Mod+Enter/d/r keys are T4.2-19; the split-pane embedding (ItemDetailContent) is F4.5's: until then the side panel from 1024 closes on a press beside it instead of staying open while j/k moves the list."
+    },
+    "T4.2-15": {
+      "status": "doing",
+      "updated": "2026-12-30",
+      "note": "docs/spikes/bidi-editor.md: go for inputs per segment (core/text/body: bodyLines, bodySegments, replaceSegment, replaceChecklistLabel, toggleChecklistText; i18n lineDirections, a checklist line takes the direction of its label), no-go for a rich-text component and for contenteditable dir=auto; nine rules for T4.2-17/T4.2-18 and three owner decisions (arrow keys logical vs visual, no writingDirection on multi-line inputs, no isolation inside editable text). Tried in Chrome with /dev/editor (ar and en). Open, needs devices: per-paragraph direction, caret and selection handles in a multi-line TextInput on iOS and Android, Backspace onKeyPress and Enter with Gboard and Samsung keyboards, IME composition when the focus moves, the desktop WebViews, Safari and Firefox, and read-only multi-paragraph Text on phones."
     },
     "T4.3-01": {
       "status": "done",
@@ -894,6 +908,11 @@
     "T4.4-05": {
       "status": "done",
       "updated": "2026-12-29"
+    },
+    "T4.4-06": {
+      "status": "doing",
+      "updated": "2026-12-29",
+      "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
     },
     "T4.5-01": {
       "status": "doing",
@@ -940,21 +959,6 @@
     "T5.6-11": {
       "status": "done",
       "updated": "2026-12-20"
-    },
-    "T4.4-06": {
-      "status": "doing",
-      "updated": "2026-12-29",
-      "note": "Built and tested: the person editor (create, edit of changed fields only, businesses with roles, soft delete with a confirmation; offline through the T4.4-03 commands), Egyptian phone parsing with the invalid number kept in the notes and an inline error (AC 2), Call (tel:) and WhatsApp (https://wa.me/) on the person page through Linking with a message when no app takes the link, the names screen (names from the person's own name apart from the other names), ar/en, and a deleted person with no page, editor or names screen. Open: adding and removing other names on the names screen. people.addAlias/removeAlias are online-only and no route for online commands (POST /v1/commands, 02 §4.1) exists, so useAliasWriter() in apps/mobile/src/people/alias-writer.ts returns nothing and the screen says the controls are coming; the screen and its add/remove flow are tested with a stand-in writer."
-    },
-    "T0.9-16": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: the dogfood-capture issue form, the ids-only GitHub draft (core reportIdsOf/githubIssueDraftUrl, closed formats per id, unit tests that a transcript never reaches it), the «بلّغ عن مشكلة» sheet in Settings → About (ar/en, component and web E2E tests) and ReportProblemButton for capture detail. Open: the capture detail entry (T1.1-13, no capture detail screen yet) and saving the private dogfood-capture note (dogfoodNoteDraft builds it, but no device command creates an item yet)."
-    },
-    "T1.3-01": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: the sheet above every screen (apps/mobile/src/capture/quick-capture.tsx) with the auto-direction text area and the TokenSuggestions of T1.3-03 under it (each paragraph its own direction, on the web too), live token chips, the workspace pill (active scope, a pick, or Dawwen decides in AI mode; Personal for a plain note), AI/plain mode, the external toggle, Save and Mod+Enter on web/desktop, centred and capped at 560 from 600 px (D-100); opened by the + of Today and Inbox, the capture.text empty-state action and dawwen://capture/text (app/capture/text.tsx). Save writes through the commands of T1.3-04 (apps/mobile/src/capture/save-capture.ts). Stays doing: the recording-overlay keyboard icon (F1.1) and the capture-menu chevron (T4.7-02) do not exist yet and call openQuickCapture() when they land; Mod+Enter from a tablet hardware keyboard is the physical-key binding of T1.3-08."
     },
     "T7.2-01": {
       "status": "doing",
