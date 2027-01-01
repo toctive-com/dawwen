@@ -1397,6 +1397,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "if_live": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

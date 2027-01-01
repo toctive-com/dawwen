@@ -11,6 +11,7 @@ import {
   linkPersonWorkspace,
   mergePeople,
   resolveUpload,
+  deletePerson,
   restorePerson,
   updatePerson,
 } from '@dawwen/core';
@@ -387,14 +388,18 @@ describe('people.merge on the server (T4.4-07)', () => {
     });
     await holding;
     let finished = false;
-    const edit = run(updatePerson, { id: merged, patch: { notes: 'بيشتغل بالليل' } }).finally(
-      () => (finished = true),
-    );
+    // Settled at once, so its refusal is never an unhandled rejection while the merge commits.
+    const edit = run(updatePerson, { id: merged, patch: { notes: 'بيشتغل بالليل' } })
+      .then(
+        () => 'done' as const,
+        (error: unknown) => error,
+      )
+      .finally(() => (finished = true));
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(finished).toBe(false);
     release();
     await merge;
-    await expect(edit).rejects.toMatchObject({ code: 'E_NOT_FOUND' });
+    expect(await edit).toMatchObject({ code: 'E_NOT_FOUND' });
   });
 
   test('an edit and a merge of the same person, at once: the merge waits, and the new name routes to the one that stays', async () => {
@@ -457,23 +462,59 @@ describe('people.merge on the server (T4.4-07)', () => {
     expect(seen).toEqual([]);
   });
 
-  test('a person brought back from "Recently deleted" and merged again: only the last merge is undone', async () => {
-    const { into, merged, third } = await given();
-    await run(mergePeople, { into, ids: [merged] });
-    await run(restorePerson, { id: merged });
-    const before = await snapshot([into, merged, third]);
-    // Merged again, into another person: the first merge can no longer be undone as it was, the second can.
-    const again = await run(mergePeople, { into: third, ids: [merged] });
-    const records = await db.withTenant(session, (tx) =>
-      tx
-        .select({ into: person_merges.into_id, undone: person_merges.undone_at })
-        .from(person_merges)
-        .where(sql`${merged}::uuid = ANY(${person_merges.person_ids})`),
+  test('a person merged away cannot come back from "Recently deleted": the undo of the merge brings them back', async () => {
+    const { into, merged } = await given();
+    const group = await run(mergePeople, { into, ids: [merged] });
+    await expect(run(restorePerson, { id: merged })).rejects.toMatchObject({
+      code: 'E_PERSON_MERGED',
+      fields: ['id'],
+    });
+    const [person] = await db.withTenant(session, (tx) =>
+      tx.select().from(people).where(eq(people.id, merged)),
     );
-    expect(records.filter(({ undone }) => undone === null)).toEqual([
-      { into: third, undone: null },
-    ]);
-    await undo([again]);
-    expect(await snapshot([into, merged, third])).toEqual(before);
+    expect(person?.deleted_at).not.toBeNull();
+    // Once the merge is undone, a delete and a restore of the same person are ordinary again.
+    await undo([group]);
+    await run(deletePerson, { id: merged });
+    await expect(run(restorePerson, { id: merged })).resolves.toBeDefined();
+  });
+
+  test('the undo of a merge whose person that stayed was deleted since brings the other back, and no name of the deleted one routes', async () => {
+    const { into, merged } = await given();
+    const namesOfInto = await routing(into);
+    const namesOfMerged = await routing(merged);
+    const group = await run(mergePeople, { into, ids: [merged] });
+    await run(deletePerson, { id: into });
+    await undo([group]);
+    expect(await routing(into)).toEqual([]);
+    expect(await routing(merged)).toEqual(namesOfMerged);
+    const [back] = await db.withTenant(session, (tx) =>
+      tx.select().from(people).where(eq(people.id, merged)),
+    );
+    expect(back?.deleted_at).toBeNull();
+    // Brought back from "Recently deleted", the person that stayed routes by their own names again.
+    await run(restorePerson, { id: into });
+    expect(await routing(into)).toEqual(namesOfInto);
+  });
+
+  test('with chosen fields, the undo of a merge whose person that stayed was deleted since still goes through', async () => {
+    const { into, merged } = await given();
+    const group = await run(mergePeople, {
+      into,
+      ids: [merged],
+      patch: { display_name: 'حسن المخزن', notes: 'من التكرار' },
+    });
+    await run(deletePerson, { id: into });
+    await undo([group]);
+    const rows = await rowsOf([into, merged]);
+    const person = (id: string) => rows.people.find((row) => row.id === id);
+    // The deleted person keeps the fields of the merge; the other is back, with his links.
+    expect(person(into)).toMatchObject({ display_name: 'حسن المخزن', notes: 'من التكرار' });
+    expect(person(into)?.deleted_at).not.toBeNull();
+    expect(person(merged)?.deleted_at).toBeNull();
+    expect(
+      rows.items.filter((row) => row.person_id === merged && row.deleted_at === null),
+    ).toHaveLength(2);
+    expect(await routing(into)).toEqual([]);
   });
 });

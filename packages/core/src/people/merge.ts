@@ -144,7 +144,10 @@ async function workspaceLinksOf(
  * Locks: the people in the order of their ids, then each item in the order of its id before its links, then the
  * businesses of the links in the order of their ids before those links (as `people.linkWorkspace` locks a person
  * before a business, and `items.restore` an item before its workspace). So a concurrent merge, edit, delete, relink or
- * link of one of them waits, and none of them deadlocks with it.
+ * link of the same people waits for it instead of deadlocking. One conflict is known and older than this command:
+ * `items.create` locks its workspace before its people, so a create that names a person that goes, in a business the
+ * merge links the person that stays to, can deadlock with it (40P01, one of the two fails and is retried), as it can
+ * with `people.linkWorkspace`.
  *
  * Writes the links first, then the people that go, and the fields of the person that stays last: the undo runs
  * backwards, so it gives the fields back, brings the people back (`people.unmerge`, whose server part gives back the
@@ -206,7 +209,10 @@ function invertMerge(change: Change): Inverse | undefined {
   if (entity_type === 'person_workspaces') return invertWorkspaceLink(change);
   if (entity_type !== 'people') return undefined;
   if (Object.hasOwn(after, 'deleted_at')) return inverse(unmergePerson, { id: entity_id });
-  return updatePerson.invert?.(change) ?? undefined;
+  // The person that stays may be deleted by the time of the undo: their fields stay, the rest goes back.
+  return before
+    ? inverse(updatePerson, { id: entity_id, patch: before, if_live: true })
+    : undefined;
 }
 
 /**

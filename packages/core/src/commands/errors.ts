@@ -27,6 +27,11 @@ export const COMMAND_ERRORS = [
    * there is nothing to be before. F2.9 asks «أفكرك إمتى؟» instead (F2.3 Behavior 6).
    */
   'E_REMINDER_NO_DUE',
+  /**
+   * The person went into another by a merge that can still be undone (F4.4 Behavior 6): they come back with the undo of
+   * the merge (`people.unmerge`), which gives back their links and names too, not with a restore from Recently deleted.
+   */
+  'E_PERSON_MERGED',
 ] as const;
 
 export type CommandErrorCode = (typeof COMMAND_ERRORS)[number];

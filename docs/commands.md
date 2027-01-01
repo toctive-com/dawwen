@@ -100,7 +100,7 @@ Rules for `run`:
   Only `type: 'note'` for now; the other types come with the screens that make them. The quick-capture sheet plans
   its commands with `quickCaptureSave` (`packages/core/src/capture/save.ts`): one `capture.create` in AI mode (an
   `external` part with "ده كلام حد تاني"), or the `tags.create`s and the `items.create` of a plain note.
-- Lock rows in one order: the user's settings, then tags and people, then projects, then items, then links, and several rows of one table in the
+- Lock rows in one order: the user's settings, then tags and people, then projects, then items, then workspaces (`people.merge`, `people.linkWorkspace`, `items.restore`; `items.create` and the project commands take their workspace first, a known conflict, see `people.merge` below), then links, and several rows of one table in the
   order of their ids. Split and merge lock the tags and people of the links of their items before the items; when they
   read the links again, they lock only ids above the highest one they hold, and leave out a link to a lower one.
   `tags.merge` locks its two tags by id, then each item before its link; `tags.apply` locks its tag before its item;
@@ -151,14 +151,19 @@ Rules for `run`:
   one of `into`, made live again), then their links of businesses (the role of `into`, or the role of the other one
   when `into` has none), deletes `ids` softly and writes `patch`, the fields that the owner chose, on `into` last. It
   locks the people in the order of their ids, then each item before its links, then the businesses before their links.
+  Known conflict: `items.create` locks its workspace before its people (as `people.linkWorkspace` locks them the other
+  way), so a create that names a person of a merge, in a business that the merge links, can deadlock with it (40P01,
+  one fails and is retried).
   What only the server holds is its fix-up (`packages/db/src/commands/person-merge.ts`, called by `runCommand` before
   and after `deriveAliases`): the aliases of `ids` that route go to `into` (one of the same spelling is strengthened
   instead), the names of `into` keep routing even when `patch` renames it, and `into` gets the latest
   `last_interaction_at`. The aliases before, whole rows, go to the server-only `person_merges`. The undo is
   `people.unmerge {id}` for each person that went, whose fix-up gives every alias row back with its id (also one the
   retention purged meanwhile) and removes the rows the merge made; the redo is `people.remerge {id}`, whose fix-up
-  merges the aliases again. A later server-only table that names a person (`whatsapp_messages`, `memory_facts`) is
-  re-pointed in that fix-up and kept in its record; a synced one (`delegations`, `meeting_people`) in the command.
+  merges the aliases again. A later server-only table that names a person (`whatsapp_messages`) is re-pointed in that
+  fix-up and kept in its record; a synced one (`delegations`, `meeting_people`) in the command. `memory_facts` syncs
+  except its sensitive facts, which stay on the server. `PERSON_REFERENCES` of `person-merge.ts` and its test make a
+  new table that names a person say how a merge re-points it.
 - The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
   `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
   `reminder.restore` as the undo of a snooze and of a cancel. The undo of a snooze or an edit of a fired reminder sends

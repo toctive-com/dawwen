@@ -7,7 +7,7 @@ import { OFFLINE_INVENTORY } from '../commands/offline-inventory.js';
 import { COMMANDS, resolveUpload } from '../commands/registry.js';
 import type { Repo, Row } from '../commands/repo.js';
 import { itemPersonId } from '../items/create.js';
-import { linkPersonWorkspace, personWorkspaceId } from './commands.js';
+import { deletePerson, linkPersonWorkspace, personWorkspaceId, updatePerson } from './commands.js';
 import {
   mergePeople,
   PEOPLE_MERGE_MAX,
@@ -242,5 +242,28 @@ describe('people.merge (F4.4 Behavior 6, T4.4-07)', () => {
       { type: 'item_people', id: moved },
       { type: 'people', id: other },
     ]);
+  });
+
+  test('the undo of a merge whose person that stayed was deleted since keeps their fields and brings the other back', async () => {
+    const { into, other, task, run, row, link, undo } = await setUp();
+    await link(task, other, 'waiting_on', null);
+    const changes = await run(mergePeople, { into, ids: [other], patch: { notes: 'من التكرار' } });
+    await run(deletePerson, { id: into });
+    await undo(mergePeople, changes);
+    expect(await row('people', into)).toMatchObject({ notes: 'من التكرار' });
+    expect((await row('people', into))?.['deleted_at']).toEqual(expect.any(String));
+    expect(await row('people', other)).toMatchObject({ deleted_at: null });
+  });
+
+  test('people.update with if_live changes nothing on a deleted person, and without it is not found', async () => {
+    const { other, run, row } = await setUp();
+    await run(deletePerson, { id: other });
+    expect(await run(updatePerson, { id: other, patch: { notes: 'x' }, if_live: true })).toEqual(
+      [],
+    );
+    expect(await row('people', other)).toMatchObject({ notes: null });
+    await expect(run(updatePerson, { id: other, patch: { notes: 'x' } })).rejects.toMatchObject({
+      code: 'E_NOT_FOUND',
+    });
   });
 });

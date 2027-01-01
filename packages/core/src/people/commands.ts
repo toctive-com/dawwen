@@ -195,11 +195,21 @@ export const updatePerson = defineCommand({
     id: idSchema,
     /** Only the changed fields, so edits of other fields on other devices survive (§3.4 rule 2). */
     patch: z.strictObject(personPatchFields).refine((patch) => Object.keys(patch).length > 0),
+    /**
+     * For an undo that gives back fields as part of a larger group, such as that of `people.merge`: a person deleted
+     * since keeps their fields, and the rest of the undo still goes through (02 §5.4), instead of `E_NOT_FOUND`.
+     */
+    if_live: z.literal(true).optional(),
   }),
   touches: { people: PERSON_EDITABLE },
   // A new name keeps the old one as an alias for 90 days, on the server (`deriveAliases`).
-  run: async (context, { id, patch }) => {
-    await live(context, 'people', id);
+  run: async (context, { id, patch, if_live }) => {
+    if (if_live) {
+      const person = await context.lock('people', id);
+      if (!person || person['deleted_at'] !== null) return;
+    } else {
+      await live(context, 'people', id);
+    }
     await context.update('people', id, patch);
   },
   invert: ({ entity_id, before }): Inverse | undefined =>

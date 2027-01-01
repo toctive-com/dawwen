@@ -5,13 +5,16 @@
 // names all keep routing (a union, not a rename), and the person that stays gets the latest `last_interaction_at`.
 // The state before is kept in `person_merges`, so that the undo (`people.unmerge`) gives back every alias row as it
 // was, with its id, and the redo (`people.remerge`) merges again. A server-only table that comes later and names a
-// person (`whatsapp_messages.person_id` of F9.4, `memory_facts` of F3.6) is re-pointed here and kept in the record the
-// same way; `delegations` and `meeting_people` sync to devices and are re-pointed by the command.
+// person (`whatsapp_messages.person_id` of F9.4) is re-pointed here and kept in the record the same way; `delegations`
+// and `meeting_people` sync to devices and are re-pointed by the command. `memory_facts` (F3.6) syncs to devices except
+// its sensitive facts, which stay on the server: its re-pointing comes with its own table (`PERSON_REFERENCES`).
 import {
   type Change,
+  CommandError,
   mergePeople,
   parseArgs,
   remergePerson,
+  restorePerson,
   type Row,
   type Session,
   unmergePerson,
@@ -125,8 +128,8 @@ function strengthened(kept: AliasRow, other: AliasRow): Partial<AliasRow> {
   return patch;
 }
 
-/** The `last_interaction_at` of people, by id. */
-async function lastInteractions(tx: Transaction, ids: readonly string[]) {
+/** The `last_interaction_at` and `deleted_at` of people, by id. */
+async function peopleRows(tx: Transaction, ids: readonly string[]) {
   const rows = await tx
     .select({ id: people.id, at: people.last_interaction_at, deleted_at: people.deleted_at })
     .from(people)
@@ -183,7 +186,7 @@ async function prepareMerge(
       }
     }
 
-    const interactions = await lastInteractions(tx, everyone);
+    const interactions = await peopleRows(tx, everyone);
     const last = [...interactions.values()]
       .map((row) => row.at)
       .filter((at): at is Date => at !== null)
@@ -265,7 +268,19 @@ async function restoreMerge(context: FixupContext, personId: string): Promise<vo
       ),
     );
   }
-  for (const { id, tenant_id: _tenant, updated_at: _updated, ...columns } of before) {
+  // A person of the merge that is deleted now, such as the person that stayed when it was deleted since, or another
+  // that went and that the rest of this undo brings back: their aliases end at the moment of their delete, as
+  // `deriveAliases` ends them, so they route only once that person is back (and `people.restore` revives them).
+  const deletedAt = new Map(
+    [...(await peopleRows(tx, everyone)).values()]
+      .filter((row) => row.deleted_at !== null)
+      .map((row) => [row.id, row.deleted_at]),
+  );
+  for (const { id, tenant_id: _tenant, updated_at: _updated, ...row } of before) {
+    const columns = {
+      ...row,
+      expires_at: row.expires_at ?? deletedAt.get(row.entity_id) ?? null,
+    };
     const restored = await tx
       .update(entity_aliases)
       .set(columns)
@@ -320,6 +335,16 @@ const PERSON_FIXUPS: Readonly<Record<string, Prepare>> = {
   [unmergePerson.name]: (changes, context) => {
     const [personId] = peopleWhere(changes, false);
     return Promise.resolve(personId ? () => restoreMerge(context, personId) : undefined);
+  },
+  // A person that went into another by a merge that can still be undone comes back with that undo, which gives back
+  // their links and names too; a restore from "Recently deleted" would leave both people with the same names.
+  [restorePerson.name]: async (changes, context) => {
+    for (const personId of peopleWhere(changes, false)) {
+      if (await latestMerge(context.tx, personId, false)) {
+        throw new CommandError('E_PERSON_MERGED', ['id']);
+      }
+    }
+    return undefined;
   },
   [remergePerson.name]: async (changes, context) => {
     const [personId] = peopleWhere(changes, true);
