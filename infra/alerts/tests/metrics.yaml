@@ -520,3 +520,28 @@ cases:
     title: WhatsApp spend at 95 %
     series: { 'dawwen_budget_spent_ratio{env="production", scope="whatsapp"}': '0.95x5' }
     at: 1m
+
+  - alert: AiCostDrift
+    fires: true
+    title: the reconciliation found a day 17 % off
+    series: { 'dawwen_ai_cost_drift_ratio{env="production", scope="ai"}': '0.17x5' }
+    at: 1m
+    labels: { env: production, scope: ai }
+  - alert: AiCostDrift
+    fires: true
+    title: still drifting hours after the run, while the worker restarted
+    interval: 1h
+    series: { 'dawwen_ai_cost_drift_ratio{env="production", scope="ops"}': '0.05x2 _x10' }
+    at: 12h
+    labels: { env: production, scope: ops }
+  - alert: AiCostDrift
+    fires: false
+    title: every day within 1 %
+    series: { 'dawwen_ai_cost_drift_ratio{env="production", scope="ai"}': '0x5' }
+    at: 1m
+  - alert: AiCostDrift
+    fires: false
+    title: the next run found the days in agreement again
+    interval: 1h
+    series: { 'dawwen_ai_cost_drift_ratio{env="production", scope="ai"}': '0.2x2 0x30' }
+    at: 30h
