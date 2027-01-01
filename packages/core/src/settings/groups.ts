@@ -5,7 +5,7 @@ import type { Json } from '../commands/repo.js';
 import { featureFlagSchema } from '../flags.js';
 import { instantSchema } from '../instant.js';
 import { guarded, map, mergeFields, object, type Patch, patchSchema } from './fields.js';
-import { type Fields, readFields, type Settings, value } from './fields.js';
+import { type Fields, readFields, type Settings, value, type ValueField } from './fields.js';
 
 const yes = value(z.boolean(), true);
 const no = value(z.boolean(), false);
@@ -129,6 +129,18 @@ const notify_prefs = {
   monthly_letter_include_text: no,
 } as const satisfies Fields;
 
+/**
+ * The Jumu'ah block starts 15 min before Dhuhr (F5.6 Behavior 4), so it is never shorter: `settings.update` takes
+ * 15–240. A row written before that floor (0–14) reads as 15, not as the 60 of the default.
+ */
+export const JUMUAH_BLOCK_MIN_FLOOR = 15;
+const jumuahMinutes: ValueField<number> = {
+  kind: 'value',
+  schema: whole(0, 240).transform((stored) => Math.max(JUMUAH_BLOCK_MIN_FLOOR, stored)),
+  default: 60,
+  change: whole(JUMUAH_BLOCK_MIN_FLOOR, 240),
+};
+
 const religious_prefs = {
   /** Each needs also `religious_features_enabled` (D-038). */
   features: object({
@@ -147,7 +159,7 @@ const religious_prefs = {
     isha: minutes(15),
   }),
   prayer_quiet_min: minutes(15),
-  jumuah_block_min: minutes(60),
+  jumuah_block_min: jumuahMinutes,
   ramadan_mode: value(z.enum(['auto', 'on', 'off']), 'auto'),
   ramadan_profile: object({
     /** Null: not set up, so the usual hours and energy apply. */

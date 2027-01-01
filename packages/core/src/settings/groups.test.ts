@@ -249,3 +249,21 @@ describe('settings.update', () => {
     expect(groupPatchSchema('security_prefs').safeParse(patch).success).toBe(false);
   });
 });
+
+describe('[F5.6-AC4] the Jumuʿah block is never shorter than the 15 min before Dhuhr', () => {
+  test('settings.update takes 15–240 minutes', () => {
+    expect(accepts('religious_prefs', { jumuah_block_min: 15 })).toBe(true);
+    expect(accepts('religious_prefs', { jumuah_block_min: 240 })).toBe(true);
+    expect(accepts('religious_prefs', { jumuah_block_min: 14 })).toBe(false);
+    expect(accepts('religious_prefs', { jumuah_block_min: 0 })).toBe(false);
+    expect(accepts('religious_prefs', { jumuah_block_min: 241 })).toBe(false);
+  });
+
+  test('a row stored before the floor reads as 15, not as the default', () => {
+    expect(readSettings('religious_prefs', { jumuah_block_min: 5 }).jumuah_block_min).toBe(15);
+    expect(readSettings('religious_prefs', { jumuah_block_min: 0 }).jumuah_block_min).toBe(15);
+    expect(readSettings('religious_prefs', { jumuah_block_min: 45 }).jumuah_block_min).toBe(45);
+    expect(readSettings('religious_prefs', {}).jumuah_block_min).toBe(60);
+    expect(readSettings('religious_prefs', { jumuah_block_min: 300 }).jumuah_block_min).toBe(60);
+  });
+});

@@ -2865,7 +2865,7 @@
                   "anyOf": [
                     {
                       "type": "integer",
-                      "minimum": 0,
+                      "minimum": 15,
                       "maximum": 240
                     },
                     {
