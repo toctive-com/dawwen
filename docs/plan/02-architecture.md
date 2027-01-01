@@ -1560,6 +1560,7 @@ one in-process retry after ≤ 300 ms jitter, then the next model/adapter in the
 | `scheduler.tick` (cron, every minute) | 1 | singleton |
 | `retention.*`, `export.*`, `deletion.*`, `sync.window_sweep` | 1 | 3 tries, alert on DLQ |
 | `search.dirty_sweep` (cron, every minute, §2.1 *Text search*) | 1 | `stately` (one running, at most one waiting), 3 tries, alert on DLQ and on `SearchIndexBehind` |
+| `people.interaction` (sent in the command's transaction for each person put on an item or on an item completed; later by the meeting, WhatsApp and calendar writers; moves `people.last_interaction_at`, F3.6 Behavior 5) | default | `standard`, one job per command and **no** `singletonKey` (a waiting job keyed by the person could be claimed before a later command that links them commits, and would absorb its job); the job carries no time, the worker reads the latest interaction from the rows and only moves the column forward, capped at now, so duplicates are harmless; 5 tries, DLQ |
 
 **Two audio lanes (no head-of-line blocking).** pg-boss `priority` only orders jobs that have **not started**, and
 `pipeline.audio` has concurrency 1, so a single shared audio queue would let a running 3 h meeting transcode (or a long
@@ -1593,7 +1594,8 @@ expiration (verify option name and default for the pinned version, SPIKE-06), so
 `pipeline.audio` 120 s (short lane: cap 600 s of audio, finishes in seconds), `pipeline.audio.long` 600 s (one 10-minute chunk, at most 300 s of ffmpeg wall time, §8.1.2 item 3), `pipeline.embed` 300 s,
 `agent.background` 180 s, `notify.send`/`whatsapp.*` 60 s, `calendar.sync` 300 s, `scheduler.tick` 50 s,
 `retention.*`/`export.*`/`deletion.*`/`sync.window_sweep` 3 600 s (batched; each batch commits, so a re-run resumes),
-`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself).
+`search.dirty_sweep` 300 s (a run stops itself after 240 s and on pg-boss's abort signal; each item commits by itself),
+`people.interaction` 60 s (one statement).
 Shutdown: on `SIGTERM` the worker stops fetching and calls `boss.stop({ graceful: true, timeout: 60_000 })`
 (verify signature), so in-flight stages finish; `api` stops accepting new agent turns and uploads (`503` +
 `Retry-After`, clients retry), lets open SSE turns finish within their 60 s bound (§5.1) and then exits. Compose sets
