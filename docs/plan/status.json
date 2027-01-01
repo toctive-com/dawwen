@@ -607,6 +607,10 @@
       "updated": "2026-12-31",
       "note": "Built: Settings → Accessibility & feedback with text size (1–1.5× on top of the device), reduced motion and high contrast (each like the device, on or off) through the ui theme, haptics and earcons on/off, all device-local (localStorage / an app file, never synced), and spoken confirmations as the synced capture_prefs.spoken_confirmations (default off); unit, component and web E2E tests. Open: earcons and the spoken «تمام، اتسجّلت» are only stored until their player lands (T1.9-03); phones get no haptic yet because the app has no haptics module (the capture screen T1.1-04 adds it and passes useCaptureHaptic() to RecordButton); Maestro on real phones. Owner question: the field name and its default (off) are not in 02 §2.14.2 before this PR."
     },
+    "T0.9-15": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T0.9-16": {
       "status": "doing",
       "updated": "2026-12-31",
@@ -817,6 +821,10 @@
       "status": "done",
       "updated": "2026-12-29"
     },
+    "T3.2-01": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T3.3-06": {
       "status": "done",
       "updated": "2027-01-01"
@@ -838,6 +846,11 @@
     "T3.5-30": {
       "status": "done",
       "updated": "2026-12-20"
+    },
+    "T3.6-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: commands that put a person on an item or complete one send people.interaction in their transaction (stately per person); the worker job moves last_interaction_at forward only, capped at now, idempotent under replay (unit and Testcontainers tests, AC4 end to end). Missing: the meeting, WhatsApp and calendar sources, whose tables do not exist yet (F8.4, F9.4, F4.6); each adds a subquery to INTERACTION_SOURCES and calls sendPersonInteraction()."
     },
     "T3.7-04": {
       "status": "done",
@@ -908,6 +921,11 @@
       "updated": "2026-12-31",
       "note": "Item screen dawwen://i/:itemId (destination item, apps/mobile/src/items): phone sheet, overlay 600-1023 and side panel from 1024 over the list it came from; header (workspace colour, type, checkbox complete/reopen, done time, deleted and offline banners) and the chips section (status, priority, project, tags, parent) with quick menus; ItemRow (row chips, long press, right click and the context-menu key) used by the person page; keys 1-4, s, t and Esc on web/desktop; ui Checkbox, Chip opens/isStatic, MenuPanel groups, ListItem menu. Open: the project chip's menu and the p key need a command that moves an item to a project (core has none; T4.2-06 holds its invariant) and the project picker (T4.2-19); the Recently deleted link waits on the deleted destination (T0.5-11); the subtask prompt, undo toast, haptic and Mod+Enter/d/r keys are T4.2-19; the split-pane embedding (ItemDetailContent) is F4.5's: until then the side panel from 1024 closes on a press beside it instead of staying open while j/k moves the list."
     },
+    "T4.2-09": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "Tag manager /w/tags (Workspaces -> Tags): tags by scope with live item counts; rename (a normalized name of another tag of the scope offers the merge instead), merge with its preview first (items that get the kept tag, those with both, total after; bulk above 5 names the count) and delete, each with an undo toast that runs the inverse commands. Group manager /w/:workspaceId/groups (from the project list): create, rename, move up/down, delete (ungroups, undo restores and regroups) and each project's group. Routes registered as M2 rows. The alias of a merged name is T4.2-10."
+    },
     "T4.2-15": {
       "status": "doing",
       "updated": "2026-12-30",
@@ -926,6 +944,11 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built: offline commands reminder.create/update/snooze/cancel (+ unsnooze/restore as their undo, undo_fired for a fired reminder), pure fire_at evaluation of absolute/relative_to_due/prayer_anchor in the owner's zone (DST, Cairo/Aswan anchors), recompute on due change (recomputeReminders) and on zone/place/brief_time change (settings.update), the F2.3 reminder-flag contract (reminderFromIntent), E_REMINDER_NO_DUE. Waits for the owner's approval of the §2.14.4 proposal for reminder.update/unsnooze/restore and of the absolute-reminder zone-change decision in F4.3 Behavior 10."
+    },
+    "T4.3-04": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: migration 0034 (items.series_id/original_start/original_date with CHECKs, item_occurrence_overrides), core/time/recurrence.ts expand() with overrides, orphans, presets, nextOccurrenceAfter and splitRule, Cairo DST fixtures (no rrule package, 02 §7.3), and the offline commands items.setRecurrence, occurrences.materialize/override/updateOverride/reassign, items.splitSeries and items.joinSeries (its undo); closing a task occurrence makes the next one, in the series a split continues (items.split_from_id) once the earlier one ends, and a rule «من آخر مرة» counts from the device's issued_at (at most received_at). Open: the views still list a task series' template (hide rrule task rows in core/views, F4.5), and no screen attaches Dawwen data to an event occurrence yet (F4.4 people, F8.4 meetings call occurrences.materialize)."
     },
     "T4.3-09": {
       "status": "doing",
@@ -987,10 +1010,19 @@
       "updated": "2027-01-01",
       "note": "Built and tested: core/planning/prefs.ts readers (readPlanningPrefs, readReligiousPrefs, readLocation, readPrefs) over planning_prefs, religious_prefs, religious_features_enabled and location_city/lat/lng, reusing the core/settings schemas and defaults; features in force need the master switch, planner blocks need features.prayer_anchors (Jumu'ah also features.jumuah_block). Open: the migration for plans.energy_checkin/committed_at/commit_mode, because no plans table exists yet (02 §2.7); it goes with the migration that creates plans."
     },
+    "T5.1-02": {
+      "status": "done",
+      "updated": "2027-01-01",
+      "note": "core/planning/candidates.ts: open tasks and follow-ups selected by overdue, due within 7 user-days, scheduled, priority 1-2, carried over, weekly goal or delegation due; waiting only with its follow-up due. Score out of 100 (deadline 35, priority 25, goal 12, postponed 10, theme 8, age 5, capacity 5), total order, top 60. The F5.3 carry-over, F6.2 share, F6.3 theme, F7.1 goals and F8.3 delegation flags are inputs the caller joins; habits due today come from F7.3 beside these."
+    },
     "T5.3-01": {
       "status": "done",
       "updated": "2026-12-29",
       "note": "core/items/postpone.ts: items.postpone moves scheduled_for, else the due date (exact keeps its clock, other precisions become the day), an event's start and end, or gives a dayless item a day, to the to_date the device resolved with postponeTarget (core/time/workday.ts: next workday after the user-day; dayOff is the hook that T7.2-02 plugs its holidays into). One item_postponements row only when isPostponement (core/planning/postponement.ts, M1 clauses: locked scheduled_for moved later, due pushed later) counts it; from_date makes two offline devices two rows. Undo: items.setDates + items.removePostponement (set-once deleted_at, migration 0030). runCommand recounts postponed_count/last_postponed_at; no command writes them."
+    },
+    "T5.3-04": {
+      "status": "done",
+      "updated": "2027-01-01"
     },
     "T5.3-14": {
       "status": "done",

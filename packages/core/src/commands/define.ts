@@ -26,6 +26,12 @@ export interface CommandContext<T extends Touches = Touches> {
   /** ISO 8601 text in UTC. */
   now: string;
   /**
+   * When the owner acted, ISO 8601 in UTC: the device's clock when it issued the command, never after `now`. The same on
+   * the device and on the server, so what depends on the day the owner acted (the next occurrence of a rule «من آخر
+   * مرة», F4.3) is the same on both even when the command syncs days later. `now` where no envelope exists.
+   */
+  issuedAt: string;
+  /**
    * The id of the command envelope being run: the same on the device and on the server, so a row that records which
    * command wrote it (`capture_requests.command_id`) is the same on both. Undefined where no envelope exists (tests).
    */
