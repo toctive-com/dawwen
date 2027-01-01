@@ -1,0 +1,28 @@
+# Settings in English (F0.9 Tests: Maestro for the language and time sections; T0.9-11): every section, Language &
+# region and Time & prayer. The texts are those of packages/i18n/catalogs/en.
+appId: ${APP_ID}
+name: Settings (en)
+tags:
+  - settings
+  - en
+---
+- runFlow:
+    file: _sections.yaml
+    env:
+      SETTINGS: Settings
+      SOON: This section is coming soon.
+      ABOUT: About Dawwen
+- runFlow:
+    file: _language.yaml
+    env:
+      LANGUAGE: Language & region
+      THEME: Theme
+      DARK: Dark
+- runFlow:
+    file: _time.yaml
+    env:
+      TIME: Time & prayer
+      PRAYER: Prayer times
+      ALEXANDRIA: Alexandria
+      SELECTED: Selected
+      DAYS_OFF: Days off

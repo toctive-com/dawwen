@@ -311,6 +311,8 @@ function nameOf(t: T, id: SpeechProviderId): string {
       return t('speech.name_azure');
     case 'google':
       return t('speech.name_google');
+    case 'soniox':
+      return t('speech.name_soniox');
   }
 }
 

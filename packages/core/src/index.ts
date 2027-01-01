@@ -3,6 +3,7 @@
 export * from './capture/autocomplete.js';
 export * from './capture/inline-tokens.js';
 export * from './capture/commands.js';
+export * from './capture/constraints.js';
 export * from './capture/limits.js';
 export * from './capture/processing.js';
 export * from './capture/save.js';
