@@ -308,6 +308,7 @@ describe('the answer', () => {
         escalation,
         task: EXTRACT,
         audioSeconds: null,
+        chars: null,
         servedModel: FLASH,
         servedProvider: 'Test',
         generationId: 'gen-1',
