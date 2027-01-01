@@ -64,7 +64,7 @@ const reviewSlotSchema = z.discriminatedUnion('anchor', [
 ]);
 
 /** The providers of speech that Dawwen calls directly (03-ai §3.1). Their keys are never here: `tenant_secrets`. */
-export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google'] as const;
+export const SPEECH_PROVIDERS = ['elevenlabs', 'azure', 'google', 'soniox'] as const;
 export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
 /** When the agent speaks its replies (F3.3 Behavior 1): to voice turns, in car mode and for the brief; always; never. */
 export const REPLY_VOICE_MODES = ['auto', 'always', 'never'] as const;
@@ -195,6 +195,7 @@ const ai_prefs = {
     elevenlabs: object({ enabled: off }),
     azure: object({ enabled: off, region: guarded(azureRegionSchema.nullable(), null) }),
     google: object({ enabled: off }),
+    soniox: object({ enabled: off }),
   }),
   /** Keeps what is sent to the models for a week (D-030). Off is always possible; on needs a fresh sign-in. */
   debug_bodies: guarded(z.boolean(), false, z.literal(false)),

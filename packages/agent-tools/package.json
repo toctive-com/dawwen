@@ -29,6 +29,10 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@dawwen/config": "workspace:*"
+    "@dawwen/config": "workspace:*",
+    "zod": "catalog:"
+  },
+  "dependencies": {
+    "@dawwen/core": "workspace:*"
   }
 }

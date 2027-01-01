@@ -687,6 +687,27 @@ export interface Messages {
   "settings.tts_voice": undefined;
   "settings.tts_voice_default": undefined;
   "settings.tts_voice_hint": undefined;
+  "settings.update_available": { "version": string };
+  "settings.update_channel": undefined;
+  "settings.update_channel_beta": undefined;
+  "settings.update_channel_hint": undefined;
+  "settings.update_channel_stable": undefined;
+  "settings.update_check": undefined;
+  "settings.update_checking": undefined;
+  "settings.update_current": undefined;
+  "settings.update_download": undefined;
+  "settings.update_downloading": { "version": string };
+  "settings.update_heading": undefined;
+  "settings.update_install": undefined;
+  "settings.update_installing": { "version": string };
+  "settings.update_later": undefined;
+  "settings.update_offline": undefined;
+  "settings.update_problem_manual": undefined;
+  "settings.update_problem_off": undefined;
+  "settings.update_problem_refused": undefined;
+  "settings.update_problem_unavailable": undefined;
+  "settings.update_starting": undefined;
+  "settings.update_uploading": undefined;
   "settings.week_monday": undefined;
   "settings.week_saturday": undefined;
   "settings.week_start": undefined;
@@ -774,6 +795,7 @@ export interface Messages {
   "speech.name_azure": undefined;
   "speech.name_elevenlabs": undefined;
   "speech.name_google": undefined;
+  "speech.name_soniox": undefined;
   "speech.no_master_key": undefined;
   "speech.off": undefined;
   "speech.on": undefined;
@@ -1593,7 +1615,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.search_count": "{count, plural, zero {مفيش نتايج} one {نتيجة واحدة} two {نتيجتين} few {# نتايج} many {# نتيجة} other {# نتيجة}}",
     "settings.search_none": "مفيش إعداد بيطابق «{query}».",
     "settings.section_about": "عن دوّن",
-    "settings.section_about_keywords": "إصدار، AGPL، GitHub، مشكلة",
+    "settings.section_about_keywords": "إصدار، تحديث، تجريبية، AGPL، GitHub، مشكلة",
     "settings.section_about_summary": "الإصدار والترخيص والكود المصدري",
     "settings.section_accessibility": "سهولة الوصول والاستجابة",
     "settings.section_accessibility_keywords": "خط، تباين، اهتزاز، صوت، حركة",
@@ -1654,6 +1676,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.tts_voice": "الصوت",
     "settings.tts_voice_default": "صوت دوّن",
     "settings.tts_voice_hint": "أصوات تانية هتيجي بعد ما نختار أحسن صوت مصري.",
+    "settings.update_available": "النسخة {version} متاحة.",
+    "settings.update_channel": "قناة التحديثات",
+    "settings.update_channel_beta": "التجريبية",
+    "settings.update_channel_hint": "التجريبية بتوصلها كل نسخة جديدة قبل المستقرة بأسبوع تقريبًا.",
+    "settings.update_channel_stable": "المستقرة",
+    "settings.update_check": "البحث عن تحديثات",
+    "settings.update_checking": "بندوّر على تحديثات…",
+    "settings.update_current": "دي أحدث نسخة.",
+    "settings.update_download": "فتح صفحة الإصدار",
+    "settings.update_downloading": "جارٍ تنزيل النسخة {version}…",
+    "settings.update_heading": "التحديثات",
+    "settings.update_install": "تثبيت وإعادة التشغيل",
+    "settings.update_installing": "جارٍ تثبيت النسخة {version}…",
+    "settings.update_later": "بعدين",
+    "settings.update_offline": "الجهاز مش متصل ولسه فيه تعديلات ما اترفعتش. التحديث هيتثبت أول ما تترفع.",
+    "settings.update_problem_manual": "النسخة دي مش بتحدّث نفسها. النسخة الجديدة موجودة في صفحة الإصدار.",
+    "settings.update_problem_off": "النسخة دي مش بتحدّث نفسها: مفيهاش مفتاح التحديث.",
+    "settings.update_problem_refused": "اترفض التحديث: توقيعه مش صحيح.",
+    "settings.update_problem_unavailable": "تعذّر البحث عن تحديثات دلوقتي.",
+    "settings.update_starting": "مستنيين المزامنة تعدّ التعديلات اللي لسه ما اترفعتش…",
+    "settings.update_uploading": "بنرفع تعديلاتك الأول…",
     "settings.week_monday": "الإثنين",
     "settings.week_saturday": "السبت",
     "settings.week_start": "أول يوم في الأسبوع",
@@ -1741,6 +1784,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.name_azure": "Azure Speech",
     "speech.name_elevenlabs": "ElevenLabs",
     "speech.name_google": "Google Cloud speech",
+    "speech.name_soniox": "Soniox",
     "speech.no_master_key": "السيرفر ده لسه مايقدرش يحفظ مفاتيح. اللي مشغّله لازم يحط المفتاح الرئيسي الأول.",
     "speech.off": "مقفول",
     "speech.on": "شغّال",
@@ -2558,7 +2602,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.search_count": "{count, plural, one {# result} other {# results}}",
     "settings.search_none": "No setting matches “{query}”.",
     "settings.section_about": "About Dawwen",
-    "settings.section_about_keywords": "version, AGPL, GitHub, report",
+    "settings.section_about_keywords": "version, update, beta, AGPL, GitHub, report",
     "settings.section_about_summary": "Version, licence and source code",
     "settings.section_accessibility": "Accessibility & feedback",
     "settings.section_accessibility_keywords": "font, contrast, vibration, sound, motion",
@@ -2619,6 +2663,27 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.tts_voice": "Voice",
     "settings.tts_voice_default": "Dawwen's voice",
     "settings.tts_voice_hint": "More voices will come once we have picked the best Egyptian ones.",
+    "settings.update_available": "Version {version} is available.",
+    "settings.update_channel": "Update channel",
+    "settings.update_channel_beta": "Beta",
+    "settings.update_channel_hint": "Beta gets each new version about a week before stable.",
+    "settings.update_channel_stable": "Stable",
+    "settings.update_check": "Check for updates",
+    "settings.update_checking": "Checking for updates…",
+    "settings.update_current": "This is the newest version.",
+    "settings.update_download": "Open the release page",
+    "settings.update_downloading": "Downloading version {version}…",
+    "settings.update_heading": "Updates",
+    "settings.update_install": "Install and restart",
+    "settings.update_installing": "Installing version {version}…",
+    "settings.update_later": "Later",
+    "settings.update_offline": "This device is offline and some edits are not uploaded yet. The update installs once they are.",
+    "settings.update_problem_manual": "This copy cannot update itself. The new version is on the release page.",
+    "settings.update_problem_off": "This build cannot update itself: it has no update key.",
+    "settings.update_problem_refused": "The update was refused: its signature is not valid.",
+    "settings.update_problem_unavailable": "Could not check for updates. Try again later.",
+    "settings.update_starting": "Waiting for sync to count the edits that are not uploaded yet…",
+    "settings.update_uploading": "Uploading your edits first…",
     "settings.week_monday": "Monday",
     "settings.week_saturday": "Saturday",
     "settings.week_start": "Week starts on",
@@ -2706,6 +2771,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "speech.name_azure": "Azure Speech",
     "speech.name_elevenlabs": "ElevenLabs",
     "speech.name_google": "Google Cloud speech",
+    "speech.name_soniox": "Soniox",
     "speech.no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
     "speech.off": "Off",
     "speech.on": "On",

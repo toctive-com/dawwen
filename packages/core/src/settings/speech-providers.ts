@@ -19,6 +19,7 @@ export const setSpeechProvider = defineCommand({
   args: z.discriminatedUnion('provider', [
     plain.extend({ provider: z.literal('elevenlabs') }),
     plain.extend({ provider: z.literal('google') }),
+    plain.extend({ provider: z.literal('soniox') }),
     plain.extend({ provider: z.literal('azure'), region: azureRegionSchema.nullable().optional() }),
   ]),
   touches: { user_settings: ['ai_prefs'] },
