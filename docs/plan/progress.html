@@ -340,6 +340,7 @@ footer{color:var(--mute);font-size:14px}
 ,"T5.6-11":{"status":"done","updated":"2026-12-20"}
 ,"T7.2-01":{"status":"doing","updated":"2026-12-31","note":"Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."}
 ,"T2.4-10":{"status":"done","updated":"2027-01-01"}
+,"T0.9-04":{"status":"doing","updated":"2027-01-01","note":"Built: the Workday & energy section shows the work week (every day 09:00-21:00 by default, D-097) and per-business overrides (T2.4-10), plus the hourly energy profile editor (planning_prefs.energy_profile) with the presets of core/planning/energy.ts (usual, morning, night) and painting by hour, ar/en, RTL, component tests and a Playwright spec; effectiveWorkWeek is tested for a Sun-Thu 10:00-18:00 workspace next to one on the default. Open in AC 11: planning and nudges following the workspace week need their consumers (the planner F5.1, nudges F3.7), and the explicit week choice of a future tenant is the onboarding step of F4.7."}
 }}</script>
 <script>
 {
