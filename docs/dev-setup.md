@@ -175,7 +175,9 @@ property tests of Egypt's clock changes and the Hijri calendar (`properties.test
 then the app's Babel preset for Hermes) and runs it in Node and in that Hermes binary. It fails when either engine misses
 a case. The Hermes must be the one React Native pins (`react-native/sdks/.hermesv1version`); no release ships its
 command-line tool, so the job "Date table in Hermes" of `ci.yml` builds it from source at that tag (about half an hour
-the first time, then from the Actions cache). The command-line Hermes has no `Intl`, so the bundle loads the app's
+the first time, then from the Actions cache, keyed on the runner image and its libicu). The job names the tag and its
+commit in `HERMES_TAG` and `HERMES_SHA`, and fails when React Native moves to another Hermes until both are updated.
+The property tests pick a new fast-check seed each run and show it in their names; `FC_SEED=<seed>` reruns one. The command-line Hermes has no `Intl`, so the bundle loads the app's
 FormatJS fallback (`src/intl-polyfills.native.ts`), as a phone without `Intl` would.
 
 ## Database roles
