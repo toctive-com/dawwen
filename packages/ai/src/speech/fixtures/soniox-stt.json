@@ -1,0 +1,162 @@
+{
+  "synthetic": true,
+  "source": "hand-authored without a live call (T2.1-93): answers in the shapes of Soniox's official SDK, soniox-js (packages/node/src/types/public/transcriptions.ts for the async API, packages/core/src/realtime/stt.ts for the WebSocket messages), because soniox.com did not answer. Token times are milliseconds; a token that begins with a space begins a word. Replace with answers recorded on the synthetic golden-set audio at the first real call (owner).",
+  "async": {
+    "file": {
+      "id": "file-1",
+      "filename": "audio.opus",
+      "size": 6,
+      "created_at": "2027-01-01T10:00:00Z"
+    },
+    "created": {
+      "id": "job-1",
+      "status": "queued",
+      "model": "stt-async-v6",
+      "file_id": "file-1",
+      "created_at": "2027-01-01T10:00:00Z"
+    },
+    "processing": { "id": "job-1", "status": "processing", "model": "stt-async-v6" },
+    "completed": {
+      "id": "job-1",
+      "status": "completed",
+      "model": "stt-async-v6",
+      "audio_duration_ms": 4200
+    },
+    "transcript": {
+      "id": "job-1",
+      "text": "إمتى الـ meeting؟ بكرة الساعة 11",
+      "tokens": [
+        {
+          "text": "إم",
+          "start_ms": 120,
+          "end_ms": 300,
+          "confidence": 0.97,
+          "speaker": "1",
+          "language": "ar"
+        },
+        {
+          "text": "تى",
+          "start_ms": 300,
+          "end_ms": 480,
+          "confidence": 0.93,
+          "speaker": "1",
+          "language": "ar"
+        },
+        {
+          "text": " الـ",
+          "start_ms": 500,
+          "end_ms": 620,
+          "confidence": 0.9,
+          "speaker": "1",
+          "language": "ar"
+        },
+        {
+          "text": " meet",
+          "start_ms": 640,
+          "end_ms": 1100,
+          "confidence": 0.95,
+          "speaker": "1",
+          "language": "en"
+        },
+        {
+          "text": "ing؟",
+          "start_ms": 1100,
+          "end_ms": 1500,
+          "confidence": 0.81,
+          "speaker": "1",
+          "language": "en"
+        },
+        {
+          "text": "بكرة",
+          "start_ms": 2000,
+          "end_ms": 2450,
+          "confidence": 0.96,
+          "speaker": "2",
+          "language": "ar"
+        },
+        {
+          "text": " الساعة",
+          "start_ms": 2500,
+          "end_ms": 3000,
+          "confidence": 0.94,
+          "speaker": "2",
+          "language": "ar"
+        },
+        {
+          "text": " 11",
+          "start_ms": 3100,
+          "end_ms": 3700,
+          "confidence": 0.99,
+          "speaker": "2",
+          "language": "ar"
+        }
+      ]
+    },
+    "expect": {
+      "text": "إمتى الـ meeting؟ بكرة الساعة 11",
+      "timing": "adapter_words",
+      "audioSeconds": 4.2,
+      "segments": [
+        {
+          "start": 120,
+          "end": 1500,
+          "text": "إمتى الـ meeting؟",
+          "speaker": "S1",
+          "words": [
+            { "start": 120, "end": 480, "w": "إمتى", "confidence": 0.93 },
+            { "start": 500, "end": 620, "w": "الـ", "confidence": 0.9 },
+            { "start": 640, "end": 1500, "w": "meeting؟", "confidence": 0.81 }
+          ]
+        },
+        {
+          "start": 2000,
+          "end": 3700,
+          "text": "بكرة الساعة 11",
+          "speaker": "S2",
+          "words": [
+            { "start": 2000, "end": 2450, "w": "بكرة", "confidence": 0.96 },
+            { "start": 2500, "end": 3000, "w": "الساعة", "confidence": 0.94 },
+            { "start": 3100, "end": 3700, "w": "11", "confidence": 0.99 }
+          ]
+        }
+      ]
+    }
+  },
+  "live": {
+    "messages": [
+      {
+        "tokens": [
+          { "text": "تمام", "start_ms": 100, "end_ms": 400, "confidence": 0.6, "is_final": false }
+        ],
+        "final_audio_proc_ms": 0,
+        "total_audio_proc_ms": 500
+      },
+      {
+        "tokens": [
+          { "text": "تمام", "start_ms": 100, "end_ms": 400, "confidence": 0.92, "is_final": true },
+          { "text": " كده", "start_ms": 450, "end_ms": 700, "confidence": 0.5, "is_final": false }
+        ],
+        "final_audio_proc_ms": 420,
+        "total_audio_proc_ms": 900
+      },
+      {
+        "tokens": [
+          { "text": " كده", "start_ms": 450, "end_ms": 700, "confidence": 0.9, "is_final": true },
+          { "text": "<fin>", "is_final": true }
+        ],
+        "final_audio_proc_ms": 1200,
+        "total_audio_proc_ms": 1200
+      },
+      { "tokens": [], "final_audio_proc_ms": 1200, "total_audio_proc_ms": 1200, "finished": true }
+    ],
+    "expect": {
+      "partials": [
+        { "kind": "partial", "final": "", "pending": "تمام" },
+        { "kind": "partial", "final": "تمام", "pending": "كده" },
+        { "kind": "partial", "final": "تمام كده", "pending": "" }
+      ],
+      "text": "تمام كده",
+      "audioSeconds": 1.2
+    }
+  }
+}

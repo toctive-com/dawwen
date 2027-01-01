@@ -16,6 +16,7 @@
   "name_azure": "Azure Speech",
   "name_elevenlabs": "ElevenLabs",
   "name_google": "Google Cloud speech",
+  "name_soniox": "Soniox",
   "no_master_key": "This server cannot store keys yet. Whoever runs it has to set its master key first.",
   "off": "Off",
   "on": "On",
