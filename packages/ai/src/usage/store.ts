@@ -36,6 +36,7 @@ export const createUsageLog = (db: Database, { clock = () => new Date() } = {}):
         output_tokens: call.outputTokens,
         reasoning_tokens: call.reasoningTokens,
         audio_seconds: call.audioSeconds,
+        chars: call.chars,
         cost_usd: call.costUsd,
         cost_source: call.costSource,
         latency_ms: call.latencyMs,

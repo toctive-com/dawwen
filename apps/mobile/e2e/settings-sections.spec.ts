@@ -21,13 +21,14 @@ const SECTIONS: readonly { id: string; holds: 'settings' | 'link' | 'soon' }[] =
   { id: 'account', holds: 'settings' },
   { id: 'language', holds: 'settings' },
   { id: 'time', holds: 'settings' },
-  { id: 'workday', holds: 'soon' },
+  { id: 'prayer', holds: 'settings' },
+  { id: 'workday', holds: 'settings' },
   { id: 'notifications', holds: 'soon' },
   { id: 'workspaces', holds: 'link' },
   { id: 'capture', holds: 'soon' },
   { id: 'accessibility', holds: 'settings' },
   { id: 'privacy', holds: 'soon' },
-  { id: 'agent', holds: 'soon' },
+  { id: 'agent', holds: 'settings' },
   { id: 'ai-models', holds: 'settings' },
   { id: 'usage', holds: 'soon' },
   { id: 'about', holds: 'settings' },
@@ -59,7 +60,7 @@ async function expectNoAxeViolation(page: Page) {
   expect(violations.map(({ id, nodes }) => `${id}: ${String(nodes.length)}`)).toEqual([]);
 }
 
-// Thirteen sections with an axe scan each: longer than the default timeout on WebKit, which is the slowest engine.
+// Fourteen sections with an axe scan each: longer than the default timeout on WebKit, which is the slowest engine.
 test('[F0.9-AC6] every settings section opens, says what it holds and passes axe', async ({
   page,
   words,

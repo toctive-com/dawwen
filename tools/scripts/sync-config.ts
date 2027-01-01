@@ -18,7 +18,7 @@ const OF_SYSTEM = `"tenant_id" = '${SYSTEM_TENANT_ID}'`;
 const REFERENCE = 'reference';
 
 function renderQuery(
-  { name, windowed, rows, atLeast, columns }: SyncedTable,
+  { name, windowed, rows, atLeast, live, columns }: SyncedTable,
   owner: string,
 ): string {
   const selected = ['id', ...Object.keys(columns)].map((column) => `"${column}"`).join(', ');
@@ -30,6 +30,7 @@ function renderQuery(
       ([column, values]) => `(${values.map((value) => `"${column}" = '${value}'`).join(' OR ')})`,
     ),
     ...Object.entries(atLeast).map(([column, least]) => `"${column}" >= ${least}`),
+    ...(live ? ['"deleted_at" IS NULL'] : []),
   ];
   return [
     '      - >-',

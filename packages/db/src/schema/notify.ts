@@ -27,7 +27,7 @@ import {
 import { enumFrom, id, instant, inWindow, timestamps } from './columns.js';
 import { devices, tenants, users } from './identity.js';
 import { items } from './items.js';
-import { tenantPolicy } from './policies.js';
+import { jobsPolicy, tenantPolicy } from './policies.js';
 
 export const prayer = enumFrom('prayer', prayerSchema);
 export const notifyChannel = enumFrom('notify_channel', notifyChannelSchema);
@@ -211,7 +211,8 @@ export const notification_deliveries = pgTable(
 /**
  * The next time of each scheduled job, in UTC (§7.2). `scheduler.tick` takes the due rows `FOR UPDATE SKIP LOCKED`,
  * enqueues the job with `singletonKey = <id>:<next_run_at>` and moves `next_run_at` on; NULL: nothing to run. One row
- * per user, kind and rule. Server-only.
+ * per user, kind and rule. Server-only. `dawwen_ops` reads the rows of every tenant (`jobs`), to find the tenants with
+ * runs due; the payload holds ids and kinds only.
  */
 export const scheduled_runs = pgTable(
   'scheduled_runs',
@@ -226,6 +227,7 @@ export const scheduled_runs = pgTable(
     kind: scheduledRunKind().notNull(),
     next_run_at: instant(),
     last_run_at: instant(),
+    /** Ids, kinds and numbers only, never text a user wrote: `dawwen_ops` reads it in every tenant (`jobs`). */
     payload: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     /** Raised by every change, so a tick that read an older row does not move it. */
     lock_version: integer().notNull().default(0),
@@ -233,6 +235,7 @@ export const scheduled_runs = pgTable(
   },
   (table) => [
     tenantPolicy(table.tenant_id),
+    jobsPolicy(),
     foreignKey({
       name: 'scheduled_runs_user_fk',
       columns: [table.tenant_id, table.user_id],

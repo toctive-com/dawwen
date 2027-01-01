@@ -249,3 +249,32 @@ describe('settings.update', () => {
     expect(groupPatchSchema('security_prefs').safeParse(patch).success).toBe(false);
   });
 });
+
+describe('[F5.6-AC4] the Jumuʿah block is never shorter than the 15 min before Dhuhr', () => {
+  test('settings.update still takes 0–240 minutes, as apps that are not updated yet upload them', () => {
+    expect(accepts('religious_prefs', { jumuah_block_min: 5 })).toBe(true);
+    expect(accepts('religious_prefs', { jumuah_block_min: 0 })).toBe(true);
+    expect(accepts('religious_prefs', { jumuah_block_min: 240 })).toBe(true);
+    expect(accepts('religious_prefs', { jumuah_block_min: 241 })).toBe(false);
+  });
+
+  test('an old app uploading 5 is stored as 15, and 45 as 45', () => {
+    const stored = mergeSettings('religious_prefs', { v: 1 }, { jumuah_block_min: 5 });
+    expect(stored).toEqual({ v: 1, jumuah_block_min: 15 });
+    expect(readSettings('religious_prefs', stored).jumuah_block_min).toBe(15);
+    expect(mergeSettings('religious_prefs', stored, { jumuah_block_min: 45 })).toEqual({
+      v: 1,
+      jumuah_block_min: 45,
+    });
+    // Null still goes back to the default.
+    expect(mergeSettings('religious_prefs', stored, { jumuah_block_min: null })).toEqual({ v: 1 });
+  });
+
+  test('a row stored before the floor reads as 15, not as the default', () => {
+    expect(readSettings('religious_prefs', { jumuah_block_min: 5 }).jumuah_block_min).toBe(15);
+    expect(readSettings('religious_prefs', { jumuah_block_min: 0 }).jumuah_block_min).toBe(15);
+    expect(readSettings('religious_prefs', { jumuah_block_min: 45 }).jumuah_block_min).toBe(45);
+    expect(readSettings('religious_prefs', {}).jumuah_block_min).toBe(60);
+    expect(readSettings('religious_prefs', { jumuah_block_min: 300 }).jumuah_block_min).toBe(60);
+  });
+});

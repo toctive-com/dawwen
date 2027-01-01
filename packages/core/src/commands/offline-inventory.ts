@@ -103,4 +103,15 @@ export const OFFLINE_INVENTORY: readonly OfflineCommand[] = [
   { name: 'reminder.unsnooze', v: 1, milestone: 'M1', task: 'T4.3-03' },
   { name: 'reminder.cancel', v: 1, milestone: 'M1', task: 'T4.3-03' },
   { name: 'reminder.restore', v: 1, milestone: 'M1', task: 'T4.3-03' },
+  // F4.3 Behavior 3: a task or an event is made to repeat, one occurrence is skipped or moved («عدّي المرة دي»), an
+  // event occurrence gets its own row, and «دي والجاية» splits the series, offline like the other item fields (§3.4.1
+  // "Items"). `occurrences.updateOverride` is the undo of an override, `items.joinSeries` the undo of a split, and
+  // `occurrences.reassign` the redo of a join for one occurrence.
+  { name: 'items.setRecurrence', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  { name: 'occurrences.materialize', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  { name: 'occurrences.override', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  { name: 'occurrences.updateOverride', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  { name: 'occurrences.reassign', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  { name: 'items.splitSeries', v: 1, milestone: 'M1', task: 'T4.3-04' },
+  { name: 'items.joinSeries', v: 1, milestone: 'M1', task: 'T4.3-04' },
 ];

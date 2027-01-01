@@ -14,6 +14,7 @@ import type { Actor } from '../schema/organization.js';
 import type { JobQueue } from '../jobs.js';
 import { deriveAliases } from './aliases.js';
 import { applyEffects } from './effects.js';
+import { sendInteractions } from './interactions.js';
 import { prepareFixup } from './person-merge.js';
 import { refreshPostponedCounts } from './postponements.js';
 import { createRepo } from './repo.js';
@@ -33,8 +34,13 @@ export interface RunOptions {
   session: Session;
   origin: CommandOrigin;
   now: Date;
+  /** The `issued_at` of an uploaded command (`CommandContext.issuedAt`). */
+  issuedAt?: Date | undefined;
   newId: () => string;
-  /** For commands whose effects send jobs in the transaction, such as `capture.create` (effects.ts). */
+  /**
+   * For commands whose effects send jobs in the transaction, such as `capture.create` (effects.ts), and for those that
+   * add an interaction with a person (interactions.ts).
+   */
   jobs?: JobQueue | undefined;
 }
 
@@ -60,16 +66,24 @@ async function runAndRecord<Args extends z.ZodType, T extends Touches>(
   tx: Transaction,
   command: Command<string, Args, T>,
   args: z.input<Args>,
-  { session, origin, now, newId, jobs }: RunOptions,
+  { session, origin, now, issuedAt, newId, jobs }: RunOptions,
 ): Promise<string | undefined> {
   const repo = createRepo(tx, session.tenantId, origin.actor, session.userId);
   // An uploaded command has its envelope's id; a command the server runs for itself gets one.
   const commandId =
     typeof origin.ref?.['command_id'] === 'string' ? origin.ref['command_id'] : newId();
-  const changes = await executeCommand(command, args, { repo, session, now, commandId });
+  const changes = await executeCommand(command, args, {
+    repo,
+    session,
+    now,
+    issuedAt,
+    commandId,
+  });
   if (changes.length === 0) return undefined;
   // Server-owned state and jobs that follow the change (§3.4 rule 12, §3.5), in the same transaction.
   await applyEffects(command.name, changes, { tx, session, origin, now, newId, jobs, args });
+  // Any command that puts a person on an item or completes one: the worker moves `last_interaction_at` (F3.6).
+  await sendInteractions(command.name, changes, { tx, tenantId: session.tenantId, jobs });
   // What only the server holds and a command changes by meaning, such as the aliases of merged people: read before the
   // aliases are derived, written after them. Its record is the server's, so the undo can give it back.
   const fixup = await prepareFixup(command.name, changes, {

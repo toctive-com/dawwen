@@ -13,6 +13,11 @@ export interface ValueField<T extends Json = Json> {
   default: T;
   /** What `settings.update` accepts. Null: nothing, because a change needs a fresh sign-in (§4.2). */
   change: z.ZodType<T> | null;
+  /**
+   * Applied to an accepted change before it is stored, for a rule that the wire schema cannot tighten because apps
+   * that are not updated yet still upload the wider values (docs/commands.md), such as a floor.
+   */
+  store?(change: T): T;
 }
 /** Fields with known names. Changes of different ones on two devices both survive. */
 export interface ObjectField<F extends Fields = Fields> {
@@ -141,7 +146,8 @@ export function mergeFields(fields: Fields, stored: unknown, patch: JsonObject):
       const inner = field?.kind === 'object' ? field.fields : {};
       merged[name] = mergeFields(inner, ownValue(merged, name), change as JsonObject);
     } else {
-      merged[name] = change;
+      const field = fields[name];
+      merged[name] = field?.kind === 'value' && field.store ? field.store(change) : change;
     }
   }
   return merged;

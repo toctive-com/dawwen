@@ -29,6 +29,7 @@ import { DEFAULT_READER, useLanguageSetting, useLanguageSync } from '../i18n';
 import { SyncedLockDefaults } from '../lock/provider';
 import { useThemeSync } from '../theme';
 import { DeviceLanguage } from './device-language';
+import { OwnWrites } from './own-writes';
 import type { StartSync, Sync } from './start';
 
 /**
@@ -258,6 +259,8 @@ type GeneralPatch = { theme?: ThemeChoice; locale?: Locale };
  * The account's theme and language replace what this device chose (T0.5-07), and a choice here becomes the account's.
  * A change of the language also tells the server the language of this device, for its mails and pushes (T0.3-04).
  * Every text then uses the account's digits (D-062) and form of address (D-101) (F0.9 Language & region, T0.9-02).
+ * While a choice here is still being stored, the row can show an older choice of this device: that one is not taken
+ * back (T0.5-13).
  */
 function SyncedSettings({
   sync: { client, api },
@@ -293,14 +296,32 @@ function SyncedSettings({
     return () => deviceLanguage.stop();
   }, [deviceLanguage]);
 
+  /** Whether the row is on the device now, for a write that the command refused. */
+  const hasRowNow = useRef(false);
   const writer = useMemo(() => {
-    const write = (patch: GeneralPatch) => {
-      client.write(updateSettings, { group: 'general', patch }).catch(() => {
-        waiting.current = { ...waiting.current, ...patch };
-      });
+    const own: Record<keyof GeneralPatch, OwnWrites> = {
+      theme: new OwnWrites(),
+      locale: new OwnWrites(),
     };
-    return { write, sendLocale: (locale: Locale) => deviceLanguage.send(locale) };
+    const write = (patch: GeneralPatch) => {
+      const stored = client.write(updateSettings, { group: 'general', patch }).catch(() => {
+        // Without the row the command finds nothing: the choice waits for it. With the row, the refusal stands, and
+        // the screen takes the row's value once the write has settled.
+        if (!hasRowNow.current) waiting.current = { ...waiting.current, ...patch };
+      });
+      for (const field of Object.keys(patch) as (keyof GeneralPatch)[]) own[field].track(stored);
+    };
+    return { write, own, sendLocale: (locale: Locale) => deviceLanguage.send(locale) };
   }, [client, deviceLanguage]);
+  // The row's value of a field may be an echo of this device's own choice while one is being written (`OwnWrites`).
+  const isWritingTheme = useSyncExternalStore(
+    writer.own.theme.subscribe,
+    writer.own.theme.isWriting,
+  );
+  const isWritingLocale = useSyncExternalStore(
+    writer.own.locale.subscribe,
+    writer.own.locale.isWriting,
+  );
 
   useEffect(() => {
     theme.setWriter((choice) => writer.write({ theme: choice }));
@@ -327,17 +348,36 @@ function SyncedSettings({
   useEffect(() => () => language.adoptReader(DEFAULT_READER), [language]);
   const hasRow = row !== undefined;
   useEffect(() => {
+    hasRowNow.current = hasRow;
+  }, [hasRow]);
+  useEffect(() => {
     if (!hasRow) return;
     const pending = waiting.current;
     waiting.current = {};
-    if (pending.theme === undefined && synced.theme) theme.adopt(synced.theme);
-    if (pending.locale === undefined && synced.locale && synced.locale !== chosenNow.current) {
+    if (pending.theme === undefined && synced.theme && !isWritingTheme) {
+      theme.adopt(synced.theme);
+    }
+    if (
+      pending.locale === undefined &&
+      synced.locale &&
+      synced.locale !== chosenNow.current &&
+      !isWritingLocale
+    ) {
       language.adopt(synced.locale);
       // This device now speaks the account's language: so do its mails and pushes.
       writer.sendLocale(synced.locale);
     }
     if (Object.keys(pending).length > 0) writer.write(pending);
-  }, [hasRow, synced.theme, synced.locale, theme, language, writer]);
+  }, [
+    hasRow,
+    synced.theme,
+    synced.locale,
+    isWritingTheme,
+    isWritingLocale,
+    theme,
+    language,
+    writer,
+  ]);
 
   useEffect(() => {
     if (connected) deviceLanguage.retryNow();

@@ -27,12 +27,14 @@ import {
   action_log,
   entity_aliases,
   item_people,
+  memory_facts,
   people,
   person_merges,
   person_workspaces,
   tenants,
   users,
 } from '../schema/index.js';
+import type { Job, JobQueue } from '../jobs.js';
 import { createRepo } from './repo.js';
 import { type CommandOrigin, runCommand } from './run.js';
 import { serverOwnedColumns } from './server-owned.js';
@@ -85,8 +87,23 @@ afterAll(async () => {
   await postgres.stop();
 }, CONTAINER_STOP_MS);
 
+/** The jobs that the commands sent, such as `people.interaction` when the undo puts a link back (F3.6). */
+const sent: Job[] = [];
+const jobs: JobQueue = {
+  send: (_tx, job) => {
+    sent.push(job);
+    return Promise.resolve();
+  },
+};
+
 const runIn = (tx: Transaction, command: AnyCommand, args: unknown, as = session) =>
-  runCommand(tx, command, args, { session: as, origin: originOf(as.userId), now: tick(), newId });
+  runCommand(tx, command, args, {
+    session: as,
+    origin: originOf(as.userId),
+    now: tick(),
+    newId,
+    jobs,
+  });
 const run = (command: AnyCommand, args: unknown, as = session) =>
   db.withTenant(as, (tx) => runIn(tx, command, args, as));
 
@@ -187,8 +204,23 @@ async function snapshot(ids: readonly string[]) {
     // A link the undo soft-deletes again keeps its row: compare what is live.
     items: sortById(rows.items.filter((row) => row.deleted_at === null)),
     workspaces: sortById(rows.workspaces.filter((row) => row.deleted_at === null)),
+    facts: await factRows(ids),
   };
 }
+
+/** The facts about the people, without the moment of their last write. */
+const factRows = (ids: readonly string[]) =>
+  db.withTenant(session, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(memory_facts)
+        .where(
+          and(eq(memory_facts.subject_type, 'person'), inArray(memory_facts.subject_id, [...ids])),
+        )
+        .orderBy(memory_facts.id)
+    ).map(({ updated_at: _updated, ...row }) => row),
+  );
 
 /**
  * A shop and a kitchen; «حسن» (Hassan) in the shop without a role, with a task and a note; «حسن المخزن» with the same
@@ -264,6 +296,42 @@ async function given() {
       });
     }
   });
+  // Facts about each, in every status and sensitivity that the merge must move and the undo give back.
+  const decided = new Date('2026-12-31T09:00:00.000Z');
+  await db.withTenant(session, (tx) =>
+    tx.insert(memory_facts).values(
+      (
+        [
+          [merged, { status: 'accepted', decided_at: decided }],
+          [merged, { status: 'rejected', decided_at: decided }],
+          [merged, {}],
+          [merged, { status: 'accepted', decided_at: decided, deleted_at: decided }],
+          [
+            merged,
+            {
+              fact: 'عنده سكر',
+              sensitivity: 'sensitive',
+              status: 'accepted',
+              decided_at: decided,
+              created_by: { kind: 'user', user_id: session.userId },
+            },
+          ],
+          [into, { status: 'accepted', decided_at: decided }],
+          [third, {}],
+        ] as const
+      ).map(([subject_id, change]) => ({
+        id: newId(),
+        tenant_id: A,
+        user_id: session.userId,
+        subject_type: 'person' as const,
+        subject_id,
+        fact: 'بيفضّل التواصل على الواتساب',
+        source_item_id: task,
+        created_by: { kind: 'pipeline' as const },
+        ...change,
+      })),
+    ),
+  );
   return { shop, kitchen, into, merged, third, task, note };
 }
 
@@ -516,5 +584,33 @@ describe('people.merge on the server (T4.4-07)', () => {
       rows.items.filter((row) => row.person_id === merged && row.deleted_at === null),
     ).toHaveLength(2);
     expect(await routing(into)).toEqual([]);
+  });
+
+  test('[F4.4-AC3] the facts about the people that go are about the one that stays, and the undo gives each back', async () => {
+    const { into, merged, third } = await given();
+    const before = await factRows([into, merged, third]);
+    const ofMerged = before.filter((fact) => fact.subject_id === merged).map((fact) => fact.id);
+    expect(ofMerged).toHaveLength(5);
+    const group = await run(mergePeople, { into, ids: [merged] });
+    const after = await factRows([into, merged, third]);
+    expect(after.filter((fact) => fact.subject_id === merged)).toEqual([]);
+    // Every one of them, whatever its status, sensitivity or deletion, with the same id and text.
+    expect(
+      after
+        .filter((fact) => ofMerged.includes(fact.id))
+        .map(({ subject_id, person_id }) => [subject_id, person_id]),
+    ).toEqual(ofMerged.map(() => [into, into]));
+    expect(after.filter((fact) => fact.subject_id === third)).toHaveLength(1);
+    const [record] = await db.withTenant(session, (tx) =>
+      tx.select().from(person_merges).where(eq(person_merges.into_id, into)),
+    );
+    expect(record?.facts.map((fact) => fact.id).sort()).toEqual([...ofMerged].sort());
+
+    await undo([group]);
+    expect(await factRows([into, merged, third])).toEqual(before);
+    // No interaction came from moving links: the merge and its undo send no `people.interaction` of their own.
+    expect(sent.some(({ data }) => (data as { person_id?: string }).person_id === into)).toBe(
+      false,
+    );
   });
 });

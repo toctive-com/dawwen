@@ -6,8 +6,8 @@
 // The state before is kept in `person_merges`, so that the undo (`people.unmerge`) gives back every alias row as it
 // was, with its id, and the redo (`people.remerge`) merges again. A server-only table that comes later and names a
 // person (`whatsapp_messages.person_id` of F9.4) is re-pointed here and kept in the record the same way; `delegations`
-// and `meeting_people` sync to devices and are re-pointed by the command. `memory_facts` (F3.6) syncs to devices except
-// its sensitive facts, which stay on the server: its re-pointing comes with its own table (`PERSON_REFERENCES`).
+// and `meeting_people` sync to devices and are re-pointed by the command. `memory_facts` (F3.6) is written by the server
+// only (devices read a projection), so its facts about the people that went move here, and back with the undo.
 import {
   type Change,
   CommandError,
@@ -21,7 +21,13 @@ import {
 } from '@dawwen/core';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
-import { entity_aliases, people, person_merges, workspaces } from '../schema/index.js';
+import {
+  entity_aliases,
+  memory_facts,
+  people,
+  person_merges,
+  workspaces,
+} from '../schema/index.js';
 
 /**
  * Every table that names a person, and who re-points it in a merge: `command` (`people.merge` of core, for what devices
@@ -32,6 +38,7 @@ export const PERSON_REFERENCES: Readonly<Record<string, 'command' | 'fixup' | 'r
   item_people: 'command',
   person_workspaces: 'command',
   entity_aliases: 'fixup',
+  memory_facts: 'fixup',
   people: 'fixup',
   person_merges: 'record',
 };
@@ -196,6 +203,27 @@ async function prepareMerge(
       await tx.update(people).set({ last_interaction_at: last }).where(eq(people.id, into));
     }
 
+    // The facts about the people that went, whatever their status or sensitivity, are about the person that stays.
+    const facts = await tx
+      .select({ id: memory_facts.id, person_id: memory_facts.subject_id })
+      .from(memory_facts)
+      .where(
+        and(eq(memory_facts.subject_type, 'person'), inArray(memory_facts.subject_id, [...merged])),
+      )
+      .orderBy(memory_facts.id)
+      .for('update');
+    if (facts.length > 0) {
+      await tx
+        .update(memory_facts)
+        .set({ subject_id: into })
+        .where(
+          inArray(
+            memory_facts.id,
+            facts.map((fact) => fact.id),
+          ),
+        );
+    }
+
     const known = new Set(before.map((row) => row.id));
     const made = (await aliasesOf(tx, everyone)).filter((row) => !known.has(row.id));
     // An older merge of one of them that was not undone, such as of a person brought back from "Recently deleted"
@@ -220,6 +248,7 @@ async function prepareMerge(
       command_id: context.commandId,
       aliases: before.map(toRow),
       created_alias_ids: made.map((row) => row.id),
+      facts,
       last_interaction_before: had,
       last_interaction_after: last,
     });
@@ -310,6 +339,19 @@ async function restoreMerge(context: FixupContext, personId: string): Promise<vo
       .update(people)
       .set({ last_interaction_at: record.last_interaction_before })
       .where(eq(people.id, record.into_id));
+  }
+  // Each fact goes back to the person it was about, unless it was moved or deleted since.
+  for (const fact of record.facts) {
+    await tx
+      .update(memory_facts)
+      .set({ subject_id: fact.person_id })
+      .where(
+        and(
+          eq(memory_facts.id, fact.id),
+          eq(memory_facts.subject_type, 'person'),
+          eq(memory_facts.subject_id, record.into_id),
+        ),
+      );
   }
   await tx.update(person_merges).set({ undone_at: now }).where(eq(person_merges.id, record.id));
 }

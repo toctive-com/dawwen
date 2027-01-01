@@ -30,6 +30,8 @@ export interface SyncedTable {
   rows: Readonly<Record<string, readonly string[]>>;
   /** Only rows whose number in the column is at least this. */
   atLeast: Readonly<Record<string, number>>;
+  /** Only rows without `deleted_at`. */
+  live: boolean;
   /** Without `id`, which every table has, and without what stays on the server. */
   columns: Record<string, SqliteType>;
   /** The columns whose stored value is not the value: booleans as 0 or 1, JSON and lists as text. */
@@ -69,8 +71,13 @@ export function syncedTables(
       if (!sync) return [];
       const table = tables.find((one) => getTableConfig(one).name === name);
       const columns: Record<string, PgColumn> = table ? getTableColumns(table) : {};
-      const { onlyOnServer = [], rows = {}, atLeast = {} } = sync;
-      for (const column of ['id', ...onlyOnServer, ...Object.keys(rows), ...Object.keys(atLeast)]) {
+      const { onlyOnServer = [], rows = {}, atLeast = {}, live = false } = sync;
+      const filtered = [
+        ...Object.keys(rows),
+        ...Object.keys(atLeast),
+        ...(live ? ['deleted_at'] : []),
+      ];
+      for (const column of ['id', ...onlyOnServer, ...filtered]) {
         if (!(column in columns)) throw new TypeError(`${name}: no column ${column}`);
       }
       return [
@@ -81,6 +88,7 @@ export function syncedTables(
           windowed: sync.window !== undefined,
           rows,
           atLeast,
+          live,
           columns: Object.fromEntries(
             Object.entries(columns).flatMap(([column, definition]) => {
               if (column === 'id' || onlyOnServer.includes(column)) return [];

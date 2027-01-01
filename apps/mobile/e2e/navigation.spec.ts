@@ -15,6 +15,7 @@ const ROUTES: [string, (words: Words) => string][] = [
   ['/inbox?segment=unfiled', (words) => words.inbox],
   ['/search', (words) => words.search],
   ['/w', (words) => words.workspacesTab],
+  ['/w/tags', (words) => words.tags],
   ['/people', (words) => words.people],
   ['/people?filter=waiting', (words) => words.people],
   ['/people/new', (words) => words.addPerson],

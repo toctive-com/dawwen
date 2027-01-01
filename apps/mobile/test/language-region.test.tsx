@@ -85,6 +85,8 @@ describe('the settings of the row', () => {
       numerals: 'latn',
       weekStart: 6,
       dayRollover: 'fajr',
+      bareHourPolicy: 'waking_window',
+      lastWorkDay: 5,
     });
     // Before the row arrives, and with values another build wrote, the same defaults.
     expect(regionOf(undefined)).toMatchObject({ hasRow: false, numerals: 'latn', weekStart: 6 });
@@ -238,6 +240,57 @@ describe('Settings → Language & region', () => {
       ['settings.update', { group: 'time_prefs', patch: { week_start: 0 } }],
       ['settings.update', { group: 'time_prefs', patch: { day_rollover: 'midnight' } }],
     ]);
+  });
+
+  test('[T2.4-10] a bare hour reads by waking hours by default, and "always ask" is written to time_prefs', async () => {
+    const fake = await open('/settings/language');
+    expect(radio('By waking hours')).toBeChecked();
+    expect(screen.getByText(/From 7 to 11 it takes the nearer of the two/)).toBeOnTheScreen();
+    await fireEvent.press(radio('Always ask'));
+    expect(writes(fake)).toEqual([
+      ['settings.update', { group: 'time_prefs', patch: { bare_hour_policy: 'ask' } }],
+    ]);
+    await act(() => {
+      fake.set({
+        tables: {
+          user_settings: [
+            { ...CAIRO_ROW, time_prefs: JSON.stringify({ bare_hour_policy: 'ask' }) },
+          ],
+        },
+      });
+    });
+    expect(radio('Always ask')).toBeChecked();
+    expect(screen.getByText(/Dawwen always asks: morning or evening\?/)).toBeOnTheScreen();
+  });
+
+  test('[T2.4-10] «آخر الأسبوع» names the last workday of the week, and «آخر الشهر» the last day', async () => {
+    const fake = await open('/settings/language');
+    // Every day a workday, the week from Saturday: Friday (D-097, D-098).
+    expect(screen.getByTestId('week-end')).toHaveTextContent(
+      /The last workday of the week: Friday$/,
+    );
+    expect(screen.getByTestId('month-end')).toHaveTextContent(/The last day of the month$/);
+    await act(() => {
+      fake.set({
+        tables: {
+          user_settings: [
+            { ...CAIRO_ROW, time_prefs: JSON.stringify({ work_days: [0, 1, 2, 3, 4] }) },
+          ],
+        },
+      });
+    });
+    expect(screen.getByTestId('week-end')).toHaveTextContent(
+      /The last workday of the week: Thursday$/,
+    );
+  });
+
+  test('[T2.4-10] the readings of time_prefs in Arabic, in MSA labels', async () => {
+    await open('/settings/language', { language: 'ar-EG' });
+    expect(radio('حسب ساعات الصحيان')).toBeChecked();
+    expect(radio('اسأل دايمًا')).not.toBeChecked();
+    expect(screen.getByLabelText('الساعة من غير ص أو م')).toBeOnTheScreen();
+    expect(screen.getByTestId('week-end')).toHaveTextContent(/آخر يوم عمل في الأسبوع: الجمعة$/);
+    expect(screen.getByTestId('month-end')).toHaveTextContent(/آخر يوم في الشهر$/);
   });
 
   test('[T0.9-02] what another device chose is shown, in the digits it chose', async () => {
@@ -518,11 +571,11 @@ describe('the texts read the account', () => {
     const fake = await open('/settings', { tables: { local_kv: seenIn('Africa/Cairo') } });
     const search = screen.getByLabelText('Search settings');
     await fireEvent.changeText(search, 'prayer');
-    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('1 result');
+    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('2 results');
     await act(() => {
       fake.set({ tables: { user_settings: [{ ...CAIRO_ROW, numerals: 'arab' }] } });
     });
-    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('١ result');
+    expect(screen.getByTestId('settings-search-result')).toHaveTextContent('٢ results');
   });
 
   test('[T0.9-02] the form of address of the account words the question (D-101)', async () => {

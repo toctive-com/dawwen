@@ -1,5 +1,5 @@
 {
-  "id": "aa799546-5c8d-4be0-b120-c94a07e5825f",
+  "id": "c62fe3e7-8641-4004-809e-4e201056514b",
   "prevId": "f84d184d-5ec6-4377-9a80-54c10b6d4351",
   "version": "7",
   "dialect": "postgresql",
@@ -5593,6 +5593,189 @@
       },
       "isRLSEnabled": false
     },
+    "public.item_occurrence_overrides": {
+      "name": "item_occurrence_overrides",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_start": {
+          "name": "original_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "new_start_at": {
+          "name": "new_start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "new_end_at": {
+          "name": "new_end_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled": {
+          "name": "cancelled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "fields": {
+          "name": "fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "materialized_item_id": {
+          "name": "materialized_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "item_occurrence_overrides_tenant_id_item_id_original_start_key": {
+          "name": "item_occurrence_overrides_tenant_id_item_id_original_start_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "item_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "item_occurrence_overrides_tenant_id_tenants_id_fk": {
+          "name": "item_occurrence_overrides_tenant_id_tenants_id_fk",
+          "tableFrom": "item_occurrence_overrides",
+          "tableTo": "tenants",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "item_occurrence_overrides_item_fk": {
+          "name": "item_occurrence_overrides_item_fk",
+          "tableFrom": "item_occurrence_overrides",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "item_occurrence_overrides_materialized_item_fk": {
+          "name": "item_occurrence_overrides_materialized_item_fk",
+          "tableFrom": "item_occurrence_overrides",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "materialized_item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant": {
+          "name": "tenant",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "dawwen_app",
+            "dawwen_auth",
+            "dawwen_ops"
+          ],
+          "using": "\"item_occurrence_overrides\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
+          "withCheck": "\"item_occurrence_overrides\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "item_occurrence_overrides_span_check": {
+          "name": "item_occurrence_overrides_span_check",
+          "value": "\"item_occurrence_overrides\".\"new_start_at\" <= \"item_occurrence_overrides\".\"new_end_at\""
+        },
+        "item_occurrence_overrides_fields_check": {
+          "name": "item_occurrence_overrides_fields_check",
+          "value": "jsonb_typeof(\"item_occurrence_overrides\".\"fields\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.item_people": {
       "name": "item_people",
       "schema": "",
@@ -6221,6 +6404,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "series_id": {
+          "name": "series_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_start": {
+          "name": "original_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_date": {
+          "name": "original_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "split_from_id": {
+          "name": "split_from_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "scheduled_for": {
           "name": "scheduled_for",
           "type": "date",
@@ -6346,6 +6553,33 @@
         }
       },
       "indexes": {
+        "items_tenant_id_series_id_original_start_key": {
+          "name": "items_tenant_id_series_id_original_start_key",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "series_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "original_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "items_tenant_id_workspace_id_status_due_date_idx": {
           "name": "items_tenant_id_workspace_id_status_due_date_idx",
           "columns": [
@@ -6484,6 +6718,27 @@
           "method": "btree",
           "with": {}
         },
+        "items_tenant_id_split_from_id_idx": {
+          "name": "items_tenant_id_split_from_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "split_from_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "items_search_norm_idx": {
           "name": "items_search_norm_idx",
           "columns": [
@@ -6589,6 +6844,36 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "items_series_fk": {
+          "name": "items_series_fk",
+          "tableFrom": "items",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "series_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "items_split_from_fk": {
+          "name": "items_split_from_fk",
+          "tableFrom": "items",
+          "tableTo": "items",
+          "columnsFrom": [
+            "tenant_id",
+            "split_from_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6656,6 +6941,26 @@
         "items_tainted_fields_check": {
           "name": "items_tainted_fields_check",
           "value": "\"items\".\"tainted_fields\" <@ ARRAY['title', 'body']::text[]"
+        },
+        "items_occurrence_check": {
+          "name": "items_occurrence_check",
+          "value": "(\"items\".\"series_id\" IS NULL) = (\"items\".\"original_start\" IS NULL) AND (\"items\".\"original_date\" IS NULL OR \"items\".\"series_id\" IS NOT NULL)"
+        },
+        "items_occurrence_rule_check": {
+          "name": "items_occurrence_rule_check",
+          "value": "\"items\".\"series_id\" IS NULL OR \"items\".\"rrule\" IS NULL"
+        },
+        "items_series_check": {
+          "name": "items_series_check",
+          "value": "\"items\".\"series_id\" <> \"items\".\"id\""
+        },
+        "items_split_from_check": {
+          "name": "items_split_from_check",
+          "value": "\"items\".\"split_from_id\" IS NULL OR (\"items\".\"split_from_id\" <> \"items\".\"id\" AND \"items\".\"series_id\" IS NULL)"
+        },
+        "items_original_date_check": {
+          "name": "items_original_date_check",
+          "value": "\"items\".\"original_date\" IS NULL OR \"items\".\"original_start\" = (\"items\".\"original_date\"::timestamp AT TIME ZONE 'UTC')"
         }
       },
       "isRLSEnabled": false
@@ -8356,157 +8661,6 @@
         "people_email_check": {
           "name": "people_email_check",
           "value": "char_length(\"people\".\"email\") <= 254 AND \"people\".\"email\" ~ '^[^@[:space:]]+@[^@[:space:]]+$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.person_merges": {
-      "name": "person_merges",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "into_id": {
-          "name": "into_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "person_ids": {
-          "name": "person_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "command_id": {
-          "name": "command_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aliases": {
-          "name": "aliases",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_alias_ids": {
-          "name": "created_alias_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "last_interaction_before": {
-          "name": "last_interaction_before",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_interaction_after": {
-          "name": "last_interaction_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "undone_at": {
-          "name": "undone_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "person_merges_tenant_id_person_ids_idx": {
-          "name": "person_merges_tenant_id_person_ids_idx",
-          "columns": [
-            {
-              "expression": "person_ids",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "person_merges_tenant_id_tenants_id_fk": {
-          "name": "person_merges_tenant_id_tenants_id_fk",
-          "tableFrom": "person_merges",
-          "tableTo": "tenants",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "person_merges_into_fk": {
-          "name": "person_merges_into_fk",
-          "tableFrom": "person_merges",
-          "tableTo": "people",
-          "columnsFrom": [
-            "tenant_id",
-            "into_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant": {
-          "name": "tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "dawwen_app",
-            "dawwen_auth",
-            "dawwen_ops"
-          ],
-          "using": "\"person_merges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid",
-          "withCheck": "\"person_merges\".\"tenant_id\" = current_setting('app.tenant_id')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "person_merges_person_ids_check": {
-          "name": "person_merges_person_ids_check",
-          "value": "cardinality(\"person_merges\".\"person_ids\") >= 1"
         }
       },
       "isRLSEnabled": false

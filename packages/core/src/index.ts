@@ -16,6 +16,7 @@ export { type Problem, problemSchema } from './problem.js';
 export { createIdGenerator, deterministicId, type IdSource } from './ids.js';
 export { instantSchema } from './instant.js';
 export * from './time/prayer.js';
+export * from './time/recurrence.js';
 export * from './time/rrule.js';
 export * from './lexicon/index.js';
 export { SYSTEM_TENANT_ID } from './tenancy.js';
@@ -37,6 +38,13 @@ export {
   searchSettings,
   settingsSectionOf,
 } from './settings/sections.js';
+export {
+  REPLY_SPEEDS,
+  REPLY_VOICES,
+  type ReplySpeed,
+  type ReplyVoice,
+  replyVoicesOf,
+} from './settings/reply-voice.js';
 export { effectiveWorkWeek, type WorkHours, type WorkWeek } from './settings/work-week.js';
 export {
   azureRegionSchema,
@@ -44,6 +52,8 @@ export {
   type GroupSettings,
   mergeSettings,
   readSettings,
+  REPLY_VOICE_MODES,
+  type ReplyVoiceMode,
   SETTINGS_GROUPS,
   type SettingsGroup,
   SPEECH_PROVIDERS,
@@ -70,7 +80,10 @@ export * from './items/commands.js';
 export * from './items/create.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
+export * from './planning/candidates.js';
+export * from './planning/energy.js';
 export * from './planning/postponement.js';
+export * from './planning/prefs.js';
 export * from './items/split-merge.js';
 export * from './items/status-machine.js';
 export * from './items/subtasks.js';
@@ -87,6 +100,7 @@ export * from './people/commands.js';
 export * from './people/merge.js';
 export * from './notifications/commands.js';
 export * from './notifications/inbox.js';
+export * from './notifications/nudges.js';
 export * from './project-commands.js';
 export * from './workspaces.js';
 export * from './workspace-commands.js';
@@ -105,8 +119,24 @@ export {
 } from './sync/rows.js';
 export * from './calendar/index.js';
 export * from './time/index.js';
+export * from './speech/index.js';
 export * from './views/index.js';
+export {
+  type AgentCueWords,
+  createTierPredictor,
+  type PredictTierInput,
+  type TierClass,
+  tierClassOf,
+  type TierCue,
+  type TierCueKind,
+  type TierPerson,
+  type TierPrediction,
+  type TierPredictorDeps,
+  type TierWorkspace,
+} from './agent/predict-tier.js';
+export { AGENT_RISKS, type AgentRisk, BULK_THRESHOLD, maxAgentRisk } from './agent/risk.js';
 export { normalizeArabic } from './text/normalize.js';
+export { numbersIn, toWesternDigits } from './text/digits.js';
 export { prepassArabic } from './text/prepass.js';
 export {
   type FrancoAlias,

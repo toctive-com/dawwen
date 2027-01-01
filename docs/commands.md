@@ -161,8 +161,11 @@ Rules for `run`:
   `people.unmerge {id}` for each person that went, whose fix-up gives every alias row back with its id (also one the
   retention purged meanwhile) and removes the rows the merge made; the redo is `people.remerge {id}`, whose fix-up
   merges the aliases again. A later server-only table that names a person (`whatsapp_messages`) is re-pointed in that
-  fix-up and kept in its record; a synced one (`delegations`, `meeting_people`) in the command. `memory_facts` syncs
-  except its sensitive facts, which stay on the server. `PERSON_REFERENCES` of `person-merge.ts` and its test make a
+  fix-up and kept in its record; a synced one (`delegations`, `meeting_people`) in the command. The facts of
+  `memory_facts` (written by the server only) about the people that go move to `into` in the fix-up, whatever their
+  status or sensitivity, and go back by id with the undo. The merge and its undo send no `people.interaction`: moving
+  a link is no interaction. A deleted person learns no alias (`learnAlias`), and `person.erase` purges the records of
+  the merges a person took part in (`erasePersonMemory`, counted in its preview). `PERSON_REFERENCES` of `person-merge.ts` and its test make a
   new table that names a person say how a merge re-points it.
 - The reminder commands (`packages/core/src/reminders/commands.ts`, F4.3 Behaviors 4 and 7) are `reminder.create`,
   `reminder.update {id, patch}`, `reminder.snooze {id, until}` and `reminder.cancel {id}`, with `reminder.unsnooze` and
@@ -179,6 +182,31 @@ Rules for `run`:
   `rulesMovedBy` names: all of them for a new zone, `prayer_anchor` for a new place or prayer method, `relative_to_due`
   for a new `brief_time`. Filing (T2.3-06) turns the F2.3 reminder flag into `reminder.create` arguments with
   `reminderFromIntent` (`reminders/intent.ts`).
+- The recurrence commands (`packages/core/src/items/recurrence.ts`, F4.3 Behavior 3, T4.3-04) all run offline.
+  `items.setRecurrence {id, rrule}` gives a task, follow-up or event its RRULE (stored canonical; the picker writes
+  presets with `presetRule` of `core/time/recurrence.ts`), evaluated in the owner's zone from its due or start; a new
+  task series makes its first occurrence at once. `occurrences.override {series_id, original_start, patch}` skips
+  (`cancelled`), moves (`new_start_at`/`new_end_at`) or edits (`fields`) one occurrence that has no row of its own;
+  `occurrences.updateOverride {id, patch}` changes or removes (`removed`) an override and is its undo.
+  `occurrences.materialize {series_id, original_start}` makes an occurrence's own `items` row, id
+  `deterministicId(tenant, 'items', series_id, original_start)`, so two offline devices make one row; a task series
+  keeps at most one open occurrence. `items.splitSeries {series_id, from, new_series_id, patch}` is «دي والجاية»: the
+  series ends the day before (`UNTIL`), a new series starts at `from` with the patch and takes the later overrides and
+  occurrences (open ones take the patch too); its undo is `items.joinSeries {id, fields}` on the new series, then
+  `items.setRecurrence` on the earlier one: everything in the new series (what the split moved and what came later,
+  such as the occurrence a completion made there) goes back to the earlier series, and the new series is deleted;
+  `occurrences.reassign {id, series_id, patch?}` moves one occurrence (the redo of a join). The join is refused
+  (`split_later`) while a later split of the new series is live, whose undo goes first, and it runs before the rest of
+  the undo, so a refused undo changes nothing. The occurrence the split made (or brought back from a delete) is
+  deleted again first, by `items.joinSeries {made}`, and an open occurrence gets the earlier series' value back only
+  for a field that still has the new series' value at the split (`fields`). `items.restore` refuses a series of a split
+  lineage while it and the nearest live series before or after it would repeat the same days (`split_overlap`). The new series names the earlier
+  one in `split_from_id`, and the series split from one another keep one open task occurrence between them:
+  completing the last one of the earlier series makes the first of the new one. Closing an occurrence of a task series with `items.complete` or
+  `items.setStatus` makes the next one in the same action group (by the rule from the owner's day, or from the
+  completion for `X-DAWWEN-FROM=COMPLETION`, the day the device issued the command), and their undo deletes it again.
+  What a series or an occurrence does not allow is `E_RECURRENCE` with the reason as its field
+  (`commands/errors.ts`).
 - `notification.read {ids}` and `notification.dismiss {id}` (`packages/core/src/notifications/commands.ts`, F4.3
   Behavior 8) change only `read_at` and `status` of the session user's own notifications; another user's is
   `E_NOT_FOUND`, also in the same tenant. Read keeps the first moment, a dismissed one stays dismissed and counts as

@@ -243,8 +243,29 @@
     {
       "idx": 34,
       "version": "7",
-      "when": 1798779646698,
-      "tag": "0034_person-merges",
+      "when": 1798776684521,
+      "tag": "0034_recurrence-series",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798829820410,
+      "tag": "0035_scheduled-runs-nudges",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798839724278,
+      "tag": "0036_memory-facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798845776623,
+      "tag": "0037_person-merges",
       "breakpoints": true
     }
   ]

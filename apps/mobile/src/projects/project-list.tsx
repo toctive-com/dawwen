@@ -124,7 +124,29 @@ function List({
   };
 
   return (
-    <DestinationScreen id="workspace" isBelowTab title={workspace.name} onBack={goToWorkspaces}>
+    <DestinationScreen
+      id="workspace"
+      isBelowTab
+      title={workspace.name}
+      onBack={goToWorkspaces}
+      actions={
+        workspaceId !== undefined && (
+          <Button
+            kind="quiet"
+            icon="calendar"
+            label={t('calendar.open')}
+            onPress={() => {
+              // A new entry of the history: Back in a browser comes back to the projects.
+              router.push({
+                pathname: '/w/[workspaceId]',
+                params: { workspaceId, view: 'calendar' },
+              });
+            }}
+            testID="open-calendar"
+          />
+        )
+      }
+    >
       <View style={styles.page} testID="project-list">
         <View style={styles.heading}>
           <Text variant="heading" isHeading>
@@ -167,6 +189,19 @@ function List({
             );
           })
         )}
+        {/* The groups of the workspace are managed on their own page (T4.2-09). */}
+        <Button
+          kind="quiet"
+          icon="layout-grid"
+          label={t('projects.groups_manage')}
+          onPress={() => {
+            router.push({
+              pathname: '/w/[workspaceId]/groups',
+              params: { workspaceId: workspace.id },
+            });
+          }}
+          testID="manage-groups"
+        />
         {list.archived > 0 && (
           <Button
             kind="quiet"

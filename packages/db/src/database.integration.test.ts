@@ -36,9 +36,11 @@ import {
   extraction_reviews,
   idempotency_keys,
   item_field_locks,
+  item_occurrence_overrides,
   item_people,
   item_postponements,
   item_tags,
+  memory_facts,
   items,
   notification_deliveries,
   notifications,
@@ -180,6 +182,9 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     .values({ id, tenant_id, item_id: id, from_date: '2026-12-29', source: 'ui' });
   await db.insert(item_field_locks).values({ id, tenant_id, item_id: id, field: 'priority' });
   await db
+    .insert(item_occurrence_overrides)
+    .values({ id, tenant_id, item_id: id, original_start: later, cancelled: true });
+  await db
     .insert(reminders)
     .values({ id, tenant_id, item_id: id, fire_at: later, rule: 'absolute' });
   await db.insert(scheduled_runs).values({ id, tenant_id, user_id, rule_id: id, kind: 'reminder' });
@@ -219,6 +224,17 @@ async function addTenant(n: number, tenant_id: string): Promise<void> {
     alias_norm: 'مطعم',
     script: 'arab',
     source: 'user',
+  });
+  await db.insert(memory_facts).values({
+    id,
+    tenant_id,
+    user_id,
+    subject_type: 'workspace',
+    subject_id: id,
+    workspace_id: id,
+    fact: 'بيقفل بدري يوم الجمعة',
+    source_item_id: id,
+    created_by: { kind: 'pipeline' },
   });
   const actor = { kind: 'system' } as const;
   await db.insert(calendar_overrides).values({

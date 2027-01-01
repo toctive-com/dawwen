@@ -19,6 +19,8 @@ interface Sync {
   rows?: Readonly<Record<string, readonly string[]>>;
   /** Only rows whose number in the column is at least this are on devices. */
   atLeast?: Readonly<Record<string, number>>;
+  /** Only rows without `deleted_at` are on devices: a projection that a removal takes off them (§2.13). */
+  live?: true;
 }
 
 /**
@@ -249,6 +251,7 @@ export const TABLES = {
     subject: 'mixed',
     retention: { after: 'created_at', days: 30 },
     content: { aliases: 'row' },
+    structural: ['facts'],
   },
   project_groups: {
     ...onServer,
@@ -351,6 +354,17 @@ export const TABLES = {
     sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
     merge: 'deterministic_id',
     structural: ['field'],
+  },
+  // F4.3 Behavior 3: what one occurrence of a series changes. One row per occurrence (its key gives the id); undoing a
+  // change sets `deleted_at`, and the rows go with their series. The notes and the location are the owner's text.
+  item_occurrence_overrides: {
+    ...onServer,
+    export: { import: 'commands' },
+    sync: { direction: 'both', bucket: 'tenant', serverOwned: [] },
+    merge: 'deterministic_id',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { fields: 'row' },
   },
   // Reminders go with their item. A device snoozes and cancels them through commands; only the server fires them.
   // On devices while waiting, and 30 days after they fired or were cancelled (`finished_at`, generated).
@@ -492,6 +506,40 @@ export const TABLES = {
     retention: { after: 'expires_at', days: 0, keep: { weight: REMOVED_VARIANT_WEIGHT } },
     content: { alias: 'row', alias_norm: 'row' },
     structural: [],
+  },
+  // Facts about people (F3.6). Devices get a projection: the user's normal facts that are suggested or accepted and not
+  // deleted, with the columns of §2.13 and the `tenant_id` that every stream filters by. Sensitive facts stay here.
+  memory_facts: {
+    ...onServer,
+    // Every fact, whatever its status or sensitivity, with its `ai_use_allowed` (D-052, D-090, D-102).
+    // `person_id` is generated from the subject.
+    export: { import: 'commands', omit: ['person_id'], idPaths: CREATED_BY },
+    sync: {
+      direction: 'down',
+      bucket: 'user',
+      serverOwned: 'all',
+      rows: { sensitivity: ['normal'], status: ['suggested', 'accepted'] },
+      live: true,
+      onlyOnServer: [
+        'person_id',
+        'workspace_id',
+        'source_capture_id',
+        'confidence',
+        'sensitivity',
+        'ai_use_allowed',
+        'decided_at',
+        'created_by',
+        'expires_at',
+        'deleted_at',
+        'updated_at',
+      ],
+    },
+    owner: 'user_id',
+    workspace: 'direct',
+    subject: 'mixed',
+    retention: 'tombstone',
+    content: { fact: 'row' },
+    structural: ['created_by'],
   },
   // Insert-only (§3.4 rule 7): the edit command writes it, on the device too (F2.8 works offline); the server sets
   // `embedding_id` and `applied_at`. On devices for 365 days ("what Dawwen learned"); kept with the account, deleted

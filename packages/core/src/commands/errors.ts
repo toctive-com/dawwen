@@ -28,6 +28,17 @@ export const COMMAND_ERRORS = [
    */
   'E_REMINDER_NO_DUE',
   /**
+   * A recurrence command that the series or the occurrence does not allow (F4.3 Behavior 3). The second field says why:
+   * `type` (only tasks, follow-ups and events repeat), `start` (the item has no due or start to repeat from),
+   * `occurrence` (an occurrence has no rule of its own), `has_occurrences` (a series with occurrences keeps a rule; end
+   * it with UNTIL), `not_occurrence` (the rule has no occurrence at that key), `cancelled` (the occurrence was skipped),
+   * `materialized` (the occurrence has its own item: change that item), `open_occurrence` (a task series has another
+   * open occurrence), `first_occurrence` («دي والجاية» from the first one is an edit of the whole series),
+   * `split_later` (a later «دي والجاية» of the series is undone first) or `split_overlap` (a series of a split lineage
+   * cannot come back while it and a live series before or after it would repeat the same days).
+   */
+  'E_RECURRENCE',
+  /**
    * The person went into another by a merge that can still be undone (F4.4 Behavior 6): they come back with the undo of
    * the merge (`people.unmerge`), which gives back their links and names too, not with a restore from Recently deleted.
    */

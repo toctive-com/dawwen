@@ -1,6 +1,6 @@
 -- What the server did besides the command when it merged people (E4 F4.4 Behavior 6, T4.4-07): the aliases of the
--- people before the merge, the aliases it made and the last interaction of the person that stayed, so that the undo
--- (`people.unmerge`) gives them back exactly. Server-only: no device holds it.
+-- people before the merge, the aliases it made, the facts it moved and the last interaction of the person that
+-- stayed, so that the undo (`people.unmerge`) gives them back exactly. Server-only: no device holds it.
 CREATE TABLE "person_merges" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -9,6 +9,7 @@ CREATE TABLE "person_merges" (
 	"command_id" uuid,
 	"aliases" jsonb NOT NULL,
 	"created_alias_ids" uuid[] DEFAULT '{}' NOT NULL,
+	"facts" jsonb DEFAULT '[]' NOT NULL,
 	"last_interaction_before" timestamp with time zone,
 	"last_interaction_after" timestamp with time zone,
 	"undone_at" timestamp with time zone,

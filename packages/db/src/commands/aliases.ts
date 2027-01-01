@@ -16,7 +16,7 @@ import {
 } from '@dawwen/core';
 import { and, eq, gt, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { Transaction } from '../database.js';
-import { entity_aliases } from '../schema/index.js';
+import { entity_aliases, people } from '../schema/index.js';
 
 export interface AliasOptions {
   tenantId: string;
@@ -329,7 +329,11 @@ export interface LearnedAlias {
  * learned from: an `external` one waits for `alias.confirm` before keyterms, context packs and routing use it (F2.6
  * Behavior 5). Learned again, it keeps its strongest weight, and the owner's own words make it `owner` for good; it
  * never becomes `external` again, never replaces a row of the owner or of a correction, and one that the owner removed
- * stays removed. Returns false when there is nothing to write (an empty key).
+ * stays removed. Returns false when there is nothing to write: an empty key, or a person who is gone.
+ *
+ * A person's alias holds the person's row (`FOR KEY SHARE`) until the commit, as every writer of a person's aliases
+ * must: `person.erase` locks that row while it deletes them (erasure.ts), so a name learned meanwhile waits for the
+ * erasure and then finds no person, instead of outliving them.
  */
 export async function learnAlias(
   tx: Transaction,
@@ -339,6 +343,17 @@ export async function learnAlias(
   const text = alias.trim();
   const alias_norm = aliasNormOf(entityType, text);
   if (alias_norm === '') return false;
+  if (entityType === 'person') {
+    const [person] = await tx
+      .select({ id: people.id })
+      .from(people)
+      .where(
+        and(eq(people.tenant_id, tenantId), eq(people.id, entityId), isNull(people.deleted_at)),
+      )
+      .for('key share');
+    // A deleted person, such as one merged into another, learns no name: it would route to nobody (F4.4).
+    if (!person) return false;
+  }
   await tx
     .insert(entity_aliases)
     .values({

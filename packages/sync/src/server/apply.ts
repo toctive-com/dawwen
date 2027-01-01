@@ -172,6 +172,7 @@ async function applyOne(
           ref: { command_id: uploaded.id },
         },
         now: received,
+        issuedAt: row.issued_at,
         newId,
         jobs,
       });

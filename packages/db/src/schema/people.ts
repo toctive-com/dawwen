@@ -117,7 +117,8 @@ export const person_workspaces = pgTable(
 /**
  * What the server did besides the command when it merged people (`people.merge`, F4.4 Behavior 6, T4.4-07), so that the
  * undo gives it back exactly: the aliases of the people as they were before (`aliases`, whole rows), the aliases that
- * the merge made (`created_alias_ids`), and `last_interaction_at` of the person that stayed before and after. Only the
+ * the merge made (`created_alias_ids`), the facts it moved (`facts`), and `last_interaction_at` of the person that
+ * stayed before and after. Only the
  * server reads and writes it (`packages/db/src/commands/person-merge.ts`); `undone_at` is set by the undo
  * (`people.unmerge`) and cleared by the redo (`people.remerge`). The undo window is 7 days, so the rows go after 30.
  */
@@ -140,6 +141,11 @@ export const person_merges = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'`),
+    /** The facts (`memory_facts`) that the merge moved to `into_id`, each with the person it was about. */
+    facts: jsonb()
+      .$type<{ id: string; person_id: string }[]>()
+      .notNull()
+      .default(sql`'[]'`),
     last_interaction_before: instant(),
     last_interaction_after: instant(),
     undone_at: instant(),

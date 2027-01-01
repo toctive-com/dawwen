@@ -4,7 +4,13 @@
 import { expect, test } from 'vitest';
 import { itemTypeSchema } from './enums.js';
 import { deterministicId } from './ids.js';
-import { hasStatus, ITEM_TITLE_MAX, ITEM_TYPES_WITH_STATUS, PLACE_NAME_MAX } from './items.js';
+import {
+  dayOccurrenceKey,
+  hasStatus,
+  ITEM_TITLE_MAX,
+  ITEM_TYPES_WITH_STATUS,
+  PLACE_NAME_MAX,
+} from './items.js';
 import { DEVICE_ROWS } from './sync/rows.js';
 
 const TENANT = '0190a1b2-0000-7000-8000-000000000001';
@@ -131,4 +137,45 @@ test('[§3.4] a postponement is in the window until the server says otherwise', 
   });
   expect(row).toMatchObject({ in_window: true, to_date: null, reason_text: null });
   expect(DEVICE_ROWS.item_postponements.safeParse({ ...row, source: 'cron' }).success).toBe(false);
+});
+
+test('[F4.3] an occurrence keeps the CHECKs of the database', () => {
+  const SERIES = '0190a1b2-0000-7000-8000-000000000007';
+  const occurrence = { ...task, series_id: SERIES, original_start: '2027-01-04T07:00:00.000Z' };
+  expect(valid(occurrence)).toBe(true);
+  expect(valid({ ...task, series_id: SERIES })).toBe(false);
+  expect(valid({ ...task, original_start: '2027-01-04T07:00:00.000Z' })).toBe(false);
+  expect(valid({ ...occurrence, rrule: 'FREQ=DAILY' })).toBe(false);
+  expect(valid({ ...occurrence, series_id: ITEM })).toBe(false);
+  expect(
+    valid({
+      ...occurrence,
+      original_start: dayOccurrenceKey('2027-01-06'),
+      original_date: '2027-01-06',
+    }),
+  ).toBe(true);
+  expect(valid({ ...occurrence, original_date: '2027-01-06' })).toBe(false);
+});
+
+test('[F4.3] an override holds a patch of the occurrence and moves forward only', () => {
+  const override = {
+    ...stamps,
+    id: ITEM,
+    item_id: WORKSPACE,
+    original_start: '2027-01-05T08:00:00.000Z',
+  };
+  expect(DEVICE_ROWS.item_occurrence_overrides.parse(override)).toMatchObject({
+    cancelled: false,
+    fields: {},
+    deleted_at: null,
+  });
+  const parse = (row: Record<string, unknown>) =>
+    DEVICE_ROWS.item_occurrence_overrides.safeParse({ ...override, ...row }).success;
+  expect(parse({ fields: { title: 'اجتماع الموردين', priority: 1, location: 'المحل' } })).toBe(
+    true,
+  );
+  expect(parse({ fields: { color: 'red' } })).toBe(false);
+  expect(
+    parse({ new_start_at: '2027-01-05T10:00:00.000Z', new_end_at: '2027-01-05T09:00:00.000Z' }),
+  ).toBe(false);
 });
