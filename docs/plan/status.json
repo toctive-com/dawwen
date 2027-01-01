@@ -574,15 +574,15 @@
       "status": "done",
       "updated": "2026-12-31"
     },
-    "T0.9-09": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
-    },
     "T0.9-11": {
       "status": "doing",
       "updated": "2027-01-01",
       "note": "Built: Playwright settings-sections.spec (every section in ar and en beside the list and alone on a phone-sized window, with axe, AC 6); Maestro flows in apps/mobile/.maestro/settings (ar/en: every section, Language & region theme, Time & prayer city/prayers/day off); API integration settings-owner suite (every /v1/ai route refuses a member, the owner's refresh, PowerSync and capture tokens and an owner's probe credential, changing nothing; the speech key never in an answer, an error, a synced table, the history or a log line); the T4 check of the agent tool catalog (agent-tools/schema forbidden.ts) with unit tests over every command. Missing: a device run of the Maestro flows (no mobile E2E runner until T0.7-03); running the T4 check over the real tool registry waits for T3.2-01 and its CI test T3.2-09."
+    },
+    "T0.9-09": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
     },
     "T0.9-12": {
       "status": "done",
@@ -897,10 +897,6 @@
       "updated": "2026-12-29",
       "note": "Built: offline commands notification.read {ids} (one, or all for mark all read) and notification.dismiss {id} on the user's own notifications (contract on memory, SQLite and Postgres; fuzz, conflict matrix, old-client replay with SESSION_USER given rows); core inbox helpers (unread rule without capture_result, 30 days grouped by the owner's day, 99+ badge text in the user's numerals); the Inbox screen lists the notifications newest first by day with unread marks, tap to read and open the deep link, dismiss (button and swipe), mark all read, ar/en strings and an ungendered empty state; the unread count on the app icon (expo-notifications setBadgeCountAsync; plugin without remote notifications, SPIKE-10 rule 10) and before the web tab title. Jest, vitest and a Playwright spec. Left: on iOS the icon badge shows only once notifications are allowed, which T4.3-07 asks for; the badge has not been seen on the reference phones yet; the segment switcher that makes this the Notifications segment is T4.7-03/T4.7-09; the desktop tray badge is T4.3-12."
     },
-    "T4.3-16": {
-      "status": "done",
-      "updated": "2027-01-01"
-    },
     "T4.3-20": {
       "status": "done",
       "updated": "2026-12-21"
@@ -978,6 +974,10 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
+    },
+    "T4.3-16": {
+      "status": "done",
+      "updated": "2027-01-01"
     }
   }
 }
