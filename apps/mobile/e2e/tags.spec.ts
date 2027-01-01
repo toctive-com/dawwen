@@ -56,7 +56,7 @@ test('[F4.2-AC5] tags: rename and merge with a preview, each undone, on the devi
       .getByRole('button', { name: words.tagActions(SUPPLIERS) })
       .click();
     await page.getByRole('menuitem', { name: words.tagRename }).click();
-    await page.getByLabel(words.tagName).fill('موردين الخضار');
+    await page.getByLabel(words.tagName, { exact: true }).fill('موردين الخضار');
     await page.getByRole('button', { name: words.tagSave, exact: true }).click();
     await expect(row('موردين الخضار')).toContainText(words.tagItems[2]);
     await undo(page, words);
@@ -144,7 +144,7 @@ test('project groups: create, put a project in it, order, delete and undo', asyn
 
   await test.step('a new group goes last, and a project is put in it', async () => {
     await page.getByRole('button', { name: words.newGroup }).click();
-    await page.getByLabel(words.groupName).fill('التسويق');
+    await page.getByLabel(words.groupName, { exact: true }).fill('التسويق');
     await page.getByTestId('group-save').click();
     await expect(groups).toHaveText([/الفروع/, /التسويق/]);
     await projects.getByRole('button', { name: words.groupOf(MENU) }).click();
