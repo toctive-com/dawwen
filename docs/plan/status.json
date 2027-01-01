@@ -419,6 +419,11 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T0.7-10": {
+      "status": "doing",
+      "updated": "2027-01-01",
+      "note": "Built: the Tauri updater (tauri-plugin-updater) with the public key in tauri.conf.json and requireSignedVersion, stable/beta channels with fixed manifests as assets of the releases updater-stable/updater-beta, the channel kept in the app data directory, Settings → About → Updates (check, channel, install only with an empty upload queue, release page for .deb/.rpm), desktop.yml jobs that sign the updates in the environment desktop-release, write beta.json and promote beta to stable, and the AC 5 signature tests in Rust. Open, for the owner: the updater key pair (public key into tauri.conf.json, private key and password as secrets of desktop-release), then the first signed release and the update checks of docs/qa/checklists/desktop.md on the three systems."
+    },
     "T0.7-11": {
       "status": "done",
       "updated": "2026-12-30",
@@ -574,15 +579,15 @@
       "status": "done",
       "updated": "2026-12-31"
     },
-    "T0.9-09": {
-      "status": "doing",
-      "updated": "2026-12-31",
-      "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
-    },
     "T0.9-11": {
       "status": "doing",
       "updated": "2027-01-01",
       "note": "Built: Playwright settings-sections.spec (every section in ar and en beside the list and alone on a phone-sized window, with axe, AC 6); Maestro flows in apps/mobile/.maestro/settings (ar/en: every section, Language & region theme, Time & prayer city/prayers/day off); API integration settings-owner suite (every /v1/ai route refuses a member, the owner's refresh, PowerSync and capture tokens and an owner's probe credential, changing nothing; the speech key never in an answer, an error, a synced table, the history or a log line); the T4 check of the agent tool catalog (agent-tools/schema forbidden.ts) with unit tests over every command. Missing: a device run of the Maestro flows (no mobile E2E runner until T0.7-03); running the T4 check over the real tool registry waits for T3.2-01 and its CI test T3.2-09."
+    },
+    "T0.9-09": {
+      "status": "doing",
+      "updated": "2026-12-31",
+      "note": "Built: ElevenLabs, Azure and Google as direct speech providers; on/off switches and the Azure region in ai_prefs.speech_providers (server-only command settings.setSpeechProvider); write-only keys in tenant_secrets (kind speech_key:<provider>) behind /v1/ai/speech-providers, owner only, audited, never returned or logged; the connection test that reads a 3-second Arabic sentence aloud and transcribes it back; the AI config accepts a direct model once its provider is on and has a key; the Settings section with the D-105 cost note (unit, API integration, component tests, Playwright spec). Missing: a first test with real keys of each provider, to confirm the request shapes (hand-authored from their docs, no live call allowed); DAWWEN_MASTER_KEY in Coolify for the api (owner); the spend of a connection test is not recorded in ai_usage yet; POST /v1/ai/speech-providers/:provider/test has no rate limit of its own yet (follow-up from the security review of #237: each call costs the owner a few seconds of the provider)."
     },
     "T0.9-12": {
       "status": "done",
@@ -808,10 +813,6 @@
       "status": "done",
       "updated": "2026-12-20"
     },
-    "T3.7-04": {
-      "status": "done",
-      "updated": "2027-01-01"
-    },
     "T4.1-01": {
       "status": "done",
       "updated": "2026-12-26",
@@ -978,6 +979,10 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
+    },
+    "T3.7-04": {
+      "status": "done",
+      "updated": "2027-01-01"
     }
   }
 }
