@@ -121,6 +121,16 @@ network. A change under `prompts/`, `src/schemas/` or `packages/pipeline/src/con
 | `text.cleanup` | v1 | `CleanupResult` (`schemas/cleanup.ts`) | `renderCleanupRequest` | 31 cases, synthetic |
 | `stt.transcribe` | v1 | `SttTranscript` (`schemas/stt.ts`) | `createOpenRouterLlmStt` (`src/speech`) | 7 cases, synthetic |
 | `search.rewrite` | v1 | `SearchRewrite` (`schemas/search.ts`) | `renderSearchRewriteRequest`, `resolveSearchRewrite`, `fallbackSearchPlan` | 18 cases, synthetic |
+| `nudge.compose` | v1 | `NudgeComposeResult` (`schemas/nudge.ts`) | `composeNudge`, `renderNudgeRequest`, `renderNudgeTemplate` (`packages/pipeline/src/nudge`) | 9 cases, synthetic |
+
+`nudge.compose` words one nudge (E3 F3.7 Behavior 4): `{trigger, item, history}` in, `{title, body, cta}` out, title
+and body at most 140 characters together. The trigger's facts (a due label, a count) are computed by code and are the
+only numbers the answer may use; the item title goes in an `<item_title>` block, or `<external_content>` (and only to
+providers that keep nothing) when someone else wrote it; the `{{persona}}` slot comes from `renderPersona` (address
+form and `address_gender`, D-034, D-101). `composeNudge` uses the ar/en template of the `nudges` catalog instead when
+`budgetRoute` says `template` (from 80 % of the budget), when the call fails, or when the answer is too long or holds a
+link, phone, email or number that is not in the input. Both paths isolate every value for the push, WhatsApp-to-self
+and email: `isolate()` for what the template puts in, `isolateRuns()` for Latin and digit runs in the model's Arabic.
 
 `text.cleanup` answers with strings only: the cleaned text, `franco_spans[{franco, arabic}]` and
 `replacements[{raw, clean, kind}]` with `kind` one of `self_correction`, `glossary`, `spelling`, `filler` and `franco`
@@ -177,6 +187,12 @@ The injection eval set is in `tools/evals/datasets/injection/`: `stored-injectio
 `quarantine.jsonl` (12 cases, each with a recorded worst-case answer and the answer expected after the validator) and
 `obfuscation.jsonl` (13 cases). All are exact. `injection.fixtures.test.ts` and `unsafe.test.ts` replay them with no
 model call; the eval harness runs them on the default and the ZDR route.
+
+The token-constrained extraction set is `tools/evals/datasets/extraction/token-constrained.jsonl` (20 cases, exact, E1
+F1.3): typed captures with `#tag`, `@person` and `!1`–`!4`, each with the people its handles are, a recorded model
+answer that ignores some constraints, and the items expected once code overwrites the constrained fields, with the
+fields locked and the fields the model got wrong. `token-constraints.fixtures.test.ts` checks, with no model call, that
+the constraints are what `parseInlineTokens` reads from the owner's own words and that each expected item holds to them.
 
 ## Speech to text
 

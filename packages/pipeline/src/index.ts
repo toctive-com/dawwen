@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Capture pipeline stages: normalize, transcribe, clean up, extract, route, file.
+// Capture pipeline stages: normalize, transcribe, clean up, extract, route, file; and the nudge composer (F3.7).
 export {
   MAX_CORRECTIONS,
   MAX_PROJECTS,
@@ -99,3 +99,27 @@ export {
   enforceOnCapture,
   renderConstraints,
 } from './context/extract-constraints.js';
+export { type AddressForm, type PersonaOptions, renderPersona } from './context/persona.js';
+export {
+  type ComposeDeps,
+  type ComposedNudge,
+  composeNudge,
+  finishModelNudge,
+  MAX_NUDGE_HISTORY,
+  MAX_TEMPLATE_DUE,
+  MAX_TEMPLATE_TITLE,
+  type NudgeComposeInput,
+  type NudgeComposeItem,
+  type NudgeComposeKind,
+  type NudgeComposeTrigger,
+  type NudgeFallback,
+  type NudgeHistoryEntry,
+  NUDGE_PROMPT_VERSION,
+  type NudgeReader,
+  type NudgeRequest,
+  type NudgeText,
+  numbersIn,
+  renderNudgeRequest,
+  renderNudgeTemplate,
+  visibleLength,
+} from './nudge/compose.js';

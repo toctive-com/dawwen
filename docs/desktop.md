@@ -37,7 +37,8 @@ The steps for macOS and Windows follow the documents of Apple and Microsoft and 
 ## Tests of the real app
 
 `apps/desktop/test/app.integration.test.ts` opens the app and looks at its window: Arabic, right to left, with our font, and
-without a way to other sites or files, and that it reaches only its own entries of the keychain. `desktop.yml` runs it on macOS, Windows and Linux, and keeps a picture of the window
+without a way to other sites or files, that it reaches only its own entries of the keychain, and that the updater keeps its
+channel and installs nothing without the updater key. `desktop.yml` runs it on macOS, Windows and Linux, and keeps a picture of the window
 (`window-*`).
 
 ```sh
@@ -61,7 +62,56 @@ pnpm --filter @dawwen/desktop app:e2e
 2. Tag the commit on `main` and push the tag: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
 
 The workflow stops when the tag is not the version, or not on `main`. If only the publishing fails, choose "Re-run failed
-jobs": it uses the files that were built. Updates inside the app come with T0.7-10, certificates with T0.7-20.
+jobs": it uses the files that were built. Certificates of Apple and Microsoft come with T0.7-20.
+
+Each tag is a **beta** release: once the updater key exists (below), the apps on the beta channel offer it. To move it to
+**stable**, run the workflow **Desktop** by hand on `main` (Actions → Desktop → Run workflow). It refuses while the beta is
+younger than 7 days or an open issue has the labels `desktop` and `P0` or `P1` (06-quality §7), and it builds nothing: it
+copies the beta manifest, with the same signed files.
+
+## Updates
+
+The app updates itself from Settings → About → Updates (T0.7-10): it checks when that page opens and when asked, and the
+person chooses the channel, **stable** or **beta**, for this computer (a file `update-channel` in the data directory of the
+app). It installs an update only when:
+
+- its signature matches the public updater key inside the app, and was made for the version the manifest names
+  (`requireSignedVersion`). The installers still have no certificate of Apple or Microsoft (D-016); this key is separate;
+- no command waits for its upload, read from the database before the download and again before the install (edits made
+  during the download count too). Otherwise it asks sync to send them first («بنرفع تعديلاتك الأول»), and offline it waits
+  for the network, or for «بعدين» (02-architecture §9.1). A queue that could not be read yet never counts as empty.
+
+The AppImage, the Windows installers and the macOS app replace themselves. A `.deb` or `.rpm` shows the new version with a
+link to its release page: the updater could run `dpkg` and `rpm` through polkit, but that is not tested yet (06-quality
+§6.3). A build from `app:dev` or `app:build:e2e` is no installer and installs nothing.
+
+Each channel has one manifest at a fixed address, an asset of the GitHub releases `updater-beta` and `updater-stable`:
+`https://github.com/toctive-com/dawwen/releases/download/updater-beta/beta.json` (and `stable.json`). `desktop.yml` makes
+those two releases when it first needs them and replaces the file each time. The manifests are never part of the server
+image, so a deploy or a rollback of the server cannot change an update of the desktop.
+
+### The updater key (the owner, once)
+
+Until this is done, the app says that it cannot update itself, and a tag publishes installers without an update.
+
+1. On your own computer: `pnpm --filter @dawwen/desktop exec tauri signer generate -w ~/.tauri/dawwen-updater.key`, with a
+   password. Keep the private key and the password with the other keys (02-architecture §8.2); losing them means that
+   installed apps can no longer be updated, only reinstalled.
+2. In the repository settings → Environments, make the environment `desktop-release`, with yourself as required reviewer and
+   only `main` and the tags `desktop-v*` allowed. Add two secrets there: `TAURI_SIGNING_PRIVATE_KEY` (the content of the
+   private key file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. Put the public key (the content of `dawwen-updater.key.pub`) into `plugins.updater.pubkey` of
+   `apps/desktop/src-tauri/tauri.conf.json` and merge that. Only builds from then on can update themselves; install one of
+   them by hand once.
+4. Tag a release. The job **Sign the updates** signs the `.app.tar.gz`, `.AppImage`, `-setup.exe` and `.msi` with
+   `--app-version`, and the release gets the `.sig` files and the beta manifest.
+
+### Roll back a channel
+
+Download `stable.previous.json` from the release `updater-stable` (the promotion keeps the manifest it replaced), rename it
+`stable.json`, and upload it there with `gh release upload updater-stable stable.json --clobber`. For beta, upload the
+`beta.json` of an earlier run. The app never installs an older version than the one it runs, so a rollback stops the spread
+of a bad version; computers that already have it need the next version.
 
 ## What the app may do on the computer
 
