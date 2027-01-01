@@ -59,12 +59,13 @@ async function expectNoAxeViolation(page: Page) {
   expect(violations.map(({ id, nodes }) => `${id}: ${String(nodes.length)}`)).toEqual([]);
 }
 
-// One sign-in for the whole walk: the API limits sign-ins per address, and the other specs need theirs.
+// Thirteen sections with an axe scan each: longer than the default timeout on WebKit, which is the slowest engine.
 test('[F0.9-AC6] every settings section opens, says what it holds and passes axe', async ({
   page,
   words,
   language,
 }) => {
+  test.slow();
   const settings = catalogOf(language, 'settings');
   const shell = catalogOf(language, 'shell');
   await signInByCode(page, words, await newOwner(language));
@@ -111,12 +112,25 @@ test('[F0.9-AC6] every settings section opens, says what it holds and passes axe
     await page.getByTestId('settings-open-linked').click();
     await expect(page).toHaveURL(/\/w$/);
   });
+});
 
-  await test.step('on a phone-sized window each section opens alone, and Back returns to the list', async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const { id } of SECTIONS) {
-      await page.goto('/settings');
-      await expect(list.getByRole('button')).toHaveCount(SECTIONS.length);
+test('[F0.9] on a phone-sized window each section opens alone, and Back returns to the list', async ({
+  page,
+  words,
+  language,
+}) => {
+  test.slow();
+  const settings = catalogOf(language, 'settings');
+  // Signed in at the desktop size of the project, as the other specs are; then the phone width.
+  await signInByCode(page, words, await newOwner(language));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const list = page.getByRole('list', { name: words.settingsSections, exact: true });
+  const row = (id: string) => page.getByTestId(`settings-row-${id}`).getByRole('button');
+  // One page load: each pass ends on the list, so the next section opens from it without a reload.
+  await page.goto('/settings');
+  await expect(list.getByRole('button')).toHaveCount(SECTIONS.length);
+  for (const { id } of SECTIONS) {
+    await test.step(id, async () => {
       await row(id).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${id}$`));
       const screen = page.getByTestId('screen-settings-section');
@@ -125,6 +139,6 @@ test('[F0.9-AC6] every settings section opens, says what it holds and passes axe
       await page.getByRole('button', { name: words.back, exact: true }).click();
       await expect(page).toHaveURL(/\/settings$/);
       await expect(list).toBeVisible();
-    }
-  });
+    });
+  }
 });
