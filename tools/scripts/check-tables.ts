@@ -7,6 +7,18 @@ import { syncedTables, type TableEntry, TABLES } from '@dawwen/db';
 
 const names = (cell: string) => [...cell.matchAll(/`([a-z_]+)`/g)].map(([, name = '']) => name);
 
+/** The text of a cell outside parentheses: "`a` (`b` is mentioned)" names the table `a` only. */
+function outsideParentheses(cell: string): string {
+  let depth = 0;
+  let kept = '';
+  for (const char of cell) {
+    if (char === '(') depth += 1;
+    else if (char === ')') depth = Math.max(0, depth - 1);
+    else if (depth === 0) kept += char;
+  }
+  return kept;
+}
+
 /** In a cell with server-owned columns: "(`a`, `b` not synced)". */
 const NOT_SYNCED = /\(([^()]*) not synced\)/;
 
@@ -15,7 +27,8 @@ function checkContent(table: string, entry: TableEntry, owned: string, window: s
   const [synced] = syncedTables({ [table]: entry });
   const sent = ['id', ...Object.keys(synced?.columns ?? {})];
   const hidden = names(NOT_SYNCED.exec(owned)?.[1] ?? '');
-  const only = /columns `([^`]+)`/.exec(window)?.[1]?.split(', ');
+  // Every stream filters by `tenant_id`, so every row on a device has it, also where the plan lists the other columns.
+  const only = /columns `([^`]+)`/.exec(window)?.[1]?.split(', ').concat('tenant_id');
   // With a window, its sweep also decides about the other conditions.
   const conditions = entry.sync?.window
     ? []
@@ -42,7 +55,11 @@ function readPlan(markdown: string): Map<string, string[]> {
         .slice(1, -1)
         .map((cell) => cell.trim()),
     );
-  return new Map(rows.flatMap(([tables = '', ...rest]) => names(tables).map((n) => [n, rest])));
+  return new Map(
+    rows.flatMap(([tables = '', ...rest]) =>
+      names(outsideParentheses(tables)).map((n) => [n, rest]),
+    ),
+  );
 }
 
 export function checkTables(

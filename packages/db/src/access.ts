@@ -37,6 +37,9 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   idempotency_keys: { dawwen_app: WRITE, dawwen_auth: WRITE, dawwen_ops: PURGE },
   tenant_secrets: { dawwen_app: ALL },
   security_events: { dawwen_app: ADD, dawwen_auth: ['INSERT'], dawwen_ops: PURGE },
+  // Commands write facts and their decisions, and forgetting is a soft delete. `retention.purge` and `person.erase`
+  // (under `dawwen_ops`) delete them (§9.4.1, §9.6(c)).
+  memory_facts: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Nobody changes the history. Undo adds the rights that it needs (T3.4-01).
   action_groups: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
   action_log: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE', 'DELETE'] },
@@ -44,14 +47,16 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   sync_commands: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
   // Sign-up adds the Personal workspace (F4.1-AC1).
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
-  people: { dawwen_app: WRITE },
+  // `person.erase` locks the person's row while it erases their memory (SELECT … FOR UPDATE needs UPDATE).
+  people: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   person_workspaces: { dawwen_app: WRITE },
   project_groups: { dawwen_app: WRITE },
   projects: { dawwen_app: WRITE },
   tags: { dawwen_app: WRITE },
   items: { dawwen_app: WRITE },
   item_tags: { dawwen_app: WRITE },
-  item_people: { dawwen_app: WRITE },
+  // `person.erase` deletes the links of an erased person under `dawwen_ops` (§9.6(c) step 1).
+  item_people: { dawwen_app: WRITE, dawwen_ops: PURGE },
   // Insert-only (§3.4 rule 7). The sweep moves `in_window`.
   // Insert-only for values: the app sets only the set-once `deleted_at` of an undo (§3.4 rule 7).
   item_postponements: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },

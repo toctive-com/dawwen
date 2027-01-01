@@ -66,6 +66,14 @@ export const aliasScriptSchema = z.enum(['arab', 'latn', 'franco']);
 export const aliasSourceSchema = z.enum(['user', 'correction', 'pipeline']);
 /** `external`: first learned from content that the owner did not write (03-ai §3.4). */
 export const aliasProvenanceSchema = z.enum(['owner', 'external']);
+/** What a fact of `memory_facts` is about (02-architecture §2.6): a person (F3.6), or a workspace as context. */
+export const memorySubjectTypeSchema = z.enum(['person', 'workspace']);
+/** `sensitive`: health, religion or politics, stored only by the owner's explicit, confirmed act (D-090). */
+export const factSensitivitySchema = z.enum(['normal', 'sensitive']);
+/** Facts are suggestions that the owner accepts or rejects; only `accepted` ones are used (D-052). */
+export const memoryFactStatusSchema = z.enum(['suggested', 'accepted', 'rejected']);
+/** The longest fact, in characters: one sentence about a person, as the owner would say it. */
+export const MEMORY_FACT_MAX = 500;
 /** What a row of `calendar_overrides` marks (02-architecture §2.7): Ramadan, an Eid, or a day off. */
 export const calendarOverrideKindSchema = z.enum([
   'ramadan',

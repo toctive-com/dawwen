@@ -88,6 +88,12 @@ export {
   type SearchSweepResult,
   sweepSearchDirty,
 } from './search-sweep.js';
+export {
+  countPersonMemory,
+  erasePersonMemory,
+  type PersonErasureScope,
+  type PersonMemoryCounts,
+} from './erasure.js';
 export { advanceRun, type DueRun, dueRunTenants, takeDueRuns } from './scheduled-runs.js';
 export { seed } from './seed.js';
 export { type SweepOptions, sweepWindows } from './sweep.js';

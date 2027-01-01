@@ -129,12 +129,12 @@ export type View = Record<string, Record<string, unknown>[]>;
 
 /**
  * What PowerSync sends to a device of `who`: every synced table of the registry, filtered as the generated streams of
- * `infra/powersync/sync.yaml` filter it (bucket, window, rows, least values), and read as the replication role reads it, past the
+ * `infra/powersync/sync.yaml` filter it (bucket, window, rows, least values, live rows), and read as the replication role reads it, past the
  * tenant policies. Rows are sorted by id, so two views compare equal when the devices would hold the same data.
  */
 export async function viewOf(owner: NodePgDatabase, who: Who): Promise<View> {
   const view: View = {};
-  for (const { name, bucket, windowed, rows, atLeast, columns } of syncedTables()) {
+  for (const { name, bucket, windowed, rows, atLeast, live, columns } of syncedTables()) {
     const filters = [
       sql`tenant_id = ${who.tenant}`,
       ...(bucket === 'user' ? [sql`user_id = ${who.user}`] : []),
@@ -147,6 +147,7 @@ export async function viewOf(owner: NodePgDatabase, who: Who): Promise<View> {
       ...Object.entries(atLeast).map(
         ([column, least]) => sql`${sql.identifier(column)} >= ${least}`,
       ),
+      ...(live ? [sql`deleted_at IS NULL`] : []),
     ];
     const selected = sql.join(
       ['id', ...Object.keys(columns)].map((column) => sql.identifier(column)),
