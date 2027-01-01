@@ -818,6 +818,10 @@
       "status": "done",
       "updated": "2026-12-20"
     },
+    "T3.7-04": {
+      "status": "done",
+      "updated": "2027-01-01"
+    },
     "T4.1-01": {
       "status": "done",
       "updated": "2026-12-26",
@@ -984,10 +988,6 @@
       "status": "doing",
       "updated": "2026-12-31",
       "note": "Built and tested: the calendar_overrides table (migration 0031), RLS variant system_readable with the new restrictive system_write policy (also on ai_model_catalog) and a db:lint rule against a DELETE right of the application on reference data, the tenant stream plus a shared reference stream for the system tenant's curated rows, the registry, access and export entries. The religious_prefs ramadan_profile and features flags were already complete (T0.5-17). Open: the seasons CHECK/status/review_id, because no seasons table exists yet; per 02 §2.14.3 the migration that creates seasons (with reviews, M3) adds them."
-    },
-    "T3.7-04": {
-      "status": "done",
-      "updated": "2027-01-01"
     }
   }
 }
