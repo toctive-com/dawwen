@@ -42,7 +42,7 @@ export class PeopleInteractions implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     await this.boss.createQueue(DEAD_LETTERS);
-    // The policy of the senders (SENT_QUEUES): per person one waiting and one running.
+    // The policy of the senders (SENT_QUEUES): one job per command, no key.
     await this.boss.createQueue(PERSON_INTERACTION, SENT_QUEUES[PERSON_INTERACTION]);
     await this.boss.updateQueue(PERSON_INTERACTION, {
       ...TRIES,

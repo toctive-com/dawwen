@@ -7,8 +7,10 @@ import {
   createItem,
   createWorkspace,
   deleteItem,
+  mergeItems,
   removePersonItemLinks,
   setStatus,
+  splitItem,
 } from '@dawwen/core';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
 import { startPostgres, type TestPostgres } from '@dawwen/testing/postgres';
@@ -158,7 +160,7 @@ async function task(place: string, personId: string): Promise<{ id: string; link
 }
 
 describe('the commands send people.interaction in their transaction', () => {
-  test('a note with two people sends one job per person, keyed by the person', async () => {
+  test('a note with two people sends one job per person, without a key', async () => {
     const place = await workspace();
     const [hassan, salwa] = [await person(), await person()];
     await note(place, [salwa, hassan]);
@@ -166,7 +168,6 @@ describe('the commands send people.interaction in their transaction', () => {
       [hassan, salwa].sort().map((id) => ({
         name: PERSON_INTERACTION,
         data: { tenant_id: A, person_id: id },
-        singletonKey: id,
       })),
     );
   });
@@ -205,6 +206,35 @@ describe('the commands send people.interaction in their transaction', () => {
     await run(setStatus, { id, status: 'todo' });
     await run(removePersonItemLinks, { link_ids: [link] });
     expect(interactions()).toEqual([]);
+  });
+
+  test('items.setStatus to done sends a job for its people; to another status it does not', async () => {
+    const place = await workspace();
+    const hassan = await person();
+    const { id } = await task(place, hassan);
+    await run(setStatus, { id, status: 'in_progress' });
+    expect(interactions()).toEqual([]);
+    await run(setStatus, { id, status: 'done' });
+    expect(interactions()).toEqual([hassan]);
+  });
+
+  test('a split sends a job for the people it copies onto the new item', async () => {
+    const place = await workspace();
+    const hassan = await person();
+    const id = await note(place, [hassan]);
+    sent = [];
+    await run(splitItem, { id, new_id: newId(), title: 'جزء' });
+    expect(interactions()).toEqual([hassan]);
+  });
+
+  test('a merge sends a job for the people it moves onto the item that stays', async () => {
+    const place = await workspace();
+    const hassan = await person();
+    const from = await note(place, [hassan]);
+    const into = await note(place, []);
+    sent = [];
+    await run(mergeItems, { id: into, from: [from] });
+    expect(interactions()).toEqual([hassan]);
   });
 
   test('completing an item without people sends none', async () => {

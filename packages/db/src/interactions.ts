@@ -3,8 +3,9 @@
 // send `people.interaction` in their transaction (commands/interactions.ts); the worker then reads the latest
 // interaction from the rows of every source and moves the column forward, never back.
 //
-// The time comes from the rows, not from the job: a job that the queue's key merged into a waiting one loses nothing,
-// a replay or a retry writes the same value, and an interaction older than the stored one changes nothing.
+// The time comes from the rows, not from the job: a replay or a retry writes the same value, and an interaction older
+// than the stored one changes nothing. Each command sends its own job (no singleton key, jobs.ts), so a job claimed
+// before a later command commits never stands in for that command's job.
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database, Transaction } from './database.js';
 import { type JobQueue, PERSON_INTERACTION, type PersonInteractionJob } from './jobs.js';
@@ -101,5 +102,5 @@ export async function sendPersonInteraction(
   personId: string,
 ): Promise<void> {
   const data: PersonInteractionJob = { tenant_id: tenantId, person_id: personId };
-  await jobs.send(tx, { name: PERSON_INTERACTION, data: { ...data }, singletonKey: personId });
+  await jobs.send(tx, { name: PERSON_INTERACTION, data: { ...data } });
 }

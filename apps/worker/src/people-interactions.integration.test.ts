@@ -7,8 +7,12 @@ import {
   createJobSender,
   type Database,
   migrate,
+  type JobQueue,
   PERSON_INTERACTION,
+  type PersonInteractionJob,
   runCommand,
+  SENT_QUEUES,
+  type Transaction,
 } from '@dawwen/db';
 import { createLogger } from '@dawwen/observability';
 import { CONTAINER_STOP_MS, testId } from '@dawwen/testing';
@@ -39,7 +43,7 @@ beforeAll(async () => {
   await migrate(database.ownerUrl);
   owner = new pg.Client({ connectionString: database.ownerUrl });
   await owner.connect();
-  app = createDatabase(database.appUrl, { max: 2, onError: () => undefined });
+  app = createDatabase(database.appUrl, { max: 4, onError: () => undefined });
   await owner.query(`INSERT INTO tenants (id, name) VALUES ($1, 'a')`, [A]);
   await owner.query(
     `INSERT INTO users (id, tenant_id, email, display_name, locale, timezone, role)
@@ -72,6 +76,38 @@ async function person(): Promise<string> {
   return id;
 }
 
+const session = { tenantId: A, userId: USER };
+
+/** `items.create` of a note with the person, in `tx`, sending its jobs to `jobs`. */
+const noteWith = (tx: Transaction, personId: string, jobs: JobQueue) =>
+  runCommand(
+    tx,
+    createItem,
+    {
+      id: newId(),
+      workspace_id: WORKSPACE,
+      type: 'note',
+      title: 'كلم حسن',
+      person_ids: [personId],
+    },
+    {
+      session,
+      origin: { source: 'ui', actor, ref: { command_id: newId() } },
+      now: new Date(),
+      newId,
+      jobs,
+    },
+  );
+
+/** When the person was put on their latest note. */
+const linkedAt = async (personId: string): Promise<Date | undefined> =>
+  (
+    await owner.query<{ at: Date }>(
+      'SELECT max(created_at) AS at FROM item_people WHERE person_id = $1',
+      [personId],
+    )
+  ).rows[0]?.at;
+
 const lastOf = async (id: string): Promise<Date | null> =>
   (
     await owner.query<{ at: Date | null }>(
@@ -84,7 +120,7 @@ test('[F3.6-AC4] last_interaction_at follows a new note with the person well wit
   const worker = await createWorker();
   const boss = worker.get(PgBoss);
   expect(await boss.getQueue(PERSON_INTERACTION)).toMatchObject({
-    policy: 'stately',
+    policy: 'standard',
     retryLimit: 4,
     expireInSeconds: 60,
     deadLetter: 'dead_letters',
@@ -149,3 +185,62 @@ test('a job that is not a tenant and a person fails without writing', async () =
     await worker.close();
   }
 }, 30_000);
+
+test('a job claimed while another command that links the person is still open does not absorb its job', async () => {
+  // A queue that only this test takes from, so the moments of the claims are the test's.
+  const boss = new PgBoss({
+    connectionString: database.appUrl,
+    migrate: false,
+    createSchema: false,
+    supervise: false,
+    schedule: false,
+  });
+  await boss.start();
+  await boss.createQueue(PERSON_INTERACTION, SENT_QUEUES[PERSON_INTERACTION]);
+  const jobs = createJobSender({ connectionString: database.appUrl, onError: () => undefined });
+  const worker = new PeopleInteractions(boss, app, log, () => new Date());
+  const claim = async () => {
+    const [job] = await boss.fetch<PersonInteractionJob>(PERSON_INTERACTION);
+    if (!job) throw new Error('No job waits');
+    return job;
+  };
+  try {
+    const hassan = await person();
+    // C0 commits: its job waits, not yet claimed.
+    await app.withTenant(session, (tx) => noteWith(tx, hassan, jobs));
+    const first = await linkedAt(hassan);
+    let stale: Promise<unknown> | undefined;
+    // C1 links Hassan again and sends its job; before it commits, the worker claims C0's job and reads the rows.
+    await app.withTenant(session, async (tx) => {
+      await noteWith(tx, hassan, jobs);
+      const j0 = await claim();
+      const running = worker.run(j0.data).then(() => boss.complete(PERSON_INTERACTION, j0.id));
+      stale = running;
+      // The run either ends at once or waits for C1's lock on the person; either way it read before C1 commits.
+      // pg_locks, not pg_stat_activity, whose query text another role cannot read. This container is this file's own.
+      const waiting = async () => {
+        const until = Date.now() + 10_000;
+        while (Date.now() < until) {
+          const { rows } = await owner.query('SELECT 1 FROM pg_locks WHERE NOT granted');
+          if (rows.length > 0) return;
+          await new Promise((done) => setTimeout(done, 20));
+        }
+        throw new Error('The run neither ended nor waited for the lock');
+      };
+      await Promise.race([running, waiting()]);
+    });
+    await stale;
+    // C0's job saw C0's link only.
+    expect(await lastOf(hassan)).toEqual(first);
+    // C1's own job is still there, and it reads C1's link.
+    const j1 = await claim();
+    await worker.run(j1.data);
+    await boss.complete(PERSON_INTERACTION, j1.id);
+    const second = await linkedAt(hassan);
+    expect(second?.getTime()).toBeGreaterThan(first?.getTime() ?? Infinity);
+    expect(await lastOf(hassan)).toEqual(second);
+  } finally {
+    await jobs.stop();
+    await boss.stop({ graceful: false });
+  }
+}, 60_000);

@@ -156,7 +156,6 @@ describe('items.create', () => {
       expect(sent.filter(({ name }) => name === PERSON_INTERACTION)).toContainEqual({
         name: PERSON_INTERACTION,
         data: { tenant_id: A, person_id: person },
-        singletonKey: person,
       });
       const locks = await tx
         .select({ id: item_field_locks.id, field: item_field_locks.field })

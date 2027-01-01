@@ -18,7 +18,7 @@ test('the latest interaction is the greatest over every source, each bound to th
   expect(sql).toContain('ip.deleted_at IS NULL AND i.deleted_at IS NULL');
 });
 
-test('the job names the tenant and the person, keyed by the person on a stately queue', async () => {
+test('the job names the tenant and the person, one job per send, without a key', async () => {
   const sent: Job[] = [];
   const tx = {} as Transaction;
   await sendPersonInteraction(
@@ -31,9 +31,8 @@ test('the job names the tenant and the person, keyed by the person on a stately 
     {
       name: PERSON_INTERACTION,
       data: { tenant_id: 'tenant', person_id: PERSON },
-      singletonKey: PERSON,
     },
   ]);
-  // Per key one waiting job: it reads the rows when it starts, so the jobs it absorbs lose nothing.
-  expect(SENT_QUEUES[PERSON_INTERACTION]).toEqual({ policy: 'stately' });
+  // No key: a waiting job claimed before a later command commits must not absorb that command's job.
+  expect(SENT_QUEUES[PERSON_INTERACTION]).toEqual({ policy: 'standard' });
 });

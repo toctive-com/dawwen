@@ -51,7 +51,7 @@ test('starts the job queue on boot and drains it on shutdown', async () => {
     tz: 'Africa/Cairo',
   });
   // Moves `people.last_interaction_at` (T3.6-04), with the policy that the senders create the queue with.
-  expect(boss.createQueue).toHaveBeenCalledWith('people.interaction', { policy: 'stately' });
+  expect(boss.createQueue).toHaveBeenCalledWith('people.interaction', { policy: 'standard' });
   expect(boss.work).toHaveBeenCalledWith(
     'people.interaction',
     { pollingIntervalSeconds: 2 },
