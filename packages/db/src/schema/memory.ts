@@ -23,6 +23,7 @@ import { enumFrom, id, instant, timestamps } from './columns.js';
 import { tenants, users } from './identity.js';
 import { items } from './items.js';
 import { type Actor, workspaces } from './organization.js';
+import { people } from './people.js';
 import { tenantPolicy } from './policies.js';
 
 export const memorySubjectType = enumFrom('memory_subject_type', memorySubjectTypeSchema);
@@ -64,8 +65,13 @@ export const memory_facts = pgTable(
     /** The workspace that the fact belongs to, which deletes it with itself. NULL: the fact is portfolio-wide. */
     workspace_id: uuid(),
     subject_type: memorySubjectType().notNull(),
-    /** No foreign key: the table depends on `subject_type`. */
+    /** A person or a workspace, by `subject_type`; the key is on `person_id` or `workspace_id`. */
     subject_id: uuid().notNull(),
+    /**
+     * `subject_id` when the fact is about a person, for the foreign key that deletes the fact with the person: a fact
+     * written while `person.erase` runs cannot outlive it, nor name another tenant's person (§9.6(c)).
+     */
+    person_id: uuid().generatedAlwaysAs(sql`CASE WHEN subject_type = 'person' THEN subject_id END`),
     /** "بتفضّل التواصل على الإيميل". */
     fact: text().notNull(),
     /** The item that holds what the owner said; a fact goes when its sources are purged (§9.4.1). */
@@ -92,6 +98,11 @@ export const memory_facts = pgTable(
       foreignColumns: [users.tenant_id, users.id],
     }),
     foreignKey({
+      name: 'memory_facts_person_fk',
+      columns: [table.tenant_id, table.person_id],
+      foreignColumns: [people.tenant_id, people.id],
+    }).onDelete('cascade'),
+    foreignKey({
       name: 'memory_facts_workspace_fk',
       columns: [table.tenant_id, table.workspace_id],
       foreignColumns: [workspaces.tenant_id, workspaces.id],
@@ -106,12 +117,15 @@ export const memory_facts = pgTable(
       columns: [table.tenant_id, table.source_capture_id],
       foreignColumns: [captures.tenant_id, captures.id],
     }),
-    // The person page, `people.get` and `person.erase` find the facts of a subject.
+    // The person page, `people.get` and `person.erase` find the facts of a subject; the cascade finds a person's.
     index('memory_facts_tenant_id_subject_idx').on(
       table.tenant_id,
       table.subject_type,
       table.subject_id,
     ),
+    index('memory_facts_tenant_id_person_id_idx')
+      .on(table.tenant_id, table.person_id)
+      .where(sql`${table.person_id} IS NOT NULL`),
     // Purging an item or a capture deletes the facts that came from it.
     index('memory_facts_tenant_id_source_item_id_idx').on(table.tenant_id, table.source_item_id),
     index('memory_facts_tenant_id_source_capture_id_idx')

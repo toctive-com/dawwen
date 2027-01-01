@@ -41,6 +41,7 @@ let postgres: TestPostgres;
 let client: pg.Client;
 let db: NodePgDatabase;
 let ops: Database;
+let app: Database;
 
 beforeAll(async () => {
   postgres = await startPostgres();
@@ -50,6 +51,7 @@ beforeAll(async () => {
   await client.connect();
   db = drizzle(client);
   ops = createDatabase(urls.opsUrl, { max: 1, onError: () => undefined });
+  app = createDatabase(urls.appUrl, { max: 2, onError: () => undefined });
   await db.insert(tenants).values([
     { id: A, name: 'A' },
     { id: B, name: 'B' },
@@ -93,6 +95,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => {
   await ops?.close();
+  await app?.close();
   await client?.end();
   await postgres?.stop();
 }, CONTAINER_STOP_MS);
@@ -183,7 +186,6 @@ beforeEach(async () => {
     }),
     fact({ subject_type: 'workspace', subject_id: SHOP, workspace_id: SHOP }),
     fact({ tenant_id: B, user_id: USER_B, subject_id: HASSAN_B, source_item_id: NOTE_B }),
-    fact({ tenant_id: B, user_id: USER_B, subject_id: HASSAN, source_item_id: NOTE_B }),
   ]);
   await db.insert(entity_aliases).values([
     alias(HASSAN, 'حسن'),
@@ -272,9 +274,8 @@ test('facts derived from what the erasure purges go too; the rest stays', async 
   expect(left).toEqual([
     { tenant: A, subject: SALWA },
     { tenant: A, subject: SHOP },
+    // Another tenant's row is not this tenant's erasure (RLS).
     { tenant: B, subject: HASSAN_B },
-    // Another tenant's row is not this tenant's erasure, whatever id it names (RLS).
-    { tenant: B, subject: HASSAN },
   ]);
   const { rows } = await db.execute<{ n: number }>(
     sql`SELECT count(*)::int AS n FROM memory_facts
@@ -307,13 +308,91 @@ test('no orphan is left: every fact and alias of a person names a person that ex
     SELECT 'alias' FROM entity_aliases a
       WHERE a.entity_type = 'person'
         AND NOT EXISTS (SELECT FROM people p WHERE p.tenant_id = a.tenant_id AND p.id = a.entity_id)`);
-  // Only tenant B's fact under A's id, which B wrote about no person of its own (no foreign key by `subject_type`).
-  expect(rows).toEqual([{ kind: 'fact' }]);
-  const [orphan] = await db
-    .select({ tenant: memory_facts.tenant_id })
-    .from(memory_facts)
-    .where(eq(memory_facts.subject_id, HASSAN));
-  expect(orphan?.tenant).toBe(B);
+  expect(rows).toEqual([]);
+});
+
+test('a fact names a person of its own tenant, never another tenant’s', async () => {
+  const error = await db
+    .insert(memory_facts)
+    .values(fact({ tenant_id: B, user_id: USER_B, subject_id: HASSAN, source_item_id: NOTE_B }))
+    .then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+  expect((error as Error | undefined)?.cause).toMatchObject({
+    constraint: 'memory_facts_person_fk',
+  });
+});
+
+/** Settles, or is still waiting after a while: a write that the erasure's lock or key holds. */
+const settledSoon = (work: Promise<unknown>) =>
+  Promise.race([
+    work.then(
+      () => 'settled',
+      () => 'settled',
+    ),
+    new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
+  ]);
+
+/** A pipeline writer: the application role stores a new suggestion about Hassan and commits. */
+const pipelineWrites = () =>
+  app.withTenant({ tenantId: A }, (tx) => tx.insert(memory_facts).values(fact({})));
+
+test('a fact written while the erasure runs does not outlive the person', async () => {
+  // The erasure of `dawwen_ops` holds the person's row; the writer waits for it, then commits.
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const erasing = ops.withTenant({ tenantId: A }, async (tx) => {
+    await erasePersonMemory(tx, FULL);
+    await held;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const writing = pipelineWrites();
+  expect(await settledSoon(writing)).toBe('waiting');
+  release();
+  await erasing;
+  await writing;
+  expect(await factsAbout(A, HASSAN)).toHaveLength(1);
+  // Then the job deletes the person, and the fact goes with the row.
+  await db.delete(person_workspaces).where(eq(person_workspaces.person_id, HASSAN));
+  await db.delete(people).where(eq(people.id, HASSAN));
+  expect(await factsAbout(A, HASSAN)).toEqual([]);
+});
+
+test('a fact written after the person is gone is refused', async () => {
+  await eraseHassan(FULL);
+  await expect(pipelineWrites()).rejects.toMatchObject({ constraint: 'memory_facts_person_fk' });
+  expect(await factsAbout(A, HASSAN)).toEqual([]);
+});
+
+test('a command that renames the person waits for the erasure, then finds no person to alias', async () => {
+  // The whole step 1 in one transaction, as the job runs it; the owner stands in for its rights.
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const erasing = db.transaction(async (tx) => {
+    await erasePersonMemory(tx, FULL);
+    await tx.delete(person_workspaces).where(eq(person_workspaces.person_id, HASSAN));
+    await tx.delete(people).where(eq(people.id, HASSAN));
+    await held;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  // The rename of `people.update`, whose aliases `writeAliases` writes only for a row it changed.
+  const renaming = app.withTenant({ tenantId: A }, async (tx) => {
+    const changed = await tx
+      .update(people)
+      .set({ display_name: 'حسن المحاسب' })
+      .where(eq(people.id, HASSAN))
+      .returning({ id: people.id });
+    if (changed.length > 0) await tx.insert(entity_aliases).values(alias(HASSAN, 'حسن المحاسب'));
+    return changed.length;
+  });
+  expect(await settledSoon(renaming)).toBe('waiting');
+  release();
+  await erasing;
+  expect(await renaming).toBe(0);
+  expect(
+    await db.select().from(entity_aliases).where(eq(entity_aliases.entity_id, HASSAN)),
+  ).toEqual([]);
 });
 
 test('the facts leave the devices with the rows (§2.13)', async () => {

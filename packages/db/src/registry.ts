@@ -491,7 +491,8 @@ export const TABLES = {
   memory_facts: {
     ...onServer,
     // Every fact, whatever its status or sensitivity, with its `ai_use_allowed` (D-052, D-090, D-102).
-    export: { import: 'commands', idPaths: CREATED_BY },
+    // `person_id` is generated from the subject.
+    export: { import: 'commands', omit: ['person_id'], idPaths: CREATED_BY },
     sync: {
       direction: 'down',
       bucket: 'user',
@@ -499,6 +500,7 @@ export const TABLES = {
       rows: { sensitivity: ['normal'], status: ['suggested', 'accepted'] },
       live: true,
       onlyOnServer: [
+        'person_id',
         'workspace_id',
         'source_capture_id',
         'confidence',

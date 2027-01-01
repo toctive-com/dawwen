@@ -7,7 +7,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { migrate } from '../migrate.js';
-import { items, memory_facts, tenants, users, workspaces } from './index.js';
+import { items, memory_facts, people, tenants, users, workspaces } from './index.js';
 import type { MemoryFactActor } from './memory.js';
 
 const A = testId(1);
@@ -50,6 +50,7 @@ beforeAll(async () => {
       created_by,
     })),
   );
+  await db.insert(people).values({ id: HASSAN, tenant_id: A, display_name: 'حسن', created_by });
   await db.insert(items).values({
     id: NOTE,
     tenant_id: A,
@@ -209,4 +210,15 @@ test('a fact names its source item and its user in the same tenant', async () =>
   await violates({ source_item_id: testId(999) }, 'memory_facts_source_item_fk');
   await violates({ user_id: testId(999) }, 'memory_facts_user_fk');
   await violates({ source_capture_id: testId(999) }, 'memory_facts_source_capture_fk');
+  await violates({ subject_id: testId(999) }, 'memory_facts_person_fk');
+});
+
+test('person_id follows the subject, and only a person is one', async () => {
+  const [person] = await db.insert(memory_facts).values(fact()).returning();
+  expect(person?.person_id).toBe(HASSAN);
+  const [place] = await db
+    .insert(memory_facts)
+    .values(fact({ subject_type: 'workspace', subject_id: SHOP, workspace_id: SHOP }))
+    .returning();
+  expect(place?.person_id).toBeNull();
 });

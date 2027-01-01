@@ -3,11 +3,17 @@
 // E3 F3.6). `person.erase` (T0.10-13) calls it inside its own transaction, under `dawwen_ops`, before it deletes the
 // `people` row: every fact about the person or from content that the erasure purges, whatever its status or
 // sensitivity, the person's aliases and their links to items. Deleted rows leave devices with them (§2.13).
+//
+// Writes that race the erasure: a fact names its person through a foreign key that cascades (`memory_facts.person_id`),
+// so one written meanwhile goes with the `people` row, and one written after fails. Aliases name their entity without
+// a key, so the erasure first locks the person's row until it commits; a writer of a person's aliases holds that row
+// too (today: the command that changes the person, in the same transaction), and waits for the erasure or finds no row.
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { assertUuid, type Transaction } from './database.js';
 import { entity_aliases } from './schema/aliases.js';
 import { item_people } from './schema/items.js';
 import { memory_facts } from './schema/memory.js';
+import { people } from './schema/people.js';
 
 export interface PersonErasureScope {
   personId: string;
@@ -67,14 +73,20 @@ export async function countPersonMemory(
 }
 
 /**
- * Hard-deletes the person's facts, aliases and item links in the tenant of `tx`. Nothing here is undoable: the grace
- * of `person.erase` comes before it (§9.6(c)).
+ * Hard-deletes the person's facts, aliases and item links in the tenant of `tx`, holding the person's row until the
+ * commit. Nothing here is undoable: the grace of `person.erase` comes before it (§9.6(c)).
  */
 export async function erasePersonMemory(
   tx: Transaction,
   scope: PersonErasureScope,
 ): Promise<PersonMemoryCounts> {
   const where = scopeOf(scope);
+  // Until the commit, no command changes the person and so writes their aliases (see the top of the file).
+  await tx
+    .select({ id: people.id })
+    .from(people)
+    .where(eq(people.id, scope.personId))
+    .for('update');
   const facts = await tx.delete(memory_facts).where(where.memory_facts);
   const aliases = await tx.delete(entity_aliases).where(where.entity_aliases);
   const links = await tx.delete(item_people).where(where.item_people);

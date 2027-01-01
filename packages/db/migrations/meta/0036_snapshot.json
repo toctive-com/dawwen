@@ -1,5 +1,5 @@
 {
-  "id": "234f613a-aa2f-4910-a409-d163a1c4cfbe",
+  "id": "78ed6fd4-cee5-4bd2-a56f-c8730c1f5c04",
   "prevId": "76b53ed8-1472-440a-b0e1-7dc28cf3b89a",
   "version": "7",
   "dialect": "postgresql",
@@ -6360,6 +6360,16 @@
           "primaryKey": false,
           "notNull": true
         },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "CASE WHEN subject_type = 'person' THEN subject_id END",
+            "type": "stored"
+          }
+        },
         "fact": {
           "name": "fact",
           "type": "text",
@@ -6475,6 +6485,28 @@
           "method": "btree",
           "with": {}
         },
+        "memory_facts_tenant_id_person_id_idx": {
+          "name": "memory_facts_tenant_id_person_id_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"memory_facts\".\"person_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "memory_facts_tenant_id_source_item_id_idx": {
           "name": "memory_facts_tenant_id_source_item_id_idx",
           "columns": [
@@ -6546,6 +6578,21 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "memory_facts_person_fk": {
+          "name": "memory_facts_person_fk",
+          "tableFrom": "memory_facts",
+          "tableTo": "people",
+          "columnsFrom": [
+            "tenant_id",
+            "person_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "memory_facts_workspace_fk": {

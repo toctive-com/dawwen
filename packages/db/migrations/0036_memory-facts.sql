@@ -1,5 +1,6 @@
 -- Facts about people and workspaces (02-architecture §2.6, E3 F3.6): suggestions the owner accepts (D-052), sensitive
 -- facts only by the owner's confirmed act (D-090), each with its AI opt-in (D-102). Devices get a projection (§2.13).
+-- A fact about a person goes with the person's row (`person_id`), also one written while `person.erase` runs.
 CREATE TYPE "public"."fact_sensitivity" AS ENUM('normal', 'sensitive');--> statement-breakpoint
 CREATE TYPE "public"."memory_fact_status" AS ENUM('suggested', 'accepted', 'rejected');--> statement-breakpoint
 CREATE TYPE "public"."memory_subject_type" AS ENUM('person', 'workspace');--> statement-breakpoint
@@ -10,6 +11,7 @@ CREATE TABLE "memory_facts" (
 	"workspace_id" uuid,
 	"subject_type" "memory_subject_type" NOT NULL,
 	"subject_id" uuid NOT NULL,
+	"person_id" uuid GENERATED ALWAYS AS (CASE WHEN subject_type = 'person' THEN subject_id END) STORED,
 	"fact" text NOT NULL,
 	"source_item_id" uuid NOT NULL,
 	"source_capture_id" uuid,
@@ -35,10 +37,12 @@ CREATE TABLE "memory_facts" (
 ALTER TABLE "memory_facts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "memory_facts" ADD CONSTRAINT "memory_facts_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memory_facts" ADD CONSTRAINT "memory_facts_user_fk" FOREIGN KEY ("tenant_id","user_id") REFERENCES "public"."users"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "memory_facts" ADD CONSTRAINT "memory_facts_person_fk" FOREIGN KEY ("tenant_id","person_id") REFERENCES "public"."people"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memory_facts" ADD CONSTRAINT "memory_facts_workspace_fk" FOREIGN KEY ("tenant_id","workspace_id") REFERENCES "public"."workspaces"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memory_facts" ADD CONSTRAINT "memory_facts_source_item_fk" FOREIGN KEY ("tenant_id","source_item_id") REFERENCES "public"."items"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memory_facts" ADD CONSTRAINT "memory_facts_source_capture_fk" FOREIGN KEY ("tenant_id","source_capture_id") REFERENCES "public"."captures"("tenant_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "memory_facts_tenant_id_subject_idx" ON "memory_facts" USING btree ("tenant_id","subject_type","subject_id");--> statement-breakpoint
+CREATE INDEX "memory_facts_tenant_id_person_id_idx" ON "memory_facts" USING btree ("tenant_id","person_id") WHERE "memory_facts"."person_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "memory_facts_tenant_id_source_item_id_idx" ON "memory_facts" USING btree ("tenant_id","source_item_id");--> statement-breakpoint
 CREATE INDEX "memory_facts_tenant_id_source_capture_id_idx" ON "memory_facts" USING btree ("tenant_id","source_capture_id") WHERE "memory_facts"."source_capture_id" IS NOT NULL;--> statement-breakpoint
 CREATE POLICY "tenant" ON "memory_facts" AS PERMISSIVE FOR ALL TO "dawwen_app", "dawwen_auth", "dawwen_ops" USING ("memory_facts"."tenant_id" = current_setting('app.tenant_id')::uuid) WITH CHECK ("memory_facts"."tenant_id" = current_setting('app.tenant_id')::uuid);--> statement-breakpoint

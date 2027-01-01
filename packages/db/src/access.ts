@@ -47,7 +47,8 @@ export const TABLE_ACCESS: Record<string, Partial<Record<Role, Right[]>>> = {
   sync_commands: { dawwen_app: ADD, dawwen_ops: ['SELECT', 'UPDATE'] },
   // Sign-up adds the Personal workspace (F4.1-AC1).
   workspaces: { dawwen_app: WRITE, dawwen_auth: ADD },
-  people: { dawwen_app: WRITE },
+  // `person.erase` locks the person's row while it erases their memory (SELECT … FOR UPDATE needs UPDATE).
+  people: { dawwen_app: WRITE, dawwen_ops: ['SELECT', 'UPDATE'] },
   person_workspaces: { dawwen_app: WRITE },
   project_groups: { dawwen_app: WRITE },
   projects: { dawwen_app: WRITE },

@@ -72,7 +72,11 @@ const OVERRIDES: Record<string, (n: number, v: number) => Row> = {
   // A workspace's alias names that workspace; a person's has no such rule.
   entity_aliases: () => ({ entity_type: 'person', weight: '1' }),
   // Who stored a fact; its CHECK needs a kind (§2.6).
-  memory_facts: () => ({ created_by: '{"kind":"system"}' }),
+  // A fact about a person names the person of its tenant (`memory_facts_person_fk`), the first row of `people`.
+  memory_facts: (n) => ({
+    created_by: '{"kind":"system"}',
+    subject_id: uuidOf(`people-id-${n}-0`),
+  }),
   action_groups: () => ({ actor: '{"kind":"system"}' }),
   // A kind is a lowercase name, which the made-up text is not.
   notifications: () => ({ kind: 'reminder' }),
