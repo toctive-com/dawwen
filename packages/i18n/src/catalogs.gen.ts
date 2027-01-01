@@ -638,6 +638,16 @@ export interface Messages {
   "settings.about_source": undefined;
   "settings.about_version": undefined;
   "settings.about_version_unknown": undefined;
+  "settings.address_form": undefined;
+  "settings.address_form_enta": undefined;
+  "settings.address_form_hadretak": undefined;
+  "settings.address_form_hint": undefined;
+  "settings.address_gender": undefined;
+  "settings.address_gender_female": undefined;
+  "settings.address_gender_hint": undefined;
+  "settings.address_gender_male": undefined;
+  "settings.address_gender_unset": undefined;
+  "settings.agent_waiting": undefined;
   "settings.app_lock": undefined;
   "settings.bare_hour": undefined;
   "settings.bare_hour_ask": undefined;
@@ -1700,6 +1710,16 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_source": "الكود المصدري",
     "settings.about_version": "الإصدار",
     "settings.about_version_unknown": "غير معروف",
+    "settings.address_form": "طريقة الخطاب",
+    "settings.address_form_enta": "{gender, select, m {«إنت» (غير رسمي)} f {«إنتي» (غير رسمي)} other {«إنت/إنتي» (غير رسمي)}}",
+    "settings.address_form_hadretak": "«حضرتك» (رسمي)",
+    "settings.address_form_hint": "بيستخدمها دوّن في ردوده وملخصاته وتنبيهاته.",
+    "settings.address_gender": "صيغة التذكير والتأنيث",
+    "settings.address_gender_female": "مؤنّث",
+    "settings.address_gender_hint": "بتحدّد صيغة الكلام في التطبيق وفي ردود دوّن. من غير اختيار، الصياغة بتفضل محايدة.",
+    "settings.address_gender_male": "مذكّر",
+    "settings.address_gender_unset": "من غير تحديد (صياغة محايدة)",
+    "settings.agent_waiting": "هتبقى متاحة أول ما الإعدادات تتزامن على الجهاز ده.",
     "settings.app_lock": "قفل التطبيق",
     "settings.bare_hour": "الساعة من غير ص أو م",
     "settings.bare_hour_ask": "اسأل دايمًا",
@@ -2760,6 +2780,16 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.about_source": "Source code",
     "settings.about_version": "Version",
     "settings.about_version_unknown": "Unknown",
+    "settings.address_form": "Form of address",
+    "settings.address_form_enta": "Informal (“enta”)",
+    "settings.address_form_hadretak": "Formal (“hadretak”)",
+    "settings.address_form_hint": "How Dawwen speaks to you in its replies, briefs and nudges.",
+    "settings.address_gender": "Grammatical gender",
+    "settings.address_gender_female": "Feminine",
+    "settings.address_gender_hint": "Sets the Arabic wording of the app and of Dawwen's replies. Without a choice, the wording stays neutral.",
+    "settings.address_gender_male": "Masculine",
+    "settings.address_gender_unset": "Not set (neutral wording)",
+    "settings.agent_waiting": "Available once your settings have synced to this device.",
     "settings.app_lock": "App lock",
     "settings.bare_hour": "An hour without AM or PM",
     "settings.bare_hour_ask": "Always ask",
