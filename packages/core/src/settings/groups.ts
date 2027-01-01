@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type { Json } from '../commands/repo.js';
 import { featureFlagSchema } from '../flags.js';
+import { ENERGY_PRESETS, energyProfileSchema as energySchema } from '../planning/energy.js';
 import { instantSchema } from '../instant.js';
 import { guarded, map, mergeFields, object, type Patch, patchSchema } from './fields.js';
 import { type Fields, readFields, type Settings, value, type ValueField } from './fields.js';
@@ -35,21 +36,6 @@ export const weeklySpansSchema = z
       .refine(({ start, end }) => start !== end),
   )
   .max(21);
-
-/** One level per hour of the day. */
-const energySchema = z.array(z.enum(['high', 'medium', 'low', 'off'])).length(24);
-type Energy = z.infer<typeof energySchema>[number];
-const hours = (count: number, level: Energy): Energy[] => Array<Energy>(count).fill(level);
-/** The preset «عادي» of F5.5, inside the default work hours. */
-const USUAL_ENERGY = [
-  ...hours(9, 'off'),
-  ...hours(1, 'medium'),
-  ...hours(3, 'high'),
-  ...hours(1, 'medium'),
-  ...hours(2, 'low'),
-  ...hours(5, 'medium'),
-  ...hours(3, 'off'),
-];
 
 const reviewSlotSchema = z.discriminatedUnion('anchor', [
   z.strictObject({ weekday: weekdaySchema, anchor: z.literal('time'), time: timeSchema }),
@@ -106,7 +92,8 @@ const planning_prefs = {
   postpone_police: yes,
   focus_default_min: value(whole(5, 240), 50),
   focus_pause_at_prayer: yes,
-  energy_profile: value(energySchema, USUAL_ENERGY),
+  /** The preset «عادي» of F5.5, inside the default work hours. */
+  energy_profile: value(energySchema, [...ENERGY_PRESETS.usual]),
   weekly_review_slot: value(reviewSlotSchema, {
     weekday: 5,
     anchor: 'dhuhr',

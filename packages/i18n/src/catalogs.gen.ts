@@ -309,6 +309,25 @@ export interface Messages {
   "due.overdue_days": { "count": number };
   "due.overdue_since": { "when": string };
   "due.week_end": { "which": "next" | "other" };
+  "energy.all_off": undefined;
+  "energy.brush_hint": undefined;
+  "energy.brush_label": undefined;
+  "energy.custom": undefined;
+  "energy.discard": undefined;
+  "energy.heading": undefined;
+  "energy.hint": undefined;
+  "energy.hours_label": undefined;
+  "energy.level_high": undefined;
+  "energy.level_low": undefined;
+  "energy.level_medium": undefined;
+  "energy.level_off": undefined;
+  "energy.preset_morning": undefined;
+  "energy.preset_night": undefined;
+  "energy.preset_usual": undefined;
+  "energy.presets_label": undefined;
+  "energy.save": undefined;
+  "energy.saved": undefined;
+  "energy.span": { "end": string; "level": string; "start": string };
   "errors.already_exists": undefined;
   "errors.budget_capped": undefined;
   "errors.client_too_old": undefined;
@@ -1054,7 +1073,6 @@ export interface Messages {
   "work_week.discard": undefined;
   "work_week.done": undefined;
   "work_week.end": undefined;
-  "work_week.energy_later": undefined;
   "work_week.follows_mine": undefined;
   "work_week.follows_saved": { "name": string };
   "work_week.hours_label": undefined;
@@ -1472,6 +1490,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_days": "{count, plural, =0 {متأخرة} zero {متأخرة} one {متأخرة يوم} two {متأخرة يومين} few {متأخرة # أيام} many {متأخرة # يوم} other {متأخرة # يوم}}",
     "due.overdue_since": "متأخرة من {when}",
     "due.week_end": "{which, select, next {آخر الأسبوع الجاي} other {آخر الأسبوع}}",
+    "energy.all_off": "كل الساعات راحة: مفيش شغل هيتخطط.",
+    "energy.brush_hint": "{gender, select, m {اختار مستوى، وبعدين دوس على الساعات اللي تناسبه.} f {اختاري مستوى، وبعدين دوسي على الساعات اللي تناسبه.} other {الخطوة الأولى اختيار المستوى، وبعدها الضغط على الساعات اللي تناسبه.}}",
+    "energy.brush_label": "المستوى المطلوب",
+    "energy.custom": "مخصص",
+    "energy.discard": "إلغاء التغييرات",
+    "energy.heading": "الطاقة على مدار اليوم",
+    "energy.hint": "دوّن بيحط الشغل التقيل في ساعات طاقتك العالية، والخفيف زي المكالمات والردود في الساعات القليلة. مفيش شغل بيتخطط في ساعات الراحة.",
+    "energy.hours_label": "الطاقة بالساعة",
+    "energy.level_high": "عالية",
+    "energy.level_low": "قليلة",
+    "energy.level_medium": "متوسطة",
+    "energy.level_off": "راحة",
+    "energy.preset_morning": "صباحي",
+    "energy.preset_night": "بالليل",
+    "energy.preset_usual": "عادي",
+    "energy.presets_label": "قوالب جاهزة",
+    "energy.save": "حفظ مستوى الطاقة",
+    "energy.saved": "اتحفظ مستوى الطاقة",
+    "energy.span": "{start} – {end}: {level}",
     "errors.already_exists": "هذا العنصر موجود بالفعل.",
     "errors.budget_capped": "ميزانية الذكاء الاصطناعي لهذا الشهر انتهت، لذلك تجربة الموديلات متوقفة حتى رفع الحد أو بداية الشهر الجديد.",
     "errors.client_too_old": "هذا الإصدار قديم. يلزم تحديث التطبيق للمتابعة، والتعديلات محفوظة على الجهاز.",
@@ -1928,7 +1965,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_usage_keywords": "تكلفة، دولار، حد، فلوس",
     "settings.section_usage_summary": "تكلفة الشهر وحد الإنفاق",
     "settings.section_workday": "يوم العمل والطاقة",
-    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز",
+    "settings.section_workday_keywords": "ساعات، دوام، أسبوع، تركيز، طاقة، تعب، صباحي، بالليل",
     "settings.section_workday_summary": "أيام العمل وساعاته ومستوى الطاقة",
     "settings.section_workspaces": "مساحات الشغل",
     "settings.section_workspaces_keywords": "شركة، نشاط، ألوان",
@@ -2217,7 +2254,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "work_week.discard": "إلغاء التغييرات",
     "work_week.done": "تم",
     "work_week.end": "النهاية",
-    "work_week.energy_later": "مستوى الطاقة على مدار اليوم جاي قريب.",
     "work_week.follows_mine": "مواعيدي",
     "work_week.follows_saved": "«{name}» رجعت على مواعيدك العادية.",
     "work_week.hours_label": "ساعات العمل",
@@ -2633,6 +2669,25 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "due.overdue_days": "{count, plural, =0 {Overdue} one {# day overdue} other {# days overdue}}",
     "due.overdue_since": "Overdue since {when}",
     "due.week_end": "{which, select, next {End of next week} other {End of the week}}",
+    "energy.all_off": "Every hour is off: no work is planned.",
+    "energy.brush_hint": "Choose a level, then tap the hours it fits.",
+    "energy.brush_label": "Level to set",
+    "energy.custom": "Custom",
+    "energy.discard": "Discard changes",
+    "energy.heading": "Energy through the day",
+    "energy.hint": "Dawwen puts demanding work in your high hours and light work, such as calls and replies, in the low ones. No work is planned in the off hours.",
+    "energy.hours_label": "Energy by hour",
+    "energy.level_high": "High",
+    "energy.level_low": "Low",
+    "energy.level_medium": "Medium",
+    "energy.level_off": "Off",
+    "energy.preset_morning": "Morning person",
+    "energy.preset_night": "Night owl",
+    "energy.preset_usual": "Usual",
+    "energy.presets_label": "Presets",
+    "energy.save": "Save energy profile",
+    "energy.saved": "Energy profile saved",
+    "energy.span": "{start} – {end}: {level}",
     "errors.already_exists": "This item already exists.",
     "errors.budget_capped": "This month's AI budget is used up, so trying models waits until the cap is raised or the month ends.",
     "errors.client_too_old": "This version is too old. Please update the app to continue. Your changes are safe on this device.",
@@ -3089,7 +3144,7 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "settings.section_usage_keywords": "cost, dollars, cap, spend",
     "settings.section_usage_summary": "This month’s cost and the spending cap",
     "settings.section_workday": "Workday & energy",
-    "settings.section_workday_keywords": "hours, schedule, week, focus",
+    "settings.section_workday_keywords": "hours, schedule, week, focus, energy, tired, morning, night",
     "settings.section_workday_summary": "Work days, work hours and energy",
     "settings.section_workspaces": "Workspaces",
     "settings.section_workspaces_keywords": "business, company, colour",
@@ -3378,7 +3433,6 @@ export const catalogs: Record<'ar' | 'en', Record<keyof Messages, string>> = {
     "work_week.discard": "Discard changes",
     "work_week.done": "Done",
     "work_week.end": "End",
-    "work_week.energy_later": "The energy level through the day is coming soon.",
     "work_week.follows_mine": "My hours",
     "work_week.follows_saved": "“{name}” follows your usual hours again.",
     "work_week.hours_label": "Working hours",

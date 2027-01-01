@@ -168,6 +168,30 @@ export async function regionOnServer(email: string): Promise<string> {
 }
 
 /**
+ * The stored energy profile of the owner of `email` (F0.9 Workday & energy, T0.9-04): the JSON array of
+ * `planning_prefs.energy_profile`, or `-` while the default applies. Only an upload of a device changes it.
+ */
+export async function energyOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT coalesce((planning_prefs->'energy_profile')::text, '-') FROM user_settings " +
+      `WHERE ${rowOfOwner(email)}`,
+  );
+}
+
+/**
+ * The own week of each business of the owner of `email` (D-097 per-workspace override), as
+ * `name|work_days|work_hours` JSON, `-` for a business that follows the user's week.
+ */
+export async function workspaceWeeksOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT concat_ws('|', name, coalesce(work_days::text, '-'), coalesce(work_hours::text, '-')) " +
+      "FROM workspaces WHERE deleted_at IS NULL AND kind = 'business' AND tenant_id = " +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY sort_key, id`,
+  );
+  return rows === '' ? [] : rows.split('\n');
+}
+
+/**
  * How «دوّن» addresses the owner of `email` on the server (F0.9 Assistant, T0.9-15), as `address_form|address_gender`:
  * `-` for a form never written (the default «إنت») and for an unset gender.
  */

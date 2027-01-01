@@ -2,12 +2,13 @@
 // Settings → Workday & energy (F0.9 "Workday & energy", D-097): the user's work week, `time_prefs.work_days` and
 // `work_hours` (every day 09:00–21:00 by default), and the workspaces that keep their own, such as a restaurant's
 // opening hours (`workspaces.work_days`/`work_hours`; NULL follows the user). Both use the shared control of F2.4
-// (T2.4-10). The hourly energy profile of F5.5 is T0.9-04.
+// (T2.4-10). Below them the hourly energy profile of F5.5, `planning_prefs.energy_profile` (T0.9-04).
 import { updateWorkspace } from '@dawwen/core';
 import { useQuery, useSyncClient } from '@dawwen/sync/client';
 import { SegmentedControl, SPACING, Text, useToast } from '@dawwen/ui';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { EnergyEditor } from '../energy-editor';
 import { useI18n } from '../../i18n';
 import { Part, useSettingsWrite } from '../part';
 import { refusalText } from '../refusal';
@@ -17,9 +18,10 @@ import { groupOf } from './time-model';
 
 interface WorkdayRow {
   time_prefs: string | null;
+  planning_prefs: string | null;
 }
 
-export const WORKDAY_QUERY = 'SELECT time_prefs FROM user_settings LIMIT 1';
+export const WORKDAY_QUERY = 'SELECT time_prefs, planning_prefs FROM user_settings LIMIT 1';
 
 export interface WorkspaceWeekRow {
   id: string;
@@ -59,9 +61,18 @@ export function WorkdaySection() {
         )}
       </Part>
       {isReady && <WorkspaceWeeks mine={mine} weekStart={time.week_start} />}
-      <Text color="muted" testID="workday-energy-later">
-        {t('work_week.energy_later')}
-      </Text>
+      {isReady && (
+        <Part title={t('energy.heading')} testID="workday-energy">
+          <Text color="muted">{t('energy.hint')}</Text>
+          <EnergyEditor
+            value={groupOf('planning_prefs', row.planning_prefs).energy_profile}
+            onSave={(energy_profile) =>
+              write({ group: 'planning_prefs', patch: { energy_profile } })
+            }
+            testID="energy"
+          />
+        </Part>
+      )}
     </View>
   );
 }
