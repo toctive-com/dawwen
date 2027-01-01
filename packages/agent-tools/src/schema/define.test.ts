@@ -6,6 +6,7 @@ import { bulkAbove } from './risk.js';
 
 const completeSchema = {
   name: 'items.complete',
+  description: 'Mark items done. e.g. «خلّص تاسك المورد»',
   input: z.strictObject({ item_ids: z.array(z.string()).min(1).max(200) }),
   tier: 'write',
   risk: ({ item_ids }) => bulkAbove(item_ids.length),
@@ -66,6 +67,12 @@ describe('[F3.2] defineToolSchema', () => {
     for (const tier of ['T4', 'forbidden', 'admin']) {
       expect(() => defineToolSchema({ ...completeSchema, tier } as never)).toThrow(/risk level/);
     }
+  });
+
+  test.each([undefined, '', '  '])('refuses the description %j', (description) => {
+    expect(() => defineToolSchema({ ...completeSchema, description } as never)).toThrow(
+      /description is missing/,
+    );
   });
 
   test('refuses an unknown scope and a missing preview', () => {

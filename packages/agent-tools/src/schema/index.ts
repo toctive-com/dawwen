@@ -13,6 +13,7 @@ export {
   type ToolSchema,
   type ToolScope,
 } from './define.js';
+export { HANDLE, HANDLE_KINDS, type HandleKind, handleOf, handlePatternOf } from './handle.js';
 export {
   BULK_THRESHOLD,
   bulkAbove,
