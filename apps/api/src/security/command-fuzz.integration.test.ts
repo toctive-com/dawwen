@@ -30,6 +30,8 @@ import {
   ATTACKER_MERGED_ITEM,
   ATTACKER_MERGED_PERSON_LINK,
   ATTACKER_MERGED_TAG,
+  ATTACKER_OCCURRENCE,
+  ATTACKER_OVERRIDE,
   ATTACKER_CAPTURE,
   ATTACKER_NOTIFICATION,
   ATTACKER_PERSON,
@@ -37,6 +39,10 @@ import {
   ATTACKER_POSTPONEMENT,
   ATTACKER_PROJECT,
   ATTACKER_REMINDER,
+  ATTACKER_RULE_SERIES,
+  ATTACKER_SERIES,
+  ATTACKER_SPLIT,
+  ATTACKER_SPLIT_FROM,
   ATTACKER_TAG,
   ATTACKER_WORKSPACE,
   COMMAND_FIXTURES,
@@ -46,11 +52,15 @@ import {
   VICTIM_LOCK,
   VICTIM_CAPTURE,
   VICTIM_NOTIFICATION,
+  VICTIM_OCCURRENCE,
+  VICTIM_OVERRIDE,
   VICTIM_PERSON,
   VICTIM_PERSON_LINK,
   VICTIM_POSTPONEMENT,
   VICTIM_PROJECT,
   VICTIM_REMINDER,
+  VICTIM_SERIES,
+  VICTIM_SPLIT,
   VICTIM_TAG,
 } from './testing/commands.js';
 import {
@@ -67,6 +77,7 @@ const {
   captures,
   entity_aliases,
   item_field_locks,
+  item_occurrence_overrides,
   item_people,
   item_postponements,
   items,
@@ -168,6 +179,59 @@ async function insertReminder(tenant: string, item: string, id: string): Promise
     item_id: item,
     rule: 'absolute',
     fire_at: new Date('2027-01-02T08:00:00.000Z'),
+  });
+}
+
+/**
+ * An event that repeats daily from 2027-01-04 08:00 UTC, as the recurrence commands need it; `more` makes it an
+ * occurrence row or a split-off series.
+ */
+async function insertEvent(
+  tenant: string,
+  workspace: string,
+  id: string,
+  more: Partial<typeof items.$inferInsert> = {},
+): Promise<void> {
+  await stack.owner.insert(items).values({
+    id,
+    tenant_id: tenant,
+    workspace_id: workspace,
+    type: 'event',
+    title: 'fuzz event',
+    sort_key: 'a0',
+    created_by: { kind: 'system' },
+    start_at: new Date('2027-01-04T08:00:00.000Z'),
+    end_at: new Date('2027-01-04T09:00:00.000Z'),
+    rrule: 'FREQ=DAILY',
+    ...more,
+  });
+}
+
+/** A series of each with an occurrence row on 2027-01-08, an override on 2027-01-07 and a series split off it. */
+async function insertSeries(
+  tenant: string,
+  workspace: string,
+  [series, occurrence, override, split]: readonly [string, string, string, string],
+): Promise<void> {
+  await insertEvent(tenant, workspace, series);
+  await insertEvent(tenant, workspace, occurrence, {
+    rrule: null,
+    series_id: series,
+    original_start: new Date('2027-01-08T08:00:00.000Z'),
+    start_at: new Date('2027-01-08T08:00:00.000Z'),
+    end_at: new Date('2027-01-08T09:00:00.000Z'),
+  });
+  await stack.owner.insert(item_occurrence_overrides).values({
+    id: override,
+    tenant_id: tenant,
+    item_id: series,
+    original_start: new Date('2027-01-07T08:00:00.000Z'),
+    cancelled: true,
+  });
+  await insertEvent(tenant, workspace, split, {
+    split_from_id: series,
+    start_at: new Date('2027-01-12T08:00:00.000Z'),
+    end_at: new Date('2027-01-12T09:00:00.000Z'),
   });
 }
 
@@ -298,6 +362,37 @@ beforeAll(async () => {
       source: 'ui' as const,
     })),
   );
+  // Repeating events, for the recurrence commands (T4.3-04). The attacker's rule series has no occurrence row, and the
+  // series that the join takes back is split off a series of its own, apart from the one the split and the occurrence
+  // commands change.
+  await insertSeries(A.tenant, testId(150), [
+    VICTIM_SERIES,
+    VICTIM_OCCURRENCE,
+    VICTIM_OVERRIDE,
+    VICTIM_SPLIT,
+  ]);
+  await insertEvent(B.tenant, ATTACKER_WORKSPACE, ATTACKER_RULE_SERIES);
+  await insertEvent(B.tenant, ATTACKER_WORKSPACE, ATTACKER_SERIES);
+  await insertEvent(B.tenant, ATTACKER_WORKSPACE, ATTACKER_OCCURRENCE, {
+    rrule: null,
+    series_id: ATTACKER_SERIES,
+    original_start: new Date('2027-01-08T08:00:00.000Z'),
+    start_at: new Date('2027-01-08T08:00:00.000Z'),
+    end_at: new Date('2027-01-08T09:00:00.000Z'),
+  });
+  await stack.owner.insert(item_occurrence_overrides).values({
+    id: ATTACKER_OVERRIDE,
+    tenant_id: B.tenant,
+    item_id: ATTACKER_SERIES,
+    original_start: new Date('2027-01-07T08:00:00.000Z'),
+    cancelled: true,
+  });
+  await insertEvent(B.tenant, ATTACKER_WORKSPACE, ATTACKER_SPLIT_FROM);
+  await insertEvent(B.tenant, ATTACKER_WORKSPACE, ATTACKER_SPLIT, {
+    split_from_id: ATTACKER_SPLIT_FROM,
+    start_at: new Date('2027-01-12T08:00:00.000Z'),
+    end_at: new Date('2027-01-12T09:00:00.000Z'),
+  });
   // Tenant-wide tags, for the tag commands.
   await stack.owner.insert(tags).values(
     [
@@ -364,12 +459,19 @@ async function attack(
  */
 const missing = (code?: string | null) => (code === 'E_DEPENDENCY_REJECTED' ? 'E_NOT_FOUND' : code);
 
-const refusedOrApplied = (outcomes: readonly CommandOutcome[], what: readonly unknown[]) => {
+/** `also`: the refusals of the command's own rules that its fixture allows (`CommandFixture.refusals`). */
+const refusedOrApplied = (
+  outcomes: readonly CommandOutcome[],
+  what: readonly unknown[],
+  also: readonly string[] = [],
+) => {
   for (const [index, outcome] of outcomes.entries()) {
     const where = JSON.stringify(what[index]).slice(0, 300);
     // `reconciled`: a create met a row of the attacker's own tenant under its natural key.
     expect(['applied', 'reconciled', 'rejected'], where).toContain(outcome.status);
-    if (outcome.status === 'rejected') expect(REFUSALS, where).toContain(outcome.error_code);
+    if (outcome.status === 'rejected') {
+      expect([...REFUSALS, ...also], where).toContain(outcome.error_code);
+    }
   }
 };
 
@@ -528,12 +630,14 @@ test('[§3.4-3] every clientCallable command of the registry has a fixture, and 
     // Either an attack with the victim's ids, or the reason why the command takes none.
     expect(Boolean(fixture.attack) !== Boolean(fixture.noIds), name).toBe(true);
     if (fixture.noIds) expect(fixture.noIds, name).toMatch(/^.{20,}$/);
+    if (fixture.refusals) expect(fixture.refusals.reason, name).toMatch(/^.{20,}$/);
   }
 });
 
 describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
   const fixture = (COMMAND_FIXTURES[name] ?? {}) as CommandFixture;
   const command = CALLABLE.find((one) => one.name === name);
+  const allowed = fixture.refusals?.codes ?? [];
 
   // A device of its own: a command that names an id that an earlier refused command named is refused as its dependent
   // (§3.4 rule 14), and the refusals of another command's attacks would differ between a victim's id and a random one.
@@ -600,7 +704,7 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
       mutations.push(withAt(valid, path, undefined) ?? null);
       for (const value of HOSTILE) mutations.push(withAt(valid, path, value) ?? null);
     }
-    refusedOrApplied(await attack(mutations.map((args) => ({ name, args }))), mutations);
+    refusedOrApplied(await attack(mutations.map((args) => ({ name, args }))), mutations, allowed);
   });
 
   test("[§3.4-3] tenant B naming tenant A's ids, tenant, user or device changes and leaks nothing", async () => {
@@ -630,7 +734,7 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
       ...(control ? [control] : []),
     ]);
     const outcomes = await attack(requests.map(({ payload }) => ({ name, args: payload })));
-    refusedOrApplied(outcomes, requests);
+    refusedOrApplied(outcomes, requests, allowed);
     // A victim's id is answered like an id that exists nowhere: no existence oracle.
     let at = 0;
     for (const { control } of variants) {
@@ -694,7 +798,7 @@ describe.each(CALLABLE.map(({ name }) => name))('%s', (name) => {
       { ...(isRecord(valid) ? valid : {}), deep: nested(200_000) },
     ];
     // One per batch: each is close to the body limit.
-    for (const args of attempts) refusedOrApplied(await attack([{ name, args }]), [args]);
+    for (const args of attempts) refusedOrApplied(await attack([{ name, args }]), [args], allowed);
   }, 60_000); // Each request is close to the body limit of 1 MiB.
 });
 
