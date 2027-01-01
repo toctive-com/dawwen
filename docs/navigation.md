@@ -156,8 +156,10 @@ another host, a look-alike one or an over-long link, opens Today with the not-fo
 | `inbox` | `dawwen://inbox?segment=review\|unfiled\|processing\|notifications` | Tab 2 | main 2 | F4.7 (M1) |
 | `search` | `dawwen://search?q=` | Header of every tab | top 1 | F3.5 (M1) |
 | `workspaces` | `dawwen://w` | Tab 3 | main 3 | F4.1 (M1) |
+| `tags` | `dawwen://w/tags` | From workspaces (tab workspaces) | — | F4.2 (M2) |
 | `workspace` | `dawwen://w/:workspaceId` | From workspaces (tab workspaces) | — | F4.1 (M1) |
 | `project` | `dawwen://p/:projectId` | From workspace (tab workspaces) | — | F4.2 (M1) |
+| `project-groups` | `dawwen://w/:workspaceId/groups` | From workspace (tab workspaces) | — | F4.2 (M2) |
 | `people` | `dawwen://people?filter=waiting` | أنا → people | main 5 | F4.4 (M1) |
 | `person-new` | `dawwen://people/new` | From people (tab me) | — | F4.4 (M1) |
 | `person` | `dawwen://people/:personId` | From people (tab me) | — | F4.4 (M1) |
@@ -238,6 +240,16 @@ of `packages/core/src/planning/prefs.ts` once that is on main.
 - **Calendar markers:** `DayPrayerMarkers` (`prayer-markers.tsx`) draws a line at each prayer of one day column with
   `slotBox` of `time-grid.ts`; it ignores touches and names itself («المغرب الساعة …»). The calendar view (`T4.5-09`)
   mounts one per day column.
+
+### Assistant
+
+`apps/mobile/src/settings/content/agent.tsx` with `agent-address.tsx` (`T0.9-15`): how «دوّن» addresses the owner.
+The form of address is `ai_prefs.address_form` (`enta`, informal «إنت», by default, or `hadretak`, formal «حضرتك»;
+D-034), written with `settings.update` on `ai_prefs`. The grammatical gender is the scalar column
+`user_settings.address_gender`, written on `general`: masculine (`m`), feminine (`f`) or not set (NULL, the default:
+never seeded, D-101). Not set gives neutral wording in the app's catalogs, in pushes and in the agent's prompts; a
+change reaches every text of the app at once, as above. Both choices wait for the synced settings row, like those of
+Language & region. The reply voice and its speed (F3.3, `T3.3-06`) are a part of this section of their own.
 
 To fill a section: build its screen in `apps/mobile/src/settings/content/` and add it to `SECTION_CONTENT`
 (`apps/mobile/src/settings/section-screen.tsx`). To add a section: a row in `SETTINGS_SECTIONS` with its title,

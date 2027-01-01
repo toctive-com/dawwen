@@ -137,6 +137,7 @@ test('every code has its HTTP status', async () => {
       'E_STATUS_TRANSITION',
       'E_ITEM_PARENT',
       'E_REMINDER_NO_DUE',
+      'E_RECURRENCE',
       'E_DEPENDENCY_REJECTED',
       'E_MODEL_UNEVALUATED',
       'E_BUDGET_CAPPED',

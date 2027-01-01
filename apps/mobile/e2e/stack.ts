@@ -167,6 +167,17 @@ export async function regionOnServer(email: string): Promise<string> {
   );
 }
 
+/**
+ * How «دوّن» addresses the owner of `email` on the server (F0.9 Assistant, T0.9-15), as `address_form|address_gender`:
+ * `-` for a form never written (the default «إنت») and for an unset gender.
+ */
+export async function addressOnServer(email: string): Promise<string> {
+  return psql(
+    "SELECT concat_ws('|', coalesce(ai_prefs->>'address_form', '-'), coalesce(address_gender::text, '-')) " +
+      `FROM user_settings WHERE ${rowOfOwner(email)}`,
+  );
+}
+
 export interface NewWorkspace {
   name: string;
   /**
@@ -302,6 +313,44 @@ export async function addProjects(email: string): Promise<void> {
       '(SELECT count(*) FROM i), (SELECT count(*) FROM s))',
   );
   if (result !== '1,1,1,2,1') throw new Error(`No projects for ${email}: ${result}`);
+}
+
+/**
+ * The made-up tags of e2e/tags.spec.ts, as another device would have written them: two tenant-wide tags, «موردين» on two
+ * tasks of the Personal workspace and «الموردين» on a third, so a merge of the first into the second moves two items and
+ * leaves three. No task has both: the server's link of one would have another id than the device's (§2.3).
+ */
+export async function addTags(email: string): Promise<void> {
+  const system = `'{"kind":"system"}'`;
+  const result = await psql(
+    'WITH owner AS (' +
+      'SELECT u.tenant_id, w.id AS personal FROM users u JOIN workspaces w ' +
+      `ON w.tenant_id = u.tenant_id AND w.kind = 'personal' WHERE u.email = ${addressOfTests(email)}), ` +
+      't AS (INSERT INTO tags (id, tenant_id, name, name_norm, created_by) ' +
+      `SELECT gen_random_uuid(), owner.tenant_id, v.name, v.name, ${system} FROM owner, ` +
+      "(VALUES ('موردين'), ('الموردين')) AS v (name) RETURNING id, tenant_id, name), " +
+      'i AS (INSERT INTO items (id, tenant_id, workspace_id, type, title, status, sort_key, created_by) ' +
+      "SELECT gen_random_uuid(), owner.tenant_id, owner.personal, 'task'::item_type, v.title, " +
+      `'todo'::item_status, v.sort_key, ${system} FROM owner, ` +
+      "(VALUES ('فاتورة الخضار', 'a'), ('عقد التوريد', 'b'), ('مراجعة الأسعار', 'c')) AS v (title, sort_key) " +
+      'RETURNING id, tenant_id, title), ' +
+      'l AS (INSERT INTO item_tags (id, tenant_id, item_id, tag_id) ' +
+      'SELECT gen_random_uuid(), i.tenant_id, i.id, t.id FROM i JOIN t ON ' +
+      "(t.name = 'موردين' AND i.title <> 'مراجعة الأسعار') OR (t.name = 'الموردين' AND i.title = 'مراجعة الأسعار') " +
+      'RETURNING 1) ' +
+      "SELECT concat_ws(',', (SELECT count(*) FROM t), (SELECT count(*) FROM i), (SELECT count(*) FROM l))",
+  );
+  if (result !== '2,3,3') throw new Error(`No tags for ${email}: ${result}`);
+}
+
+/** The live tags of the owner of `email` as the server has them, by name: "name items" with their live links. */
+export async function tagsOnServer(email: string): Promise<string[]> {
+  const rows = await psql(
+    "SELECT t.name || ' ' || (SELECT count(*) FROM item_tags l WHERE l.tag_id = t.id AND l.deleted_at IS NULL) " +
+      'FROM tags t WHERE t.deleted_at IS NULL AND t.tenant_id = ' +
+      `(SELECT tenant_id FROM users WHERE email = ${addressOfTests(email)}) ORDER BY t.name`,
+  );
+  return rows === '' ? [] : rows.split('\n');
 }
 
 export interface NewNotification {
