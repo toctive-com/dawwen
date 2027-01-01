@@ -25,7 +25,7 @@ import {
   workspaces,
 } from '../schema/index.js';
 import { createRepo } from './repo.js';
-import { type CommandOrigin, runCommand } from './run.js';
+import { type CommandOrigin, runCommand, runCommands } from './run.js';
 
 const [A, B] = [testId(1), testId(2)];
 const session = { tenantId: A, userId: testId(11) };
@@ -139,6 +139,44 @@ test('a command changes the data and writes its history', async () => {
     'SELECT locale FROM user_settings ORDER BY id',
   );
   expect(rows.map(({ locale }) => locale)).toEqual(['en', 'ar']);
+});
+
+test('several commands are one thing that happened: one group, their changes in order', async () => {
+  const [first, second] = [testId(57), testId(58)];
+  const { groupId, changes } = await db.withTenant(session, (tx) =>
+    runCommands(
+      tx,
+      [
+        { command: addWorkspace, args: { id: first, name: 'Five' } },
+        { command: updateSettings, args: { group: 'general', patch: { theme: 'dark' } } },
+        // Nothing to change: it adds no row to the group.
+        { command: updateSettings, args: { group: 'general', patch: { theme: 'dark' } } },
+        { command: addWorkspace, args: { id: second, name: 'Six' } },
+      ],
+      { session, origin: { ...origin, ref: { tool_call_id: testId(59) } }, now, newId },
+    ),
+  );
+  expect(changes.map(({ entity_id }) => entity_id)).toEqual([first, settingsOf[A], second]);
+  await db.withTenant(session, async (tx) => {
+    const log = await tx
+      .select({ seq: action_log.seq, command: action_log.command, id: action_log.entity_id })
+      .from(action_log)
+      .where(eq(action_log.group_id, groupId ?? ''))
+      .orderBy(asc(action_log.seq));
+    expect(log).toEqual([
+      { seq: 1, command: 'test.addWorkspace', id: first },
+      { seq: 2, command: 'settings.update', id: settingsOf[A] },
+      { seq: 3, command: 'test.addWorkspace', id: second },
+    ]);
+    // Nothing changed: no empty group.
+    expect(
+      await runCommands(
+        tx,
+        [{ command: updateSettings, args: { group: 'general', patch: { theme: 'dark' } } }],
+        { session, origin, now, newId },
+      ),
+    ).toEqual({ changes: [], groupId: undefined });
+  });
 });
 
 test('a refused insert does not end the transaction', async () => {

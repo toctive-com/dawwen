@@ -10,7 +10,21 @@ export {
   type Scope,
   type Transaction,
 } from './database.js';
-export { type CommandOrigin, runCommand, type RunOptions } from './commands/run.js';
+export {
+  agentCallGroup,
+  type AgentWrites,
+  countAgentWrites,
+  itemLocksOf,
+  lockAgentWrites,
+} from './agent-calls.js';
+export {
+  type CommandCall,
+  type CommandOrigin,
+  type CommandsRun,
+  runCommand,
+  runCommands,
+  type RunOptions,
+} from './commands/run.js';
 export {
   CAPTURE_PROCESS,
   type CaptureProcessJob,

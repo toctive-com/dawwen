@@ -78,6 +78,7 @@ export * from './alias-commands.js';
 export * from './items.js';
 export * from './items/commands.js';
 export * from './items/create.js';
+export * from './items/locks.js';
 export * from './items/postpone.js';
 export * from './items/priority.js';
 export * from './planning/candidates.js';
