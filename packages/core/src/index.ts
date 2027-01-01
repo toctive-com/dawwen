@@ -106,6 +106,7 @@ export * from './calendar/index.js';
 export * from './time/index.js';
 export * from './views/index.js';
 export { normalizeArabic } from './text/normalize.js';
+export { numbersIn, toWesternDigits } from './text/digits.js';
 export { prepassArabic } from './text/prepass.js';
 export {
   type FrancoAlias,
