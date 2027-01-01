@@ -667,16 +667,9 @@ export const PENDING_FOREIGN_KEYS: readonly PendingForeignKey[] = [
     task: 'T2.3-04',
   },
   { table: 'items', column: 'extraction_item_id', parent: 'extraction_items', task: 'T2.3-04' },
-  // `corrections` is insert-only (`keep_appended`, migration 0033): `capture_id` and `extraction_item_id` cannot be set
-  // to NULL, so `SET NULL` would fail. A purged capture takes its derived rows with it (§2.5 soft delete, §9.4.1), and
-  // deleting a workspace deletes corrections with the capture rows (§9.6), so these keys cascade.
-  {
-    table: 'corrections',
-    column: 'capture_id',
-    parent: 'captures',
-    task: 'T1.2-03',
-    onDelete: 'cascade',
-  },
+  // `corrections` is insert-only (`keep_appended`, migration 0033): `extraction_item_id` cannot be set to NULL, so
+  // `SET NULL` would fail. A purged capture takes its derived rows with it (§2.5 soft delete, §9.4.1), and deleting a
+  // workspace deletes corrections with the capture rows (§9.6), so the key cascades, as `corrections_capture_fk` does.
   {
     table: 'corrections',
     column: 'extraction_item_id',

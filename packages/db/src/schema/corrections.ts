@@ -2,12 +2,13 @@
 // What the owner corrected of what the AI decided (02-architecture §2.6, E2 F2.8, T2.8-11). This is 03-ai's
 // `ai_correction` (§2.14.1). Insert-only (§3.4 rule 7): the server sets `embedding_id` and `applied_at` later, and the
 // purge of the source transcript empties `context_snippet` (§9.4.1).
-// `captures`, `extraction_items` and `embeddings` arrive later (T1.2-03, T2.3-04, T3.5-02), and their migrations add the
-// foreign keys of `capture_id`, `extraction_item_id` and `embedding_id`, as `items.source_capture_id` waits for them.
+// `capture_id` names `captures` (migration 0029). `extraction_items` and `embeddings` arrive later (T2.3-04, T3.5-02),
+// and their migrations add the foreign keys of `extraction_item_id` and `embedding_id`.
 import { CORRECTION_FIELD_PATTERN, CORRECTION_SNIPPET_MAX } from '@dawwen/core';
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { id, inWindow, instant, timestamps } from './columns.js';
+import { captures } from './captures.js';
 import { action_groups } from './history.js';
 import { tenants } from './identity.js';
 import { items } from './items.js';
@@ -61,6 +62,13 @@ export const corrections = pgTable(
       columns: [table.tenant_id, table.item_id],
       foreignColumns: [items.tenant_id, items.id],
     }),
+    // Insert-only (`keep_appended`), so `SET NULL` would fail: a purged capture takes its corrections with it (§2.5
+    // soft delete, §9.4.1), and deleting a workspace deletes them with the capture rows (§9.6).
+    foreignKey({
+      name: 'corrections_capture_fk',
+      columns: [table.tenant_id, table.capture_id],
+      foreignColumns: [captures.tenant_id, captures.id],
+    }).onDelete('cascade'),
     foreignKey({
       name: 'corrections_action_group_fk',
       columns: [table.tenant_id, table.action_group_id],

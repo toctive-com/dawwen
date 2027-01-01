@@ -12,12 +12,22 @@ import { withNameNorm } from '../commands/repo.js';
 import { createDatabase, type Database } from '../database.js';
 import { migrate } from '../migrate.js';
 import { sweepWindows } from '../sweep.js';
-import { action_groups, corrections, items, tenants, users, workspaces } from './index.js';
+import {
+  action_groups,
+  captures,
+  corrections,
+  items,
+  tenants,
+  users,
+  workspaces,
+} from './index.js';
 
 const [A, B] = [testId(1), testId(2)] as const;
 /** Per tenant: its owner, workspace, item and action group share one id. */
 const [PLACE_A, PLACE_B] = [testId(10), testId(11)] as const;
 const placeOf = (tenant_id: string) => (tenant_id === B ? PLACE_B : PLACE_A);
+/** Per tenant: the capture a correction can name (`corrections_capture_fk`, `captures` of migration 0029). */
+const [CAPTURE_A, CAPTURE_B] = [testId(20), testId(21)] as const;
 const DAY_MS = 86_400_000;
 
 let postgres: TestPostgres;
@@ -34,9 +44,9 @@ beforeAll(async () => {
   db = drizzle(client);
   ops = createDatabase(urls.opsUrl, { max: 1, onError: () => undefined });
   const created_by = { kind: 'system' } as const;
-  for (const [tenant_id, id] of [
-    [A, PLACE_A],
-    [B, PLACE_B],
+  for (const [tenant_id, id, capture_id] of [
+    [A, PLACE_A, CAPTURE_A],
+    [B, PLACE_B, CAPTURE_B],
   ] as const) {
     await db.insert(tenants).values({ id: tenant_id, name: tenant_id });
     await db.insert(users).values({
@@ -75,6 +85,15 @@ beforeAll(async () => {
       actor: { kind: 'user', user_id: id },
       source: 'ui',
       created_at: new Date(),
+    });
+    await db.insert(captures).values({
+      id: capture_id,
+      tenant_id,
+      user_id: id,
+      source: 'app_text',
+      kind: 'text',
+      recorded_at: new Date(),
+      raw_text: 'طلبية الكراتين لشركة التغليف',
     });
   }
 }, 120_000);
@@ -166,7 +185,7 @@ test('[§2.6] the ids whose keys come later are indexed already', async () => {
 });
 
 test('[F2.8-AC1] a correction names its item, workspace and action group; the server-owned columns start empty', async () => {
-  const row = correction({ capture_id: fresh(), extraction_item_id: fresh() });
+  const row = correction({ capture_id: CAPTURE_A, extraction_item_id: fresh() });
   await db.insert(corrections).values(row);
   // The AI set no project and the owner chose one: the "nothing" side is JSON null, not SQL NULL.
   const cleared = correction({
@@ -216,7 +235,7 @@ test('[§2.6] the field is a lowercase name and the snippet 1 to 200 characters'
   );
 });
 
-test('[§2.1] the workspace, the item and the action group are of the same tenant', async () => {
+test('[§2.1] the workspace, the item, the action group and the capture are of the same tenant', async () => {
   const other = PLACE_B;
   await violates(
     db.insert(corrections).values(correction({ workspace_id: other })),
@@ -230,6 +249,37 @@ test('[§2.1] the workspace, the item and the action group are of the same tenan
     db.insert(corrections).values(correction({ action_group_id: other })),
     'corrections_action_group_fk',
   );
+  await violates(
+    db.insert(corrections).values(correction({ capture_id: CAPTURE_B })),
+    'corrections_capture_fk',
+  );
+  await violates(
+    db.insert(corrections).values(correction({ capture_id: fresh() })),
+    'corrections_capture_fk',
+  );
+});
+
+test('[§9.4.1] a purged capture takes its corrections with it (`corrections_capture_fk` cascades)', async () => {
+  const capture_id = fresh();
+  await db.insert(captures).values({
+    id: capture_id,
+    tenant_id: A,
+    user_id: PLACE_A,
+    source: 'app_text',
+    kind: 'text',
+    recorded_at: new Date(),
+    raw_text: 'طلبية الكراتين',
+  });
+  const [derived, kept] = [correction({ capture_id }), correction({ capture_id: CAPTURE_A })];
+  await db.insert(corrections).values([derived, kept]);
+
+  await db.delete(captures).where(eq(captures.id, capture_id));
+
+  const ids = await db
+    .select({ id: corrections.id })
+    .from(corrections)
+    .where(sql`${corrections.id} IN (${derived.id}, ${kept.id})`);
+  expect(ids).toEqual([{ id: kept.id }]);
 });
 
 test('[§3.4 rule 7] insert-only: the server sets embedding_id and applied_at, the purge empties the snippet', async () => {
